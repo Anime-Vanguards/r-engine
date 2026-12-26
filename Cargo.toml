@@ -11,7 +11,7 @@ description = "An emulated Roblox engine that runs a game's own Luau offline: in
 [lib]
 name = "r_engine"
 path = "src/lib.rs"
-# Its tests are crates of their own (crates/tests_*), so no build compiles these files a second time (tests/mode finds a test written here)
+# Its tests are crates of their own (crates/r-engine-tests-*), so no build compiles these files a second time (tests/mode finds a test written here)
 test = false
 
 # `r-engine`: the command line (src/main.rs; docs/cli.md)
@@ -31,23 +31,23 @@ required-features = ["cli"]
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
 # Luau native code generation (a WebAssembly build has none: its VM interprets)
-jit = ["mlua/luau-jit"]
+jit = ["mlua/luau-jit", "r-engine-deps/jit", "r-engine-base/jit", "r-engine-luacore/jit", "r-engine-project/jit", "r-engine-solver/jit", "r-engine-kinds/jit", "r-engine-engine/jit", "r-engine-script/jit", "r-engine-physics/jit", "r-engine-world/jit", "r-engine-sound/jit", "r-engine-anim/jit", "r-engine-gui/jit", "r-engine-services/jit", "r-engine-guiserv/jit", "r-engine-lualib/jit", "r-engine-motion/jit", "r-engine-sync/jit", "r-engine-record/jit", "r-engine-profiler/jit", "r-engine-top/jit"]
 # Asset manifest bundle mounts through an asset worker (a child process: not on the web)
-bundles = ["dep:sha2"]
+bundles = ["dep:sha2", "r-engine-deps/bundles", "r-engine-base/bundles", "r-engine-luacore/bundles", "r-engine-project/bundles", "r-engine-solver/bundles", "r-engine-kinds/bundles", "r-engine-engine/bundles", "r-engine-script/bundles", "r-engine-physics/bundles", "r-engine-world/bundles", "r-engine-sound/bundles", "r-engine-anim/bundles", "r-engine-gui/bundles", "r-engine-services/bundles", "r-engine-guiserv/bundles", "r-engine-lualib/bundles", "r-engine-motion/bundles", "r-engine-sync/bundles", "r-engine-record/bundles", "r-engine-profiler/bundles", "r-engine-top/bundles"]
 # EditableMesh from mesh assets: their FileMesh bytes decoded by r-object's r-object-mesh (src/meshes.rs); without it
 # CreateEditableMeshAsync of an asset starts empty with a warning
-meshes = ["dep:r-object-mesh"]
+meshes = ["dep:r-object-mesh", "r-engine-deps/meshes", "r-engine-base/meshes", "r-engine-luacore/meshes", "r-engine-project/meshes", "r-engine-solver/meshes", "r-engine-kinds/meshes", "r-engine-engine/meshes", "r-engine-script/meshes", "r-engine-physics/meshes", "r-engine-world/meshes", "r-engine-sound/meshes", "r-engine-anim/meshes", "r-engine-gui/meshes", "r-engine-services/meshes", "r-engine-guiserv/meshes", "r-engine-lualib/meshes", "r-engine-motion/meshes", "r-engine-sync/meshes", "r-engine-record/meshes", "r-engine-profiler/meshes", "r-engine-top/meshes"]
 # The `r-engine` binary (sha2: the service token's HMAC, src/serve/token.rs)
-cli = ["dep:mimalloc", "dep:sha2"]
+cli = ["dep:mimalloc", "dep:sha2", "r-engine-deps/cli", "r-engine-base/cli", "r-engine-luacore/cli", "r-engine-project/cli", "r-engine-solver/cli", "r-engine-kinds/cli", "r-engine-engine/cli", "r-engine-script/cli", "r-engine-physics/cli", "r-engine-world/cli", "r-engine-sound/cli", "r-engine-anim/cli", "r-engine-gui/cli", "r-engine-services/cli", "r-engine-guiserv/cli", "r-engine-lualib/cli", "r-engine-motion/cli", "r-engine-sync/cli", "r-engine-record/cli", "r-engine-profiler/cli", "r-engine-top/cli"]
 # A heap profile of an `r-engine` command (dhat-heap.json in the working directory, for DHAT's viewer)
 # instead of mimalloc: `cargo build --release --features dhat-heap`
-dhat-heap = ["dep:dhat"]
+dhat-heap = ["dep:dhat", "r-engine-deps/dhat-heap", "r-engine-base/dhat-heap", "r-engine-luacore/dhat-heap", "r-engine-project/dhat-heap", "r-engine-solver/dhat-heap", "r-engine-kinds/dhat-heap", "r-engine-engine/dhat-heap", "r-engine-script/dhat-heap", "r-engine-physics/dhat-heap", "r-engine-world/dhat-heap", "r-engine-sound/dhat-heap", "r-engine-anim/dhat-heap", "r-engine-gui/dhat-heap", "r-engine-services/dhat-heap", "r-engine-guiserv/dhat-heap", "r-engine-lualib/dhat-heap", "r-engine-motion/dhat-heap", "r-engine-sync/dhat-heap", "r-engine-record/dhat-heap", "r-engine-profiler/dhat-heap", "r-engine-top/dhat-heap"]
 
 # Compatible versions (Cargo's ordinary requirements), so a host (r-interface, or a program of its own) can take
 # newer releases of the crates it shares with the engine. Our builds and releases take the tested versions from
 # Cargo.lock (CI builds `--locked`), and a weekly CI job builds and tests the newest compatible ones. Only mlua and
 # mlua-sys (they bind the vendored VM's C API) and jsonc-parser (Rojo's JSON reader) are exact: each says why below.
-[dependencies]
+[workspace.dependencies]
 chrono = "0.4.45"
 # The 3D world's CFrame arithmetic and spatial queries (src/world); the version Lune's datatypes use
 glam = "0.30.10"
@@ -80,10 +80,10 @@ rustybuzz = "0.20.1"
 serde = { version = "1.0.228", features = ["derive"] }
 # (raw_value: ReflectionService keeps each class of its data as text until a query reads its members, services/reflection_data.rs)
 serde_json = { version = "1.0.145", features = ["float_roundtrip", "raw_value"] }
-sha2 = { version = "0.10.9", optional = true }
-mimalloc = { version = "0.1.52", default-features = false, features = ["v2"], optional = true }
-dhat = { version = "0.3.3", optional = true }
-r-object-mesh = { git = "https://github.com/Anime-Vanguards/r-object", rev = "f76eb520dba739b308606b70fcd29025fa97e388", optional = true }
+sha2 = { version = "0.10.9" }
+mimalloc = { version = "0.1.52", default-features = false, features = ["v2"] }
+dhat = { version = "0.3.3" }
+r-object-mesh = { git = "https://github.com/Anime-Vanguards/r-object", rev = "f76eb520dba739b308606b70fcd29025fa97e388" }
 # Roblox archives (.rbx) read as the .rbxl / .rbxm they hold, with the values they keep outside the scene put back
 # (project::decode_model): r-object's reader, from the same commit as r-object-mesh. Not optional: rbx_binary reads an archive's
 # stored scene with every value kept outside it dropped and no error, so a build without it would run scripts empty.
@@ -102,6 +102,56 @@ symphonia = { version = "0.6.1", default-features = false, features = ["ogg", "v
 # EncodingService (src/services/encoding.rs): the versions rbx_binary and its dependencies build already
 zstd = "0.13.3"
 base64 = "0.13.1"
+
+[dependencies]
+r-engine-deps = { path = "crates/r-engine-deps", default-features = false }
+r-engine-base = { path = "crates/r-engine-base", default-features = false }
+r-engine-luacore = { path = "crates/r-engine-luacore", default-features = false }
+r-engine-project = { path = "crates/r-engine-project", default-features = false }
+r-engine-solver = { path = "crates/r-engine-solver", default-features = false }
+r-engine-kinds = { path = "crates/r-engine-kinds", default-features = false }
+r-engine-engine = { path = "crates/r-engine-engine", default-features = false }
+r-engine-script = { path = "crates/r-engine-script", default-features = false }
+r-engine-physics = { path = "crates/r-engine-physics", default-features = false }
+r-engine-world = { path = "crates/r-engine-world", default-features = false }
+r-engine-sound = { path = "crates/r-engine-sound", default-features = false }
+r-engine-anim = { path = "crates/r-engine-anim", default-features = false }
+r-engine-gui = { path = "crates/r-engine-gui", default-features = false }
+r-engine-services = { path = "crates/r-engine-services", default-features = false }
+r-engine-guiserv = { path = "crates/r-engine-guiserv", default-features = false }
+r-engine-lualib = { path = "crates/r-engine-lualib", default-features = false }
+r-engine-motion = { path = "crates/r-engine-motion", default-features = false }
+r-engine-sync = { path = "crates/r-engine-sync", default-features = false }
+r-engine-record = { path = "crates/r-engine-record", default-features = false }
+r-engine-profiler = { path = "crates/r-engine-profiler", default-features = false }
+r-engine-top = { path = "crates/r-engine-top", default-features = false }
+chrono = { workspace = true }
+glam = { workspace = true }
+lune-roblox = { workspace = true }
+mlua = { workspace = true }
+mlua-sys = { workspace = true }
+png = { workspace = true }
+rayon = { workspace = true }
+rbx_binary = { workspace = true }
+rbx_dom_weak = { workspace = true }
+rbx_reflection = { workspace = true }
+rbx_reflection_database = { workspace = true }
+rbx_xml = { workspace = true }
+rustc-hash = { workspace = true }
+rustybuzz = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true, optional = true }
+mimalloc = { workspace = true, optional = true }
+dhat = { workspace = true, optional = true }
+r-object-mesh = { workspace = true, optional = true }
+r-object-archive = { workspace = true }
+jsonc-parser = { workspace = true }
+toml = { workspace = true }
+yaml-rust2 = { workspace = true }
+symphonia = { workspace = true }
+zstd = { workspace = true }
+base64 = { workspace = true }
 
 [build-dependencies]
 cc = "1.5.1"
@@ -123,13 +173,19 @@ mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
 resolver = "3"
 # profile-view: the profile viewer (`r-engine profile view|render` runs its binary), a crate of its own so the engine's has
 # no terminal UI; a plain `cargo build` or `cargo test` here covers both
-members = ["tests/mode", "crates/tests_sim", "crates/tests_pair", "crates/tests_script", "crates/tests_world", "crates/tests_in_rest", "crates/tests_in_world", "crates/tests_in_script", "crates/tests_help", "profile-view", "tests/host", "tests/planted", "tests/animation"]
-default-members = [".", "tests/mode", "crates/tests_sim", "crates/tests_pair", "crates/tests_script", "crates/tests_world", "crates/tests_in_rest", "crates/tests_in_world", "crates/tests_in_script", "profile-view", "tests/host", "tests/planted"]
 exclude = ["vendor"]
 
 # The patched Luau VM (vendor/luau0-src), and mlua-sys with the VM's type tags and bytecode version range (vendor/mlua-sys:
 # 0.13.0 reads the bytecode of a Luau newer than 0.740 as text, and 0.747's values by the wrong tags). Only a workspace root's [patch] applies: a crate that
 # depends on this one adds the same entries, pointing at this repository (docs/api.md "Use from another crate").
+members = ["tests/mode", "crates/r-engine-tests-sim", "crates/r-engine-tests-pair", "crates/r-engine-tests-script", "crates/r-engine-tests-world", "crates/r-engine-tests-in-rest", "crates/r-engine-tests-in-world", "crates/r-engine-tests-in-script", "crates/r-engine-test-help", "profile-view", "tests/host", "tests/planted", "tests/animation", "crates/r-engine-deps", "crates/r-engine-base", "crates/r-engine-luacore", "crates/r-engine-project", "crates/r-engine-solver", "crates/r-engine-kinds", "crates/r-engine-engine", "crates/r-engine-script", "crates/r-engine-physics", "crates/r-engine-world", "crates/r-engine-sound", "crates/r-engine-anim", "crates/r-engine-gui", "crates/r-engine-services", "crates/r-engine-guiserv", "crates/r-engine-lualib", "crates/r-engine-motion", "crates/r-engine-sync", "crates/r-engine-record", "crates/r-engine-profiler", "crates/r-engine-top"]
+# Every crate of the library, so that clippy and `cargo test --lib` without -p take all of it
+default-members = [".", "tests/mode", "crates/r-engine-tests-sim", "crates/r-engine-tests-pair", "crates/r-engine-tests-script", "crates/r-engine-tests-world", "crates/r-engine-tests-in-rest", "crates/r-engine-tests-in-world", "crates/r-engine-tests-in-script", "profile-view", "tests/host", "tests/planted", "crates/r-engine-base", "crates/r-engine-luacore", "crates/r-engine-project", "crates/r-engine-solver", "crates/r-engine-kinds", "crates/r-engine-engine", "crates/r-engine-script", "crates/r-engine-physics", "crates/r-engine-world", "crates/r-engine-sound", "crates/r-engine-anim", "crates/r-engine-gui", "crates/r-engine-services", "crates/r-engine-guiserv", "crates/r-engine-lualib", "crates/r-engine-motion", "crates/r-engine-sync", "crates/r-engine-record", "crates/r-engine-profiler", "crates/r-engine-top"]
+
+# The package and the crates of its library
+[workspace.package]
+version = "0.37.0"
+
 [patch.crates-io]
 luau0-src = { path = "vendor/luau0-src" }
 mlua-sys = { path = "vendor/mlua-sys" }

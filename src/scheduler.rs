@@ -20,7 +20,7 @@
 //! Studio run, its os.clock / tick / DateTime / GetServerTimeNow values and its random seed, and
 //! ends the run where Studio captured (see [`Scheduler::use_recorded_clock`]).
 
-use std::{cmp::Ordering, collections::BinaryHeap, collections::VecDeque, rc::Rc};
+use std::{collections::BinaryHeap, collections::VecDeque, rc::Rc};
 
 use mlua::prelude::*;
 use rustc_hash::FxHashMap;
@@ -32,363 +32,27 @@ use super::{
     value::Value,
 };
 
-/// Roblox's cut of a chain of deferred work: a handler of an event fired from a deferred handler, or a thread a
-/// deferred thread task.defers, runs one level deeper than it, and nothing deeper than 80 runs. One depth for both
-/// (measured in a playing client, Studio 0.744: a self-firing event, a Changed ping-pong, a task.defer chain and an
-/// event / task.defer alternation all stop at 80 steps; task.spawn and coroutine.wrap carry the depth along;
-/// tools/parity/probes/deferred_chains.luau, deferred_points.luau).
-pub const MAX_REENTRANCY: u32 = 80;
-
-/// Roblox's cut of deferred work that keeps growing, as a playing client and a server make it (measured, Studio 0.747,
-/// two captures each alike: tools/parity/probes/changed_contest.luau, changed_fanout.luau, deferred_fanout.luau,
-/// deferred_fanout_shape.luau, deferred_fanout_rule.luau). A flush that runs its queue until it is empty runs it in rounds,
-/// each round the jobs queued when it starts (what they queue is the next round's). A round that holds at least twice the jobs
-/// of the one before for the third round in a row, where the round before the last held at least [`GROWTH_CUT_FLOOR`], defers
-/// nothing: the handlers of the events its jobs fire and the threads they task.defer are dropped, and nothing is logged. So two
-/// handlers that fight over a property (each change queueing both again) stop after their ninth round of 512 runs, a handler
-/// that fires its event three times after 2,187, while a chain (each round as large as the last), a burst of any size from one
-/// job, growth by half a round and growth that pauses every other round run on to the depth cut ([`MAX_REENTRANCY`]). The
-/// rounds count from each flush's start, every job of the queue together. The floor is 97 to 100 (rounds of 96 two back are not
-/// cut, of 100 are); 100 here. A flush's first round counts one job more than it holds ([`FIRST_ROUND_EXTRA`]).
-pub const GROWTH_CUT_FLOOR: usize = 100;
-
-/// How many jobs more than it holds a flush's first round counts for the cut of growing work ([`GROWTH_CUT_FLOOR`]). So work that
-/// doubles from the flush's first round on is cut one round later than work that grew faster at that step: in a Studio 0.751 play
-/// test with Deferred signals (client and server alike) 32 fires whose handler fires twice run 32, 64, ..., 1,024 (a round of 512
-/// is not cut, two rounds of 32 and 64 before it in one flush are), while one that fires three times from 40 fires stops after its
-/// round of 3,240, and a jump of 64 times followed by two doublings after its round of 512. Recordings parity/deferred_fanout_rule,
-/// parity/deferred_fanout_shape, parity-server/deferred_fanout_shape and parity/deferred_fanout (2026-12-16); all 46 of their
-/// fan-outs fit this count, and the same rule without it misses ten.
-const FIRST_ROUND_EXTRA: usize = 1;
-
-/// The rounds of one flush (`flush_deferred_upto`): how many jobs the current round has left, and the last rounds' sizes
-#[derive(Default)]
-struct Rounds {
-    /// Jobs of the current round still to run
-    left: usize,
-    /// How many rounds began
-    count: usize,
-    /// The sizes of the last four rounds, the newest last
-    sizes: [usize; 4],
-}
-
-impl Rounds {
-    /// A round of `size` jobs begins: whether what it defers is dropped ([`GROWTH_CUT_FLOOR`])
-    fn begin(&mut self, size: usize) -> bool {
-        self.left = size;
-        self.count += 1;
-        self.sizes.rotate_left(1);
-        self.sizes[3] = size;
-        if self.count == 1 {
-            self.sizes[3] += FIRST_ROUND_EXTRA;
-        }
-        let [a, b, c, d] = self.sizes;
-        self.count >= 4 && b >= 2 * a && c >= 2 * b && d >= 2 * c && b >= GROWTH_CUT_FLOOR
-    }
-}
-
-/// The longest simulation step of a running game ([`Scheduler::game_delta`]): 16 of Roblox's 240 a second.
-const LONGEST_GAME_STEP: f64 = 1.0 / 15.0;
-
-/// The shortest dt a step begun right behind a late one gets ([`Scheduler::step_delta`]; a client's read 0 to 0.001 s there, and r-engine's
-/// would be 0 exactly, which a script's division by it would not expect).
-const SHORTEST_STEP: f64 = 0.001;
-
-/// A job that belongs to no signal.
-pub const NO_SIGNAL: SignalId = SignalId::MAX;
-
-/// Where the price of dispatching to a handler came from. A job keeps this instead of the cost.rs kind bits themselves, because
-/// a profile can begin while the job is queued: the bits are worked out at delivery, when a profile is known to be running.
-#[derive(Clone, Copy)]
-pub enum DispatchKind {
-    /// The first handler of a signal: the price its signal kind has
-    Signal(crate::cost::SignalKind),
-    /// A handler after the first on one signal: a Studio-era price
-    ExtraHandler,
-    /// A handler run at once (an immediate signal): a price measured in a client
-    Client,
-}
-
-impl DispatchKind {
-    /// The cost.rs kind bits for this origin
-    fn bits(self) -> u8 {
-        match self {
-            Self::Signal(kind) => crate::cost::signal_kinds(kind).thread,
-            Self::ExtraHandler => crate::cost::kind::STUDIO,
-            Self::Client => 0,
-        }
-    }
-}
-
-/// A deferred resumption.
-pub enum JobTarget {
-    Thread(LuaThread),
-    /// A thread's resumption one deferred hop later: when it runs, it queues the thread (a BindableFunction's invoker whose
-    /// callback yielded goes on two hops after the callback ends: lua/stubs.rs R.Defer)
-    Hop(LuaThread),
-    /// First deferred hop of a BindableFunction invoker whose callback yielded (`Scheduler::invoke_answers` key).
-    InvokeHop(u32),
-    /// Second deferred hop resuming a BindableFunction invoker with its callback's direct outcome (`Scheduler::invoke_answers` key).
-    InvokeResume(u32),
-    /// A connection's handler: a fresh thread on its callback, if still connected when it runs. `kind` says where the price of
-    /// starting it came from (cost.rs kind bits). It sits here and not in [`Job`]: the `Thread` variant is larger and leaves room
-    /// for it, where a byte in `Job` would make every queued job bigger (scheduler_tests profiling_does_not_enlarge_queued_jobs).
-    Handler { connection: ConnectionId, kind: DispatchKind },
-    /// Destroy's deferred signal cleanup
-    DisconnectAll(InstanceId),
-    /// An Actor's message to one serial binding: when it runs, it queues the binding's handler (lua/actors.rs)
-    Post(ConnectionId),
-    /// A script's start, queued by the write that took it to where it runs (scripts.rs run_start: the key of its pending start)
-    Start(u32),
-    /// The connections of a script run that an Enabled false stopped (scripts.rs disconnect_run)
-    DisconnectRun(u32),
-    /// A CollectionService collection's update for an instance (services/collections.rs run_job; the job's arguments say which)
-    Collection(InstanceId),
-    /// SetCore("ChatActive")'s value becomes what GetCore reads (services/core_settings.rs chat_active)
-    ChatActive,
-}
-
-pub struct Job {
-    pub target: JobTarget,
-    pub args: Vec<Value>,
-    pub event_depth: u32,
-    /// The signal whose handler or waiting thread this is (the refusal names it), else `NO_SIGNAL`
-    pub signal: SignalId,
-    /// Seconds of script work the thread's resume costs before its first line (cost.rs signal_costs for a signal's handlers and waiting
-    /// threads; 0 for a job whose resume is priced elsewhere)
-    pub resume_cost: f64,
-}
-
-/// A queued [`Job`] with the sender's VM when a BindableEvent:Fire carried a function in a split DataModel (lua/vms.rs),
-/// avoiding per-argument `FromVm` userdata allocation while keeping `Job`'s layout unchanged.
-struct QueuedJob {
-    job: Job,
-    sender_vm: Option<super::lua::vms::Vm>,
-}
-
-/// When a fired event's handlers run (Workspace.SignalBehavior, as its enum's page states each item): deferred to the next
-/// resumption point, at once, or at once but for a change in ancestry's. A fresh engine starts Deferred as in Studio's
-/// templates. A mounted Edit place starts Immediate, as does a place that saves Default.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub(crate) enum SignalMode {
-    #[default]
-    Deferred,
-    Immediate,
-    AncestryDeferred,
-}
-
-/// The events a change in ancestry fires, which AncestryDeferred still defers
-const ANCESTRY_EVENTS: [&str; 5] = ["ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving", "AncestryChanged"];
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum TimerKind {
-    Wait,
-    LegacyWait,
-    Delay,
-}
-
-pub struct Timer {
-    pub due: f64,
-    pub sequence: u64,
-    pub thread: LuaThread,
-    pub args: Vec<Value>,
-    pub started: f64,
-    pub kind: TimerKind,
-    /// Build progress (instances created) of a call made before the first Heartbeat while a
-    /// recorded clock places the build (PlaceBuild)
-    pub created_work: Option<u64>,
-}
-
-impl PartialEq for Timer {
-    fn eq(&self, other: &Self) -> bool {
-        self.cmp(other) == Ordering::Equal
-    }
-}
-impl Eq for Timer {}
-impl PartialOrd for Timer {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-impl Ord for Timer {
-    // BinaryHeap is a max-heap: the earliest (due, sequence) must compare greatest
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .due
-            .partial_cmp(&self.due)
-            .unwrap_or(Ordering::Equal)
-            .then(other.sequence.cmp(&self.sequence))
-    }
-}
-
-/// What one of the engine's own timers does when the engine's timer step reaches it ([`engine_timers`]).
-#[derive(Clone, Copy)]
-enum EngineJob {
-    /// Debris:AddItem's item is destroyed
-    Debris(InstanceId),
-    /// A WaitForChild's timeout: the waiter `key`, if it still waits, ends with nil
-    ChildTimeout { key: u64 },
-    /// A WaitForChild without a timeout warns that it may wait for ever, if it still waits
-    ChildWarning { key: u64 },
-}
-
-/// How many items Debris holds ([`Scheduler::add_debris`])
-const DEBRIS_LIMIT: usize = 1000;
-
-/// One of the engine's own timers: Debris lifetimes and WaitForChild's timeouts and warnings ([`engine_timers`]).
-struct EngineTimer {
-    due: f64,
-    sequence: u64,
-    started: f64,
-    /// [`Timer::created_work`]
-    created_work: Option<u64>,
-    job: EngineJob,
-}
-
-impl PartialEq for EngineTimer {
-    fn eq(&self, other: &Self) -> bool {
-        self.cmp(other) == Ordering::Equal
-    }
-}
-impl Eq for EngineTimer {}
-impl PartialOrd for EngineTimer {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-impl Ord for EngineTimer {
-    // (as Timer's: the earliest (due, sequence) compares greatest)
-    fn cmp(&self, other: &Self) -> Ordering {
-        other.due.partial_cmp(&self.due).unwrap_or(Ordering::Equal).then(other.sequence.cmp(&self.sequence))
-    }
-}
-
-/// A thread in WaitForChild ([`wait_for_child`]).
-struct ChildWaiter {
-    parent: InstanceId,
-    /// The name it waits for (a name that is no string matches no child)
-    name: Option<crate::value::Str>,
-    thread: LuaThread,
-    /// The "Infinite yield possible" line of a wait without a timeout
-    warning: Option<Box<str>>,
-}
-
-/// Indexed registry of active WaitForChild waiters: O(1) lookup by key (timeout/warning) and by
-/// `(parent, name)` (child arrival/rename), preserving exact FIFO order per `(parent, name)`.
-#[derive(Default)]
-struct ChildWaiters {
-    by_key: FxHashMap<u64, ChildWaiter>,
-    by_name: FxHashMap<(InstanceId, crate::value::Str), Vec<u64>>,
-    by_parent: FxHashMap<InstanceId, u32>,
-}
-
-impl ChildWaiters {
-    #[inline]
-    fn is_empty(&self) -> bool {
-        self.by_key.is_empty()
-    }
-
-    fn insert(&mut self, key: u64, parent: InstanceId, name: Option<Box<[u8]>>, thread: LuaThread, warning: Option<Box<str>>) {
-        let name = name.map(|bytes| crate::value::Str::new(&bytes));
-        if let Some(ref name) = name {
-            self.by_name.entry((parent, name.clone())).or_default().push(key);
-        }
-        *self.by_parent.entry(parent).or_insert(0) += 1;
-        self.by_key.insert(key, ChildWaiter { parent, name, thread, warning });
-    }
-
-    fn take_by_key(&mut self, key: u64) -> Option<ChildWaiter> {
-        let waiter = self.by_key.remove(&key)?;
-        if let Some(count) = self.by_parent.get_mut(&waiter.parent) {
-            if *count <= 1 {
-                self.by_parent.remove(&waiter.parent);
-            } else {
-                *count -= 1;
-            }
-        }
-        if let Some(ref name) = waiter.name {
-            let lookup = (waiter.parent, name.clone());
-            let remove_entry = match self.by_name.get_mut(&lookup) {
-                Some(list) if list.len() == 1 && list[0] == key => true,
-                Some(list) => {
-                    if let Some(pos) = list.iter().position(|&k| k == key) {
-                        list.remove(pos);
-                    }
-                    list.is_empty()
-                }
-                None => false,
-            };
-            if remove_entry {
-                self.by_name.remove(&lookup);
-            }
-        }
-        Some(waiter)
-    }
-
-    fn warning_for(&self, key: u64) -> Option<Box<str>> {
-        self.by_key.get(&key).and_then(|waiter| waiter.warning.clone())
-    }
-
-    fn take_matching(&mut self, parent: InstanceId, name: &crate::value::Str, out: &mut Vec<(LuaThread, Value)>, child: InstanceId) {
-        if !self.by_parent.contains_key(&parent) {
-            return;
-        }
-        let Some(keys) = self.by_name.remove(&(parent, name.clone())) else { return };
-        let mut removed = 0u32;
-        for key in keys {
-            if let Some(waiter) = self.by_key.remove(&key) {
-                removed += 1;
-                out.push((waiter.thread, Value::Instance(child)));
-            }
-        }
-        if removed > 0
-            && let Some(count) = self.by_parent.get_mut(&parent)
-        {
-            if *count <= removed {
-                self.by_parent.remove(&parent);
-            } else {
-                *count -= removed;
-            }
-        }
-    }
-}
-
-/// Completed outcome of a yielded BindableFunction callback awaiting its two-hop caller resume.
-struct InvokeAnswer {
-    caller: LuaThread,
-    ok: bool,
-    mark_crossed: bool,
-    values: LuaMultiValue,
-}
-
-/// Frame phases hooked by services and the layout (Scheduler.AddHook).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Phase {
-    Simulation,
-    Heartbeat,
-    /// A host's input on a client: the frame's pointer movement and what it hovers and presses, at the render step's start,
-    /// before the bindings. Measured in a 0.747 client (native input, two sessions; ST4b st4_order): a move's
-    /// MouseEnter, InputBegan, Changed "GuiState" and UserInputService.InputChanged run before the bindings, which and
-    /// RenderStepped still read the styled values of before; the GuiState stored here restyles at the frame's state pass, after
-    /// the PreRender handlers (styles::state_pass)
-    Input,
-    /// The render-step bindings
-    RenderStep,
-    /// The frame's layout point: after the render-step bindings and the tween step, before a playing client's style pass and
-    /// RenderStepped (a host's lazy layout marks it here)
-    Tween,
-    /// RenderStepped and PreRender
-    RenderEvents,
-    /// TweenService's step: after the render-step bindings on a playing client and in edit mode, before the Heartbeat handlers
-    /// on a server
-    TweenStep,
-    PreRender,
-    Render,
-}
-
-impl Phase {
-    const COUNT: usize = 9;
-}
+#[doc(hidden)]
+pub use r_engine_base::scheduler::in_base;
+#[doc(hidden)]
+pub use r_engine_luacore::scheduler::in_luacore;
+#[doc(hidden)]
+pub use r_engine_kinds::scheduler::in_kinds;
+pub(crate) use in_base::{
+    DispatchPrice, Ran, Report, SignalMode, pack_outcome_for,
+};
+use in_base::{
+    ANCESTRY_EVENTS, BeatClock, Beside, ChildWaiters, DEBRIS_LIMIT, EngineJob, EngineTimer, FROZEN_EPOCH_MILLIS,
+    InvokeAnswer, LONGEST_GAME_STEP, ResumeError, RunClock, SHORTEST_STEP,
+    current_hour_millis, default_random_seed, json_number, lua_hasfinalizers, lua_pushfinalizerfunction,
+    next_f32, thread_values,
+};
+pub use in_base::{ClockStart, ClockTape, DispatchKind, GROWTH_CUT_FLOOR, Job, JobTarget, MAX_REENTRANCY, Muted, NOT_SUSPENDED, NOT_SUSPENDED_ARGUMENTS, NO_OUTPUT, NO_SIGNAL, Phase, RecordedEvent, ReplayStatus, Timer, TimerKind, f32r, standard_offset_min_seconds, standard_offset_seconds};
+#[doc(hidden)]
+pub use in_base::{HourPin, pin_hour};
+pub use in_luacore::error_message;
+pub(crate) use in_kinds::ThreadEnd;
+use in_kinds::QueuedJob;
 
 pub type PhaseHook = Rc<dyn Fn(&Lua, &Rc<Engine>, f64) -> LuaResult<()>>;
 /// What a hook keeps by frames, moved on by a count of skipped frames ([`IdleHook::skipped`])
@@ -403,119 +67,12 @@ pub struct IdleHook {
     pub skipped: Option<SkippedFrames>,
 }
 
-/// float32 rounding (Studio's dts, tween times and easing results are floats).
-#[inline]
-pub fn f32r(value: f64) -> f64 {
-    value as f32 as f64
-}
-
-/// The next float32 above a positive float32.
-fn next_f32(value: f64) -> f64 {
-    f32::from_bits((value as f32).to_bits() + 1) as f64
-}
-
-/// One event of a recorded Studio clock: `{ kind, a, b }` = the JSON array `[kind, a, b]`
-/// (`tonumber` of the fields; see [`Scheduler::use_recorded_clock`]).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct RecordedEvent {
-    /// b't' / b'h' / b'r' / b'c', 0 for anything else
-    pub kind: u8,
-    pub a: Option<f64>,
-    pub b: Option<f64>,
-}
-
-/// Luau `tonumber` of a decoded JSON value (numbers, numeric strings).
-fn json_number(value: Option<&Json>) -> Option<f64> {
-    match value? {
-        Json::Number(n) => n.as_f64(),
-        Json::String(text) => {
-            let text = text.trim();
-            if let Some(hex) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
-                return u64::from_str_radix(hex, 16).ok().map(|v| v as f64);
-            }
-            text.parse::<f64>().ok().filter(|_| !text.is_empty() && !text.eq_ignore_ascii_case("nan") && !text.to_ascii_lowercase().contains("inf"))
-        }
-        _ => None,
-    }
-}
-
-impl RecordedEvent {
-    fn from_json(event: &Json) -> Self {
-        let kind = match event.get(0).and_then(Json::as_str) {
-            Some("t") => b't',
-            Some("h") => b'h',
-            Some("r") => b'r',
-            Some("c") => b'c',
-            _ => 0,
-        };
-        RecordedEvent { kind, a: json_number(event.get(1)), b: json_number(event.get(2)) }
-    }
-}
-
-/// Display-duration stepping's Heartbeat cursor (StepDisplayDuration's DisplayBeatClock): the
-/// edit-mode beats keep their own deadlines whatever durations the display presents.
-#[derive(Clone, Debug)]
-struct BeatClock {
-    origin: f64,
-    first_interval: u64,
-    start: f64,
-    interval: u64,
-    /// 1-based index of the next beat in `beats`
-    beat: usize,
-    elapsed: f64,
-    duration: f64,
-    beats: Vec<f64>,
-}
-
-/// How far a recorded clock was replayed (Scheduler.ReplayStatus, diagnostics).
-#[derive(Clone, Debug, PartialEq)]
-pub struct ReplayStatus {
-    pub events: usize,
-    pub replayed: usize,
-    pub captured: bool,
-    pub time: f64,
-    pub heartbeats: u64,
-    pub frames: u64,
-}
-
-/// A server's clocks at its clients' join ([`Scheduler::clock_start`]): its frames' time, how far time() is ahead of it, and how far
-/// its frames' work put the work clock ahead
-#[derive(Clone, Copy)]
-pub struct ClockStart {
-    now: f64,
-    game_ahead: f64,
-    stretch: f64,
-}
-
-/// The frames' time of a loopback client on its server's timeline ([`Scheduler::start_beside`]), moved by the very steps that move
-/// its own: the two sides' time() are then equal to the bit, which a sum from 0 with the start added to it is not
-#[derive(Clone, Copy)]
-struct Beside {
-    /// The server's frames' time at the join
-    origin: f64,
-    now: f64,
-    /// `now` at the frame that starts next
-    next: f64,
-}
-
-/// The run's own time on a loopback server that ran frames alone before the join ([`Scheduler::run_alone`]): 0 until the join, then
-/// moved by the very steps that move the server's, as its client's frames are. What a run reports (an output line's time, a
-/// recording's) is on it; the server's scripts and deadlines are on `now`
-#[derive(Clone, Copy)]
-struct RunClock {
-    now: f64,
-    next: f64,
-    /// The server still runs alone: the run has not begun
-    alone: bool,
-    /// How far the server's frames' time is ahead of the run's
-    origin: f64,
-}
-
 pub struct Scheduler {
     pub now: f64,
     /// What time() reads from a running game's frame start to its simulation step (PreAnimation): the last frame's time, while
     /// `now`, the frame's clock (os.clock, the timers' deadlines), is already the frame's; None elsewhere ([`Scheduler::time`])
-    time_behind: Option<f64>,
+    #[doc(hidden)]
+    pub time_behind: Option<f64>,
     /// Workspace.DistributedGameTime in a running game: `now` as of the last simulation step, or what a script wrote since; None
     /// before the first step, where it reads time() (services/mod.rs install_workspace_and_camera)
     pub game_time: Option<f64>,
@@ -524,7 +81,8 @@ pub struct Scheduler {
     /// handlers and the deferred work they leave, a playing client at the start of its next step ([`deliver_log`], `render`)
     pub log_queue: Vec<crate::LogLine>,
     /// A playing client's lines from before its render step, while that step runs (`render`); empty between, its buffer kept
-    log_early: Vec<crate::LogLine>,
+    #[doc(hidden)]
+    pub log_early: Vec<crate::LogLine>,
     /// While MessageOut's handlers run: a line they log reaches no handler (measured)
     pub delivering_log: bool,
     pub heartbeat_count: u64,
@@ -547,7 +105,8 @@ pub struct Scheduler {
     pub clock_call_quantum: f64,
     /// Clock reads in a row that found the clock where the last one left it (this phase; with a frozen clock, this outermost
     /// resumption)
-    phase_clock_calls: u32,
+    #[doc(hidden)]
+    pub phase_clock_calls: u32,
     /// How many scheduler resumptions are running, nested (scheduler::resume)
     resume_depth: u32,
     /// The outermost resumptions so far, and the profiler labels a script opened and did not close yet with the one it opened them
@@ -558,7 +117,8 @@ pub struct Scheduler {
     resuming: Vec<usize>,
     /// What those reads past the allowance added (this phase) and the last clock they saw, without it
     clock_drift: f64,
-    last_clock: f64,
+    #[doc(hidden)]
+    pub last_clock: f64,
     /// The work the clock took in at each reading, kept or given back ([`ClockTape`], [`crate::Options::clock_tape`])
     pub clock_tape: ClockTape,
     /// Readings a `Replay` tape had no value left for
@@ -583,27 +143,35 @@ pub struct Scheduler {
     /// What the VM's work had cost when last charged
     vm_charged: f64,
     /// The work clock:the virtual time plus the work charged since, never behind the frame's time
-    cpu: f64,
+    #[doc(hidden)]
+    pub cpu: f64,
     /// How far frames that ran over their length have put the work clock ahead of the virtual time
-    stretch: f64,
+    #[doc(hidden)]
+    pub stretch: f64,
     /// Where the clock had reached when the current frame began (its first read starts no earlier)
-    carry: f64,
+    #[doc(hidden)]
+    pub carry: f64,
     /// How far time() is ahead of the virtual time: what a running game's frames that ran over their length added to it
     /// ([`Scheduler::game_delta`])
     game_ahead: f64,
     /// A loopback client that joined after its server's frames alone
-    beside: Option<Beside>,
+    #[doc(hidden)]
+    pub beside: Option<Beside>,
     /// A loopback server that ran frames alone before its clients joined
-    run: Option<RunClock>,
+    #[doc(hidden)]
+    pub run: Option<RunClock>,
     /// A running game's frame: its length in virtual time, and how much longer than it the frame before lasted, which is how much
     /// later than the virtual time says this one began ([`Scheduler::open_frame`]; 0 where the work fitted the frame)
-    frame_length: f64,
-    over: f64,
+    #[doc(hidden)]
+    pub frame_length: f64,
+    #[doc(hidden)]
+    pub over: f64,
     /// How long after their frame's start the last simulation step, Heartbeat step and render step began, where the work before them
     /// had run past the frame's length (0 elsewhere): [`Scheduler::step_delta`]
     late: [f64; 3],
     /// What the Heartbeat handlers get for their dt where it is not the frame's length (run_timers to heartbeat_handlers)
-    beat: Option<f64>,
+    #[doc(hidden)]
+    pub beat: Option<f64>,
     /// Whether work is charged: from the first frame on
     charging: bool,
     /// R_ENGINE_FROZEN_CLOCK=1: os.clock and elapsedTime follow the frames only, as before the first frame. Work moves no clock reading,
@@ -616,50 +184,69 @@ pub struct Scheduler {
     pub timeout: Option<crate::watchdog::ScriptTimeout>,
     /// The Heartbeat step's resumption point of the script timeout's, open from the pass after the task.wait / task.delay
     /// resumptions to the end of the flush after the Heartbeat handlers (run_timers_in, heartbeat_handlers)
-    heartbeat_point: Option<crate::watchdog::Point>,
+    #[doc(hidden)]
+    pub heartbeat_point: Option<crate::watchdog::Point>,
     standard_offset: f64,
     server_offset: f64,
     elapsed_time_offset: f64,
 
-    deferred: VecDeque<QueuedJob>,
+    #[doc(hidden)]
+    pub deferred: VecDeque<QueuedJob>,
     /// The place's SignalBehavior ([`read_signal_mode`])
-    pub(crate) signal_mode: SignalMode,
+    #[doc(hidden)]
+    pub signal_mode: SignalMode,
     /// Whether the event firing now runs its handlers at once ([`Self::fires_at_once`]): they go to `at_once`
     firing_at_once: bool,
     /// Handlers to run before the call that fired them returns to its script ([`run_at_once`])
-    at_once: Vec<QueuedJob>,
+    #[doc(hidden)]
+    pub at_once: Vec<QueuedJob>,
     holding: bool,
-    held: Vec<QueuedJob>,
-    event_depth: u32,
-    flushing: u32,
+    #[doc(hidden)]
+    pub held: Vec<QueuedJob>,
+    #[doc(hidden)]
+    pub event_depth: u32,
+    #[doc(hidden)]
+    pub flushing: u32,
     /// Whether the round of deferred work running now defers nothing ([`GROWTH_CUT_FLOOR`])
-    growth_cut: bool,
-    timers: BinaryHeap<Timer>,
-    legacy_timers: BinaryHeap<Timer>,
+    #[doc(hidden)]
+    pub growth_cut: bool,
+    #[doc(hidden)]
+    pub timers: BinaryHeap<Timer>,
+    #[doc(hidden)]
+    pub legacy_timers: BinaryHeap<Timer>,
     /// The engine's own timers, stepped after the task.wait / task.delay resumptions ([`engine_timers`])
-    engine_timers: BinaryHeap<EngineTimer>,
+    #[doc(hidden)]
+    pub engine_timers: BinaryHeap<EngineTimer>,
     /// Debris's items by their timers' sequence, the oldest first ([`Self::add_debris`])
-    debris: std::collections::VecDeque<(u64, InstanceId)>,
+    #[doc(hidden)]
+    pub debris: std::collections::VecDeque<(u64, InstanceId)>,
     /// Threads in BindableFunction:Invoke that wait for the function's OnInvoke to be set ([`Self::invoke_waits`])
     invoke_waiting: rustc_hash::FxHashMap<InstanceId, Vec<LuaThread>>,
     /// Threads in WaitForChild indexed by key and `(parent, name)` ([`wait_for_child`])
-    child_waiters: ChildWaiters,
+    #[doc(hidden)]
+    pub child_waiters: ChildWaiters,
     /// Waits for a child that ended (the child came, or the timeout passed), with the child or nil: they resume at the next wait /
     /// delay / spawn resumptions, first ([`run_timers_in`])
-    child_answers: Vec<(LuaThread, Value)>,
-    timer_sequence: u64,
+    #[doc(hidden)]
+    pub child_answers: Vec<(LuaThread, Value)>,
+    #[doc(hidden)]
+    pub timer_sequence: u64,
     /// Threads waiting for a path, in the order they asked (services/pathfinding.rs)
-    pub(crate) pathfinding: Vec<crate::services::pathfinding::Request>,
+    #[doc(hidden)]
+    pub pathfinding: Vec<crate::services::pathfinding::Request>,
     /// What each Path was made with and holds (services/pathfinding.rs)
-    pub(crate) paths: rustc_hash::FxHashMap<InstanceId, crate::services::pathfinding::Known>,
+    #[doc(hidden)]
+    pub paths: rustc_hash::FxHashMap<InstanceId, crate::services::pathfinding::Known>,
     /// Calls of unemulated methods a frame's start answers, in the order they were made (lua/stand_ins.rs)
-    pub(crate) stand_ins: Vec<crate::lua::stand_ins::Waiting>,
+    #[doc(hidden)]
+    pub stand_ins: Vec<crate::lua::stand_ins::Waiting>,
     /// Cancelled threads task.cancel could not close (the running thread and the ones it resumed), held so their
     /// address is not reused by a new thread while it is listed (a closed thread is dead: [`resume`] skips it).
     cancelled: FxHashMap<usize, LuaThread>,
     /// Threads task.defer or task.delay queued that have not resumed since, by address, with their task-library state
     /// ('deferred', 'delayed'); the queued job or timer holds each one alive while it is listed
-    task_states: FxHashMap<usize, &'static str>,
+    #[doc(hidden)]
+    pub task_states: FxHashMap<usize, &'static str>,
     /// Threads a task.delay came due on when they could not run (returned, died): 'delayed' for good, as on a client (nothing
     /// clears it: whether a task.cancel would is not measured), by thread in a table with weak keys (they go with their thread, and
     /// a new thread at a freed one's address is not one); made at the first
@@ -672,24 +259,30 @@ pub struct Scheduler {
     /// when the thread returns or raises. A thread task.cancel closes leaves the list (what waited for it waits on, as on a client)
     thread_ends: FxHashMap<usize, (LuaThread, ThreadEnd)>,
     /// Yielded BindableFunction outcomes waiting for their two-hop caller resume (`JobTarget::InvokeHop` -> `InvokeResume`)
-    invoke_answers: FxHashMap<u32, InvokeAnswer>,
+    #[doc(hidden)]
+    pub invoke_answers: FxHashMap<u32, InvokeAnswer>,
     next_invoke_answer: u32,
     pattern_cache: Vec<(f64, Vec<Vec<f64>>)>,
     hooks: [Option<Rc<[PhaseHook]>>; Phase::COUNT],
     /// The hooks added with [`Scheduler::add_hook`], which cannot say when they have nothing to do: while there is one, no frame
     /// is skipped ([`skip_idle`])
-    opaque_hooks: usize,
+    #[doc(hidden)]
+    pub opaque_hooks: usize,
     /// What the hooks added with [`Scheduler::add_idle_hook`] say of a frame with nothing else to do
-    idle_hooks: Rc<[IdleHook]>,
+    #[doc(hidden)]
+    pub idle_hooks: Rc<[IdleHook]>,
     /// Context.Advance's wait: the harness's thread (its address) and when the wait ends ([`skip_idle`])
-    advance: Option<(usize, f64)>,
+    #[doc(hidden)]
+    pub advance: Option<(usize, f64)>,
 
     /// The Luau main thread (Scheduler.MainThread): resumptions made from it are top-level
     main_thread: Option<usize>,
 
     // Build-time placement (recorded clock only, see place_build)
-    track_build: bool,
-    build_clock: bool,
+    #[doc(hidden)]
+    pub track_build: bool,
+    #[doc(hidden)]
+    pub build_clock: bool,
     build_start_explicit: bool,
     build_work: u64,
     build_work_start: Option<u64>,
@@ -698,12 +291,17 @@ pub struct Scheduler {
     studio_instances: f64,
 
     // Recorded clock (R_INTERFACE_CLOCK)
-    recorded: Option<Rc<Vec<RecordedEvent>>>,
+    #[doc(hidden)]
+    pub recorded: Option<Rc<Vec<RecordedEvent>>>,
     /// 0-based index of the next event to replay
-    recorded_index: usize,
-    recorded_clocks: bool,
-    recorded_wait: f64,
-    handlers_pending: bool,
+    #[doc(hidden)]
+    pub recorded_index: usize,
+    #[doc(hidden)]
+    pub recorded_clocks: bool,
+    #[doc(hidden)]
+    pub recorded_wait: f64,
+    #[doc(hidden)]
+    pub handlers_pending: bool,
     /// A recorded clock's seed that math.random must restart from (Luau's UseRecordedClock
     /// calls math.randomseed itself; the Rust side reseeds when it next reaches Luau)
     pub reseed_pending: bool,
@@ -716,99 +314,12 @@ pub struct Scheduler {
     pub randoms: crate::lua::types::RandomRegistry,
 
     // Display cadence
-    display_interval_index: Option<u64>,
-    display_beat_clock: Option<BeatClock>,
+    #[doc(hidden)]
+    pub display_interval_index: Option<u64>,
+    #[doc(hidden)]
+    pub display_beat_clock: Option<BeatClock>,
     /// What the clock's script work is scaled by for the device the run prices (cost.rs device_scale: 1 on a desktop)
     price_scale: f64,
-}
-
-/// The run's random seed: 1, or `R_ENGINE_RANDOM_SEED` (another seed shows what a run draws at random:
-/// math.random and unseeded Random.new() both follow it).
-fn default_random_seed() -> f64 {
-    crate::env_track::var(crate::env_track::Key::R_ENGINE_RANDOM_SEED).and_then(|text| text.trim().parse().ok()).unwrap_or(1.0)
-}
-
-/// The wall clock of a frozen-clock run: 2026-09-21 14:00 UTC (an hour boundary), in Unix milliseconds.
-const FROZEN_EPOCH_MILLIS: f64 = 1_789_999_200_000.0;
-
-thread_local! {
-    /// The hour this thread's engines take as their wall clock's start while a batch pins it ([`pin_hour`]), in Unix milliseconds
-    static PINNED_HOUR: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
-}
-
-/// The hour now, or the one this thread's batch pinned ([`pin_hour`])
-fn current_hour_millis() -> f64 {
-    PINNED_HOUR.with(std::cell::Cell::get).unwrap_or_else(wall_hour_millis)
-}
-
-/// The hour the wall clock is in now, in Unix milliseconds
-pub(crate) fn wall_hour_millis() -> f64 {
-    let seconds = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    ((seconds / 3600) * 3600 * 1000) as f64
-}
-
-/// While it lives, the engines this thread makes start their wall clocks at `hour` (Unix ms), unless R_INTERFACE_EPOCH pins one or a frozen
-/// clock stops it: a `--batch`'s workers pin the hour the batch started in (record/run.rs batch_cli), so a job that starts later,
-/// after a slow one or a host's wait, reads the same hour. On this thread alone, and only until it drops: the process's later runs
-/// take their own hour.
-pub fn pin_hour(hour: f64) -> HourPin {
-    HourPin(PINNED_HOUR.with(|cell| cell.replace(Some(hour))))
-}
-
-/// The hour this thread's engines start their wall clocks at ([`pin_hour`]), for a thread that makes one of them for it
-/// (loopback/thread.rs)
-pub(crate) fn pinned_hour() -> Option<f64> {
-    PINNED_HOUR.with(std::cell::Cell::get)
-}
-
-/// [`pin_hour`]'s pin: the thread's hour before it comes back when it drops
-pub struct HourPin(Option<f64>);
-
-impl Drop for HourPin {
-    fn drop(&mut self) {
-        PINNED_HOUR.with(|cell| cell.set(self.0));
-    }
-}
-
-/// The zone's standard offset in seconds (smaller of January and July, as tick() uses).
-pub fn standard_offset_seconds() -> f64 {
-    use chrono::{Local, NaiveDate, TimeZone};
-    let offset_at = |month: u32| -> Option<i32> {
-        let naive = NaiveDate::from_ymd_opt(2026, month, 15)?.and_hms_opt(12, 0, 0)?;
-        Local.offset_from_local_datetime(&naive).single().map(|o| o.local_minus_utc())
-    };
-    // scheduler.luau reads January only; datatypes.luau the smaller of January and July
-    offset_at(1).unwrap_or(0) as f64
-}
-
-pub fn standard_offset_min_seconds() -> f64 {
-    use chrono::{Local, NaiveDate, TimeZone};
-    let offset_at = |month: u32| -> Option<i32> {
-        let naive = NaiveDate::from_ymd_opt(2026, month, 15)?.and_hms_opt(12, 0, 0)?;
-        Local.offset_from_local_datetime(&naive).single().map(|o| o.local_minus_utc())
-    };
-    match (offset_at(1), offset_at(7)) {
-        (Some(a), Some(b)) => a.min(b) as f64,
-        (Some(a), None) | (None, Some(a)) => a as f64,
-        _ => 0.0,
-    }
-}
-
-/// The work the clock took in at each of its readings ([`crate::cost`]: a script's instructions and engine calls, and a host's
-/// own engine calls between frames), in order: everything the work clock moves follows from it (each clock a script reads,
-/// os.clock, elapsedTime, tick, os.time / DateTime.now, GetServerTimeNow, wait's and delay's clock; the frames' stretch after a
-/// long one, the Heartbeat's and the other steps' dt, time(); when a wait ends). A host keeps a run's (`Record`, taking the
-/// values from time to time) and gives them back in a replay of it (`Replay`, filled before each stretch it replays), which then
-/// reads the run's clocks exactly; a replay that reads past them or leaves some unread differs from the run there.
-#[derive(Debug, Default)]
-pub enum ClockTape {
-    #[default]
-    Off,
-    Record(Vec<f64>),
-    Replay(VecDeque<f64>),
 }
 
 impl Scheduler {
@@ -983,7 +494,8 @@ impl Scheduler {
     }
 
     #[inline]
-    fn hooks_of(&self, phase: Phase) -> Option<Rc<[PhaseHook]>> {
+    #[doc(hidden)]
+    pub fn hooks_of(&self, phase: Phase) -> Option<Rc<[PhaseHook]>> {
         self.hooks[phase as usize].clone()
     }
 
@@ -1001,7 +513,8 @@ impl Scheduler {
     // needs none. A frozen clock counts the reads in a row of one outermost resumption, not of the phase
     // (frozen_clock). A recorded clock replays Studio's values and takes no charges.
 
-    fn begin_phase(&mut self) {
+    #[doc(hidden)]
+    pub fn begin_phase(&mut self) {
         self.phase_clock_calls = 0;
         self.settle_drift();
         self.last_clock = f64::NEG_INFINITY;
@@ -1029,7 +542,8 @@ impl Scheduler {
     }
 
     /// Whether a running game's frames last as long as the work in them (a frame's length at least): a clock that takes charges
-    fn runs_on_work(&self) -> bool {
+    #[doc(hidden)]
+    pub fn runs_on_work(&self) -> bool {
         self.charging && !self.edit_mode && !self.frozen_clock && self.recorded.is_none() && !self.build_clock
     }
 
@@ -1037,7 +551,8 @@ impl Scheduler {
     /// over its length this one starts that much later ([`Scheduler::over`]) and the clock is ahead of the virtual time by it from here
     /// on. A playing client, a server and Studio's edit mode alike start the next frame as soon as the long one's work ends (Studio
     /// 0.747 and 0.748: tools/parity/probes/long_frame.luau). The frames themselves stay where the host steps them.
-    fn open_frame(&mut self, length: f64) {
+    #[doc(hidden)]
+    pub fn open_frame(&mut self, length: f64) {
         self.frame_length = length;
         self.over = 0.0;
         if !self.runs_on_work() {
@@ -1058,7 +573,8 @@ impl Scheduler {
     /// run past the frame's length, is longer by its lateness, and the next one shorter by it (Studio 0.747: 140 ms of work in a
     /// PreSimulation handler gives that frame's Heartbeat 0.156 s and the next one's 0 to 0.001 s; in a Heartbeat handler, the next
     /// Heartbeat 0.140 s).
-    fn step_delta(&mut self, step: usize, delta: f64) -> Option<f64> {
+    #[doc(hidden)]
+    pub fn step_delta(&mut self, step: usize, delta: f64) -> Option<f64> {
         if !self.runs_on_work() {
             return None;
         }
@@ -1075,7 +591,8 @@ impl Scheduler {
     /// it: the real time since the last one, but never more than 1/15 s. A client's and a server's game time so falls behind os.clock in
     /// a frame longer than that (measured as in [`Self::step_delta`]: after 0.14 s, 0.45 s and 1.3 s of work alike time() and
     /// DistributedGameTime moved 1/15 s, an AnimationTrack's TimePosition too).
-    fn game_delta(&mut self, delta: f64) -> f64 {
+    #[doc(hidden)]
+    pub fn game_delta(&mut self, delta: f64) -> f64 {
         match self.step_delta(0, self.frame_length) {
             Some(real) => {
                 let step = real.min(LONGEST_GAME_STEP.max(self.frame_length));
@@ -1179,7 +696,8 @@ impl Scheduler {
     /// backwards. A running game's frame takes it in at its start ([`Self::open_frame`]), an edit-mode one at its first read.
     /// Work before the first frame (a story's or harness's build) is not charged: Studio's build
     /// takes time r-engine does not model (a recorded clock's build placement does).
-    fn begin_frame_work(&mut self) {
+    #[doc(hidden)]
+    pub fn begin_frame_work(&mut self) {
         self.settle_drift();
         let end = self.cpu.max(self.now + self.stretch) + self.take_work();
         if self.charging {
@@ -1211,7 +729,8 @@ impl Scheduler {
 
     /// Whether the work clock stands where a frame with no work leaves it ([`skip_idle`]): every charge taken in, no busy-loop drift,
     /// no step that started late or Heartbeat dt left for the next frame, and nothing read past the frame's time
-    fn steady(&self) -> bool {
+    #[doc(hidden)]
+    pub fn steady(&self) -> bool {
         let vm = self.vm_counters.is_none_or(|counters| crate::cost::luau(unsafe { &*counters }) == self.vm_charged);
         let base = self.now + self.stretch;
         self.charging && self.work.get() == 0.0 && vm && self.clock_drift == 0.0 && self.late == [0.0; 3] && self.beat.is_none() && self.cpu <= base && self.carry <= base
@@ -1241,7 +760,8 @@ impl Scheduler {
     /// When a call made now is made, on the timers' time: in a running game the clock os.clock reads, so a wait lasts what the clock
     /// says, whatever a frame's work; edit mode's timers run on the frames' time (its clock's lead over it left out). A clock that takes
     /// no charges (recorded, frozen, before the first frame, a placed build) gives the frame's time.
-    fn call_time(&mut self) -> f64 {
+    #[doc(hidden)]
+    pub fn call_time(&mut self) -> f64 {
         if self.build_clock {
             return self.now;
         }
@@ -1251,7 +771,8 @@ impl Scheduler {
     }
 
     /// The frame's time on the timers' time ([`Self::call_time`])
-    fn frame_time(&self) -> f64 {
+    #[doc(hidden)]
+    pub fn frame_time(&self) -> f64 {
         if self.edit_mode { self.now } else { self.now + self.stretch }
     }
 
@@ -1275,13 +796,15 @@ impl Scheduler {
     }
 
     /// Set the shared game-time origin before a running physics replay mounts its place.
-    pub(crate) fn set_initial_game_time(&mut self, seconds: f64) {
+    #[doc(hidden)]
+    pub fn set_initial_game_time(&mut self, seconds: f64) {
         self.game_ahead = seconds;
         self.game_time = Some(seconds);
     }
 
     /// Where a loopback server's clocks stand after its frames alone, for the clients that join it then ([`Self::start_beside`])
-    pub(crate) fn clock_start(&self) -> ClockStart {
+    #[doc(hidden)]
+    pub fn clock_start(&self) -> ClockStart {
         ClockStart { now: self.now, game_ahead: self.game_ahead, stretch: self.stretch }
     }
 
@@ -1289,7 +812,8 @@ impl Scheduler {
     /// DistributedGameTime, GetServerTimeNow, os.time and tick goes on from the server's, as in a Studio play test (its client's
     /// time() is not below the server's: parity-loopback/server_time). Its frames stay where the host steps them: `now` and
     /// [`Self::time_on_frames`], a run's and a recording's timeline, still start at 0.
-    pub(crate) fn start_beside(&mut self, server: ClockStart) {
+    #[doc(hidden)]
+    pub fn start_beside(&mut self, server: ClockStart) {
         self.game_ahead = server.game_ahead;
         self.beside = Some(Beside { origin: server.now, now: server.now, next: server.now });
         self.epoch_millis += (server.now - self.now) * 1000.0;
@@ -1297,12 +821,14 @@ impl Scheduler {
     }
 
     /// A loopback server runs frames alone from here: the run's time stands until [`Self::run_begins`]
-    pub(crate) fn run_alone(&mut self) {
+    #[doc(hidden)]
+    pub fn run_alone(&mut self) {
         self.run = Some(RunClock { now: self.now, next: self.now, alone: true, origin: 0.0 });
     }
 
     /// The server's clients join: the run's time goes on with its frames
-    pub(crate) fn run_begins(&mut self) {
+    #[doc(hidden)]
+    pub fn run_begins(&mut self) {
         let now = self.now;
         if let Some(run) = &mut self.run {
             (run.alone, run.origin) = (false, now - run.now);
@@ -1317,7 +843,8 @@ impl Scheduler {
 
     /// The next frame lasts `delta`: a loopback client's time beside its server's, and a server's run time, move by it when the frame
     /// starts
-    fn step_beside(&mut self, delta: f64) {
+    #[doc(hidden)]
+    pub fn step_beside(&mut self, delta: f64) {
         if let Some(beside) = &mut self.beside {
             beside.next = beside.now + delta;
         }
@@ -1448,7 +975,8 @@ impl Scheduler {
         -self.studio_build / 2.0
     }
 
-    fn place_build(&mut self) {
+    #[doc(hidden)]
+    pub fn place_build(&mut self) {
         self.track_build = false;
         self.build_clock = false;
         self.now = 0.0;
@@ -1502,7 +1030,8 @@ impl Scheduler {
 
     /// Holds what is deferred from now (`on`) for a later point, or stops: a server's style pass's signals wait for its Heartbeat
     /// handlers (styles/resolve.rs, heartbeat_timers takes them in)
-    pub(crate) fn hold(&mut self, on: bool) {
+    #[doc(hidden)]
+    pub fn hold(&mut self, on: bool) {
         self.holding = on;
     }
 
@@ -1543,13 +1072,15 @@ impl Scheduler {
     }
 
     /// Where the next deferred job goes in the queue, for [`Self::defer_among`]
-    pub(crate) fn deferred_mark(&self) -> usize {
+    #[doc(hidden)]
+    pub fn deferred_mark(&self) -> usize {
         self.deferred.len()
     }
 
     /// Defers `target` among the jobs queued since `mark` that `belongs` picks: before the first of them that is `after` it, else
     /// after the last; at the queue's end when there is none (a collection's OnChanged among a write's Changed handlers)
-    pub(crate) fn defer_among(&mut self, target: JobTarget, args: Vec<Value>, mark: usize, belongs: impl Fn(&Job) -> bool, after: impl Fn(&Job) -> bool) {
+    #[doc(hidden)]
+    pub fn defer_among(&mut self, target: JobTarget, args: Vec<Value>, mark: usize, belongs: impl Fn(&Job) -> bool, after: impl Fn(&Job) -> bool) {
         let mut at = None;
         for (index, queued) in self.deferred.iter().enumerate().skip(mark).filter(|(_, queued)| belongs(&queued.job)) {
             if after(&queued.job) {
@@ -1628,7 +1159,8 @@ impl Scheduler {
 
     /// Whether a handler waits to run before the running call returns ([`run_at_once`])
     #[inline]
-    pub(crate) fn has_at_once(&self) -> bool {
+    #[doc(hidden)]
+    pub fn has_at_once(&self) -> bool {
         !self.at_once.is_empty()
     }
 
@@ -1736,13 +1268,15 @@ impl Scheduler {
 
     /// `thread`, in an Invoke of `function`, which has no OnInvoke yet, waits for one ("Invocations will yield until this callback is
     /// found": Roblox's BindableFunction reference)
-    pub(crate) fn invoke_waits(&mut self, function: InstanceId, thread: LuaThread) {
+    #[doc(hidden)]
+    pub fn invoke_waits(&mut self, function: InstanceId, thread: LuaThread) {
         self.invoke_waiting.entry(function).or_default().push(thread);
     }
 
     /// `function`'s OnInvoke was set: the threads that waited for it go on, in the order they called, at the next deferred point
     /// (which point is not measured)
-    pub(crate) fn invoke_found(&mut self, function: InstanceId) {
+    #[doc(hidden)]
+    pub fn invoke_found(&mut self, function: InstanceId) {
         if self.invoke_waiting.is_empty() {
             return;
         }
@@ -1752,7 +1286,8 @@ impl Scheduler {
     }
 
     #[inline]
-    pub(crate) fn child_waiters_empty(&self) -> bool {
+    #[doc(hidden)]
+    pub fn child_waiters_empty(&self) -> bool {
         self.child_waiters.is_empty()
     }
 
@@ -1768,7 +1303,8 @@ impl Scheduler {
 
     /// Context.Advance's wait: task.wait's ([`Self::schedule_call`]), during which the run skips the frames with nothing to do
     /// ([`skip_idle`])
-    pub(crate) fn schedule_advance(&mut self, delay: f64, thread: LuaThread) {
+    #[doc(hidden)]
+    pub fn schedule_advance(&mut self, delay: f64, thread: LuaThread) {
         let address = thread.to_pointer() as usize;
         let started = self.call_time();
         let due = self.schedule(false, TimerKind::Wait, delay, thread, Vec::new(), started);
@@ -1795,7 +1331,8 @@ impl Scheduler {
     /// the engine's own steps do (server.luau's character load: a server script waiting for the joining player's character
     /// with task.wait sees it after its CharacterAdded handlers ran; Studio 0.747, two takes:
     /// tools/parity/probes/loopback/character_appearance_offline.luau)
-    pub(crate) fn schedule_frame_start(&mut self, thread: LuaThread) {
+    #[doc(hidden)]
+    pub fn schedule_frame_start(&mut self, thread: LuaThread) {
         let started = self.frame_time();
         self.schedule(true, TimerKind::LegacyWait, 0.0, thread, Vec::new(), started);
     }
@@ -1857,7 +1394,8 @@ impl Scheduler {
     }
 
     /// The state of a thread a task.defer or a timer holds now, without the stale 'delayed' ones ([`Scheduler::task_state`])
-    fn queued_state(&self, thread: &LuaThread) -> Option<&'static str> {
+    #[doc(hidden)]
+    pub fn queued_state(&self, thread: &LuaThread) -> Option<&'static str> {
         if self.task_states.is_empty() {
             return None;
         }
@@ -1865,7 +1403,8 @@ impl Scheduler {
     }
 
     /// A task.delay came due on `thread`, which could not run: it stays 'delayed' ([`Scheduler::stale_delays`])
-    fn keep_delayed(&mut self, lua: &Lua, thread: &LuaThread) -> LuaResult<()> {
+    #[doc(hidden)]
+    pub fn keep_delayed(&mut self, lua: &Lua, thread: &LuaThread) -> LuaResult<()> {
         let ptr = thread.to_pointer() as usize;
         if self.task_states.remove(&ptr) != Some("delayed") {
             return Ok(());
@@ -1898,13 +1437,15 @@ impl Scheduler {
     /// debug.profilebegin opened a label. Labels belong to the resumption that opened them, not to a thread: a coroutine closes its
     /// resumer's, and none is open any more once the scheduler has resumed a thread again (after a task.wait). Recorded in a Studio
     /// 0.752 play test's client and server (tools/parity/probes/studio_close_profile.luau).
-    pub(crate) fn open_profile_label(&mut self) {
+    #[doc(hidden)]
+    pub fn open_profile_label(&mut self) {
         let open = if self.profile_labels.0 == self.resumptions { self.profile_labels.1 } else { 0 };
         self.profile_labels = (self.resumptions, open.saturating_add(1));
     }
 
     /// debug.profileend closes the latest label [`Scheduler::open_profile_label`] opened: false when none is open
-    pub(crate) fn close_profile_label(&mut self) -> bool {
+    #[doc(hidden)]
+    pub fn close_profile_label(&mut self) -> bool {
         let closes = self.profile_labels.0 == self.resumptions && self.profile_labels.1 > 0;
         if closes {
             self.profile_labels.1 -= 1;
@@ -1914,13 +1455,15 @@ impl Scheduler {
 
     /// `thread` (suspended) ends later: hand its outcome to `end` when [`resume`] sees it return or raise
     /// The threads the scheduler's resumptions are running now, outermost first (their states)
-    pub(crate) fn visit_resuming(&self, visit: &mut dyn FnMut(*mut mlua::ffi::lua_State)) {
+    #[doc(hidden)]
+    pub fn visit_resuming(&self, visit: &mut dyn FnMut(*mut mlua::ffi::lua_State)) {
         for &thread in &self.resuming {
             visit(thread as *mut mlua::ffi::lua_State);
         }
     }
 
-    pub(crate) fn await_end(&mut self, thread: &LuaThread, end: ThreadEnd) {
+    #[doc(hidden)]
+    pub fn await_end(&mut self, thread: &LuaThread, end: ThreadEnd) {
         self.thread_ends.insert(thread.to_pointer() as usize, (thread.clone(), end));
     }
 
@@ -1932,7 +1475,8 @@ impl Scheduler {
     /// the frame) plus a completing beat that makes their sum strictly exceed the frame (so a
     /// `> 1/120` style accumulator such as Vide's crosses its thresholds inside the frame), or
     /// uniform 1/HeartbeatRate beats.
-    fn frame_beats(&mut self, delta: f64, frame_index: u64) -> Vec<f64> {
+    #[doc(hidden)]
+    pub fn frame_beats(&mut self, delta: f64, frame_index: u64) -> Vec<f64> {
         if let Some(pattern) = self.heartbeat_pattern.clone().filter(|p| !p.is_empty()) {
             let frames = match self.pattern_cache.iter().find(|(d, _)| *d == delta) {
                 Some((_, frames)) => frames.clone(),
@@ -2053,7 +1597,8 @@ impl Scheduler {
     }
 
     /// Studio's os.clock() value `clock` as virtual time (never backwards).
-    fn recorded_at(&self, clock: Option<f64>) -> f64 {
+    #[doc(hidden)]
+    pub fn recorded_at(&self, clock: Option<f64>) -> f64 {
         match clock {
             Some(value) => self.now.max(value - self.clock_base),
             None => self.now,
@@ -2079,27 +1624,9 @@ impl Scheduler {
         })
     }
 
-    fn recorded_remaining(&self) -> bool {
+    #[doc(hidden)]
+    pub fn recorded_remaining(&self) -> bool {
         self.recorded.as_ref().is_some_and(|events| self.recorded_index < events.len())
-    }
-}
-
-// Script execution (these release the state borrow while scripts run)
-
-/// The message of a Luau error as `tostring(message)` shows it (without the traceback mlua
-/// appends to errors of resumed threads; tracebacks are reported separately).
-pub fn error_message(error: &LuaError) -> String {
-    match error {
-        LuaError::RuntimeError(message) => match message.rfind("\nstack traceback:\n") {
-            Some(index) => message[..index].to_string(),
-            None => message.clone(),
-        },
-        LuaError::CallbackError { cause, .. } => error_message(cause),
-        LuaError::SyntaxError { message, .. } => message.clone(),
-        LuaError::WithContext { cause, .. } => error_message(cause),
-        // mlua's reference stack could not hold a callback's arguments: mlua 0.12 returns this where 0.11 panicked (lua/refs.rs)
-        LuaError::StackError => super::lua::refs::message(),
-        other => other.to_string(),
     }
 }
 
@@ -2111,13 +1638,15 @@ pub fn resume(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMulti
 
 /// task.spawn's resumption ([`resume`]): a BindableFunction callback's thread that it takes to its end reads "dead" after, what it
 /// returned taken for its invoker and cleared from its stack, as after a deferred or a timer's resumption ([`resume_thread`])
-pub(crate) fn resume_spawned(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue) -> bool {
+#[doc(hidden)]
+pub fn resume_spawned(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue) -> bool {
     resume_thread(lua, engine, thread, args, true)
 }
 
 /// Whether a queued thread can run: not cancelled, and suspended. A caller that charges for the resumption asks this first and then
 /// resumes with [`resume_ready`], so the thread is checked once.
-pub(crate) fn can_resume(engine: &Engine, thread: &LuaThread) -> bool {
+#[doc(hidden)]
+pub fn can_resume(engine: &Engine, thread: &LuaThread) -> bool {
     let state = engine.state.borrow();
     state_ready(&state, thread)
 }
@@ -2128,22 +1657,16 @@ fn thread_ready(scheduler: &Scheduler, thread: &LuaThread) -> bool {
 
 /// A resumption point of the script timeout's (watchdog.rs [`crate::watchdog::point`]) while this lives: a flush of the deferred
 /// queue, an engine event's handlers with the flush after them
-pub(crate) fn resumption_point(engine: &Engine) -> crate::watchdog::Point {
+#[doc(hidden)]
+pub fn resumption_point(engine: &Engine) -> crate::watchdog::Point {
     crate::watchdog::point(engine.state.borrow().sched.timeout.as_ref())
 }
-
-/// What a client logs for a thread the task library cannot resume ([`refused_resume`])
-pub const NOT_SUSPENDED: &str = "cannot resume non-suspended coroutine";
-
-/// What task.spawn of a thread it cannot resume raises when it is given arguments (a thread that returned, died on an error, was
-/// cancelled, is running or resumes another), and without them for one [`not_suspended`] names. Recorded in a Studio 0.751 play
-/// test's client and server (tools/parity/probes/task_spawn_dead.luau, 2026-12-18)
-pub const NOT_SUSPENDED_ARGUMENTS: &str = "cannot spawn non-suspended coroutine with arguments";
 
 /// Whether `thread`, which [`can_resume`] said cannot run, died on an error, is running or resumes another (and was not
 /// cancelled): task.spawn of it raises [`NOT_SUSPENDED_ARGUMENTS`] even without arguments, and a task.defer or task.delay of it
 /// logs [`NOT_SUSPENDED`] when it comes due ([`refused_resume`]). A thread that returned or was cancelled is neither.
-pub(crate) fn not_suspended(engine: &Engine, thread: &LuaThread) -> bool {
+#[doc(hidden)]
+pub fn not_suspended(engine: &Engine, thread: &LuaThread) -> bool {
     !engine.state.borrow().sched.is_cancelled(thread)
         && matches!(thread.status(), LuaThreadStatus::Error | LuaThreadStatus::Running | LuaThreadStatus::Normal)
 }
@@ -2154,7 +1677,8 @@ pub(crate) fn not_suspended(engine: &Engine, thread: &LuaThread) -> bool {
 /// client and server (tools/parity/probes/task_spawn_dead.luau, 2026-12-18; task.spawn raises there instead: lua/globals.rs
 /// TaskSpawn); the log costs a script what a 0.747 client spent on it, by the frames of its stack
 /// (cost.rs [`crate::cost::not_suspended_logged`]).
-pub(crate) fn refused_resume(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread) {
+#[doc(hidden)]
+pub fn refused_resume(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread) {
     if !not_suspended(engine, thread) {
         return;
     }
@@ -2173,19 +1697,9 @@ fn state_ready(state: &crate::State, thread: &LuaThread) -> bool {
 }
 
 /// Resumes a thread [`can_resume`] has just said can run, with no Luau run in between that could have changed that.
-pub(crate) fn resume_ready(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue) -> bool {
+#[doc(hidden)]
+pub fn resume_ready(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue) -> bool {
     resume_thread(lua, engine, thread, args, false)
-}
-
-enum ResumeError {
-    String(String, Option<InstanceId>),
-    /// An error raised before any frame ran on the thread (a legacy spawn's value that is no function)
-    Frameless(String),
-    LogError(String, Option<InstanceId>),
-    /// A value that is no string (a table, nil, a datatype), raised in the script's frames
-    NonString(Option<InstanceId>),
-    Exhaustion(Option<InstanceId>),
-    Other(LuaError),
 }
 
 /// Extracts a [`ResumeError`] from `thread` after `lua_resume_` returned a non-OK/non-YIELD status.
@@ -2379,9 +1893,6 @@ fn resume_raw(lua: &Lua, thread: &LuaThread, args: LuaMultiValue, log_errors: u6
     }
 }
 
-/// What an uncaught error that is no string (a table, nil, a datatype) logs
-pub const NO_OUTPUT: &str = "Error occurred, no output from Luau.";
-
 /// A RemoteFunction's or a BindableFunction's callback raised `problem` before it first yielded (loopback.luau `Run`: its error
 /// handler calls this where the error was raised, the callback's frames still on its thread; a BindableFunction's callback is the
 /// bottom of a thread of its own, reported by [`resume_own`] once that thread stopped). A client logs it as it logs an uncaught
@@ -2408,52 +1919,18 @@ unsafe fn report_callback_error_on(state: *mut mlua::ffi::lua_State, engine: &En
     engine.state.borrow().sched.charge(crate::cost::CALLBACK_ERROR_REPORTED);
 }
 
-/// How a thread [`resume_own`] resumed stopped
-pub(crate) enum Ran {
-    /// It returned these values (left on its stack as well: a module chunk's thread whose end a client waited for reads "suspended" after;
-    /// a callback's is cleared, [`resume_thread`])
-    Returned(LuaMultiValue),
-    /// It raised this value, reported as the resumption said
-    Raised(LuaValue),
-    /// It yielded
-    Yielded,
-}
-
-/// How an error a resumed thread raises is reported
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Report {
-    /// As an uncaught error: the Output with the thread's stack, ScriptContext.Error
-    Uncaught,
-    /// As a callback's error before it first yielded ([`report_callback_error`])
-    Callback,
-    /// Not at all
-    Quiet,
-}
-
-/// What a thread's end goes to (Scheduler::await_end)
-pub(crate) enum ThreadEnd {
-    /// A module's chunk (lua/modules.rs require_run): its outcome finishes the module and wakes its requirers; an error is reported
-    /// as an uncaught one
-    Module { key: super::lua::modules::RecordKey },
-    /// A BindableFunction's or RemoteFunction's callback that yielded (lua/bindable.rs run_own): its outcome, packed as
-    /// `table.pack(xpcall(...))` packs one, goes to the function; an error is not reported (measured, a 0.747 client and server:
-    /// tools/parity/probes/engine_threads.luau)
-    Invoke { finished: LuaFunction, crossed: bool },
-    /// A BindableFunction's callback that yielded under direct `R.RunOwn` (lua/bindable.rs `run_own_direct`): avoids allocating
-    /// a Luau closure and packed table, queuing `InvokeHop` -> `InvokeResume` directly to `caller` (None for `InvokeApart`).
-    InvokeCaller { caller: Option<LuaThread>, crossed: bool },
-}
-
 /// Resumes `thread`, a thread of its own whose bottom is a module's chunk or a callback, from the running thread (as a client's
 /// require and BindableFunction:Invoke do: the running thread is "normal" meanwhile), and answers how it stopped; an error is
 /// reported as `report` says.
-pub(crate) fn resume_own(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue, report: Report) -> Ran {
+#[doc(hidden)]
+pub fn resume_own(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue, report: Report) -> Ran {
     resume_core(lua, engine, thread, args, false, report, true, true).unwrap_or(Ran::Yielded)
 }
 
 /// [`resume_own`] as a resumption of the scheduler's own (its build placement, nesting depth and script timeout), for a callback
 /// the engine runs outside any script's resumption (a RemoteFunction's at the receive point: loopback/remotes.rs)
-pub(crate) fn resume_apart(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue, report: Report) -> Ran {
+#[doc(hidden)]
+pub fn resume_apart(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMultiValue, report: Report) -> Ran {
     resume_core(lua, engine, thread, args, false, report, true, false).unwrap_or(Ran::Yielded)
 }
 
@@ -2519,31 +1996,6 @@ fn thread_ended(lua: &Lua, engine: &Rc<Engine>, end: ThreadEnd, outcome: Ran) {
             state.sched.defer(JobTarget::InvokeHop(key), Vec::new());
         }
     }
-}
-
-/// An outcome packed as `table.pack(xpcall(...))` packs one: `{ true, ... }` or `{ false, error }`, with `n`, also marking
-/// `Crossed = true` (with hash capacity reserved up front so the table never rehashes) when a successful cross-VM callback
-/// returns a function or table that may hold one (services.luau `Answer`, lua/vms.rs)
-pub(crate) fn pack_outcome_for(lua: &Lua, outcome: Ran, crossed: bool) -> LuaResult<LuaTable> {
-    let (ok, values) = match outcome {
-        Ran::Returned(values) => (true, values),
-        Ran::Raised(value) => (false, LuaMultiValue::from_iter([value])),
-        Ran::Yielded => (true, LuaMultiValue::new()),
-    };
-    let mark_crossed = crossed
-        && ok
-        && values.iter().any(|value| matches!(value, LuaValue::Function(_) | LuaValue::Table(_)));
-    let packed = lua.create_table_with_capacity(values.len() + 1, if mark_crossed { 2 } else { 1 })?;
-    packed.raw_set(1, ok)?;
-    let count = values.len();
-    for (index, value) in values.into_iter().enumerate() {
-        packed.raw_set(index + 2, value)?;
-    }
-    packed.raw_set("n", count + 1)?;
-    if mark_crossed {
-        packed.raw_set("Crossed", true)?;
-    }
-    Ok(packed)
 }
 
 /// The resumption itself: None when `check_ready` finds the thread can't run. `keep` collects what it returns or raises (left on
@@ -2652,14 +2104,6 @@ fn resume_core(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMult
     Some(ran)
 }
 
-unsafe extern "C-unwind" {
-    /// Whether `L` has coroutine.finally callbacks it has not run (lua.h)
-    fn lua_hasfinalizers(L: *mut mlua::ffi::lua_State) -> std::ffi::c_int;
-    /// Pushes onto `L` a function that runs `co`'s coroutine.finally callbacks, newest first, given how `co` ended and what it
-    /// returned or raised (taken off `co`'s stack when it runs), and then returns those values or raises that error again (lua.h)
-    fn lua_pushfinalizerfunction(L: *mut mlua::ffi::lua_State, co: *mut mlua::ffi::lua_State, toclose: std::ffi::c_int);
-}
-
 /// Runs the coroutine.finally callbacks of `thread`, which the scheduler resumed and which just returned (what it returned still on
 /// its stack) or raised (`raised`: its error on top of its stack, its frames below). Luau runs a thread's callbacks itself only where
 /// coroutine.resume or coroutine.close ends it; a thread the scheduler resumed would keep them, and a coroutine.close of it after it
@@ -2705,72 +2149,6 @@ fn run_finalizers(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, raised: bo
     resume_core(lua, engine, &runner, LuaMultiValue::new(), false, Report::Uncaught, false, nested);
 }
 
-/// The values on a stopped thread's stack (what it returned, or its error on top: `top` takes that one alone), copied to the
-/// running thread and left where they are
-fn thread_values(lua: &Lua, thread: &LuaThread, top: bool) -> LuaMultiValue {
-    use mlua::ffi;
-    let thread_state = thread.state();
-    // SAFETY: `thread_state` is a live stopped thread of `lua`'s VM.
-    unsafe {
-        let raw_count = ffi::lua_gettop(thread_state);
-        if raw_count == 0 {
-            return LuaMultiValue::new();
-        }
-        let (first, count) = if top { (raw_count, 1) } else { (1, raw_count) };
-        let mut all_prim = true;
-        for index in first..first + count {
-            if !matches!(ffi::lua_type(thread_state, index), ffi::LUA_TNIL | ffi::LUA_TBOOLEAN | ffi::LUA_TNUMBER | ffi::LUA_TVECTOR) {
-                all_prim = false;
-                break;
-            }
-        }
-        if all_prim {
-            let mut out = LuaMultiValue::with_capacity(count as usize);
-            for index in first..first + count {
-                let value = match ffi::lua_type(thread_state, index) {
-                    ffi::LUA_TNIL => LuaValue::Nil,
-                    ffi::LUA_TBOOLEAN => LuaValue::Boolean(ffi::lua_toboolean(thread_state, index) != 0),
-                    ffi::LUA_TNUMBER => {
-                        let n = ffi::lua_tonumber(thread_state, index);
-                        let min = mlua::Integer::MIN as f64;
-                        if n >= min && n < -min {
-                            let i = n as mlua::Integer;
-                            if n.to_bits() == (i as f64).to_bits() {
-                                LuaValue::Integer(i)
-                            } else {
-                                LuaValue::Number(n)
-                            }
-                        } else {
-                            LuaValue::Number(n)
-                        }
-                    }
-                    ffi::LUA_TVECTOR => {
-                        let v = ffi::lua_tovector(thread_state, index);
-                        if v.is_null() {
-                            LuaValue::Nil
-                        } else {
-                            LuaValue::Vector(mlua::Vector::new(*v, *v.add(1), *v.add(2)))
-                        }
-                    }
-                    _ => unreachable!(),
-                };
-                out.push_back(value);
-            }
-            return out;
-        }
-        lua.exec_raw::<LuaMultiValue>((), |state| {
-            if ffi::lua_checkstack(thread_state, count) == 0 || ffi::lua_checkstack(state, count) == 0 {
-                return;
-            }
-            for index in first..first + count {
-                ffi::lua_pushvalue(thread_state, index);
-            }
-            ffi::lua_xmove(thread_state, state, count);
-        })
-        .unwrap_or_default()
-    }
-}
-
 /// An uncaught error of `thread` (still on its stack), to the Output with the thread's stack and to ScriptContext.Error
 fn report_uncaught(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, err: ResumeError) {
     let trace = super::lua::traceback(lua, thread);
@@ -2807,40 +2185,10 @@ fn report_uncaught(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, err: Resu
     }
 }
 
-/// A job's arguments as Luau values for the receiver whose VM `receiver` names (asked only when `sender_vm` marks a
-/// BindableEvent:Fire carrying a function in a split DataModel, or when a caller wrapped a value in `FromVm`: lua/vms.rs)
-fn job_args(
-    lua: &Lua,
-    engine: &Rc<Engine>,
-    args: &[Value],
-    sender_vm: Option<super::lua::vms::Vm>,
-    receiver: &dyn Fn() -> super::lua::vms::Vm,
-) -> LuaResult<LuaMultiValue> {
-    let mut values = LuaMultiValue::with_capacity(args.len());
-    if args.is_empty() {
-        return Ok(values);
-    }
-    if let Some(from) = sender_vm {
-        if receiver() != from {
-            for value in args {
-                values.push_back(super::lua::vms::value_crossed(lua, engine, value)?);
-            }
-            return Ok(values);
-        }
-        for value in args {
-            values.push_back(super::lua::convert::to_lua(lua, engine, value)?);
-        }
-        return Ok(values);
-    }
-    for value in args {
-        values.push_back(super::lua::convert::to_lua(lua, engine, value)?);
-    }
-    Ok(values)
-}
-
 /// RunHandler's Profile.BeginCallback (only with R_INTERFACE_PROFILE_CALLBACKS=1): the sample of a
 /// connection handler about to run, named after its signal.
-pub(crate) fn sample_handler(engine: &Engine, signal: SignalId, callback: &LuaFunction) -> Option<profile::Sample> {
+#[doc(hidden)]
+pub fn sample_handler(engine: &Engine, signal: SignalId, callback: &LuaFunction) -> Option<profile::Sample> {
     if !profile::sample_callbacks() {
         return None;
     }
@@ -2849,52 +2197,10 @@ pub(crate) fn sample_handler(engine: &Engine, signal: SignalId, callback: &LuaFu
     })
 }
 
-/// The MicroProfiler label of a connection handler: its signal and where the handler is defined
-/// ("Heartbeat · ui/button:42"), cached per function
-pub(crate) fn handler_label(engine: &Engine, signal: SignalId, callback: &LuaFunction) -> &'static str {
-    thread_local! {
-        static LABELS: std::cell::RefCell<std::collections::HashMap<(usize, u64), &'static str>> = Default::default();
-    }
-    let key = (callback.to_pointer() as usize, signal_key(signal));
-    if let Some(label) = LABELS.with(|labels| labels.borrow().get(&key).copied()) {
-        return label;
-    }
-    let name = engine.state.borrow().signals.get(signal).name.to_str_lossy().into_owned();
-    let info = callback.info();
-    let source = info.short_src.or(info.source).unwrap_or_default();
-    // The last two path parts are enough to find the script
-    let parts: Vec<&str> = source.split(['/', '\\', '.']).filter(|part| !part.is_empty() && *part != "luau" && *part != "lua").collect();
-    let short = parts[parts.len().saturating_sub(2)..].join("/");
-    let line = info.line_defined.map(|line| format!(":{line}")).unwrap_or_default();
-    let label = crate::microprofile::intern(&format!("{name} · {short}{line}"));
-    LABELS.with(|labels| {
-        let mut labels = labels.borrow_mut();
-        if labels.len() > 8192 {
-            labels.clear();
-        }
-        labels.insert(key, label);
-    });
-    label
-}
-
-fn signal_key<T: std::fmt::Debug>(signal: T) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut hash = std::collections::hash_map::DefaultHasher::new();
-    format!("{signal:?}").hash(&mut hash);
-    hash.finish()
-}
-
-/// Profile.EndCallback once the handler returned (RunHandler records it after the callback; a
-/// handler that yielded is not sampled here).
-pub(crate) fn end_handler_sample(sample: Option<profile::Sample>, thread: &LuaThread) {
-    if sample.is_some() && thread.status() != LuaThreadStatus::Resumable {
-        profile::end_callback(sample);
-    }
-}
-
 /// Charges the engine's dispatch of a handler or its resumption of a thread, `seconds` of the dispatch kind (and `kinds`' provenance),
 /// booked to `thread` while a profile steps: the line it waited on, or its function's first line (a handler's new thread)
-pub(crate) fn charge_dispatch_to(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, seconds: f64, kinds: u8) {
+#[doc(hidden)]
+pub fn charge_dispatch_to(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, seconds: f64, kinds: u8) {
     if seconds == 0.0 {
         return;
     }
@@ -2905,17 +2211,11 @@ pub(crate) fn charge_dispatch_to(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThr
     engine.state.borrow().sched.charge_dispatch(seconds, kinds);
 }
 
-/// What the engine charges to deliver an event to a handler or thread, and where the price came from
-#[derive(Clone, Copy)]
-pub(crate) struct DispatchPrice {
-    pub seconds: f64,
-    pub kind: DispatchKind,
-}
-
 /// A handler of `connection` (on `signal`) runs on `thread` after the engine's dispatch to it, which costs `dispatch`: charges the
 /// dispatch to the handler and, while a profile steps, keeps the run's whole work by the site that connected it
 /// (profiler/attribution.rs)
-pub(crate) fn run_handler(lua: &Lua, engine: &Rc<Engine>, connection: ConnectionId, signal: SignalId, thread: &LuaThread, args: LuaMultiValue, dispatch: DispatchPrice) {
+#[doc(hidden)]
+pub fn run_handler(lua: &Lua, engine: &Rc<Engine>, connection: ConnectionId, signal: SignalId, thread: &LuaThread, args: LuaMultiValue, dispatch: DispatchPrice) {
     let profiling = crate::profiler::attribution::on();
     // (only a profile reads the work total and the kind bits, so an ordinary run skips both)
     let mut work_before = 0.0;
@@ -2931,120 +2231,6 @@ pub(crate) fn run_handler(lua: &Lua, engine: &Rc<Engine>, connection: Connection
         let label = engine.state.borrow().signals.get(signal).label.to_str_lossy().into_owned();
         crate::profiler::attribution::handler_ran(connection.slot(), &label, dispatch.seconds, work);
     }
-}
-
-fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
-    let QueuedJob { job, sender_vm } = queued;
-    if job.event_depth > MAX_REENTRANCY && job.signal != NO_SIGNAL {
-        return refuse(lua, engine, job);
-    }
-    match job.target {
-        // (a ConnectParallel handler of a deferred event waits for the next parallel point: lua/actors.rs)
-        JobTarget::Handler { connection, .. } if engine.state.borrow().signals.is_parallel(connection) => {
-            let begun = engine.state.borrow_mut().signals.begin_handler(connection);
-            if let Some((callback, _)) = begun {
-                let args = job_args(lua, engine, &job.args, sender_vm, &|| super::lua::vms::connection_vm(lua, engine, connection))?;
-                super::lua::actors::defer_parallel(engine, lua.create_thread(callback)?, args);
-            }
-        }
-        JobTarget::Post(connection) => {
-            let mut state = engine.state.borrow_mut();
-            super::lua::actors::queue_handler(&mut state, connection, job.signal, job.args);
-        }
-        JobTarget::Hop(thread) => engine.state.borrow_mut().sched.defer(JobTarget::Thread(thread), job.args),
-        JobTarget::InvokeHop(key) => engine.state.borrow_mut().sched.defer(JobTarget::InvokeResume(key), Vec::new()),
-        JobTarget::InvokeResume(key) => {
-            let Some(mut answer) = engine.state.borrow_mut().sched.invoke_answers.remove(&key) else {
-                return Ok(());
-            };
-            let deferred = {
-                let mut state = engine.state.borrow_mut();
-                let deferred = state.sched.queued_state(&answer.caller) == Some("deferred");
-                state.sched.clear_task_state(&answer.caller);
-                deferred
-            };
-            if !crate::scripts::may_resume(&engine.state.borrow(), &answer.caller) {
-                return Ok(());
-            }
-            let _scope = crate::microprofile::scope("Resume thread");
-            if can_resume(engine, &answer.caller) {
-                if answer.mark_crossed {
-                    super::lua::vms::cross_next();
-                }
-                answer.values.push_front(LuaValue::Boolean(answer.ok));
-                resume_ready(lua, engine, &answer.caller, answer.values);
-            } else if deferred {
-                refused_resume(lua, engine, &answer.caller);
-            }
-        }
-        JobTarget::Thread(thread) => {
-            let deferred = {
-                let mut state = engine.state.borrow_mut();
-                let deferred = state.sched.queued_state(&thread) == Some("deferred");
-                state.sched.clear_task_state(&thread);
-                deferred
-            };
-            // (a thread a stopped script's run left queued never resumes, and costs nothing: scripts.rs)
-            if !crate::scripts::may_resume(&engine.state.borrow(), &thread) {
-                return Ok(());
-            }
-            let args = job_args(lua, engine, &job.args, sender_vm, &|| super::lua::vms::thread_vm_for(engine, lua, &thread))?;
-            let _scope = crate::microprofile::scope("Resume thread");
-            // (a thread a signal's Wait parked: its resumption is booked to its wait)
-            charge_dispatch_to(lua, engine, &thread, job.resume_cost, 0);
-            if can_resume(engine, &thread) {
-                resume_ready(lua, engine, &thread, args);
-            } else if deferred {
-                // (task.defer of a thread that died on an error: refused_resume)
-                refused_resume(lua, engine, &thread);
-            }
-        }
-        JobTarget::Handler { connection, kind } => {
-            // (a stopped script's connection runs no handler: it disconnects here, as the signal reaches it: scripts.rs)
-            if !crate::scripts::handler_may_run(&mut engine.state.borrow_mut(), connection) {
-                return Ok(());
-            }
-            let census = crate::census::handler_site(engine, connection);
-            let (kept, connector) = engine.state.borrow_mut().signals.take_threads(connection);
-            // A kept handler thread already adopted its connecting thread's owner tag; skip `scripts::maker` unless
-            // a fresh thread must be created or an Actor VM crossing needs the connecting thread's original globals.
-            let maker = if kept.is_none() || (sender_vm.is_some() && engine.has_actor_vm.get()) {
-                crate::scripts::maker(engine, connection)
-            } else {
-                None
-            };
-            let callback = engine.state.borrow_mut().signals.begin_handler(connection);
-            if let Some((callback, signal)) = callback {
-                let receiver = || {
-                    maker
-                        .as_ref()
-                        .or(connector.as_ref())
-                        .or(kept.as_ref())
-                        .map_or(super::lua::vms::Vm::Game, |thread| super::lua::vms::thread_vm_for(engine, lua, thread))
-                };
-                let args = job_args(lua, engine, &job.args, sender_vm, &receiver)?;
-                let sample = sample_handler(engine, signal, &callback);
-                let _scope = crate::microprofile::enabled()
-                    .then(|| crate::microprofile::scope(handler_label(engine, signal, &callback)));
-                let thread = super::lua::globals::handler_thread_lazy(lua, kept, connector, maker, callback, || crate::scripts::maker(engine, connection))?;
-                if let Some(site) = census {
-                    crate::census::handler_ran(site, &thread);
-                }
-                let dispatch = DispatchPrice { seconds: job.resume_cost, kind };
-                run_handler(lua, engine, connection, signal, &thread, args, dispatch);
-                super::lua::globals::handler_ran(engine, connection, &thread);
-                end_handler_sample(sample, &thread);
-            }
-        }
-        JobTarget::DisconnectAll(id) => {
-            super::instance::release_retired(&mut engine.state.borrow_mut(), id);
-        }
-        JobTarget::Start(key) => crate::scripts::run_start(lua, engine, key)?,
-        JobTarget::DisconnectRun(key) => crate::scripts::disconnect_run(&mut engine.state.borrow_mut(), key),
-        JobTarget::Collection(id) => crate::services::collections::run_job(lua, engine, id, &job.args)?,
-        JobTarget::ChatActive => crate::services::core_settings::chat_active(&mut engine.state.borrow_mut()),
-    }
-    Ok(())
 }
 
 /// A thread waiting on a signal (its Wait) that fires past the cut of a chain is not resumed: a client logs `Maximum re-entrancy
@@ -3066,7 +2252,8 @@ fn log_engine_error(state: &mut crate::State, message: String) {
 /// A handler past the cut of a chain does not run; Roblox logs it as an error naming the event and the handler
 /// (measured in a playing client, Studio 0.744: `Maximum event re-entrancy depth exceeded for IntValue.Changed when
 /// calling anonymous function on line 12 in ReplicatedStorage.Module`, the line where the function was defined).
-fn refuse(lua: &Lua, engine: &Rc<Engine>, job: Job) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn refuse(lua: &Lua, engine: &Rc<Engine>, job: Job) -> LuaResult<()> {
     let label = engine.state.borrow().signals.get(job.signal).label.to_str_lossy().into_owned();
     let mut message = format!("Maximum event re-entrancy depth exceeded for {label}");
     if let JobTarget::Handler { connection, .. } = job.target {
@@ -3084,7 +2271,8 @@ fn refuse(lua: &Lua, engine: &Rc<Engine>, job: Job) -> LuaResult<()> {
 }
 
 /// Reads the place's Workspace.SignalBehavior, which no script can write, before its first script runs.
-pub(crate) fn read_signal_mode(engine: &Engine) {
+#[doc(hidden)]
+pub fn read_signal_mode(engine: &Engine) {
     let Some(name) = engine.reflection.name_id("SignalBehavior") else { return };
     let workspace = engine.world().workspace;
     let mut state = engine.state.borrow_mut();
@@ -3100,353 +2288,6 @@ pub(crate) fn read_signal_mode(engine: &Engine) {
     state.sched.signal_mode = mode;
 }
 
-/// Runs the handlers the events fired since the script's last call queued to run at once (SignalBehavior Immediate), in order,
-/// before the call that fired them returns: what one of them fires runs inside it, before the next.
-pub(crate) fn run_at_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    let jobs = std::mem::take(&mut engine.state.borrow_mut().sched.at_once);
-    for queued in jobs {
-        let previous = std::mem::replace(&mut engine.state.borrow_mut().sched.event_depth, queued.job.event_depth);
-        let result = run_job(lua, engine, queued);
-        engine.state.borrow_mut().sched.event_depth = previous;
-        result?;
-    }
-    Ok(())
-}
-
-/// Scheduler.FlushDeferred: runs queued jobs (including ones queued meanwhile) in order, each
-/// with the causal event depth it was queued at.
-pub fn flush_deferred(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    // Profile: the "deferred" bucket, flushes (and those that had work) and jobs run
-    profile::enter("deferred");
-    profile::count("deferredFlushes", 1);
-    if profile::active() && engine.state.borrow().sched.has_deferred() {
-        profile::count("nonemptyDeferredFlushes", 1);
-    }
-    let mut processed = 0usize;
-    let result = flush_deferred_jobs(lua, engine, &mut processed);
-    profile::count("deferredJobs", processed as u64);
-    profile::leave();
-    result
-}
-
-/// One pass over the deferred queue: the jobs queued before it began run; what they queue waits for the next
-/// resumption point. A playing client resumes this way after its task.wait / task.delay step (measured, Studio 0.744: a
-/// task.defer chain started there runs its first step there and the rest after the Heartbeat handlers;
-/// tools/parity/probes/deferred_points.luau) and after its render-step bindings (`render`).
-pub fn flush_deferred_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    let queued = engine.state.borrow().sched.deferred.len();
-    flush_deferred_first(lua, engine, queued)
-}
-
-/// One pass over the first `queued` jobs of the deferred queue (what was queued before a point the pass began from)
-fn flush_deferred_first(lua: &Lua, engine: &Rc<Engine>, queued: usize) -> LuaResult<()> {
-    profile::enter("deferred");
-    profile::count("deferredFlushes", 1);
-    let mut processed = 0usize;
-    let result = flush_deferred_upto(lua, engine, &mut processed, Some(queued));
-    profile::count("deferredJobs", processed as u64);
-    profile::leave();
-    result
-}
-
-fn flush_deferred_jobs(lua: &Lua, engine: &Rc<Engine>, processed: &mut usize) -> LuaResult<()> {
-    flush_deferred_upto(lua, engine, processed, None)
-}
-
-fn flush_deferred_upto(lua: &Lua, engine: &Rc<Engine>, processed: &mut usize, upto: Option<usize>) -> LuaResult<()> {
-    if engine.state.borrow().sched.has_at_once() {
-        run_at_once(lua, engine)?;
-    }
-    if upto == Some(0) || engine.state.borrow().sched.deferred.is_empty() {
-        return Ok(());
-    }
-    // (the jobs of one flush share the script timeout's timer: watchdog.rs point)
-    let _point = resumption_point(engine);
-    // (its rounds, for the cut of growing work: GROWTH_CUT_FLOOR; a flush inside a job keeps its own)
-    let mut rounds = Rounds::default();
-    let outer_cut = {
-        let mut state = engine.state.borrow_mut();
-        state.sched.flushing += 1;
-        std::mem::replace(&mut state.sched.growth_cut, false)
-    };
-    let result = flush_rounds(lua, engine, processed, upto, &mut rounds);
-    let mut state = engine.state.borrow_mut();
-    state.sched.growth_cut = outer_cut;
-    state.sched.flushing -= 1;
-    result
-}
-
-/// [`flush_deferred_upto`]'s loop
-fn flush_rounds(lua: &Lua, engine: &Rc<Engine>, processed: &mut usize, upto: Option<usize>, rounds: &mut Rounds) -> LuaResult<()> {
-    loop {
-        if upto.is_some_and(|upto| *processed >= upto) {
-            break;
-        }
-        let (queued, previous) = {
-            let mut state = engine.state.borrow_mut();
-            if state.sched.deferred.is_empty() {
-                break;
-            }
-            if rounds.left == 0 {
-                let size = state.sched.deferred.len();
-                state.sched.growth_cut = rounds.begin(size);
-            }
-            rounds.left -= 1;
-            if *processed >= state.sched.max_deferred_per_flush {
-                drop(state);
-                engine.output(
-                    "error",
-                    "Scheduler: deferred queue exceeded its per-flush budget (runaway re-entrancy?)",
-                    None,
-                );
-                break;
-            }
-            let queued = state.sched.deferred.pop_front().unwrap();
-            let previous = std::mem::replace(&mut state.sched.event_depth, queued.job.event_depth);
-            (queued, previous)
-        };
-        *processed += 1;
-        let result = run_job(lua, engine, queued);
-        engine.state.borrow_mut().sched.event_depth = previous;
-        result?;
-        if engine.state.borrow().sched.has_at_once() {
-            run_at_once(lua, engine)?;
-        }
-    }
-    Ok(())
-}
-
-/// How a timer step lets the deferred work of the threads it resumed run: a playing client, a server and Studio's edit session
-/// alike (edit: Studio 0.748, a plugin's code, tools/parity/probes/edit_points.luau)
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum TimerFlush {
-    /// every due timer first, then one pass (the task.wait / task.delay step), Heartbeat's handlers taken before it
-    OncePass,
-    /// every due timer first, then a full flush (the wait / delay / spawn step)
-    AfterAll,
-}
-
-/// RunTimers: resumes timers due at this Heartbeat (only those due by `limit`); timers scheduled
-/// while this runs wait for the next Heartbeat.
-fn run_timers(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64>, flush: TimerFlush) -> LuaResult<()> {
-    profile::enter("timers");
-    let result = run_timers_in(lua, engine, legacy, limit, flush);
-    profile::leave();
-    result
-}
-
-fn run_timers_in(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64>, flush: TimerFlush) -> LuaResult<()> {
-    let (cutoff, until, phase, has_answers, has_timer, has_engine) = {
-        let mut state = engine.state.borrow_mut();
-        // The task queue's phase reads its time once, just before its first thread (measured with the task.delay
-        // calls, [`Scheduler::schedule_call`]): the frame's time plus the work run in the frame before it (a thread the
-        // legacy phase resumed that calls task.delay(0) is resumed in this frame's phase, tools/parity frame_phases)
-        let phase = if legacy { state.sched.frame_time() } else { state.sched.call_time() };
-        let mut until = phase + 1e-9;
-        if let Some(limit) = limit
-            && limit + 1e-9 < until
-        {
-            until = limit + 1e-9;
-        }
-        let cutoff = state.sched.timer_sequence;
-        let has_answers = legacy && !state.sched.child_answers.is_empty();
-        let heap = if legacy { &state.sched.legacy_timers } else { &state.sched.timers };
-        let has_timer = heap.peek().is_some_and(|top| top.due <= until && top.sequence <= cutoff);
-        let has_engine = !legacy && !state.sched.engine_timers.is_empty();
-        (cutoff, until, phase, has_answers, has_timer, has_engine)
-    };
-    if has_answers {
-        child_answers(lua, engine)?;
-    }
-    let mut ran_timer = false;
-    if has_timer {
-        loop {
-            let timer = {
-                let mut state = engine.state.borrow_mut();
-                let heap = if legacy { &mut state.sched.legacy_timers } else { &mut state.sched.timers };
-                match heap.peek() {
-                    Some(top) if top.due <= until && top.sequence <= cutoff => heap.pop().unwrap(),
-                    _ => break,
-                }
-            };
-            ran_timer = true;
-            // (cancelled entries count too: they are popped and discarded by resume)
-            profile::count("timerEntries", 1);
-            let elapsed = phase - timer.started;
-            // (a client resumes a parked thread at a price of its own, booked to the line it waited on: cost.rs RESUMED_WAIT, RESUMED_DELAY)
-            let resumable = can_resume(engine, &timer.thread);
-            if resumable {
-                let price = match timer.kind {
-                    TimerKind::Wait | TimerKind::LegacyWait => crate::cost::RESUMED_WAIT,
-                    TimerKind::Delay => crate::cost::RESUMED_DELAY,
-                };
-                charge_dispatch_to(lua, engine, &timer.thread, price, 0);
-                if crate::profiler::attribution::on() {
-                    crate::profiler::attribution::resumed(price);
-                }
-            }
-            let args = match timer.kind {
-                TimerKind::Wait => {
-                    // (its wait is over: task.spawn / defer / delay take it again, to_thread)
-                    let mut state = engine.state.borrow_mut();
-                    if state.sched.queued_state(&timer.thread) == Some("waiting") {
-                        state.sched.clear_task_state(&timer.thread);
-                    }
-                    // (Context.Advance's wait ends with its timer, a cancelled one's too: skip_idle)
-                    if state.sched.advance.is_some_and(|(thread, due)| due == timer.due && thread == timer.thread.to_pointer() as usize) {
-                        state.sched.advance = None;
-                    }
-                    LuaMultiValue::from_iter([LuaValue::Number(elapsed)])
-                }
-                TimerKind::LegacyWait => {
-                    let clock = engine.state.borrow_mut().sched.clock();
-                    LuaMultiValue::from_iter([LuaValue::Number(elapsed), LuaValue::Number(clock)])
-                }
-                // A function delay() or spawn() calls gets two numbers, the time it waited and a clock, as wait() returns them (Studio
-                // 0.747, a playing client and a server: tools/parity/probes/resumption_time.luau; a client's clock is a real-time one of
-                // the game's run, about a frame below time()). The clock is os.clock's at the frame's time, read without taking a
-                // clock reading (a frame's first reading sets where its work starts counting)
-                TimerKind::Delay if legacy => {
-                    let mut state = engine.state.borrow_mut();
-                    state.sched.clear_task_state(&timer.thread);
-                    let clock = state.sched.frame_clock();
-                    drop(state);
-                    LuaMultiValue::from_iter([LuaValue::Number(elapsed), LuaValue::Number(clock)])
-                }
-                TimerKind::Delay => {
-                    // (a task.delay due on a thread that cannot run, one that returned or died, leaves it 'delayed' for good: task.spawn,
-                    // task.defer, task.delay and task.wait refuse it after, a reused callback's or binding's thread too; a task.defer
-                    // due on one clears it. Measured, a 0.747 client and server: tools/parity/probes/callback_threads.luau)
-                    if resumable {
-                        engine.state.borrow_mut().sched.clear_task_state(&timer.thread);
-                    } else {
-                        engine.state.borrow_mut().sched.keep_delayed(lua, &timer.thread)?;
-                    }
-                    job_args(lua, engine, &timer.args, None, &|| super::lua::vms::thread_vm_for(engine, lua, &timer.thread))?
-                }
-            };
-            if resumable {
-                resume_ready(lua, engine, &timer.thread, args);
-            } else if !legacy && timer.kind == TimerKind::Delay {
-                // (task.delay of a thread that died on an error: refused_resume)
-                refused_resume(lua, engine, &timer.thread);
-            }
-        }
-    }
-    if !legacy && (has_engine || ran_timer) {
-        engine_timers(lua, engine, limit)?;
-    }
-    match flush {
-        TimerFlush::OncePass => {
-            // A server's spatial index takes in what entered the Workspace (since its physics step) right after the task.wait /
-            // task.delay resumptions, before their deferred pass; it steps no physics there (an unanchored part made at the
-            // resumptions has not fallen by the Heartbeat). A client takes them in at its physics step only. Measured in Roblox
-            // (Studio 0.747, a server whose client ran in a process of its own; six sessions): GetLargestCutoffDistance, which takes
-            // nothing in, sees a part made at PostSimulation, at a task.wait or a task.delay resumption from that pass on, one made in
-            // the pass from a later physics step; tools/parity/probes/camera_cutoff.luau.
-            let server = engine.options.server();
-            if server {
-                crate::luau_profile::engine_step("physics", || crate::world::broadphase::index_parts(engine));
-                // A server's style pass: after the task.wait / task.delay resumptions and before the deferred threads they leave (a
-                // thread they deferred reads the new styles), its signals after the Heartbeat handlers (measured in Roblox 0.747, a
-                // server's game script: tools/parity/probes/style_signals.luau; styles/resolve.rs holds them back)
-                crate::styles::pass(engine);
-            }
-            // (the pass, the Heartbeat handlers and the flush after them share the script timeout's timer, while each task.wait /
-            // task.delay resumption before the pass has its own: measured, a 0.747 headless client and a server, a deferred thread
-            // of the pass and a Heartbeat handler of 0.25 s each under a 0.3 s limit; tools/parity/probes/timeout_points.luau.
-            // heartbeat_handlers closes it)
-            let point = resumption_point(engine);
-            engine.state.borrow_mut().sched.heartbeat_point = Some(point);
-            // (Heartbeat's handlers are those it has now: what the pass connects runs from the next frame, services/mod.rs; Studio's
-            // edit session alike, a handler and a Heartbeat:Wait() begun in the pass: tools/parity/probes/edit_points.luau)
-            crate::services::freeze_heartbeat(engine);
-            let flushed = flush_deferred_once(lua, engine);
-            // (the style pass's signals, for after the Heartbeat handlers)
-            if server {
-                let mut state = engine.state.borrow_mut();
-                if !state.sched.held.is_empty() {
-                    let held = std::mem::take(&mut state.sched.held);
-                    state.sched.deferred.extend(held);
-                }
-            }
-            flushed
-        }
-        TimerFlush::AfterAll => flush_deferred(lua, engine),
-    }
-}
-
-/// The engine's timer step: Debris destroys its items and WaitForChild's timeouts end and warn, every one due by then (on the clock
-/// the step reads, after the task.wait / task.delay resumptions' work), earliest first, with no script in between. It comes right
-/// after those resumptions and before their deferred pass, every frame of a playing client and a server alike (measured in Roblox
-/// 0.747, two sessions each, headless and rendered clients: a lifetime and a timeout due with a task.delay of the same length end
-/// after it, whether scheduled before or after it, and before the work it defers; a child that thread adds is found, one its
-/// deferred work adds is not; Debris items go by their due time; tools/parity/probes/waiter_expiry.luau). Edit mode's Heartbeats
-/// take it at the same place (not measured: the sim has no edit DataModel).
-fn engine_timers(lua: &Lua, engine: &Rc<Engine>, limit: Option<f64>) -> LuaResult<()> {
-    let (until, cutoff) = {
-        let mut state = engine.state.borrow_mut();
-        if state.sched.engine_timers.is_empty() {
-            return Ok(());
-        }
-        let mut until = state.sched.call_time() + 1e-9;
-        if let Some(limit) = limit {
-            until = until.min(limit + 1e-9);
-        }
-        (until, state.sched.timer_sequence)
-    };
-    loop {
-        enum Next {
-            Done,
-            Debris(InstanceId),
-            Warning(Box<str>),
-        }
-        // Drain consecutive ChildTimeouts (and already-resolved ChildWarnings) under one borrow_mut.
-        let next = {
-            let mut state = engine.state.borrow_mut();
-            loop {
-                let job = match state.sched.engine_timers.peek() {
-                    Some(top) if top.due <= until && top.sequence <= cutoff => {
-                        let timer = state.sched.engine_timers.pop().unwrap();
-                        if matches!(timer.job, EngineJob::Debris(_))
-                            && let Ok(at) = state.sched.debris.binary_search_by_key(&timer.sequence, |&(sequence, _)| sequence)
-                        {
-                            state.sched.debris.remove(at);
-                        }
-                        timer.job
-                    }
-                    _ => break Next::Done,
-                };
-                profile::count("timerEntries", 1);
-                match job {
-                    EngineJob::Debris(item) => break Next::Debris(item),
-                    EngineJob::ChildTimeout { key } => {
-                        if let Some(waiter) = state.sched.child_waiters.take_by_key(key) {
-                            state.sched.child_answers.push((waiter.thread, Value::Nil));
-                        }
-                    }
-                    EngineJob::ChildWarning { key } => {
-                        if let Some(warning) = state.sched.child_waiters.warning_for(key) {
-                            break Next::Warning(warning);
-                        }
-                    }
-                }
-            }
-        };
-        match next {
-            Next::Done => break,
-            Next::Debris(item) => {
-                // (a client's Debris destroys the item in the engine's own step, outside any script: no script pays for it)
-                let muted = Muted::raise(&engine.state.borrow().sched.muted);
-                let _ = super::lua::instance::destroy(lua, engine, item);
-                drop(muted);
-            }
-            Next::Warning(warning) => engine.warn(String::from(warning)),
-        }
-    }
-    Ok(())
-}
-
 /// WaitForChild of a child `parent` does not have (lua/instance.rs wait_for_child, which yields `thread` after this): the wait ends
 /// when a child of `parent` takes the name, by coming in with it or by a rename while it is a child (the child it had then is what the
 /// call returns, wherever it went and whatever it is called after), or at the engine's timer step once `timeout` has passed since the
@@ -3455,7 +2296,8 @@ fn engine_timers(lua: &Lua, engine: &Rc<Engine>, limit: Option<f64>) -> LuaResul
 /// called. Measured in Roblox 0.747, a client (headless and rendered) and a server, two sessions each:
 /// tools/parity/probes/waiter_expiry.luau. The warning's place is the timeout's by analogy: a client's or a server's log shows it
 /// a frame either way of a task.delay of 5 s in 8 of 16 calls (its line is no earlier than the frame's task.delay lines in 14).
-pub(crate) fn wait_for_child(engine: &Rc<Engine>, parent: InstanceId, name: Option<Box<[u8]>>, thread: LuaThread, timeout: Option<f64>, warning: Option<String>) {
+#[doc(hidden)]
+pub fn wait_for_child(engine: &Rc<Engine>, parent: InstanceId, name: Option<Box<[u8]>>, thread: LuaThread, timeout: Option<f64>, warning: Option<String>) {
     let mut state = engine.state.borrow_mut();
     let sched = &mut state.sched;
     sched.timer_sequence += 1;
@@ -3471,7 +2313,8 @@ pub(crate) fn wait_for_child(engine: &Rc<Engine>, parent: InstanceId, name: Opti
 /// `child` of `parent` came in or took a new name (called inline from instance.rs `reparent` and `notify_changed_hooks`):
 /// the waits on `parent` for its name end with it in exact FIFO order.
 #[inline]
-pub(crate) fn child_named(state: &mut crate::State, parent: InstanceId, child: InstanceId) {
+#[doc(hidden)]
+pub fn child_named(state: &mut crate::State, parent: InstanceId, child: InstanceId) {
     if state.sched.child_waiters.is_empty() {
         return;
     }
@@ -3479,187 +2322,16 @@ pub(crate) fn child_named(state: &mut crate::State, parent: InstanceId, child: I
     state.sched.child_waiters.take_matching(parent, &name, &mut state.sched.child_answers, child);
 }
 
-/// The waits for a child that ended since the last wait / delay / spawn resumptions resume, with the child or nil, before the timers
-/// due there; one that ends meanwhile waits for the next ([`wait_for_child`]). A client resumes a parked thread at a price of its own:
-/// a WaitForChild's is not measured, so it is task.wait's (cost.rs RESUMED_WAIT).
-fn child_answers(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    let mut answers = {
-        let mut state = engine.state.borrow_mut();
-        if state.sched.child_answers.is_empty() {
-            return Ok(());
-        }
-        std::mem::take(&mut state.sched.child_answers)
-    };
-    let result = (|| {
-        for (thread, value) in answers.drain(..) {
-            if !can_resume(engine, &thread) {
-                continue;
-            }
-            charge_dispatch_to(lua, engine, &thread, crate::cost::RESUMED_WAIT, 0);
-            if crate::profiler::attribution::on() {
-                crate::profiler::attribution::resumed(crate::cost::RESUMED_WAIT);
-            }
-            let args = job_args(lua, engine, std::slice::from_ref(&value), None, &|| super::lua::vms::thread_vm_for(engine, lua, &thread))?;
-            resume_ready(lua, engine, &thread, args);
-        }
-        Ok(())
-    })();
-    answers.clear();
-    if answers.capacity() <= 256 {
-        let mut state = engine.state.borrow_mut();
-        if state.sched.child_answers.is_empty() && state.sched.child_answers.capacity() < answers.capacity() {
-            state.sched.child_answers = answers;
-        }
-    }
-    result
-}
-
-fn run_hooks(lua: &Lua, engine: &Rc<Engine>, phase: Phase, delta: f64) -> LuaResult<()> {
-    // HookBuckets
-    profile::enter(match phase {
-        Phase::Simulation | Phase::Heartbeat => "heartbeat",
-        Phase::RenderEvents | Phase::PreRender | Phase::Render => "renderEvents",
-        _ => "other",
-    });
-    let result = (|| {
-        let Some(hooks) = engine.state.borrow().sched.hooks_of(phase) else { return Ok(()) };
-        for hook in hooks.iter() {
-            hook(lua, engine, delta)?;
-            flush_deferred(lua, engine)?;
-        }
-        Ok(())
-    })();
-    profile::leave();
-    result
-}
-
-/// math.random restarts from a recorded clock's seed (UseRecordedClock's math.randomseed).
-fn reseed(engine: &Rc<Engine>) -> LuaResult<()> {
-    let pending = std::mem::take(&mut engine.state.borrow_mut().sched.reseed_pending);
-    if pending {
-        super::lua::globals::randomseed(engine)?;
-    }
-    Ok(())
-}
-
-/// Scheduler.UseRecordedClock from a Lua context (tests, sessions): also reseeds math.random.
-pub fn use_recorded_clock(engine: &Rc<Engine>, clock: Option<&Json>) -> LuaResult<()> {
-    engine.state.borrow_mut().sched.use_recorded_clock(clock);
-    reseed(engine)
-}
-
-/// A Heartbeat's resumption phase at virtual time `at`: legacy wait/spawn/delay resumptions,
-/// then task.wait / task.delay (measured order; only those due by `limit`, if given). `delta` is
-/// the Heartbeat's dt, for the running-game simulation events that precede them.
-fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: Option<f64>) -> LuaResult<()> {
-    let edit_mode = {
-        let mut state = engine.state.borrow_mut();
-        // (a Heartbeat step whose handlers did not run, a capture's: its resumption point ends here)
-        let point = state.sched.heartbeat_point.take();
-        drop(point);
-        // (a running game's time() reads the last frame's until the simulation step: Scheduler::time)
-        if !state.sched.edit_mode {
-            state.sched.time_behind = Some(state.sched.time());
-        }
-        let length = at - state.sched.now;
-        state.sched.now = at;
-        if let Some(beside) = &mut state.sched.beside {
-            beside.now = beside.next;
-        }
-        if let Some(run) = &mut state.sched.run {
-            run.now = run.next;
-        }
-        state.sched.heartbeat_count += 1;
-        state.sched.begin_phase();
-        state.sched.open_frame(length);
-        profile::count("heartbeats", 1);
-        state.sched.edit_mode
-    };
-    let start = (|| -> LuaResult<()> {
-        flush_deferred(lua, engine)?;
-        // A loopback run's receive point (loopback.rs): what the other side sent last frame applies before the legacy
-        // resumptions, its events queued for their flush (measured: a remote's handlers run after the legacy wait() resumptions
-        // and before PreAnimation; a RemoteFunction's callback and an answered call before those resumptions)
-        crate::loopback::receive(lua, engine)?;
-        // (`--receive-buffer`: the other side's motion that is due now, world/ownership.rs)
-        crate::world::ownership::show_buffered(engine);
-        // (a server's network step: kicked players' connections closing and their leaves, services/players.rs)
-        crate::services::players::network_step(lua, engine)?;
-        // (the paths computed since: services/pathfinding.rs)
-        crate::services::pathfinding::answer(lua, engine)?;
-        // (the unemulated methods' calls since the last frame: lua/stand_ins.rs)
-        crate::lua::stand_ins::answer(lua, engine)?;
-        if !edit_mode {
-            // A playing client (measured, Studio 0.744: tools/parity/probes/deferred_points.luau and a wait / spawn
-            // chain probe) resumes wait / delay / spawn threads after the render step's PreRender handlers and before
-            // PreAnimation, every due one first and then a full flush; then the simulation events; then every due
-            // task.wait / task.delay thread, in the order they were scheduled, and one pass over the deferred queue
-            // before the Heartbeat handlers. A server resumes them at its frame's start as well (Studio 0.747,
-            // tools/parity/probes/resumption_time.luau). All of this reads the last frame's time(), and the deadlines the
-            // frame's own time: a wait() that took two frames returns their length
-            run_timers(lua, engine, true, None, TimerFlush::AfterAll)?;
-            // (a loopback side's unreliable events that found no handler at the receive point: loopback/remotes.rs)
-            crate::loopback::remotes::release_held(engine);
-        }
-        Ok(())
-    })();
-    // (the paths asked for since the last frame: services/pathfinding.rs)
-    crate::services::pathfinding::take_up(engine);
-    // time() moves here, at PreAnimation
-    let game_delta = {
-        let mut state = engine.state.borrow_mut();
-        state.sched.time_behind = None;
-        state.sched.game_delta(delta)
-    };
-    start?;
-    if !edit_mode {
-        run_hooks(lua, engine, Phase::Simulation, game_delta)?;
-        // (departed players' characters and Players whose time came, destroyed where task.delay threads resume: services/players.rs)
-        crate::services::players::destroy_due(lua, engine, at)?;
-        // (the Heartbeat step begins with the task.wait resumptions: work in them lengthens the next frame's dt, work before them this
-        // one's, measured)
-        let beat = {
-            let mut state = engine.state.borrow_mut();
-            let beat = state.sched.step_delta(1, delta).map(f32r);
-            state.sched.beat = beat;
-            beat
-        };
-        run_timers(lua, engine, false, limit, TimerFlush::OncePass)?;
-        // A server has no render step: it steps its tweens after the task.wait resumptions and before the Heartbeat
-        // handlers (measured, a Studio 0.744 server's game script: tools/parity/probes/tween.luau; a tween played at a
-        // resumption point has moved by the first Heartbeat and a 0.09 s tween ends at the sixth, a frame before a
-        // client's), its events delivered after the Heartbeat handlers. Not measured: where among the simulation events.
-        if engine.options.server() {
-            step_tweens(lua, engine, beat.unwrap_or(delta))?;
-        }
-        return Ok(());
-    }
-    // Edit mode has no simulation step: Motor6D.Transform changes apply where it would run
-    // (world::joints; play mode applies them after PreSimulation)
-    super::world::joints::step_transforms(engine);
-    // (animation assets still arrive: crate::animation; and sounds load and play: world/sound.rs, not measured in edit mode)
-    crate::animation::arrivals(engine);
-    if crate::world::sound::step(engine) {
-        flush_deferred(lua, engine)?;
-    }
-    // Studio's edit session resumes its timers as a playing client does (measured, Studio 0.748, a plugin's code in the edit
-    // DataModel, three sessions: tools/parity/probes/edit_points.luau): every due wait / delay / spawn thread first, then a full
-    // flush; then every due task.wait / task.delay thread, in the order they were scheduled, and one pass over the deferred
-    // queue before the Heartbeat handlers (a task.defer chain begun there runs its first step there, the rest after them; a
-    // ScriptContext.Error handler queued by a deferred handler's error runs after them). An edit session has no simulation
-    // step: these open each of its Heartbeats, several to a render step
-    run_timers(lua, engine, true, None, TimerFlush::AfterAll)?;
-    run_timers(lua, engine, false, limit, TimerFlush::OncePass)
-}
-
 /// A server's tween step (heartbeat_timers): the tween step, then the frame's layout point, their events queued as deferred work.
-fn step_tweens(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn step_tweens(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
     run_phase(lua, engine, Phase::TweenStep, "tweens", delta)?;
     run_phase(lua, engine, Phase::Tween, "tweens", delta)
 }
 
 /// A phase's hooks with no resumption point between them.
-fn run_phase(lua: &Lua, engine: &Rc<Engine>, phase: Phase, label: &'static str, delta: f64) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn run_phase(lua: &Lua, engine: &Rc<Engine>, phase: Phase, label: &'static str, delta: f64) -> LuaResult<()> {
     profile::enter(label);
     let hooks = engine.state.borrow().sched.hooks_of(phase);
     let result = match hooks {
@@ -3671,7 +2343,8 @@ fn run_phase(lua: &Lua, engine: &Rc<Engine>, phase: Phase, label: &'static str, 
 }
 
 /// A client's tween step (with `phases` after it: the frame's layout point in edit mode), its events held back (`held`).
-fn step_tweens_held(lua: &Lua, engine: &Rc<Engine>, phases: &[Phase], delta: f64) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn step_tweens_held(lua: &Lua, engine: &Rc<Engine>, phases: &[Phase], delta: f64) -> LuaResult<()> {
     profile::enter("tweens");
     let result = (|| {
         for &phase in phases {
@@ -3696,55 +2369,10 @@ fn step_tweens_held(lua: &Lua, engine: &Rc<Engine>, phases: &[Phase], delta: f64
     result
 }
 
-/// A Heartbeat's handlers (after its resumptions), with delta `delta` (float32), or the real one of a frame that ran over.
-fn heartbeat_handlers(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
-    let delta = engine.state.borrow_mut().sched.beat.take().unwrap_or(delta);
-    run_hooks(lua, engine, Phase::Heartbeat, delta)?;
-    flush_deferred(lua, engine)?;
-    // (Heartbeat's parallel point, before the log's delivery: lua/actors.rs)
-    super::lua::actors::parallel_point(lua, engine)?;
-    // (what the frame's scripts changed of a client's own character's mood: world/character_mood.rs)
-    crate::world::character_mood::frame_end(lua, engine);
-    let point = engine.state.borrow_mut().sched.heartbeat_point.take();
-    drop(point);
-    // (a playing client's lines wait for its render step: `render`)
-    if engine.options.server() || engine.state.borrow().sched.edit_mode {
-        deliver_log(lua, engine)?;
-    }
-    Ok(())
-}
-
-/// LogService.MessageOut: the lines logged since the last delivery, each with its MessageType and a context table, handlers
-/// called later-connected first; a line a MessageOut handler logs reaches no handler. The third argument is always a table
-/// (measured, client, server and edit session: select("#") is 3 for print and warn too): a LogService method's converted
-/// context, else a new empty one.
-///
-/// Where: a server and an edit run deliver after the frame's Heartbeat handlers and the deferred work they leave (a server's
-/// game script, Studio 0.744: tools/parity/probes/logservice.luau with --server; Studio's edit session, 0.748, a plugin's code:
-/// tools/parity/probes/logservice_edit.luau). A playing client delivers at the start of each step, its handlers before the
-/// work that step's first resumption point runs (rendered 0.747 and 0.748 clients, two sessions each:
-/// tools/parity/probes/render_step_order.luau): the lines from before the render step (the simulation step's, Heartbeat's
-/// included) after the render-step bindings, the tween step and the style pass, before the bindings' deferred work, and the
-/// render step's own (the style pass's warnings too) after its last flush, before PreAnimation (`render`).
-pub fn deliver_log(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    if engine.state.borrow().sched.log_queue.is_empty() {
-        return Ok(());
-    }
-    let mut lines = std::mem::take(&mut engine.state.borrow_mut().sched.log_queue);
-    let result = deliver_lines(lua, engine, &mut lines);
-    // (the emptied buffer is the next frame's queue, so a frame of many lines grows nothing: what logging costs a run that never
-    // listens is a slot and a reference count a line; a buffer grown past a few thousand lines is let go)
-    lines.clear();
-    let mut state = engine.state.borrow_mut();
-    if state.sched.log_queue.is_empty() && lines.capacity() <= 4096 {
-        state.sched.log_queue = lines;
-    }
-    result
-}
-
 /// A playing client's lines from before its render step ([`deliver_log`]), taken aside at the step's start: the queue then
 /// holds the step's own. The two buffers trade places, so neither grows again.
-fn take_early_log(engine: &Engine) {
+#[doc(hidden)]
+pub fn take_early_log(engine: &Engine) {
     let mut state = engine.state.borrow_mut();
     let sched = &mut state.sched;
     if !sched.log_queue.is_empty() {
@@ -3752,68 +2380,8 @@ fn take_early_log(engine: &Engine) {
     }
 }
 
-/// The lines [`take_early_log`] took aside, to MessageOut's handlers
-fn deliver_early_log(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    let mut lines = std::mem::take(&mut engine.state.borrow_mut().sched.log_early);
-    let result = deliver_lines(lua, engine, &mut lines);
-    lines.clear();
-    if lines.capacity() <= 4096 {
-        engine.state.borrow_mut().sched.log_early = lines;
-    }
-    result
-}
-
-/// [`deliver_log`]'s lines to MessageOut's handlers, none where LogService or its MessageOut was never made
-fn deliver_lines(lua: &Lua, engine: &Rc<Engine>, lines: &mut Vec<crate::LogLine>) -> LuaResult<()> {
-    let game = engine.world().game;
-    let (signal, message_types) = {
-        let mut state = engine.state.borrow_mut();
-        let Some(log) = crate::services::log_service_in(&state, game) else { return Ok(()) };
-        let Some(event) = state.collection.message_out else { return Ok(()) };
-        let Some(signal) = state.dom.at(log).cold().signals.as_ref().and_then(|signals| signals.event(event)) else {
-            return Ok(());
-        };
-        if !state.signals.has_handlers(signal) {
-            return Ok(());
-        }
-        state.sched.delivering_log = true;
-        (signal, state.collection.message_types)
-    };
-    let mut result = Ok(());
-    for line in lines.drain(..) {
-        let item = message_types[match line.kind {
-            "info" => 1,
-            "warn" => 2,
-            "error" => 3,
-            _ => 0,
-        }];
-        let Some(item) = item else { continue };
-        let context = match line.context {
-            Some(context) => context,
-            None => match lua.create_table() {
-                Ok(table) => Value::Lua(Box::new(LuaValue::Table(table))),
-                Err(error) => {
-                    result = Err(error);
-                    break;
-                }
-            },
-        };
-        result = crate::lua::instance::fire_immediate(lua, engine, signal, &[Value::String(crate::value::Str::from(&*line.text)), Value::EnumItem(item), context]);
-        if result.is_err() {
-            break;
-        }
-    }
-    engine.state.borrow_mut().sched.delivering_log = false;
-    result
-}
-
-/// One Heartbeat at virtual time `at` with delta `delta` (float32).
-fn heartbeat(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64) -> LuaResult<()> {
-    heartbeat_timers(lua, engine, at, delta, None)?;
-    heartbeat_handlers(lua, engine, delta)
-}
-
 /// Start before interpreted scripts run, so work before the first render has a cold-code frame too.
+#[doc(hidden)]
 pub fn start_cold_tracking(lua: &Lua, engine: &Engine) {
     let ready = {
         let state = engine.state.borrow();
@@ -3825,336 +2393,13 @@ pub fn start_cold_tracking(lua: &Lua, engine: &Engine) {
     }
 }
 
-/// [`Sched::muted`] raised for engine work no script pays for (Debris destroying an item in the engine's step) and lowered when this
-/// drops, a panic's unwinding included: left raised, the Instance API would charge no script anything.
-pub struct Muted(Rc<std::cell::Cell<u32>>);
-
-impl Muted {
-    pub fn raise(muted: &Rc<std::cell::Cell<u32>>) -> Self {
-        muted.set(muted.get() + 1);
-        Muted(muted.clone())
-    }
-}
-
-impl Drop for Muted {
-    fn drop(&mut self) {
-        self.0.set(self.0.get().saturating_sub(1));
-    }
-}
-
-/// After a client's RenderStepped and PreRender handlers (a playing client's and edit mode's): the input state a layer stored
-/// before the bindings restyles here, and one StyledPropertiesChanged an instance says what both passes did (styles/resolve.rs
-/// state_pass). The queue then reads the tween step's events (`held`), the styled signals, the pass's own events (`pass_events`:
-/// IsActive's Changed), then what was queued before: the styled signals join the queue's end and it turns past what was there,
-/// which moves those few jobs rather than every signal.
-#[inline]
-fn release_render_signals(engine: &Rc<Engine>, pass_events: Vec<QueuedJob>) {
-    let mut state = engine.state.borrow_mut();
-    if !state.styles.pass.state_roots.is_empty() || !state.styles.pass.held.is_empty() {
-        let behind = state.sched.deferred.len();
-        drop(state);
-        crate::styles::state_pass(engine);
-        let mut state = engine.state.borrow_mut();
-        let sched = &mut state.sched;
-        if !pass_events.is_empty() {
-            sched.deferred.extend(pass_events);
-        }
-        if sched.deferred.len() > behind && behind > 0 {
-            sched.deferred.rotate_left(behind);
-        }
-        if !sched.held.is_empty() {
-            let (held, deferred) = (&mut sched.held, &mut sched.deferred);
-            for job in held.drain(..).rev() {
-                deferred.push_front(job);
-            }
-        }
-    } else {
-        let sched = &mut state.sched;
-        if !pass_events.is_empty() {
-            let behind = sched.deferred.len();
-            sched.deferred.extend(pass_events);
-            if behind > 0 {
-                sched.deferred.rotate_left(behind);
-            }
-        }
-        if !sched.held.is_empty() {
-            let (held, deferred) = (&mut sched.held, &mut sched.deferred);
-            for job in held.drain(..).rev() {
-                deferred.push_front(job);
-            }
-        }
-    }
-}
-
-/// The render step: a playing client's bindings, tween step, style pass, MessageOut lines and one pass, then RenderStepped /
-/// PreRender and one resumption point; edit mode's bindings, tween step and pass, then RenderStepped / PreRender (a server's
-/// tweens step in heartbeat_timers); then the render hooks (input, layout).
-fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
-    let (delta, cold, edit_mode) = {
-        let mut state = engine.state.borrow_mut();
-        state.sched.frame += 1;
-        let frame = state.sched.frame;
-        state.sched.touched.borrow_mut().begin_frame(frame);
-        crate::boundary::begin_frame(delta);
-        state.sched.begin_phase();
-        profile::count("renderSteps", 1);
-        // (the real time since the last render step where a frame ran over: RenderStepped's, PreRender's and the bindings' dt and the
-        // client's tween step, measured in a Studio 0.748 playtest's client: playing clients render with a fixed 1/60 s)
-        let delta = state.sched.step_delta(2, delta).map_or(delta, f32r);
-        (delta, state.sched.cold_tracking, state.sched.edit_mode)
-    };
-    let server = engine.options.server();
-    // A client's and edit mode's render step keeps subnormals, where the rest of the frame flushes them (lua/float_mode.rs); a
-    // server has none
-    let _float_mode = (!server).then(|| crate::lua::float_mode::Keep::enter(lua));
-    // The VM's tables, closures and functions go cold with the instances (cost.rs LUAU_COLD_TABLE): a VM that interprets its
-    // scripts (their Luau is charged) counts their first touch in a frame from the first frame on
-    if cold {
-        crate::cost::cold_frame(lua);
-    } else {
-        start_cold_tracking(lua, engine);
-    }
-    flush_deferred(lua, engine)?;
-    let playing = !server && !edit_mode;
-    if playing {
-        // (the lines logged before the render step: MessageOut gets them after the bindings, the render step's own at its end)
-        take_early_log(engine);
-    }
-    // (edit mode's style pass warnings, for MessageOut at the render step's end)
-    let mut pass_lines: Vec<crate::LogLine> = Vec::new();
-    // (a host's input step: its events' handlers run before the bindings, each event's before the next one's)
-    run_hooks(lua, engine, Phase::Input, delta)?;
-    run_phase(lua, engine, Phase::RenderStep, "renderBindings", delta)?;
-    if playing {
-        // A playing client (measured in rendered 0.747 and 0.748 clients, two sessions each, every case alike:
-        // tools/parity/probes/render_step_order.luau; notes/macro bindprobe.luau and tweenprobe.luau retaken, which 0.744 had read
-        // otherwise): the bindings (at any priority, First to Last), then the tween step (a tween played in a binding takes its
-        // first step there, one played later in the frame at the next render step, so RenderStepped and PreRender read the
-        // stepped values), the frame's layout point, the style pass (it takes every change made before it, a binding's too, and
-        // RenderStepped reads what it styled), LogService.MessageOut's lines from before the render step, then one pass over the
-        // deferred queue: the bindings' deferred work (what that work and the MessageOut handlers defer waits); RenderStepped and
-        // PreRender with no resumption point between them; then the tween step's events (Changed, Completed), the style pass's
-        // signals (StyledPropertiesChanged in tree order, then IsActive's Changed), and what is left in the queue, a full flush.
-        step_tweens_held(lua, engine, &[Phase::TweenStep], delta)?;
-        run_phase(lua, engine, Phase::Tween, "tweens", delta)?;
-        // (the pass's own events, IsActive's Changed, wait for its StyledPropertiesChanged, which the state pass releases)
-        let (pass_events, queued, early) = {
-            let mut state = engine.state.borrow_mut();
-            if crate::styles::pass_pending(&mut state, false) {
-                state.sched.hold(true);
-                let mark = state.sched.held.len();
-                drop(state);
-                crate::styles::pass_ready(engine);
-                let mut state = engine.state.borrow_mut();
-                let sched = &mut state.sched;
-                sched.hold(false);
-                // (a Vec only when the pass fired something: `held` keeps its buffer from frame to frame)
-                let events = if sched.held.len() > mark { sched.held.drain(mark..).collect::<Vec<_>>() } else { Vec::new() };
-                (events, sched.deferred.len(), !sched.log_early.is_empty())
-            } else {
-                let sched = &state.sched;
-                (Vec::new(), sched.deferred.len(), !sched.log_early.is_empty())
-            }
-        };
-        if early {
-            deliver_early_log(lua, engine)?;
-        }
-        // (a pass over nothing runs nothing: skipped)
-        if queued > 0 {
-            flush_deferred_first(lua, engine, queued)?;
-        }
-        // (RenderStepped's and PreRender's handlers and the flush after them share the script timeout's timer, each binding has its
-        // own: measured, a 0.747 headless client, tools/parity/probes/timeout_points.luau)
-        let point = resumption_point(engine);
-        run_phase(lua, engine, Phase::RenderEvents, "renderEvents", delta)?;
-        release_render_signals(engine, pass_events);
-        flush_deferred(lua, engine)?;
-        // (PreRender's parallel point: lua/actors.rs)
-        super::lua::actors::parallel_point(lua, engine)?;
-        drop(point);
-    } else if !server {
-        // Edit mode: the bindings, the tween step and the frame's layout point, then the style pass (it takes the bindings'
-        // changes, which their deferred work reads), one pass for the bindings' deferred work, RenderStepped and PreRender, then the
-        // tween step's events, the style pass's signals (StyledPropertiesChanged, then IsActive's Changed) and what RenderStepped
-        // and PreRender deferred; the pass's warnings reach LogService.MessageOut at the render step's end. A playing client's
-        // render step but for its log. Measured: Studio 0.747's edit session, a plugin's bindings writing a rule and a StyleQuery's
-        // condition, two rounds (tools/parity/probes/style_edit_points.luau); the tween step, Studio 0.748, a plugin's binding that
-        // begins a task.defer chain and a tween's value read in a binding, RenderStepped, PreRender and its Changed
-        // (tools/parity/probes/edit_points.luau)
-        step_tweens_held(lua, engine, &[Phase::TweenStep, Phase::Tween], delta)?;
-        let pass_events = {
-            let mut state = engine.state.borrow_mut();
-            if crate::styles::pass_pending(&mut state, false) {
-                let logged = state.sched.log_queue.len();
-                state.sched.hold(true);
-                let mark = state.sched.held.len();
-                drop(state);
-                crate::styles::pass_ready(engine);
-                let mut state = engine.state.borrow_mut();
-                let sched = &mut state.sched;
-                sched.hold(false);
-                if sched.log_queue.len() > logged {
-                    pass_lines = sched.log_queue.drain(logged..).collect();
-                }
-                if sched.held.len() > mark { sched.held.drain(mark..).collect::<Vec<_>>() } else { Vec::new() }
-            } else {
-                Vec::new()
-            }
-        };
-        flush_deferred_once(lua, engine)?;
-        run_phase(lua, engine, Phase::RenderEvents, "renderEvents", delta)?;
-        release_render_signals(engine, pass_events);
-        flush_deferred(lua, engine)?;
-        super::lua::actors::parallel_point(lua, engine)?;
-    } else {
-        // A server (its tweens step before its Heartbeat handlers: heartbeat_timers)
-        flush_deferred_once(lua, engine)?;
-        {
-            let mut state = engine.state.borrow_mut();
-            let held = std::mem::take(&mut state.sched.held);
-            state.sched.deferred.extend(held);
-        }
-        run_hooks(lua, engine, Phase::RenderEvents, delta)?;
-        super::lua::actors::parallel_point(lua, engine)?;
-    }
-    run_hooks(lua, engine, Phase::PreRender, delta)?;
-    // (the input state a PreRender hook stored this frame (a touch screen's, r-interface) restyles now, before the frame is laid out and
-    // drawn; its StyledPropertiesChanged comes in the flush below, before Heartbeat; styles/resolve.rs state_pass)
-    if !server {
-        crate::styles::state_pass(engine);
-    }
-    run_hooks(lua, engine, Phase::Render, delta)?;
-    flush_deferred(lua, engine)?;
-    // (a playing client's render-step lines, the style pass's warnings among them: deliver_log; edit mode's pass warnings)
-    if playing {
-        deliver_log(lua, engine)?;
-    } else if !pass_lines.is_empty() {
-        deliver_lines(lua, engine, &mut pass_lines)?;
-    }
-    // Frees unreachable parentless instances now and then (lua/raw.rs)
-    super::lua::raw::collect_if_due(lua, engine)
-}
-
-/// Replays the capture: the resumption phase in which Studio's `task.wait(time)` resumed runs
-/// the legacy resumptions and the task.wait / task.delay threads due before the capture's own due
-/// time (they ran before it in Studio), then everything stops.
-fn capture(lua: &Lua, engine: &Rc<Engine>, at: f64, event: RecordedEvent) -> LuaResult<()> {
-    let due = {
-        let state = engine.state.borrow();
-        match event.b {
-            Some(call) => call - state.sched.clock_base + state.sched.recorded_wait,
-            None => at,
-        }
-    };
-    heartbeat_timers(lua, engine, at, 0.0, Some(due))?;
-    let mut state = engine.state.borrow_mut();
-    state.sched.handlers_pending = false;
-    state.sched.captured = true;
-    Ok(())
-}
-
-/// Replays recorded events up to and including the next render step; false when none ran (the
-/// clock ended or reached its capture).
-fn step_recorded(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<bool> {
-    // (the boundary profile counts the phases marked in this step in the frame it renders; `run_until` calls this
-    // directly when it replays up to a capture, and the capture's last step renders nothing)
-    let _boundary_frame = crate::boundary::Frame::begin();
-    let events = {
-        let mut state = engine.state.borrow_mut();
-        if state.sched.track_build {
-            state.sched.place_build();
-        }
-        state.sched.recorded.clone().unwrap_or_default()
-    };
-    loop {
-        let (event, next, clocks, pending) = {
-            let mut state = engine.state.borrow_mut();
-            let sched = &mut state.sched;
-            if sched.recorded_index >= events.len() || sched.captured {
-                return Ok(false);
-            }
-            let event = events[sched.recorded_index];
-            sched.recorded_index += 1;
-            (event, events.get(sched.recorded_index).copied(), sched.recorded_clocks, sched.handlers_pending)
-        };
-        match event.kind {
-            b't' => {
-                let at = engine.state.borrow().sched.recorded_at(event.a);
-                if let Some(next) = next.filter(|n| n.kind == b'c') {
-                    engine.state.borrow_mut().sched.recorded_index += 1;
-                    capture(lua, engine, at, next)?;
-                    return Ok(false);
-                }
-                if pending {
-                    heartbeat_handlers(lua, engine, 0.0)?;
-                }
-                let delta = match next {
-                    Some(next) if next.kind == b'h' => f32r(next.a.unwrap_or(0.0)),
-                    _ => 0.0,
-                };
-                // (the resumption phase's time is read after the pending handlers ran)
-                let at = engine.state.borrow().sched.recorded_at(event.a);
-                heartbeat_timers(lua, engine, at, delta, None)?;
-                engine.state.borrow_mut().sched.handlers_pending = true;
-            }
-            b'h' => {
-                let delta = f32r(event.a.unwrap_or(0.0));
-                if clocks {
-                    let at = engine.state.borrow().sched.recorded_at(event.b);
-                    if pending {
-                        let mut state = engine.state.borrow_mut();
-                        state.sched.now = at;
-                        state.sched.begin_phase();
-                    } else {
-                        heartbeat_timers(lua, engine, at, delta, None)?;
-                    }
-                } else {
-                    let at = engine.state.borrow().sched.now + delta;
-                    heartbeat_timers(lua, engine, at, delta, None)?;
-                }
-                engine.state.borrow_mut().sched.handlers_pending = false;
-                heartbeat_handlers(lua, engine, delta)?;
-            }
-            b'r' => {
-                if pending {
-                    heartbeat_handlers(lua, engine, 0.0)?;
-                    engine.state.borrow_mut().sched.handlers_pending = false;
-                }
-                if clocks {
-                    let mut state = engine.state.borrow_mut();
-                    state.sched.now = state.sched.recorded_at(event.b);
-                }
-                render(lua, engine, f32r(event.a.unwrap_or(0.0)))?;
-                return Ok(true);
-            }
-            b'c' => {
-                let at = engine.state.borrow().sched.recorded_at(event.a);
-                capture(lua, engine, at, event)?;
-                return Ok(false);
-            }
-            _ => {}
-        }
-    }
-}
-
-/// Scheduler.Step: one rendered frame of `duration` (default FrameDuration): the frame's
-/// Heartbeats (their times spread over the frame, the last at its end), then its render step. A
-/// recorded clock replays its next frame instead while it has one; after its capture nothing
-/// runs.
-pub fn step(lua: &Lua, engine: &Rc<Engine>, duration: Option<f64>) -> LuaResult<()> {
-    // (a loopback run's client steps its server too, in the order loopback.rs step_both gives)
-    if engine.peer.borrow().is_some() {
-        return crate::loopback::step_pair(lua, engine, duration);
-    }
-    step_one(lua, engine, duration)
-}
-
 /// The two engines of a loopback pair share the real time: a frame of the pair lasts as long as the longer of its two sides' work, so
 /// both sides' clocks (os.clock, GetServerTimeNow) stay together, as in Studio's play solo, where the two share a process and a long
 /// frame on one holds the other's up (Studio 0.748: a client's frame after 0.14 s of work of its own began only once its server's 0.14 s
 /// were over too). `durations`: the frame each side is about to step (the same one, but where the server keeps its own rate:
 /// [`crate::loopback::step_sides`]).
-pub(crate) fn share_frame(a: &Rc<Engine>, b: &Rc<Engine>, durations: [Option<f64>; 2]) {
+#[doc(hidden)]
+pub fn share_frame(a: &Rc<Engine>, b: &Rc<Engine>, durations: [Option<f64>; 2]) {
     let (mut a, mut b) = (a.state.borrow_mut(), b.state.borrow_mut());
     let (a, b) = (&mut a.sched, &mut b.sched);
     let mut lead = f64::NEG_INFINITY;
@@ -4178,7 +2423,8 @@ pub(crate) fn share_frame(a: &Rc<Engine>, b: &Rc<Engine>, durations: [Option<f64
 /// its own thread): this engine's frame work begins, and its share of the frame's lead comes back. None when it does not run on
 /// its work: then the frame is not shared, and the other side's work does not begin either. Both sides' shares, in the order
 /// [`share_frame`] takes them, then [`take_lead`] on each, make what [`share_frame`] makes.
-pub(crate) fn frame_lead(engine: &Engine, duration: Option<f64>) -> Option<f64> {
+#[doc(hidden)]
+pub fn frame_lead(engine: &Engine, duration: Option<f64>) -> Option<f64> {
     let mut state = engine.state.borrow_mut();
     let sched = &mut state.sched;
     sched.begin_frame_work();
@@ -4190,7 +2436,8 @@ pub(crate) fn frame_lead(engine: &Engine, duration: Option<f64>) -> Option<f64> 
 }
 
 /// The frame's `lead` (the larger of the two sides' [`frame_lead`]) taken by one side, as [`share_frame`] gives it
-pub(crate) fn take_lead(engine: &Engine, duration: Option<f64>, lead: f64) {
+#[doc(hidden)]
+pub fn take_lead(engine: &Engine, duration: Option<f64>, lead: f64) {
     let mut state = engine.state.borrow_mut();
     let sched = &mut state.sched;
     if lead > sched.stretch + 1e-9 {
@@ -4200,11 +2447,13 @@ pub(crate) fn take_lead(engine: &Engine, duration: Option<f64>, lead: f64) {
 }
 
 /// What [`share_frames`] gives each engine it visits
-pub(crate) type EngineVisit<'a> = dyn FnMut(&Rc<Engine>) + 'a;
+#[doc(hidden)]
+pub type EngineVisit<'a> = dyn FnMut(&Rc<Engine>) + 'a;
 
 /// [`share_frame`] of a loopback session of several clients: the engines `each` visits (the server's, then each client's that
 /// steps this frame), a frame lasting as long as the longest one's work. Nothing is collected: `each` is walked twice.
-pub(crate) fn share_frames(each: &dyn Fn(&mut EngineVisit<'_>), duration: Option<f64>) {
+#[doc(hidden)]
+pub fn share_frames(each: &dyn Fn(&mut EngineVisit<'_>), duration: Option<f64>) {
     let mut lead = f64::NEG_INFINITY;
     let mut min_stretch = f64::INFINITY;
     let mut on_work = true;
@@ -4236,339 +2485,9 @@ pub(crate) fn share_frames(each: &dyn Fn(&mut EngineVisit<'_>), duration: Option
     });
 }
 
-/// [`step`] of this engine alone (a loopback pair steps each of its engines this way)
-pub fn step_one(lua: &Lua, engine: &Rc<Engine>, duration: Option<f64>) -> LuaResult<()> {
-    // (the boundary profile's step guard; a recorded clock's `step_recorded` below opens a nested one, which does nothing)
-    let _boundary_frame = crate::boundary::Frame::begin();
-    // (a profile's timeline: one row a frame; off, one thread-local read)
-    if crate::profiler::active() {
-        crate::profiler::frame_begin(engine);
-        let result = step_frame(lua, engine, duration).map(|()| crate::world::ownership::end_frame(engine));
-        crate::profiler::frame_end(engine);
-        return result;
-    }
-    step_frame(lua, engine, duration)?;
-    // (a play session's side lets go of the bodies it gave away this frame, before its messages go out)
-    crate::world::ownership::end_frame(engine);
-    Ok(())
-}
-
-fn step_frame(lua: &Lua, engine: &Rc<Engine>, duration: Option<f64>) -> LuaResult<()> {
-    {
-        let state = engine.state.borrow();
-        if state.sched.captured {
-            return Ok(());
-        }
-    }
-    if engine.state.borrow().sched.recorded_remaining() {
-        let stepped = step_recorded(lua, engine)?;
-        if stepped || engine.state.borrow().sched.captured {
-            return Ok(());
-        }
-    }
-    if engine.state.borrow().sched.handlers_pending {
-        heartbeat_handlers(lua, engine, 0.0)?;
-        engine.state.borrow_mut().sched.handlers_pending = false;
-    }
-    let (start, delta, beats, display) = {
-        let mut state = engine.state.borrow_mut();
-        let sched = &mut state.sched;
-        sched.begin_frame_work();
-        let delta = duration.unwrap_or(sched.frame_duration);
-        sched.step_beside(delta);
-        let display = sched.display_beat_clock.is_some() && sched.recorded.is_none();
-        let beats = if !display && sched.edit_mode && sched.heartbeat_rate.is_some() {
-            let index = sched.display_interval_index.unwrap_or(sched.frame);
-            Some(sched.frame_beats(delta, index))
-        } else {
-            None
-        };
-        (sched.now, delta, beats, display)
-    };
-    if display {
-        step_display_duration(lua, engine, delta)?;
-        return Ok(());
-    }
-    let target = start + delta;
-    match beats {
-        Some(beats) => {
-            let mut elapsed = 0.0;
-            let count = beats.len();
-            for (index, dt) in beats.into_iter().enumerate() {
-                elapsed += dt;
-                let at = if index + 1 == count { target } else { start + elapsed };
-                heartbeat(lua, engine, at, dt)?;
-            }
-        }
-        None => heartbeat(lua, engine, target, f32r(delta))?,
-    }
-    engine.state.borrow_mut().sched.now = target;
-    render(lua, engine, f32r(delta))?;
-    let mut state = engine.state.borrow_mut();
-    if let Some(index) = state.sched.display_interval_index.as_mut() {
-        *index += 1;
-    }
-    Ok(())
-}
-
-/// Scheduler.StepDisplayDuration: presents one render step after `duration` seconds of display
-/// time. Display deadlines are independent of the edit-mode Heartbeat clock: the next beat is
-/// retained across calls, including calls shorter than one beat and switches back to fixed
-/// stepping. Returns the render steps run (0 or 1).
-pub fn step_display_duration(lua: &Lua, engine: &Rc<Engine>, duration: f64) -> LuaResult<u32> {
-    // (the boundary profile's step guard: a step of 0 or 1 render steps counts a frame only if it renders)
-    let _boundary_frame = crate::boundary::Frame::begin();
-    {
-        let state = engine.state.borrow();
-        if state.sched.recorded.is_some() {
-            return Err(LuaError::runtime("recorded clocks require fixed-step replay"));
-        }
-        if state.sched.captured || !matches!(duration.partial_cmp(&0.0), Some(std::cmp::Ordering::Greater)) {
-            return Ok(0);
-        }
-    }
-    if engine.state.borrow().sched.handlers_pending {
-        heartbeat_handlers(lua, engine, 0.0)?;
-        engine.state.borrow_mut().sched.handlers_pending = false;
-    }
-    let (first, beat_clock) = {
-        let mut state = engine.state.borrow_mut();
-        let sched = &mut state.sched;
-        let first = sched.now;
-        sched.step_beside(duration);
-        sched.begin_frame_work();
-        let clock = if sched.edit_mode && sched.heartbeat_rate.is_some() {
-            Some(match sched.display_beat_clock.take() {
-                Some(clock) => clock,
-                None => {
-                    let interval = sched.display_interval_index.unwrap_or(sched.frame);
-                    let beat_duration = sched.frame_duration;
-                    BeatClock {
-                        origin: first,
-                        first_interval: interval,
-                        start: first,
-                        interval,
-                        beat: 1,
-                        elapsed: 0.0,
-                        duration: beat_duration,
-                        beats: sched.frame_beats(beat_duration, interval),
-                    }
-                }
-            })
-        } else {
-            None
-        };
-        (first, clock)
-    };
-    let target = first + duration;
-    match beat_clock {
-        Some(mut clock) => {
-            // DisplayBeatClock is the scheduler's while the Heartbeats run Luau; a recorded clock
-            // installed meanwhile (UseRecordedClock) drops it and the rest runs on the local cursor
-            engine.state.borrow_mut().sched.display_beat_clock = Some(clock.clone());
-            let mut detached = false;
-            loop {
-                let dt = clock.beats[clock.beat - 1];
-                let last = clock.beat == clock.beats.len();
-                let at = if last {
-                    clock.origin + (clock.interval - clock.first_interval + 1) as f64 * clock.duration
-                } else {
-                    clock.start + clock.elapsed + dt
-                };
-                if at > target + 1e-12 {
-                    break;
-                }
-                heartbeat(lua, engine, at, dt)?;
-                detached = detached || engine.state.borrow().sched.display_beat_clock.is_none();
-                if last {
-                    clock.interval += 1;
-                    clock.start = clock.origin + (clock.interval - clock.first_interval) as f64 * clock.duration;
-                    clock.beat = 1;
-                    clock.elapsed = 0.0;
-                    clock.beats = engine.state.borrow_mut().sched.frame_beats(clock.duration, clock.interval);
-                } else {
-                    clock.elapsed += dt;
-                    clock.beat += 1;
-                }
-            }
-            let mut state = engine.state.borrow_mut();
-            state.sched.display_interval_index = Some(clock.interval);
-            if !detached {
-                state.sched.display_beat_clock = Some(clock);
-            }
-        }
-        None => heartbeat(lua, engine, target, f32r(duration))?,
-    }
-    engine.state.borrow_mut().sched.now = target;
-    render(lua, engine, f32r(duration))?;
-    Ok(1)
-}
-
-/// Scheduler.StepDisplay: integer-interval callers keep the fixed-step API and recorded replay
-/// behaviour. Returns the render steps run.
-pub fn step_display(lua: &Lua, engine: &Rc<Engine>, intervals: u32) -> LuaResult<u32> {
-    if engine.state.borrow().sched.recorded.is_some() {
-        let before = engine.state.borrow().sched.frame;
-        for _ in 0..intervals {
-            step(lua, engine, None)?;
-        }
-        return Ok((engine.state.borrow().sched.frame - before) as u32);
-    }
-    let duration = intervals as f64 * engine.state.borrow().sched.frame_duration;
-    step_display_duration(lua, engine, duration)
-}
-
-/// Scheduler.RunUntil: whole frames until virtual time reaches `until` (the last frame may end up
-/// to one frame later: frames are never shortened). A recorded clock with a capture point runs to
-/// the capture instead, wherever that falls: it is the moment Studio showed.
-pub fn run_until(lua: &Lua, engine: &Rc<Engine>, until: f64) -> LuaResult<()> {
-    let replay_to_capture = {
-        let state = engine.state.borrow();
-        state.sched.recorded.is_some() && state.sched.recorded_clocks && state.sched.has_capture_point()
-    };
-    if replay_to_capture {
-        loop {
-            {
-                let state = engine.state.borrow();
-                if state.sched.captured || !state.sched.recorded_remaining() {
-                    break;
-                }
-            }
-            step_recorded(lua, engine)?;
-        }
-        if engine.state.borrow().sched.captured {
-            return Ok(());
-        }
-    }
-    loop {
-        {
-            let state = engine.state.borrow();
-            if state.sched.now + 1e-9 >= until || state.sched.captured {
-                return Ok(());
-            }
-        }
-        step(lua, engine, None)?;
-    }
-}
-
 thread_local! {
     /// The frames [`skip_idle`] skipped on this thread (advance_tests.rs)
     pub static SKIPPED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-/// Context.Advance (record/run.rs): while the harness waits in it, skips as many of the frames of `deltas` (each frame's length, in
-/// order) as would do nothing, and returns how many. The clocks move as stepping those frames would have moved them: time(),
-/// os.clock, os.time, DateTime, tick, elapsedTime, GetServerTimeNow, Workspace.DistributedGameTime, and the frame and Heartbeat
-/// counts. A frame does nothing when [`frame_idle`] says so and no timer is due by its resumptions (a task.wait, task.delay, legacy
-/// wait / delay / spawn thread, Debris item, or WaitForChild timeout, Context.Advance's own wait among them).
-pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item = f64>) -> u32 {
-    let Some(most) = frame_idle(engine) else { return 0 };
-    let (skipped, cold, hooks) = {
-        let mut state = engine.state.borrow_mut();
-        let sched = &mut state.sched;
-        let Some((_, ends)) = sched.advance else { return 0 };
-        let tops = [sched.timers.peek().map(|timer| timer.due), sched.legacy_timers.peek().map(|timer| timer.due), sched.engine_timers.peek().map(|timer| timer.due)];
-        let due = tops.into_iter().flatten().fold(ends, f64::min);
-        let (mut now, mut began, mut skipped) = (sched.now, sched.now, 0u32);
-        for delta in deltas.into_iter().take(most as usize) {
-            // (as step_frame and heartbeat_timers move `now`, and a timer runs where it is due by the phase's time: run_timers_in)
-            let at = now + delta;
-            if due <= at + sched.stretch + 1e-9 {
-                break;
-            }
-            (began, now) = (now, at);
-            skipped += 1;
-        }
-        if skipped == 0 {
-            return 0;
-        }
-        if crate::testing::on() {
-            SKIPPED.with(|total| total.set(total.get() + u64::from(skipped)));
-        }
-        // The work clock over frames with no work in them (frame_idle: none waits), in closed form: each frame's start takes in what
-        // the last one left (begin_frame_work), a running game's opens on its own time (open_frame) and its readings find it there
-        if sched.runs_on_work() {
-            sched.carry = f64::NEG_INFINITY;
-            sched.cpu = now + sched.stretch;
-        } else {
-            sched.carry = sched.carry.max(sched.cpu).max(began + sched.stretch);
-            sched.cpu = f64::NEG_INFINITY;
-        }
-        sched.frame_length = now - began;
-        sched.over = 0.0;
-        sched.now = now;
-        sched.heartbeat_count += u64::from(skipped);
-        sched.frame += u64::from(skipped);
-        sched.phase_clock_calls = 0;
-        sched.last_clock = f64::NEG_INFINITY;
-        let frame = sched.frame;
-        sched.touched.borrow_mut().begin_frame(frame);
-        (skipped, sched.cold_tracking, sched.idle_hooks.clone())
-    };
-    // (each render step begins a frame of the VM's cold touches, the first one that interprets scripts starting them: render)
-    let mut frames = skipped;
-    if !cold {
-        start_cold_tracking(lua, engine);
-        frames -= 1;
-    }
-    if engine.state.borrow().sched.cold_tracking {
-        for _ in 0..frames {
-            crate::cost::cold_frame(lua);
-        }
-    }
-    crate::services::freeze_heartbeat(engine);
-    super::lua::raw::skip_collect_frames(engine, skipped);
-    for hook in hooks.iter() {
-        if let Some(skipped_frames) = &hook.skipped {
-            skipped_frames(engine, u64::from(skipped));
-        }
-    }
-    skipped
-}
-
-/// Whether the next frame would do nothing but move the clocks, its timers aside ([`skip_idle`]). It does nothing when all of these
-/// hold:
-/// - Context.Advance's wait goes on
-/// - the run is a server's with physics off and no profile, its frames the ideal clock's
-/// - nothing is queued for the frame's start, its flushes, or its log
-/// - the work clock has taken in everything charged
-/// - no player leaves or loads, and no tool's grip, style pass, or parallel work is due
-/// - every frame hook says it is idle (RunService's, TweenService's, the cameras', the movers', the input actions', and the GUI
-///   layout's)
-///
-/// Returns how many frames may go before the next collection of parentless instances, or None for a frame that does something.
-/// A client's frame and an edit run's are never skipped.
-pub fn frame_idle(engine: &Rc<Engine>) -> Option<u32> {
-    if !engine.options.server() || engine.options.physics || engine.peer.borrow().is_some() || engine.loopback().is_some() {
-        return None;
-    }
-    if crate::profiler::active() || profile::active() || crate::boundary::active() || crate::luau_profile::active_here() {
-        return None;
-    }
-    let hooks = {
-        let state = engine.state.borrow();
-        let sched = &state.sched;
-        // (Context.Advance's thread still waits in it: a wait task.cancel ended does not)
-        let (thread, _) = sched.advance?;
-        if sched.task_states.get(&thread) != Some(&"waiting") {
-            return None;
-        }
-        if sched.edit_mode || sched.recorded.is_some() || sched.display_beat_clock.is_some() || sched.display_interval_index.is_some() || sched.track_build || sched.build_clock || sched.captured || sched.handlers_pending || !matches!(sched.clock_tape, ClockTape::Off) || sched.opaque_hooks > 0 {
-            return None;
-        }
-        let waiting = sched.has_deferred() || !sched.held.is_empty() || !sched.log_queue.is_empty() || !sched.log_early.is_empty() || !sched.child_answers.is_empty() || !sched.pathfinding.is_empty() || !sched.stand_ins.is_empty() || !sched.invoke_answers.is_empty();
-        if waiting || !sched.steady() {
-            return None;
-        }
-        if !crate::services::players::idle(&state) || state.sounds.characters.is_some() || !crate::styles::pass_idle(&state) {
-            return None;
-        }
-        sched.idle_hooks.clone()
-    };
-    if super::lua::actors::parallel_waiting(engine) || !hooks.iter().all(|hook| (hook.idle)(engine)) {
-        return None;
-    }
-    Some(super::lua::raw::frames_before_collect(engine))
 }
 
 // Instance references held by queued work: lua::raw::collect keeps these instances alive.

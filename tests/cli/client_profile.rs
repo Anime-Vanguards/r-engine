@@ -1,6 +1,10 @@
 //! The client profile through the built `r-engine`: the jobs of one `r-engine run --batch` (one process, its caches shared) each
 //! answer by their own `--client-profile`, and a profile file named relative to the caller is read from there.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
     path::{Path, PathBuf},
     process::Command,

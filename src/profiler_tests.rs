@@ -2,6 +2,16 @@
 //! instruction profile against the VM's own work counters, the booked work against the work clock, the allocation
 //! profile against the VM's heap count, the heap snapshot against what a script holds, the timeline against the frames.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInAnim as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

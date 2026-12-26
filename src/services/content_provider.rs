@@ -229,16 +229,19 @@ fn key(uri: &str) -> &str {
 
 /// None before a request, but for an empty id: that one reads Failure before a script has asked for anything (Studio 0.751, every
 /// unmodified play test's server and three clients of four: service_answers and engine_data_methods; the fourth client read None).
-pub(crate) fn status(engine: &Engine, uri: &str) -> &'static str {
+#[doc(hidden)]
+pub fn status(engine: &Engine, uri: &str) -> &'static str {
     let unasked = if uri.is_empty() { "Failure" } else { "None" };
     requests(engine).borrow().get(key(uri)).and_then(|request| request.status).map_or(unasked, Status::name)
 }
 
-pub(crate) fn queue_size(engine: &Engine) -> usize {
+#[doc(hidden)]
+pub fn queue_size(engine: &Engine) -> usize {
     requests(engine).borrow().values().filter(|request| request.status == Some(Status::Loading)).count()
 }
 
-pub(crate) fn signal(engine: &Engine, name: &str) -> SignalId {
+#[doc(hidden)]
+pub fn signal(engine: &Engine, name: &str) -> SignalId {
     let mut requests = requests(engine).borrow_mut();
     let request = requests.entry(name.to_string()).or_default();
     *request.signal.get_or_insert_with(|| engine.state.borrow_mut().signals.create(Str::from(format!("{name}AssetFetchStatusChanged").as_str())))
@@ -270,7 +273,8 @@ pub(crate) fn set(engine: &Engine, state: &mut State, uri: &str, status: Status)
     }
 }
 
-pub(crate) fn finish(engine: &Engine, uri: &str, loaded: bool) {
+#[doc(hidden)]
+pub fn finish(engine: &Engine, uri: &str, loaded: bool) {
     set(engine, &mut engine.state.borrow_mut(), uri, if loaded { Status::Success } else { Status::Failure });
 }
 

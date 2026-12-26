@@ -4,6 +4,10 @@
 //! requires stay the game's, one copy for both; an Actor's VM and the Studio VM (identities 4 and 5) are as they were. Through the
 //! built `r-engine`, with an inert counter for a helper: no Context is ever handed to the game's code.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
     path::{Path, PathBuf},
     process::Command,

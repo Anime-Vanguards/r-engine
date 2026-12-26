@@ -212,6 +212,7 @@ pub fn animation(uri: &str) -> Result<Option<u64>, String> {
 /// The start of what the Animator and the animation providers raise for an id they cannot read.
 pub const INVALID: &str = "Invalid animation id '";
 
+#[doc(hidden)]
 pub const STARTS_WITH_NO_NUMBER: &str = "<error:  assetid does not start with a number>";
 
 /// What KeyframeSequenceProvider:GetKeyframeSequenceAsync and AnimationClipProvider:GetAnimationClipAsync raise for an
@@ -223,6 +224,7 @@ pub fn null_id() -> String {
 /// What Animator:LoadAnimation raises for an Animation whose id is empty.
 pub const EMPTY_FOR_LOAD: &str = "LoadAnimation requires the asset id to not be empty";
 
+#[doc(hidden)]
 pub fn invalid(why: &str) -> String {
     format!("{INVALID}{why}': ")
 }

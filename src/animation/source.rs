@@ -32,7 +32,8 @@ use std::{
     sync::{Arc, Condvar, Mutex},
 };
 
-mod models;
+#[doc(hidden)]
+pub mod models;
 
 use rbx_dom_weak::WeakDom;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -46,6 +47,7 @@ use crate::{
     project::ModelPlan,
 };
 
+
 /// How an engine loads keyframes ([`enable`]).
 #[derive(Clone, Debug, Default)]
 pub struct Loading {
@@ -56,19 +58,25 @@ pub struct Loading {
 }
 
 #[derive(Default)]
-pub(crate) struct Loader {
+#[doc(hidden)]
+pub struct Loader {
     loading: Option<Loading>,
     bindings: FxHashMap<PathBuf, Result<Arc<models::Bindings>, String>>,
     /// The ids of clips registered in this engine (RegisterKeyframeSequence, RegisterAnimationClip)
+    #[doc(hidden)]
     pub registered: FxHashMap<String, InstanceId>,
+    #[doc(hidden)]
     pub next_registered: u64,
     /// AnimationClipProvider:RegisterActiveAnimationClip's instances: `active://N` is number N
+    #[doc(hidden)]
     pub active_clips: Vec<InstanceId>,
     /// KeyframeSequenceProvider:RegisterActiveKeyframeSequence's, counted apart
+    #[doc(hidden)]
     pub active_sequences: Vec<InstanceId>,
     /// Each registered clip as it was when registered, with the digest of that content: what the Get...Async members
     /// copy
-    kept: FxHashMap<String, (u128, crate::instance::KeptTree)>,
+    #[doc(hidden)]
+    pub kept: FxHashMap<String, (u128, crate::instance::KeptTree)>,
     /// The copy GetKeyframeSequenceAsync made of each registered id, and GetAnimationClipAsync's: each gives the same
     /// instance every time
     sequence_copies: FxHashMap<String, InstanceId>,
@@ -89,7 +97,8 @@ pub(crate) struct Loader {
     worker: Option<Downloader>,
 }
 
-pub(crate) fn loader(engine: &Engine) -> &RefCell<Loader> {
+#[doc(hidden)]
+pub fn loader(engine: &Engine) -> &RefCell<Loader> {
     &super::extension(engine).loader
 }
 
@@ -103,7 +112,8 @@ pub fn enable(engine: &Engine, loading: Loading) {
 
 /// [`enable`] without decoding ahead: `r-engine record` and `r-engine run`, whose runs load what their scripts ask for and
 /// no more, and whose checkout's download cache holds every clip any run of it fetched
-pub(crate) fn enable_cold(engine: &Engine, loading: Loading) {
+#[doc(hidden)]
+pub fn enable_cold(engine: &Engine, loading: Loading) {
     let mut slot = loader(engine).borrow_mut();
     slot.loading = Some(loading);
     slot.bindings.clear();
@@ -112,7 +122,8 @@ pub(crate) fn enable_cold(engine: &Engine, loading: Loading) {
 
 /// `<stem>.<extension>` in the first of the `--animations` folders that has one: a sound given ahead as a clip is (world/sound.rs
 /// length_of)
-pub(crate) fn given_file(engine: &Engine, stem: &str, extensions: &[&str]) -> Option<PathBuf> {
+#[doc(hidden)]
+pub fn given_file(engine: &Engine, stem: &str, extensions: &[&str]) -> Option<PathBuf> {
     let slot = loader(engine).borrow();
     let directories = &slot.loading.as_ref()?.directories;
     directories.iter().find_map(|directory| extensions.iter().map(|extension| directory.join(format!("{stem}.{extension}"))).find(|file| file.is_file()))
@@ -397,7 +408,8 @@ mod clip_identity {
 /// The KeyframeSequence in model file `path` as a plan to make it of (converted once per process
 /// while the file is unchanged); of a CurveAnimation, the sequence made of it
 /// ([`super::curve_clip::sequence`]).
-fn sequence_from_file(engine: &Engine, path: &Path) -> Result<Arc<ModelPlan>, String> {
+#[doc(hidden)]
+pub fn sequence_from_file(engine: &Engine, path: &Path) -> Result<Arc<ModelPlan>, String> {
     static SEQUENCES: std::sync::OnceLock<Kept<ModelPlan>> = std::sync::OnceLock::new();
     kept(engine, SEQUENCES.get_or_init(Default::default), path, |dom| {
         let (node, curve) = clip::clip_node(&FileTree(dom), dom.root_ref())?;
@@ -410,7 +422,8 @@ fn sequence_from_file(engine: &Engine, path: &Path) -> Result<Arc<ModelPlan>, St
 }
 
 /// The clip in model file `path`, a KeyframeSequence or a CurveAnimation, as a plan to make it of.
-fn animation_clip_from_file(engine: &Engine, path: &Path) -> Result<Arc<ModelPlan>, String> {
+#[doc(hidden)]
+pub fn animation_clip_from_file(engine: &Engine, path: &Path) -> Result<Arc<ModelPlan>, String> {
     static CLIPS: std::sync::OnceLock<Kept<ModelPlan>> = std::sync::OnceLock::new();
     kept(engine, CLIPS.get_or_init(Default::default), path, |dom| {
         let (node, _) = clip::clip_node(&FileTree(dom), dom.root_ref())?;
@@ -419,7 +432,8 @@ fn animation_clip_from_file(engine: &Engine, path: &Path) -> Result<Arc<ModelPla
 }
 
 /// Where an AnimationId's keyframes are.
-enum Found {
+#[doc(hidden)]
+pub enum Found {
     /// Nothing to load: an empty id, or loading is off
     Nothing,
     /// A clip registered in this engine
@@ -434,7 +448,8 @@ enum Found {
 
 /// Where the AnimationId `uri` resolves (the order above); Err when it could not load. (The files it
 /// looks for are noted: files::note.) `again`: a download that failed is tried again (crate::fetches::Wanted).
-fn locate(engine: &Engine, uri: &str, again: bool) -> Result<Found, String> {
+#[doc(hidden)]
+pub fn locate(engine: &Engine, uri: &str, again: bool) -> Result<Found, String> {
     let found = locate_unnoted(engine, uri, again);
     // (an id no client can read fails the same way every run, and so does one only the noted files could hold)
     let files_alone = engine.options.offline && reads_without_clip(uri);
@@ -487,7 +502,8 @@ fn locate_unnoted(engine: &Engine, uri: &str, again: bool) -> Result<Found, Stri
 }
 
 /// A bare ContentId has no class. Only send it to the animation decoder when we have a local clip for it.
-pub(crate) fn known_animation(engine: &Engine, uri: &str) -> bool {
+#[doc(hidden)]
+pub fn known_animation(engine: &Engine, uri: &str) -> bool {
     if is_registered(engine, uri) {
         return true;
     }
@@ -524,7 +540,8 @@ fn local_clip(engine: &Engine, loading: &Loading, id: u64) -> Result<Option<Foun
 }
 
 /// Why a file that is on its way cannot be read yet, for a caller that did not wait for it
-pub(crate) fn on_its_way(uri: &str) -> String {
+#[doc(hidden)]
+pub fn on_its_way(uri: &str) -> String {
     format!("{uri}: still downloading")
 }
 
@@ -573,12 +590,14 @@ fn unknown_active(uri: &str) -> String {
 /// GetAnimationClipAsync raise. Measured in Studio 0.747: the two providers count their active ids apart and a
 /// track looks only here, so the id KeyframeSequenceProvider:RegisterActiveKeyframeSequence returned plays the
 /// AnimationClipProvider's clip of that number, or raises when there is none.
-pub(crate) fn active_clip(engine: &Engine, uri: &str) -> Option<Result<InstanceId, String>> {
+#[doc(hidden)]
+pub fn active_clip(engine: &Engine, uri: &str) -> Option<Result<InstanceId, String>> {
     Some(active_number(uri)?.and_then(|number| loader(engine).borrow().active_clips.get(number).copied().ok_or_else(|| unknown_active(uri))))
 }
 
 /// The same in KeyframeSequenceProvider's own list (GetKeyframeSequenceAsync).
-fn active_sequence(engine: &Engine, uri: &str) -> Option<Result<InstanceId, String>> {
+#[doc(hidden)]
+pub fn active_sequence(engine: &Engine, uri: &str) -> Option<Result<InstanceId, String>> {
     Some(active_number(uri)?.and_then(|number| loader(engine).borrow().active_sequences.get(number).copied().ok_or_else(|| unknown_active(uri))))
 }
 
@@ -597,7 +616,8 @@ fn active_sequence(engine: &Engine, uri: &str) -> Option<Result<InstanceId, Stri
 /// Archivable is registered as what is no clip (measured: its track has Length 0, GetKeyframeSequenceAsync gives an
 /// empty KeyframeSequence after raising once ([`sequence`]) and GetAnimationClipAsync never answers), and a
 /// descendant that is not Archivable is left out of the copies.
-pub(crate) fn register(engine: &Engine, instance: InstanceId, curve: Option<bool>) -> String {
+#[doc(hidden)]
+pub fn register(engine: &Engine, instance: InstanceId, curve: Option<bool>) -> String {
     let slot = loader(engine);
     let state = engine.state.borrow();
     let kept = curve.and_then(|_| crate::instance::KeptTree::of(&state, instance));
@@ -625,7 +645,8 @@ pub(crate) fn register(engine: &Engine, instance: InstanceId, curve: Option<bool
 }
 
 /// Whether `uri` is the id of a registered instance that is no clip.
-fn no_clip(engine: &Engine, uri: &str) -> bool {
+#[doc(hidden)]
+pub fn no_clip(engine: &Engine, uri: &str) -> bool {
     matches!(loader(engine).borrow().snapshots.get(uri.trim()), Some(None))
 }
 
@@ -636,6 +657,7 @@ pub const NOT_VALID: &str = "KeyframeSequence loaded is not valid.";
 pub const NEVER: &str = "never";
 
 /// What an AnimationId plays ([`resolve`])
+#[doc(hidden)]
 pub enum Plays {
     Nothing,
     Clip(Arc<Clip>),
@@ -645,6 +667,7 @@ pub enum Plays {
 
 /// What the AnimationId `uri` plays: Nothing when there is nothing to load (an empty id, or loading
 /// is off), Err when it could not load. `again`: as [`locate`]'s.
+#[doc(hidden)]
 pub fn resolve(engine: &Engine, uri: &str, again: bool) -> Result<Plays, String> {
     {
         let slot = loader(engine).borrow();
@@ -674,12 +697,14 @@ pub fn resolve(engine: &Engine, uri: &str, again: bool) -> Result<Plays, String>
     }
 }
 
-pub(crate) fn is_curve(engine: &Engine, state: &crate::State, clip: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn is_curve(engine: &Engine, state: &crate::State, clip: InstanceId) -> bool {
     state.dom.get(clip).is_some_and(|instance| engine.reflection.class(instance.class).name.as_ref() == "CurveAnimation")
 }
 
 /// Whether the registered clip `uri` names no longer has the content it was registered with.
-fn changed_since(engine: &Engine, uri: &str, registered: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn changed_since(engine: &Engine, uri: &str, registered: InstanceId) -> bool {
     let state = engine.state.borrow();
     if state.dom.get(registered).is_none() {
         return true;
@@ -688,31 +713,12 @@ fn changed_since(engine: &Engine, uri: &str, registered: InstanceId) -> bool {
     loader(engine).borrow().kept.get(uri.trim()).is_some_and(|(then, _)| *then != now)
 }
 
-/// A copy of the registered clip `uri` names as it was registered, as new unparented instances. GetAnimationClipAsync's
-/// (`bare` false) is a clone of the instance while that still has the content it was registered with, as before
-/// clips were kept, else made from what was kept; GetKeyframeSequenceAsync's (`bare`) is always made from what was
-/// kept, without the clip's own Name, attributes and tags (measured: a sequence named "Seq" with an attribute and a
-/// tag comes back named "KeyframeSequence" with neither, its Loop, Priority and everything below it as they were).
-fn copy_of_registered(engine: &Engine, uri: &str, registered: InstanceId, bare: bool) -> Option<InstanceId> {
-    if !bare && !changed_since(engine, uri, registered) {
-        return crate::lua::instance::clone(engine, registered);
-    }
-    let slot = loader(engine).borrow();
-    let (_, kept) = slot.kept.get(uri.trim())?;
-    let mut state = engine.state.borrow_mut();
-    let copy = kept.make(&mut state, &engine.reflection, bare);
-    // (priced as the clone it stands for, without the first-of-a-frame and cold-source parts: cost.rs)
-    let work: f64 = kept.nodes().iter().map(|node| crate::cost::cloned(&engine.reflection, node.class)).sum();
-    state.sched.charge(work);
-    crate::boundary::add_cost(work);
-    Some(copy)
-}
-
 /// The copy one of the two Get...Async members gave of id `uri` before, if it did: each gives the same instance every time, also
 /// after a script renamed, emptied or destroyed it, and the two members' copies are two, for a registered id and for an asset's (a
 /// Studio 0.751 play test's client and server: studio_anim_provider_copies.luau). That an asset's id in any of its forms is one is
 /// only in captures of 0.747 (animation_clips.luau). The Luau stubs ask first ([`kept_copy`]): a copy given before comes back without a yield.
-fn earlier_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceId> {
+#[doc(hidden)]
+pub fn earlier_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceId> {
     let key = copy_key(engine, uri)?;
     let slot = loader(engine).borrow();
     let found = if sequences { &slot.sequence_copies } else { &slot.clip_copies }.get(&key).copied()?;
@@ -724,7 +730,8 @@ fn earlier_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceI
 /// the registered clip itself (studio_anim_provider_copies: plays). A KeyframeSequence that was loaded before its copy was asked for
 /// keeps playing as registered, in later tracks too; a CurveAnimation plays the copy all the same ([`super::copy_given`];
 /// studio_anim_sequence_edges: later).
-pub(crate) fn played_copy(engine: &Engine, uri: &str) -> Option<InstanceId> {
+#[doc(hidden)]
+pub fn played_copy(engine: &Engine, uri: &str) -> Option<InstanceId> {
     {
         let slot = loader(engine).borrow();
         if !slot.registered.contains_key(uri.trim()) || slot.loaded_as_registered.contains(uri.trim()) {
@@ -735,7 +742,8 @@ pub(crate) fn played_copy(engine: &Engine, uri: &str) -> Option<InstanceId> {
 }
 
 /// A track has loaded the KeyframeSequence registered as `uri` while no copy of it was given out ([`played_copy`]).
-pub(crate) fn loaded_as_registered(engine: &Engine, uri: &str) {
+#[doc(hidden)]
+pub fn loaded_as_registered(engine: &Engine, uri: &str) {
     let mut slot = loader(engine).borrow_mut();
     if slot.registered.contains_key(uri.trim()) && !slot.loaded_as_registered.contains(uri.trim()) {
         slot.loaded_as_registered.insert(uri.trim().to_string());
@@ -758,7 +766,8 @@ fn copy_key(engine: &Engine, uri: &str) -> Option<String> {
 }
 
 /// Keeps `copy` as the one [`earlier_copy`] returns for `uri` from now on (kept alive without script references).
-fn keep_copy(engine: &Engine, uri: &str, sequences: bool, copy: InstanceId) -> InstanceId {
+#[doc(hidden)]
+pub fn keep_copy(engine: &Engine, uri: &str, sequences: bool, copy: InstanceId) -> InstanceId {
     let Some(key) = copy_key(engine, uri) else { return copy };
     let mut slot = loader(engine).borrow_mut();
     if sequences { &mut slot.sequence_copies } else { &mut slot.clip_copies }.insert(key, copy);
@@ -769,7 +778,8 @@ fn keep_copy(engine: &Engine, uri: &str, sequences: bool, copy: InstanceId) -> I
 /// KeyframeSequenceProvider's copy of an asset's sequence, as of a registered one ([`copy_of_registered`]'s `bare`): its root
 /// named "KeyframeSequence", without attributes or tags (measured, a 0.747 playing client and server: a Keyframe keeps its own;
 /// animation_clips.luau).
-fn bare_root(engine: &Engine, copy: InstanceId) -> InstanceId {
+#[doc(hidden)]
+pub fn bare_root(engine: &Engine, copy: InstanceId) -> InstanceId {
     let mut state = engine.state.borrow_mut();
     let target = state.dom.at_mut(copy);
     target.set_props(target.props().copied_without(crate::K::Name as crate::NameId));
@@ -779,131 +789,25 @@ fn bare_root(engine: &Engine, copy: InstanceId) -> InstanceId {
     copy
 }
 
-/// A new, unparented copy of the KeyframeSequence the AnimationId `uri` names
-/// (KeyframeSequenceProvider:GetKeyframeSequenceAsync): the registered sequence cloned, else the
-/// file's sequence made as instances. Err when it could not load or there is nothing to load.
-pub fn sequence(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
-    // (measured: the id of an instance that is no clip raises [`NOT_VALID`] the first time it is asked for in a
-    // session, and from then on gives one KeyframeSequence without keyframes, the same instance every time)
-    if no_clip(engine, uri) {
-        if let Some(copy) = earlier_copy(engine, uri, true) {
-            return Ok(copy);
-        }
-        let dom = WeakDom::new(rbx_dom_weak::InstanceBuilder::new("KeyframeSequence"));
-        let plan = ModelPlan::new(&engine.reflection, &dom, &[dom.root_ref()]);
-        let made = plan.instantiate(engine, None).first().copied().ok_or_else(|| format!("{uri}: no KeyframeSequence could be made of it"))?;
-        keep_copy(engine, uri, true, made);
-        return Err(NOT_VALID.into());
-    }
-    // (measured: an `active://` id is looked up among KeyframeSequenceProvider's own, whose instance itself comes back;
-    // one of AnimationClipProvider's is unknown here)
-    if let Some(found) = active_sequence(engine, uri) {
-        return found;
-    }
-    if let Some(copy) = earlier_copy(engine, uri, true) {
-        return Ok(copy);
-    }
-    provider_result(engine, uri, true, sequence_made(engine, uri))
-}
-
-fn provider_result(engine: &Engine, uri: &str, sequences: bool, result: Result<InstanceId, String>) -> Result<InstanceId, String> {
-    if !is_registered(engine, uri) && !uri.is_empty() {
-        crate::services::content_provider::finish(engine, uri, result.is_ok());
-    }
-    result.map(|copy| keep_copy(engine, uri, sequences, copy))
-}
-
-fn sequence_made(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
-    match locate(engine, uri, false)? {
-        Found::Fetching(_) => Err(on_its_way(uri)),
-        Found::Nothing if uri.is_empty() => Err(content_id::null_id()),
-        Found::Nothing => Err(format!("{uri}: this engine loads no animation files")),
-        Found::Registered(registered) => {
-            let made = {
-                let state = engine.state.borrow();
-                let slot = loader(engine).borrow();
-                // (of the clip as it was registered)
-                match slot.kept.get(uri.trim()).map(|(_, kept)| kept) {
-                    Some(kept) => {
-                        let tree = clip::KeptView { tree: kept, reflection: &engine.reflection };
-                        (tree.class(0) == "CurveAnimation").then(|| super::curve_clip::sequence(&tree, 0))
-                    }
-                    None => is_curve(engine, &state, registered).then(|| {
-                        let tree = EngineTree { state: &state, reflection: &engine.reflection };
-                        super::curve_clip::sequence(&tree, registered)
-                    }),
-                }
-            };
-            match made {
-                Some((dom, sequence)) => {
-                    let plan = ModelPlan::new(&engine.reflection, &dom, &[sequence]);
-                    plan.instantiate(engine, None).first().copied().ok_or_else(|| format!("{uri}: no KeyframeSequence could be made of it"))
-                }
-                None => copy_of_registered(engine, uri, registered, true).ok_or_else(|| format!("{uri}: its registered KeyframeSequence was not kept")),
-            }
-        }
-        Found::Saved(saved) => {
-            let made = saved.sequence.instantiate(engine, None).first().copied();
-            made.map(|copy| bare_root(engine, copy)).ok_or_else(|| format!("{uri}: no KeyframeSequence could be made of it"))
-        }
-        Found::File(file) => {
-            let plan = sequence_from_file(engine, &file)?;
-            let made = plan.instantiate(engine, None).first().copied();
-            made.map(|copy| bare_root(engine, copy)).ok_or_else(|| format!("{}: the asset holds no KeyframeSequence", file.display()))
-        }
-    }
-}
-
-/// The clip the AnimationId `uri` names (AnimationClipProvider:GetAnimationClipAsync): a new,
-/// unparented copy of the registered clip or of the file's, a KeyframeSequence or a CurveAnimation
-/// as it is; the registered instance itself for an `active://` id (measured in Studio 0.747). Err
-/// when it could not load or there is nothing to load: [`NEVER`] for the id of a registered instance
-/// that is no clip, which Studio never answers (the call was still waiting after 110 s).
-pub fn animation_clip(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
-    if no_clip(engine, uri) {
-        return Err(NEVER.into());
-    }
-    if let Some(copy) = earlier_copy(engine, uri, false) {
-        return Ok(copy);
-    }
-    let copy = provider_result(engine, uri, false, animation_clip_made(engine, uri))?;
-    if played_copy(engine, uri) == Some(copy) {
-        super::copy_given(engine, uri, copy);
-    }
-    Ok(copy)
-}
-
-fn animation_clip_made(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
-    match locate(engine, uri, false)? {
-        Found::Fetching(_) => Err(on_its_way(uri)),
-        Found::Nothing if uri.is_empty() => Err(content_id::null_id()),
-        Found::Nothing => Err(format!("{uri}: this engine loads no animation files")),
-        Found::Registered(registered) if uri.trim().starts_with("active://") => Ok(registered),
-        Found::Saved(saved) => saved.original.instantiate(engine, None).first().copied().ok_or_else(|| format!("{uri}: no AnimationClip could be made of it")),
-        Found::Registered(registered) => copy_of_registered(engine, uri, registered, false).ok_or_else(|| format!("{uri}: its registered clip was not kept")),
-        Found::File(file) => {
-            let plan = animation_clip_from_file(engine, &file)?;
-            plan.instantiate(engine, None).first().copied().ok_or_else(|| format!("{}: the asset holds no animation clip", file.display()))
-        }
-    }
-}
-
 /// Whether `uri` is an id this engine gave out: a registered clip's, or an `active://` one.
-pub(crate) fn is_registered(engine: &Engine, uri: &str) -> bool {
+#[doc(hidden)]
+pub fn is_registered(engine: &Engine, uri: &str) -> bool {
     uri.trim().starts_with("active://") || loader(engine).borrow().registered.contains_key(uri.trim())
 }
 
 /// Whether `uri` names the asset of a default character's mood (world/character_mood.rs), which every client with such a character
 /// plays: a track of it reads the same without its clip (Length 0, Looped false), so a run that cannot load it says nothing, and
 /// one that is offline does not start the worker for it.
-pub(crate) fn reads_without_clip(uri: &str) -> bool {
+#[doc(hidden)]
+pub fn reads_without_clip(uri: &str) -> bool {
     content_id::animation(uri).ok().flatten().is_some_and(crate::world::character_mood::is_default)
 }
 
 /// When the animation asset `uri` arrives in this engine: its first request starts its fetch
 /// ([`crate::cost::ANIMATION_FETCH`]); later requests share it (an id's forms are one asset, and every
 /// form of one names its latest version: content_id::animation).
-pub(crate) fn arrival(engine: &Engine, uri: &str) -> f64 {
+#[doc(hidden)]
+pub fn arrival(engine: &Engine, uri: &str) -> f64 {
     let key = content_id::animation(uri).ok().flatten().map_or_else(|| uri.trim().to_string(), |id| id.to_string());
     let now = engine.state.borrow().sched.now;
     *loader(engine).borrow_mut().fetches.entry(key).or_insert(now + crate::cost::ANIMATION_FETCH)
@@ -914,7 +818,8 @@ pub(crate) fn arrival(engine: &Engine, uri: &str) -> f64 {
 /// Measured in Studio 0.747's client (2026-11-24): an id the Animator cannot read fails, so does one that names no
 /// asset or one not found, and so does `rbxassetid://N#x`, whose track still loads.
 /// `again`: as [`locate`]'s. None while it is on its way (a live engine).
-pub(crate) fn preloaded(engine: &Engine, uri: &str, again: bool) -> Option<(bool, bool)> {
+#[doc(hidden)]
+pub fn preloaded(engine: &Engine, uri: &str, again: bool) -> Option<(bool, bool)> {
     let fetched = match resolve(engine, uri, again) {
         Ok(Plays::Fetching(_)) => return None,
         Ok(Plays::Clip(_)) => !is_registered(engine, uri),
@@ -924,7 +829,8 @@ pub(crate) fn preloaded(engine: &Engine, uri: &str, again: bool) -> Option<(bool
 }
 
 /// Whether the AnimationId `uri` names a file that is on its way (the `...Async` members wait for it). `again`: as [`locate`]'s.
-pub(crate) fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
+#[doc(hidden)]
+pub fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
     !is_registered(engine, uri) && matches!(locate_unnoted(engine, uri, again), Ok(Found::Fetching(_)))
 }
 
@@ -991,7 +897,8 @@ impl Downloader {
 }
 
 /// Whether `uri`'s failure is new to this engine (warn once).
-pub(crate) fn first_failure(engine: &Engine, uri: &str) -> bool {
+#[doc(hidden)]
+pub fn first_failure(engine: &Engine, uri: &str) -> bool {
     let mut loader = loader(engine).borrow_mut();
     if loader.warned.iter().any(|seen| seen == uri) {
         return false;

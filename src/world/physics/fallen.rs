@@ -2,17 +2,23 @@ use crate::{Engine, InstanceId, NameId, Reflection, State};
 use crate::world::{gravity, joints};
 use super::body::{Bodies, BodyId};
 
-pub(super) struct FallenParts {
+
+#[doc(hidden)]
+pub struct FallenParts {
+    #[doc(hidden)]
     pub invalid_mass: super::Parts,
     plane: Option<(NameId, NameId)>,
+    #[doc(hidden)]
     pub parts: Vec<InstanceId>,
     /// Roots that were already published as moving bodies. Studio 0.749 events/fall-readmission
     /// and fall-readmission-late (phase 1 and 3 takes): a part that fell or left Workspace and came back
     /// moved one whole frame (60 studs/s -> 1 stud) in its first frame, while a stored, cloned, new or
     /// newly unanchored part took the birth interval (1.25 studs).
+    #[doc(hidden)]
     pub stepped: rustc_hash::FxHashSet<InstanceId>,
     /// Stepped roots whose part has left Workspace since. Only these come back without the birth interval: a weld made or
     /// broken inside Workspace rebuilds the body with its birth interval as before (machines/overhead-pickup).
+    #[doc(hidden)]
     pub departed: rustc_hash::FxHashSet<InstanceId>,
 }
 
@@ -72,42 +78,4 @@ fn publish_invalid_root(engine: &Engine, state: &mut State, setup: &gravity::Set
     let motion = gravity::Motion { moved: glam::Vec3::NAN, single_position: None, linear: glam::Vec3::NAN,
         omega: glam::Vec3::NAN, turn: glam::Quat::IDENTITY, centre: None };
     gravity::publish_invalid_rotation(state, &engine.reflection, &engine.hooks.borrow(), setup, root, motion);
-}
-
-pub fn below_height(bodies: &Bodies, body: usize, height: f32) -> bool {
-    let m = &bodies.meta[body];
-    // The Adaptive rocket publishes its first invalid rotation. At the next step its incoming pose is invalid.
-    if !m.start.is_finite() || !m.start_rot.is_finite() { return true; }
-    if bodies.pos[body].y - m.radius > height { return false; }
-    // Both Studio 0.747 events/fall-assembly-root takes kept the low welded follower
-    // for six frames until the centre of its assembly root crossed the plane.
-    let root = bodies.pos[body] + bodies.rot[body] * bodies.part_pose[m.parts.start].pos;
-    root.y < height
-}
-
-/// Falling parts and empty ancestor Models leave the Workspace through the normal
-/// parent setter, so retained instances and ancestry listeners see the transition.
-pub(super) fn remove_fallen(engine: &Engine, parts: &[InstanceId]) {
-    let reflection = &engine.reflection;
-    let (Some(model), Some(base)) = (reflection.class_id("Model"), reflection.class_id("BasePart")) else { return };
-    let workspace = engine.world().workspace;
-    for &part in parts {
-        let parent = {
-            let state = engine.state.borrow();
-            if state.dom.get(part).is_none() || !state.dom.is_descendant_of_home(part, workspace) { continue; }
-            state.dom.at(part).parent
-        };
-        if crate::lua::instance::set_parent(engine, part, None).is_err() { continue; }
-        let mut ancestor = parent;
-        while let Some(node) = ancestor {
-            if node == workspace { break; }
-            let state = engine.state.borrow();
-            let obj = state.dom.at(node);
-            ancestor = obj.parent;
-            if !reflection.class(obj.class).is_a(model) { continue; }
-            if !state.dom.descendants_where(node, |child| reflection.class(child.class).is_a(base)).is_empty() { break; }
-            drop(state);
-            let _ = crate::lua::instance::set_parent(engine, node, None);
-        }
-    }
 }

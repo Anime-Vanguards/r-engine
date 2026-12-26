@@ -96,6 +96,8 @@ fn a_file_stamp_is_the_same_by_path_handle_and_listing_and_moves_with_the_conten
 /// A deferred text reads its file when first asked, once.
 #[test]
 fn a_deferred_text_reads_its_file_once_when_asked() {
+    // (its reads count for the whole process, and a test of the boot pack expects none while it runs)
+    let _serial = crate::boot_pack::tests::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let file = std::env::temp_dir().join(format!("r-engine-file-text-{}-{}", std::process::id(), super::now_ticks()));
     std::fs::write(&file, b"return 3").unwrap();
     let digest = crate::lua::modules::sha256(b"return 3");

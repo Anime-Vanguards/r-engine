@@ -56,6 +56,7 @@ pub const ANCHORED: u8 = 1;
 pub type Key = [i32; 3];
 
 /// The side of a cell of `level`
+#[inline]
 pub fn cell_size(level: u32) -> f64 {
     8.0 * f64::from(1u32 << level.min(30))
 }
@@ -103,7 +104,8 @@ impl Filing {
     }
 
     /// Whether the two filings meet in a cell at the coarser of their levels.
-    pub(crate) fn shares_cell(&self, other: &Self) -> bool {
+    #[doc(hidden)]
+    pub fn shares_cell(&self, other: &Self) -> bool {
         let level = self.level.max(other.level);
         let (a, b) = (level - self.level, level - other.level);
         !self.is_empty() && !other.is_empty() && (0..3).all(|axis| {
@@ -160,6 +162,7 @@ impl Iterator for CellIter {
 
 /// A part's filed box (float32, as a client holds it): its box grown by [`MARGIN`] on every side in its own axes, then the
 /// world box of that; None when it is not finite.
+#[inline]
 pub fn filed_box(frame: &Affine3A, size: Vec3) -> Option<(Vec3, Vec3)> {
     let own = size.abs() * 0.5 + Vec3::splat(MARGIN);
     let m = frame.matrix3;
@@ -298,6 +301,7 @@ impl Node {
         self.children == 0 && !self.holds_parts()
     }
 
+    #[inline]
     fn holds_parts(&self) -> bool {
         !(self.lists[0].as_slice().is_empty() && self.lists[1].as_slice().is_empty())
     }
@@ -311,6 +315,7 @@ fn child(key: Key, m: u8) -> Key {
     [2 * key[0] + i32::from(m & 1), 2 * key[1] + i32::from((m >> 1) & 1), 2 * key[2] + i32::from((m >> 2) & 1)]
 }
 
+#[inline]
 fn within(key: Key, (lo, hi): (Key, Key)) -> bool {
     (0..3).all(|axis| lo[axis] <= key[axis] && key[axis] <= hi[axis])
 }
@@ -828,12 +833,14 @@ impl Grid {
     }
 }
 
+#[inline]
 fn compare_passed(a: &Passed, b: &Passed) -> std::cmp::Ordering {
     a.level.cmp(&b.level).then(a.enter.total_cmp(&b.enter)).then(a.key.cmp(&b.key))
 }
 
 /// Where the segment from `o` along `d` enters the cell `key` of `level` (a fraction of the segment, 0 when it starts inside),
 /// or None when it misses it; the cell grown by a thousandth of a stud, so a segment along a cell's face is in it.
+#[inline]
 fn segment_enters(o: glam::DVec3, d: glam::DVec3, level: u8, key: Key) -> Option<f64> {
     let s = cell_size(u32::from(level));
     let (mut enter, mut exit) = (0.0f64, 1.0f64);

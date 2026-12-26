@@ -6,24 +6,35 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{
-    actors, Args, Flow, LuaRefs, Prelude, enum_item_value, instance, instance_value, lock_metatable, modules, none, raise_plain,
-    library_function, named, refs::{self, Hold}, types, values,
-    cfunction::{self, Kind::Library},
+    actors, Args, Flow, Prelude, enum_item_value, instance, instance_value, lock_metatable, modules, none,
+    raise_plain, library_function, named, refs::{self, Hold}, types, values, cfunction::{self, Kind::Library},
 };
 use crate::{
-    Engine, InstanceId, K, NameId, World,
-    dom::flags,
-    instance as core,
-    scheduler::{self, TimerKind},
-    services,
+    Engine, InstanceId, K, NameId, dom::flags, instance as core, scheduler::{self, TimerKind}, services,
     value::{Str, Value},
 };
 
-pub(crate) static PRELUDE: &str = include_str!("prelude.luau");
-pub(crate) static VECTOR3: &str = include_str!("vector3.luau");
+#[doc(hidden)]
+pub use r_engine_kinds::lua::globals::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::lua::globals::in_engine;
+#[doc(hidden)]
+pub use r_engine_script::lua::globals::in_script;
+#[doc(hidden)]
+pub use r_engine_services::lua::globals::in_services;
+pub(crate) use in_kinds::{PRELUDE, VECTOR3};
+use in_kinds::MEMORY_CATEGORIES_SET;
+pub use in_engine::{Call, CallOutcome};
+pub use in_script::randomseed;
+pub(crate) use in_services::take_starter_settings;
+use in_services::{MemoryCategories, ReuseBridge, missing_child_in};
+pub use in_services::{call, call_then, missing_child};
+#[doc(hidden)]
+pub use in_services::reuse_thread;
 
 /// Services Engine.Start creates, in its order.
-const START_SERVICES: &[&str] = &[
+#[doc(hidden)]
+pub const START_SERVICES: &[&str] = &[
     "ReplicatedStorage",
     "ReplicatedFirst",
     "StarterGui",
@@ -61,18 +72,6 @@ fn charge_fn(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaFunction> {
     })
 }
 
-/// A thread's memory category (debug.setmemorycategory), kept by thread in a table with weak keys: none for a thread that never
-/// set one nor was made by one that had (app data, see [`memory_categories`])
-struct MemoryCategories(LuaTable);
-
-/// Whether any script set a memory category in this process (until then a new thread has nothing to take over)
-static MEMORY_CATEGORIES_SET: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Whether any script set a memory category yet (coroutine.create's C function asks before calling into Rust)
-pub(crate) fn memory_categories_set() -> bool {
-    MEMORY_CATEGORIES_SET.load(std::sync::atomic::Ordering::Relaxed)
-}
-
 /// A thread made by the running one takes the running one's memory category (task.spawn / defer / delay of a function, the legacy
 /// spawn and delay, coroutine.create; measured, see [`memory_categories`])
 pub(crate) fn inherit_memory_category(lua: &Lua, thread: &LuaThread) {
@@ -85,110 +84,16 @@ pub(crate) fn inherit_memory_category(lua: &Lua, thread: &LuaThread) {
     }
 }
 
-/// The memory category `thread` runs with: `source`'s (none set: its script's, lazily), as a BindableFunction's callback takes the
-/// category of the thread that set the callback at every run (lua/bindable.rs run_own)
-pub(crate) fn memory_category_from(lua: &Lua, thread: &LuaThread, source: Option<&LuaThread>) {
-    if !MEMORY_CATEGORIES_SET.load(std::sync::atomic::Ordering::Relaxed) {
-        return;
-    }
-    let Some(categories) = lua.app_data_ref::<MemoryCategories>() else { return };
-    let name = match source {
-        Some(source) => categories.0.raw_get::<LuaValue>(source).unwrap_or(LuaValue::Nil),
-        None => LuaValue::Nil,
-    };
-    let _ = categories.0.raw_set(thread.clone(), name);
-}
-
-/// The thread a handler of `connection` runs `callback` on, as a client's: the thread its last run returned on, when it did
-/// (signal.rs take_threads, kept by [`handler_ran`]: a client reuses it, its memory category with it), else a new one, which takes
-/// the memory category of the thread that connected it at this time (measured, a 0.747 client and server, deferred events and
-/// RunService's: tools/parity/probes/engine_threads.luau). A connection made before any script set a category takes its handler's
-/// script's (r-engine keeps the connecting thread only once categories are in use).
-pub(crate) fn handler_thread(lua: &Lua, kept: Option<LuaThread>, connector: Option<LuaThread>, maker: Option<LuaThread>, callback: LuaFunction) -> LuaResult<LuaThread> {
-    handler_thread_lazy(lua, kept, connector, maker, callback, || None)
-}
-
-/// [`handler_thread`], resolving the connecting script thread lazily only when a fresh handler thread must be created.
-pub(crate) fn handler_thread_lazy(
-    lua: &Lua,
-    kept: Option<LuaThread>,
-    connector: Option<LuaThread>,
-    maker: Option<LuaThread>,
-    callback: LuaFunction,
-    resolve_maker: impl FnOnce() -> Option<LuaThread>,
-) -> LuaResult<LuaThread> {
-    if let Some(thread) = kept
-        && reuse_thread(lua, &thread, &callback)
-    {
-        return Ok(thread);
-    }
-    let thread = lua.create_thread(callback)?;
-    if connector.is_some() {
-        memory_category_from(lua, &thread, connector.as_ref());
-    }
-    let maker = maker.or_else(resolve_maker);
-    // (its connecting thread's script globals and owner tag, as a client's handler reads its connecting script's: scripts.rs)
-    crate::scripts::adopt_if(lua, &thread, maker.as_ref());
-    Ok(thread)
-}
-
-/// After a handler of `connection` ran on `thread`: the thread is kept for the connection's next run when the handler returned
-/// (not when it yielded or raised: measured, tools/parity/probes/engine_threads.luau)
-pub(crate) fn handler_ran(engine: &Engine, connection: crate::signal::ConnectionId, thread: &LuaThread) {
-    if thread.status() == LuaThreadStatus::Finished {
-        engine.state.borrow_mut().signals.keep_thread(connection, thread);
-    }
-}
-
-/// Whether any script in this process has set a thread memory category via `debug.setmemorycategory`.
-#[inline]
-pub(crate) fn memory_categories_active() -> bool {
-    MEMORY_CATEGORIES_SET.load(std::sync::atomic::Ordering::Relaxed)
-}
-
-/// Per-VM shared ownership handle to `raw::install`'s registry-rooted bridge table so [`reuse_thread`]
-/// pushes a function directly onto a finished thread's empty stack without `lua.exec_raw` (zero pcall /
-/// C-closure allocation). Holding `Rc<raw::BridgeSlot>` keeps the underlying `LuaRegistryKey` alive even
-/// if `raw::Api` is dropped or reinstalled while the VM lives.
-struct ReuseBridge(Rc<super::raw::BridgeSlot>);
-
 /// Registers `raw::install`'s registry-rooted bridge table on `lua` for [`reuse_thread`].
-pub(crate) fn install_reuse_bridge(lua: &Lua, bridge: Rc<super::raw::BridgeSlot>) {
+#[doc(hidden)]
+pub fn install_reuse_bridge(lua: &Lua, bridge: Rc<super::raw::BridgeSlot>) {
     lua.set_app_data(ReuseBridge(bridge));
-}
-
-/// Puts `function` at the bottom of `thread`, a thread that returned (dead, its stack empty), so a resumption calls it as a new
-/// thread's: false when the thread is not in that state
-pub fn reuse_thread(lua: &Lua, thread: &LuaThread, function: &LuaFunction) -> bool {
-    if thread.status() != LuaThreadStatus::Finished {
-        return false;
-    }
-    let thread_state = thread.state();
-    if let Some(bridge) = lua.app_data_ref::<ReuseBridge>() {
-        // SAFETY: `thread_state` is a live Finished thread of `lua`'s VM; `ReuseBridge` owns an
-        // `Rc<BridgeSlot>` keeping the registry ref rooted for as long as it is used. `lua_gettop == 0`
-        // ensures the stack is empty and `BridgeSlot::push` checks 3 free slots in-code.
-        unsafe {
-            if mlua::ffi::lua_gettop(thread_state) == 0 && bridge.0.push(thread_state, function) {
-                return thread.status() == LuaThreadStatus::Resumable;
-            }
-        }
-    }
-    // SAFETY: the dead thread's stack is empty; the function is copied onto it from the running thread's
-    unsafe {
-        lua.exec_raw::<()>(function, |state| {
-            if mlua::ffi::lua_gettop(thread_state) == 0 && mlua::ffi::lua_checkstack(thread_state, 1) != 0 {
-                mlua::ffi::lua_xmove(state, thread_state, 1);
-            }
-        })
-        .is_ok()
-            && thread.status() == LuaThreadStatus::Resumable
-    }
 }
 
 /// [`reuse_thread`] through the raw bridge table (zero `exec_raw` pcall or C closure allocation).
 #[inline]
-pub(crate) fn reuse_thread_in(lua: &Lua, _engine: &Engine, thread: &LuaThread, function: &LuaFunction) -> bool {
+#[doc(hidden)]
+pub fn reuse_thread_in(lua: &Lua, _engine: &Engine, thread: &LuaThread, function: &LuaFunction) -> bool {
     reuse_thread(lua, thread, function)
 }
 
@@ -394,7 +299,8 @@ fn charge_thread_at(lua: &Lua, engine: &Engine, call: &str, seconds: f64) {
     charge_thread_in(lua, &state, call, seconds);
 }
 
-fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let r = lua.create_table()?;
     r.set("SIGNAL", super::signal_marker())?;
     // (the prelude's thread-making functions charge a script as task.spawn does)
@@ -883,15 +789,6 @@ unsafe extern "C-unwind" fn fresh_method(state: *mut mlua::ffi::lua_State) -> st
     }
 }
 
-/// Hooks.MissingChild (edit mode): the running client's PlayerGui a script waits for or indexes
-/// is created on first use, and PlayerScripts children are copied from StarterPlayerScripts as a
-/// starting client's would be. FindFirstChild never asks. Indexing (`__index`) cannot yield, so
-/// the client gui mount (r-interface.json clientGui) waits for a lookup that may: see
-/// [`missing_child_yieldable`].
-pub fn missing_child(lua: &Lua, engine: &Rc<Engine>, parent: InstanceId, name: &[u8]) -> LuaResult<Option<InstanceId>> {
-    missing_child_in(lua, engine, parent, name, false)
-}
-
 /// Hooks.MissingChild from a lookup that may yield (WaitForChild): a pending client gui mount
 /// (init.luau MountClient) runs first. (Added for the services port: the one caller is
 /// lua/instance.rs wait_for_child.)
@@ -899,132 +796,12 @@ pub fn missing_child_yieldable(lua: &Lua, engine: &Rc<Engine>, parent: InstanceI
     missing_child_in(lua, engine, parent, name, true)
 }
 
-/// init.luau MountClient: Engine.ClientGuiMount once, from a yieldable lookup. It runs as a
-/// plain call here (a Luau yield inside it cannot cross the Rust frame: the mount then fails with
-/// a warning where the Luau runtime would wait).
-fn mount_client(lua: &Lua, engine: &Rc<Engine>, yieldable: bool) -> LuaResult<()> {
-    if !yieldable {
-        return Ok(());
-    }
-    let mount = {
-        let mut state = engine.state.borrow_mut();
-        if !state.project.client_mount_pending {
-            return Ok(());
-        }
-        state.project.client_mount_pending = false;
-        state.project.client_gui_mount.clone()
-    };
-    if let Some(mount) = mount {
-        if let Err(error) = mount.call::<()>(()) {
-            engine.warn(format!("r-interface.json clientGui: {}", scheduler::error_message(&error)));
-        }
-        let _ = lua;
-    }
-    Ok(())
-}
-
-/// StarterGui's child `name` copied into `gui` (FindFirstChild on StarterGui: Studio-only children
-/// materialize first, so a gui that exists only in the place is copied too).
-fn copy_starter_gui(engine: &Rc<Engine>, gui: InstanceId, name: &[u8]) -> Option<InstanceId> {
-    let starter = {
-        let state = engine.state.borrow();
-        state.dom.find_child_of_class(engine.world().game, engine.reflection.class_id("StarterGui").unwrap_or(u32::MAX))
-    };
-    let template = starter.and_then(|s| instance::find_first_child(engine, s, Some(name), false))?;
-    let copy = instance::clone(engine, template)?;
-    // (the copy stands in for the one the player's spawn made before the run: its scripts are the harness's to start, scripts.rs)
-    let quiet = crate::scripts::Quiet::enter(&mut engine.state.borrow_mut());
-    instance::set_parent(engine, copy, Some(gui)).ok();
-    quiet.leave(&mut engine.state.borrow_mut());
-    Some(copy)
-}
-
-fn missing_child_in(lua: &Lua, engine: &Rc<Engine>, parent: InstanceId, name: &[u8], yieldable: bool) -> LuaResult<Option<InstanceId>> {
-    if !engine.options.edit_mode() {
-        // A playing client's PlayerGui holds StarterGui's copies (Roblox copies them when the local
-        // player spawns): copied when first looked up, as the edit-mode PlayerGui below. What the
-        // client's own boot builds there (r-interface.json clientGui) is not mounted: that is the whole client.
-        // A loopback client has a server, whose spawn copies them (services/players.rs reset_player_gui) and sends the
-        // copies over, as a client gets them: before the spawn a lookup finds none (WaitForChild waits for the spawn's), and
-        // a copy made here would come twice.
-        let Some(player) = engine.world().local_player else { return Ok(None) };
-        if engine.loopback().is_some() {
-            return Ok(None);
-        }
-        let is_player_gui = {
-            let state = engine.state.borrow();
-            let instance = state.dom.at(parent);
-            instance.parent == Some(player) && Some(instance.class) == engine.reflection.class_id("PlayerGui")
-        };
-        return Ok(if is_player_gui { copy_starter_gui(engine, parent, name) } else { None });
-    }
-    let Some(player) = engine.world().local_player else { return Ok(None) };
-    let reflection = &engine.reflection;
-    if parent == player && name == b"PlayerGui" {
-        let existing = engine.state.borrow().project.client_gui;
-        if let Some(gui) = existing {
-            mount_client(lua, engine, yieldable)?;
-            return Ok(Some(gui));
-        }
-        let gui = {
-            let hooks = engine.hooks.borrow();
-            let mut state = engine.state.borrow_mut();
-            let class = reflection.class_id("PlayerGui").expect("PlayerGui");
-            let gui = core::create_named(&mut state, reflection, class, "PlayerGui");
-            let _ = core::set_parent(&mut state, reflection, &hooks, gui, Some(player));
-            state.project.client_gui = Some(gui);
-            state.project.client_mount_pending = state.project.client_gui_mount.is_some();
-            gui
-        };
-        engine.warn(
-            "edit mode has no PlayerGui; created one as a play test would (in Studio this story previews only while playing)",
-        );
-        mount_client(lua, engine, yieldable)?;
-        return Ok(Some(gui));
-    }
-    let parent_class = engine.state.borrow().dom.at(parent).class;
-    let player_scripts = reflection.class_id("PlayerScripts");
-    if Some(parent_class) == player_scripts && engine.state.borrow().dom.at(parent).parent == Some(player) {
-        // FindFirstChild, as the reference does: materializes Studio-only children first
-        let starter = {
-            let state = engine.state.borrow();
-            state.dom.find_child_of_class(engine.world().game, reflection.class_id("StarterPlayer").unwrap_or(u32::MAX))
-        };
-        let scripts = starter.and_then(|s| instance::find_first_child(engine, s, Some(b"StarterPlayerScripts"), false));
-        let template = scripts.and_then(|s| instance::find_first_child(engine, s, Some(name), false));
-        if let Some(template) = template
-            && let Some(copy) = instance::clone(engine, template)
-        {
-            let quiet = crate::scripts::Quiet::enter(&mut engine.state.borrow_mut());
-            instance::set_parent(engine, copy, Some(parent)).ok();
-            quiet.leave(&mut engine.state.borrow_mut());
-            return Ok(Some(copy));
-        }
-        return Ok(None);
-    }
-    let client_gui = engine.state.borrow().project.client_gui;
-    if client_gui == Some(parent) {
-        mount_client(lua, engine, yieldable)?;
-        let built = instance::find_first_child(engine, parent, Some(name), false);
-        if let Some(built) = built {
-            return Ok(Some(built));
-        }
-        // StarterGui:FindFirstChild(Name), as the reference does: it materializes StarterGui's
-        // Studio-only children first, so a gui that exists only in the place (the game place's
-        // StarterGui.Windows) is copied into PlayerGui. A raw child lookup missed it and
-        // PlayerGui:WaitForChild("Windows") yielded forever.
-        if let Some(copy) = copy_starter_gui(engine, parent, name) {
-            return Ok(Some(copy));
-        }
-    }
-    Ok(None)
-}
-
 /// Ends a unit test's engine with its VM, from the VM's app data. An engine holds closures and Lua values that hold it back, so
 /// a test that only drops its handles would keep its DataModel until the process ends (all of them together: 4.3 GB). Programs
 /// call [`Engine::teardown`] themselves.
 #[doc(hidden)]
-struct EndsEngine(Rc<Engine>);
+#[doc(hidden)]
+pub struct EndsEngine(#[doc(hidden)] pub Rc<Engine>);
 
 impl Drop for EndsEngine {
     fn drop(&mut self) {
@@ -1035,252 +812,14 @@ impl Drop for EndsEngine {
     }
 }
 
-/// Engine.Start: reflection-backed types, behaviours, the DataModel with its services, the local
-/// player, camera and mouse, and the shared script environment.
-pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    // (where a start goes, in a command's profile: timing.rs)
-    let timer = crate::timing::start("start: VM setup");
-    lua.set_app_data(engine.clone());
-    if crate::testing::on() {
-        lua.set_app_data(EndsEngine(engine.clone()));
-    }
-    // Scripts flush subnormal results to zero, as Roblox's engine runs them (lua/float_mode.rs)
-    super::float_mode::start(lua);
-    lua.set_compiler(modules::compiler());
-    // Roblox compiles `--!native` code for server scripts, and for a client's only on Android: elsewhere the work clock
-    // prices a native module's instructions as interpreted ones (client_profile.rs `native_client_code`)
-    let options = &engine.options;
-    crate::cost::set_work_native(lua, options.edit_mode() || options.run_context == crate::RunContext::Server || options.profile.device.native_client_code());
-    // The string metatable is locked: getmetatable("") is a string in a playing client (measured, Studio 0.744:
-    // tools/parity/probes/values.luau; the text is the lock text Roblox's other metatables give, not measured here).
-    // Set directly via the C API to avoid compiling and JITing a one-shot Luau chunk on every VM start.
-    unsafe {
-        lua.exec_raw::<()>((), |state| {
-            #[cfg(feature = "jit")]
-            modules::set_raw_state(engine, lua, state);
-            mlua::ffi::lua_pushlstring(state, c"".as_ptr(), 0);
-            if mlua::ffi::lua_getmetatable(state, -1) != 0 {
-                let key = b"__metatable";
-                let msg = b"The metatable is locked";
-                mlua::ffi::lua_pushlstring(state, key.as_ptr().cast(), key.len());
-                mlua::ffi::lua_pushlstring(state, msg.as_ptr().cast(), msg.len());
-                mlua::ffi::lua_rawset(state, -3);
-                mlua::ffi::lua_pop(state, 1);
-            }
-            mlua::ffi::lua_pop(state, 1);
-        })?;
-    }
-    // Engine boot chunks (vector3.luau, prelude.luau, services.luau, server.luau: ~187 KB) load
-    // without eager x86-64 codegen so VM startup skips 40-70 ms of compiling cold setup/stub code.
-    // Unless the VM interprets everything (interpret_all), arm on-demand tiered compilation before
-    // loading them so hot runtime helpers (Vector3:FuzzyEq/Angle, datatype wrappers, prelude/stub
-    // hot paths) compile natively in place after 16 calls in both default and --native modes.
-    #[cfg(feature = "jit")]
-    {
-        lua.enable_jit(false);
-        if !modules::interprets_all(engine) && unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
-            unsafe extern "C" {
-                fn luau_codegen_set_tiered(state: *mut mlua::ffi::lua_State, threshold: u32);
-            }
-            let threshold = if modules::work_jit(engine) { modules::work_jit_threshold() } else { 16 };
-            unsafe {
-                lua.exec_raw::<()>((), |state| {
-                    luau_codegen_set_tiered(state, threshold);
-                })?;
-            }
-        } else if modules::work_jit(engine) {
-            // (a VM that interprets everything but its hot script functions, modules::jit_scripts: the engine's own
-            // chunks stay interpreted, so load-time tiering is off again at once)
-            modules::set_tiered_threshold(lua, engine, modules::work_jit_threshold())?;
-            modules::set_tiered_load(lua, engine, false)?;
-        }
-    }
-    // getfenv and setfenv keep the harness's own environments from game code (lua/builtins.rs install_environment_guard)
-    super::builtins::install_environment_guard();
-    // Instances are raw tagged userdata with C metamethods (lua/raw.rs)
-    super::raw::install(lua, engine)?;
-    // Connection handlers live in one Luau table, and their threads in another (signal.rs)
-    engine.state.borrow_mut().signals.hold_in(lua.create_table()?, lua.create_table()?);
-    // What the VM holds for scripts has a ceiling: past it a script errors, as for an exhausted resource (refs.rs)
-    engine.lua.borrow_mut().gauge = refs::Gauge::find(lua);
-    refs::quiet_panics();
-    timer.stop();
-    let timer = crate::timing::start("start: prelude");
-    load_prelude(lua, engine)?;
-    timer.stop();
-    let timer = crate::timing::start("start: types, instances");
-    types::register(lua, engine)?;
-    instance::register(lua, engine)?;
-    timer.stop();
-    let timer = crate::timing::start("start: behaviours");
-    services::install(engine);
-    crate::derived::install(engine);
-    // Lighting's time of day: TimeOfDay, and ClockTime a view of it (services/clock.rs)
-    services::clock::install(engine);
-    // The 3D world's views, queries and reported calls (engine::world; after the derived views)
-    crate::world::install(engine);
-    services::install_gui_behaviors(engine);
-    // The GUI's layout (gui/mod.rs), before the host's layers, which read it; a server's for its scripts' reads
-    if crate::gui::enabled() {
-        crate::gui::install(engine);
-    }
-    super::arguments::check_stand_ins(engine);
-    super::capabilities::guard_emulated(engine);
-    // The host's layers (r-interface: its text measurement, input, drawing), in their order; what they register stays theirs when the
-    // engine's Luau loads below (services::Behaviors add_lua_method)
-    engine.behaviors.borrow_mut().layers_install(true);
-    for layer in engine.layers() {
-        layer.install(engine);
-        engine.clear_member_cache();
-    }
-    engine.behaviors.borrow_mut().layers_install(false);
-
-    timer.stop();
-    let timer = crate::timing::start("start: DataModel, services");
-    let reflection = engine.reflection.clone();
-    let options = engine.options.clone();
-    let class = |name: &str| reflection.class_id(name).unwrap_or_else(|| panic!("class {name}"));
-
-    // (a server's DataModel is named Game, a client's as the place: measured, a Studio 0.748 playtest's server and client)
-    let name = if options.server() { "Game" } else { &options.place_name };
-    let game = core::create_named(&mut engine.state.borrow_mut(), &reflection, class("DataModel"), name);
-    {
-        let mut state = engine.state.borrow_mut();
-        state.collection.game = Some(game);
-        state.starting.begin(!options.edit_mode(), options.server(), options.studio);
-        state.starting.note(game, "DataModel");
-    }
-    // A provisional world so services can be reached while the rest is built
-    engine.set_world(World { game, workspace: game, camera: game, local_player: None });
-    let workspace = services::get_service(engine, game, "Workspace").map_err(flow_error)?;
-    let camera = {
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        let camera = core::create_named(&mut state, &reflection, class("Camera"), "Camera");
-        core::set_parent(&mut state, &reflection, &hooks, camera, Some(workspace)).map_err(|e| LuaError::runtime(e.message))?;
-        core::raw_set_silent(&mut state, &reflection, workspace, K::CurrentCamera as NameId, Value::Instance(camera));
-        camera
-    };
-    engine.set_world(World { game, workspace, camera, local_player: None });
-    // The place file's streaming (scripts cannot set it): Workspace.StreamingEnabled and its radius
-    if let Some(radius) = options.profile.game.streaming_target_radius {
-        let mut state = engine.state.borrow_mut();
-        for (name, value) in [("StreamingEnabled", Value::Bool(true)), ("StreamingTargetRadius", Value::Number(radius))] {
-            if let Some(name) = reflection.name_id(name) {
-                core::raw_set_silent(&mut state, &reflection, workspace, name, value);
-            }
-        }
-    }
-
-    let players = services::get_service(engine, game, "Players").map_err(flow_error)?;
-    let mut local_player = None;
-    if options.local_player {
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        let player = core::create_named(&mut state, &reflection, class("Player"), options.profile.identity.name());
-        // (Roblox's default source locale, LocalizationService.RobloxLocaleId's documented default, not a recorded account setting: a
-        // player with no account reports the default; a profile's localeId sets another)
-        if let Some(name) = reflection.name_id("LocaleId") {
-            core::raw_set_silent(&mut state, &reflection, player, name, Value::String(Str::from(crate::client_profile::ROBLOX_LOCALE)));
-        }
-        set_identity(&mut state, &reflection, player, &options.profile);
-        // (Player.Presence: "It changes to Enum.PlayerPresence.Connected once the player's device has finished loading the
-        // experience and nothing else is shown in front of it", Roblox's reference; a play test's client reads Connected,
-        // RUI-PLAY's docs_input_play_5, recorded with our own automation tool. A run has nothing in front of the experience.)
-        if let (Some(name), Some(item)) = (reflection.name_id("Presence"), reflection.enum_item("PlayerPresence", "Connected")) {
-            core::raw_set_silent(&mut state, &reflection, player, name, Value::EnumItem(item));
-        }
-        // Measured: in edit mode the local player has PlayerScripts and Backpack but no PlayerGui
-        let mut containers = vec!["PlayerScripts", "Backpack"];
-        if !options.edit_mode() {
-            containers.insert(0, "PlayerGui");
-        }
-        for name in containers {
-            let child = core::create_named(&mut state, &reflection, class(name), name);
-            core::set_parent(&mut state, &reflection, &hooks, child, Some(player)).map_err(|e| LuaError::runtime(e.message))?;
-        }
-        state.starting.note(player, "Player");
-        core::set_parent(&mut state, &reflection, &hooks, player, Some(players)).map_err(|e| LuaError::runtime(e.message))?;
-        local_player = Some(player);
-    }
-    engine.set_world(World { game, workspace, camera, local_player });
-
-    // The host's record of the mouse, which Player:GetMouse()'s PlayerMouse reads (world/mouse.rs)
-    let mouse = crate::world::mouse::record(lua, engine)?;
-    for name in START_SERVICES {
-        // (a play run's game scripts have no CoreGui: not made, an index, FindFirstChildOfClass and GetChildren find none, as a
-        // client's do; engine code that needs it makes it: services/mod.rs HIDDEN_SERVICES)
-        if *name == "CoreGui" && !engine.options.edit_mode() {
-            continue;
-        }
-        services::get_service(engine, game, name).map_err(flow_error)?;
-    }
-    instance::lock(lua, engine, game)?;
-
-    timer.stop();
-    let timer = crate::timing::start("start: script environment");
-    let shared = build_shared(lua, engine)?;
-    shared.raw_set(crate::world::mouse::RECORD, mouse)?;
-    engine.lua.borrow_mut().shared = Some(shared.clone());
-    timer.stop();
-    let timer = crate::timing::start("start: stubs");
-    super::stubs::load(lua, engine)?;
-    timer.stop();
-    if engine.options.native {
-        crate::cost::set_safe_global_base(lua, &shared)?;
-        #[cfg(feature = "jit")]
-        if !modules::interprets_all(engine) && unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
-            lua.enable_jit(false);
-            modules::use_tiered_jit(engine);
-        }
-        unsafe {
-            lua.exec_raw::<()>((), |state| {
-                mlua::ffi::lua_gc(state, mlua::ffi::LUA_GCSETGOAL, 400);
-            })?;
-        }
-    } else {
-        // Stop arming arbitrary chunks by default, and enable work-clocked tiered codegen so hot
-        // script protos loaded via modules::load compile natively in place with exact work-clock,
-        // cold-tracking, GC and FP parity while already-armed engine Luau protos stay unclocked.
-        #[cfg(feature = "jit")]
-        {
-            if !modules::interprets_all(engine) && unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
-                modules::set_tiered_load(lua, engine, false)?;
-                if !modules::work_jit_disabled() {
-                    modules::set_work_clocked(lua, engine, true)?;
-                }
-            } else if modules::work_jit(engine) {
-                modules::set_work_clocked(lua, engine, true)?;
-            }
-            lua.enable_jit(!modules::interprets_all(engine));
-        }
-    }
-    modules::finish_boot(engine);
-
-    // Scheduler.Configure: math.random starts from the run's seed
-    randomseed(engine)?;
-    // (every VM's library tables are frozen, as a client's and a server's are: lua/vms.rs)
-    super::vms::freeze_libraries_in(lua, &shared)?;
-    Ok(())
-}
-
-fn flow_error(flow: Flow) -> LuaError {
+#[doc(hidden)]
+pub fn flow_error(flow: Flow) -> LuaError {
     match flow {
         Flow::Error(error) => LuaError::runtime(error.message),
         Flow::Fail(error) => error,
         Flow::Yield => LuaError::runtime("unexpected yield"),
         Flow::Raised(value) => LuaError::runtime(Flow::raised_text(&value)),
     }
-}
-
-/// math.randomseed(Scheduler.RandomSeed), the game VM's and the Studio VM's (each its own stream: lua/vms.rs)
-pub fn randomseed(engine: &Engine) -> LuaResult<()> {
-    let seed = engine.state.borrow().sched.random_seed;
-    let function = engine.lua.borrow().randomseed.clone();
-    if let Some(function) = function {
-        function.call::<()>(seed)?;
-    }
-    super::vms::reseed(engine)
 }
 
 /// Gives `player` the profile's identity (client_profile.rs): its DisplayName and UserId, and the properties the profile
@@ -1339,33 +878,8 @@ pub fn join_local_player(engine: &Rc<Engine>) {
     }
 }
 
-/// What a joining player takes from StarterPlayer, as each property's page states ("set by", "copied from" it), on a client
-/// ([`join_local_player`]) and on a server as the player enters Players (services/mod.rs)
-pub(crate) fn take_starter_settings(state: &mut crate::State, reflection: &crate::Reflection, hooks: &crate::Hooks, starter: InstanceId, player: InstanceId) {
-    let pairs = [
-        ("CameraMaxZoomDistance", "CameraMaxZoomDistance"),
-        ("CameraMinZoomDistance", "CameraMinZoomDistance"),
-        ("CameraMode", "CameraMode"),
-        ("DevCameraOcclusionMode", "DevCameraOcclusionMode"),
-        ("DevComputerCameraMode", "DevComputerCameraMovementMode"),
-        ("DevComputerMovementMode", "DevComputerMovementMode"),
-        ("DevTouchCameraMode", "DevTouchCameraMovementMode"),
-        ("DevTouchMovementMode", "DevTouchMovementMode"),
-        ("DevEnableMouseLock", "EnableMouseLockOption"),
-        ("HealthDisplayDistance", "HealthDisplayDistance"),
-        ("NameDisplayDistance", "NameDisplayDistance"),
-        ("AutoJumpEnabled", "AutoJumpEnabled"),
-    ];
-    for (player_name, starter_name) in pairs {
-        let (Some(player_prop), Some(starter_prop)) = (reflection.name_id(player_name), reflection.name_id(starter_name)) else {
-            continue;
-        };
-        let value = state.dom.raw_get(starter, starter_prop).cloned().unwrap_or(Value::Nil);
-        core::raw_set(state, reflection, hooks, player, player_prop, value);
-    }
-}
-
-fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
+#[doc(hidden)]
+pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     let prelude = engine.prelude();
     let exports = &prelude.exports;
     let globals = lua.globals();
@@ -1821,98 +1335,10 @@ fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     Ok(shared)
 }
 
-/// Engine.Call: runs `function` on a fresh scheduler thread (so it may yield) under xpcall and
-/// flushes the deferred queue.
-pub fn call(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: LuaMultiValue) -> LuaResult<Call> {
-    call_then(lua, engine, function, args, || true)
-}
-
-/// [`call`], flushing the deferred queue after the first resumption only when `flush` says so (a
-/// recording parked at its harness's checkpoint flushes when it goes on: record/run.rs).
-pub fn call_then(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: LuaMultiValue, flush: impl FnOnce() -> bool) -> LuaResult<Call> {
-    call_with_outcome(lua, engine, function, args, lua.create_table()?, flush)
-}
-
-/// A harness supplies its own outcome table so CallBody can report a failure before the next resumption.
-pub(crate) fn call_with_outcome(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: LuaMultiValue, outcome: LuaTable, flush: impl FnOnce() -> bool) -> LuaResult<Call> {
-    let body: LuaFunction = engine.prelude().exports.get("CallBody")?;
-    let thread = lua.create_thread(body)?;
-    crate::scheduler::read_signal_mode(engine);
-    // (the run starts: scripts that come to run from now on start, scripts.rs)
-    crate::scripts::open(&mut engine.state.borrow_mut());
-    let mut arguments = LuaMultiValue::from_iter([LuaValue::Table(outcome.clone()), LuaValue::Function(function)]);
-    arguments.extend(args);
-    // (its first run, as a client's script's, keeps subnormals on a client: lua/float_mode.rs first_run)
-    let keep = super::float_mode::first_run(lua, engine);
-    scheduler::resume(lua, engine, &thread, arguments);
-    drop(keep);
-    if flush() {
-        scheduler::flush_deferred(lua, engine)?;
-    }
-    Ok(Call { thread, outcome })
-}
-
-/// A pending or finished Engine.Call.
-pub struct Call {
-    pub thread: LuaThread,
-    outcome: LuaTable,
-}
-
-pub enum CallOutcome {
-    Finished(LuaMultiValue),
-    Pending,
-    Failed(String, Option<String>),
-}
-
-impl Call {
-    /// How the call ended so far (Outcome()).
-    pub fn outcome(&self) -> LuaResult<CallOutcome> {
-        if let Some(results) = self.outcome.get::<Option<LuaTable>>("Results")? {
-            let count: i64 = results.get("n")?;
-            let mut values = LuaMultiValue::new();
-            for index in 2..=count {
-                values.push_back(results.get(index)?);
-            }
-            return Ok(CallOutcome::Finished(values));
-        }
-        if let Some(failure) = self.outcome.get::<Option<LuaTable>>("Failure")? {
-            let message: String = self.outcome.get("Message")?;
-            let trace: Option<String> = failure.get("Trace")?;
-            return Ok(CallOutcome::Failed(message, trace));
-        }
-        Ok(CallOutcome::Pending)
-    }
-
-    /// (Tests) Runs the call to its end: while it waits (task.wait, an event's Wait) the engine steps frames, one at a time, until
-    /// it finishes. Its error (with the trace) when it failed or was still waiting after [`FINISH_FRAMES`]: a test helper that
-    /// returned at a script's first yield never ran what follows a wait, its asserts passing unchecked.
-    #[doc(hidden)]
-    pub fn finish(&self, lua: &Lua, engine: &Rc<Engine>) -> Result<(), String> {
-        let mut frames = 0;
-        loop {
-            match self.outcome().map_err(|error| error.to_string())? {
-                CallOutcome::Finished(_) => return Ok(()),
-                CallOutcome::Failed(message, trace) => return Err(format!("{message}\n{}", trace.unwrap_or_default())),
-                CallOutcome::Pending if frames < FINISH_FRAMES => {
-                    scheduler::step(lua, engine, None).map_err(|error| error.to_string())?;
-                    frames += 1;
-                }
-                CallOutcome::Pending => return Err(format!("still waiting after {frames} frames")),
-            }
-        }
-    }
-}
-
 /// (Tests) The frames [`Call::finish`] steps a waiting script through before it fails: a minute of 60 frames a second
 #[doc(hidden)]
-pub(crate) const FINISH_FRAMES: u32 = 3600;
-
-impl LuaRefs {
-    /// The shared environment table (after `start`).
-    pub fn shared_globals(&self) -> Option<LuaTable> {
-        self.shared.clone()
-    }
-}
+#[doc(hidden)]
+pub const FINISH_FRAMES: u32 = 3600;
 
 /// Unused marker to keep the lock helper referenced for types built lazily.
 #[allow(dead_code)]
@@ -1955,6 +1381,7 @@ fn schedule_wait(lua: &Lua, engine: &Rc<Engine>, args: Args, advance: bool) -> s
 /// Context.Advance(Seconds) (record/run.rs): task.wait(Seconds) for the thread `own` says is the harness's. It is one C function
 /// named as task.wait is, so what the wait shows a script is task.wait's. The run skips the frames of the wait that would do nothing
 /// (scheduler.rs skip_idle). Any other thread's call raises at its line.
+#[doc(hidden)]
 pub fn advance(lua: &Lua, engine: &Rc<Engine>, own: impl Fn(&Lua) -> bool + 'static) -> LuaResult<LuaFunction> {
     let body = primitive(lua, engine, move |lua, engine, args| {
         if !own(lua) {
@@ -1968,7 +1395,8 @@ pub fn advance(lua: &Lua, engine: &Rc<Engine>, own: impl Fn(&Lua) -> bool + 'sta
 /// R.WaitFrameStart for the engine's own Luau (server.luau's character load, on the stubs' R: lua/stubs.rs): the running thread
 /// parked until the next frame's start (scheduler.rs schedule_frame_start), one C function as task.wait is (its call protocol's
 /// yield is cfunction.rs's to make)
-pub(crate) fn wait_frame_start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaFunction> {
+#[doc(hidden)]
+pub fn wait_frame_start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaFunction> {
     let body = primitive(lua, engine, |lua, engine, _args| {
         super::encode(lua, (|| {
             let thread = lua.current_thread();

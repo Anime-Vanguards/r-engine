@@ -13,6 +13,7 @@ struct Member {
 
 /// The stored joint order is breadth-first. A reverse pass completes a child before its parent.
 #[derive(Default)]
+#[doc(hidden)]
 pub struct CompoundMass {
     members: Vec<Member>,
     order: Vec<usize>,
@@ -22,7 +23,8 @@ fn transform_point(frame: Affine3A, p: Vec3) -> Vec3 {
     if p == Vec3::ZERO { frame.translation.into() } else { frame.transform_point3(p) }
 }
 
-pub(super) fn shifted(inertia: Mat3, r: Vec3, mass: f32) -> Mat3 {
+#[doc(hidden)]
+pub fn shifted(inertia: Mat3, r: Vec3, mass: f32) -> Mat3 {
     let sq = r * r;
     let (xy, xz, yz) = (-r.x * r.y, -r.x * r.z, -r.y * r.z);
     let shift = Mat3::from_cols(Vec3::new(sq.y + sq.z, xy, xz), Vec3::new(xy, sq.x + sq.z, yz), Vec3::new(xz, yz, sq.x + sq.y));
@@ -30,13 +32,16 @@ pub(super) fn shifted(inertia: Mat3, r: Vec3, mass: f32) -> Mat3 {
 }
 
 impl CompoundMass {
-    pub(crate) fn clear(&mut self) { self.members.clear(); }
+    #[doc(hidden)]
+    pub fn clear(&mut self) { self.members.clear(); }
 
+    #[doc(hidden)]
     pub fn push(&mut self, edge: Option<(usize, Affine3A)>, own_centre: Vec3, own_mass: f32, order: SiblingOrder) {
         self.members.push(Member { edge, order, own_centre, own_mass, centre: Vec3::ZERO, mass: 0.0 });
     }
 
     /// Combined mass, root-local center, and its offset from the root part's own center of mass.
+    #[doc(hidden)]
     pub fn reduce(&mut self) -> (f32, Vec3, Vec3) {
         for member in &mut self.members { member.mass = 0.0; member.centre = Vec3::ZERO; }
         // Each contiguous group contains the children of one parent in the stored joint tree.
@@ -103,7 +108,8 @@ impl CompoundMass {
 
     /// Fold the part tensors around the centers computed by reduce. In the native three-member
     /// branches each child adds its rotated inertia and parallel-axis term together in the same sibling order.
-    pub(super) fn inertia(&self, tensors: &mut [Mat3]) -> Mat3 {
+    #[doc(hidden)]
+    pub fn inertia(&self, tensors: &mut [Mat3]) -> Mat3 {
         debug_assert_eq!(tensors.len(), self.members.len());
         for (tensor, member) in tensors.iter_mut().zip(&self.members) {
             *tensor = shifted(*tensor, member.own_centre - member.centre, member.own_mass);

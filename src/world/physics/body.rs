@@ -4,59 +4,104 @@ use crate::InstanceId;
 use super::{collide::{Pose, Shape}, contact::Material};
 use crate::world::gravity::{Body, Motion};
 
+
 pub type BodyId = usize;
 
+#[doc(hidden)]
 pub struct Assembly {
     pub(super) published_awake: usize,
+    #[doc(hidden)]
     pub parts: Range<usize>,
+    #[doc(hidden)]
     pub shapes: Range<usize>,
+    #[doc(hidden)]
     pub world: InstanceId,
+    #[doc(hidden)]
     pub root: InstanceId,
+    #[doc(hidden)]
     pub valid: bool,
+    #[doc(hidden)]
     pub invalid_rotation: bool,
+    #[doc(hidden)]
     pub radius: f32,
+    #[doc(hidden)]
     pub mass: f32,
     /// Multiplies the physical inverse mass to give the joint pose response m^-0.3.
+    #[doc(hidden)]
     pub joint_pose_scale: f32,
+    #[doc(hidden)]
     pub flight_shape: super::FlightShape,
+    #[doc(hidden)]
     pub refresh: bool,
+    #[doc(hidden)]
     pub first: bool,
+    #[doc(hidden)]
     pub anchored: bool,
     /// True while this anchored body holds conservative placeholder box collider(s) awaiting
     /// lazy convex-hull expansion on first broadphase overlap.
+    #[doc(hidden)]
     pub has_deferred: bool,
+    #[doc(hidden)]
     pub visual_parts: usize,
+    #[doc(hidden)]
     pub prepared: bool,
+    #[doc(hidden)]
     pub near: bool,
+    #[doc(hidden)]
     pub pair_epoch: u64,
+    #[doc(hidden)]
     pub stride: usize,
+    #[doc(hidden)]
     pub driven_rate: super::rate::DrivenRate,
+    #[doc(hidden)]
     pub rate_change: Option<super::rows::RateChange>,
+    #[doc(hidden)]
     pub min_edge: f32,
+    #[doc(hidden)]
     pub through: usize,
+    #[doc(hidden)]
     pub flight_end: usize,
+    #[doc(hidden)]
     pub early_half_step: bool,
+    #[doc(hidden)]
     pub flight_drift: crate::world::gravity::FlightDrift,
+    #[doc(hidden)]
     pub contact: bool,
     /// Assembly carrying this body across its leg clearance.
+    #[doc(hidden)]
     pub support: Option<BodyId>,
+    #[doc(hidden)]
     pub constrained: bool,
+    #[doc(hidden)]
     pub held: bool,
+    #[doc(hidden)]
     pub reframe: bool,
+    #[doc(hidden)]
     pub changed: bool,
+    #[doc(hidden)]
     pub quiet: f32,
+    #[doc(hidden)]
     pub recheck: bool,
+    #[doc(hidden)]
     pub resized_asleep: bool,
     /// Duration applied to the last integrated pose correction, including any rate-change trim.
+    #[doc(hidden)]
     pub last_pose_dt: f32,
+    #[doc(hidden)]
     pub predicted: Motion,
+    #[doc(hidden)]
     pub start: Vec3,
+    #[doc(hidden)]
     pub start_rot: Quat,
+    #[doc(hidden)]
     pub last_linear: Vec3,
+    #[doc(hidden)]
     pub last_spin: Vec3,
     /// A single-part SkateboardPlatform assembly's own force (spec/skateboard.md).
+    #[doc(hidden)]
     pub board: Option<super::skateboard::Board>,
     /// The board's controller after this frame's free-flight prediction, kept if the prediction is published.
+    #[doc(hidden)]
     pub board_flight: Option<super::skateboard::Board>,
 }
 
@@ -76,6 +121,7 @@ impl Assembly {
     }
 }
 
+#[doc(hidden)]
 pub enum FloorGeometry {
     Collider,
     /// One member represents the whole part for rays, including all of its sharp hulls.
@@ -83,20 +129,14 @@ pub enum FloorGeometry {
     OtherMeshPiece,
 }
 
+#[doc(hidden)]
 pub struct MeshFloor {
+    #[doc(hidden)]
     pub size: Vec3,
+    #[doc(hidden)]
     pub centre: Vec3,
+    #[doc(hidden)]
     pub half: Vec3,
-}
-
-impl MeshFloor {
-    pub fn bind(state: &crate::State, solid: &crate::world::query::Solid, pieces: &mut [Collider]) {
-        let Some((first, rest)) = pieces.split_first_mut() else { return };
-        let size = solid.half_extents() * 2.0;
-        let Some((centre, extent)) = crate::meshes_collision::query_bounds(state, solid.part, size) else { return };
-        first.floor_geometry = FloorGeometry::Mesh(Box::new(Self { size, centre, half: extent * 0.5 }));
-        for piece in rest { piece.floor_geometry = FloorGeometry::OtherMeshPiece; }
-    }
 }
 
 pub struct Collider {
@@ -105,9 +145,12 @@ pub struct Collider {
     pub serial: u32,
     pub entered: u64,
     pub shape: Shape,
+    #[doc(hidden)]
     pub floor_geometry: FloorGeometry,
     /// Origin and axes in the part's local frame. Convex pieces of a part have separate poses.
+    #[doc(hidden)]
     pub local: Pose,
+    #[doc(hidden)]
     pub from_body: Pose,
     pub pose: Pose,
     /// Index in the assembly's flat parts array, also addressing part_pose and part_shapes.
@@ -122,6 +165,7 @@ pub struct Collider {
     /// Placeholder box collider for an anchored MeshPart whose convex hulls are decoded lazily on
     /// first broadphase overlap.
     pub deferred_mesh: bool,
+    #[doc(hidden)]
     pub material: Material,
 }
 
@@ -133,8 +177,11 @@ impl Collider {
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Velocities {
+    #[doc(hidden)]
     pub linear: Vec<Vec3>,
+    #[doc(hidden)]
     pub spin: Vec<Vec3>,
 }
 
@@ -224,10 +271,15 @@ fn trapezoidal_turn(spin: Vec3, momentum: Vec3, inverse: Mat3, dt: f32, explicit
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Pieces {
+    #[doc(hidden)]
     pub masses: Vec<crate::world::gravity::LocalMass>,
+    #[doc(hidden)]
     pub poses: Vec<Pose>,
+    #[doc(hidden)]
     pub ranges: Vec<Range<usize>>,
+    #[doc(hidden)]
     pub colliders: Vec<Collider>,
 }
 
@@ -236,38 +288,63 @@ impl Pieces {
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Bodies {
+    #[doc(hidden)]
     pub pair_epoch: u64,
+    #[doc(hidden)]
     pub observed: bool,
+    #[doc(hidden)]
     pub endpoints: super::endpoint::Endpoints,
+    #[doc(hidden)]
     pub mixed: usize,
+    #[doc(hidden)]
     pub changes: Vec<super::rows::BodyChange>,
+    #[doc(hidden)]
     pub meta: Vec<Assembly>,
+    #[doc(hidden)]
     pub parts: Vec<InstanceId>,
+    #[doc(hidden)]
     pub part_mass: Vec<crate::world::gravity::LocalMass>,
+    #[doc(hidden)]
     pub part_pose: Vec<Pose>,
+    #[doc(hidden)]
     pub part_shapes: Vec<Range<usize>>,
+    #[doc(hidden)]
     pub shapes: Vec<Collider>,
+    #[doc(hidden)]
     pub pos: Vec<Vec3>,
+    #[doc(hidden)]
     pub rot: Vec<Quat>,
+    #[doc(hidden)]
     pub rot_mat: Vec<Mat3>,
+    #[doc(hidden)]
     pub velocity: Velocities,
+    #[doc(hidden)]
     pub drive_samples: super::rows::DriveSamples,
+    #[doc(hidden)]
     pub before_contact_forces: Velocities,
+    #[doc(hidden)]
     pub correction: Velocities,
+    #[doc(hidden)]
     pub inv_mass: Vec<f32>,
+    #[doc(hidden)]
     pub inv_inertia: Vec<Mat3>,
     local_inverse: Vec<Mat3>,
     local_inertia: Vec<Mat3>,
+    #[doc(hidden)]
     pub awake: Vec<BodyId>,
     awake_slot: Vec<usize>,
     vacant: Vec<BodyId>,
     /// Anchored assemblies made since the last frame end, which clears their `first` (physics/mod.rs `anchored_first_frame`).
+    #[doc(hidden)]
     pub anchored_born: Vec<BodyId>,
     part_space: Ranges,
     shape_space: Ranges,
+    #[doc(hidden)]
     pub by_part: Vec<Option<(InstanceId, BodyId, usize)>>,
     /// Number of live anchored assemblies currently holding deferred mesh placeholder colliders.
+    #[doc(hidden)]
     pub deferred_count: usize,
 }
 
@@ -289,7 +366,8 @@ fn clean_mat3(m: Mat3) -> bool {
 
 // integrate_pose_from switches to the trapezoidal turn above this squared
 // deflection. Walkers hand that case back to the full integrator.
-pub(super) const TRAPEZOID: f32 = 1e-12;
+#[doc(hidden)]
+pub const TRAPEZOID: f32 = 1e-12;
 
 impl Bodies {
     pub fn notice(&mut self, body: BodyId, kind: super::rows::BodyChangeKind) {
@@ -376,7 +454,8 @@ impl Bodies {
         }
     }
 
-    fn deactivate(&mut self, id: BodyId) {
+    #[doc(hidden)]
+    pub fn deactivate(&mut self, id: BodyId) {
         let at = std::mem::replace(&mut self.awake_slot[id], NONE);
         if at != NONE {
             self.awake.swap_remove(at);
@@ -387,14 +466,6 @@ impl Bodies {
     pub fn invalidate(&mut self, id: BodyId) {
         self.meta[id].valid = false;
         self.deactivate(id);
-    }
-
-    pub fn compact_awake(&mut self, sleep: &super::sleep::Sleep) {
-        let mut i = 0;
-        while i < self.awake.len() {
-            let id = self.awake[i];
-            if sleep.sleeping(id) { self.deactivate(id); } else { i += 1; }
-        }
     }
 
     pub fn visual_count(&mut self, id: BodyId, count: usize) {
@@ -453,12 +524,14 @@ impl Bodies {
         self.place_shapes(id);
     }
 
+    #[inline]
     pub fn find(&self, part: InstanceId) -> Option<BodyId> {
         self.slot(part).map(|(_, id, _)| id)
     }
 
     pub fn live(&self, id: BodyId) -> bool { self.meta.get(id).is_some_and(|m| m.valid) }
 
+    #[inline]
     pub fn slot(&self, part: InstanceId) -> Option<(InstanceId, BodyId, usize)> {
         self.by_part.get(part.index as usize).copied().flatten().filter(|(p, _, _)| *p == part)
     }
@@ -539,6 +612,7 @@ impl Bodies {
         self.meta[id].quiet = 0.0;
     }
 
+    #[doc(hidden)]
     pub fn inverse_inertia(inverse_mass: f32, inertia: Mat3) -> Mat3 {
         if inverse_mass == 0.0 { return Mat3::ZERO; }
         crate::world::gravity::finite_inverse_inertia(inertia).unwrap_or(Mat3::ZERO)

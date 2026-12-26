@@ -1,6 +1,8 @@
 //! A host layer's behaviours against the engine's own: the engine's Luau defaults (services.luau, server.luau, profile.luau) register after
 //! the layers are installed and leave what a layer registered alone (services::Behaviors).
 
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

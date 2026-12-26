@@ -25,13 +25,15 @@ use crate::{Engine, K, NameId};
 
 /// The side of a game a run's scripts are on; none in an edit run, which is both
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[doc(hidden)]
 pub enum Side {
     Client,
     Server,
 }
 
 impl Side {
-    pub(crate) fn name(self) -> &'static str {
+    #[doc(hidden)]
+    pub fn name(self) -> &'static str {
         match self {
             Self::Client => "client",
             Self::Server => "server",
@@ -39,6 +41,7 @@ impl Side {
     }
 }
 
+#[doc(hidden)]
 pub fn side(engine: &Engine) -> Option<Side> {
     if engine.options.edit_mode() {
         None
@@ -51,6 +54,7 @@ pub fn side(engine: &Engine) -> Option<Side> {
 
 /// Where a rule holds
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[doc(hidden)]
 pub enum On {
     Client,
     Server,
@@ -59,6 +63,7 @@ pub enum On {
 
 /// Which calls a rule refuses; arguments are counted from 1
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub enum When {
     Always,
     /// The argument is given
@@ -91,6 +96,7 @@ pub enum When {
 
 /// What a refused call does
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub enum Outcome {
     Raises(&'static str),
     /// Raises likewise, an error the engine throws: what it costs a client past [`crate::cost::RAISED`], in microseconds
@@ -121,6 +127,7 @@ const NO_DESCRIPTION: Outcome = Raises("HumanoidDescription must not be nil");
 const CLIENT_ONLY: Outcome = Raises("This method can only be called on the client");
 
 /// Sorted by class and method
+#[doc(hidden)]
 pub const REFUSALS: &[Refusal] = &[
     ("AdService", "GetAdAvailabilityNowAsync", server!(Throws(25.0, "Local player is not available"))),
     ("AdService", "GetCampaignEligibilityAsync", &[
@@ -285,11 +292,13 @@ pub const REFUSALS: &[Refusal] = &[
 ];
 
 /// What the run's side does with calls of method `name` of `class` (the class that declares it); none where it takes them all
-pub struct Refused(pub Box<[(When, Outcome)]>);
+#[doc(hidden)]
+pub struct Refused(#[doc(hidden)] pub Box<[(When, Outcome)]>);
 
 impl Refused {
     /// Raises what a call with `args` (self first) raises there, once its arguments are checked
-    pub(crate) fn check(&self, lua: &Lua, engine: &Engine, args: &Args, yields: bool) -> Result<(), Flow> {
+    #[doc(hidden)]
+    pub fn check(&self, lua: &Lua, engine: &Engine, args: &Args, yields: bool) -> Result<(), Flow> {
         let Some(outcome) = self.outcome(lua, engine, args) else { return Ok(()) };
         let (price, text) = match outcome {
             Answers(..) => return Ok(()),
@@ -325,6 +334,7 @@ impl Refused {
 }
 
 /// The refusal of method `method` of class `class` (the one that declares it) on the run's side
+#[doc(hidden)]
 pub fn refused(engine: &Engine, class: &str, method: &str) -> Option<Refused> {
     let side = side(engine)?;
     let at = REFUSALS.binary_search_by(|&(a, b, _)| (a, b).cmp(&(class, method))).ok()?;

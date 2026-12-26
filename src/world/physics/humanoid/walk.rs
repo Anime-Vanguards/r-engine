@@ -2,93 +2,64 @@
 //! checking the full sensor and collision sweeps before changing any body. The
 //! ordinary solver owns interacting bodies. After gathering contacts it can
 //! still hand independent motor blocks to the same impulse routines.
+#[doc(hidden)]
 pub mod angular;
-pub mod flight;
+#[doc(hidden)]
+pub mod flight {
+    pub use r_engine_engine::world::physics::humanoid::walk::flight::*;
+}
+#[doc(hidden)]
 pub mod mixed;
-pub(in crate::world::physics) mod tick;
-pub mod slice;
+#[doc(hidden)]
+pub mod tick {
+    pub use r_engine_kinds::world::physics::humanoid::walk::tick::*;
+    #[doc(hidden)]
+    pub mod in_motion;
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::physics::humanoid::walk::tick::in_motion::solve;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_solver::world::physics::body::BodyId;
+}
+#[doc(hidden)]
+pub mod slice {
+    pub use r_engine_engine::world::physics::humanoid::walk::slice::*;
+    #[doc(hidden)]
+    pub mod in_motion;
+    pub use r_engine_services::world::physics::humanoid::walk::slice::in_services;
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::physics::humanoid::walk::slice::in_motion::stage;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::world::physics::in_kinds::Frame;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::world::physics::humanoid::walk::slice::in_kinds::Lane;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::world::physics::humanoid::walk::in_kinds::Walk;
+}
 
 use glam::{Mat3, Quat, Vec3};
 use crate::{State, value::Value};
-use super::{Controllers, Feedback, RUNNING, Rig, climb, floor, motion};
+use super::{Controllers, RUNNING, Rig, floor, motion};
 use crate::world::physics::{self as physics, Frame, Physics, FlightShape, body::{Bodies, BodyId, FloorGeometry}, broad::Bounds, collide::{Pose, Shape}, solver};
 
 use physics::{FINE_DT as H, body::TRAPEZOID};
-use motion::{REST_SPEED, SUPPORT_SLOP};
+use motion::REST_SPEED;
+
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::humanoid::walk::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::physics::humanoid::walk::in_engine;
+#[doc(hidden)]
+pub use r_engine_services::world::physics::humanoid::walk::in_services;
+use in_kinds::{Filter, Reach, Walk};
+use in_engine::{Runner, record_control};
+#[doc(hidden)]
+pub use in_engine::Batch;
+use in_services::{eligible_body, sensor_radius};
+use crate::world::physics::humanoid::walk::in_services::RunnerInServices as _;
 
 // solver::sweep_scalar_packed skips bilateral rows on the final sweep.
 // Their last update is the direct solve, even if they have not converged.
 const EQUALITY_SWEEPS: usize = solver::SWEEPS - 1;
-
-#[derive(Default)]
-pub struct Batch {
-    pub enabled: bool,
-    packed: bool,
-    pub per_slice: bool,
-    /// Whether rigs whose parts are turned against their body's axes step with the others.
-    turned: bool,
-    loose: bool,
-    pub mixed: mixed::Mixed,
-    pub(super) check: bool,
-    pending: bool,
-    ticks: tick::Ticks,
-    pub slices: slice::Slices,
-    pub direct_ticks: usize,
-    pub full_ticks: usize,
-    rig_ticks: usize,
-    stats: Option<Coverage>,
-    results: Vec<Runner>,
-    regions: Vec<(Bounds, Reach)>,
-    stepping: Vec<bool>,
-    #[doc(hidden)]
-    pub frames: usize,
-    #[doc(hidden)]
-    pub reads: Option<(crate::InstanceId, crate::NameId, Vec<glam::Affine3A>)>,
-}
-
-// The two frame counts can overlap when a coarse drive takes the first
-// slice. The two tick counts are disjoint. Both denominators include idle rigs.
-#[derive(Default)]
-struct Coverage {
-    frames: usize,
-    whole: usize,
-    tails: usize,
-    direct: usize,
-    observations: usize,
-    seen: Vec<bool>,
-}
-
-impl Batch {
-    pub fn new() -> Self {
-        let mode = crate::env_track::var(crate::env_track::Key::R_ENGINE_HUMANOID_WALK);
-        Self {
-            enabled: mode.as_deref() != Some("0"),
-            check: !crate::testing::on() && mode.as_deref() == Some("check"),
-            stats: (mode.as_deref() == Some("stats")).then(Coverage::default),
-            mixed: mixed::Mixed::new(),
-            loose: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_LOOSE).as_deref() != Some("0"),
-            turned: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_TURNED).as_deref() != Some("0"),
-            per_slice: crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_SLICES).as_deref() != Some("0"),
-            packed: cfg!(target_arch = "x86_64") && crate::env_track::var(crate::env_track::Key::R_ENGINE_WALK_LANES).as_deref() != Some("0"),
-            ..Self::default()
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-struct Walk {
-    body: BodyId,
-    floor: BodyId,
-    pose: Pose,
-    rot: Quat,
-    linear: Vec3,
-    spin: Vec3,
-    turning: motion::Turning,
-    feedback: Feedback,
-    relative: Vec3,
-    support: f32,
-    offset: Vec3,
-}
 
 // The impulses on the three linear axes are independent on an anchored floor.
 // Still accumulate each impulse before subtracting the old one: the solver rounds
@@ -127,6 +98,7 @@ fn suspension(speed: f32, goal: f32, inverse: f32) -> f32 {
 // clears -0. Later additions cannot turn +0 back into -0. If that first
 // impulse cannot settle the sign, leave the interleaved rows to the solver.
 #[inline]
+#[doc(hidden)]
 pub fn supported_spin(spin: Vec3, speed: f32, goal: f32, inverse: f32) -> Option<Vec3> {
     if !spin.to_array().map(f32::to_bits).contains(&(-0.0f32).to_bits()) { return Some(spin); }
     let impulse = (goal - speed) * inverse.recip();
@@ -169,6 +141,7 @@ fn correct(spin: Vec3, a: Mat3, target: Vec3) -> Vec3 {
 // Each angular impulse changes all three axes. Keep the accumulated impulse
 // subtraction for exactly the same rounding as the general rows.
 #[inline]
+#[doc(hidden)]
 pub fn torque(mut spin: Vec3, inverse: Mat3, target: Vec3) -> Vec3 {
     let mut impulse = Vec3::ZERO;
     let mass = Vec3::new(inverse.x_axis.x, inverse.y_axis.y, inverse.z_axis.z).recip();
@@ -199,7 +172,7 @@ struct Platform {
     axes: Option<Mat3>,
 }
 
-struct Step<'a> {
+pub(crate) struct Step<'a> {
     platform: Option<Platform>,
     state: &'a State,
     b: &'a Bodies,
@@ -208,154 +181,9 @@ struct Step<'a> {
     turned: bool,
 }
 
-/// What a body can meet: one of its collidable pieces, where all of them are in one collision group, and its floor sensor (none
-/// for a body that is not a rig).
-#[derive(Clone, Copy)]
-struct Filter { piece: usize, sensor: Option<floor::Sensor> }
-
-impl Filter {
-    /// None, which meets everything: the pieces differ, or `R_ENGINE_WALK_GROUPS=0`.
-    fn of(b: &Bodies, i: BodyId, sensor: Option<floor::Sensor>) -> Option<Self> {
-        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if !crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_GROUPS, &ON, |v| v != Some("0")) { return None; }
-        let mut pieces = b.meta[i].shapes.clone().filter(|&s| b.shapes[s].collidable);
-        let piece = pieces.next()?;
-        let kind = |s: usize| (b.shapes[s].group, b.shapes[s].mask);
-        pieces.all(|s| kind(s) == kind(piece)).then_some(Self { piece, sensor })
-    }
-
-    /// Two bodies that can pass through each other, neither of which the other's sensor can find.
-    fn apart(b: &Bodies, first: Option<Self>, second: Option<Self>) -> bool {
-        let (Some(x), Some(y)) = (first, second) else { return false };
-        let (p, q) = (&b.shapes[x.piece], &b.shapes[y.piece]);
-        let finds = |sensor: Option<floor::Sensor>, piece| sensor.is_some_and(|s| s.allows(piece));
-        !p.allows(q) && !finds(x.sensor, q) && !finds(y.sensor, p)
-    }
-}
-
-/// What two walkers' regions may share: their sensors' reaches, so long as neither reaches the other's body
-/// (`R_ENGINE_WALK_REACH=0`: no overlap at all). `body`: where the walker's collision shape sweeps this frame.
-#[derive(Clone, Copy)]
-struct Reach { region: Bounds, body: Bounds, filter: Option<Filter> }
-
-impl Reach {
-    fn apart(b: &Bodies, x: &Self, y: &Self) -> bool {
-        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let reach = crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_REACH, &ON, |v| v != Some("0"));
-        Filter::apart(b, x.filter, y.filter) || reach && !x.region.meets(y.body) && !y.region.meets(x.body)
-    }
-
-    /// The same in the horizontal plane only, for the mixed path's columns.
-    fn columns_apart(b: &Bodies, x: &Self, y: &Self) -> bool {
-        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let reach = crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_REACH, &ON, |v| v != Some("0"));
-        let meets = |p: Bounds, q: Bounds| p.lo.x <= q.hi.x && q.lo.x <= p.hi.x && p.lo.z <= q.hi.z && q.lo.z <= p.hi.z;
-        Filter::apart(b, x.filter, y.filter) || reach && !meets(x.region, y.body) && !meets(y.region, x.body)
-    }
-}
-
-struct Runner {
-    index: usize,
-    motion: Walk,
-    drive: super::Drive,
-    root: Pose,
-    hull: Bounds,
-    origin: Vec3,
-    half: Vec3,
-    /// The floor's turn about the vertical; none when it is square to the world.
-    axes: Option<Mat3>,
-    platform: usize,
-    reach: f32,
-    radius: f32,
-    heading: Vec3,
-    desired: Vec3,
-    acceleration: f32,
-    region: Bounds,
-    /// The part of `region` the collision shape sweeps.
-    swept: Bounds,
-    /// Where the root's sensor stands at each tick's start.
-    roots: Bounds,
-    filter: Option<Filter>,
-}
-
-impl Runner {
-    #[inline(always)]
-    fn clear(&self, b: &Bodies, broad: &super::super::broad::Broad) -> bool {
-        let w = &self.motion;
-        w.rot.is_finite() && w.linear.is_finite() && w.spin.is_finite() && w.pose.pos.is_finite()
-            && broad.isolated_on(b, self.region, self.platform, |piece| self.level_tile(b, piece))
-    }
-
-    /// Another floor piece the sensor may reach but never stands on this frame: a plain box no higher than this rider's floor and
-    /// level with the world, square or turned about the vertical, with no listener, and under none of the root's positions. Its
-    /// rays then meet it no higher than the floor the rider keeps (Footprint::sense keeps the first of equal heights), and it is no
-    /// wall for the ladder probe (`R_ENGINE_WALK_TILES=0`: no other piece in reach).
-    fn level_tile(&self, b: &Bodies, piece: &physics::body::Collider) -> bool {
-        if !tiles() { return false; }
-        let Shape::Box { half } = &piece.shape else { return false };
-        let under = Bounds::of_collider(piece);
-        let top = self.origin.y + self.half.y;
-        b.meta[piece.body].anchored && piece.pose.rot.y_axis == Vec3::Y && piece.pose.pos.y + half.y <= top && !piece.interested
-            && matches!(piece.floor_geometry, FloorGeometry::Collider)
-            && (under.hi.x < self.roots.lo.x || self.roots.hi.x < under.lo.x || under.hi.z < self.roots.lo.z || self.roots.hi.z < under.lo.z)
-    }
-
-    fn reach(&self) -> Reach { Reach { region: self.region, body: self.swept, filter: self.filter } }
-
-    /// Whether a part of this rider or its floor listens for touches or can be touched by a listener: the only pairs that could
-    /// touch while its region holds nothing else.
-    fn touches(&self, b: &Bodies) -> bool {
-        b.shapes[b.meta[self.motion.body].shapes.clone()].iter().any(|piece| piece.interested) || b.shapes[self.platform].interested
-    }
-
-    /// `p` in the floor's axes, as Footprint::sense works it out: the offset turned back, or the offset alone on a square floor.
-    #[inline]
-    fn floor_local(&self, p: Vec3) -> Vec3 {
-        match self.axes { None => p - self.origin, Some(rot) => rot.transpose() * (p - self.origin) }
-    }
-
-    #[inline]
-    fn support(&self, pose: Pose) -> Option<(Vec3, f32)> {
-        let p = pose.pos;
-        let local = self.floor_local(p);
-        // Footprint::sense takes the floor flat when the five rays' extent, turned with the root, lies inside its box: the same
-        // sums here (`R_ENGINE_WALK_TILES=0`: the extent of every turn, which keeps walkers further from the floor's edges).
-        let extent = if tiles() {
-            let footprint = floor::Footprint::from_pose(pose, self.drive.size, self.reach, 0.0);
-            let inverse = self.axes.unwrap_or(Mat3::IDENTITY).transpose();
-            let x = inverse * (footprint.right * footprint.half.x);
-            let z = inverse * (footprint.back * footprint.half.z);
-            (x.abs() + z.abs()) * 0.8
-        } else { Vec3::splat(self.radius) };
-        if local.x.abs() + extent.x >= self.half.x || local.z.abs() + extent.z >= self.half.z { return None; }
-        // Keep both subtractions from Footprint::sense. Substituting the
-        // box top directly changes float32 rounding on high floors.
-        let depth = local.y - self.half.y;
-        let minimum = floor::Footprint::min_depth(self.drive.size.y * 0.5);
-        if !floor::Footprint::within_box(depth, minimum, self.reach) || p.y - self.reach > self.origin.y + self.half.y {
-            return None;
-        }
-        let point = p - Vec3::Y * depth;
-        let lift = point.y + self.drive.clearance - p.y;
-        let speed = self.motion.linear.y;
-        let retained = speed <= REST_SPEED || speed <= self.motion.support + REST_SPEED;
-        (retained && lift >= -SUPPORT_SLOP && p.y - point.y <= self.drive.material_reach(true)).then_some((point, lift))
-    }
-}
-
-// Every yaw of the five floor rays and the forward ladder probe of Rig::observe.
-fn tiles() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_TILES, &ON, |v| v != Some("0"))
-}
-
 fn turned_floors() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_WALK_FLOORS, &ON, |v| v != Some("0"))
-}
-
-fn sensor_radius(d: &super::Drive) -> f32 {
-    floor::Footprint::radius(d.size * 0.5).max(climb::reach(d.is_r15, true))
 }
 
 fn supported(r: &Rig) -> bool {
@@ -365,14 +193,6 @@ fn supported(r: &Rig) -> bool {
         || r.feedback.seat.is_some() || r.pair_speed.is_some() || r.saw_air;
     running && !transition && r.floor_velocity == Vec3::ZERO
         && d.clearance > d.size.y * 0.5 && d.size.cmpgt(Vec3::ZERO).all()
-}
-
-fn eligible_body(b: &Bodies, i: BodyId, r: &Rig) -> bool {
-    let m = &b.meta[i];
-    let mass = b.inv_mass[i].recip();
-    let bound = m.prepared && m.valid && !m.first && !m.held && !m.recheck && r.binding.body == Some(i);
-    let joined = m.visual_parts == 0 && m.parts.len() > 1 && m.board.is_none();
-    bound && joined && !m.invalid_rotation && mass.is_finite() && mass > 0.0
 }
 
 impl Step<'_> {
@@ -828,20 +648,6 @@ pub(in crate::world::physics) fn posed_rigs(state: &State, placed: &[BodyId]) ->
     let Some(handle) = &state.humanoids.control else { return false };
     let controls = handle.borrow();
     !placed.is_empty() && placed.iter().all(|&id| controls.activity.only_rider(id).is_some())
-}
-
-fn record_control(r: &mut Rig, w: &Walk, number: u64) {
-    r.relative = w.relative;
-    r.turning = w.turning;
-    r.feedback = w.feedback;
-    r.support_speed = Some(w.support);
-    r.material_frame = Some(number);
-    r.parts_frame = Some(number);
-    r.walk_plane = None;
-    r.touchdown_brake = false;
-    r.impulse_lift = None;
-    r.floor_offset = w.offset;
-    r.first_observation = None;
 }
 
 fn commit(b: &mut Bodies, batch: &mut Batch, rigs: &mut [Rig], frame: Frame<'_>, number: u64) {

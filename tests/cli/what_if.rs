@@ -3,6 +3,10 @@
 //! figures that are the same every run and the hardware counters when they count; and a profile of every kind, table
 //! shapes and growth included, leaves a recording and what a script reads as they were.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
     path::{Path, PathBuf},
     process::{Command, Output},

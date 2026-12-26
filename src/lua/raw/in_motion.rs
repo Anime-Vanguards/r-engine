@@ -1,0 +1,380 @@
+//! What the crate `motion` has of `lua::raw`, which itself is in `engine`
+
+use super::*;
+use crate::lua::raw::in_services::ApiInServices as _;
+use crate::reflection::ScriptType;
+use mlua::ffi;
+use mlua::prelude::*;
+use std::cell::Cell;
+use std::cell::RefCell;
+use std::ffi::c_int;
+use std::ffi::c_void;
+use std::rc::Rc;
+use std::sync::Arc;
+use super::super::Flow;
+use super::super::instance as linstance;
+
+/// Creates the raw API's tables, fallback functions and bookkeeping (Engine.Start, before any
+/// enum item, signal or instance reaches Luau). The metatable is installed by [`set_metatable`].
+pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+    // (a first touch is priced by the instance's class: cost.rs COLD_TOUCH_GUI)
+    engine.state.borrow().sched.touched.borrow_mut().set_prices(&engine.reflection);
+    let mut keys = Vec::new();
+    let (instances, instances_ref) = registry_table(lua, &mut keys, Some("v"))?;
+    let (anchors, anchors_ref) = registry_table(lua, &mut keys, None)?;
+    // A cached list holds all its children. Only a list handed to a script should keep them alive.
+    let (values_table, values_ref) = registry_table(lua, &mut keys, Some("v"))?;
+    let (enums, enums_ref) = registry_table(lua, &mut keys, None)?;
+    let (enum_ids, enum_ids_ref) = registry_table(lua, &mut keys, None)?;
+    // (weak, as the instances' is: a signal no script holds goes with the next collection, and a read makes it again)
+    let (signals, signals_ref) = registry_table(lua, &mut keys, Some("v"))?;
+    let (functions, functions_ref) = registry_table(lua, &mut keys, None)?;
+    let (replacements, replacements_ref) = registry_table(lua, &mut keys, None)?;
+    let bridge = Rc::new(BridgeSlot::new(lua)?);
+    let bridge_ref = bridge.registry_ref();
+    super::super::globals::install_reuse_bridge(lua, bridge.clone());
+
+    // Fallbacks (mlua functions called from C): (value, message, level) / (message, level)
+    let e = engine.clone();
+    let slow_index = lua.create_function(move |lua, (this, key): (LuaValue, LuaValue)| {
+        let Some(id) = instance_id(&this) else { return Err(LuaError::runtime("invalid Instance")) };
+        match linstance::get(lua, &e, id, &key) {
+            Ok(value) => Ok((value, LuaValue::Nil, 0)),
+            Err(Flow::Error(error)) => Ok((LuaValue::Nil, LuaValue::String(lua.create_string(&error.message)?), error.level as i64)),
+            Err(Flow::Fail(error)) => Err(error),
+            Err(Flow::Yield) => Err(LuaError::runtime("attempt to yield across metamethod/C-call boundary")),
+            Err(Flow::Raised(value)) => Ok((LuaValue::Nil, LuaValue::String(lua.create_string(Flow::raised_text(&value))?), 0)),
+        }
+    })?;
+    let e = engine.clone();
+    let slow_newindex = lua.create_function(move |lua, (this, key, value): (LuaValue, LuaValue, LuaValue)| {
+        let Some(id) = instance_id(&this) else { return Err(LuaError::runtime("invalid Instance")) };
+        match linstance::assign(lua, &e, id, &key, &value) {
+            Ok(()) => Ok((LuaValue::Nil, 0)),
+            Err(Flow::Error(error)) => Ok((LuaValue::String(lua.create_string(&error.message)?), error.level as i64)),
+            Err(Flow::Fail(error)) => Err(error),
+            Err(Flow::Yield) => Err(LuaError::runtime("attempt to yield across metamethod/C-call boundary")),
+            Err(Flow::Raised(value)) => Ok((LuaValue::String(lua.create_string(Flow::raised_text(&value))?), 0)),
+        }
+    })?;
+    let e = engine.clone();
+    let resolve_call = lua.create_function(move |lua, (this, key): (LuaValue, LuaString)| {
+        let Some(id) = instance_id(&this) else { return Err(LuaError::runtime("invalid Instance")) };
+        // (a method Roblox's reflection data lists and the engine lacks: lua/listed_members.rs)
+        let listed = || Ok(super::super::listed_members::method_for_call(lua, &e, id, &key.as_bytes())?.map_or(LuaValue::Nil, LuaValue::Function));
+        let Some(name) = e.reflection.name_id_bytes(&key.as_bytes()) else { return listed() };
+        let class = e.state.borrow().dom.at(id).class;
+        let function = linstance::call_function(lua, &e, class, name)?;
+        if function.is_none() {
+            return listed();
+        }
+        if let (Some(function), Some(api)) = (&function, api(&e)) {
+            let slot = api.next_function_slot();
+            api.functions.raw_set(slot, function.clone())?;
+            let mut member = api.member(class, name);
+            member.call_fn = slot;
+            api.set_member(class, name, member);
+        }
+        Ok(function.map_or(LuaValue::Nil, LuaValue::Function))
+    })?;
+    let refs = Refs {
+        instances: instances_ref,
+        anchors: anchors_ref,
+        values: values_ref,
+        enums: enums_ref,
+        enum_ids: enum_ids_ref,
+        signals: signals_ref,
+        functions: functions_ref,
+        slow_index: registry_function(lua, &mut keys, slow_index)?,
+        slow_newindex: registry_function(lua, &mut keys, slow_newindex)?,
+        resolve_call: registry_function(lua, &mut keys, resolve_call)?,
+        bridge: bridge_ref,
+        replacements: replacements_ref,
+    };
+
+    let atoms = Arc::ptr_eq(ATOM_REFLECTION.get_or_init(|| engine.reflection.clone()), &engine.reflection);
+    let moved: Rc<RefCell<Vec<Moved>>> = Rc::default();
+    // SAFETY: `lua` is open; its main thread lives as long as it does
+    let main = unsafe { ffi::lua_mainthread(lua.state()) };
+    let api = Rc::new(Api {
+        engine: Rc::as_ptr(engine),
+        lua: lua.weak(),
+        main,
+        atoms,
+        refs,
+        object_metatable: Cell::new(0),
+        instances,
+        anchors,
+        values_table,
+        enums,
+        enum_ids,
+        signals,
+        functions,
+        bridge,
+        create: RefCell::new(None),
+        member_ic: vec![Cell::new((0u64, EMPTY_MEMBER)); MEMBER_IC_SIZE].into_boxed_slice(),
+        members: RefCell::default(),
+        values: RefCell::default(),
+        next_function: Cell::new(0),
+        gc: RefCell::default(),
+        moved: moved.clone(),
+        work: engine.state.borrow().sched.work.clone(),
+        muted: engine.state.borrow().sched.muted.clone(),
+        touched: engine.state.borrow().sched.touched.clone(),
+        replaced: RefCell::default(),
+        replacing: Cell::new(false),
+        replacements,
+        _keys: keys,
+        _object_metatable: RefCell::default(),
+    });
+
+    // The userdata factory for Rust callers (instance_value), with the Api as upvalue
+    let api_ptr = Rc::as_ptr(&api) as *mut c_void;
+    let create: LuaFunction = unsafe {
+        lua.exec_raw((), |state| {
+            if atoms {
+                (*ffi::lua_callbacks(state)).useratom = Some(user_atom);
+            }
+            ffi::lua_setuserdatadtor(state, INSTANCE_TAG, Some(instance_dtor));
+            let counters = crate::cost::lua_workcounters(state);
+            {
+                let mut engine_state = engine.state.borrow_mut();
+                engine_state.sched.vm_counters = Some(counters);
+                crate::luau_profile::set_work_source(
+                    engine_state.sched.work.clone(),
+                    engine_state.sched.work_drained.clone(),
+                    counters,
+                );
+            }
+            ffi::lua_pushlightuserdata(state, api_ptr);
+            ffi::lua_pushcclosurek(state, create_instance, c"Instance".as_ptr(), 1, None);
+        })?
+    };
+    *api.create.borrow_mut() = Some(create);
+    engine.lua.borrow_mut().raw = Some(api);
+    // (the collector steps by the scripts' work, not by the host's speed: at the same points in every run;
+    // `--native` turns work counters off and lets the collector keep the wall clock)
+    if engine.options.native {
+        crate::cost::set_work_counting(lua, false);
+    } else {
+        let counters = engine.state.borrow().sched.vm_counters;
+        if let Some(counters) = counters {
+            crate::cost::install_gc_clock(lua, counters)?;
+        }
+        crate::scheduler::start_cold_tracking(lua, engine);
+    }
+    // (the engine's own C functions, mlua's callback among them: the objects they make for a script are priced with their operation)
+    crate::cost::mark_host_functions(
+        lua,
+        &[
+            meta_index,
+            meta_newindex,
+            meta_namecall,
+            meta_tostring,
+            create_instance,
+            instance_new,
+            table_namecall,
+            typeof_c,
+            super::super::vector_methods::vector_namecall,
+            super::super::shared_table::update_c,
+            super::super::shared_table::increment_c,
+            lune_roblox::datatypes::script_error::datatype_namecall,
+        ],
+    )?;
+
+    // Parent changes that move a subtree into or out of the DataModel re-anchor its userdata
+    engine.hooks.borrow_mut().hierarchy_changed.push(Box::new(move |state, id, old, new| {
+        let game = state.collection.game;
+        let was = old.is_some_and(|parent| rooted(state, parent, game));
+        let now = new.is_some_and(|parent| rooted(state, parent, game));
+        if was != now || new.is_none() {
+            moved.borrow_mut().push(Moved { id, subtree: was != now, unparented: new.is_none() });
+        }
+    }));
+    Ok(())
+}
+
+/// Installs the Instance metatable (`__type`, `__metatable`, `__iter` set by the caller) with the
+/// C metamethods, after checking the Udata header layout `instance_of_ud` reads.
+pub fn set_metatable(lua: &Lua, metatable: LuaTable) -> LuaResult<()> {
+    let key = lua.create_registry_value(metatable)?;
+    let id = key.id();
+    let layout_ok: bool = unsafe {
+        lua.exec_raw((), |state| {
+            let probe = ffi::lua_newuserdatatagged(state, PAYLOAD_SIZE, PROBE_TAG) as *const u8;
+            let ok = *probe.sub(TAG_OFFSET) as c_int == PROBE_TAG
+                && std::ptr::read_unaligned(probe.sub(LEN_OFFSET) as *const i32) as usize == PAYLOAD_SIZE
+                && ffi::lua_userdatatag(state, -1) == PROBE_TAG;
+            ffi::lua_pop(state, 1);
+            ffi::lua_rawgeti_(state, REGISTRY, id);
+            // (the three have no name, as a client's: `debug.info(f, "n")` of each is "", measured in Studio 0.750; services.luau's
+            // ScriptLevel tells a `:` call by the nameless C frame)
+            ffi::lua_pushcclosurek(state, meta_index, std::ptr::null(), 0, None);
+            ffi::lua_setfield(state, -2, c"__index".as_ptr());
+            ffi::lua_pushcclosurek(state, meta_newindex, std::ptr::null(), 0, None);
+            ffi::lua_setfield(state, -2, c"__newindex".as_ptr());
+            ffi::lua_pushcclosurek(state, meta_namecall, std::ptr::null(), 0, Some(namecall_continue));
+            ffi::lua_setfield(state, -2, c"__namecall".as_ptr());
+            ffi::lua_pushcclosurek(state, meta_tostring, c"__tostring".as_ptr(), 0, None);
+            ffi::lua_setfield(state, -2, c"__tostring".as_ptr());
+            ffi::lua_setuserdatametatable(state, INSTANCE_TAG);
+            ffi::lua_pushboolean(state, ok as c_int);
+        })?
+    };
+    lua.remove_registry_value(key)?;
+    if !layout_ok {
+        return Err(LuaError::runtime("engine: unexpected Luau Udata layout (lua/raw.rs)"));
+    }
+    Ok(())
+}
+
+// __newindex
+
+unsafe extern "C-unwind" fn meta_newindex(state: *mut ffi::lua_State) -> c_int {
+    crate::trace::enter(state);
+    crate::boundary::enter(state);
+    crate::boundary::access_begin(state);
+    // (host time: the call's time is its line's)
+    let _time = unsafe { crate::luau_profile::ApiCall::new(state) };
+    let out = guard(|| unsafe { newindex_fast(state) });
+    match out {
+        Out::Ret(_) => {}
+        Out::Raise(message, level) => unsafe {
+            super::super::cfunction::charge_raised_extra(state, write_refused_price(message.as_bytes(), c_int::from(level)));
+            raise(state, message, level)
+        },
+        _ => unsafe { newindex_slow(state) },
+    }
+    unsafe {
+        if let Some((api, _)) = this(state) {
+            sync_if_moved(state, api);
+            events_at_once(api);
+        }
+    }
+    crate::boundary::access_end(state, true);
+    0
+}
+
+unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
+    unsafe {
+        let Some((api, id)) = this(state) else { return Out::Slow };
+        let mut atom: c_int = 0;
+        let key = ffi::lua_tostringatom(state, 2, &mut atom);
+        if key.is_null() {
+            return Out::Slow;
+        }
+        let Some(name) = name_of(api, key, atom) else { return Out::Slow };
+        let engine = api.engine();
+        let (mut class, placeholder) = {
+            let dom_state = engine.state.borrow();
+            let instance = dom_state.dom.at(id);
+            (instance.class, instance.has(flags::BUNDLE_ROOT))
+        };
+        if placeholder {
+            linstance::reveal_bundle(engine, id);
+            class = engine.state.borrow().dom.at(id).class;
+        }
+        let member = api.member(class, name);
+        // (a property a parallel part may not write, before its value is looked at: lua/thread_safety.rs)
+        if member.parallel_write && super::super::actors::in_parallel(engine, state as usize) && !super::super::thread_safety::engine_frame(state) {
+            return Out::Raise(super::super::thread_safety::message(engine, super::super::thread_safety::Use::Write, class, member.name), 0);
+        }
+        let kind = ffi::lua_type(state, 3);
+        match member.write {
+            Write::Plain(property) => {
+                let info = engine.reflection.property(property);
+                let value = match (info.script_type, kind) {
+                    (ScriptType::Number, ffi::LUA_TNUMBER) => {
+                        let number = super::super::convert::number_for(engine, info, ffi::lua_tonumberx(state, 3, std::ptr::null_mut()));
+                        // (a number the property refuses raises on the general path: convert.rs refused_number)
+                        if info.limits == crate::reflection::Limits::Positive && !(number > 0.0) {
+                            return Out::Slow;
+                        }
+                        Value::Number(number)
+                    }
+                    (ScriptType::Boolean, ffi::LUA_TBOOLEAN) => Value::Bool(ffi::lua_toboolean(state, 3) != 0),
+                    (ScriptType::Boolean, ffi::LUA_TNIL) => Value::Bool(false),
+                    (ScriptType::String, ffi::LUA_TSTRING) => Value::String(super::super::convert::property_text(arg_bytes(state, 3).unwrap_or_default())),
+                    (ScriptType::Instance, ffi::LUA_TNIL) => Value::Nil,
+                    (ScriptType::Instance, ffi::LUA_TUSERDATA) => match arg_instance(state, 3) {
+                        // (an Instance of a class the property does not take: the fallback raises, convert.rs cast_instance)
+                        Some(target) if info.instance_class.is_none_or(|class| linstance::is_of(engine, target, class)) => Value::Instance(target),
+                        _ => return Out::Slow,
+                    },
+                    (ScriptType::EnumItem, ffi::LUA_TUSERDATA) if info.enum_name.is_some() => {
+                        ffi::lua_rawgeti_(state, REGISTRY, api.refs.enum_ids);
+                        ffi::lua_pushvalue(state, 3);
+                        let found = ffi::lua_rawget(state, -2) == ffi::LUA_TNUMBER;
+                        let item = ffi::lua_tonumberx(state, -1, std::ptr::null_mut()) as u32;
+                        ffi::lua_pop(state, 2);
+                        if !found || Some(engine.reflection.enum_item_info(item).enum_type) != info.enum_type {
+                            return Out::Slow;
+                        }
+                        Value::EnumItem(item)
+                    }
+                    // Datatypes, strings for numbers / enums, ...: Coerce on the value as mlua
+                    // sees it (its errors are left to the fallback)
+                    _ => match bridged_coerce(state, api, engine, info, 3) {
+                        Some(value) => value,
+                        None => return Out::Slow,
+                    },
+                };
+                linstance::script_set_property_planned(engine, id, member.name, value, &member.write_plan);
+                Out::Ret(0)
+            }
+            Write::Volume(property) => {
+                let value = if kind == ffi::LUA_TNUMBER {
+                    let mut number = ffi::lua_tonumberx(state, 3, std::ptr::null_mut()) as f32 as f64;
+                    linstance::volume_for(engine, id, member.name, &mut number);
+                    Value::Number(number)
+                } else {
+                    let info = engine.reflection.property(property);
+                    let Some(mut value) = bridged_coerce(state, api, engine, info, 3) else {
+                        return Out::Slow;
+                    };
+                    if let Value::Number(number) = &mut value {
+                        linstance::volume_for(engine, id, member.name, number);
+                    }
+                    value
+                };
+                linstance::script_set_property_planned(engine, id, member.name, value, &member.write_plan);
+                Out::Ret(0)
+            }
+            Write::Parent => {
+                let parent = match kind {
+                    ffi::LUA_TNIL => None,
+                    _ => match arg_instance(state, 3) {
+                        Some(parent) => Some(parent),
+                        None => return Out::Slow,
+                    },
+                };
+                // (priced by the reparenting itself: instance.rs set_parent adds its charge to this crossing; a write of the
+                // parent it has changes nothing and costs cost.rs PARENT_KEPT)
+                let changed = engine.state.borrow().dom.get(id).is_none_or(|instance| instance.parent != parent);
+                api.cross(crate::boundary::Kind::Set, class, Some(K::Parent as NameId), false, id, 0.0, changed);
+                match linstance::set_parent(engine, id, parent) {
+                    Ok(()) => {
+                        if !changed {
+                            linstance::charge_parent_kept(engine);
+                        }
+                        Out::Ret(0)
+                    }
+                    Err(Flow::Error(error)) => Out::Raise(error.message, error.level),
+                    Err(_) => Out::Slow,
+                }
+            }
+            Write::Name => {
+                // (a number is written as its text, as the setter writes it, so a number written again changes nothing and costs
+                // an unchanged write: measured, Studio 0.747, a headless client and a server, a Folder's Name written 5 again and
+                // again 0.074-0.079 us against "5" 0.065, where r-engine charged a changed write each time, 0.33)
+                if kind == ffi::LUA_TNUMBER {
+                    ffi::lua_tolstring(state, 3, std::ptr::null_mut());
+                }
+                let Some(bytes) = arg_bytes(state, 3) else { return Out::Slow };
+                linstance::script_set_property_planned(engine, id, K::Name as NameId, Value::String(super::super::convert::property_text(bytes)), &member.write_plan);
+                Out::Ret(0)
+            }
+            Write::Slow => Out::Slow,
+        }
+    }
+}

@@ -4,6 +4,14 @@
 //! CollectionService:CreateCollection (tools/parity/probes instance_new_refusals, service_access, parent_rules, player_members,
 //! gui_members, topbar_inset, inset_area, collection_*).
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

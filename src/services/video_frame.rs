@@ -14,7 +14,6 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
-use rustc_hash::FxHashMap;
 
 use super::{Behaviors, in_data_model, method};
 use crate::{
@@ -26,19 +25,10 @@ use crate::{
     video_info::{self, VideoInfo},
 };
 
-/// The videos loaded now, and what each file a Video named holds (None: none on this machine)
-#[derive(Default)]
-pub struct Videos {
-    loaded: FxHashMap<InstanceId, Loaded>,
-    files: FxHashMap<Str, Option<VideoInfo>>,
-}
-
-struct Loaded {
-    video: Str,
-    length: f64,
-    /// The clock at the last step its TimePosition took, or when it began to play
-    at: f64,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::services::video_frame::in_kinds;
+use in_kinds::Loaded;
+pub use in_kinds::Videos;
 
 #[derive(Clone, Copy)]
 struct Names {

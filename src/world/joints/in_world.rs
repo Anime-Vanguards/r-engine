@@ -1,0 +1,298 @@
+//! What the crate `world` has of `world::joints`, which itself is in `physics`
+
+use super::*;
+use glam::Affine3A;
+
+/// Read a free weld's cached scalar mass without charging a script for a property read.
+#[doc(hidden)]
+pub fn solver_mass(state: &mut State, reflection: &Reflection, root: InstanceId, gravity: &super::super::gravity::Setup) -> Option<f32> {
+    let (setup, found) = body_component(state, reflection, root)?;
+    if !found.anchored.borrow().is_empty() { return None; }
+    let point = |s: &State, part| super::super::gravity::part_point(s, gravity, part);
+    Some(kept_body(state, reflection, &setup, &found, root, false, false, &point).0)
+}
+
+/// A property changed through RawSet (instance::notify_changed; `old` its previous value, when
+/// known): a part's CFrame moves its assembly; a rigid joint's C0 / C1 / Part0 / Part1 / Enabled
+/// settle it; a part's Anchored splits or joins its assemblies; a Motor6D's Transform waits for the simulation step. The assemblies
+/// it joined, split or rooted elsewhere then take their roots' motion (world/gravity.rs assemblies_changed).
+#[inline]
+pub fn property_changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
+    changed(state, reflection, hooks, id, name, old);
+    super::super::gravity::assemblies_changed(state, reflection);
+}
+
+/// An instance's parent changed (instance::set_parent), and with it the home of what it carries:
+/// - Into a world, or from one world into another (or into JointsService): joints and parts entering a WorldRoot link up, and
+///   their assemblies settle from their roots. The links that start join the kept components instead of their being walked again,
+///   as a joint enabled does: one link through [`link_started`] (the side that hangs from the other's root placed alone), several
+///   in turn ([`join_started`]) before the joined components settle; the other components the instances it carries touch settle
+///   where they are not known to be settled, in the order the write meets them. The joints it carries are indexed in that order
+///   (Dom::descendants'), which the walks follow; then the joints join and leave their parts' lists of active joints in the order a
+///   client takes the subtree up ([`relist_moved`]). The work clock charges what a client spends ([`entering_price`],
+///   [`relist_moved`]), beyond what the move pays for the instances it carries.
+/// - Out of the world or JointsService it was in: the links that ended with it end ([`left_world`]); out of every world, the
+///   joints it carries, and those of the parts it carries, leave their parts' lists of active joints, in the walk's order
+///   ([`left_every_world`]).
+/// - The assemblies it joined, split or rooted elsewhere then take their roots' motion (world/gravity.rs assemblies_changed).
+pub fn reparented(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, old_parent: Option<InstanceId>, new_parent: Option<InstanceId>) {
+    moved_home(state, reflection, hooks, id, old_parent, new_parent);
+    // (an attachment an attached joint names, under another part now: the joint is re-pointed)
+    if !state.joints.by_attachment.is_empty()
+        && state.joints.by_attachment.contains_key(&id)
+        && let Some(setup) = setup_of(state)
+    {
+        attachment_changed(state, reflection, hooks, &setup, id, false);
+    }
+    // (a Bone or an Attachment an attached joint's attachment hangs from: the joint is re-pointed to where the chain hangs now)
+    if !state.joints.by_carrier.is_empty()
+        && state.joints.by_carrier.contains_key(&id)
+        && let Some(setup) = setup_of(state)
+    {
+        carrier_changed(state, reflection, hooks, &setup, id, false);
+    }
+    if !state.joints.by_attachment.is_empty() && let Some(setup) = setup_of(state) && setup.list_modes.is_some() {
+        listed::moved_descendants(state, reflection, &setup, id, old_parent, new_parent);
+    }
+    if state.joints.motion
+        && let Some(setup) = setup_of(state)
+    {
+        moved_regroup(state, reflection, &setup, id);
+    }
+    super::super::gravity::assemblies_changed(state, reflection);
+}
+
+/// BasePart Position / Orientation / Rotation: the part moves alone. Each Weld or Motor6D joined to
+/// it gets the C0 (as its Part0) or C1 (as its Part1) that keeps it there; each WeldConstraint
+/// joined to it takes the new relative CFrame. The work clock charges each joint rewritten and, for
+/// each inside the part's assembly, each part of it (cost.rs joints_rewritten).
+pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, part: InstanceId, name: NameId, cframe: &Affine3A) {
+    let Some(setup) = setup_of(state) else {
+        core::raw_set(state, reflection, hooks, part, name, frame::cframe_value(cframe));
+        return;
+    };
+    // (quiet while it writes the part and rewrites its joints: lowered when the guard drops, a panic's unwinding included)
+    let mut held = false;
+    let (rewritten, inside, own) = {
+        let mut quiet = Raised::new(state, |joints| &mut joints.quiet);
+        let state = &mut *quiet;
+        core::raw_set(state, reflection, hooks, part, name, frame::cframe_value(cframe));
+        ensure_scanned(state, reflection, &setup);
+        let links = edges(state, reflection, &setup, part);
+        // (the part's assembly, which a rewritten joint inside it settles again on a client)
+        let tree = if links.is_empty() { None } else { component(state, reflection, &setup, part).map(|found| assemblies_of(state, reflection, &setup, &found, part, None, false)) };
+        let own = tree.as_ref().and_then(|tree| tree.of(part).map(|(assembly, index, _)| (index, assembly.nodes.len())));
+        let (mut rewritten, mut inside) = (0usize, 0usize);
+        for (joint, other) in links {
+            match setup.kind(state.dom.at(joint).class) {
+                Kind::WeldConstraint => {
+                    derive_weld(state, reflection, &setup, joint);
+                }
+                Kind::Joint => {
+                    let [Some(part0), Some(part1)] = parts_of(state, &setup, joint) else { continue };
+                    let c0 = frame::affine_of(state.dom.raw_get(joint, setup.c0));
+                    let c1 = frame::affine_of(state.dom.raw_get(joint, setup.c1));
+                    let class = state.dom.at(joint).class;
+                    let transform = match setup.motor6d {
+                        Some(motor) if reflection.class(class).is_a(motor) => motor_transform(state.dom.raw_get(joint, setup.transform)),
+                        _ => Affine3A::IDENTITY,
+                    };
+                    // (a legacy motor's turn, the way it turns from the side nearer the root: legacy_angle, across; measured, a Position
+                    // write of a turned Motor's Part1 keeps it turned)
+                    let transform = match legacy_angle(state, reflection, &setup, joint) {
+                        Some(angle) => {
+                            let place = |at: InstanceId| tree.as_ref().and_then(|tree| tree.place.get(&at).copied());
+                            let part1_above = matches!((place(part0), place(part1)), (Some((a0, i0)), Some((a1, i1))) if a0 == a1 && i1 < i0);
+                            turn_z(if part1_above { -angle } else { angle }) * transform
+                        }
+                        None => transform,
+                    };
+                    // Part0 * C0 * Transform = Part1 * C1
+                    let (name, value) = if part0 == part {
+                        (setup.c0, inverse(cframe) * cframe_of(state, &setup, part1) * c1 * inverse(&transform))
+                    } else {
+                        (setup.c1, inverse(cframe) * cframe_of(state, &setup, part0) * c0 * transform)
+                    };
+                    core::raw_set(state, reflection, hooks, joint, name, frame::cframe_value(&value));
+                }
+                // (an attached joint rewrites no attachment: its assembly settles from the root below)
+                Kind::Attached => {
+                    held = true;
+                    continue;
+                }
+                Kind::Other | Kind::Solver(_) | Kind::Rotate => continue,
+            }
+            rewritten += 1;
+            if let (Some(tree), Some((index, _))) = (&tree, own) {
+                inside += usize::from(tree.place.get(&other).is_some_and(|&(at, _)| at as usize == index));
+            }
+        }
+        (rewritten, inside, own)
+    };
+    let work = crate::cost::joints_rewritten(rewritten, inside, own.map_or(1, |(_, parts)| parts));
+    if work > 0.0 {
+        state.sched.charge(work);
+        crate::boundary::add_cost(work);
+    }
+    // (an attached joint holds the part where it puts it from the root, or carries the rest with the root: Studio 0.747, a Position
+    // or Orientation write to the part below the root moved nothing, one to the root moved the assembly; [`attached_parts`])
+    if held {
+        settle_from_roots(state, reflection, hooks, &setup, &[part]);
+    }
+    // (moved within its assembly, the part reads its velocity at its new place, and the assembly its centre's)
+    state.joints.regroup(part);
+    super::super::gravity::assemblies_changed(state, reflection);
+}
+
+/// What MakeJoints reads of two touching faces, and the joint they make. Measured on Studio 0.747, a playing server (tools/physics/scenarios/legacy-joints/make-joints-surfaces.luau):
+/// - A Hinge face makes a Rotate, a Motor face a RotateV and a SteppingMotor face a RotateP, whatever the other face is, its
+///   part the Part0 (the calling part's face first). C1 is [`super::faces::turning_c1`].
+/// - Else a Weld face on either part makes a Weld, a Glue face a Glue, and Studs against Inlet a Snap, the calling part the
+///   Part0. Studs or Universal against Smooth make nothing. Universal against Studs, Inlet or Universal makes a Snap, as Roblox
+///   documents the surface (not measured); so does a mix of two joint faces as ordered here (not measured).
+/// - Each joint is named as its class and parented to its Part0, with JoinToOutsiders' C0 and touching rules. CanQuery, CanCollide
+///   or CanTouch off alone changes nothing; a pair whose parts have all three off joins nothing (measured with both parts so,
+///   applied when either is).
+#[doc(hidden)]
+pub struct Surfaces {
+    /// RightSurface and LeftSurface, TopSurface and BottomSurface, BackSurface and FrontSurface: by a face's axis, its + side first
+    faces: [[Option<NameId>; 2]; 3],
+    weld: Option<crate::reflection::EnumItemId>,
+    glue: Option<crate::reflection::EnumItemId>,
+    studs: Option<crate::reflection::EnumItemId>,
+    inlet: Option<crate::reflection::EnumItemId>,
+    universal: Option<crate::reflection::EnumItemId>,
+    /// Hinge, Motor and SteppingMotor, each with the class it makes (Rotate, RotateV, RotateP)
+    turning: [(Option<crate::reflection::EnumItemId>, Option<ClassId>); 3],
+    weld_class: Option<ClassId>,
+    glue_class: Option<ClassId>,
+    snap_class: Option<ClassId>,
+    /// CanCollide, CanTouch and CanQuery
+    flags: [Option<NameId>; 3],
+}
+
+impl Surfaces {
+    #[doc(hidden)]
+    pub fn new(reflection: &Reflection) -> Self {
+        let name = |text| reflection.name_id(text);
+        let item = |text| reflection.enum_item("SurfaceType", text);
+        let class = |text| reflection.class_id(text);
+        Self {
+            faces: [[name("RightSurface"), name("LeftSurface")], [name("TopSurface"), name("BottomSurface")], [name("BackSurface"), name("FrontSurface")]],
+            weld: item("Weld"),
+            glue: item("Glue"),
+            studs: item("Studs"),
+            inlet: item("Inlet"),
+            universal: item("Universal"),
+            turning: [(item("Hinge"), class("Rotate")), (item("Motor"), class("RotateV")), (item("SteppingMotor"), class("RotateP"))],
+            weld_class: class("Weld"),
+            glue_class: class("Glue"),
+            snap_class: class("Snap"),
+            flags: [name("CanCollide"), name("CanTouch"), name("CanQuery")],
+        }
+    }
+
+    fn surface(&self, state: &State, part: InstanceId, face: super::super::faces::Face) -> Option<crate::reflection::EnumItemId> {
+        let name = self.faces[face.axis][if face.side > 0 { 0 } else { 1 }]?;
+        state.dom.raw_get(part, name).and_then(Value::as_enum)
+    }
+
+    /// CanCollide, CanTouch and CanQuery all off
+    fn untouchable(&self, state: &State, part: InstanceId) -> bool {
+        self.flags.iter().all(|&flag| flag.is_some_and(|flag| state.dom.boolean(part, flag) == Some(false)))
+    }
+
+    /// The joint `part`'s face `face` and `other`'s face `theirs` make, `part` the one calling MakeJoints
+    #[doc(hidden)]
+    pub fn joint(&self, state: &State, part: InstanceId, face: super::super::faces::Face, other: InstanceId, theirs: super::super::faces::Face) -> Option<SurfaceJoint> {
+        if self.untouchable(state, part) || self.untouchable(state, other) {
+            return None;
+        }
+        let (mine, yours) = (self.surface(state, part, face), self.surface(state, other, theirs));
+        let turning = |surface: Option<crate::reflection::EnumItemId>| {
+            surface.and_then(|surface| self.turning.iter().find(|&&(item, _)| item == Some(surface)).and_then(|&(_, class)| class))
+        };
+        if let Some(class) = turning(mine) {
+            return Some(SurfaceJoint { class, turning: true, others: false });
+        }
+        if let Some(class) = turning(yours) {
+            return Some(SurfaceJoint { class, turning: true, others: true });
+        }
+        let either = |item: Option<crate::reflection::EnumItemId>| item.is_some() && (mine == item || yours == item);
+        let snaps = |surface: Option<crate::reflection::EnumItemId>| surface.is_some() && [self.studs, self.inlet, self.universal].contains(&surface);
+        let class = if either(self.weld) {
+            self.weld_class
+        } else if either(self.glue) {
+            self.glue_class
+        } else if snaps(mine) && snaps(yours) && (mine != yours || mine == self.universal) {
+            self.snap_class
+        } else {
+            None
+        };
+        class.map(|class| SurfaceJoint { class, turning: false, others: false })
+    }
+}
+
+/// The classes and names a part's shape is read from ([`Shapes::body`]).
+#[doc(hidden)]
+pub struct Shapes {
+    terrain: Option<ClassId>,
+    wedge: Option<ClassId>,
+    corner_wedge: Option<ClassId>,
+    part: Option<ClassId>,
+    shape: Option<NameId>,
+}
+
+impl Shapes {
+    #[doc(hidden)]
+    pub fn new(reflection: &Reflection) -> Self {
+        Shapes {
+            terrain: reflection.class_id("Terrain"),
+            wedge: reflection.class_id("WedgePart"),
+            corner_wedge: reflection.class_id("CornerWedgePart"),
+            part: reflection.class_id("Part"),
+            shape: reflection.name_id("Shape"),
+        }
+    }
+
+    /// A part's frame, half size and shape as JoinToOutsiders reads them (world/faces.rs Body).
+    #[doc(hidden)]
+    pub fn body(&self, state: &State, reflection: &Reflection, setup: &Setup, part: InstanceId) -> super::super::faces::Body {
+        use super::super::faces::Shape;
+        use rbx_dom_weak::types::Variant;
+        let (pos, rot) = match state.dom.raw_get(part, setup.cframe) {
+            Some(Value::Dom(variant)) => match &**variant {
+                Variant::CFrame(cframe) => {
+                    let (p, o) = (cframe.position, cframe.orientation);
+                    ([p.x, p.y, p.z], [[o.x.x, o.x.y, o.x.z], [o.y.x, o.y.y, o.y.z], [o.z.x, o.z.y, o.z.z]])
+                }
+                _ => ([0.0; 3], [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
+            },
+            _ => ([0.0; 3], [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
+        };
+        let half = match state.dom.raw_get(part, setup.size) {
+            Some(Value::Vector3(size)) => [size.x * 0.5, size.y * 0.5, size.z * 0.5],
+            _ => [0.5; 3],
+        };
+        let class = state.dom.at(part).class;
+        let is = |of: Option<ClassId>| of.is_some_and(|of| reflection.class(class).is_a(of));
+        let shape = if is(self.terrain) {
+            Shape::Faceless
+        } else if is(self.wedge) {
+            Shape::Wedge
+        } else if is(self.corner_wedge) {
+            Shape::CornerWedge
+        } else if is(self.part) {
+            match self.shape.and_then(|name| state.dom.raw_get(part, name)).and_then(Value::as_enum).map(|item| &*reflection.enum_item_info(item).name) {
+                Some("Ball") => Shape::Ball,
+                Some("Cylinder") => Shape::Cylinder,
+                Some("Wedge") => Shape::Wedge,
+                Some("CornerWedge") => Shape::CornerWedge,
+                _ => Shape::Block,
+            }
+        } else {
+            Shape::Block
+        };
+        super::super::faces::Body { rot, pos, half, shape }
+    }
+}

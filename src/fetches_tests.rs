@@ -1,6 +1,10 @@
 //! Live fetches (fetches.rs): no call on the engine's thread waits for a download, and a replay of a run gets its files at the
 //! run's own frames.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::{
     path::{Path, PathBuf},
     rc::Rc,

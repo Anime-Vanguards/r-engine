@@ -1,6 +1,14 @@
 //! model_bounds.rs against the Luau it stands for (lua/services.luau): the same models, read with the native versions on and off,
 //! answer the same bits and charge the work clock the same.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

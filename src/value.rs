@@ -15,7 +15,7 @@ use super::{
 
 /// An immutable byte string (Roblox strings are bytes; almost always UTF-8).
 #[derive(Clone, PartialEq, Eq, Hash, Default)]
-pub struct Str(Rc<[u8]>);
+pub struct Str(#[doc(hidden)] pub Rc<[u8]>);
 
 impl Str {
     pub fn new(bytes: &[u8]) -> Self {
@@ -584,7 +584,8 @@ pub fn from_dom(reflection: &Reflection, value: &Variant) -> Option<Value> {
 
 /// The bytes of a property rbx-dom reads as attributes (StyleRule.PropertiesSerialize), as a client writes them: Roblox's attribute
 /// encoding, four zero bytes for none (where rbx-dom writes nothing)
-pub(crate) fn attribute_bytes(attributes: &dom::Attributes) -> Vec<u8> {
+#[doc(hidden)]
+pub fn attribute_bytes(attributes: &dom::Attributes) -> Vec<u8> {
     let mut bytes = Vec::new();
     if attributes.is_empty() || attributes.to_writer(&mut bytes).is_err() {
         return vec![0; 4];

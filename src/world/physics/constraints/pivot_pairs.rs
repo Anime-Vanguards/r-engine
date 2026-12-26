@@ -3,12 +3,14 @@ use crate::InstanceId;
 /// Exact endpoint parts with an enabled hinge, socket or universal joint.
 /// Several joints may own one exclusion, in either attachment order.
 #[derive(Default)]
+#[doc(hidden)]
 pub struct PivotPairs {
     pairs: Vec<((InstanceId, InstanceId), usize)>,
     changed: Vec<(InstanceId, InstanceId)>,
 }
 
 impl PivotPairs {
+    #[inline]
     pub fn contains(&self, a: InstanceId, b: InstanceId) -> bool {
         !self.pairs.is_empty()
             && self.pairs.binary_search_by_key(&(a.min(b), a.max(b)), |entry| entry.0).is_ok()

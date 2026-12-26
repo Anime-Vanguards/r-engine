@@ -147,6 +147,7 @@ pub enum DeltaValue {
 }
 
 impl DeltaValue {
+    #[doc(hidden)]
     pub fn from_json(value: &Json) -> Self {
         match value {
             Json::Null => Self::Null,

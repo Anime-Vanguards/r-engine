@@ -15,17 +15,19 @@ fn the_switch_of_the_tests_is_on() {
     assert!(r_engine::testing::on(), "checks only tests make are silent in this program");
 }
 
-pub use r_engine::*;
-pub use ::std::rc::Rc;
 pub use ::std::cell::RefCell;
+pub use ::std::rc::Rc;
+pub use r_engine::*;
 pub(crate) mod hooks_tests;
 pub mod dom {
-    pub use r_engine::dom::*;
-    pub use r_engine::reflection::ClassId;
     pub use ::rustc_hash::FxHashMap;
+    pub use ::std::rc::Rc;
+    pub use r_engine::dom::*;
+#[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)] use r_engine::lua::shared_table::TrieInLualib as _;
+    pub use r_engine::reflection::ClassId;
     pub use r_engine::reflection::K;
     pub use r_engine::reflection::NameId;
-    pub use ::std::rc::Rc;
     pub use r_engine::reflection::Reflection;
     pub use r_engine::value::Str;
     pub use r_engine::value::Value;
@@ -59,42 +61,42 @@ fn a_defaults_table_is_shared_only_for_the_reflection_it_is_bound_to() {
     assert!(named(&defaults, part, "Part"));
 }
     pub mod published {
-        pub use r_engine::dom::published::*;
+        pub use ::glam::Vec3;
         pub use r_engine::dom::Dom;
         pub use r_engine::dom::Props;
+        pub use r_engine::dom::published::*;
         pub use r_engine::value::Value;
-        pub use ::glam::Vec3;
         pub(crate) mod tests;
     }
 }
 pub mod emulator {
-    pub use r_engine::emulator::*;
-    pub use r_engine::Engine;
     pub use ::std::time::Instant;
+    pub use r_engine::Engine;
+    pub use r_engine::emulator::*;
     pub use r_engine::mount::ProjectSpec;
     pub(crate) mod tests;
 }
 pub mod hostcall {
-    pub use r_engine::hostcall::*;
-    pub use ::std::time::Duration;
-    pub use ::std::io::ErrorKind;
-    pub use ::std::time::Instant;
-    pub use ::std::sync::Mutex;
     pub use ::std::ffi::OsString;
+    pub use ::std::io::ErrorKind;
     pub use ::std::io::Read;
+    pub use ::std::io::Write;
     pub use ::std::net::SocketAddr;
     pub use ::std::net::TcpStream;
-    pub use ::std::io::Write;
+    pub use ::std::sync::Mutex;
+    pub use ::std::time::Duration;
+    pub use ::std::time::Instant;
+    pub use r_engine::hostcall::*;
     pub(crate) mod tests;
 }
 pub mod lua {
     pub use r_engine::lua::*;
     pub mod arguments {
-        pub use r_engine::lua::arguments::*;
         pub use ::mlua::prelude::Lua;
         pub use ::mlua::prelude::LuaMultiValue;
         pub use ::mlua::prelude::LuaValue;
         pub use ::std::rc::Rc;
+        pub use r_engine::lua::arguments::*;
         pub use r_engine::lua::typeof_value;
         pub(crate) mod tests;
     }
@@ -103,9 +105,9 @@ pub mod lua {
         pub(crate) mod tests;
     }
     pub mod capabilities {
-        pub use r_engine::lua::capabilities::*;
-        pub use r_engine::Engine;
         pub use ::mlua::Lua;
+        pub use r_engine::Engine;
+        pub use r_engine::lua::capabilities::*;
         pub use r_engine::services::reflection_data;
         pub(crate) mod tests;
     }
@@ -119,27 +121,27 @@ pub mod lua {
         pub(crate) mod tests;
     }
     pub mod modules {
-        pub use r_engine::lua::modules::*;
-        pub use r_engine::Engine;
         pub use ::mlua::prelude::Lua;
         pub use ::mlua::prelude::LuaFunction;
         pub use ::mlua::prelude::LuaResult;
         pub use ::mlua::prelude::LuaTable;
         pub use ::mlua::prelude::LuaValue;
         pub use ::std::rc::Rc;
-        pub use r_engine::lua::modules::store::StoredBytes;
+        pub use r_engine::Engine;
         pub use r_engine::lua::instance_value;
+        pub use r_engine::lua::modules::*;
+        pub use r_engine::lua::modules::store::StoredBytes;
         pub(crate) mod tests;
         pub mod store {
-            pub use r_engine::lua::modules::store::*;
-            pub use ::std::sync::Arc;
-            pub use ::std::time::Instant;
             pub use ::mlua::prelude::Lua;
             pub use ::mlua::prelude::LuaTable;
             pub use ::mlua::prelude::LuaValue;
-            pub use ::std::sync::atomic::Ordering;
             pub use ::std::path::Path;
             pub use ::std::path::PathBuf;
+            pub use ::std::sync::Arc;
+            pub use ::std::sync::atomic::Ordering;
+            pub use ::std::time::Instant;
+            pub use r_engine::lua::modules::store::*;
             pub(crate) mod tests;
         }
     }
@@ -148,34 +150,34 @@ pub mod lua {
         pub(crate) mod tests;
     }
     pub mod secret {
-        pub use r_engine::lua::secret::*;
         pub use ::std::rc::Rc;
+        pub use r_engine::lua::secret::*;
         pub(crate) mod tests;
     }
     pub mod shared_table {
-        pub use r_engine::lua::shared_table::*;
-        pub use ::std::cell::Cell;
-        pub use r_engine::lua::Flow;
         pub use ::mlua::prelude::Lua;
         pub use ::mlua::prelude::LuaAnyUserData;
         pub use ::mlua::prelude::LuaTable;
         pub use ::mlua::prelude::LuaValue;
-        pub use ::std::rc::Rc;
+        pub use ::std::cell::Cell;
         pub use ::std::cell::RefCell;
+        pub use ::std::rc::Rc;
+        pub use r_engine::lua::Flow;
         pub use r_engine::lua::bindable;
+        pub use r_engine::lua::shared_table::*;
         pub(crate) mod tests;
     }
     pub mod sides {
-        pub use r_engine::lua::sides::*;
-        pub use r_engine::Engine;
         pub use ::mlua::prelude::Lua;
+        pub use r_engine::Engine;
+        pub use r_engine::lua::sides::*;
         pub(crate) mod tests;
     }
     pub mod stand_ins {
-        pub use r_engine::lua::stand_ins::*;
-        pub use r_engine::Engine;
         pub use ::mlua::prelude::Lua;
         pub use ::std::rc::Rc;
+        pub use r_engine::Engine;
+        pub use r_engine::lua::stand_ins::*;
         pub(crate) mod tests;
     }
     pub mod thread_safety {
@@ -192,28 +194,28 @@ pub mod lua {
     }
 }
 pub mod lune_run {
-    pub use r_engine::lune_run::*;
     pub use ::serde_json::Value as Json;
-    pub use ::std::sync::atomic::Ordering;
     pub use ::std::fs;
+    pub use ::std::sync::atomic::Ordering;
+    pub use r_engine::lune_run::*;
     pub(crate) mod tests;
 }
 pub mod reflection {
-    pub use r_engine::reflection::*;
     pub use ::rustc_hash::FxHashSet;
+    pub use r_engine::reflection::*;
     pub(crate) mod tests;
     pub mod members {
-        pub use r_engine::reflection::members::*;
+        pub use ::rustc_hash::FxHashMap;
+        pub use ::std::ptr;
         pub use r_engine::reflection::BEHAVIOR_METHODS;
         pub use r_engine::reflection::BEHAVIOR_PROPERTIES;
         pub use r_engine::reflection::ClassInfo;
-        pub use ::rustc_hash::FxHashMap;
         pub use r_engine::reflection::NameId;
         pub use r_engine::reflection::Reflection;
-        pub use r_engine::value::Value;
         pub use r_engine::reflection::list;
-        pub use ::std::ptr;
+        pub use r_engine::reflection::members::*;
         pub use r_engine::reflection::text;
+        pub use r_engine::value::Value;
         pub(crate) mod tests;
     }
 }
@@ -231,10 +233,10 @@ pub mod services {
         }
     }
     pub mod json {
-        pub use r_engine::services::json::*;
-        pub use r_engine::Engine;
         pub use ::mlua::prelude::Lua;
         pub use ::mlua::prelude::LuaValue;
+        pub use r_engine::Engine;
+        pub use r_engine::services::json::*;
         pub(crate) mod tests;
     }
     pub mod query {
@@ -254,17 +256,17 @@ pub mod services {
         pub(crate) mod tests;
     }
     pub mod tween {
-        pub use r_engine::services::tween::*;
-        pub use r_engine::Engine;
         pub use ::mlua::prelude::Lua;
         pub use ::mlua::prelude::LuaValue;
+        pub use r_engine::Engine;
+        pub use r_engine::instance as core;
         pub use r_engine::instance::Member;
-        pub use r_engine::value::Value;
         pub use r_engine::instance::WriteGate;
         pub use r_engine::lua::instance::assign;
-        pub use r_engine::instance as core;
         pub use r_engine::lua::instance::script_set_property_planned;
         pub use r_engine::lua::instance::write_plan;
+        pub use r_engine::services::tween::*;
+        pub use r_engine::value::Value;
         pub(crate) mod tests;
     }
 }

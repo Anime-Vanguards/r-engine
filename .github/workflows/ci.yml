@@ -38,7 +38,7 @@ concurrency:
 
 jobs:
   # The two parts split the build where it is widest. The first builds the engine's library and the crates that hold its
-  # unit tests (crates/tests_*), the second the workspace libraries, binaries and integration tests, so the second part
+  # unit tests (crates/r-engine-tests-*), the second the workspace libraries, binaries and integration tests, so the second part
   # stores both caches on main. The first leaves out r-engine itself, whose library has no tests, and tests/animation, which
   # has a job of its own; cargo resolves the workspace's features in both, as a plain cargo test does.
   test:

@@ -1,6 +1,12 @@
 //! The allocation profile (`R_INTERFACE_LUAU_ALLOC_PROFILE`): bytes and counts by Luau stack, checked against
 //! what the VM itself reports allocating (`collectgarbage("count")` with the collector stopped).
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::collections::HashMap;
 
 use mlua::prelude::*;

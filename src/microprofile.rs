@@ -27,6 +27,7 @@ const THREAD_CAPACITY: usize = 400_000;
 const FRAME_CAPACITY: usize = 20_000;
 /// Threads that have ended whose events are kept, the last to register: each may hold a full buffer (16 MB), and a program that
 /// recorded while threads came and went kept every one's until it ended
+#[doc(hidden)]
 pub const ENDED_THREADS: usize = 8;
 
 /// One closed scope. Times are nanoseconds on [`now`]'s clock.

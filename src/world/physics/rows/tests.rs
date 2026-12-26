@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use super::*;
 use std::rc::Rc;
 use crate::{NameId, Options, RunContext, world::frame};

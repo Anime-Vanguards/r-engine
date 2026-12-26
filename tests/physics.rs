@@ -1,6 +1,12 @@
 //! Physics scenarios run against their checked-in Studio captures without a simulator in CI.
 #![cfg(feature = "cli")]
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::path::Path;
 use std::process::{Command, Output};
 

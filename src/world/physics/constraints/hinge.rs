@@ -3,7 +3,8 @@ use super::{Coordinate, Inputs, Limits, Pair, Drive, Rows};
 // Studio 0.747, driven-joints: a 4 rad/s axial launch survives, while the
 // perpendicular spin vanishes. An accumulated 231.351 degrees reads -128.649.
 #[derive(Clone, Copy, PartialEq)]
-pub(super) struct Hinge {
+#[doc(hidden)]
+pub struct Hinge {
     drive: Drive,
     stops: Option<Limits>,
 }

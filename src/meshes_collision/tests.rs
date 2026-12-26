@@ -1,3 +1,11 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInAnim as _;
 pub use r_engine_test_help::meshes_collision::tests::*;
 use super::*;
 use crate::world::physics::collide::Pose;

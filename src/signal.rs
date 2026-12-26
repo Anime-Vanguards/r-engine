@@ -14,123 +14,17 @@
 use super::dom::ThinVec;
 use super::value::Str;
 
-/// A signal's slot. Ids held by the engine (an instance's signals, the services') are live by
-/// construction; a script's RBXScriptSignal value also keeps the slot's generation.
-pub type SignalId = u32;
-
-/// Signal flags computed once at creation (lua/types.rs Connect/Once/Wait fast path)
-pub(crate) const FLAG_RENDER_STEPPED: u8 = 1 << 0;
-pub(crate) const FLAG_CAPABILITY_RESTRICTED: u8 = 1 << 1;
-pub(crate) const FLAG_EQUIPPED: u8 = 1 << 2;
-pub(crate) const FLAG_REMOTE_EVENT: u8 = 1 << 3;
-pub(crate) const FLAG_TOUCH: u8 = 1 << 4;
-
-fn signal_flags(label: &[u8]) -> u8 {
-    match label {
-        b"RunService.RenderStepped" => FLAG_RENDER_STEPPED,
-        b"Tool.Equipped" => FLAG_EQUIPPED,
-        b"BasePart.Touched" | b"BasePart.TouchEnded" | b"Humanoid.Touched" => FLAG_TOUCH,
-        _ => {
-            if label.ends_with(b".OnServerEvent") || label.ends_with(b".OnClientEvent") {
-                FLAG_REMOTE_EVENT
-            } else if crate::reflection::CAPABILITY_EVENTS.iter().any(|&(class, event, _)| {
-                label.len() == class.len() + 1 + event.len()
-                    && label.starts_with(class.as_bytes())
-                    && label.ends_with(event.as_bytes())
-            }) {
-                FLAG_CAPABILITY_RESTRICTED
-            } else {
-                0
-            }
-        }
-    }
-}
-
-/// A connection: its slot and the slot's generation when it was made.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct ConnectionId {
-    index: u32,
-    generation: u32,
-}
-
-impl ConnectionId {
-    /// A connection that was never connected (Connect on a signal whose instance was freed)
-    pub const DISCONNECTED: ConnectionId = ConnectionId { index: u32::MAX, generation: 0 };
-
-    /// The connection's slot (reused once it is disconnected; diagnostics: census.rs)
-    #[inline]
-    pub fn slot(&self) -> u32 {
-        self.index
-    }
-}
-
-/// A registered handler: a connection, or a thread blocked in :Wait().
-#[derive(Clone, Debug)]
-pub enum Handler {
-    Connection(ConnectionId),
-    Thread(mlua::Thread),
-}
-
-#[derive(Debug)]
-pub struct SignalData {
-    /// Signal name (tostring "Signal <Name>")
-    pub name: Str,
-    /// The name Roblox's diagnostics give it: the declaring class and the event (`IntValue.Changed`,
-    /// `BindableEvent.Event`), `Object.<Property>Changed` for a property's signal, `Instance.<Name>AttributeChanged`
-    pub label: Str,
-    pub handlers: Vec<Handler>,
-    /// The signal whose handlers this one's join ([`Signals::share`]): a value object's `changed` is Changed under another name
-    /// (`SignalId::MAX` = none)
-    shared: SignalId,
-    generation: u32,
-    /// How many of `handlers` are connections disconnected since: a long list keeps them where they are until a fire
-    /// or a sweep takes them out ([`Signals::disconnect`])
-    pub dead: u32,
-    /// Bitmask of `FLAG_*` computed once from `label` at creation
-    flags: u8,
-    /// The connections its instance's Destroy took out of `handlers` ([`Signals::retire_all`]), whose queued handlers are still
-    /// to run: their slots go at [`Signals::release_retired`] (one pointer while empty)
-    retired: ThinVec<ConnectionId>,
-}
-
-/// The longest handler list a disconnect looks its connection up in and closes the gap of. A longer one leaves the
-/// entry where it is ([`Signals::disconnect`]).
-pub const SEARCHED_HANDLERS: usize = 32;
-
-/// Whether a handler entry is still one: a waiting thread, or a connection that is connected (a disconnected one's slot
-/// has another generation by now, whoever has it)
-#[inline]
-fn live_handler(connections: &[ConnectionData], handler: &Handler) -> bool {
-    match handler {
-        Handler::Connection(id) => connections.get(id.index as usize).is_some_and(|data| data.connected && data.generation == id.generation),
-        Handler::Thread(_) => true,
-    }
-}
-
-#[derive(Debug)]
-pub struct ConnectionData {
-    pub connected: bool,
-    /// The handler while connected, when it is not in the handler table (`Signals::handlers`)
-    callback: Option<mlua::Function>,
-    pub once: bool,
-    /// A :Once() connection whose signal fired: it reads disconnected and left the signal's handlers, and its queued
-    /// handler still runs once (then the slot goes)
-    fired: bool,
-    /// Connected with ConnectParallel: runs in the parallel phase, after the signal's serial handlers (actors.rs)
-    pub parallel: bool,
-    /// Its instance was destroyed: it reads disconnected and left the signal's handlers, and the handlers queued for it before
-    /// still run ([`Signals::retire_all`])
-    destroyed: bool,
-    pub signal: SignalId,
-    generation: u32,
-    /// The owner tag of the script run whose thread made it (scripts.rs; 0: none): a stopped run's runs no handler
-    owner: u32,
-    /// Where it stands among every connection made, by [`Signals::next_serial`]
-    serial: u64,
-}
+#[doc(hidden)]
+pub use r_engine_base::signal::in_base;
+pub(crate) use in_base::FLAG_CAPABILITY_RESTRICTED;
+use in_base::{live_handler, signal_flags};
+pub use in_base::{ConnectionData, ConnectionId, Handler, SignalData, SignalId};
+#[doc(hidden)]
+pub use in_base::SEARCHED_HANDLERS;
 
 #[derive(Default, Debug)]
 pub struct Signals {
+    #[doc(hidden)]
     pub signals: Vec<SignalData>,
     free_signals: Vec<SignalId>,
     /// The signals freed since the collector last asked ([`Signals::take_freed`])
@@ -162,13 +56,15 @@ pub struct Signals {
 impl Signals {
     /// A number above every one given before: a connection's as it is made, and that of a collection's own connection to its member
     /// (services/collections.rs), so that which came first can be told
-    pub(crate) fn next_serial(&mut self) -> u64 {
+    #[doc(hidden)]
+    pub fn next_serial(&mut self) -> u64 {
         self.serial += 1;
         self.serial
     }
 
     /// The serial of the connection `id` was, while its slot is still its own (a fired :Once() connection's too)
-    pub(crate) fn serial(&self, id: ConnectionId) -> Option<u64> {
+    #[doc(hidden)]
+    pub fn serial(&self, id: ConnectionId) -> Option<u64> {
         self.connections.get(id.index as usize).filter(|data| data.generation == id.generation).map(|data| data.serial)
     }
 
@@ -248,7 +144,8 @@ impl Signals {
 
     /// [`Self::create_labelled`] for an event only Roblox's reflection data lists, whose Connect asks whether the calling code
     /// may connect (lua/listed_members.rs `connect_refusal`)
-    pub(crate) fn create_restricted(&mut self, name: Str, label: Str) -> SignalId {
+    #[doc(hidden)]
+    pub fn create_restricted(&mut self, name: Str, label: Str) -> SignalId {
         let id = self.create_labelled(name, label);
         self.signals[id as usize].flags |= FLAG_CAPABILITY_RESTRICTED;
         id
@@ -266,7 +163,8 @@ impl Signals {
     }
 
     #[inline]
-    pub(crate) fn flags(&self, id: SignalId) -> u8 {
+    #[doc(hidden)]
+    pub fn flags(&self, id: SignalId) -> u8 {
         self.signals[id as usize].flags
     }
 

@@ -1,6 +1,14 @@
 //! Members written from Roblox's public reference alone (create.roblox.com/docs/reference/engine/classes), each checked against the
 //! sentence it follows, quoted at the check. What the reference leaves open reports itself (`missing`), which the tests check too.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use mlua::prelude::*;
 
 use super::{

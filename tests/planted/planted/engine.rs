@@ -2,6 +2,12 @@
 //! wrote. Its figures are tied to what the profile counts on its own: the call tree's work and instructions add up to
 //! the run's totals, every allocated byte lands on one site, and the sort the harness does every frame is found.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInAnim as _;
 use super::common::Temp;
 use r_engine_profile_view::{app::View, cli, metric::Metric, sites::alloc_sites, theme::ThemeKind};
 

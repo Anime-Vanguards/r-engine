@@ -39,12 +39,19 @@ use crate::{
     value::Value,
 };
 
+#[doc(hidden)]
+pub use r_engine_kinds::styles::transition::in_kinds;
+use in_kinds::head_start;
+
 /// A rule's transitions as a cascade reads them: by property (its target for the class is read per instance), and its default.
 /// Each entry holds its pre-parsed [`Timing`] (`None` when `Time <= 0` or `-delay >= Time`, kept distinct from an absent entry
 /// so a later rule's zero-time transition still overrides an earlier rule's).
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Compiled {
+#[doc(hidden)]
+pub struct Compiled {
+    #[doc(hidden)]
     pub named: Box<[(NameId, Option<Timing>)]>,
+    #[doc(hidden)]
     pub default: Option<Option<Timing>>,
 }
 
@@ -56,10 +63,15 @@ impl Compiled {
 
 /// The timing of a transition, its easing pre-parsed as TweenService reads it
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Timing {
+#[doc(hidden)]
+pub struct Timing {
+    #[doc(hidden)]
     pub time: f64,
+    #[doc(hidden)]
     pub delay: f64,
+    #[doc(hidden)]
     pub style: EaseStyle,
+    #[doc(hidden)]
     pub direction: EaseDirection,
 }
 
@@ -85,23 +97,33 @@ impl Timing {
 
 /// A transition running: what it moves, between which values, how far it has gone
 #[derive(Clone, Debug)]
+#[doc(hidden)]
 pub struct Running {
+    #[doc(hidden)]
     pub id: InstanceId,
     /// The pseudo-instance whose value it moves, by its key ([`super::Pseudo::key`]; None: the instance's own)
+    #[doc(hidden)]
     pub pseudo: Option<u64>,
     /// The resolved class whose property moves (`pseudo` or the instance's class)
     class: ClassId,
+    #[doc(hidden)]
     pub name: NameId,
     /// Pre-resolved interpolation descriptor for `(class, name)` (None: switches at midpoint)
     blend: Option<BlendSpec>,
+    #[doc(hidden)]
     pub from: Value,
     /// The end (None: the property's default, where no rule styles it any more)
+    #[doc(hidden)]
     pub to: Option<Value>,
+    #[doc(hidden)]
     pub timing: Timing,
     /// CSS's reversing-adjusted start value and reversing shortening factor: a change back to `back` shortens the time
+    #[doc(hidden)]
     pub back: Value,
+    #[doc(hidden)]
     pub shortening: f64,
     /// Its eased progress at the last step (0 at the start)
+    #[doc(hidden)]
     pub progress: f64,
     /// TweenService's stepper: the time played and waited, in float32 sums of each step's time, and the pass time last stepped to
     elapsed: f64,
@@ -222,21 +244,4 @@ impl Running {
             last: now,
         }
     }
-}
-
-/// How far in a transition starts: a negative delay's length (CSS's), else nothing
-#[inline]
-fn head_start(delay: f64) -> f64 {
-    if delay < 0.0 { f32r(-delay) } else { 0.0 }
-}
-
-/// The timing that moves property `name` of an instance of `class` matched by `rules` (in cascade order): the last that names
-/// it, else the last default
-pub(crate) fn pick<'a>(names: impl DoubleEndedIterator<Item = &'a Compiled> + Clone, target: impl Fn(NameId) -> Option<NameId>, name: NameId) -> Option<Timing> {
-    for rule in names.clone().rev() {
-        if let Some((_, timing)) = rule.named.iter().find(|(held, _)| target(*held) == Some(name)) {
-            return *timing;
-        }
-    }
-    names.rev().find_map(|rule| rule.default).flatten()
 }

@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
 use super::*;
 
 #[test]

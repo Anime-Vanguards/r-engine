@@ -7,9 +7,13 @@
 use std::{borrow::Cow, cell::RefCell, time::Instant};
 
 /// A timed stretch: its name, when it began and ended (seconds since the profile began)
+#[doc(hidden)]
 pub struct Span {
+    #[doc(hidden)]
     pub name: Cow<'static, str>,
+    #[doc(hidden)]
     pub start: f64,
+    #[doc(hidden)]
     pub end: f64,
 }
 
@@ -96,6 +100,7 @@ pub struct Node {
 /// The phases as a tree, the command first (its own time is what no phase covered): a stretch inside another (it began at or
 /// after the other's start, before its end, and ended at or before its end) is its child; one that begins as the other ends, a
 /// stretch of no length too, is not; stretches of one name under one parent add up
+#[doc(hidden)]
 pub fn tree(total: f64, spans: &[Span]) -> Vec<Node> {
     let mut nodes = vec![Node { name: "command".into(), parent: None, seconds: total, own: total, count: 1 }];
     let mut order: Vec<usize> = (0..spans.len()).collect();

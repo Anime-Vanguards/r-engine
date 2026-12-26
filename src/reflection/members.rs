@@ -54,6 +54,7 @@ pub fn display_text<'a>(display: &'a [(Box<str>, Box<str>)], key: &str) -> Optio
 }
 
 /// Display data from the dump's `display` table (`[]` when empty).
+#[doc(hidden)]
 pub fn display_from_json(value: Option<&serde_json::Value>) -> DisplayData {
     match value {
         Some(serde_json::Value::Object(display)) => {
@@ -106,6 +107,7 @@ pub struct Permits(Box<[(Cow<'static, str>, Box<str>)]>);
 
 impl Permits {
     /// The dump's `permits` table (`[]` when empty), in action order.
+    #[doc(hidden)]
     pub fn from_json(value: Option<&serde_json::Value>) -> Permits {
         let Some(serde_json::Value::Object(map)) = value else { return Permits::default() };
         let mut permits: Vec<(Cow<'static, str>, Box<str>)> = map
@@ -520,6 +522,7 @@ fn dom_property(class: &'static str, name: &'static str, descriptor: &'static rb
 /// The methods, events and callbacks of every class, and the properties it has only through behaviours, built on first use
 /// ([`Reflection::members`]).
 #[derive(Debug, Default)]
+#[doc(hidden)]
 pub struct Members {
     methods: Vec<MethodInfo>,
     events: Vec<EventInfo>,
@@ -887,36 +890,57 @@ impl Reflection {
 // reads the dump by the same rules.
 
 /// An enum entry of the dump (`enums` array).
+#[doc(hidden)]
 pub struct DumpEnum {
+    #[doc(hidden)]
     pub name: String,
+    #[doc(hidden)]
     pub items: Vec<DumpEnumItem>,
 }
 
 /// A permits object of the dump, together with the presence of the keys the engine checks on raw permits.
 #[derive(Default)]
+#[doc(hidden)]
 pub struct DumpPermits {
+    #[doc(hidden)]
     pub permits: Permits,
+    #[doc(hidden)]
     pub has_new: bool,
+    #[doc(hidden)]
     pub has_get_service: bool,
+    #[doc(hidden)]
     pub has_read: bool,
+    #[doc(hidden)]
     pub has_write: bool,
 }
 
 /// A property entry of the dump (`properties` array).
+#[doc(hidden)]
 pub struct DumpProperty {
+    #[doc(hidden)]
     pub name: String,
+    #[doc(hidden)]
     pub script: Option<String>,
+    #[doc(hidden)]
     pub engine: Option<String>,
+    #[doc(hidden)]
     pub enum_name: Option<String>,
+    #[doc(hidden)]
     pub instance_type: Option<String>,
+    #[doc(hidden)]
     pub read_only: bool,
+    #[doc(hidden)]
     pub scriptable: bool,
+    #[doc(hidden)]
     pub serialized: bool,
+    #[doc(hidden)]
     pub display: DisplayData,
+    #[doc(hidden)]
     pub permits: Permits,
 }
 
 /// A default entry of the dump (`defaults` object), decoded directly into its typed form without `serde_json::Value`.
+#[doc(hidden)]
 pub enum ParsedDefault {
     Dom(Variant),
     EnumItem(String, String),
@@ -926,25 +950,40 @@ pub enum ParsedDefault {
 
 /// A class entry of the dump: the fields the load reads, directly typed, and the member lists' names.
 #[derive(Default)]
+#[doc(hidden)]
 pub struct DumpClass {
+    #[doc(hidden)]
     pub name: Option<String>,
+    #[doc(hidden)]
     pub superclass: Option<String>,
+    #[doc(hidden)]
     pub serialized: bool,
+    #[doc(hidden)]
     pub permits: DumpPermits,
+    #[doc(hidden)]
     pub display: DisplayData,
+    #[doc(hidden)]
     pub properties: Vec<DumpProperty>,
+    #[doc(hidden)]
     pub defaults: Option<Vec<(String, ParsedDefault)>>,
     /// The `name` of each entry of `events`, `methods` and `callbacks` that has a string one, in order
+    #[doc(hidden)]
     pub events: Vec<String>,
+    #[doc(hidden)]
     pub methods: Vec<String>,
+    #[doc(hidden)]
     pub callbacks: Vec<String>,
 }
 
 /// The dump's top level as the initial load reads it (an entry that is no object reads as one without a name).
 #[derive(Default)]
+#[doc(hidden)]
 pub struct DumpLoad {
+    #[doc(hidden)]
     pub version: Option<String>,
+    #[doc(hidden)]
     pub enums: Vec<DumpEnum>,
+    #[doc(hidden)]
     pub classes: Vec<DumpClass>,
 }
 

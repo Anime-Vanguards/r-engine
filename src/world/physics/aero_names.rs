@@ -4,7 +4,8 @@ use crate::{InstanceId, NameId, Reflection, State, reflection::EnumItemId};
 use crate::world::{aero::Air, frame::vector_of};
 
 #[derive(Clone, Copy)]
-pub(super) struct Fluid {
+#[doc(hidden)]
+pub struct Fluid {
     /// Workspace.FluidForces and its Experimental item.
     mode: Option<(NameId, EnumItemId)>,
     density: Option<NameId>,

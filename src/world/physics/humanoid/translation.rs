@@ -1,48 +1,34 @@
 //! In both six-tick-birth FUZZ takes, seed 8 held its height during pairs of
 //! force updates. Seed 163 used four separate advances when its sharp turn began.
 use glam::Vec3;
-use crate::{InstanceId, State};
-use super::{BodyId, Rig, RUNNING, Step, activity::Activity, floor::Observation};
+use super::{BodyId, Rig, RUNNING, Step, floor::Observation};
 
-#[derive(Clone, Copy)]
-pub struct Opening {
-    pub body: BodyId,
-    pub root: InstanceId,
-    pub floor: InstanceId,
-    pub closing_tick: usize,
-    pub centre: Vec3,
-    pub root_y: f32,
-}
-
-impl Opening {
-    pub fn continues(self, body: BodyId, root: InstanceId, floor: InstanceId, tick: usize, centre: Vec3, movement: Vec3) -> bool {
-        self.closing_tick == tick && self.body == body && self.root == root && self.floor == floor
-            && self.centre + movement == centre
-    }
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::humanoid::translation::in_kinds;
+use in_kinds::FastWalk;
+#[doc(hidden)]
+pub use in_kinds::Opening;
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Groups {
+    #[doc(hidden)]
     pub enabled: bool,
-    riders: Vec<Rider>,
-    qualified_tick: Option<usize>,
+    #[doc(hidden)]
+    pub riders: Vec<Rider>,
+    #[doc(hidden)]
+    pub qualified_tick: Option<usize>,
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Rider {
     open: Option<Opening>,
-    closed: Option<Opening>,
+    #[doc(hidden)]
+    pub closed: Option<Opening>,
     impulse_frame: Option<u64>,
     fast_walk: Option<FastWalk>,
     settling_after_resize: bool,
-}
-
-struct FastWalk {
-    body: BodyId,
-    root: InstanceId,
-    floor: InstanceId,
-    next_tick: usize,
-    minimum_end: usize,
 }
 
 impl Groups {
@@ -59,30 +45,6 @@ impl Groups {
     }
 
     pub fn rider(&mut self, index: usize) -> Option<&mut Rider> { self.riders.get_mut(index) }
-
-    pub fn prepare(&mut self, step: &Step<'_>, activity: &Activity, slots: &[usize], rigs: &mut [Rig]) -> bool {
-        let qualified = independent(step, activity, slots, rigs);
-        self.qualified_tick = qualified.then_some(step.fine_tick());
-        qualified
-    }
-}
-
-/// A second controller can apply a row to this rider through its floor, even
-/// across the HipHeight gap. Check all prospective dynamic endpoints before
-/// sampling a held height. Emission consumes these same observations.
-fn independent(step: &Step<'_>, activity: &Activity, slots: &[usize], rigs: &mut [Rig]) -> bool {
-    for &id in &activity.awake {
-        let rig = &mut rigs[slots[id.index as usize]];
-        let Some(body) = rig.binding.body else { return false };
-        if activity.only_rider(body) != Some(id) || !step.uncoupled(body)
-            || !rig.drive.driven() || !step.cadence(body).first_slice { return false; }
-        let Some(pose) = step.part_pose(rig.drive.root) else { return false };
-        let (observation, ladder) = rig.first_observation.unwrap_or_else(|| rig.observe(step, body, pose));
-        rig.first_observation = Some((observation, ladder));
-        if observation.floor.is_some_and(|floor| step.inverse_mass(floor.body) != 0.0)
-            || ladder.is_some_and(|face| step.inverse_mass(face.body) != 0.0) { return false; }
-    }
-    true
 }
 
 impl Rider {
@@ -160,17 +122,4 @@ impl Rider {
         }
         (pose.pos.y, Some(true))
     }
-}
-
-pub(in crate::world::physics) fn enabled(state: &State) -> bool {
-    state.humanoids.control.as_ref().is_some_and(|handle| handle.borrow().translation.enabled)
-}
-
-pub(in crate::world::physics) fn completed(state: &State, body: BodyId, tick: usize) -> Option<Vec3> {
-    let c = state.humanoids.control.as_ref()?.borrow();
-    if c.translation.qualified_tick != Some(tick) { return None; }
-    let id = c.activity.only_rider(body)?;
-    let index = c.slots[id.index as usize];
-    let group = c.translation.riders.get(index)?.closed?;
-    (group.closing_tick == tick && group.body == body).then_some(group.centre)
 }

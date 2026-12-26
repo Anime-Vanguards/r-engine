@@ -5,7 +5,13 @@ use super::properties::Props;
 use crate::{InstanceId, NameId, State};
 use crate::world::frame;
 
-pub(super) struct Rocket {
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::movers::rocket::in_kinds;
+pub(crate) use in_kinds::Flight;
+
+#[doc(hidden)]
+pub struct Rocket {
+    #[doc(hidden)]
     pub target: Option<InstanceId>,
     cframe: NameId,
     gravity: NameId,
@@ -16,17 +22,6 @@ pub(super) struct Rocket {
     cartoon: f32,
     turn_p: f32,
     turn_d: f32,
-}
-
-#[derive(Default)]
-pub(super) struct Flight {
-    pub reached: bool,
-    checked_frame: Option<u64>,
-}
-
-impl Flight {
-    pub fn check_after_frame(&mut self, frame: u64) -> bool { self.checked_frame.replace(frame) != Some(frame) }
-    pub fn reset(&mut self, reached: bool) { *self = Self { reached, ..Self::default() }; }
 }
 
 impl Rocket {

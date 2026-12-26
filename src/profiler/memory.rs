@@ -12,18 +12,13 @@
 //! tells the profile when it is freed, so the live objects by stack at a snapshot are exact at step 1. Nothing is
 //! allocated on the VM's heap.
 
-use std::{
-    cell::RefCell,
-    ffi::{c_int, c_void},
-    rc::Weak,
-    time::Instant,
-};
+use std::{cell::RefCell, ffi::{c_int, c_void}, time::Instant};
 
 use mlua::ffi::lua_State;
 use rustc_hash::FxHashMap;
 
 use super::vm;
-use crate::Engine;
+
 
 /// A frame of a stack: (function id as vm::Node::function, line; -1 for C and native frames)
 pub type Frame = (i32, i32);
@@ -357,6 +352,7 @@ pub const UNRESOLVED_INSTANCE: &str = "userdata: Instance";
 
 /// An Instance userdata's slot and generation (lua/raw.rs Payload): None for any other object, a userdata of another
 /// tag (whatever its metatable's __type says) or one without data
+#[doc(hidden)]
 pub fn instance_slot(object: &vm::Object, instance_tag: i32) -> Option<(u32, u32)> {
     let data = object.data;
     if object.tt != vm::T_USERDATA || object.tag != instance_tag || data.is_null() {
@@ -383,16 +379,6 @@ pub fn object_name(object: &vm::Object, instance_tag: i32, resolver: Option<&dyn
         Some(name) => format!("userdata: {name}"),
         None => "userdata".into(),
     }
-}
-
-/// An instance's class from its slot and generation, while the engine's state can be read
-pub fn resolver(engine: Weak<Engine>) -> Resolver {
-    Box::new(move |index, generation| {
-        let engine = engine.upgrade()?;
-        let state = engine.state.try_borrow().ok()?;
-        let instance = state.dom.get(crate::InstanceId { index, generation })?;
-        Some(engine.reflection.class(instance.class).name.to_string())
-    })
 }
 
 /// Luau's `onallocate` callback (the block, memory category, type and tag it also gives are read through lua_allocblock,

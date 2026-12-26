@@ -106,105 +106,16 @@ use super::types::LTweenInfo;
 use crate::{Engine, cost, value::Value};
 use lune_roblox::datatypes::types as lune;
 
-/// A SharedTable as a script holds it: a handle to its contents, a new one each time the table reaches a script ([`handle`]).
-pub struct LSharedTable(pub Rc<Shared>);
-
-/// A SharedTable: whether it is frozen, whether an engine value was made of it, its entries, whose nodes the copies made of it
-/// share, and how often they changed. Its identity is this allocation.
-pub struct Shared {
-    frozen: Cell<bool>,
-    /// Set for good once the engine makes a value of the table, as a client marks one ([`Shared::mark`]): from then on a failed
-    /// increment leaves no key behind ([`increment`]).
-    marked: Cell<bool>,
-    /// Bumped by every write, increment, clear and update's store that completes, whatever it changed: a client's update calls
-    /// its callback again after each of those, also nil or a dropped value written to a key the table does not hold, a clear of
-    /// an empty table and a nested update storing nothing there, but not after one that raised (measured, Studio 0.748, a
-    /// playing client: two calls each; a failed increment, a write of a function, a nested update with an unstorable result,
-    /// one call). Update calls its callback again when it moved while the callback ran ([`update_commit`])
-    version: Cell<u64>,
-    pub entries: RefCell<Entries>,
-}
-
-impl Shared {
-    pub fn new(entries: Entries, frozen: bool) -> Rc<Shared> {
-        Rc::new(Shared { frozen: Cell::new(frozen), marked: Cell::new(false), version: Cell::new(0), entries: RefCell::new(entries) })
-    }
-
-    pub fn is_frozen(&self) -> bool {
-        self.frozen.get()
-    }
-
-    /// Marks the table for good: a client marks a SharedTable once it makes an engine value of it, after which a failed
-    /// increment of a key the table does not hold leaves nothing (measured, Studio 0.748, a playing client, two runs of each
-    /// probe). It marks the table stored in a SharedTable (a write, also one that then raises on the frozen flag, new's nested
-    /// tables, update's result, a table a write converts, a table holding it that a write or new converts up to where the
-    /// conversion fails), set in or made by SharedTableRegistry (Set before it checks the name), sent by a BindableEvent or
-    /// BindableFunction (at top level or in a table, Invoke's results too), given to SetAttribute, print or warn, the source of a
-    /// deep copy and the copies of the tables it holds, and the table of an update whose checks passed. Nothing else marks one: a
-    /// read, a loop, size, tostring, a shallow clone or a deep copy's top table (also of a marked table), JSONEncode, a property
-    /// cast, a key refused before the value, an update refused by its checks.
-    fn mark(&self) {
-        self.marked.set(true);
-    }
-
-    /// Marks a change of the entries.
-    fn changed(&self) {
-        self.version.set(self.version.get() + 1);
-    }
-}
-
-impl Drop for Shared {
-    fn drop(&mut self) {
-        release(std::mem::take(self.entries.get_mut()));
-    }
-}
-
-/// Lets go of `entries` one SharedTable at a time: a SharedTable they were the last to hold is emptied in turn here, not
-/// dropped inside this drop, so a chain of any length (each holding the next) never nests a drop once a link. The entries it
-/// freed: those of the nodes no other table shared ([`Trie::drain`]), what `clear` is charged for.
-pub fn release(entries: Entries) -> usize {
-    let mut freed = 0;
-    let mut pending = vec![entries];
-    while let Some(entries) = pending.pop() {
-        entries.drain(&mut |value| {
-            freed += 1;
-            if let Stored::Shared(shared) = value
-                && let Some(mut shared) = Rc::into_inner(shared)
-            {
-                pending.push(std::mem::take(shared.entries.get_mut()));
-            }
-        });
-    }
-    freed
-}
-
-#[derive(Clone, Default)]
-pub struct Entries {
-    pub numbers: Trie<u32>,
-    pub strings: Trie<Rc<[u8]>>,
-}
-
-/// A value as a SharedTable holds it.
-#[derive(Clone)]
-pub enum Stored {
-    /// A key with no value: what increment leaves at a key it did not find before it raises, in a table no engine value was made
-    /// of ([`Shared::mark`]; measured, Studio 0.748, a playing client: size counts it, a loop gives it as (key, nil) in its key's
-    /// place, clones, deep copies and what a BindableEvent delivers keep it, as does marking the table afterwards, a read and
-    /// update's callback get nil, another increment says it does not exist; writing nil, a dropped value or update's nil takes it
-    /// out, as clear does; not a change for update)
-    Nil,
-    Boolean(bool),
-    Number(f64),
-    Vector(f32, f32, f32),
-    String(Rc<[u8]>),
-    /// A buffer's bytes: a copy goes in, and every read makes a new buffer of them
-    Buffer(Rc<[u8]>),
-    /// A value type the engine has a value for (CFrame, UDim2, Color3, EnumItem, Font, ...)
-    Value(Value),
-    /// Another value type, kept in the [`Store`]'s pool
-    Pooled(Rc<PoolSlot>),
-    Shared(Rc<Shared>),
-}
+#[doc(hidden)]
+pub use r_engine_anim::lua::shared_table::in_anim;
+pub(crate) mod in_lualib;
+pub(crate) use in_anim::engine_work;
+use in_anim::handle;
+pub use in_anim::{LSharedTable, fresh_handle, mark_value};
+#[doc(hidden)]
+pub use in_anim::{Entries, Node, PoolSlot, Shared, Stored, Trie, TrieKey, fnv1a, release};
+#[doc(hidden)]
+pub use in_lualib::{EntriesInLualib, TrieInLualib};
 
 /// A key as a call names it: an integer, or a string's bytes borrowed from the script's own string with their hash, worked
 /// out once a call ([`key_of`]). Nothing is copied to look a key up: a write that adds the key copies its bytes in
@@ -216,6 +127,7 @@ enum Probe {
 
 /// A key to look for: an integer, or a string's bytes and their hash.
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub enum KeyRef<'a> {
     Number(u32),
     String(&'a [u8], u64),
@@ -251,175 +163,29 @@ impl Probe {
     }
 }
 
-impl Entries {
-    /// The value at `key`, the search counted in `work`.
-    pub fn get(&self, key: KeyRef, work: &mut Work) -> Option<&Stored> {
-        self.locate(key, work).map(|(value, _)| value)
-    }
-
-    /// The value at `key` and its place in a list past the trie's last level when it is in one ([`Trie::locate`]), the search
-    /// counted in `work`.
-    fn locate(&self, key: KeyRef, work: &mut Work) -> Option<(&Stored, Option<usize>)> {
-        match key {
-            KeyRef::Number(n) => self.numbers.locate(&n, u64::from(n), work),
-            KeyRef::String(bytes, bits) => self.strings.locate(bytes, bits, work),
-        }
-    }
-
-    /// Puts `value` over the entry at `key` that [`Entries::locate`] found, `found` its place in a list: the list is not searched
-    /// again. What it did is counted in `work` as [`Entries::set`] counts it.
-    fn replace(&mut self, key: KeyRef, value: Stored, found: Option<usize>, work: &mut Work) -> Option<Stored> {
-        match key {
-            KeyRef::Number(n) => self.numbers.insert_at(&n, u64::from(n), value, found, work),
-            KeyRef::String(bytes, bits) => self.strings.insert_at(bytes, bits, value, found, work),
-        }
-    }
-
-    /// Sets the entry at `key` (None removes it): the value it replaces, for the caller to drop once it has let go of the
-    /// entries, what it did counted in `work` ([`Trie::insert`]).
-    pub fn set(&mut self, key: KeyRef, value: Option<Stored>, work: &mut Work) -> Option<Stored> {
-        match (key, value) {
-            (KeyRef::Number(n), Some(value)) => self.numbers.insert(&n, u64::from(n), value, work),
-            (KeyRef::String(bytes, bits), Some(value)) => self.strings.insert(bytes, bits, value, work),
-            (KeyRef::Number(n), None) => self.numbers.remove(&n, u64::from(n), work),
-            (KeyRef::String(bytes, bits), None) => self.strings.remove(bytes, bits, work),
-        }
-    }
-
-    pub fn len(&self) -> usize {
-        self.numbers.len + self.strings.len
-    }
-
-    /// How many entries hold a SharedTable (each node keeps the count of those below it: [`Node::tables`]).
-    pub fn tables(&self) -> usize {
-        self.numbers.tables() + self.strings.tables()
-    }
-
-    /// Every value of the nodes no other copy shares ([`Trie::drain`]).
-    fn drain(self, out: &mut impl FnMut(Stored)) {
-        self.numbers.drain(out);
-        self.strings.drain(out);
-    }
-}
-
-/// The keys of a [`Trie`]: the bits it branches on, five a level.
-pub trait TrieKey: Clone {
-    /// The key as a call names it: an integer, or a string's bytes, borrowed
-    type Ref: ?Sized;
-    /// Whether a node walks its slots in order, entries and subnodes mixed (integers, which so come ascending), or its
-    /// entries first and then its subnodes (strings, as Roblox walks them)
-    const IN_ORDER: bool;
-    fn view(&self) -> &Self::Ref;
-    /// The key a write adds, made from the one the call names: the one copy of a string's bytes
-    fn make(key: &Self::Ref) -> Self;
-    /// The bytes of a key, which hashing or copying it reads
-    fn bytes(key: &Self::Ref) -> usize;
-    /// A held key's bits: a string's hashed again (only a slot split asks, [`insert_into`])
-    fn bits(&self) -> u64;
-    /// The slot of `bits` at `level`; None past the last level, where the keys left have equal bits
-    fn slot(bits: u64, level: u32) -> Option<u32>;
-    /// Whether two keys are equal, and the bytes comparing them read
-    fn compare(a: &Self::Ref, b: &Self::Ref) -> (bool, usize);
-}
-
-/// Integer keys branch on their own bits from the highest (two, then six levels of five), so walking the slots in order walks
-/// the integers ascending. Two never share every slot, so an integer list never forms.
-impl TrieKey for u32 {
-    type Ref = u32;
-    const IN_ORDER: bool = true;
-
-    fn view(&self) -> &u32 {
-        self
-    }
-
-    fn make(key: &u32) -> u32 {
-        *key
-    }
-
-    fn bytes(_: &u32) -> usize {
-        0
-    }
-
-    fn bits(&self) -> u64 {
-        u64::from(*self)
-    }
-
-    fn slot(bits: u64, level: u32) -> Option<u32> {
-        match level {
-            0 => Some((bits >> 30) as u32 & 3),
-            1..=6 => Some((bits >> (30 - 5 * level)) as u32 & 31),
-            _ => None,
-        }
-    }
-
-    fn compare(a: &u32, b: &u32) -> (bool, usize) {
-        (a == b, 0)
-    }
-}
-
-/// String keys branch on the 64-bit FNV-1a hash of their bytes, five bits a level from the lowest; a node's entries come
-/// before its subnodes. Measured: 299 random keys, 40 keys sharing a prefix, and keys after deletes and re-adds all came out in
-/// this order, whatever order they were added in. Keys whose hashes are equal share a list past the last level ([`find`]).
-impl TrieKey for Rc<[u8]> {
-    type Ref = [u8];
-    const IN_ORDER: bool = false;
-
-    fn view(&self) -> &[u8] {
-        self
-    }
-
-    fn make(key: &[u8]) -> Self {
-        Rc::from(key)
-    }
-
-    fn bytes(key: &[u8]) -> usize {
-        key.len()
-    }
-
-    fn bits(&self) -> u64 {
-        fnv1a(self)
-    }
-
-    fn slot(bits: u64, level: u32) -> Option<u32> {
-        (level * 5 < 64).then(|| (bits >> (5 * level)) as u32 & 31)
-    }
-
-    /// (by blocks of 64 bytes, as fast as a memcmp, up to the first that differs: what Roblox's byte comparison of a list's keys
-    /// reads, measured 0.03 to 0.05 ns a byte with keys sharing a 64 KB prefix)
-    fn compare(a: &[u8], b: &[u8]) -> (bool, usize) {
-        if a.len() != b.len() {
-            return (false, 0);
-        }
-        let mut read = 0;
-        for (x, y) in a.chunks(64).zip(b.chunks(64)) {
-            read += x.len();
-            if x != y {
-                return (false, read);
-            }
-        }
-        (true, read)
-    }
-}
-
-pub fn fnv1a(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3))
-}
-
 /// What a trie operation did beyond its call's own price, priced by [`Work::price`].
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Work {
     /// Plain nodes copied because another trie shared them
+    #[doc(hidden)]
     pub copied: usize,
     /// Entries of shared lists copied
+    #[doc(hidden)]
     pub list_copied: usize,
     /// List entries compared, and the bytes comparing them read
+    #[doc(hidden)]
     pub scanned: usize,
+    #[doc(hidden)]
     pub compared: usize,
     /// Entries of lists a key joined or left
+    #[doc(hidden)]
     pub rebuilt: usize,
     /// Bytes of held keys a slot split hashed again
+    #[doc(hidden)]
     pub rehashed: usize,
     /// Bytes of keys added, copied in
+    #[doc(hidden)]
     pub added: usize,
     /// Set by the caller: the table written is marked ([`Shared::mark`]), so the write treats every node on its path as one a copy
     /// shares ([`node_mut`])
@@ -440,42 +206,6 @@ impl Work {
     }
 }
 
-/// A persistent hash trie, as Roblox keeps a SharedTable's entries: a copy shares every node, and a write copies only the nodes
-/// on its path that another copy shares. It is canonical (a CHAMP): a key sits at the shallowest level where its slot is its
-/// own, whatever order keys came and went in, so the order it walks in is a function of its keys, but for the lists of keys
-/// whose bits are all equal ([`find`]).
-#[derive(Clone)]
-pub struct Trie<K> {
-    pub root: Option<Rc<Node<K>>>,
-    pub len: usize,
-}
-
-impl<K> Default for Trie<K> {
-    fn default() -> Self {
-        Trie { root: None, len: 0 }
-    }
-}
-
-/// A node of a [`Trie`]: 32 slots, each empty, an entry or a subnode. Past the last level its entries have no slots: a list,
-/// the newest written first.
-#[derive(Clone)]
-pub struct Node<K> {
-    pub entry_slots: u32,
-    node_slots: u32,
-    /// The entries at and below this node that hold a SharedTable, so a deep copy walks only the nodes that lead to one
-    /// ([`retarget`]). It changes only through [`node_mut`], which copies a node another trie shares first, so a shared node
-    /// keeps the count of what it holds.
-    pub tables: usize,
-    pub entries: Vec<(K, Stored)>,
-    pub nodes: Vec<Rc<Node<K>>>,
-}
-
-impl<K> Default for Node<K> {
-    fn default() -> Self {
-        Node { entry_slots: 0, node_slots: 0, tables: 0, entries: Vec::new(), nodes: Vec::new() }
-    }
-}
-
 /// 1 for a SharedTable, the values a node's [`Node::tables`] counts.
 fn held(value: &Stored) -> usize {
     usize::from(matches!(value, Stored::Shared(_)))
@@ -484,83 +214,6 @@ fn held(value: &Stored) -> usize {
 /// Where the slot `bit` goes among the slots `slots` holds.
 fn below(slots: u32, bit: u32) -> usize {
     (slots & (bit - 1)).count_ones() as usize
-}
-
-impl<K: TrieKey> Trie<K> {
-    /// The value at `key`, whose bits are `bits`: a slot's key compared once, a list searched from the front (counted).
-    #[doc(hidden)]
-    pub fn get(&self, key: &K::Ref, bits: u64, work: &mut Work) -> Option<&Stored> {
-        self.locate(key, bits, work).map(|(value, _)| value)
-    }
-
-    /// The value at `key`, whose bits are `bits`, and its place in a list past the last level when it is in one (None at a
-    /// slot): a slot's key compared once, a list searched from the front (counted).
-    pub fn locate(&self, key: &K::Ref, bits: u64, work: &mut Work) -> Option<(&Stored, Option<usize>)> {
-        let mut node = self.root.as_deref()?;
-        let mut level = 0;
-        loop {
-            let Some(slot) = K::slot(bits, level) else {
-                return find(&node.entries, key, work).map(|at| (&node.entries[at].1, Some(at)));
-            };
-            let bit = 1 << slot;
-            if node.entry_slots & bit != 0 {
-                let (other, value) = &node.entries[below(node.entry_slots, bit)];
-                return K::compare(other.view(), key).0.then_some((value, None));
-            }
-            if node.node_slots & bit == 0 {
-                return None;
-            }
-            node = &node.nodes[below(node.node_slots, bit)];
-            level += 1;
-        }
-    }
-
-    /// Puts `value` at `key`, whose bits are `bits`: the value it replaces. `work` counts the nodes on its path that another
-    /// trie shared, which it copied first, a list's search and rebuild, and the key's bytes when it adds it (the one copy).
-    pub fn insert(&mut self, key: &K::Ref, bits: u64, value: Stored, work: &mut Work) -> Option<Stored> {
-        self.insert_at(key, bits, value, None, work)
-    }
-
-    /// [`Trie::insert`], `found` the key's place in a list when [`Trie::locate`] found it there, so the list is not searched
-    /// again.
-    pub fn insert_at(&mut self, key: &K::Ref, bits: u64, value: Stored, found: Option<usize>, work: &mut Work) -> Option<Stored> {
-        let old = insert(self.root.get_or_insert_with(Rc::default), key, bits, value, 0, found, work);
-        if old.is_none() {
-            self.len += 1;
-        }
-        old
-    }
-
-    /// Takes `key` out: its value, counting what it did as [`Trie::insert`] does. Nothing is copied for a key the trie does not
-    /// hold: it is looked for first (counted), and a key in a list is taken out at the place found, the list searched once.
-    pub fn remove(&mut self, key: &K::Ref, bits: u64, work: &mut Work) -> Option<Stored> {
-        let found = self.locate(key, bits, work)?.1;
-        let old = remove(self.root.as_mut()?, key, bits, 0, found, work)?;
-        self.len -= 1;
-        if self.len == 0 {
-            self.root = None;
-        }
-        Some(old)
-    }
-
-    /// How many entries hold a SharedTable.
-    pub fn tables(&self) -> usize {
-        self.root.as_ref().map_or(0, |root| root.tables)
-    }
-
-    /// Every value of the nodes no other trie shares, handed to `out`; the nodes others share are only let go of. In a loop:
-    /// a drop never nests in a trie's levels.
-    fn drain(self, out: &mut impl FnMut(Stored)) {
-        let mut nodes: Vec<Rc<Node<K>>> = self.root.into_iter().collect();
-        while let Some(node) = nodes.pop() {
-            if let Some(node) = Rc::into_inner(node) {
-                for (_, value) in node.entries {
-                    out(value);
-                }
-                nodes.extend(node.nodes);
-            }
-        }
-    }
 }
 
 /// The node, to change: copied first when another trie shares it (counted in `work`, a list by its entries), and whether it
@@ -679,6 +332,7 @@ fn split<K: TrieKey>(kept: (K, u64, Stored), new: (K, u64, Stored), level: u32) 
 /// [`Trie::remove`] at a node `level` deep: the key's value, or None (and nothing taken) when the node does not hold it.
 /// `found`: the key's place in a list, already found. A subnode left with one entry and no subnode gives the entry back to its
 /// parent, which keeps the trie canonical.
+#[doc(hidden)]
 pub fn remove<K: TrieKey>(node: &mut Rc<Node<K>>, key: &K::Ref, bits: u64, level: u32, found: Option<usize>, work: &mut Work) -> Option<Stored> {
     let (node, shared) = node_mut(node, K::slot(bits, level).is_none(), work);
     let old = remove_from(node, shared, key, bits, level, found, work)?;
@@ -729,11 +383,14 @@ fn remove_from<K: TrieKey>(node: &mut Node<K>, shared: bool, key: &K::Ref, bits:
 /// started on: shared with the table, which adds nothing, until the table changes, after which a write copies its path first
 /// (as a write after a shallow copy does) and the old version stays alive for the walk. So it walks the entries as they were
 /// when it started.
+#[doc(hidden)]
 pub struct Cursor<K> {
+    #[doc(hidden)]
     pub stack: Vec<(Rc<Node<K>>, usize)>,
 }
 
 impl<K: TrieKey> Cursor<K> {
+    #[doc(hidden)]
     pub fn new(trie: &Trie<K>) -> Self {
         Cursor { stack: trie.root.iter().map(|root| (root.clone(), 0)).collect() }
     }
@@ -787,35 +444,25 @@ impl<K: TrieKey> Iterator for Cursor<K> {
     }
 }
 
-/// A pool slot of the [`Store`]: its value is dropped from the pool once the last SharedTable holding it lets go (at the
-/// next SharedTable read or value pooled, [`Store::drain`]; a drop may come from the collector, where no Lua may run).
-pub struct PoolSlot {
-    pub id: u32,
-    released: Rc<RefCell<Vec<u32>>>,
-    /// What a read making a new object of it costs ([`load`]: cost.rs [`cost::SHARED_MADE_VALUE`] or
-    /// [`cost::SHARED_MADE_WIDE_VALUE`]; a loop's step pays [`cost::SHARED_LOOP_MADE_VALUE`] for any)
-    made: f64,
-}
-
-impl Drop for PoolSlot {
-    fn drop(&mut self) {
-        if let Ok(mut released) = self.released.try_borrow_mut() {
-            released.push(self.id);
-        }
-    }
-}
-
 /// The engine's part of every SharedTable: the pool of the values the engine has no value of its own for, and every
 /// SharedTable made, to empty those still alive at the engine's end.
+#[doc(hidden)]
 pub struct Store {
+    #[doc(hidden)]
     pub pool: LuaTable,
+    #[doc(hidden)]
     pub released: Rc<RefCell<Vec<u32>>>,
+    #[doc(hidden)]
     pub free: RefCell<Vec<u32>>,
+    #[doc(hidden)]
     pub next: Cell<u32>,
+    #[doc(hidden)]
     pub tables: RefCell<Vec<Weak<Shared>>>,
     /// How long `tables` may grow before those let go of are taken out
+    #[doc(hidden)]
     pub tables_kept: Cell<usize>,
     /// The prelude's CopyProxy, once a read needed it ([`fresh`])
+    #[doc(hidden)]
     pub copy_proxy: RefCell<Option<LuaFunction>>,
 }
 
@@ -836,6 +483,7 @@ impl Drop for Store {
 
 impl Store {
     /// A new SharedTable, listed for the engine's end.
+    #[doc(hidden)]
     pub fn table(&self, entries: Entries, frozen: bool) -> Rc<Shared> {
         let shared = Shared::new(entries, frozen);
         let mut tables = self.tables.borrow_mut();
@@ -848,6 +496,7 @@ impl Store {
     }
 
     /// Empties the pool slots let go of since the last time: the values no SharedTable holds any more.
+    #[doc(hidden)]
     pub fn drain(&self) -> LuaResult<()> {
         if self.released.borrow().is_empty() {
             return Ok(());
@@ -862,6 +511,7 @@ impl Store {
     }
 
     /// Pools `value`, a read of which costs `made`.
+    #[doc(hidden)]
     pub fn put(&self, value: LuaValue, made: f64) -> LuaResult<Rc<PoolSlot>> {
         self.drain()?;
         let reused = self.free.borrow_mut().pop();
@@ -874,40 +524,16 @@ impl Store {
     }
 }
 
-/// A new handle of `shared` for a script. Roblox makes a new userdata each time a SharedTable reaches a script, `==` to every
-/// other of the same table (the `__eq` in [`register`]) and to no other (measured in a playing client, Studio 0.748: `S.t`
-/// read twice, a loop's value against a read, a value written and read back and the registry's Get called twice are each `==`
-/// but not rawequal, their tostring differs, and a table keyed by one is not found by another; two SharedTables, a clone and
-/// its original among them, are not `==`). What a BindableEvent or BindableFunction delivers is a new handle too, at top level
-/// and inside a table, for Fire and for Invoke's arguments and results (measured: rawequal false, tostring different, `==`
-/// true; lua/bindable.rs).
-fn handle(lua: &Lua, shared: &Rc<Shared>) -> LuaResult<LuaAnyUserData> {
-    lua.create_any_userdata(LSharedTable(shared.clone()))
-}
-
-/// A new handle of the SharedTable `held` is one of: what SharedTableRegistry:GetSharedTable returns (services.luau, stubs.rs
-/// `SharedTableHandle`) and what a bindable delivers (lua/bindable.rs `rebuild`).
-pub fn fresh_handle(lua: &Lua, held: &LuaAnyUserData) -> LuaResult<LuaAnyUserData> {
-    let shared = held.borrow::<LSharedTable>()?.0.clone();
-    handle(lua, &shared)
-}
-
-/// Marks the SharedTable `value` is a handle of, if it is one ([`Shared::mark`]): the engine making a value of it elsewhere (the
-/// registry, services.luau; a bindable's copy, lua/bindable.rs; SetAttribute, lua/instance.rs; print and warn, prelude.luau).
-pub fn mark_value(value: &LuaValue) {
-    if let LuaValue::UserData(ud) = value
-        && let Ok(held) = ud.borrow::<LSharedTable>()
-    {
-        held.0.mark();
-    }
-}
-
 /// Entries a call handled, for its price: by their key's kind, the SharedTables a deep clone copied, and what a conversion
 /// spent by the bytes and slots it handled (in seconds).
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Tally {
+    #[doc(hidden)]
     pub strings: u64,
+    #[doc(hidden)]
     pub integers: u64,
+    #[doc(hidden)]
     pub tables: u64,
     seconds: f64,
 }
@@ -1069,16 +695,19 @@ const NESTED: usize = 2;
 /// How a value is being converted: the stack slot a table found sits at ([`converted`]), the tables open around it (to find a
 /// cycle), the entries converted so far and what they cost (for the price), and what the conversion has made against r-engine's
 /// guard on one copy.
+#[doc(hidden)]
 pub struct Conversion {
     height: usize,
     open: Vec<*const c_void>,
     tally: Tally,
+    #[doc(hidden)]
     pub made: bindable::Tally,
 }
 
 impl Conversion {
     /// A conversion from the call's frame: `height` values on the stack (`new`'s arguments; a write's object, key and value;
     /// `update`'s arguments and its callback's result), the outermost table at the top of them.
+    #[doc(hidden)]
     pub fn new(height: usize) -> Conversion {
         Conversion { height, open: Vec::new(), tally: Tally::default(), made: bindable::Tally::default() }
     }
@@ -1163,6 +792,7 @@ fn empty_slots(table: &LuaTable) -> usize {
 /// r-engine's guard on a copy before any is walked (each counts against it, an entry or an empty slot, so a table past it raises
 /// at once, the same error the walk would reach); its empty array slots and hash nodes are then walked as Roblox walks them,
 /// priced (cost.rs [`cost::SHARED_EMPTY_SLOT`]) and counted against the guard as a copy's holes are, before its entries.
+#[doc(hidden)]
 pub fn converted(lua: &Lua, engine: &Engine, store: &Store, table: &LuaTable, conversion: &mut Conversion) -> Result<Rc<Shared>, Flow> {
     let pointer = table.to_pointer();
     if conversion.open.contains(&pointer) {
@@ -1402,39 +1032,22 @@ fn fresh(lua: &Lua, engine: &Engine, store: &Store, value: LuaValue) -> LuaResul
     engine_work(engine, || copy.call(value))
 }
 
-/// Runs `work`, a call of the engine's own into the VM (a TweenInfo's copy locking its metatable through a C call, a prelude
-/// proxy's copy calling into the prelude), taking back what the VM's counters priced of it as the script's work (cost.rs
-/// [`cost::luau`]). They count it when the script's own frame made the call that copies, a loop's step or update (its old
-/// value and its result), and not under the prelude's wrapper a read or a write runs in; a client's copy makes no such calls, so
-/// the price of what is copied is its caller's alone (measured: a loop's step over TweenInfos or Path2DControlPoints cost a
-/// client what one over CFrames does, cost.rs [`cost::SHARED_LOOP_MADE_VALUE`], where the VM's count put 0.012 and 0.015 us on
-/// r-engine's).
-pub(crate) fn engine_work<T>(engine: &Engine, work: impl FnOnce() -> LuaResult<T>) -> LuaResult<T> {
-    let counters = engine.state.borrow().sched.vm_counters;
-    // SAFETY: the VM's own counters, alive as long as the VM, which is running this call
-    let priced = || counters.map_or(0.0, |counters| cost::luau(unsafe { &*counters }));
-    let before = priced();
-    let result = work();
-    let counted = priced() - before;
-    if counted != 0.0 {
-        let state = engine.state.borrow();
-        state.sched.charge(-counted);
-        if !state.sched.is_muted() {
-            crate::boundary::add_cost(-counted);
-        }
-    }
-    result
-}
-
 /// A deep copy under way: the SharedTables it has copied, by the original's address (a table held twice, or holding itself, is
 /// copied once, as in Roblox: measured), the copies whose entries still hold the originals' tables, what it has made against
 /// r-engine's guard on a copy, and the entries it is priced by.
+#[doc(hidden)]
 pub struct DeepCopy<'a> {
+    #[doc(hidden)]
     pub store: &'a Store,
+    #[doc(hidden)]
     pub frozen: bool,
+    #[doc(hidden)]
     pub copies: FxHashMap<*const Shared, Rc<Shared>>,
+    #[doc(hidden)]
     pub pending: Vec<Rc<Shared>>,
+    #[doc(hidden)]
     pub made: &'a mut bindable::Tally,
+    #[doc(hidden)]
     pub tally: &'a mut Tally,
 }
 
@@ -1461,6 +1074,7 @@ impl DeepCopy<'_> {
 /// one copy of it however many tables share it (`done`, by the original node), so the copies of tables that shared a node share
 /// its copy. What the copy makes, each slot of the node, counts against r-engine's guard first. A trie is at most 14 levels deep. A
 /// list is copied as it is, in its order (a deep copy keeps a list's order: measured).
+#[doc(hidden)]
 pub fn retarget<K: TrieKey>(node: &Rc<Node<K>>, deep: &mut DeepCopy, done: &mut FxHashMap<*const Node<K>, Rc<Node<K>>>) -> Result<Rc<Node<K>>, String> {
     if node.tables == 0 {
         return Ok(node.clone());
@@ -1492,6 +1106,7 @@ pub fn retarget<K: TrieKey>(node: &Rc<Node<K>>, deep: &mut DeepCopy, done: &mut 
 /// the copies made so far are emptied, so one that holds itself does not outlive the call). It walks the tables with a stack of
 /// its own, so a chain of any length never nests a call once a link. `tally`: the entries priced, also when it stops; `made`:
 /// what the call has made against the guard.
+#[doc(hidden)]
 pub fn copy(store: &Store, shared: &Rc<Shared>, deep: bool, frozen: bool, tally: &mut Tally, made: &mut bindable::Tally) -> Result<Rc<Shared>, String> {
     if !deep {
         return Ok(store.table(shared.entries.borrow().clone(), frozen));
@@ -1802,7 +1417,8 @@ fn update_commit(lua: &Lua, library: &Library, updating: &mut Option<Updating>) 
 /// their callbacks reach depth 199 in a client's script, then raise "C stack overflow", the VM's message at its limit of 200 C
 /// calls; here they stop at the same limit, at a depth that depends on the C calls the thread already holds), where it cannot
 /// yield (its count of C calls is above the thread's base).
-pub(crate) unsafe extern "C-unwind" fn update_c(state: *mut ffi::lua_State) -> c_int {
+#[doc(hidden)]
+pub unsafe extern "C-unwind" fn update_c(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let library = library(state);
         let count = ffi::lua_gettop(state);
@@ -1853,7 +1469,8 @@ pub(crate) unsafe extern "C-unwind" fn update_c(state: *mut ffi::lua_State) -> c
 /// and `increment`, and an `xpcall` handler's traceback of its error has no frame of its own), over [`increment`], which runs in
 /// this frame ([`Library`]): the old value, or its error raised from here at the script's line (level 1) or as it is (level 0:
 /// a message made of the key's own bytes).
-pub(crate) unsafe extern "C-unwind" fn increment_c(state: *mut ffi::lua_State) -> c_int {
+#[doc(hidden)]
+pub unsafe extern "C-unwind" fn increment_c(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let library = library(state);
         let count = ffi::lua_gettop(state);

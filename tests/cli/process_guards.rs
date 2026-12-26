@@ -5,6 +5,10 @@
 //! stops a run before it starts, while the hardware counters' readings leave a recording as it was; through the built
 //! `r-engine`.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::{
     path::{Path, PathBuf},
     process::Command,

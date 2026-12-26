@@ -27,8 +27,7 @@ use std::{cell::Cell, ffi::c_int, sync::Once};
 
 use mlua::{ffi, prelude::*};
 
-use super::{Flow, raise_at_caller};
-use crate::Engine;
+
 
 /// mlua's slots for held values: the host's stack limit, LUAI_MAXHOSTCSTACK, as the vendored Luau is built with it
 pub const SLOTS: c_int = ffi::LUAI_MAXHOSTCSTACK;
@@ -53,9 +52,11 @@ pub enum Hold {
 pub struct Gauge {
     thread: *mut ffi::lua_State,
     /// Slots held at the last count plus what admissions since may have added
-    held: Cell<c_int>,
+    #[doc(hidden)]
+    pub held: Cell<c_int>,
     /// [`WORK_LIMIT`] and [`WAIT_LIMIT`] (tests lower them)
-    limits: Cell<(c_int, c_int)>,
+    #[doc(hidden)]
+    pub limits: Cell<(c_int, c_int)>,
 }
 
 impl Gauge {
@@ -117,25 +118,6 @@ impl Gauge {
     }
 }
 
-/// A call that will hold more for scripts (`call` names it in the error): a string error at the caller once the VM holds
-/// its limit.
-pub fn admit(engine: &Engine, hold: Hold, call: &str) -> Result<(), Flow> {
-    let refs = engine.lua.borrow();
-    let Some(gauge) = refs.gauge.as_ref() else { return Ok(()) };
-    let (work, wait) = gauge.limits.get();
-    let limit = match hold {
-        Hold::Work => work,
-        Hold::Wait => wait,
-    };
-    if gauge.admits(limit) {
-        return Ok(());
-    }
-    let held = gauge.held.get();
-    drop(refs);
-    // (a task-library-style error: at the calling script line)
-    raise_at_caller(format!("{call}: too many threads and values held for scripts ({held}; r-engine holds at most {SLOTS})"))
-}
-
 /// The error of a script whose resumption ran mlua's reference stack full.
 pub fn message() -> String {
     format!("too many threads and values held for scripts (r-engine holds at most {SLOTS})")
@@ -152,11 +134,6 @@ pub fn is_exhaustion_text(text: &str) -> bool {
 pub fn is_stack_error_text(text: &str) -> bool {
     const TEXT: &str = "out of Lua stack, too many arguments to a Lua function or too many return values from a callback";
     text.starts_with(TEXT)
-}
-
-/// Whether the VM's mlua reference thread has reached capacity.
-pub fn at_capacity(engine: &Engine) -> bool {
-    engine.lua.borrow().gauge.as_ref().is_some_and(Gauge::at_capacity)
 }
 
 /// Whether a panic is mlua's for a full reference stack.

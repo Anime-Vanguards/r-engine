@@ -1,3 +1,9 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use super::*;
 
 /// src/lua/method_arguments.rs lists every method of data/reflection.json a game script may call, each parameter with the type the

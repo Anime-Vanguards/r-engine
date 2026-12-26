@@ -24,29 +24,13 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{Args, Flow, raise, values};
-use crate::{
-    Engine, InstanceId,
-    services::reflection_data::{self, Caps, Permits},
-    value::Str,
-};
+use crate::{Engine, InstanceId, services::reflection_data::{self, Caps, Permits}};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Kind {
-    Property,
-    Method,
-    Event,
-}
-
-/// A member the reflection data lists: the class that declares it, its name, what it is, and what its action (Read, Call, Listen)
-/// needs
-#[derive(Clone, Copy, Debug)]
-pub struct Listed {
-    declaring: u32,
-    pub declaring_name: &'static str,
-    pub name: &'static str,
-    pub kind: Kind,
-    pub need: Caps,
-}
+#[doc(hidden)]
+pub use r_engine_script::lua::listed_members::in_script;
+use in_script::signal;
+#[doc(hidden)]
+pub use in_script::{Kind, Listed};
 
 /// The capabilities `permits` asks of `action`; None when it permits no such action
 fn need(permits: &Permits, action: &str) -> Option<Caps> {
@@ -78,6 +62,7 @@ fn find_exact(class: &str, name: &str) -> Option<Listed> {
 }
 
 /// [`find_exact`] for a key as a script wrote it: its own name, else (a client's rule) the name with its first letter upper-cased
+#[doc(hidden)]
 pub fn find(class: &str, key: &[u8]) -> Option<Listed> {
     let key = std::str::from_utf8(key).ok()?;
     find_exact(class, key).or_else(|| {
@@ -109,26 +94,10 @@ pub(crate) fn read(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &[u8]) -
     }
 }
 
-/// The signal a listed event reads as where the code may not connect to it, the same one each read of the instance's event:
-/// [`connect_refusal`] refuses its Connect. Kept for the run, as few as the instances whose such events a script reads.
-fn signal(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, listed: Listed) -> LuaResult<LuaValue> {
-    let key = (id, listed.name);
-    let existing = engine.lua.borrow().listed_signals.get(&key).copied();
-    let signal = match existing {
-        Some(signal) => signal,
-        None => {
-            let label = format!("{}.{}", listed.declaring_name, listed.name);
-            let signal = engine.state.borrow_mut().signals.create_restricted(Str::from(listed.name), Str::from(label.as_str()));
-            engine.lua.borrow_mut().listed_signals.insert(key, signal);
-            signal
-        }
-    };
-    super::signal_value(lua, engine, signal)
-}
-
 /// What a Connect, Once or ConnectParallel of the signal labelled `label` (`<Class>.<Event>`) raises when it stands for an event
 /// only the reflection data lists and the calling code lacks a capability its Listen permit needs (lua/types.rs `connect_as`)
-pub(crate) fn connect_refusal(lua: &Lua, engine: &Engine, label: &[u8]) -> Option<String> {
+#[doc(hidden)]
+pub fn connect_refusal(lua: &Lua, engine: &Engine, label: &[u8]) -> Option<String> {
     let (class, event) = std::str::from_utf8(label).ok()?.split_once('.')?;
     let listed = find_exact(class, event).filter(|listed| listed.kind == Kind::Event)?;
     let capability = reflection_data::first_lacking(engine.capabilities(lua), listed.need)?;
@@ -138,7 +107,8 @@ pub(crate) fn connect_refusal(lua: &Lua, engine: &Engine, label: &[u8]) -> Optio
 /// The function a `:` call of `key` on instance `id` runs when it names a method the reflection data lists for its class and the
 /// engine lacks (raw.rs `resolve_call`); None for any other key: a property or an event is no method to call (lua/raw.rs
 /// namecall_index).
-pub(crate) fn method_for_call(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &[u8]) -> LuaResult<Option<LuaFunction>> {
+#[doc(hidden)]
+pub fn method_for_call(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &[u8]) -> LuaResult<Option<LuaFunction>> {
     match listed(engine, id, key) {
         Some(listed) if listed.kind == Kind::Method => function(lua, engine, listed).map(Some),
         _ => Ok(None),

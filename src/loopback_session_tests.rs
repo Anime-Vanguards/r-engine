@@ -1,6 +1,14 @@
 //! A loopback session of several clients (src/loopback, a `--client-profile` roster): each roster entry a real client of its
 //! own linked to the one server. Each test runs a harness through `record::run` as `r-engine run --run-context loopback` does.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::path::{Path, PathBuf};
 
 use crate::{

@@ -1,4 +1,4 @@
-//! Turns `r_engine::testing` on before `main` in the tests of the engine that are crates of their own (crates/tests_*). Each of them has
+//! Turns `r_engine::testing` on before `main` in the tests of the engine that are crates of their own (crates/r-engine-tests-*). Each of them has
 //! the static that calls [`start`] in its own root; a test harness has no start of its own to do it in.
 
 /// Called before `main` by a test crate's `TESTS_ARE_ON`
@@ -8,10 +8,14 @@ pub extern "C" fn start() {
 
 #[cfg(test)]
 mod tests {
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
     use std::path::Path;
 
     /// Members that use the library as people have it, with the switch off. Everything else that depends on r-engine and holds tests has it on.
-    const AS_PEOPLE_HAVE_IT: &[&str] = &["profile-view", "tests/animation", "tests/host", "tests/mode", "tests/planted", "tests/vm", "crates/tests_help"];
+    const AS_PEOPLE_HAVE_IT: &[&str] = &["profile-view", "tests/animation", "tests/host", "tests/mode", "tests/planted", "tests/vm", "crates/r-engine-test-help"];
 
     /// The three parts a test crate's root needs: without the static its checks are silent, and without the test nobody would see that
     const PARTS: &[&str] = &["\n#[used]\n", "\nstatic TESTS_ARE_ON: extern \"C\" fn() = r_engine_test_mode::start;\n", "\n#[test]\nfn the_switch_of_the_tests_is_on() {\n"];
@@ -45,7 +49,7 @@ mod tests {
                 marked += 1;
             }
             for part in lacks {
-                problems.push(format!("{member}: its root lacks `{}` (copy the lines of crates/tests_sim's root, or name the crate in AS_PEOPLE_HAVE_IT)", part.trim()));
+                problems.push(format!("{member}: its root lacks `{}` (copy the lines of crates/r-engine-tests-sim's root, or name the crate in AS_PEOPLE_HAVE_IT)", part.trim()));
             }
         }
         assert!(problems.is_empty(), "{}", problems.join("\n"));
@@ -144,12 +148,12 @@ mod tests {
     fn a_crate_that_lacks_a_part_is_found() {
         let manifest = "[dev-dependencies]\nr-engine = { path = \"../..\" }\n";
         let whole: String = PARTS.concat();
-        assert!(missing("crates/tests_new", manifest, &whole).is_empty());
-        assert!(missing("crates/tests_new", manifest, &whole.replace('\n', "\r\n")).is_empty());
+        assert!(missing("crates/r-engine-tests-new", manifest, &whole).is_empty());
+        assert!(missing("crates/r-engine-tests-new", manifest, &whole.replace('\n', "\r\n")).is_empty());
         for part in PARTS {
-            assert_eq!(missing("crates/tests_new", manifest, &whole.replace(part, "\n")), [*part]);
+            assert_eq!(missing("crates/r-engine-tests-new", manifest, &whole.replace(part, "\n")), [*part]);
         }
-        assert_eq!(missing("crates/tests_new", manifest, "").len(), PARTS.len());
+        assert_eq!(missing("crates/r-engine-tests-new", manifest, "").len(), PARTS.len());
         assert!(missing("crates/other", "[dependencies]\nglam = \"0.30\"\n", "").is_empty());
     }
 }

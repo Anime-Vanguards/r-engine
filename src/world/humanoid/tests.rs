@@ -1,6 +1,10 @@
 //! The Humanoid rules of humanoid.rs, as the probes it names measured them (tools/parity/probes/humanoid_*.luau run the whole of
 //! them against the engine's own output; these keep each rule's shape beside the code).
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use crate::{launch::Host, record::run};
 
 /// The lines a play run's harness prints, on a client or a server: a rig with a root, anchored or free, and what its Humanoid

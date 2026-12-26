@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use super::*;
 
 /// mlua hands a whole Luau number over as its Integer when it fits one, else as a Number. Its Integer is 64 bits on

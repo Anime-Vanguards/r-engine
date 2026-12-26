@@ -2,6 +2,14 @@
 //! (tests/data/sounds) placed in the run's download cache, so no asset is fetched. The shared fixture,
 //! tests/data/sound-log/events.json, is what the recorder writes of tests/data/sound-log/harness.luau (a renderer's mixer reads it).
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInAnim as _;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value as Json;

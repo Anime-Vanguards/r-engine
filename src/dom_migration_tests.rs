@@ -2,6 +2,12 @@
 //! Content property, a UICorner's CornerRadius to its four corners) and the ones it files under another name than the engine
 //! stores (StyleRule.Properties for PropertiesSerialize) still reach the engine and its scripts as a 0.747 engine has them.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

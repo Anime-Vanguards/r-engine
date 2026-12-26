@@ -2,6 +2,12 @@
 //! numeric_string, name_write, replicated_write): each test runs one script on a client engine and a server engine and reads
 //! the price of each row (two writes a call, the median call of 50, less an empty call and a quiet write's) from its prints.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::{collections::HashMap, rc::Rc};
 
 use mlua::prelude::*;

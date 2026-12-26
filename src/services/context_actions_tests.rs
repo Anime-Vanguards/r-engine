@@ -2,6 +2,10 @@
 //! an input runs, in which order, what sinks it), the script side in short (tools/parity/probes/context_actions.luau has it whole), and
 //! a host's touch buttons.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::{cell::RefCell, rc::Rc};
 
 use mlua::prelude::*;

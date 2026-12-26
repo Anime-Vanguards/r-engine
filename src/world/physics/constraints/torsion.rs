@@ -2,21 +2,19 @@
 //! for each radian between its attachments' secondary axes and of Damping for each radian/second that they part, at most
 //! MaxTorque, that brings them together; LimitsEnabled holds them within a cone of MaxAngle.
 use glam::{Mat3, Vec3};
-use super::super::{collide::Pose, rows::Step};
+use super::super::rows::Step;
 use super::{Inputs, Pair, Rows, cross_axis};
 
+#[doc(hidden)]
+pub use r_engine_solver::world::physics::constraints::torsion::in_solver;
+
 #[derive(Clone, Copy, PartialEq)]
-pub(super) struct Torsion {
+#[doc(hidden)]
+pub struct Torsion {
     stiffness: f32,
     damping: f32,
     torque: f32,
     cone: Option<(f32, f32)>,
-}
-
-/// The angle in radians between the two secondary axes, the cone CurrentAngle reads.
-pub(super) fn parting(frames: [Pose; 2]) -> f32 {
-    let [a, b] = frames.map(|frame| frame.rot.y_axis);
-    cross_axis(a, b, 1e-6, || a).1
 }
 
 impl Torsion {

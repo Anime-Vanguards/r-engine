@@ -46,7 +46,8 @@ pub(super) fn viewport(engine: &Engine, camera: InstanceId) -> (f32, f32) {
 }
 
 /// The camera's field of view in radians, as a client holds it.
-pub(super) fn radians(state: &State, fov: NameId, camera: InstanceId) -> f32 {
+#[doc(hidden)]
+pub fn radians(state: &State, fov: NameId, camera: InstanceId) -> f32 {
     let degrees = state.dom.number(camera, fov).unwrap_or(70.0) as f32;
     match state.cameras.radians.get(&camera) {
         Some(&(bits, radians)) if bits == degrees.to_bits() => radians,
@@ -98,7 +99,8 @@ fn store(engine: &Engine, names: &Names, camera: InstanceId, view: NameId, radia
     state.cameras.writing_view = None;
 }
 
-pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, camera: ClassId) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, camera: ClassId) {
     let reflection = &engine.reflection;
     let (Some(fov), Some(diagonal_name), Some(max_axis_name)) = (reflection.name_id("FieldOfView"), reflection.name_id("DiagonalFieldOfView"), reflection.name_id("MaxAxisFieldOfView")) else { return };
     let names = Rc::new(Names { fov, diagonal: diagonal_name, max_axis: max_axis_name });

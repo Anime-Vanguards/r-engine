@@ -1,15 +1,63 @@
 //! The legacy Humanoid supplies inputs and owns events before Stepped. This source
 //! reads those inputs after PreSimulation and applies impulses to the same bodies as contacts.
-pub mod activity;
-mod floor;
-mod climb;
-pub mod motion;
+#[doc(hidden)]
+pub mod activity {
+    pub use r_engine_engine::world::physics::humanoid::activity::*;
+}
+#[doc(hidden)]
+pub mod floor {
+    pub use r_engine_services::world::physics::humanoid::floor::*;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::world::physics::humanoid::floor::in_kinds::{Sensor, Surface};
+}
+#[doc(hidden)]
+pub mod climb {
+    pub use r_engine_services::world::physics::humanoid::climb::*;
+}
+#[doc(hidden)]
+pub mod motion {
+    pub use r_engine_kinds::world::physics::humanoid::motion::*;
+    #[doc(hidden)]
+    pub mod in_motion;
+    pub use r_engine_services::world::physics::humanoid::motion::in_services;
+    pub use crate::world::physics::humanoid::motion::in_motion::{clearance, touchdown_speed, drive_speed, AIR_ACCELERATION, walk_velocity, launch_speed};
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::physics::humanoid::motion::in_motion::{traction, turn_decay, lowering_speed, pulls_down, upright_speed};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_services::world::physics::humanoid::motion::in_services::{SUPPORT_SLOP, REST_SPEED};
+}
 pub(in crate::world) mod ragdoll;
-pub(in crate::world) mod scale;
-pub(in crate::world) mod seat;
-pub mod steady;
+#[doc(hidden)]
+pub mod scale;
+#[doc(hidden)]
+pub mod seat;
+#[doc(hidden)]
+pub mod steady {
+    pub use r_engine_kinds::world::physics::humanoid::steady::*;
+    #[doc(hidden)]
+    pub mod in_motion;
+    pub use r_engine_services::world::physics::humanoid::steady::in_services;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_services::world::physics::humanoid::steady::in_services::end_position;
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::physics::humanoid::steady::in_motion::after_substep;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_solver::world::physics::body::Bodies;
+}
+#[doc(hidden)]
 pub mod walk;
-pub mod translation;
+#[doc(hidden)]
+pub mod translation {
+    pub use r_engine_engine::world::physics::humanoid::translation::*;
+    #[doc(hidden)]
+    pub mod in_motion;
+    pub use r_engine_services::world::physics::humanoid::translation::in_services;
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::physics::humanoid::translation::in_motion::{enabled, completed};
+    pub use r_engine_services::world::physics::humanoid::translation::in_services::GroupsInServices;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_solver::world::physics::body::BodyId;
+}
 
 use std::{cell::RefCell, rc::Rc};
 use glam::Vec3;
@@ -18,360 +66,30 @@ use crate::world::{frame, humanoid as state_machine};
 use super::rows::{self, BodyId, Jacobian, Row, Step};
 use super::collide::Pose;
 use floor::{Footprint, Sensor, Surface};
-use state_machine::{CLIMBING, DEAD, FALLING_DOWN, FLYING, FREEFALL, GETTING_UP, JUMPING, LANDED, PHYSICS, PLATFORM_STANDING, RAGDOLL, RUNNING, SEATED, SWIMMING};
+use state_machine::{CLIMBING, DEAD, FREEFALL, JUMPING, LANDED, RUNNING};
 
-pub(in crate::world) type Handle = Rc<RefCell<Controllers>>;
-
-struct Names {
-    size: NameId, hip: NameId, walk_speed: NameId, auto_rotate: NameId, slope: NameId,
-    strafing: NameId,
-    material: NameId, floor: NameId, air: EnumItemId, gravity: NameId, group: NameId,
-    seat: crate::ClassId, vehicle_seat: crate::ClassId, truss: crate::ClassId,
-    velocity: NameId, angular_velocity: NameId, running: NameId, climbing: NameId,
-}
-
-impl Names {
-    fn new(r: &Reflection) -> Option<Self> {
-        Some(Self { strafing: r.name_id("UseStrafingAnimations")?, size: r.name_id("Size")?, hip: r.name_id("HipHeight")?, walk_speed: r.name_id("WalkSpeed")?,
-            auto_rotate: r.name_id("AutoRotate")?, slope: r.name_id("MaxSlopeAngle")?, material: r.name_id("Material")?,
-            floor: r.name_id("FloorMaterial")?, air: r.enum_item("Material", "Air")?, gravity: r.name_id("Gravity")?, group: r.name_id("CollisionGroupId")?,
-            seat: r.class_id("Seat")?, vehicle_seat: r.class_id("VehicleSeat")?, truss: r.class_id("TrussPart")?,
-            velocity: r.name_id("AssemblyLinearVelocity")?, angular_velocity: r.name_id("AssemblyAngularVelocity")?,
-            running: r.name_id("Running")?, climbing: r.name_id("Climbing")?,
-        })
-    }
-}
-
-#[derive(Clone, Copy, Default, PartialEq)]
-pub struct WalkInput {
-    pub direction: Vec3,
-    pub strength: f32,
-}
-
-impl WalkInput {
-    fn scaled(self) -> Vec3 { self.direction * self.strength }
-
-    fn velocity(self, speed: f32) -> Vec3 {
-        // All eight velocity-rounding inputs distinguished this multiplication order.
-        (self.direction * speed) * self.strength
-    }
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::humanoid::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::physics::humanoid::in_engine;
+#[doc(hidden)]
+pub use r_engine_services::world::physics::humanoid::in_services;
+pub(crate) mod in_motion;
+use in_kinds::{Names, material_reach};
+#[doc(hidden)]
+pub use in_kinds::{Drive, Feedback, WalkInput};
+pub(crate) use in_engine::Handle;
+#[doc(hidden)]
+pub use in_engine::{Controllers, Rig};
+use crate::world::physics::humanoid::in_services::DriveInServices as _;
+use crate::world::physics::humanoid::in_services::RigInServices as _;
+use crate::world::physics::humanoid::translation::in_services::GroupsInServices as _;
 
 /// Accepted input captured at the Humanoid's state step. Script writes in PreSimulation
 /// first drive the rig on the next frame, as in measure-humanoid/walking and jump-arc.
-pub(in crate::world) struct Input {
+pub(crate) struct Input {
     pub id: InstanceId, pub root: InstanceId, pub state: u8, pub can_support: bool, pub walk: WalkInput,
     pub legs: [Option<InstanceId>; 2], pub is_r15: bool, pub power_mode: bool, pub jump: f32,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-pub struct Drive {
-    pub root: InstanceId, pub state: u8, can_support: bool, pub walk: WalkInput, speed: f32, size: Vec3,
-    clearance: f32, rotates: bool, slope_cos: f32, launch: f32, is_r15: bool, gravity: f32,
-}
-
-impl Drive {
-    fn driven(self) -> bool { !matches!(self.state, DEAD | PHYSICS | SEATED | PLATFORM_STANDING | RAGDOLL | FALLING_DOWN) }
-
-    fn material_reach(self, tracking: bool) -> f32 {
-        material_reach(self.is_r15, tracking, self.clearance, self.size.y)
-    }
-
-    /// Whether the body looks for a floor at all. An R15 whose HipHeight is exactly 0 never finds the one it drops towards, though a
-    /// thousandth of a stud more or less does (studio_humanoid_standing). Studio also holds one that starts at rest at exactly half its
-    /// root's height, until it moves; here it falls at once.
-    fn seeks_floor(self) -> bool {
-        !self.is_r15 || self.clearance != self.size.y * 0.5
-    }
-}
-
-fn material_reach(is_r15: bool, tracking: bool, clearance: f32, root_height: f32) -> f32 {
-    // vertical-reach and reach-dimensions: acquisition and retention differed
-    // on both rigs. These fits include short and tall roots and changed R6 legs.
-    // An R15 with a negative HipHeight finds the floor from as far as an R6 of its standing height does: 14 of 14 boundaries, for roots
-    // 1, 2 and 4 studs tall on a client and a server. How far it keeps one was not measured apart.
-    if is_r15 && clearance < root_height * 0.5 { return 1.4 * clearance - 0.05 * root_height; }
-    let (target, root) = match (is_r15, tracking) {
-        (false, false) => (1.4, -0.05),
-        (false, true) => (1.8, -0.25),
-        (true, false) => (1.4, 0.6),
-        (true, true) => (1.8, 0.4),
-    };
-    target * clearance + root * root_height
-}
-
-#[derive(Clone, Copy, Default)]
-pub struct Feedback {
-    pub ground: bool,
-    airborne: f32,
-    age: f32,
-    pub speed: f32,
-    pub spin: f32,
-    pub upright: f32,
-    sampled: bool,
-    pub(in crate::world) seat: Option<InstanceId>,
-    pub(in crate::world) ladder: bool,
-}
-
-impl Feedback {
-    pub(in crate::world) fn next(self, state: u8, disabled: u32) -> Option<u8> {
-        // Studio 0.747 state-requests, ordered state-transitions, ledge-to-floor and E09:
-        // the upright trip lasted 2.996–3.029 s. Landed occupied two 60-Hz steps in E09.
-        let to = match state {
-            RUNNING | FREEFALL if self.ladder && disabled & (1 << CLIMBING) == 0 => CLIMBING,
-            FALLING_DOWN if self.age >= 3.0 - 1e-5 => GETTING_UP,
-            // ragdoll-threshold: either speed at 1 recovered, 1.005 held. Two 0.8
-            // components on one vector held, but separate linear and angular 0.8s recovered.
-            RAGDOLL if self.speed <= 1.0 && self.spin <= 1.0 => GETTING_UP,
-            // Both unsupported ragdoll-threshold controls recovered to Running one
-            // sample after GettingUp. They returned to Freefall on the following sample.
-            GETTING_UP if self.upright > 0.0 => RUNNING,
-            JUMPING => FREEFALL,
-            FREEFALL if self.ground => LANDED,
-            LANDED if self.age >= 1.0 / 30.0 - 1e-6 => RUNNING,
-            RUNNING if self.sampled && !self.ground && self.airborne >= 0.1 => FREEFALL,
-            FLYING if self.ground => RUNNING,
-            SWIMMING => GETTING_UP,
-            CLIMBING if !self.ladder => RUNNING,
-            _ => return None,
-        };
-        (disabled & (1 << to) == 0).then_some(to)
-    }
-}
-
-pub struct Rig {
-    id: InstanceId,
-    holder: InstanceId,
-    pub drive: Drive,
-    sensor: Sensor,
-    pub feedback: Feedback,
-    launch_pending: bool,
-    jumped_from_climb: bool,
-    pub floor: Option<EnumItemId>,
-    material_frame: Option<u64>,
-    walk_plane: Option<floor::WalkPlane>,
-    saw_air: bool,
-    touchdown_brake: bool,
-    in_range: bool,
-    pub floor_part: Option<InstanceId>,
-    sensed_floor: Option<InstanceId>,
-    pub floor_offset: Vec3,
-    pub floor_velocity: Vec3,
-    planar_floor_velocity: Vec3,
-    pub relative: Vec3,
-    pub support_speed: Option<f32>,
-    impulse_lift: Option<(usize, Option<InstanceId>, f32)>,
-    lowering: Option<InstanceId>,
-    onset: bool,
-    pair_speed: Option<f32>,
-    pub turning: motion::Turning,
-    settings_dirty: bool,
-    pub input_frame: u64,
-    changed: bool,
-    reported_speed: f32,
-    pub binding: activity::Binding,
-    first_observation: Option<(floor::Observation, Option<climb::Ladder>)>,
-    /// The frame the rider's body was last read in.
-    parts_frame: Option<u64>,
-}
-
-impl Rig {
-    fn change_state(&mut self, next: u8) {
-        self.feedback.age = 0.0;
-        self.launch_pending = next == JUMPING;
-        self.jumped_from_climb = self.drive.state == CLIMBING && next == JUMPING;
-        self.turning.reset();
-    }
-
-    fn sampled_lift(&mut self, incoming: Option<rows::IncomingImpulse>, floor: Option<Surface>, lift: f32) -> f32 {
-        let Some(sample) = incoming else { self.impulse_lift = None; return lift };
-        let part = floor.map(|s| s.part);
-        if let Some((tick, support, height)) = self.impulse_lift
-            && tick == sample.start_tick && support == part { return height; }
-        self.impulse_lift = Some((sample.start_tick, part, lift));
-        lift
-    }
-
-    fn observe(&self, step: &Step<'_>, body: BodyId, pose: Pose) -> (floor::Observation, Option<climb::Ladder>) {
-        let drive = self.drive;
-        // All 784 inside/outside preparations in climb-attach-range agreed.
-        // Turning the root away prevented attachment even when Move pointed in.
-        let climbs = matches!(drive.state, CLIMBING | RUNNING | FREEFALL);
-        let front = if climbs { climb::reach(drive.is_r15, true) } else { 0.0 };
-        let senses = !matches!(drive.state, PHYSICS | SEATED | PLATFORM_STANDING)
-            && (drive.state != DEAD || self.material_frame != Some(step.state.sched.frame))
-            && drive.seeks_floor();
-        let reach = drive.material_reach(true).max(drive.clearance);
-        let footprint = Footprint::from_pose(pose, drive.size, reach, front);
-        let observation = if senses && reach > 0.0 {
-            let can_step = drive.state == RUNNING && self.support_speed.is_some();
-            let direction = drive.walk.scaled();
-            let sample_walk = drive.state == RUNNING && direction != Vec3::ZERO && self.material_frame != Some(step.state.sched.frame);
-            footprint.sense(step, body, self.sensor, direction.normalize_or_zero(), can_step, sample_walk)
-        } else { floor::Observation::default() };
-        let ladder = if observation.possible_ladder || drive.state == CLIMBING || !senses && climbs {
-            let sample_floor = observation.wall_floor.filter(|&y| {
-                let rise = pose.pos.y - y - drive.clearance;
-                !drive.is_r15 && drive.state != FREEFALL && drive.can_support && pose.rot.y_axis.y == 1.0 && rise.abs() <= 0.0001
-            });
-            climb::find(step, body, &footprint, drive.clearance, drive.is_r15, self.sensor, sample_floor)
-        } else { None };
-        (observation, ladder)
-    }
-
-    fn relative_velocity(&self, state: &State, names: &Names, v: Vec3) -> Vec3 {
-        let floor = self.floor_part.filter(|&p| state.dom.get(p).is_some()).and_then(|part| {
-            let linear = state.dom.raw_get(part, names.velocity).and_then(frame::vector_of)?;
-            let spin = state.dom.raw_get(part, names.angular_velocity).and_then(frame::vector_of).unwrap_or_default();
-            Some(linear + spin.cross(self.floor_offset))
-        }).unwrap_or(self.floor_velocity);
-        v - floor
-    }
-}
-
-pub struct Controllers {
-    names: Names,
-    pub rigs: Vec<Rig>,
-    slots: Vec<usize>,
-    holders: Vec<usize>,
-    pub activity: activity::Activity,
-    pub steady: steady::Steady,
-    pub walkers: walk::Batch,
-    pub translation: translation::Groups,
-    changed: Vec<InstanceId>,
-}
-
-impl Controllers {
-    fn index(&self, id: InstanceId) -> Option<usize> {
-        let i = *self.slots.get(id.index as usize)?;
-        self.rigs.get(i).filter(|r| r.id == id).map(|_| i)
-    }
-
-    pub(in crate::world) fn feedback(&mut self, id: InstanceId, delta: f32) -> Option<Feedback> {
-        let i = self.index(id)?;
-        let r = &mut self.rigs[i];
-        r.feedback.age += delta;
-        Some(r.feedback)
-    }
-
-    fn remove(&mut self, id: InstanceId) {
-        let Some(i) = self.index(id) else { return };
-        self.unwatch_root(i);
-        self.slots[id.index as usize] = usize::MAX;
-        let rig = self.rigs.swap_remove(i);
-        self.translation.removed(i);
-        self.holders[rig.holder.index as usize] -= 1;
-        if let Some(other) = self.rigs.get(i) { self.slots[other.id.index as usize] = i; }
-    }
-
-    fn add_holder(&mut self, holder: InstanceId) {
-        let i = holder.index as usize;
-        if self.holders.len() <= i { self.holders.resize(i + 1, 0); }
-        self.holders[i] += 1;
-    }
-
-    fn invalidate_holder(&mut self, state: &State, holder: Option<InstanceId>) {
-        let Some(holder) = holder.filter(|id| self.holders.get(id.index as usize).is_some_and(|&n| n != 0)) else { return };
-        let Some(instance) = state.dom.get(holder) else { return };
-        for &child in &instance.children {
-            if let Some(i) = self.index(child) { self.rigs[i].settings_dirty = true; }
-        }
-    }
-
-    pub(in crate::world) fn update_input(&mut self, state: &mut State, id: InstanceId, root: InstanceId, machine: u8, walk: WalkInput, can_support: bool) -> bool {
-        let Some(index) = self.index(id) else { return false };
-        let rig = &mut self.rigs[index];
-        if rig.settings_dirty || rig.drive.root != root || state.dom.at(id).parent != Some(rig.holder) { return false; }
-        rig.onset = false;
-        rig.pair_speed = None;
-        if rig.drive.state != machine || rig.drive.walk != walk || rig.drive.can_support != can_support {
-            if rig.drive.state != machine {
-                rig.change_state(machine);
-            }
-            rig.drive.state = machine;
-            rig.drive.can_support = can_support;
-            rig.drive.walk = walk;
-            rig.input_frame = state.sched.frame;
-            rows::wake(state, root);
-        }
-        true
-    }
-
-    pub(in crate::world) fn release(&mut self, state: &mut State, id: InstanceId) {
-        if let Some(i) = self.index(id) {
-            rows::wake(state, self.rigs[i].drive.root);
-            self.remove(id);
-        }
-    }
-
-    pub(in crate::world) fn sync(&mut self, engine: &Engine, state: &mut State, input: Input) {
-        let Some(holder) = state.dom.at(input.id).parent else { return };
-        let n = &self.names;
-        let size = |id| state.dom.raw_get(id, n.size).and_then(frame::vector_of).unwrap_or(Vec3::ZERO);
-        let root_size = size(input.root);
-        let legs = input.legs.map(|leg| leg.map_or(0.0, |id| size(id).y));
-        let number = |name, default| state.dom.number(input.id, name).unwrap_or(default) as f32;
-        let gravity = state.dom.number(engine.world().workspace, n.gravity).unwrap_or(196.2) as f32;
-        // (Players.UseStrafingAnimations: an R15 character keeps "their current facing direction instead of rotating to face whichever
-        // direction they move")
-        let strafes = input.is_r15 && crate::services::service_in(engine, state, "Players").and_then(|players| state.dom.boolean(players, n.strafing)) == Some(true);
-        let drive = Drive { root: input.root, state: input.state, can_support: input.can_support, walk: input.walk, speed: number(n.walk_speed, 16.0),
-            size: root_size, clearance: motion::clearance(root_size.y, number(n.hip, 0.0), legs),
-            rotates: state.dom.boolean(input.id, n.auto_rotate) != Some(false) && !strafes, slope_cos: number(n.slope, 89.0).clamp(0.0, 89.0).to_radians().cos(),
-            launch: motion::launch_speed(input.power_mode, input.jump, gravity), is_r15: input.is_r15, gravity };
-        let idx = self.index(input.id);
-        let group = super::group_index(state, input.root, n.group).map_or(0, |g| 1 << g);
-        let sensor = Sensor { pair_margin: self.translation.enabled, group, material_name: n.material, truss: n.truss };
-        match idx {
-            Some(i) => {
-                if self.rigs[i].holder != holder {
-                    self.holders[self.rigs[i].holder.index as usize] -= 1;
-                    self.add_holder(holder);
-                    self.rigs[i].holder = holder;
-                }
-                let r = &mut self.rigs[i];
-                let previous = r.drive;
-                if drive.clearance != previous.clearance {
-                    if let Some(track) = self.translation.rider(i) { track.height_changed(previous.clearance, drive.clearance); }
-                    r.lowering = (drive.clearance < previous.clearance && previous.clearance <= drive.material_reach(true) && r.floor.is_some())
-                        .then_some(r.floor_part).flatten();
-                    r.onset = r.lowering.is_some() || drive.clearance > previous.clearance && r.support_speed.is_some();
-                } else { r.onset = false; }
-                r.pair_speed = None;
-                if previous.state != drive.state || previous.root != drive.root {
-                    r.change_state(drive.state);
-                }
-                r.drive = drive;
-                r.sensor = sensor;
-                r.settings_dirty = false;
-                r.input_frame = state.sched.frame;
-                if previous.root != drive.root { self.watch_root(i, Some(previous.root)); }
-                if previous != drive { rows::wake(state, input.root); }
-            }
-            None => {
-                scale::placed(state, input.id);
-                // In all four awake-state-machine takes, detaching or disabling
-                // a Humanoid preserved its last FloorMaterial until it sensed again.
-                let floor = state.dom.raw_get(input.id, self.names.floor).and_then(Value::as_enum).filter(|m| *m != self.names.air);
-                let slot = input.id.index as usize;
-                if self.slots.len() <= slot { self.slots.resize(slot + 1, usize::MAX); }
-                self.slots[slot] = self.rigs.len();
-                self.add_holder(holder);
-                self.rigs.push(Rig { id: input.id, holder, drive, sensor, feedback: Feedback::default(), launch_pending: drive.state == JUMPING,
-                    jumped_from_climb: false, floor, material_frame: None, walk_plane: None, saw_air: false, touchdown_brake: false,
-                    in_range: false, floor_part: None, sensed_floor: None, floor_offset: Vec3::ZERO, floor_velocity: Vec3::ZERO, planar_floor_velocity: Vec3::ZERO,
-                    relative: Vec3::ZERO, changed: false, reported_speed: 0.0,
-                    binding: activity::Binding::default(), first_observation: None,
-                    parts_frame: None,
-                    support_speed: None, impulse_lift: None, lowering: None, onset: false, pair_speed: None, turning: motion::Turning::default(),
-                    settings_dirty: false, input_frame: state.sched.frame,
-                });
-                self.translation.added(self.rigs.len());
-                self.watch_root(self.rigs.len() - 1, None);
-                if drive.walk.direction != Vec3::ZERO || drive.state == JUMPING { rows::wake(state, input.root); }
-            }
-        }
-    }
 }
 
 struct Motors {
@@ -809,6 +527,7 @@ fn single_linear(body: BodyId, axis: Vec3, target: f32, limits: [f32; 2]) -> Row
     Row::single(body, Jacobian { linear: axis, angular: Vec3::ZERO }, target, limits)
 }
 
+#[doc(hidden)]
 pub fn single_angular(body: BodyId, axis: Vec3, target: f32) -> Row {
     Row::single(body, Jacobian { linear: Vec3::ZERO, angular: axis }, target, [f32::NEG_INFINITY, f32::INFINITY])
 }

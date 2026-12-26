@@ -1,0 +1,54 @@
+//! What the crate `services` has of `world::ownership`, which itself is in `motion`
+
+use super::*;
+
+#[doc(hidden)]
+pub fn remote(engine: &Engine, state: &State, root: InstanceId) -> bool {
+    if engine.options.server() {
+        return state.ownership.grants.contains_key(&root);
+    }
+    !state.ownership.local.contains_key(&root) && crate::loopback::is_copy(engine, root)
+}
+
+/// Client: whether a replicated write of `name` on `part` leaves the body alone because this client simulates it (not one it
+/// is letting go of this frame): the server's stepped pose (a quiet write) and any velocity the server writes. A CFrame a
+/// script writes (a teleport) still applies.
+#[doc(hidden)]
+pub fn keeps_own_motion(state: &mut State, reflection: &crate::Reflection, part: InstanceId, name: crate::NameId, quiet: bool) -> bool {
+    if state.ownership.local.is_empty() {
+        return false;
+    }
+    match reflection.name(name) {
+        "Velocity" | "RotVelocity" | "AssemblyLinearVelocity" | "AssemblyAngularVelocity" => {}
+        "CFrame" if quiet => {}
+        _ => return false,
+    }
+    let root = joints::grid_root(state, reflection, part);
+    state.ownership.local.contains_key(&root) && !state.ownership.releasing.iter().any(|&(_, copy)| copy == Some(root))
+}
+
+/// Client, `--receive-buffer`: a physics move of a body this client does not simulate shows CLIENT_DELAY frames on
+/// ([`show_buffered`]); any other write (`Some`) applies now. A script's write of a body's motion drops the older moves of
+/// that property, which would undo it.
+#[doc(hidden)]
+pub fn buffer_write(state: &mut State, reflection: &crate::Reflection, part: InstanceId, name: NameId, value: Value, quiet: bool) -> Option<Value> {
+    if !state.ownership.receive_buffer
+        || state.ownership.client.is_none()
+        || !matches!(reflection.name(name), "CFrame" | "Velocity" | "RotVelocity" | "AssemblyLinearVelocity" | "AssemblyAngularVelocity")
+    {
+        return Some(value);
+    }
+    let root = joints::grid_root(state, reflection, part);
+    if !quiet {
+        if let Some(body) = state.ownership.buffered.get_mut(&root) {
+            body.writes.retain(|&(_, moved, property, _)| (moved, property) != (part, name));
+        }
+        return Some(value);
+    }
+    if joints::is_anchored(state, root) {
+        return Some(value);
+    }
+    let now = state.sched.heartbeat_count;
+    state.ownership.buffered.entry(root).or_default().writes.push_back((now, part, name, value));
+    None
+}

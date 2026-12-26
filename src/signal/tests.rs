@@ -1,3 +1,7 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use super::*;
 
 /// A signal's handlers as they were kept before a long list kept its disconnected connections in place: one list,

@@ -21,6 +21,13 @@ use crate::{InstanceId, NameId, value::{Str, Value}};
 
 use super::{Side, wire::Wire};
 
+#[doc(hidden)]
+pub use r_engine_kinds::loopback::bridge::in_kinds;
+use in_kinds::{Flags, client_latency};
+pub use in_kinds::{IdMap, Ids, Stats, ToolAct, View};
+#[doc(hidden)]
+pub use in_kinds::{Edit, crosses};
+
 /// One message of a stream.
 #[derive(Clone)]
 pub enum Msg {
@@ -76,25 +83,6 @@ pub enum Msg {
     Import { id: InstanceId, import: Box<Deferred> },
 }
 
-/// A client's act on its player's own tool, for its server ([`Msg::Tool`]; services/tools.rs "A client's own tools")
-#[derive(Clone, Copy, Debug)]
-pub enum ToolAct {
-    /// Its own RightGrip of the tool, equipped in `holder`: the server makes its copy
-    Grip { holder: InstanceId, grip: InstanceId },
-    /// It moved the tool out of `from` into `to` (its player's Backpack, character or the Workspace): the server moves it when it
-    /// has the tool in `from`
-    Move { from: InstanceId, to: InstanceId },
-    /// Humanoid:EquipTool of a tool it does not hold: the server equips it
-    Equip { humanoid: InstanceId },
-    /// Tool:Activate (true) or Deactivate: the server's tool fires Activated or Deactivated
-    Activate(bool),
-    /// No tool: an event of the ClickDetector or ProximityPrompt `tool` that the client's player made, which the server's fires too
-    /// with its player (world/interact.rs)
-    Interact(NameId),
-}
-
-const _: () = assert!(std::mem::size_of::<Msg>() <= 64);
-
 /// One instance of a [`Msg::Tree`]: the server's id, its class, its parent's index in the tree (none: the root), its
 /// replicated properties (instance values the server's ids), attributes, tags and the source a client copy gets
 #[derive(Clone)]
@@ -129,19 +117,23 @@ pub type Shared = Vec<(u64, Msg)>;
 
 /// Messages sealed at the end of a sender's frame, delivered at the receiver's frame `due`: the sender's own, or (a server's
 /// frame in a session of several clients) its client's of a [`Shared`] list, by the bridge's bit
-pub(super) struct Batch {
+#[doc(hidden)]
+pub struct Batch {
     due: u64,
-    pub(super) messages: Vec<Msg>,
+    #[doc(hidden)]
+    pub messages: Vec<Msg>,
     /// The messages in the form another thread can own (sendable.rs), when the batch crosses so (`R_ENGINE_LOOPBACK_THREADS`):
     /// made again when it is taken, before `messages` (empty then)
     crossing: Vec<super::sendable::SMsg>,
-    pub(super) shared: Option<(std::rc::Rc<Shared>, u64)>,
+    #[doc(hidden)]
+    pub shared: Option<(std::rc::Rc<Shared>, u64)>,
 }
 
 /// What a receiver takes at its receive point ([`Bridge::take_due`]): owned messages, a shared list (borrowed or unwrapped by the
 /// last client) without allocating or cloning a copy per client, or several batches when reliable and unreliable / delayed batches
 /// arrive on the same frame.
-pub(super) enum Due {
+#[doc(hidden)]
+pub enum Due {
     Owned(Vec<Msg>),
     OwnedShared { list: Shared, bit: u64 },
     Shared { shared: std::rc::Rc<Shared>, bit: u64 },
@@ -245,193 +237,9 @@ impl Stream {
     }
 }
 
-/// Instance ids of one DataModel by the other's slot: an entry keeps the generation it was made for, so a reused slot
-/// finds nothing (a lookup is one array load and a compare).
-#[derive(Default)]
-pub struct IdMap {
-    slots: Vec<(u32, InstanceId)>,
-}
-
-const NONE: (u32, InstanceId) = (u32::MAX, InstanceId { index: u32::MAX, generation: u32::MAX });
-
-impl IdMap {
-    #[inline]
-    pub fn get(&self, from: InstanceId) -> Option<InstanceId> {
-        let (generation, to) = *self.slots.get(from.index as usize)?;
-        (generation == from.generation).then_some(to)
-    }
-
-    pub fn set(&mut self, from: InstanceId, to: InstanceId) {
-        let index = from.index as usize;
-        if self.slots.len() <= index {
-            self.slots.resize(index + 1, NONE);
-        }
-        self.slots[index] = (from.generation, to);
-    }
-
-    pub fn remove(&mut self, from: InstanceId) {
-        if let Some(slot) = self.slots.get_mut(from.index as usize)
-            && slot.0 == from.generation
-        {
-            *slot = NONE;
-        }
-    }
-
-    /// Bytes held (the bench's memory row)
-    pub fn bytes(&self) -> usize {
-        self.slots.capacity() * std::mem::size_of::<(u32, InstanceId)>()
-    }
-}
-
-/// Server instances and their client copies, both ways, as one side sees them. A pair that steps ahead ([`Bridge::ahead`]) keeps a
-/// bridge for each side ([`Bridge::split`]), so each side has its own: a side's own changes are its own at once and are journaled,
-/// and reach the other side's at the next boundary of the pair's frames ([`Bridge::arrive`]), never during a frame. In a frame of the
-/// pair neither side sees the pairs the other made in it, nor its frees.
-#[derive(Default)]
-pub struct Ids {
-    pub to_client: IdMap,
-    pub to_server: IdMap,
-    /// This side's changes since the last boundary, for the other side's (a split bridge's; none otherwise)
-    pub journal: Option<Vec<Edit>>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Edit {
-    Pair(InstanceId, InstanceId),
-    /// A server instance freed
-    Server(InstanceId),
-    /// A client instance freed
-    Client(InstanceId),
-}
-
-/// One side's view of the pairs ([`Ids::view`])
-#[derive(Clone, Copy)]
-pub struct View<'a> {
-    pub to_client: &'a IdMap,
-    pub to_server: &'a IdMap,
-}
-
-impl View<'_> {
-    /// The instance on `to` side of one on the other side
-    #[inline]
-    pub fn map(&self, to: Side, id: InstanceId) -> Option<InstanceId> {
-        match to {
-            Side::Client => self.to_client.get(id),
-            Side::Server => self.to_server.get(id),
-        }
-    }
-}
-
-impl Ids {
-    /// The pairs of a link, journaling its changes for the other side's when the pair steps ahead
-    pub fn new(ahead: bool) -> Ids {
-        Ids { journal: ahead.then(Vec::new), ..Default::default() }
-    }
-
-    /// No journal from now on (a link that no longer steps ahead: a session of several clients)
-    pub(super) fn single(&mut self) {
-        self.journal = None;
-    }
-
-    /// The view of the side whose bridge this is (`side` names the reader; a bridge holds one side's view, or both sides' when it
-    /// is not split)
-    #[inline]
-    pub fn view(&self, _side: Side) -> View<'_> {
-        View { to_client: &self.to_client, to_server: &self.to_server }
-    }
-
-    /// A pair the client made (a copy it made of a server instance)
-    pub fn pair(&mut self, server: InstanceId, client: InstanceId) {
-        self.change(Edit::Pair(server, client));
-    }
-
-    /// A pair the server made (its copy of a client's instance, replicate.rs adopt)
-    pub fn pair_on_server(&mut self, server: InstanceId, client: InstanceId) {
-        self.change(Edit::Pair(server, client));
-    }
-
-    /// A pair both sides know at once, made at a boundary (the link, the join) or by both together (lazy.rs): this bridge's, with
-    /// nothing journaled (a split pair makes it in both bridges)
-    pub fn pair_both(&mut self, server: InstanceId, client: InstanceId) {
-        self.edit(Edit::Pair(server, client));
-    }
-
-    /// The server freed `id`
-    pub fn forget_server(&mut self, id: InstanceId) {
-        self.change(Edit::Server(id));
-    }
-
-    /// The client freed `id`
-    pub fn forget_client(&mut self, id: InstanceId) {
-        self.change(Edit::Client(id));
-    }
-
-    /// This side changed the pairs: its view now, the other's at the next boundary
-    fn change(&mut self, change: Edit) {
-        self.edit(change);
-        if let Some(journal) = &mut self.journal {
-            journal.push(change);
-        }
-    }
-
-    fn edit(&mut self, edit: Edit) {
-        match edit {
-            Edit::Pair(server, client) => {
-                self.to_client.set(server, client);
-                self.to_server.set(client, server);
-            }
-            Edit::Server(id) => self.to_client.remove(id),
-            Edit::Client(id) => self.to_server.remove(id),
-        }
-    }
-
-    /// This side's changes since the last boundary, for the other side
-    pub(super) fn take_journal(&mut self) -> Vec<Edit> {
-        self.journal.as_mut().map(std::mem::take).unwrap_or_default()
-    }
-
-    /// The other side's changes since the last boundary, in order
-    pub(super) fn apply(&mut self, edits: &[Edit]) {
-        for &edit in edits {
-            self.edit(edit);
-        }
-    }
-
-    /// The instance on `to` side of one on the other side
-    #[inline]
-    pub fn map(&self, to: Side, id: InstanceId) -> Option<InstanceId> {
-        self.view(to).map(to, id)
-    }
-}
-
-/// What a run's summary reports of the link (`summary.loopback`)
-#[derive(Default, Clone, Copy)]
-pub struct Stats {
-    pub messages: [u64; 2],
-    pub created: u64,
-    pub writes: u64,
-}
-
-impl Stats {
-    /// What `self` counted since `before`
-    fn since(self, before: Stats) -> Stats {
-        Stats {
-            messages: [self.messages[0] - before.messages[0], self.messages[1] - before.messages[1]],
-            created: self.created - before.created,
-            writes: self.writes - before.writes,
-        }
-    }
-
-    fn add(&mut self, more: Stats) {
-        self.messages[0] += more.messages[0];
-        self.messages[1] += more.messages[1];
-        self.created += more.created;
-        self.writes += more.writes;
-    }
-}
-
 /// What one side of a split pair ([`Bridge::split`]) hands the other at a boundary of the pair's frames ([`Bridge::depart`],
 /// [`Bridge::arrive`]): the batches it sealed since the last one, its changes of the pairs, its counts and its flags
+#[doc(hidden)]
 pub struct Departure {
     from: Side,
     batches: Vec<Batch>,
@@ -449,11 +257,6 @@ pub struct SentDeparture {
     stats: Stats,
     flags: Flags,
 }
-
-const _: fn() = || {
-    fn send<T: Send>() {}
-    send::<SentDeparture>();
-};
 
 impl Departure {
     /// This departure in its Send form (a batch of a lone client's link holds no shared list)
@@ -478,18 +281,6 @@ impl SentDeparture {
         let batches = batches.into_iter().map(|(due, crossing)| Batch { due, messages: Vec::new(), crossing, shared: None }).collect();
         Departure { from, batches, edits, stats, flags }
     }
-}
-
-/// The flags a side of a split pair sets that the other side takes at a boundary
-#[derive(Clone, Copy, Default)]
-struct Flags {
-    hold_join: bool,
-    join_asked: bool,
-    leave_asked: bool,
-    left: bool,
-    let_go: bool,
-    cut: bool,
-    closed: bool,
 }
 
 pub struct Bridge {
@@ -671,11 +462,13 @@ impl Bridge {
 
     /// Makes this bridge one side's of a split pair (loopback/mod.rs link), or a bridge of both sides again (a session of several
     /// clients, before anything ran)
+    #[doc(hidden)]
     pub fn set_split(&self, split: bool) {
         self.split.set(split);
     }
 
     /// A boundary of a split pair: what `from` (this bridge's side) hands the other side's bridge, taken out of this one
+    #[doc(hidden)]
     pub fn depart(&self, from: Side) -> Departure {
         let batches = self.streams[from.index()].borrow_mut().sealed.drain(..).collect();
         let edits = self.ids.borrow_mut().take_journal();
@@ -698,6 +491,7 @@ impl Bridge {
     /// and go nowhere when this side's client closed its connection; a cut-off on the other side cuts this one off (what this side
     /// has not sealed is dropped). True when the client closed its connection since the last boundary (its Kick of itself), which the
     /// server's side takes now (loopback/mod.rs kicked_itself).
+    #[doc(hidden)]
     pub fn arrive(&self, departure: Departure) -> bool {
         let Departure { from, batches, edits, stats, flags } = departure;
         let to = from.other();
@@ -745,7 +539,8 @@ impl Bridge {
     }
 
     /// The link is one of a session of several clients: one frame each way, one view of the pairs
-    pub(super) fn not_ahead(&self) {
+    #[doc(hidden)]
+    pub fn not_ahead(&self) {
         self.ahead.set(false);
         self.ids.borrow_mut().single();
     }
@@ -795,7 +590,8 @@ impl Bridge {
     }
 
     /// `side` starts a frame: the messages due for it now without cloning shared server lists (none: one compare, no allocation)
-    pub(super) fn take_due(&self, side: Side, state: &crate::State) -> Option<Due> {
+    #[doc(hidden)]
+    pub fn take_due(&self, side: Side, state: &crate::State) -> Option<Due> {
         let frame = self.frames[side.index()].get() + 1;
         self.frames[side.index()].set(frame);
         self.streams[side.other().index()].borrow_mut().take_due_raw(frame, &mut super::sendable::Making::new(Some(state)))
@@ -805,30 +601,4 @@ impl Bridge {
     pub fn in_flight(&self) -> usize {
         self.streams.iter().map(|stream| stream.borrow().pending()).sum()
     }
-}
-
-/// Frames from the client to the server for a link of `latency` frames each way: `R_ENGINE_LOOPBACK_CLIENT_LATENCY` when it names
-/// a whole number above `latency`, else `latency` (read when the link is made, so a profile's env replays it)
-fn client_latency(latency: u32) -> u32 {
-    crate::env_track::var(crate::env_track::Key::R_ENGINE_LOOPBACK_CLIENT_LATENCY)
-        .and_then(|value| value.trim().parse::<u32>().ok())
-        .map_or(latency, |frames| frames.max(latency))
-}
-
-/// Whether a sealed batch crosses in the form another thread can own (sendable.rs; `R_ENGINE_LOOPBACK_THREADS=1`, off by
-/// default). Off, a batch keeps its messages as they were sent, as before; both give the receiver the same messages (a whole
-/// lobby recording replays the same either way, checkpoint for checkpoint).
-/// Whether pairs made now step ahead (`R_ENGINE_LOOPBACK_CLIENT_LATENCY` above one frame) and their VMs hand out table keys' ids per
-/// VM (loopback/mod.rs own_hash_ids; `R_ENGINE_LOOPBACK_OWN_HASH_IDS=0` turns that off)
-pub(super) fn own_hash_ids() -> bool {
-    client_latency(1) > 1 && crate::env_track::var(crate::env_track::Key::R_ENGINE_LOOPBACK_OWN_HASH_IDS).as_deref() != Some("0")
-}
-
-pub(super) fn threads_on() -> bool {
-    crosses()
-}
-
-pub fn crosses() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOOPBACK_THREADS, &ON, |value| value == Some("1"))
 }

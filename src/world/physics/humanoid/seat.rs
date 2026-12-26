@@ -2,38 +2,13 @@
 //! measure-humanoid/seats measures the weld and property signal ordering.
 use std::rc::Rc;
 use glam::{Affine3A, Vec3};
-use crate::{ClassId, Engine, InstanceId, NameId, Reflection, State, instance, loopback::replicate, lua::none, services::method, value::Value};
+use crate::{Engine, InstanceId, State, instance, loopback::replicate, lua::none, services::method, value::Value};
 use crate::world::{frame, humanoid, joints, parts};
 
-#[derive(Clone, Copy)]
-struct Names {
-    seat: ClassId, vehicle: ClassId, humanoid: ClassId, weld: ClassId,
-    sit: NameId, jump: NameId, health: NameId, disabled: NameId, occupant: NameId, seat_part: NameId,
-    part0: NameId, part1: NameId, c0: NameId, c1: NameId,
-}
-
-impl Names {
-    fn new(r: &Reflection) -> Option<Self> {
-        Some(Self { seat: r.class_id("Seat")?, vehicle: r.class_id("VehicleSeat")?, humanoid: r.class_id("Humanoid")?,
-            weld: r.class_id("Weld")?, sit: r.name_id("Sit")?, jump: r.name_id("Jump")?, health: r.name_id("Health")?, disabled: r.name_id("Disabled")?,
-            occupant: r.name_id("Occupant")?, seat_part: r.name_id("SeatPart")?, part0: r.name_id("Part0")?,
-            part1: r.name_id("Part1")?, c0: r.name_id("C0")?, c1: r.name_id("C1")? })
-    }
-}
-
-#[derive(Clone, Copy)]
-struct Mount {
-    seat: InstanceId, humanoid: InstanceId, root: InstanceId, weld: InstanceId,
-    /// Its player's client jumped off (`leave`): let go at the next step
-    leaving: bool,
-}
-
-pub(in crate::world) struct Seats {
-    n: Names,
-    mounted: Vec<Mount>,
-    // Creator Hub Seat: the same humanoid can board the same seat again after three seconds.
-    cooldowns: Vec<(InstanceId, InstanceId, f64)>,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::humanoid::seat::in_kinds;
+pub(crate) use in_kinds::Seats;
+use in_kinds::{Mount, Names};
 
 pub(in crate::world) fn part(state: &State, humanoid: InstanceId) -> Option<InstanceId> {
     let n = state.humanoids.seats.as_ref()?.n;

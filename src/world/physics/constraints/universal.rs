@@ -2,7 +2,8 @@ use glam::Vec3;
 use super::{Inputs, Pair, Rows, cross_axis};
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) struct Universal {
+#[doc(hidden)]
+pub struct Universal {
     cone: Option<(f32, f32)>,
 }
 

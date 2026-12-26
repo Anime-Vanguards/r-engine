@@ -3,7 +3,8 @@ use super::super::rows::Row;
 use super::axes::{At, Axes, Frame, Pair};
 use super::{Kind, properties::Props};
 
-pub(super) enum Force {
+#[doc(hidden)]
+pub enum Force {
     Vector { force: Vec3, frame: Frame, centre: bool },
     Torque { torque: Vec3, frame: Frame },
     Line { magnitude: f32, inverse_square: bool, max: f32, centre: bool, reaction: bool },

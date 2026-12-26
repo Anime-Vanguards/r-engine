@@ -4,7 +4,8 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-static TEST_LOCK: Mutex<()> = Mutex::new(());
+/// Held by the tests that change what the whole process reads from, or count what it reads (files::tests takes it as well)
+pub(crate) static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 fn temp_dir(name: &str) -> PathBuf {
     static SEQ: AtomicU64 = AtomicU64::new(0);

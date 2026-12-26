@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
 use super::*;
 
 /// The registry is in name order, without repeats, and shares no name with [`PROCESS`]

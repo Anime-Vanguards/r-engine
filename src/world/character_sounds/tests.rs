@@ -1,6 +1,10 @@
 //! A client's character sounds (world/character_sounds.rs): `r-engine record` runs of harnesses, their printed lines and their sound
 //! logs (what a renderer's mixer hears, no audio made).
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::path::PathBuf;
 
 use serde_json::Value as Json;

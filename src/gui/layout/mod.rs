@@ -12,479 +12,40 @@
 //! Reading results: `engine.layout().borrow()` -> `Layout::record(id)` (the Luau `Layout.Records`),
 //! [`record::absolute_position`], `Layout::changed_records` (for retained export).
 
-pub mod ids;
-pub mod install;
-mod pages;
-pub mod pass;
-pub mod record;
+pub use r_engine_kinds::gui::layout::ids;
+#[doc(hidden)]
+pub mod pages {
+    pub use r_engine_kinds::gui::layout::pages::in_kinds;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::gui::layout::pages::in_kinds::PageTurn;
+}
+#[doc(hidden)]
+pub mod pass {
+    pub use r_engine_kinds::gui::layout::pass::in_kinds;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::gui::layout::pass::in_kinds::ListVectors;
+}
+pub use r_engine_kinds::gui::layout::record;
 
-use std::time::Instant;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-pub use install::{displayed_roots, ensure, ensure_uncharged, ensure_with_state, install, install_server, invalidate, mark_changed, page_layout, pages, resize_screen, set_focused_box, set_track_churn, start, stats_snapshot, take_churn, topbar_moved, turn_page, turn_page_by, update_all};
-pub use record::{Rect, Record, ScrollBars, TextInfo, Transform, absolute_position};
+pub use record::{Rect, Record, ScrollBars, TextInfo, Transform};
 
 use crate::{InstanceId, K, NameId, Reflection, State, styles};
 use ids::{Ids, P};
 
-type SlotChunk<T> = Option<Box<[Option<(u32, T)>]>>;
-
-/// Per-instance storage indexed by arena slot, guarded by the id's generation (slots may be reused
-/// by instance GC: a stale entry never answers for a new instance).
-///
-/// The slots are kept in fixed-size chunks made as they are first written: storage grows by a chunk,
-/// never by moving what is there. (One growing vector of records moved tens of megabytes whenever
-/// the arena passed a power of two, in every per-instance store at once: a 20-40 ms layout pass in a
-/// story whose rebuilt UI keeps its old instances alive.)
-pub struct Slots<T> {
-    chunks: Vec<SlotChunk<T>>,
-}
-
-const SLOT_CHUNK_BITS: usize = 8;
-const SLOT_CHUNK: usize = 1 << SLOT_CHUNK_BITS;
-
-impl<T> Default for Slots<T> {
-    fn default() -> Self {
-        Slots { chunks: Vec::new() }
-    }
-}
-
-impl<T> Slots<T> {
-    #[inline]
-    fn slot(&self, index: usize) -> Option<&Option<(u32, T)>> {
-        self.chunks.get(index >> SLOT_CHUNK_BITS)?.as_ref().map(|chunk| &chunk[index & (SLOT_CHUNK - 1)])
-    }
-
-    #[inline]
-    fn slot_mut(&mut self, index: usize) -> Option<&mut Option<(u32, T)>> {
-        self.chunks.get_mut(index >> SLOT_CHUNK_BITS)?.as_mut().map(|chunk| &mut chunk[index & (SLOT_CHUNK - 1)])
-    }
-
-    #[inline]
-    pub fn get(&self, id: InstanceId) -> Option<&T> {
-        match self.slot(id.index as usize) {
-            Some(Some((generation, value))) if *generation == id.generation => Some(value),
-            _ => None,
-        }
-    }
-
-    #[inline]
-    pub fn get_mut(&mut self, id: InstanceId) -> Option<&mut T> {
-        match self.slot_mut(id.index as usize) {
-            Some(Some((generation, value))) if *generation == id.generation => Some(value),
-            _ => None,
-        }
-    }
-
-    #[inline]
-    pub fn set(&mut self, id: InstanceId, value: T) {
-        let index = id.index as usize;
-        let chunk = index >> SLOT_CHUNK_BITS;
-        if self.chunks.len() <= chunk {
-            self.chunks.resize_with(chunk + 1, || None);
-        }
-        let chunk = self.chunks[chunk].get_or_insert_with(|| (0..SLOT_CHUNK).map(|_| None).collect());
-        chunk[index & (SLOT_CHUNK - 1)] = Some((id.generation, value));
-    }
-
-    #[inline]
-    pub fn take(&mut self, id: InstanceId) -> Option<T> {
-        let slot = self.slot_mut(id.index as usize)?;
-        match slot {
-            Some((generation, _)) if *generation == id.generation => slot.take().map(|(_, value)| value),
-            _ => None,
-        }
-    }
-
-    /// The number of stored values (diagnostics and tests)
-    pub fn count(&self) -> usize {
-        self.chunks.iter().flatten().map(|chunk| chunk.iter().filter(|slot| slot.is_some()).count()).sum()
-    }
-}
-
-/// [`Slots`] of large values that only some instances have (a layout record is 224 bytes and half
-/// of a UI's instances are decorations and layouts without one; one text label in a hundred
-/// instances keeps a sticky text; an export entry exists for visited GUI nodes): a slot holds a
-/// pointer, so an instance without the value costs 16 bytes in the store, not the value's size.
-/// (Inline, a story that kept the UIs it rebuilt paid ~1.4 KB of empty slots per instance.)
-pub struct BoxSlots<T>(Slots<Box<T>>);
-
-impl<T> Default for BoxSlots<T> {
-    fn default() -> Self {
-        BoxSlots(Slots::default())
-    }
-}
-
-impl<T> BoxSlots<T> {
-    #[inline]
-    pub fn get(&self, id: InstanceId) -> Option<&T> {
-        self.0.get(id).map(|value| &**value)
-    }
-
-    #[inline]
-    pub fn get_mut(&mut self, id: InstanceId) -> Option<&mut T> {
-        self.0.get_mut(id).map(|value| &mut **value)
-    }
-
-    #[inline]
-    pub fn set(&mut self, id: InstanceId, value: T) {
-        // (the slot's allocation is reused when it has one)
-        match self.0.get_mut(id) {
-            Some(held) => **held = value,
-            None => self.0.set(id, Box::new(value)),
-        }
-    }
-
-    #[inline]
-    pub fn take(&mut self, id: InstanceId) -> Option<T> {
-        self.0.take(id).map(|value| *value)
-    }
-
-    pub fn count(&self) -> usize {
-        self.0.count()
-    }
-}
-
-/// A ComputeSize result (width, height, text box, base size, child measure size, held size).
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Sized {
-    pub w: f64,
-    pub h: f64,
-    pub text_box: Option<f64>,
-    pub base_w: f64,
-    pub base_h: f64,
-    pub measure_w: Option<f64>,
-    pub measure_h: Option<f64>,
-    /// What an automatic parent measures this object at on an automatic axis whose UISizeConstraint MaxSize
-    /// cut it: its content clamped by the constraint plus its padding offsets (None when that is not wider).
-    pub held_w: Option<f64>,
-    pub held_h: Option<f64>,
-    /// A text object's TextBounds as this measure laid its text out (absolute px).
-    pub bounds: Option<(f64, f64)>,
-    /// The room an object automatic on one axis with a UIAspectRatioConstraint gives its children to grow into on
-    /// that axis (local units, inside its padding); see ComputeSize.
-    pub grow: Option<(Option<f64>, Option<f64>)>,
-    /// What the plain children of an automatic object with a UIAspectRatioConstraint size their scale Size against on
-    /// its automatic axes, instead of its box less its padding (local units); see ComputeSize.
-    pub basis: Option<(Option<f64>, Option<f64>)>,
-    /// Where the children of an automatic XY object with a UIAspectRatioConstraint start below its top when its box is
-    /// shorter than its top and bottom padding: the box less the bottom padding (local units); see ComputeSize.
-    pub start_y: Option<f64>,
-}
-
-/// ComputeSize's inputs (the memo key; compared with Luau `==`).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct SizeArgs {
-    /// Main axis on which an automatic flex item is being measured from its contents.
-    pub intrinsic: Option<(u8, f64)>,
-    pub parent_w: f64,
-    pub parent_h: f64,
-    pub scale: f64,
-    pub available: Option<f64>,
-    pub measure_parent_w: Option<f64>,
-    pub measure_parent_h: Option<f64>,
-    pub available_h: Option<f64>,
-    pub full_w: Option<f64>,
-    pub full_h: Option<f64>,
-}
-
-/// TextCarries entry: the local box a text child's text stays laid out in, a kept AutomaticSize Y
-/// height, or a kept automatic width.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct CarryEntry {
-    pub height: Option<f64>,
-    pub width: Option<f64>,
-}
-
-/// TextCarries of one object: its carried children in the order the measure met them. A child is found through
-/// `index` once there are more than [`CarryList::SCAN`] of them: a list of 10,000 carried labels searched child by
-/// child, on insert and again on every lookup, was 100 million comparisons a measure.
-#[derive(Default)]
-pub struct CarryList {
-    entries: Vec<(InstanceId, CarryEntry)>,
-    /// child -> its place in `entries` (empty while `entries` is short enough to scan)
-    index: FxHashMap<InstanceId, u32>,
-}
-
-impl CarryList {
-    /// The longest list searched entry by entry
-    const SCAN: usize = 8;
-
-    #[inline]
-    fn place(&self, child: InstanceId) -> Option<usize> {
-        if crate::testing::on() && SCAN_CARRIES.with(|scan| scan.get()) {
-            return self.scan(child);
-        }
-        if self.entries.len() <= Self::SCAN {
-            self.scan(child)
-        } else {
-            if crate::testing::on() {
-                CARRY_COMPARISONS.with(|count| count.set(count.get() + 1));
-            }
-            self.index.get(&child).map(|&place| place as usize)
-        }
-    }
-
-    /// `child`'s place by a search entry by entry
-    #[inline]
-    fn scan(&self, child: InstanceId) -> Option<usize> {
-        let found = self.entries.iter().position(|(other, _)| *other == child);
-        if crate::testing::on() {
-            CARRY_COMPARISONS.with(|count| count.set(count.get() + found.map_or(self.entries.len(), |place| place + 1) as u64));
-        }
-        found
-    }
-
-    /// Sets `child`'s entry: a child set again keeps its place and takes the new entry.
-    pub fn set(&mut self, child: InstanceId, entry: CarryEntry) {
-        if crate::testing::on() {
-            CARRY_CALLS.with(|calls| calls.set((calls.get().0 + 1, calls.get().1)));
-        }
-        match self.place(child) {
-            Some(place) => self.entries[place].1 = entry,
-            None => {
-                self.entries.push((child, entry));
-                let count = self.entries.len();
-                if count == Self::SCAN + 1 {
-                    self.index = self.entries.iter().enumerate().map(|(place, (id, _))| (*id, place as u32)).collect();
-                } else if count > Self::SCAN + 1 {
-                    self.index.insert(child, count as u32 - 1);
-                }
-            }
-        }
-    }
-
-    #[inline]
-    pub fn get(&self, child: InstanceId) -> Option<CarryEntry> {
-        if crate::testing::on() {
-            CARRY_CALLS.with(|calls| calls.set((calls.get().0, calls.get().1 + 1)));
-        }
-        self.place(child).map(|place| self.entries[place].1)
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
-    #[doc(hidden)]
-    pub fn entries(&self) -> &[(InstanceId, CarryEntry)] {
-        &self.entries
-    }
-}
+#[doc(hidden)]
+pub use r_engine_kinds::gui::layout::in_kinds;
+pub(crate) use in_kinds::{Carry, FreshText, Memo, Scratch, Sticky};
+pub use in_kinds::{BoxSlots, ObjectChurn, READS_A_FRAME, Slots, Stats};
+#[doc(hidden)]
+pub use in_kinds::{CARRY_CALLS, CARRY_COMPARISONS, CarryEntry, CarryList, SCAN_CARRIES};
 
 thread_local! {
-    /// Tests: every carry list of this thread is searched entry by entry, as before the index (the reference a
-    /// layout with the index is compared with)
-    pub static SCAN_CARRIES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Tests: an object's kinds of children are worked out at every read (`Pass::child_flags` without what it kept)
     pub static FRESH_CHILD_FLAGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    /// Tests: the carry entries this thread's layouts set and looked up
-    pub static CARRY_CALLS: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
-    /// Tests: the work this thread's carry lookups did, in entries compared by a search plus one for each index probe
-    /// (what the carry list's cost is measured in: a count does not move with the machine's load, a time does)
-    pub static CARRY_COMPARISONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
-
-pub(crate) type Carry = std::rc::Rc<CarryList>;
-
-pub(crate) struct MemoEntry {
-    pub args: SizeArgs,
-    pub result: Sized,
-    pub carry: Option<Carry>,
-}
-
-pub(crate) struct Memo {
-    pub stamp: u64,
-    pub generation: u64,
-    pub entries: Vec<MemoEntry>,
-}
-
-/// StickyText's key (TextMeasureKey): the text properties and measuring context a kept automatic
-/// width depends on. Numbers compare by bits (Luau compares their `tostring`).
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct StickyKey {
-    pub text: Box<[u8]>,
-    pub family: Box<[u8]>,
-    pub weight: u64,
-    pub italic: bool,
-    pub text_size: Option<u64>,
-    pub rich: bool,
-    pub line_height: Option<u64>,
-    pub x_alignment: Option<u32>,
-    pub direction: Option<u32>,
-    pub scale: u64,
-    pub pixel_scale: u64,
-    pub constraint: Option<(Option<u64>, Option<u64>)>,
-}
-
-/// A [`StickyKey`] as the object gives it, its text and family borrowed: what the kept key is compared with.
-pub(crate) struct StickyProbe<'s> {
-    pub text: &'s [u8],
-    pub family: &'s [u8],
-    pub weight: u64,
-    pub italic: bool,
-    pub text_size: Option<u64>,
-    pub rich: bool,
-    pub line_height: Option<u64>,
-    pub x_alignment: Option<u32>,
-    pub direction: Option<u32>,
-    pub scale: u64,
-    pub pixel_scale: u64,
-    pub constraint: Option<(Option<u64>, Option<u64>)>,
-}
-
-impl StickyProbe<'_> {
-    /// Whether `key` is this key (`StickyKey`'s `==`, field by field)
-    pub fn matches(&self, key: &StickyKey) -> bool {
-        *self.text == *key.text
-            && *self.family == *key.family
-            && self.weight == key.weight
-            && self.italic == key.italic
-            && self.text_size == key.text_size
-            && self.rich == key.rich
-            && self.line_height == key.line_height
-            && self.x_alignment == key.x_alignment
-            && self.direction == key.direction
-            && self.scale == key.scale
-            && self.pixel_scale == key.pixel_scale
-            && self.constraint == key.constraint
-    }
-
-    pub fn into_key(self) -> StickyKey {
-        StickyKey {
-            text: self.text.into(),
-            family: self.family.into(),
-            weight: self.weight,
-            italic: self.italic,
-            text_size: self.text_size,
-            rich: self.rich,
-            line_height: self.line_height,
-            x_alignment: self.x_alignment,
-            direction: self.direction,
-            scale: self.scale,
-            pixel_scale: self.pixel_scale,
-            constraint: self.constraint,
-        }
-    }
-}
-
-pub(crate) struct Sticky {
-    pub key: StickyKey,
-    pub info: TextInfo,
-    pub text_box: Option<f64>,
-}
-
-/// A label's text as it was laid out for its last text input (pass.rs `Pass::fresh_text`).
-#[derive(Clone, Copy)]
-pub(crate) struct FreshText {
-    /// The inputs' hash: the text, its font, size, spacing, alignments and scale
-    pub inputs: u64,
-    /// The content box it stands in now (local px)
-    pub room: (f64, f64),
-    /// TextBounds (absolute px)
-    pub bounds: (f64, f64),
-    /// The bounds TextFits compares with the box (local px, `TextMeasure::fit_x`)
-    pub fit: (f64, f64),
-    /// Whether the box has changed since
-    pub resized: bool,
-}
-
-/// Reused per-call vectors of LayoutChildren (no allocation per laid-out container).
-#[derive(Default)]
-pub(crate) struct Scratch {
-    pub resolved: Vec<Vec<pass::Resolved>>,
-    pub pairs: Vec<Vec<Option<(f64, f64)>>>,
-    pub boxes: Vec<Vec<Option<f64>>>,
-    pub indices: Vec<Vec<usize>>,
-}
-
-/// `Layout.Stats` (R_INTERFACE_LAYOUT_STATS=1 prints them after every UpdateAll that ran a pass).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Stats {
-    pub time: f64,
-    pub passes: u64,
-    pub computed: u64,
-    pub memo: u64,
-    pub measures: u64,
-    pub stored: u64,
-    pub skipped: u64,
-    pub moved: u64,
-    pub texts: u64,
-    /// Number of scroll passes applied (`process_pending_scrolls` entries that moved at least one record)
-    pub scroll_passes: u64,
-    /// Records a scroll moved (`Pass::moved` while pending scrolls are applied)
-    pub scroll_moved: u64,
-}
-
-impl Stats {
-    pub fn add(&mut self, other: &Stats) {
-        self.time += other.time;
-        self.passes += other.passes;
-        self.computed += other.computed;
-        self.memo += other.memo;
-        self.measures += other.measures;
-        self.stored += other.stored;
-        self.skipped += other.skipped;
-        self.moved += other.moved;
-        self.texts += other.texts;
-        self.scroll_passes += other.scroll_passes;
-        self.scroll_moved += other.scroll_moved;
-    }
-
-    pub fn delta_since(&self, before: &Stats) -> Stats {
-        Stats {
-            time: (self.time - before.time).max(0.0),
-            passes: self.passes.saturating_sub(before.passes),
-            computed: self.computed.saturating_sub(before.computed),
-            memo: self.memo.saturating_sub(before.memo),
-            measures: self.measures.saturating_sub(before.measures),
-            stored: self.stored.saturating_sub(before.stored),
-            skipped: self.skipped.saturating_sub(before.skipped),
-            moved: self.moved.saturating_sub(before.moved),
-            texts: self.texts.saturating_sub(before.texts),
-            scroll_passes: self.scroll_passes.saturating_sub(before.scroll_passes),
-            scroll_moved: self.scroll_moved.saturating_sub(before.scroll_moved),
-        }
-    }
-}
-
-/// Per-instance layout churn counters recorded when `Layout::track_churn` is enabled (`r-interface cost`).
-/// `stored` and `moved` hold fractional attributed shares when an ancestor's record is shared by
-/// multiple changed descendants in the same pass.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct ObjectChurn {
-    pub stored: f64,
-    pub ancestor_stored: f64,
-    pub moved: f64,
-    pub scroll_passes: u64,
-    pub scroll_moved: u64,
-}
-
-/// Resolved per-instance layout churn record emitted per sequence frame for `r-interface cost`.
-#[derive(Clone, Debug, PartialEq)]
-pub struct LayoutChurnEntry {
-    pub id: u64,
-    pub name: String,
-    pub path: String,
-    pub class: String,
-    pub sibling_index: u32,
-    pub path_count: u32,
-    pub pos: [f64; 2],
-    pub stored: f64,
-    pub ancestor_stored: f64,
-    pub moved: f64,
-    pub scroll_passes: u64,
-    pub scroll_moved: u64,
-}
-
-/// How many reads of one object's layout properties lay a changed GUI out in a frame: all its properties and all scripts' reads
-/// together, wherever they run, those that find nothing changed included, and each write of a ScrollingFrame's CanvasPosition (its
-/// reads count for nothing). A later read gets the value as last laid out (install.rs `ensure_read`); only a changed text is still
-/// measured, in the box it was last laid out in (pass.rs `measure_in_last_box`). The count starts again at the frame's layout
-/// ([`Layout::restart_reads`]). Measured in Studio 0.751 play tests, client and server alike:
-/// tools/parity/probes/gui_layout_read_limit.luau, gui_layout_read_text.luau, gui_layout_feedback.luau.
-pub const READS_A_FRAME: u32 = 100;
 
 /// The layout's persistent state (the module-level tables of runtime/layout/init.luau).
 pub struct Layout {
@@ -513,38 +74,55 @@ pub struct Layout {
     pub clips_descendants_supports_rotation: bool,
     /// `Layout.Generation` (Invalidate forces a full pass)
     pub generation: u64,
+    #[doc(hidden)]
     pub clock: u64,
-    stamps: Slots<u64>,
-    stored_stamps: Slots<u64>,
-    size_memo: BoxSlots<Memo>,
-    root_stamps: Slots<u64>,
-    root_generations: Slots<u64>,
+    #[doc(hidden)]
+    pub stamps: Slots<u64>,
+    #[doc(hidden)]
+    pub stored_stamps: Slots<u64>,
+    #[doc(hidden)]
+    pub size_memo: BoxSlots<Memo>,
+    #[doc(hidden)]
+    pub root_stamps: Slots<u64>,
+    #[doc(hidden)]
+    pub root_generations: Slots<u64>,
     /// ScrollingFrames whose CanvasPosition changed (insertion order)
-    scrolled: Vec<InstanceId>,
+    #[doc(hidden)]
+    pub scrolled: Vec<InstanceId>,
     scrolled_set: FxHashSet<InstanceId>,
     /// ScrollingFrames a finger drags or that coast / spring back after a touch drag: their CanvasPosition may lie past
     /// the scroll range (a touch overscroll, input/touch.rs) and is not clamped to it
     pub overscroll: FxHashSet<InstanceId>,
+    #[doc(hidden)]
     pub changed: FxHashSet<InstanceId>,
-    record_version: u64,
+    #[doc(hidden)]
+    pub record_version: u64,
     /// Bumped whenever any record's hit-testing geometry changes (`Record::same_hit_geometry`), is newly stored, moved, or forgotten
     pub geometry_version: u64,
-    records: BoxSlots<Record>,
+    #[doc(hidden)]
+    pub records: BoxSlots<Record>,
     /// By object: its child list's version, the tree's structure version and the kinds of real children it had then
     /// (`Layout::real_child_flags`)
     child_flags: std::cell::RefCell<Slots<(u32, u64, u32)>>,
     /// By object: the [`ids::F`] bits of the pseudo-instances a style gives it (`Layout::pseudo_flags`), cleared on
     /// `property_changed` when `styled_pseudo` changes with `Parent` (pseudo added or removed) and on `forget`
     pseudo_flags: std::cell::RefCell<Slots<u32>>,
-    sticky: BoxSlots<Sticky>,
-    text_carries: Slots<Option<Carry>>,
-    carry_stores: Slots<usize>,
-    carry_maps: Vec<FxHashMap<InstanceId, [f64; 6]>>,
-    carry_capture: Option<usize>,
-    carry_apply: Option<usize>,
+    #[doc(hidden)]
+    pub sticky: BoxSlots<Sticky>,
+    #[doc(hidden)]
+    pub text_carries: Slots<Option<Carry>>,
+    #[doc(hidden)]
+    pub carry_stores: Slots<usize>,
+    #[doc(hidden)]
+    pub carry_maps: Vec<FxHashMap<InstanceId, [f64; 6]>>,
+    #[doc(hidden)]
+    pub carry_capture: Option<usize>,
+    #[doc(hidden)]
+    pub carry_apply: Option<usize>,
     /// The objects whose children are being laid out (outermost first): id, rect, scroll window, rotation (their
     /// records are out of `records` meanwhile)
-    open: Vec<(InstanceId, [f64; 4], Option<Rect>, f64)>,
+    #[doc(hidden)]
+    pub open: Vec<(InstanceId, [f64; 4], Option<Rect>, f64)>,
     pub stats: Stats,
     /// Whether a style changed anything here yet (styled.rs [`crate::gui::styled::Seen`]: until then the pass reads own values
     /// behind one test, and no object has a pseudo-instance)
@@ -553,9 +131,11 @@ pub struct Layout {
     /// install.rs `turn_page`); none: its first page
     pub pseudo_pages: FxHashMap<InstanceId, InstanceId>,
     /// The UIPageLayouts whose page changed and that have not come to rest, in the order they started (pages.rs)
-    pub(crate) page_turns: Vec<pages::PageTurn>,
+    #[doc(hidden)]
+    pub page_turns: Vec<pages::PageTurn>,
     /// Counters already flushed by `print_stats` so [`Self::total_stats`] stays monotonic
-    cumulative: Stats,
+    #[doc(hidden)]
+    pub cumulative: Stats,
     pub print_stats: bool,
     /// A ScreenGui's own UIScale children scale its content (pass.rs `layout_root`); `R_INTERFACE_SCREEN_UISCALE=0`: ignored, as before
     pub screen_ui_scale: bool,
@@ -569,32 +149,45 @@ pub struct Layout {
     /// Scratch vectors (children lists) reused across calls
     pool: Vec<Vec<InstanceId>>,
     /// LayoutChildren's per-call vectors, reused (a stack: calls nest)
-    scratch: Scratch,
-    list_scratch: pass::ListVectors,
+    #[doc(hidden)]
+    pub scratch: Scratch,
+    #[doc(hidden)]
+    pub list_scratch: pass::ListVectors,
     /// Total time spent in layout passes (seconds), for profiling
     pub profile_time: f64,
     /// Per-instance churn attribution for `r-interface cost` sequences (off by default; zero cost when false)
-    pub(crate) track_churn: bool,
-    pub(crate) churn: FxHashMap<InstanceId, ObjectChurn>,
+    #[doc(hidden)]
+    pub track_churn: bool,
+    #[doc(hidden)]
+    pub churn: FxHashMap<InstanceId, ObjectChurn>,
     /// Instances directly mutated since the last layout pass (causes of pass work when `track_churn` is true)
-    pub(crate) dirty_sources: FxHashSet<InstanceId>,
+    #[doc(hidden)]
+    pub dirty_sources: FxHashSet<InstanceId>,
     /// Raw `(stored, moved)` counts recorded per node during the active `Pass::run`, attributed to
     /// `dirty_sources` when the pass completes.
-    pub(crate) pass_churn: FxHashMap<InstanceId, (u64, u64)>,
+    #[doc(hidden)]
+    pub pass_churn: FxHashMap<InstanceId, (u64, u64)>,
     /// The record counts of the children laid out so far, one entry per object being laid out (`Record::count`)
-    pub(crate) count_stack: Vec<u32>,
+    #[doc(hidden)]
+    pub count_stack: Vec<u32>,
     /// Cached roots holding at least one StyleQuery (`install::query_layout`), keyed by `(dom.structure_version, tracked_count(StyleQuery))`
+    #[doc(hidden)]
     pub query_roots: Vec<InstanceId>,
+    #[doc(hidden)]
     pub query_roots_version: Option<(u64, usize)>,
     /// `(clock, generation)` at which every root in `query_roots` was already verified laid out
+    #[doc(hidden)]
     pub query_checked: Option<(u64, u64)>,
     /// `(clock, generation, structure_version, game)` at which `update_all` already verified every displayed root laid out
-    pub(crate) update_all_clean: Option<(u64, u64, u64, InstanceId)>,
+    #[doc(hidden)]
+    pub update_all_clean: Option<(u64, u64, u64, InstanceId)>,
     /// Text objects whose new TextBounds a client's first read does not see yet (pass.rs `holds_text_bounds`): the value
     /// that read leaves for the next one, or the frame's layout (pass.rs `Pass::release_held_bounds`)
-    pub(crate) held_bounds: FxHashMap<InstanceId, (f64, f64)>,
+    #[doc(hidden)]
+    pub held_bounds: FxHashMap<InstanceId, (f64, f64)>,
     /// What a label's own box does not lay out again (pass.rs `Pass::fresh_text`): text that neither wraps, scales nor truncates
-    pub(crate) fresh_texts: FxHashMap<InstanceId, FreshText>,
+    #[doc(hidden)]
+    pub fresh_texts: FxHashMap<InstanceId, FreshText>,
     /// A server's layout (gui::install): an 800 x 600 screen, only what its scripts read
     pub server: bool,
     /// The LayerCollectors a server's scripts' reads laid out, laid out again at every frame while in the DataModel
@@ -608,12 +201,16 @@ pub struct Layout {
     /// The SurfaceGuis sized from a part's face (SizingMode PixelsPerStud) and that part: a new Size of it lays them out again
     faced: FxHashMap<InstanceId, InstanceId>,
     /// A client's BillboardGuis' GUI pixels per stud at their anchor's depth this frame (hit/world.rs Distances)
-    pub(crate) billboard_scales: FxHashMap<InstanceId, f64>,
+    #[doc(hidden)]
+    pub billboard_scales: FxHashMap<InstanceId, f64>,
     /// What automatic localization reads, and the texts it gave at their last layout (an object that shows its Text has none)
-    pub(crate) automatic: Option<crate::services::localization::Automatic>,
-    pub(crate) localized: FxHashMap<InstanceId, crate::value::Str>,
+    #[doc(hidden)]
+    pub automatic: Option<crate::services::localization::Automatic>,
+    #[doc(hidden)]
+    pub localized: FxHashMap<InstanceId, crate::value::Str>,
     /// `Localization::writes` at the last pass
-    pub(crate) localization_writes: u64,
+    #[doc(hidden)]
+    pub localization_writes: u64,
 }
 
 impl Layout {
@@ -706,7 +303,8 @@ impl Layout {
     /// and 3 px of padding), before its scroll ((1, 102) in a canvas scrolled by 40), UIScale (2) and rotation. A new Size
     /// grows from it by the anchor of that placement: the object's own AnchorPoint then (a 10 x 10 frame anchored at 0.5 at
     /// (20, 20) reads (15, 15), 30 x 30 (5, 5), with AnchorPoint 1 set after), 0.5 in a grid's cell, 0 in a list's row.
-    pub(crate) fn kept_placement(&self, id: InstanceId) -> (Option<(f64, f64)>, (f64, f64)) {
+    #[doc(hidden)]
+    pub fn kept_placement(&self, id: InstanceId) -> (Option<(f64, f64)>, (f64, f64)) {
         match self.kept.get(&id) {
             Some(kept) => (Some((f64::from(kept[0]), f64::from(kept[1]))), (f64::from(kept[2]), f64::from(kept[3]))),
             None => (Some((0.0, 0.0)), (0.0, 0.0)),
@@ -720,7 +318,8 @@ impl Layout {
     /// gui_detached.luau, recording parity/gui_detached/2026-12-16-183053-3a9926): a 300 x 200 frame at (100, 50) of a ScreenGui
     /// in StarterGui reads (100, 50), then (100, 108) at once when the ScreenGui's Parent is nil, its 5 x 1 label at (1, 2)
     /// (101, 110); a Studio server, which has no inset, reads (100, 50) both times.
-    pub(crate) fn kept_screen(&self, id: InstanceId) -> Option<[f64; 4]> {
+    #[doc(hidden)]
+    pub fn kept_screen(&self, id: InstanceId) -> Option<[f64; 4]> {
         self.kept_screens.get(&id).copied()
     }
 
@@ -824,7 +423,8 @@ impl Layout {
     /// ScreenGui read once, in StarterGui or ReplicatedStorage, is laid out at the next frame with no read (its Changed fires),
     /// also after the ScreenGui moved from one to the other; one in a ScreenGui never read, or in a Frame read once in a Folder
     /// of the Workspace, is not; a ScreenGui taken out of the DataModel for a frame and put back is laid out again only for a read.
-    pub(crate) fn read_on_server(&mut self, state: &State, reflection: &Reflection, root: InstanceId) {
+    #[doc(hidden)]
+    pub fn read_on_server(&mut self, state: &State, reflection: &Reflection, root: InstanceId) {
         if self.server_roots.contains(&root) || !reflection.class(state.dom.at(root).class).is_a(self.ids.c.LayerCollector) {
             return;
         }
@@ -834,7 +434,8 @@ impl Layout {
     }
 
     /// The LayerCollectors a server lays out at this frame ([`Layout::read_on_server`]), those out of the DataModel dropped
-    pub(crate) fn server_roots(&mut self, state: &State) -> Vec<InstanceId> {
+    #[doc(hidden)]
+    pub fn server_roots(&mut self, state: &State) -> Vec<InstanceId> {
         self.server_roots.retain(|&root| state.dom.get(root).is_some() && crate::services::in_data_model(state, root));
         self.server_roots.clone()
     }
@@ -869,7 +470,8 @@ impl Layout {
     /// The [`ids::F`] bits of the pseudo-instances a style gives `id`: cached until a pseudo-instance is added or
     /// removed (`property_changed` with `styled_pseudo` and `Parent`). Always 0 while `self.styled` is false.
     #[inline]
-    pub(crate) fn pseudo_flags(&self, state: &State, id: InstanceId) -> u32 {
+    #[doc(hidden)]
+    pub fn pseudo_flags(&self, state: &State, id: InstanceId) -> u32 {
         if !self.styled.get() {
             return 0;
         }
@@ -919,13 +521,15 @@ impl Layout {
 
     /// Whether `root`'s tree is already laid out at the current generation and stamp (`Pass::is_laid_out`).
     #[inline]
-    pub(crate) fn is_laid_out(&self, root: InstanceId) -> bool {
+    #[doc(hidden)]
+    pub fn is_laid_out(&self, root: InstanceId) -> bool {
         self.root_generations.get(root).copied() == Some(self.generation)
             && self.root_stamps.get(root).copied() == Some(self.stamps.get(root).copied().unwrap_or(0))
     }
 
     /// Counts a script's read of `id`'s layout; whether it lays a changed GUI out ([`READS_A_FRAME`])
-    pub(crate) fn take_read(&mut self, id: InstanceId) -> bool {
+    #[doc(hidden)]
+    pub fn take_read(&mut self, id: InstanceId) -> bool {
         let made = self.reads_made(id);
         if made >= READS_A_FRAME {
             return false;
@@ -936,7 +540,8 @@ impl Layout {
     }
 
     /// Whether a read of `id`'s layout would lay a changed GUI out, none counted
-    pub(crate) fn reads_left(&self, id: InstanceId) -> bool {
+    #[doc(hidden)]
+    pub fn reads_left(&self, id: InstanceId) -> bool {
         self.reads_made(id) < READS_A_FRAME
     }
 
@@ -947,7 +552,8 @@ impl Layout {
     /// The frame's layout is done: every object's reads count from none again. So PreRender's handlers share their reads with the
     /// simulation step and Heartbeat before them (a server's Heartbeat with its frame), and the handlers of the signals this layout
     /// raised have new ones (Studio 0.751: tools/parity/probes/gui_layout_read_text.luau).
-    pub(crate) fn restart_reads(&mut self) {
+    #[doc(hidden)]
+    pub fn restart_reads(&mut self) {
         if self.was_read {
             self.was_read = false;
             self.read_span += 1;
@@ -955,7 +561,8 @@ impl Layout {
     }
 
     /// Whether the frame's layout has reads to start again ([`Self::restart_reads`])
-    pub(crate) fn was_read(&self) -> bool {
+    #[doc(hidden)]
+    pub fn was_read(&self) -> bool {
         self.was_read
     }
 
@@ -968,13 +575,15 @@ impl Layout {
 
     /// Whether the frame's layout point stands where [`Self::mark_frame_layout`] would put it, which then changes nothing: no
     /// change or scroll since the last point (install.rs `install_members`, Context.Advance's idle check)
-    pub(crate) fn frame_layout_marked(&self) -> bool {
+    #[doc(hidden)]
+    pub fn frame_layout_marked(&self) -> bool {
         self.frame_layout_clock == self.clock && self.frame_scroll_seq == self.scroll_seq
     }
 
     /// Whether the per-frame pass returns at once (install.rs `update_all`): every root it lays out was laid out at this layout
     /// clock and generation, DOM structure and DataModel, and no scroll or held TextBounds waits for it
-    pub(crate) fn update_all_calm(&self, structure_version: u64, game: InstanceId) -> bool {
+    #[doc(hidden)]
+    pub fn update_all_calm(&self, structure_version: u64, game: InstanceId) -> bool {
         self.update_all_clean == Some((self.clock, self.generation, structure_version, game))
             && self.scrolled_is_empty()
             && self.held_bounds.is_empty()
@@ -1015,7 +624,8 @@ impl Layout {
         self.mark_changed_internal(state, id);
     }
 
-    pub(crate) fn scrolled_is_empty(&self) -> bool {
+    #[doc(hidden)]
+    pub fn scrolled_is_empty(&self) -> bool {
         self.scrolled.is_empty()
     }
 
@@ -1028,7 +638,8 @@ impl Layout {
         self.scroll_marks.insert(id, self.scroll_seq);
     }
 
-    fn unmark_scrolled(&mut self, id: InstanceId) {
+    #[doc(hidden)]
+    pub fn unmark_scrolled(&mut self, id: InstanceId) {
         self.scroll_marks.remove(&id);
         if self.scrolled_set.remove(&id) && let Some(index) = self.scrolled.iter().position(|&s| s == id) {
             self.scrolled.remove(index);
@@ -1139,7 +750,8 @@ impl Layout {
     }
 
     /// Notes the part whose face sizes the SurfaceGui `root` (None: none does)
-    pub(crate) fn note_face(&mut self, root: InstanceId, part: Option<InstanceId>) {
+    #[doc(hidden)]
+    pub fn note_face(&mut self, root: InstanceId, part: Option<InstanceId>) {
         match part {
             Some(part) => _ = self.faced.insert(root, part),
             None => _ = self.faced.remove(&root),
@@ -1147,7 +759,8 @@ impl Layout {
     }
 
     /// A BillboardGui's pixels per stud this frame (None: its anchor is not before the camera); a new value lays it out again
-    pub(crate) fn set_billboard_scale(&mut self, state: &State, id: InstanceId, scale: Option<f64>) {
+    #[doc(hidden)]
+    pub fn set_billboard_scale(&mut self, state: &State, id: InstanceId, scale: Option<f64>) {
         if self.billboard_scales.get(&id).copied() != scale {
             match scale {
                 Some(scale) => _ = self.billboard_scales.insert(id, scale),
@@ -1250,26 +863,17 @@ impl Layout {
         self.localized.get(&id)
     }
 
-    fn take_vec(&mut self) -> Vec<InstanceId> {
+    #[doc(hidden)]
+    pub fn take_vec(&mut self) -> Vec<InstanceId> {
         let mut list = self.pool.pop().unwrap_or_default();
         list.clear();
         list
     }
 
-    fn give_vec(&mut self, list: Vec<InstanceId>) {
+    #[doc(hidden)]
+    pub fn give_vec(&mut self, list: Vec<InstanceId>) {
         if self.pool.len() < 64 {
             self.pool.push(list);
         }
     }
-}
-
-pub(crate) fn elapsed(started: Instant) -> f64 {
-    started.elapsed().as_secs_f64()
-}
-
-/// `Layout.ProfileTime`: seconds spent in layout passes so far (0 before install); None while a
-/// pass holds the layout state.
-pub fn profile_time(engine: &crate::Engine) -> Option<f64> {
-    let guard = engine.layout().try_borrow().ok()?;
-    Some(guard.as_ref().map_or(0.0, |layout| layout.profile_time))
 }

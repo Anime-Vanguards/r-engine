@@ -116,6 +116,7 @@ fn valid(text: &str) -> Option<String> {
     (token.len() == 64 && token.bytes().all(|byte| byte.is_ascii_hexdigit())).then(|| token.to_ascii_lowercase())
 }
 
+#[doc(hidden)]
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
@@ -127,6 +128,7 @@ fn random_hex(count: usize) -> io::Result<String> {
 }
 
 /// HMAC-SHA256 (RFC 2104).
+#[doc(hidden)]
 pub fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
     let mut block = [0u8; 64];
     if key.len() > block.len() {
@@ -139,6 +141,7 @@ pub fn hmac_sha256(key: &[u8], message: &[u8]) -> [u8; 32] {
 }
 
 #[cfg(windows)]
+#[doc(hidden)]
 pub mod os {
     use std::{
         ffi::c_void,
@@ -321,7 +324,8 @@ pub mod os {
 }
 
 #[cfg(not(windows))]
-mod os {
+#[doc(hidden)]
+pub mod os {
     use std::{
         fs::{File, OpenOptions},
         io::{self, Read},

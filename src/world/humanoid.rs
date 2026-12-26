@@ -71,37 +71,33 @@ use std::rc::Rc;
 
 use glam::{Affine3A, Vec3};
 use mlua::prelude::*;
-use rustc_hash::FxHashMap;
 
 use super::{camera, frame, joints, parts, physics::humanoid::{WalkInput, ragdoll}};
 use crate::{
     ClassId, Engine, InstanceId, K, NameId, Reflection, State, instance as core,
-    lua::{Args, Flow, Ret, convert, enum_item_value, instance_value, none, raise, values},
-    reflection::{EnumId, EnumItemId},
-    scheduler::Muted,
-    services::{getter, method},
-    value::Value,
+    lua::{Args, Flow, Ret, convert, enum_item_value, instance_value, none, raise, values}, scheduler::Muted,
+    services::{getter, method}, value::Value,
 };
 
-
-// Enum.HumanoidStateType's values
-pub(super) const FALLING_DOWN: u8 = 0;
-pub(super) const RAGDOLL: u8 = 1;
-pub(super) const GETTING_UP: u8 = 2;
-pub(super) const JUMPING: u8 = 3;
-pub(super) const SWIMMING: u8 = 4;
-pub(super) const FREEFALL: u8 = 5;
-pub(super) const FLYING: u8 = 6;
-pub(super) const LANDED: u8 = 7;
-pub(super) const RUNNING: u8 = 8;
+#[doc(hidden)]
+pub use r_engine_kinds::world::humanoid::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::humanoid::in_engine;
+#[doc(hidden)]
+pub use r_engine_services::world::humanoid::in_services;
+pub(crate) use in_kinds::{CLIMBING, JUMPING, RUNNING};
+use in_kinds::{Corpse, Walk};
+pub use in_engine::{Humanoids, Names, unsaved};
+pub(crate) use in_services::{
+    DEAD, FALLING_DOWN, FLYING, FREEFALL, GETTING_UP, LANDED, PHYSICS, PLATFORM_STANDING, RAGDOLL, SEATED,
+    SWIMMING, state_now,
+};
+use in_services::{NONE, in_workspace, read_state};
+use crate::world::humanoid::in_services::NamesInServices as _;
+use crate::world::physics::humanoid::in_motion::ControllersInMotion as _;
+use crate::world::physics::humanoid::in_services::FeedbackInServices as _;
 const RUNNING_NO_PHYSICS: u8 = 10;
 const STRAFING_NO_PHYSICS: u8 = 11;
-pub(super) const CLIMBING: u8 = 12;
-pub(super) const SEATED: u8 = 13;
-pub(super) const PLATFORM_STANDING: u8 = 14;
-pub(super) const DEAD: u8 = 15;
-pub(super) const PHYSICS: u8 = 16;
-const NONE: u8 = 18;
 
 /// How long a MoveTo walks before MoveToFinished(false), and how near the point ends it (measured: 0.99 studs does, 1 does not)
 const WALK_SECONDS: f64 = 8.0;
@@ -117,194 +113,6 @@ const UNSAVED: [&str; 8] = ["WalkToPoint", "WalkToPart", "PlatformStand", "Sit",
 
 /// The states physics moves a character on from (module documentation): asking for one reports itself.
 const PHYSICAL: [u8; 8] = [FALLING_DOWN, RAGDOLL, JUMPING, SWIMMING, FREEFALL, FLYING, LANDED, CLIMBING];
-
-/// What the rules read, interned once.
-pub struct Names {
-    humanoid: ClassId,
-    workspace: ClassId,
-    world_root: ClassId,
-    base_part: ClassId,
-    force_field: Option<ClassId>,
-    cframe: NameId,
-    anchored: NameId,
-    rig_type: NameId,
-    r15: Option<EnumItemId>,
-    break_joints: NameId,
-    can_collide: NameId,
-    requires_neck: NameId,
-    evaluate: NameId,
-    sit: NameId,
-    platform_stand: NameId,
-    walk_to_part: NameId,
-    move_direction: NameId,
-    jump: NameId,
-    use_jump_power: NameId,
-    jump_power: NameId,
-    jump_height: NameId,
-    network_state: NameId,
-    health_changed: NameId,
-    state_changed: NameId,
-    state_enabled_changed: NameId,
-    move_to_finished: NameId,
-    /// Each state's own event by its value (Dead's is Died), the enum and its items
-    events: [Option<NameId>; 19],
-    states: EnumId,
-    items: [Option<EnumItemId>; 19],
-}
-
-/// One Humanoid's state machine, kept from its first step or call on.
-struct Kept {
-    /// Listed for the step ([`Humanoids::placed`])
-    placed: bool,
-    state: u8,
-    /// Not stepped with a root since it came into the Workspace
-    fresh: bool,
-    /// This side moves it (module documentation)
-    owned: bool,
-    /// Its Health was above 0 at this step, and at the one before: only then does a death break its joints
-    healthy: [bool; 2],
-    /// ChangeState's request, for the next step
-    asked: Option<u8>,
-    /// Seen alive: what can die
-    lived: bool,
-    /// Its neck was there at the last step
-    neck: bool,
-    /// Its neck is there now or was at the step before, with RequiresNeck on: only then does a death break its joints
-    necked: bool,
-    /// The root and the neck (torso, head, joint) last found, kept while they still are what they were
-    root: Option<InstanceId>,
-    joint: Option<[InstanceId; 3]>,
-    /// The state ChangeState set while EvaluateStateMachine is off
-    unevaluated: Option<u8>,
-    /// SetStateEnabled's switched-off states, a bit each
-    disabled: u32,
-    walk: Option<Walk>,
-    /// Jump is set: the property as property_changed keeps it, read at each step
-    jump: bool,
-    /// The server set that Jump, not this client
-    jump_sent: bool,
-    /// Jumped off its seat on its player's client, whose server still says Seated
-    left_seat: bool,
-    /// MoveDirection is not none (Move alone sets it)
-    moving: bool,
-    move_fraction: f32,
-}
-
-impl Default for Kept {
-    fn default() -> Self {
-        Kept { placed: false, state: RUNNING, fresh: true, owned: false, healthy: [false; 2], asked: None, lived: false, neck: false, necked: false, root: None, joint: None, unevaluated: None, disabled: 0, walk: None, jump: false, jump_sent: false, left_seat: false, moving: false, move_fraction: 1.0 }
-    }
-}
-
-impl Kept {
-    fn enabled(&self, state: u8) -> bool {
-        self.disabled & (1 << state) == 0
-    }
-}
-
-/// A MoveTo under way.
-struct Walk {
-    /// The seconds stepped
-    time: f64,
-    /// The root it was last stepped with, or asked with
-    root: Option<InstanceId>,
-}
-
-/// A Humanoid that died in the Workspace, and the head its model had when last looked for.
-struct Corpse {
-    id: InstanceId,
-    holder: Option<InstanceId>,
-    head: Option<InstanceId>,
-    /// A part of the model came, left or took another name since
-    stale: bool,
-    /// The count of joints listed when its model's were last broken ([`joints::listings`])
-    joints: u64,
-}
-
-/// The engine's Humanoids (State.humanoids).
-#[derive(Default)]
-pub struct Humanoids {
-    pub control: Option<super::physics::humanoid::Handle>,
-    pub(super) seats: Option<super::physics::humanoid::seat::Seats>,
-    pub(super) scales: super::physics::humanoid::scale::Changes,
-    /// The Humanoids whose death broke their joints, while they stay dead in the Workspace ([`corpses`])
-    corpses: Vec<Corpse>,
-    /// Those that came into the Workspace, with their model or into it, and whose limbs have no flags yet ([`take_limbs`])
-    arrived: Vec<(InstanceId, bool)>,
-    /// Parts that came into a model beside an earlier child of the same limb name, and that model: the limb until a rename ([`limb`])
-    newest: Vec<(InstanceId, InstanceId)>,
-    names: Option<Rc<Names>>,
-    kept: FxHashMap<InstanceId, Kept>,
-    /// Those in the Workspace, in the order they came
-    placed: Vec<InstanceId>,
-    /// The Humanoid class, for the walk of a tree that comes into the Workspace (gravity.rs)
-    class: Option<ClassId>,
-    /// What a clone of one does not copy (module documentation)
-    unsaved: Vec<NameId>,
-    /// The Workspace's first ones were listed (the first step)
-    scanned: bool,
-    /// The roots of the walks under way, and their Humanoids
-    walking: Vec<(InstanceId, InstanceId)>,
-}
-
-impl Names {
-    fn new(reflection: &Reflection) -> Option<Names> {
-        let name = |text: &str| reflection.name_id(text);
-        let states = reflection.enum_id("HumanoidStateType")?;
-        let mut items = [None; 19];
-        for (value, item) in items.iter_mut().enumerate() {
-            *item = reflection.enums[states as usize].by_value.get(&(value as i64)).copied();
-        }
-        let mut events = [None; 19];
-        for (state, event) in [
-            (FALLING_DOWN, "FallingDown"), (RAGDOLL, "Ragdoll"), (GETTING_UP, "GettingUp"), (JUMPING, "Jumping"), (FREEFALL, "FreeFalling"),
-            (FLYING, "FreeFalling"), (LANDED, "FreeFalling"), (RUNNING, "Running"), (SWIMMING, "Swimming"), (SEATED, "Seated"),
-            (PLATFORM_STANDING, "PlatformStanding"), (DEAD, "Died"), (PHYSICS, "Ragdoll"),
-        ] {
-            events[state as usize] = name(event);
-        }
-        Some(Names {
-            humanoid: reflection.class_id("Humanoid")?,
-            workspace: reflection.class_id("Workspace")?,
-            world_root: reflection.class_id("WorldRoot")?,
-            base_part: reflection.class_id("BasePart")?,
-            force_field: reflection.class_id("ForceField"),
-            cframe: name("CFrame")?,
-            anchored: name("Anchored")?,
-            rig_type: name("RigType")?,
-            r15: reflection.enum_item("HumanoidRigType", "R15"),
-            break_joints: name("BreakJointsOnDeath")?,
-            can_collide: name("CanCollide")?,
-            requires_neck: name("RequiresNeck")?,
-            evaluate: name("EvaluateStateMachine")?,
-            sit: name("Sit")?,
-            platform_stand: name("PlatformStand")?,
-            walk_to_part: name("WalkToPart")?,
-            move_direction: name("MoveDirection")?,
-            jump: name("Jump")?,
-            use_jump_power: name("UseJumpPower")?,
-            jump_power: name("JumpPower")?,
-            jump_height: name("JumpHeight")?,
-            network_state: name("NetworkHumanoidState")?,
-            health_changed: name("HealthChanged")?,
-            state_changed: name("StateChanged")?,
-            state_enabled_changed: name("StateEnabledChanged")?,
-            move_to_finished: name("MoveToFinished")?,
-            events,
-            states,
-            items,
-        })
-    }
-
-    fn item(&self, state: u8) -> Value {
-        self.items.get(state as usize).copied().flatten().map_or(Value::Nil, Value::EnumItem)
-    }
-}
-
-/// Whether an instance is in the Workspace's own world: its nearest WorldRoot is the Workspace.
-fn in_workspace(state: &State, reflection: &Reflection, names: &Names, id: InstanceId) -> bool {
-    super::world_root_of(state, reflection, names.world_root, id).is_some_and(|world| reflection.class(state.dom.at(world).class).is_a(names.workspace))
-}
 
 /// A BasePart of that name directly under `holder`.
 fn part_named(state: &State, reflection: &Reflection, names: &Names, holder: InstanceId, name: &[u8]) -> Option<InstanceId> {
@@ -528,11 +336,6 @@ pub(super) fn field_protects(state: &State, reflection: &Reflection, workspace: 
     false
 }
 
-/// What a copy of an instance of `class` leaves out of its properties (a Humanoid's [`UNSAVED`]).
-pub fn unsaved(state: &State, class: ClassId) -> &[NameId] {
-    if Some(class) == state.humanoids.class { &state.humanoids.unsaved } else { &[] }
-}
-
 /// A value a script writes to a Humanoid's Health or MaxHealth, as a client stores it: Health held to 0..MaxHealth (NaN as it is),
 /// MaxHealth to 0 and up (NaN is 0). Any other value as it is.
 pub fn as_stored(engine: &Engine, id: InstanceId, name: NameId, value: Value) -> Value {
@@ -594,19 +397,6 @@ fn listed(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
     }
 }
 
-/// The state GetState reads, and whether physics decides it in a client.
-fn read_state(state: &State, reflection: &Reflection, names: &Names, id: InstanceId) -> (u8, bool) {
-    let kept = state.humanoids.kept.get(&id);
-    if state.dom.boolean(id, names.evaluate) == Some(false) {
-        return (kept.and_then(|kept| kept.unevaluated).unwrap_or(FALLING_DOWN), false);
-    }
-    if !in_workspace(state, reflection, names, id) {
-        return (NONE, false);
-    }
-    let Some(kept) = kept.filter(|kept| kept.placed) else { return (RUNNING, false) };
-    (kept.state, kept.owned && !matches!(kept.state, DEAD | PHYSICS | SEATED | PLATFORM_STANDING))
-}
-
 fn fire(state: &mut State, id: InstanceId, event: NameId, args: Vec<Value>) {
     core::fire_event(state, id, event, args);
 }
@@ -641,12 +431,6 @@ fn state_events(state: &mut State, names: &Names, id: InstanceId, from: u8, to: 
     fire(state, id, names.state_changed, vec![names.item(from), names.item(to)]);
     // (a client's character sounds follow it: world/character_sounds.rs)
     super::character_sounds::moved(state, id, to);
-}
-
-/// The state GetState reads of Humanoid `id` (world/character_sounds.rs: a character's Sounds start from it)
-pub(crate) fn state_now(state: &State, reflection: &Reflection, id: InstanceId) -> Option<u8> {
-    let names = state.humanoids.names.as_deref()?;
-    Some(read_state(state, reflection, names, id).0)
 }
 
 /// What one Humanoid's step has to do, as its properties stand.
@@ -1445,6 +1229,7 @@ fn move_in(lua: &Lua, engine: &Rc<Engine>, names: &Names, id: InstanceId, args: 
 }
 
 /// MoveDirection and the analog strength consumed by the physics controller.
+#[doc(hidden)]
 pub fn walk_input(direction: Vec3, physics: bool) -> WalkInput {
     if !direction.is_finite() {
         return WalkInput::default();
@@ -1470,6 +1255,7 @@ pub fn walk_input(direction: Vec3, physics: bool) -> WalkInput {
 
 /// A direction relative to a camera that looks along `look`: x to the right of the look flattened to the ground, -z along it, y
 /// dropped; none when the look is straight up or down.
+#[doc(hidden)]
 pub fn camera_turned(look: Vec3, direction: Vec3) -> Vec3 {
     let squared = look.x * look.x + look.z * look.z;
     if squared <= 0.0 {

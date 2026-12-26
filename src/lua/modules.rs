@@ -5,361 +5,62 @@
 
 use std::rc::Rc;
 
-use mlua::{chunk::Compiler, prelude::*};
+use mlua::prelude::*;
 use rustc_hash::FxHashMap;
 
-use super::{instance::materialize, instance_value, raw::instance_of_ud};
+use super::{instance_value, raw::instance_of_ud};
 use crate::{Engine, InstanceId, K, NameId, dom::flags, value::Value};
 
-#[path = "module_store.rs"]
-pub mod store;
+#[doc(hidden)]
+pub mod store {
+    pub use r_engine_kinds::lua::modules::store::*;
+    #[doc(hidden)]
+    pub mod in_script;
+    pub use crate::lua::modules::store::in_script::{set_deferred_flush, set_suppress_per_run_flush, derived_store, for_engine, flush_all_now, bjson_to_lua, bjson_to_json};
+    #[allow(unused_imports)]
+    pub(crate) use crate::lua::modules::store::in_script::serde_json_to_lua;
+}
 
-#[path = "module_aliases.rs"]
-mod aliases;
+#[doc(hidden)]
+pub mod aliases;
 
 use store::StoredBytes;
-pub(crate) use store::sha256;
 
-#[derive(PartialEq, Eq)]
-enum Status {
-    Loading,
-    Done,
-    Error,
-}
-
-struct Record {
-    status: Status,
-    result: Option<LuaValue>,
-    /// What a require of a module that failed raises (Status::Error)
-    failure: &'static str,
-    waiting: Vec<LuaThread>,
-    /// The thread its chunk runs on (Status::Loading)
-    owner: Option<LuaThread>,
-}
-
-/// What a require of a module whose chunk raised raises (measured: tools/parity/probes/require_errors.luau)
-const LOAD_FAILED: &str = "Requested module experienced an error while loading";
-/// What a require of a module whose chunk returned anything but one value raises, every later require too (measured, a 0.747
-/// client and server: tools/parity/probes/engine_threads.luau)
-const NOT_ONE_VALUE: &str = "Module code did not return exactly one value";
+#[doc(hidden)]
+pub use r_engine_base::lua::modules::in_base;
+#[doc(hidden)]
+pub use r_engine_project::lua::modules::in_project;
+#[doc(hidden)]
+pub use r_engine_kinds::lua::modules::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::lua::modules::in_engine;
+use in_base::KEEPING;
+pub use in_base::keeping_between_runs;
+use in_project::BATCH_FROZEN;
+pub use in_project::is_batch_frozen;
+pub(crate) use in_kinds::{JSON_RUNS_SOURCE, RecordKey};
+use in_kinds::{STAMP_LOADS, holds_text, parse_bjson_cached};
+pub use in_kinds::{FIELD_GLOBALS, ModuleRecords, Prefetch, compiler, engine_compiler, loadmodule_compiler};
+#[doc(hidden)]
+pub use in_kinds::{ChunkKey, FileRead, Text, digest_hash, engine_compiler_digest, load_file};
+pub(crate) use in_engine::note_read;
+use in_engine::chunk_outcome;
+pub use in_engine::interprets_scripts;
 /// What a require of a module that is loading in the chain of loads now running raises
-const RECURSIVE: &str = "Requested module was required recursively";
+#[doc(hidden)]
+pub const RECURSIVE: &str = "Requested module was required recursively";
 /// What a require of a path raises where no Luau function called require (`coroutine.create(require)`): measured, a 0.747 playing
 /// client, tools/parity/probes/script_env.luau
-const NO_LUAU_CALLER: &str = "require must be called by a Luau function in this context (e.g. function() require(...) end)";
-
-impl Record {
-    fn loading() -> Self {
-        Record { status: Status::Loading, result: None, failure: LOAD_FAILED, waiting: Vec::new(), owner: None }
-    }
-}
+#[doc(hidden)]
+pub const NO_LUAU_CALLER: &str = "require must be called by a Luau function in this context (e.g. function() require(...) end)";
 
 /// The VM a script runs in (lua/vms.rs): the game's, the Studio VM, or an Actor's ([`vm_key`]). Each has its own `_G` and its own
 /// copy of every module it requires.
 pub use super::vms::{Vm, vm_key};
 
-/// A module record's key: its VM, the module, and whether it is the harness's own copy of a module of the harness's own tree
-/// ([`harness_owned`], [`private_realm`]): at identity 2 the harness's code runs in the game's VM, and its own modules are its
-/// alone (game code that requires one gets a copy of its own), while the game's modules it requires are the game's
-pub(crate) type RecordKey = (Vm, InstanceId, bool);
-
-#[derive(Default)]
-pub struct ModuleRecords {
-    records: FxHashMap<RecordKey, Record>,
-    /// The modules whose chunk a require is running now, outermost first: each was required from the chunk (or a thread that
-    /// chunk runs) of the one before, without a yield between ([`require_run`])
-    loading_now: Vec<RecordKey>,
-    /// A harness's modules were mounted ([`mark_harness_tree`]): a require by path may name one of them
-    pub harness_mounted: bool,
-    /// The parallel phases running (actors.rs)
-    pub parallel: super::actors::Parallel,
-    /// Source files of the modules required so far (`--dependencies`: what a run read)
-    files: rustc_hash::FxHashSet<String>,
-    /// Every source file read so far (required modules', JSON modules', Source reads)
-    read: rustc_hash::FxHashSet<String>,
-    /// Sources (and bytecode) read ahead on other threads ([`Prefetch`])
-    prefetch: Option<std::sync::Arc<Prefetch>>,
-    /// Compiled bytecode cached per script (keyed against the exact compiled source bytes) so repeated
-    /// `debug.loadmodule` loads skip re-compiling unchanged source
-    bytecode: FxHashMap<InstanceId, (Rc<[u8]>, StoredBytes)>,
-    /// Compiled bytecode cached per script for `--native` `debug.loadmodule` (compiled with mutable sandbox globals)
-    loadmodule_bytecode: FxHashMap<InstanceId, (Rc<[u8]>, StoredBytes)>,
-    /// Loaded `debug.loadmodule` chunk templates (keyed against exact source bytes and full name) so repeated
-    /// `debug.loadmodule` calls clone the immutable `Proto` and its native machine code instead of re-loading/re-JITing
-    loadmodule_templates: FxHashMap<InstanceId, (Rc<[u8]>, String, LuaFunction)>,
-    /// Loaded JSON `debug.loadmodule` inner closure templates keyed by `(path, full_name, bjson_ptr)` so repeated
-    /// JSON `debug.loadmodule` calls clone the closure into a fresh environment instead of reloading bytecode/closures
-    json_loadmodule_templates: FxHashMap<InstanceId, (Rc<str>, String, usize, LuaFunction)>,
-    /// Single stateless no-op cleanup function returned by `debug.loadmodule`
-    noop_cleanup: Option<LuaFunction>,
-    /// Parsed JSON module values cached per engine so repeated `debug.loadmodule` loads skip re-reading and re-parsing
-    json_cache: FxHashMap<String, std::sync::Arc<serde_json::Value>>,
-    /// Compact binary JSON payloads cached per engine (pointing into mmap store or heap)
-    bjson_cache: FxHashMap<String, StoredBytes>,
-    /// Deferred native compilation ([`defer_codegen`]): module chunks loaded as bytecode only,
-    /// compiled to native code later by [`compile_deferred`]
-    deferred: Option<std::collections::VecDeque<LuaFunction>>,
-    /// Module chunks load as bytecode only and stay interpreted ([`interpret_modules`])
-    interpreted: bool,
-    /// Every chunk of the VM runs in the interpreter, the engine's own included ([`interpret_all`]):
-    /// loading a module leaves native code generation off
-    interpret_all: bool,
-    /// On-demand tiered JIT (`--native`): chunks load without eager codegen and hot Protos compile in place
-    tiered_jit: bool,
-    /// A VM that interprets everything still compiles hot script functions to work-clocked native code ([`jit_scripts`])
-    script_jit: bool,
-    /// Set once `globals::start` has finished loading engine boot chunks and restored the VM's post-boot JIT mode
-    #[cfg_attr(not(feature = "jit"), allow(dead_code))]
-    boot_finished: bool,
-    /// The VM's main `lua_State*`, kept by `globals::start` with the VM it belongs to, so the code generator's switches
-    /// ([`set_tiered_load`], [`set_work_clocked`]) are set without `Lua::exec_raw`, whose closure and protected call
-    /// would move the collector's and the C calls' work counts at every module load ([`raw_state`])
-    #[cfg(feature = "jit")]
-    raw_state: Option<(*mut mlua::ffi::lua_State, mlua::WeakLua)>,
-    /// Whether stored bytecode loads lazily ([`set_lazy_chunks`]); None: as the VM's mode decides ([`lazy_chunks`])
-    lazy: Option<bool>,
-    /// The modules whose pinned file lost its text, each warned of once ([`source_lost`])
-    pub(crate) lost_sources: rustc_hash::FxHashSet<InstanceId>,
-    /// The bytecode of the files this engine's requires pinned unread ([`crate::dom::ScriptSource::pinned_file`]), by
-    /// their content's digest: a clone of the module, or an Actor's VM, loads the code the first require loaded
-    /// whatever the file, the process's kept sources or the module store hold by then
-    pub pinned_bytecode: FxHashMap<[u8; 32], StoredBytes>,
-    /// Module chunks this engine compiled from their text (not loaded from bytecode compiled ahead: [`Prefetch`],
-    /// [`reuse_compiled_modules`]); a loopback run's second side compiles none of the modules both sides require
-    pub text_compiles: u32,
-    /// The chunk name a source text's later compiles take: its first compile's
-    chunk_names: FxHashMap<ChunkKey, Rc<str>>,
-    /// The scripts whose chunk took another's name that way: their own full name as they compiled, and the name their chunk has
-    pub(crate) shared_chunks: FxHashMap<InstanceId, (Rc<str>, Rc<str>)>,
-    /// What each `.config` source text defined when it ran (None: nothing, a config of a wrong shape or that raised), by the text:
-    /// a text runs once, whichever instance holds it (aliases.rs table_of)
-    alias_configs: FxHashMap<Rc<[u8]>, Option<Rc<aliases::AliasTable>>>,
-}
-
-/// A source text a VM compiled: its VM, its length and its 64-bit hash
-pub type ChunkKey = (Vm, usize, u64);
-
-impl ModuleRecords {
-    /// A script got another source: the prefetched bytecode of the old one is stale.
-    pub fn forget_bytecode(&mut self, script: InstanceId) {
-        self.bytecode.remove(&script);
-        self.loadmodule_bytecode.remove(&script);
-        self.loadmodule_templates.remove(&script);
-        self.json_loadmodule_templates.remove(&script);
-    }
-
-    /// Drops transient boot caches (`prefetch`, compiled bytecode, parsed JSON) while preserving
-    /// loaded module records, pinned bytecode, chunk names, and alias configs.
-    pub(crate) fn compact_for_standby(&mut self) {
-        self.prefetch = None;
-        self.bytecode.clear();
-        self.bytecode.shrink_to_fit();
-        self.loadmodule_bytecode.clear();
-        self.loadmodule_bytecode.shrink_to_fit();
-        self.json_cache.clear();
-        self.json_cache.shrink_to_fit();
-        self.bjson_cache.clear();
-        self.bjson_cache.shrink_to_fit();
-    }
-}
-
-impl Drop for ModuleRecords {
-    fn drop(&mut self) {
-        store::flush_all();
-    }
-}
-
-/// Module sources read ahead: the native app's engine worker starts one with the files the story
-/// required the last time it was mounted (see `runtime.rs`), so their reads and their compilation
-/// to bytecode (`luau_compile`, the same compiler options, no Lua state involved) run on other
-/// threads while the engine starts and mounts. A require takes a file's bytes from here when they
-/// are ready (else it reads the file as before); the bytecode is used only for the unpatched
-/// source it was compiled from and a successful compile, so a chunk loads exactly as if it had
-/// been compiled on the spot (compile errors take the ordinary path).
-pub struct Prefetch {
-    pub ready: std::sync::Mutex<std::collections::HashMap<String, FileRead>>,
-}
-
-/// A source's text as a read keeps it: held, or its file's ([`crate::files::FileText`]: a Luau file whose bytecode is
-/// known, named with its content's digest). A module is loaded from its bytecode, and its text is wanted only by a
-/// `.Source` read, a profile's listing, the determinism patch of a `.vide.values` module, or a compile from text after
-/// bytecode that did not load.
-///
-/// Whether a file's text is held with it or left in the file is a matter of who may write the file meanwhile
-/// ([`holds_text`]). A batch runs on files that stay as they are (`r-engine run --batch`: [`set_batch_frozen`]): its kept
-/// sources hold bytecode (mapped from the module store) and no source text, and a file the module store knows by its
-/// stamp is never opened ([`load_file`]). Any other run holds the text its bytecode was compiled from, read with the
-/// require, so that `.Source`, a clone and an Actor's VM keep giving that text when the file is written during the run.
-/// Either way a text is the text of the bytecode beside it or there is none: a file's text left in the file is checked
-/// against the digest when it is read, and what the file holds instead is never given in its place.
-#[derive(Clone)]
-pub enum Text {
-    Held(std::sync::Arc<[u8]>),
-    File(std::sync::Arc<crate::files::FileText>),
-}
-
-impl Text {
-    /// The text's length in bytes
-    fn len(&self) -> usize {
-        match self {
-            Text::Held(bytes) => bytes.len(),
-            Text::File(file) => file.len(),
-        }
-    }
-
-    /// The text: held, or read from its file now (None when the file no longer holds the text of its digest)
-    pub fn bytes(&self) -> Option<std::sync::Arc<[u8]>> {
-        match self {
-            Text::Held(bytes) => Some(bytes.clone()),
-            Text::File(file) => file.bytes().cloned(),
-        }
-    }
-
-    /// Whether `source` is this text: the same allocation or equal bytes, or, of a file's text not read, the same
-    /// length and SHA-256
-    fn is(&self, source: &[u8]) -> bool {
-        let same = |bytes: &[u8]| bytes.len() == source.len() && (std::ptr::eq(bytes.as_ptr(), source.as_ptr()) || *bytes == *source);
-        match self {
-            Text::Held(bytes) => same(bytes),
-            Text::File(file) => match file.peek() {
-                Some(bytes) => same(bytes),
-                None => file.len() == source.len() && store::sha256(source) == *file.digest(),
-            },
-        }
-    }
-}
-
-/// A file read for a require: its text ([`Text`]), the text's standard bytecode when it was found or compiled, and the
-/// text's hash ([`text_hash`]) when the read took it
-#[derive(Clone)]
-pub struct FileRead {
-    pub text: Text,
-    pub bytecode: Option<StoredBytes>,
-    pub hash: Option<u64>,
-    /// The state of the file this content is of ([`crate::files::FileStamp`]): the stamp the file was read under (the
-    /// same before the read and after it), or the stamp the module store knew the content by. None when the file moved
-    /// during the read, and of a read that is not a file's own ([`kept_read`])
-    stamp: Option<crate::files::FileStamp>,
-    /// Whether `stamp` answers for the content from then on ([`crate::files::StampedRead::settled`], measured from the
-    /// read's start): a cache that keeps the read takes a later, equal stamp of the file for this content only then
-    pub settled: bool,
-}
-
-/// Whether a file's read keeps its text held: when the caller takes the text's bytes (`want_text`), and in every run
-/// that is not a batch on frozen files ([`set_batch_frozen`]). There a file may be written while the run goes on, and
-/// the text the bytecode was compiled from is the script's `Source` for the rest of the run ([`Text`]).
-fn holds_text(want_text: bool) -> bool {
-    want_text || !is_batch_frozen()
-}
-
-thread_local! {
-    /// How many files this thread loaded by their stamp alone ([`load_file`]: the module store knew the file's content
-    /// by its stamp and had that content's bytecode, so the file was not opened)
-    static STAMP_LOADS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
 /// The files this thread loaded without opening them, by their stamp ([`load_file`]).
 pub fn stamp_loads() -> u64 {
     STAMP_LOADS.with(std::cell::Cell::get)
-}
-
-/// Reads the file `path` for a require or a source read. A Luau file read to be compiled (`lua_source` and
-/// `compile_bytecode`) goes through the module store `disk`:
-/// - When the text is not held (`hold_text` false: a batch's require, [`holds_text`]), the store may know the file by
-///   its stamp ([`crate::files::FileStamp`]: volume, file id, length, modification and change time;
-///   [`store::KIND_SOURCE_STAT`]) and hold the bytecode of the content it had then. The file is then not opened: its
-///   bytecode is the store's, mapped, and its text is a [`Text::File`] that nothing may ever read.
-/// - Else the file is read between two takes of its stamp ([`crate::files::read_stamped`]). A stamp the store knows
-///   gives the content's digest without hashing; else the content is hashed. Its bytecode is looked up by the content's
-///   key, or compiled now (`compile_now`) and stored. The stamp is stored with the content's digest when it is strict
-///   (a file system with file ids and change times), the same before and after the read, and settled: both of its
-///   times lie more than [`crate::files::FileStamp::SETTLE`] before the read began, so a write that leaves the stamp as
-///   it is (within one tick of the file system's clock after this read) is not possible any more. The age is taken from
-///   the read's start ([`crate::files::StampedRead::settled`]), not from now: the compile between the two, or a wait
-///   for a processor, would else pass for the stamp's age. A file written a moment ago is simply read again the next
-///   time, and stored then.
-///
-/// With its bytecode, the file's text is left in the file (`hold_text` false) or kept in the [`Text::File`] it was read
-/// into. Any other file is read whole and held.
-pub fn load_file(path: &str, lua_source: bool, compile_bytecode: bool, compile_now: bool, hold_text: bool, disk: Option<&store::Store>) -> std::io::Result<FileRead> {
-    let file = std::path::Path::new(path);
-    if !(lua_source && compile_bytecode) {
-        if let Some(raw) = crate::boot_pack::lookup_raw(path) {
-            return Ok(FileRead {
-                text: Text::Held(std::sync::Arc::from(raw.as_slice())),
-                bytecode: None,
-                hash: None,
-                stamp: None,
-                settled: false,
-            });
-        }
-        let read = crate::files::read_stamped(file)?;
-        let (stamp, settled) = (read.stamp, read.settled());
-        return Ok(FileRead { text: Text::Held(std::sync::Arc::from(read.bytes.into_boxed_slice())), bytecode: None, hash: None, stamp, settled });
-    }
-    if !hold_text
-        && let Some((source_len, digest, bytecode)) = crate::boot_pack::lookup_luau(path)
-    {
-        crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
-        STAMP_LOADS.with(|count| count.set(count.get() + 1));
-        let text = Text::File(crate::files::FileText::deferred(path, source_len, digest));
-        return Ok(FileRead { text, bytecode: Some(bytecode), hash: Some(digest_hash(&digest)), stamp: None, settled: true });
-    }
-    if let (Some(disk), false) = (disk, hold_text) {
-        let stamp_opt = crate::files::remembered_stamp(path).or_else(|| crate::files::file_stamp(file));
-        if let Some(stamp) = stamp_opt.filter(crate::files::FileStamp::strict)
-            && let Some(digest) = disk.source_digest(path, &stamp)
-            && let Some(bytecode) = disk.get(&store::EntryKey { kind: store::KIND_STD_BYTECODE, hash: digest, source_len: stamp.len })
-        {
-            crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
-            STAMP_LOADS.with(|count| count.set(count.get() + 1));
-            let text = Text::File(crate::files::FileText::deferred(path, stamp.len, digest));
-            // (the store keeps settled stamps only)
-            return Ok(FileRead { text, bytecode: Some(bytecode), hash: Some(digest_hash(&digest)), stamp: Some(stamp), settled: true });
-        }
-    }
-    let read = crate::files::read_stamped(file)?;
-    let (stamp, settled) = (read.stamp, read.settled());
-    let source = read.bytes;
-    // (a state of the file the store knows: its content's digest is the store's, and its bytecode is looked up by it
-    // without the text being hashed. When holding text for a live run, hash the bytes we actually read so a stale
-    // stamp entry can never pair old bytecode with new text.)
-    let known = match (disk, stamp, hold_text) {
-        (Some(disk), Some(stamp), false) if stamp.strict() => disk.source_digest(path, &stamp),
-        _ => None,
-    };
-    let known_key = known.map(|digest| store::EntryKey { kind: store::KIND_STD_BYTECODE, hash: digest, source_len: source.len() as u64 });
-    let mut bytecode = known_key.as_ref().and_then(|key| disk.and_then(|store| store.get(key)));
-    let key = match (&bytecode, known_key) {
-        (Some(_), Some(key)) => key,
-        _ => store::key_for(store::KIND_STD_BYTECODE, &source),
-    };
-    let hash = digest_hash(&key.hash);
-    if bytecode.is_none() {
-        bytecode = disk.and_then(|store| store.get(&key));
-    }
-    if bytecode.is_some() {
-        crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
-    } else if compile_now {
-        if let Ok(compiled) = compiler().compile(&source) {
-            let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(compiled.into_boxed_slice());
-            if let Some(disk) = disk {
-                disk.put(key, arc.clone());
-            }
-            bytecode = Some(StoredBytes::owned(arc));
-        }
-    }
-    if let (Some(disk), Some(stamp)) = (disk, stamp) {
-        if stamp.strict() && settled && known != Some(key.hash) {
-            disk.note_source(path, &stamp, &key.hash);
-        }
-    }
-    let text = match (&bytecode, hold_text) {
-        (Some(_), false) => Text::File(crate::files::FileText::deferred(path, source.len() as u64, key.hash)),
-        (Some(_), true) => Text::File(crate::files::FileText::held(path, key.hash, std::sync::Arc::from(source.into_boxed_slice()))),
-        (None, _) => Text::Held(std::sync::Arc::from(source.into_boxed_slice())),
-    };
-    Ok(FileRead { text, bytecode, hash: Some(hash), stamp, settled })
 }
 
 /// A source text's 64-bit hash, by which a VM matches the texts it compiled ([`ChunkKey`]): the first eight bytes of the
@@ -378,11 +79,6 @@ thread_local! {
     pub static TEXT_HASHES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-/// [`text_hash`] of the text with this SHA-256
-pub fn digest_hash(digest: &[u8; 32]) -> u64 {
-    u64::from_le_bytes([digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7]])
-}
-
 /// A text's standard bytecode, from the module store or compiled now and put there, and the text's hash ([`text_hash`],
 /// taken from the store's key of it)
 fn compile_std_keyed(store: Option<&store::Store>, source: &[u8]) -> (Option<StoredBytes>, u64) {
@@ -398,79 +94,6 @@ fn compile_std_keyed(store: Option<&store::Store>, source: &[u8]) -> (Option<Sto
         store.put(key, arc.clone());
     }
     (Some(StoredBytes::owned(arc)), hash)
-}
-
-/// What [`parse_bjson`] says of a JSON module that runs the source Rojo writes for it, not its value
-/// ([`crate::project::data_files::json_module`]: a string holding NUL, or deep nesting, which a client's compiler refuses)
-pub(crate) const JSON_RUNS_SOURCE: &str = "the module runs the source Rojo writes for it";
-
-fn parse_bjson_cached(store: Option<&store::Store>, source: &[u8]) -> Result<StoredBytes, String> {
-    let key = store::key_for(store::KIND_BINARY_JSON, source);
-    if let Some(found) = store.and_then(|s| s.get(&key)).filter(|b| store::validate_bjson(b)) {
-        return Ok(found);
-    }
-    // (read as `rojo build` 7.6.1 reads a JSON module: lenient JSONC, strict JSON as serde_json reads it)
-    let parsed = crate::project::data_files::json_module(source)?.ok_or_else(|| JSON_RUNS_SOURCE.to_string())?;
-    let encoded = store::encode_bjson(&parsed);
-    let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(encoded.into_boxed_slice());
-    if let Some(store) = store {
-        store.put(key, arc.clone());
-    }
-    Ok(StoredBytes::owned(arc))
-}
-
-impl Prefetch {
-    /// Reads `paths` ahead, with the default repo's module store (a host whose engines are that repo's)
-    pub fn start(paths: Vec<String>) -> std::sync::Arc<Prefetch> {
-        Self::start_with(store::default_store(), paths)
-    }
-
-    /// Reads `paths` ahead for a run of `repo` (its engine's options'): what the reading ahead compiles is kept in that
-    /// run's module store, where its requires look and where the run keeps the rest of its state. With the default
-    /// repo's store, a run of another repo left its bytecode in a folder none of its later runs read.
-    pub fn start_in(repo: &std::path::Path, paths: Vec<String>) -> std::sync::Arc<Prefetch> {
-        Self::start_with(store::for_repo(repo), paths)
-    }
-
-    pub fn start_with(disk: Option<std::sync::Arc<store::Store>>, paths: Vec<String>) -> std::sync::Arc<Prefetch> {
-        let prefetch = std::sync::Arc::new(Prefetch { ready: std::sync::Mutex::new(std::collections::HashMap::new()) });
-        let shared = prefetch.clone();
-        let _ = std::thread::Builder::new().name("r-interface-prefetch".into()).spawn(move || {
-            use rayon::prelude::*;
-            let Ok(pool) = rayon::ThreadPoolBuilder::new().num_threads(4).thread_name(|_| "r-interface-prefetch".into()).build() else { return };
-            pool.install(|| {
-                paths.par_iter().for_each(|path| {
-                    let lua_source = path.ends_with(".lua") || path.ends_with(".luau");
-                    let Ok(read) = load_file(path, lua_source, true, true, holds_text(false), disk.as_deref()) else { return };
-                    if (path.ends_with(".json") || path.ends_with(".jsonc"))
-                        && let Some(source) = read.text.bytes()
-                    {
-                        let _ = parse_bjson_cached(disk.as_deref(), &source);
-                    }
-                    if let Ok(mut ready) = shared.ready.lock() {
-                        ready.insert(path.clone(), read);
-                    }
-                });
-            });
-            if let Some(disk) = disk {
-                disk.flush();
-            }
-        });
-        prefetch
-    }
-
-    /// The read of `path` made ahead, handed over once. Outside a batch on frozen files the file may have been written
-    /// since: the read is handed over only when its stamp answers for the content ([`FileRead::settled`]) and is the
-    /// file's whole stamp now ([`crate::files::FileStamp`]: its id, length and both of its times), else it is dropped
-    /// and the caller reads the file as it is.
-    pub fn take(&self, path: &str) -> Option<FileRead> {
-        let read = self.ready.lock().ok()?.remove(path)?;
-        if is_batch_frozen() {
-            return Some(read);
-        }
-        let fresh = read.settled && read.stamp.as_ref().is_some_and(crate::files::FileStamp::strict) && crate::files::file_stamp(std::path::Path::new(path)) == read.stamp;
-        fresh.then_some(read)
-    }
 }
 
 /// Uses `prefetch` for this engine's requires.
@@ -504,6 +127,7 @@ fn read_bytes(path: &str, read: FileRead) -> std::io::Result<(std::sync::Arc<[u8
 /// the text's hash ([`text_hash`]) when the read took it: the module store's key of the text's bytecode holds it, and
 /// the process's kept sources keep it with the text. `want_text`: the caller takes the text's bytes ([`read_bytes`]);
 /// a require does not, and a Luau file with bytecode is then not held, or not even read.
+#[doc(hidden)]
 pub fn read_file_hashed(engine: &Engine, path: &str, compile_bytecode: bool, want_text: bool) -> std::io::Result<FileRead> {
     let lua_source = path.ends_with(".lua") || path.ends_with(".luau");
     if lua_source
@@ -546,7 +170,9 @@ pub fn read_file(engine: &Engine, path: &str) -> std::io::Result<(std::sync::Arc
 /// Module sources and their bytecode kept by a process that runs many VMs (the render service,
 /// serve.rs, or `r-engine run --batch`): a file that is in the state it was read in ([`Known`]) is
 /// neither read nor compiled again.
+#[doc(hidden)]
 pub struct CompiledSources {
+    #[doc(hidden)]
     pub entries: std::sync::RwLock<std::collections::HashMap<String, CompiledSource>>,
 }
 
@@ -559,6 +185,7 @@ type CompiledSource = (Known, std::sync::Arc<Kept>, bool);
 /// ([`crate::files::Stamp`], what a query of the path gives) are the same after a same-length edit whose modification
 /// time is put back, and after another file of that length and time is renamed into its place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct Known {
     /// What a query of the path gave before the read: compared first, without opening the file
     plain: crate::files::Stamp,
@@ -591,6 +218,7 @@ impl Known {
 /// A kept source: its text ([`Text`]: a Luau file with bytecode keeps no text, only where to read it), its standard
 /// bytecode when it has one, and the text's hash ([`text_hash`]) once a read took it (with the bytecode, from the
 /// store's key) or a require asked for it
+#[doc(hidden)]
 pub struct Kept {
     text: Text,
     bytecode: Option<StoredBytes>,
@@ -645,19 +273,24 @@ static JSON_CACHE: std::sync::OnceLock<std::sync::RwLock<std::collections::HashM
 /// Process-wide cache of compact binary JSON payloads shared across `--batch` or `--service` workers.
 static BJSON_CACHE: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, (crate::files::Stamp, StoredBytes)>>> = std::sync::OnceLock::new();
 /// Process-wide cache of determinism-patched module bytecode (`.vide.values`), keyed by path and raw source bytes.
-static PATCHED_BYTECODE: std::sync::OnceLock<
+#[doc(hidden)]
+pub static PATCHED_BYTECODE: std::sync::OnceLock<
     std::sync::RwLock<FxHashMap<String, (std::sync::Arc<[u8]>, StoredBytes)>>,
 > = std::sync::OnceLock::new();
 /// Single-flight deduplication for cold bytecode compiles during `r-engine run --batch` so parallel
 /// workers starting together compile each shared module once instead of N times simultaneously.
+#[doc(hidden)]
 pub struct SingleFlight<V> {
+    #[doc(hidden)]
     pub inflight: std::sync::Mutex<FxHashMap<String, FlightSlot<V>>>,
 }
 
 /// One key's flight: its owner's result once it has one, and what its waiters wait on
-type FlightSlot<V> = std::sync::Arc<(std::sync::Mutex<Option<Result<V, String>>>, std::sync::Condvar)>;
+#[doc(hidden)]
+pub type FlightSlot<V> = std::sync::Arc<(std::sync::Mutex<Option<Result<V, String>>>, std::sync::Condvar)>;
 
 /// What a waiter of a flight whose owner unwound before it had a result is answered with
+#[doc(hidden)]
 pub const FLIGHT_OWNER_UNWOUND: &str = "the thread that was reading this file panicked before it had a result";
 
 /// A flight's owner: when it goes, with a result or unwinding from a panic in its work, the flight's waiters are
@@ -688,10 +321,12 @@ impl<V> Drop for FlightOwner<'_, V> {
 }
 
 impl<V: Clone> SingleFlight<V> {
+    #[doc(hidden)]
     pub fn new() -> Self {
         Self { inflight: std::sync::Mutex::new(FxHashMap::default()) }
     }
 
+    #[doc(hidden)]
     pub fn run(&self, key: &str, f: impl FnOnce() -> Result<V, String>) -> Result<V, String> {
         let (slot, owner) = {
             let mut map = self.inflight.lock().unwrap_or_else(|e| e.into_inner());
@@ -721,17 +356,11 @@ impl<V: Clone> SingleFlight<V> {
 }
 
 static COMPILED_FLIGHT: std::sync::OnceLock<SingleFlight<std::sync::Arc<Kept>>> = std::sync::OnceLock::new();
-static LOADMODULE_FLIGHT: std::sync::OnceLock<SingleFlight<StoredBytes>> = std::sync::OnceLock::new();
-/// True during `r-engine run --batch`: files on disk stay constant for the batch, skipping redundant `stat()`
-/// checks and duplicate precompile threads across parallel workers.
-static BATCH_FROZEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[doc(hidden)]
+pub static LOADMODULE_FLIGHT: std::sync::OnceLock<SingleFlight<StoredBytes>> = std::sync::OnceLock::new();
 
 pub fn set_batch_frozen(frozen: bool) {
     BATCH_FROZEN.store(frozen, std::sync::atomic::Ordering::Relaxed);
-}
-
-pub fn is_batch_frozen() -> bool {
-    BATCH_FROZEN.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 impl CompiledSources {
@@ -746,6 +375,7 @@ impl CompiledSources {
     /// [`Self::read_with_store`] of a process that keeps its sources between runs (`keeping`) or not, and that answers
     /// from what it kept without a look at the file (`one_shot`: a batch on frozen files, a process that ends with its
     /// run) or only for a file in the state it was read in ([`Known`]: a service)
+    #[doc(hidden)]
     pub fn read_as(&self, path: &str, compile_bytecode: bool, want_text: bool, disk: Option<&store::Store>, keeping: bool, one_shot: bool) -> std::io::Result<FileRead> {
         let lasting = !TRANSIENT.with(std::cell::Cell::get);
         let lua_source = path.ends_with(".lua") || path.ends_with(".luau");
@@ -855,14 +485,6 @@ pub fn share_compiled_modules() {
     let _ = BJSON_CACHE.set(std::sync::RwLock::new(Default::default()));
 }
 
-/// The process runs many VMs one after another and keeps what their mounts read ([`reuse_compiled_modules`])
-static KEEPING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Whether this process keeps mounts' listings, stamps and plans between runs (a service: [`reuse_compiled_modules`])
-pub fn keeping_between_runs() -> bool {
-    KEEPING.load(std::sync::atomic::Ordering::Relaxed)
-}
-
 /// Reads and compiles `paths` into the process's compiled sources on other threads (those not
 /// kept yet), while the caller goes on: what a run is expected to require.
 pub fn precompile(paths: Vec<String>) {
@@ -945,7 +567,8 @@ pub fn forget_stale_modules() {
 
 /// Clears process-wide compiled source, bytecode, and JSON caches before a single-session standby
 /// process parks; later requires reload transparently from the disk module store or recompile.
-pub(crate) fn clear_standby_caches() {
+#[doc(hidden)]
+pub fn clear_standby_caches() {
     if let Some(compiled) = COMPILED.get()
         && let Ok(mut entries) = compiled.entries.write()
     {
@@ -986,7 +609,8 @@ pub(crate) fn clear_standby_caches() {
     }
 }
 
-fn kept_loadmodule_bytecode(engine: &Engine, script: InstanceId, source: &[u8]) -> Option<StoredBytes> {
+#[doc(hidden)]
+pub fn kept_loadmodule_bytecode(engine: &Engine, script: InstanceId, source: &[u8]) -> Option<StoredBytes> {
     let cache = LOADMODULE_COMPILED.get()?;
     let path = engine.state.borrow().dom.at(script).source_path().cloned()?;
     let entries = cache.read().ok()?;
@@ -994,7 +618,8 @@ fn kept_loadmodule_bytecode(engine: &Engine, script: InstanceId, source: &[u8]) 
     (&*entry.0 == source).then(|| entry.1.clone())
 }
 
-fn store_loadmodule_bytecode(engine: &Engine, script: InstanceId, source: &[u8], bytecode: StoredBytes) {
+#[doc(hidden)]
+pub fn store_loadmodule_bytecode(engine: &Engine, script: InstanceId, source: &[u8], bytecode: StoredBytes) {
     let Some(cache) = LOADMODULE_COMPILED.get() else { return };
     let Some(path) = engine.state.borrow().dom.at(script).source_path().cloned() else { return };
     let Some(stamp) = crate::files::stamp(std::path::Path::new(&*path)) else { return };
@@ -1006,7 +631,8 @@ fn store_loadmodule_bytecode(engine: &Engine, script: InstanceId, source: &[u8],
 
 /// The process's bytecode of `script`'s file when it was compiled from exactly `source` ([`reuse_compiled_modules`]): a
 /// loopback run's client copy of a module the server had read already carries its text, not a read of its own
-fn kept_bytecode(engine: &Engine, script: InstanceId, source: &[u8]) -> Option<StoredBytes> {
+#[doc(hidden)]
+pub fn kept_bytecode(engine: &Engine, script: InstanceId, source: &[u8]) -> Option<StoredBytes> {
     let compiled = COMPILED.get()?;
     let path = engine.state.borrow().dom.at(script).source_path().cloned()?;
     let entries = compiled.entries.read().ok()?;
@@ -1017,7 +643,8 @@ fn kept_bytecode(engine: &Engine, script: InstanceId, source: &[u8]) -> Option<S
 /// The bytecode of the text of `file` (a module's pinned file: [`crate::dom::ScriptSource::pinned_file`]), from the
 /// process's kept sources or the module store, by the text's digest: an Actor's VM or a loopback run's other side
 /// loads a module another VM required without the text being read
-fn file_bytecode(engine: &Engine, file: &crate::files::FileText) -> Option<StoredBytes> {
+#[doc(hidden)]
+pub fn file_bytecode(engine: &Engine, file: &crate::files::FileText) -> Option<StoredBytes> {
     if let Some(pinned) = engine.modules.borrow().pinned_bytecode.get(file.digest()) {
         return Some(pinned.clone());
     }
@@ -1097,7 +724,8 @@ pub fn jit_scripts(engine: &Engine) {
 /// Whether this engine's script modules compile to work-clocked native code once hot: [`jit_scripts`], or a VM that
 /// interprets modules but not everything ([`interpret_modules`]), unless `R_ENGINE_DISABLE_WORK_JIT=1`
 #[cfg(feature = "jit")]
-pub(crate) fn work_jit(engine: &Engine) -> bool {
+#[doc(hidden)]
+pub fn work_jit(engine: &Engine) -> bool {
     let modules = engine.modules.borrow();
     modules.interpreted && (!modules.interpret_all || modules.script_jit) && !work_jit_disabled()
         && unsafe { mlua::ffi::luau_codegen_supported() } != 0
@@ -1118,13 +746,15 @@ pub fn use_tiered_jit(engine: &Engine) {
 
 /// Records that `globals::start` has finished loading engine boot chunks: later engine chunk loads in
 /// default mode temporarily arm on-demand tiered compilation instead of eager x86-64 codegen ([`with_tiered_load`]).
-pub(crate) fn finish_boot(engine: &Engine) {
+#[doc(hidden)]
+pub fn finish_boot(engine: &Engine) {
     engine.modules.borrow_mut().boot_finished = true;
 }
 
 /// Keeps `state`, the main `lua_State*` of `lua`'s VM, for [`raw_state`].
 #[cfg(feature = "jit")]
-pub(crate) fn set_raw_state(engine: &Engine, lua: &Lua, state: *mut mlua::ffi::lua_State) {
+#[doc(hidden)]
+pub fn set_raw_state(engine: &Engine, lua: &Lua, state: *mut mlua::ffi::lua_State) {
     engine.modules.borrow_mut().raw_state = Some((state, lua.weak()));
 }
 
@@ -1139,7 +769,8 @@ fn raw_state(lua: &Lua, engine: &Engine) -> Option<*mut mlua::ffi::lua_State> {
 
 /// Sets whether newly loaded Luau protos arm for on-demand tiered native compilation.
 #[cfg(feature = "jit")]
-pub(crate) fn set_tiered_load(lua: &Lua, engine: &Engine, enabled: bool) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn set_tiered_load(lua: &Lua, engine: &Engine, enabled: bool) -> LuaResult<()> {
     unsafe extern "C" {
         fn luau_codegen_set_tiered_load(state: *mut mlua::ffi::lua_State, enabled: std::ffi::c_int);
     }
@@ -1157,7 +788,8 @@ pub(crate) fn set_tiered_load(lua: &Lua, engine: &Engine, enabled: bool) -> LuaR
 /// Sets whether protos that tier up compile to work-clocked native code (patches/luau/37-work-clocked-codegen.patch):
 /// a script's native code counts what the interpreter counts; the engine's own Luau compiles as before, uncounted.
 #[cfg(feature = "jit")]
-pub(crate) fn set_work_clocked(lua: &Lua, engine: &Engine, enabled: bool) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn set_work_clocked(lua: &Lua, engine: &Engine, enabled: bool) -> LuaResult<()> {
     unsafe extern "C" {
         fn luau_codegen_set_work_clocked(state: *mut mlua::ffi::lua_State, enabled: std::ffi::c_int);
     }
@@ -1175,7 +807,8 @@ pub(crate) fn set_work_clocked(lua: &Lua, engine: &Engine, enabled: bool) -> Lua
 /// Arms on-demand tiered compilation after `threshold` calls (patches/luau/24-tiered-jit.patch `luau_codegen_set_tiered`,
 /// which arms load-time tiering too: [`set_tiered_load`] disarms it).
 #[cfg(feature = "jit")]
-pub(crate) fn set_tiered_threshold(lua: &Lua, engine: &Engine, threshold: u32) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn set_tiered_threshold(lua: &Lua, engine: &Engine, threshold: u32) -> LuaResult<()> {
     unsafe extern "C" {
         fn luau_codegen_set_tiered(state: *mut mlua::ffi::lua_State, threshold: u32);
     }
@@ -1192,7 +825,8 @@ pub(crate) fn set_tiered_threshold(lua: &Lua, engine: &Engine, threshold: u32) -
 /// The calls after which a [`work_jit`] VM's script function compiles: 16, or `R_ENGINE_WORK_JIT_THRESHOLD` (1 compiles every
 /// function at its first call: the proofs' way to run run-once code natively)
 #[cfg(feature = "jit")]
-pub(crate) fn work_jit_threshold() -> u32 {
+#[doc(hidden)]
+pub fn work_jit_threshold() -> u32 {
     static THRESHOLD: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_WORK_JIT_THRESHOLD, &THRESHOLD, |v| {
         v.and_then(|v| v.trim().parse().ok()).filter(|&n| n > 0).unwrap_or(16)
@@ -1201,7 +835,8 @@ pub(crate) fn work_jit_threshold() -> u32 {
 
 /// `R_ENGINE_DISABLE_WORK_JIT=1`: script modules stay interpreted, as before the work-clocked code generator (the kill switch).
 #[cfg(feature = "jit")]
-pub(crate) fn work_jit_disabled() -> bool {
+#[doc(hidden)]
+pub fn work_jit_disabled() -> bool {
     static DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached_os(crate::env_track::Key::R_ENGINE_DISABLE_WORK_JIT, &DISABLED, |v| {
         v.is_some_and(|v| !v.is_empty() && v != "0")
@@ -1239,12 +874,6 @@ pub fn interprets_all(engine: &Engine) -> bool {
     engine.modules.borrow().interpret_all
 }
 
-/// Whether this engine's module chunks stay interpreted ([`interpret_modules`] or [`interpret_all`]): their Luau is what the work
-/// clock counts and charges (a natively compiled chunk's instructions are not counted)
-pub fn interprets_scripts(engine: &Engine) -> bool {
-    engine.modules.borrow().interpreted
-}
-
 /// Compiles the oldest deferred chunk to native code; returns whether more are waiting.
 pub fn compile_deferred(lua: &Lua, engine: &Engine) -> bool {
     let next = engine.modules.borrow_mut().deferred.as_mut().and_then(|queue| queue.pop_front());
@@ -1264,12 +893,6 @@ pub fn compile_deferred(lua: &Lua, engine: &Engine) -> bool {
 /// mount).
 pub fn read_files(engine: &Engine) -> rustc_hash::FxHashSet<String> {
     engine.modules.borrow().read.clone()
-}
-
-/// Notes that the engine read source file `path` ([`read_files`]). File metadata noting for
-/// prepared runs happens once on the actual stamp lookup (`files::note_stamp` / `files::note`).
-pub(crate) fn note_read(engine: &Engine, path: &str) {
-    engine.modules.borrow_mut().read.insert(path.to_string());
 }
 
 /// The source files of every module required so far, sorted. Also flushes any newly compiled
@@ -1292,63 +915,6 @@ pub fn flush_module_store() {
     store::flush_all_now();
 }
 
-/// Roblox compiles scripts at optimization level 2 (a UI library detects O2 through debug.info).
-/// Scripts see the engine's `typeof` (Vector3 for native vectors, registered table types), so
-/// the compiler must not fold or fast-call the builtin.
-/// Vector3.new compiles as the VM's vector constructor (a fast call), as Roblox compiles it.
-/// Constants fold in the float mode that flushes subnormal results, as Roblox's script loader folds them (lua/float_mode.rs): the
-/// same in every run context, so the bytecode this compiler makes (kept by [`CompiledSources`], [`Prefetch`] and a loopback run's
-/// sides) serves every engine.
-/// A field read through one of [`FIELD_GLOBALS`] is read each time the code runs, as a client reads it.
-pub fn compiler() -> Compiler {
-    // (typeof is a builtin, as in Roblox, whose client runs a script's `typeof(x)` as a fast call: the VM's builtin names r-engine's
-    // values as r-engine's typeof does, raw.rs typeof_function; measured in tools/cost-parity's env rows. The compiler leaves the
-    // typeof of a constant vector to the VM, which names it Vector3, rather than folding it to "vector": Luau has done so
-    // since LuauCompileTypeofFold's behaviour became its only one)
-    FIELD_GLOBALS.iter().fold(
-        Compiler::new().set_optimization_level(2).set_vector_ctor("Vector3.new").set_vector_type("Vector3").add_mutable_global(super::float_mode::COMPILE_FLUSH),
-        |compiler, name| compiler.add_mutable_global(*name),
-    )
-}
-
-/// The globals whose fields a script reads each time its code runs: the global is resolved when the script loads, as other
-/// globals are, but `workspace.Gravity` or `game.Players.LocalPlayer` is no import resolved with it, so it reads the value of
-/// the moment, not the one the chunk loaded with (patches/luau/11-compiler-g-written.patch, "@fields:"). Measured in a playing
-/// client and a server (Studio 0.747, tools/parity/probes/field_imports.luau): a field of these written through a local reads
-/// the new value through the global (Workspace.DistributedGameTime, which moves every frame, Gravity, CurrentCamera.CFrame, a
-/// renamed child, script.Name, game.Name, shared.X), while a chain through Enum is resolved at load (`Enum.KeyCode.A` cost a
-/// client 0.7 ns a read, a local's `.A` 26). `workspace.Gravity` cost a client 32.2 ns against 30.7 for the same read through a
-/// local, `game.Workspace` 42.9 against 42.8: the global's import, then the field read each time.
-pub const FIELD_GLOBALS: &[&str] = &["@fields:game", "@fields:Game", "@fields:workspace", "@fields:Workspace", "@fields:script", "@fields:shared"];
-
-/// Compiler for `--native` `debug.loadmodule`: leaves sandbox-overridden globals mutable so `setfenv`
-/// sandboxes can keep `safeenv` (fastcalls, inline `pairs`/`ipairs`, native codegen without deopts)
-/// while still reading live overrides for `require`, `script`, timers, `_G`, and `shared`.
-pub fn loadmodule_compiler() -> Compiler {
-    compiler()
-        .add_mutable_global("require")
-        .add_mutable_global("script")
-        .add_mutable_global("delay")
-        .add_mutable_global("tick")
-        .add_mutable_global("time")
-        .add_mutable_global("DateTime")
-        .add_mutable_global("os")
-        .add_mutable_global("task")
-        .add_mutable_global("_G")
-        .add_mutable_global("shared")
-        .add_mutable_global("print")
-        .add_mutable_global("warn")
-        .add_mutable_global("math")
-}
-
-/// Explicit descriptor of [`engine_compiler`]'s options, hashed into both the pack ABI and kind-5 keys.
-pub(crate) const ENGINE_COMPILER_OPTIONS_DESCRIPTOR: &str = "engine:opt=2;disabled=typeof;mutable=compile_flush";
-
-/// The engine's own Luau (the prelude, services, vector3.luau), whose `Vector3` is Lune's.
-pub fn engine_compiler() -> Compiler {
-    Compiler::new().set_optimization_level(2).set_disabled_builtins(["typeof"]).add_mutable_global(super::float_mode::COMPILE_FLUSH)
-}
-
 /// How many times this process compiled a chunk of the engine's own Luau ([`load_engine_luau`]): once per chunk, and none
 /// that the module store held ([`ENGINE_STORE_READS`])
 static ENGINE_COMPILES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -1363,15 +929,18 @@ type EngineKey = (usize, usize);
 /// A compiled-in source text's key: its address and its length. The address alone does not tell two texts apart: a
 /// text that is the start of another (a slice of it, or two constants the linker laid over each other) starts where
 /// the other does, and a host's chunk then loaded as the first of them that was made ready.
+#[doc(hidden)]
 pub fn engine_key(source: &'static str) -> EngineKey {
     (source.as_ptr() as usize, source.len())
 }
 
 /// The engine's own Luau chunks made ready so far, by their (compiled-in) source ([`EngineKey`]): the bytecode, and
 /// whether it was read from the module store (not compiled by this process)
+#[doc(hidden)]
 pub static ENGINE_BYTECODE: std::sync::Mutex<Vec<(EngineKey, StoredBytes, bool)>> = std::sync::Mutex::new(Vec::new());
 
 /// The chunk at `key` ([`ENGINE_BYTECODE`]) and whether it came from the module store.
+#[doc(hidden)]
 pub fn kept_engine_bytecode(key: EngineKey) -> Option<(StoredBytes, bool)> {
     ENGINE_BYTECODE
         .lock()
@@ -1397,34 +966,9 @@ fn keep_stored_engine_bytecode(key: EngineKey, found: &StoredBytes) {
     }
 }
 
-/// What the engine's compiler makes of a probe, hashed together with the pinned Luau compiler/patch
-/// identity and explicit compiler options: part of an engine chunk's key in the module store
-/// ([`engine_store_key`]), so any compiler, patch, or option change invalidates cached kind-5 bytecode.
-pub fn engine_compiler_digest() -> &'static [u8; 32] {
-    static DIGEST: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
-    DIGEST.get_or_init(|| {
-        // (what the engine compiler's options change: the builtin it disables, its mutable global, an import, a folded constant)
-        let probe = format!(
-            "local t = typeof(workspace)\nlocal f = {}\nlocal n = math.abs(-1) + 2 ^ 10\nlocal v = Vector3.new(1, 2, 3)\nreturn {{ t, f, n, v }}\n",
-            super::float_mode::COMPILE_FLUSH
-        );
-        let mut material = Vec::with_capacity(512);
-        material.extend_from_slice(store::LUAU_COMPILER_IDENTITY.as_bytes());
-        material.push(0);
-        material.extend_from_slice(ENGINE_COMPILER_OPTIONS_DESCRIPTOR.as_bytes());
-        material.push(0);
-        material.extend_from_slice(super::float_mode::COMPILE_FLUSH.as_bytes());
-        material.push(u8::from(super::float_mode::supported()));
-        match engine_compiler().compile(probe.as_bytes()) {
-            Ok(bytecode) => material.extend_from_slice(&bytecode),
-            Err(error) => material.extend_from_slice(error.to_string().as_bytes()),
-        }
-        store::sha256(&material)
-    })
-}
-
 /// The module store's key of an engine chunk's bytecode: the chunk's text and the engine compiler's digest
 /// (`compiler`: [`engine_compiler_digest`]), so the bytes it finds are the ones this build's compile would make
+#[doc(hidden)]
 pub fn engine_store_key(source: &str, compiler: &[u8; 32]) -> store::EntryKey {
     let mut material = [0u8; 64];
     material[..32].copy_from_slice(compiler);
@@ -1434,6 +978,7 @@ pub fn engine_store_key(source: &str, compiler: &[u8; 32]) -> store::EntryKey {
 
 /// Outcome published to callers waiting on an in-flight engine Luau compile.
 #[derive(Clone)]
+#[doc(hidden)]
 pub enum EngineBuild {
     Done(Result<(StoredBytes, bool), String>),
     /// The compiling worker unwound before finishing; waiters retry in their own thread.
@@ -1443,6 +988,7 @@ pub enum EngineBuild {
 /// Single-flight coordination for engine Luau compilation so background warm-up and foreground load
 /// never compile the same static chunk twice.
 type EngineSlot = std::sync::Arc<(std::sync::Mutex<Option<EngineBuild>>, std::sync::Condvar)>;
+#[doc(hidden)]
 pub static ENGINE_INFLIGHT: std::sync::Mutex<Vec<(EngineKey, EngineSlot)>> = std::sync::Mutex::new(Vec::new());
 
 fn remove_engine_inflight(key: EngineKey) {
@@ -1503,19 +1049,7 @@ pub fn engine_compiles_here() -> usize {
     ENGINE_COMPILES_HERE.with(std::cell::Cell::get)
 }
 
-/// [`ensure_engine_bytecode_with`] and the engine's compiler. `disk` names the module store, and is asked only for a chunk
-/// this process does not keep yet: the store of the engine that first needs the chunk, where its scripts' bytecode is.
-pub(crate) fn engine_luau_sources() -> [&'static str; 6] {
-    [
-        super::stubs::SERVICES,
-        super::globals::PRELUDE,
-        super::globals::VECTOR3,
-        super::stubs::SERVER,
-        super::stubs::RIGS_SOURCE,
-        crate::loopback::remotes::LOOPBACK,
-    ]
-}
-
+#[doc(hidden)]
 pub fn ensure_engine_bytecode(source: &'static str, count_here: bool, disk: impl FnOnce() -> Option<std::sync::Arc<store::Store>>) -> Result<(StoredBytes, bool), String> {
     let key = engine_key(source);
     if let Some(kept) = kept_engine_bytecode(key) {
@@ -1534,6 +1068,7 @@ pub fn ensure_engine_bytecode(source: &'static str, count_here: bool, disk: impl
 /// for the processes after this one. Threads that ask for a chunk another is making ready wait for it.
 /// Returns `(bytecode, from_store)` so each loader knows whether the exact buffer it received came from the store even if
 /// another concurrent loader recovers and replaces `ENGINE_BYTECODE` first.
+#[doc(hidden)]
 pub fn ensure_engine_bytecode_with(
     source: &'static str,
     count_here: bool,
@@ -1600,7 +1135,8 @@ pub fn ensure_engine_bytecode_with(
 /// compile, and no pool thread woken for them), and the others compile on the thread pool while reflection loads, instead
 /// of one after another on the main thread. (A process's first run on a state folder compiles them: 137 KB of Luau, 9 ms.)
 /// `repo` is the coming engine's (its options'), which names its module store.
-pub(crate) fn warm_engine_luau(repo: &std::path::Path, server: bool, loopback: bool) {
+#[doc(hidden)]
+pub fn warm_engine_luau(repo: &std::path::Path, server: bool, loopback: bool) {
     if rayon::current_num_threads() <= 1 || rayon::current_thread_index().is_some() {
         return;
     }
@@ -1660,7 +1196,8 @@ pub fn load_engine_luau(lua: &Lua, source: &'static str, name: &str, env: Option
 /// [`load_engine_luau`] for `engine`, whose module store holds the chunk for the processes after this one;
 /// chunks loaded after boot in default mode arm for on-demand tiered compilation ([`with_tiered_load`])
 /// instead of eagerly JIT-compiling every cold stub function.
-pub(crate) fn load_engine_luau_in(lua: &Lua, engine: &Engine, source: &'static str, name: &str, env: Option<LuaTable>) -> LuaResult<LuaFunction> {
+#[doc(hidden)]
+pub fn load_engine_luau_in(lua: &Lua, engine: &Engine, source: &'static str, name: &str, env: Option<LuaTable>) -> LuaResult<LuaFunction> {
     with_tiered_load(lua, engine, || load_engine_luau_from(lua, || store::for_engine(engine), source, name, env))
 }
 
@@ -1671,6 +1208,7 @@ static TINY_ENGINE_BYTECODE: std::sync::Mutex<Vec<(EngineKey, std::sync::Arc<[u8
 /// Loads a tiny compiled-in engine Luau wrapper (a few lines, e.g. record/run.rs Context helpers): compiles its
 /// bytecode once per process in memory and loads it armed for on-demand tiered compilation after boot
 /// ([`with_tiered_load`]) instead of eager x86-64 codegen.
+#[doc(hidden)]
 pub fn load_tiny_engine_luau(
     lua: &Lua,
     engine: &Engine,
@@ -1706,6 +1244,7 @@ pub fn load_tiny_engine_luau(
     })
 }
 
+#[doc(hidden)]
 pub fn load_engine_luau_from(
     lua: &Lua,
     disk: impl FnOnce() -> Option<std::sync::Arc<store::Store>>,
@@ -1736,6 +1275,7 @@ pub fn load_engine_luau_from(
 /// Compiles `source` now and keeps the result in place of what the process kept for it ([`load_engine_luau`]: the module
 /// store's bytes did not load). If another concurrent loader already replaced the corrupt stored entry with freshly
 /// compiled bytecode, returns that fresh entry directly so both loaders recover without compiling twice.
+#[doc(hidden)]
 pub fn recompile_engine_bytecode(source: &'static str) -> Result<StoredBytes, String> {
     static RECOMPILE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = RECOMPILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -1784,14 +1324,10 @@ pub fn deterministic_source<'a>(chunk_name: &str, source: &'a [u8]) -> std::borr
     result.into()
 }
 
-/// The environment a script of the main VM runs in ([`environment_in`]).
-pub fn environment(lua: &Lua, engine: &Rc<Engine>, script: InstanceId) -> LuaResult<LuaTable> {
-    environment_in(lua, engine, script, Vm::Game)
-}
-
 /// Clones a loaded top-level chunk template into a fresh closure bound to `env`, reusing the
 /// immutable `Proto` and its already-compiled native machine code without re-loading or re-JITing.
-fn clone_with_env(lua: &Lua, template: &LuaFunction, env: &LuaTable) -> LuaResult<LuaFunction> {
+#[doc(hidden)]
+pub fn clone_with_env(lua: &Lua, template: &LuaFunction, env: &LuaTable) -> LuaResult<LuaFunction> {
     // SAFETY: `template` (slot 1) is a Luau function (0 upvalues) and `env` (slot 2) is a Lua table.
     // `lua_clonefunction` pushes a fresh LClosure sharing `Proto`, `lua_setfenv` binds `env`
     // without clearing `env->safeenv`, and slot 1 is replaced with the cloned closure as the sole result.
@@ -1824,305 +1360,28 @@ pub fn environment_metatable(lua: &Lua, shared: &LuaTable, vm: Vm) -> LuaResult<
     Ok(meta)
 }
 
-/// [`environment`] for a script of the VM `vm`, as a client makes one (measured, a 0.747 playing client and a server:
-/// tools/parity/probes/script_env.luau): a table of its own holding `_G`, `script` and `shared` (`next` visits them in that order),
-/// under a metatable the VM's environments share, whose `__index` is the globals (one `require` there for every script, which finds
-/// the calling script: lua/builtins.rs require_function) and whose `__metatable` locks it: getmetatable answers "The metatable is
-/// locked" and setmetatable raises "cannot change a protected metatable". An Actor's VM and the Studio VM have a `_G` and a `shared`
-/// of their own (a value one sets, the game's scripts do not see, nor it theirs); the Studio VM's environments read its own `math`
-/// and `Random` first (lua/vms.rs studio_globals).
-pub fn environment_in(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: Vm) -> LuaResult<LuaTable> {
-    environment_with(lua, engine, script, vm, false)
-}
-
 /// The registry field holding the metatable of the harness's own environments in the game's VM ([`environment_with`])
-const PRIVATE_ENV_META: &str = "r-engine.private_env_meta";
+#[doc(hidden)]
+pub const PRIVATE_ENV_META: &str = "r-engine.private_env_meta";
 
 /// Whether `env` is one of the harness's own environments ([`environment_with`]'s `private`: the one metatable registered for them)
 pub(crate) fn is_harness_env(lua: &Lua, env: &LuaTable) -> bool {
     env.metatable().is_some_and(|meta| lua.named_registry_value::<Option<LuaTable>>(PRIVATE_ENV_META).ok().flatten().is_some_and(|own| own == meta))
 }
 
-/// [`environment_in`], for the harness's own copy of a module of its tree when `private` ([`private_realm`]): the same table, under
-/// a metatable of its own that reads the same and is locked the same (no script can tell it apart, nor make one), by which the
-/// scripts' require knows the harness's own code (lua/vms.rs meta_realm, lua/builtins.rs push_caller)
-pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: Vm, private: bool) -> LuaResult<LuaTable> {
-    // An interpreted script's environment is safe, as Roblox makes every script's: builtins take the VM's
-    // fast calls and ipairs / pairs loops run inline (getfenv / setfenv end it, as there). Native code would
-    // inline them with its own arithmetic (vector.magnitude in doubles), which Studio's interpreted scripts
-    // do not, so a VM that compiles modules natively keeps the environment unsafe unless `--native` asks for
-    // Roblox's native execution.
-    let safe = engine.options.native || engine.modules.borrow().interpreted || cfg!(not(feature = "jit"));
-    let (globals, meta, shared) = {
-        let shared_globals = engine.lua.borrow().shared.clone().expect("shared globals");
-        match vm {
-            Vm::Game if private => {
-                // (made once a VM, kept in its registry: LuaRefs stays as it was)
-                let meta = match lua.named_registry_value::<Option<LuaTable>>(PRIVATE_ENV_META)? {
-                    Some(meta) => meta,
-                    None => {
-                        let meta = environment_metatable(lua, &shared_globals, Vm::Game)?;
-                        // (the one metatable the harness's own code is known by: lua/vms.rs meta_realm)
-                        super::vms::register_realm(lua, &meta, (Vm::Game, true))?;
-                        lua.set_named_registry_value(PRIVATE_ENV_META, &meta)?;
-                        // (and under the private marker, which getfenv's and setfenv's check reads with no string key: a script's
-                        // call of either is charged nothing more than the VM's own, lua/builtins.rs install_environment_guard)
-                        // SAFETY: the marker and the metatable are pushed as the arguments and stored in the registry
-                        unsafe {
-                            lua.exec_raw::<()>(&meta, |state| {
-                                mlua::ffi::lua_pushlightuserdata(state, private_marker());
-                                mlua::ffi::lua_insert(state, -2);
-                                mlua::ffi::lua_rawset(state, mlua::ffi::LUA_REGISTRYINDEX);
-                            })?;
-                        }
-                        meta
-                    }
-                };
-                (shared_globals.raw_get::<LuaValue>("_G")?, meta, shared_globals.raw_get::<LuaValue>("shared")?)
-            }
-            Vm::Game => {
-                let meta = engine.lua.borrow().env_meta.clone();
-                let meta = match meta {
-                    Some(meta) => meta,
-                    None => {
-                        let meta = environment_metatable(lua, &shared_globals, Vm::Game)?;
-                        engine.game_env_meta.set(meta.to_pointer());
-                        engine.lua.borrow_mut().env_meta = Some(meta.clone());
-                        meta
-                    }
-                };
-                (shared_globals.raw_get::<LuaValue>("_G")?, meta, shared_globals.raw_get::<LuaValue>("shared")?)
-            }
-            vm => {
-                let found = engine.lua.borrow().vm_envs.get(&vm).cloned();
-                let (globals, shared, meta) = match found {
-                    Some(found) => found,
-                    None => {
-                        let read = if vm == Vm::Studio { super::vms::studio_globals(lua, engine, &shared_globals)? } else { shared_globals.clone() };
-                        let made = (lua.create_table()?, lua.create_table()?, environment_metatable(lua, &read, vm)?);
-                        // (the one metatable whose VM a require, a thread's VM and an Actor's checks believe: lua/vms.rs meta_realm)
-                        super::vms::register_realm(lua, &made.2, (vm, false))?;
-                        engine.lua.borrow_mut().vm_envs.insert(vm, made.clone());
-                        engine.split_vms.set(true);
-                        match vm {
-                            Vm::Studio => engine.has_studio_vm.set(true),
-                            Vm::Actor(_) => engine.has_actor_vm.set(true),
-                            Vm::Game => {}
-                        }
-                        made
-                    }
-                };
-                (LuaValue::Table(globals), meta, LuaValue::Table(shared))
-            }
-        }
-    };
-    let script_val = instance_value(lua, engine, script)?;
-    // SAFETY: the four values are pushed as the arguments; the new table takes three of them as its fields and the fourth as its
-    // metatable, and is left as the one result
-    unsafe {
-        lua.exec_raw::<LuaTable>((globals, script_val, shared, meta), move |state| {
-            use mlua::ffi;
-            ffi::lua_rawcheckstack(state, 2);
-            // (stack: -4 _G, -3 script, -2 shared, -1 metatable)
-            ffi::lua_createtable(state, 0, 3);
-            ffi::lua_pushvalue(state, -5);
-            ffi::lua_rawsetfield(state, -2, c"_G".as_ptr());
-            ffi::lua_pushvalue(state, -4);
-            ffi::lua_rawsetfield(state, -2, c"script".as_ptr());
-            ffi::lua_pushvalue(state, -3);
-            ffi::lua_rawsetfield(state, -2, c"shared".as_ptr());
-            ffi::lua_pushvalue(state, -2);
-            ffi::lua_setmetatable(state, -2);
-            if safe {
-                ffi::lua_setsafeenv(state, -1, 1);
-            }
-            ffi::lua_replace(state, -5);
-            ffi::lua_pop(state, 3);
-        })
-    }
-}
-
-/// Modules.Compile: the chunk of a script's source in its own environment, named by its full name.
-pub fn compile(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, source: &[u8]) -> LuaResult<LuaFunction> {
-    compile_in(lua, engine, script, source, Vm::Game)
-}
-
 /// Pure straight-line data modules (no functions, loops, or `--!native`) execute every bytecode
 /// instruction at most once, so skipping native x86-64 codegen avoids ~0.8 ms/module of compile
 /// overhead with zero runtime loss.
-fn should_jit_chunk(source: &[u8]) -> bool {
+#[doc(hidden)]
+pub fn should_jit_chunk(source: &[u8]) -> bool {
     let has = |needle: &[u8]| source.windows(needle.len()).any(|window| window == needle);
     has(b"function") || has(b"for") || has(b"while") || has(b"repeat") || has(b"--!native")
-}
-
-/// Compiles a ModuleScript for `debug.loadmodule`. Under `--native` it compiles with mutable sandbox globals, marks
-/// the chunk for safe-sandbox `setfenv` preservation and keeps the loaded `Proto` (and its native machine code) per
-/// `(script, source, full_name)`, so a repeated load clones the closure into a fresh environment instead of loading
-/// and compiling it again. Without `--native` every load is a module's chunk loaded afresh in its own environment
-/// ([`compile_in`]), as before: a shared template resolves its imports once, against an environment without the
-/// script's `script` and `require`, so each of their reads became a run-time lookup the work clock charges
-/// ([`crate::cost::LUAU_SLOW_IMPORT`]: 20,000 `script` reads cost a loaded module 214 us against a required one's 56).
-///
-/// `vm` is the calling code's (lua/vms.rs): the function's environment is that VM's. Only the game VM's loads share a template (a
-/// template's imports are the shared globals', and the Studio VM reads its own `math` and `Random`).
-pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, source: &[u8], vm: Vm) -> LuaResult<LuaFunction> {
-    if !engine.options.native || vm != Vm::Game {
-        return compile_in_with(lua, engine, script, ChunkText::Bytes(source), None, None, vm, false, false);
-    }
-    let env = environment_in(lua, engine, script, Vm::Game)?;
-    let name = engine.state.borrow().dom.full_name(&engine.reflection, script);
-    if crate::profiler::active() {
-        let path = engine.state.borrow().dom.at(script).source_path().map(|path| path.to_string());
-        crate::profiler::source_loaded(&name, path.as_deref(), &std::rc::Rc::from(source));
-    }
-    let source = deterministic_source(&name, source);
-    let cached_template = engine
-        .modules
-        .borrow()
-        .loadmodule_templates
-        .get(&script)
-        .and_then(|(cached_src, cached_name, template)| {
-            (cached_src.as_ref() == &*source && cached_name == &name).then(|| template.clone())
-        });
-    if let Some(template) = cached_template {
-        return clone_with_env(lua, &template, &env);
-    }
-
-    let cached = engine
-        .modules
-        .borrow()
-        .loadmodule_bytecode
-        .get(&script)
-        .and_then(|(cached_src, cached_bc)| (cached_src.as_ref() == &*source).then(|| cached_bc.clone()));
-    let bytecode = match cached {
-        Some(bc) => Some(bc),
-        None => {
-            let from_kept = matches!(&source, std::borrow::Cow::Borrowed(_))
-                .then(|| kept_loadmodule_bytecode(engine, script, &source))
-                .flatten();
-            if let Some(bc) = from_kept {
-                engine.modules.borrow_mut().loadmodule_bytecode.insert(script, (Rc::from(&*source), bc.clone()));
-                Some(bc)
-            } else {
-                let disk = store::for_engine(engine);
-                let disk_key = store::key_for(store::KIND_LOADMODULE_BYTECODE, &*source);
-                if let Some(bc) = disk.as_deref().and_then(|s| s.get(&disk_key)) {
-                    crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
-                    if matches!(&source, std::borrow::Cow::Borrowed(_)) {
-                        store_loadmodule_bytecode(engine, script, &source, bc.clone());
-                    }
-                    engine.modules.borrow_mut().loadmodule_bytecode.insert(script, (Rc::from(&*source), bc.clone()));
-                    Some(bc)
-                } else if is_batch_frozen() && matches!(&source, std::borrow::Cow::Borrowed(_)) {
-                    let key = engine
-                        .state
-                        .borrow()
-                        .dom
-                        .at(script)
-                        .source_path()
-                        .map(|p| p.to_string());
-                    let compiled = if let Some(path_key) = key {
-                        let flight = LOADMODULE_FLIGHT.get_or_init(SingleFlight::new);
-                        flight
-                            .run(&path_key, || {
-                                if let Some(existing) = kept_loadmodule_bytecode(engine, script, &source) {
-                                    return Ok(existing);
-                                }
-                                let bc = loadmodule_compiler().compile(&*source).map_err(|e| e.to_string())?;
-                                let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
-                                if let Some(s) = disk.as_deref() {
-                                    s.put(disk_key, arc.clone());
-                                }
-                                let stored = StoredBytes::owned(arc);
-                                store_loadmodule_bytecode(engine, script, &source, stored.clone());
-                                Ok(stored)
-                            })
-                            .ok()
-                    } else {
-                        loadmodule_compiler().compile(&*source).ok().map(StoredBytes::from_vec)
-                    };
-                    match compiled {
-                        Some(bc) => {
-                            engine.modules.borrow_mut().loadmodule_bytecode.insert(script, (Rc::from(&*source), bc.clone()));
-                            Some(bc)
-                        }
-                        None => None,
-                    }
-                } else {
-                    engine.modules.borrow_mut().text_compiles += 1;
-                    match loadmodule_compiler().compile(&*source) {
-                        Ok(bc) => {
-                            let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
-                            if let Some(s) = disk.as_deref() {
-                                s.put(disk_key, arc.clone());
-                            }
-                            let stored = StoredBytes::owned(arc);
-                            if matches!(&source, std::borrow::Cow::Borrowed(_)) {
-                                store_loadmodule_bytecode(engine, script, &source, stored.clone());
-                            }
-                            engine.modules.borrow_mut().loadmodule_bytecode.insert(script, (Rc::from(&*source), stored.clone()));
-                            Some(stored)
-                        }
-                        Err(_) => None,
-                    }
-                }
-            }
-        }
-    };
-
-    // The template is loaded against the shared globals (no `script`/`require` keys: the loadmodule compiler keeps
-    // those and the other sandbox-overridden globals mutable, so they are never imports) so `luau_load` resolves the
-    // library imports without baking per-script globals or keeping any caller's environment in the template cache.
-    let template_env = engine.lua.borrow().shared.clone().expect("shared globals");
-    let tiered = engine.modules.borrow().tiered_jit;
-    let skip_jit = !tiered && !should_jit_chunk(&source);
-    let load_template = |chunk: LuaChunk| {
-        if skip_jit {
-            #[cfg(feature = "jit")]
-            let was_interpreted = engine.modules.borrow().interpret_all;
-            #[cfg(feature = "jit")]
-            lua.enable_jit(false);
-            let loaded = crate::timing::time("modules: compile + load", || {
-                chunk.set_name(format!("={name}")).set_environment(template_env.clone()).into_function()
-            });
-            #[cfg(feature = "jit")]
-            if !was_interpreted {
-                lua.enable_jit(true);
-            }
-            loaded
-        } else {
-            load(lua, engine, chunk.set_name(format!("={name}")).set_environment(template_env.clone()))
-        }
-    };
-    let text = || lua.load(&*source).set_mode(mlua::chunk::ChunkMode::Text).set_compiler(loadmodule_compiler());
-    let template = match &bytecode {
-        Some(bytecode) => match load_template(lua.load(&**bytecode).set_mode(mlua::chunk::ChunkMode::Binary)) {
-            Ok(template) => template,
-            Err(_) => {
-                // (bytecode kept from an earlier compile that does not load: see compile_in)
-                forget_unloadable(engine, script);
-                load_template(text())?
-            }
-        },
-        None => load_template(text())?,
-    };
-    crate::cost::set_safe_sandbox(lua, &template)?;
-    engine
-        .modules
-        .borrow_mut()
-        .loadmodule_templates
-        .insert(script, (Rc::from(&*source), name, template.clone()));
-    clone_with_env(lua, &template, &env)
-}
-
-/// [`compile`] for a script of the VM `vm`.
-pub fn compile_in(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, source: &[u8], vm: Vm) -> LuaResult<LuaFunction> {
-    compile_in_with(lua, engine, script, ChunkText::Bytes(source), None, None, vm, false, true)
 }
 
 /// What a source text's compiles are matched by ([`ChunkKey`]): `hash` when the text's read gave it ([`FileRead`]), else the
 /// hash the process keeps with the text of `script`'s file when that is this text ([`kept_text_hash`]: an Actor's VM, a
 /// loopback run's other side), else taken from the text now ([`text_hash`])
+#[doc(hidden)]
 pub fn chunk_key(engine: &Engine, script: InstanceId, vm: Vm, source: &[u8], hash: Option<u64>) -> ChunkKey {
     let hash = hash.or_else(|| kept_text_hash(engine, script, source)).unwrap_or_else(|| text_hash(source));
     (vm, source.len(), hash)
@@ -2138,6 +1397,7 @@ fn kept_text_hash(engine: &Engine, script: InstanceId, source: &[u8]) -> Option<
 
 /// A chunk's source text for a compile: bytes, or a file's text that is read only when the compile needs it (a module
 /// whose bytecode is at hand and loads needs none of it)
+#[doc(hidden)]
 pub enum ChunkText<'a> {
     Bytes(&'a [u8]),
     File(&'a crate::files::FileText),
@@ -2147,188 +1407,12 @@ impl ChunkText<'_> {
     /// The text's bytes: a file's are the text its bytecode was compiled from, held or read now and checked against
     /// that content's digest. None when the file cannot be read or was written since ([`crate::files::FileText::bytes`]):
     /// what it holds now is another text, and is never compiled or listed as this one.
-    fn bytes(&self) -> Option<std::borrow::Cow<'_, [u8]>> {
+    #[doc(hidden)]
+    pub fn bytes(&self) -> Option<std::borrow::Cow<'_, [u8]>> {
         match self {
             ChunkText::Bytes(bytes) => Some(std::borrow::Cow::Borrowed(bytes)),
             ChunkText::File(file) => file.bytes().map(|bytes| std::borrow::Cow::Borrowed(&**bytes)),
         }
-    }
-}
-
-/// A script's chunk (`share`: a script's or a module's, not `debug.loadmodule`'s), named by the script's full name as Roblox names
-/// it, unless the VM compiled the same source text before: then it carries that first chunk's name (its errors, tracebacks and
-/// `debug.info(f, "s")` read it). So a module or a script (LocalScript, Script) whose source equals an earlier one's is named as the
-/// earlier one was when it compiled, however many other texts compile between, and still after a whole collection that nothing held
-/// the first chunk through (a Studio 0.751 play test's client and server: tools/parity/probes/chunk_sharing.luau). An uncaught
-/// error's logged stack names the script itself ([`super::own_names`]). A source that does not compile names no chunk;
-/// `loadstring`'s and `debug.loadmodule`'s chunks are their own, and an Actor's VM keeps its own.
-#[allow(clippy::too_many_arguments)]
-fn compile_in_with(
-    lua: &Lua,
-    engine: &Rc<Engine>,
-    script: InstanceId,
-    raw_source: ChunkText,
-    precompiled: Option<StoredBytes>,
-    hash: Option<u64>,
-    vm: Vm,
-    private: bool,
-    share: bool,
-) -> LuaResult<LuaFunction> {
-    let key = share.then(|| match &raw_source {
-        ChunkText::Bytes(source) => chunk_key(engine, script, vm, source, hash),
-        // (a file's text is matched by its length and the hash its read took, or its digest's: nothing is read)
-        ChunkText::File(file) => (vm, file.len(), hash.unwrap_or_else(|| digest_hash(file.digest()))),
-    });
-    let first = key.as_ref().and_then(|key| engine.modules.borrow().chunk_names.get(key).cloned());
-    let (name, source_path) = {
-        let state = engine.state.borrow();
-        (state.dom.full_name(&engine.reflection, script), state.dom.at(script).source_path().cloned())
-    };
-    let chunk_name = format!("={}", first.as_deref().unwrap_or(&name));
-    let compiled = compile_named(lua, engine, script, raw_source, precompiled, vm, private, &name, source_path, &chunk_name);
-    if let (Some(key), Ok(_)) = (key, &compiled) {
-        let mut modules = engine.modules.borrow_mut();
-        let name: Rc<str> = Rc::from(&*name);
-        match first {
-            None => drop(modules.chunk_names.insert(key, name)),
-            Some(first) if first != name => drop(modules.shared_chunks.insert(script, (name, first))),
-            Some(_) => {}
-        }
-    }
-    compiled
-}
-
-/// [`compile_in_with`]'s chunk of the script `name` (its own full name), named `chunk_name`
-#[allow(clippy::too_many_arguments)]
-pub fn compile_named(
-    lua: &Lua,
-    engine: &Rc<Engine>,
-    script: InstanceId,
-    raw_source: ChunkText,
-    mut precompiled: Option<StoredBytes>,
-    vm: Vm,
-    private: bool,
-    name: &str,
-    source_path: Option<Rc<str>>,
-    chunk_name: &str,
-) -> LuaResult<LuaFunction> {
-    let env = environment_with(lua, engine, script, vm, private)?;
-    let is_vide_values = name.ends_with(".vide.values");
-    // A file's module whose bytecode is at hand loads from it, its text unread: nothing below needs the text unless a
-    // profile lists it, the module is patched (`.vide.values`) or the bytecode does not load (then it is forgotten and
-    // the text is read and compiled, as for any bytecode kept from earlier). A profile lists the text the bytecode was
-    // compiled from or none: a file written since then no longer holds it, and the module loads unlisted.
-    if let (ChunkText::File(file), Some(bytecode), false) = (&raw_source, &precompiled, is_vide_values) {
-        if !crate::profiler::active() || file.bytes().is_none() {
-            if let Ok(function) = load_bytecode(lua, engine, bytecode, chunk_name, &env) {
-                return Ok(function);
-            }
-            forget_unloadable(engine, script);
-            precompiled = None;
-        }
-    }
-    let Some(raw_source) = raw_source.bytes() else {
-        return Err(LuaError::runtime(format!("{name}: its source file cannot be read, or was written after it was required")));
-    };
-    let raw_source: &[u8] = &raw_source;
-    // (a profile's annotated listing reads the chunk's source: profiler.rs)
-    if crate::profiler::active() {
-        crate::profiler::source_loaded(&name, source_path.as_deref(), &std::rc::Rc::from(raw_source));
-    }
-    if is_vide_values {
-        if let Some(ref path) = source_path {
-            if let Some(bc) = PATCHED_BYTECODE
-                .get()
-                .and_then(|map| map.read().ok())
-                .and_then(|map| map.get(&**path).and_then(|(cached_raw, bc)| (&**cached_raw == raw_source).then(|| bc.clone())))
-            {
-                let chunk = lua.load(&*bc).set_mode(mlua::chunk::ChunkMode::Binary).set_name(chunk_name).set_environment(env.clone());
-                if let Ok(function) = load(lua, engine, chunk) {
-                    return Ok(function);
-                }
-                forget_unloadable(engine, script);
-            }
-        }
-    }
-    let source = if is_vide_values { deterministic_source(&name, raw_source) } else { std::borrow::Cow::Borrowed(raw_source) };
-    let patched = matches!(&source, std::borrow::Cow::Owned(_));
-    let bytecode = if !patched && precompiled.is_some() {
-        precompiled
-    } else {
-        let cached = engine
-            .modules
-            .borrow()
-            .bytecode
-            .get(&script)
-            .and_then(|(cached_src, cached_bc)| (cached_src.as_ref() == &*source).then(|| cached_bc.clone()));
-        match cached {
-            Some(bc) => Some(bc),
-            None => {
-                let from_kept = (!patched).then(|| kept_bytecode(engine, script, &source)).flatten();
-                if let Some(bc) = from_kept {
-                    engine.modules.borrow_mut().bytecode.insert(script, (Rc::from(&*source), bc.clone()));
-                    Some(bc)
-                } else {
-                    let disk = store::for_engine(engine);
-                    let disk_key = store::key_for(store::KIND_STD_BYTECODE, &*source);
-                    if let Some(bc) = disk.as_deref().and_then(|s| s.get(&disk_key)) {
-                        crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
-                        if patched && keeping_between_runs() {
-                            if let Some(ref path) = source_path {
-                                let cache = PATCHED_BYTECODE.get_or_init(|| crate::alloc::long_lived(Default::default));
-                                if let Ok(mut map) = cache.write() {
-                                    let raw_arc: std::sync::Arc<[u8]> = crate::alloc::long_lived(|| std::sync::Arc::from(raw_source));
-                                    crate::alloc::long_lived(|| map.insert(path.to_string(), (raw_arc, bc.clone())));
-                                }
-                            }
-                        }
-                        engine.modules.borrow_mut().bytecode.insert(script, (Rc::from(&*source), bc.clone()));
-                        Some(bc)
-                    } else {
-                        engine.modules.borrow_mut().text_compiles += 1;
-                        match compiler().compile(&*source) {
-                            Ok(bc) => {
-                                let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
-                                if let Some(s) = disk.as_deref() {
-                                    s.put(disk_key, arc.clone());
-                                }
-                                let stored = StoredBytes::owned(arc);
-                                if patched && keeping_between_runs() {
-                                    if let Some(ref path) = source_path {
-                                        let cache = PATCHED_BYTECODE.get_or_init(|| crate::alloc::long_lived(Default::default));
-                                        if let Ok(mut map) = cache.write() {
-                                            let raw_arc: std::sync::Arc<[u8]> = crate::alloc::long_lived(|| std::sync::Arc::from(raw_source));
-                                            crate::alloc::long_lived(|| map.insert(path.to_string(), (raw_arc, stored.clone())));
-                                        }
-                                    }
-                                }
-                                engine.modules.borrow_mut().bytecode.insert(script, (Rc::from(&*source), stored.clone()));
-                                Some(stored)
-                            }
-                            Err(_) => None,
-                        }
-                    }
-                }
-            }
-        }
-    };
-    // A script's chunk is its full name as Roblox names it: error positions, tracebacks and debug.info(f, "s") read
-    // `ReplicatedStorage.Module:3:`, not Luau's `[string "ReplicatedStorage.Module"]:3:` for an unmarked name
-    // (measured in a playing client, Studio 0.744: tools/parity/probes/chunknames.luau). The source is always text, as
-    // Roblox compiles it: left to guess, mlua takes text whose first byte is below 9 for bytecode, and a zero first byte
-    // then fails to load with an error whose text is only the chunk name.
-    let text = || lua.load(&*source).set_mode(mlua::chunk::ChunkMode::Text).set_compiler(compiler()).set_name(chunk_name).set_environment(env.clone());
-    match &bytecode {
-        Some(bytecode) => {
-            load_bytecode(lua, engine, bytecode, chunk_name, &env).or_else(|_| {
-                // Bytecode compiled earlier (kept by this process, or read from the module store) that does not load is
-                // not the script's error: compile the source again, so a script fails only for its own reasons
-                forget_unloadable(engine, script);
-                engine.modules.borrow_mut().text_compiles += 1;
-                load(lua, engine, text())
-            })
-        }
-        None => load(lua, engine, text()),
     }
 }
 
@@ -2403,6 +1487,7 @@ unsafe extern "C" fn release_lazy_backing(owner: *mut std::ffi::c_void) {
 /// its first instruction runs. Not the same: the work clock of a VM that counts its scripts' Luau (each first call
 /// runs one more instruction, and a function's first frame is not armed for cold misses), and a profile, which lists
 /// no lazily built function. [`lazy_chunks`] keeps such VMs on whole loads.
+#[doc(hidden)]
 pub fn load_lazy(lua: &Lua, bytecode: &StoredBytes, chunk_name: &str, env: &LuaTable) -> LuaResult<LuaFunction> {
     let name = std::ffi::CString::new(chunk_name).map_err(LuaError::external)?;
     LAZY_BACKINGS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -2431,6 +1516,7 @@ pub fn load_lazy(lua: &Lua, bytecode: &StoredBytes, chunk_name: &str, env: &LuaT
 }
 
 /// What `R_ENGINE_LAZY_LOAD` says of lazy loading for every engine of the process: `1` on wherever a VM can take it, `0` off
+#[doc(hidden)]
 pub fn lazy_override() -> Option<bool> {
     static OVERRIDE: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_LAZY_LOAD, &OVERRIDE, |value| match value {
@@ -2473,7 +1559,8 @@ fn profiled() -> bool {
 
 /// Loads a module's stored bytecode as the chunk `chunk_name` in `env`: lazily where this engine's VM takes lazily
 /// built functions ([`lazy_chunks`]), else whole ([`load`]).
-fn load_bytecode(lua: &Lua, engine: &Rc<Engine>, bytecode: &StoredBytes, chunk_name: &str, env: &LuaTable) -> LuaResult<LuaFunction> {
+#[doc(hidden)]
+pub fn load_bytecode(lua: &Lua, engine: &Rc<Engine>, bytecode: &StoredBytes, chunk_name: &str, env: &LuaTable) -> LuaResult<LuaFunction> {
     if lazy_chunks(engine) {
         return crate::timing::time("modules: compile + load", || load_lazy(lua, bytecode, chunk_name, env));
     }
@@ -2491,7 +1578,8 @@ pub fn keep_bytecode(engine: &Engine, script: InstanceId, bytecode: Vec<u8>) {
 
 /// Drops the bytecode kept for `script` (this engine's and the process's, by its file) after it failed to load, so it is
 /// compiled from its source again.
-fn forget_unloadable(engine: &Engine, script: InstanceId) {
+#[doc(hidden)]
+pub fn forget_unloadable(engine: &Engine, script: InstanceId) {
     engine.modules.borrow_mut().forget_bytecode(script);
     let pinned = engine.state.borrow().dom.at(script).pinned_file().map(|file| *file.digest());
     if let Some(digest) = pinned {
@@ -2760,7 +1848,8 @@ pub fn parse_json(engine: &Engine, path: &str) -> Result<std::sync::Arc<serde_js
 
 /// Parses a JSON module into compact binary JSON once per engine, process, and across processes
 /// via the content-addressed mmap store.
-pub(crate) fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
+#[doc(hidden)]
+pub fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
     if let Some(cached) = engine.modules.borrow().bjson_cache.get(path).cloned() {
         return Ok(cached);
     }
@@ -2856,61 +1945,6 @@ pub fn json_to_lua(lua: &Lua, value: &serde_json::Value) -> Result<LuaValue, Str
     store::serde_json_to_lua(lua, value)
 }
 
-/// Returns `(function, cleanup)` for `debug.loadmodule` on a JSON module, reusing one loaded
-/// template closure per `(module, path, full_name, payload)` and cloning it into a fresh per-load
-/// environment via `lua_clonefunction` + `lua_setfenv` instead of reloading bytecode and closures
-/// on every call.
-pub(crate) fn load_json_loadmodule(
-    lua: &Lua,
-    engine: &Rc<Engine>,
-    module: InstanceId,
-    path: &Rc<str>,
-    vm: Vm,
-) -> LuaResult<Result<(LuaFunction, LuaFunction), String>> {
-    let name = engine.state.borrow().dom.full_name(&engine.reflection, module);
-    let bjson = match parse_bjson(engine, path) {
-        Ok(value) => value,
-        Err(message) if message == JSON_RUNS_SOURCE => {
-            let source = match json_source_instead(engine, module, path) {
-                Ok(source) => source,
-                Err(message) => return Ok(Err(invalid_json_module(&name, &message))),
-            };
-            return Ok(match compile_for_loadmodule(lua, engine, module, &source, vm) {
-                Ok(function) => Ok((function, noop_cleanup(lua, engine)?)),
-                Err(error) => Err(crate::scheduler::error_message(&error)),
-            });
-        }
-        Err(message) => return Ok(Err(invalid_json_module(&name, &message))),
-    };
-    let bjson_ptr = bjson.ptr_id();
-    let cached_template = engine
-        .modules
-        .borrow()
-        .json_loadmodule_templates
-        .get(&module)
-        .and_then(|(cached_path, cached_name, cached_ptr, template)| {
-            (cached_path == path && cached_name == &name && *cached_ptr == bjson_ptr).then(|| template.clone())
-        });
-    let env = environment_in(lua, engine, module, vm)?;
-    let function = match cached_template {
-        Some(template) => clone_with_env(lua, &template, &env)?,
-        None => {
-            let payload = bjson.clone();
-            let decode = lua.create_function(move |lua, ()| store::bjson_to_lua(lua, &payload).map_err(LuaError::runtime))?;
-            let template_env = engine.lua.borrow().shared.clone().expect("shared globals");
-            let template = wrap_json_loadmodule(lua, engine, &name, decode, template_env)?;
-            engine
-                .modules
-                .borrow_mut()
-                .json_loadmodule_templates
-                .insert(module, (path.clone(), name, bjson_ptr, template.clone()));
-            clone_with_env(lua, &template, &env)?
-        }
-    };
-    let cleanup = noop_cleanup(lua, engine)?;
-    Ok(Ok((function, cleanup)))
-}
-
 /// Loads the tiny precompiled JSON module wrapper with the module's `={name}` chunk name (`debug.info(fn, "s")`) and
 /// per-load environment. Under `--native` it skips JIT codegen (avoiding thousands of redundant machine-code compiles
 /// for data-only JSON modules); otherwise it loads as every module chunk does ([`load`]), so a VM that compiles or
@@ -2964,7 +1998,8 @@ pub fn json_wrapper_bytecode() -> &'static [u8] {
 }
 
 /// The error a require of a JSON module that does not read raises: the reason `rojo build` refuses it
-pub(crate) fn invalid_json_module(name: &str, reason: &str) -> String {
+#[doc(hidden)]
+pub fn invalid_json_module(name: &str, reason: &str) -> String {
     format!("{name}: invalid JSON module (File contains malformed JSON: {reason}; Rojo refuses the build)")
 }
 
@@ -2995,7 +2030,8 @@ pub(crate) fn json_refused(engine: &Engine, module: InstanceId) -> Option<String
 
 /// The source Rojo writes for a JSON module that runs it ([`JSON_RUNS_SOURCE`]), which the module keeps from now on: its
 /// Source, and no longer a JSON module
-fn json_source_instead(engine: &Engine, module: InstanceId, path: &str) -> Result<Rc<[u8]>, String> {
+#[doc(hidden)]
+pub fn json_source_instead(engine: &Engine, module: InstanceId, path: &str) -> Result<Rc<[u8]>, String> {
     let bytes = read_file_opts(engine, path, false).map(|(bytes, _)| bytes).map_err(|error| error.to_string())?;
     let source: Rc<[u8]> = Rc::from(crate::project::data_files::json_module_source(&bytes)?.into_bytes());
     let mut state = engine.state.borrow_mut();
@@ -3011,7 +2047,8 @@ pub fn decode_json(lua: &Lua, engine: &Engine, path: &str) -> Result<LuaValue, S
     store::bjson_to_lua(lua, &bjson)
 }
 
-fn error_result(lua: &Lua, message: String, level: i64) -> LuaResult<LuaMultiValue> {
+#[doc(hidden)]
+pub fn error_result(lua: &Lua, message: String, level: i64) -> LuaResult<LuaMultiValue> {
     Ok(LuaMultiValue::from_iter([
         LuaValue::Integer(1),
         LuaValue::String(lua.create_string(message)?),
@@ -3019,89 +2056,16 @@ fn error_result(lua: &Lua, message: String, level: i64) -> LuaResult<LuaMultiVal
     ]))
 }
 
-/// Resolves a require-by-string path from the requiring script (`caller`: the calling Luau function's environment's `script`,
-/// None when that is no Instance), as a client does (measured, a 0.747 playing client and a server:
-/// tools/parity/probes/script_env.luau). `./` starts at the script's parent and `../` there too, its own `..` then going up once
-/// more; `@self` starts at the script and `@game` at the DataModel (an alias is named in any case). `@rbx` with a library raises
-/// `Unsupported rbx library '<name>'` (no `error requiring`), and `@rbx`, `@roblox` and `@std` alone raise `@<alias> is not a valid
-/// alias (ambiguous)`: those names are reserved (measured, 0.747 and 0.749: tools/parity/probes/require_aliases.luau). Any other
-/// alias is one a `.config` defines (module_aliases.rs): it starts where the config's value says, else it raises `could not resolve
-/// alias "<name>"` when a `.config` is above the script, and `@<name> is not a valid alias` when none is (the name in ASCII lower
-/// case either way). Each further component is a child by its exact name (no file extension dropped), `..` a parent, and `.` or an
-/// empty component nothing; a backslash separates as `/` does. A `..` that finds no parent raises naming the component before it,
-/// or the requiring context when there is none. Without a script there is no requiring context: a path with a prefix raises
-/// `could not reset to requiring context`, `@game` and `@self` too (Studio 0.751, a play test's client and server: script_env.luau's
-/// `setfenv empty` lines; 0.747 resolved `@game` from there). What the path ends at must be a ModuleScript (require_begin).
-fn resolve_path(lua: &Lua, engine: &Rc<Engine>, path: &[u8], caller: Option<InstanceId>) -> Result<Option<InstanceId>, String> {
-    let text = String::from_utf8_lossy(path).into_owned();
-    let fail = |reason: String| format!("error requiring \"{text}\": {reason}");
-    let parent_of = |id: Option<InstanceId>| id.and_then(|id| engine.state.borrow().dom.at(id).parent);
-    let path = text.replace('\\', "/");
-    let first = path.split('/').next().unwrap_or("");
-    if caller.is_none() && (first.starts_with('@') || ((first == "." || first == "..") && path.contains('/'))) {
-        return Err(fail(NO_CONTEXT.into()));
-    }
-    // (where the path starts, and its components from there: a `./` or `../` path's own first component included)
-    let (current, components) = if first == "." || first == ".." {
-        if !path.contains('/') {
-            return Err(fail(PREFIX.into()));
-        }
-        let Some(start) = parent_of(caller) else { return Err(fail(NO_CONTEXT_PARENT.into())) };
-        (Some(start), path.as_str())
-    } else if let Some(alias) = first.strip_prefix('@') {
-        let lower = alias.to_ascii_lowercase();
-        let start = match lower.as_str() {
-            "self" => caller,
-            "game" => Some(engine.world().game),
-            "rbx" if path.len() > first.len() => {
-                return Err(format!("Unsupported rbx library '{}'", path[first.len() + 1..].split('/').next().unwrap_or("")));
-            }
-            "rbx" | "roblox" | "std" => return Err(fail(format!("@{lower} is not a valid alias (ambiguous)"))),
-            _ => match aliases::find(lua, engine, parent_of(caller), &lower) {
-                aliases::Lookup::Found { value, config } => aliases::resolve_value(lua, engine, &value, config, &lower, &fail)?,
-                aliases::Lookup::Missing { any_config } => return Err(fail(aliases::missing(&lower, any_config))),
-            },
-        };
-        (start, &path[first.len()..])
-    } else {
-        return Err(fail(PREFIX.into()));
-    };
-    walk(engine, current, components, &fail)
-}
-
 /// What a path raises where the requiring context has no parent to go up to
-const NO_CONTEXT_PARENT: &str = "could not get parent of requiring context";
+#[doc(hidden)]
+pub const NO_CONTEXT_PARENT: &str = "could not get parent of requiring context";
 /// What a path raises where there is no requiring context (no script)
-const NO_CONTEXT: &str = "could not reset to requiring context";
-
-/// Follows the `/`-separated `components` from `current`: `..` is a parent, `.` and an empty component nothing, any other a child
-/// by its exact name. A `..` past the root names the component before it, or the requiring context when none comes before.
-fn walk(engine: &Rc<Engine>, mut current: Option<InstanceId>, components: &str, fail: &dyn Fn(String) -> String) -> Result<Option<InstanceId>, String> {
-    let parent_of = |id: Option<InstanceId>| id.and_then(|id| engine.state.borrow().dom.at(id).parent);
-    let mut previous: Option<&str> = None;
-    for component in components.split('/') {
-        if component == "." || component.is_empty() {
-            continue;
-        }
-        if component == ".." {
-            current = Some(parent_of(current).ok_or_else(|| match previous {
-                Some(previous) => fail(format!("could not get parent of component \"{previous}\"")),
-                None => fail(NO_CONTEXT_PARENT.into()),
-            })?);
-        } else {
-            let found = current.and_then(|node| {
-                materialize(engine, node);
-                engine.state.borrow().dom.find_child(node, component.as_bytes())
-            });
-            current = Some(found.ok_or_else(|| fail(format!("could not resolve child component \"{component}\"")))?);
-        }
-        previous = Some(component);
-    }
-    Ok(current)
-}
+#[doc(hidden)]
+pub const NO_CONTEXT: &str = "could not reset to requiring context";
 
 /// What a path that starts with no prefix raises after its `error requiring "<path>": `
-const PREFIX: &str = "require path must start with a valid prefix: ./, ../, or @";
+#[doc(hidden)]
+pub const PREFIX: &str = "require path must start with a valid prefix: ./, ../, or @";
 
 /// Whether `module` is named `.config`: a require of it raises (module_aliases.rs), even when it loaded before it was renamed
 #[inline]
@@ -3109,7 +2073,8 @@ pub(crate) fn is_config_module(engine: &Engine, module: InstanceId) -> bool {
     aliases::is_config_name(engine, module)
 }
 
-fn thread_key(thread: &LuaThread) -> usize {
+#[doc(hidden)]
+pub fn thread_key(thread: &LuaThread) -> usize {
     thread.to_pointer() as usize
 }
 
@@ -3120,16 +2085,19 @@ fn thread_key(thread: &LuaThread) -> usize {
 static PRIVATE_REALM: u8 = 0;
 
 /// [`PRIVATE_REALM`]'s address
-pub(crate) fn private_marker() -> *mut std::ffi::c_void {
+#[doc(hidden)]
+pub fn private_marker() -> *mut std::ffi::c_void {
     std::ptr::addr_of!(PRIVATE_REALM).cast_mut().cast()
 }
 
 /// [`PRIVATE_REALM`] as the Luau value a require's `Vm` is
-pub(crate) fn private_realm_value() -> LuaValue {
+#[doc(hidden)]
+pub fn private_realm_value() -> LuaValue {
     LuaValue::LightUserData(mlua::LightUserData(private_marker()))
 }
 
 /// A require's `Vm` value as its VM and whether the requirer is the harness's own code
+#[doc(hidden)]
 pub fn realm_of(value: &LuaValue) -> (Vm, bool) {
     match value {
         LuaValue::LightUserData(data) if data.0 == private_marker() => (Vm::Game, true),
@@ -3149,7 +2117,8 @@ pub(crate) fn harness_owned(engine: &Engine, module: InstanceId) -> bool {
 
 /// The harness module the run just mounted (record/run.rs) and the scripts mounted under it are the harness's own from now on
 /// ([`harness_owned`])
-pub(crate) fn mark_harness_tree(engine: &Engine, root: InstanceId) {
+#[doc(hidden)]
+pub fn mark_harness_tree(engine: &Engine, root: InstanceId) {
     let container = engine.reflection.class_id("LuaSourceContainer");
     let mut state = engine.state.borrow_mut();
     let mut scripts = state.dom.descendants(root);
@@ -3168,252 +2137,9 @@ pub(crate) fn mark_harness_tree(engine: &Engine, root: InstanceId) {
 /// values (the harness's entry functions, a helper it set up with its Context): requiring one, it gets a copy of its own, loaded
 /// as any module is; and the game's modules the harness requires are the game's, one copy for both. The Studio VM (identities 4 and
 /// 5) and an Actor's are VMs of their own already.
-fn private_realm(engine: &Engine, vm: Vm, private_requirer: bool, module: InstanceId) -> RecordKey {
+#[doc(hidden)]
+pub fn private_realm(engine: &Engine, vm: Vm, private_requirer: bool, module: InstanceId) -> RecordKey {
     (vm, module, private_requirer && vm == Vm::Game && harness_owned(engine, module))
-}
-
-/// RequireBegin(Target, Caller): see prelude.luau Require.
-pub fn require_begin(lua: &Lua, engine: &Rc<Engine>, (target, caller, vm): (LuaValue, LuaValue, Vm)) -> LuaResult<LuaMultiValue> {
-    require_begin_in(lua, engine, target, caller, (vm, false))
-}
-
-/// [`require_begin`] in a realm ([`realm_of`]: the VM, and whether the requirer is the harness's own code), as the prelude's Require
-/// and the scripts' require ask it (lua/globals.rs)
-pub(crate) fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller: LuaValue, (vm, private_requirer): (Vm, bool)) -> LuaResult<LuaMultiValue> {
-    let caller_id = match &caller {
-        LuaValue::UserData(ud) => instance_of_ud(ud),
-        _ => None,
-    };
-    let module = match &target {
-        LuaValue::String(path) => {
-            // (the requiring script is the calling Luau function's environment's `script`: lua/builtins.rs require_function; none
-            // when no Luau function called, false)
-            if matches!(caller, LuaValue::Boolean(false)) {
-                return error_result(lua, NO_LUAU_CALLER.into(), 0);
-            }
-            match resolve_path(lua, engine, &path.as_bytes(), caller_id) {
-                Ok(Some(module)) => module,
-                Ok(None) => return error_result(lua, format!("Unable to require module from given path '{}'", path.to_string_lossy()), 0),
-                Err(message) => return error_result(lua, message, 0),
-            }
-        }
-        LuaValue::Number(_) | LuaValue::Integer(_) => {
-            let text = lua.coerce_string(target.clone())?.map(|s| s.to_string_lossy()).unwrap_or_default();
-            // (a playing client's text, measured, Studio 0.744: tools/parity/probes/errors.luau; a server downloads the asset, which
-            // fails here as it does in a Studio 0.751 play test for an id that names no module)
-            if !engine.options.server() {
-                return error_result(lua, format!("require(assetId) cannot be called from a client.  assetId = {text}"), 0);
-            }
-            return error_result(lua, format!("Downloading asset failed for asset id {text}.  Is the asset id correct and is the asset type \"Model\"?"), 0);
-        }
-        LuaValue::UserData(ud) if instance_of_ud(ud).is_some() => instance_of_ud(ud).unwrap(),
-        _ => return error_result(lua, "Attempted to call require with invalid argument(s).".into(), 0),
-    };
-    let module_script = engine.reflection.k(crate::reflection::KClass::ModuleScript);
-    if Some(engine.state.borrow().dom.at(module).class) != module_script {
-        if let LuaValue::String(path) = &target {
-            return error_result(lua, format!("Unable to require module from given path '{}'", path.to_string_lossy()), 0);
-        }
-        return error_result(lua, "Attempted to call require with invalid argument(s).".into(), 0);
-    }
-    // (a ModuleScript named `.config` is never required, whatever it was before it was named so: measured, 0.747 and 0.749)
-    if aliases::is_config_name(engine, module) {
-        let shown = match &target {
-            LuaValue::String(path) => path.to_string_lossy().to_string(),
-            _ => engine.state.borrow().dom.full_name(&engine.reflection, module),
-        };
-        return error_result(lua, format!("cannot require '{shown}': .config modules are configuration scripts and cannot be required directly"), 0);
-    }
-    let key = private_realm(engine, vm, private_requirer, module);
-
-    {
-        let refs = engine.modules.borrow();
-        if let Some(record) = refs.records.get(&key) {
-            match record.status {
-                Status::Done => {
-                    crate::profiler::caches::hit(crate::profiler::caches::Cache::Requires);
-                    // (a module required again: cost.rs REQUIRE_KEPT)
-                    engine.state.borrow().sched.charge(crate::cost::REQUIRE_KEPT);
-                    return Ok(LuaMultiValue::from_iter([LuaValue::Integer(0), record.result.clone().unwrap_or(LuaValue::Nil)]));
-                }
-                Status::Error => {
-                    return error_result(lua, record.failure.into(), 0);
-                }
-                Status::Loading => {}
-            }
-        }
-    }
-    {
-        let mut refs = engine.modules.borrow_mut();
-        let loading_now = refs.loading_now.contains(&key);
-        if let Some(record) = refs.records.get_mut(&key)
-            && record.status == Status::Loading
-        {
-            let current = lua.current_thread();
-            // (recursive: the module's chunk is running in the chain of loads this require is part of, the chunk itself or a
-            // thread it runs without a yield between, however deep (a cycle of modules raises in its last module). A thread
-            // the chunk's thread resumes after it yielded, or any other thread, waits; so a cycle with a yield in it waits
-            // for ever, as on a client: measured, a 0.747 client and server, tools/parity/probes/engine_threads.luau)
-            if loading_now || record.owner.as_ref().map(thread_key) == Some(thread_key(&current)) {
-                return error_result(lua, RECURSIVE.into(), 0);
-            }
-            // (a thread that cannot yield does not wait for it: lua/mod.rs NOT_YIELDABLE; measured in a 0.747
-            // playing client and server, tools/parity/probes/yield_refused_require.luau)
-            if !super::yieldable(&current) {
-                return error_result(lua, super::NOT_YIELDABLE.into(), 0);
-            }
-            record.waiting.push(current);
-            return Ok(LuaMultiValue::from_iter([LuaValue::Integer(2)]));
-        }
-    }
-    crate::profiler::caches::miss(crate::profiler::caches::Cache::Requires);
-    // JSON modules (Rojo `.json`) evaluate to the decoded value
-    let (json, path, studio_only) = {
-        let state = engine.state.borrow();
-        let instance = state.dom.at(module);
-        (instance.has(flags::JSON_MODULE), instance.source_path().cloned(), instance.has(flags::STUDIO_ONLY))
-    };
-    if let Some(path) = &path {
-        engine.modules.borrow_mut().files.insert(path.to_string());
-    }
-    // (a JSON module that runs the source Rojo writes for it takes that source here, and loads below as a script would)
-    let runs_source = json && path.as_ref().is_some_and(|path| matches!(parse_bjson(engine, path), Err(message) if message == JSON_RUNS_SOURCE));
-    if let (true, false, Some(path)) = (json, runs_source, &path) {
-        let decoded = decode_json(lua, engine, path);
-        let mut refs = engine.modules.borrow_mut();
-        return match decoded {
-            Ok(value) => {
-                refs.records.insert(key, Record { status: Status::Done, result: Some(value.clone()), ..Record::loading() });
-                Ok(LuaMultiValue::from_iter([LuaValue::Integer(0), value]))
-            }
-            Err(message) => {
-                refs.records.insert(key, Record { status: Status::Error, ..Record::loading() });
-                drop(refs);
-                let name = engine.state.borrow().dom.full_name(&engine.reflection, module);
-                error_result(lua, invalid_json_module(&name, &message), 0)
-            }
-        };
-    }
-    if let (true, Some(path)) = (runs_source, &path) {
-        if let Err(message) = json_source_instead(engine, module, path) {
-            let name = engine.state.borrow().dom.full_name(&engine.reflection, module);
-            engine.modules.borrow_mut().records.insert(key, Record { status: Status::Error, ..Record::loading() });
-            return error_result(lua, invalid_json_module(&name, &message), 0);
-        }
-    }
-
-    // File-backed modules with no in-memory override borrow the shared `Arc<[u8]>` source and
-    // precompiled bytecode directly without copying the source bytes into a per-instance `Rc<[u8]>`,
-    // while storing the `Arc<[u8]>` on the instance so `.Source`, `Clone()`, and Actor VMs all keep
-    // seeing the first-read text for the rest of the session.
-    // (the text's hash, by which the VM matches it with the texts it compiled, comes with the file's read and stays with the
-    // pinned text: an Actor's VM, requiring the module again, hashes nothing)
-    // (a file whose bytecode the module store has is pinned by its name and digest, its text not read: `.Source` and the
-    // like read it then, once, and a second VM loads the same bytecode by the digest)
-    enum Source {
-        Local(Rc<[u8]>),
-        Shared(std::sync::Arc<[u8]>),
-        File(std::sync::Arc<crate::files::FileText>),
-    }
-    let (in_memory_source, pinned, pinned_file, pinned_hash) = {
-        let state = engine.state.borrow();
-        let instance = state.dom.at(module);
-        let script = instance.cold().script.as_deref();
-        (instance.source().cloned(), script.and_then(|script| script.pinned_source.clone()), instance.pinned_file().cloned(), instance.pinned_hash())
-    };
-    let own_source = || match engine.state.borrow().dom.raw_get(module, K::Source as NameId) {
-        Some(Value::String(source)) => Some((Source::Local(Rc::from(source.as_bytes())), None, None)),
-        _ => None,
-    };
-    let loaded = match (&in_memory_source, &pinned, &pinned_file, &path) {
-        (Some(source), ..) => Some((Source::Local(source.clone()), None, None)),
-        (None, Some(pinned), ..) => Some((Source::Shared(pinned.clone()), None, pinned_hash)),
-        (None, None, Some(file), _) => Some((Source::File(file.clone()), file_bytecode(engine, file), pinned_hash)),
-        (None, None, None, Some(path)) => {
-            note_read(engine, path);
-            match crate::timing::time("modules: read sources", || read_file_hashed(engine, path, true, false)) {
-                Ok(FileRead { text, bytecode, hash, .. }) => {
-                    let mut state = engine.state.borrow_mut();
-                    let instance = state.dom.at_mut(module);
-                    let source = match text {
-                        Text::Held(bytes) => {
-                            instance.set_pinned_source(Some(bytes.clone()));
-                            Source::Shared(bytes)
-                        }
-                        Text::File(file) => {
-                            instance.set_pinned_file(Some(file.clone()));
-                            Source::File(file)
-                        }
-                    };
-                    instance.set_pinned_hash(hash);
-                    drop(state);
-                    if let (Source::File(file), Some(bytecode)) = (&source, &bytecode) {
-                        engine.modules.borrow_mut().pinned_bytecode.insert(*file.digest(), bytecode.clone());
-                    }
-                    Some((source, bytecode, hash))
-                }
-                Err(_) => own_source(),
-            }
-        }
-        (None, None, None, None) => own_source(),
-    };
-    let Some((source, precompiled, hash)) = loaded else {
-        let name = engine.state.borrow().dom.full_name(&engine.reflection, module);
-        let message = if studio_only {
-            format!("Module {name} exists only in Studio (its source is not in the project)")
-        } else {
-            format!("Module {name} has no source")
-        };
-        return error_result(lua, message, 0);
-    };
-    let (source_len, chunk_text) = match &source {
-        Source::Local(bytes) => (bytes.len(), ChunkText::Bytes(bytes)),
-        Source::Shared(bytes) => (bytes.len(), ChunkText::Bytes(bytes)),
-        Source::File(file) => (file.len(), ChunkText::File(file)),
-    };
-
-    engine.modules.borrow_mut().records.insert(key, Record::loading());
-    // (a module's first require loads its chunk: cost.rs required, by its source's bytes)
-    let loading = crate::cost::required(source_len, engine.options.server());
-    match compile_in_with(lua, engine, module, chunk_text, precompiled, hash, vm, key.2, true) {
-        Ok(chunk) => {
-            engine.state.borrow().sched.charge(loading);
-            Ok(LuaMultiValue::from_iter([LuaValue::Integer(3), LuaValue::Function(chunk), instance_value(lua, engine, module)?]))
-        }
-        Err(error) => {
-            // A source that does not compile fails the module as an error in its chunk does: the compiler's message (named by the
-            // module itself) is logged once as an error, with no stack and no ScriptContext.Error, and this require and every later
-            // one raise LOAD_FAILED, a fixed Source too (measured, a 0.747 playing client: tools/parity/probes/script_env.luau)
-            let message = super::super::scheduler::error_message(&error);
-            engine.output_error_with_script(message, None, None, false);
-            finish(lua, engine, key, Err(LOAD_FAILED));
-            error_result(lua, LOAD_FAILED.into(), 0)
-        }
-    }
-}
-
-/// Records a module's outcome and wakes the threads waiting for it at once, in the order they began to wait (the first requirer
-/// first), before deferred work its chunk queued (measured, a 0.747 client and server: tools/parity/probes/engine_threads.luau)
-fn finish(lua: &Lua, engine: &Rc<Engine>, key: RecordKey, result: Result<LuaValue, &'static str>) {
-    let waiting = {
-        let mut refs = engine.modules.borrow_mut();
-        let Some(record) = refs.records.get_mut(&key) else { return };
-        match result {
-            Ok(value) => {
-                record.status = Status::Done;
-                record.result = Some(value);
-            }
-            Err(failure) => {
-                record.status = Status::Error;
-                record.failure = failure;
-            }
-        }
-        record.owner = None;
-        std::mem::take(&mut record.waiting)
-    };
-    for thread in waiting {
-        crate::scheduler::resume(lua, engine, &thread, LuaMultiValue::new());
-    }
 }
 
 /// RequireRun(Chunk, Module): runs the module's chunk RequireBegin answered with (status 3) on a thread of its own, as a client
@@ -3430,7 +2156,8 @@ pub fn require_run(lua: &Lua, engine: &Rc<Engine>, (chunk, module, vm): (LuaFunc
 }
 
 /// [`require_run`] in a realm ([`require_begin_in`])
-pub(crate) fn require_run_in(lua: &Lua, engine: &Rc<Engine>, chunk: LuaFunction, module: LuaValue, (vm, private_requirer): (Vm, bool)) -> LuaResult<LuaMultiValue> {
+#[doc(hidden)]
+pub fn require_run_in(lua: &Lua, engine: &Rc<Engine>, chunk: LuaFunction, module: LuaValue, (vm, private_requirer): (Vm, bool)) -> LuaResult<LuaMultiValue> {
     let LuaValue::UserData(ud) = module else { return Err(LuaError::runtime("RequireRun: module expected")) };
     let module = instance_of_ud(&ud).ok_or_else(|| LuaError::runtime("RequireRun: module expected"))?;
     // (the record RequireBegin made, a moment ago in the same require: nothing ran between)
@@ -3473,46 +2200,11 @@ pub(crate) fn require_run_in(lua: &Lua, engine: &Rc<Engine>, chunk: LuaFunction,
     }
 }
 
-/// A module's chunk ended after it yielded (scheduler.rs ThreadEnd::Module): its outcome finishes the module
-pub(crate) fn chunk_ended(lua: &Lua, engine: &Rc<Engine>, key: RecordKey, ran: crate::scheduler::Ran) {
-    let _ = chunk_outcome(lua, engine, key, ran);
-}
-
-/// What a module's chunk ended with makes the module's value, or its failure (one value returned, or [`NOT_ONE_VALUE`]; an error
-/// it raised was logged as its thread's: [`LOAD_FAILED`]), and wakes the threads waiting for it
-fn chunk_outcome(lua: &Lua, engine: &Rc<Engine>, key: RecordKey, ran: crate::scheduler::Ran) -> Result<LuaValue, &'static str> {
-    let outcome = match ran {
-        crate::scheduler::Ran::Returned(mut values) if values.len() == 1 => Ok(values.pop_front().unwrap_or(LuaValue::Nil)),
-        crate::scheduler::Ran::Returned(_) | crate::scheduler::Ran::Yielded => Err(NOT_ONE_VALUE),
-        crate::scheduler::Ran::Raised(_) => {
-            // (the error a client reports for the module: cost.rs REQUIRE_FAILED)
-            engine.state.borrow().sched.charge(crate::cost::REQUIRE_FAILED[usize::from(engine.options.server())]);
-            Err(LOAD_FAILED)
-        }
-    };
-    finish(lua, engine, key, outcome.clone());
-    outcome
-}
-
 /// Modules.Require from the engine (no calling script): runs on the current thread.
 pub fn require(lua: &Lua, engine: &Engine, module: InstanceId) -> LuaResult<LuaValue> {
     let prelude = engine.prelude();
     let require: LuaFunction = prelude.exports.get("Require")?;
     require.call((instance_value(lua, engine, module)?, LuaValue::Nil, LuaValue::Nil))
-}
-
-/// Each module's result, for the modules that returned (diagnostics: `lua::holders`).
-impl ModuleRecords {
-    pub fn results(&self) -> Vec<(InstanceId, LuaValue)> {
-        self.records.iter().filter(|((vm, _, _), _)| *vm == Vm::Game).filter_map(|(&(_, module, _), record)| Some((module, record.result.clone()?))).collect()
-    }
-
-    /// Cached result for `(vm, module)` when it has already loaded (`Status::Done`), for the direct C-API require fast path
-    /// (lua/builtins.rs), which takes no module of the harness's own tree ([`harness_owned`]): the shared record alone.
-    #[inline]
-    pub(crate) fn cached_result(&self, vm: Vm, module: InstanceId) -> Option<Option<&LuaValue>> {
-        self.records.get(&(vm, module, false)).filter(|record| record.status == Status::Done).map(|record| record.result.as_ref())
-    }
 }
 
 /// Modules.Reset

@@ -2,6 +2,8 @@
 //! between them before the first frame, the run's own clocks unmoved; a batch's jobs still run side by side; game scripts never
 //! get it; a run without `--host-clock` has none, and a recording refuses the flag.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
     path::{Path, PathBuf},
     process::Command,

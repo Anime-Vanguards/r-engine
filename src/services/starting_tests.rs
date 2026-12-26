@@ -2,6 +2,12 @@
 //! find, what those instances refuse, and that a run's own instances are numbered the same whether it looks or not. Measured rules:
 //! tools/parity/probes/starting_tree.luau, starting_place.luau, starting_terrain.luau, loopback/starting_replicators.luau.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

@@ -12,15 +12,13 @@ use crate::world::frame;
 use super::super::{collide::Pose, rows::Step};
 use super::{Inputs, Keys, Pair, Rows, articulated::pose};
 
-#[derive(Clone, Copy, PartialEq)]
-struct Gains {
-    strength: f32,
-    damping: f32,
-    limit: f32,
-}
+#[doc(hidden)]
+pub use r_engine_solver::world::physics::constraints::animation::in_solver;
+use in_solver::Gains;
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) struct Animation {
+#[doc(hidden)]
+pub struct Animation {
     /// Transform as the last property write left it: a new one wakes the parts. `emit` reads it again, as an Animator's poses
     /// arrive without a write
     transform: ([f32; 3], [f32; 9]),

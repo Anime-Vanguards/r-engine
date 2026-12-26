@@ -22,34 +22,40 @@ use super::{Substep, body::{Bodies, Velocities}, broad::Pair, collide::{Manifold
 // subnormal, `-0.0`, `1e18` inverse inertia, `±Inf`, `NaN`, and `len = 0..=4` inputs.
 
 // The contact shell and PGS sweep count are solver parameters. Separated points enforce a non-crossing velocity.
+#[doc(hidden)]
 pub const MARGIN: f32 = 0.0;
 // Studio 0.747: overlaps from 0.001 to 8 studs resolve to min(initial depth, 0.05) at zero gravity.
-pub(super) const SLOP: f32 = 0.05;
+#[doc(hidden)]
+pub const SLOP: f32 = 0.05;
 // Studio 0.747 overlap: over starting depths of 0.1–8 studs, one recovery retains 0.335 of the excess.
+#[doc(hidden)]
 pub const RECOVERY: f32 = 1.0 - 0.335;
 // Ten ordinary 60 Hz impacts in two seed/ball-drop takes recovered this fraction of the excess.
+#[doc(hidden)]
 pub const COARSE_RECOVERY: f32 = 0.942305;
+#[doc(hidden)]
 pub const SWEEPS: usize = 12;
+#[doc(hidden)]
 pub const POSITION_SWEEPS: usize = 4;
 // Studio 0.747 rebound-threshold: at four elasticities a ball against a face rebounds at 1.000, never at 0.999 studs/s.
 const BOUNCE_SPEED: f32 = 1.0;
 const CONTACT_COMPLIANCE: f32 = 1.0 / 999.0;
 
-const DYN_A: u8 = 1;
-const DYN_B: u8 = 2;
+pub(crate) const DYN_A: u8 = 1;
+pub(crate) const DYN_B: u8 = 2;
 const ZERO_A: u8 = 4;
 const ZERO_B: u8 = 8;
-const SOFT: u8 = 16;
-const GENERAL: u8 = 32;
+pub(crate) const SOFT: u8 = 16;
+pub(crate) const GENERAL: u8 = 32;
 const MODE_BITS: u8 = DYN_A | DYN_B | ZERO_A | ZERO_B;
-const MODE_A_ONLY: u8 = DYN_A | ZERO_B;
-const MODE_B_ONLY: u8 = ZERO_A | DYN_B;
-const MODE_BOTH_DYN: u8 = DYN_A | DYN_B;
-const UNVERIFIED: u32 = u32::MAX;
+pub(crate) const MODE_A_ONLY: u8 = DYN_A | ZERO_B;
+pub(crate) const MODE_B_ONLY: u8 = ZERO_A | DYN_B;
+pub(crate) const MODE_BOTH_DYN: u8 = DYN_A | DYN_B;
+pub(crate) const UNVERIFIED: u32 = u32::MAX;
 const PAIR_GATE_THRESHOLD: usize = 16;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum PairMode {
+pub(crate) enum PairMode {
     BothDyn,
     AOnly,
     BOnly,
@@ -60,7 +66,7 @@ enum PairMode {
 /// unrelated metadata bits never silently disable the fast path and compliant/special pairs always
 /// route to `solve_pair_general`.
 #[inline(always)]
-fn pair_mode(flags: u8) -> PairMode {
+pub(crate) fn pair_mode(flags: u8) -> PairMode {
     if flags & (GENERAL | SOFT) != 0 {
         return PairMode::General;
     }
@@ -72,6 +78,7 @@ fn pair_mode(flags: u8) -> PairMode {
     }
 }
 
+#[doc(hidden)]
 pub fn contact_speed(closing: f32, gravity_step: f32, elasticity: f32) -> f32 {
     // Studio 0.747 rebound-cutoff and seed/ball-drop: a centered contact retains 0.001 of the
     // incoming speed after gravity. The elastic impulse uses the speed before the gravity update.
@@ -103,27 +110,36 @@ fn softened_mass(mass: f32, fraction: f32) -> (f32, f32) {
 /// 128-bit SIMD loads/stores directly.
 #[repr(C, align(32))]
 #[derive(Clone, Copy, Default)]
+#[doc(hidden)]
 pub struct BodyVel {
+    #[doc(hidden)]
     pub lin: Vec4,
+    #[doc(hidden)]
     pub spin: Vec4,
 }
 
 impl BodyVel {
     #[inline(always)]
+    #[doc(hidden)]
     pub fn from_vecs(lin: Vec3, spin: Vec3) -> Self {
         Self { lin: Vec4::new(lin.x, lin.y, lin.z, 0.0), spin: Vec4::new(spin.x, spin.y, spin.z, 0.0) }
     }
 }
 
+#[doc(hidden)]
 pub struct ExternalEquation {
+    #[doc(hidden)]
     pub row: Row,
     pub(super) response: [Jacobian; 2],
+    #[doc(hidden)]
     pub mass: f32,
     flags: u8,
+    #[doc(hidden)]
     pub softness: f32,
     pub(super) mobile: [bool; 2],
     pub(super) root: crate::InstanceId,
     pub(super) dt: f32,
+    #[doc(hidden)]
     pub position_impulse: f32,
     position_response: PositionResponse,
 }
@@ -135,6 +151,7 @@ enum PositionResponse {
 }
 
 impl ExternalEquation {
+    #[doc(hidden)]
     pub fn new(mut row: Row, bodies: &Bodies, dt: f32) -> Self {
         row.position_target = row.position_target.filter(|target| target.is_finite());
         let [a, b] = row.bodies;
@@ -184,6 +201,7 @@ impl ExternalEquation {
     }
 
     #[inline]
+    #[doc(hidden)]
     pub fn speed(&self, velocity: &Velocities) -> f32 {
         let [a, b] = self.row.bodies;
         let [ja, jb] = &self.row.jacobian;
@@ -196,6 +214,7 @@ impl ExternalEquation {
     }
 
     #[inline]
+    #[doc(hidden)]
     pub fn apply(&self, delta: f32, velocity: &mut Velocities) {
         self.apply_response(delta, velocity, self.response);
     }
@@ -215,6 +234,7 @@ impl ExternalEquation {
         }
     }
 
+    #[doc(hidden)]
     pub fn needs_joint_pose_mass(&self) -> bool {
         if !self.row.joint_pose_mass || self.row.position_target.is_none() { return false; }
         if self.row.midpoint_axis != 0 { return true; }
@@ -228,6 +248,7 @@ impl ExternalEquation {
         Jacobian { linear: self.response[end].linear * scale, angular: self.response[end].angular * (0.05 * scale) }
     }
 
+    #[doc(hidden)]
     pub fn use_joint_pose_mass(&mut self) {
         let PositionResponse::Physical(scales) = self.position_response else { return };
         if self.row.position_target.is_none() { return; }
@@ -247,6 +268,7 @@ impl ExternalEquation {
         }
     }
 
+    #[doc(hidden)]
     pub fn pose_mass(&self) -> (f32, f32) {
         match self.position_response {
             PositionResponse::Physical(_) => (self.mass, self.softness),
@@ -254,6 +276,7 @@ impl ExternalEquation {
         }
     }
 
+    #[doc(hidden)]
     pub fn pose_softness(&self) -> f32 { self.pose_mass().1 }
 
     pub(super) fn apply_pose(&self, delta: f32, correction: &mut Velocities) {
@@ -335,6 +358,7 @@ impl ExternalEquation {
     }
 
     #[inline(always)]
+    #[doc(hidden)]
     pub fn apply_packed(&self, delta: f32, vel: &mut [BodyVel]) {
         self.apply_response_packed(delta, vel, self.response);
     }
@@ -368,11 +392,13 @@ impl ExternalEquation {
     }
 
     #[inline(always)]
+    #[doc(hidden)]
     pub fn solve_packed(&mut self, vel: &mut [BodyVel]) -> (bool, bool) {
         self.set_packed(self.trial_packed(vel).clamp(self.row.min_impulse, self.row.max_impulse), vel)
     }
 
     #[inline(always)]
+    #[doc(hidden)]
     pub fn solve_position_packed(&mut self, corr: &mut [BodyVel]) -> bool {
         let Some(target) = self.row.position_target.filter(|_| self.mass > 0.0) else { return false };
         let (mass, softness) = self.pose_mass();
@@ -423,7 +449,7 @@ fn sweep_scalar_packed<const POSE: bool>(
 }
 
 #[inline]
-fn sweep_external_packed<const POSE: bool>(
+pub(crate) fn sweep_external_packed<const POSE: bool>(
     rows: &mut [(usize, ExternalEquation)],
     blocks: &[ImpulseBlock],
     vel: &mut [BodyVel],
@@ -471,6 +497,7 @@ fn sweep_external_packed<const POSE: bool>(
 
 /// Studio 0.747 rigid-align-size: each axis uses the same fraction of the
 /// three-dimensional trace, including the transverse axes of an elongated body.
+#[doc(hidden)]
 pub fn condition_midpoint_block(external: &mut [(usize, ExternalEquation)]) {
     let Some(block) = external.last_chunk_mut::<3>() else { return };
     let (first, head) = &block[0];
@@ -574,29 +601,33 @@ fn centered_face(bodies: &Bodies, ends: [usize; 2], manifold: &Manifold) -> Opti
 /// single `movaps`/`vmovaps` instructions.
 #[repr(C, align(64))]
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct ContactPair {
-    normal_friction: Vec4, // [n.x, n.y, n.z, friction]
-    t1_inva: Vec4,         // [t1.x, t1.y, t1.z, inv_ma]
-    t2_invb: Vec4,         // [t2.x, t2.y, t2.z, inv_mb]
-    a: u32,
-    b: u32,
+    pub(crate) normal_friction: Vec4, // [n.x, n.y, n.z, friction]
+    pub(crate) t1_inva: Vec4,         // [t1.x, t1.y, t1.z, inv_ma]
+    pub(crate) t2_invb: Vec4,         // [t2.x, t2.y, t2.z, inv_mb]
+    pub(crate) a: u32,
+    pub(crate) b: u32,
+    #[doc(hidden)]
     pub point_start: u32,
+    #[doc(hidden)]
     pub len: u8,
-    flags: u8,
-    _pad: [u8; 2],
+    pub(crate) flags: u8,
+    pub(crate) _pad: [u8; 2],
 }
 
 #[derive(Clone, Copy)]
-enum SavedFeatures {
+pub(crate) enum SavedFeatures {
     Consecutive(u8),
     EqualShares(u8),
 }
 
 /// Cold per-pair metadata used to write impulses back to their original manifold features.
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct PairSave {
-    pair: u32,
-    features: SavedFeatures,
+    pub(crate) pair: u32,
+    pub(crate) features: SavedFeatures,
 }
 
 /// 176-byte 16-byte-aligned manifold contact point.
@@ -611,59 +642,86 @@ pub struct PairSave {
 ///   `t_mass` / `t_softness` apply to `t1` while `t2` is zero (`t1_mass == 0.0`).
 #[repr(C, align(16))]
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct ContactPoint {
+    #[doc(hidden)]
     pub n_ang_j_xy: Vec4,
+    #[doc(hidden)]
     pub n_ang_r_xy: Vec4,
+    #[doc(hidden)]
     pub n_ang_zr: Vec4,
+    #[doc(hidden)]
     pub n_target: f32,
+    #[doc(hidden)]
     pub n_mass: f32,
+    #[doc(hidden)]
     pub n_impulse: f32,
+    #[doc(hidden)]
     pub n_softness: f32,
+    #[doc(hidden)]
     pub t0_ang_j_xy: Vec4,
+    #[doc(hidden)]
     pub t1_ang_j_xy: Vec4,
+    #[doc(hidden)]
     pub t0_ang_zr: Vec4,
+    #[doc(hidden)]
     pub t1_ang_zr: Vec4,
+    #[doc(hidden)]
     pub t0_ang_r_xy: Vec4,
+    #[doc(hidden)]
     pub t1_ang_r_xy: Vec4,
+    #[doc(hidden)]
     pub t_mass: f32,
+    #[doc(hidden)]
     pub t_softness: f32,
+    #[doc(hidden)]
     pub t_impulse: [f32; 2],
 }
 
 /// 32-byte (half cache line) header for split position-correction pairs (only pairs with at least one `bias > 0` point).
 #[repr(C, align(32))]
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct PosPair {
-    normal_inva: Vec4, // [n.x, n.y, n.z, inv_ma]
-    inv_mb: f32,
-    a: u32,
-    b: u32,
+    pub(crate) normal_inva: Vec4, // [n.x, n.y, n.z, inv_ma]
+    pub(crate) inv_mb: f32,
+    pub(crate) a: u32,
+    pub(crate) b: u32,
+    #[doc(hidden)]
     pub len: u8,
-    flags: u8,
-    _pad: [u8; 2],
+    pub(crate) flags: u8,
+    pub(crate) _pad: [u8; 2],
 }
 
 /// 64-byte (one cache line) split position-correction point carrying the original unsoftened
 /// `correction_mass` as `n_mass` and using the same `MODE_A_ONLY`/`MODE_B_ONLY` direct `Vec4` packing.
 #[repr(C, align(16))]
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct PosPoint {
+    #[doc(hidden)]
     pub n_ang_j_xy: Vec4,
+    #[doc(hidden)]
     pub n_ang_r_xy: Vec4,
+    #[doc(hidden)]
     pub n_ang_zr: Vec4,
+    #[doc(hidden)]
     pub bias: f32,
+    #[doc(hidden)]
     pub n_mass: f32,
+    #[doc(hidden)]
     pub correction: f32,
-    _pad: f32,
+    pub(crate) _pad: f32,
 }
 
 /// Compact 16-byte dirty-body gate checked once per colliding pair (skipping all 1..=4 points at once).
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct PairGate {
-    a: u32,
-    b: u32,
-    va: u32,
-    vb: u32,
+    pub(crate) a: u32,
+    pub(crate) b: u32,
+    pub(crate) va: u32,
+    pub(crate) vb: u32,
 }
 
 const _: () = {
@@ -709,36 +767,38 @@ fn unpack_resp_b(r_xy: Vec4, zr: Vec4) -> Vec3 {
 }
 
 /// Pair-invariant data hoisted once per colliding shape pair across up to 4 manifold contact points.
+#[doc(hidden)]
 pub struct PairBuild {
-    i: usize,
-    j: usize,
-    inv_ma: f32,
-    inv_mb: f32,
-    normal: Vec3,
-    t1: Vec3,
-    t2: Vec3,
-    n_lin_a: f32,
-    n_lin_b: f32,
-    t0_lin_a: f32,
-    t0_lin_b: f32,
-    t1_lin_a: f32,
-    t1_lin_b: f32,
-    lin_a_dot: f32,
-    lin_b_dot: f32,
-    spin_a: Vec3,
-    spin_b: Vec3,
-    friction: f32,
-    elasticity: f32,
-    normal_acceleration: f32,
-    recovery: f32,
-    dt: f32,
-    pair: usize,
-    flags: u8,
+    pub(crate) i: usize,
+    pub(crate) j: usize,
+    pub(crate) inv_ma: f32,
+    pub(crate) inv_mb: f32,
+    pub(crate) normal: Vec3,
+    pub(crate) t1: Vec3,
+    pub(crate) t2: Vec3,
+    pub(crate) n_lin_a: f32,
+    pub(crate) n_lin_b: f32,
+    pub(crate) t0_lin_a: f32,
+    pub(crate) t0_lin_b: f32,
+    pub(crate) t1_lin_a: f32,
+    pub(crate) t1_lin_b: f32,
+    pub(crate) lin_a_dot: f32,
+    pub(crate) lin_b_dot: f32,
+    pub(crate) spin_a: Vec3,
+    pub(crate) spin_b: Vec3,
+    pub(crate) friction: f32,
+    pub(crate) elasticity: f32,
+    pub(crate) normal_acceleration: f32,
+    pub(crate) recovery: f32,
+    pub(crate) dt: f32,
+    pub(crate) pair: usize,
+    pub(crate) flags: u8,
     axes_finite: bool,
 }
 
 impl PairBuild {
     #[inline(always)]
+    #[doc(hidden)]
     pub fn new(
         bodies: &Bodies,
         [i, j]: [usize; 2],
@@ -926,15 +986,20 @@ impl PairBuild {
     }
 }
 
+#[doc(hidden)]
 pub struct GateState<'a> {
+    #[doc(hidden)]
     pub gates: &'a mut Vec<PairGate>,
+    #[doc(hidden)]
     pub body_ver: &'a mut [u32],
+    #[doc(hidden)]
     pub ver: &'a mut u32,
 }
 
 /// Apply warm-start impulses for one pair in exact point order (`0..len`), loading/storing
 /// body velocities once per pair and reusing pair-constant linear responses.
 #[inline(always)]
+#[doc(hidden)]
 pub fn apply_warm_pair(pair: &ContactPair, points: &[ContactPoint], vel: &mut [BodyVel]) {
     let a = pair.a as usize;
     let b = pair.b as usize;
@@ -1031,6 +1096,7 @@ pub fn apply_warm_pair(pair: &ContactPair, points: &[ContactPoint], vel: &mut [B
 /// impacts / moving conveyors / non-finite Jacobians on x86_64, as primary kernel on non-x86_64,
 /// and as bit-exact test oracle).
 #[inline(never)]
+#[doc(hidden)]
 pub fn solve_pair_general(pair: &ContactPair, points: &mut [ContactPoint], vel: &mut [BodyVel]) -> (bool, bool) {
     let a = pair.a as usize;
     let b = pair.b as usize;
@@ -1173,6 +1239,7 @@ pub fn solve_pair_general(pair: &ContactPair, points: &mut [ContactPoint], vel: 
 /// Scalar position pair solver handling all modes (cold fallback on x86_64, primary on non-x86_64,
 /// and bit-exact test oracle).
 #[inline(never)]
+#[doc(hidden)]
 pub fn solve_pos_pair_general(pair: &PosPair, points: &mut [PosPoint], corr: &mut [BodyVel]) -> (bool, bool) {
     let a = pair.a as usize;
     let b = pair.b as usize;
@@ -1251,6 +1318,7 @@ pub fn solve_pos_pair_general(pair: &PosPair, points: &mut [PosPoint], corr: &mu
 }
 
 #[cfg(target_arch = "x86_64")]
+#[doc(hidden)]
 pub mod simd_x86 {
     macro_rules! impl_simd_kernels {
         ($mod_name:ident, $feature:literal) => {
@@ -2679,18 +2747,30 @@ struct SingleEq {
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Equations {
+    #[doc(hidden)]
     pub pairs: Vec<ContactPair>,
+    #[doc(hidden)]
     pub pair_save: Vec<PairSave>,
+    #[doc(hidden)]
     pub points: Vec<ContactPoint>,
+    #[doc(hidden)]
     pub pos_pairs: Vec<PosPair>,
+    #[doc(hidden)]
     pub pos_points: Vec<PosPoint>,
+    #[doc(hidden)]
     pub external: Vec<(usize, ExternalEquation)>,
+    #[doc(hidden)]
     pub impulse_blocks: Vec<ImpulseBlock>,
     direct: Direct,
+    #[doc(hidden)]
     pub gates: Vec<PairGate>,
+    #[doc(hidden)]
     pub pos_gates: Vec<PairGate>,
+    #[doc(hidden)]
     pub body_ver: Vec<u32>,
+    #[doc(hidden)]
     pub ver_counter: u32,
     vel_skip_gate: u8,
     pos_skip_gate: u8,
@@ -2702,12 +2782,14 @@ pub struct Equations {
 }
 
 /// Consecutive orthogonal rows share one impulse radius. The scalar row and LDL layouts stay unchanged.
+#[doc(hidden)]
 pub struct ImpulseBlock {
     first: usize,
     width: usize,
     inverse: Mat3,
 }
 
+#[doc(hidden)]
 pub fn prepare_impulse_blocks(external: &[(usize, ExternalEquation)], blocks: &mut Vec<ImpulseBlock>) {
     blocks.clear();
     for (first, (ordinal, head)) in external.iter().enumerate() {
@@ -2757,6 +2839,7 @@ struct NarrowChunk {
 type NarrowWork<'a> = (usize, &'a mut [(Pair, Cache)], &'a mut NarrowChunk);
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct NarrowScratch {
     weights: Vec<u16>,
     chunks: Vec<NarrowChunk>,
@@ -2767,9 +2850,12 @@ pub struct NarrowScratch {
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Solver {
     equations: Equations,
+    #[doc(hidden)]
     pub narrow: NarrowScratch,
+    #[doc(hidden)]
     pub parallel: Parallel,
     body_stamp: Vec<u32>,
     stamp: u32,
@@ -2846,11 +2932,12 @@ fn scene_max_pair_weight(bodies: &Bodies) -> u16 {
 }
 
 #[cfg(target_arch = "x86_64")]
+#[doc(hidden)]
 pub mod simd_isa {
     /// Proof token that AVX2 support was verified at runtime via `is_x86_feature_detected!("avx2")`.
     /// Private inner `bool` ensures no caller outside this module can forge `has_avx2() == true`.
     #[derive(Clone, Copy)]
-    pub struct Avx2Support(bool);
+    pub struct Avx2Support(pub(crate) bool);
 
     impl Avx2Support {
         #[inline]
@@ -2878,11 +2965,17 @@ struct StepParams {
     simd: simd_isa::Avx2Support,
 }
 
+#[doc(hidden)]
 pub struct ContactOut<'a> {
+    #[doc(hidden)]
     pub pairs: &'a mut Vec<ContactPair>,
+    #[doc(hidden)]
     pub pair_save: &'a mut Vec<PairSave>,
+    #[doc(hidden)]
     pub points: &'a mut Vec<ContactPoint>,
+    #[doc(hidden)]
     pub pos_pairs: &'a mut Vec<PosPair>,
+    #[doc(hidden)]
     pub pos_points: &'a mut Vec<PosPoint>,
 }
 
@@ -2890,6 +2983,7 @@ pub struct ContactOut<'a> {
 /// non-finite offsets, or non-x86 targets). Kept `#[inline(never)]` so `collide_pair` stays free
 /// of a 704-byte stack staging buffer.
 #[inline(never)]
+#[doc(hidden)]
 pub fn push_pair_points_general(
     pb: &PairBuild,
     bodies: &Bodies,
@@ -3219,6 +3313,7 @@ fn push_pair_points_special(
 }
 
 #[inline(always)]
+#[doc(hidden)]
 pub fn push_pair_points(
     pb: &PairBuild,
     bodies: &Bodies,
@@ -3854,6 +3949,7 @@ impl Equations {
         self.impulse_blocks.clear();
     }
 
+    #[doc(hidden)]
     pub fn save(&self, contacts: &mut Contacts, rows: &mut [Row]) {
         for (index, equation) in &self.external { rows[*index].impulse = equation.row.impulse; }
         for (pair, save) in self.pairs.iter().zip(&self.pair_save) {
@@ -3884,6 +3980,7 @@ impl Equations {
         }
     }
 
+    #[doc(hidden)]
     pub fn prepare_versions(&mut self, n_bodies: usize) {
         if self.body_ver.len() < n_bodies {
             self.body_ver.resize(n_bodies, 0);
@@ -4003,6 +4100,7 @@ impl Equations {
         }
     }
 
+    #[doc(hidden)]
     pub fn solve(
         &mut self,
         velocity: &mut Velocities,
@@ -4257,12 +4355,14 @@ impl Batch {
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Parallel {
     work: Vec<usize>,
     roots: Vec<usize>,
     assigned: Vec<usize>,
     load: Vec<usize>,
     batches: Vec<Batch>,
+    #[doc(hidden)]
     pub last_batches: usize,
 }
 

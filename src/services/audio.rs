@@ -68,14 +68,21 @@ use mlua::prelude::*;
 use rustc_hash::FxHashMap;
 
 use crate::{
-    ClassId, Engine, InstanceId, K, NameId, Reflection, State,
-    instance as core,
-    lua::{Args, Flow, convert, none, raise, values},
-    reflection::EnumItemId,
-    services::{getter, method},
-    value::{ContentValue, Str, Value},
+    ClassId, Engine, InstanceId, K, NameId, Reflection, State, instance as core,
+    lua::{Args, Flow, convert, none, raise, values}, services::{getter, method}, value::{ContentValue, Str, Value},
     world::sound_rules as rules,
 };
+
+#[doc(hidden)]
+pub use r_engine_kinds::services::audio::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::services::audio::in_engine;
+#[doc(hidden)]
+pub use r_engine_services::services::audio::in_services;
+pub(crate) use in_kinds::Names;
+use in_kinds::{Action, Curve, Later, Load, Player, Wiring};
+pub(crate) use in_engine::Audio;
+use in_services::{all_of, audio, audio_mut, in_data_model, place_of, read_place, read_places, touched_by};
 
 
 const INPUT: &[&str] = &["Input"];
@@ -128,192 +135,8 @@ const MOST_POINTS: usize = 400;
 const MIXER_OFFSET: f64 = 4_294_967_296.0;
 const MIXER_BLOCK: f64 = 1024.0 / 48_000.0;
 
-/// What the graph's rules read, interned once.
-pub(crate) struct Names {
-    wire: ClassId,
-    player: ClassId,
-    emitter: ClassId,
-    listener: ClassId,
-    connected: NameId,
-    source_instance: NameId,
-    source_name: NameId,
-    target_instance: NameId,
-    target_name: NameId,
-    wiring_changed: NameId,
-    is_playing: NameId,
-    is_ready: NameId,
-    time_length: NameId,
-    time_position: NameId,
-    playback_speed: NameId,
-    volume: NameId,
-    looping: NameId,
-    playback_region: NameId,
-    loop_region: NameId,
-    asset: NameId,
-    asset_id: NameId,
-    audio_content: NameId,
-    auto_load: NameId,
-    auto_play: NameId,
-    ended: NameId,
-    looped: NameId,
-    group: NameId,
-    mode: NameId,
-    bounds: NameId,
-    cframe: NameId,
-    /// DistanceAttenuationMode's items: Custom, InverseTapered, Linear, LinearSquared, Inverse
-    modes: [Option<EnumItemId>; 5],
-}
-
-impl Names {
-    fn new(reflection: &Reflection) -> Option<Self> {
-        let name = |text: &str| reflection.name_id(text);
-        let item = |text: &str| reflection.enum_item("DistanceAttenuationMode", text);
-        Some(Names {
-            wire: reflection.class_id("Wire")?,
-            player: reflection.class_id("AudioPlayer")?,
-            emitter: reflection.class_id("AudioEmitter")?,
-            listener: reflection.class_id("AudioListener")?,
-            connected: name("Connected")?,
-            source_instance: name("SourceInstance")?,
-            source_name: name("SourceName")?,
-            target_instance: name("TargetInstance")?,
-            target_name: name("TargetName")?,
-            wiring_changed: name("WiringChanged")?,
-            is_playing: name("IsPlaying")?,
-            is_ready: name("IsReady")?,
-            time_length: name("TimeLength")?,
-            time_position: name("TimePosition")?,
-            playback_speed: name("PlaybackSpeed")?,
-            volume: name("Volume")?,
-            looping: name("Looping")?,
-            playback_region: name("PlaybackRegion")?,
-            loop_region: name("LoopRegion")?,
-            asset: name("Asset")?,
-            asset_id: name("AssetId")?,
-            audio_content: name("AudioContent")?,
-            auto_load: name("AutoLoad")?,
-            auto_play: name("AutoPlay")?,
-            ended: name("Ended")?,
-            looped: name("Looped")?,
-            group: name("AudioInteractionGroup")?,
-            mode: name("DistanceAttenuationMode")?,
-            bounds: name("DistanceAttenuationBounds")?,
-            cframe: name("CFrame")?,
-            modes: [item("Custom"), item("InverseTapered"), item("Linear"), item("LinearSquared"), item("Inverse")],
-        })
-    }
-}
-
-/// A wire as the graph last worked it out
-#[derive(Clone, Copy, Default)]
-struct Wiring {
-    /// The wire is in the DataModel
-    inside: bool,
-    /// Listed on its source's output pin / its target's input pin
-    on_source: bool,
-    on_target: bool,
-    connected: bool,
-    /// Whether each end was in the DataModel at the last look
-    source_inside: bool,
-    target_inside: bool,
-}
-
-/// What waits for the next frame's audio step
-enum Later {
-    /// A wire's Changed("Connected")
-    Connected(InstanceId),
-    /// An end's WiringChanged(false, pin, wire, other end) after the other end left the DataModel
-    Apart { node: InstanceId, pin: Str, wire: InstanceId, other: InstanceId },
-}
-
-/// An AudioPlayer's asset load
-#[derive(Clone, Copy, PartialEq)]
-enum Load {
-    /// Nothing asked for it
-    Idle,
-    /// It loads at the next audio step
-    Due,
-    Ready(f64),
-    Failed,
-}
-
-/// An AudioPlayer's transport
-#[derive(Clone, Copy)]
-struct Player {
-    inside: bool,
-    /// It has been in the DataModel: AutoPlay starts it "as soon as it enters the DataModel for the first time", and no later time
-    entered: bool,
-    load: Load,
-    /// The playhead moves: playing, in the DataModel and its asset loading or loaded
-    advancing: bool,
-    /// Where the playhead was at `at` (game time), and its speed since
-    position: f64,
-    at: f64,
-    speed: f64,
-    /// A position written before the played part, read until the next step takes the playhead to the part's start
-    held: Option<f64>,
-    /// Counts the playhead's jumps (a start, a hold, a seek): a recording's voice of it is written again ([`graph_voices`])
-    epoch: u32,
-    /// It stopped at its natural end (not by a Stop): a recording closes its voice with `end`
-    ended: bool,
-}
-
-impl Default for Player {
-    fn default() -> Self {
-        Player { inside: false, entered: false, load: Load::Idle, advancing: false, position: 0.0, at: 0.0, speed: 1.0, held: None, epoch: 0, ended: false }
-    }
-}
-
-/// A scheduled Play or Stop
-struct Action {
-    id: i64,
-    player: InstanceId,
-    stop: bool,
-    at: f64,
-}
-
-/// An attenuation curve: (distance or angle, volume) points, ascending
-type Curve = Rc<[(f32, f32)]>;
-
 /// GetAudibilityFor from either end: (state, engine, the caller, the other)
 type AudibilityFn = fn(&State, &Engine, InstanceId, InstanceId) -> f32;
-
-/// The audio graph's state (world/sound.rs Sounds::audio, made at install)
-pub(crate) struct Audio {
-    names: Rc<Names>,
-    engine: Weak<Engine>,
-    /// Wire, AudioPlayer, AudioEmitter, AudioListener: while the DOM has none of them, a move costs four counter reads ([`relevant`])
-    classes: [ClassId; 4],
-    /// AudioDeviceOutput, AudioFader and the effects' Bypass (what a recording's routes read: [`route`])
-    output: ClassId,
-    fader: ClassId,
-    bypass: Option<NameId>,
-    pins: FxHashMap<ClassId, (&'static [&'static str], &'static [&'static str])>,
-    wires: FxHashMap<InstanceId, Wiring>,
-    later: Vec<Later>,
-    players: FxHashMap<InstanceId, Player>,
-    /// Each emitter's and listener's distance (false) and angle (true) curves
-    curves: FxHashMap<(InstanceId, bool), Curve>,
-    /// Where each emitter and listener was at its last read ([`place_of`]): None where it is nowhere
-    places: FxHashMap<InstanceId, Option<Affine3A>>,
-    next_action: i64,
-    actions: Vec<Action>,
-    /// The wires in the DataModel before anything looked were worked out quietly ([`sweep`])
-    swept: bool,
-    /// Every wire, player, emitter and listener, every wire's ends, and all their ancestors: a move of anything else changes nothing
-    /// here ([`relevant`]). Worked out again when the counts of those classes change or something marks it stale
-    near: rustc_hash::FxHashSet<InstanceId>,
-    near_counts: [usize; 4],
-    near_stale: bool,
-}
-
-fn audio(state: &State) -> Option<&Audio> {
-    state.sounds.audio.as_deref()
-}
-
-fn audio_mut(state: &mut State) -> Option<&mut Audio> {
-    state.sounds.audio.as_deref_mut()
-}
 
 /// The most values AudioPlayer:GetWaveformAsync gives (measured: 100,000 asked for gives 8,192)
 const WAVEFORM_MOST: usize = 8192;
@@ -321,10 +144,6 @@ const WAVEFORM_MOST: usize = 8192;
 /// A method's one table result
 fn values_of(table: LuaTable) -> LuaMultiValue {
     values([LuaValue::Table(table)])
-}
-
-fn in_data_model(state: &State, id: InstanceId) -> bool {
-    state.collection.game.is_some_and(|game| id == game || state.dom.is_descendant_of(id, game))
 }
 
 fn alive(state: &State, id: InstanceId) -> bool {
@@ -352,10 +171,6 @@ fn pins_of(audio: &Audio, state: &State, node: InstanceId) -> Option<(&'static [
 /// The wires the DOM keeps, oldest first
 fn all_wires(state: &State, names: &Names) -> Vec<InstanceId> {
     state.dom.tracked_slots(names.wire).map(|slots| slots.iter().filter_map(|&slot| state.dom.id_at_slot(slot)).collect()).unwrap_or_default()
-}
-
-fn all_of(state: &State, class: ClassId) -> Vec<InstanceId> {
-    state.dom.tracked_slots(class).map(|slots| slots.iter().filter_map(|&slot| state.dom.id_at_slot(slot)).collect()).unwrap_or_default()
 }
 
 // Wires
@@ -738,66 +553,6 @@ fn moved(state: &mut State, engine: &Engine, id: InstanceId) {
         read_places(state, engine, &names);
     } else if moved_nodes.contains(&id) {
         read_place(state, engine, &names, id);
-    }
-}
-
-fn read_place(state: &mut State, engine: &Engine, names: &Names, node: InstanceId) {
-    let place = place_of(state, engine, names, node);
-    if let Some(audio) = audio_mut(state) {
-        audio.places.insert(node, place);
-    }
-}
-
-/// Every emitter and listener in the DataModel read where it is now
-fn read_places(state: &mut State, engine: &Engine, names: &Names) {
-    for class in [names.emitter, names.listener] {
-        for node in all_of(state, class) {
-            if in_data_model(state, node) {
-                read_place(state, engine, names, node);
-            }
-        }
-    }
-}
-
-/// A property (Parent aside: [`moved`]), an attribute or a tag of `id` changed: an emitter or a listener is read where it is now.
-#[inline]
-pub(crate) fn touched(state: &mut State, id: InstanceId) {
-    touched_by(state, id, false);
-}
-
-/// [`touched`]; `regrouped`: its AudioInteractionGroup changed, which has every emitter and listener in the DataModel read where it
-/// is now (Studio 0.751: audio_place_reads.luau)
-fn touched_by(state: &mut State, id: InstanceId, regrouped: bool) {
-    let Some(audio) = audio(state) else { return };
-    let class = state.dom.at(id).class;
-    if class != audio.names.emitter && class != audio.names.listener || !in_data_model(state, id) {
-        return;
-    }
-    if let Some(engine) = audio.engine.upgrade() {
-        let names = audio.names.clone();
-        if regrouped {
-            read_places(state, &engine, &names);
-        } else {
-            read_place(state, &engine, &names, id);
-        }
-    }
-}
-
-// Attenuation and audibility
-
-/// Where an emitter or a listener is: its parent part's CFrame, an Attachment's WorldCFrame, a Model's pivot, a Camera's CFrame
-fn place_of(state: &State, engine: &Engine, names: &Names, node: InstanceId) -> Option<Affine3A> {
-    let parent = state.dom.parent_of(node)?;
-    let reflection = &engine.reflection;
-    let class = state.dom.at(parent).class;
-    if reflection.is_a(class, "BasePart") || reflection.is_a(class, "Attachment") {
-        Some(crate::world::world_cframe(state, engine, parent))
-    } else if reflection.is_a(class, "Model") {
-        Some(crate::world::model_pivot(state, engine, parent))
-    } else if reflection.is_a(class, "Camera") {
-        Some(crate::world::frame::affine_of(state.dom.raw_get(parent, names.cframe)))
-    } else {
-        None
     }
 }
 
@@ -1215,7 +970,8 @@ fn set_asset(engine: &Rc<Engine>, id: InstanceId, uri: Str) {
 
 /// The frame's audio step (services/mod.rs, beside the sound step): what waited for it, the players' loads, ends, loops and
 /// scheduled stops, and where each emitter and listener is. Whether it fired anything.
-pub(crate) fn step(engine: &Rc<Engine>) -> bool {
+#[doc(hidden)]
+pub fn step(engine: &Rc<Engine>) -> bool {
     // (the loads due read their assets' lengths first, outside the state's borrow: world/sound.rs length_of)
     let loads: Vec<(InstanceId, Str)> = {
         let state = engine.state.borrow();
@@ -1324,7 +1080,8 @@ pub(crate) fn step(engine: &Rc<Engine>) -> bool {
 
 /// Whether the frame's audio step has anything to do
 #[inline]
-pub(crate) fn due(engine: &Engine) -> bool {
+#[doc(hidden)]
+pub fn due(engine: &Engine) -> bool {
     let state = engine.state.borrow();
     let Some(audio) = audio(&state) else { return false };
     let names = &audio.names;
@@ -1340,25 +1097,39 @@ pub(crate) fn due(engine: &Engine) -> bool {
 
 /// An AudioPlayer's voice as a recording hears it ([`graph_voices`]): what reaches an AudioDeviceOutput of it, flat and through
 /// emitters and listeners, with what it plays from now.
-pub(crate) struct GraphVoice {
+#[doc(hidden)]
+pub struct GraphVoice {
+    #[doc(hidden)]
     pub player: InstanceId,
     /// The sum over its flat paths to an output of each path's fader gains (a bypassed fader 1); None: no flat path
+    #[doc(hidden)]
     pub flat: Option<f64>,
     /// Each ear's share of the source over its paths through an AudioEmitter heard by an AudioListener: each path's gains times
     /// the share its emitter and listener give ([`rules::ear_shares`]); None: no such path
+    #[doc(hidden)]
     pub ears: Option<[f64; 2]>,
     /// The classes of the effects on its paths that change the sound (not bypassed), in class order
+    #[doc(hidden)]
     pub effects: Vec<ClassId>,
+    #[doc(hidden)]
     pub asset: Str,
+    #[doc(hidden)]
     pub volume: f64,
+    #[doc(hidden)]
     pub speed: f64,
+    #[doc(hidden)]
     pub position: f64,
+    #[doc(hidden)]
     pub looped: bool,
+    #[doc(hidden)]
     pub playback_region: Option<[f64; 2]>,
+    #[doc(hidden)]
     pub loop_region: Option<[f64; 2]>,
     /// [`Player::epoch`]: a change here is a jump of the playhead
+    #[doc(hidden)]
     pub epoch: u32,
     /// Where it ends when it is not looped: its playback region's end, or its asset's length (infinite while loading)
+    #[doc(hidden)]
     pub until: f64,
 }
 
@@ -1462,18 +1233,21 @@ fn route(state: &State, engine: &Engine, audio: &Audio, outgoing: &Outgoing, lis
 
 /// Whether any AudioPlayer exists (a recording with none asks nothing more)
 #[inline]
-pub(crate) fn any_players(state: &State) -> bool {
+#[doc(hidden)]
+pub fn any_players(state: &State) -> bool {
     audio(state).is_some_and(|audio| state.dom.tracked_count(audio.names.player) > 0)
 }
 
 /// Whether `player` stopped at its natural end since it last started
-pub(crate) fn ended(state: &State, player: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn ended(state: &State, player: InstanceId) -> bool {
     audio(state).and_then(|audio| audio.players.get(&player)).is_some_and(|kept| kept.ended)
 }
 
 /// The AudioPlayers a recording hears now, in the DOM's order: each playing in the DataModel with its asset loading or loaded,
 /// whose output reaches an AudioDeviceOutput ([`GraphVoice`])
-pub(crate) fn graph_voices(state: &State, engine: &Engine) -> Vec<GraphVoice> {
+#[doc(hidden)]
+pub fn graph_voices(state: &State, engine: &Engine) -> Vec<GraphVoice> {
     let Some(audio) = audio(state) else { return Vec::new() };
     let names = &audio.names;
     let mut voices = Vec::new();

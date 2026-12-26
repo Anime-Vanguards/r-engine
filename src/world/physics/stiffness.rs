@@ -2,7 +2,9 @@ use glam::{DMat3, Mat3, Vec3};
 use super::{Substep, body::Bodies, rows::{BodyId, Row}};
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct PointStiffness {
+    #[doc(hidden)]
     pub load: Vec<DMat3>,
     original: Vec<(BodyId, Mat3)>,
 }

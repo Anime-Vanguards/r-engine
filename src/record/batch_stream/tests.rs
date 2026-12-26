@@ -1,6 +1,10 @@
 //! `r-engine run --batch-stream` ([`super`]): a line a job, each written as it ends; a job's own switches and threads; the same
 //! result whatever ran before it on its thread and whatever its thread count.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use super::*;
 use std::io::Read;
 use std::path::PathBuf;

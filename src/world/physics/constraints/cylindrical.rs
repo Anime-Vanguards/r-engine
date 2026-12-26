@@ -1,15 +1,18 @@
 use glam::Mat3;
 use super::{Coordinate, Drive, Inputs, Limits, Pair, Rows, prismatic::Prismatic};
 
+#[doc(hidden)]
+pub use r_engine_solver::world::physics::constraints::cylindrical::in_solver;
+pub(crate) use in_solver::inclination;
+
 #[derive(Clone, Copy, PartialEq)]
-pub(super) struct Cylindrical {
+#[doc(hidden)]
+pub struct Cylindrical {
     slide: Prismatic,
     twist: Drive,
     stops: Option<Limits>,
     inclination: Mat3,
 }
-
-pub(super) fn inclination(angle: f32) -> Mat3 { Mat3::from_rotation_z(angle.to_radians()) }
 
 impl Cylindrical {
     pub fn read(input: &Inputs<'_>) -> Self {

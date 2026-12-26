@@ -73,7 +73,9 @@ cargo test --release         # Runs engine, VM, and process-guard tests
 cargo test --profile iter <name>  # Quicker test iteration: release semantics, own crates at opt-level 1
 ```
 
-The library is compiled once, for the program and for its tests, which are crates of their own: `crates/tests_*`, each a root `src/crate_tests_*.rs` that declares the test files beside the modules they test. `cargo test --profile iter -p r-engine-tests-world <name>` builds the library and that one crate; `cargo test <name>` builds them all and finds the test wherever it is.
+The library is a chain of 21 crates (`crates/r-engine-*`, listed in [layout.md](layout.md#crates)), so no compiler process needs much memory and an edit rebuilds only the crate it is in and those that depend on it. `cargo check -p r-engine-world` checks one of them and what it stands on.
+
+The library is compiled once, for the program and for its tests, which are crates of their own: `crates/r-engine-tests-*`, each a root `src/crate_tests_*.rs` that declares the test files beside the modules they test. `cargo test --profile iter -p r-engine-tests-world <name>` builds the library and that one crate; `cargo test <name>` builds them all and finds the test wherever it is.
 
 For a change to curve keys, rotations or clip sampling, run `cargo test --profile iter --locked -p r-engine-test-animation --lib animation::`.
 This optional target compiles the engine's math files directly with `glam`. The engine runs the same tests along with its loading, scripting and playback checks.

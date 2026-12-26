@@ -30,19 +30,15 @@
 use std::rc::Rc;
 
 use glam::{Affine3A, Mat3, Vec3};
-use lune_roblox::datatypes::types as lune;
 use lune_roblox::datatypes::types::float32 as f32m;
 use mlua::prelude::*;
-use rbx_dom_weak::types as dom;
 
 use super::{camera, query};
 use crate::{
-    Engine, InstanceId, K, NameId,
-    dom::flags,
-    lua::{convert, enum_item_value, instance_value, signal_value, types::LSignal},
-    services::GetterFn,
+    Engine, InstanceId, K, NameId, dom::flags, lua::{instance_value, signal_value, types::LSignal},
     value::{Str, Value},
 };
+
 
 /// How far `Hit` reaches when nothing is in the way: `Hit.Position = UnitRay.Origin + UnitRay.Direction * 10000` (Studio 0.751.630,
 /// its recording of docs_input_play_2; Roblox's reference says 1,000)
@@ -103,7 +99,8 @@ pub fn create(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaValue> {
 }
 
 /// A number of the host's record.
-fn recorded(engine: &Engine, key: &str, default: f64) -> f64 {
+#[doc(hidden)]
+pub fn recorded(engine: &Engine, key: &str, default: f64) -> f64 {
     let shared = engine.lua.borrow().shared.clone();
     shared
         .and_then(|shared| shared.raw_get::<LuaValue>(RECORD).ok())
@@ -123,14 +120,16 @@ fn current_camera(engine: &Engine) -> InstanceId {
 }
 
 /// UnitRay: the CurrentCamera's ViewportPointToRay at the mouse location (the record's X, and its Y plus the inset back).
-fn unit_ray(engine: &Engine) -> (Vec3, Vec3) {
+#[doc(hidden)]
+pub fn unit_ray(engine: &Engine) -> (Vec3, Vec3) {
     let x = recorded(engine, "X", -1000.0) as f32;
     let y = (recorded(engine, "Y", -1000.0) + engine.options.profile.device.topbar_inset()) as f32;
     camera::viewport_ray(engine, current_camera(engine), x, y, 0.0)
 }
 
 /// Origin's frame: `CFrame.new(o, o + d)`, G3D's aim of `(o + d) - o` (lune's look_g3d), its float steps included.
-fn aimed(origin: Vec3, direction: Vec3) -> Affine3A {
+#[doc(hidden)]
+pub fn aimed(origin: Vec3, direction: Vec3) -> Affine3A {
     let rows = f32m::look_g3d(((origin + direction) - origin).to_array());
     let column = |j: usize| Vec3::new(rows[0][j], rows[1][j], rows[2][j]);
     Affine3A::from_mat3_translation(Mat3::from_cols(column(0), column(1), column(2)), origin)
@@ -150,7 +149,8 @@ fn aimed(origin: Vec3, direction: Vec3) -> Affine3A {
 /// (its world's wait, world/broadphase.rs wait_in) is neither met nor paid for, and the read takes nothing in (measured: a
 /// client's Target misses such a part until a Raycast or the next frame, and GetLargestCutoffDistance still misses it after any
 /// member is read; tools/parity/probes/mouse_index.luau).
-fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId, origin: Vec3, direction: Vec3, price: f64) -> (Vec3, Option<(InstanceId, Vec3)>) {
+#[doc(hidden)]
+pub fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId, origin: Vec3, direction: Vec3, price: f64) -> (Vec3, Option<(InstanceId, Vec3)>) {
     let skip = match target_filter.and_then(|name| engine.state.borrow().dom.raw_get(mouse, name).cloned()) {
         Some(Value::Instance(skip)) => Some(skip),
         _ => None,
@@ -226,7 +226,8 @@ fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId, or
 }
 
 /// The NormalId of a face from its normal in the part's frame (the largest component).
-fn surface(local: Vec3) -> &'static str {
+#[doc(hidden)]
+pub fn surface(local: Vec3) -> &'static str {
     let a = local.abs();
     if a.x >= a.y && a.x >= a.z {
         if local.x >= 0.0 { "Right" } else { "Left" }
@@ -236,78 +237,5 @@ fn surface(local: Vec3) -> &'static str {
         "Back"
     } else {
         "Front"
-    }
-}
-
-fn cframe_value(lua: &Lua, engine: &Engine, transform: &Affine3A) -> LuaResult<LuaValue> {
-    convert::to_lua(lua, engine, &super::frame::cframe_value(transform))
-}
-
-/// The members read from the record and the ones computed from the camera, as getters of Mouse.
-pub fn install(engine: &Rc<Engine>) {
-    let Some(mouse_class) = engine.reflection.class_id("Mouse") else { return };
-    let filter = engine.reflection.name_id("TargetFilter");
-    let (right, normal_id) = (engine.reflection.enum_item("NormalId", "Right"), engine.reflection.enum_id("NormalId"));
-    let mut members: Vec<(&str, GetterFn)> = Vec::new();
-    for (key, default) in [("X", -1000.0), ("Y", -1000.0), ("ViewSizeX", 0.0), ("ViewSizeY", 0.0)] {
-        members.push((key, Rc::new(move |_, engine, _| {
-            query::charge_query(engine, crate::cost::MOUSE_READ);
-            Ok(LuaValue::Number(recorded(engine, key, default)))
-        })));
-    }
-    members.push(("UnitRay", Rc::new(|lua, engine, _| {
-        query::charge_query(engine, crate::cost::MOUSE_READ + crate::cost::MOUSE_UNIT_RAY);
-        let (origin, direction) = unit_ray(engine);
-        let ray = lune::Ray::from(dom::Ray::new(dom::Vector3::new(origin.x, origin.y, origin.z), dom::Vector3::new(direction.x, direction.y, direction.z)));
-        Ok(LuaValue::UserData(lune_roblox::datatypes::create::ray(lua, ray)?))
-    })));
-    members.push(("Origin", Rc::new(|lua, engine, _| {
-        query::charge_query(engine, crate::cost::MOUSE_READ + crate::cost::MOUSE_ORIGIN);
-        let (origin, direction) = unit_ray(engine);
-        Ok(cframe_value(lua, engine, &aimed(origin, direction))?)
-    })));
-    // Icon is a plain property, read at what a client spends on it
-    let icon = engine.reflection.name_id("Icon");
-    members.push(("Icon", Rc::new(move |lua, engine, id| {
-        query::charge_query(engine, crate::cost::MOUSE_READ + crate::cost::MOUSE_ICON);
-        let value = icon.and_then(|name| engine.state.borrow().dom.raw_get(id, name).cloned());
-        Ok(match value {
-            Some(value) => convert::to_lua(lua, engine, &value)?,
-            None => LuaValue::Nil,
-        })
-    })));
-    let hit: GetterFn = Rc::new(move |lua, engine, id| {
-        let (origin, direction) = unit_ray(engine);
-        let mut frame = aimed(origin, direction);
-        frame.translation = pointed(engine, filter, id, origin, direction, crate::cost::MOUSE_FRAME).0.into();
-        Ok(cframe_value(lua, engine, &frame)?)
-    });
-    members.push(("Hit", hit.clone()));
-    members.push(("hit", hit));
-    let target: GetterFn = Rc::new(move |lua, engine, id| {
-        let (origin, direction) = unit_ray(engine);
-        match pointed(engine, filter, id, origin, direction, 0.0).1 {
-            Some((part, _)) => Ok(instance_value(lua, engine, part)?),
-            None => Ok(LuaValue::Nil),
-        }
-    });
-    members.push(("Target", target.clone()));
-    members.push(("target", target));
-    members.push(("TargetSurface", Rc::new(move |lua, engine, id| {
-        let (origin, direction) = unit_ray(engine);
-        let item = match pointed(engine, filter, id, origin, direction, 0.0).1 {
-            Some((_, local)) => normal_id.and_then(|_| engine.reflection.enum_item("NormalId", surface(local))),
-            None => right,
-        };
-        match item {
-            Some(item) => Ok(enum_item_value(lua, engine, item)?),
-            None => Ok(LuaValue::Nil),
-        }
-    })));
-    let mut behaviors = engine.behaviors.borrow_mut();
-    for (member, getter) in members {
-        if let Some(name) = engine.reflection.name_id(member) {
-            behaviors.add_getter(mouse_class, name, getter);
-        }
     }
 }

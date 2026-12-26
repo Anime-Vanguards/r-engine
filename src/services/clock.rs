@@ -34,22 +34,16 @@ use crate::{
     value::Value,
 };
 
-const DAY: i64 = 86_400;
+#[doc(hidden)]
+pub use r_engine_kinds::services::clock::in_kinds;
+use in_kinds::{int32, wrap};
+pub use in_kinds::{format, from_clock, mounted};
 /// The class default's second (Lighting.TimeOfDay "14:00:00")
+#[doc(hidden)]
 pub const DEFAULT: i64 = 14 * 3600;
 
+#[doc(hidden)]
 pub const BAD_CAST: &str = "bad lexical cast: source type value could not be interpreted as target";
-
-/// A second wrapped into the day.
-fn wrap(seconds: i64) -> i64 {
-    seconds.rem_euclid(DAY)
-}
-
-/// A double converted to a 32-bit integer as x86's truncating conversion does: toward zero, and INT_MIN for NaN or a value
-/// out of range.
-fn int32(value: f64) -> i64 {
-    if (-2_147_483_648.0..2_147_483_648.0).contains(&value) { value.trunc() as i64 } else { i64::from(i32::MIN) }
-}
 
 /// boost::lexical_cast of a field to an integer type of `max`: optional `+`, then digits, nothing else.
 fn field(text: &[u8], max: i64) -> Result<i64, &'static str> {
@@ -86,24 +80,9 @@ pub fn parse(text: &[u8]) -> Result<i64, &'static str> {
     Ok(wrap(if negative { -whole } else { whole }))
 }
 
-/// The second of the day a ClockTime write sets (module docs).
-pub fn from_clock(clock: f64) -> i64 {
-    let clock = clock as f32;
-    // (NaN is not outside: it goes on to the 32-bit conversion, as Roblox's does)
-    if !clock.is_nan() && !(0.0..24.0).contains(&clock) {
-        return 0;
-    }
-    wrap(int32((f64::from(clock) * 3600.0).floor()))
-}
-
 /// The second of the day SetMinutesAfterMidnight(`minutes`) sets (module docs).
 pub fn from_minutes(minutes: f64) -> i64 {
     wrap(int32(minutes * 60.0))
-}
-
-/// "HH:MM:SS" of a second of the day.
-pub fn format(seconds: i64) -> String {
-    format!("{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)
 }
 
 /// ClockTime of a second of the day: its hours as a float32.
@@ -116,20 +95,6 @@ pub fn seconds(stored: Option<&Value>) -> i64 {
     match stored {
         Some(Value::String(text)) => parse(text.as_bytes()).unwrap_or(DEFAULT),
         _ => DEFAULT,
-    }
-}
-
-/// A value a file gives Lighting, as Roblox loads it: a ClockTime (`rojo build` writes a project's as ClockTime) sets the time
-/// of day, as a write does (a place file holding ClockTime 14.5 reads 14.5 and 14:30:00, and one holding TimeOfDay "7" reads
-/// 07:00:00; measured in Roblox 0.747, a server and a client). TimeOfDay holds the time: a file's text is read as a write
-/// reads it when it is read (one that does not read is the class default's: not measured).
-pub fn mounted(reflection: &crate::Reflection, class: crate::ClassId, name: NameId, value: Value) -> (NameId, Value) {
-    if &*reflection.class(class).name != "Lighting" || Some(name) != reflection.name_id("ClockTime") {
-        return (name, value);
-    }
-    match (reflection.name_id("TimeOfDay"), value.as_number()) {
-        (Some(time_of_day), Some(hours)) => (time_of_day, Value::String(format(from_clock(hours)).into())),
-        _ => (name, value),
     }
 }
 

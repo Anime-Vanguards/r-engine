@@ -27,6 +27,11 @@ use crate::{
     value::{ContentValue, FontValue, Str, TweenInfoValue, Value},
 };
 
+#[doc(hidden)]
+pub use r_engine_kinds::styles::codec::in_kinds;
+#[doc(hidden)]
+pub use in_kinds::Transition;
+
 /// The name of a rule's default transition in [`encode_transitions`]
 pub(crate) const DEFAULT_TRANSITION: &[u8] = b"*";
 
@@ -62,20 +67,9 @@ const BUFFER: u8 = 0x28;
 /// The transitions' version
 const TRANSITIONS_VERSION: u16 = 2;
 
-/// A TweenInfo as a transition keeps it: f32 Time, f32 DelayTime, i32 RepeatCount, u32 EasingStyle, u32 EasingDirection (the enum
-/// items' values) and a u8 Reverses, little endian.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Transition {
-    pub time: f32,
-    pub delay: f32,
-    pub repeats: i32,
-    pub style: u32,
-    pub direction: u32,
-    pub reverses: bool,
-}
-
 /// One entry's value: one the engine holds, or the bytes of one it does not (its type byte and the bytes after it)
 #[derive(Clone, Debug)]
+#[doc(hidden)]
 pub enum Held {
     Value(Value),
     Raw(u8, Box<[u8]>),
@@ -380,6 +374,7 @@ impl Writer {
 }
 
 /// A table's bytes: what PropertiesSerialize and ConditionsSerialize hold. Entries [`holds`] refuses are left out.
+#[doc(hidden)]
 pub fn encode_table(reflection: &Reflection, entries: &[(Str, Held)]) -> Vec<u8> {
     let mut out = Writer(Vec::with_capacity(4 + entries.len() * 24));
     out.u32(0);
@@ -406,6 +401,7 @@ pub fn encode_table(reflection: &Reflection, entries: &[(Str, Held)]) -> Vec<u8>
 }
 
 /// The transitions' bytes: what PropertyTransitionsSerialize holds.
+#[doc(hidden)]
 pub fn encode_transitions(entries: &[(Str, Transition)]) -> Vec<u8> {
     let mut out = Writer(Vec::with_capacity(6 + entries.len() * 40));
     out.u16(TRANSITIONS_VERSION);
@@ -624,6 +620,7 @@ impl<'a> Reader<'a> {
 
 /// The entries of [`encode_table`]'s bytes, sorted by name. What does not parse (a cut value, a type this reader does not know)
 /// holds no entries past it; no bytes at all are an empty table.
+#[doc(hidden)]
 pub fn decode_table(reflection: &Reflection, bytes: &[u8]) -> Table {
     let mut reader = Reader { bytes, at: 0 };
     let Some(count) = reader.u32() else { return Vec::new() };
@@ -643,6 +640,7 @@ pub fn decode_table(reflection: &Reflection, bytes: &[u8]) -> Table {
 }
 
 /// The entries of [`encode_transitions`]' bytes, sorted by name; what does not parse holds no entries past it.
+#[doc(hidden)]
 pub fn decode_transitions(bytes: &[u8]) -> Transitions {
     let mut reader = Reader { bytes, at: 0 };
     let (Some(_version), Some(count)) = (reader.u16(), reader.u32()) else { return Vec::new() };

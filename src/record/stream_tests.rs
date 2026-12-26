@@ -1,6 +1,12 @@
 //! A streaming recorder's takes against the recording it writes (stream.rs): applied in order, the takes are that
 //! recording.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use mlua::prelude::*;
 use serde_json::{Map, Value as Json};
 

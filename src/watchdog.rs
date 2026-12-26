@@ -46,6 +46,7 @@ use std::{
 
 use mlua::ffi::{lua_Callbacks, lua_State};
 
+
 /// The error a script gets when its resumption runs past the timeout without yielding (a playing client's and a server's text,
 /// Roblox 0.747, ScriptContext:SetTimeout: tools/parity/probes/timeout_points.luau)
 pub const TIMEOUT_MESSAGE: &str = "Script timeout: exhausted allowed execution time";
@@ -94,7 +95,8 @@ fn tick_of(limit: f64) -> f64 {
 
 /// A charge of the engine's of at least this share of the limit arms the running resumption's timeout at once ([`ScriptTimeout::charged`]),
 /// so the resumption's next safepoint weighs it however briefly the call ran in host time
-const ARM_SHARE: f64 = 1.0 / 8.0;
+#[doc(hidden)]
+pub const ARM_SHARE: f64 = 1.0 / 8.0;
 
 /// Luau's CALL, JUMPBACK, FORNLOOP and FORGLOOP: one of them begins every call and ends every turn of a loop. The VM counts them
 /// for scripts (`VmCounters::ops`, `nativeops`), the same in every run, so they time the check's regular looks
@@ -108,6 +110,7 @@ const LOOK_STEPS: u64 = 1024;
 const LOOK_UNITS: u64 = 65536;
 
 /// The same for the engine calls' charges, in seconds of the work clock
+#[doc(hidden)]
 pub const LOOK_ENGINE: f64 = 1e-4;
 
 /// Safepoints between two looks at host time alone ([`HOST_BACKSTOP`]) and at whether the resumption has ended: natively compiled
@@ -118,63 +121,89 @@ const HOST_LOOK_EVERY: u32 = 1024;
 /// The timeout's state for one VM, shared by its thread and the watchdog thread.
 pub struct Watch {
     /// This watch among all the process has made (a later VM's callbacks and Arc may reuse an earlier one's addresses)
-    serial: u64,
+    #[doc(hidden)]
+    pub serial: u64,
     /// Odd while the engine is inside a top-level resumption: bumped when one begins and when it ends
+    #[doc(hidden)]
     pub epoch: AtomicU64,
     /// Nested resumptions inside the current top-level one (the VM's thread only)
-    depth: AtomicU32,
+    #[doc(hidden)]
+    pub depth: AtomicU32,
     /// The epoch of the resumption the watchdog found running long (0: none)
+    #[doc(hidden)]
     pub due: AtomicU64,
     /// Bumped when the first resumption of a resumption point begins and when the point closes ([`point`]): odd while one runs
-    point_epoch: AtomicU64,
+    #[doc(hidden)]
+    pub point_epoch: AtomicU64,
     /// Resumption points open (the VM's thread only; one opened inside another counts with the outermost)
-    point_depth: AtomicU32,
+    #[doc(hidden)]
+    pub point_depth: AtomicU32,
     /// The point epoch the watchdog armed a resumption of: each later resumption of that point is armed as it begins
-    point_armed: AtomicU64,
+    #[doc(hidden)]
+    pub point_armed: AtomicU64,
     /// The VM's callbacks (`lua_callbacks`), null once the VM is about to go: the watchdog writes their interrupt
-    callbacks: AtomicPtr<lua_Callbacks>,
+    #[doc(hidden)]
+    pub callbacks: AtomicPtr<lua_Callbacks>,
     /// Serializes writes of the interrupt slot
-    slot: Mutex<()>,
+    #[doc(hidden)]
+    pub slot: Mutex<()>,
     /// Seconds of the work clock a resumption may run without yielding (0.0 disables work-clock timeouts)
-    limit: f64,
+    #[doc(hidden)]
+    pub limit: f64,
     /// The thread's CPU time that fires the timeout too, in multiples of the limit ([`HOST_BACKSTOP`])
-    backstop: f64,
+    #[doc(hidden)]
+    pub backstop: f64,
     /// Wall time that fires it too, in seconds: the run's wall-clock cap (infinite: none)
-    wall_cap: f64,
+    #[doc(hidden)]
+    pub wall_cap: f64,
     /// The run's wall-clock deadline across all its resumptions and frames, as nanoseconds after [`deadline_base`] plus one
     /// (0: none now). Set from the run's start ([`ScriptTimeout::run_started`]), not from the VM's install: a prepared run
     /// parks before its job comes ([`ScriptTimeout::run_parked`]) and gets the job's whole cap when it goes on, and a VM
     /// no run steps (a test's) has none, so its cap fires as a timeout of the resumption that outlasts it, as before.
-    wall_deadline: AtomicU64,
+    #[doc(hidden)]
+    pub wall_deadline: AtomicU64,
     /// True once `wall_deadline` fired (so the run exits with [`EXIT_CAP`])
-    wall_exceeded: AtomicBool,
+    #[doc(hidden)]
+    pub wall_exceeded: AtomicBool,
     /// True once a per-run output byte cap was exceeded (batch isolation)
-    output_capped: AtomicBool,
+    #[doc(hidden)]
+    pub output_capped: AtomicBool,
     /// Script timeouts after which the process exits (0: never)
-    stop_after: u32,
+    #[doc(hidden)]
+    pub stop_after: u32,
     /// Script timeouts so far
-    timeouts: AtomicU32,
+    #[doc(hidden)]
+    pub timeouts: AtomicU32,
     /// Those of them host time fired alone ([`HOST_BACKSTOP`]: the work clock had not reached the limit), which a profile that
     /// slows the run makes likelier: its passes are compared by them
-    host_timeouts: AtomicU32,
+    #[doc(hidden)]
+    pub host_timeouts: AtomicU32,
     /// The run stops: `stop_after` timeouts happened ([`ScriptTimeout::stopped`])
-    stopped: AtomicBool,
+    #[doc(hidden)]
+    pub stopped: AtomicBool,
     /// Whether this VM's check currently looks at every safepoint (its thread only, counted in [`EAGER_COUNT`])
+    #[doc(hidden)]
     pub eager: AtomicBool,
     /// Where the last of them ran
-    last: Mutex<String>,
+    #[doc(hidden)]
+    pub last: Mutex<String>,
 }
 
-struct Registry {
-    watches: Vec<Weak<Watch>>,
+#[doc(hidden)]
+pub struct Registry {
+    #[doc(hidden)]
+    pub watches: Vec<Weak<Watch>>,
     /// The watchdog thread, once started (a new VM wakes it: its limit may shorten the tick)
-    thread: Option<std::thread::Thread>,
+    #[doc(hidden)]
+    pub thread: Option<std::thread::Thread>,
 }
 
-static REGISTRY: Mutex<Registry> = Mutex::new(Registry { watches: Vec::new(), thread: None });
+#[doc(hidden)]
+pub static REGISTRY: Mutex<Registry> = Mutex::new(Registry { watches: Vec::new(), thread: None });
 
 /// The next watch's serial
-static SERIALS: AtomicU64 = AtomicU64::new(1);
+#[doc(hidden)]
+pub static SERIALS: AtomicU64 = AtomicU64::new(1);
 
 /// Whether the watchdog has armed any VM's timeout yet: until then a profile's interrupt skips the check at once
 static ARMED: AtomicBool = AtomicBool::new(false);
@@ -184,30 +213,41 @@ static ARMINGS: AtomicU64 = AtomicU64::new(0);
 
 /// What the interrupt measured of the resumption it times (the VM's thread)
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct Timing {
     /// The watch and the resumption it times (a later VM on this thread counts its epochs from 0 again)
+    #[doc(hidden)]
     pub serial: u64,
+    #[doc(hidden)]
     pub epoch: u64,
+    #[doc(hidden)]
     pub work: f64,
     /// The wall clock and the thread's CPU seconds ([`thread_cpu_seconds`]) at the first look
+    #[doc(hidden)]
     pub host: Option<Instant>,
+    #[doc(hidden)]
     pub cpu: f64,
     /// The resumption has had its timeout (later raises are the same timeout's)
+    #[doc(hidden)]
     pub raised: bool,
     /// The work its resumption point began with, when it runs in one ([`point`])
+    #[doc(hidden)]
     pub point: Option<f64>,
     /// The timeout it had is its point's ([`POINT_TIMEOUT_MESSAGE`])
+    #[doc(hidden)]
     pub by_point: bool,
 }
 
 /// Where the check's looks stood at the last safepoint it saw ([`look_due`]): the VM's counters it read (their address) and,
 /// counted from them, the multiples of [`LOOK_STEPS`], [`LOOK_UNITS`] and [`LOOK_ENGINE`] reached, the C and engine calls made
 /// (the size and engine counts are read again only after a call), and the watchdog's armings
+#[doc(hidden)]
 pub struct Looked {
     counters: usize,
     steps: u64,
     calls: u64,
     units: u64,
+    #[doc(hidden)]
     pub engine: u64,
     armings: u64,
     /// That VM's engine call charge cells, read when its counters were first seen: held here, so they live as long as the
@@ -222,7 +262,8 @@ impl Looked {
     const NONE: Looked = Looked { counters: 0, steps: 0, calls: 0, units: 0, engine: 0, armings: 0, cells: None };
 
     /// The next look reads its VM's counters and cells afresh ([`ScriptTimeout::install`], [`ScriptTimeout::detach`])
-    fn forget_vm() {
+    #[doc(hidden)]
+    pub fn forget_vm() {
         LOOKED.with(|looked| {
             let mut looked = looked.borrow_mut();
             looked.counters = 0;
@@ -246,6 +287,7 @@ thread_local! {
 /// Updates whether `watch` looks at every safepoint and keeps this thread's [`EAGER_COUNT`] balanced
 /// so installing, disarming or detaching another VM on the same thread never clears this VM's eager flag.
 #[inline]
+#[doc(hidden)]
 pub fn set_eager(watch: &Watch, on: bool) {
     if watch.eager.swap(on, Ordering::Relaxed) != on {
         EAGER_COUNT.with(|count| {
@@ -256,51 +298,68 @@ pub fn set_eager(watch: &Watch, on: bool) {
 }
 
 /// A VM's timeout on its own thread: its callbacks (the key), its watch and its scheduler's work clock cells
+#[doc(hidden)]
 pub struct Local {
-    callbacks: usize,
+    #[doc(hidden)]
+    pub callbacks: usize,
     /// The watch's serial ([`enter`] finds its VM's by it)
-    serial: u64,
-    watch: Weak<Watch>,
+    #[doc(hidden)]
+    pub serial: u64,
+    #[doc(hidden)]
+    pub watch: Weak<Watch>,
     /// What the engine calls charged since the last clock read, and what clock reads took out of it so far (Scheduler's
     /// `work` and `work_drained`)
-    work: Rc<Cell<f64>>,
-    drained: Rc<Cell<f64>>,
+    #[doc(hidden)]
+    pub work: Rc<Cell<f64>>,
+    #[doc(hidden)]
+    pub drained: Rc<Cell<f64>>,
     /// The VM's work counters (`lua_workcounters`: they live as long as the VM, which [`ScriptTimeout::detach`] outlives)
-    counters: *const crate::cost::VmCounters,
+    #[doc(hidden)]
+    pub counters: *const crate::cost::VmCounters,
     /// The work the current outermost resumption began with
-    start: Start,
+    #[doc(hidden)]
+    pub start: Start,
     /// The work the running resumption point began with (its first resumption's), priced at its first look
-    point: PointStart,
+    #[doc(hidden)]
+    pub point: PointStart,
 }
 
 /// The work a resumption point began with: the point epoch, its first resumption's [`Start`] copied, its price once looked at,
 /// and whether a timeout of the point was counted ([`ScriptTimeout::timeouts`] counts a point once)
-struct PointStart {
-    epoch: u64,
-    engine: f64,
-    counters: crate::cost::KeptCounters,
-    priced: Option<f64>,
-    counted: bool,
+#[doc(hidden)]
+pub struct PointStart {
+    #[doc(hidden)]
+    pub epoch: u64,
+    #[doc(hidden)]
+    pub engine: f64,
+    #[doc(hidden)]
+    pub counters: crate::cost::KeptCounters,
+    #[doc(hidden)]
+    pub priced: Option<f64>,
+    #[doc(hidden)]
+    pub counted: bool,
 }
 
 /// The work a resumption began with ([`enter`]): its epoch, the engine calls' charges so far and what the VM's counters
 /// were (the part of them their price reads: cost.rs `KeptCounters`), priced only when the resumption runs long enough for
 /// the watchdog ([`start_work`])
-struct Start {
-    epoch: u64,
-    engine: f64,
-    counters: crate::cost::KeptCounters,
+#[doc(hidden)]
+pub struct Start {
+    #[doc(hidden)]
+    pub epoch: u64,
+    #[doc(hidden)]
+    pub engine: f64,
+    #[doc(hidden)]
+    pub counters: crate::cost::KeptCounters,
     /// The resumption began its resumption point: the counters it began with are the point's ([`PointStart::counters`]), kept
     /// once for both
-    with_point: bool,
+    #[doc(hidden)]
+    pub with_point: bool,
 }
 
-/// The script timeout of one VM: [`ScriptTimeout::install`] makes it, the engine's scheduler holds it.
-#[derive(Clone)]
-pub struct ScriptTimeout(pub Arc<Watch>);
-
 /// The instant the runs' wall-clock deadlines are counted from ([`Watch::wall_deadline`])
-fn deadline_base() -> Instant {
+#[doc(hidden)]
+pub fn deadline_base() -> Instant {
     static BASE: OnceLock<Instant> = OnceLock::new();
     *BASE.get_or_init(Instant::now)
 }
@@ -308,7 +367,8 @@ fn deadline_base() -> Instant {
 impl Watch {
     /// The run's wall-clock deadline, when one runs now
     #[inline]
-    fn deadline(&self) -> Option<Instant> {
+    #[doc(hidden)]
+    pub fn deadline(&self) -> Option<Instant> {
         match self.wall_deadline.load(Ordering::Acquire) {
             0 => None,
             nanos => Some(deadline_base() + Duration::from_nanos(nanos - 1)),
@@ -316,216 +376,17 @@ impl Watch {
     }
 }
 
-impl ScriptTimeout {
-    /// Times the resumptions of `engine`'s VM `lua` on this thread from now on, `limit` seconds of the work clock each
-    /// (`None` when `limit` is not above 0: no timeout); the run stops at the `stop_after`th timeout (0: never,
-    /// [`ScriptTimeout::stopped`]). The engine's scheduler must hold the result ([`crate::scheduler::Scheduler`]'s
-    /// `timeout`), and [`ScriptTimeout::detach`] must run before the VM is dropped ([`crate::Emulator`] does).
-    pub fn install(lua: &mlua::Lua, engine: &crate::Engine, limit: f64, stop_after: u32) -> Option<ScriptTimeout> {
-        Self::install_with(lua, engine, limit, stop_after, HOST_BACKSTOP, f64::INFINITY)
-    }
-
-    /// [`ScriptTimeout::install`] with the thread's CPU time past `backstop` times the limit firing the timeout too (infinite:
-    /// only the work clock fires it, as a test that weighs work exactly needs), and wall time past `wall_cap` seconds (a run's
-    /// wall-clock cap, `--max-wall-seconds`, enforced independently across all resumptions/frames even if `limit == 0` or
-    /// `stop_after == 0`; infinite: none)
-    pub fn install_with(lua: &mlua::Lua, engine: &crate::Engine, limit: f64, stop_after: u32, backstop: f64, wall_cap: f64) -> Option<ScriptTimeout> {
-        let has_limit = limit > 0.0 && limit.is_finite();
-        let has_wall_cap = wall_cap > 0.0 && wall_cap.is_finite();
-        if !has_limit && !has_wall_cap {
-            return None;
-        }
-        let mut callbacks = std::ptr::null_mut();
-        let mut counters = std::ptr::null();
-        unsafe {
-            let _ = lua.exec_raw::<()>((), |state| {
-                callbacks = mlua::ffi::lua_callbacks(state);
-                counters = crate::cost::lua_workcounters(state);
-            });
-        }
-        if callbacks.is_null() || counters.is_null() {
-            return None;
-        }
-        let watch = Arc::new(Watch {
-            serial: SERIALS.fetch_add(1, Ordering::Relaxed),
-            epoch: AtomicU64::new(0),
-            depth: AtomicU32::new(0),
-            due: AtomicU64::new(0),
-            point_epoch: AtomicU64::new(0),
-            point_depth: AtomicU32::new(0),
-            point_armed: AtomicU64::new(0),
-            callbacks: AtomicPtr::new(callbacks),
-            slot: Mutex::new(()),
-            limit: if has_limit { limit } else { 0.0 },
-            backstop,
-            wall_cap,
-            wall_deadline: AtomicU64::new(0),
-            wall_exceeded: AtomicBool::new(false),
-            output_capped: AtomicBool::new(false),
-            stop_after,
-            timeouts: AtomicU32::new(0),
-            host_timeouts: AtomicU32::new(0),
-            stopped: AtomicBool::new(false),
-            eager: AtomicBool::new(false),
-            last: Mutex::new(String::new()),
-        });
-        let (work, drained) = {
-            let state = engine.state.borrow();
-            (state.sched.work.clone(), state.sched.work_drained.clone())
-        };
-        let start = Start { epoch: 0, engine: 0.0, counters: Default::default(), with_point: false };
-        let point = PointStart { epoch: 0, engine: 0.0, counters: Default::default(), priced: None, counted: false };
-        Looked::forget_vm();
-        WATCHES.with(|watches| {
-            let mut watches = watches.borrow_mut();
-            watches.retain(|local| local.watch.strong_count() > 0);
-            watches.push(Local { callbacks: callbacks as usize, serial: watch.serial, watch: Arc::downgrade(&watch), work, drained, counters, start, point });
-        });
-        let mut registry = REGISTRY.lock().unwrap_or_else(|poison| poison.into_inner());
-        registry.watches.retain(|weak| weak.strong_count() > 0);
-        registry.watches.push(Arc::downgrade(&watch));
-        match &registry.thread {
-            Some(thread) => thread.unpark(),
-            None => registry.thread = std::thread::Builder::new().name("r-engine-script-timeout".into()).spawn(watchdog).ok().map(|handle| handle.thread().clone()),
-        }
-        Some(ScriptTimeout(watch))
-    }
-
-    /// The watchdog leaves the VM alone from now on (before it is dropped: its callbacks go with it).
-    pub fn detach(&self) {
-        let watch = &self.0;
-        let _slot = watch.slot.lock().unwrap_or_else(|poison| poison.into_inner());
-        let callbacks = watch.callbacks.swap(std::ptr::null_mut(), Ordering::AcqRel);
-        if !callbacks.is_null() {
-            unsafe { clear_timeout_interrupt(callbacks) };
-        }
-        WATCHES.with(|watches| watches.borrow_mut().retain(|local| local.callbacks != callbacks as usize));
-        Looked::forget_vm();
-        set_eager(watch, false);
-    }
-
-    /// The seconds of the work clock a resumption may run without yielding
-    pub fn limit(&self) -> f64 {
-        self.0.limit
-    }
-
-    /// The engine charged `seconds` (scheduler.rs `charge`): a charge of [`ARM_SHARE`] of the limit or more arms the running
-    /// resumption's timeout now, as the watchdog thread would once it had run a tick, so its next safepoint weighs its work
-    /// however briefly the call ran in host time (the timeout fires only past the limit; arming only makes the check look)
-    #[inline]
-    pub fn charged(&self, seconds: f64) {
-        if self.0.limit > 0.0 && seconds >= self.0.limit * ARM_SHARE {
-            let watch = &*self.0;
-            let epoch = watch.epoch.load(Ordering::Acquire);
-            if epoch % 2 == 1 && watch.due.load(Ordering::Acquire) != epoch {
-                arm(watch, epoch);
-            }
-        }
-    }
-
-    /// Whether this VM's independent wall-clock deadline has been exceeded.
-    pub fn wall_exceeded(&self) -> bool {
-        if self.0.wall_exceeded.load(Ordering::Acquire) {
-            return true;
-        }
-        if self.0.deadline().is_some_and(|deadline| Instant::now() >= deadline) {
-            self.0.wall_exceeded.store(true, Ordering::Release);
-            self.0.stopped.store(true, Ordering::Release);
-            return true;
-        }
-        false
-    }
-
-    /// The run this VM's scripts belong to started at `started` (or goes on from where it was parked): its wall-clock
-    /// deadline, when it has a cap, is the cap after that.
-    pub fn run_started(&self, started: Instant) {
-        let watch = &*self.0;
-        if watch.wall_cap > 0.0 && watch.wall_cap.is_finite() {
-            let Some(deadline) = cap_deadline(started, watch.wall_cap) else { return };
-            let nanos = deadline.saturating_duration_since(deadline_base()).as_nanos().min(u128::from(u64::MAX - 1)) as u64;
-            watch.wall_deadline.store(nanos + 1, Ordering::Release);
-            // (the watchdog thread sleeps no longer than to the nearest deadline)
-            if let Some(thread) = &REGISTRY.lock().unwrap_or_else(|poison| poison.into_inner()).thread {
-                thread.unpark();
-            }
-        }
-    }
-
-    /// The run is parked until a job takes it (record/prepare.rs): no wall-clock deadline runs meanwhile.
-    pub fn run_parked(&self) {
-        self.0.wall_deadline.store(0, Ordering::Release);
-    }
-
-    /// The run's wall-clock deadline, when it has a cap and runs now ([`ScriptTimeout::run_started`]): a wait for something
-    /// outside the run (Context.HostCall, hostcall.rs) ends there, as the VM's interrupt cannot end it.
-    pub(crate) fn wall_deadline(&self) -> Option<Instant> {
-        self.0.deadline()
-    }
-
-    /// Whether this VM was stopped because its output exceeded the per-job byte cap.
-    pub fn output_capped(&self) -> bool {
-        self.0.output_capped.load(Ordering::Acquire)
-    }
-
-    /// Stops this VM immediately because its output exceeded the per-job byte cap.
-    pub fn stop_for_output_cap(&self) {
-        let watch = &*self.0;
-        if !watch.output_capped.swap(true, Ordering::AcqRel) {
-            watch.stopped.store(true, Ordering::Release);
-            let epoch = watch.epoch.load(Ordering::Acquire);
-            arm(watch, if epoch % 2 == 1 { epoch } else { epoch.saturating_add(1) });
-        }
-    }
-
-    /// Script timeouts so far
-    pub fn timeouts(&self) -> u32 {
-        self.0.timeouts.load(Ordering::Relaxed)
-    }
-
-    /// Those of them host time fired alone, past [`HOST_BACKSTOP`] times the limit of the thread's CPU time (or the run's
-    /// wall-clock cap) with the work clock short of it
-    pub fn host_timeouts(&self) -> u32 {
-        self.0.host_timeouts.load(Ordering::Relaxed)
-    }
-
-    /// Why the run must stop, once `stop_after` script timeouts happened: every script safepoint raises from then on, and the
-    /// frame loop ends the run with this failure and exit code [`EXIT_SCRIPT_TIMEOUTS`].
-    pub fn stopped(&self) -> Option<String> {
-        let watch = &self.0;
-        watch.stopped.load(Ordering::Relaxed).then(|| {
-            format!(
-                "{} script timeouts: the run stops (each time a script ran {} s of the work clock without yielding; --max-script-timeouts or R_ENGINE_MAX_SCRIPT_TIMEOUTS sets how many stop it, 0 never). The last: {}",
-                watch.timeouts.load(Ordering::Relaxed),
-                watch.limit,
-                watch.last.lock().unwrap_or_else(|poison| poison.into_inner())
-            )
-        })
-    }
-}
-
 /// A resumption is running while this lives ([`enter`]). It points at the watch the scheduler holds, which outlives
 /// every resumption of its VM.
-pub struct Entered(*const Watch);
-
-/// The engine begins a resumption (`scheduler::resume`): the outermost one of a nest bumps the epoch now and when it ends, and
-/// keeps the work it begins with ([`Start`]).
-#[inline]
-pub fn enter(timeout: Option<&ScriptTimeout>) -> Entered {
-    let Some(timeout) = timeout else { return Entered(std::ptr::null()) };
-    let watch = &*timeout.0;
-    if watch.depth.fetch_add(1, Ordering::Relaxed) == 0 {
-        let epoch = watch.epoch.fetch_add(1, Ordering::Release) + 1;
-        begin(watch, epoch);
-    }
-    Entered(watch)
-}
+pub struct Entered(#[doc(hidden)] pub *const Watch);
 
 /// Keeps the work the outermost resumption `epoch` of `watch` begins with: the engine calls' charges so far and what the VM's
 /// counters are, as much of them as their price reads (cost.rs `KeptCounters`: 1.9 KB of their 6.2 KB; pricing them is the
 /// watchdog's, for the few resumptions that run long). The first resumption of a resumption point begins the point too
 /// ([`point`]: its work is the point's start, kept once for both, where the whole struct was copied twice), and a later one of
 /// a point the watchdog armed is armed at once, so its first safepoint weighs the point's work.
-fn begin(watch: &Watch, epoch: u64) {
+#[doc(hidden)]
+pub fn begin(watch: &Watch, epoch: u64) {
     let mut point = 0;
     if watch.point_depth.load(Ordering::Relaxed) > 0 {
         point = watch.point_epoch.load(Ordering::Relaxed);
@@ -560,25 +421,7 @@ fn begin(watch: &Watch, epoch: u64) {
 }
 
 /// A resumption point is open while this lives ([`point`])
-pub struct Point(Option<Arc<Watch>>);
-
-/// The engine opens a resumption point (scheduler.rs: a flush of the deferred queue, an engine event's handlers with the flush
-/// after them, the Heartbeat step): the resumptions it begins share one timer, counted from the first one's start, as a client's
-/// do. Past the limit the running one raises [`POINT_TIMEOUT_MESSAGE`] (or [`TIMEOUT_MESSAGE`] when it has itself run the limit)
-/// and each later one of the point at its first safepoint. Measured in Roblox 0.747 headless client and its server
-/// (ScriptContext:SetTimeout at identity 4; tools/parity/probes/timeout_points.luau): the threads of one flush of the deferred
-/// queue, deferred from anywhere and by each other, the handlers of one engine event (PreAnimation, PostSimulation, RenderStepped;
-/// Stepped and PreSimulation together, RenderStepped and PreRender together) and the deferred work they leave share one, and so do
-/// the pass after the task.wait / task.delay resumptions, the Heartbeat handlers and the flush after them (a thread the pass
-/// deferred, run after the Heartbeat handlers, shares the pass's); each task.wait, task.delay and wait() resumption and each
-/// render-step binding has its own. One opened inside another counts with the outermost; the resumptions of one opened inside a
-/// resumption count with that resumption.
-#[inline]
-pub fn point(timeout: Option<&ScriptTimeout>) -> Point {
-    let Some(timeout) = timeout else { return Point(None) };
-    timeout.0.point_depth.fetch_add(1, Ordering::Relaxed);
-    Point(Some(timeout.0.clone()))
-}
+pub struct Point(#[doc(hidden)] pub Option<Arc<Watch>>);
 
 impl Drop for Point {
     #[inline]
@@ -671,13 +514,15 @@ unsafe fn interrupt_slot(callbacks: *mut lua_Callbacks) -> &'static AtomicUsize 
 }
 
 /// Removes [`timeout_interrupt`] from the slot when it is there (another interrupt, a profile's or a host's, stays)
-unsafe fn clear_timeout_interrupt(callbacks: *mut lua_Callbacks) {
+#[doc(hidden)]
+pub unsafe fn clear_timeout_interrupt(callbacks: *mut lua_Callbacks) {
     let slot = unsafe { interrupt_slot(callbacks) };
     let _ = slot.compare_exchange(timeout_interrupt as *const () as usize, 0, Ordering::AcqRel, Ordering::Relaxed);
 }
 
 /// Arms `watch`'s timeout for its resumption `epoch`: the check looks at its next safepoint, from the timeout's own interrupt
 /// (installed now unless another, a profile's or a host's, holds the slot: that one calls the check itself)
+#[doc(hidden)]
 pub fn arm(watch: &Watch, epoch: u64) {
     // (under the slot's lock: the VM's thread disarms under it too, so it never clears a fresh arming)
     let _slot = watch.slot.lock().unwrap_or_else(|poison| poison.into_inner());
@@ -693,7 +538,8 @@ pub fn arm(watch: &Watch, epoch: u64) {
 }
 
 /// The watchdog thread: arms the interrupt of a VM whose resumption has run a whole tick of its own ([`tick_of`]).
-fn watchdog() {
+#[doc(hidden)]
+pub fn watchdog() {
     // each watch's serial, the epoch it was at and when the thread first saw it there; the same for its resumption points
     let mut seen: Vec<(u64, u64, Instant)> = Vec::new();
     let mut seen_points: Vec<(u64, u64, Instant)> = Vec::new();
@@ -902,6 +748,7 @@ pub unsafe fn check(state: *mut lua_State) {
 /// # Safety
 /// As [`check`].
 #[inline]
+#[doc(hidden)]
 pub unsafe fn look_due(state: *mut lua_State) -> Option<bool> {
     let seen = SAFEPOINTS.with(|seen| {
         let count = seen.get().wrapping_add(1);
@@ -989,6 +836,7 @@ fn work(state: *mut lua_State) -> f64 {
 /// a wait is no script work, so the resumption's host-time looks ([`over_host`]: the wall clock where the thread's CPU time cannot
 /// be read, the resumption's wall-clock cap) count from that much later. The thread's CPU time did not move while it waited, and
 /// the run's wall-clock deadline ([`ScriptTimeout::wall_deadline`]) counts the wait as it counts all of the run's time.
+#[doc(hidden)]
 pub fn waited(waited: Duration) {
     TIMING.with(|cell| {
         let mut timing = cell.get();
@@ -1009,6 +857,7 @@ fn over_host(watch: &Watch, wall: f64, cpu: f64) -> bool {
 
 /// [`over_host`]'s rule on given clocks: `wall` seconds since the first look past the resumption's cap, or past `backstop` with the
 /// thread's CPU seconds since then (`spent`, read only then; `None` where it cannot be read: the wall clock stands in) past it too
+#[doc(hidden)]
 pub fn host_over(backstop: f64, wall_cap: f64, wall: f64, spent: impl FnOnce() -> Option<f64>) -> bool {
     wall >= wall_cap || (wall >= backstop && spent().is_none_or(|spent| spent >= backstop))
 }
@@ -1017,6 +866,7 @@ pub fn host_over(backstop: f64, wall_cap: f64, wall: f64, spent: impl FnOnce() -
 /// for its turn, in the dial, inside the socket's reads and writes: hostcall.rs `Called::blocked`) less the thread's CPU time over
 /// the whole call where it can be read (`cpu`), so the work the call did itself (copying bytes, growing the reply, the calls into
 /// the system) is never given back; where it cannot be read, the blocked time alone, which leaves the work between those calls out
+#[doc(hidden)]
 pub fn refund(blocked: Duration, cpu: Option<f64>) -> Duration {
     match cpu.filter(|cpu| cpu.is_finite() && *cpu > 0.0) {
         Some(cpu) => blocked.saturating_sub(Duration::from_secs_f64(cpu)),
@@ -1168,7 +1018,8 @@ pub fn checked_cap(seconds: f64, source: &str) -> Result<f64, String> {
 
 /// The deadline `cap` seconds after `started`, when the clock can hold it (none for a cap too large: [`checked_cap`] refuses those
 /// before a run, so none reaches here; this never panics either way)
-fn cap_deadline(started: Instant, cap: f64) -> Option<Instant> {
+#[doc(hidden)]
+pub fn cap_deadline(started: Instant, cap: f64) -> Option<Instant> {
     Duration::try_from_secs_f64(cap).ok().and_then(|cap| started.checked_add(cap))
 }
 
@@ -1277,6 +1128,7 @@ pub fn caller_gone() -> bool {
 }
 
 #[cfg(windows)]
+#[doc(hidden)]
 pub mod platform {
     use std::ffi::c_void;
 
@@ -1364,7 +1216,8 @@ pub mod platform {
 }
 
 #[cfg(unix)]
-mod platform {
+#[doc(hidden)]
+pub mod platform {
     pub fn watch_parent(command: &str) {
         let parent = std::os::unix::process::parent_id();
         if parent <= 1 {
@@ -1383,6 +1236,7 @@ mod platform {
 }
 
 #[cfg(not(any(windows, unix)))]
-mod platform {
+#[doc(hidden)]
+pub mod platform {
     pub fn watch_parent(_command: &str) {}
 }

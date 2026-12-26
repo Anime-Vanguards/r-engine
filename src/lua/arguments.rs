@@ -28,25 +28,21 @@
 //! - A string parameter takes any value but nil: a number as its text, and anything else as the text the engine writes for it, after
 //!   `argument #<n> expects a string, but <typeof> was passed` is warned about, unless the method yields (convert.rs string_param).
 
-use std::rc::Rc;
 
-use lune_roblox::datatypes::types as lune;
 use mlua::prelude::*;
 
-use super::{
-    Args, Flow, Ret,
-    bindable::{Key, Sent, Tally},
-    convert, raise, sides, typeof_value,
-};
-use crate::{ClassId, Engine, NameId};
+use crate::ClassId;
+
 
 /// Every method data/reflection.json lets a game script call: the class that declares it, its name, what its parameters take and what
 /// it returns (lua/stand_ins.rs), sorted by the two names (tools/method-arguments.mjs).
+#[doc(hidden)]
 pub const METHOD_ARGUMENTS: &[(&str, &str, &str, &str)] = include!("method_arguments.rs");
 
 /// The stand-ins of the engine's own Rust and Luau, which answer without looking at what they are given, or at less of it than a client
 /// does: their calls are checked as an unemulated method's are. A host's layer that replaces one takes its calls as they come
 /// (services::Behaviors). The emulated methods are [`CHECKED_EMULATED`].
+#[doc(hidden)]
 pub const CHECKED_STAND_INS: &[(&str, &str)] = &[
     ("AssetService", "CreateAssetAsync"),
     ("AssetService", "CreateAssetVersionAsync"),
@@ -92,6 +88,7 @@ pub const CHECKED_STAND_INS: &[(&str, &str)] = &[
 /// method's are, then the behaviour runs with them (measured in a 0.747 playing client and a server, alike, two captures of each:
 /// tools/parity/probes/argument_checks_emulated.luau). Sorted by the two names. A host's layer that replaces one takes its calls as
 /// they come.
+#[doc(hidden)]
 pub const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("AnimationController", "LoadAnimation"),
     ("AnimationTrack", "AdjustSpeed"), ("AnimationTrack", "AdjustWeight"), ("AnimationTrack", "GetTargetInstance"), ("AnimationTrack", "Play"),
@@ -197,29 +194,10 @@ pub const CHECKED_EMULATED: &[(&str, &str)] = &[
     ("WireframeHandleAdornment", "AddText"),
 ];
 
-/// Whether the calls of a behaviour for `method` are checked for it: one of [`CHECKED_STAND_INS`] or [`CHECKED_EMULATED`], or a method
-/// the run's side refuses (lua/sides.rs)
-pub(crate) fn is_checked_stand_in(engine: &Engine, class: &str, method: &str) -> bool {
-    CHECKED_STAND_INS.contains(&(class, method))
-        || CHECKED_EMULATED.binary_search(&(class, method)).is_ok()
-        || sides::refused(engine, class, method).is_some()
-}
-
-/// Marks the core's Rust behaviours whose calls are checked for them ([`is_checked_stand_in`]), before a host's layers, whose
-/// behaviours check their own; its Luau's are marked as they are made (lua/stubs.rs).
-pub(crate) fn check_stand_ins(engine: &Engine) {
-    let mut behaviors = engine.behaviors.borrow_mut();
-    let refused = sides::methods().filter(|&(class, method)| sides::refused(engine, class, method).is_some());
-    for (class, method) in CHECKED_STAND_INS.iter().chain(CHECKED_EMULATED).copied().chain(refused) {
-        if let (Some(class), Some(method)) = (engine.class_id(class), engine.reflection.name_id(method)) {
-            behaviors.check_arguments(class, method);
-        }
-    }
-}
-
 /// What one parameter takes
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Kind {
+#[doc(hidden)]
+pub enum Kind {
     Text,
     /// Any value (a Variant, one of a Tuple's)
     Any,
@@ -247,7 +225,8 @@ enum Kind {
 
 /// The text a datatype's parameter takes for one
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Text {
+#[doc(hidden)]
+pub enum Text {
     None,
     /// At least so many parts between commas and semicolons, whatever they hold
     Parts(usize),
@@ -260,235 +239,17 @@ enum Text {
 }
 
 #[derive(Debug)]
+#[doc(hidden)]
 pub struct Parameter {
-    kind: Kind,
-    optional: bool,
-}
-
-/// A method's parameters as a client casts them
-pub struct Signature {
-    pub(super) yields: bool,
-    /// What it returns, a word of the table
-    pub(super) returns: &'static str,
-    pub parameters: Box<[Parameter]>,
-    /// The last parameter stands for any number of arguments
-    tuple: bool,
-    /// What the run's side does with the calls that pass
-    refused: Option<sides::Refused>,
-}
-
-/// The parameters of method `name` of `class`, declared there or in a superclass; None for a method a game script may not call.
-pub fn signature(engine: &Engine, class: ClassId, name: NameId) -> Option<Rc<Signature>> {
-    let reflection = &engine.reflection;
-    let owner = &*reflection.class(reflection.declaring_class(class, name)).name;
-    let method = reflection.name(name);
-    let at = METHOD_ARGUMENTS.binary_search_by(|&(a, b, ..)| (a, b).cmp(&(owner, method))).ok()?;
-    let (.., text, returns) = METHOD_ARGUMENTS[at];
-    let signature = Signature::parse(engine, text)?;
-    Some(Rc::new(Signature { returns, refused: sides::refused(engine, owner, method), ..signature }))
-}
-
-impl Signature {
-    /// `text`'s parameters (src/lua/method_arguments.rs), in order, after "yields" for a method that yields: none for a method without
-    /// any and for one that checks its arguments its own way.
-    pub fn parse(engine: &Engine, text: &str) -> Option<Self> {
-        let mut words = text.split_whitespace().peekable();
-        let yields = words.next_if_eq(&"yields").is_some();
-        let mut tuple = false;
-        let parameters = words
-            .map(|word| {
-                let (word, optional) = match word.strip_suffix('?') {
-                    Some(word) => (word, true),
-                    None => (word, false),
-                };
-                tuple = word == "Tuple";
-                Some(Parameter { kind: Kind::parse(engine, word)?, optional: optional || tuple })
-            })
-            .collect::<Option<_>>()?;
-        Some(Self { yields, returns: "", parameters, tuple, refused: None })
-    }
-
-    /// Raises what a client raises for `args` (self first), the side's refusal last (lua/sides.rs), or answers when it runs the method
-    /// with them: the arguments with each string parameter's other value replaced by its text (None when there is none).
-    pub(crate) fn check(&self, lua: &Lua, engine: &Engine, args: &Args) -> Result<Option<Args>, Flow> {
-        let last = self.parameters.len();
-        let mut copy = Copy { height: args.len(), tally: Tally::default() };
-        let mut texts: Option<Args> = None;
-        // (a Tuple's values are copied in their order)
-        if self.tuple {
-            for index in last..args.len() {
-                copy.table(lua, engine, args.get(index))?;
-            }
-        }
-        let checked = if self.tuple { last - 1 } else { last };
-        for (at, parameter) in self.parameters[..checked].iter().enumerate().rev() {
-            let index = at + 1;
-            let value = args.get(index);
-            if value.is_nil() {
-                let taken = match parameter.kind {
-                    Kind::Object { .. } => !self.yields && index < args.len(),
-                    Kind::Objects if !self.yields && index < args.len() => return raise("Expected table argument, got nil"),
-                    _ => false,
-                };
-                if parameter.optional || taken {
-                    continue;
-                }
-                return raise(format!("Argument {index} missing or nil"));
-            }
-            if let Kind::Text = parameter.kind {
-                if !matches!(value, LuaValue::String(_)) {
-                    let text = lua.create_string(convert::string_param(lua, engine, value, index, !self.yields)?)?;
-                    // (the warning comes before a table is copied)
-                    copy.table(lua, engine, value)?;
-                    if let Some(slot) = texts.get_or_insert_with(|| Args(args.0.clone())).0.get_mut(index) {
-                        *slot = LuaValue::String(text);
-                    }
-                }
-                continue;
-            }
-            if let Err(refused) = self.cast(lua, engine, parameter.kind, value, index, &mut copy) {
-                let price = if self.yields { crate::cost::ARGUMENT_REFUSED_YIELDING } else { crate::cost::ARGUMENT_REFUSED };
-                super::cfunction::charge_error_work(engine, price);
-                return Err(refused);
-            }
-        }
-        if let Some(refused) = &self.refused {
-            refused.check(lua, engine, texts.as_ref().unwrap_or(args), self.yields)?;
-        }
-        Ok(texts)
-    }
-
-    /// What the run's side answers a call that passed [`Self::check`] instead of running the method, if it does (lua/sides.rs)
-    pub(crate) fn answer(&self, lua: &Lua, engine: &Engine, args: &Args) -> Option<Ret> {
-        self.refused.as_ref()?.answer(lua, engine, args)
-    }
-
-    /// Argument `index`'s value, which is not nil, cast to `kind`, which is no string
-    fn cast(&self, lua: &Lua, engine: &Engine, kind: Kind, value: &LuaValue, index: usize, copy: &mut Copy) -> Result<(), Flow> {
-        if let (Kind::Objects, false) = (kind, self.yields) {
-            // (read by the method itself, which looks at the list alone, its entries one by one)
-            let LuaValue::Table(list) = value else {
-                return raise(format!("Expected table argument, got {}", lua_type(value)));
-            };
-            copy.height += 1;
-            let found = objects(lua, engine, list, copy);
-            copy.height -= 1;
-            return found;
-        }
-        copy.table(lua, engine, value)?;
-        let (taken, name) = match kind {
-            Kind::Text | Kind::Any => (true, ""),
-            Kind::Object { class, object } => return self.object(engine, class, object, value, index),
-            Kind::Objects => match value {
-                LuaValue::Table(list) if array(list) => return objects(lua, engine, list, copy),
-                _ => return raise("Unable to cast value to Objects"),
-            },
-            Kind::Whole(name) => return whole(engine, value, name),
-            // (a yielding method's int takes the text of a whole number alone, as int64 does)
-            Kind::Int if self.yields => return whole(engine, value, "int"),
-            Kind::Int => (number(value, true), "int"),
-            Kind::Number(name) => (number(value, false), name),
-            Kind::Bool => (
-                match value {
-                    LuaValue::Boolean(_) | LuaValue::Number(_) | LuaValue::Integer(_) => true,
-                    LuaValue::String(text) => text.as_bytes().eq_ignore_ascii_case(b"true") || text.as_bytes().eq_ignore_ascii_case(b"false"),
-                    _ => false,
-                },
-                "bool",
-            ),
-            Kind::Enum(id) => (convert::coerce_enum_arg(lua, engine, id, value).is_some(), &*engine.reflection.enums[id as usize].name),
-            Kind::LooseEnum(id) => (matches!(value, LuaValue::String(_)) || convert::coerce_enum_arg(lua, engine, id, value).is_some(), &*engine.reflection.enums[id as usize].name),
-            Kind::Array => (matches!(value, LuaValue::Table(table) if array(table)), "Array"),
-            Kind::Dictionary => (matches!(value, LuaValue::Table(table) if table.raw_len() == 0), "Dictionary"),
-            Kind::Function => (matches!(value, LuaValue::Function(_)) || null(engine, value), "Function"),
-            Kind::ContentId => (matches!(value, LuaValue::String(_)), "ContentId"),
-            Kind::Content => (
-                match value {
-                    LuaValue::String(_) => true,
-                    LuaValue::Number(_) | LuaValue::Integer(_) => !self.yields,
-                    _ => is_datatype(engine, value, "Content"),
-                },
-                "Content",
-            ),
-            Kind::Buffer => match value {
-                LuaValue::Buffer(_) => (true, ""),
-                _ => return raise(format!("Argument {index} missing or nil")),
-            },
-            Kind::Datatype(of, name, text) => (
-                match value {
-                    LuaValue::String(value) => text.takes(&value.as_bytes()),
-                    _ => is_datatype(engine, value, of),
-                },
-                name,
-            ),
-        };
-        if taken { Ok(()) } else { raise(format!("Unable to cast {} to {name}", cast_name(engine, value))) }
-    }
-
-    fn object(&self, engine: &Engine, class: Option<ClassId>, object: bool, value: &LuaValue, index: usize) -> Result<(), Flow> {
-        let instance = super::instance_id(value);
-        if instance.is_none() && !null(engine, value) {
-            return raise("Unable to cast value to Object");
-        }
-        if !self.yields {
-            return Ok(());
-        }
-        let found = instance.and_then(|id| engine.state.borrow().dom.get(id).map(|instance| instance.class));
-        let right = match (found, class) {
-            (Some(found), Some(class)) => engine.reflection.class(found).is_a(class),
-            (found, _) => found.is_some(),
-        };
-        if right {
-            return Ok(());
-        }
-        let name = match class {
-            Some(class) => &*engine.reflection.class(class).name,
-            None if object => "Object",
-            None => "Instance",
-        };
-        raise(format!("Argument {index} is invalid: expected '{name}' {} type", if object { "object" } else { "instance" }))
-    }
-}
-
-impl Kind {
-    /// A parameter's word in src/lua/method_arguments.rs, its "?" taken off: the engine type, an Instance's or Object's class after ":",
-    /// an enum's after "Enum."
-    fn parse(engine: &Engine, word: &str) -> Option<Self> {
-        if let Some(name) = word.strip_prefix("Enum.") {
-            let id = engine.reflection.enum_id(name)?;
-            return Some(if LOOSE_ENUMS.contains(&name) { Self::LooseEnum(id) } else { Self::Enum(id) });
-        }
-        if let Some((of, class)) = word.split_once(':') {
-            return Some(Self::Object { class: engine.class_id(class), object: of == "Object" });
-        }
-        Some(match word {
-            "string" => Self::Text,
-            "Variant" | "Tuple" => Self::Any,
-            "Instance" => Self::Object { class: None, object: false },
-            "Object" => Self::Object { class: None, object: true },
-            "Instances" => Self::Objects,
-            "int64" => Self::Whole("int64"),
-            "User" => Self::Whole("User"),
-            "int" => Self::Int,
-            "float" => Self::Number("float"),
-            "double" => Self::Number("double"),
-            "bool" => Self::Bool,
-            "ValueArray" => Self::Array,
-            "ValueTable" => Self::Dictionary,
-            "WeakFunctionRef" => Self::Function,
-            "ContentId" => Self::ContentId,
-            "Content" => Self::Content,
-            "Buffer" => Self::Buffer,
-            _ => {
-                let &(_, of, name, text) = DATATYPES.iter().find(|entry| entry.0 == word)?;
-                Self::Datatype(of, name, text)
-            }
-        })
-    }
+    #[doc(hidden)]
+    pub kind: Kind,
+    #[doc(hidden)]
+    pub optional: bool,
 }
 
 impl Text {
-    fn takes(self, text: &[u8]) -> bool {
+    #[doc(hidden)]
+    pub fn takes(self, text: &[u8]) -> bool {
         let parts = |least| text.split(|byte| matches!(byte, b',' | b';')).count() >= least;
         match self {
             Self::None => false,
@@ -501,7 +262,8 @@ impl Text {
 }
 
 /// The datatypes: the dump's name, the typeof, the name in an error and the text taken for one
-const DATATYPES: &[(&str, &str, &str, Text)] = &[
+#[doc(hidden)]
+pub const DATATYPES: &[(&str, &str, &str, Text)] = &[
     ("AdReward", "AdReward", "AdReward", Text::None),
     ("CatalogSearchParams", "CatalogSearchParams", "CatalogSearchParams", Text::None),
     ("Color3", "Color3", "Color3", Text::Color),
@@ -528,67 +290,18 @@ const DATATYPES: &[(&str, &str, &str, Text)] = &[
 ];
 
 /// The enums whose cast takes any text (measured: Humanoid's states and statuses and a controller's buttons)
-const LOOSE_ENUMS: &[&str] = &["Button", "HumanoidStateType", "Status"];
-
-/// A call's copy of its table arguments (the module's notes)
-struct Copy {
-    /// The call's frame: self and the arguments
-    height: usize,
-    tally: Tally,
-}
-
-impl Copy {
-    /// Raises what the copy of `value` raises, if it is a table, or charges what it costs (cost.rs ARGUMENT_TABLE)
-    fn table(&mut self, lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<(), Flow> {
-        if !matches!(value, LuaValue::Table(_)) {
-            return Ok(());
-        }
-        match super::bindable::capture(lua, engine, value, self.height, &mut self.tally) {
-            Ok(sent) => {
-                super::cfunction::charge_error_work(engine, copy_price(&sent));
-                Ok(())
-            }
-            Err(refused) => refused.raise(),
-        }
-    }
-}
-
-/// What a client's copy of a table argument costs (cost.rs ARGUMENT_TABLE)
-fn copy_price(sent: &Sent) -> f64 {
-    let Sent::Table(entries) = sent else { return 0.0 };
-    entries.iter().fold(crate::cost::ARGUMENT_TABLE, |price, (key, item)| {
-        price + if matches!(key, Key::Index(_)) { crate::cost::ARGUMENT_ITEM } else { crate::cost::ARGUMENT_ENTRY } + copy_price(item)
-    })
-}
+#[doc(hidden)]
+pub const LOOSE_ENUMS: &[&str] = &["Button", "HumanoidStateType", "Status"];
 
 /// A table with an array part, or an empty one
-fn array(table: &LuaTable) -> bool {
+#[doc(hidden)]
+pub fn array(table: &LuaTable) -> bool {
     table.raw_len() > 0 || table.is_empty()
 }
 
-/// A list of Instances: every entry one, or null
-fn objects(lua: &Lua, engine: &Engine, list: &LuaTable, copy: &mut Copy) -> Result<(), Flow> {
-    for index in 1..=list.raw_len() {
-        let value: LuaValue = list.raw_get(index)?;
-        copy.table(lua, engine, &value)?;
-        if !value.is_nil() && super::instance_id(&value).is_none() && !null(engine, &value) {
-            return raise("Unable to cast value to Object");
-        }
-    }
-    Ok(())
-}
-
-/// The values a client casts to null: an Enum, the Enums, a thread, a newproxy
-fn null(engine: &Engine, value: &LuaValue) -> bool {
-    match value {
-        LuaValue::Thread(_) => true,
-        LuaValue::UserData(_) => matches!(typeof_value(engine, value).as_str(), "Enum" | "Enums" | "userdata"),
-        _ => false,
-    }
-}
-
 /// A number, a boolean, or text C's strtod reads a number from: up to the text's end (`whole`), or any at its start
-fn number(value: &LuaValue, whole: bool) -> bool {
+#[doc(hidden)]
+pub fn number(value: &LuaValue, whole: bool) -> bool {
     match value {
         LuaValue::Number(_) | LuaValue::Integer(_) | LuaValue::Boolean(_) => true,
         LuaValue::String(text) => {
@@ -609,6 +322,7 @@ fn space(byte: u8) -> bool {
 }
 
 /// How many bytes at `text`'s start C's strtod reads as a number, the space before it included; 0 for none
+#[doc(hidden)]
 pub fn number_length(text: &[u8]) -> usize {
     let mut at = text.iter().position(|&byte| !space(byte)).unwrap_or(text.len());
     if matches!(text.get(at), Some(b'+' | b'-')) {
@@ -660,46 +374,9 @@ pub fn number_length(text: &[u8]) -> usize {
     }
 }
 
-/// What an Object parameter of a method that does not yield takes: nil, an Instance, or a value a client casts to null; anything else
-/// raises "Unable to cast value to Object". For the behaviours that cast their own player after their arguments' copy, as a client
-/// casts it (the remotes' FireClient and InvokeClient: tools/parity/probes/argument_checks_emulated.luau)
-pub(crate) fn object_cast(engine: &Engine, value: &LuaValue) -> Result<(), Flow> {
-    if value.is_nil() || super::instance_id(value).is_some() || null(engine, value) { Ok(()) } else { raise("Unable to cast value to Object") }
-}
-
-/// [`convert::int64_argument`]'s cast, named `name`; a User parameter takes a User too (lua/users.rs)
-fn whole(engine: &Engine, value: &LuaValue, name: &str) -> Result<(), Flow> {
-    match value {
-        LuaValue::UserData(_) if name == "User" && super::users::of(value).is_some() => Ok(()),
-        LuaValue::Number(_) | LuaValue::Integer(_) | LuaValue::Boolean(_) => Ok(()),
-        LuaValue::String(_) if convert::int64_argument(engine, value, 0).is_ok() => Ok(()),
-        _ => raise(format!("Unable to cast {} to {name}", cast_name(engine, value))),
-    }
-}
-
-/// Whether `value`'s typeof is `of`: the common datatypes by their own type (an emulated method's Vector3, Vector2, Color3, CFrame,
-/// UDim2 and Content arguments, in loops that draw or build meshes), anything else by asking typeof, which calls into Luau
-pub fn is_datatype(engine: &Engine, value: &LuaValue, of: &str) -> bool {
-    let quick = match (value, of) {
-        (LuaValue::Vector(_), _) => Some(of == "Vector3"),
-        (LuaValue::UserData(data), "Vector2") => data.is::<lune::Vector2>().then_some(true),
-        (LuaValue::UserData(data), "Color3") => data.is::<lune::Color3>().then_some(true),
-        (LuaValue::UserData(data), "CFrame") => data.is::<lune::CFrame>().then_some(true),
-        (LuaValue::UserData(data), "UDim2") => data.is::<lune::UDim2>().then_some(true),
-        (LuaValue::UserData(data), "Content") => data.is::<super::types::LContent>().then_some(true),
-        _ => None,
-    };
-    quick.unwrap_or_else(|| typeof_value(engine, value) == of)
-}
-
-/// A value's name in "Unable to cast <value> to <type>"
-pub(crate) fn cast_name(engine: &Engine, value: &LuaValue) -> String {
-    let name = crate::world::camera::cast_name(engine, value);
-    if name == "InstanceHandle" { "InstanceRef".into() } else { name }
-}
-
 /// Luau's own type name of a value
-fn lua_type(value: &LuaValue) -> &'static str {
+#[doc(hidden)]
+pub fn lua_type(value: &LuaValue) -> &'static str {
     match value {
         LuaValue::Vector(_) => "vector",
         LuaValue::Integer(_) => "number",

@@ -22,6 +22,7 @@ use mlua::prelude::*;
 use super::{Ret, raise_at_caller, typeof_value, values};
 use crate::Engine;
 
+#[doc(hidden)]
 pub mod table {
     include!("../../data/unicode-normalization.rs");
 }
@@ -37,6 +38,7 @@ const N_COUNT: u32 = V_COUNT * T_COUNT;
 const S_COUNT: u32 = L_COUNT * N_COUNT;
 
 const FIELD: u64 = (1 << 21) - 1;
+#[doc(hidden)]
 pub const PAIR: u64 = (1 << 42) - 1;
 
 // (composite's first test skips every code point below COMPOSING_MIN, so a Hangul vowel or consonant must be above it)

@@ -60,14 +60,25 @@ use rbx_dom_weak::types as dom;
 
 use super::{Behaviors, FIRST, MethodFn, QUIET_FIRST, StringParam, cast_strings, method, values};
 use crate::{
-    ClassId, Engine, InstanceId, NameId, State, cost,
-    instance as core,
+    Engine, InstanceId, State, cost, instance as core,
     lua::{Args, Flow, Ret, enum_item_value, instance_value, none, raise, types::LEnumItem},
-    reflection::{EnumId, EnumItemId, Reflection},
-    scheduler::{self, Ran, Report},
-    value::{Str, Value},
+    reflection::{EnumItemId, Reflection}, scheduler::{self, Ran, Report}, value::{Str, Value},
     world::camera::cast_name,
 };
+
+#[doc(hidden)]
+pub use r_engine_kinds::services::context_actions::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::services::context_actions::in_engine;
+#[doc(hidden)]
+pub use r_engine_anim::services::context_actions::in_anim;
+#[doc(hidden)]
+pub use r_engine_services::services::context_actions::in_services;
+pub(crate) mod in_guiserv;
+use in_kinds::{Binding, Handler, Input, Names};
+pub use in_engine::{Actions, TouchButtons};
+pub(crate) use in_anim::int_argument;
+use crate::services::context_actions::in_guiserv::NamesInGuiserv as _;
 
 /// What a setter or GetButton warns for a name that is not bound
 const NOT_BOUND: &str = "ContextActionService could not find the function passed in, doing nothing.";
@@ -90,186 +101,6 @@ const NAVIGATION_KEYS: [&str; 18] = [
 /// The keys of each PlayerActions item (measured with every KeyCode, and by pressing them)
 const PLAYER_ACTIONS: [(&str, &[&str]); 5] =
     [("CharacterForward", &["W", "Up"]), ("CharacterBackward", &["S", "Down"]), ("CharacterLeft", &["A"]), ("CharacterRight", &["D"]), ("CharacterJump", &["Space"])];
-
-/// An input an action is bound to
-#[derive(Clone, PartialEq)]
-enum Input {
-    /// An item of KeyCode, UserInputType or PlayerActions
-    Item(EnumItemId),
-    Text(Str),
-}
-
-/// What a binding calls: no function where a script gave a value that casts to none
-#[derive(Clone)]
-struct Handler {
-    function: Option<LuaFunction>,
-    /// The thread that bound it, where a script's: the handler's threads take its globals and owner tag (scripts.rs)
-    binder: Option<LuaThread>,
-}
-
-struct Binding {
-    name: Str,
-    handler: Rc<Handler>,
-    touch: bool,
-    priority: i32,
-    inputs: Vec<Input>,
-    title: Option<Str>,
-    image: Option<Str>,
-    description: Option<Str>,
-}
-
-/// Interned reflection ids for ContextActionService hot paths (`install`, `selection_started`, `bind`, `deliver`, `cancel`, `tool_moved`).
-struct Names {
-    key_code: Option<EnumId>,
-    user_input_type: Option<EnumId>,
-    player_actions: Option<EnumId>,
-    result_pass: Option<EnumItemId>,
-    state_cancel: Option<EnumItemId>,
-    state_begin: Option<EnumItemId>,
-    state_end: Option<EnumItemId>,
-    input_none: Option<EnumItemId>,
-    input_keyboard: Option<EnumItemId>,
-    input_mouse1: Option<EnumItemId>,
-    key_none: Option<EnumItemId>,
-    medium_priority: i32,
-    gamepad_inputs: Vec<EnumItemId>,
-    gamepad_keys: Vec<EnumItemId>,
-    nav_keys: Vec<EnumItemId>,
-    player_action_keys: Vec<(EnumItemId, [Option<EnumItemId>; 2])>,
-    input_object: Option<ClassId>,
-    service_class: ClassId,
-    tool_class: Option<ClassId>,
-    prop_user_input_type: Option<NameId>,
-    prop_user_input_state: Option<NameId>,
-    prop_key_code: Option<NameId>,
-    prop_position: Option<NameId>,
-    prop_delta: Option<NameId>,
-    ev_tool_equipped: Option<NameId>,
-    ev_tool_unequipped: Option<NameId>,
-    prop_character: Option<NameId>,
-    prop_texture_id: Option<NameId>,
-}
-
-impl Names {
-    fn new(reflection: &Reflection, service_class: ClassId) -> Self {
-        let user_input_type = reflection.enum_id("UserInputType");
-        let gamepad_inputs = user_input_type
-            .map(|id| {
-                reflection.enums[id as usize]
-                    .items
-                    .iter()
-                    .copied()
-                    .filter(|&item| reflection.enum_item_info(item).name.starts_with("Gamepad"))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let mut gamepad_keys: Vec<EnumItemId> = GAMEPAD_KEYS.iter().filter_map(|name| reflection.enum_item("KeyCode", name)).collect();
-        gamepad_keys.sort_unstable();
-        let nav_keys: Vec<EnumItemId> = NAVIGATION_KEYS.iter().filter_map(|name| reflection.enum_item("KeyCode", name)).collect();
-        let player_action_keys: Vec<(EnumItemId, [Option<EnumItemId>; 2])> = PLAYER_ACTIONS
-            .iter()
-            .filter_map(|&(action, keys)| {
-                let action = reflection.enum_item("PlayerActions", action)?;
-                let k0 = keys.first().and_then(|k| reflection.enum_item("KeyCode", k));
-                let k1 = keys.get(1).and_then(|k| reflection.enum_item("KeyCode", k));
-                Some((action, [k0, k1]))
-            })
-            .collect();
-        let medium_priority = reflection.enum_item("ContextActionPriority", "Medium").map_or(2000, |item| reflection.enum_item_info(item).value as i32);
-        Self {
-            key_code: reflection.enum_id("KeyCode"),
-            user_input_type,
-            player_actions: reflection.enum_id("PlayerActions"),
-            result_pass: reflection.enum_item("ContextActionResult", "Pass"),
-            state_cancel: reflection.enum_item("UserInputState", "Cancel"),
-            state_begin: reflection.enum_item("UserInputState", "Begin"),
-            state_end: reflection.enum_item("UserInputState", "End"),
-            input_none: reflection.enum_item("UserInputType", "None"),
-            input_keyboard: reflection.enum_item("UserInputType", "Keyboard"),
-            input_mouse1: reflection.enum_item("UserInputType", "MouseButton1"),
-            key_none: reflection.enum_item("KeyCode", "None"),
-            medium_priority,
-            gamepad_inputs,
-            gamepad_keys,
-            nav_keys,
-            player_action_keys,
-            input_object: reflection.class_id("InputObject"),
-            service_class,
-            tool_class: reflection.class_id("Tool"),
-            prop_user_input_type: reflection.name_id("UserInputType"),
-            prop_user_input_state: reflection.name_id("UserInputState"),
-            prop_key_code: reflection.name_id("KeyCode"),
-            prop_position: reflection.name_id("Position"),
-            prop_delta: reflection.name_id("Delta"),
-            ev_tool_equipped: reflection.name_id("LocalToolEquipped"),
-            ev_tool_unequipped: reflection.name_id("LocalToolUnequipped"),
-            prop_character: reflection.name_id("Character"),
-            prop_texture_id: reflection.name_id("TextureId"),
-        }
-    }
-
-    #[inline]
-    fn is_gamepad_key(&self, key: EnumItemId) -> bool {
-        self.gamepad_keys.binary_search(&key).is_ok()
-    }
-
-    #[inline]
-    fn is_gamepad_input(&self, kind: EnumItemId) -> bool {
-        self.gamepad_inputs.contains(&kind)
-    }
-
-    #[inline]
-    fn type_has_key(&self, kind: EnumItemId, key: EnumItemId) -> bool {
-        let gamepad_key = self.is_gamepad_key(key);
-        if Some(kind) == self.input_keyboard {
-            !gamepad_key
-        } else {
-            gamepad_key && self.is_gamepad_input(kind)
-        }
-    }
-
-    #[inline]
-    fn action_has_key(&self, action: EnumItemId, key: EnumItemId) -> bool {
-        self.player_action_keys.iter().any(|&(a, keys)| a == action && (keys[0] == Some(key) || keys[1] == Some(key)))
-    }
-
-    #[inline]
-    fn is_tool(&self, reflection: &Reflection, class: ClassId) -> bool {
-        self.tool_class.is_some_and(|tool| reflection.class(class).is_a(tool))
-    }
-}
-
-/// The bound actions ([`State::context_actions`])
-#[derive(Default)]
-pub struct Actions {
-    /// By priority, the lowest first; among equal ones in the order they were bound (the last is the top)
-    bound: Vec<Binding>,
-    touch: Option<Rc<dyn TouchButtons>>,
-    /// The local player's last character ([`tool_moved`])
-    watched: Option<InstanceId>,
-    /// The Tool MouseButton1 activates ([`deliver`]): the last that came into the local player's character, until a Tool leaves it
-    /// ([`tool_moved`]) or Character is written ([`character_set`])
-    tool: Option<InstanceId>,
-    /// BindActivate's keys, a list for each UserInputType, in the order they were bound ([`activations`])
-    activators: Vec<(EnumItemId, Vec<EnumItemId>)>,
-    /// Interned reflection ids installed by [`install`]
-    names: Option<Rc<Names>>,
-}
-
-/// A host's touch buttons: what a touch client's ContextActionTouch core script shows for the actions bound with createTouchButton.
-/// The core calls it inside the script's call, with no engine borrow held; a button's touches call the action through [`call`].
-pub trait TouchButtons {
-    /// `action` was bound, and asked for a button
-    fn bound(&self, lua: &Lua, engine: &Rc<Engine>, action: &LuaString) -> LuaResult<()>;
-    /// `action` was unbound, by UnbindAction or a bind of its name (its handler's Cancel came before), whether it has a button or not
-    fn unbound(&self, lua: &Lua, engine: &Rc<Engine>, action: &LuaString) -> LuaResult<()>;
-    /// UnbindAllActions
-    fn cleared(&self, lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()>;
-    /// SetTitle, SetImage or SetPosition (`what`: "Title", "Image", "Position") of a bound action, its value cast (a string, a UDim2)
-    fn set(&self, lua: &Lua, engine: &Rc<Engine>, action: &LuaString, what: &'static str, value: LuaValue) -> LuaResult<()>;
-    /// GetButton of a bound action: its button, or nil
-    fn button(&self, lua: &Lua, engine: &Rc<Engine>, action: &LuaString) -> LuaResult<LuaValue>;
-}
 
 /// The host's touch buttons, from now on (a Layer, as it installs)
 pub fn set_touch_buttons(engine: &Engine, buttons: Rc<dyn TouchButtons>) {
@@ -460,23 +291,6 @@ fn bool_argument(engine: &Engine, value: &LuaValue, at: usize) -> Result<bool, F
         LuaValue::String(text) if is_text(text, b"false") => Ok(false),
         other => raise(format!("Unable to cast {} to bool", cast_name(engine, other))),
     }
-}
-
-/// The priority: a number rounded half away from zero (one an int cannot hold is -2147483648), the text of one, or a bool
-pub(crate) fn int_argument(lua: &Lua, engine: &Engine, value: &LuaValue, at: usize) -> Result<i32, Flow> {
-    let number = match value {
-        LuaValue::Nil => return raise(format!("Argument {at} missing or nil")),
-        LuaValue::Boolean(on) => f64::from(u8::from(*on)),
-        LuaValue::Number(number) => *number,
-        LuaValue::Integer(number) => *number as f64,
-        text @ LuaValue::String(_) => match lua.coerce_number(text.clone())? {
-            Some(number) => number,
-            None => return raise("Unable to cast string to int"),
-        },
-        other => return raise(format!("Unable to cast {} to int", cast_name(engine, other))),
-    };
-    let whole = (number.abs() + 0.5).floor().copysign(number);
-    Ok(if (-2147483648.0..=2147483647.0).contains(&whole) { whole as i32 } else { i32::MIN })
 }
 
 /// The function: a function, or what casts to none (a newproxy, an Enum, a thread)
@@ -751,39 +565,6 @@ fn character(names: &Names, state: &State) -> Option<InstanceId> {
     }
 }
 
-/// The local player's Character was written (services/players.rs): its tools are watched from now on, until another is (nil changes
-/// nothing)
-pub(crate) fn character_set(state: &mut State, player: InstanceId, character: InstanceId) {
-    if state.collection.departures.local() == Some(player) {
-        state.context_actions.watched = Some(character);
-        state.context_actions.tool = None;
-    }
-}
-
-/// `id` joins `parent`'s children (`equipped`) or leaves them, before ChildAdded and ChildRemoved: a Tool of the local player's character
-/// fires LocalToolEquipped or LocalToolUnequipped. (A character that gets or loses its tools with it, a write of Character, fires
-/// neither; a character anywhere, with or without a Humanoid, does, and the last one still does while Character is nil.)
-#[inline]
-pub(crate) fn tool_moved(state: &mut State, reflection: &Reflection, id: InstanceId, parent: InstanceId, equipped: bool) {
-    if state.context_actions.watched != Some(parent) {
-        return;
-    }
-    tool_moved_watched(state, reflection, id, equipped);
-}
-
-#[inline(never)]
-fn tool_moved_watched(state: &mut State, reflection: &Reflection, id: InstanceId, equipped: bool) {
-    let Some(names) = state.context_actions.names.clone() else { return };
-    if !names.is_tool(reflection, state.dom.at(id).class) {
-        return;
-    }
-    // (the tool MouseButton1 activates: the one that came, none after any left)
-    state.context_actions.tool = equipped.then_some(id);
-    let Some(event) = (if equipped { names.ev_tool_equipped } else { names.ev_tool_unequipped }) else { return };
-    let Some(service) = state.collection.game.and_then(|game| state.dom.find_child_of_class(game, names.service_class)) else { return };
-    core::fire_event(state, service, event, vec![Value::Instance(id)]);
-}
-
 /// BindActivate's and UnbindActivate's UserInputType: an item of it, its name or its number
 fn type_argument(lua: &Lua, engine: &Engine, args: &Args) -> Result<EnumItemId, Flow> {
     super::enum_param(lua, engine, args.get(1), 1, "UserInputType").or_else(|flow| match args.get(1) {
@@ -803,7 +584,8 @@ fn activate_refused(engine: &Engine, names: &Names, member: &str, kind: EnumItem
     Ok(())
 }
 
-pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let Some(class) = reflection.class_id("ContextActionService") else { return };
     let names = Rc::new(Names::new(&reflection, class));

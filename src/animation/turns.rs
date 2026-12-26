@@ -149,6 +149,7 @@ pub fn mixed(a: Vec3, b: Vec3, kept: f32) -> Quat {
     from_vector(turn)
 }
 
+#[doc(hidden)]
 pub fn length(v: Vec3) -> f32 {
     (v.x * v.x + v.y * v.y + v.z * v.z).sqrt()
 }

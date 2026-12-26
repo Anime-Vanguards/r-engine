@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInAnim as _;
 use super::*;
 
 fn block(at: Vec3, size: Vec3) -> Solid {

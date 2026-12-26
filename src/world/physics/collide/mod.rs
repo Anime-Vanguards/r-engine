@@ -17,14 +17,19 @@
 use std::sync::Arc;
 use glam::{Mat3, Vec3};
 
+#[doc(hidden)]
 pub mod sphere;
 mod boxes;
+#[doc(hidden)]
 pub mod contacts;
+#[doc(hidden)]
 pub mod cylinder;
+#[doc(hidden)]
 pub mod poly;
+#[doc(hidden)]
 pub mod proximity;
-pub(crate) use proximity::{closest_features, point_cast, point_cast_axis, proximity, query_primitive, Proximity};
 mod sat;
+#[doc(hidden)]
 pub mod support;
 
 pub use poly::Hull;
@@ -48,6 +53,7 @@ pub struct Pose {
 impl Pose {
     pub const IDENTITY: Self = Self { pos: Vec3::ZERO, rot: Mat3::IDENTITY };
 
+    #[inline]
     pub fn compose(self, local: Self) -> Self {
         Self { pos: self.pos + self.rot * local.pos, rot: self.rot * local.rot }
     }
@@ -68,6 +74,7 @@ pub struct Manifold {
 }
 
 /// Surface midpoints with positive depth for overlap. The normal points from A towards B.
+#[inline]
 pub fn collide(a: &Shape, pa: &Pose, b: &Shape, pb: &Pose, margin: f32, out: &mut Manifold) -> bool {
     out.len = 0;
     match (a, b) {

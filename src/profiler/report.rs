@@ -17,6 +17,16 @@ use super::{
     memory, vm,
 };
 
+#[doc(hidden)]
+pub use r_engine_base::profiler::report::in_base;
+#[doc(hidden)]
+pub use r_engine_kinds::profiler::report::in_kinds;
+use in_base::{ENGINE_STEPS, ENGINE_STEP_BASE, OUTSIDE, OUTSIDE_BASE};
+pub use in_base::{HARNESS_FOLDER, engine_step_function, harness_module, module_name, outside_function};
+pub(crate) use in_kinds::tool_harness_enabled;
+use in_kinds::{TOOL_HARNESS_ENV_LOCK, TOOL_HARNESS_WRITE_HELD};
+pub use in_kinds::TOOL_HARNESS_ENV;
+
 /// What a profile collected
 pub struct Input<'a> {
     pub config: &'a Config,
@@ -64,78 +74,10 @@ pub const PROFILE_VERSION: u64 = 2;
 /// A C function's call sites, most work first: ((caller, line), (calls, its own work there, its total work there))
 type CallSites = Vec<((i32, i32), (u64, f64, f64))>;
 
-/// The engine's own steps get function ids of their own (below every C function's)
-const ENGINE_STEP_BASE: i32 = -1_000_000_000;
-
-/// Frames for counts no Luau stack took (hw.rs: what ran before the VM, after a phase's last sample), below the engine
-/// steps' ids
-const OUTSIDE_BASE: i32 = -2_000_000_000;
-
-thread_local! {
-    static ENGINE_STEPS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
-    static OUTSIDE: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// The function id of an engine step's frame in host time samples
-pub fn engine_step_function(name: &str) -> i32 {
-    ENGINE_STEPS.with(|steps| {
-        let mut steps = steps.borrow_mut();
-        let index = steps.iter().position(|known| known == name).unwrap_or_else(|| {
-            steps.push(name.to_string());
-            steps.len() - 1
-        });
-        ENGINE_STEP_BASE - index as i32
-    })
-}
-
-/// The function id of a frame that names where counts outside any Luau stack came from (`(label)`)
-pub fn outside_function(label: &str) -> i32 {
-    OUTSIDE.with(|outside| {
-        let mut outside = outside.borrow_mut();
-        let index = outside.iter().position(|known| known == label).unwrap_or_else(|| {
-            outside.push(label.to_string());
-            outside.len() - 1
-        });
-        OUTSIDE_BASE - index as i32
-    })
-}
-
-/// A chunk's name as a module: `[string "ReplicatedStorage.X"]` is `ReplicatedStorage.X`
-pub fn module_name(source: &str) -> &str {
-    source.strip_prefix("[string \"").and_then(|inner| inner.strip_suffix("\"]")).or_else(|| source.strip_prefix('=')).or_else(|| source.strip_prefix('@')).unwrap_or(source)
-}
-
 /// The last segment of a module's name (`Grid` of `ReplicatedStorage.Interface.Grid`)
 pub fn short_module(module: &str) -> &str {
     let module = module.trim_end_matches(".luau").trim_end_matches(".lua");
     module.rsplit(['.', '/', '\\']).next().unwrap_or(module)
-}
-
-/// Where a run's `--harness` module and what it brings along are mounted (record/run.rs): code there is the harness's,
-/// not the code it measures
-pub const HARNESS_FOLDER: &str = "ReplicatedStorage.RInterfaceFixtures";
-
-/// Whether a module is the harness's own code: under [`HARNESS_FOLDER`], or the engine's chunks that drive it
-/// (`r-interface.record`, which calls the harness, compiled as script code; the engine's own Luau is apart, `exempt`)
-pub fn harness_module(module: &str) -> bool {
-    module.strip_prefix(HARNESS_FOLDER).is_some_and(|rest| rest.is_empty() || rest.starts_with('.')) || module.starts_with("r-interface.") || module.starts_with("r-engine.")
-}
-
-/// The environment variable a tool of r-engine's own sets for the runs it makes (`r-engine profile try`: its harness is r-engine's, not the
-/// user's): the harness's code is then r-engine's tool code too
-pub const TOOL_HARNESS_ENV: &str = "R_ENGINE_PROFILE_TOOL_HARNESS";
-
-#[doc(hidden)]
-static TOOL_HARNESS_ENV_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());
-
-thread_local! {
-    static TOOL_HARNESS_WRITE_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Reads [`TOOL_HARNESS_ENV`] without racing tests that temporarily set it.
-pub(crate) fn tool_harness_enabled() -> bool {
-    let _guard = (crate::testing::on() && !TOOL_HARNESS_WRITE_HELD.with(std::cell::Cell::get)).then(|| TOOL_HARNESS_ENV_LOCK.read().unwrap_or_else(|poisoned| poisoned.into_inner()));
-    std::env::var_os(TOOL_HARNESS_ENV).is_some_and(|value| value == "1")
 }
 
 /// Runs `body` with [`TOOL_HARNESS_ENV`] set to `"1"`, holding exclusive access over readers in tests.
@@ -214,13 +156,19 @@ fn reported_phases(chosen: Option<&str>, phases: &[String]) -> Vec<u32> {
 }
 
 /// Names of functions by id: Luau functions, C functions and the engine's steps
+#[doc(hidden)]
 pub struct Names<'a> {
+    #[doc(hidden)]
     pub vm: Option<&'a vm::Results>,
+    #[doc(hidden)]
     pub steps: Vec<String>,
+    #[doc(hidden)]
     pub outside: Vec<String>,
     /// Each module's short name, qualified where two would share one
+    #[doc(hidden)]
     pub shorts: FxHashMap<String, String>,
     /// Cached [`tool_harness_enabled`] value for this report write
+    #[doc(hidden)]
     pub tool_harness: bool,
 }
 
@@ -387,6 +335,7 @@ struct Inlined {
 
 /// Per-line figures (a function's line)
 #[derive(Clone, Debug, Default)]
+#[doc(hidden)]
 pub struct LineFigures {
     insns: u64,
     /// The work of the line's own instructions, and of the C functions it called (their own: what a Luau function a C function
@@ -406,16 +355,23 @@ pub struct LineFigures {
     cold: f64,
     collector: f64,
     /// Its figures in each phase that ran it
+    #[doc(hidden)]
     pub phases: FxHashMap<u32, LinePhase>,
 }
 
 /// A line's figures in one phase
 #[derive(Clone, Copy, Debug, Default)]
+#[doc(hidden)]
 pub struct LinePhase {
+    #[doc(hidden)]
     pub insns: u64,
+    #[doc(hidden)]
     pub work: f64,
+    #[doc(hidden)]
     pub c_work: f64,
+    #[doc(hidden)]
     pub cold: f64,
+    #[doc(hidden)]
     pub total_work: f64,
 }
 
@@ -428,6 +384,7 @@ impl LinePhase {
 
 impl LineFigures {
     /// The line's figures summed over the phases in `phases`
+    #[doc(hidden)]
     pub fn within(&self, phases: &[u32]) -> LinePhase {
         let mut matched: Vec<(u32, &LinePhase)> = self
             .phases
@@ -823,6 +780,7 @@ fn price_scale() -> f64 {
 }
 
 /// A row's code work on each side, in the run's device units.
+#[doc(hidden)]
 pub fn row_sides_ms(row: &Row) -> Option<(f64, f64)> {
     row.sides.map(|(game, harness)| (game * price_scale(), harness * price_scale()))
 }
@@ -838,6 +796,7 @@ fn add_sides(first: Option<(f64, f64)>, second: Option<(f64, f64)>) -> Option<(f
 // without building intermediate `serde_json::Value` trees.
 
 json_struct! {
+    #[doc(hidden)]
     pub struct EmptyObject {}
 }
 
@@ -1431,6 +1390,7 @@ json_struct! {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct BuiltinJson {
         advice: SortedMap<&'static str, &'static str>,
         calls: u64,
@@ -1721,6 +1681,7 @@ json_struct! {
     }
 }
 
+#[doc(hidden)]
 pub enum TimelineAboutJson {
     Detailed {
         host_ms: &'static str,
@@ -1750,6 +1711,7 @@ impl WriteJson for TimelineAboutJson {
     }
 }
 
+#[doc(hidden)]
 pub struct TimelineRow {
     frame: u64,
     seconds: f64,
@@ -1805,6 +1767,7 @@ impl WriteJson for TimelineRow {
     }
 }
 
+#[doc(hidden)]
 pub struct CompactTimelineRow(u64, f64, u32, f64, u8, Option<f64>, Option<f64>, f64);
 
 impl WriteJson for CompactTimelineRow {
@@ -1823,6 +1786,7 @@ impl WriteJson for CompactTimelineRow {
     }
 }
 
+#[doc(hidden)]
 pub enum TimelineRowsJson {
     Detailed(Vec<TimelineRow>),
     Compact(Vec<CompactTimelineRow>),
@@ -1838,6 +1802,7 @@ impl WriteJson for TimelineRowsJson {
     }
 }
 
+#[doc(hidden)]
 pub struct FunctionStatRow(i32, f64, u64, f64, u64);
 
 impl WriteJson for FunctionStatRow {
@@ -1853,6 +1818,7 @@ impl WriteJson for FunctionStatRow {
     }
 }
 
+#[doc(hidden)]
 pub struct NodeFrameRow {
     index: usize,
     nodes: Vec<(usize, f64)>,
@@ -1871,6 +1837,7 @@ impl WriteJson for NodeFrameRow {
     }
 }
 
+#[doc(hidden)]
 pub struct SiteFrameRow(usize, &'static str, i32, usize, usize, f64);
 
 impl WriteJson for SiteFrameRow {
@@ -1887,6 +1854,7 @@ impl WriteJson for SiteFrameRow {
     }
 }
 
+#[doc(hidden)]
 pub struct IssueStatRow(String, u64, f64, u64, f64);
 
 impl WriteJson for IssueStatRow {
@@ -1902,6 +1870,7 @@ impl WriteJson for IssueStatRow {
     }
 }
 
+#[doc(hidden)]
 pub struct ReplacementFrameRow(usize, String, f64);
 
 impl WriteJson for ReplacementFrameRow {
@@ -1915,6 +1884,7 @@ impl WriteJson for ReplacementFrameRow {
     }
 }
 
+#[doc(hidden)]
 pub struct FunctionContextRow {
     function: i32,
     node: usize,
@@ -1936,6 +1906,7 @@ impl WriteJson for FunctionContextRow {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct TimelineJson {
         about: TimelineAboutJson,
         columns: &'static [&'static str],
@@ -2050,6 +2021,7 @@ impl WriteJson for CpuSectionJson<'_> {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct FoldedLeftOutJson {
         stacks: usize,
         sum: i64,
@@ -2057,6 +2029,7 @@ json_struct! {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct CounterAttributionJson {
         calls: usize,
         calls_booked_to_callers: usize,
@@ -2075,6 +2048,7 @@ json_struct! {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct CounterRunJson {
         counts: SortedMap<String, i64>,
         rates: SortedMap<&'static str, f64>,
@@ -2083,6 +2057,7 @@ json_struct! {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct CounterReadingsJson {
         calls: usize,
         count: usize,
@@ -2094,6 +2069,7 @@ json_struct! {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct CounterTraceJson {
         lost_buffers: u32,
         lost_events: u32,
@@ -2103,6 +2079,7 @@ json_struct! {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct CounterThreadJson<'a> {
         counts: SortedMap<String, i64>,
         id: u32,
@@ -2113,6 +2090,7 @@ json_struct! {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct CounterPhaseJson {
         counts: SortedMap<String, i64>,
         phase: String,
@@ -2120,6 +2098,7 @@ json_struct! {
     }
 }
 
+#[doc(hidden)]
 pub struct CounterFrameRow {
     frame: u64,
     phase: u32,
@@ -2146,6 +2125,7 @@ impl WriteJson for CounterFrameRow {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct CounterFramesJson {
         columns: Vec<String>,
         rows: Vec<CounterFrameRow>,
@@ -2153,6 +2133,7 @@ json_struct! {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct CounterFunctionJson {
         id: i32,
         key: String,
@@ -2169,6 +2150,7 @@ json_struct! {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct CounterLineJson {
         calls: bool,
         function: i32,
@@ -2183,6 +2165,7 @@ json_struct! {
 }
 
 json_struct! {
+    #[doc(hidden)]
     pub struct CountersJson<'a> {
         about: Vec<Option<&'static str>>,
         amd: Vec<Option<&'static str>>,
@@ -2340,6 +2323,7 @@ const DETAILED_TIMELINE_COLUMNS: &[&str] = &[
     "frame", "seconds", "phase", "host_ms", "work_ms", "instructions", "heap_bytes", "allocated_bytes", "allocations", "gc_steps", "gc_ms", "gc_freed", "instances_in_datamodel", "instances_outside", "instances_destroyed", "connections", "threads_made", "cycles", "part", "game_ms", "harness_ms", "collector_ms",
 ];
 
+#[doc(hidden)]
 pub const COMPACT_TIMELINE_COLUMNS: &[&str] = &["frame", "seconds", "phase", "work_ms", "part", "game_ms", "harness_ms", "collector_ms"];
 
 /// A timeline row as profile.json stores it, its values in the order of the timeline's `columns`. `host`: the frame's host time
@@ -2388,6 +2372,7 @@ fn compact_timeline_row(row: &Row) -> CompactTimelineRow {
 }
 
 /// Milliseconds of the work clock as the run's clock ran (`seconds` at desktop prices times the run's scale)
+#[doc(hidden)]
 pub fn ms(seconds: f64) -> f64 {
     seconds * 1e3 * price_scale()
 }
@@ -4759,20 +4744,28 @@ fn payers_json(names: &Names, payers: &[vm::Payer]) -> Vec<ColdPayerJson> {
 }
 
 /// A row of the summary's table of cold charges by object
+#[doc(hidden)]
 pub struct ColdRow {
+    #[doc(hidden)]
     pub cost: f64,
+    #[doc(hidden)]
     pub kind: String,
+    #[doc(hidden)]
     pub name: String,
+    #[doc(hidden)]
     pub charges: u64,
     /// Charges in frames where other code touched the object too
+    #[doc(hidden)]
     pub shared: u64,
     /// The line that paid most
+    #[doc(hidden)]
     pub first_payer: String,
 }
 
 /// The rows' total cost, then the rows sorted for display: the dearest first, ties by kind and name. The total is added in the
 /// order the rows were listed in, before the sort: profile.json keeps this sum unrounded, and a sum in display order can
 /// differ from it in its last bits.
+#[doc(hidden)]
 pub fn sum_then_sort_cold_rows(rows: &mut [ColdRow]) -> f64 {
     let total = rows.iter().map(|row| row.cost).sum();
     crate::sort::by(rows, |a, b| b.cost.total_cmp(&a.cost).then(a.kind.cmp(&b.kind)).then(a.name.cmp(&b.name)));
@@ -5056,6 +5049,7 @@ fn compact_signed(value: f64) -> String {
 /// one (an estimate where calls were sampled; a stack whose estimate falls below zero cannot be in a folded file, so
 /// the summary lists those and profile.json says what the folded files left out)
 #[inline(never)]
+#[doc(hidden)]
 pub fn counters<'a>(input: &Input, hw: &'a hw::Report, names: &Names, summary: &mut String, folded: &mut Vec<(String, Vec<(String, u64)>)>) -> CountersJson<'a> {
     use hw::{Figures, counters as known};
     let n = hw.names.len();
@@ -5460,6 +5454,7 @@ fn code_hash_tables() -> &'static CodeHashTables {
 /// predicts (the VM patches it into the instruction's C field), and the loader's GETUDATAKS / SETUDATAKS / NAMECALLUDATA
 /// forms, which read as the GETTABLEKS / SETTABLEKS / NAMECALL they stand for (the profile writes the plain form once a
 /// site runs). A second word (an aux) is hashed as it is. Line numbers live outside the code, so a move changes nothing
+#[doc(hidden)]
 pub fn code_hash(function: &vm::Function) -> Option<String> {
     if function.code.is_empty() {
         return None;
@@ -5623,10 +5618,13 @@ fn write_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
 /// The work a source edit adds that the VM's fast-path counterfactual does not hold. Explicit optional arguments change
 /// setup and prototype size outside the builtin itself. The rule for pricing them is kept here, in one place.
 #[derive(Clone, Copy, Debug, Default)]
+#[doc(hidden)]
 pub struct FixWork {
     /// The warm instructions the edit adds to every declined call, in seconds over all the calls
+    #[doc(hidden)]
     pub instructions: f64,
     /// The cold instructions the edit adds, in seconds; unknown when the replacement's executed PCs are unavailable
+    #[doc(hidden)]
     pub cold: Option<f64>,
 }
 
@@ -5638,6 +5636,7 @@ fn interpreted_op_ns(opcode_name: &str) -> f64 {
 
 /// What advising explicit arguments adds to a builtin's call, or None when the advice has no measured cost
 /// (`name` is the builtin and `op` the opcode of the call site)
+#[doc(hidden)]
 pub fn builtin_extra_work(name: &str, op: u8, declined_calls: u64) -> Option<FixWork> {
     if declined_calls == 0 {
         return Some(FixWork { instructions: 0.0, cold: Some(0.0) });
@@ -5801,6 +5800,7 @@ fn function_contexts(vm_results: &vm::Results, rows: &[Row], scope: &[u32], cold
 /// counterfactual. The prototype cost belongs to the site as a whole: dividing it between callers would turn an exact
 /// overlap into an estimate.
 #[inline(never)]
+#[doc(hidden)]
 pub fn price_builtin_fixes(vm_results: &vm::Results, rows: &[Row], scope: &[u32], fps: f64, builtins: &mut Option<Option<Vec<BuiltinJson>>>, timeline: &mut Option<TimelineJson>) {
     let active_frames = active_frames_by_function(timeline.as_ref());
     let whole = whole_frame_work(rows);
@@ -5866,6 +5866,7 @@ type FrameSides = (f64, f64);
 /// phases, before the timeline drops detail, so what the viewer lists and how severe it grades never depends on which
 /// frames the timeline happened to keep.
 #[inline(never)]
+#[doc(hidden)]
 pub fn write_issue_summaries(vm: &vm::Results, rows: &[Row], scope: &[u32], fps: f64, timeline: &mut Option<TimelineJson>) {
     let Some(timeline) = timeline.as_mut() else {
         return;
@@ -6050,6 +6051,7 @@ struct FunctionFrames {
 /// whole frames. Retention is by frame, never by part or by a function's mean, so a phase mark cannot hide an event.
 /// Returns the function summaries, the heavy frames' node work and their sites' savings, as the profile stores them.
 #[inline(never)]
+#[doc(hidden)]
 pub fn frame_evidence(rows: &[Row], scope: &[u32], fps: f64) -> (Vec<FunctionStatRow>, Vec<NodeFrameRow>, Vec<SiteFrameRow>) {
     let whole = whole_frame_work(rows);
     let mut by_function: FxHashMap<i32, FunctionFrames> = FxHashMap::default();

@@ -34,21 +34,9 @@ use crate::{
     value::Value,
 };
 
-/// An Object argument as a client casts it (lua/instance.rs object_arg): an instance, none for nil, no argument at all
-/// "Argument 1 missing or nil", any other value "Unable to cast value to Object".
-fn object(engine: &Engine, args: &Args) -> Result<Option<InstanceId>, Flow> {
-    crate::lua::instance::object_arg(engine, args, 1)
-}
 
-/// `child.Parent = parent` as a script writes it: the Parent write's errors, events and price (the scripts it starts with them:
-/// scripts.rs).
-fn reparent(lua: &Lua, engine: &Rc<Engine>, child: InstanceId, parent: Option<InstanceId>) -> Result<(), Flow> {
-    let _ = lua;
-    crate::lua::instance::set_parent(engine, child, parent)?;
-    Ok(())
-}
-
-fn children_of(lua: &Lua, engine: &Engine, id: InstanceId, class: ClassId) -> LuaResult<LuaMultiValue> {
+#[doc(hidden)]
+pub fn children_of(lua: &Lua, engine: &Engine, id: InstanceId, class: ClassId) -> LuaResult<LuaMultiValue> {
     let found: Vec<InstanceId> = {
         let state = engine.state.borrow();
         state.dom.at(id).children.iter().copied().filter(|&child| state.dom.at(child).class == class).collect()
@@ -60,57 +48,25 @@ fn children_of(lua: &Lua, engine: &Engine, id: InstanceId, class: ClassId) -> Lu
     Ok(values([LuaValue::Table(table)]))
 }
 
-/// The child-list methods of KeyframeSequence, Keyframe and Pose.
-fn install_lists(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
-    let reflection = engine.reflection.clone();
-    let lists: [(&str, &str, &str, &str, &str); 4] = [
-        ("KeyframeSequence", "Keyframe", "AddKeyframe", "GetKeyframes", "RemoveKeyframe"),
-        ("Keyframe", "Pose", "AddPose", "GetPoses", "RemovePose"),
-        ("Keyframe", "KeyframeMarker", "AddMarker", "GetMarkers", "RemoveMarker"),
-        ("Pose", "Pose", "AddSubPose", "GetSubPoses", "RemoveSubPose"),
-    ];
-    for (owner, listed, add, get, remove) in lists {
-        let (Some(owner), Some(listed)) = (reflection.class_id(owner), reflection.class_id(listed)) else { continue };
-        let name = |name: &str| reflection.name_id(name);
-        if let Some(add) = name(add) {
-            behaviors.add_method(owner, add, method(|lua, engine, id, args| {
-                if let Some(child) = object(engine, args)? {
-                    reparent(lua, engine, child, Some(id))?;
-                }
-                Ok(none())
-            }));
-        }
-        if let Some(get) = name(get) {
-            behaviors.add_method(owner, get, method(move |lua, engine, id, _| Ok(children_of(lua, engine, id, listed)?)));
-        }
-        if let Some(remove) = name(remove) {
-            behaviors.add_method(owner, remove, method(|lua, engine, id, args| {
-                if let Some(child) = object(engine, args)? {
-                    let parented = engine.state.borrow().dom.get(child).is_some_and(|instance| instance.parent == Some(id));
-                    if parented {
-                        reparent(lua, engine, child, None)?;
-                    }
-                }
-                Ok(none())
-            }));
-        }
-    }
-}
-
 /// Per-instance state these members keep beside the instance (freed with it).
 #[derive(Default)]
-struct Kept {
+#[doc(hidden)]
+pub struct Kept {
     /// AnimationNodeDefinition input pins
-    pins: FxHashMap<InstanceId, Vec<Vec<u8>>>,
+    #[doc(hidden)]
+    pub pins: FxHashMap<InstanceId, Vec<Vec<u8>>>,
     /// AnimationTrack parameters, by key, in the order first set
-    parameters: FxHashMap<InstanceId, Vec<(Vec<u8>, LuaValue)>>,
+    #[doc(hidden)]
+    pub parameters: FxHashMap<InstanceId, Vec<(Vec<u8>, LuaValue)>>,
     /// DigitsRigDescription finger controls (fingers 1 to 5)
-    fingers: FxHashMap<InstanceId, [glam::Vec3; 5]>,
+    #[doc(hidden)]
+    pub fingers: FxHashMap<InstanceId, [glam::Vec3; 5]>,
 }
 
 const ONE_STRING: &[StringParam] = &[StringParam::at(1)];
 
-fn install_pins(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<RefCell<Kept>>) {
+#[doc(hidden)]
+pub fn install_pins(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<RefCell<Kept>>) {
     let reflection = engine.reflection.clone();
     let (Some(class), Some(changed)) = (reflection.class_id("AnimationNodeDefinition"), reflection.name_id("InputPinsChanged")) else { return };
     let fire = move |engine: &Engine, id: InstanceId| core::fire_event(&mut engine.state.borrow_mut(), id, changed, Vec::new());
@@ -179,7 +135,8 @@ fn kept_kind(engine: &Engine, value: &LuaValue) -> bool {
         || matches!(crate::lua::typeof_value(engine, value).as_str(), "Vector2" | "CFrame" | "Color3" | "UDim2" | "NumberRange" | "BrickColor" | "EnumItem")
 }
 
-fn install_track_members(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<RefCell<Kept>>) {
+#[doc(hidden)]
+pub fn install_track_members(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<RefCell<Kept>>) {
     let reflection = engine.reflection.clone();
     let Some(track) = reflection.class_id("AnimationTrack") else { return };
     if let Some(name) = reflection.name_id("SetParameter") {
@@ -272,7 +229,8 @@ fn vector3_value(vector: glam::Vec3) -> LuaValue {
     LuaValue::Vector(mlua::Vector::new(vector.x, vector.y, vector.z))
 }
 
-fn install_rig_descriptions(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<RefCell<Kept>>) {
+#[doc(hidden)]
+pub fn install_rig_descriptions(behaviors: &mut Behaviors, engine: &Rc<Engine>, kept: &Rc<RefCell<Kept>>) {
     let reflection = engine.reflection.clone();
     if let Some(class) = reflection.class_id("HumanoidRigDescription") {
         let list = |names: &'static [&'static str]| method(move |lua, _, _, _| {
@@ -504,7 +462,8 @@ fn ik_chain(engine: &Engine, id: InstanceId, names: &IkNames) -> Vec<Node> {
     nodes
 }
 
-fn install_ik(behaviors: &mut Behaviors, engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install_ik(behaviors: &mut Behaviors, engine: &Rc<Engine>) {
     let reflection = engine.reflection.clone();
     let name = |name: &str| reflection.name_id(name);
     let (Some(class), Some(chain_root), Some(end_effector), Some(part0), Some(part1), Some(c0), Some(c1), Some(transform), Some(cframe), Some(motor), Some(joint)) = (
@@ -554,7 +513,8 @@ fn install_ik(behaviors: &mut Behaviors, engine: &Rc<Engine>) {
 /// too) of Motor6Ds ("Value at index 2 was not an instance.", "Value at index 1 was not a Motor6D."); then each motor's Part1 takes
 /// the velocities the playing tracks give the joint, as the creator-docs page describes (super::apply_joint_velocity). The callback is cast to a function ("Unable to
 /// cast string to Function"), then "RegisterEvaluationParallelCallback is not enabled!".
-fn install_animator_members(behaviors: &mut Behaviors, engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install_animator_members(behaviors: &mut Behaviors, engine: &Rc<Engine>) {
     let reflection = engine.reflection.clone();
     let (Some(animator), Some(motor)) = (reflection.class_id("Animator"), reflection.class_id("Motor6D")) else { return };
     if let Some(name) = reflection.name_id("ApplyJointVelocities") {
@@ -593,21 +553,4 @@ fn install_animator_members(behaviors: &mut Behaviors, engine: &Rc<Engine>) {
             other => raise(format!("Unable to cast {} to Function", crate::services::tween::cast_name(engine, other))),
         }));
     }
-}
-
-pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
-    install_lists(engine, behaviors);
-    let kept: Rc<RefCell<Kept>> = Rc::default();
-    let freed = kept.clone();
-    engine.hooks.borrow_mut().instance_freed.push(Box::new(move |_, id| {
-        let mut kept = freed.borrow_mut();
-        kept.pins.remove(&id);
-        kept.parameters.remove(&id);
-        kept.fingers.remove(&id);
-    }));
-    install_pins(behaviors, engine, &kept);
-    install_track_members(behaviors, engine, &kept);
-    install_rig_descriptions(behaviors, engine, &kept);
-    install_ik(behaviors, engine);
-    install_animator_members(behaviors, engine);
 }

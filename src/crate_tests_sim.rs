@@ -25,14 +25,20 @@ pub mod gui {
         pub use r_engine::gui::layout::*;
         pub(crate) mod tests;
         pub mod install {
-            pub use r_engine::gui::layout::install::*;
-            pub use r_engine::Engine;
             pub use ::mlua::prelude::Lua;
             pub use ::mlua::prelude::LuaMultiValue;
+            pub use r_engine::Engine;
+            pub use r_engine::gui::layout::install::*;
+#[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)] use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)] use r_engine::lua::stand_ins::StandInInScript as _;
 
 #[test]
 fn part_motion_leaves_an_attached_surface_gui_laid_out() {
-    use crate::{MotionHooks, Options, RunContext, lua};
+    use crate::MotionHooks;
+    use crate::Options;
+    use crate::RunContext;
+    use crate::lua;
 
     let engine = Engine::new(Options {
         physics: true, mode: "play".into(), run_context: RunContext::Client, local_player: false, ..Options::default()
@@ -113,23 +119,23 @@ pub mod record {
     pub(crate) mod sound_log_tests;
     pub(crate) mod stream_tests;
     pub mod batch_stream {
-        pub use r_engine::record::batch_stream::*;
-        pub use ::std::sync::Arc;
-        pub use ::std::collections::BTreeMap;
         pub use ::sha2::Digest;
-        pub use r_engine::launch::Host;
-        pub use ::std::time::Instant;
-        pub use ::std::sync::Mutex;
         pub use ::sha2::Sha256;
+        pub use ::std::collections::BTreeMap;
         pub use ::std::io::Write;
+        pub use ::std::sync::Arc;
+        pub use ::std::sync::Mutex;
+        pub use ::std::time::Instant;
+        pub use r_engine::launch::Host;
         pub use r_engine::lua::modules;
+        pub use r_engine::record::batch_stream::*;
         pub(crate) mod tests;
     }
 }
 pub mod styles {
     pub use r_engine::styles::*;
-    pub use r_engine::styles::rules::conditions;
     pub use r_engine::styles::resolve::pass;
+    pub use r_engine::styles::rules::conditions;
     pub use r_engine::styles::rules::properties;
     pub use r_engine::styles::rules::transitions;
     pub(crate) mod tests;

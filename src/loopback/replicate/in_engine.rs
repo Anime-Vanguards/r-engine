@@ -1,0 +1,493 @@
+//! What the crate `engine` has of `loopback::replicate`, which itself is in `sync`
+
+use super::*;
+use crate::loopback::replicate::streaming::Streaming;
+use rustc_hash::FxHashMap;
+use std::rc::Rc;
+
+/// What of the server's containers never reaches a client, with all below it: what [`stays_on_server`], and instances of the
+/// run's own (the harness's RInterfaceFixtures). The join's copy, the live changes, the bundles and the snapshot's instances all ask
+/// it, so they can't disagree. To a client such an instance is as one out of the containers: what is moved out of it arrives as
+/// one that enters them, what is moved into it leaves them.
+#[derive(Default)]
+pub struct Withheld {
+    #[doc(hidden)]
+    pub own: Vec<InstanceId>,
+}
+
+impl Withheld {
+    #[doc(hidden)]
+    pub fn new(server: &Engine) -> Withheld {
+        let world = server.world();
+        let mut own = vec![world.camera];
+        let state = server.state.borrow();
+        if let Some(storage) = crate::services::find_service(server, world.game, "ReplicatedStorage")
+            && let Some(fixtures) = state.dom.find_child(storage, b"RInterfaceFixtures")
+        {
+            own.push(fixtures);
+        }
+        Withheld { own }
+    }
+
+    /// Whether `id` itself is withheld (what is below it goes with it: every walk stops here)
+    #[inline]
+    pub fn holds(&self, state: &State, reflection: &Reflection, id: InstanceId) -> bool {
+        stays_on_server(reflection, state.dom.at(id).class) || self.own.contains(&id)
+    }
+}
+
+/// When each server instance came into the replicated containers, from the link to the join's copy: the order a joining client
+/// is sent each list in (Studio 0.747, client and server: tools/parity/probes/loopback/child_order.luau). The server keeps its
+/// lists as a client does (dom.rs Children), but the copy lists a list's children in the order they came into the containers:
+/// one taken out closes its gap there, one that leaves the containers and comes back goes last, one moved to another list in
+/// them and back keeps its place, and a tree that comes in is ranked in its walk's order then (a list it brings keeps the order
+/// it had). The instances there at the link are ranked in the server's order then; each that comes in later is ranked after
+/// every other ([`install_ranks`]); the copy lists each list by rank, a child with none (made there without a Parent change:
+/// a lazily made one) right after the child before it ([`push_joined`]).
+#[derive(Default)]
+pub struct Ranks {
+    /// By dom slot, the instance's rank (0: none)
+    #[doc(hidden)]
+    pub by_slot: Vec<u64>,
+    next: u64,
+    /// Ranking (from the link to the join's copy)
+    #[doc(hidden)]
+    pub on: bool,
+}
+
+impl Ranks {
+    #[inline]
+    #[doc(hidden)]
+    pub fn of(&self, id: InstanceId) -> u64 {
+        self.by_slot.get(id.index as usize).copied().unwrap_or(0)
+    }
+
+    /// Ranks `root` and what is below it after every instance ranked so far, in GetDescendants' order
+    #[doc(hidden)]
+    pub fn rank_tree(&mut self, state: &State, root: InstanceId) {
+        let mut stack = vec![root];
+        while let Some(node) = stack.pop() {
+            self.next += 1;
+            let slot = node.index as usize;
+            if self.by_slot.len() <= slot {
+                self.by_slot.resize(slot + 1, 0);
+            }
+            self.by_slot[slot] = self.next;
+            stack.extend(state.dom.at(node).children.iter().rev());
+        }
+    }
+}
+
+/// What the server did this frame that the client may have to hear of, in the order first done (sealed at the frame's
+/// end by [`flush`]: values are read then).
+pub enum Change {
+    /// An instance's parent changed: to `parent`, in the replicated containers after it (`inside`) and before it (`was`); `held`:
+    /// a copy the client has, out of the tree, pinned until this is sealed; `gone`: its destroy, in the containers (or below an
+    /// instance destroyed there), which takes the client's copy; `by`: the player whose client made the move (its own tool's:
+    /// services/tools.rs), which is not sent it
+    Moved { id: InstanceId, parent: Option<InstanceId>, inside: bool, was: bool, held: bool, gone: bool, by: Option<InstanceId> },
+    Prop(InstanceId, NameId, bool),
+    /// Player:AddReplicationFocus or RemoveReplicationFocus changed the view without writing a property.
+    Focus,
+    Attr(InstanceId, Str),
+    Tag(InstanceId, Str),
+    /// A remote message, in its place among the changes, and whom it goes to (a session of several clients: [`To`])
+    Message(Msg, To),
+    /// The collision-group registry changed (services/physics.rs): logged at the first change since the last flush, which
+    /// sends the registry as it then is in this place, once however often it changed
+    CollisionGroups,
+    /// The Terrain's cells or slots changed (world/terrain.rs edit): logged at their first change since the last flush, which sends
+    /// what changed as it then is in this place. Measured (studio_terrain_replicates.luau): cells filled before a remote event
+    /// fires are there when its client hears of it; cells filled after it may come before or after.
+    Terrain,
+    /// A WorldModel's own collision groups changed (services/physics.rs): logged at their first change since the last flush,
+    /// which sends them as they then are in this place, once however often they changed
+    WorldGroups(InstanceId),
+    Mesh(InstanceId),
+}
+
+/// Which properties replicate ([`NOT_REPLICATED`])
+#[derive(Default)]
+pub struct Filter {
+    #[doc(hidden)]
+    pub names: Vec<NameId>,
+    #[doc(hidden)]
+    pub pairs: Vec<(ClassId, NameId)>,
+    /// Animator, whose copy arriving brings its playing tracks ([`enter_new`])
+    #[doc(hidden)]
+    pub animator: Option<ClassId>,
+    /// Player and PlayerGui, cached once for [`Views`] and [`flush_log`]
+    #[doc(hidden)]
+    pub player: Option<ClassId>,
+    #[doc(hidden)]
+    pub gui: Option<ClassId>,
+    /// PartOperation, whose copies take their mesh ([`solid_values`])
+    #[doc(hidden)]
+    pub solid: Option<ClassId>,
+    /// The server's Players, set at the join: a lone client's frame is routed by view while it holds another player ([`flush`])
+    #[doc(hidden)]
+    pub players: Option<InstanceId>,
+    #[doc(hidden)]
+    pub streaming: Option<std::cell::RefCell<Streaming>>,
+    /// The instances that stay on the server
+    #[doc(hidden)]
+    pub withheld: Withheld,
+}
+
+impl Filter {
+    /// The server's: a session's, made at its join
+    #[doc(hidden)]
+    pub fn of_server(server: &Engine) -> Filter {
+        let mut filter = Filter::new(&server.reflection);
+        filter.players = crate::services::find_service(server, server.world().game, "Players");
+        filter.streaming = Streaming::new(server).map(std::cell::RefCell::new);
+        filter.withheld = Withheld::new(server);
+        filter
+    }
+
+    pub fn new(reflection: &Reflection) -> Filter {
+        let mut filter = Filter {
+            animator: reflection.class_id("Animator"),
+            player: reflection.class_id("Player"),
+            gui: reflection.class_id("PlayerGui"),
+            solid: reflection.class_id("PartOperation"),
+            ..Filter::default()
+        };
+        for (class, name) in NOT_REPLICATED {
+            let Some(name) = reflection.name_id(name) else { continue };
+            match class {
+                None => filter.names.push(name),
+                Some(class) => {
+                    if let Some(class) = reflection.class_id(class) {
+                        filter.pairs.push((class, name));
+                    }
+                }
+            }
+        }
+        filter
+    }
+
+    /// Whether property `name` of an instance of `class` replicates
+    #[inline]
+    pub fn replicates(&self, reflection: &Reflection, class: ClassId, name: NameId) -> bool {
+        if name == K::Parent as NameId || self.names.contains(&name) {
+            return false;
+        }
+        !self.pairs.iter().any(|&(owner, denied)| denied == name && reflection.class(class).is_a(owner))
+    }
+}
+
+/// A client service's values and attributes as it held them before the join's copy ([`stage`])
+pub struct Held {
+    #[doc(hidden)]
+    pub service: InstanceId,
+    #[doc(hidden)]
+    pub props: Vec<(NameId, Value)>,
+    #[doc(hidden)]
+    pub attributes: Vec<(Str, Value)>,
+}
+
+impl Held {
+    #[doc(hidden)]
+    pub fn of(state: &State, service: InstanceId) -> Held {
+        let instance = state.dom.at(service);
+        let props = instance.props().iter().map(|(name, value)| (name, value.clone())).collect();
+        Held { service, props, attributes: attributes_of(instance) }
+    }
+}
+
+/// An instance's attributes, in their order
+#[doc(hidden)]
+pub fn attributes_of(instance: &crate::dom::Instance) -> Vec<(Str, Value)> {
+    if instance.has_cold() { instance.cold().attributes.iter().cloned().collect() } else { Vec::new() }
+}
+
+/// Per-instance visibility masks across all clients of a multi-client session (bit i = bridge with bit `1 << i`):
+/// `(lacks, stale)` where `lacks & stale == 0`, removed when both become 0. Replaces per-bridge maps so visibility lookups
+/// and hides during [`route`] are O(1) in the client count.
+#[derive(Default)]
+#[doc(hidden)]
+pub struct HiddenTable {
+    map: FxHashMap<InstanceId, (u64, u64)>,
+}
+
+impl HiddenTable {
+    #[inline]
+    #[doc(hidden)]
+    pub fn bits(&self, id: InstanceId) -> (u64, u64) {
+        if self.map.is_empty() { (0, 0) } else { self.map.get(&id).copied().unwrap_or((0, 0)) }
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn lacks(&self, id: InstanceId) -> u64 {
+        self.bits(id).0
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn any_bits(&self, id: InstanceId) -> u64 {
+        let (lacks, stale) = self.bits(id);
+        lacks | stale
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn get_for(&self, id: InstanceId, bit: u64) -> Option<Hidden> {
+        let (lacks, stale) = self.bits(id);
+        if lacks & bit != 0 {
+            Some(Hidden::Lacks)
+        } else if stale & bit != 0 {
+            Some(Hidden::Stale)
+        } else {
+            None
+        }
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn is_hidden_for(&self, id: InstanceId, bit: u64) -> bool {
+        self.any_bits(id) & bit != 0
+    }
+
+    /// Sets `bits` to `Hidden::Lacks` for `id` (overwriting any previous state, for a new tree's nodes)
+    #[inline]
+    #[doc(hidden)]
+    pub fn set_lacks(&mut self, id: InstanceId, bits: u64) {
+        if bits == 0 {
+            return;
+        }
+        let entry = self.map.entry(id).or_insert((0, 0));
+        entry.0 |= bits;
+        entry.1 &= !bits;
+    }
+
+    /// Notes `root` and what is below it as `why` hidden from the clients in `bits` (any client already noted keeps its state)
+    #[doc(hidden)]
+    pub fn hide_tree(&mut self, state: &State, root: InstanceId, bits: u64, why: Hidden) {
+        if bits == 0 {
+            return;
+        }
+        let mut stack = vec![root];
+        while let Some(node) = stack.pop() {
+            let Some(instance) = state.dom.get(node) else { continue };
+            let entry = self.map.entry(node).or_insert((0, 0));
+            let unset = bits & !(entry.0 | entry.1);
+            match why {
+                Hidden::Lacks => entry.0 |= unset,
+                Hidden::Stale => entry.1 |= unset,
+            }
+            stack.extend(instance.children.iter().copied());
+        }
+    }
+
+    /// Removes `bit` from `id`, returning why it was hidden for that client if it was
+    #[doc(hidden)]
+    pub fn take_for(&mut self, id: InstanceId, bit: u64) -> Option<Hidden> {
+        let entry = self.map.get_mut(&id)?;
+        let found = if entry.0 & bit != 0 {
+            entry.0 &= !bit;
+            Some(Hidden::Lacks)
+        } else if entry.1 & bit != 0 {
+            entry.1 &= !bit;
+            Some(Hidden::Stale)
+        } else {
+            None
+        };
+        if entry.0 == 0 && entry.1 == 0 {
+            self.map.remove(&id);
+        }
+        found
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn remove(&mut self, id: InstanceId) {
+        if !self.map.is_empty() {
+            self.map.remove(&id);
+        }
+    }
+
+    /// Takes `bit` out of every entry (a client that joins a session in progress starts from its join's copy: [`join_late`])
+    #[doc(hidden)]
+    pub fn forget_bit(&mut self, bit: u64) {
+        self.map.retain(|_, (lacks, stale)| {
+            *lacks &= !bit;
+            *stale &= !bit;
+            *lacks != 0 || *stale != 0
+        });
+    }
+}
+
+/// Sets or clears [`flags::REPLICATED`] on `root` and what is below it (a withheld instance and its subtree stay out)
+#[doc(hidden)]
+pub fn mark(state: &mut State, reflection: &Reflection, root: InstanceId, on: bool, withheld: &Withheld) {
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        if on && withheld.holds(state, reflection, node) {
+            continue;
+        }
+        let instance = state.dom.at_mut(node);
+        if on {
+            instance.flags |= flags::REPLICATED;
+        } else {
+            if instance.flags & flags::SENT != 0 {
+                instance.flags |= flags::STALE;
+            }
+            instance.flags &= !flags::REPLICATED;
+        }
+        state.dom.at(node).children.copy_to(&mut stack);
+    }
+}
+
+/// Whose view a server instance is in, in a session of several clients ([`route`]) or a lone client with a Context.Join player:
+/// every client's, or (inside a player's PlayerGui, the PlayerGui itself too) that player's client's alone (measured:
+/// clients_private.luau). Persists on [`Endpoint`] across frames, invalidating its parent -> mask cache only when the DOM
+/// `structure_version` or live client mask changes, so steady-state frames avoid per-frame setup and ancestor walks.
+#[doc(hidden)]
+pub struct Views {
+    ready: bool,
+    structure_version: u64,
+    players: Option<InstanceId>,
+    player: Option<ClassId>,
+    gui: Option<ClassId>,
+    live: u64,
+    player_bits: [(InstanceId, u64); 64],
+    player_count: usize,
+    last_parent: InstanceId,
+    last_mask: u64,
+    cache: [(InstanceId, u64); VIEWS_CACHE_SIZE],
+    /// Scratch per-client `(count, created, writes)` for [`route`] when a frame has partial-mask messages
+    #[doc(hidden)]
+    pub per: [(usize, u64, u64); 64],
+}
+
+impl Default for Views {
+    fn default() -> Self {
+        Views {
+            ready: false,
+            structure_version: 0,
+            players: None,
+            player: None,
+            gui: None,
+            live: 0,
+            player_bits: [(NONE_ID, 0); 64],
+            player_count: 0,
+            last_parent: NONE_ID,
+            last_mask: 0,
+            cache: [(NONE_ID, 0); VIEWS_CACHE_SIZE],
+            per: [(0, 0, 0); 64],
+        }
+    }
+}
+
+impl Views {
+    #[inline]
+    #[doc(hidden)]
+    pub fn prepare(&mut self, state: &State, filter: &Filter, links: &[Rc<Bridge>], live: u64) {
+        let version = state.dom.structure_version;
+        if self.ready && self.live == live && self.players == filter.players {
+            if self.structure_version != version {
+                self.structure_version = version;
+                self.last_parent = NONE_ID;
+                self.cache.fill((NONE_ID, 0));
+            }
+            return;
+        }
+        self.ready = true;
+        self.structure_version = version;
+        self.players = filter.players;
+        self.player = filter.player;
+        self.gui = filter.gui;
+        self.live = live;
+        self.player_count = 0;
+        for link in links {
+            let bit = link.bit.get() & live;
+            if bit != 0
+                && let Some((player, _)) = link.player.get()
+            {
+                self.player_bits[self.player_count] = (player, bit);
+                self.player_count += 1;
+            }
+        }
+        self.last_parent = NONE_ID;
+        self.last_mask = live;
+        self.cache.fill((NONE_ID, 0));
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn player_mask(&self, player: InstanceId) -> u64 {
+        for &(held, bit) in &self.player_bits[..self.player_count] {
+            if held == player {
+                return bit;
+            }
+        }
+        0
+    }
+
+    /// Mask of `node` itself (including when `node` is a PlayerGui directly under a Player in Players)
+    fn node_mask(&mut self, state: &State, id: InstanceId) -> u64 {
+        let slot = (id.index as usize) & VIEWS_CACHE_MASK;
+        let cached = self.cache[slot];
+        if cached.0 == id {
+            return cached.1;
+        }
+        let mut below: Option<InstanceId> = None;
+        let mut at = Some(id);
+        let mut owner = None;
+        while let Some(node) = at {
+            let Some(instance) = state.dom.get(node) else { break };
+            if instance.parent.is_some() && instance.parent == self.players && Some(instance.class) == self.player {
+                owner = below.filter(|&child| Some(state.dom.at(child).class) == self.gui).map(|_| node);
+                break;
+            }
+            below = Some(node);
+            at = instance.parent;
+        }
+        let mask = match owner {
+            None => self.live,
+            Some(player) => self.player_mask(player),
+        };
+        self.cache[slot] = (id, mask);
+        mask
+    }
+
+    /// The node range of the PlayerGui a [`Msg::Tree`] of a Player coming into Players holds (its root's child, with what is below
+    /// it): (its index, the index after its subtree)
+    #[doc(hidden)]
+    pub fn gui_in_player_tree(&self, parent: InstanceId, nodes: &[Node]) -> Option<(usize, usize)> {
+        if Some(parent) != self.players || nodes.first().is_none_or(|root| Some(root.class) != self.player) {
+            return None;
+        }
+        let from = nodes.iter().position(|node| node.parent == Some(0) && Some(node.class) == self.gui)?;
+        // (GetDescendants' order: its subtree runs up to the first node whose parent comes before it)
+        let to = nodes[from + 1..].iter().position(|node| node.parent.is_none_or(|at| (at as usize) < from)).map_or(nodes.len(), |at| from + 1 + at);
+        Some((from, to))
+    }
+
+    /// The clients (bits of `links`, among `live`) whose view `id` (already fetched as `instance`) is in
+    #[inline]
+    #[doc(hidden)]
+    pub fn mask_of_instance(&mut self, state: &State, id: InstanceId, instance: &crate::dom::Instance) -> u64 {
+        if Some(instance.class) != self.gui {
+            let Some(parent) = instance.parent else { return self.live };
+            if parent == self.last_parent {
+                return self.last_mask;
+            }
+            let mask = self.node_mask(state, parent);
+            self.last_parent = parent;
+            self.last_mask = mask;
+            return mask;
+        }
+        self.node_mask(state, id)
+    }
+
+    /// The clients (bits of `links`, among `live`) whose view `id` is in
+    #[inline]
+    #[doc(hidden)]
+    pub fn mask(&mut self, state: &State, id: InstanceId) -> u64 {
+        let Some(instance) = state.dom.get(id) else { return self.live };
+        self.mask_of_instance(state, id, instance)
+    }
+}

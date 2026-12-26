@@ -8,24 +8,43 @@ use glam::{Mat3, Vec3};
 use rbx_dom_weak::types::Variant;
 use rustc_hash::{FxHashMap, FxHasher};
 
-use crate::{ClassId, Engine, InstanceId, NameId, Reflection, State};
 use crate::project::Unmodeled;
-use crate::world::{frame, physics::collide::{Hull, Pose, Shape}};
+use crate::world::physics::collide::Hull;
 
+#[doc(hidden)]
 pub mod created;
-pub mod query;
-pub mod ray;
-pub mod saved;
+#[doc(hidden)]
+pub mod ray {
+    #[doc(hidden)]
+    pub mod in_kinds;
+    #[allow(unused_imports)]
+    pub(crate) use crate::meshes_collision::Piece;
+    #[allow(unused_imports)]
+    pub(crate) use crate::meshes_collision::ray::in_kinds::PieceTree;
+}
+#[doc(hidden)]
+pub mod saved {
+    #[doc(hidden)]
+    pub mod in_kinds;
+    #[allow(unused_imports)]
+    pub(crate) use crate::meshes_collision::saved::in_kinds::{bounds, fidelity};
+}
 use created::{Created, Fidelity};
 
+
 /// One convex piece in the original part coordinates. The bounds can lie outside Size / 2.
+#[doc(hidden)]
 pub struct Piece {
+    #[doc(hidden)]
     pub hull: Arc<Hull>,
+    #[doc(hidden)]
     pub centre: Vec3,
+    #[doc(hidden)]
     pub half: Vec3,
 }
 
 impl Piece {
+    #[doc(hidden)]
     pub fn new(vertices: &[Vec3]) -> Option<Self> {
         let hull = Hull::from_points(vertices)?;
         let (min, max) = hull.vertices().iter().fold((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
@@ -33,6 +52,7 @@ impl Piece {
         Some(Self { hull: Arc::new(hull), centre: (min + max) * 0.5, half: (max - min) * 0.5 })
     }
 
+    #[doc(hidden)]
     pub fn sheet_contact_scale(&self, size: Vec3, original: Vec3, mut scale: Vec3) -> Vec3 {
         let thin = original.cmple(Vec3::splat(0.001)) & (self.half * 2.0).cmpgt(original);
         if thin.bitmask().count_ones() != 1 { return scale; }
@@ -48,23 +68,32 @@ impl Piece {
 }
 
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct Moments {
+    #[doc(hidden)]
     pub volume: f32,
+    #[doc(hidden)]
     pub centre: Vec3,
+    #[doc(hidden)]
     pub diag: Vec3,
     /// xy, xz, yz entries of the inertia about the centre, at unit density.
+    #[doc(hidden)]
     pub cross: Vec3,
 }
 
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub enum Bounds {
     Part,
     Local { min: Vec3, max: Vec3 },
 }
 
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct Mass {
+    #[doc(hidden)]
     pub moments: Moments,
+    #[doc(hidden)]
     pub bounds: Option<Bounds>,
 }
 
@@ -73,7 +102,8 @@ fn box_squares(size: Vec3) -> Vec3 {
     Vec3::new(sq.y + sq.z, sq.x + sq.z, sq.x + sq.y)
 }
 
-fn physical_box(size: Vec3) -> (f32, Mat3, Vec3) {
+#[doc(hidden)]
+pub fn physical_box(size: Vec3) -> (f32, Mat3, Vec3) {
     let physical = size.max(Vec3::splat(0.05));
     let volume = physical.element_product();
     // At Size (4,6,8) the 0.747 box fallback gives diagonal (1600,1279.99988,831.99994).
@@ -82,6 +112,7 @@ fn physical_box(size: Vec3) -> (f32, Mat3, Vec3) {
 }
 
 impl Mass {
+    #[doc(hidden)]
     pub fn scaled(self, size: Vec3, scale: Vec3, density: f32, box_mass: bool) -> (f32, Mat3, Vec3) {
         // A tetrahedron saved with InitialSize (2,0,2) weighs 8 at Size (2,2,2) and
         // 0.2 at (2,0.001,2), while its collision surface remains the tetrahedron.
@@ -113,7 +144,8 @@ impl Mass {
 }
 
 impl Moments {
-    fn saved(file: &Unmodeled) -> Option<Self> {
+    #[doc(hidden)]
+    pub fn saved(file: &Unmodeled) -> Option<Self> {
         let vector = |name| match file.plain(name) {
             Some(Variant::Vector3(v)) => Vec3::new(v.x, v.y, v.z),
             _ => Vec3::NAN,
@@ -140,6 +172,7 @@ impl Moments {
         (volume > 0.0).then_some(result)
     }
 
+    #[doc(hidden)]
     pub fn scaled(self, scale: Vec3) -> (f32, Mat3, Vec3) {
         // The diagonal of the centered second moment scales componentwise with squared length.
         // Studio takes the float32 half-trace before subtracting each diagonal. On the saved
@@ -153,35 +186,45 @@ impl Moments {
     }
 }
 
-fn stream(file: &Unmodeled) -> Option<&[u8]> {
+#[doc(hidden)]
+pub fn stream(file: &Unmodeled) -> Option<&[u8]> {
     ["PhysicalConfigData", "PhysicsData"].into_iter().find_map(|name| file.bytes(name).filter(|b| !b.is_empty()))
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Streams {
     // Every instance of an interned SharedString in a model plan borrows the same byte slice.
-    by_address: FxHashMap<(usize, usize), Weak<Surface>>,
+    #[doc(hidden)]
+    pub by_address: FxHashMap<(usize, usize), Weak<Surface>>,
+    #[doc(hidden)]
     pub by_content: FxHashMap<u64, Vec<Weak<Surface>>>,
 }
 
-type CreatedMeshes = RefCell<FxHashMap<(Rc<str>, Fidelity), Weak<Source>>>;
+#[doc(hidden)]
+pub type CreatedMeshes = RefCell<FxHashMap<(Rc<str>, Fidelity), Weak<Source>>>;
 
-struct FileStream {
+#[doc(hidden)]
+pub struct FileStream {
     data: Unmodeled,
     hash: u64,
     address: (usize, usize),
     pool: Weak<RefCell<Streams>>,
 }
 
+#[doc(hidden)]
 pub struct Surface {
-    file: Option<FileStream>,
+    #[doc(hidden)]
+    pub file: Option<FileStream>,
     bounds: OnceCell<Option<(Vec3, Vec3)>>,
     /// None is the stored BLOCK or an unreadable stream. An empty slice is a decoded empty surface.
     /// Wrapped in `RefCell<Option<_>>` so idle standby can shed decoded hulls from `Input::File`
     /// surfaces and decode them lazily again on demand.
+    #[doc(hidden)]
     pub pieces: RefCell<Option<Option<Rc<[Piece]>>>>,
     /// The pieces' box tree for rays, made at the first ray that asks ([`ray_geometry`]; None: a few pieces)
-    tree: RefCell<Option<Option<Rc<ray::PieceTree>>>>,
+    #[doc(hidden)]
+    pub tree: RefCell<Option<Option<Rc<ray::PieceTree>>>>,
 }
 
 impl Drop for Surface {
@@ -197,13 +240,17 @@ impl Drop for Surface {
     }
 }
 
-struct Source {
-    input: Input,
-    mass: OnceCell<Option<Mass>>,
+#[doc(hidden)]
+pub struct Source {
+    #[doc(hidden)]
+    pub input: Input,
+    #[doc(hidden)]
+    pub mass: OnceCell<Option<Mass>>,
     surface: OnceCell<Option<Rc<Surface>>>,
 }
 
-enum Input {
+#[doc(hidden)]
+pub enum Input {
     Empty,
     File { data: Unmodeled, streams: Rc<RefCell<Streams>> },
     Created { shape: Created, key: (Rc<str>, Fidelity), pool: Weak<CreatedMeshes> },
@@ -211,69 +258,26 @@ enum Input {
 
 /// Immutable part geometry carried by a loopback copy. Both engines can borrow the same hulls.
 #[derive(Clone)]
-pub struct Binding(Rc<Source>);
-
-pub fn binding(state: &State, part: InstanceId) -> Option<Binding> {
-    let meshes = state.mesh_collision.as_ref()?;
-    meshes.source(state, part).map(Binding)
-}
+pub struct Binding(#[doc(hidden)] pub Rc<Source>);
 
 /// A [`Binding`] another thread can own (loopback/sendable.rs): the geometry's input, which the receiving engine makes a source of
 /// again, its stream interned with its own, a created mesh pooled with its own by the same key
 #[derive(Clone, Debug)]
-pub(crate) enum SentBinding {
+#[doc(hidden)]
+pub enum SentBinding {
     Empty,
     File(Unmodeled),
     Created { key: (Arc<str>, Fidelity), parts: created::CreatedParts },
 }
 
 impl Binding {
-    pub(crate) fn sent(&self) -> SentBinding {
+    #[doc(hidden)]
+    pub fn sent(&self) -> SentBinding {
         match &self.0.input {
             Input::Empty => SentBinding::Empty,
             Input::File { data, .. } => SentBinding::File(data.clone()),
             Input::Created { shape, key, .. } => SentBinding::Created { key: (Arc::from(&*key.0), key.1), parts: shape.parts() },
         }
-    }
-}
-
-/// [`SentBinding`] made a binding of the engine of `state` again: the same input, its decoded geometry that engine's own
-pub(crate) fn received(state: Option<&State>, sent: &SentBinding) -> Binding {
-    let meshes = state.and_then(|state| state.mesh_collision.as_deref());
-    Binding(match sent {
-        SentBinding::Empty => match meshes {
-            Some(meshes) => meshes.empty.get_or_init(|| Source::new(Input::Empty)).clone(),
-            None => Source::new(Input::Empty),
-        },
-        SentBinding::File(data) => {
-            let streams = meshes.map_or_else(Rc::default, |meshes| meshes.surfaces.get_or_init(Rc::default).clone());
-            Source::new(Input::File { data: data.clone(), streams })
-        }
-        SentBinding::Created { key, parts } => {
-            let key = (Rc::<str>::from(&*key.0), key.1);
-            let Some(meshes) = meshes else {
-                return Binding(Source::new(Input::Created { shape: Created::of_parts(parts), key, pool: Weak::new() }));
-            };
-            let pool = meshes.created.get_or_init(Rc::default);
-            let mut created = pool.borrow_mut();
-            let slot = created.entry(key.clone()).or_default();
-            slot.upgrade().unwrap_or_else(|| {
-                let source = Source::new(Input::Created { shape: Created::of_parts(parts), key, pool: Rc::downgrade(pool) });
-                *slot = Rc::downgrade(&source);
-                source
-            })
-        }
-    })
-}
-
-pub(crate) fn cached(state: &State, part: InstanceId) -> Option<Binding> {
-    state.mesh_collision.as_ref()?.parts.borrow().get(part.index as usize)?.clone().map(Binding)
-}
-
-pub fn receive(state: &mut State, part: InstanceId, source: Binding) {
-    if let Some(meshes) = &state.mesh_collision {
-        meshes.put(part, source.0);
-        changed(state, part);
     }
 }
 
@@ -286,11 +290,13 @@ impl Drop for Source {
 }
 
 impl Source {
-    fn new(input: Input) -> Rc<Self> {
+    #[doc(hidden)]
+    pub fn new(input: Input) -> Rc<Self> {
         Rc::new(Self { input, mass: OnceCell::new(), surface: OnceCell::new() })
     }
 
-    fn surface(&self) -> Option<&Rc<Surface>> {
+    #[doc(hidden)]
+    pub fn surface(&self) -> Option<&Rc<Surface>> {
         self.surface.get_or_init(|| match &self.input {
             Input::Empty => None,
             Input::File { data, streams } => Streams::surface(streams, data),
@@ -300,7 +306,9 @@ impl Source {
         }).as_ref()
     }
 
-    fn collision_bounds(&self) -> Option<Bounds> {
+    #[doc(hidden)]
+    #[inline]
+    pub fn collision_bounds(&self) -> Option<Bounds> {
         match &self.input {
             Input::Empty => None,
             Input::Created { shape, .. } => shape.collision_bounds(),
@@ -308,110 +316,6 @@ impl Source {
                 let bytes = stream(data)?;
                 if saved::fidelity(bytes) == Some("Box") { return Some(Bounds::Part); }
                 self.surface()?.bounds.get_or_init(|| saved::bounds(bytes)).map(|(min, max)| Bounds::Local { min, max })
-            }
-        }
-    }
-}
-
-/// Only engines with mesh physics enabled install this cache. A size change reuses the same pieces.
-pub struct Meshes {
-    reflection: Arc<Reflection>,
-    triangle_mesh: ClassId,
-    initial_size: NameId,
-    /// Arena slots are cleared before reuse. No map lookup is needed on a part's mass or collider read.
-    parts: RefCell<Vec<Option<Rc<Source>>>>,
-    empty: OnceCell<Rc<Source>>,
-    /// Streams have an internal fidelity byte. Equal bytes across imported plans share one hull set.
-    /// Weak entries let the last clone release its source plan and decoded geometry.
-    pub surfaces: OnceCell<Rc<RefCell<Streams>>>,
-    created: OnceCell<Rc<CreatedMeshes>>,
-}
-
-pub(crate) fn install(engine: &Engine) {
-    let reflection = &engine.reflection;
-    let (Some(class), Some(initial_size)) = (reflection.class_id("TriangleMeshPart"), reflection.name_id("InitialSize")) else { return };
-    engine.state.borrow_mut().mesh_collision = Some(Box::new(Meshes {
-        reflection: reflection.clone(), triangle_mesh: class, initial_size,
-        parts: Default::default(), empty: OnceCell::new(), surfaces: Default::default(), created: Default::default(),
-    }));
-    engine.hooks.borrow_mut().instance_freed.push(Box::new(|state, id| {
-        if let Some(meshes) = &state.mesh_collision && let Some(slot) = meshes.parts.borrow_mut().get_mut(id.index as usize) {
-            *slot = None;
-        }
-    }));
-}
-
-impl Meshes {
-    fn put(&self, part: InstanceId, source: Rc<Source>) {
-        let mut parts = self.parts.borrow_mut();
-        let index = part.index as usize;
-        if parts.len() <= index { parts.resize_with(index + 1, || None); }
-        parts[index] = Some(source);
-    }
-
-    fn is_mesh(&self, state: &State, part: InstanceId) -> bool {
-        self.reflection.class(state.dom.at(part).class).is_a(self.triangle_mesh)
-    }
-
-    fn source(&self, state: &State, part: InstanceId) -> Option<Rc<Source>> {
-        if !self.is_mesh(state, part) { return None; }
-        let object = state.dom.at(part);
-        if let Some(Some(source)) = self.parts.borrow().get(part.index as usize) { return Some(source.clone()); }
-        let Some(file) = object.cold().unmodeled.as_ref() else {
-            return Some(self.empty.get_or_init(|| Source::new(Input::Empty)).clone());
-        };
-        // A loopback client can be the first to query a replicated part. Its source must still
-        // intern the stream alongside other parts from the same server plan.
-        let streams = self.surfaces.get_or_init(Rc::default).clone();
-        let source = Source::new(Input::File { data: file.clone(), streams });
-        self.put(part, source.clone());
-        Some(source)
-    }
-
-    fn dimensions(&self, state: &State, part: InstanceId, source: &Source, size: Vec3) -> Option<(Vec3, Vec3)> {
-        if !size.is_finite() { return None; }
-        let original = match state.dom.raw_get(part, self.initial_size).and_then(frame::vector_of) {
-            Some(original) => original,
-            // (a union made in the session keeps no InitialSize: its triangles span its Size as made, so their box is its size then)
-            None => match &source.input {
-                Input::Created { shape, .. } => shape.extent(),
-                _ => return None,
-            },
-        };
-        // A 0.001-high sheet's stored Hull has top Y 0.15 and a playing 0.747 ray hits Y 7.5.
-        // With only Y zero in the file, the tetrahedron's ray doubles in height (1.1 to 2.2).
-        // With all axes zero the Hull sheet hits Y 0.025: its saved bounds are 12 by 0.3 by 6.
-        let basis = if original == Vec3::ZERO {
-            match source.collision_bounds() {
-                Some(Bounds::Local { min, max }) => max - min,
-                _ => Vec3::ONE,
-            }
-        } else { original };
-        let divisor = Vec3::select(basis.cmpeq(Vec3::ZERO), Vec3::ONE, basis);
-        let scale = size.max(Vec3::splat(0.05)) / divisor;
-        (scale.is_finite() && scale.min_element() > 0.0).then_some((original, scale))
-    }
-
-    /// Drops decoded convex hulls and ray piece trees cached on file-backed [`Surface`]s so an idle
-    /// standby process returns them to the OS. Active physics colliders keep their own `Arc<Hull>`s;
-    /// any later query or lazy collider expansion decodes the surface identically from its `FileStream`.
-    pub fn shed_decoded(&self) {
-        let Some(streams) = self.surfaces.get() else { return };
-        let pool = streams.borrow();
-        let clear = |weak: &Weak<Surface>| {
-            if let Some(surface) = weak.upgrade()
-                && surface.file.is_some()
-            {
-                *surface.pieces.borrow_mut() = None;
-                *surface.tree.borrow_mut() = None;
-            }
-        };
-        for weak in pool.by_address.values() {
-            clear(weak);
-        }
-        for bucket in pool.by_content.values() {
-            for weak in bucket {
-                clear(weak);
             }
         }
     }
@@ -439,231 +343,5 @@ impl Streams {
         // can release its source plan while this one is still alive.
         pool.by_address.insert(address, Rc::downgrade(&surface));
         Some(surface)
-    }
-}
-
-/// Scaled local mass, centered inertia and center. The caller supplies the material's density.
-pub fn mass(state: &State, part: InstanceId, size: Vec3, density: f32) -> Option<(f32, Mat3, Vec3)> {
-    let meshes = state.mesh_collision.as_ref()?;
-    let source = meshes.source(state, part)?;
-    let mass = *source.mass.get_or_init(|| {
-        let moments = match &source.input {
-            Input::Empty => None,
-            Input::File { data, .. } => Moments::saved(data),
-            Input::Created { shape, .. } => shape.moments(),
-        }?;
-        Some(Mass { moments, bounds: source.collision_bounds() })
-    });
-    let Some(mass) = mass else {
-        let (volume, tensor, centre) = physical_box(size);
-        return Some((volume * density, tensor * density, centre));
-    };
-    let (original, scale) = meshes.dimensions(state, part, &source, size)?;
-    Some(mass.scaled(size, scale, density, original.cmpeq(Vec3::ZERO).any()))
-}
-
-/// The saved bounds can extend many grid cells past the part's nominal box.
-pub(crate) fn query_bounds(state: &State, part: InstanceId, size: Vec3) -> Option<(Vec3, Vec3)> {
-    let meshes = state.mesh_collision.as_ref()?;
-    let source = meshes.source(state, part)?;
-    match source.collision_bounds()? {
-        Bounds::Part => Some((Vec3::ZERO, size.max(Vec3::splat(0.05)))),
-        Bounds::Local { min, max } => {
-            let (_, scale) = meshes.dimensions(state, part, &source, size)?;
-            let centre = (min * 0.5 + max * 0.5) * scale;
-            let extent = (max - min) * scale;
-            (centre.is_finite() && extent.is_finite()).then_some((centre, extent))
-        }
-    }
-}
-
-/// The spatial index reads a mesh's stored header on its first filing. Until a mesh has
-/// appeared, a world of primitive parts can keep its existing cast for the whole traversal.
-pub(crate) fn has_indexed_meshes(state: &State) -> bool {
-    state.mesh_collision.as_ref().is_some_and(|meshes| meshes.empty.get().is_some() || !meshes.parts.borrow().is_empty())
-}
-
-/// Conservative part-local `(centre, half)` for deferring convex hull decoding of an anchored
-/// MeshPart/Union until its first broadphase overlap. Returns `None` for non-meshes, Box-fidelity
-/// meshes, empty sources, or legacy thin sheets whose contact scale expands past saved bounds.
-pub(crate) fn deferred_bounds(state: &State, part: InstanceId, size: Vec3) -> Option<(Vec3, Vec3)> {
-    let meshes = state.mesh_collision.as_ref()?;
-    let source = meshes.source(state, part)?;
-    let Bounds::Local { min, max } = source.collision_bounds()? else { return None };
-    let (original, scale) = meshes.dimensions(state, part, &source, size)?;
-    if original.min_element() <= 0.001 && fidelity_name(state, part) == Some("Hull") {
-        return None;
-    }
-    let centre = (min * 0.5 + max * 0.5) * scale;
-    let extent = (max - min) * scale;
-    if !centre.is_finite() || !extent.is_finite() {
-        return None;
-    }
-    // Enclose both the scaled hull bounds (+ small rounding pad) and the nominal fallback box so
-    // any candidate pair that could overlap an expanded hull or fallback box overlaps this box first.
-    let pad = Vec3::splat(0.01);
-    let hull_lo = centre - extent * 0.5 - pad;
-    let hull_hi = centre + extent * 0.5 + pad;
-    let box_h = box_half(state, part, size * 0.5).max(Vec3::splat(0.025));
-    let lo = hull_lo.min(-box_h);
-    let hi = hull_hi.max(box_h);
-    Some(((lo + hi) * 0.5, (hi - lo) * 0.5))
-}
-
-pub fn geometry(state: &State, part: InstanceId, size: Vec3) -> Option<(Rc<[Piece]>, Vec3)> {
-    let (_, pieces, scale) = surface_geometry(state, part, size)?;
-    Some((pieces, scale))
-}
-
-/// A part's pieces, their box tree for rays and the scale ([`ray_geometry`])
-type RayGeometry = (Rc<[Piece]>, Option<Rc<ray::PieceTree>>, Vec3);
-
-/// [`geometry`] with its pieces' box tree for rays ([`ray::PieceTree`]: made at the first ray that asks and kept with the
-/// surface; None for a few pieces)
-pub fn ray_geometry(state: &State, part: InstanceId, size: Vec3) -> Option<RayGeometry> {
-    let (surface, pieces, scale) = surface_geometry(state, part, size)?;
-    let tree = if let Some(cached) = surface.tree.borrow().as_ref() {
-        cached.clone()
-    } else {
-        let built = ray::PieceTree::new(&pieces).map(Rc::new);
-        *surface.tree.borrow_mut() = Some(built.clone());
-        built
-    };
-    Some((pieces, tree, scale))
-}
-
-/// [`geometry`] and the surface holding its pieces
-fn surface_geometry(state: &State, part: InstanceId, size: Vec3) -> Option<(Rc<Surface>, Rc<[Piece]>, Vec3)> {
-    let meshes = state.mesh_collision.as_ref()?;
-    let source = meshes.source(state, part)?;
-    let (_, scale) = meshes.dimensions(state, part, &source, size)?;
-    let surface = source.surface()?;
-    let pieces = if let Some(cached) = surface.pieces.borrow().as_ref() {
-        cached.clone()
-    } else {
-        let decoded = match &source.input {
-            Input::File { data: file, .. } => match saved::decode(stream(file)?)? {
-                saved::Geometry::Pieces(groups) => Some(groups.iter().filter_map(|v| Piece::new(v)).collect()),
-                saved::Geometry::Box => None,
-            },
-            Input::Created { shape, .. } => shape.pieces(),
-            Input::Empty => None,
-        };
-        *surface.pieces.borrow_mut() = Some(decoded.clone());
-        decoded
-    };
-    Some((surface.clone(), pieces?, scale))
-}
-
-pub fn colliders(state: &State, part: InstanceId, size: Vec3, mut emit: impl FnMut(Shape, Pose, Vec3, Vec3)) -> bool {
-    let Some((pieces, mut scale)) = geometry(state, part, size) else { return false; };
-    if let [piece] = &*pieces
-        && let Some(meshes) = &state.mesh_collision
-        && let Some(original) = state.dom.raw_get(part, meshes.initial_size).and_then(frame::vector_of)
-        && original.min_element() <= 0.001 && fidelity_name(state, part) == Some("Hull") {
-        scale = piece.sheet_contact_scale(size, original, scale);
-    }
-    for piece in pieces.iter() {
-        emit(Shape::Hull { hull: piece.hull.clone(), scale }, Pose::IDENTITY, piece.centre * scale, piece.half * scale);
-    }
-    true
-}
-
-/// A playing Box sheet 0.001 studs high is hit at Y 0.025 on both sides of the part.
-pub(crate) fn box_half(state: &State, part: InstanceId, half: Vec3) -> Vec3 {
-    if half.min_element() < 0.025 && fidelity_name(state, part) == Some("Box") {
-        half.max(Vec3::splat(0.025))
-    } else {
-        half
-    }
-}
-
-pub fn fidelity_name(state: &State, part: InstanceId) -> Option<&'static str> {
-    let meshes = state.mesh_collision.as_ref()?;
-    match &meshes.source(state, part)?.input {
-        Input::Empty => Some("Box"),
-        Input::File { data, .. } => saved::fidelity(stream(data)?),
-        Input::Created { shape, .. } => Some(shape.fidelity_name()),
-    }
-}
-
-pub(crate) fn created(engine: &Engine, state: &State, part: InstanceId, key: &str, mesh: &crate::meshes::Mesh, fidelity: NameId) {
-    created_from(engine, state, part, key, fidelity, || mesh.collision_triangles());
-}
-
-/// [`created`] of triangles in the part's own frame, spanning its Size, that no mesh asset holds (a solid-modelling result:
-/// world/csg.rs). Its key is the shape's own: a clone shares it.
-pub(crate) fn created_triangles(engine: &Engine, state: &State, part: InstanceId, key: &str, triangles: &[[Vec3; 3]], fidelity: NameId) {
-    created_from(engine, state, part, key, fidelity, || triangles.iter().copied());
-}
-
-/// A part's triangles when they were made in the session ([`created_triangles`], [`created`]), in its frame, and the size of
-/// their box: what a later solid-modelling operation on it starts from (a clone shares them)
-pub(crate) fn created_shape(state: &State, part: InstanceId) -> Option<(Vec<[Vec3; 3]>, Vec3)> {
-    let meshes = state.mesh_collision.as_ref()?;
-    let source = meshes.parts.borrow().get(part.index as usize).cloned().flatten()?;
-    match &source.input {
-        Input::Created { shape, .. } => Some((shape.triangles(), shape.extent())),
-        _ => None,
-    }
-}
-
-fn created_from<I: Iterator<Item = [Vec3; 3]>>(engine: &Engine, state: &State, part: InstanceId, key: &str, fidelity: NameId, triangles: impl FnOnce() -> I) {
-    let Some(meshes) = &state.mesh_collision else { return };
-    let name = state.dom.at(part).props().get(fidelity).and_then(crate::value::Value::as_enum)
-        .map(|item| engine.reflection.enum_item_info(item).name.as_ref());
-    let fidelity = match name {
-        Some("Box") => Fidelity::Box,
-        Some("Hull") => Fidelity::Hull,
-        Some("PreciseConvexDecomposition") => Fidelity::Precise,
-        _ => Fidelity::Default,
-    };
-    let key = (Rc::<str>::from(key), fidelity);
-    let source = {
-        let pool = meshes.created.get_or_init(Rc::default);
-        let mut created = pool.borrow_mut();
-        let slot = created.entry(key.clone()).or_default();
-        slot.upgrade().unwrap_or_else(|| {
-            let source = Source::new(Input::Created { shape: Created::new(triangles(), fidelity),
-                key, pool: Rc::downgrade(pool) });
-            *slot = Rc::downgrade(&source);
-            source
-        })
-    };
-    meshes.put(part, source);
-}
-
-pub fn apply(state: &mut State, source: InstanceId, target: InstanceId) {
-    if let Some(meshes) = &state.mesh_collision {
-        let source = meshes.source(state, source).unwrap_or_else(|| meshes.empty.get_or_init(|| Source::new(Input::Empty)).clone());
-        meshes.put(target, source);
-        changed(state, target);
-        if let Some(log) = &mut state.loopback_log { log.push(crate::loopback::replicate::Change::Mesh(target)); }
-    }
-}
-
-pub(crate) fn loaded(state: &mut State, target: InstanceId, incoming: &Unmodeled) {
-    if let Some(meshes) = &state.mesh_collision && meshes.reflection.class(state.dom.at(target).class).is_a(meshes.triangle_mesh)
-        && (["PhysicsData", "PhysicalConfigData"].iter().any(|key| incoming.bytes(key).is_some())
-            || ["UnscaledVolume", "UnscaledCofm", "UnscaledVolInertiaDiags", "UnscaledVolInertiaOffDiags"]
-                .iter().any(|key| incoming.plain(key).is_some())) {
-        if let Some(slot) = meshes.parts.borrow_mut().get_mut(target.index as usize) { *slot = None; }
-        changed(state, target);
-    }
-}
-
-fn changed(state: &mut State, target: InstanceId) {
-    crate::world::broadphase::mesh_bounds_changed(state, target);
-    crate::world::joints::mass_changed(state, target);
-    if let Some(physics) = &mut state.physics { physics.geometry_changed(); }
-}
-
-pub(crate) fn cloned(state: &State, pairs: &[(InstanceId, InstanceId)]) {
-    if let Some(meshes) = &state.mesh_collision {
-        if meshes.parts.borrow().is_empty() { return; }
-        for &(from, to) in pairs {
-            let source = meshes.parts.borrow().get(from.index as usize).and_then(Clone::clone);
-            if let Some(source) = source { meshes.put(to, source); }
-        }
     }
 }

@@ -4,106 +4,21 @@
 
 use std::{any::TypeId, rc::Rc};
 
-use lune_roblox::datatypes::{create as lune_create, types as lune};
+use lune_roblox::datatypes::types as lune;
 use mlua::prelude::*;
 use rbx_dom_weak::types::{self as dom, Variant};
 
-use super::{
-    Flow, enum_item_value, instance_id, instance_value, raise, raw::instance_of_ud, typeof_value,
-    types::{LContent, LEnumItem, LFont},
-};
+use super::{Flow, instance_id, raise, raw::instance_of_ud, typeof_value, types::{LContent, LEnumItem, LFont}};
 use crate::{
     Engine, ScriptError,
     reflection::{ClassId, EngineType, Limits, PropertyInfo, ScriptType},
     value::{Str, Value},
 };
 
-/// An engine value as scripts see it (instances and enum items keep their identity; Font values
-/// are fresh copies, as CopyIfMutable returns).
-pub fn to_lua(lua: &Lua, engine: &Engine, value: &Value) -> LuaResult<LuaValue> {
-    Ok(match value {
-        Value::Nil => LuaValue::Nil,
-        Value::Bool(b) => LuaValue::Boolean(*b),
-        Value::Number(n) => LuaValue::Number(*n),
-        Value::String(s) => LuaValue::String(lua.create_string(s.as_bytes())?),
-        Value::EnumItem(item) => enum_item_value(lua, engine, *item)?,
-        Value::Instance(id) => {
-            if engine.state.borrow().dom.get(*id).is_some() {
-                instance_value(lua, engine, *id)?
-            } else {
-                LuaValue::Nil
-            }
-        }
-        // (only an attribute holds one: a handle of none)
-        Value::NoInstance => super::types::instance_handle(lua, engine, None)?,
-        Value::UDim(v) => LuaValue::UserData(lune_create::udim(lua, lune::UDim::from(*v))?),
-        Value::UDim2(v) => LuaValue::UserData(lune_create::udim2(lua, lune::UDim2::from(*v))?),
-        Value::Vector2(v) => LuaValue::UserData(lune_create::vector2(lua, lune::Vector2::from(*v))?),
-        // (the native vector type, as in Roblox: prelude.luau "Vector3")
-        Value::Vector3(v) => LuaValue::Vector(mlua::Vector::new(v.x, v.y, v.z)),
-        Value::Color3(v) => LuaValue::UserData(lune_create::color3(lua, lune::Color3::from(*v))?),
-        Value::Rect(v) => LuaValue::UserData(lune_create::rect(lua, lune::Rect::from(*v))?),
-        Value::NumberRange(v) => LuaValue::UserData(lune_create::number_range(lua, lune::NumberRange::from(*v))?),
-        Value::NumberSequence(v) => {
-            LuaValue::UserData(lune_create::number_sequence(lua, lune::NumberSequence::from((**v).clone()))?)
-        }
-        Value::ColorSequence(v) => {
-            LuaValue::UserData(lune_create::color_sequence(lua, lune::ColorSequence::from((**v).clone()))?)
-        }
-        Value::Font(font) => LuaValue::UserData(lua.create_any_userdata(LFont(std::cell::RefCell::new((**font).clone())))?),
-        Value::Content(content) => LuaValue::UserData(lua.create_any_userdata(LContent::new(lua, (**content).clone()))?),
-        // (a new TweenInfo at each read, as a Font is)
-        Value::TweenInfo(info) => LuaValue::UserData(super::types::tween_info_value(lua, super::types::LTweenInfo::of_value(info))?),
-        Value::Dom(variant) => dom_to_lua(lua, variant)?,
-        Value::Lua(value) => {
-            // (check TypeId once instead of failing borrow::<Copied>() with a LuaError on every Delivered / FromVm userdata)
-            if let LuaValue::UserData(userdata) = &**value
-                && let Some(tid) = userdata.type_id()
-            {
-                if tid == TypeId::of::<super::bindable::Copied>()
-                    && let Ok(copied) = userdata.borrow::<super::bindable::Copied>()
-                {
-                    return super::bindable::rebuild_in(lua, engine, &copied.0, false);
-                }
-                // (a function another VM may have sent: as the running thread's VM gets it, where no receiver says another,
-                // lua/vms.rs received)
-                if super::vms::split(engine) && tid == TypeId::of::<super::vms::FromVm>() {
-                    return Ok(super::vms::received(lua, engine, &Value::Lua(value.clone()), &|| super::vms::running_vm_for(engine, lua))?.unwrap_or(LuaValue::Nil));
-                }
-                // (a loopback run's received table or buffer: each handler rebuilds its own, loopback/copier.rs)
-                if tid == TypeId::of::<crate::loopback::wire::Delivered>()
-                    && let Ok(delivered) = userdata.borrow::<crate::loopback::wire::Delivered>()
-                {
-                    return match &*delivered.0 {
-                        crate::loopback::wire::Wire::Buffer(bytes) => lua.create_buffer(&bytes[..]).map(LuaValue::Buffer),
-                        wire => crate::loopback::copier::rebuild_table(lua, engine, wire, &|id| Some(id)),
-                    };
-                }
-            }
-            (**value).clone()
-        }
-    })
-}
-
-/// Other rbx-dom datatypes as Lune userdata.
-pub fn dom_to_lua(lua: &Lua, variant: &Variant) -> LuaResult<LuaValue> {
-    Ok(match variant {
-        Variant::Axes(v) => LuaValue::UserData(lune_create::axes(lua, lune::Axes::from(*v))?),
-        Variant::BrickColor(v) => LuaValue::UserData(lune_create::brick_color(lua, lune::BrickColor::from(*v))?),
-        Variant::CFrame(v) => LuaValue::UserData(lune_create::cframe(lua, lune::CFrame::from(*v))?),
-        Variant::Faces(v) => LuaValue::UserData(lune_create::faces(lua, lune::Faces::from(*v))?),
-        Variant::Ray(v) => LuaValue::UserData(lune_create::ray(lua, lune::Ray::from(*v))?),
-        Variant::Region3(v) => LuaValue::UserData(lune_create::region3(lua, lune::Region3::from(*v))?),
-        Variant::Region3int16(v) => LuaValue::UserData(lune_create::region3int16(lua, lune::Region3int16::from(*v))?),
-        Variant::UniqueId(v) => LuaValue::UserData(lune_create::unique_id(lua, lune::UniqueId::from(*v))?),
-        Variant::Vector2int16(v) => LuaValue::UserData(lune_create::vector2int16(lua, lune::Vector2int16::from(*v))?),
-        Variant::Vector3int16(v) => LuaValue::UserData(lune_create::vector3int16(lua, lune::Vector3int16::from(*v))?),
-        Variant::PhysicalProperties(dom::PhysicalProperties::Custom(v)) => {
-            LuaValue::UserData(lune_create::physical_properties(lua, lune::PhysicalProperties::from(*v))?)
-        }
-        _ => LuaValue::Nil,
-    })
-}
+#[doc(hidden)]
+pub use r_engine_luacore::lua::convert::in_luacore;
+use in_luacore::{cframe_exact, int32_for, int64_for, vector3_exact};
+pub use in_luacore::{cast_number_text, cast_vector_text, dom_to_lua, number_range_for, property_text, vector2_for};
 
 /// A script value stored as given (attributes, `any`-typed properties, event arguments): engine
 /// objects and Lune datatypes become typed values, anything else stays a Luau reference.
@@ -118,23 +33,6 @@ pub fn from_lua(value: &LuaValue) -> Value {
         LuaValue::UserData(ud) => userdata_value(ud).unwrap_or_else(|| Value::Lua(Box::new(value.clone()))),
         other => Value::Lua(Box::new(other.clone())),
     }
-}
-
-/// A script's Vector3 as a property stores it: its float32 components as they are. (lune's conversion rounds each
-/// fractional part to 1/65536, which is for the files it writes: a playing client keeps the float, measured with
-/// notes/macro/bodyprobe.luau.)
-fn vector3_exact(v: &lune::Vector3) -> dom::Vector3 {
-    dom::Vector3::new(v.0.x, v.0.y, v.0.z)
-}
-
-/// A script's CFrame as a property stores it: position and rotation rows as the float32s the script made (lune's
-/// conversion rounds each to 1/65536: CFrame.Angles(0.001, 0, 0) read back sin 0.001007; a client reads 0.001000).
-fn cframe_exact(v: &lune::CFrame) -> dom::CFrame {
-    let (x, y, z, w) = (v.0.x_axis, v.0.y_axis, v.0.z_axis, v.0.w_axis);
-    dom::CFrame::new(
-        dom::Vector3::new(w.x, w.y, w.z),
-        dom::Matrix3::new(dom::Vector3::new(x.x, y.x, z.x), dom::Vector3::new(x.y, y.y, z.y), dom::Vector3::new(x.z, y.z, z.z)),
-    )
 }
 
 fn userdata_value(ud: &LuaAnyUserData) -> Option<Value> {
@@ -204,6 +102,7 @@ fn type_error(info: &PropertyInfo, engine: &Engine, value: &LuaValue) -> Flow {
 /// Roblox 0.747, two sessions of a client and two of a server, 85 properties each written a Folder and a Part:
 /// tools/parity/probes/property_types.luau. A property that takes any Instance is left to its own rules (a few refuse some in words
 /// of their own: BillboardGui.PlayerToHideFrom, not emulated).
+#[inline]
 pub fn cast_instance(engine: &Engine, info: &PropertyInfo, class: ClassId, value: &LuaValue) -> Result<(), Flow> {
     let Some(expected) = info.instance_class.filter(|_| !value.is_nil()) else { return Ok(()) };
     let Some(target) = instance_id(value) else { return Err(type_error(info, engine, value)) };
@@ -231,38 +130,12 @@ fn part_size_owner(engine: &Engine, info: &PropertyInfo) -> bool {
 /// The Vector3 a Vector3 property stores (BasePart.Size holds each axis from 0.001 to 2048, a not-a-number axis left for
 /// lua/instance.rs size_as_stored, which keeps the part's Size: measured, Studio 0.747, tools/parity/probes/datatype_edges.luau).
 #[inline]
-pub(crate) fn vector3_for(engine: &Engine, info: &PropertyInfo, x: f32, y: f32, z: f32) -> Value {
+#[doc(hidden)]
+pub fn vector3_for(engine: &Engine, info: &PropertyInfo, x: f32, y: f32, z: f32) -> Value {
     if info.name == crate::K::Size as crate::NameId && part_size_owner(engine, info) {
         return Value::Vector3(dom::Vector3::new(x.clamp(0.001, 2048.0), y.clamp(0.001, 2048.0), z.clamp(0.001, 2048.0)));
     }
     Value::Vector3(dom::Vector3::new(x, y, z))
-}
-
-/// An `int` property's value for an assigned number, as a C cast to a 32-bit integer gives it: toward zero, and the
-/// minimum for a number out of range or not finite (measured in a playing client, Studio 0.744,
-/// tools/parity/probes/coercion.luau: ZIndex = 2.7, -2.7, 2^31, 1e20, NaN, inf read 2, -2, then -2147483648).
-#[inline]
-fn int32_for(number: f64) -> f64 {
-    // (+ 0.0: an integer has no negative zero; -0.5 reads 0)
-    let truncated = number.trunc() + 0.0;
-    if truncated >= i32::MIN as f64 && truncated <= i32::MAX as f64 { truncated } else { i32::MIN as f64 }
-}
-
-/// An `int64` property's value for an assigned number: rounded half away from zero, zero for a number out of range or
-/// not finite (measured likewise: IntValue.Value = 2.5, -2.5, 0.5, 1e20, NaN read 3, -3, 1, 0, 0), 2^63 itself the least int64
-/// (and the text "9223372036854775807", a number's text being read as a number; 9.3e18 reads 0: Studio 0.747, a client and a server,
-/// tools/parity/probes/constrained_values.luau).
-#[inline]
-fn int64_for(number: f64) -> f64 {
-    const LIMIT: f64 = 9.223372036854775808e18;
-    let rounded = number.round() + 0.0;
-    if rounded == LIMIT {
-        -LIMIT
-    } else if rounded >= -LIMIT && rounded < LIMIT {
-        rounded
-    } else {
-        0.0
-    }
 }
 
 /// A method's `int64` argument at `index` (1 is the first after self), as a playing client and a server cast it (Studio 0.747,
@@ -335,25 +208,6 @@ pub fn number_for(engine: &Engine, info: &PropertyInfo, number: f64) -> f64 {
     info.limits.keep(number)
 }
 
-/// A Vector2 property's value for an assigned one, each axis kept within the property's [`Limits`] (AnchorPoint's 0 to 1)
-#[inline]
-pub fn vector2_for(info: &PropertyInfo, value: dom::Vector2) -> dom::Vector2 {
-    match info.limits {
-        Limits::None => value,
-        limits => dom::Vector2::new(limits.keep(value.x as f64) as f32, limits.keep(value.y as f64) as f32),
-    }
-}
-
-/// A NumberRange property's value for an assigned one, each end kept within the property's [`Limits`] (AudioEqualizer.MidRange's 200 to
-/// 20,000)
-#[inline]
-pub fn number_range_for(info: &PropertyInfo, value: dom::NumberRange) -> dom::NumberRange {
-    match info.limits {
-        Limits::None => value,
-        limits => dom::NumberRange::new(limits.keep(value.min as f64) as f32, limits.keep(value.max as f64) as f32),
-    }
-}
-
 /// A write refused for the property's [`Limits`]: UIAspectRatioConstraint.AspectRatio's number that is not more than 0
 #[inline]
 pub fn refused_number(engine: &Engine, info: &PropertyInfo, number: f64) -> Option<Flow> {
@@ -372,14 +226,6 @@ pub fn refused_number(engine: &Engine, info: &PropertyInfo, number: f64) -> Opti
 fn conversion_failed(engine: &Engine) -> f64 {
     super::cfunction::charge_error_work(engine, crate::cost::CONVERSION_FAILED);
     0.0
-}
-
-/// What a string property stores of a script's string: what comes before its first NUL (a client's StringValue.Value, Name,
-/// TextLabel.Text and Decal.Texture read "a" for "a\0b", and writing "a\0c" over it changes nothing); an attribute and a
-/// remote's argument keep every byte. Measured in Roblox 0.747: tools/parity/probes/loopback/replicated_values.luau.
-#[inline]
-pub fn property_text(bytes: &[u8]) -> Str {
-    Str::new(bytes.split(|&byte| byte == 0).next().unwrap_or_default())
 }
 
 /// Coerce: converts an assigned value to what the property stores, or the assignment error.
@@ -622,34 +468,6 @@ pub fn coerce(lua: &Lua, engine: &Engine, info: &PropertyInfo, value: &LuaValue)
     }
 }
 
-/// A number as a method's string parameter reads it: up to 20 significant digits, as C's `%.20g` writes them (`0.1` is
-/// `0.10000000000000000555`, `1e20` is `1e+20`), and `NAN`, `INF`, `-INF`.
-pub fn cast_number_text(number: f64) -> String {
-    if number.is_nan() {
-        return "NAN".into();
-    }
-    if number.is_infinite() {
-        return if number > 0.0 { "INF" } else { "-INF" }.into();
-    }
-    let scientific = format!("{number:.19e}");
-    let (mantissa, exponent) = scientific.split_once('e').expect("an exponent");
-    let exponent: i32 = exponent.parse().expect("a whole exponent");
-    let trimmed = |digits: &str| if digits.contains('.') { digits.trim_end_matches('0').trim_end_matches('.').to_string() } else { digits.to_string() };
-    if (-4..20).contains(&exponent) {
-        trimmed(&format!("{number:.*}", (19 - exponent) as usize))
-    } else {
-        format!("{}e{}{:02}", trimmed(mantissa), if exponent < 0 { '-' } else { '+' }, exponent.abs())
-    }
-}
-
-/// A Vector3 as a method's string parameter reads it: each component with nine significant digits, NaN and the infinities
-/// as `NAN`, `INF` and `-INF`, as a Vector2's tostring writes its own (measured, Studio 0.748 on a playing client:
-/// `0.100000001, 0.333333343, 2` where tostring gives `0.10000000149011612, 0.3333333432674408, 2`, and `NAN, INF, -INF`).
-pub fn cast_vector_text(vector: mlua::Vector) -> String {
-    let digits = |component: f32| lune_roblox::datatypes::types::format_g(component as f64, 9);
-    format!("{}, {}, {}", digits(vector.x()), digits(vector.y()), digits(vector.z()))
-}
-
 /// A value as a method's string parameter casts it (measured, Studio 0.747: MarkerCurve:InsertMarkerAtTime's value and
 /// PhysicsService's group names, and every Instance and service method tools/parity/probes/string_parameter_methods.luau
 /// tries): a string as it is, a number by [`cast_number_text`], a Vector3 by [`cast_vector_text`], a boolean's name, an
@@ -706,41 +524,6 @@ pub fn warn_string_param(lua: &Lua, engine: &Engine, value: &LuaValue, argument:
     super::cfunction::charge_error_work(engine, crate::cost::CONVERSION_FAILED);
     let message = format!("argument #{argument} expects a string, but {} was passed", typeof_value(engine, value));
     engine.output("warn", message, Some(super::script_traceback(lua)));
-}
-
-/// The number `text` starts with, as C's strtod reads it (white space before it, a hexadecimal or an infinity too; what follows is
-/// not read), or None
-pub(crate) fn leading_number(text: &[u8]) -> Option<f64> {
-    let start = text.iter().position(|byte| !matches!(byte, b' ' | b'\t'..=b'\r'))?;
-    let text = &text[start..];
-    let sign = usize::from(matches!(text.first(), Some(b'+' | b'-')));
-    let body = &text[sign..];
-    let starts = |word: &[u8]| body.len() >= word.len() && body[..word.len()].eq_ignore_ascii_case(word);
-    let number = if starts(b"inf") {
-        f64::INFINITY
-    } else if starts(b"nan") {
-        f64::NAN
-    } else if starts(b"0x") && body.get(2).is_some_and(u8::is_ascii_hexdigit) {
-        body[2..].iter().map_while(|byte| (*byte as char).to_digit(16)).fold(0.0, |sum, digit| sum * 16.0 + f64::from(digit))
-    } else {
-        let digits = |from: usize| body[from..].iter().take_while(|byte| byte.is_ascii_digit()).count();
-        let whole = digits(0);
-        let point = usize::from(body.get(whole) == Some(&b'.'));
-        let fraction = if point == 1 { digits(whole + 1) } else { 0 };
-        if whole + fraction == 0 {
-            return None;
-        }
-        let mut end = whole + point + fraction;
-        if matches!(body.get(end), Some(b'e' | b'E')) {
-            let exponent = end + 1 + usize::from(matches!(body.get(end + 1), Some(b'+' | b'-')));
-            let count = if exponent <= body.len() { digits(exponent) } else { 0 };
-            if count > 0 {
-                end = exponent + count;
-            }
-        }
-        std::str::from_utf8(&body[..end]).ok()?.parse().ok()?
-    };
-    Some(if text.first() == Some(&b'-') { -number } else { number })
 }
 
 /// A method argument's cast to an enum, as a client's methods cast one: an item of the enum, an item's name, or a number cut

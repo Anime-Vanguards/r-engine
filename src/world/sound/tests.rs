@@ -1,6 +1,10 @@
 //! The Sound rules of sound.rs as a 0.747 client and server showed them (each test names what it keeps), run as `r-engine run`
 //! harnesses on own Ogg Vorbis and MP3 tones (tests/data/sounds) placed in the run's download cache, so no asset is fetched.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::path::Path;
 
 use crate::{launch::Host, record::run};

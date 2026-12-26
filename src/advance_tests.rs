@@ -2,6 +2,10 @@
 //! frames that would do nothing skipped, the run prints what stepping each frame prints, at the same times, with a frozen clock and
 //! a running one. Only the harness's own thread may call it.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use mlua::prelude::*;
 
 use crate::{

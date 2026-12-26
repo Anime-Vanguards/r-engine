@@ -1,0 +1,36 @@
+[package]
+name = "r-engine-tests-script"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "../../src/crate_tests_script.rs"
+doctest = false
+
+[features]
+# r-engine's own, on as in its default build. A test behind a feature that its crate doesn't name would be left out without a
+# word, so that is an error here (unexpected_cfgs)
+default = ["jit", "bundles", "meshes", "cli"]
+jit = ["r-engine/jit"]
+bundles = ["r-engine/bundles"]
+meshes = ["r-engine/meshes"]
+cli = ["r-engine/cli"]
+dhat-heap = ["r-engine/dhat-heap"]
+
+[lints.rust]
+unexpected_cfgs = "deny"
+
+[dev-dependencies]
+r-engine = { path = "../.." }
+r-engine-test-mode = { path = "../../tests/mode" }
+# (the VM's own checks, as every test build of r-engine has them)
+mlua-sys = { workspace = true, features = ["luau-asserts"] }
+mlua = { workspace = true }
+r-object-archive = { workspace = true }
+r-object-mesh = { workspace = true }
+rbx_binary = { workspace = true }
+rbx_dom_weak = { workspace = true }
+rbx_reflection = { workspace = true }
+rbx_reflection_database = { workspace = true }
+serde_json = { workspace = true }

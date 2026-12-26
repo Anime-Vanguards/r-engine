@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use super::*;
 
 /// The names of [`GONE_NAMES`] that database 700 listed and database 741 lists no more.

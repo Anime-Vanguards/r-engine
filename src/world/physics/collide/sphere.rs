@@ -17,6 +17,7 @@ pub(super) fn balls(a: Vec3, ra: f32, b: Vec3, rb: f32, margin: f32, out: &mut M
     point(out, normal, a + normal * (ra - depth * 0.5), depth, 0)
 }
 
+#[doc(hidden)]
 pub fn ball_box(centre: Vec3, r: f32, box_pose: &Pose, half: Vec3, margin: f32, out: &mut Manifold) -> bool {
     let local = box_pose.rot.transpose() * (centre - box_pose.pos);
     let gaps = local.abs() - half;

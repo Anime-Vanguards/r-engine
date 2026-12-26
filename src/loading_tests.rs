@@ -2,6 +2,10 @@
 //! services::ROBLOX_ONLY_SERVICES); the lines are what Studio 0.747 printed for tools/parity/probes/loadstring.luau,
 //! core_services.luau.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

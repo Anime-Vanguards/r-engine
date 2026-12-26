@@ -1,4 +1,8 @@
 //! runtime/tests/profile.luau
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

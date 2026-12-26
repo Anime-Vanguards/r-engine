@@ -19,22 +19,14 @@
 //! other threads ([`Decoding`]) while the project mounts and scripts start, and imports take them
 //! from there. A thread that runs many engines keeps bundles converted between them
 //! ([`keep_bundles`]).
-use super::plan::Mapping;
 use super::*;
 use serde_json::json;
 use std::{
-    cell::RefCell,
-    collections::VecDeque,
-    ffi::OsString,
-    io::{BufRead, BufReader, Write},
-    process::{Child, ChildStdin, Command, Stdio},
-    sync::{
-        Arc, Condvar, Mutex,
-        mpsc::RecvTimeoutError,
-    },
-    time::Duration,
+    collections::VecDeque, ffi::OsString, io::{BufRead, BufReader, Write},
+    process::{Child, ChildStdin, Command, Stdio}, sync::{Arc, Condvar, Mutex, mpsc::RecvTimeoutError}, time::Duration,
 };
 use crate::sort::channel::{Receiver, channel};
+
 
 /// Where manifest bundles come from.
 pub trait BundleSource {
@@ -84,536 +76,19 @@ pub enum BundleShape {
 }
 
 /// The last segment of a loose bundle's key: its members go into the folder above
-const LOOSE: &str = "_Loose";
+#[doc(hidden)]
+pub const LOOSE: &str = "_Loose";
 
 /// Where a project folder keeps its asset manifest: a Luau module returning a table with one bundle a
 /// line, `["<key>"] = { AssetId = <id>, Version = <version>, ... },`
 pub const MANIFEST: &str = "asset-manifest.luau";
 
 /// The warning of a bundle mount whose roots have no manifest
-const NO_MANIFEST: &str = "modelAssets: no project folder above the roots holds the asset manifest";
+pub const NO_MANIFEST: &str = "modelAssets: no project folder above the roots holds the asset manifest";
 
-fn is_loose(key: &str) -> bool {
+#[doc(hidden)]
+pub fn is_loose(key: &str) -> bool {
     key.rsplit('/').next() == Some(LOOSE)
-}
-
-#[derive(Default)]
-pub struct ModelAssets {
-    pub source: Option<Box<dyn BundleSource>>,
-    /// What the source's files hold
-    pub shape: BundleShape,
-    pub project: PathBuf,
-    /// The bundles waiting at each placeholder (the bundle it stands for) or folder (loose ones)
-    pub pending: FxHashMap<InstanceId, Vec<String>>,
-    /// Bundles decoded ahead (the last run's imports)
-    pub decoding: Option<Arc<Decoding>>,
-    /// A live host's bundles made ready beside its frames ([`prepare_ahead`])
-    pub preparing: Option<Arc<Preparing>>,
-    /// Where this mount's imports are remembered, and those of the last run
-    pub recent: Option<(PathBuf, Vec<String>)>,
-    /// Where the scene's imports are remembered ([`ModelAssetsOverride::scene`]), and those of its last
-    /// run when it has one
-    pub scene: Option<(PathBuf, Option<Vec<String>>)>,
-    /// The keys imported so far, in order
-    pub imported: Vec<String>,
-    /// The instance the bundles' paths start at
-    pub root: Option<InstanceId>,
-    /// The manifest's aliases of this mount not asked for yet: each key with the path of the model it copies ([`aliases_in`],
-    /// [`requested`])
-    pub aliases: FxHashMap<String, String>,
-    /// A loopback client's copies of the server's instances where bundles wait (the server's mount's, sent at the join or in a
-    /// tree): its server imports them when the client looks, and the copy takes what that made (src/loopback/lazy.rs)
-    pub remote: FxHashMap<InstanceId, Vec<String>>,
-    /// The tags of the bundles' instances (CollectionService: [`import_tagged`]), read when first asked for
-    pub tags: Option<Box<TagIndex>>,
-    /// r-interface.json `modelAssets.policy`, until it is asked about the aliases ([`withhold_by_policy`]): the module, by its
-    /// instance path (`Service.Folder.Module`)
-    pub policy: Option<String>,
-    /// r-interface.json `modelAssets.policy` as the mount read it (a loopback client asks it too: [`share_aliases`])
-    pub policy_setting: Option<String>,
-}
-
-pub fn folder(engine: &Engine, parent: InstanceId, name: &str) -> InstanceId {
-    let mut state = engine.state.borrow_mut();
-    // Materialize the Studio skeleton first so it cannot add duplicates after the real bundles.
-    super::materialize(&mut state, &engine.reflection, parent);
-    if let Some(child) = state.dom.find_child(parent, name.as_bytes()) {
-        return child;
-    }
-    let class = engine.reflection.class_id("Folder").unwrap();
-    let child = core::create_named(&mut state, &engine.reflection, class, name);
-    let before = state.dom.at(parent).children.len();
-    state.dom.attach(child, parent);
-    drop(state);
-    made_here(engine, parent, before);
-    child
-}
-
-/// `parent` got children past `before` that the mount made where a script asked (an alias's folders and copy): on a loopback
-/// server they replicate as the server's new instances do (loopback/lazy.rs `materialized`), as the game's installer's copy on
-/// a server reaches its clients
-fn made_here(engine: &Engine, parent: InstanceId, before: usize) {
-    if engine.loopback.borrow().is_some() {
-        crate::loopback::lazy::materialized(engine, parent, before);
-    }
-}
-
-/// A loopback client's share of its server's mount (loopback/replicate.rs join): its copy of the mount's root (`to_client`) and
-/// the manifest's aliases, so that a client script asking for an alias's path makes the alias there as the game's installer
-/// does on a client (a copy of the model of its own, the model's bundle imported on the server first: loopback/lazy.rs), while
-/// a server script's request makes the server's, which replicates. Each side's aliases not asked for yet are its own.
-pub fn share_aliases(server: &Engine, client: &Engine, to_client: &dyn Fn(InstanceId) -> Option<InstanceId>) {
-    let (root, project, policy) = alias_source(server);
-    take_aliases(client, root.and_then(to_client), &project, policy);
-}
-
-/// What [`share_aliases`] reads of the server: its mount's root, the project's folder, its policy setting
-pub fn alias_source(server: &Engine) -> (Option<InstanceId>, PathBuf, Option<String>) {
-    let state = server.state.borrow();
-    let assets = &state.project.model_assets;
-    (assets.root, assets.project.clone(), assets.policy_setting.clone())
-}
-
-/// What [`share_aliases`] gives the client: `copy`, its copy of the server's mount root (none: nothing)
-pub fn take_aliases(client: &Engine, copy: Option<InstanceId>, project: &Path, policy: Option<String>) {
-    let Some(copy) = copy else { return };
-    let aliases = aliases_in(project);
-    if aliases.is_empty() {
-        return;
-    }
-    // (each side asks the policy module in its own VM, as each side's installer does)
-    let mut state = client.state.borrow_mut();
-    state.project.model_assets.root = Some(copy);
-    state.project.model_assets.aliases = aliases;
-    state.project.model_assets.policy = policy.clone();
-    state.project.model_assets.policy_setting = policy;
-}
-
-/// Mounts the manifest's bundle folders (r-interface.json `modelAssets`, or `chosen`'s mount and prefixes;
-/// a `*` prefix selects every bundle).
-pub fn mount(engine: &Engine, roots: &[String], chosen: &ModelAssetsOverride) {
-    let config = project_setting(roots, "modelAssets").unwrap_or(serde_json::Value::Null);
-    let Some(mount) = chosen.mount.as_deref().or(config["mount"].as_str()) else { return };
-    let prefixes: Vec<String> = match &chosen.prefixes {
-        Some(prefixes) => prefixes.clone(),
-        None => config["prefixes"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect(),
-    };
-    let Some(project) = roots.iter().map(Path::new).filter_map(Path::parent)
-        .find(|root| {
-            let manifest = root.join(MANIFEST);
-            crate::files::note(&manifest);
-            crate::boot_pack::has_file(&manifest.to_string_lossy()).unwrap_or_else(|| manifest.is_file())
-        }) else {
-        engine.warn(NO_MANIFEST);
-        return;
-    };
-    let mut source = engine.take_bundle_source().unwrap_or_else(|| Box::new(AssetWorker::new(&engine.options.repo, engine.options.offline)));
-    let catalog = match crate::timing::time("bundles: catalog", || source.catalog(project)) {
-        Ok(catalog) => catalog,
-        Err(error) => { engine.warn(format!("modelAssets: {error}")); return; }
-    };
-    let mut segments = mount.split('.');
-    let Some(service) = segments.next() else { return };
-    let Ok(mut parent) = services::get_service(engine, engine.world().game, service) else { return };
-    for name in segments { parent = folder(engine, parent, name); }
-    let chosen_key = |key: &str| prefixes.iter().any(|prefix| prefix == "*" || key == prefix || key.strip_prefix(prefix.as_str()).is_some_and(|rest| rest.starts_with('/')));
-    let mut aliases = aliases_in(project);
-    let selected = catalog.iter().map(String::as_str).filter(|key| chosen_key(key) && !aliases.contains_key(*key));
-    let shape = source.shape();
-    let pending = place_all(engine, parent, selected, shape);
-    aliases.retain(|key, _| chosen_key(key));
-    let (recent, scene) = recent_lists(&engine.options.repo, project, mount, &prefixes, chosen.scene.as_deref());
-    let reflection = engine.reflection.clone();
-    let decoding = ahead(&recent, &scene).and_then(|keys| {
-        let selected: FxHashSet<&str> = pending.values().flatten().map(String::as_str).collect();
-        let files: Vec<(String, PathBuf)> = keys
-            .iter()
-            .filter(|key| selected.contains(key.as_str()))
-            .filter_map(|key| source.cached(project, key).map(|path| (key.clone(), path)))
-            .filter(|(_, path)| kept_plan(path).is_none())
-            .collect();
-        Decoding::start(files, reflection)
-    });
-    let policy = config["policy"].as_str().map(str::to_string);
-    engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(source), shape, project: project.into(), pending, decoding, preparing: None, recent, scene, imported: Vec::new(), root: Some(parent), aliases, remote: FxHashMap::default(), tags: None, policy: policy.clone(), policy_setting: policy };
-    // (an instance freed takes the bundles waiting at it along: nothing imports them, or reads their tags, any more)
-    engine.hooks.borrow_mut().instance_freed.push(Box::new(|state, id| {
-        let assets = &mut state.project.model_assets;
-        if !assets.pending.is_empty() {
-            assets.pending.remove(&id);
-        }
-    }));
-}
-
-/// The folders of bundles `keys` below `parent` (as a game's installer makes a path's folders), with
-/// the bundles waiting at each: a bundle at the placeholder of its last segment (one
-/// a [`BundleShape::Uploaded`] source fills becomes the bundle's instance: [`flags::BUNDLE_ROOT`]),
-/// a loose bundle at the folder its members go into.
-pub fn place_all<'a>(engine: &Engine, parent: InstanceId, keys: impl Iterator<Item = &'a str>, shape: BundleShape) -> FxHashMap<InstanceId, Vec<String>> {
-    let mut pending: FxHashMap<InstanceId, Vec<String>> = FxHashMap::default();
-    for key in keys {
-        let mut target = parent;
-        for name in key.split('/').filter(|name| *name != LOOSE) {
-            target = folder(engine, target, name);
-        }
-        let mut state = engine.state.borrow_mut();
-        if shape == BundleShape::Uploaded && !is_loose(key) {
-            state.dom.at_mut(target).set_flag(flags::BUNDLE_ROOT, true);
-        }
-        mark_above(&mut state, target);
-        pending.entry(target).or_default().push(key.to_owned());
-    }
-    pending
-}
-
-/// Marks `id` and its ancestors [`flags::LAZY_ABOVE`], up to the first marked already: bundles wait below them, so a move of one
-/// into a world imports them first ([`before_parent`]), as a lazily imported plan's roots are made whole first
-fn mark_above(state: &mut State, id: InstanceId) {
-    let mut current = Some(id);
-    while let Some(node) = current {
-        let instance = state.dom.at_mut(node);
-        if instance.has(flags::LAZY_ABOVE) {
-            break;
-        }
-        instance.set_flag(flags::LAZY_ABOVE, true);
-        current = instance.parent;
-    }
-}
-
-/// `r-engine serve --warm`: the plans of the bundles the last recordings of this mount imported
-/// (`recent-*.txt`, as [`mount`] chooses the mount and prefixes), read or converted into this
-/// thread's kept store on the thread pool, so the next recording takes them from memory. Bundles
-/// the source would have to fetch are left to the recordings. Returns how many of them are kept now and
-/// how many were read for it (the rest were kept already).
-pub fn warm(repo: &Path, roots: &[String], chosen: &ModelAssetsOverride, reflection: &Reflection) -> (usize, usize) {
-    use rayon::prelude::*;
-    let Some(store) = store() else { return (0, 0) };
-    let config = project_setting(roots, "modelAssets").unwrap_or(serde_json::Value::Null);
-    let Some(mount) = chosen.mount.as_deref().or(config["mount"].as_str()) else { return (0, 0) };
-    let prefixes: Vec<String> = match &chosen.prefixes {
-        Some(prefixes) => prefixes.clone(),
-        None => config["prefixes"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect(),
-    };
-    let Some(project) = roots.iter().map(Path::new).filter_map(Path::parent).find(|root| {
-        let manifest = root.join(MANIFEST);
-        crate::boot_pack::has_file(&manifest.to_string_lossy()).unwrap_or_else(|| manifest.is_file())
-    }) else { return (0, 0) };
-    let Some(recent) = recent_file(repo, project, mount, &prefixes, None) else { return (0, 0) };
-    let keys: Vec<String> = std::fs::read_to_string(&recent).map(|text| text.lines().filter(|line| !line.is_empty()).map(str::to_string).collect()).unwrap_or_default();
-    let mut source = AssetWorker::new(repo, true);
-    let cached: Vec<PathBuf> = keys.iter().filter_map(|key| source.cached(project, key)).collect();
-    let files: Vec<&PathBuf> = cached.iter().filter(|path| kept_plan(path).is_none()).collect();
-    let read = files
-        .par_iter()
-        .filter(|path| {
-            // (one whose reading noted something is left for the import, which reports it)
-            let Ok((plan, notes)) = convert_file(reflection, path) else { return false };
-            if !notes.is_empty() {
-                return false;
-            }
-            let Some(stamp) = file_stamp(path) else { return false };
-            let plan = crate::alloc::long_lived(|| Arc::new(plan.compacted()));
-            store.lock().is_ok_and(|mut kept| {
-                crate::alloc::long_lived(|| kept.insert(path.to_path_buf(), (stamp, plan)));
-                true
-            })
-        })
-        .count();
-    (cached.iter().filter(|path| kept_plan(path).is_some()).count(), read)
-}
-
-impl ModelAssets {
-    /// Bundles wait to import below `id`
-    pub fn waits_at(&self, id: InstanceId) -> bool {
-        self.pending.contains_key(&id)
-    }
-
-    /// The instances where bundles wait to import
-    pub(crate) fn waiting(&self) -> impl Iterator<Item = InstanceId> + '_ {
-        self.pending.keys().copied()
-    }
-
-    /// A loopback client's copy `id` of a server instance where bundles wait: whether its server imports them when the client
-    /// looks ([`ModelAssets::remote`])
-    #[inline]
-    pub fn waits_remotely(&self, id: InstanceId) -> bool {
-        !self.remote.is_empty() && self.remote.contains_key(&id)
-    }
-
-    /// The keys of the bundles that wait at `id` (on a loopback client, at its server's instance: [`ModelAssets::remote`])
-    pub(crate) fn waiting_keys(&self, id: InstanceId) -> Option<&Vec<String>> {
-        self.pending.get(&id).or_else(|| self.remote.get(&id))
-    }
-
-    /// No bundle waits here, nor on a loopback client's server for a copy it holds
-    #[inline]
-    fn idle(&self) -> bool {
-        self.pending.is_empty() && self.remote.is_empty()
-    }
-
-    /// Notes which bundles wait (`keys`; none: no more) on a loopback client's server at the instance the client's `id` is a copy of
-    pub(crate) fn set_remote(&mut self, id: InstanceId, keys: Option<Vec<String>>) {
-        match keys.filter(|keys| !keys.is_empty()) {
-            Some(keys) => {
-                self.remote.insert(id, keys);
-            }
-            None => {
-                if !self.remote.is_empty() {
-                    self.remote.remove(&id);
-                }
-            }
-        }
-    }
-}
-
-/// Before the children of `id` are looked at: the bundles waiting there import, the one `id` stands
-/// for first (it becomes that bundle's instance), then the loose ones whose members go into it.
-pub fn materialize(engine: &Engine, id: InstanceId) {
-    import(engine, id, false);
-}
-
-/// Before a script finds, tests or touches `id`, a bundle's placeholder ([`flags::BUNDLE_ROOT`]): it
-/// becomes the bundle's instance (class, properties, attributes, tags, children) in place, so no
-/// script sees a Folder where the game has the bundle's instance, and one that holds it holds that
-/// instance; loose bundles whose members go into it wait until a script looks inside it.
-pub fn reveal(engine: &Engine, id: InstanceId) {
-    import(engine, id, true);
-}
-
-fn import(engine: &Engine, id: InstanceId, own_only: bool) {
-    // (a loopback client's copy of a server instance where bundles wait: the server imports them, and the copy takes what that
-    // made)
-    if engine.state.borrow().project.model_assets.waits_remotely(id) {
-        crate::loopback::lazy::import_on_server(engine, id, own_only);
-        return;
-    }
-    // (a freed instance's bundles are gone with it; a destroyed one a script still holds takes its own bundle's root, as the
-    // game's destroyed instance holds it: its class and values, none of what was below it, the loose bundles' members none)
-    let destroyed: Option<Vec<String>> = {
-        let mut state = engine.state.borrow_mut();
-        let state = &mut *state;
-        let flags_of = state.dom.get(id).map(|instance| instance.flags);
-        let assets = &mut state.project.model_assets;
-        match flags_of {
-            None => {
-                assets.pending.remove(&id);
-                return;
-            }
-            Some(held) if held & flags::DESTROYED != 0 && assets.pending.contains_key(&id) && assets.source.is_some() => {
-                let own: Vec<String> = assets.pending.remove(&id).unwrap_or_default().into_iter().filter(|key| !is_loose(key)).collect();
-                state.dom.at_mut(id).set_flag(flags::BUNDLE_ROOT, false);
-                Some(own)
-            }
-            Some(_) => None,
-        }
-    };
-    if let Some(own) = destroyed {
-        import_root(engine, engine, id, &own);
-        // (a loopback server's: its client's copy takes the root too)
-        if engine.loopback.borrow().is_some() {
-            crate::loopback::lazy::bundle_imported(engine, id, &[]);
-        }
-        return;
-    }
-    let (keys, mut source, project, decoding, shape) = {
-        let mut state = engine.state.borrow_mut();
-        let state = &mut *state;
-        let assets = &mut state.project.model_assets;
-        let Some(pending) = assets.pending.get_mut(&id) else {
-            if own_only {
-                state.dom.at_mut(id).set_flag(flags::BUNDLE_ROOT, false);
-            }
-            return;
-        };
-        // (an import under way, whose events ran a script: this waits for the next look)
-        if assets.source.is_none() {
-            return;
-        }
-        let keys: Vec<String> = if own_only {
-            let own = pending.iter().filter(|key| !is_loose(key)).cloned().collect();
-            pending.retain(|key| is_loose(key));
-            own
-        } else {
-            // (the bundle `id` stands for before the members other bundles put in it)
-            let mut keys = std::mem::take(pending);
-            crate::sort::by_key(&mut keys, |key| is_loose(key));
-            keys
-        };
-        if pending.is_empty() {
-            assets.pending.remove(&id);
-        }
-        state.dom.at_mut(id).set_flag(flags::BUNDLE_ROOT, false);
-        if keys.is_empty() {
-            return;
-        }
-        let source = assets.source.take().expect("checked");
-        assets.imported.extend(keys.iter().cloned());
-        (keys, source, assets.project.clone(), assets.decoding.clone(), assets.shape)
-    };
-    // (a loopback server: the children `id` had, so its client's copy takes what the import made and took out, and nothing else)
-    let before: Option<Vec<InstanceId>> = engine.loopback.borrow().is_some().then(|| engine.state.borrow().dom.at(id).children.to_vec());
-    for key in keys {
-        let ahead = crate::timing::time("bundles: decoded ahead", || decoding.as_ref().and_then(|decoding| decoding.take(&key)));
-        let result = match ahead {
-            // (a plan kept across runs is copied to this thread's long-lived heap: crate::alloc)
-            Some((path, converted)) => converted.map(|(plan, notes)| (path.clone(), kept_unless_noted(engine, &path, plan, &notes))),
-            None => crate::timing::time("bundles: fetch", || source.bundle(&project, &key)).and_then(|path| plan_for(engine, &path).map(|plan| (path, plan))),
-        };
-        // (a plan that lost its memory since it was read is made again, before anything is made of it)
-        let result = result.and_then(|(path, plan)| if plan.whole() { Ok((path, plan)) } else { plan_for(engine, &path).map(|plan| (path, plan)) });
-        match &result {
-            Ok((path, _)) => crate::files::note(path),
-            Err(error) => {
-                crate::files::note_unchecked("a bundle failed to load");
-                crate::output::diagnostic(&format!("r-engine: bundle {key} did not load: {error}"));
-            }
-        }
-        match result.map(|(_, plan)| plan) {
-            Ok(plan) => install(engine, id, &key, &plan, shape),
-            Err(error) => engine.warn(format!("modelAssets {key}: {error}")),
-        }
-    }
-    engine.state.borrow_mut().project.model_assets.source = Some(source);
-    // (a loopback server's instance its client holds a copy of: the copy takes what the import made)
-    if let Some(before) = before {
-        crate::loopback::lazy::bundle_imported(engine, id, &before);
-    }
-}
-
-/// Before `id` moves under `parent` (lua/instance.rs set_parent): the bundles waiting at `parent` (its own, when it is a
-/// placeholder, and the loose ones whose members go into it) import first, so they come before `id`, as in the game, where they
-/// are in place (and a placeholder is the bundle's instance before it holds anything); and a subtree in
-/// which bundles wait that enters a world (the Workspace, a WorldModel, JointsService) imports them first, as the world's walks,
-/// its queries and the recorder read it whole with no script looking (its events then include them, as a plan region's do: the
-/// move makes it whole first). The folders above where it goes are marked as holding them ([`mark_above`]).
-pub fn before_parent(engine: &Engine, id: InstanceId, parent: InstanceId) {
-    let enters = {
-        let mut state = engine.state.borrow_mut();
-        if state.project.model_assets.idle() {
-            return;
-        }
-        let (Some(moving), Some(_)) = (state.dom.get(id), state.dom.get(parent)) else { return };
-        let holds = moving.flags & (flags::LAZY_ABOVE | flags::BUNDLE_ROOT) != 0;
-        let enters = holds && (state.dom.is_home(parent) || state.dom.home(parent).is_some());
-        // (entering or leaving the DataModel while CollectionService signals are connected: the tags they listen for)
-        let listened = if holds { crossing_tags(&state, id, crate::services::in_data_model(&state, parent)) } else { Vec::new() };
-        if holds {
-            mark_above(&mut state, parent);
-        }
-        (enters, listened)
-    };
-    let (enters, listened) = enters;
-    before_child(engine, parent);
-    if enters {
-        entering_world(engine, id);
-    }
-    if !listened.is_empty() {
-        crossing_listened(engine, id, &listened);
-    }
-}
-
-/// Before `id` leaves its parent for none (lua/instance.rs set_parent with no parent, as `Parent = nil` and Remove do, and
-/// Destroy at the instance it destroys, as ClearAllChildren does at each child; a loopback client's copy the same way when its
-/// server's instance goes): a subtree in which bundles wait that leaves the DataModel while GetInstanceRemovedSignal is connected
-/// imports first the bundles whose instances carry a tag it listens for, so the signal fires for those instances as the game's
-/// does ([`crossing_listened`])
-pub fn before_leaving(engine: &Engine, id: InstanceId) {
-    let listened = {
-        let state = engine.state.borrow();
-        if state.project.model_assets.idle() {
-            return;
-        }
-        let Some(moving) = state.dom.get(id) else { return };
-        if moving.flags & (flags::LAZY_ABOVE | flags::BUNDLE_ROOT) == 0 || moving.parent.is_none() {
-            return;
-        }
-        crossing_tags(&state, id, false)
-    };
-    if !listened.is_empty() {
-        crossing_listened(engine, id, &listened);
-    }
-}
-
-/// The tags the CollectionService signals connected for `id`'s subtree crossing the DataModel's edge listen for, when it is to be
-/// in the DataModel (`will`) and is not now, or the other way (none when it stays on its side, or no signal is connected)
-fn crossing_tags(state: &State, id: InstanceId, will: bool) -> Vec<Str> {
-    if !state.collection.tagged_signals() || crate::services::in_data_model(state, id) == will {
-        return Vec::new();
-    }
-    crate::services::listened_tags(state, will)
-}
-
-/// The bundles waiting in `id`'s subtree whose instances carry one of `tags`, imported before the subtree enters or leaves the
-/// DataModel, so the CollectionService signals connected for them fire for those instances as the game's do (a loopback
-/// client's copy is imported by its server: its tags are the server's to read)
-fn crossing_listened(engine: &Engine, id: InstanceId, tags: &[Str]) {
-    let mut waiting: Vec<(InstanceId, Vec<String>)> = Vec::new();
-    {
-        let state = engine.state.borrow();
-        let assets = &state.project.model_assets;
-        let mut stack = vec![id];
-        while let Some(node) = stack.pop() {
-            let Some(instance) = state.dom.get(node) else { continue };
-            if let Some(keys) = assets.waiting_keys(node) {
-                waiting.push((node, keys.clone()));
-            }
-            stack.extend(instance.children.iter().copied().filter(|&child| state.dom.at(child).flags & (flags::LAZY_ABOVE | flags::BUNDLE_ROOT) != 0));
-        }
-    }
-    if waiting.is_empty() {
-        return;
-    }
-    let mut keys: Vec<String> = waiting.iter().flat_map(|(_, keys)| keys.iter().cloned()).collect();
-    crate::sort::ord(&mut keys);
-    keys.dedup();
-    let remote = engine.state.borrow().project.model_assets.waits_remotely(waiting[0].0);
-    // (a server on a thread of its own: asked there, after its frame: loopback/mod.rs on_server)
-    let known = if !remote {
-        tags_for(engine, &keys)
-    } else if engine.server_threaded() {
-        let asked = keys.clone();
-        engine.with_server(move |_, server| tags_for(server, &asked)).unwrap_or_default()
-    } else {
-        match engine.peer_server() {
-            Some((_, server)) => tags_for(&server, &keys),
-            None => tags_for(engine, &keys),
-        }
-    };
-    let wanted: Vec<String> = tags.iter().map(|tag| String::from_utf8_lossy(tag.as_bytes()).into_owned()).collect();
-    for (node, keys) in waiting {
-        if keys.iter().any(|key| known.get(key).is_some_and(|held| held.iter().any(|tag| wanted.contains(tag)))) {
-            materialize(engine, node);
-        }
-    }
-}
-
-/// Before something is parented to `parent` (a move, [`before_parent`], or `Instance.new` with a parent): the bundles waiting at
-/// `parent` (its own when it is a placeholder, the loose ones whose members go into it) import first, so they come before it,
-/// as in the game, where they are in place
-pub fn before_child(engine: &Engine, parent: InstanceId) {
-    let waiting = {
-        let state = engine.state.borrow();
-        let assets = &state.project.model_assets;
-        !assets.idle() && (state.dom.get(parent).is_some_and(|target| target.has(flags::BUNDLE_ROOT)) || assets.waits_at(parent) || assets.waits_remotely(parent))
-    };
-    if waiting {
-        materialize(engine, parent);
-    }
-}
-
-/// The bundles waiting in `id`'s subtree, imported (on a loopback client, by its server), each before what is below it, in the
-/// tree's order: the walk follows the instances marked as holding them ([`mark_above`])
-fn entering_world(engine: &Engine, id: InstanceId) {
-    let mut stack = vec![id];
-    while let Some(node) = stack.pop() {
-        if engine.state.borrow().dom.get(node).is_none() {
-            continue;
-        }
-        materialize(engine, node);
-        let state = engine.state.borrow();
-        let dom = &state.dom;
-        stack.extend(dom.at(node).children.iter().rev().copied().filter(|&child| dom.at(child).flags & (flags::LAZY_ABOVE | flags::BUNDLE_ROOT) != 0));
-    }
 }
 
 /// The tags the instances of each bundle carry (CollectionService: [`import_tagged`]), learned once and kept in the state dir
@@ -621,23 +96,32 @@ fn entering_world(engine: &Engine, id: InstanceId) {
 /// file never changes, so its tags hold for good and no source is asked for that bundle again, whatever kind it is), else by
 /// its file (`f:<path>|<length>|<time>`, for a key no manifest line names)
 #[derive(Default)]
+#[doc(hidden)]
 pub struct TagIndex {
-    file: Option<PathBuf>,
+    #[doc(hidden)]
+    pub file: Option<PathBuf>,
+    #[doc(hidden)]
     pub entries: FxHashMap<String, Vec<String>>,
     /// By key, in this engine: the tags known (a key whose bundle could not be read is not here: it is asked again)
-    keys: FxHashMap<String, Vec<String>>,
+    #[doc(hidden)]
+    pub keys: FxHashMap<String, Vec<String>>,
     /// The keys a warning named already in this engine
-    warned: FxHashSet<String>,
+    #[doc(hidden)]
+    pub warned: FxHashSet<String>,
     /// The keys whose bundles could not be read, with when: asked again once [`tag_retry()`] has passed (a game's start asks
     /// GetTagged tens of times; an offline run that cannot fetch a bundle at the first would ask its worker each time)
-    failed: FxHashMap<String, std::time::Instant>,
+    #[doc(hidden)]
+    pub failed: FxHashMap<String, std::time::Instant>,
     /// Entries learned in this engine: the state dir's index is written again
+    #[doc(hidden)]
     pub learned: bool,
     /// By key, the asset version its manifest line pins (an entry's identity), read once
-    versions: Option<FxHashMap<String, String>>,
+    #[doc(hidden)]
+    pub versions: Option<FxHashMap<String, String>>,
 }
 
 impl TagIndex {
+    #[doc(hidden)]
     pub fn load(file: PathBuf) -> TagIndex {
         // (a cache of what the bundle files hold, which runs note themselves: the index is not noted; one that does not read
         // as an index is none)
@@ -649,6 +133,7 @@ impl TagIndex {
     /// good, whichever manifest named it (the state dir is shared by the projects and branches run from it, and a version's tags
     /// never change; the version entries of the game's ~1,100 bundles are ~100 KB, so tens of releases of each stay a few MB); a file's entry
     /// stays only while that file is there as it was (an older stamp of a path that is still there goes too)
+    #[doc(hidden)]
     pub fn save(&self) {
         let Some(file) = self.file.as_ref().filter(|_| self.learned) else { return };
         let mut entries = read_tag_entries(file);
@@ -670,11 +155,13 @@ impl TagIndex {
 /// pass (a download that failed, a bundle another run fetches meanwhile), so it is not kept for the engine's life, but a game's
 /// start asks GetTagged tens of times, and asking at each made the game's loopback boot 12.2 s against 8.2 (offline, its
 /// worker asked for 272 missing bundles at each lookup)
+#[doc(hidden)]
 pub fn tag_retry() -> Duration {
     if crate::testing::on() { Duration::from_millis(300) } else { Duration::from_secs(10) }
 }
 
 /// The entries of the tag index in `file` (none when it is missing or does not read as one)
+#[doc(hidden)]
 pub fn read_tag_entries(file: &Path) -> FxHashMap<String, Vec<String>> {
     std::fs::read(file).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
 }
@@ -687,357 +174,14 @@ fn file_entry_current(entry: &str) -> bool {
 }
 
 /// A bundle file's entry in the tag index, as it is now
+#[doc(hidden)]
 pub fn file_entry(path: &Path) -> Option<String> {
     file_stamp(path).map(|stamp| format!("f:{}|{}|{}", path.display(), stamp.len, stamp.modified))
 }
 
-/// The tags the instances of each of bundles `keys` carry, for those known or read now: from this engine's answers, the index
-/// by the asset version a key's manifest line pins, the index by file, else the bundle's plan (read or converted on the
-/// thread pool; a bundle the source does not hold is fetched, [`BundleSource::fetch_many`]). A bundle that cannot be read is
-/// left out (asked again next time), noted for a prepared run (its missing file, or unchecked when the source cannot name it)
-/// and named in one warning a key.
-pub fn tags_for(engine: &Engine, keys: &[String]) -> FxHashMap<String, Vec<String>> {
-    let mut known: FxHashMap<String, Vec<String>> = FxHashMap::default();
-    let (unknown, source, project) = {
-        let mut state = engine.state.borrow_mut();
-        let assets = &mut state.project.model_assets;
-        let project = assets.project.clone();
-        let index = assets.tags.get_or_insert_with(|| Box::new(TagIndex::load(crate::state_dir(&engine.options.repo).join("model-bundles").join("tags.json"))));
-        if index.versions.is_none() {
-            // (with the source's shape: a members file holds the root's children alone, not its tags, so its tags are not an
-            // uploaded file's)
-            let shape = match assets.shape {
-                BundleShape::Uploaded => "uploaded",
-                BundleShape::Members => "members",
-            };
-            let versions = Manifest::read(&project)
-                .map(|manifest| manifest.entries.keys().filter_map(|key| manifest.file_name(key).map(|name| (key.clone(), format!("v:{shape}:{}", name.trim_end_matches(".rbxm"))))).collect())
-                .unwrap_or_default();
-            index.versions = Some(versions);
-        }
-        let mut unknown = Vec::new();
-        for key in keys {
-            if let Some(tags) = index.keys.get(key) {
-                known.insert(key.clone(), tags.clone());
-                continue;
-            }
-            let version = index.versions.as_ref().and_then(|versions| versions.get(key).cloned());
-            if let Some(tags) = version.and_then(|version| index.entries.get(&version).cloned()) {
-                index.keys.insert(key.clone(), tags.clone());
-                known.insert(key.clone(), tags);
-                continue;
-            }
-            // (one that could not be read a moment ago is not asked for again yet: tag_retry() says why)
-            if index.failed.get(key).is_some_and(|at| at.elapsed() < tag_retry()) {
-                continue;
-            }
-            unknown.push(key.clone());
-        }
-        if unknown.is_empty() {
-            return known;
-        }
-        (unknown, assets.source.take(), project)
-    };
-    // (an import under way holds the source: the rest are not known yet)
-    let Some(mut source) = source else { return known };
-    // their files: what the source holds without fetching, then the rest fetched
-    let mut files: Vec<Option<PathBuf>> = unknown.iter().map(|key| source.cached(&project, key)).collect();
-    let missing: Vec<usize> = (0..unknown.len()).filter(|&index| files[index].is_none()).collect();
-    let mut failed: Vec<(String, String, Option<PathBuf>)> = Vec::new();
-    if !missing.is_empty() {
-        // (each file fetched once: two manifest lines that pin one version name one file, which two workers must not write at
-        // once)
-        let expected: Vec<Option<PathBuf>> = missing.iter().map(|&index| source.expected(&project, &unknown[index])).collect();
-        let mut first: FxHashMap<PathBuf, usize> = FxHashMap::default();
-        let mut fetch: Vec<usize> = Vec::new();
-        for (at, path) in expected.iter().enumerate() {
-            match path {
-                Some(path) if first.contains_key(path) => {}
-                Some(path) => {
-                    first.insert(path.clone(), at);
-                    fetch.push(at);
-                }
-                None => fetch.push(at),
-            }
-        }
-        let keys: Vec<String> = fetch.iter().map(|&at| unknown[missing[at]].clone()).collect();
-        let fetched = crate::timing::time("bundles: fetch for tags", || source.fetch_many(&project, &keys));
-        let mut results: Vec<Option<Result<PathBuf, String>>> = vec![None; missing.len()];
-        for (&at, result) in fetch.iter().zip(fetched) {
-            results[at] = Some(result);
-        }
-        for at in 0..missing.len() {
-            let result = match &results[at] {
-                Some(result) => result.clone(),
-                None => expected[at].as_ref().and_then(|path| first.get(path)).and_then(|&lead| results[lead].clone()).unwrap_or_else(|| Err("not fetched".into())),
-            };
-            let index = missing[at];
-            match result {
-                Ok(path) => files[index] = Some(path),
-                Err(error) => failed.push((unknown[index].clone(), error, expected[at].clone())),
-            }
-        }
-    }
-    engine.state.borrow_mut().project.model_assets.source = Some(source);
-    // each file's tags: its entry, else its plan
-    let found: Vec<(usize, PathBuf)> = files.into_iter().enumerate().filter_map(|(index, file)| file.map(|file| (index, file))).collect();
-    let entries: Vec<Option<String>> = found.iter().map(|(_, path)| {
-        crate::files::note(path);
-        file_entry(path)
-    }).collect();
-    let mut tags: Vec<Option<Vec<String>>> = {
-        let state = engine.state.borrow();
-        let index = state.project.model_assets.tags.as_ref();
-        entries.iter().map(|entry| entry.as_ref().and_then(|entry| index.and_then(|index| index.entries.get(entry).cloned()))).collect()
-    };
-    let read: Vec<usize> = (0..found.len()).filter(|&at| tags[at].is_none()).collect();
-    if !read.is_empty() {
-        use rayon::prelude::*;
-        let reflection: &Reflection = &engine.reflection;
-        let results: Vec<(usize, Result<Vec<String>, String>)> = crate::timing::time("bundles: tags read", || {
-            read.par_iter()
-                .map(|&at| (at, convert_file(reflection, &found[at].1).map(|(plan, _)| plan.tag_names().iter().map(|tag| String::from_utf8_lossy(tag).into_owned()).collect())))
-                .collect()
-        });
-        for (at, result) in results {
-            match result {
-                Ok(read) => tags[at] = Some(read),
-                Err(error) => failed.push((unknown[found[at].0].clone(), error, Some(found[at].1.clone()))),
-            }
-        }
-    }
-    {
-        let mut state = engine.state.borrow_mut();
-        if let Some(index) = state.project.model_assets.tags.as_mut() {
-            for (at, (key_index, _)) in found.iter().enumerate() {
-                let Some(held) = tags[at].take() else { continue };
-                let key = &unknown[*key_index];
-                let version = index.versions.as_ref().and_then(|versions| versions.get(key).cloned());
-                for entry in [version, entries[at].clone()].into_iter().flatten() {
-                    if index.entries.get(&entry) != Some(&held) {
-                        index.entries.insert(entry, held.clone());
-                        index.learned = true;
-                    }
-                }
-                index.failed.remove(key);
-                index.keys.insert(key.clone(), held.clone());
-                known.insert(key.clone(), held);
-            }
-            let now = std::time::Instant::now();
-            for (key, _, _) in &failed {
-                index.failed.insert(key.clone(), now);
-            }
-        }
-    }
-    tags_unread(engine, failed);
-    known
-}
-
-/// Bundles whose tags could not be read (each key, why, and the file it would be in): noted for a prepared run (a missing file
-/// stales it once it is there; a source that cannot name the file leaves the run unchecked) and named once in this engine in a
-/// warning, as an import that fails is
-fn tags_unread(engine: &Engine, failed: Vec<(String, String, Option<PathBuf>)>) {
-    if failed.is_empty() {
-        return;
-    }
-    for (_, _, expected) in &failed {
-        match expected {
-            Some(path) => crate::files::note(path),
-            None => crate::files::note_unchecked("a bundle's tags could not be read"),
-        }
-    }
-    let fresh: Vec<(String, String)> = {
-        let mut state = engine.state.borrow_mut();
-        let Some(index) = state.project.model_assets.tags.as_mut() else { return };
-        failed.into_iter().filter(|(key, _, _)| index.warned.insert(key.clone())).map(|(key, error, _)| (key, error)).collect()
-    };
-    let Some((first, error)) = fresh.first() else { return };
-    let named: Vec<&str> = fresh.iter().take(5).map(|(key, _)| key.as_str()).collect();
-    let more = if fresh.len() > named.len() { format!(" and {} more", fresh.len() - named.len()) } else { String::new() };
-    let message = format!(
-        "modelAssets: the tags of {} bundle(s) could not be read, so CollectionService does not find their tagged instances ({}{more}; {first}: {error})",
-        fresh.len(),
-        named.join(", ")
-    );
-    crate::output::diagnostic(&format!("r-engine: {message}"));
-    engine.warn(message);
-}
-
-/// The instances where bundles wait whose instances carry `tag` (any tag: None), each once, in the order of their keys: only
-/// those alive in the DataModel (GetTagged lists nothing else) that `visible` allows (a loopback client's lookup: the server's
-/// that it holds copies of)
-pub(crate) fn tagged_waiting(engine: &Engine, tag: Option<&str>, visible: &dyn Fn(&State, InstanceId) -> bool) -> Vec<InstanceId> {
-    let carry = |held: &[String]| match tag {
-        Some(tag) => held.iter().any(|name| name == tag),
-        None => !held.is_empty(),
-    };
-    // (each waiting bundle's key once, in order, and the waiting (key, instance) pairs by the key's place: no key copied for each
-    // pair; whether each key's bundle carries the tag, from the tags this engine knows already)
-    let (keys, waiting, mut carries) = {
-        let state = engine.state.borrow();
-        let assets = &state.project.model_assets;
-        let mut waiting: Vec<(&str, InstanceId)> = assets
-            .pending
-            .iter()
-            .filter(|&(&id, _)| state.dom.get(id).is_some_and(|instance| instance.flags & flags::DESTROYED == 0) && crate::services::in_data_model(&state, id) && visible(&state, id))
-            .flat_map(|(&id, keys)| keys.iter().map(move |key| (key.as_str(), id)))
-            .collect();
-        if waiting.is_empty() {
-            return Vec::new();
-        }
-        crate::sort::ord(&mut waiting);
-        let mut keys: Vec<String> = Vec::new();
-        let waiting: Vec<(usize, InstanceId)> = waiting
-            .into_iter()
-            .map(|(key, id)| {
-                if keys.last().is_none_or(|last| last != key) {
-                    keys.push(key.to_string());
-                }
-                (keys.len() - 1, id)
-            })
-            .collect();
-        let known = assets.tags.as_ref().map(|index| &index.keys);
-        let carries: Vec<Option<bool>> = keys.iter().map(|key| known.and_then(|known| known.get(key)).map(|held| carry(held))).collect();
-        (keys, waiting, carries)
-    };
-    // (the keys this engine knows no tags of yet: read, or fetched and read, as tags_for does for every key it is given)
-    let unknown: Vec<String> = keys.iter().zip(&carries).filter(|(_, known)| known.is_none()).map(|(key, _)| key.clone()).collect();
-    if !unknown.is_empty() {
-        let tags = tags_for(engine, &unknown);
-        for (key, carries) in keys.iter().zip(carries.iter_mut()) {
-            if carries.is_none() {
-                *carries = Some(tags.get(key).is_some_and(|held| carry(held)));
-            }
-        }
-    }
-    let mut seen = FxHashSet::default();
-    let mut out = Vec::new();
-    for (key, id) in waiting {
-        if carries[key] == Some(true) && seen.insert(id) {
-            out.push(id);
-        }
-    }
-    out
-}
-
-/// Before CollectionService lists instances by tag (GetTagged: `tag`; GetAllTags: any, None): the waiting bundles whose
-/// instances carry it import first, as a look inside each would (a loopback client's server imports those it holds copies of),
-/// so the list holds what the game has in place
-pub fn import_tagged(engine: &Engine, tag: Option<&str>) {
-    let (idle, remote) = {
-        let state = engine.state.borrow();
-        let assets = &state.project.model_assets;
-        (assets.pending.is_empty(), !assets.remote.is_empty())
-    };
-    if remote {
-        crate::loopback::lazy::import_tagged_on_server(engine, tag);
-    }
-    if idle {
-        return;
-    }
-    for id in tagged_waiting(engine, tag, &|_, _| true) {
-        materialize(engine, id);
-    }
-}
-
-/// A destroyed placeholder `id` (of `target`) a script still holds: its own bundle (the first of `keys` that is not loose) from
-/// `from`'s source, its root's class, values, attributes and tags taken as the game's destroyed instance holds them, nothing below
-/// it made, no event (a bundle that is no one instance, or a source's members, leave the folder as it is). `from` is `target`
-/// itself, or a loopback client's server, whose source the client's bundles come from.
-pub(crate) fn import_root(from: &Engine, target: &Engine, id: InstanceId, keys: &[String]) {
-    import_root_plans(target, id, root_plans(from, keys));
-}
-
-/// [`import_root`]'s read of the server's source `from`: the plan of the bundle the copy stands for (none: no such bundle, or
-/// its plan cannot be had), in a form another thread can own
-pub(crate) fn root_plans(from: &Engine, keys: &[String]) -> Option<(KeyedPlans, BundleShape)> {
-    let key = keys.iter().find(|key| !is_loose(key))?;
-    plans_from(from, std::slice::from_ref(key))
-}
-
-/// [`import_root`]'s write of the copy `id` of `target`, from [`root_plans`]
-pub(crate) fn import_root_plans(target: &Engine, id: InstanceId, plans: Option<(KeyedPlans, BundleShape)>) {
-    let clear = || {
-        if let Some(instance) = target.state.borrow_mut().dom.get_mut(id) {
-            instance.set_flag(flags::BUNDLE_ROOT, false);
-        }
-    };
-    let Some((plans, shape)) = plans else { return clear() };
-    match plans.first() {
-        Some((_, plan)) if shape == BundleShape::Uploaded && plan.root_count() == 1 => {
-            let mut state = target.state.borrow_mut();
-            plan.instantiate_root(&mut state, &target.reflection, id);
-        }
-        _ => clear(),
-    }
-}
-
-/// A loopback client's copy `id` (of `target`) whose server instance is gone while bundles `keys` waited there (the server
-/// destroyed it, or let it go): they import at the copy from the server's source `from`, the one it stands for first, as at the
-/// server's ([`import`]), so the copy is whole as the game's client holds it (its leaving fires the CollectionService signals of
-/// what they hold: [`before_leaving`])
-pub(crate) fn import_from(from: &Engine, target: &Engine, id: InstanceId, keys: &[String]) {
-    clear_root(target, id);
-    import_from_plans(target, id, plans_in_order(from, keys));
-}
-
-/// [`import_from`]'s read of the server's source `from`: the bundles' plans, the one the copy stands for first
-pub(crate) fn plans_in_order(from: &Engine, keys: &[String]) -> Option<(KeyedPlans, BundleShape)> {
-    let mut keys = keys.to_vec();
-    crate::sort::by_key(&mut keys, |key| is_loose(key));
-    plans_from(from, &keys)
-}
-
-/// [`import_from`]'s first write of the copy `id` of `target`: it stands for no bundle of its own from now on
-pub(crate) fn clear_root(target: &Engine, id: InstanceId) {
-    if let Some(instance) = target.state.borrow_mut().dom.get_mut(id) {
-        instance.set_flag(flags::BUNDLE_ROOT, false);
-    }
-}
-
-/// [`import_from`]'s import at the copy `id` of `target`, from [`plans_in_order`]
-pub(crate) fn import_from_plans(target: &Engine, id: InstanceId, plans: Option<(KeyedPlans, BundleShape)>) {
-    let Some((plans, shape)) = plans else { return };
-    for (key, plan) in plans {
-        if target.state.borrow().dom.get(id).is_none() {
-            return;
-        }
-        install(target, id, &key, &plan, shape);
-    }
-}
-
-/// Bundles' plans by key ([`plans_from`])
-pub(crate) type KeyedPlans = Vec<(String, Arc<ModelPlan>)>;
-
-/// The plans of bundles `keys` from `from`'s source (fetched when it does not hold them), with the source's shape: one that cannot
-/// be loaded is warned of and left out; none while an import under way holds the source
-fn plans_from(from: &Engine, keys: &[String]) -> Option<(KeyedPlans, BundleShape)> {
-    let (source, project, shape) = {
-        let mut state = from.state.borrow_mut();
-        let assets = &mut state.project.model_assets;
-        (assets.source.take(), assets.project.clone(), assets.shape)
-    };
-    let mut source = source?;
-    let mut plans = Vec::with_capacity(keys.len());
-    for key in keys {
-        let result = source.bundle(&project, key).and_then(|path| {
-            crate::files::note(&path);
-            plan_for(from, &path)
-        });
-        match result {
-            Ok(plan) => plans.push((key.clone(), plan)),
-            Err(error) => {
-                crate::files::note_unchecked("a bundle failed to load");
-                from.warn(format!("modelAssets {key}: {error}"));
-            }
-        }
-    }
-    from.state.borrow_mut().project.model_assets.source = Some(source);
-    Some((plans, shape))
-}
-
 /// How a bundle's plan goes in at the instance it waits at.
-enum Installing {
+#[doc(hidden)]
+pub enum Installing {
     /// Its roots as children of the instance (a [`BundleShape::Members`] file)
     Roots,
     /// Its one root is the instance, the placeholder at its path (an uploaded bundle)
@@ -1046,260 +190,13 @@ enum Installing {
     Members,
 }
 
-/// Puts bundle `key`'s plan in at `id`, the instance it waits at, as a game's installer installs it.
-fn install(engine: &Engine, id: InstanceId, key: &str, plan: &Arc<ModelPlan>, shape: BundleShape) {
-    let how = match shape {
-        BundleShape::Members => Installing::Roots,
-        BundleShape::Uploaded if plan.root_count() != 1 => {
-            engine.warn(format!(
-                "modelAssets {key}: the bundle holds {} instances at its top, where the game installs a bundle of one; they are mounted in a folder at its path",
-                plan.root_count()
-            ));
-            Installing::Roots
-        }
-        BundleShape::Uploaded if is_loose(key) => Installing::Members,
-        BundleShape::Uploaded => Installing::As,
-    };
-    // Imported children replace only the Studio placeholders with the same names.
-    let names: FxHashSet<&[u8]> = match how {
-        Installing::Roots => plan.root_names().collect(),
-        Installing::As | Installing::Members => plan.first_root_child_names().collect(),
-    };
-    let obsolete = {
-        let state = engine.state.borrow();
-        state.dom.at(id).children.iter().copied().filter(|child| {
-            let child = state.dom.at(*child);
-            child.has(flags::STUDIO_ONLY) && names.contains(child.name.as_bytes())
-        }).collect::<Vec<_>>()
-    };
-    // (with no event: the game installs a bundle over what the place held at its path when it starts, before any script looks,
-    // and the stand-ins of that are made only when a script looks below, after the import: a script never saw them; a loopback
-    // client's copies go the same way, loopback/replicate.rs copy_import)
-    if !obsolete.is_empty() {
-        let mut state = engine.state.borrow_mut();
-        for child in obsolete {
-            state.dom.detach(child);
-        }
-    }
-    for warning in plan.warnings() {
-        engine.warn(warning.clone());
-    }
-    // (the roots now, the rest as scripts look at it; in a world all of it, which the world's walks, its queries and the
-    // recorder read whole: plan.rs make_level)
-    crate::timing::time("bundles: instantiate", || {
-        let mut state = engine.state.borrow_mut();
-        match how {
-            Installing::Roots => {
-                plan.instantiate_lazy(&mut state, &engine.reflection, id);
-            }
-            Installing::As => plan.instantiate_lazy_as(&mut state, &engine.reflection, id),
-            Installing::Members => {
-                plan.instantiate_lazy_members(&mut state, &engine.reflection, id);
-            }
-        }
-    });
-}
-
-/// A child `name` of `parent` a script looked up by name (FindFirstChild, WaitForChild, an index) and did not find, below
-/// the mount: when that path is a manifest alias's, the alias is made now, once, as the game's installer makes it when a
-/// client asks for the path ([`install_alias`]); a folder on the way to an alias is made as the installer makes the
-/// alias's folders. What is at the path then, if anything. An alias nothing asks for is never made, and a listing does not
-/// make one.
-pub fn requested(engine: &Engine, parent: InstanceId, name: &[u8]) -> Option<InstanceId> {
-    let ask_policy = {
-        let state = engine.state.borrow();
-        let assets = &state.project.model_assets;
-        let root = assets.root.filter(|_| !assets.aliases.is_empty())?;
-        // (a lookup that missed outside the mount allocates nothing)
-        let mut at = parent;
-        while at != root {
-            at = state.dom.at(at).parent?;
-        }
-        assets.policy.is_some()
-    };
-    if ask_policy {
-        withhold_by_policy(engine);
-    }
-    let alias = {
-        let mut state = engine.state.borrow_mut();
-        let state = &mut *state;
-        let assets = &mut state.project.model_assets;
-        let root = assets.root.filter(|_| !assets.aliases.is_empty())?;
-        let mut path = vec![String::from_utf8_lossy(name).into_owned()];
-        let mut at = parent;
-        while at != root {
-            let node = state.dom.at(at);
-            path.push(String::from_utf8_lossy(node.name.as_bytes()).into_owned());
-            at = node.parent?;
-        }
-        path.reverse();
-        let wanted = path.join("/");
-        match assets.aliases.remove(&wanted) {
-            Some(model) => Some((wanted, model)),
-            None => {
-                let below = format!("{wanted}/");
-                assets.aliases.keys().any(|key| key.starts_with(&below)).then_some(())?;
-                None
-            }
-        }
-    };
-    match alias {
-        Some((key, model)) => install_alias(engine, &key, &model),
-        None => {
-            folder(engine, parent, &String::from_utf8_lossy(name));
-        }
-    }
-    engine.state.borrow().dom.find_child(parent, name)
-}
-
-/// r-interface.json `modelAssets.policy`: the project's Luau module that says which asset paths the game withholds, as its asset
-/// installer asks it before it makes an alias. Required in the run (on each side of a loopback run, in that side's VM) when a
-/// script first asks for a path at or above an alias, its `IsUnavailable(path)` is asked once for each of the manifest's
-/// aliases (paths as the manifest spells them, from the mount: `Models/...`): an alias whose own path it answers truthy for,
-/// or, its own path not, whose model's path (the end of its aliases) it does, is withheld (not made, nor its folders for it).
-/// A module that cannot be found or required, has no `IsUnavailable` function, or raises when asked is reported, and then no
-/// alias is made, as the installer that requires it fails. Without the setting every alias is made.
-fn withhold_by_policy(engine: &Engine) {
-    let (policy, mut aliases) = {
-        let mut state = engine.state.borrow_mut();
-        let assets = &mut state.project.model_assets;
-        let Some(policy) = assets.policy.take() else { return };
-        let aliases: Vec<(String, String)> = assets.aliases.iter().map(|(key, model)| (key.clone(), model.clone())).collect();
-        (policy, aliases)
-    };
-    crate::sort::by(&mut aliases, |a, b| a.0.cmp(&b.0));
-    let withheld = match policy_verdicts(engine, &policy, &aliases) {
-        Ok(withheld) => withheld,
-        Err(problem) => {
-            engine.warn(format!("modelAssets.policy {policy}: {problem}; no alias is made"));
-            aliases.into_iter().map(|(key, _)| key).collect()
-        }
-    };
-    let mut state = engine.state.borrow_mut();
-    for key in withheld {
-        state.project.model_assets.aliases.remove(&key);
-    }
-}
-
-/// The aliases (key, model) that policy module `policy` withholds ([`withhold_by_policy`]), or why it could not say
-fn policy_verdicts(engine: &Engine, policy: &str, aliases: &[(String, String)]) -> Result<Vec<String>, String> {
-    let lua = crate::lua::raw::engine_lua(engine).ok_or("the run's Luau is not running")?;
-    let mut segments = policy.split('.');
-    let service = segments.next().unwrap_or_default();
-    let mut module = services::find_service(engine, engine.world().game, service).ok_or_else(|| format!("no service {service}"))?;
-    for name in segments {
-        module = child_of(engine, module, name).ok_or_else(|| format!("no {name} in {}", engine.state.borrow().dom.full_name(&engine.reflection, module)))?;
-    }
-    let class = engine.state.borrow().dom.at(module).class;
-    if !engine.reflection.is_a(class, "ModuleScript") {
-        return Err(format!("a {}, not a ModuleScript", engine.reflection.class(class).name));
-    }
-    let failed = |error: mlua::Error| crate::scheduler::error_message(&error);
-    let exports = crate::lua::modules::require(&lua, engine, module).map_err(|error| format!("requiring it failed: {}", failed(error)))?;
-    let ask = match &exports {
-        mlua::Value::Table(table) => table.get::<mlua::Value>("IsUnavailable").ok(),
-        _ => None,
-    };
-    let Some(mlua::Value::Function(ask)) = ask else { return Err("it returns no IsUnavailable function".into()) };
-    let unavailable = |path: &str| -> Result<bool, String> {
-        let answer = ask.call::<mlua::Value>(path).map_err(|error| format!("IsUnavailable(\"{path}\") raised: {}", failed(error)))?;
-        Ok(!matches!(answer, mlua::Value::Nil | mlua::Value::Boolean(false)))
-    };
-    let mut withheld = Vec::new();
-    for (key, model) in aliases {
-        // (the installer: a withheld path first, then the path its aliases end at)
-        if unavailable(key)? || unavailable(model)? {
-            withheld.push(key.clone());
-        }
-    }
-    Ok(withheld)
-}
-
-/// Alias `key` of the model at path `model`, as the game's installer makes one: a copy of that model (its bundle imported
-/// first), named as the key's last segment, in the key's folders (made where missing); none when the key's path holds an
-/// instance already.
-fn install_alias(engine: &Engine, key: &str, model: &str) {
-    let Some(root) = engine.state.borrow().project.model_assets.root else { return };
-    let Some(found) = model.split('/').try_fold(root, |at, name| child_of(engine, at, name)) else {
-        engine.warn(format!("modelAssets {key}: its AliasOf {model} is not among the bundles"));
-        return;
-    };
-    let class = engine.state.borrow().dom.at(found).class;
-    if !engine.reflection.class_id("Model").is_some_and(|wanted| engine.reflection.class(class).is_a(wanted)) {
-        engine.warn(format!("modelAssets {key}: its AliasOf {model} is a {}, and an alias copies a Model", engine.reflection.class(class).name));
-        return;
-    }
-    let names: Vec<&str> = key.split('/').collect();
-    let (name, folders) = names.split_last().expect("a key has a segment");
-    let parent = folders.iter().fold(root, |at, folder_name| child_of(engine, at, folder_name).unwrap_or_else(|| folder(engine, at, folder_name)));
-    if child_of(engine, parent, name).is_some() {
-        return;
-    }
-    super::materialize_deep(engine, found);
-    let copy = {
-        let mut state = engine.state.borrow_mut();
-        let copy = core::clone_instance(&mut state, &engine.reflection, found);
-        if let Some(copy) = copy {
-            core::raw_set_silent(&mut state, &engine.reflection, copy, K::Name as NameId, Value::String(Str::from(*name)));
-            state.dom.attach(copy, parent);
-            // (made in place as the bundles are: its joints are indexed as theirs are)
-            for node in std::iter::once(copy).chain(state.dom.descendants(copy)) {
-                crate::world::joints::made_in_place(&mut state, &engine.reflection, node);
-            }
-        }
-        copy
-    };
-    match copy {
-        Some(_) => {
-            let after = engine.state.borrow().dom.at(parent).children.len();
-            made_here(engine, parent, after.saturating_sub(1));
-        }
-        None => engine.warn(format!("modelAssets {key}: its AliasOf {model} is not Archivable")),
-    }
-}
-
-/// The child `name` of `at` as a script finds it: what waits there imported first, and a bundle's placeholder made the
-/// bundle's instance.
-fn child_of(engine: &Engine, at: InstanceId, name: &str) -> Option<InstanceId> {
-    crate::lua::instance::materialize(engine, at);
-    let child = engine.state.borrow().dom.find_child(at, name.as_bytes())?;
-    if engine.state.borrow().dom.at(child).has(flags::BUNDLE_ROOT) {
-        reveal(engine, child);
-    }
-    Some(child)
-}
-
-/// Remembers the bundles this engine imported, for the next mount of the same bundles to decode
-/// ahead (a guess: a bundle imported differently is fetched and decoded as usual): the mount's list
-/// (what `r-engine serve --warm` and a scene's first run read), which keeps the last
-/// [`RECENT_RUNS`] runs' ([`merged`]), and the scene's, which an empty list replaces too (a scene
-/// that imports nothing then decodes nothing ahead: a profile's scenes ran one after another, and
-/// each decoded the last one's bundles, 470 MB in a lobby after the mesh effects).
-pub fn remember(engine: &Engine) {
-    let state = engine.state.borrow();
-    let assets = &state.project.model_assets;
-    if let Some(index) = &assets.tags {
-        index.save();
-    }
-    let mut seen = FxHashSet::default();
-    let keys: Vec<&str> = assets.imported.iter().map(String::as_str).filter(|key| seen.insert(*key)).collect();
-    if let Some((path, _)) = &assets.recent
-        && let Some(text) = merged(&keys, &std::fs::read_to_string(path).unwrap_or_default(), recent_runs())
-    {
-        let _ = crate::files::write_atomic(path, text.as_bytes());
-    }
-    if let Some((path, previous)) = &assets.scene
-        && !previous.as_ref().is_some_and(|previous| keys.iter().copied().eq(previous.iter().map(String::as_str)))
-    {
-        let _ = crate::files::write_atomic(path, keys.join("\n").as_bytes());
-    }
-}
-
 /// How many runs a mount's list keeps the imports of ([`merged`])
+#[doc(hidden)]
 pub const RECENT_RUNS: usize = 3;
 
 /// [`RECENT_RUNS`], or 1 with `R_ENGINE_RECENT_MERGE=0`: each run's imports replace the list, as before
-fn recent_runs() -> usize {
+#[doc(hidden)]
+pub fn recent_runs() -> usize {
     if crate::env_track::var(crate::env_track::Key::R_ENGINE_RECENT_MERGE).as_deref() == Some("0") { 1 } else { RECENT_RUNS }
 }
 
@@ -1308,6 +205,7 @@ fn recent_runs() -> usize {
 /// import, each run's after a blank line, newest first. A short run (an app's first start after an update, a visit closed
 /// in the menu) adds to what the visits before it used instead of replacing it. Readers skip the blank lines
 /// ([`recent_lists`]), so every key is decoded ahead, this run's first.
+#[doc(hidden)]
 pub fn merged(keys: &[&str], previous: &str, keep: usize) -> Option<String> {
     let mut runs: Vec<Vec<&str>> = vec![Vec::new()];
     for line in previous.lines().map(str::trim_end) {
@@ -1333,18 +231,25 @@ pub fn merged(keys: &[&str], previous: &str, keep: usize) -> Option<String> {
 }
 
 /// How many threads make bundles ready beside a live host's frames ([`prepare_ahead`])
+#[doc(hidden)]
 pub const PREPARERS: usize = 2;
 
 /// Bundles made ready on other threads: each downloaded where its file is missing and its plan written beside it, so the import
 /// a script's look causes reads both from disk. Nothing is kept in memory.
+#[doc(hidden)]
 pub struct Preparing {
+    #[doc(hidden)]
     pub state: Mutex<PreparingState>,
+    #[doc(hidden)]
     pub done: Condvar,
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct PreparingState {
+    #[doc(hidden)]
     pub queue: VecDeque<String>,
+    #[doc(hidden)]
     pub running: FxHashSet<String>,
 }
 
@@ -1363,32 +268,15 @@ impl Preparing {
             state = next;
         }
     }
-
-    fn work(&self, source: &mut dyn BundleSource, project: &Path, reflection: &Reflection) {
-        loop {
-            let key = {
-                let Ok(mut state) = self.state.lock() else { return };
-                let Some(key) = state.queue.pop_front() else { return };
-                state.running.insert(key.clone());
-                key
-            };
-            // (what fails here fails at the import again, which says so; a panic must not leave the import waiting)
-            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                if let Ok(file) = source.bundle(project, &key) {
-                    drop(convert_file(reflection, &file));
-                }
-            }));
-            let Ok(mut state) = self.state.lock() else { return };
-            state.running.remove(&key);
-            self.done.notify_all();
-        }
-    }
 }
 
 /// The engine's own source while [`Preparing`] has its bundles made ready: no file is read or downloaded on both sides at once
-struct Claiming {
-    source: Box<dyn BundleSource>,
-    preparing: Arc<Preparing>,
+#[doc(hidden)]
+pub struct Claiming {
+    #[doc(hidden)]
+    pub source: Box<dyn BundleSource>,
+    #[doc(hidden)]
+    pub preparing: Arc<Preparing>,
 }
 
 impl BundleSource for Claiming {
@@ -1425,62 +313,10 @@ impl BundleSource for Claiming {
     }
 }
 
-/// A host that shows its frames to a player has every bundle that waits made ready beside them: a script's first look at one
-/// downloaded and converted it on the engine's thread, for as long as that took (two of 12 MB of plans: 190 ms of a 226 ms
-/// frame). Those whose file is here come first. An import that comes before its bundle's turn does it as before, and what an
-/// import makes is the same either way. Nothing for a source that cannot be used beside itself ([`BundleSource::beside`]).
-/// The models earlier runs loaded by their id have their plans made ready too ([`plan_loaded_ahead`]).
-pub fn prepare_ahead(engine: &Engine) {
-    plan_loaded_ahead(engine);
-    let (project, queue, sources) = {
-        let mut state = engine.state.borrow_mut();
-        let assets = &mut state.project.model_assets;
-        let project = assets.project.clone();
-        if assets.preparing.is_some() {
-            return;
-        }
-        let Some(source) = assets.source.as_mut() else { return };
-        let mut keys: Vec<String> = assets.pending.values().flatten().cloned().collect();
-        crate::sort::by_key(&mut keys, |key| key.clone());
-        let (here, missing): (Vec<String>, Vec<String>) = keys.into_iter().partition(|key| source.cached(&project, key).is_some());
-        let queue: VecDeque<String> = here.into_iter().chain(missing).collect();
-        let sources: Vec<_> = (0..PREPARERS.min(queue.len())).filter_map(|_| source.beside()).collect();
-        (project, queue, sources)
-    };
-    if sources.is_empty() {
-        return;
-    }
-    let preparing = Arc::new(Preparing { state: Mutex::new(PreparingState { queue, running: FxHashSet::default() }), done: Condvar::new() });
-    {
-        let mut state = engine.state.borrow_mut();
-        let assets = &mut state.project.model_assets;
-        assets.preparing = Some(preparing.clone());
-        assets.source = assets.source.take().map(|source| Box::new(Claiming { source, preparing: preparing.clone() }) as Box<dyn BundleSource>);
-    }
-    for mut source in sources {
-        let (shared, project, reflection) = (preparing.clone(), project.clone(), engine.reflection.clone());
-        let _ = std::thread::Builder::new().name("r-engine-bundles-ahead".into()).spawn(move || {
-            crate::profiler::cpu::below_normal();
-            shared.work(source.as_mut(), &project, &reflection);
-        });
-    }
-}
-
-/// Stops the engine's bundle source (the asset worker) ahead of a process exit that skips the
-/// engine's teardown.
-pub fn stop(engine: &Engine) {
-    if let Some(preparing) = engine.state.borrow_mut().project.model_assets.preparing.take()
-        && let Ok(mut state) = preparing.state.lock()
-    {
-        state.queue.clear();
-    }
-    let source = engine.state.borrow_mut().project.model_assets.source.take();
-    drop(source);
-}
-
 /// The mount's list of the bundles its last run imported and the scene's (each with where it is kept;
 /// the scene's is None when it has not run).
 #[allow(clippy::type_complexity)]
+#[doc(hidden)]
 pub fn recent_lists(repo: &Path, project: &Path, mount: &str, prefixes: &[String], scene: Option<&str>) -> (Option<(PathBuf, Vec<String>)>, Option<(PathBuf, Option<Vec<String>>)>) {
     let read = |path: &Path| std::fs::read_to_string(path).ok().map(|text| text.lines().filter(|line| !line.is_empty()).map(str::to_string).collect::<Vec<String>>());
     let recent = recent_file(repo, project, mount, prefixes, None).map(|path| {
@@ -1495,6 +331,7 @@ pub fn recent_lists(repo: &Path, project: &Path, mount: &str, prefixes: &[String
 }
 
 /// The bundles to decode ahead: the scene's last run's imports, or, on its first run, the mount's last run's.
+#[doc(hidden)]
 pub fn ahead<'a>(recent: &'a Option<(PathBuf, Vec<String>)>, scene: &'a Option<(PathBuf, Option<Vec<String>>)>) -> Option<&'a Vec<String>> {
     match scene {
         Some((_, Some(keys))) => Some(keys),
@@ -1504,6 +341,7 @@ pub fn ahead<'a>(recent: &'a Option<(PathBuf, Vec<String>)>, scene: &'a Option<(
 
 /// `<state dir>/model-bundles/recent-<digest of the project folder, mount and prefixes>.txt`, or with a scene
 /// ([`ModelAssetsOverride::scene`]) `recent-<digest of those and the scene>.txt`
+#[doc(hidden)]
 pub fn recent_file(repo: &Path, project: &Path, mount: &str, prefixes: &[String], scene: Option<&str>) -> Option<PathBuf> {
     use sha2::{Digest, Sha256};
     let directory = crate::state_dir(repo).join("model-bundles");
@@ -1516,148 +354,18 @@ pub fn recent_file(repo: &Path, project: &Path, mount: &str, prefixes: &[String]
     Some(directory.join(format!("recent-{digest}.txt")))
 }
 
-type Stamp = crate::files::Stamp;
+#[doc(hidden)]
+pub type Stamp = crate::files::Stamp;
 
+#[doc(hidden)]
 pub fn file_stamp(path: &Path) -> Option<Stamp> {
     crate::files::stamp(path)
-}
-
-/// Converted bundles kept between engines, by file (its size and modification time unchanged): one
-/// store a service's workers share, so a bundle is converted once for all of them.
-pub type BundleStore = Arc<Mutex<FxHashMap<PathBuf, (Stamp, Arc<ModelPlan>)>>>;
-
-thread_local! {
-    /// The store of a thread that runs many engines ([`keep_bundles`], [`keep_bundles_in`])
-    static KEPT: RefCell<Option<BundleStore>> = const { RefCell::new(None) };
-}
-
-/// For a thread that runs many engines one after another (an `r-engine serve` worker): bundle files
-/// stay converted between its engines ([`ModelPlan`]), so a bundle file is decoded and converted
-/// once while it is unchanged, and each engine only makes its instances.
-pub fn keep_bundles() {
-    KEPT.with(|kept| {
-        kept.borrow_mut().get_or_insert_with(|| crate::alloc::long_lived(BundleStore::default));
-    });
-}
-
-/// [`keep_bundles`] with `store`, which other threads keep their bundles in too (a service's workers).
-pub fn keep_bundles_in(store: BundleStore) {
-    KEPT.with(|kept| *kept.borrow_mut() = Some(store));
-}
-
-fn store() -> Option<BundleStore> {
-    KEPT.with(|kept| kept.borrow().clone())
-}
-
-/// Drops the kept plans of bundle files that changed or are gone (a manifest pinning a new version
-/// replaces a bundle's file: the old version's plan would be kept for nothing while the service lives).
-pub fn forget_stale_bundles() {
-    if let Some(store) = store()
-        && let Ok(mut kept) = store.lock()
-    {
-        kept.retain(|path, (stamp, _)| file_stamp(path) == Some(*stamp));
-    }
-}
-
-pub fn kept_plan(path: &Path) -> Option<Arc<ModelPlan>> {
-    let stamp = file_stamp(path)?;
-    let store = store()?;
-    let kept = store.lock().ok()?;
-    let (kept_stamp, plan) = kept.get(path)?;
-    (*kept_stamp == stamp && plan.whole()).then(|| plan.clone())
-}
-
-/// A converted bundle file, kept when the thread keeps bundles.
-pub fn keep(path: &Path, plan: Arc<ModelPlan>) -> Arc<ModelPlan> {
-    if let (Some(stamp), Some(store)) = (file_stamp(path), store())
-        && let Ok(mut kept) = store.lock()
-    {
-        crate::alloc::long_lived(|| kept.insert(path.to_path_buf(), (stamp, plan.clone())));
-    }
-    plan
-}
-
-/// Whether this thread keeps converted bundles ([`keep_bundles`]).
-fn kept_plans() -> bool {
-    KEPT.with(|kept| kept.borrow().is_some())
-}
-
-/// A bundle file converted: kept, else read from its converted file, else read, decoded and
-/// converted now.
-fn plan_for(engine: &Engine, path: &Path) -> Result<Arc<ModelPlan>, String> {
-    if let Some(plan) = kept_plan(path) {
-        crate::profiler::caches::hit(crate::profiler::caches::Cache::BundlePlans);
-        return Ok(plan);
-    }
-    let (plan, notes) = crate::timing::time("bundles: convert", || convert_file(&engine.reflection, path))?;
-    Ok(kept_unless_noted(engine, path, plan, &notes))
-}
-
-/// A bundle file's plan just converted, kept when the thread keeps bundles, unless reading the file noted something
-/// (project::decode_model): that is warned about, and the file converted again next time, so each run reports it.
-fn kept_unless_noted(engine: &Engine, path: &Path, plan: ModelPlan, notes: &[String]) -> Arc<ModelPlan> {
-    // (a plan kept across runs is copied to this thread's long-lived heap: crate::alloc)
-    let plan = Arc::new(if kept_plans() { crate::alloc::long_lived(|| plan.compacted()) } else { plan });
-    if notes.is_empty() {
-        return keep(path, plan);
-    }
-    super::warn_notes(engine, &path.to_string_lossy(), notes);
-    plan
-}
-
-/// Bundle file `path` converted: read from the converted file beside it ([`converted_path`]) when a
-/// build that converts as this one wrote it for the file as it is, else read, decoded and converted now, and written there
-/// for the next run (a one-shot recording decoded and converted its ~100 bundles on 8 threads
-/// each time: 2 s of CPU in a quarter of a second, and the decoded files' memory). With what reading
-/// the file noted (project::decode_model); a file that noted something is not written there, so the
-/// next run reads it again and reports it too.
-pub fn convert_file(reflection: &Reflection, path: &Path) -> Converted {
-    let kept = converted_key(path).map(|key| (converted_path(path, &key), key));
-    if let Some((cache, key)) = &kept
-        && let Some(plan) = read_plan(cache, key)
-    {
-        used(cache);
-        crate::profiler::caches::hit(crate::profiler::caches::Cache::BundlePlans);
-        return Ok((plan, Vec::new()));
-    }
-    crate::profiler::caches::miss(crate::profiler::caches::Cache::BundlePlans);
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    let (mut dom, notes) = decode_model(&bytes)?;
-    drop(bytes);
-    // (the server loads a bundle and sends it: its rotations as a client receives them)
-    super::received::as_received(&mut dom);
-    let plan = ModelPlan::new(reflection, &dom, dom.root().children());
-    drop(dom);
-    if let (Some((cache, key)), true) = (&kept, notes.is_empty()) {
-        // (another run wrote the same plan meanwhile: its file stays)
-        if let Some(plan) = read_plan(cache, key) {
-            return Ok((plan, notes));
-        }
-        if let Some(encoded) = plan.encode(key) {
-            write_atomic(cache, &encoded);
-            drop(encoded);
-            sweep_plans_once(cache);
-            // (read back in place: the plan's pages become the file's)
-            if let Some(mapped) = Mapping::open(cache).and_then(|file| ModelPlan::decode_mapped(file, key)) {
-                return Ok((mapped, notes));
-            }
-        }
-    }
-    Ok((plan, notes))
-}
-
-/// The plan in converted file `cache` when it was written for `key`: mapped and read in place where
-/// the system allows (its pages are the file's, shared by every run reading it), else read.
-pub fn read_plan(cache: &Path, key: &[u8]) -> Option<ModelPlan> {
-    match Mapping::open(cache) {
-        Some(file) => ModelPlan::decode_mapped(file, key),
-        None => ModelPlan::decode(&std::fs::read(cache).ok()?, key),
-    }
 }
 
 /// Where bundle file `path`'s plan converted for `key` ([`converted_key`]) is kept: `<file>.<digest of the key>.plan`, a file
 /// of its own for each conversion and each state of the bundle file, so that builds that convert differently (an app and a
 /// tool's newer build on the same folder) neither replace each other's plans nor convert a bundle again for each other.
+#[doc(hidden)]
 pub fn converted_path(path: &Path, key: &[u8]) -> PathBuf {
     let digest: String = crate::lua::modules::store::sha256(key)[..8].iter().map(|byte| format!("{byte:02x}")).collect();
     let mut name = path.as_os_str().to_owned();
@@ -1666,6 +374,7 @@ pub fn converted_path(path: &Path, key: &[u8]) -> PathBuf {
 }
 
 /// Where a bundle file's plan was kept when it had one for every conversion
+#[doc(hidden)]
 pub fn shared_converted_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(".plan");
@@ -1680,6 +389,7 @@ const PLAN_UNUSED: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 const PLAN_USED_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Notes in plan file `cache`'s time that a run used it ([`sweep_plans`]).
+#[doc(hidden)]
 pub fn used(cache: &Path) {
     let now = std::time::SystemTime::now();
     let noted = std::fs::metadata(cache).and_then(|metadata| metadata.modified());
@@ -1695,7 +405,8 @@ pub fn used(cache: &Path) {
 }
 
 /// [`sweep_plans`] of the folder of plan file `written`, the first time this process writes one there.
-fn sweep_plans_once(written: &Path) {
+#[doc(hidden)]
+pub fn sweep_plans_once(written: &Path) {
     static SWEPT: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
     let Some(folder) = written.parent() else { return };
     {
@@ -1710,6 +421,7 @@ fn sweep_plans_once(written: &Path) {
 
 /// Removes the plans in `folder` that no run used for [`PLAN_UNUSED`], and all but the last used [`PLANS_PER_BUNDLE`] of each
 /// bundle file. (A run that still has one mapped keeps its bytes: plan/store.rs.)
+#[doc(hidden)]
 pub fn sweep_plans(folder: &Path, now: std::time::SystemTime) {
     let Ok(entries) = std::fs::read_dir(folder) else { return };
     let mut plans: FxHashMap<String, Vec<(std::time::SystemTime, PathBuf)>> = FxHashMap::default();
@@ -1733,113 +445,6 @@ pub fn sweep_plans(folder: &Path, now: std::time::SystemTime) {
     }
 }
 
-/// Isolated in its own leaf module so changing `OUT_DIR/conversion_digest.rs` only dirties one
-/// tiny codegen unit instead of propagating through `model_assets` via ThinLTO.
-pub mod conversion_digest {
-    const DIGEST: &str = include!(concat!(env!("OUT_DIR"), "/conversion_digest.rs"));
-
-    #[inline(never)]
-    pub fn get() -> &'static str {
-        std::hint::black_box(DIGEST)
-    }
-}
-
-/// Digest of the conversion rules, reflection dump and decoder versions (build.rs).
-pub fn conversion_digest() -> &'static str {
-    conversion_digest::get()
-}
-
-/// What a converted file must have been written for: the conversion (build.rs digests its code,
-/// the reflection and the dump it resolves names and classes with, and the decoders' versions: a
-/// rebuild that changed none of them keeps every plan) and the bundle file as it is.
-pub fn converted_key(path: &Path) -> Option<Vec<u8>> {
-    let stamp = file_stamp(path)?;
-    Some(format!("conversion {}|{}|{}", conversion_digest::get(), stamp.len, stamp.modified).into_bytes())
-}
-
-/// Bundle files decoded and converted on other threads, taken by the imports that need them (the
-/// decoded instances, several times the size of their plan, never wait for the importing thread).
-pub struct Decoding {
-    state: Mutex<DecodingState>,
-    ready: Condvar,
-}
-
-#[derive(Default)]
-struct DecodingState {
-    queue: VecDeque<String>,
-    slots: FxHashMap<String, Slot>,
-}
-
-/// A bundle file's plan and what reading the file noted ([`convert_file`])
-type Converted = Result<(ModelPlan, Vec<String>), String>;
-
-enum Slot {
-    Queued(PathBuf),
-    Running,
-    Ready(PathBuf, Box<Converted>),
-}
-
-impl Decoding {
-    /// Decodes and converts `files` (key, model file) in their order on up to 8 threads; None when
-    /// there are none.
-    pub fn start(files: Vec<(String, PathBuf)>, reflection: Arc<Reflection>) -> Option<Arc<Decoding>> {
-        if files.is_empty() {
-            return None;
-        }
-        let threads = std::thread::available_parallelism().map(|n| n.get() / 2).unwrap_or(4).clamp(1, 8).min(files.len());
-        let mut state = DecodingState::default();
-        for (key, path) in files {
-            state.queue.push_back(key.clone());
-            state.slots.insert(key, Slot::Queued(path));
-        }
-        let decoding = Arc::new(Decoding { state: Mutex::new(state), ready: Condvar::new() });
-        for _ in 0..threads {
-            let shared = decoding.clone();
-            let reflection = reflection.clone();
-            let _ = std::thread::Builder::new().name("r-engine-bundles".into()).spawn(move || shared.work(&reflection));
-        }
-        Some(decoding)
-    }
-
-    fn work(&self, reflection: &Reflection) {
-        loop {
-            let (key, path) = {
-                let Ok(mut state) = self.state.lock() else { return };
-                let Some(key) = state.queue.pop_front() else { return };
-                match state.slots.get_mut(&key) {
-                    Some(slot @ Slot::Queued(_)) => match std::mem::replace(slot, Slot::Running) {
-                        Slot::Queued(path) => (key, path),
-                        _ => unreachable!(),
-                    },
-                    _ => continue,
-                }
-            };
-            let result = convert_file(reflection, &path);
-            let Ok(mut state) = self.state.lock() else { return };
-            state.slots.insert(key, Slot::Ready(path, Box::new(result)));
-            self.ready.notify_all();
-        }
-    }
-
-    /// Bundle `key`'s file and its decoding: waits while it is being decoded; None when it was
-    /// never queued or no thread took it yet (the caller decodes it then).
-    pub fn take(&self, key: &str) -> Option<(PathBuf, Converted)> {
-        let mut state = self.state.lock().ok()?;
-        loop {
-            match state.slots.get(key)? {
-                Slot::Queued(_) => {
-                    state.slots.remove(key);
-                    return None;
-                }
-                Slot::Running => state = self.ready.wait(state).ok()?,
-                Slot::Ready(..) => match state.slots.remove(key) {
-                    Some(Slot::Ready(path, result)) => return Some((path, *result)),
-                    _ => return None,
-                },
-            }
-        }
-    }
-}
 
 /// An asset worker: a child process that answers one JSON request a line on its stdin with one JSON
 /// reply a line on its stdout (`{"command":"catalog", ...}`: the manifest's bundle keys as `bundles`;
@@ -1859,11 +464,14 @@ impl Decoding {
 pub struct AssetWorker {
     repo: PathBuf,
     offline: bool,
+    #[doc(hidden)]
     pub worker: Option<Worker>,
     manifest: Option<Manifest>,
+    #[doc(hidden)]
     pub directory: Option<PathBuf>,
 }
 
+#[doc(hidden)]
 pub struct Worker {
     child: Child,
     input: ChildStdin,
@@ -1884,6 +492,7 @@ const WORKER_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// `path` made absolute from the current directory. The worker runs in the state dir, where a relative path would name
 /// another file.
+#[doc(hidden)]
 pub fn absolute_path(path: &Path) -> Result<PathBuf, String> {
     std::path::absolute(path).map_err(|error| error.to_string())
 }
@@ -1898,6 +507,7 @@ pub fn absolute_path(path: &Path) -> Result<PathBuf, String> {
 /// Unix: the bare name stays, for `Command`'s own search and permission checks (a file the caller cannot execute is
 /// skipped). That search never looks beside the executable, and it reads the absolute PATH the client resolved
 /// ([`crate::launch::path_variables`]), so it gives the same answer from the state dir.
+#[doc(hidden)]
 pub fn resolve_executable(executable: &Path) -> Result<PathBuf, String> {
     let is_bare_name = executable.components().count() == 1 && !executable.is_absolute();
     if !is_bare_name {
@@ -2013,6 +623,7 @@ fn worker_not_named() -> String {
     format_worker_not_named(crate::standalone_sources())
 }
 
+#[doc(hidden)]
 pub fn format_worker_not_named(standalone_sources: Option<&[PathBuf]>) -> String {
     match standalone_sources {
         Some(sources) => {
@@ -2034,6 +645,7 @@ pub fn format_worker_not_named(standalone_sources: Option<&[PathBuf]>) -> String
 /// quotes and `"..."` double quotes following Windows command-line backslash rules (backslashes are
 /// literal except runs immediately preceding `"`, where `2n` backslashes emit `n` backslashes and close
 /// the quote while `2n+1` emit `n` backslashes and a literal `"`).
+#[doc(hidden)]
 pub fn parse_worker_args(raw: &str) -> Result<Vec<String>, String> {
     let mut args = Vec::new();
     let mut current = String::new();
@@ -2357,6 +969,7 @@ impl AssetWorker {
         if crate::is_standalone(&self.repo) { absolute_path(path) } else { Ok(path.to_path_buf()) }
     }
 
+    #[doc(hidden)]
     pub fn directory(&mut self) -> Result<PathBuf, String> {
         if let Some(directory) = &self.directory {
             return Ok(directory.clone());
@@ -2369,6 +982,7 @@ impl AssetWorker {
 
     /// `<state dir>/model-bundles/asset-<AssetId>-v<Version>.rbxm`: the asset version bundle `key`'s
     /// manifest line pins, as uploaded (a line without a version: `asset-<AssetId>-<line digest>.rbxm`).
+    #[doc(hidden)]
     pub fn bundle_file(&mut self, project: &Path, key: &str) -> Result<PathBuf, String> {
         let name = self.manifest(project)?.file_name(key).ok_or_else(|| format!("{NOT_IN_MANIFEST} {key}'s AssetId"))?;
         Ok(self.directory()?.join(name))
@@ -2394,202 +1008,47 @@ impl AssetWorker {
 
 /// The asset manifest a source reads bundles by: its digest, and each entry's own (the digest of
 /// its line) with the asset and version the line pins.
+#[doc(hidden)]
 pub struct Manifest {
     project: PathBuf,
+    #[doc(hidden)]
     pub digest: String,
-    entries: FxHashMap<String, ManifestLine>,
+    #[doc(hidden)]
+    pub entries: FxHashMap<String, ManifestLine>,
 }
 
-struct ManifestLine {
+#[doc(hidden)]
+pub struct ManifestLine {
     digest: String,
     /// AssetId, and Version when the line pins one
     asset: Option<(u64, Option<u64>)>,
 }
 
-/// The asset a server's `InsertService:LoadAsset(id)` (`kind` "asset"), `AssetService:LoadAssetAsync(id)` (also "asset") or
-/// `InsertService:LoadAssetVersion(versionId)` ("version") loads, as the asset worker downloads it: the model file's root
-/// instances, made parentless (server.luau puts them in the call's Model). An asset the project's manifest pins loads that
-/// version, any other its latest; a version id loads the manifest line that names it as its `AssetVersionId`. What cannot be had
-/// (no worker, an offline run, an asset the worker cannot get, a version no line names) is the error, which the call turns into
-/// what a server that cannot reach the web raises.
-pub fn load_asset(engine: &crate::Engine, kind: &str, id: f64) -> Result<Vec<crate::InstanceId>, String> {
-    let (asset, cache, cached) = asset_file(engine, kind, id)?;
-    let wanted = crate::fetches::Wanted { uri: &asset.worker_uri(), asset, cached: &cached, cache: &cache, again: false, fresh: asset.version.is_none() };
-    if crate::fetches::have(engine, &wanted, || plan_downloaded(engine))? == crate::fetches::Have::Fetching {
-        return Err(crate::animation::source::on_its_way(&asset.worker_uri()));
-    }
-    Ok(loaded_plan(&engine.reflection, &cached)?.instantiate(engine, None))
-}
-
-/// The plans of the models [`load_asset`] loaded, by their files' content, shared by the process's engines. A call's model was
-/// read, decoded and planned on the engine's thread each time, though its file was nearly always there already (each of the 18
-/// the owner profile 150646 loaded: one took 27 of a 63 ms frame, two another frame 54 ms). Now its plan is kept beside the
-/// file too ([`loaded_plan_file`]), so a call reads that one, and makes the same instances from it.
-#[derive(Default)]
-pub struct LoadedPlans {
-    /// The content of each file last read, as it was then
-    files: FxHashMap<PathBuf, (Stamp, Content)>,
-    pub plans: FxHashMap<Content, LoadedPlan>,
-    /// The plans' bytes, and how often one was asked for
-    pub bytes: usize,
-    clock: u64,
-}
-
 /// A file's content: its SHA-256
-type Content = [u8; 32];
-
-pub struct LoadedPlan {
-    plan: Arc<ModelPlan>,
-    bytes: usize,
-    used: u64,
-}
+#[doc(hidden)]
+pub type Content = [u8; 32];
 
 /// How many bytes of plans [`LoadedPlans`] keeps, the last used first
+#[doc(hidden)]
 pub const LOADED_PLANS_KEPT: usize = 64 << 20;
 
-fn loaded_plans() -> std::sync::MutexGuard<'static, LoadedPlans> {
-    static LOADED: std::sync::LazyLock<Mutex<LoadedPlans>> = std::sync::LazyLock::new(Default::default);
-    LOADED.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-impl LoadedPlans {
-    /// The plan of `file` as `stamp` has it, when its content was read in that state and its plan is kept
-    fn of_file(&mut self, file: &Path, stamp: Stamp) -> Option<Arc<ModelPlan>> {
-        let (read, content) = self.files.get(file)?;
-        let content = (*read == stamp).then_some(*content)?;
-        self.of_content(&content)
-    }
-
-    pub fn of_content(&mut self, content: &Content) -> Option<Arc<ModelPlan>> {
-        self.clock += 1;
-        let kept = self.plans.get_mut(content)?;
-        kept.used = self.clock;
-        kept.plan.whole().then(|| kept.plan.clone())
-    }
-
-    pub fn keep(&mut self, content: Content, plan: &Arc<ModelPlan>) {
-        let bytes = plan.held_bytes();
-        if bytes > LOADED_PLANS_KEPT {
-            return;
-        }
-        self.clock += 1;
-        if let Some(before) = self.plans.insert(content, LoadedPlan { plan: plan.clone(), bytes, used: self.clock }) {
-            self.bytes -= before.bytes;
-        }
-        self.bytes += bytes;
-        while self.bytes > LOADED_PLANS_KEPT {
-            let Some(oldest) = self.plans.iter().min_by_key(|(_, kept)| kept.used).map(|(content, _)| *content) else { break };
-            self.bytes -= self.plans.remove(&oldest).map_or(0, |kept| kept.bytes);
-        }
-    }
-}
-
 /// R_ENGINE_LOADED_PLANS=0: each load reads, decodes and plans its model's file again
-fn loaded_plans_kept() -> bool {
+#[doc(hidden)]
+pub fn loaded_plans_kept() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOADED_PLANS, &ON, |value| value != Some("0"))
 }
 
-/// The plan of model file `file` as [`load_asset`] makes it: kept in memory, else read from the file kept for its content,
-/// else made now, which another thread then keeps beside the file. Never waits for another thread: two that want one plan
-/// make the same one.
-pub fn loaded_plan(reflection: &Reflection, file: &Path) -> Result<Arc<ModelPlan>, String> {
-    let unread = |error: std::io::Error| format!("{}: {error}", file.display());
-    let convert = |bytes: &[u8]| -> Result<ModelPlan, String> {
-        let (dom, _) = crate::project::decode_model(bytes)?;
-        Ok(ModelPlan::new(reflection, &dom, dom.root().children()))
-    };
-    if !loaded_plans_kept() {
-        return Ok(Arc::new(convert(&std::fs::read(file).map_err(unread)?)?));
-    }
-    if let Some(plan) = file_stamp(file).and_then(|stamp| loaded_plans().of_file(file, stamp)) {
-        return Ok(plan);
-    }
-    let read = crate::files::read_stamped(file).map_err(unread)?;
-    let content = crate::lua::modules::store::sha256(&read.bytes);
-    let stamp = file_stamp(file).filter(|stamp| read.stamp.is_some() && stamp.len == read.bytes.len() as u64);
-    let remember = |plan: &Arc<ModelPlan>| {
-        crate::alloc::long_lived(|| {
-            let mut loaded = loaded_plans();
-            if let Some(stamp) = stamp {
-                loaded.files.insert(file.to_path_buf(), (stamp, content));
-            }
-            loaded.keep(content, plan);
-        });
-    };
-    let kept = loaded_plans().of_content(&content);
-    if let Some(plan) = kept {
-        remember(&plan);
-        return Ok(plan);
-    }
-    let key = loaded_key(&content);
-    let cache = loaded_plan_file(file, &key);
-    if let Some(plan) = read_plan(&cache, &key).filter(ModelPlan::whole) {
-        used(&cache);
-        let plan = crate::alloc::long_lived(|| Arc::new(plan.compacted()));
-        remember(&plan);
-        return Ok(plan);
-    }
-    // (a plan kept across runs is copied to the long-lived heap: crate::alloc)
-    let plan = convert(&read.bytes)?;
-    let plan = crate::alloc::long_lived(|| Arc::new(plan.compacted()));
-    remember(&plan);
-    let written = plan.clone();
-    // (a plan that cannot be written is made again by the next process that loads it)
-    let _ = std::thread::Builder::new().name("r-engine-loaded-plan".into()).spawn(move || {
-        crate::profiler::cpu::below_normal();
-        if let Some(encoded) = written.encode(&key) {
-            drop(written);
-            write_atomic(&cache, &encoded);
-            sweep_plans_once(&cache);
-        }
-    });
-    Ok(plan)
-}
-
-/// What a kept plan of a loaded model must have been made for: the conversion ([`converted_key`]), and the file's content,
-/// as an asset's latest version is downloaded over the one before. (A bundle's plan of the same file differs: its
-/// rotations are as a client receives them.)
-pub fn loaded_key(content: &Content) -> Vec<u8> {
-    let mut key = format!("loaded {}|", conversion_digest::get()).into_bytes();
-    key.extend_from_slice(content);
-    key
-}
-
 /// Where a loaded model's plan made for `key` is kept: `<file>.load.<digest of the key>.plan`
+#[doc(hidden)]
 pub fn loaded_plan_file(file: &Path, key: &[u8]) -> PathBuf {
     let mut name = file.as_os_str().to_owned();
     name.push(".load");
     converted_path(Path::new(&name), key)
 }
 
-/// Makes a downloaded model's plan on the thread that downloaded it: the file arrives with its plan made, so the call that
-/// waited for it finds the plan and never waits for it on the engine's thread.
-fn plan_downloaded(engine: &Engine) -> Option<crate::fetches::Prepare> {
-    loaded_plans_kept().then(|| {
-        let reflection = engine.reflection.clone();
-        // (what fails here fails at the call again, which says so)
-        Box::new(move |file: &Path| drop(loaded_plan(&reflection, file))) as crate::fetches::Prepare
-    })
-}
-
-/// Makes the plans of the models earlier runs loaded ready beside a live host's first frames, on a thread of their own: a
-/// build that converts differently finds no plan of its own for them, and would make each at the call that loads it.
-fn plan_loaded_ahead(engine: &Engine) {
-    if !loaded_plans_kept() {
-        return;
-    }
-    let folder = crate::state_dir(&engine.options.repo).join("model-bundles");
-    let reflection = engine.reflection.clone();
-    let _ = std::thread::Builder::new().name("r-engine-loaded-ahead".into()).spawn(move || {
-        crate::profiler::cpu::below_normal();
-        for file in loaded_before(&folder) {
-            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(loaded_plan(&reflection, &file))));
-        }
-    });
-}
-
 /// The model files in `folder` whose plan a run's [`load_asset`] kept, in the order of their names
+#[doc(hidden)]
 pub fn loaded_before(folder: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
     let mut files: Vec<PathBuf> = entries
@@ -2606,39 +1065,8 @@ pub fn loaded_before(folder: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// Whether the asset [`load_asset`] loads is on its way (a live engine, crate::fetches: the call waits for it). `again`: a new
-/// request, which fetches an asset's latest version again.
-pub fn fetching_asset(engine: &crate::Engine, kind: &str, id: f64, again: bool) -> bool {
-    let Ok((asset, cache, cached)) = asset_file(engine, kind, id) else { return false };
-    let wanted = crate::fetches::Wanted { uri: &asset.worker_uri(), asset, cached: &cached, cache: &cache, again, fresh: asset.version.is_none() };
-    matches!(crate::fetches::have(engine, &wanted, || plan_downloaded(engine)), Ok(crate::fetches::Have::Fetching))
-}
-
-/// The asset [`load_asset`] loads, its cache folder and its file there
-fn asset_file(engine: &crate::Engine, kind: &str, id: f64) -> Result<(crate::content_id::AssetRef, PathBuf, PathBuf), String> {
-    if !(id.is_finite() && id >= 1.0 && id.fract() == 0.0 && id < 9.007_199_254_740_992e15) {
-        return Err(format!("asset {id}: no such asset"));
-    }
-    let id = id as u64;
-    let project = engine.options.project.as_deref();
-    let asset = if kind == "version" {
-        let project = project.ok_or_else(|| format!("asset version {id}: no project manifest names it"))?;
-        let (asset, version) = Manifest::version_of(project, id).ok_or_else(|| format!("asset version {id}: no manifest line names it"))?;
-        crate::content_id::AssetRef { id: asset, version: Some(version) }
-    } else {
-        let version = project.and_then(|project| Manifest::pinned_version(project, id));
-        crate::content_id::AssetRef { id, version }
-    };
-    let cache = crate::state_dir(&engine.options.repo).join("model-bundles");
-    // (a pinned version's file is the bundle file a manifest bundle shares; the latest is fetched again by each call)
-    let cached = cache.join(match asset.version {
-        Some(version) => format!("asset-{}-v{version}.rbxm", asset.id),
-        None => format!("asset-{}-latest.rbxm", asset.id),
-    });
-    Ok((asset, cache, cached))
-}
-
 impl Manifest {
+    #[doc(hidden)]
     pub fn read(project: &Path) -> Result<Manifest, String> {
         let path = project.join(MANIFEST);
         crate::files::note(&path);
@@ -2661,14 +1089,16 @@ impl Manifest {
 
     /// The asset and version of the manifest line whose `AssetVersionId` is `version_id` (what `InsertService:LoadAssetVersion`
     /// loads), read from the project's manifest file
-    fn version_of(project: &Path, version_id: u64) -> Option<(u64, u64)> {
+    #[doc(hidden)]
+    pub fn version_of(project: &Path, version_id: u64) -> Option<(u64, u64)> {
         Self::lines(project).find_map(|table| {
             (number_field(&table, "AssetVersionId") == Some(version_id)).then(|| Some((number_field(&table, "AssetId")?, number_field(&table, "Version")?))).flatten()
         })
     }
 
     /// The version the project's manifest pins for asset `asset` (its first line naming it with a Version)
-    fn pinned_version(project: &Path, asset: u64) -> Option<u64> {
+    #[doc(hidden)]
+    pub fn pinned_version(project: &Path, asset: u64) -> Option<u64> {
         Self::lines(project).find_map(|table| (number_field(&table, "AssetId") == Some(asset)).then(|| number_field(&table, "Version")).flatten())
     }
 
@@ -2686,6 +1116,7 @@ impl Manifest {
     }
 
     /// An entry's digest; the whole manifest's for an entry not on a line of its own.
+    #[doc(hidden)]
     pub fn entry(&self, key: &str) -> &str {
         self.entries.get(key).map_or(&self.digest, |line| &line.digest)
     }
@@ -2693,6 +1124,7 @@ impl Manifest {
     /// The asset version an entry on a line of its own pins, as the asset worker names it (what
     /// `InsertService:LoadAssetVersion` loads):
     /// `rbxassetid://<AssetId>?version=<Version>`, or the asset's current version for a line without one.
+    #[doc(hidden)]
     pub fn uri(&self, key: &str) -> Option<String> {
         Some(match self.entries.get(key)?.asset? {
             (asset, Some(version)) => format!("rbxassetid://{asset}?version={version}"),
@@ -2701,6 +1133,7 @@ impl Manifest {
     }
 
     /// The name of the file holding that asset version.
+    #[doc(hidden)]
     pub fn file_name(&self, key: &str) -> Option<String> {
         let line = self.entries.get(key)?;
         Some(match line.asset? {
@@ -2748,6 +1181,7 @@ fn string_field(table: &str, name: &str) -> Option<String> {
 /// The manifest's aliases, `["<key>"] = { AliasOf = "<path>", ... },`: the model at that path, copied to the key's path
 /// as the game's installer copies it. Each key comes with the path its aliases end at: an alias of an alias is followed,
 /// and a loop stops where it closes.
+#[doc(hidden)]
 pub fn aliases_in(project: &Path) -> FxHashMap<String, String> {
     let manifest_path = project.join(MANIFEST);
     let text = match crate::boot_pack::lookup_raw(&manifest_path.to_string_lossy()) {
@@ -2781,18 +1215,21 @@ pub fn aliases_in(project: &Path) -> FxHashMap<String, String> {
         .collect()
 }
 
+#[doc(hidden)]
 pub fn short_digest(text: &str) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(text.as_bytes()).iter().take(8).map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// sha256 of JSON [project folder, key]: the names r-interface's asset helper gives bundle files
+#[doc(hidden)]
 pub fn bundle_digest(project: &Path, key: &str) -> String {
     use sha2::{Digest, Sha256};
     let name = serde_json::to_string(&json!([project, key])).unwrap_or_default();
     Sha256::digest(name.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn write_atomic(path: &Path, bytes: &[u8]) {
+#[doc(hidden)]
+pub fn write_atomic(path: &Path, bytes: &[u8]) {
     let _ = crate::files::write_atomic(path, bytes);
 }

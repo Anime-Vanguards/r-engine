@@ -1,4 +1,8 @@
 //! Construct the boundary of one decoded convex piece at load time. Coplanar triangles share one contact face.
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use super::Hull;
 use glam::{DVec2, DVec3, Vec3};
 use std::collections::BTreeMap;

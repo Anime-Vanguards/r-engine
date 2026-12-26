@@ -10,6 +10,7 @@
 use serde_json::Value as Json;
 
 /// Infallible byte-buffer JSON writer supporting both compact and 2-space pretty output.
+#[doc(hidden)]
 pub struct JsonWriter {
     buf: Vec<u8>,
     pretty: bool,
@@ -25,12 +26,14 @@ impl JsonWriter {
         Self { buf: Vec::new(), pretty: true, depth: 0 }
     }
 
+    #[doc(hidden)]
     pub fn to_string<T: WriteJson + ?Sized>(value: &T) -> String {
         let mut w = Self::compact();
         value.write_json(&mut w);
         w.finish()
     }
 
+    #[doc(hidden)]
     pub fn to_string_pretty<T: WriteJson + ?Sized>(value: &T) -> String {
         let mut w = Self::pretty();
         value.write_json(&mut w);
@@ -125,7 +128,8 @@ impl JsonWriter {
     }
 
     #[inline(never)]
-    pub(super) fn json_map(&mut self, map: &serde_json::Map<String, Json>) {
+    #[doc(hidden)]
+    pub fn json_map(&mut self, map: &serde_json::Map<String, Json>) {
         let mut o = self.object();
         for (k, v) in map {
             o.begin_field_escaped(k);
@@ -135,6 +139,7 @@ impl JsonWriter {
     }
 
     #[inline(never)]
+    #[doc(hidden)]
     pub fn object(&mut self) -> ObjectWriter<'_> {
         self.buf.push(b'{');
         self.depth += 1;
@@ -146,13 +151,15 @@ impl JsonWriter {
     }
 
     #[inline(never)]
-    pub(super) fn array(&mut self) -> ArrayWriter<'_> {
+    #[doc(hidden)]
+    pub fn array(&mut self) -> ArrayWriter<'_> {
         self.buf.push(b'[');
         self.depth += 1;
         ArrayWriter { w: self, first: true }
     }
 }
 
+#[doc(hidden)]
 pub struct ObjectWriter<'a> {
     pub(super) w: &'a mut JsonWriter,
     first: bool,
@@ -205,12 +212,14 @@ impl<'a> ObjectWriter<'a> {
     }
 
     #[inline(always)]
+    #[doc(hidden)]
     pub fn field<T: WriteJson + ?Sized>(&mut self, key: &str, value: &T) {
         self.begin_field(key);
         value.write_json(self.w);
     }
 
     #[inline(never)]
+    #[doc(hidden)]
     pub fn end(self) {
         self.w.depth -= 1;
         if self.w.pretty && !self.first {
@@ -220,7 +229,8 @@ impl<'a> ObjectWriter<'a> {
     }
 }
 
-pub(super) struct ArrayWriter<'a> {
+#[doc(hidden)]
+pub struct ArrayWriter<'a> {
     pub(super) w: &'a mut JsonWriter,
     first: bool,
 }
@@ -238,13 +248,15 @@ impl<'a> ArrayWriter<'a> {
     }
 
     #[inline(always)]
-    pub(super) fn elem<T: WriteJson + ?Sized>(&mut self, value: &T) {
+    #[doc(hidden)]
+    pub fn elem<T: WriteJson + ?Sized>(&mut self, value: &T) {
         self.begin_elem();
         value.write_json(self.w);
     }
 
     #[inline(never)]
-    pub(super) fn end(self) {
+    #[doc(hidden)]
+    pub fn end(self) {
         self.w.depth -= 1;
         if self.w.pretty && !self.first {
             self.w.write_indent();
@@ -253,6 +265,7 @@ impl<'a> ArrayWriter<'a> {
     }
 }
 
+#[doc(hidden)]
 pub trait WriteJson {
     fn write_json(&self, w: &mut JsonWriter);
 }
@@ -401,7 +414,8 @@ impl<A: WriteJson, B: WriteJson, C: WriteJson> WriteJson for (A, B, C) {
 /// Sorted key-value list serialized as a JSON object with keys in ascending order.
 /// Avoids monomorphizing `BTreeMap` across one-shot schema maps.
 #[derive(Clone, Debug)]
-pub struct SortedMap<K, V>(pub(super) Vec<(K, V)>);
+#[doc(hidden)]
+pub struct SortedMap<K, V>(#[doc(hidden)] pub Vec<(K, V)>);
 
 impl<K, V> Default for SortedMap<K, V> {
     fn default() -> Self {
@@ -410,6 +424,7 @@ impl<K, V> Default for SortedMap<K, V> {
 }
 
 impl<K: Ord, V> SortedMap<K, V> {
+    #[doc(hidden)]
     pub fn new() -> Self {
         Self(Vec::new())
     }
@@ -433,18 +448,21 @@ impl<K: Ord, V> SortedMap<K, V> {
         Self(items)
     }
 
-    pub(super) fn is_empty(&self) -> bool {
+    #[doc(hidden)]
+    pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
-    pub(super) fn insert(&mut self, key: K, value: V) {
+    #[doc(hidden)]
+    pub fn insert(&mut self, key: K, value: V) {
         match self.0.binary_search_by(|(k, _)| k.cmp(&key)) {
             Ok(idx) => self.0[idx].1 = value,
             Err(idx) => self.0.insert(idx, (key, value)),
         }
     }
 
-    pub(super) fn iter(&self) -> std::slice::Iter<'_, (K, V)> {
+    #[doc(hidden)]
+    pub fn iter(&self) -> std::slice::Iter<'_, (K, V)> {
         self.0.iter()
     }
 }
@@ -569,5 +587,7 @@ macro_rules! json_struct {
     };
 }
 
+#[doc(hidden)]
 pub use json_struct;
+#[doc(hidden)]
 pub use json_struct_acc;

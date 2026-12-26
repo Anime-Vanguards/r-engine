@@ -9,11 +9,18 @@
 //! A floor sensor casts its parent part's footprint down the world, at most SearchDistance from its bottom. A ladder sensor
 //! casts rays along its parent's forward vector and senses a TrussPart, or rungs with openings under them ([`rungs`]). The reference
 //! gives neither the rays nor the spacing; they are measured. With nothing sensed, HitNormal is the world's up (Studio 0.751).
-use std::{cell::RefCell, hash::{Hash, Hasher}, rc::Rc};
+use std::hash::{Hash, Hasher};
 use glam::{Affine3A, Vec3};
-use rustc_hash::{FxHashMap, FxHasher};
-use crate::{Engine, InstanceId, NameId, Value, lua::convert, reflection::EnumItemId, services::getter};
+use rustc_hash::FxHasher;
+use crate::{Engine, InstanceId, Value};
 use super::{frame, joints, query, world_cframe, world_root_of};
+
+#[doc(hidden)]
+pub use r_engine_kinds::world::part_sensor::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::part_sensor::in_engine;
+use in_kinds::Inputs;
+pub(crate) use in_engine::Names;
 
 /// The share of its part's width and depth that a floor sensor's footprint covers, and of its half height that it starts under the centre.
 const FOOTPRINT: f32 = 0.95;
@@ -39,66 +46,14 @@ const HIGHEST_HOLD: f32 = 1.1;
 const DEEPEST_HOLD: f32 = -2.9;
 
 #[derive(Clone, Copy)]
-pub(crate) struct Sensed {
+#[doc(hidden)]
+pub struct Sensed {
+    #[doc(hidden)]
     pub part: InstanceId,
+    #[doc(hidden)]
     pub point: Vec3,
+    #[doc(hidden)]
     pub normal: Vec3,
-}
-
-/// What a sensor's outputs are worked out from besides the parts around it: its part, where that is, and its own properties.
-#[derive(Clone, Copy, PartialEq)]
-struct Inputs {
-    part: Option<InstanceId>,
-    world: Option<InstanceId>,
-    at: Affine3A,
-    half: Vec3,
-    distance: f32,
-    mode: Option<EnumItemId>,
-    group: u64,
-}
-
-pub(crate) struct Names {
-    sensed_part: NameId,
-    hit_frame: NameId,
-    hit_normal: NameId,
-    sensed_material: NameId,
-    material: NameId,
-    group: NameId,
-    size: NameId,
-    distance: NameId,
-    mode: NameId,
-    update: NameId,
-    changed: NameId,
-    manual: EnumItemId,
-    ladder: [Option<EnumItemId>; 2],
-    classic_floor: Option<EnumItemId>,
-    air: EnumItemId,
-    part: crate::ClassId,
-    truss: Option<crate::ClassId>,
-    world: crate::ClassId,
-    sensor: crate::ClassId,
-    filter: RefCell<query::Filter>,
-    /// What each sensor's outputs were last worked out from
-    worked: RefCell<FxHashMap<InstanceId, Inputs>>,
-    /// The sensors a step finds that nothing has worked out yet
-    fresh: RefCell<Vec<InstanceId>>,
-}
-
-impl Names {
-    fn new(r: &crate::Reflection) -> Option<Self> {
-        let name = |text| r.name_id(text);
-        Some(Self { sensed_part: name("SensedPart")?, hit_frame: name("HitFrame")?, hit_normal: name("HitNormal")?, sensed_material: name("SensedMaterial")?,
-            material: name("Material")?, group: name("CollisionGroup")?, size: name("Size")?, distance: name("SearchDistance")?,
-            mode: name("SensorMode")?, update: name("UpdateType")?,
-            changed: name("OnSensorOutputChanged")?, manual: r.enum_item("SensorUpdateType", "Manual")?,
-            ladder: ["Ladder", "ClassicLadder"].map(|item| r.enum_item("SensorMode", item)), classic_floor: r.enum_item("SensorMode", "ClassicFloor"), air: r.enum_item("Material", "Air")?,
-            part: r.class_id("BasePart")?, truss: r.class_id("TrussPart"), world: r.class_id("WorldRoot")?, sensor: r.class_id("ControllerPartSensor")?,
-            filter: RefCell::default(), worked: RefCell::default(), fresh: RefCell::default() })
-    }
-
-    pub fn class(&self) -> crate::ClassId { self.sensor }
-
-    fn outputs(&self) -> [NameId; 4] { [self.sensed_part, self.hit_frame, self.hit_normal, self.sensed_material] }
 }
 
 fn inputs(engine: &Engine, names: &Names, sensor: InstanceId) -> Inputs {
@@ -133,7 +88,8 @@ fn work_out(engine: &Engine, names: &Names, sensor: InstanceId, from: Inputs) {
 /// sessions) works them out again only after SearchDistance or SensorMode took another value, the sensor's part moved, or UpdateType
 /// went back to OnRead: a floor made, moved or destroyed under a sensor that has been read is not noticed, whatever frames pass.
 /// That another parent, size or CollisionGroup of its part counts as well is r-engine's own.
-fn on_read(engine: &Engine, names: &Names, sensor: InstanceId) {
+#[doc(hidden)]
+pub fn on_read(engine: &Engine, names: &Names, sensor: InstanceId) {
     let manual = engine.state.borrow().dom.raw_get(sensor, names.update).and_then(Value::as_enum) == Some(names.manual);
     if manual { return; }
     let now = inputs(engine, names, sensor);
@@ -143,7 +99,8 @@ fn on_read(engine: &Engine, names: &Names, sensor: InstanceId) {
 
 /// A sensor that nothing has read yet works its outputs out before a step: one made some frames before its floor does not find
 /// that floor when it is first read, and one whose floor is made in the frame it is made in does (the same recording).
-pub(crate) fn before_step(engine: &Engine, names: &Names) {
+#[doc(hidden)]
+pub fn before_step(engine: &Engine, names: &Names) {
     let count = engine.state.borrow().dom.tracked_count(names.sensor);
     if count == 0 { return; }
     let mut fresh = names.fresh.borrow_mut();
@@ -164,7 +121,8 @@ pub(crate) fn before_step(engine: &Engine, names: &Names) {
 }
 
 /// What the sensor's outputs say, worked out first unless its UpdateType is Manual.
-pub(crate) fn refresh(engine: &Engine, names: &Names, sensor: InstanceId) -> Option<Sensed> {
+#[doc(hidden)]
+pub fn refresh(engine: &Engine, names: &Names, sensor: InstanceId) -> Option<Sensed> {
     let manual = engine.state.borrow().dom.raw_get(sensor, names.update).and_then(Value::as_enum) == Some(names.manual);
     if !manual { work_out(engine, names, sensor, inputs(engine, names, sensor)); }
     let state = engine.state.borrow();
@@ -271,7 +229,8 @@ fn classic_floor(at: &Affine3A, half: Vec3, distance: f32, cast: impl Fn(Vec3, V
 }
 
 /// How far a part's bottom is taken to be under its centre: half its size along whichever of its axes is nearest `up`.
-pub(super) fn half_height(rot: &glam::Mat3, half: Vec3, up: Vec3) -> f32 {
+#[doc(hidden)]
+pub fn half_height(rot: &glam::Mat3, half: Vec3, up: Vec3) -> f32 {
     let along = rot.transpose() * up;
     half[along.abs().max_position()]
 }
@@ -313,27 +272,4 @@ fn rungs(at: &Affine3A, half: Vec3, distance: f32, cast: impl Fn(Vec3, Vec3) -> 
         }
     }
     highest.filter(|_| climbable).map(|(.., hit)| hit)
-}
-
-pub(super) fn install(engine: &Rc<Engine>) -> Option<Rc<Names>> {
-    let names = Rc::new(Names::new(&engine.reflection)?);
-    let sensor = names.sensor;
-    {
-        let mut behaviors = engine.behaviors.borrow_mut();
-        for output in names.outputs() {
-            let names = names.clone();
-            behaviors.add_getter(sensor, output, getter(move |lua, engine, id| {
-                on_read(engine, &names, id);
-                let value = engine.state.borrow().dom.raw_get(id, output).cloned().unwrap_or(Value::Nil);
-                Ok(convert::to_lua(lua, engine, &value)?)
-            }));
-        }
-    }
-    engine.state.borrow_mut().dom.count_of_class(sensor);
-    // "Fires when one of the sensor's output properties changes value."
-    let changed = names.changed;
-    engine.hooks.borrow_mut().add_non_motion_hook(&names.outputs(), Box::new(move |state, id, _| {
-        if state.dom.get(id).is_some_and(|object| object.class == sensor) { crate::instance::fire_event(state, id, changed, Vec::new()); }
-    }));
-    Some(names)
 }

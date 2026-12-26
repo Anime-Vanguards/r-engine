@@ -6,18 +6,22 @@ use super::{H, TRAPEZOID, correct, EQUALITY_SWEEPS};
 type Lane = Vec4;
 
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct Vector { x: Lane, y: Lane, z: Lane }
 
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct Matrix { x: Vector, y: Vector, z: Vector }
 
 impl Vector {
     #[inline]
+    #[doc(hidden)]
     pub fn pack(v: [Vec3; 4]) -> Self {
         Self { x: Lane::from_array(v.map(|v| v.x)), y: Lane::from_array(v.map(|v| v.y)), z: Lane::from_array(v.map(|v| v.z)) }
     }
 
     #[inline]
+    #[doc(hidden)]
     pub fn at(self, i: usize) -> Vec3 { Vec3::new(self.x[i], self.y[i], self.z[i]) }
 
     #[inline]
@@ -54,6 +58,7 @@ impl Vector {
 
 impl Matrix {
     #[inline]
+    #[doc(hidden)]
     pub fn pack(m: [Mat3; 4]) -> Self {
         Self { x: Vector::pack(m.map(|m| m.x_axis)), y: Vector::pack(m.map(|m| m.y_axis)), z: Vector::pack(m.map(|m| m.z_axis)) }
     }
@@ -77,6 +82,7 @@ impl Matrix {
     fn mul(self, rhs: Self) -> Self { Self { x: self.apply(rhs.x), y: self.apply(rhs.y), z: self.apply(rhs.z) } }
 
     #[inline]
+    #[doc(hidden)]
     pub fn solve(self, mut spin: Vector, target: Vector) -> Vector {
         let mass = Vector { x: self.x.x.recip(), y: self.y.y.recip(), z: self.z.z.recip() };
         let mut impulses = [Lane::ZERO; 3];

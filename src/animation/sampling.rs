@@ -9,9 +9,12 @@ pub const SAMPLE_RATE: f32 = 30.0;
 
 // Enum.PoseEasingStyle
 const CONSTANT: u32 = 1;
+#[doc(hidden)]
 pub const ELASTIC: u32 = 2;
+#[doc(hidden)]
 pub const CUBIC: u32 = 3;
 const BOUNCE: u32 = 4;
+#[doc(hidden)]
 pub const CUBIC_V2: u32 = 5;
 /// Not a PoseEasingStyle: a key sampled from a CurveAnimation's curves when it is loaded, one of 30 a second
 /// from 0 s, found by its index ([`sampled`]).
@@ -22,7 +25,9 @@ pub const SAMPLED_COARSE: u32 = u32::MAX - 1;
 /// A key of a packed KeyframeSequence: it goes to the next in a line.
 pub const PACKED: u32 = u32::MAX - 2;
 // Enum.PoseEasingDirection
+#[doc(hidden)]
 pub const IN: u32 = 0;
+#[doc(hidden)]
 pub const OUT: u32 = 1;
 
 #[derive(Clone, Copy, Debug)]

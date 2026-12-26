@@ -75,7 +75,9 @@ pub mod prepare;
 pub mod run;
 #[cfg(feature = "cli")]
 pub mod batch_stream;
+#[doc(hidden)]
 pub mod handed;
+#[doc(hidden)]
 pub mod stream;
 
 pub use stream::{
@@ -101,6 +103,10 @@ use super::{
 };
 use crate::dom::flags;
 use encode::{cframe_json, cframe_numbers, numbers, round, to_json};
+
+#[doc(hidden)]
+pub use r_engine_engine::record::in_engine;
+pub(crate) use in_engine::attribute_variant;
 
 /// How a tracked property plays back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -396,6 +402,7 @@ enum Visibility {
     None,
 }
 
+#[doc(hidden)]
 pub struct Record {
     id: InstanceId,
     class: ClassId,
@@ -407,9 +414,12 @@ pub struct Record {
     appear: u32,
     visibility: Visibility,
     /// The copy as it appeared: (property, value) as rbx-dom stores them, references separately
+    #[doc(hidden)]
     pub properties: Vec<(Ustr, Variant)>,
+    #[doc(hidden)]
     pub references: Vec<(Ustr, InstanceId)>,
     /// Encoded values: as in the file, and as last recorded
+    #[doc(hidden)]
     pub file: FxHashMap<NameId, Json>,
     /// Compact 128-bit structural hashes of `file` values once streamed under `keep_none`,
     /// replacing owned `serde_json::Value` allocations while preserving unchanged-value checks.
@@ -466,11 +476,13 @@ struct PlayerTrack {
 const SOUND_VERSION: u32 = 2;
 
 /// Sentinel index for optional side-table entries on [`SoundRow`] (`playback_region`, `loop_region`, `place`).
+#[doc(hidden)]
 pub const NO_INDEX: u32 = u32::MAX;
 
 /// A sound-log row's `event` kind (1 byte instead of a 16-byte `&str` slice).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
+#[doc(hidden)]
 pub enum SoundEvent {
     Play,
     Resume,
@@ -496,6 +508,7 @@ impl SoundEvent {
 
 /// Interned string table for sound log display paths and `soundId`s: keeps `SoundRow` free of per-row heap allocations
 /// and lets the JSON writer pre-escape each unique string once.
+#[doc(hidden)]
 pub struct SoundStrings {
     list: Vec<String>,
     by_text: FxHashMap<String, u32>,
@@ -515,6 +528,7 @@ impl SoundStrings {
         &self.list[id as usize]
     }
 
+    #[doc(hidden)]
     pub fn intern(&mut self, text: &str) -> u32 {
         if text.is_empty() {
             return 0;
@@ -548,37 +562,55 @@ impl SoundStrings {
 /// Variable-length strings, optional regions and spatial place data live in side tables on [`Inner`] indexed by `u32`,
 /// so appending a row does zero heap allocations.
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct SoundRow {
     /// Seconds on the recording's timeline (the frames' virtual clock) when the change happened
+    #[doc(hidden)]
     pub time: f64,
+    #[doc(hidden)]
     pub volume: f64,
+    #[doc(hidden)]
     pub group_volume: f64,
+    #[doc(hidden)]
     pub speed: f64,
+    #[doc(hidden)]
     pub position: f64,
     /// The frame whose sample took it: the first drawn with it
+    #[doc(hidden)]
     pub frame: u32,
+    #[doc(hidden)]
     pub voice: u32,
     /// The Sound's full name at the change (`Inner::sound_strings` index)
+    #[doc(hidden)]
     pub sound: u32,
     /// `soundId` (`Inner::sound_strings` index)
+    #[doc(hidden)]
     pub sound_id: u32,
     /// `Inner::sound_regions` index, or [`NO_INDEX`]
+    #[doc(hidden)]
     pub playback_region: u32,
     /// `Inner::sound_regions` index, or [`NO_INDEX`]
+    #[doc(hidden)]
     pub loop_region: u32,
     /// `Inner::sound_places` index, or [`NO_INDEX`] on rows of a voice never heard from a part or an attachment
+    #[doc(hidden)]
     pub place: u32,
     /// `Inner::sound_graph` index ([`GraphExtra`]), or [`NO_INDEX`] on every row but those of an AudioPlayer's voice with `ears` or
     /// `effects`
+    #[doc(hidden)]
     pub graph: u32,
+    #[doc(hidden)]
     pub event: SoundEvent,
+    #[doc(hidden)]
     pub local: bool,
+    #[doc(hidden)]
     pub looped: bool,
 }
 
 /// What a spatial voice's emitter is: `None` (`"emitter":null`, flat now), a `BasePart`, or an `Attachment`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
+#[doc(hidden)]
 pub enum EmitterKind {
     None = 0,
     BasePart = 1,
@@ -598,12 +630,19 @@ impl EmitterKind {
 
 /// A spatial voice's roll-off and SoundService settings, interned in `Inner::sound_roll_offs`.
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct RollOff {
+    #[doc(hidden)]
     pub mode: &'static str,
+    #[doc(hidden)]
     pub min: f64,
+    #[doc(hidden)]
     pub max: f64,
+    #[doc(hidden)]
     pub scale: f64,
+    #[doc(hidden)]
     pub doppler: f64,
+    #[doc(hidden)]
     pub factor: f64,
 }
 
@@ -634,12 +673,17 @@ impl RollOff {
 /// A spatial voice's row's `emitter` (`kind == EmitterKind::None`: `null`, flat now) and, with an emitter, its
 /// interned `roll_off` index (`Inner::sound_roll_offs`). Kept compact (40 bytes) for moving voices.
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct RowPlace {
+    #[doc(hidden)]
     pub position: [f64; 3],
     /// The parent's full name (`Inner::sound_strings` index); unused when `kind == EmitterKind::None`.
+    #[doc(hidden)]
     pub path: u32,
     /// `Inner::sound_roll_offs` index, or [`NO_INDEX`] when `kind == EmitterKind::None`.
+    #[doc(hidden)]
     pub roll_off: u32,
+    #[doc(hidden)]
     pub kind: EmitterKind,
 }
 
@@ -691,7 +735,7 @@ struct GraphNames {
 }
 
 #[doc(hidden)]
-pub struct SoundRowSer<'a>(pub &'a SoundRow, pub &'a Inner);
+pub struct SoundRowSer<'a>(#[doc(hidden)] pub &'a SoundRow, #[doc(hidden)] pub &'a Inner);
 
 struct EmitterSer<'a> {
     kind: &'static str,
@@ -959,6 +1003,7 @@ type TrackedList = Arc<[(NameId, Track, Option<NameId>)]>;
 /// lobby's 21,000 copied 12 MB each time it was full, 3 ms in the frame that added one (and full it was every 1,024 records, as
 /// each take gives back what a list holds spare).
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Records {
     /// Each full but the last, and made at its full size
     blocks: Vec<Vec<Record>>,
@@ -986,6 +1031,7 @@ impl Records {
         self.blocks.get_mut(index / Self::BLOCK)?.get_mut(index % Self::BLOCK)
     }
 
+    #[doc(hidden)]
     pub fn iter(&self) -> impl Iterator<Item = &Record> {
         self.blocks.iter().flatten()
     }
@@ -1019,6 +1065,7 @@ impl std::ops::IndexMut<usize> for Records {
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Inner {
     /// The copies of the recorded instances' pseudo-instances (styles::pseudo), by instance: (key, record, shown)
     pseudo: FxHashMap<InstanceId, Vec<(u64, usize, bool)>>,
@@ -1030,6 +1077,7 @@ pub struct Inner {
     fps: f64,
     /// The moments of frames 1.. when they are not every 1 / fps
     times: Option<FrameTimes>,
+    #[doc(hidden)]
     pub records: Records,
     by_id: FxHashMap<InstanceId, usize>,
     /// Per record: in the world at the last walk (what was drawn then)
@@ -1061,8 +1109,10 @@ pub struct Inner {
     sound_log: Vec<SoundRow>,
     sound_framed: usize,
     /// Side tables for [`SoundRow`]: interned paths/`soundId`s, optional regions, spatial place entries, and interned roll-off settings
+    #[doc(hidden)]
     pub sound_strings: SoundStrings,
     sound_regions: Vec<[f64; 2]>,
+    #[doc(hidden)]
     pub sound_places: Vec<RowPlace>,
     sound_roll_offs: Vec<RollOff>,
     sound_roll_off_map: FxHashMap<RollOffKey, u32>,
@@ -1126,6 +1176,7 @@ pub struct Inner {
     /// A property of a Clouds in the Terrain was written since
     clouds_written: bool,
     /// The Terrain's voxels and look as the run changed them (a root Terrain in scene.rbxm, then its changes)
+    #[doc(hidden)]
     pub terrain: TerrainTrack,
     warnings: Vec<String>,
     unsupported: FxHashSet<String>,
@@ -1210,10 +1261,12 @@ pub struct Inner {
     /// The records changed since the last take, each once ([`Inner::touch`])
     touched: Vec<usize>,
     /// Streaming option: omit PlayerGui ScreenGuis (host draws screen GUI itself); adorned world GUIs inside them stay recorded
+    #[doc(hidden)]
     pub skip_screen_gui: bool,
     /// A streaming recorder that keeps nothing a take handed over ([`Recorder::keep_no_history`])
     keep_none: bool,
     /// Enabled unless `R_ENGINE_TYPED_DELTA=0`: gates typed delta streaming, dirty skip, `needs_walk`, `drawn_cframe_cached`, and lazy `ActionRef`s
+    #[doc(hidden)]
     pub fast_paths: bool,
     /// Walks cost what changed since the last one: unchanged Workspace subtrees are kept after an Adornee was written too (only the
     /// PlayerGui's GUIs are drawn at their Adornee, and every walk lists those anew), and a look for world GUIs in a ScreenGui
@@ -1224,6 +1277,7 @@ pub struct Inner {
     /// the shape epoch of that look (a mark in it or later is a change since), and whether they were in a ScreenGui
     gui_clear: FxHashMap<InstanceId, (u32, bool)>,
     /// Instances the looks for world GUIs visited (tests)
+    #[doc(hidden)]
     pub gui_looked: u32,
     /// Shape epoch of the last completed `walk_world`
     walked_epoch: Option<u32>,
@@ -1237,6 +1291,7 @@ pub struct Inner {
     /// Cached `Players` direct-child list and each player's `leaderstats` child from the last walk
     walked_players: Vec<(InstanceId, Option<InstanceId>)>,
     /// Top-level `PlayerGui` children that held no `SurfaceGuiBase`/`BillboardGui` at the given shape epoch
+    #[doc(hidden)]
     pub player_gui_no_world: FxHashMap<InstanceId, u32>,
     /// Top-level `PlayerGui` children that held at least one `SurfaceGuiBase`/`BillboardGui` on the last walk
     player_gui_world_tops: FxHashSet<InstanceId>,
@@ -1283,6 +1338,7 @@ struct FrameIds {
 /// Records the Workspace of one engine (create it before the run builds anything, then call
 /// [`Recorder::sample`] after the harness starts and after every frame).
 pub struct Recorder {
+    #[doc(hidden)]
     pub inner: Rc<RefCell<Inner>>,
 }
 
@@ -1711,6 +1767,7 @@ fn write_events(path: &Path, events: &Json, inner: &Inner, lines: Option<std::fs
 /// Formats one listener entry (`    {"cframe":[12 numbers],"time":t}`) directly via [`write_json_f64`],
 /// byte-identical to `compact_line` of `{ cframe, time }`; `"cframe":null` with no listener.
 #[inline]
+#[doc(hidden)]
 pub fn write_listener_entry(buf: &mut Vec<u8>, time: f64, cframe: Option<&[f64; 12]>) {
     buf.extend_from_slice(b"    {\"cframe\":");
     if let Some(cframe) = cframe {
@@ -1776,6 +1833,7 @@ impl std::io::Write for Indent4Writer<'_> {
     }
 }
 
+#[doc(hidden)]
 pub fn indented_serialize<T: Serialize>(value: &T, out: &mut Vec<u8>) {
     let start = out.len();
     out.extend_from_slice(b"    ");
@@ -1950,6 +2008,7 @@ impl Inner {
     }
 
     #[inline]
+    #[doc(hidden)]
     pub fn push_region(&mut self, region: Option<(f64, f64)>) -> u32 {
         match region {
             None => NO_INDEX,
@@ -1962,6 +2021,7 @@ impl Inner {
     }
 
     #[inline]
+    #[doc(hidden)]
     pub fn intern_roll_off(&mut self, ro: RollOff) -> u32 {
         let key = ro.key();
         if let Some(&idx) = self.sound_roll_off_map.get(&key) {
@@ -3643,26 +3703,6 @@ fn snapshot(state: &State, engine: &Engine, id: InstanceId, plan: &SnapshotPlan)
     (properties, references)
 }
 
-pub(crate) fn attribute_variant(engine: &Engine, value: &Value) -> Option<Variant> {
-    Some(match value {
-        Value::Bool(b) => Variant::Bool(*b),
-        Value::Number(n) => Variant::Float64(*n),
-        Value::String(s) => Variant::String(s.to_str_lossy().into_owned()),
-        Value::Vector3(v) => Variant::Vector3(*v),
-        Value::Vector2(v) => Variant::Vector2(*v),
-        Value::Color3(c) => Variant::Color3(*c),
-        Value::UDim(u) => Variant::UDim(*u),
-        Value::UDim2(u) => Variant::UDim2(*u),
-        Value::Rect(r) => Variant::Rect(*r),
-        Value::NumberRange(r) => Variant::NumberRange(*r),
-        Value::NumberSequence(s) => Variant::NumberSequence((**s).clone()),
-        Value::ColorSequence(s) => Variant::ColorSequence((**s).clone()),
-        Value::EnumItem(item) => Variant::Enum(dom::Enum::from_u32(engine.reflection.enum_item_info(*item).value as u32)),
-        Value::Dom(v) => (**v).clone(),
-        _ => return None,
-    })
-}
-
 /// Deterministic 128-bit structural hash of a `serde_json::Value`, matching `serde_json::Value::eq`
 /// (`PosInt` vs `NegInt` vs `Float`, canonicalizing `-0.0` to `0.0`).
 struct JsonHash {
@@ -3784,6 +3824,7 @@ impl JsonHash {
 }
 
 /// [`JsonHash`] of `value`
+#[doc(hidden)]
 pub fn hash_json(value: &Json) -> [u64; 2] {
     let mut hash = JsonHash::new();
     hash.value(value);
@@ -3800,6 +3841,7 @@ fn hash_uri(engine: &Engine, uri: &str) -> [u64; 2] {
 
 /// [`hash_json`] of `value` as [`to_json`] plays it back (None: it cannot), without making the JSON: an instance that appears has
 /// its every tracked value hashed and nothing else asked of it, and a ParticleEmitter's curves are lists of lists.
+#[doc(hidden)]
 pub fn hash_played(engine: &Engine, value: &Value) -> Option<[u64; 2]> {
     let mut hash = JsonHash::new();
     match value {
@@ -3926,6 +3968,7 @@ fn add_motion_with_cursor(record: &mut Record, frame: u32, cframe: Affine3A, war
 /// times the keys (an attachment that starts its own track ten minutes into a recording, on a part that moved all the
 /// while: 36,000 frames against 36,000 keys). A track's keys are in the order of their frames; one that is not is
 /// searched as before.
+#[doc(hidden)]
 pub fn carrier_history(motion: &[(u32, Affine3A)], rest: Option<Affine3A>, from: u32, to: u32) -> Option<Vec<(u32, Affine3A)>> {
     if !motion.windows(2).all(|pair| pair[0].0 <= pair[1].0) {
         let at = |f: u32| motion.iter().rev().find(|(key, _)| *key <= f).map(|(_, cframe)| *cframe).or(rest);
@@ -6358,12 +6401,14 @@ const TERRAIN_LOOK: [&str; 8] = ["Decoration", "GrassLength", "MaterialColors", 
 
 /// The Terrain as the run left it at each sample that changed it
 #[derive(Default)]
+#[doc(hidden)]
 pub struct TerrainTrack {
     /// The voxels' version at the last take
     version: Option<u64>,
     /// The properties at the last take
     last: Vec<(Ustr, Variant)>,
     /// What changed, by frame: the first take is the scene's Terrain, the rest are playback actions
+    #[doc(hidden)]
     pub takes: Vec<(u32, Vec<(Ustr, Variant)>)>,
     /// Some take held cells; a run whose Terrain never held any records no Terrain, but for the wind
     drawn: bool,
@@ -6376,6 +6421,7 @@ pub struct TerrainTrack {
     handed_version: u64,
     /// The properties that changed since then, and the voxels
     changed: Vec<Ustr>,
+    #[doc(hidden)]
     pub changed_voxels: Option<Vec<u8>>,
     /// The moment of the last sample that changed one
     changed_at: f64,
@@ -6519,6 +6565,7 @@ fn sample_terrain(inner: &mut Inner, state: &State, engine: &Engine) {
 }
 
 /// A Terrain property as a playback action sets it: binary data (the voxels, MaterialColors) as base64 text
+#[doc(hidden)]
 pub fn terrain_json(value: &Variant) -> Option<Json> {
     Some(match value {
         Variant::Bool(flag) => json!(flag),
@@ -6563,10 +6610,12 @@ fn terrain_sets(inner: &Inner, from: usize, reveal_look: bool) -> impl Iterator<
 /// How far a motion track's line may stray from a dropped key's position, in studs. A fixed distance: a bound that
 /// grew with the distance from the origin let a part 400 studs out stray 0.08 studs, which reads as a shake when the
 /// camera (keyed far more finely) follows that part.
+#[doc(hidden)]
 pub const MOTION_POSITION_STUDS: f64 = 2e-3;
 
 /// What a motion key's numbers may stray by: its position by a fixed distance, its rotation by a proportion.
 #[inline]
+#[doc(hidden)]
 pub fn motion_allowance(component: usize, value: f64) -> f64 {
     if component < 3 { MOTION_POSITION_STUDS } else { 2e-4 * (1.0 + value.abs()) }
 }
@@ -6643,8 +6692,11 @@ struct StageAction<'a> {
 }
 
 #[derive(Serialize)]
+#[doc(hidden)]
 pub struct TweenKey<'a> {
+    #[doc(hidden)]
     pub at: f64,
+    #[doc(hidden)]
     pub value: &'a Json,
 }
 
@@ -6656,8 +6708,11 @@ struct TweenTrack<'a> {
 }
 
 #[derive(Serialize)]
+#[doc(hidden)]
 pub struct MotionKey {
+    #[doc(hidden)]
     pub at: f64,
+    #[doc(hidden)]
     pub cframe: [f64; 12],
 }
 
@@ -6684,6 +6739,7 @@ struct StillMotionTrack<'a> {
 /// Whether the keys strictly between `anchor` and `index + 1` all lie on the straight line between those two, each
 /// within its allowance: the reducers' test, as it is written. Everything else in them only answers it sooner.
 #[inline]
+#[doc(hidden)]
 pub fn motion_fits(keys: &[MotionKey], anchor: usize, index: usize) -> bool {
     if crate::testing::on() {
         REPLAYED.with(|count| count.set(count.get() + (index - anchor) as u64));
@@ -6723,6 +6779,7 @@ fn tween_fits(keys: &[TweenKey], values: &[Option<Vec<f64>>], anchor: usize, ind
 
 /// What a tween key's numbers may stray by: a proportion
 #[inline]
+#[doc(hidden)]
 pub fn tween_allowance(_component: usize, value: f64) -> f64 {
     1e-4 * (1.0 + value.abs())
 }
@@ -6871,6 +6928,7 @@ impl Cone {
 /// Drops motion keys a straight line between their neighbours reproduces, directly on `[f64; 12]`. The keys kept are
 /// those [`motion_fits`] decides, key by key; a [`Cone`] answers it for all but the keys at the very edge of their
 /// allowance, so a track costs its length and not its length squared.
+#[doc(hidden)]
 pub fn reduce_motion(keys: Vec<MotionKey>) -> Vec<MotionKey> {
     if keys.len() <= 2 {
         return keys;
@@ -6899,6 +6957,7 @@ pub fn reduce_motion(keys: Vec<MotionKey>) -> Vec<MotionKey> {
 
 /// Drops tween keys a straight line between their neighbours reproduces, without cloning `Json` values: the keys
 /// [`tween_fits`] decides, answered by a [`Cone`] as [`reduce_motion`]'s are.
+#[doc(hidden)]
 pub fn reduce_tween<'a>(keys: Vec<TweenKey<'a>>, values: &[Option<Vec<f64>>]) -> Vec<TweenKey<'a>> {
     if keys.len() <= 2 {
         return keys;
@@ -7254,6 +7313,7 @@ fn write_fixed5(buf: &mut Vec<u8>, bits: u64) -> bool {
 /// Formats `f64` identically to `serde_json::Serializer::serialize_f64` (`CompactFormatter` + non-finite as `null`),
 /// fast-pathing common exact bit patterns and 5-decimal rounded values via [`write_fixed5`].
 #[inline]
+#[doc(hidden)]
 pub fn write_json_f64(buf: &mut Vec<u8>, value: f64) {
     use serde_json::ser::Formatter;
     let bits = value.to_bits();
@@ -7325,6 +7385,7 @@ enum EmitterCache {
 /// unique strings and caching repeated per-frame `(time, frame)`, `(groupVolume, playbackSpeed)`, `timePosition`, and
 /// `rollOff*`/`dopplerScale`/`distanceFactor` tails across adjacent rows, and per voice what its rows repeat (`voice` to
 /// `volume`'s key; the emitter prefix, and full emitter on repeated stationary place).
+#[doc(hidden)]
 pub struct SoundRowWriter {
     escaped: Vec<Vec<u8>>,
     time_frame_key: Option<(u64, u32)>,
@@ -7346,6 +7407,7 @@ pub struct SoundRowWriter {
 }
 
 impl SoundRowWriter {
+    #[doc(hidden)]
     pub fn new(strings: &SoundStrings) -> Self {
         let escaped = strings.list.iter().map(|s| serde_json::to_vec(s).unwrap_or_else(|_| b"\"\"".to_vec())).collect();
         SoundRowWriter {
@@ -7384,6 +7446,7 @@ impl SoundRowWriter {
         &mut table[at]
     }
 
+    #[doc(hidden)]
     pub fn write_row(&mut self, buf: &mut Vec<u8>, row: &SoundRow, inner: &Inner) {
         let tf_key = (row.time.to_bits(), row.frame);
         if self.time_frame_key != Some(tf_key) {

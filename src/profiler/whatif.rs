@@ -59,11 +59,17 @@ pub fn ms_floor(per_frame: f64) -> f64 {
 /// What a gap is judged against: the ms floor a call ([`ms_floor`]), the calls a frame (the file's `per_frame`), a call's
 /// instructions and inline cache lookups, and the clock the cycles ran at (cycles a ms, measured from the same runs)
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct Floor {
+    #[doc(hidden)]
     pub ms: f64,
+    #[doc(hidden)]
     pub per_frame: f64,
+    #[doc(hidden)]
     pub insns: f64,
+    #[doc(hidden)]
     pub lookups: f64,
+    #[doc(hidden)]
     pub cycles_per_ms: Option<f64>,
 }
 
@@ -72,6 +78,7 @@ pub struct Floor {
 /// ran at, against the same floor; a count a call (of a per-call figure) times the calls a frame, from 0.1 % of a call's
 /// instructions and 10; bytes so from 1 KB; a hit rate's by the lookups it moves, as a count's; instructions always (they
 /// are the work itself). A figure that is not per call (the heap a phase holds) is judged as it is
+#[doc(hidden)]
 pub fn material(metric: &Metric, gap: f64, floor: Floor) -> bool {
     let per_frame = if metric.per_call || metric.key == "cache_hit_rate" { floor.per_frame.max(1e-9) } else { 1.0 };
     let count_floor = (floor.insns * MATERIAL_COUNT_SHARE).max(MATERIAL_COUNT);
@@ -95,6 +102,7 @@ const TIMED_INPUT_BYTES: f64 = 256.0 * 1024.0 * 1024.0;
 /// The fewest calls a timed run makes (when its inputs fit)
 const MIN_REPS: f64 = 3.0;
 /// Rounds of the hardware counters' runs
+#[doc(hidden)]
 pub const HW_ROUNDS: usize = 3;
 /// The inputs a timed run prepares at a time (a group, whose calls run back to back): about what the CPU's L2 cache holds
 const TIMED_GROUP_BYTES: f64 = 1024.0 * 1024.0;
@@ -800,6 +808,7 @@ fn table_sites(profile: &Json, functions: &FxHashMap<i64, &Json>, paths: &Module
 }
 
 /// The functions with the most work in the run phase (its part of the call tree), most first
+#[doc(hidden)]
 pub fn hot_functions(profile: &Json, functions: &FxHashMap<i64, &Json>, top: usize) -> Vec<Hot> {
     let Some(tree) = profile["tree"].as_array() else { return Vec::new() };
     let Some(root) = tree.iter().position(|node| node[1].as_i64() == Some(-1) && node[5] == "run") else { return Vec::new() };
@@ -833,6 +842,7 @@ pub fn hot_functions(profile: &Json, functions: &FxHashMap<i64, &Json>, top: usi
 /// The work of the variant's own code in `phase` and its cold and first-use charges (ms, the run's total): each function's self work
 /// there less what it did for the harness, with cold charges split by the same caller side. None for a profile
 /// without the per-function split (before the work clock's rework).
+#[doc(hidden)]
 pub fn own_work(profile: &Json, phase: &str) -> Option<(f64, f64)> {
     let functions = profile["functions"].as_array()?;
     let (mut work, mut cold, mut split) = (0.0, 0.0, false);
@@ -948,17 +958,23 @@ json_struct! {
 }
 
 #[derive(Clone, Debug)]
+#[doc(hidden)]
 pub struct GrowthData {
+    #[doc(hidden)]
     pub exponent: f64,
+    #[doc(hidden)]
     pub fit: GrowthFitJson,
+    #[doc(hidden)]
     pub last: Option<f64>,
     points: Vec<(f64, f64)>,
+    #[doc(hidden)]
     pub segments: Vec<(f64, f64, f64)>,
 }
 
 /// How a figure grows with n, as compare.json's `scaling` and `functions` give it: the exponent at large n (the growing
 /// part's slope between the two largest sizes once a fixed cost a call is fitted apart), the fit, each segment's slope, the
 /// last segment's raw slope, and the points
+#[doc(hidden)]
 pub fn growth_data(points: &[(f64, f64)]) -> Option<GrowthData> {
     let found = stats::growth(points)?;
     let last = found.segments.last().map(|segment| segment.2);
@@ -1117,6 +1133,7 @@ impl Clean {
 /// shift's interval, the A/A noise at that many rounds and [`HOST_FLOOR`], and how far the size's own A/A pair parted when
 /// it did; a pair looked at again, both having run in added rounds, clears the later, stricter level), and its fastest
 /// round slower too (Clean::fastest_agrees)
+#[doc(hidden)]
 pub fn host_verdict(clean: &Clean, pool: &[f64], timing: &Timing, size: usize, a: usize, b: usize) -> Option<stats::Paired> {
     let d = clean.ratios(size, a, b)?;
     let mut verdict = stats::paired(&d, pool, HOST_FLOOR.ln_1p().max(clean.aa_bar(size)), timing.looked_again(size, a, b));
@@ -1203,6 +1220,7 @@ pub fn winner(values: &[(usize, f64)], better_higher: bool, baseline: usize) -> 
 /// The leader of host time's ranking: from the fastest round's leader, the variant the paired rounds put furthest ahead
 /// of it (`shift(a, b)`: b's paired log ratio over a, below 0 when b is faster), as long as one is ahead (three steps at
 /// most: paired shifts need not be transitive). The order the ranking prints then agrees with the ratios it prints
+#[doc(hidden)]
 pub fn paired_leader(values: &[(usize, f64)], start: (usize, f64), shift: impl Fn(usize, usize) -> Option<f64>) -> (usize, f64) {
     let mut leader = start;
     for _ in 0..3 {
@@ -1738,6 +1756,7 @@ impl WriteJson for CheckReportJson {
     }
 }
 
+#[doc(hidden)]
 pub enum HwStatusJson {
     NotRead { read: bool, why: String },
     Read { read: bool, rounds: usize, why: Option<&'static str> },
@@ -2586,6 +2605,7 @@ fn index<'a>(options: &'a Options, spec: &'a Spec, runs: &'a [Run], check: Check
 }
 
 /// What to keep in mind reading the comparison: where the work clock's model bears on it, failed runs and checks
+#[doc(hidden)]
 pub fn notes(spec: &Spec, runs: &[Run], hw: &HwStatusJson) -> Vec<String> {
     let (variants, sizes) = (&spec.variants, &spec.sizes);
     let mut notes = Vec::new();

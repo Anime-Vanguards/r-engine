@@ -35,9 +35,13 @@ pub(super) fn cached(directory: &Path, id: u64) -> Option<PathBuf> {
     (stored.is_file() && stored.len() == meta.size && meta.size > 0).then_some(bytes)
 }
 
-pub(super) struct Saved {
+#[doc(hidden)]
+pub struct Saved {
+    #[doc(hidden)]
     pub clip: Arc<Clip>,
+    #[doc(hidden)]
     pub original: Arc<ModelPlan>,
+    #[doc(hidden)]
     pub sequence: Arc<ModelPlan>,
 }
 

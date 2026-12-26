@@ -14,112 +14,17 @@
 //! once ([`bundle_imported`], replicate.rs `copy_import`), as the join would have copied it. A bundle nothing looked at is
 //! never fetched or made on either side.
 
-use std::rc::Rc;
 
-use rustc_hash::FxHashMap;
 
-use super::{Endpoint, Side, bridge::Msg, replicate::Change, wire::Wire};
-use crate::{
-    Engine, InstanceId,
-    dom::{StudioNode, flags},
-};
+use super::{Endpoint, Side, bridge::Msg};
+use crate::{Engine, InstanceId, dom::flags};
 
-/// What one side made of the snapshot after the join
-#[derive(Default)]
-pub struct Lazy {
-    /// A made instance: the instance it was made under, its node
-    origin: FxHashMap<InstanceId, (InstanceId, u32)>,
-    /// (the instance made under, the node) to the made instance
-    made: FxHashMap<(InstanceId, u32), InstanceId>,
-    /// A pair that steps ahead ([`super::Bridge::ahead`]): the other side's `origin` as of the last boundary, which this side pairs
-    /// from at its receive point ([`exchange`])
-    other: FxHashMap<InstanceId, (InstanceId, u32)>,
-    /// This side's `origin` entries since the last boundary, for the other side's `other`
-    fresh: Vec<(InstanceId, (InstanceId, u32))>,
-}
-
-/// A boundary of a pair that steps ahead: each side learns what the other made of the snapshot since the last one
-pub(super) fn exchange(server: &Endpoint, client: &Endpoint) {
-    let from_server = std::mem::take(&mut server.lazy.borrow_mut().fresh);
-    let from_client = std::mem::take(&mut client.lazy.borrow_mut().fresh);
-    client.lazy.borrow_mut().other.extend(from_server);
-    server.lazy.borrow_mut().other.extend(from_client);
-}
-
-/// A side on a thread of its own: what it made of the snapshot since the last boundary, for the other side ([`exchange`])
-pub(super) fn take_fresh(end: &Endpoint) -> Vec<(InstanceId, (InstanceId, u32))> {
-    std::mem::take(&mut end.lazy.borrow_mut().fresh)
-}
-
-/// What the other side made of the snapshot, taken at a boundary ([`take_fresh`])
-pub(super) fn take_other(end: &Endpoint, fresh: Vec<(InstanceId, (InstanceId, u32))>) {
-    end.lazy.borrow_mut().other.extend(fresh);
-}
-
-impl Lazy {
-    /// How many instances this side made of the snapshot since the join
-    pub fn made(&self) -> usize {
-        self.made.len()
-    }
-}
-
-/// After `id`'s children were made (lua/instance.rs `materialize`) on a linked engine: the children past `before` are new.
-/// A server's new children of a replicated instance replicate: a Studio-only one under a sent instance is the client's to
-/// make (lazily paired), any other is sent as a new instance.
-pub fn materialized(engine: &Engine, id: InstanceId, before: usize) {
-    let Some(endpoint) = engine.loopback.borrow().clone() else { return };
-    let mut state = engine.state.borrow_mut();
-    let Some(instance) = state.dom.get(id) else { return };
-    if instance.children.len() <= before {
-        return;
-    }
-    let made: Vec<InstanceId> = instance.children.iter().skip(before).copied().collect();
-    let parent_flags = instance.flags;
-    let server = endpoint.side == Side::Server;
-    if server && parent_flags & flags::REPLICATED == 0 {
-        return;
-    }
-    let shared = !server || parent_flags & flags::SENT != 0;
-    let ahead = endpoint.bridge.ahead();
-    let filter = endpoint.bridge.filter.borrow();
-    let mut lazy = endpoint.lazy.borrow_mut();
-    for child in made {
-        // (what stays on the server: the client makes none of its own either, project.rs materialize)
-        if server && filter.as_ref().is_some_and(|filter| filter.withheld.holds(&state, &engine.reflection, child)) {
-            continue;
-        }
-        let node = match state.dom.at(child).studio_node() {
-            StudioNode::Node(node) if state.dom.at(child).flags & flags::STUDIO_ONLY != 0 => Some(node),
-            _ => None,
-        };
-        match (shared, node) {
-            (true, Some(node)) => {
-                lazy.origin.insert(child, (id, node));
-                lazy.made.insert((id, node), child);
-                if ahead {
-                    lazy.fresh.push((child, (id, node)));
-                }
-                if server {
-                    state.dom.at_mut(child).flags |= flags::REPLICATED | flags::SENT;
-                }
-            }
-            // (a bundle's instance the client has a copy of already: copy_import sent it)
-            _ if server && state.dom.at(child).flags & flags::SENT != 0 => {}
-            _ if server => {
-                // (a parent not sent yet takes it along; otherwise it goes as a new instance)
-                if let Some(filter) = filter.as_ref() {
-                    super::replicate::mark(&mut state, &engine.reflection, child, true, &filter.withheld);
-                }
-                if parent_flags & flags::SENT != 0
-                    && let Some(log) = state.loopback_log.as_mut()
-                {
-                    log.push(Change::Moved { id: child, parent: Some(id), inside: true, was: false, held: false, gone: false, by: None });
-                }
-            }
-            _ => {}
-        }
-    }
-}
+#[doc(hidden)]
+pub use r_engine_kinds::loopback::lazy::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::loopback::lazy::in_engine;
+pub use in_kinds::Lazy;
+pub use in_engine::materialized;
 
 /// The client's instance for the server's `id`: the paired one, or the one the client makes of the snapshot where the
 /// server made `id` (paired now). None for an instance the client has no copy of.
@@ -510,33 +415,5 @@ pub fn import_tagged_on_server(client: &Engine, tag: Option<&str>) {
         if let Some(copy) = copy.filter(|_| listed) {
             import_on_server(client, copy, false);
         }
-    }
-}
-
-/// A client's message about to go: every instance it names that the client made of the snapshot is paired with the
-/// server's now (the server's mapping reads only the pairs)
-pub fn pair_sent(client: &Engine, endpoint: &Rc<Endpoint>, message: &Msg) {
-    // (a pair that steps ahead pairs at the server's receive point: to_server_here)
-    if endpoint.side != Side::Client || endpoint.bridge.ahead() || endpoint.lazy.borrow().origin.is_empty() {
-        return;
-    }
-    let mut pair = |id: InstanceId| {
-        let _ = to_server(client, endpoint, id);
-    };
-    match message {
-        Msg::Event { remote, args } | Msg::Invoke { remote, args, .. } => {
-            pair(*remote);
-            args.iter().for_each(|wire| each_instance(wire, &mut pair));
-        }
-        Msg::Return { result: Ok(results), .. } => results.iter().for_each(|wire| each_instance(wire, &mut pair)),
-        _ => {}
-    }
-}
-
-fn each_instance(wire: &Wire, f: &mut dyn FnMut(InstanceId)) {
-    match wire {
-        Wire::Instance(id) => f(*id),
-        Wire::Table(entries) => entries.iter().for_each(|(_, item)| each_instance(item, f)),
-        _ => {}
     }
 }

@@ -107,7 +107,8 @@ fn filtered(lua: &Lua, engine: &Engine, result: InstanceId) -> Ret {
     Ok(values([LuaValue::String(lua.create_string(text.as_bytes())?)]))
 }
 
-pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let mut add = |class: &str, member: &str, function: super::MethodFn| {
         if let (Some(class), Some(member)) = (reflection.class_id(class), reflection.name_id(member)) {

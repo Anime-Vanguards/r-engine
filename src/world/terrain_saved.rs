@@ -17,51 +17,31 @@
 //! SetMaterialSlot set (the Terrain's `Materials`), so a cell of a custom slot has the slot and no material for it.
 use glam::IVec3;
 
-use super::terrain::{CHUNK, Cell, voxels_on};
-use crate::{
-    Engine,
-    value::Value,
-};
+use super::terrain::{CHUNK, Cell};
+
 
 /// The bytes a file of this format starts with
+#[doc(hidden)]
 pub const START: [u8; 2] = [1, 5];
 
 /// Cells along a block's side
+#[doc(hidden)]
 pub const BLOCK: i32 = 32;
+#[doc(hidden)]
 pub const BLOCK_CELLS: usize = (BLOCK * BLOCK * BLOCK) as usize;
 
 /// How far out a block may be, in blocks: Roblox loads no file with one past it (rbx-dom's description; not measured)
+#[doc(hidden)]
 pub const FARTHEST: i32 = 1 << 18;
 
 /// The most chunks of cells a file may fill, one filled again counted again (own: 256 MiB of cells, eight levels of them under a
 /// 4096-stud square; a few bytes can stand for a whole block)
+#[doc(hidden)]
 pub const MOST: usize = 1 << 15;
-
-/// Gives the run's Terrain the cells its place saved, once everything a project mounts is there. Bytes that are not whole, or of
-/// another format, or that hold more than [`MOST`] chunks, give no cell and a warning.
-pub(crate) fn load(engine: &Engine) {
-    if !voxels_on() {
-        return;
-    }
-    let reflection = &engine.reflection;
-    let (Some(class), Some(property)) = (reflection.class_id("Terrain"), reflection.name_id("SmoothGrid")) else { return };
-    let mut state = engine.state.borrow_mut();
-    let Some(terrain) = state.dom.children_of(engine.world().workspace).iter().copied().find(|&child| state.dom.at(child).class == class) else { return };
-    let Some(Value::String(saved)) = state.dom.raw_get(terrain, property).cloned() else { return };
-    // (the cells are the Terrain's from here on: what the file held is not kept beside them)
-    crate::instance::raw_set_silent(&mut state, reflection, terrain, property, Value::Nil);
-    if saved.as_bytes().is_empty() {
-        return;
-    }
-    // (set as a script sets them, so that a later Clear sends the clients the blocks it emptied)
-    if read(saved.as_bytes(), MOST, |cell, value| state.terrain.set(cell, value)).is_none() {
-        drop(state);
-        engine.warn("Workspace.Terrain: r-engine cannot read the voxels its file saved (SmoothGrid); not loaded".to_owned());
-    }
-}
 
 /// Hands `each` every filled cell `saved` holds; None, before it hands any, when it is not such a file, ends too early or fills more
 /// than `most` chunks
+#[doc(hidden)]
 pub fn read(saved: &[u8], most: usize, mut each: impl FnMut(IVec3, Cell)) -> Option<()> {
     if chunks(saved)? > most {
         return None;
@@ -74,6 +54,7 @@ pub fn read(saved: &[u8], most: usize, mut each: impl FnMut(IVec3, Cell)) -> Opt
 }
 
 /// How many chunks the blocks of `saved` fill cells of, from its runs alone
+#[doc(hidden)]
 pub fn chunks(saved: &[u8]) -> Option<usize> {
     let (mut count, mut last, mut filled) = (0, 0, 0_u8);
     runs(saved, |nth, _, from, to, _| {
@@ -97,6 +78,7 @@ fn within(index: i32) -> IVec3 {
 
 /// Hands `each` every run of filled cells: which of the file's blocks it is in (one given again is another), where that block is, the
 /// run's first cell's index and the one after its last, and the cell. None when `saved` is not such a file, or ends too early
+#[doc(hidden)]
 pub fn runs(saved: &[u8], mut each: impl FnMut(usize, IVec3, usize, usize, Cell)) -> Option<()> {
     let mut rest = saved.strip_prefix(&START)?;
     let mut block = IVec3::ZERO;

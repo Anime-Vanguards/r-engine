@@ -20,7 +20,8 @@ use crate::{ClassId, Engine, InstanceId, NameId, State, instance as core, value:
 /// Lighting's properties whose changes fire nothing
 const QUIET: [&str; 3] = ["FogColor", "FogStart", "FogEnd"];
 
-pub(crate) fn install(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>) {
     let reflection = &engine.reflection;
     let (Some(lighting), Some(sky), Some(event)) = (reflection.class_id("Lighting"), reflection.class_id("Sky"), reflection.name_id("LightingChanged")) else { return };
     // Each watched property, with skyChanged

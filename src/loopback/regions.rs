@@ -11,21 +11,16 @@ use std::rc::Rc;
 use glam::Vec3;
 
 use super::{Endpoint, Side};
-use crate::{Engine, InstanceId, NameId, instance as core, value::Value, world::frame};
+use crate::{Engine, NameId, instance as core, value::Value, world::frame};
+
+#[doc(hidden)]
+pub use r_engine_kinds::loopback::regions::in_kinds;
+#[doc(hidden)]
+pub use r_engine_motion::loopback::regions::in_motion;
+pub(crate) use in_kinds::Regions;
 
 const PERSISTENT: u32 = 10;
 const ROUND_TRIP: u32 = 3;
-
-/// A streaming client's state ([`Endpoint::regions`])
-pub(super) struct Regions {
-    frame: u32,
-    /// How far from where the last region was streamed around its character may be, where the place pauses the game at all
-    reach: Option<f32>,
-    /// Where the last region was streamed around
-    around: Option<Vec3>,
-    /// The frame the region the character reached arrives in
-    due: Option<u32>,
-}
 
 /// A client of a streaming place joined
 pub(super) fn begin(client: &Engine) {
@@ -118,11 +113,4 @@ pub(super) fn told(client: &Rc<Engine>, endpoint: &Endpoint, name: NameId, value
         }
     }
     true
-}
-
-/// Whether the server made the client's copy `id` persistent for its player (Model:GetPersistentPlayers)
-pub(crate) fn is_persistent(client: &Engine, id: InstanceId) -> bool {
-    let Some(endpoint) = client.loopback() else { return false };
-    let model = endpoint.bridge.ids.borrow().to_server.get(id);
-    model.is_some_and(|model| endpoint.persistent.borrow().contains(&model))
 }

@@ -13,316 +13,163 @@
 //! social mocks) are Luau (lua/services.luau). The UI Labs package is the Luau
 //! runtime's own file (runtime/engine/packages/ui-labs.luau, mounted by project.rs).
 
-pub(crate) mod accessories;
-pub mod audio;
+#[doc(hidden)]
+pub mod accessories;
+pub mod audio {
+    #[doc(hidden)]
+    pub use r_engine_engine::services::audio::in_engine;
+    #[doc(hidden)]
+    pub use r_engine_kinds::services::audio::in_kinds;
+    #[doc(hidden)]
+    pub mod in_services;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::services::audio::in_engine::Audio;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::reflection::ClassId;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::in_engine::{Engine, State};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::services::audio::in_kinds::Names;
+    #[allow(unused_imports)]
+    pub(crate) use crate::services::audio::in_services::touched;
+}
 pub mod clock;
 pub mod encoding;
-mod lighting_changed;
-pub mod input_actions;
+#[doc(hidden)]
+pub mod lighting_changed;
 pub mod json;
-pub mod localization;
-pub mod context_actions;
-pub(crate) mod content_provider;
+pub mod localization {
+    #[doc(hidden)]
+    pub use r_engine_engine::services::localization::in_engine;
+    #[doc(hidden)]
+    pub use r_engine_kinds::services::localization::in_kinds;
+}
+pub mod context_actions {
+    #[doc(hidden)]
+    pub use r_engine_anim::services::context_actions::in_anim;
+    #[doc(hidden)]
+    pub use r_engine_engine::services::context_actions::in_engine;
+    #[doc(hidden)]
+    pub use r_engine_kinds::services::context_actions::in_kinds;
+    #[doc(hidden)]
+    pub mod in_services;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::reflection::Reflection;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::in_engine::State;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::value::Value;
+    #[allow(unused_imports)]
+    pub(crate) use crate::services::context_actions::in_services::{character_set, tool_moved};
+    #[allow(unused_imports)]
+    pub(crate) use crate::instance as core;
+}
+#[doc(hidden)]
+pub mod content_provider;
 pub(crate) mod core_settings;
-pub(crate) mod documented;
-mod spawn_teams;
+#[doc(hidden)]
+pub mod documented;
+#[doc(hidden)]
+pub mod spawn_teams;
 pub mod pathfinding;
-pub mod physics;
-pub(crate) mod players;
+pub mod physics {
+    #[doc(hidden)]
+    pub use r_engine_engine::services::physics::in_engine;
+    #[doc(hidden)]
+    pub use r_engine_kinds::services::physics::in_kinds;
+    #[doc(hidden)]
+    pub use r_engine_physics::services::physics::in_physics;
+    #[doc(hidden)]
+    pub mod in_services;
+    #[doc(hidden)]
+    pub use r_engine_world::services::physics::in_world;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::in_engine::{Engine, State};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::services::physics::in_engine::{Groups, charge_on};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::services::physics::in_kinds::{MAX_GROUPS, Owner, Registry, Snapshot};
+    #[allow(unused_imports)]
+    pub(crate) use crate::services::physics::in_services::{apply_model_snapshot, cloned, sent_models};
+}
+#[doc(hidden)]
+pub mod players;
 pub mod query;
-pub(crate) mod collections;
+#[doc(hidden)]
+pub mod collections;
+#[doc(hidden)]
 pub mod reflection_data;
 pub mod reflection_service;
+#[doc(hidden)]
 pub mod script_editor;
 pub mod settings;
 pub mod starting;
 pub mod studio_view;
 pub mod teams;
-pub(crate) mod tools;
-mod text_filter;
-mod text_focus;
-pub mod tween;
+#[doc(hidden)]
+pub mod tools;
+#[doc(hidden)]
+pub mod text_filter;
+pub mod tween {
+    #[doc(hidden)]
+    pub use r_engine_anim::services::tween::in_anim;
+    #[doc(hidden)]
+    pub use r_engine_kinds::services::tween::in_kinds;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_anim::services::tween::in_anim::cast_name;
+}
 pub mod video_frame;
 
 use std::{
-    cell::{Cell, RefCell},
+    cell::RefCell,
     rc::Rc,
 };
 
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashSet;
 
 use super::{
-    ClassId, Engine, InstanceId, K, NameId, Reflection, State,
-    dom::flags,
-    instance as core,
+    ClassId, Engine, InstanceId, K, NameId, Reflection, State, dom::flags, instance as core,
     lua::{
-        Args, Flow, Ret, convert, enum_item_value, instance::fire_immediate_costing, instance::set_property,
-        instance_value, none, raise, signal_value, values,
+        Args, Flow, convert, enum_item_value, instance::{fire_immediate_costing, set_property}, instance_value, none,
+        raise, signal_value, values,
     },
-    scheduler::{IdleHook, Phase},
-    signal::SignalId,
-    value::{Str, Value},
+    scheduler::Phase, signal::SignalId, value::{Str, Value},
 };
+
+#[doc(hidden)]
+pub use r_engine_luacore::services::in_luacore;
+#[doc(hidden)]
+pub use r_engine_kinds::services::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::services::in_engine;
+#[doc(hidden)]
+pub use r_engine_script::services::in_script;
+#[doc(hidden)]
+pub use r_engine_anim::services::in_anim;
+pub(crate) use in_luacore::udim2_text;
+use in_kinds::{CORE_SWITCHES, ChatChange, TOPBAR_START};
+pub use in_kinds::{CoreGuiSwitches, GamepadBrand, TopBar, topbar_band_start};
+use in_engine::{held_elsewhere, service_under, tag_event};
+pub use in_engine::{
+    Behaviors, CollectionState, GetterFn, Method, MethodFn, SetterFn, find_service, getter, in_data_model,
+    note_tag, tag_added,
+};
+pub(crate) use in_script::{cast_name, connected};
+use in_script::joined_players;
+pub(crate) use in_anim::FIRST;
+pub use in_anim::{StringParam, cast_strings, method, strings};
 
 /// What Roblox's server puts in a Player when it joins, in its order (a 0.747 server's player before its first spawn:
 /// StarterGear, Backpack, PlayerGui; a client's own player also has PlayerScripts)
 const JOINED_PLAYER_CONTAINERS: [&str; 3] = ["StarterGear", "Backpack", "PlayerGui"];
-
-pub type MethodFn = Rc<dyn Fn(&Lua, &Rc<Engine>, InstanceId, &Args) -> Ret>;
-pub type GetterFn = Rc<dyn Fn(&Lua, &Rc<Engine>, InstanceId) -> Result<LuaValue, Flow>>;
-pub type SetterFn = Rc<dyn Fn(&Lua, &Rc<Engine>, InstanceId, LuaValue) -> Result<(), Flow>>;
-
-/// A behaviour method: Rust (through the call protocol) or a Luau function returned as is (the
-/// Luau service stubs: their errors and yields are the script's own).
-#[derive(Clone)]
-pub enum Method {
-    Rust(MethodFn),
-    Lua(LuaFunction),
-}
-
-#[derive(Default)]
-pub struct Behaviors {
-    methods: FxHashMap<(ClassId, NameId), Method>,
-    /// The method behaviours whose calls' arguments are checked for them first ([`Self::check_arguments`])
-    checked: FxHashSet<(ClassId, NameId)>,
-    /// The method behaviours only code with the method's capabilities runs ([`Self::guard`])
-    guarded: FxHashSet<(ClassId, NameId)>,
-    /// The deprecated names registered with another method's behaviour, and that method's name ([`Self::add_method_and_alias`])
-    twins: FxHashMap<(ClassId, NameId), NameId>,
-    getters: FxHashMap<(ClassId, NameId), GetterFn>,
-    setters: FxHashMap<(ClassId, NameId), SetterFn>,
-    /// The host's layers are being installed ([`Self::layers_install`])
-    installing_layers: bool,
-    /// The methods and the getters the host's layers registered, which the engine's Luau defaults, loaded after them, leave alone
-    layer_methods: FxHashSet<(ClassId, NameId)>,
-    layer_getters: FxHashSet<(ClassId, NameId)>,
-}
-
-fn find<'a, T>(
-    map: &'a FxHashMap<(ClassId, NameId), T>,
-    reflection: &Reflection,
-    class: ClassId,
-    name: NameId,
-) -> Option<(ClassId, &'a T)> {
-    let mut current = Some(class);
-    while let Some(id) = current {
-        if let Some(found) = map.get(&(id, name)) {
-            return Some((id, found));
-        }
-        current = reflection.class(id).superclass;
-    }
-    None
-}
-
-impl Behaviors {
-    /// Whether what is registered from now on is a host layer's (lua/globals.rs, around the layers' install)
-    pub(crate) fn layers_install(&mut self, on: bool) {
-        self.installing_layers = on;
-    }
-
-    #[inline(never)]
-    pub fn add_method(&mut self, class: ClassId, name: NameId, method: MethodFn) {
-        if self.installing_layers {
-            self.layer_methods.insert((class, name));
-        }
-        self.checked.remove(&(class, name));
-        self.guarded.remove(&(class, name));
-        self.twins.remove(&(class, name));
-        self.methods.insert((class, name), Method::Rust(method));
-    }
-
-    /// A Luau behaviour of `class`'s method `name`: the engine's own (services.luau and the rest), which load after the host's layers, so
-    /// one for a method a layer registered is left out. Whether it is the method's behaviour now.
-    #[inline(never)]
-    pub fn add_lua_method(&mut self, class: ClassId, name: NameId, function: LuaFunction) -> bool {
-        if self.installing_layers {
-            self.layer_methods.insert((class, name));
-        } else if self.layer_methods.contains(&(class, name)) {
-            return false;
-        }
-        self.checked.remove(&(class, name));
-        self.guarded.remove(&(class, name));
-        self.twins.remove(&(class, name));
-        self.methods.insert((class, name), Method::Lua(function));
-        true
-    }
-
-    /// The methods with a Luau behaviour
-    #[doc(hidden)]
-    pub fn lua_methods(&self) -> Vec<(ClassId, NameId)> {
-        self.methods.iter().filter(|(_, method)| matches!(method, Method::Lua(_))).map(|(&key, _)| key).collect()
-    }
-
-    /// The engine's Luau behaviour of `class`'s method `name`, if it has one
-    pub(crate) fn lua_method(&self, class: ClassId, name: NameId) -> Option<LuaFunction> {
-        match self.methods.get(&(class, name)) {
-            Some(Method::Lua(function)) => Some(function.clone()),
-            _ => None,
-        }
-    }
-
-    /// [`Self::add_method`] for `name` and for `alias`, a deprecated name a client runs with `name`'s behaviour that
-    /// Reflection::method_alias does not link (DataModel's `service`, a BodyPosition's `lastForce`): a Context.Replace of either
-    /// name covers both ([`Self::twin`]).
-    pub fn add_method_and_alias(&mut self, class: ClassId, name: NameId, alias: NameId, method: MethodFn) {
-        self.add_method(class, name, method.clone());
-        self.add_method(class, alias, method);
-        self.twins.insert((class, alias), name);
-    }
-
-    /// The method whose behaviour `class`'s method `name` runs when [`Self::add_method_and_alias`] registered it as that method's alias
-    pub fn twin(&self, reflection: &Reflection, class: ClassId, name: NameId) -> Option<NameId> {
-        let (owner, _) = find(&self.methods, reflection, class, name)?;
-        self.twins.get(&(owner, name)).copied()
-    }
-
-    /// Checks the arguments of `class`'s method `name`, whose behaviour is a stand-in (lua/arguments.rs CHECKED_STAND_INS), as an
-    /// unemulated method's are, until another behaviour replaces it.
-    pub(crate) fn check_arguments(&mut self, class: ClassId, name: NameId) {
-        if self.methods.contains_key(&(class, name)) {
-            self.checked.insert((class, name));
-        }
-    }
-
-    /// Refuses calls of `class`'s method `name` by code that may not call it (lua/capabilities.rs), until another behaviour replaces it.
-    pub(crate) fn guard(&mut self, class: ClassId, name: NameId) {
-        if self.methods.contains_key(&(class, name)) {
-            self.guarded.insert((class, name));
-        }
-    }
-
-    /// Whether the behaviour registered for `class`'s method `name` refuses code that may not call the method
-    pub fn is_guarded(&self, class: ClassId, name: NameId) -> bool {
-        self.guarded.contains(&(class, name))
-    }
-
-    /// Whether the behaviour [`Self::find_method_or_alias`] finds for `class`'s method `name` has its arguments checked for it
-    pub fn is_checked(&self, reflection: &Reflection, class: ClassId, name: NameId) -> bool {
-        if self.checked.is_empty() {
-            return false;
-        }
-        let (class, name) = match find(&self.methods, reflection, class, name) {
-            Some((owner, _)) => (owner, name),
-            None => match reflection.method_alias(class, name).and_then(|(twin, from)| find(&self.methods, reflection, from, twin).map(|(owner, _)| (owner, twin))) {
-                Some(found) => found,
-                None => return false,
-            },
-        };
-        self.checked.contains(&(class, name))
-    }
-
-    #[inline(never)]
-    pub fn add_getter(&mut self, class: ClassId, name: NameId, getter: GetterFn) {
-        if self.installing_layers {
-            self.layer_getters.insert((class, name));
-        }
-        self.getters.insert((class, name), getter);
-    }
-
-    /// [`Self::add_getter`] for a getter of the engine's own Luau, left out where a host's layer registered one ([`Self::add_lua_method`])
-    pub(crate) fn add_lua_getter(&mut self, class: ClassId, name: NameId, getter: GetterFn) {
-        if !self.layer_getters.contains(&(class, name)) {
-            self.getters.insert((class, name), getter);
-        }
-    }
-
-    #[inline(never)]
-    pub fn add_setter(&mut self, class: ClassId, name: NameId, setter: SetterFn) {
-        self.setters.insert((class, name), setter);
-    }
-
-    pub fn find_method(&self, reflection: &Reflection, class: ClassId, name: NameId) -> Option<(ClassId, &Method)> {
-        find(&self.methods, reflection, class, name)
-    }
-
-    /// [`Self::find_method`], and for a deprecated lower-case method with no behaviour of its own the behaviour of the method
-    /// it stands for (Reflection::method_alias: `getService` does GetService's work, through a function of its own, and the
-    /// Workspace's `breakJoints` Model's BreakJoints work, not the Workspace's own BreakJoints').
-    pub fn find_method_or_alias(&self, reflection: &Reflection, class: ClassId, name: NameId) -> Option<(ClassId, &Method)> {
-        find(&self.methods, reflection, class, name)
-            .or_else(|| reflection.method_alias(class, name).and_then(|(twin, from)| find(&self.methods, reflection, from, twin)))
-    }
-
-    pub fn find_getter(&self, reflection: &Reflection, class: ClassId, name: NameId) -> Option<&GetterFn> {
-        find(&self.getters, reflection, class, name).map(|(_, f)| f)
-    }
-
-    pub fn find_setter(&self, reflection: &Reflection, class: ClassId, name: NameId) -> Option<&SetterFn> {
-        find(&self.setters, reflection, class, name).map(|(_, f)| f)
-    }
-
-    /// Every (class, name) a method behaviour is registered for (tests: the reflection's list of behaviour-only members).
-    #[doc(hidden)]
-    pub fn method_keys(&self) -> Vec<(ClassId, NameId)> {
-        self.methods.keys().copied().collect()
-    }
-
-    /// Every (class, name) a getter behaviour is registered for.
-    #[doc(hidden)]
-    pub fn getter_keys(&self) -> Vec<(ClassId, NameId)> {
-        self.getters.keys().copied().collect()
-    }
-}
-
-/// CollectionService's per-tag signals.
-///
-/// As in Studio (0.740, measured with a tagged tree moved in, around and out of the DataModel): a
-/// tag counts only while its instance is in the DataModel. GetInstanceAddedSignal fires when a tag
-/// is added to an instance there and when a tagged instance enters it (for every tagged instance of
-/// the entering subtree, in GetDescendants' order, an instance's tags in the order they were
-/// added); GetInstanceRemovedSignal when the tag is removed there or the instance leaves (Parent =
-/// nil, Destroy, ClearAllChildren). Moves inside the DataModel and changes outside it fire nothing,
-/// and Destroy keeps the instance's tags.
-#[derive(Default)]
-pub struct CollectionState {
-    pub game: Option<InstanceId>,
-    tags: FxHashMap<Str, (SignalId, SignalId)>,
-    /// Whether any instance was ever given a tag (parent changes skip the tag walk until then)
-    pub tagged: bool,
-    /// Every instance ever given each tag ([`note_tag`]; freed and untagged ones are skipped when
-    /// read): GetTagged looks at these instead of the whole DataModel
-    holders: FxHashMap<Str, Vec<InstanceId>>,
-    /// Players leaving: what the leave reads, and the departed characters and Players waiting to be destroyed (players.rs)
-    pub(crate) departures: players::Departures,
-    /// Tools equipped and their grips (tools.rs)
-    pub(crate) tools: tools::Tools,
-    /// Accessories joined to their characters (accessories.rs)
-    pub(crate) accessories: accessories::Accessories,
-    /// CollectionService's class and its TagAdded and TagRemoved events ([`tag_event`])
-    service_events: Option<(ClassId, NameId, NameId)>,
-    /// Cached RunService lookup keyed by DataModel `child_version` (avoids scanning DataModel children 8x/frame)
-    run_service_class: Option<ClassId>,
-    run_service_cache: Cell<Option<(u32, Option<InstanceId>)>>,
-    /// Cached LogService lookup and MessageOut / MessageType ids (scheduler::deliver_lines)
-    log_service_class: Option<ClassId>,
-    log_service_cache: Cell<Option<(u32, Option<InstanceId>)>>,
-    pub(crate) message_out: Option<NameId>,
-    /// `[MessageOutput, MessageInfo, MessageWarning, MessageError]`
-    pub(crate) message_types: [Option<crate::reflection::EnumItemId>; 4],
-    /// CreateCollection's collections (collections.rs)
-    pub(crate) handles: collections::Collections,
-}
-
-impl CollectionState {
-    /// Whether a script asked for any tag's signals (GetInstanceAddedSignal, GetInstanceRemovedSignal)
-    #[inline]
-    pub fn tagged_signals(&self) -> bool {
-        !self.tags.is_empty()
-    }
-}
-
-/// Records that `id` was given `tag` (whatever gave it: AddTag, Clone, a model import).
-pub fn note_tag(state: &mut State, id: InstanceId, tag: &Str) {
-    state.collection.tagged = true;
-    match state.collection.holders.get_mut(tag) {
-        Some(holders) => holders.push(id),
-        None => {
-            state.collection.holders.insert(tag.clone(), vec![id]);
-        }
-    }
-}
 
 /// The descendants of `root` with `tag`, in GetDescendants' order: those of the tag's holders
 /// that are still alive, tagged and below `root`, ordered by their place in the tree.
@@ -361,11 +208,6 @@ pub fn listened_tags(state: &State, entering: bool) -> Vec<Str> {
         .filter(|&(_, &(added, removed))| state.signals.has_handlers(if entering { added } else { removed }))
         .map(|(tag, _)| tag.clone())
         .collect()
-}
-
-/// Whether `id` is the DataModel or inside it.
-pub fn in_data_model(state: &State, id: InstanceId) -> bool {
-    state.collection.game.is_some_and(|game| id == game || state.dom.is_descendant_of(id, game))
 }
 
 /// A subtree entered (`entered`) or is about to leave the DataModel: its tagged instances fire
@@ -410,26 +252,6 @@ pub fn subtree_moved(state: &mut State, root: InstanceId, entered: bool) {
     }
 }
 
-/// CollectionService's TagAdded (`added`) or TagRemoved signal, when it has handlers. A client and a server fire TagAdded when
-/// the first instance in the DataModel takes a tag (an instance given it there, or a tagged one entering it; not a loose one)
-/// and TagRemoved when the last one loses it (removed, or the instance leaving or destroyed), with the tag (measured, 0.747:
-/// tools/parity/probes/events_fired.luau).
-fn tag_event(state: &State, added: bool) -> Option<SignalId> {
-    let (class, tag_added, tag_removed) = state.collection.service_events?;
-    let service = state.dom.find_child_of_class(state.collection.game?, class)?;
-    let signal = state.dom.at(service).cold().signals.as_ref()?.event(if added { tag_added } else { tag_removed })?;
-    state.signals.has_handlers(signal).then_some(signal)
-}
-
-/// Whether an instance in the DataModel that `counts` holds `tag`
-fn held_elsewhere(state: &State, tag: &Str, counts: impl Fn(InstanceId) -> bool) -> bool {
-    state.collection.holders.get(tag).is_some_and(|holders| {
-        holders.iter().any(|&holder| {
-            counts(holder) && state.dom.get(holder).is_some_and(|instance| instance.cold().tags.contains(tag)) && in_data_model(state, holder)
-        })
-    })
-}
-
 fn tag_signals(state: &mut State, tag: &Str) -> (SignalId, SignalId) {
     if let Some(&signals) = state.collection.tags.get(tag) {
         return signals;
@@ -440,22 +262,6 @@ fn tag_signals(state: &mut State, tag: &Str) -> (SignalId, SignalId) {
     let removed = state.signals.create(Str::new(&[tag.as_bytes(), b"InstanceRemoved"].concat()));
     state.collection.tags.insert(tag.clone(), (added, removed));
     (added, removed)
-}
-
-/// Hooks.TagAdded: GetInstanceAddedSignal fires for instances in the DataModel (after TagAdded, [`tag_event`]).
-pub fn tag_added(state: &mut State, id: InstanceId, tag: &Str) {
-    note_tag(state, id, tag);
-    if !in_data_model(state, id) {
-        return;
-    }
-    if let Some(signal) = tag_event(state, true)
-        && !held_elsewhere(state, tag, |holder| holder != id)
-    {
-        core::fire(state, signal, vec![Value::String(tag.clone())]);
-    }
-    if let Some(&(added, _)) = state.collection.tags.get(tag) {
-        core::fire(state, added, vec![Value::Instance(id)]);
-    }
 }
 
 /// Hooks.TagRemoved: GetInstanceRemovedSignal fires for instances in the DataModel (then TagRemoved, [`tag_event`]).
@@ -473,120 +279,27 @@ pub fn tag_removed(state: &mut State, id: InstanceId, tag: &Str) {
     }
 }
 
-fn class(reflection: &Reflection, name: &str) -> Option<ClassId> {
+#[doc(hidden)]
+pub fn class(reflection: &Reflection, name: &str) -> Option<ClassId> {
     reflection.class_id(name)
 }
 
-fn name(reflection: &Reflection, name: &str) -> Option<NameId> {
+#[doc(hidden)]
+pub fn name(reflection: &Reflection, name: &str) -> Option<NameId> {
     reflection.name_id(name)
-}
-
-/// Players:GetPlayers: the local player, then every other Player a harness parented to Players (r-engine has one
-/// joined player of its own; a lobby harness adds the others), in child order.
-fn joined_players(engine: &Engine, players: InstanceId) -> Vec<InstanceId> {
-    let local = engine.world().local_player;
-    let state = engine.state.borrow();
-    // (a loopback client's own player its server took out is no longer one: measured, a client counts the others only)
-    let listed = local.filter(|&local| state.dom.get(local).is_some_and(|player| player.parent == Some(players)));
-    let others = state
-        .dom
-        .children_of(players)
-        .iter()
-        .copied()
-        .filter(|&child| Some(child) != local && engine.reflection.is_a(state.dom.at(child).class, "Player"));
-    listed.into_iter().chain(others).collect()
-}
-
-/// Whether the player of that user id is in Players
-pub(crate) fn connected(engine: &Engine, user: f64) -> bool {
-    let Some(players) = engine.world.get().and_then(|world| find_service(engine, world.game, "Players")) else { return false };
-    let joined = joined_players(engine, players);
-    let state = engine.state.borrow();
-    joined.into_iter().any(|player| state.dom.number(player, K::UserId as NameId) == Some(user))
-}
-
-/// A behaviour method from a closure (a layer's behaviours: [`Behaviors::add_method`]).
-pub fn method(f: impl Fn(&Lua, &Rc<Engine>, InstanceId, &Args) -> Ret + 'static) -> MethodFn {
-    Rc::new(f)
-}
-
-/// A method's string parameter ([`strings`]): its place among the call's arguments (`index`, 1 for the first after self), the
-/// number its warning names (`argument`), the number "Argument n missing or nil" names when it is nil (`missing`; None leaves nil
-/// to the method), and whether a client warns before it casts a value (a method that yields casts without the warning).
-#[derive(Clone, Copy, Debug)]
-pub struct StringParam {
-    pub index: usize,
-    pub argument: usize,
-    pub missing: Option<usize>,
-    pub warn: bool,
-}
-
-impl StringParam {
-    /// The parameter at `index`, named by its place
-    pub const fn at(index: usize) -> Self {
-        Self { index, argument: index, missing: Some(index), warn: true }
-    }
-
-    /// [`Self::at`] of a method that yields: cast without the warning
-    pub const fn quiet(index: usize) -> Self {
-        Self { warn: false, ..Self::at(index) }
-    }
-}
-
-/// The call's arguments with the string parameters `params` read as a client reads them (lua/convert.rs string_param), the last
-/// first, as a client casts a call's arguments (measured: CollisionGroupsAreCollidable(true, {}) warns for the second, then the
-/// first): None when every one is a string already, else the arguments with each other value replaced by its text; nil raises
-/// "Argument n missing or nil".
-pub fn cast_strings(lua: &Lua, engine: &Engine, args: &Args, params: &[StringParam]) -> Result<Option<Args>, Flow> {
-    let mut cast: Option<Args> = None;
-    for param in params.iter().rev() {
-        let value = args.get(param.index);
-        match value {
-            LuaValue::String(_) => continue,
-            LuaValue::Nil => match param.missing {
-                Some(number) => return raise(format!("Argument {number} missing or nil")),
-                None => continue,
-            },
-            _ => {
-                let text = lua.create_string(crate::lua::convert::string_param(lua, engine, value, param.argument, param.warn)?)?;
-                let cast = cast.get_or_insert_with(|| Args(args.0.clone()));
-                if let Some(slot) = cast.0.get_mut(param.index) {
-                    *slot = LuaValue::String(text);
-                }
-            }
-        }
-    }
-    Ok(cast)
-}
-
-/// `method` given its string parameters `params` as a client reads them ([`cast_strings`]): a string the method gets as it is,
-/// so its answers for strings and the work clock's prices stay those of the method alone.
-pub fn strings(params: &'static [StringParam], method: MethodFn) -> MethodFn {
-    if params.is_empty() {
-        return method;
-    }
-    Rc::new(move |lua, engine, id, args| match cast_strings(lua, engine, args, params)? {
-        Some(cast) => method(lua, engine, id, &cast),
-        None => method(lua, engine, id, args),
-    })
 }
 
 /// No string parameter ([`strings`] passes the call on as it is)
 const NONE: &[StringParam] = &[];
-/// The first argument a string parameter
-pub(crate) const FIRST: &[StringParam] = &[StringParam::at(1)];
 /// [`FIRST`] of a method that yields: cast without the warning
-const QUIET_FIRST: &[StringParam] = &[StringParam::quiet(1)];
+#[doc(hidden)]
+pub const QUIET_FIRST: &[StringParam] = &[StringParam::quiet(1)];
 /// CollectionService:AddTag, RemoveTag and HasTag's tag: the second argument, named so in the warning, and the third in "Argument 3
 /// missing or nil" (measured, Studio 0.747)
 const TAG: &[StringParam] = &[StringParam { index: 2, argument: 2, missing: Some(3), warn: true }];
 
-/// A behaviour getter from a closure ([`Behaviors::add_getter`]).
-pub fn getter(f: impl Fn(&Lua, &Rc<Engine>, InstanceId) -> Result<LuaValue, Flow> + 'static) -> GetterFn {
-    Rc::new(f)
-}
-
-fn constant(value: impl Fn(&Lua) -> LuaResult<LuaValue> + 'static) -> MethodFn {
+#[doc(hidden)]
+pub fn constant(value: impl Fn(&Lua) -> LuaResult<LuaValue> + 'static) -> MethodFn {
     Rc::new(move |lua, _, _, _| Ok(values([value(lua)?])))
 }
 
@@ -608,7 +321,8 @@ fn unemulated(class: &'static str, member: &'static str) -> MethodFn {
     })
 }
 
-fn string_value(lua: &Lua, text: &str) -> LuaResult<LuaValue> {
+#[doc(hidden)]
+pub fn string_value(lua: &Lua, text: &str) -> LuaResult<LuaValue> {
     Ok(LuaValue::String(lua.create_string(text)?))
 }
 
@@ -937,43 +651,41 @@ fn refused_class(name: &str) -> Option<&'static str> {
     }
 }
 
-pub fn find_service(engine: &Engine, game: InstanceId, service_name: &str) -> Option<InstanceId> {
-    service_under(engine, &engine.state.borrow(), game, service_name)
-}
-
 /// The DataModel's service of the class, for a caller that holds the state
-pub(crate) fn service_in(engine: &Engine, state: &State, service_name: &str) -> Option<InstanceId> {
+#[doc(hidden)]
+pub fn service_in(engine: &Engine, state: &State, service_name: &str) -> Option<InstanceId> {
     service_under(engine, state, state.collection.game?, service_name)
 }
 
-fn service_under(engine: &Engine, state: &State, game: InstanceId, service_name: &str) -> Option<InstanceId> {
-    state
-        .dom
-        .at(game)
-        .children
-        .iter()
-        .copied()
-        .find(|&child| &*engine.reflection.class(state.dom.at(child).class).name == service_name)
-}
-
-struct RenderStep {
-    name: String,
-    priority: f64,
-    callback: LuaFunction,
-    sequence: u64,
+#[doc(hidden)]
+pub struct RenderStep {
+    #[doc(hidden)]
+    pub name: String,
+    #[doc(hidden)]
+    pub priority: f64,
+    #[doc(hidden)]
+    pub callback: LuaFunction,
+    #[doc(hidden)]
+    pub sequence: u64,
     /// The thread that bound it: its calls take its memory category, and its owner tag and globals when it is a script's
     /// ([`binding_thread`])
-    binder: Option<LuaThread>,
+    #[doc(hidden)]
+    pub binder: Option<LuaThread>,
 }
 
-struct RenderSteps {
-    list: Vec<Rc<RenderStep>>,
+#[doc(hidden)]
+pub struct RenderSteps {
+    #[doc(hidden)]
+    pub list: Vec<Rc<RenderStep>>,
     /// Reusable immutable snapshot for `Phase::RenderStep` (rebuilt only on bind/unbind: 0 allocs/frame)
-    snapshot: Rc<[Rc<RenderStep>]>,
+    #[doc(hidden)]
+    pub snapshot: Rc<[Rc<RenderStep>]>,
     /// Incremented on every bind/unbind so unchanged steps skip `Rc::ptr_eq` scans
-    version: u64,
+    #[doc(hidden)]
+    pub version: u64,
     /// The bindings' idle thread, shared with the step bindings ([`binding_thread`])
-    idle: IdleThread,
+    #[doc(hidden)]
+    pub idle: IdleThread,
 }
 
 impl Default for RenderSteps {
@@ -989,14 +701,16 @@ impl Default for RenderSteps {
 
 /// The thread the last call of a RunService binding returned on, which the next call of any binding takes: BindToRenderStep's,
 /// BindToSimulation's and BindToAnimation's share it ([`binding_thread`])
-type IdleThread = Rc<RefCell<Option<LuaThread>>>;
+#[doc(hidden)]
+pub type IdleThread = Rc<RefCell<Option<LuaThread>>>;
 
 /// The thread a RunService binding's call runs on, as a client's and a server's (measured, 0.747: tools/parity/probes/
 /// render_step_threads.luau): the thread the last call of any binding (BindToRenderStep's, BindToSimulation's, any function's)
 /// returned on, when it returned, whatever its run left on it (a task.delay's state); else a new one, with its binder's script
 /// globals and owner tag (scripts.rs). A call that yields or raises gives its thread up for good. Either way the call runs with
 /// the memory category its own binder has then. A BindableFunction's callback has threads of its own (lua/bindable.rs).
-fn binding_thread(lua: &Lua, idle: &RefCell<Option<LuaThread>>, callback: &LuaFunction, binder: Option<&LuaThread>) -> LuaResult<LuaThread> {
+#[doc(hidden)]
+pub fn binding_thread(lua: &Lua, idle: &RefCell<Option<LuaThread>>, callback: &LuaFunction, binder: Option<&LuaThread>) -> LuaResult<LuaThread> {
     let kept = idle.borrow_mut().take();
     let thread = match kept {
         Some(thread) if crate::lua::globals::reuse_thread(lua, &thread, callback) => thread,
@@ -1011,7 +725,8 @@ fn binding_thread(lua: &Lua, idle: &RefCell<Option<LuaThread>>, callback: &LuaFu
 }
 
 /// After a binding's call on `thread`: one that returned is the idle thread now ([`binding_thread`])
-fn binding_ran(idle: &RefCell<Option<LuaThread>>, thread: LuaThread) {
+#[doc(hidden)]
+pub fn binding_ran(idle: &RefCell<Option<LuaThread>>, thread: LuaThread) {
     if thread.status() == LuaThreadStatus::Finished {
         *idle.borrow_mut() = Some(thread);
     }
@@ -1019,14 +734,21 @@ fn binding_ran(idle: &RefCell<Option<LuaThread>>, thread: LuaThread) {
 
 /// A RunService:BindToSimulation or BindToAnimation binding: its connection (Disconnect ends it), the steps between its calls
 /// (StepFrequency: Hz60 every simulation step, Hz30 every second, ... Hz1 every sixtieth), its priority and when it was bound.
-struct StepBinding {
-    connection: crate::signal::ConnectionId,
-    callback: LuaFunction,
-    every: u32,
-    priority: f64,
-    sequence: u64,
+#[doc(hidden)]
+pub struct StepBinding {
+    #[doc(hidden)]
+    pub connection: crate::signal::ConnectionId,
+    #[doc(hidden)]
+    pub callback: LuaFunction,
+    #[doc(hidden)]
+    pub every: u32,
+    #[doc(hidden)]
+    pub priority: f64,
+    #[doc(hidden)]
+    pub sequence: u64,
     /// The thread that bound it, as a render step's ([`RenderStep`])
-    binder: Option<LuaThread>,
+    #[doc(hidden)]
+    pub binder: Option<LuaThread>,
 }
 
 /// The step bindings of a frame's simulation step (measured in a 0.747 playing client: tools/parity/probes/engine_data_methods.luau
@@ -1037,15 +759,23 @@ struct StepBinding {
 /// ([`steps_due`]). Which steps a Hz30 binding takes is a client's own (it varied by session); r-engine takes the steps whose count
 /// since the run began is a multiple of the frequency's. Not measured: where the event's parallel point falls against them
 /// (r-engine: before).
-struct StepBindings {
-    animation: Vec<Rc<StepBinding>>,
-    animation_snapshot: Rc<[Rc<StepBinding>]>,
-    simulation: Vec<Rc<StepBinding>>,
-    simulation_snapshot: Rc<[Rc<StepBinding>]>,
-    sequence: u64,
-    steps: u64,
+#[doc(hidden)]
+pub struct StepBindings {
+    #[doc(hidden)]
+    pub animation: Vec<Rc<StepBinding>>,
+    #[doc(hidden)]
+    pub animation_snapshot: Rc<[Rc<StepBinding>]>,
+    #[doc(hidden)]
+    pub simulation: Vec<Rc<StepBinding>>,
+    #[doc(hidden)]
+    pub simulation_snapshot: Rc<[Rc<StepBinding>]>,
+    #[doc(hidden)]
+    pub sequence: u64,
+    #[doc(hidden)]
+    pub steps: u64,
     /// The bindings' idle thread, shared with the render steps ([`binding_thread`])
-    idle: IdleThread,
+    #[doc(hidden)]
+    pub idle: IdleThread,
 }
 
 impl Default for StepBindings {
@@ -1066,12 +796,14 @@ impl Default for StepBindings {
 /// 60 Hz", StepFrequency; a binding runs "at a fixed frequency which is independent of the frame rate", BindToSimulation: Roblox's
 /// reference). A Studio play test at 240 frames a second runs a Hz60 binding on one frame in four (0.751, a server:
 /// tools/parity/probes/engine_data_methods.luau), and a frame of 1/30 s holds two steps.
-fn steps_due(now: f64) -> u64 {
+#[doc(hidden)]
+pub fn steps_due(now: f64) -> u64 {
     // (a frame's time summed from its steps may fall a rounding short of the step it ends on)
     (now * 60.0 + 1e-6).floor() as u64
 }
 
-fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<StepBindings>>, animation: bool) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<StepBindings>>, animation: bool) -> LuaResult<()> {
     let (snapshot, steps, idle) = {
         let mut guard = bindings.borrow_mut();
         let all = &mut *guard;
@@ -1113,90 +845,9 @@ fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<StepB
     Ok(())
 }
 
-/// Installs the service behaviours (Services.Install) and the RunService frame hooks.
 #[inline(never)]
-pub fn install(engine: &Rc<Engine>) {
-    let reflection = engine.reflection.clone();
-    let mut behaviors = engine.behaviors.borrow_mut();
-    let options = engine.options.clone();
-
-    install_data_model(&mut behaviors, &reflection, &options);
-    install_workspace_and_camera(&mut behaviors, &reflection, &options);
-    install_players(engine, &mut behaviors, &reflection, &options);
-    install_constrained_values(&mut behaviors, &reflection);
-    documented::install(&mut behaviors, &reflection);
-    install_run_service(engine, &mut behaviors, &reflection, &options);
-    install_topbar(engine);
-    // Actor messages (lua/actors.rs)
-    crate::lua::actors::install(engine, &mut behaviors);
-    crate::scripts::install(engine);
-    // Studio 0.751 and 0.752 refuse the call before reading either argument (docs/engine.md, ScriptService).
-    if let (Some(service), Some(n)) = (class(&reflection, "ScriptService"), name(&reflection, "ResolveModulePath")) {
-        behaviors.add_method(service, n, method(|_, _, _, _| crate::lua::raise_at_caller("ScriptService:ResolveModulePath is not enabled")));
-    }
-
-    // TweenService, Instance:QueryDescendants, AnimationTracks
-    tween::install(engine, &mut behaviors);
-    spawn_teams::install(engine);
-    // VideoFrames: their video's load and playback
-    video_frame::install(engine, &mut behaviors);
-    reflection_service::install(engine, &mut behaviors);
-    physics::install(engine, &mut behaviors);
-    // Teams: a player's team follows its TeamColor and Neutral; Team:GetPlayers, Teams:GetTeams
-    teams::install(engine, &mut behaviors);
-    // LocalizationTable, Translator and LocalizationService's translators
-    localization::install(engine, &mut behaviors);
-    // settings() and UserSettings(): GetService / FindService and the settings services' members
-    settings::install(engine, &mut behaviors);
-    crate::animation::install(engine, &mut behaviors);
-    crate::meshes::install(engine, &mut behaviors);
-    // BasePart:UnionAsync, SubtractAsync and IntersectAsync: their solids
-    crate::world::csg::install(engine, &mut behaviors);
-    input_actions::install(engine, &mut behaviors);
-    crate::path2d::install(engine, &mut behaviors);
-    // StyleSheets, StyleRules, StyleDerives and StyleQueries: their tables and lists (styles/mod.rs)
-    crate::styles::install(engine, &mut behaviors);
-    query::install(engine, &mut behaviors);
-    // (on every side: a playing client answers its members as a server does, measured)
-    encoding::install(engine, &mut behaviors);
-    // PathfindingService:CreatePath and the Paths, every one NoPath
-    pathfinding::install(engine, &mut behaviors);
-    // TextService's and Chat's text filter, which filters nothing offline
-    text_filter::install(engine, &mut behaviors);
-    text_focus::install(&mut behaviors, &reflection);
-    // ScriptEditorService's calls for a script no editor has open (Studio's own code: --identity 4 and 5, edit runs)
-    script_editor::install(engine, &mut behaviors);
-    // ContextActionService's bindings
-    context_actions::install(engine, &mut behaviors);
-    lighting_changed::install(engine);
-
-    install_collection_service(&mut behaviors, &reflection);
-    {
-        let mut state = engine.state.borrow_mut();
-        if let (Some(collection), Some(added), Some(removed)) = (class(&reflection, "CollectionService"), name(&reflection, "TagAdded"), name(&reflection, "TagRemoved")) {
-            state.collection.service_events = Some((collection, added, removed));
-        }
-        state.collection.run_service_class = class(&reflection, "RunService");
-        state.collection.log_service_class = class(&reflection, "LogService");
-        state.collection.message_out = name(&reflection, "MessageOut");
-        state.collection.message_types = [
-            reflection.enum_item("MessageType", "MessageOutput"),
-            reflection.enum_item("MessageType", "MessageInfo"),
-            reflection.enum_item("MessageType", "MessageWarning"),
-            reflection.enum_item("MessageType", "MessageError"),
-        ];
-    }
-    install_gui_and_input(&mut behaviors, &reflection, &options);
-    install_starter_debris(&mut behaviors, &reflection, &options);
-    install_remotes_and_http(&mut behaviors, &reflection);
-    install_read_only_answers(&mut behaviors, &reflection, &options);
-    starting::install(&mut behaviors, &reflection);
-    drop(behaviors);
-    engine.clear_member_cache();
-}
-
-#[inline(never)]
-fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+#[doc(hidden)]
+pub fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
     // DataModel
     if let Some(data_model) = class(reflection, "DataModel") {
         let get = method(|lua, engine, id, args| {
@@ -1313,7 +964,8 @@ fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, option
 }
 
 #[inline(never)]
-fn install_workspace_and_camera(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+#[doc(hidden)]
+pub fn install_workspace_and_camera(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
     // Workspace / Camera
     if let Some(workspace) = class(reflection, "Workspace") {
         let edit = options.edit_mode();
@@ -1371,7 +1023,8 @@ fn install_workspace_and_camera(behaviors: &mut Behaviors, reflection: &Reflecti
 
 /// Workspace.DistributedGameTime from now on: a script's write, or the game time a simulation step gives it. Changed and the
 /// property's own signal fire when the value changes and `signal` asks for them (a script's write, a server's step).
-fn set_game_time(engine: &Engine, workspace: InstanceId, time: f64, signal: bool) {
+#[doc(hidden)]
+pub fn set_game_time(engine: &Engine, workspace: InstanceId, time: f64, signal: bool) {
     let mut state = engine.state.borrow_mut();
     let old = state.sched.game_time.unwrap_or_else(|| state.sched.time());
     state.sched.game_time = Some(time);
@@ -1381,7 +1034,8 @@ fn set_game_time(engine: &Engine, workspace: InstanceId, time: f64, signal: bool
 }
 
 #[inline(never)]
-fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+#[doc(hidden)]
+pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
     // PlayerScripts' movement modes: what a client's settings menu offers (Roblox's PlayerModule registers them). A game script's
     // Register and Clear calls are taken, their arguments cast as an unemulated method's (`Unable to cast double to
     // TouchMovementMode`, `Argument 1 missing or nil`), and change nothing it can see: reading the lists and connecting the
@@ -1529,446 +1183,18 @@ fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &
     // Player methods and the other script-data stubs are Luau (lua/services.luau)
 }
 
-#[inline(never)]
-fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
-    // RunService: frame events (measured in Studio). Edit mode: Heartbeat ~240 Hz;
-    // per render step the BindToRenderStep callbacks, the tween step, then RenderStepped before
-    // PreRender. PreAnimation / Stepped / PreSimulation / PostSimulation never fire in edit mode.
-    // A server (--run-context server) answers as Roblox's RunService documentation's table gives a Play-mode
-    // server: IsServer, IsStudio and IsRunning true, IsClient and IsRunMode false (IsEdit is refused to game scripts:
-    // below). It renders nothing: BindToRenderStep callbacks and PreRender never run, and RenderStepped refuses a
-    // connection (measured in a server's game script, Studio 0.744: tools/parity/probes/run_service_sides.luau).
-    // `--studio false` answers IsStudio as a live game does (false), on either side.
-    if let Some(run_service) = class(reflection, "RunService") {
-        let mode_edit = options.edit_mode();
-        let server = options.server();
-        // (Studio's edit DataModel, `--run-context edit`, is both sides: the same documentation's table, not measured)
-        let both = options.run_context == crate::RunContext::Edit;
-        let studio = options.studio;
-        behaviors.add_method(run_service, K::IsStudio as NameId, constant(move |_| Ok(LuaValue::Boolean(studio))));
-        behaviors.add_method(run_service, K::IsClient as NameId, constant(move |_| Ok(LuaValue::Boolean(!server))));
-        behaviors.add_method(run_service, K::IsServer as NameId, constant(move |_| Ok(LuaValue::Boolean(server || both))));
-        behaviors.add_method(run_service, K::IsRunning as NameId, constant(move |_| Ok(LuaValue::Boolean(!mode_edit))));
-        behaviors.add_method(run_service, K::IsRunMode as NameId, constant(|_| Ok(LuaValue::Boolean(false))));
-        // (a game script may not ask (lua/capabilities.rs; a playing client and a server, Studio 0.744:
-        // tools/parity/probes/run_service_sides.luau); edit mode, where a plugin's story runs, answers)
-        behaviors.add_method(run_service, K::IsEdit as NameId, constant(move |_| Ok(LuaValue::Boolean(mode_edit))));
-        // GetPredictionStatus: nothing is predicted (no PredictionMode work), so a playing client answers None for any instance
-        // ("The instance will not be resimulated") and a server, its authority, Authoritative; the arguments cast as an unemulated
-        // method's. A Studio 0.751 play test's client reads None for an anchored part of its own, our own automation tool's server
-        // Authoritative (tools/parity/probes/studio_run_service_context.luau); an edit run keeps the stand-in's Authoritative.
-        if let Some(n) = name(reflection, "GetPredictionStatus") {
-            let status = if server || mode_edit || both { "Authoritative" } else { "None" };
-            let item = reflection.enum_item("PredictionStatus", status);
-            behaviors.add_method(run_service, n, method(move |lua, engine, _, _| match item {
-                Some(item) => Ok(values([crate::lua::enum_item_value(lua, engine, item)?])),
-                None => Ok(none()),
-            }));
-            behaviors.check_arguments(run_service, n);
-        }
-
-        let steps: Rc<RefCell<RenderSteps>> = Rc::default();
-        let sequence = Rc::new(std::cell::Cell::new(0u64));
-        let bind_steps = steps.clone();
-        behaviors.add_method(run_service, K::BindToRenderStep as NameId, method(move |lua, engine, _, args| {
-            let LuaValue::Function(callback) = args.get(3).clone() else {
-                return raise("Argument 3 missing or nil");
-            };
-            // (a priority that is no number raises "Unable to cast string to int": measured in a playing client, Studio 0.744,
-            // tools/parity/probes/frame_phases.luau, with "high"; a numeric string is read as its number)
-            let level = match args.get(2) {
-                LuaValue::String(_) => match lua.coerce_number(args.get(2).clone())? {
-                    Some(level) => level,
-                    None => return raise("Unable to cast string to int"),
-                },
-                _ => args.number(2).unwrap_or(0.0),
-            };
-            sequence.set(sequence.get() + 1);
-            let level = if level >= 0.0 { level.floor() } else { level.ceil() };
-            // (the name last, as a client casts the arguments from the last: services::cast_strings)
-            let name = match args.get(1) {
-                LuaValue::Nil => return raise("Argument 1 missing or nil"),
-                value => String::from_utf8_lossy(&convert::string_param(lua, engine, value, 1, true)?).into_owned(),
-            };
-            let mut held = bind_steps.borrow_mut();
-            let binder = Some(lua.current_thread());
-            held.list.push(Rc::new(RenderStep { name, priority: level, callback, sequence: sequence.get(), binder }));
-            crate::sort::by(&mut held.list, |a, b| a.priority.partial_cmp(&b.priority).unwrap_or(std::cmp::Ordering::Equal).then(a.sequence.cmp(&b.sequence)));
-            held.version = held.version.wrapping_add(1);
-            held.snapshot = Rc::from(held.list.as_slice());
-            Ok(none())
-        }));
-        // BindToSimulation / BindToAnimation(callback, frequency = Hz60, priority = 2000): a connection; the arguments cast from the
-        // last ("Unable to cast string to StepFrequency", "Unable to cast double to Function", "Argument 1 missing or nil"); the
-        // Parallel ones refuse outside an Actor as ConnectParallel does, in its words ("Function RunService:BindToSimulationParallel
-        // can only be used inside scripts" where no script calls; inside an Actor not emulated)
-        let step_bindings: Rc<RefCell<StepBindings>> = Rc::new(RefCell::new(StepBindings { idle: steps.borrow().idle.clone(), ..StepBindings::default() }));
-        for (member, animation) in [("BindToSimulation", false), ("BindToAnimation", true)] {
-            let Some(n) = name(reflection, member) else { continue };
-            let bindings = step_bindings.clone();
-            behaviors.add_method(run_service, n, method(move |lua, engine, _, args| {
-                let priority = match args.get(3) {
-                    LuaValue::Nil => 2000.0,
-                    value => match lua.coerce_number(value.clone())? {
-                        Some(number) => number,
-                        None => return raise(format!("Unable to cast {} to double", cast_name(engine, value))),
-                    },
-                };
-                // (no frequency is Hz60, as ReflectionService's DefaultValue and the reference give it; a 0.751.630 client ran it less often)
-                let every = match args.get(2) {
-                    LuaValue::Nil => 1,
-                    value => {
-                        let Some(item) = engine.reflection.enum_id("StepFrequency").and_then(|id| convert::coerce_enum_arg(lua, engine, id, value)) else {
-                            return raise(format!("Unable to cast {} to StepFrequency", cast_name(engine, value)));
-                        };
-                        match engine.reflection.enum_item_info(item).name.as_ref() {
-                            "Hz60" => 1,
-                            "Hz30" => 2,
-                            "Hz15" => 4,
-                            "Hz10" => 6,
-                            "Hz5" => 12,
-                            _ => 60,
-                        }
-                    }
-                };
-                let callback = match args.get(1) {
-                    LuaValue::Function(callback) => callback.clone(),
-                    LuaValue::Nil => return raise("Argument 1 missing or nil"),
-                    value => return raise(format!("Unable to cast {} to Function", cast_name(engine, value))),
-                };
-                let signal = crate::lua::types::new_signal(engine, member);
-                let connection = engine.state.borrow_mut().signals.connect_with(signal, callback.clone(), false, false);
-                {
-                    let mut guard = bindings.borrow_mut();
-                    let all = &mut *guard;
-                    all.sequence += 1;
-                    let binding = Rc::new(StepBinding { connection, callback, every, priority, sequence: all.sequence, binder: Some(lua.current_thread()) });
-                    let (list, snap) = if animation {
-                        (&mut all.animation, &mut all.animation_snapshot)
-                    } else {
-                        (&mut all.simulation, &mut all.simulation_snapshot)
-                    };
-                    list.push(binding);
-                    crate::sort::by(list, |a, b| a.priority.partial_cmp(&b.priority).unwrap_or(std::cmp::Ordering::Equal).then(a.sequence.cmp(&b.sequence)));
-                    *snap = Rc::from(list.as_slice());
-                }
-                let userdata = lua.create_any_userdata(crate::lua::types::LConnection(connection))?;
-                Ok(values([LuaValue::UserData(userdata)]))
-            }));
-        }
-        for member in ["BindToSimulationParallel", "BindToAnimationParallel"] {
-            let Some(n) = name(reflection, member) else { continue };
-            behaviors.add_method(run_service, n, method(move |lua, engine, _, _| {
-                if !crate::lua::actors::caller_in_actor(lua) {
-                    // SAFETY: the running thread's state, valid while the callback runs
-                    return raise(if unsafe { crate::lua::script_of_thread(lua.state()) }.is_some() {
-                        format!("RunService:{member}: The calling script must be rooted under an Actor.")
-                    } else {
-                        format!("Function RunService:{member} can only be used inside scripts")
-                    });
-                }
-                engine.missing(lua, "RunService", member)?;
-                let signal = crate::lua::types::new_signal(engine, member);
-                Ok(values([crate::lua::stand_ins::connection(lua, engine, signal)?]))
-            }));
-        }
-        // (no prediction resimulates here: measured false on a playing client)
-        if let Some(n) = name(reflection, "IsResimulating") {
-            behaviors.add_method(run_service, n, constant(|_| Ok(LuaValue::Boolean(false))));
-        }
-        let unbind_steps = steps.clone();
-        // (every binding of the name goes; when it took more than one, a client and a server warn "RunService:UnbindFromRenderStep
-        // removed different functions with same reference name <name> <n> times.", without a stack: measured, 0.747,
-        // tools/parity/probes/service_answers.luau)
-        behaviors.add_method(run_service, K::UnbindFromRenderStep as NameId, strings(FIRST, method(move |_, engine, _, args| {
-            let name = args.string(1).map(|s| s.to_string_lossy());
-            let removed = {
-                let mut held = unbind_steps.borrow_mut();
-                let before = held.list.len();
-                held.list.retain(|step| Some(&step.name) != name.as_ref());
-                let removed = before - held.list.len();
-                if removed > 0 {
-                    held.version = held.version.wrapping_add(1);
-                    held.snapshot = Rc::from(held.list.as_slice());
-                }
-                removed
-            };
-            if removed > 1 {
-                let name = name.unwrap_or_default();
-                engine.output("warn", format!("RunService:UnbindFromRenderStep removed different functions with same reference name {name} {removed} times."), None);
-            }
-            Ok(none())
-        })));
-        let mut state = engine.state.borrow_mut();
-        let hook_steps = steps;
-        // (a server's render step does nothing, and a client's frames are never skipped)
-        let server_idle = || IdleHook { idle: Rc::new(move |_| server), skipped: None };
-        state.sched.add_idle_hook(Phase::RenderStep, Rc::new(move |lua, engine, delta| {
-            if server {
-                return Ok(());
-            }
-            // Camera:Interpolate's step: at the start of the render step, before the bindings (world/camera_moves.rs)
-            crate::world::camera_moves::step(engine, delta);
-            let (snapshot, version, idle) = {
-                let held = hook_steps.borrow();
-                if held.snapshot.is_empty() {
-                    return Ok(());
-                }
-                (held.snapshot.clone(), held.version, held.idle.clone())
-            };
-            for step in snapshot.iter() {
-                // Unbound by an earlier callback of this render step: skipped
-                let still_bound = {
-                    let held = hook_steps.borrow();
-                    held.version == version || held.list.iter().any(|s| Rc::ptr_eq(s, step))
-                };
-                if still_bound {
-                    // (a binding's call, booked to it: cost.rs RENDER_STEP_DISPATCH)
-                    let thread = binding_thread(lua, &idle, &step.callback, step.binder.as_ref())?;
-                    super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::cost::RENDER_STEP_DISPATCH, 0);
-                    super::scheduler::resume(lua, engine, &thread, LuaMultiValue::from_iter([LuaValue::Number(delta)]));
-                    binding_ran(&idle, thread);
-                }
-            }
-            Ok(())
-        }), server_idle());
-        state.sched.add_idle_hook(Phase::RenderEvents, Rc::new(move |lua, engine, delta| {
-            if server {
-                return Ok(());
-            }
-            // (PreRender's handlers are those it has as RenderStepped fires: one a RenderStepped handler connects runs from the next
-            // frame; Studio 0.751, a client: tools/parity/probes/gui_layout_read_points.luau)
-            freeze_frame_event(engine, K::PreRender as NameId);
-            fire_frame_event(lua, engine, K::RenderStepped as NameId, &[Value::Number(delta)])?;
-            fire_frame_event(lua, engine, K::PreRender as NameId, &[Value::Number(delta)])
-        }), server_idle());
-        let sim_bindings = step_bindings;
-        let (idle_bindings, skipped_bindings) = (sim_bindings.clone(), sim_bindings.clone());
-        let simulation_hook_idle = IdleHook {
-            idle: Rc::new(move |engine| {
-                let bindings = idle_bindings.borrow();
-                bindings.animation.is_empty() && bindings.simulation.is_empty() && simulation_idle(engine)
-            }),
-            // (the step bindings count the simulation steps, and DistributedGameTime takes each one's time())
-            skipped: Some(Rc::new(move |engine, _| {
-                let mut state = engine.state.borrow_mut();
-                let now = state.sched.time();
-                skipped_bindings.borrow_mut().steps = steps_due(now);
-                state.sched.game_time = Some(now);
-            })),
-        };
-        state.sched.add_idle_hook(Phase::Simulation, Rc::new(move |lua, engine, delta| {
-            let now = engine.state.borrow().sched.time();
-            // The sound step: loads due, natural ends and loops, their events at a resumption point of their own before PreAnimation's
-            // handlers (measured, a 0.747 headless client: Ended and DidLoop after the PreRender handlers, before PreAnimation's; a
-            // server: after the last frame's PostSimulation handlers; world/sound.rs)
-            // (the audio graph's step beside it: what waited for it, AudioPlayers' loads and ends, where emitters and listeners are:
-            // services/audio.rs)
-            let sounds = crate::world::sound::due(engine) && crate::luau_profile::engine_step("sounds", || crate::world::sound::step(engine));
-            let audio = audio::due(engine) && crate::luau_profile::engine_step("audio", || audio::step(engine));
-            if sounds || audio {
-                let point = super::scheduler::resumption_point(engine);
-                super::scheduler::flush_deferred(lua, engine)?;
-                drop(point);
-            }
-            // (each engine event's handlers and the flush after them share the script timeout's timer; Stepped and PreSimulation
-            // share one: measured, a 0.747 headless client and a server, tools/parity/probes/timeout_points.luau)
-            let point = super::scheduler::resumption_point(engine);
-            fire_frame_event(lua, engine, K::PreAnimation as NameId, &[Value::Number(delta)])?;
-            // The Animator step: AnimationTracks pose their rigs' joints (crate::animation)
-            crate::luau_profile::engine_step("animation", || crate::animation::step(engine, delta));
-            // (the Humanoids' state machines, their events in the same flush: crate::world::humanoid)
-            crate::luau_profile::engine_step("humanoids", || crate::world::humanoid::step(lua, engine, delta))?;
-            // (a client's character sounds take the states it changed, before their handlers run: world/character_sounds.rs)
-            crate::world::character_sounds::take_moves(engine);
-            super::scheduler::flush_deferred(lua, engine)?;
-            // (each frame event's parallel point follows the flush of its handlers' deferred work: lua/actors.rs)
-            super::lua::actors::parallel_point(lua, engine)?;
-            drop(point);
-            let point = super::scheduler::resumption_point(engine);
-            // (a client's character sounds' frame, before Stepped's handlers: world/character_sounds.rs)
-            crate::world::character_sounds::step(engine, delta);
-            fire_frame_event(lua, engine, K::Stepped as NameId, &[Value::Number(now), Value::Number(delta)])?;
-            fire_frame_event(lua, engine, K::PreSimulation as NameId, &[Value::Number(delta)])?;
-            // The deferred handlers of what Stepped and PreSimulation handlers did (a Changed or ChildAdded handler of a write)
-            // run here, before the engine's step and PostSimulation: Studio's client orders a PreSimulation write's Changed,
-            // AttributeChanged and ChildAdded handlers between PreSimulation and PostSimulation, and a Motor6D.Transform one of
-            // them writes is applied by the batch below the same frame (a deferred_phase probe)
-            super::scheduler::flush_deferred(lua, engine)?;
-            super::lua::actors::parallel_point(lua, engine)?;
-            drop(point);
-            // (the step bindings, for each simulation step this frame reaches: StepBindings)
-            {
-                let due = steps_due(now);
-                let mut all = sim_bindings.borrow_mut();
-                if all.animation.is_empty() && all.simulation.is_empty() {
-                    all.steps = due;
-                } else {
-                    drop(all);
-                    while sim_bindings.borrow().steps < due {
-                        run_step_bindings(lua, engine, &sim_bindings, true)?;
-                        run_step_bindings(lua, engine, &sim_bindings, false)?;
-                        sim_bindings.borrow_mut().steps += 1;
-                    }
-                }
-            }
-            // Motor6D.Transform: applied in a batch after PreSimulation (Roblox's Motor6D docs)
-            crate::luau_profile::engine_step("joints", || crate::world::joints::step_transforms(engine));
-            // (the legacy motors turn toward their DesiredAngle: world/joints.rs step_motors)
-            crate::luau_profile::engine_step("joints", || crate::world::joints::step_motors(engine));
-            let physics_signals = crate::luau_profile::engine_step("physics", || {
-                if engine.options.physics {
-                    crate::world::physics::step(engine, delta)
-                } else {
-                    crate::world::gravity::step(engine, delta);
-                    false
-                }
-            });
-            crate::world::broadphase::index_parts(engine);
-            // BindToCollisionSummaries: "Once per frame, after the simulation has stepped" (Roblox's BasePart reference)
-            let summaries = engine.options.physics && crate::world::physics::summaries::deliver(lua, engine)?;
-            // Both the touch and removal phase probes in Studio 0.747 delivered callbacks before PostSimulation.
-            if physics_signals || summaries {
-                super::scheduler::flush_deferred(lua, engine)?;
-                super::lua::actors::parallel_point(lua, engine)?;
-            }
-            // Workspace.DistributedGameTime takes the frame's game time after the step, before PostSimulation; a server fires its
-            // Changed for it every frame, a playing client none (Studio 0.747, tools/parity/probes/distributed_game_time.luau)
-            set_game_time(engine, engine.world().workspace, now, engine.options.server());
-            // (the flush the hook's caller would run next, here so it shares PostSimulation's resumption point)
-            let _point = super::scheduler::resumption_point(engine);
-            fire_frame_event(lua, engine, K::PostSimulation as NameId, &[Value::Number(delta)])?;
-            let parallel = super::lua::actors::parallel_waiting(engine);
-            super::scheduler::flush_deferred(lua, engine)?;
-            if parallel {
-                super::lua::actors::parallel_point(lua, engine)?;
-            }
-            Ok(())
-        }), simulation_hook_idle);
-        let heartbeat_idle = IdleHook { idle: Rc::new(|engine| !engine.options.physics && frame_events_idle(engine, &[K::Heartbeat as NameId])), skipped: None };
-        state.sched.add_idle_hook(Phase::Heartbeat, Rc::new(|lua, engine, delta| {
-            let _point = super::scheduler::resumption_point(engine);
-            fire_frame_event(lua, engine, K::Heartbeat as NameId, &[Value::Number(delta)])?;
-            if engine.options.physics { crate::world::physics::events::heartbeat(engine); }
-            super::scheduler::flush_deferred(lua, engine)
-        }), heartbeat_idle);
-    }
-}
-
-/// Whether RunService's simulation step would do nothing but count its step and take DistributedGameTime's value, with physics off
-/// (scheduler.rs skip_idle): no sound, audio, animation, Humanoid, joint or falling part to step, no handler of its events or of
-/// DistributedGameTime's change, no BulkMoveTo held for it. The step bindings are its hook's to check.
-fn simulation_idle(engine: &Engine) -> bool {
-    if engine.options.physics || crate::world::sound::due(engine) || audio::due(engine) || !crate::animation::idle(engine) {
-        return false;
-    }
-    let frame_events = [K::PreAnimation as NameId, K::Stepped as NameId, K::PreSimulation as NameId, K::PostSimulation as NameId];
-    if !frame_events_idle(engine, &frame_events) {
-        return false;
-    }
-    let state = engine.state.borrow();
-    let workspace = engine.world().workspace;
-    let game_time_heard = state.dom.at(workspace).cold().signals.as_deref().is_some_and(|signals| {
-        [signals.event(K::Changed as NameId), signals.property(K::DistributedGameTime as NameId)].into_iter().flatten().any(|signal| state.signals.has_handlers(signal))
-    });
-    !game_time_heard
-        && crate::world::humanoid::idle(&state)
-        && crate::world::joints::idle(&state)
-        && crate::world::gravity::idle(&state)
-}
-
 /// Whether none of RunService's `events` has a handler (a connection or a waiting thread)
-fn frame_events_idle(engine: &Engine, events: &[NameId]) -> bool {
+#[doc(hidden)]
+pub fn frame_events_idle(engine: &Engine, events: &[NameId]) -> bool {
     let state = engine.state.borrow();
     let Some(signals) = run_service_in(&state, engine.world().game).and_then(|run_service| state.dom.at(run_service).cold().signals.as_deref()) else { return true };
     events.iter().filter_map(|&event| signals.event(event)).all(|signal| !state.signals.has_handlers(signal))
-}
-
-/// A playing client's core GUI switches, what Roblox's own GUI shows (StarterGui:SetCoreGuiEnabled, SetCore("TopbarEnabled")): the
-/// script-visible answers (GetCoreGuiEnabled, GetCore) and what the recorder keeps of them (record/mod.rs `~StarterGui`). Every
-/// CoreGuiType starts enabled and so does the top bar.
-#[derive(Default)]
-pub struct CoreGuiSwitches {
-    /// The CoreGuiTypes turned off
-    disabled: rustc_hash::FxHashSet<crate::reflection::EnumItemId>,
-    /// SetCore("TopbarEnabled", false) turned the top bar's player list off
-    topbar_off: bool,
-    /// The booleans SetCore gave the core scripts' other switches ([`CORE_SWITCHES`]), by place in that list
-    settings: [Option<bool>; CORE_SWITCHES.len()],
-    /// What SetCore gave ChatActive, as a copy (each GetCore answers another), and what it gave that the deferred queue has yet to reach
-    /// (core_settings.rs)
-    chat_active: Option<crate::lua::bindable::Sent>,
-    /// ChatBarDisabled and ChatWindowPosition as a SetCore left them
-    chat_bar_disabled: Option<crate::lua::bindable::Sent>,
-    chat_window_position: Option<crate::lua::bindable::Sent>,
-    chat_sent: std::collections::VecDeque<(core_settings::ChatSetting, crate::lua::bindable::Sent)>,
-}
-
-/// The switches of Roblox's core scripts that StarterGui:SetCore sets and GetCore reads back as a boolean, and where each starts. All
-/// but two take true or false only, any other value (nil and none too) changing nothing, as TopbarEnabled; ResetButtonCallback takes
-/// a BindableEvent too, which turns it on, and AvatarContextMenuEnabled takes any value, on unless false or nil. ChatActive keeps
-/// a copy of whatever it is given (read from the next place in the deferred queue on), AvatarContextMenuTarget nothing (GetCore nil), and the six Player*Event names are a BindableEvent each
-/// (`Event`, parentless, the same at each call). Measured in 0.747 clients running their core scripts, two sessions alike
-/// (tools/parity/probes/core_settings.luau).
-const CORE_SWITCHES: [(&str, bool); 5] = [("ResetButtonCallback", true), ("PointsNotificationsActive", true), ("BadgesNotificationsActive", true), ("AvatarContextMenuEnabled", false), ("DevConsoleVisible", false)];
-
-impl CoreGuiSwitches {
-    /// Whether a CoreGuiType (not All) is enabled
-    pub fn enabled(&self, item: crate::reflection::EnumItemId) -> bool {
-        !self.disabled.contains(&item)
-    }
-
-    /// GetCore("TopbarEnabled")
-    pub fn topbar_enabled(&self) -> bool {
-        !self.topbar_off
-    }
-}
-
-/// Roblox's top bar on a playing client whose client profile gives it one (`device.topbarInset` above 0; Studio's edit mode and a
-/// server have none): where the band right of its buttons starts, GuiService.TopbarInset's `Min.X` and GetInsetArea's
-/// TopbarSafeInsets. Beside the menu button (44 px at x 16) the Unibar holds the menu and chat buttons and the band starts at 164 GUI
-/// pixels, at any screen size and GUI scale; with chat off (StarterGui:SetCoreGuiEnabled of Chat or All false) it holds one and the
-/// band starts at 120. No other CoreGuiType moves it, nor SetCore("TopbarEnabled", false), and GetGuiInset stays (0, inset). The bar
-/// reads chat's state a frame after the calls (All off and Chat on in one go leave it as it was; off, on, off move it once) and its
-/// buttons move to their new places over the frames after the call, TopbarInset changing (with Changed and its property signal) at
-/// each step of [`CHAT_OFF_STEPS`] and [`CHAT_ON_STEPS`], one a frame, with the last pixel timed by [`topbar_rest_delay`]
-/// (measured in Roblox 0.747 clients running their core
-/// scripts, rendered 1280 x 720 desktop and 844 x 390 touch clients; four 1280 x 720 sessions alike, a step every frame:
-/// tools/parity/probes/topbar_inset.luau. An earlier capture saw every second step only, as a client drawing its bar every second
-/// frame does). A client whose preferred input is a gamepad (a gamepad its only input) shows neither the menu button nor the
-/// Unibar: its band starts at 0 and chat moves nothing; with a keyboard and a mouse beside the gamepad the bar is a desktop's
-/// (measured likewise, two sessions each: tools/parity/probes/topbar_gamepad.luau). A client's bar is built a second or two after it
-/// joins, reading (0, 0, width, inset) until then; r-engine's is there from the start, and a change of chat before the first frame takes
-/// it to its place at once.
-#[derive(Default)]
-pub struct TopBar {
-    /// Whether the run has the bar
-    shown: bool,
-    /// Whether the bar holds Roblox's buttons (none on a gamepad client)
-    buttons: bool,
-    /// The band's start now (0 without the bar)
-    pub start: f64,
-    /// Whether the bar holds chat's button (the place its steps lead to)
-    chat: bool,
-    /// The last change of chat's switch since the bar read it
-    asked: Option<ChatChange>,
-    /// A move under way: the frame it began in and its steps
-    steps: Option<(u64, &'static [(u64, f64)])>,
-    /// Deadline of the last pixel of a move that brought chat's button back
-    rest_at: Option<f64>,
-}
-
-struct ChatChange {
-    frame: u64,
-    enabled: bool,
-    all: bool,
 }
 
 /// The band's start the frames after chat was turned off (frames counted from the call's)
 const CHAT_OFF_STEPS: &[(u64, f64)] = &[(2, 138.0), (3, 135.0), (4, 128.0), (5, 125.0), (6, 123.0), (7, 122.0), (8, 121.0), (9, 120.0)];
 /// ... and after it was turned back on
 const CHAT_ON_STEPS: &[(u64, f64)] = &[(2, 145.0), (3, 148.0), (4, 155.0), (5, 158.0), (6, 160.0), (7, 161.0), (8, 162.0), (9, 163.0)];
-const TOPBAR_START: f64 = 164.0;
 const TOPBAR_START_NO_CHAT: f64 = 120.0;
 
 /// Seconds from the render step that reads chat's switch to the band's last pixel. At 60 fps both switches settled on frame 23. In Studio 0.751
@@ -1985,18 +1211,9 @@ fn topbar_rest_delay(delta: f64, all: bool) -> f64 {
     at_fast + (at_slow - at_fast) * ((delta - fast) / (slow - fast)).clamp(0.0, 1.0)
 }
 
-/// Where the band right of the top bar's buttons starts as a run begins ([`TopBar`]): 164, 0 on a gamepad client (no
-/// buttons); None for a run without the bar (a server, Studio's edit mode, a client profile without a top-bar inset).
-pub fn topbar_band_start(options: &crate::Options) -> Option<f64> {
-    let device = &options.profile.device;
-    if options.server() || options.edit_mode() || device.topbar_inset() <= 0.0 {
-        return None;
-    }
-    Some(if device.preferred_input() != Some("Gamepad") { TOPBAR_START } else { 0.0 })
-}
-
 /// Gives a playing client with a top-bar inset its bar ([`TopBar`]) and the frame step that moves its band.
-fn install_topbar(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install_topbar(engine: &Rc<Engine>) {
     let Some(start) = topbar_band_start(&engine.options) else { return };
     let buttons = start > 0.0;
     let mut state = engine.state.borrow_mut();
@@ -2009,6 +1226,7 @@ fn install_topbar(engine: &Rc<Engine>) {
 }
 
 /// StarterGui:SetCoreGuiEnabled changed what is enabled: the bar reads chat's state at the next frame ([`TopBar`]).
+#[doc(hidden)]
 pub fn note_chat(engine: &Engine, enabled: bool, all: bool) {
     let mut state = engine.state.borrow_mut();
     let frame = state.sched.frame;
@@ -2097,7 +1315,8 @@ fn tag_order(mut tags: Vec<Str>) -> Vec<Str> {
 }
 
 #[inline(never)]
-fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflection) {
+#[doc(hidden)]
+pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflection) {
     // CollectionService
     if let Some(collection) = class(reflection, "CollectionService") {
         if let Some(n) = name(reflection, "GetTagged") {
@@ -2230,7 +1449,8 @@ fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflection
 }
 
 #[inline(never)]
-fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+#[doc(hidden)]
+pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
     // GuiService / UserInputService
     // (the device and the player's settings are the client profile's: client_profile.rs)
     let device = options.profile.device.clone();
@@ -2490,17 +1710,11 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
     }
 }
 
-/// A connected gamepad whose buttons UserInputService:GetStringForKeyCode names (a host that has one sets [`Engine::gamepad_brand`])
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GamepadBrand {
-    Xbox,
-    PlayStation,
-}
-
 /// UserInputService:GetImageForKeyCode for a KeyCode's name when no gamepad is connected (`GamepadEnabled` false, `gamepad` None):
 /// measured via the public scripting API (`Enum.KeyCode:GetEnumItems()`) in a disposable Windows Studio session on 2026-12-22,
 /// identical across all 292 items in Edit, Play client and Play server. Returns `None` when a connected gamepad brand is set
 /// (unmeasured: the caller reports `missing` and answers the empty stand-in).
+#[doc(hidden)]
 pub fn key_image(name: &str, gamepad: Option<GamepadBrand>) -> Option<&'static str> {
     if gamepad.is_some() {
         return None;
@@ -2591,26 +1805,11 @@ const GET_CORE: &[&str] = &[
     "ChatBarDisabled", "GetBlockedUserIds", "PlayerBlockedEvent", "PlayerUnblockedEvent", "PlayerMutedEvent", "PlayerUnmutedEvent",
     "PlayerFriendedEvent", "PlayerUnfriendedEvent", "DevConsoleVisible", "TopbarEnabled", "ResetButtonCallback", "AvatarContextMenuTarget",
 ];
-/// A script value's name in "Unable to cast X to Y" as a method's argument cast writes it: "double", "bool", "Array" or
-/// "Dictionary" for a table, "Function", an enum item's enum (measured, 0.747: SetCoreGuiEnabled, GetPlayerByUserId,
-/// GetAssetFetchStatus; tools/parity/probes/service_answers.luau).
-pub(crate) fn cast_name(engine: &Engine, value: &LuaValue) -> String {
-    match value {
-        LuaValue::Number(_) | LuaValue::Integer(_) => "double".into(),
-        LuaValue::Boolean(_) => "bool".into(),
-        LuaValue::Table(table) => if table.raw_len() > 0 || table.is_empty() { "Array" } else { "Dictionary" }.into(),
-        LuaValue::Function(_) => "Function".into(),
-        LuaValue::UserData(ud) if ud.is::<super::lua::types::LEnumItem>() => match ud.borrow::<super::lua::types::LEnumItem>() {
-            Ok(item) => engine.reflection.enum_item_type_name(item.0).to_string(),
-            Err(_) => "EnumItem".into(),
-        },
-        other => super::lua::typeof_value(engine, other),
-    }
-}
 
 /// A method's enum argument at `index` (1 is the first after self): an item of `enum_name`, its name or its number; nil raises
 /// "Argument n missing or nil", anything else "Unable to cast <value> to <enum_name>".
-fn enum_param(lua: &Lua, engine: &Engine, value: &LuaValue, index: usize, enum_name: &str) -> Result<crate::reflection::EnumItemId, Flow> {
+#[doc(hidden)]
+pub fn enum_param(lua: &Lua, engine: &Engine, value: &LuaValue, index: usize, enum_name: &str) -> Result<crate::reflection::EnumItemId, Flow> {
     if value.is_nil() {
         return raise(format!("Argument {index} missing or nil"));
     }
@@ -2622,7 +1821,8 @@ fn enum_param(lua: &Lua, engine: &Engine, value: &LuaValue, index: usize, enum_n
 
 /// A method's UDim2 argument at `index`: a UDim2, or a string of four numbers ([`udim2_text`]); nil raises "Argument n missing or nil",
 /// anything else "Unable to cast <value> to UDim2".
-pub(crate) fn udim2_argument(engine: &Engine, value: &LuaValue, index: usize) -> Result<rbx_dom_weak::types::UDim2, Flow> {
+#[doc(hidden)]
+pub fn udim2_argument(engine: &Engine, value: &LuaValue, index: usize) -> Result<rbx_dom_weak::types::UDim2, Flow> {
     match convert::from_lua(value) {
         Value::UDim2(value) => Ok(value),
         Value::Nil => raise(format!("Argument {index} missing or nil")),
@@ -2637,44 +1837,10 @@ pub(crate) fn udim2_argument(engine: &Engine, value: &LuaValue, index: usize) ->
     }
 }
 
-/// A string cast to a UDim2 (measured, 0.747: ContextActionService:SetPosition and GuiObject:TweenPosition, 44 strings): with a `{`, its
-/// first two `{...}` groups are the two axes, each of two parts or more between commas and semicolons; without one, the whole is four
-/// parts or more. A scale is the number its part starts with, an offset the whole number (neither: 0, "a, b, c, d" is taken).
-pub(crate) fn udim2_text(text: &[u8]) -> Option<rbx_dom_weak::types::UDim2> {
-    use rbx_dom_weak::types::{UDim, UDim2};
-    let parts = |text: &[u8]| -> Vec<Vec<u8>> { text.split(|byte| matches!(byte, b',' | b';')).map(<[u8]>::to_vec).collect() };
-    let mut axes: Vec<Vec<u8>> = Vec::new();
-    let mut rest = text;
-    if rest.contains(&b'{') {
-        for _ in 0..2 {
-            let open = rest.iter().position(|&byte| byte == b'{')? + 1;
-            let close = open + rest[open..].iter().position(|&byte| byte == b'}')?;
-            let group = parts(&rest[open..close]);
-            if group.len() < 2 {
-                return None;
-            }
-            axes.extend(group.into_iter().take(2));
-            rest = &rest[close + 1..];
-        }
-    } else {
-        axes = parts(rest);
-        if axes.len() < 4 {
-            return None;
-        }
-    }
-    let scale = |part: &[u8]| crate::lua::convert::leading_number(part).unwrap_or(0.0) as f32;
-    let offset = |part: &[u8]| {
-        let start = part.iter().position(|byte| !matches!(byte, b' ' | b'\t'..=b'\r')).unwrap_or(part.len());
-        let sign = usize::from(matches!(part.get(start), Some(b'+' | b'-')));
-        let end = start + sign + part[start + sign..].iter().take_while(|byte| byte.is_ascii_digit()).count();
-        std::str::from_utf8(&part[start..end]).ok().and_then(|digits| digits.parse::<i32>().ok()).unwrap_or(0)
-    };
-    Some(UDim2::new(UDim::new(scale(&axes[0]), offset(&axes[1])), UDim::new(scale(&axes[2]), offset(&axes[3]))))
-}
-
 /// A method's bool argument at `index`: a boolean, or a number (true unless 0); nil raises "Argument n missing or nil", anything
 /// else "Unable to cast <value> to bool" (a string too).
-pub(crate) fn bool_param(engine: &Engine, value: &LuaValue, index: usize) -> Result<bool, Flow> {
+#[doc(hidden)]
+pub fn bool_param(engine: &Engine, value: &LuaValue, index: usize) -> Result<bool, Flow> {
     match value {
         LuaValue::Nil => raise(format!("Argument {index} missing or nil")),
         LuaValue::Boolean(on) => Ok(*on),
@@ -2686,7 +1852,8 @@ pub(crate) fn bool_param(engine: &Engine, value: &LuaValue, index: usize) -> Res
 }
 
 #[inline(never)]
-fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+#[doc(hidden)]
+pub fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
     // StarterGui / Debris (a Sound's members are engine::world's: world/sound.rs)
     if let Some(starter) = class(reflection, "StarterGui") {
         let server = options.server();
@@ -2850,7 +2017,8 @@ fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection, op
 /// Read-only service properties where the dump gives no default or another one (readonly_properties.luau).
 /// Studio 0.751 play tests give the same BaseUrl and PreferredPlayers on both sides.
 #[inline(never)]
-fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+#[doc(hidden)]
+pub fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
     let studio_play = options.studio && !options.edit_mode();
     let flags: &[(&str, &str, bool)] = &[
         ("Workspace", "FilteringEnabled", true),
@@ -2898,170 +2066,8 @@ fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflection,
     }
 }
 
-#[inline(never)]
-fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) {
-    // Scripts' Source reads their text, as Studio's command bar and plugins read it (the mounted
-    // file of a project script, else the stored property: lua/modules.rs read_source, which a harness's
-    // Context.ReadSource reads through too)
-    if let Some(container) = class(reflection, "LuaSourceContainer") {
-        behaviors.add_getter(container, K::Source as NameId, getter(|lua, engine, id| match super::lua::modules::read_source(engine, id) {
-            Ok(text) => Ok(LuaValue::String(lua.create_string(text.as_deref().unwrap_or_default())?)),
-            Err(problem) => Err(Flow::Error(crate::ScriptError::at_caller(problem))),
-        }));
-    }
-
-    // A client run's remote events (a server run's and a loopback run's are their own): a call converts its arguments first (a
-    // table holding itself raises `tables cannot be cyclic`), then a parentless remote does nothing, FireServer reports itself (no
-    // server answers offline) and FireClient and FireAllClients raise that they are the server's (measured, Studio 0.747, a
-    // playing client: tools/parity/probes/remote_call_order.luau); Bindables fire locally
-    for remote in ["RemoteEvent", "UnreliableRemoteEvent"] {
-        let Some(c) = class(reflection, remote) else { continue };
-        for (member, skip, refusal) in [("FireServer", 1, None), ("FireClient", 2, Some("FireClient can only be called from the server")), ("FireAllClients", 1, Some("FireAllClients can only be called from the server"))] {
-            let Some(n) = name(reflection, member) else { continue };
-            behaviors.add_method(c, n, method(move |lua, engine, id, args| {
-                let arguments: Vec<LuaValue> = args.0.iter().skip(skip).cloned().collect();
-                if let Err(refused) = crate::loopback::wire::capture_all(lua, engine, &arguments, args.0.len()) {
-                    return refused.raise();
-                }
-                // (FireClient's player is cast next, a parentless remote's too: no argument at all "Argument 1 missing or nil", a value
-                // no Instance "Unable to cast value to Object"; measured, a 0.747 playing client: argument_checks_emulated.luau)
-                if skip == 2 {
-                    if args.len() < 2 {
-                        return super::lua::raise("Argument 1 missing or nil");
-                    }
-                    super::lua::arguments::object_cast(engine, args.get(1))?;
-                }
-                if engine.state.borrow().dom.at(id).parent.is_none() {
-                    return Ok(none());
-                }
-                match refusal {
-                    Some(text) => super::lua::raise(text),
-                    None => {
-                        engine.missing(lua, remote, member)?;
-                        Ok(none())
-                    }
-                }
-            }));
-        }
-    }
-    if let Some(bindable) = class(reflection, "BindableEvent") {
-        behaviors.add_method(bindable, K::Fire as NameId, method(|lua, engine, id, args| {
-            // (raw.rs fires one without table, function or thread arguments, which hold nothing for later; tables and
-            // buffers are copied as Roblox copies them, threads arrive as nil: lua/bindable.rs)
-            super::lua::refs::admit(engine, super::lua::refs::Hold::Work, "Fire")?;
-            let mut arguments: Vec<Value> = Vec::with_capacity(args.0.len().saturating_sub(1));
-            // (a table's copy starts above the call's frame, `self` and the arguments: lua/bindable.rs)
-            let height = args.0.len();
-            let mut tally = super::lua::bindable::Tally::default();
-            let mut has_function = false;
-            for argument in args.0.iter().skip(1) {
-                match super::lua::bindable::sent_value_checked(lua, engine, argument, height, &mut tally, &mut has_function) {
-                    Ok(value) => arguments.push(value),
-                    Err(refused) => return refused.raise(),
-                }
-            }
-            // (what the arguments' copy costs: lua/bindable.rs fire_price)
-            let price = super::lua::bindable::fire_price(&arguments);
-            if price > 0.0 {
-                engine.state.borrow().sched.charge(price);
-                crate::boundary::add_cost(price);
-            }
-            // (a function reaches a receiver in another VM as one that raises: carry the sender's VM on the queued jobs
-            // instead of wrapping every function/table argument in a `FromVm` Luau userdata; lua/vms.rs)
-            let sender_vm = (has_function && super::lua::vms::split(engine)).then(|| super::lua::vms::running_vm_for(engine, lua));
-            core::fire_event_measured_from(&mut engine.state.borrow_mut(), id, K::Event as NameId, arguments, crate::cost::SignalKind::Bindable, sender_vm);
-            Ok(none())
-        }));
-    }
-    // HttpService (GUIDs and URL encoding; JSON and requests are phase 4)
-    if let Some(http) = class(reflection, "HttpService") {
-        let counter = Rc::new(std::cell::Cell::new(0u32));
-        if let Some(n) = name(reflection, "GenerateGUID") {
-            behaviors.add_method(http, n, method(move |lua, _, _, args| {
-                counter.set(counter.get() + 1);
-                let hex = format!("{:08X}", counter.get());
-                let guid = format!("{hex}-0000-4000-8000-00000000{}", &hex[4..8]);
-                let text = if matches!(args.get(1), LuaValue::Boolean(false)) { guid } else { format!("{{{guid}}}") };
-                Ok(values([string_value(lua, &text)?]))
-            }));
-        }
-        // JSONEncode / JSONDecode as a playing client runs them (json.rs), and the disabled requests; their errors carry
-        // no position, as Roblox raises them
-        if let Some(n) = name(reflection, "JSONEncode") {
-            // (no argument at all raises "Argument 1 missing or nil", where nil itself encodes: measured, a 0.747 playing client and a
-            // server, tools/parity/probes/argument_checks_emulated.luau)
-            behaviors.add_method(http, n, method(|lua, engine, _, args| {
-                if args.len() < 2 {
-                    return super::lua::raise("Argument 1 missing or nil");
-                }
-                match json::encode_counted(lua, engine, args.get(1)) {
-                    Ok(encoded) => {
-                        // (priced by what it wrote: cost.rs json)
-                        engine.state.borrow().sched.charge(json::priced(encoded.result.len(), encoded.values, false));
-                        Ok(values([string_value(lua, &encoded.result)?]))
-                    }
-                    Err(refused) => refused.raise(),
-                }
-            }));
-        }
-        if let Some(n) = name(reflection, "JSONDecode") {
-            // (any other value is read as its text, as a client reads a string parameter: 12.5 and true parse, a table is "{}" and
-            // decodes to a new empty table, an Instance is "Instance", which does not parse; measured, json_limits.luau and
-            // string_parameter_methods.luau)
-            behaviors.add_method(http, n, strings(FIRST, method(|lua, engine, _, args| {
-                let text = args.string(1).map(|text| text.as_bytes().to_vec()).unwrap_or_default();
-                match json::decode_counted(lua, &text) {
-                    Ok(decoded) => {
-                        // (priced by the text it parsed and the values it made: cost.rs json)
-                        engine.state.borrow().sched.charge(json::priced(text.len(), decoded.values, true));
-                        Ok(values([decoded.result]))
-                    }
-                    Err(message) => raise(message),
-                }
-            })));
-        }
-        // No request leaves a run: r-engine has no network. With HttpEnabled off a request raises Roblox's refusal; with it on (a place
-        // that allows HTTP, as the game's do) it raises what a Roblox server raises for a host that does not resolve, as on a
-        // machine with no network. Measured in a Studio 0.747 play server with HttpEnabled on (2026-11-30, two sessions alike):
-        // GetAsync, PostAsync and RequestAsync raise "HttpError: DnsResolve" for an unresolvable host, "HttpError: ConnectFail"
-        // for a closed local port (after about 2 s), "HttpService is not allowed to access that Roblox resource" for a Roblox
-        // domain; the last two are not emulated (every host is an unreachable one here, and the request does not yield).
-        // A client's are refused at once, before anything else and whatever HttpEnabled says, as a Studio play test's client refused
-        // them (0.751.0.7511587, tools/parity/probes/studio_http_client_requests.luau, recording
-        // parity/studio_http_client_requests/2026-12-19-130234-0ec2f9): GetAsync and RequestAsync with "Http requests can only be
-        // executed by game server", PostAsync with "API Disabled in RCC Channel". No request is attempted.
-        let enabled = name(reflection, "HttpEnabled");
-        for member in ["GetAsync", "PostAsync", "RequestAsync"] {
-            if let Some(n) = name(reflection, member) {
-                behaviors.add_method(http, n, method(move |_, engine, id, _| {
-                    if crate::lua::sides::side(engine) == Some(crate::lua::sides::Side::Client) {
-                        return raise(client_http_refusal(member));
-                    }
-                    let on = enabled.is_some_and(|enabled| engine.state.borrow().dom.boolean(id, enabled) == Some(true));
-                    raise(if on { "HttpError: DnsResolve" } else { "Http requests are not enabled. Enable via game settings" })
-                }));
-            }
-        }
-        if let Some(n) = name(reflection, "UrlEncode") {
-            behaviors.add_method(http, n, strings(FIRST, method(|lua, _, _, args| {
-                let text = args.string(1).map(|s| s.as_bytes().to_vec()).unwrap_or_default();
-                let mut encoded = String::new();
-                for byte in text {
-                    // (every byte but a letter or a digit, "-", "_", "." and "~" too: "0.1-0" is "0%2E1%2D0"; measured, a 0.747 client
-                    // and server, tools/parity/probes/service_answers.luau)
-                    if byte.is_ascii_alphanumeric() {
-                        encoded.push(byte as char);
-                    } else {
-                        encoded.push_str(&format!("%{byte:02X}"));
-                    }
-                }
-                Ok(values([string_value(lua, &encoded)?]))
-            })));
-        }
-    }
-}
-
 /// What a client's HttpService:GetAsync, PostAsync or RequestAsync raises (a Studio play test's client, recorded: see their behaviour)
+#[doc(hidden)]
 pub fn client_http_refusal(member: &str) -> &'static str {
     if member == "PostAsync" { "API Disabled in RCC Channel" } else { "Http requests can only be executed by game server" }
 }
@@ -3075,7 +2081,8 @@ const JSON_DEPTH: usize = 256;
 /// `path` holds the tables being copied: a table inside itself (that copy never ended, and overflowed the stack) and
 /// nesting past [`JSON_DEPTH`] are the script's errors, as is a copy past r-engine's guard (lua/bindable.rs `Tally`: a table is
 /// copied for each place it appears).
-pub(crate) fn json_safe(lua: &Lua, value: &LuaValue, path: &mut Vec<*const std::ffi::c_void>, tally: &mut super::lua::bindable::Tally) -> Result<LuaValue, Flow> {
+#[doc(hidden)]
+pub fn json_safe(lua: &Lua, value: &LuaValue, path: &mut Vec<*const std::ffi::c_void>, tally: &mut super::lua::bindable::Tally) -> Result<LuaValue, Flow> {
     if let Err(message) = tally.add(if let LuaValue::String(text) = value { text.as_bytes().len() } else { 0 }) {
         return raise(message);
     }
@@ -3140,7 +2147,8 @@ pub(crate) fn freeze_heartbeat(engine: &Rc<Engine>) {
 }
 
 /// The next fire of RunService's `event` reaches the handlers it has now (signal.rs freeze)
-fn freeze_frame_event(engine: &Rc<Engine>, event: NameId) {
+#[doc(hidden)]
+pub fn freeze_frame_event(engine: &Rc<Engine>, event: NameId) {
     let game = engine.world().game;
     let mut state = engine.state.borrow_mut();
     let Some(run_service) = run_service_in(&state, game) else { return };
@@ -3148,7 +2156,8 @@ fn freeze_frame_event(engine: &Rc<Engine>, event: NameId) {
     state.signals.freeze(signal);
 }
 
-fn fire_frame_event(lua: &Lua, engine: &Rc<Engine>, event: NameId, args: &[Value]) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn fire_frame_event(lua: &Lua, engine: &Rc<Engine>, event: NameId, args: &[Value]) -> LuaResult<()> {
     let game = engine.world().game;
     let signal = {
         let state = engine.state.borrow();
@@ -3188,7 +2197,8 @@ const PLAYER_MODES: &[(&str, &str)] = &[
 ///
 /// An edit run writes a Player's: its harness makes its Players itself (record/run.rs).
 #[inline(never)]
-fn install_refused_writes(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
+#[doc(hidden)]
+pub fn install_refused_writes(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let n = |name: &str| reflection.name_id(name);
     if !engine.options.edit_mode() {
@@ -3280,7 +2290,8 @@ fn refused_write(engine: &Engine, price: f64, message: String) -> Result<(), Flo
 /// value is read as it is: not measured). ResetPropertyToDefault writes the default, within the limits too, and a TweenService tween's
 /// steps are writes as any other. Measured in Roblox 0.747, a client and a server, two sessions alike:
 /// tools/parity/probes/constrained_values.luau, probes/loopback/constrained_values.luau.
-fn install_constrained_values(behaviors: &mut Behaviors, reflection: &Reflection) {
+#[doc(hidden)]
+pub fn install_constrained_values(behaviors: &mut Behaviors, reflection: &Reflection) {
     for class_name in ["IntConstrainedValue", "DoubleConstrainedValue"] {
         let Some(owner) = class(reflection, class_name) else { continue };
         behaviors.add_setter(owner, K::Value as NameId, Rc::new(|lua, engine, id, value| {
@@ -3293,7 +2304,8 @@ fn install_constrained_values(behaviors: &mut Behaviors, reflection: &Reflection
 }
 
 /// `number`, already cast, written to a constrained value's Value ([`install_constrained_values`])
-pub(crate) fn write_constrained(engine: &Engine, id: InstanceId, number: f64) {
+#[doc(hidden)]
+pub fn write_constrained(engine: &Engine, id: InstanceId, number: f64) {
     let read = |name: NameId| match engine.state.borrow().dom.raw_get(id, name) {
         Some(Value::Number(number)) => Some(*number),
         _ => None,
@@ -3327,331 +2339,4 @@ fn capability_write(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId
     core::fire_computed_changed(&mut engine.state.borrow_mut(), &engine.reflection, id, K::Source as NameId);
     set_property(engine, id, name, cast);
     Ok(())
-}
-
-pub fn install_gui_behaviors(engine: &Rc<Engine>) {
-    let reflection = engine.reflection.clone();
-    let mut behaviors = engine.behaviors.borrow_mut();
-    let n = |name: &str| reflection.name_id(name);
-    // (a host layer's TextService:GetTextSize, measuring with real fonts, replaces this one)
-    crate::text_measure::install(engine, &mut behaviors);
-
-    for class_name in ["TextLabel", "TextButton", "TextBox"] {
-        let Some(class) = class(&reflection, class_name) else { continue };
-        // (its Text as it shows, rich markup read: gui/rich_text.rs; a host layer that parses rich text may give its own)
-        behaviors.add_getter(class, K::ContentText as NameId, getter(|lua, engine, id| {
-            let shown = crate::gui::rich_text::content_text(&engine.state.borrow(), &engine.reflection, id);
-            Ok(LuaValue::String(lua.create_string(shown)?))
-        }));
-        // (empty until the text object is in the DataModel: measured, 0.747, tools/parity/probes/readonly_properties.luau;
-        // there its Text as automatic localization shows it)
-        if let Some(name) = n("LocalizedText") {
-            let automatic = localization::Automatic::new(&reflection);
-            behaviors.add_getter(class, name, getter(move |lua, engine, id| {
-                if !in_data_model(&engine.state.borrow(), id) {
-                    return Ok(LuaValue::String(lua.create_string("")?));
-                }
-                let mut text = engine.state.borrow().dom.raw_get(id, K::Text as NameId).cloned().unwrap_or(Value::String(Str::default()));
-                let shown = match (&automatic, &text) {
-                    (Some(automatic), Value::String(own)) => automatic.localized(engine, &mut engine.state.borrow_mut(), id, own),
-                    _ => None,
-                };
-                if let Some(shown) = shown {
-                    text = Value::String(shown);
-                }
-                Ok(convert::to_lua(lua, engine, &text)?)
-            }));
-        }
-        // Measured: assigning TextScaled = true also sets TextWrapped = true, and assigning
-        // TextWrapped = false also clears TextScaled (TextScaled = false leaves TextWrapped alone).
-        if let (Some(scaled), Some(wrapped)) = (n("TextScaled"), n("TextWrapped")) {
-            behaviors.add_setter(class, scaled, Rc::new(move |lua, engine, id, value| {
-                let class = engine.state.borrow().dom.at(id).class;
-                let on = match engine.reflection.class_property(class, scaled).cloned() {
-                    Some(info) => convert::coerce(lua, engine, &info, &value)?,
-                    None => Value::Bool(matches!(value, LuaValue::Boolean(true))),
-                };
-                let flag = matches!(on, Value::Bool(true));
-                set_property(engine, id, scaled, on);
-                if flag {
-                    set_property(engine, id, wrapped, Value::Bool(true));
-                }
-                Ok(())
-            }));
-            behaviors.add_setter(class, wrapped, Rc::new(move |lua, engine, id, value| {
-                let class = engine.state.borrow().dom.at(id).class;
-                let on = match engine.reflection.class_property(class, wrapped).cloned() {
-                    Some(info) => convert::coerce(lua, engine, &info, &value)?,
-                    None => Value::Bool(matches!(value, LuaValue::Boolean(true))),
-                };
-                let flag = matches!(on, Value::Bool(true));
-                set_property(engine, id, wrapped, on);
-                if !flag {
-                    set_property(engine, id, scaled, Value::Bool(false));
-                }
-                Ok(())
-            }));
-        }
-    }
-    // IsLoaded: false for an image with none set (Studio 0.751, a play test's client reads a new ImageLabel's and ImageButton's:
-    // tools/parity/probes/studio_defaults_gui1.luau); one that has an image reads true, as nothing loads here
-    for class_name in ["ImageLabel", "ImageButton"] {
-        if let (Some(class), Some(name), Some(image), Some(image_content)) = (class(&reflection, class_name), n("IsLoaded"), n("Image"), n("ImageContent")) {
-            behaviors.add_getter(class, name, getter(move |_, engine, id| {
-                let state = engine.state.borrow();
-                let named = match state.dom.raw_get(id, image) {
-                    Some(Value::String(uri)) => !uri.as_bytes().is_empty(),
-                    _ => false,
-                };
-                let held = match state.dom.at(id).stored(image_content) {
-                    Some(Value::Content(content)) => content.uri().is_some_and(|uri| !uri.as_bytes().is_empty()),
-                    _ => false,
-                };
-                Ok(LuaValue::Boolean(named || held))
-            }));
-        }
-    }
-    if let Some(gui_object) = class(&reflection, "GuiObject") {
-        // (GuiState's getter is the styles' own: styles/mod.rs gui_state)
-        // (the Tween* methods' motion and callback: tween.rs play_gui)
-        // Their arguments are cast first, from the last to the first (Studio 0.747, a playing client and a server:
-        // tools/parity/probes/tween_args.luau): the callback (nil or a function, else "Unable to cast <value> to Function"),
-        // override (nil, a boolean or a number, else "Unable to cast <value> to bool"), the time, the style, the direction and
-        // the UDim2s, the last first (a string "Unable to cast string to UDim2", nil "Argument 1 missing or nil"). Spring and
-        // Bezier are refused then ("GuiObject:TweenPosition does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier",
-        // by item, name or value, nothing moved and no callback); and an object outside the DataModel is refused last ("Can
-        // only tween objects in the workspace": a Frame with no parent, or under a ScreenGui or Folder that has none).
-        let tweens: [(&str, &[&str]); 3] = [
-            ("TweenPosition", &["Position"]),
-            ("TweenSize", &["Size"]),
-            ("TweenSizeAndPosition", &["Size", "Position"]),
-        ];
-        for (member, fields) in tweens {
-            let Some(name) = n(member) else { continue };
-            let fields: Vec<NameId> = fields.iter().filter_map(|f| n(f)).collect();
-            behaviors.add_method(gui_object, name, method(move |lua, engine, id, args| {
-                let after = 1 + fields.len();
-                let callback = match args.get(after + 4) {
-                    LuaValue::Nil => None,
-                    LuaValue::Function(callback) => Some(callback.clone()),
-                    other => return raise(format!("Unable to cast {} to Function", tween::cast_name(engine, other))),
-                };
-                let overrides = match args.get(after + 3) {
-                    LuaValue::Nil => false,
-                    LuaValue::Boolean(on) => *on,
-                    LuaValue::Number(number) => *number != 0.0,
-                    LuaValue::Integer(number) => *number != 0,
-                    other => return raise(format!("Unable to cast {} to bool", tween::cast_name(engine, other))),
-                };
-                let time = if args.get(after + 2).is_nil() { None } else { Some(tween::float_arg(lua, engine, args, after + 2)?) };
-                let style = if args.get(after + 1).is_nil() { None } else { Some(tween::enum_arg(lua, engine, args, after + 1, "EasingStyle")?) };
-                let direction = if args.get(after).is_nil() { None } else { Some(tween::enum_arg(lua, engine, args, after, "EasingDirection")?) };
-                let mut ends = Vec::with_capacity(fields.len());
-                for index in (0..fields.len()).rev() {
-                    ends.push(Value::UDim2(udim2_argument(engine, args.get(1 + index), 1 + index)?));
-                }
-                ends.reverse();
-                if let Some(message) = style.and_then(|style| tween::unsupported_style(engine, style, &format!("GuiObject:{member}"))) {
-                    return raise(message);
-                }
-                if !in_data_model(&engine.state.borrow(), id) {
-                    return raise("Can only tween objects in the workspace");
-                }
-                let goals: Vec<(NameId, Value)> = fields.iter().copied().zip(ends).collect();
-                let motion = tween::GuiMotion { direction, style, time, overrides };
-                Ok(values([LuaValue::Boolean(tween::play_gui(lua, engine, member, id, &goals, &motion, callback.as_ref())?)]))
-            }));
-        }
-    }
-    // Settings only a plugin or the engine's own scripts use (reflection.rs CAPABILITY_ONLY): a game script's read and
-    // write raise as a client's do; the engine reads the stored values itself
-    for &(class_name, member, capability) in crate::reflection::CAPABILITY_ONLY {
-        let (Some(owner), Some(name)) = (class(&reflection, class_name), n(member)) else { continue };
-        let read = format!("The current thread cannot read '{member}' (lacking capability {capability})");
-        let write = format!("The current thread cannot write '{member}' (lacking capability {capability})");
-        behaviors.add_getter(owner, name, getter(move |_, _, _| raise(read.clone())));
-        behaviors.add_setter(owner, name, Rc::new(move |_, _, _, _| raise(write.clone())));
-    }
-    install_refused_writes(engine, &mut behaviors);
-    // UIPageLayout.EasingStyle keeps its value when Spring or Bezier is assigned (Studio 0.747: by item, name or value;
-    // no error and no Changed)
-    if let (Some(layout), Some(name)) = (class(&reflection, "UIPageLayout"), n("EasingStyle")) {
-        behaviors.add_setter(layout, name, Rc::new(move |lua, engine, id, value| {
-            let class = engine.state.borrow().dom.at(id).class;
-            let Some(info) = engine.reflection.class_property(class, name).cloned() else { return Ok(()) };
-            let style = convert::coerce(lua, engine, &info, &value)?;
-            if let Value::EnumItem(item) = style
-                && tween::unsupported_style(engine, item, "").is_some()
-            {
-                return Ok(());
-            }
-            set_property(engine, id, name, style);
-            Ok(())
-        }));
-    }
-    // A Camera's projection is not in use yet: Studio 0.747 lists ProjectionType, OrthographicMode, OrthographicSize and
-    // ViewStretch, reads their defaults (Perspective, Vertical, 35, 1) and drops every write without a Changed. The two
-    // enums still refuse what is no item of theirs; the two numbers take any value silently (a string, a table, nil).
-    if let Some(camera) = class(&reflection, "Camera") {
-        for member in ["ProjectionType", "OrthographicMode"] {
-            let Some(name) = n(member) else { continue };
-            behaviors.add_setter(camera, name, Rc::new(move |lua, engine, id, value| {
-                let class = engine.state.borrow().dom.at(id).class;
-                if let Some(info) = engine.reflection.class_property(class, name).cloned() {
-                    convert::coerce(lua, engine, &info, &value)?;
-                }
-                Ok(())
-            }));
-        }
-        for member in ["OrthographicSize", "ViewStretch"] {
-            if let Some(name) = n(member) {
-                behaviors.add_setter(camera, name, Rc::new(|_, _, _, _| Ok(())));
-            }
-        }
-    }
-    // Number ranges, measured in Studio 0.747: a write outside is stored as the nearest bound, and changes nothing when
-    // that is the value already (ParticleEmitter2D.TimeScale 0.5, 5, 9, 1 from 1: Changed twice). InputBinding.Deadzone
-    // holds each end within 0 and 1 (2..3 reads 1 1).
-    // The constraints', the Align pair's, RootPriority's, the Terrain's and AirTurbulenceIntensity's come from Roblox's reference, each
-    // property's own page ("Constrained between 0 and 1", "Setting a negative speed will revert to 0").
-    const RANGES: &[(&str, &str, f64, f64)] = &[
-        ("ParticleEmitter", "TimeScale", 0.0, 1.0),
-        ("ParticleEmitter2D", "TimeScale", 0.0, 1.0),
-        ("ParticleEmitter2D", "Brightness", 0.0, 10000.0),
-        ("ParticleEmitter2D", "Blend", 0.0, 1.0),
-        ("ParticleEmitter2D", "FlipbookSizeX", 1.0, 64.0),
-        ("ParticleEmitter2D", "FlipbookSizeY", 1.0, 64.0),
-        ("UIBlur", "Transparency", 0.0, 1.0),
-        ("BallSocketConstraint", "Restitution", 0.0, 1.0),
-        ("HingeConstraint", "Restitution", 0.0, 1.0),
-        ("RopeConstraint", "Restitution", 0.0, 1.0),
-        ("SlidingBallConstraint", "Restitution", 0.0, 1.0),
-        ("TorsionSpringConstraint", "Restitution", 0.0, 1.0),
-        ("UniversalConstraint", "Restitution", 0.0, 1.0),
-        ("CylindricalConstraint", "AngularRestitution", 0.0, 1.0),
-        ("SpringConstraint", "Coils", 0.0, 8.0),
-        ("RopeConstraint", "WinchSpeed", 0.0, f64::INFINITY),
-        // (angles, lengths and sizes: Studio 0.751, recording physics-probes/eng-phys/constraint_ranges/2026-12-17-063503-804787)
-        ("HingeConstraint", "Radius", 0.0, f64::INFINITY),
-        ("BallSocketConstraint", "Radius", 0.0, f64::INFINITY),
-        ("CylindricalConstraint", "LowerAngle", -180.0, 180.0),
-        ("RodConstraint", "Length", 0.2f32 as f64, f64::INFINITY),
-        ("RodConstraint", "Thickness", 0.0, f64::INFINITY),
-        ("RopeConstraint", "Thickness", 0.0, f64::INFINITY),
-        ("RopeConstraint", "WinchTarget", 0.0, f64::INFINITY),
-        ("SpringConstraint", "MinLength", 0.0, f64::INFINITY),
-        ("SpringConstraint", "MaxLength", 0.1f32 as f64, f64::INFINITY),
-        ("SpringConstraint", "Radius", 0.0, f64::INFINITY),
-        ("SpringConstraint", "Thickness", 0.0, f64::INFINITY),
-        ("PrismaticConstraint", "Size", 0.0, f64::INFINITY),
-        ("HingeConstraint", "LowerAngle", -180.0, 180.0),
-        ("HingeConstraint", "UpperAngle", -180.0, 180.0),
-        ("BallSocketConstraint", "UpperAngle", 0.0, 180.0),
-        ("BallSocketConstraint", "TwistLowerAngle", -180.0, 180.0),
-        ("BallSocketConstraint", "TwistUpperAngle", -180.0, 180.0),
-        ("CylindricalConstraint", "InclinationAngle", -180.0, 180.0),
-        ("CylindricalConstraint", "UpperAngle", -180.0, 180.0),
-        ("UniversalConstraint", "MaxAngle", -180.0, 180.0),
-        ("RodConstraint", "LimitAngle0", 0.0, 180.0),
-        ("RodConstraint", "LimitAngle1", 0.0, 180.0),
-        ("TorsionSpringConstraint", "MaxAngle", 0.1f32 as f64, 180.0),
-        ("RopeConstraint", "Length", 0.0, f64::INFINITY),
-        ("SpringConstraint", "FreeLength", 0.1f32 as f64, f64::INFINITY),
-        ("AlignPosition", "Responsiveness", 5.0, 200.0),
-        ("AlignOrientation", "Responsiveness", 5.0, 200.0),
-        ("BasePart", "RootPriority", -127.0, 127.0),
-        ("ControllerPartSensor", "LadderSearchHeight", 0.0, f64::INFINITY),
-        ("ControllerPartSensor", "LadderSearchOffset", 0.0, f64::INFINITY),
-        ("Terrain", "WaterWaveSize", 0.0, 1.0),
-        ("Terrain", "WaterWaveSpeed", 0.0, 100.0),
-        ("Workspace", "AirTurbulenceIntensity", 0.0, 1.0),
-    ];
-    for &(class_name, member, low, high) in RANGES {
-        let (Some(owner), Some(name)) = (class(&reflection, class_name), n(member)) else { continue };
-        behaviors.add_setter(owner, name, Rc::new(move |lua, engine, id, value| {
-            let class = engine.state.borrow().dom.at(id).class;
-            let Some(info) = engine.reflection.class_property(class, name).cloned() else { return Ok(()) };
-            let value = match convert::coerce(lua, engine, &info, &value)? {
-                Value::Number(number) => Value::Number(number.clamp(low, high)),
-                other => other,
-            };
-            set_property(engine, id, name, value);
-            Ok(())
-        }));
-    }
-    // InputBinding.PressedThreshold "must be greater than or equal to ReleasedThreshold or else it will be clamped to" it, and
-    // ReleasedThreshold "must be less than or equal to PressedThreshold or else it will be clamped to" it (their pages)
-    for (member, other, at_least) in [("PressedThreshold", "ReleasedThreshold", true), ("ReleasedThreshold", "PressedThreshold", false)] {
-        let (Some(binding), Some(name), Some(other)) = (class(&reflection, "InputBinding"), n(member), n(other)) else { continue };
-        behaviors.add_setter(binding, name, Rc::new(move |lua, engine, id, value| {
-            let Some(info) = engine.reflection.class_property(binding, name).cloned() else { return Ok(()) };
-            let limit = engine.state.borrow().dom.number(id, other);
-            let value = match (convert::coerce(lua, engine, &info, &value)?, limit) {
-                (Value::Number(number), Some(limit)) => Value::Number(if at_least { number.max(limit) } else { number.min(limit) }),
-                (value, _) => value,
-            };
-            set_property(engine, id, name, value);
-            Ok(())
-        }));
-    }
-    // A VehicleSeat's Throttle and Steer, "-1", "0" or "1", go with their floats: the float rounded, a half away from 0, and a
-    // write to either is kept within -1 to 1 (Studio 0.751, recording physics-probes/eng-phys/vehicle_seat_floats/2026-12-17-073552-d782b1).
-    for (float, whole) in [("ThrottleFloat", "Throttle"), ("SteerFloat", "Steer")] {
-        let (Some(seat), Some(float), Some(whole)) = (class(&reflection, "VehicleSeat"), n(float), n(whole)) else { continue };
-        behaviors.add_setter(seat, float, Rc::new(move |lua, engine, id, value| {
-            let Some(info) = engine.reflection.class_property(seat, float).cloned() else { return Ok(()) };
-            let Value::Number(number) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
-            let number = number.clamp(-1.0, 1.0);
-            set_property(engine, id, float, Value::Number(number));
-            set_property(engine, id, whole, Value::Number(number.round()));
-            Ok(())
-        }));
-        behaviors.add_setter(seat, whole, Rc::new(move |lua, engine, id, value| {
-            let Some(info) = engine.reflection.class_property(seat, whole).cloned() else { return Ok(()) };
-            let Value::Number(number) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
-            let number = number.clamp(-1.0, 1.0);
-            set_property(engine, id, whole, Value::Number(number));
-            set_property(engine, id, float, Value::Number(number));
-            Ok(())
-        }));
-    }
-    if let (Some(binding), Some(name)) = (class(&reflection, "InputBinding"), n("Deadzone")) {
-        behaviors.add_setter(binding, name, Rc::new(move |lua, engine, id, value| {
-            let class = engine.state.borrow().dom.at(id).class;
-            let Some(info) = engine.reflection.class_property(class, name).cloned() else { return Ok(()) };
-            let value = match convert::coerce(lua, engine, &info, &value)? {
-                Value::NumberRange(range) => Value::NumberRange(dom::NumberRange::new(range.min.clamp(0.0, 1.0), range.max.clamp(0.0, 1.0))),
-                other => other,
-            };
-            set_property(engine, id, name, value);
-            Ok(())
-        }));
-    }
-    // (ApplyLayout, UIPageLayout navigation, the Absolute* / TextBounds getters and the
-    // CanvasPosition setter are the layout's: crate::gui)
-    // Measured: CornerRadius writes all four per-corner radii and reads back TopLeftRadius.
-    if let (Some(corner), Some(radius)) = (class(&reflection, "UICorner"), n("CornerRadius")) {
-        behaviors.add_getter(corner, radius, getter(|lua, engine, id| {
-            let value = engine.state.borrow().dom.raw_get(id, K::TopLeftRadius as NameId).cloned().unwrap_or(Value::Nil);
-            Ok(convert::to_lua(lua, engine, &value)?)
-        }));
-        behaviors.add_setter(corner, radius, Rc::new(move |_, engine, id, value| {
-            let converted = convert::from_lua(&value);
-            if !matches!(converted, Value::UDim(_)) {
-                return raise(format!(
-                    "Unable to assign property CornerRadius. UDim expected, got {}",
-                    super::lua::typeof_value(engine, &value)
-                ));
-            }
-            for name in [K::TopLeftRadius, K::TopRightRadius, K::BottomRightRadius, K::BottomLeftRadius] {
-                set_property(engine, id, name as NameId, converted.clone());
-            }
-            let hooks = engine.hooks.borrow();
-            let mut state = engine.state.borrow_mut();
-            core::notify_changed(&mut state, &engine.reflection, &hooks, id, radius, None);
-            Ok(())
-        }));
-    }
-    drop(behaviors);
-    engine.clear_member_cache();
 }

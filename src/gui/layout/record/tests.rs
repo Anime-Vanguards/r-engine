@@ -1,3 +1,7 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use super::*;
 
 /// The hot part stays within the size the split was made for, and a record without rare fields has no cold part.

@@ -1,0 +1,130 @@
+//! What the crate `physics` has of `world::joints`, which itself is in `physics`
+
+use super::*;
+use rustc_hash::FxHashMap;
+use rustc_hash::FxHashSet;
+use std::rc::Rc;
+
+/// Methods of `Joints` that need what only this crate and those above it have
+pub(crate) trait JointsInPhysics: ::core::marker::Sized {
+    /// The link of `joint` between `parts` (at `places` in their lists; `anchored`: whether each is) started: their components join,
+    /// the smaller taken into the larger (a part in none, whose only link is this one, is a component of one), and the joint goes
+    /// into both parts' links at its place. None when a part's component is not kept (nothing is changed). The joined component's
+    /// assemblies and what its reads kept go. `fresh`: links joined in turn ([`join_started`]), the parts in none whose links are all
+    /// among them, each a component of one at its first. `later`: the joint goes into the lists when they are next needed instead
+    /// ([`Joints::insert_later`]), unless the join keeps mass reads' walks, which read them now.
+    fn join(
+        &mut self,
+        joint: InstanceId,
+        parts: [InstanceId; 2],
+        places: [u32; 2],
+        anchored: [bool; 2],
+        fresh: Option<&FxHashSet<InstanceId>>,
+        later: Option<&mut Later>,
+    ) -> Option<Rc<Component>>;
+}
+
+impl JointsInPhysics for Joints {
+    fn join(&mut self, joint: InstanceId, parts: [InstanceId; 2], places: [u32; 2], anchored: [bool; 2], fresh: Option<&FxHashSet<InstanceId>>, later: Option<&mut Later>) -> Option<Rc<Component>> {
+        let kept = parts.map(|part| self.components.get(&part).cloned());
+        for side in 0..2 {
+            let alone = match fresh {
+                Some(fresh) => fresh.contains(&parts[side]),
+                None => self.by_part.get(&parts[side]).map_or(0, |list| list.linking) == 1,
+            };
+            if kept[side].is_none() && !alone {
+                return None;
+            }
+        }
+        if !keeping() {
+            return None;
+        }
+        self.unsettled = None;
+        let mut joined = None;
+        let found = match kept {
+            [Some(first), Some(second)] if Rc::ptr_eq(&first, &second) => first,
+            [first, second] => {
+                let size = |kept: &Option<Rc<Component>>| kept.as_ref().map_or(1, |found| found.size());
+                let (into, from, from_part) = if size(&first) >= size(&second) { (first, second, parts[1]) } else { (second, first, parts[0]) };
+                let into_part = if from_part == parts[0] { parts[1] } else { parts[0] };
+                let alone = |part: InstanceId| {
+                    let mut links = FxHashMap::default();
+                    links.insert(part, Vec::new());
+                    let mut set = FxHashSet::default();
+                    if anchored[usize::from(part == parts[1])] {
+                        set.insert(part);
+                    }
+                    let alone = Rc::new(Component::new(links, set));
+                    alone.derived.set(true);
+                    alone
+                };
+                // (the mass reads' walks of both sides, each with its side's end of the joint and the other's)
+                let mut bodies: Vec<(InstanceId, InstanceId, InstanceId, Body)> = Vec::new();
+                for (side, end, other) in [(&into, into_part, from_part), (&from, from_part, into_part)] {
+                    if let Some(side) = side {
+                        bodies.extend(std::mem::take(&mut side.memo.borrow_mut().bodies).into_iter().map(|(part, body)| (part, end, other, body)));
+                    }
+                }
+                joined = Some(bodies);
+                let fresh = into.is_none();
+                let into = into.unwrap_or_else(|| alone(into_part));
+                let from = from.unwrap_or_else(|| alone(from_part));
+                let taken = from.parts();
+                {
+                    let mut links = into.links.borrow_mut();
+                    let mut anchored = into.anchored.borrow_mut();
+                    for (part, list) in from.links.borrow_mut().drain() {
+                        links.insert(part, list);
+                    }
+                    anchored.extend(from.anchored.borrow().iter().copied());
+                }
+                for part in taken.into_iter().chain(fresh.then_some(into_part)) {
+                    self.components.insert(part, into.clone());
+                }
+                into.derived.set(into.derived.get() && from.derived.get());
+                into.best.set(None);
+                into.ranked.set(None);
+                into.settled.set(false);
+                into
+            }
+        };
+        match later {
+            Some(later) if joined.as_ref().is_none_or(Vec::is_empty) => {
+                for side in 0..2 {
+                    later.entry(parts[side]).or_default().push((places[side], (joint, parts[1 - side])));
+                }
+            }
+            later => {
+                if let Some(later) = later {
+                    self.insert_later(std::mem::take(later));
+                }
+                let mut links = found.links.borrow_mut();
+                for side in 0..2 {
+                    let list = links.get(&parts[side]).expect("joined");
+                    let at = self.link_at(list, parts[side], joint, places[side]);
+                    links.get_mut(&parts[side]).expect("joined").insert(at, (joint, parts[1 - side]));
+                }
+            }
+        }
+        found.relinked();
+        // (a walk that takes the joint up after every part of its order goes on through the other side: its parts follow)
+        let mut sides: FxHashMap<InstanceId, Vec<(InstanceId, u32, Option<InstanceId>)>> = FxHashMap::default();
+        for (part, end, other, mut body) in joined.into_iter().flatten() {
+            let place = places[usize::from(end == parts[1])];
+            let side = sides.entry(other).or_insert_with(|| walk_order(&found.links.borrow(), other, Some(end)));
+            let kept = body.restore(end, joint, place, side)
+                || match body.joins_after(end, place, |link| self.indexed_place(link, end)) {
+                    Some(at) => {
+                        body.extend(at, joint, side);
+                        true
+                    }
+                    None => false,
+                }
+                || body.insert_one(end, joint, place, side, |link, under| self.indexed_place(link, under));
+            if kept {
+                found.memo.borrow_mut().bodies.insert(part, body);
+            }
+        }
+        Some(found)
+    }
+}

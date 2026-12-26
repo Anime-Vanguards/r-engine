@@ -3,6 +3,12 @@
 //! (the reference) running the same script. Text laid out with a host's fonts is the host's to test (r-interface's
 //! layout tests run this layout with its text engine).
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

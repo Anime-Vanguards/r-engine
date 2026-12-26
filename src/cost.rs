@@ -33,7 +33,8 @@ pub fn enable_tally() {
 }
 
 #[inline]
-pub(crate) fn tally_enabled() -> bool {
+#[doc(hidden)]
+pub fn tally_enabled() -> bool {
     TALLY_ON.load(Ordering::Relaxed)
 }
 
@@ -277,6 +278,7 @@ pub const QUERY_COLD: f64 = 4.6e-6;
 /// A GUI object's first touch is [`COLD_TOUCH_GUI`]'s 270 ns, so its extras are the same totals less that: Size and Position 310, the
 /// transparencies 110, and any other property 75 (the lobby grid's writes on distinct objects above: Color, Offset and
 /// BackgroundColor3 329-380 ns over a hot write).
+#[inline]
 pub fn cold_write_extra(kind: ColdKind, property: &str) -> f64 {
     1e-9 * match (kind, property) {
         (ColdKind::Part, "CFrame" | "Position" | "Orientation" | "Rotation" | "PivotOffset" | "Size") => 735.0,
@@ -483,27 +485,37 @@ pub enum ColdKey {
 /// Read-only per-class pricing tables derived solely from [`Reflection`]: shared across all engines using
 /// [`Reflection::shared`] so extra clients neither allocate (~50 KB each) nor recompute them at startup.
 #[derive(Default)]
+#[doc(hidden)]
 pub struct ClassPrices {
     /// The first-touch price of each class ([`cold_touch`]) by ClassId: [`COLD_TOUCH`] until [`Touched::set_prices`]
+    #[doc(hidden)]
     pub prices: Vec<f64>,
     /// What each class's cold write extras are priced as ([`ColdKind`]), by ClassId
+    #[doc(hidden)]
     pub kinds: Vec<ColdKind>,
     /// By ClassId: [`first_cloned`], [`first_destroyed`], [`clone_cold`], [`destroy_live`]
+    #[doc(hidden)]
     pub class_prices: Vec<[f64; 4]>,
     /// By ClassId, whether it hangs on a part a move carries ([`Touched::moved_cold`]) and whether it is a particle emitter
+    #[doc(hidden)]
     pub hangs: Vec<bool>,
+    #[doc(hidden)]
     pub emitters: Vec<bool>,
     /// By ClassId, what a move inside the DataModel costs an instance of it ([`reparented`])
+    #[doc(hidden)]
     pub reparented: Vec<f64>,
     /// By ClassId, what entering or leaving the DataModel costs an instance of it ([`moved`])
+    #[doc(hidden)]
     pub moved: Vec<f64>,
     /// By ClassId, what cloning an instance of it costs ([`cloned`])
+    #[doc(hidden)]
     pub cloned: Vec<f64>,
     world_root: Option<ClassId>,
     pivot_to: Option<crate::reflection::NameId>,
 }
 
 impl ClassPrices {
+    #[doc(hidden)]
     pub fn build(reflection: &Reflection) -> ClassPrices {
         use crate::reflection::class_flags as cf;
         let count = reflection.class_count();
@@ -758,7 +770,8 @@ impl Touched {
     }
 
     /// Starts (`Some`) or ends (`None`) the booking of cold charges by kind and by payer: a work profile does it while it steps
-    pub(crate) fn profile_work(&mut self, kinds: Option<std::rc::Rc<WorkKinds>>) {
+    #[doc(hidden)]
+    pub fn profile_work(&mut self, kinds: Option<std::rc::Rc<WorkKinds>>) {
         self.profiling = kinds.is_some();
         self.work_kinds = kinds;
     }
@@ -2620,6 +2633,7 @@ pub fn world_levels(levels: u32, changes: u32) -> f64 {
 /// (`id_changed`): a playing client (Studio 0.748, two runs, the median of 15) wrote a name of another id below 100 and 300
 /// WorldModels in the Workspace and in ReplicatedStorage at 2.66 to 3.46 changes, a name of the same id (two not registered) at
 /// 1.84 to 2.18, and either below WorldModels in no parent, where it works no id out, at 2.02 to 2.08.
+#[inline]
 pub fn part_changes(property: &str, id_changed: bool) -> u32 {
     match property {
         "CFrame" | "Position" | "Orientation" | "Rotation" => 5,
@@ -3027,6 +3041,7 @@ impl PlacePrices {
 }
 
 /// The factor a place puts on [`write`]'s price for `property` on a part in the workspace.
+#[inline]
 pub fn place_write_scale(prices: &PlacePrices, place_id: f64, property: &str, placed: bool) -> f64 {
     if placed && matches!(property, "CFrame" | "Position" | "Orientation" | "Rotation") && place_id != 0.0 && prices.matched.contains(&place_id) {
         MATCH_GEOMETRY_SCALE
@@ -3857,6 +3872,7 @@ pub struct VmCounters {
 pub struct KeptCounters {
     counters: Box<VmCounters>,
     /// Whether the kept `ops` and `nativeops` hold counts past [`ACTIVE_OP_SLOTS`]
+    #[doc(hidden)]
     pub tails: [bool; 2],
 }
 
@@ -3967,6 +3983,7 @@ unsafe extern "C" fn gc_clock(ud: *mut std::ffi::c_void) -> f64 {
 /// the counters see (an allocating fast call gives way to its C function while a step is due) and every memory reading a script
 /// takes. (Priced at [`luau`]'s, the parity bench's 24 new strings read -208 bytes: a step fell inside every round.)
 /// Number of leading opcode slots covering all Luau opcodes (`LOP__COUNT == 95`, bit 7 is `LUAU_INSN_COLD`).
+#[doc(hidden)]
 pub const ACTIVE_OP_SLOTS: usize = 96;
 
 #[inline]

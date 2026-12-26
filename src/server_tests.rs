@@ -2,6 +2,14 @@
 //! answers and no local player, the in-memory DataStoreService, MemoryStoreService and MessagingService,
 //! Player:Kick and the server side of remotes; EncodingService, and a client that keeps its stubs.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

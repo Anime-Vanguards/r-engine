@@ -41,17 +41,17 @@ pub mod client_profile {
     pub(crate) mod tests;
 }
 pub mod meshes_collision {
-    pub use r_engine::meshes_collision::*;
-    pub use ::std::sync::Arc;
-    pub use r_engine::meshes_collision::created::Created;
-    pub use r_engine::Engine;
-    pub use r_engine::meshes_collision::created::Fidelity;
-    pub use r_engine::dom::InstanceId;
     pub use ::glam::Mat3;
-    pub use ::std::rc::Rc;
-    pub use r_engine::world::physics::collide::Shape;
     pub use ::glam::Vec3;
+    pub use ::std::rc::Rc;
     pub use ::std::rc::Weak;
+    pub use ::std::sync::Arc;
+    pub use r_engine::Engine;
+    pub use r_engine::dom::InstanceId;
+    pub use r_engine::meshes_collision::*;
+    pub use r_engine::meshes_collision::created::Created;
+    pub use r_engine::meshes_collision::created::Fidelity;
+    pub use r_engine::world::physics::collide::Shape;
     pub(crate) mod tests;
 }
 pub mod services {

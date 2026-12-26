@@ -1,7 +1,7 @@
 //! SkateboardPlatform's own force (spec/skateboard.md). Studio applies it to a board that is an assembly by itself,
 //! as an acceleration that joins gravity in the same integration.
 use glam::{Mat3, Quat, Vec3};
-use crate::{ClassId, InstanceId, NameId, State};
+
 
 /// Throttle's force along the LookVector while the board's forward speed is below `DRIVE_SPEED`.
 /// measure-movers/skateboard-floor, BoardThrottle (Studio 0.749 and 0.747): the 5.6-mass board gains
@@ -15,63 +15,33 @@ const DRIVE_SPEED: f32 = 40.0;
 /// the same 25000 gain; a 2x1x4 board (inertia 9.33) overshoots every step and swings between +33.1 and -11.6 rad/s.
 const STEER_GAIN: f32 = 25000.0;
 const STEER_TORQUE: f32 = 25000.0;
-/// The target turns the other way to Steer (Steer 1 turns right, about -UpVector) and grows by 0.005 rad/s every solver
-/// step, from 0.0175 on the first: -0.0175, -0.0225, ... -0.7075 at PH149, with no cap, on 60 Hz and 120 Hz steps alike
-/// (skateboard-steer-air-gravity-196 at 120 Hz fits only a per-step ramp). Steer 2 turns exactly as Steer 1, and going
-/// from 1 to 2 or 2 to 1 carries the ramp on (skateboard-steer-air-transitions).
-const STEER_START: f32 = 0.0125;
 const STEER_RAMP: f32 = 0.005;
-
-#[derive(Clone, Copy)]
-pub struct Names { class: ClassId, throttle: NameId, steer: NameId }
-
-impl Names {
-    pub fn resolve(r: &crate::Reflection) -> Option<Self> {
-        Some(Self { class: r.class_id("SkateboardPlatform")?, throttle: r.name_id("Throttle")?, steer: r.name_id("Steer")? })
-    }
-}
 
 /// The board's axes in its body frame, the Throttle read at the start of the frame and Steer's turn controller.
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct Board {
-    up: Vec3,
-    look: Vec3,
+    #[doc(hidden)]
+    pub up: Vec3,
+    #[doc(hidden)]
+    pub look: Vec3,
+    #[doc(hidden)]
     pub throttle: f32,
-    steer: i32,
+    #[doc(hidden)]
+    pub steer: i32,
     /// The turn rate the controller aims for, about UpVector. None until Steer is first set to a value other than 0,
     /// and again once Steer 0 has walked it all the way back.
-    turn: Option<f32>,
+    #[doc(hidden)]
+    pub turn: Option<f32>,
     /// Steps the ramp has taken: one more for each step with Steer, one fewer for each step with Steer 0.
-    ramp: i32,
+    #[doc(hidden)]
+    pub ramp: i32,
     /// Steer changed sign to a value other than 0 at the start of the last frame: the controller starts again this frame.
-    restart: bool,
+    #[doc(hidden)]
+    pub restart: bool,
 }
 
 impl Board {
-    /// A board that makes up a single-part assembly. Its part's rotation is `part` in the body frame.
-    pub fn of(state: &State, names: Option<Names>, part: InstanceId, rotation: Mat3) -> Option<Self> {
-        let names = names?;
-        (state.dom.class_of(part) == names.class).then(|| Self { up: rotation.y_axis, look: -rotation.z_axis, throttle: 0.0, steer: 0, turn: None, ramp: 0, restart: false })
-    }
-
-    pub fn read(&mut self, state: &State, names: Option<Names>, part: InstanceId) {
-        let Some(names) = names else { return };
-        self.throttle = state.dom.number(part, names.throttle).unwrap_or(0.0) as f32;
-        let steer = state.dom.number(part, names.steer).unwrap_or(0.0) as i32;
-        if std::mem::take(&mut self.restart) {
-            self.turn = Some(self.steer.signum() as f32 * -STEER_START);
-            self.ramp = -1;
-        }
-        // skateboard-steer-air-heavy SteerSequence: the frame after Steer goes from 1 to -1 (or 0 to 1) takes no steer
-        // torque at all and the next starts the ramp again. A change within one sign (1 to 2) changes nothing, and
-        // Steer 0 keeps the controller while its target walks back (skateboard-steer-air-transitions).
-        if steer.signum() != 0 && steer.signum() != self.steer.signum() {
-            self.turn = None;
-            self.restart = true;
-        }
-        self.steer = steer;
-    }
-
     pub fn steering(&self) -> bool { self.turn.is_some() }
 
     /// Advances the turn controller by one solver step of `h` seconds for the board turned by `rotation`, spinning at

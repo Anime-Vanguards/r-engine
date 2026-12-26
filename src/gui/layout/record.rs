@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use crate::{InstanceId, gui::text::TextMeasure};
 
+
 /// 2D affine transform [a, b, c, d, e, f]: x' = a*x + c*y + e, y' = b*x + d*y + f
 pub type Transform = [f64; 6];
 
@@ -45,10 +46,11 @@ pub type Held = Rc<Vec<(InstanceId, f64)>>;
 /// `Option` it stands for (Luau's `==`: nil == nil, numbers by value).
 #[derive(Clone, Copy)]
 #[repr(transparent)]
-pub struct Opt(u64);
+pub struct Opt(#[doc(hidden)] pub u64);
 
 impl Opt {
     /// The reserved pattern: a quiet NaN with a payload of its own
+    #[doc(hidden)]
     pub const NONE_BITS: u64 = 0x7ff8_5eed_0f0f_0001;
     pub const NONE: Opt = Opt(Self::NONE_BITS);
 
@@ -154,11 +156,14 @@ pub struct Record {
     pub text_box: Opt,
     /// `Place`: the six placement terms, each a float32 value (PlaceChild rounds every one to float32); read and
     /// written through `place` / `set_place` (crate-visible, like `cold` and `placed`, for `..Record::default()`)
+    #[doc(hidden)]
     pub place: [f32; 6],
+    #[doc(hidden)]
     pub cold: Option<Box<RecordCold>>,
     /// The records of this object's laid-out subtree, itself included (a count; not an input or output of the layout)
     pub count: u32,
     pub visible: bool,
+    #[doc(hidden)]
     pub placed: bool,
 }
 
@@ -455,39 +460,4 @@ impl Record {
             && a.content.h == b.content.h
             && (a.both_plain(b) || RecordCold::same_shape(a, b))
     }
-}
-
-/// `Layout.AbsolutePosition(Record)`: under rotated ancestors, the ancestor-rotated centre of the
-/// box minus half the (unrotated) AbsoluteSize; the object's own Rotation does not move it.
-pub fn absolute_position(record: &Record) -> (f64, f64) {
-    let Some(outer) = record.outer else {
-        return (record.x, record.y);
-    };
-    if let Some([x, y]) = record.centre {
-        return (x - record.w / 2.0, y - record.h / 2.0);
-    }
-    let center_x = record.x + record.w / 2.0;
-    let center_y = record.y + record.h / 2.0;
-    let x = outer[0] * center_x + outer[2] * center_y + outer[4];
-    let y = outer[1] * center_x + outer[3] * center_y + outer[5];
-    (x - record.w / 2.0, y - record.h / 2.0)
-}
-
-/// `RotationAbout(Degrees, X, Y)`
-pub fn rotation_about(degrees: f64, x: f64, y: f64) -> Transform {
-    let radians = degrees.to_radians();
-    let (cos, sin) = (radians.cos(), radians.sin());
-    [cos, sin, -sin, cos, x - cos * x + sin * y, y - sin * x - cos * y]
-}
-
-/// `Compose(M, N)`
-pub fn compose(m: &Transform, n: &Transform) -> Transform {
-    [
-        m[0] * n[0] + m[2] * n[1],
-        m[1] * n[0] + m[3] * n[1],
-        m[0] * n[2] + m[2] * n[3],
-        m[1] * n[2] + m[3] * n[3],
-        m[0] * n[4] + m[2] * n[5] + m[4],
-        m[1] * n[4] + m[3] * n[5] + m[5],
-    ]
 }

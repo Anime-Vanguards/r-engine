@@ -9,23 +9,29 @@ const FIXED: usize = usize::MAX;
 // The Jacobians and mass responses arrive as f32. Dampen the increment at
 // their rounding scale to factor a redundant loop without changing its target.
 const PIVOT_REGULARIZER: f64 = f32::EPSILON as f64;
+#[doc(hidden)]
 pub type External = [(usize, ExternalEquation)];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct Link {
     body: [usize; 2],
     root: InstanceId,
     owner: Option<InstanceId>,
     pose: bool,
+    #[doc(hidden)]
     pub pivot: bool,
     joint_mass: bool,
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Direct {
     next: Vec<Link>,
     external: Vec<usize>,
+    #[doc(hidden)]
     pub layouts: Vec<Layout>,
+    #[doc(hidden)]
     pub active: usize,
     clock: u64,
     acquired: bool,
@@ -34,14 +40,19 @@ pub struct Direct {
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Layout {
+    #[doc(hidden)]
     pub keys: Vec<Link>,
+    #[doc(hidden)]
     pub groups: Vec<Group>,
     used: u64,
 }
 
+#[doc(hidden)]
 pub struct Group {
     handle: SymbolHandle,
+    #[doc(hidden)]
     pub mechanism: Option<Box<Mechanism>>,
     members: Vec<usize>,
     // One row endpoint per mobile body. Its numerical slot is assigned by the worker.
@@ -51,12 +62,15 @@ pub struct Group {
 // The component's ordering, numeric scratch and pin factor travel together.
 // Only the coordinator thread touches the pool, before dispatch and after join.
 #[derive(Default)]
+#[doc(hidden)]
 pub struct SymbolPool {
     roots: BTreeMap<InstanceId, Vec<usize>>,
+    #[doc(hidden)]
     pub slots: Vec<SymbolSlot>,
     idle: Vec<usize>,
 }
 
+#[doc(hidden)]
 pub struct SymbolSlot {
     root: InstanceId,
     pattern: Arc<[Link]>,
@@ -248,7 +262,9 @@ impl Direct {
     }
 }
 
+#[doc(hidden)]
 pub struct Mechanism {
+    #[doc(hidden)]
     pub velocity: Factor,
     shared_pose: bool,
     joint_mass: bool,
@@ -277,7 +293,9 @@ struct Entry {
 // Each column of L stores only its strict lower triangle. "previous" gives the
 // earlier columns that contribute to it and the location of their shared entry.
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Factor {
+    #[doc(hidden)]
     pub order: Vec<usize>,
     external: Vec<usize>,
     original: Vec<Entry>,

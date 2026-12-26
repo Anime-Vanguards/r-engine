@@ -47,11 +47,13 @@ impl Drop for Job {
 }
 
 /// The scheduler resumes `state` while this lives (scheduler.rs resume_core)
-pub(crate) struct Resumed(usize);
+#[doc(hidden)]
+pub struct Resumed(usize);
 
 impl Resumed {
     #[inline]
-    pub(crate) fn enter(state: *mut mlua::ffi::lua_State) -> Resumed {
+    #[doc(hidden)]
+    pub fn enter(state: *mut mlua::ffi::lua_State) -> Resumed {
         Resumed(RESUMED.with(|resumed| resumed.replace(state as usize)))
     }
 }
@@ -64,13 +66,16 @@ impl Drop for Resumed {
 }
 
 /// A `--batch`'s results by job (None: not finished) and its jobs' ids, in order
+#[doc(hidden)]
 pub type Results = Arc<Mutex<Vec<Option<Json>>>>;
 
 static BATCH: Mutex<Option<(Results, Vec<String>)>> = Mutex::new(None);
 
 /// While this lives an assertion writes these results to stdout first (record/run.rs batch_cli)
+#[doc(hidden)]
 pub struct BatchResults(());
 
+#[doc(hidden)]
 pub fn batch_results(results: &Results, ids: &[String]) -> BatchResults {
     if let Ok(mut batch) = BATCH.lock() {
         *batch = Some((results.clone(), ids.to_vec()));

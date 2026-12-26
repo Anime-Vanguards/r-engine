@@ -2,6 +2,14 @@
 //! (tests/data/styles/styles.rbxm: SerializationService's model of a folder of style instances, what
 //! tools/parity's style probes' spec calls styles.rbxm).
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::{path::Path, rc::Rc};
 
 use mlua::prelude::*;

@@ -128,6 +128,9 @@ export function version(root = ROOT) {
 	if (!/^\d+\.\d+\.\d+$/.test(releaseVersion) || !agree) {
 		throw new Error("release manifest versions must agree and be MAJOR.MINOR.PATCH");
 	}
+	// (the crates in crates/ take theirs from [workspace.package])
+	const shared = /^\[workspace\.package\]\s*\n(?:(?!\[).*\n)*?version\s*=\s*"([^"]+)"/m.exec(fs.readFileSync(path.join(root, "Cargo.toml"), "utf8"))?.[1];
+	if (shared !== releaseVersion) throw new Error(`[workspace.package] in Cargo.toml says ${shared}, the package ${releaseVersion}`);
 	const lock = fs.readFileSync(path.join(root, "Cargo.lock"), "utf8");
 	for (const pkg of packages) {
 		if (lockedVersion(lock, pkg.name) !== releaseVersion) throw new Error(`Cargo.lock disagrees with ${pkg.name} ${releaseVersion}`);

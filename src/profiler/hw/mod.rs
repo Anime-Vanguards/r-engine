@@ -112,6 +112,7 @@ pub struct Call {
 }
 
 /// Where the counts come from
+#[doc(hidden)]
 pub enum Source {
     Service { client: client::Client, reader: client::Reader },
     /// The thread's cycle count at each reading
@@ -162,35 +163,47 @@ const STATUS_ERRORS: std::ops::RangeInclusive<i32> = 2..=5;
 
 /// A function's calls as the sampling has measured them
 #[derive(Clone, Copy, Debug, Default)]
+#[doc(hidden)]
 pub struct Learned {
     /// Its calls' mean length (ticks, the readings inside taken out), each measured call weighed by the calls it stood
     /// for; the weight of its first calls; how many were measured
+    #[doc(hidden)]
     pub mean: f64,
+    #[doc(hidden)]
     pub weight: f64,
+    #[doc(hidden)]
     pub measured: u32,
     /// What the VM samples it with: 1 every call, n one in n, 0 none; and with none, a call read for its length after
     /// `remeasure` calls
+    #[doc(hidden)]
     pub every: u32,
+    #[doc(hidden)]
     pub remeasure: u32,
     /// Its fourth measured call found it too short to sample: its first calls, read to learn that, are its callers'
     /// (decided then: how it is sampled later, as its calls grow or shrink, does not move them)
+    #[doc(hidden)]
     pub first_short: bool,
 }
 
 /// The sampling's choices
+#[doc(hidden)]
 pub struct Pacing {
+    #[doc(hidden)]
     pub functions: FxHashMap<i32, Learned>,
     /// Ticks: calls this long or longer are all sampled
+    #[doc(hidden)]
     pub threshold: f64,
     frequency: f64,
     /// How many call readings have been taken. Frame, step and thread readings are not counted: raising the threshold
     /// cannot reduce them, so they must not push it up
+    #[doc(hidden)]
     pub call_readings: usize,
     /// (when, call readings then) the rate is measured from
     since: (i64, usize),
 }
 
 impl Pacing {
+    #[doc(hidden)]
     pub fn new(frequency: i64) -> Pacing {
         let frequency = frequency.max(1) as f64;
         Pacing { functions: FxHashMap::default(), threshold: THRESHOLD_US * 1e-6 * frequency, frequency, call_readings: 0, since: (0, 0) }
@@ -198,6 +211,7 @@ impl Pacing {
 
     /// Moves the threshold toward the aimed rate of call readings, within its bounds: up when they come too fast, down
     /// when too slow. Returns whether the threshold changed (`at` is the time of the latest reading, in ticks)
+    #[doc(hidden)]
     pub fn adjust_threshold(&mut self, at: i64) -> bool {
         let (window_start, call_readings_then) = self.since;
         let seconds = (at - window_start) as f64 / self.frequency;
@@ -223,6 +237,7 @@ impl Pacing {
     }
 
     /// One in how many calls of `mean` ticks are sampled, when they are
+    #[doc(hidden)]
     pub fn every_for(&self, mean: f64) -> u32 {
         ((self.threshold / mean.max(1.0)).round() as u32).clamp(1, MAX_EVERY)
     }
@@ -230,6 +245,7 @@ impl Pacing {
     /// How a function measured as `learned` is sampled from now on: (every, remeasure). Each of its first calls is read;
     /// then, too short, none (one read for its length after `remeasure` calls, twice as many each time it is short again).
     /// Sampled, it stops only below [`STOP_SAMPLED`] of the shortest sampled
+    #[doc(hidden)]
     pub fn sampling(&self, learned: &Learned) -> (u32, u32) {
         if learned.measured < MIN_MEASURED {
             return (1, 0);
@@ -262,23 +278,28 @@ struct Open {
 
 /// A profile's hardware counters while it runs
 pub struct Session {
+    #[doc(hidden)]
     pub source: Option<Source>,
     /// The counters' names (the profile's) and the profile sources the service counts for them
     pub names: Vec<String>,
     sources: Vec<String>,
     error: Option<String>,
     notes: Vec<String>,
+    #[doc(hidden)]
     pub readings: Vec<Reading>,
     /// The calls read around, and the stacks they are booked to
     pub calls: Vec<Call>,
     pub stacks: memory::Stacks,
     /// The calls read around still open, by Luau thread
     open: FxHashMap<usize, Vec<Open>>,
+    #[doc(hidden)]
     pub pacing: Pacing,
     /// A reading's own host time (ticks), measured at the start
     reading_ticks: f64,
     /// The OS thread the profile runs on
+    #[doc(hidden)]
     pub thread: u32,
+    #[doc(hidden)]
     pub frequency: i64,
     in_step: bool,
     ended: bool,
@@ -329,6 +350,7 @@ fn missing_counter_source(error: &str) -> Option<&str> {
 
 /// A service error that names one of r-engine's own counters (an AMD event the service registers) the service does not offer
 /// comes from a service installed before that counter: it says how to install the service again
+#[doc(hidden)]
 pub fn with_reinstall_hint(error: String, sources: &[String]) -> String {
     let Some(missing_source) = missing_counter_source(&error) else { return error };
     let missing = counters::KNOWN.iter().find(|known| {
@@ -361,6 +383,7 @@ pub fn parse_counters(text: &str) -> Result<Vec<String>, String> {
 
 impl Session {
     /// A session that counts nothing yet
+    #[doc(hidden)]
     pub fn new(names: &[String]) -> Session {
         let frequency = client::qpc_frequency();
         Session {
@@ -961,6 +984,7 @@ fn count_readings(report: &mut Report, session: &Session, readings: &[Reading]) 
 }
 
 /// Books the service's slices to the run, its threads, phases, frames and stacks
+#[doc(hidden)]
 pub fn book(report: &mut Report, session: &Session, results: protocol::Results) {
     let mut readings = session.readings.as_slice();
     report.switches = results.switches;

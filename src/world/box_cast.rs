@@ -16,9 +16,13 @@
 use glam::DVec3;
 
 /// A box: its centre, unit axes and half extents (0 along a flat side)
+#[doc(hidden)]
 pub struct CastBox {
+    #[doc(hidden)]
     pub centre: DVec3,
+    #[doc(hidden)]
     pub axes: [DVec3; 3],
+    #[doc(hidden)]
     pub half: DVec3,
 }
 
@@ -36,6 +40,7 @@ impl CastBox {
 
 /// The client's hit Position for `a` cast along `motion` onto `b` (see the module); None when the cast leaves no simplex (it
 /// starts within the stop distance) or turns away from `b`.
+#[doc(hidden)]
 pub fn witness(a: &CastBox, motion: DVec3, b: &CastBox) -> Option<DVec3> {
     const STOP: f64 = 1e-4;
     let r = motion;
@@ -136,6 +141,7 @@ fn affine_weights(p: &[DVec3]) -> Option<Vec<f64>> {
 }
 
 /// Every `size`-subset of `0..n` in lexicographic order
+#[doc(hidden)]
 pub fn combinations(n: usize, size: usize) -> Vec<Vec<usize>> {
     let mut out = Vec::new();
     let mut pick: Vec<usize> = (0..size).collect();

@@ -19,34 +19,38 @@ pub use r_engine::*;
 pub mod world {
     pub use r_engine::world::*;
     pub mod physics {
+        pub use ::glam::Mat3;
+        pub use ::glam::Vec3;
+        pub use ::std::rc::Rc;
+        pub use r_engine::Engine;
+        pub use r_engine::dom::InstanceId;
+        pub use r_engine::world::gravity;
         pub use r_engine::world::physics::*;
         pub use r_engine::world::physics::body::Bodies;
         pub use r_engine::world::physics::body::Collider;
-        pub use r_engine::Engine;
-        pub use r_engine::dom::InstanceId;
-        pub use ::glam::Mat3;
-        pub use r_engine::world::physics::contact::Material;
         pub use r_engine::world::physics::collide::Pose;
-        pub use ::std::rc::Rc;
         pub use r_engine::world::physics::collide::Shape;
-        pub use ::glam::Vec3;
-        pub use r_engine::world::gravity;
+        pub use r_engine::world::physics::contact::Material;
         pub(crate) mod tests;
         pub mod humanoid {
             pub use r_engine::world::physics::humanoid::*;
             pub(crate) mod tests;
             pub mod walk {
-                pub use r_engine::world::physics::humanoid::walk::*;
-                pub use r_engine::world::physics::body::Bodies;
-                pub use r_engine::world::physics::FINE_DT as H;
                 pub use ::glam::Mat3;
                 pub use ::glam::Vec3;
                 pub use r_engine::world::physics;
+                pub use r_engine::world::physics::FINE_DT as H;
+                pub use r_engine::world::physics::body::Bodies;
+                pub use r_engine::world::physics::humanoid::walk::*;
 
 #[test]
 fn walking_batch_corrects_a_turn_on_the_last_sweep() {
-    use crate::{InstanceId, world::gravity::Body};
-    use physics::{Substep, contact::Contacts, island::Islands, solver::Solver};
+    use crate::InstanceId;
+    use crate::world::gravity::Body;
+    use physics::Substep;
+    use physics::contact::Contacts;
+    use physics::island::Islands;
+    use physics::solver::Solver;
 
     // Coupled principal axes keep a residual through the last projected
     // sweep, as in the shallow-turn-onset and R15 corner probes.
@@ -74,16 +78,23 @@ fn walking_batch_corrects_a_turn_on_the_last_sweep() {
     }
 }
                 pub mod angular {
-                    pub use r_engine::world::physics::humanoid::walk::angular::*;
-                    pub use r_engine::world::physics::FINE_DT as H;
                     pub use ::glam::Mat3;
                     pub use ::glam::Vec3;
+                    pub use r_engine::world::physics::FINE_DT as H;
+                    pub use r_engine::world::physics::humanoid::walk::angular::*;
 
 #[test]
 fn walking_batch_applies_the_zero_angular_response_at_tick_1409() {
-    use crate::{InstanceId, world::gravity::Body};
-    use super::{Bodies, supported_spin, torque};
-    use crate::world::physics::{Substep, contact::Contacts, island::Islands, rows::Row, solver::Solver};
+    use crate::InstanceId;
+    use crate::world::gravity::Body;
+    use crate::world::physics::Substep;
+    use crate::world::physics::contact::Contacts;
+    use crate::world::physics::island::Islands;
+    use crate::world::physics::rows::Row;
+    use crate::world::physics::solver::Solver;
+    use super::Bodies;
+    use super::supported_spin;
+    use super::torque;
 
     // walk-200, body 22. Its tiny X and yaw impulses both round to -0 on Z.
     // The support impulse is the only reason Z ends this tick at +0.
@@ -125,11 +136,11 @@ fn walking_batch_applies_the_zero_angular_response_at_tick_1409() {
 }
                 }
                 pub mod flight {
-                    pub use r_engine::world::physics::humanoid::walk::flight::*;
-                    pub use r_engine::world::gravity::Body;
-                    pub use r_engine::world::gravity::Input;
                     pub use ::glam::Quat;
                     pub use ::glam::Vec3;
+                    pub use r_engine::world::gravity::Body;
+                    pub use r_engine::world::gravity::Input;
+                    pub use r_engine::world::physics::humanoid::walk::flight::*;
 
 #[test]
 fn walking_batch_waiting_flights_stay_inside_their_sweep() {
@@ -163,12 +174,14 @@ fn walking_batch_waiting_flights_stay_inside_their_sweep() {
 }
                 }
                 pub mod slice {
+#[allow(unused_imports)] use r_engine::lua::stand_ins::StandInInScript as _;
                     pub use r_engine::world::physics::humanoid::walk::slice::*;
 
 #[test]
 fn walking_batch_clears_support_when_a_rider_leaves_mid_frame() {
     use super::super::{steady::BodyState, tests::{RIG, walking_scene}};
-    use crate::{RunContext, world::tests::run};
+    use crate::RunContext;
+    use crate::world::tests::run;
 
     let runs = [walking_scene(RunContext::Server), walking_scene(RunContext::Server)];
     for (index, (engine, lua)) in runs.iter().enumerate() {
@@ -209,71 +222,71 @@ fn walking_batch_clears_support_when_a_rider_leaves_mid_frame() {
 }
                 }
                 pub mod mixed {
-                    pub use r_engine::world::physics::humanoid::walk::mixed::*;
-                    pub use r_engine::world::physics::body::Bodies;
-                    pub use r_engine::world::physics::Frame;
-                    pub use r_engine::world::physics::FINE_DT as H;
                     pub use r_engine::State;
+                    pub use r_engine::world::physics::FINE_DT as H;
+                    pub use r_engine::world::physics::Frame;
+                    pub use r_engine::world::physics::body::Bodies;
+                    pub use r_engine::world::physics::humanoid::walk::mixed::*;
                     pub(crate) mod tests;
                 }
             }
             pub mod motion {
-                pub use r_engine::world::physics::humanoid::motion::*;
                 pub use ::glam::Vec3;
                 pub use r_engine::world::physics::humanoid::WalkInput;
+                pub use r_engine::world::physics::humanoid::motion::*;
                 pub(crate) mod tests;
             }
             pub mod translation {
-                pub use r_engine::world::physics::humanoid::translation::*;
-                pub use r_engine::dom::InstanceId;
                 pub use ::glam::Vec3;
+                pub use r_engine::dom::InstanceId;
+                pub use r_engine::world::physics::humanoid::translation::*;
                 pub(crate) mod tests;
             }
         }
         pub mod body {
-            pub use r_engine::world::physics::body::*;
-            pub use r_engine::world::gravity::Body;
-            pub use r_engine::dom::InstanceId;
             pub use ::glam::Mat3;
-            pub use r_engine::world::physics::contact::Material;
-            pub use r_engine::world::physics::collide::Pose;
             pub use ::glam::Quat;
-            pub use r_engine::world::physics::collide::Shape;
             pub use ::glam::Vec3;
+            pub use r_engine::dom::InstanceId;
+            pub use r_engine::world::gravity::Body;
+            pub use r_engine::world::physics::body::*;
+            pub use r_engine::world::physics::collide::Pose;
+            pub use r_engine::world::physics::collide::Shape;
+            pub use r_engine::world::physics::contact::Material;
             pub(crate) mod tests;
         }
         pub mod broad {
-            pub use r_engine::world::physics::broad::*;
+            pub use ::glam::Vec3;
             pub use r_engine::world::physics::body::Bodies;
             pub use r_engine::world::physics::body::Collider;
             pub use r_engine::world::physics::body::FloorGeometry;
+            pub use r_engine::world::physics::broad::*;
             pub use r_engine::world::physics::collide::Pose;
-            pub use ::glam::Vec3;
             pub(crate) mod tests;
         }
         pub mod collide {
             pub use r_engine::world::physics::collide::*;
             pub mod sphere {
-                pub use r_engine::world::physics::collide::sphere::*;
+                pub use ::glam::Vec3;
                 pub use r_engine::world::physics::collide::Manifold;
                 pub use r_engine::world::physics::collide::Pose;
-                pub use ::glam::Vec3;
+                pub use r_engine::world::physics::collide::sphere::*;
                 pub(crate) mod tests;
             }
         }
         pub mod constraints {
             pub use r_engine::world::physics::constraints::*;
             pub mod pivot_pairs {
-                pub use r_engine::world::physics::constraints::pivot_pairs::*;
                 pub use r_engine::dom::InstanceId;
+                pub use r_engine::world::physics::constraints::pivot_pairs::*;
                 pub(crate) mod tests;
             }
         }
         pub mod contact {
-            pub use r_engine::world::physics::contact::*;
+            pub use ::glam::Vec3;
             pub use r_engine::world::physics::collide::Manifold;
             pub use r_engine::world::physics::collide::Pose;
-            pub use ::glam::Vec3;
+            pub use r_engine::world::physics::contact::*;
             pub(crate) mod tests;
         }
         pub mod controllers {
@@ -281,53 +294,53 @@ fn walking_batch_clears_support_when_a_rider_leaves_mid_frame() {
             pub(crate) mod tests;
         }
         pub mod endpoint {
-            pub use r_engine::world::physics::endpoint::*;
-            pub use r_engine::world::physics::body::BodyId;
+            pub use ::glam::Vec3;
             pub use r_engine::Engine;
             pub use r_engine::dom::InstanceId;
-            pub use ::glam::Vec3;
+            pub use r_engine::world::physics::body::BodyId;
+            pub use r_engine::world::physics::endpoint::*;
             pub(crate) mod tests;
         }
         pub mod events {
-            pub use r_engine::world::physics::events::*;
-            pub use r_engine::world::physics::body::Bodies;
-            pub use r_engine::world::physics::broad::Broad;
+            pub use ::glam::Vec3;
             pub use r_engine::dom::InstanceId;
-            pub use r_engine::world::physics::broad::Pair;
             pub use r_engine::reflection::Reflection;
             pub use r_engine::world::physics::Substep;
-            pub use ::glam::Vec3;
+            pub use r_engine::world::physics::body::Bodies;
+            pub use r_engine::world::physics::broad::Broad;
+            pub use r_engine::world::physics::broad::Pair;
+            pub use r_engine::world::physics::events::*;
             pub(crate) mod tests;
         }
         pub mod fallen {
-            pub use r_engine::world::physics::fallen::*;
-            pub use r_engine::world::physics::body::Bodies;
             pub use r_engine::dom::InstanceId;
+            pub use r_engine::world::physics::body::Bodies;
+            pub use r_engine::world::physics::fallen::*;
             pub(crate) mod tests;
         }
         pub mod ldl {
+            pub use ::glam::Quat;
             pub use r_engine::world::physics::ldl::*;
             pub use r_engine::world::physics::solver::ExternalEquation;
-            pub use ::glam::Quat;
             pub(crate) mod tests;
         }
         pub mod parallel {
-            pub use r_engine::world::physics::parallel::*;
             pub use ::std::panic::AssertUnwindSafe;
+            pub use ::std::panic::catch_unwind;
             pub use ::std::sync::atomic::AtomicBool;
             pub use ::std::sync::atomic::AtomicUsize;
-            pub use ::std::time::Instant;
             pub use ::std::sync::atomic::Ordering;
-            pub use ::std::panic::catch_unwind;
+            pub use ::std::time::Instant;
+            pub use r_engine::world::physics::parallel::*;
             pub(crate) mod tests;
         }
         pub mod rows {
-            pub use r_engine::world::physics::rows::*;
-            pub use r_engine::Engine;
-            pub use r_engine::dom::InstanceId;
-            pub use ::std::cell::RefCell;
-            pub use r_engine::State;
             pub use ::glam::Vec3;
+            pub use ::std::cell::RefCell;
+            pub use r_engine::Engine;
+            pub use r_engine::State;
+            pub use r_engine::dom::InstanceId;
+            pub use r_engine::world::physics::rows::*;
             pub(crate) mod clock_tests;
             pub(crate) mod support_tests;
             pub(crate) mod tests;
@@ -337,33 +350,33 @@ fn walking_batch_clears_support_when_a_rider_leaves_mid_frame() {
             pub(crate) mod tests;
         }
         pub mod solver {
-            pub use r_engine::world::physics::solver::*;
+            pub use ::glam::Vec3;
+            pub use ::glam::Vec4;
+            pub use r_engine::world::physics::Substep;
             pub use r_engine::world::physics::body::Bodies;
+            pub use r_engine::world::physics::body::Velocities;
+            pub use r_engine::world::physics::collide::Manifold;
             pub use r_engine::world::physics::contact::Contacts;
             pub use r_engine::world::physics::contact::Impulse;
             pub use r_engine::world::physics::island::Islands;
-            pub use r_engine::world::physics::rows::Jacobian;
-            pub use r_engine::world::physics::collide::Manifold;
-            pub use r_engine::world::physics::rows::Row;
-            pub use r_engine::world::physics::Substep;
-            pub use ::glam::Vec3;
-            pub use ::glam::Vec4;
-            pub use r_engine::world::physics::body::Velocities;
             pub use r_engine::world::physics::parallel;
+            pub use r_engine::world::physics::rows::Jacobian;
+            pub use r_engine::world::physics::rows::Row;
+            pub use r_engine::world::physics::solver::*;
             pub(crate) mod tests;
         }
         pub mod stiffness {
-            pub use r_engine::world::physics::stiffness::*;
-            pub use r_engine::world::physics::body::Bodies;
             pub use ::glam::Mat3;
-            pub use r_engine::world::physics::rows::Row;
-            pub use r_engine::world::physics::Substep;
             pub use ::glam::Vec3;
+            pub use r_engine::world::physics::Substep;
+            pub use r_engine::world::physics::body::Bodies;
+            pub use r_engine::world::physics::rows::Row;
+            pub use r_engine::world::physics::stiffness::*;
             pub(crate) mod tests;
         }
         pub mod summaries {
-            pub use r_engine::world::physics::summaries::*;
             pub use ::glam::Vec3;
+            pub use r_engine::world::physics::summaries::*;
             pub(crate) mod tests;
         }
     }
@@ -371,68 +384,68 @@ fn walking_batch_clears_support_when_a_rider_leaves_mid_frame() {
 pub use r_engine_test_help::world::tests::*;
     }
     pub mod aero {
-        pub use r_engine::world::aero::*;
         pub use ::glam::Mat3;
         pub use ::glam::Vec3;
+        pub use r_engine::world::aero::*;
         pub(crate) mod tests;
     }
     pub mod box_cast {
-        pub use r_engine::world::box_cast::*;
         pub use ::glam::DVec3;
+        pub use r_engine::world::box_cast::*;
         pub(crate) mod tests;
     }
     pub mod convex {
-        pub use r_engine::world::convex::*;
         pub use ::glam::DVec3;
         pub use ::glam::Vec3;
+        pub use r_engine::world::convex::*;
         pub(crate) mod tests;
     }
     pub mod csg {
-        pub use r_engine::world::csg::*;
         pub use ::glam::Affine3A;
-        pub use ::rustc_hash::FxHashMap;
         pub use ::glam::Vec3;
+        pub use ::rustc_hash::FxHashMap;
+        pub use r_engine::world::csg::*;
         pub use r_engine::world::frame;
         pub(crate) mod tests;
     }
     pub mod faces {
-        pub use r_engine::world::faces::*;
         pub use ::lune_roblox::datatypes::types::float32 as f32m;
+        pub use r_engine::world::faces::*;
         pub(crate) mod tests;
     }
     pub mod frame {
-        pub use r_engine::world::frame::*;
         pub use ::glam::Affine3A;
         pub use ::glam::Mat3;
         pub use ::glam::Vec3;
+        pub use r_engine::world::frame::*;
         pub(crate) mod tests;
     }
     pub mod gravity {
-        pub use r_engine::world::gravity::*;
         pub use r_engine::dom::InstanceId;
+        pub use r_engine::world::gravity::*;
         pub(crate) mod part_map_tests;
         pub mod compound {
-            pub use r_engine::world::gravity::compound::*;
             pub use ::glam::Affine3A;
-            pub use r_engine::world::joints::SiblingOrder;
             pub use ::glam::Vec3;
+            pub use r_engine::world::gravity::compound::*;
+            pub use r_engine::world::joints::SiblingOrder;
             pub(crate) mod tests;
         }
     }
     pub mod grid {
-        pub use r_engine::world::grid::*;
         pub use ::glam::Affine3A;
         pub use ::glam::Vec3;
+        pub use r_engine::world::grid::*;
         pub(crate) mod tests;
     }
     pub mod joints {
-        pub use r_engine::world::joints::*;
-        pub use ::std::cell::Cell;
-        pub use r_engine::Engine;
         pub use ::rustc_hash::FxHashMap;
+        pub use ::std::cell::Cell;
+        pub use ::std::rc::Rc;
+        pub use r_engine::Engine;
         pub use r_engine::dom::InstanceId;
         pub use r_engine::reflection::NameId;
-        pub use ::std::rc::Rc;
+        pub use r_engine::world::joints::*;
         pub(crate) mod tests;
     }
     pub mod navigation {
@@ -440,9 +453,9 @@ pub use r_engine_test_help::world::tests::*;
         pub(crate) mod tests;
     }
     pub mod region {
-        pub use r_engine::world::region::*;
         pub use r_engine::world::broadphase;
         pub use r_engine::world::query;
+        pub use r_engine::world::region::*;
         pub(crate) mod tests;
     }
     pub mod sound_rules {
@@ -450,25 +463,25 @@ pub use r_engine_test_help::world::tests::*;
         pub(crate) mod tests;
     }
     pub mod terrain {
-        pub use r_engine::world::terrain::*;
         pub use ::glam::Affine3A;
-        pub use ::std::sync::Arc;
         pub use ::glam::IVec3;
         pub use ::glam::Vec3;
+        pub use ::std::sync::Arc;
+        pub use r_engine::world::terrain::*;
         pub(crate) mod tests;
     }
     pub mod terrain_cells {
-        pub use r_engine::world::terrain_cells::*;
         pub use ::glam::IVec3;
         pub use ::glam::Vec3;
+        pub use r_engine::world::terrain_cells::*;
         pub(crate) mod tests;
     }
     pub mod terrain_colors {
-        pub use r_engine::world::terrain_colors::*;
         pub use ::rbx_dom_weak::types::Color3uint8;
-        pub use r_engine::Engine;
         pub use ::rbx_dom_weak::types::MaterialColors;
         pub use ::rbx_dom_weak::types::TerrainMaterials;
+        pub use r_engine::Engine;
+        pub use r_engine::world::terrain_colors::*;
         pub(crate) mod tests;
     }
     pub mod humanoid {
@@ -476,9 +489,9 @@ pub use r_engine_test_help::world::tests::*;
         pub(crate) mod tests;
     }
     pub mod terrain_saved {
-        pub use r_engine::world::terrain_saved::*;
         pub use ::glam::IVec3;
         pub use r_engine::Engine;
+        pub use r_engine::world::terrain_saved::*;
         mod tests;
     }
 }
@@ -496,9 +509,9 @@ pub mod animation {
         pub(crate) mod tests;
     }
     pub mod sampling {
-        pub use r_engine::animation::sampling::*;
         pub use ::glam::Quat;
         pub use ::glam::Vec3A;
+        pub use r_engine::animation::sampling::*;
         pub use r_engine::animation::turns;
         pub(crate) mod tests;
     }
@@ -517,8 +530,8 @@ pub mod gui {
         pub use r_engine::gui::layout::*;
         pub mod pass {
             pub use r_engine::gui::layout::pass::*;
-            pub use r_engine::gui::text::TextMeasure;
             pub use r_engine::gui::num::f32r;
+            pub use r_engine::gui::text::TextMeasure;
             pub(crate) mod holds_text_bounds_tests;
         }
         pub mod record {
@@ -535,8 +548,8 @@ pub mod gui {
         pub(crate) mod tests;
     }
     pub mod text {
-        pub use r_engine::gui::text::*;
         pub use r_engine::gui::num::f32r;
+        pub use r_engine::gui::text::*;
         pub(crate) mod tests;
     }
     pub mod world {
@@ -545,8 +558,8 @@ pub mod gui {
     }
 }
 pub mod record {
-    pub use r_engine::record::*;
     pub use ::serde_json::Value as Json;
+    pub use r_engine::record::*;
     pub(crate) mod sound_writer_tests;
     pub mod prepare {
         pub use r_engine::record::prepare::*;

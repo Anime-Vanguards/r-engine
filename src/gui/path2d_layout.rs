@@ -19,11 +19,9 @@ use crate::{
     scheduler::Phase,
 };
 
-/// Where the parents of paths were at the last frame's layout (or when first asked since).
-#[derive(Default)]
-pub struct Frames {
-    parents: FxHashMap<InstanceId, Frame>,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::gui::path2d_layout::in_kinds;
+pub use in_kinds::Frames;
 
 /// The rectangle of a layout record as a path's parent: the record's own (unturned) box, and the turn its
 /// descendants get.

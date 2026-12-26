@@ -5,30 +5,20 @@ use crate::world::joints;
 use super::super::rows::{BodyChange, BodyChangeKind, BodyId, Step};
 use super::registry::{Binding, Entry};
 
-#[derive(Default)]
-struct Body {
-    root: Option<InstanceId>,
-    awake: bool,
-    drives: Vec<InstanceId>,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::movers::activity::in_kinds;
+pub(crate) use in_kinds::Membership;
+use in_kinds::{Body, distinct};
 
 #[derive(Default)]
-pub(super) struct Activity {
+#[doc(hidden)]
+pub struct Activity {
     bodies: Vec<Body>,
     roots: FxHashMap<InstanceId, BodyId>,
     parts: FxHashMap<InstanceId, Vec<InstanceId>>,
     affected: Vec<InstanceId>,
+    #[doc(hidden)]
     pub awake: Vec<usize>,
-}
-
-#[derive(Default)]
-pub(super) struct Membership {
-    pub bodies: [Option<BodyId>; 2],
-    slot: Option<usize>,
-}
-
-fn distinct([a, b]: [Option<BodyId>; 2]) -> impl Iterator<Item = BodyId> {
-    a.into_iter().chain(b.filter(|_| a != b))
 }
 
 impl Activity {

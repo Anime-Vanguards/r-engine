@@ -33,6 +33,14 @@
 use mlua::Lua;
 use std::ffi::c_int;
 
+#[doc(hidden)]
+pub use r_engine_project::lua::float_mode::in_project;
+#[doc(hidden)]
+pub use r_engine_kinds::lua::float_mode::in_kinds;
+use in_project::in_mode;
+pub use in_project::default_mode;
+pub use in_kinds::{COMPILE_FLUSH, supported};
+
 unsafe extern "C-unwind" {
     fn lua_setfloatmode(state: *mut mlua::ffi::lua_State, mode: c_int) -> c_int;
 }
@@ -56,10 +64,6 @@ fn with_keeping<R>(lua: &Lua, f: impl FnOnce(&Keeping) -> R) -> R {
     f(&keeping)
 }
 
-/// The compiler's mutable global that asks luau_compile to fold constants in the flushing mode (luacode.h
-/// LUAU_COMPILE_FLOATMODE_FLUSH; no source can name it, so it makes no global mutable)
-pub const COMPILE_FLUSH: &str = "@floatmode:flush";
-
 fn set(lua: &Lua, mode: c_int) -> bool {
     unsafe { lua_setfloatmode(lua.state(), mode) != 0 }
 }
@@ -70,54 +74,12 @@ pub fn start(lua: &Lua) {
     with_keeping(lua, |keeping| keeping.started.set(true));
 }
 
-/// Whether this build can flush subnormal results without reading subnormal operands as zero (x86-64).
-pub fn supported() -> bool {
-    cfg!(target_arch = "x86_64")
-}
-
-/// Runs `f` in the default float mode, which keeps subnormal results: Rust that works out what a tool outside the engine made (a
-/// data file's numbers as `rojo build` reads them, project/data_files.rs) gives that tool's answer when a script's call reaches it.
-/// The caller's mode is put back after `f`, also when it panics.
-pub fn default_mode<R>(f: impl FnOnce() -> R) -> R {
-    in_mode(0, f)
-}
-
 /// Runs `f` in the mode scripts flush in (flush-to-zero on, denormals-are-zero off): engine Rust outside a script's call that a
 /// server runs flushed, its tween step (services/tween.rs: a server's tween writes no subnormal value, where a client's render step
 /// keeps them; measured, Studio 0.747, two sessions each: tools/parity/probes/tween_subnormal.luau). The caller's mode is put back
 /// after `f`, also when it panics; elsewhere than x86-64 ([`supported`]) `f` runs as it is.
 pub fn flushing<R>(f: impl FnOnce() -> R) -> R {
     in_mode(0x8000, f)
-}
-
-/// Runs `f` with MXCSR's flush-to-zero and denormals-are-zero bits (0x8040) set to `bits`, the caller's put back after it
-fn in_mode<R>(bits: u32, f: impl FnOnce() -> R) -> R {
-    #[cfg(target_arch = "x86_64")]
-    {
-        /// MXCSR's flush-to-zero and denormals-are-zero bits
-        const FLUSHING: u32 = 0x8040;
-        struct Restore(u32);
-        impl Drop for Restore {
-            fn drop(&mut self) {
-                // SAFETY: puts back the mode register's value read below
-                unsafe { std::arch::asm!("ldmxcsr [{}]", in(reg) &self.0, options(nostack, readonly, preserves_flags)) };
-            }
-        }
-        let mut saved: u32 = 0;
-        // SAFETY: stores the mode register into a local
-        unsafe { std::arch::asm!("stmxcsr [{}]", in(reg) &mut saved, options(nostack, preserves_flags)) };
-        if saved & FLUSHING != bits {
-            let mode = (saved & !FLUSHING) | bits;
-            let _restore = Restore(saved);
-            // SAFETY: sets only the two bits the scripts' float mode is made of (Rust's code generation assumes them clear, and
-            // a script's call already runs Rust with flush-to-zero on: the module's documentation)
-            unsafe { std::arch::asm!("ldmxcsr [{}]", in(reg) &mode, options(nostack, readonly, preserves_flags)) };
-            return f();
-        }
-    }
-    #[cfg(not(target_arch = "x86_64"))]
-    let _ = bits;
-    f()
 }
 
 /// While it lives, the VM's scripts keep subnormals: a client's or edit mode's render step (scheduler.rs render), a client script's

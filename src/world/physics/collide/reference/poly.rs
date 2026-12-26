@@ -1,3 +1,7 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInAnim as _;
 use super::{Pose, Shape};
 use glam::{DMat3, DVec3, Vec3};
 use std::collections::{BTreeMap, BTreeSet};

@@ -215,6 +215,7 @@ pub fn cli(argv: &[String]) -> i32 {
 
 /// `Ok(true)` when the arguments ask for the usage; an error names an option `r-engine serve` does not take
 /// or one missing its value (it would otherwise start a service that waits for jobs).
+#[doc(hidden)]
 pub fn check(args: &[String]) -> Result<bool, String> {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         return Ok(true);
@@ -312,30 +313,42 @@ pub struct ServeOptions {
     pub workers: usize,
 }
 
+#[doc(hidden)]
 pub struct Job {
+    #[doc(hidden)]
     pub command: String,
+    #[doc(hidden)]
     pub args: Vec<String>,
+    #[doc(hidden)]
     pub stream: TcpStream,
     /// A recording's or run's arguments as prepared runs serve them (prepare::Keys)
+    #[doc(hidden)]
     pub key: Option<prepare::Keys>,
 }
 
 /// A worker as the others see it: the recording it holds prepared (its key), and whether it is
 /// running a job or preparing a recording now (and when that is expected to be ready).
 #[derive(Clone, Default)]
+#[doc(hidden)]
 pub struct Slot {
+    #[doc(hidden)]
     pub key: Option<prepare::Key>,
+    #[doc(hidden)]
     pub running: bool,
+    #[doc(hidden)]
     pub preparing: bool,
+    #[doc(hidden)]
     pub ready_by: Option<Instant>,
 }
 
 /// A job waits for the worker preparing its recording when that is expected to be ready within this;
 /// otherwise a free worker records it from the start (~0.3 s for a cosmetics sim, against ~0.05 s from
 /// a prepared run), and prepares it too after.
+#[doc(hidden)]
 pub const WAIT_FOR_PREPARED: Duration = Duration::from_millis(200);
 
 /// What a worker's first preparation is expected to take, from its reply on (drop, collect, prepare)
+#[doc(hidden)]
 pub const FIRST_PREPARATION: Duration = Duration::from_millis(400);
 
 /// Workers holding or preparing the most recent recording: an idle one holding nothing prepares it
@@ -346,6 +359,7 @@ const HOLDERS: usize = 2;
 /// A recording is prepared ahead only when another job it serves started this recently (or waits):
 /// jobs that repeat (a batch, @align passes, parallel lanes) use their prepared runs; a lone sim's
 /// would be dropped unused when the service exits, its setup run and its engine held for nothing.
+#[doc(hidden)]
 pub const REPEATS_WITHIN: Duration = Duration::from_secs(10);
 
 /// The jobs [`REPEATS_WITHIN`] looks back over
@@ -359,6 +373,7 @@ const STARTS_KEPT: usize = 32;
 const IDLE_COLLECT_DELAY: Duration = Duration::from_millis(500);
 
 /// What a worker takes next: a job, or a recording (or run) to prepare ahead of the jobs.
+#[doc(hidden)]
 pub enum Work {
     Job(Job),
     Prepare(Ahead),
@@ -366,11 +381,16 @@ pub enum Work {
 
 /// A command to prepare ahead: its arguments, whether its harness has Prepare, and whether it records.
 #[derive(Clone)]
+#[doc(hidden)]
 pub struct Ahead {
+    #[doc(hidden)]
     pub args: Vec<String>,
+    #[doc(hidden)]
     pub split: bool,
     /// Its harness parked between frames (Context.FrameCheckpoint)
+    #[doc(hidden)]
     pub framed: bool,
+    #[doc(hidden)]
     pub record: bool,
 }
 
@@ -383,43 +403,70 @@ impl Ahead {
 /// How the prepared recordings went: made, used by their job, dropped as stale when it came, and why
 /// the last one that could not be made was not.
 #[derive(Default)]
+#[doc(hidden)]
 pub struct PreparedCounts {
+    #[doc(hidden)]
     pub made: AtomicU64,
+    #[doc(hidden)]
     pub used: AtomicU64,
+    #[doc(hidden)]
     pub stale: AtomicU64,
     /// Not prepared: the job's own run read what a prepared run cannot check, or no job like it repeated
+    #[doc(hidden)]
     pub skipped: AtomicU64,
+    #[doc(hidden)]
     pub unmade: Mutex<Option<String>>,
 }
 
+#[doc(hidden)]
 pub struct Service {
+    #[doc(hidden)]
     pub queue: Mutex<VecDeque<Job>>,
+    #[doc(hidden)]
     pub queued: Condvar,
     /// One per worker (lock order: `queue`, then `slots`)
+    #[doc(hidden)]
     pub slots: Mutex<Vec<Slot>>,
+    #[doc(hidden)]
     pub preparing: AtomicU64,
+    #[doc(hidden)]
     pub prepared: PreparedCounts,
+    #[doc(hidden)]
     pub started: Instant,
     /// When the last job came or finished: the service exits `idle` after it (requests for its health,
     /// and preparing ahead, are not jobs)
+    #[doc(hidden)]
     pub last_job: Mutex<Instant>,
     /// The latest jobs' keys and when each started ([`REPEATS_WITHIN`])
+    #[doc(hidden)]
     pub starts: Mutex<VecDeque<(prepare::Keys, Instant)>>,
+    #[doc(hidden)]
     pub running: AtomicU64,
+    #[doc(hidden)]
     pub done: AtomicU64,
+    #[doc(hidden)]
     pub failed: AtomicU64,
     /// Jobs not run, or stopped, because their client had gone
+    #[doc(hidden)]
     pub abandoned: AtomicU64,
+    #[doc(hidden)]
     pub shutting_down: AtomicBool,
     /// Whether the shared caches and rayon pool have been swept since the last job/prepare finished
+    #[doc(hidden)]
     pub idle_cleaned: AtomicBool,
     /// The most recent recording or run prepared after its job
+    #[doc(hidden)]
     pub recent: Mutex<Option<Ahead>>,
+    #[doc(hidden)]
     pub build: String,
+    #[doc(hidden)]
     pub env: String,
+    #[doc(hidden)]
     pub workers: usize,
     /// What a request's proof is made for, with the port ([`token`]), and the proof expected
+    #[doc(hidden)]
     pub nonce: String,
+    #[doc(hidden)]
     pub proof: String,
 }
 
@@ -530,6 +577,7 @@ pub fn serve(options: ServeOptions) -> Result<(), String> {
     Ok(())
 }
 
+#[doc(hidden)]
 pub fn handle(service: &Service, owned: Option<TcpStream>, stream: &TcpStream) -> Result<(), String> {
     let head = http::read_head(stream)?;
     // who sent it is told from the head: the body of a request refused here is never read
@@ -749,6 +797,7 @@ fn collect_if_idle(service: &Service, needs_collect: &mut bool) {
 /// Claims worker `index`'s slot to prepare `key` right after its job, when no jobs wait in the
 /// queue, the service is not shutting down, and fewer than [`HOLDERS`] other workers hold or
 /// prepare a run.
+#[doc(hidden)]
 pub fn claim_prepare(service: &Service, index: usize, key: &prepare::Key, ready_by: Instant) -> bool {
     if service.shutting_down.load(Ordering::SeqCst) {
         return false;
@@ -768,6 +817,7 @@ pub fn claim_prepare(service: &Service, index: usize, key: &prepare::Key, ready_
 
 /// Whether a run prepared for `key` would likely be used: another job it serves started within
 /// [`REPEATS_WITHIN`] (not the one that started at `own`), or one waits in the queue.
+#[doc(hidden)]
 pub fn repeats(service: &Service, key: &prepare::Key, own: Instant) -> bool {
     let recent = service.starts.lock().is_ok_and(|starts| starts.iter().any(|(keys, at)| *at != own && at.elapsed() <= REPEATS_WITHIN && key.serves(keys)));
     recent || service.queue.lock().is_ok_and(|queue| queue.iter().any(|job| job.key.as_ref().is_some_and(|keys| key.serves(keys))))
@@ -829,6 +879,7 @@ fn take(service: &Service, index: usize, took: Option<Duration>, needs_collect: 
 /// The most recent recording for worker `index` to prepare ahead (its slot then says so), when it is idle
 /// and holds nothing, fewer than [`HOLDERS`] workers hold or prepare a recording, the service is not
 /// ending and memory is not short. Called with the queue locked.
+#[doc(hidden)]
 pub fn ahead(service: &Service, index: usize, took: Option<Duration>) -> Option<Work> {
     if service.shutting_down.load(Ordering::SeqCst) {
         return None;
@@ -850,6 +901,7 @@ pub fn ahead(service: &Service, index: usize, took: Option<Duration>) -> Option<
 /// The recording (or run) `ahead` names, prepared again up to its harness's checkpoint for the next job
 /// like it (worker `index`'s slot says so already). None when the service is ending, memory is short, or
 /// other jobs wait with no other worker free for them.
+#[doc(hidden)]
 pub fn prepare_next(service: &Service, index: usize, ahead: &Ahead) -> Option<prepare::Prepared> {
     let key = ahead.key();
     let others_wait = || {
@@ -895,6 +947,7 @@ pub fn prepare_next(service: &Service, index: usize, ahead: &Ahead) -> Option<pr
 /// reply, the emulator to drop once the reply is sent, and the command whose harness has a checkpoint
 /// (to prepare the next one). A recording or run `parked` holds prepared is used when it is for this
 /// command and these arguments and still current; it is dropped otherwise.
+#[doc(hidden)]
 pub fn run_job(name: &str, args: &[String], parked: &mut Option<prepare::Prepared>, counts: &PreparedCounts) -> (serde_json::Value, Option<crate::Emulator>, Option<Ahead>) {
     let started = Instant::now();
     let record = name == "record";

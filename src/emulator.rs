@@ -16,21 +16,12 @@
 //! # Ok::<(), String>(())
 //! ```
 
-use std::{mem::ManuallyDrop, rc::Rc, time::Instant};
+use std::{mem::ManuallyDrop, rc::Rc};
 
 use mlua::prelude::*;
 
-use crate::{
-    Engine, K, NameId, instance as core,
-    lua::{
-        globals::{Call, CallOutcome, call},
-        modules,
-    },
-    mount::{self, Project, ProjectSpec},
-    output::Entry,
-    scheduler,
-    value::{Str, Value},
-};
+use crate::{Engine, lua::globals::{Call, CallOutcome}, mount::{self, Project, ProjectSpec}, output::Entry, scheduler};
+
 
 pub struct Emulator {
     pub engine: Rc<Engine>,
@@ -52,84 +43,70 @@ impl Drop for Emulator {
     }
 }
 
-fn lua_error(error: LuaError) -> String {
+#[doc(hidden)]
+pub fn lua_error(error: LuaError) -> String {
     scheduler::error_message(&error)
 }
 
 impl Emulator {
     /// Engine.Start and the project mount of `spec` in `engine` (made by [`Engine::new`] or
     /// [`Engine::with_layers`]).
+    #[inline]
     pub fn start(engine: Rc<Engine>, spec: &ProjectSpec) -> Result<Emulator, String> {
-        let place_roots = spec.place_roots();
-        // Start listing layout and data roots while the Luau VM initializes.
-        let prescan = crate::project::Prescan::start_for(&spec.roots, &place_roots, &engine.reflection);
-        Self::start_with_prescan(engine, spec, prescan)
+        unsafe extern "Rust" {
+            #[link_name = "r_engine_door_Emulator_start"]
+            static DOOR: EmulatorStart;
+        }
+        // SAFETY: the static of this name in src/emulator/in_motion.rs has this type, and every program with r-engine links it
+        (unsafe { DOOR })(engine, spec)
     }
 
     /// [`Emulator::start`] of a template's project ([`mount::DomTemplate`]): Engine.Start and the project mount, its
     /// files as the template holds them (listed and read by the template's first mount, not again by this one).
+    #[inline]
     pub fn from_template(engine: Rc<Engine>, template: &mount::DomTemplate) -> Result<Emulator, String> {
-        let lua = Lua::new();
-        match template.mount(&lua, &engine, Instant::now()) {
-            Ok(project) => {
-                crate::lua::light_keys::keys_registered();
-                Ok(Emulator { engine, project, lua: ManuallyDrop::new(lua) })
-            }
-            Err(error) => {
-                drop(lua);
-                engine.teardown();
-                Err(error)
-            }
+        unsafe extern "Rust" {
+            #[link_name = "r_engine_door_Emulator_from_template"]
+            static DOOR: EmulatorFromTemplate;
         }
-    }
-
-    pub(crate) fn start_with_prescan(
-        engine: Rc<Engine>,
-        spec: &ProjectSpec,
-        prescan: crate::project::Prescan,
-    ) -> Result<Emulator, String> {
-        let lua = Lua::new();
-        match mount::mount_project_with_prescan(&lua, &engine, spec, Instant::now(), prescan) {
-            Ok(project) => {
-                // (the light userdata keys its registry is keyed by, registered now: lua/light_keys.rs)
-                crate::lua::light_keys::keys_registered();
-                Ok(Emulator { engine, project, lua: ManuallyDrop::new(lua) })
-            }
-            Err(error) => {
-                drop(lua);
-                engine.teardown();
-                Err(error)
-            }
-        }
+        // SAFETY: the static of this name in src/emulator/in_motion.rs has this type, and every program with r-engine links it
+        (unsafe { DOOR })(engine, template)
     }
 
     /// Runs `source` as the code of a ModuleScript named `name` (a script environment: `script`,
     /// `require` and the engine's globals) on a scheduler thread, as Roblox runs a script: it may
     /// yield, and the deferred queue is flushed after it. The [`Call`] tells how it ended so far.
+    #[inline]
     pub fn run(&self, name: &str, source: &str) -> Result<Call, String> {
-        let (lua, engine) = (&*self.lua, &self.engine);
-        let script = {
-            let mut state = engine.state.borrow_mut();
-            let class = engine.reflection.class_id("ModuleScript").ok_or("no ModuleScript class")?;
-            let script = core::create(&mut state, &engine.reflection, class);
-            core::raw_set_silent(&mut state, &engine.reflection, script, K::Name as NameId, Value::String(Str::from(name)));
-            state.dom.at_mut(script).set_source(Some(Rc::from(source.as_bytes())));
-            script
-        };
-        let env = modules::environment(lua, engine, script).map_err(lua_error)?;
-        let function = lua.load(source).set_name(format!("={name}")).set_environment(env).into_function().map_err(lua_error)?;
-        call(lua, engine, function, LuaMultiValue::new()).map_err(lua_error)
+        unsafe extern "Rust" {
+            #[link_name = "r_engine_door_Emulator_run"]
+            static DOOR: EmulatorRun;
+        }
+        // SAFETY: the static of this name in src/emulator/in_services.rs has this type, and every program with r-engine links it
+        (unsafe { DOOR })(self, name, source)
     }
 
     /// One frame of `dt` seconds (Heartbeat, the render step and the deferred queue, as the mode runs
     /// them).
+    #[inline]
     pub fn step(&self, dt: f64) -> Result<(), String> {
-        scheduler::step(&self.lua, &self.engine, Some(dt)).map_err(|error| lua_error(error))
+        unsafe extern "Rust" {
+            #[link_name = "r_engine_door_Emulator_step"]
+            static DOOR: EmulatorStep;
+        }
+        // SAFETY: the static of this name in src/emulator/in_sync.rs has this type, and every program with r-engine links it
+        (unsafe { DOOR })(self, dt)
     }
 
     /// Runs virtual time to `time` seconds at the default frame rate.
+    #[inline]
     pub fn run_until(&self, time: f64) -> Result<(), String> {
-        scheduler::run_until(&self.lua, &self.engine, time).map_err(|error| lua_error(error))
+        unsafe extern "Rust" {
+            #[link_name = "r_engine_door_Emulator_run_until"]
+            static DOOR: EmulatorRunUntil;
+        }
+        // SAFETY: the static of this name in src/emulator/in_sync.rs has this type, and every program with r-engine links it
+        (unsafe { DOOR })(self, time)
     }
 
     /// The virtual clock (seconds since the start).
@@ -142,6 +119,26 @@ impl Emulator {
         self.engine.state.borrow().output.entries.clone()
     }
 }
+
+/// What [`Emulator::start`] is behind its door (its body: src/emulator/in_motion.rs)
+#[doc(hidden)]
+pub type EmulatorStart = fn(Rc<Engine>, &ProjectSpec) -> Result<Emulator, String>;
+
+/// What [`Emulator::from_template`] is behind its door (its body: src/emulator/in_motion.rs)
+#[doc(hidden)]
+pub type EmulatorFromTemplate = fn(Rc<Engine>, &mount::DomTemplate) -> Result<Emulator, String>;
+
+/// What [`Emulator::run`] is behind its door (its body: src/emulator/in_services.rs)
+#[doc(hidden)]
+pub type EmulatorRun = fn(&Emulator, &str, &str) -> Result<Call, String>;
+
+/// What [`Emulator::step`] is behind its door (its body: src/emulator/in_sync.rs)
+#[doc(hidden)]
+pub type EmulatorStep = fn(&Emulator, f64) -> Result<(), String>;
+
+/// What [`Emulator::run_until`] is behind its door (its body: src/emulator/in_sync.rs)
+#[doc(hidden)]
+pub type EmulatorRunUntil = fn(&Emulator, f64) -> Result<(), String>;
 
 impl Call {
     /// Whether the call returned (not failed, not still yielding).

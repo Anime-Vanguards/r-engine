@@ -2,6 +2,8 @@
 //! `RBX_DATABASE` names, else `.rbxreflection/database.msgpack` in the local data folder), whether that file fails to decode
 //! (a newer rbx-dom's, with variants this build's crates don't know) or decodes to other data.
 
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::process::Command;
 
 #[test]

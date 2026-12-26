@@ -11,7 +11,8 @@ use crate::{
     scheduler::{IdleHook, Muted, Phase},
 };
 
-pub(crate) fn install(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>) {
     if !engine.options.server() || !engine.options.physics {
         return;
     }

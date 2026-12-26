@@ -32,7 +32,8 @@ use crate::{
 const STRING_VALUE_LIMIT: usize = 200_000;
 
 #[inline(never)]
-pub(crate) fn install(behaviors: &mut Behaviors, reflection: &Reflection) {
+#[doc(hidden)]
+pub fn install(behaviors: &mut Behaviors, reflection: &Reflection) {
     enabled(behaviors, reflection);
     zoom_distances(behaviors, reflection);
     tool_grip(behaviors, reflection);

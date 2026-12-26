@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use super::*;
 use crate::{InstanceId, world::{gravity::Body, physics::{body::Bodies, rows::Row}}};
 use glam::{Mat3, Vec3};

@@ -5,69 +5,26 @@
 
 use crate::cost::SignalKind;
 use super::{
-    Engine, Hooks, InstanceId, ScriptError, ScriptResult, State,
-    dom::{InstanceSignals, flags},
-    reflection::{ClassId, K, NameId, ParentLock, Reflection},
-    scheduler::{DispatchKind, JobTarget},
-    signal::{Handler, SignalId},
-    value::{Str, Value},
+    Engine, Hooks, InstanceId, State, dom::{InstanceSignals, flags},
+    reflection::{ClassId, K, NameId, ParentLock, Reflection}, scheduler::{DispatchKind, JobTarget},
+    signal::{Handler, SignalId}, value::{Str, Value},
 };
 
-/// What a key means on a class (instance.luau ResolveMember), cached per (class, key).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Member {
-    Property { property: Option<u32>, getter: bool, setter: bool, write: WriteGate },
-    Method { implemented: bool },
-    Event,
-    Callback,
-    /// A property whose Read permit needs a capability the running code lacks (reflection.rs CAPABILITY_PROPERTIES): a read and a
-    /// write raise naming it
-    Refused { capability: &'static str },
-    None,
-}
-
-/// Whether a property's Write permit lets the running code write it (reflection.rs CAPABILITY_PROPERTIES)
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WriteGate {
-    /// As the property is: writable unless read only
-    Open,
-    /// The permit needs this capability, which the code lacks: a write raises naming it, before the value is cast
-    Refused(&'static str),
-    /// The permit's capabilities are the code's (a plugin's in the edit run context): writable though a game script's view reads it
-    /// as read only (Lighting.LightingStyle)
-    Granted,
-}
-
-/// Properties reflection.rs CAPABILITY_PROPERTIES gates that r-engine leaves as they were (measured in Roblox 0.747, a client and a server):
-/// - GuiService.CoreGuiNavigationEnabled reads and writes for a game script though its Read permit names RobloxScript, and
-///   VoiceChatInternal.VoiceChatState refuses a read with "VoiceChatInternal API security check failed" and a write as read only: their
-///   own behaviours say so (reflection.rs PROPERTY_SUPPLEMENT, services/mod.rs install_gui_and_input).
-///
-/// A script's Source is not among them: it is gated as a client gates it. A game script's read and write raise "The current thread
-/// cannot read 'Source' (lacking capability PluginOrOpenCloud)" (and "write"), before a child of the name is looked for, before the
-/// value is cast and before the getter could read a file or fill a cache; a plugin's code (the edit run context) and the harness at
-/// `--identity 4` hold the capability, and a harness at identity 2 reads a script's text with Context.ReadSource (record/run.rs).
-const OPEN_PROPERTIES: &[(&str, &str)] = &[
-    ("GuiService", "CoreGuiNavigationEnabled"),
-    ("VoiceChatInternal", "VoiceChatState"),
-];
-
-/// Properties a client refuses a game script's write of, before the value is cast, with a capability their permits do not name (measured,
-/// Roblox, a client and a server: Player.GameplayPaused, which a game script reads, "The current thread cannot write 'GameplayPaused'
-/// (lacking capability NotAccessible)"; of every property a game script reaches and may not write, these; Humanoid.UsesAvatarCollider is
-/// 0.748's). Debris.MaxItems and a Player's refuse in words of their own: services/mod.rs install_refused_writes.
-const REFUSED_WRITES: &[(&str, &str, &str)] = &[
-    ("Player", "GameplayPaused", "NotAccessible"),
-    ("MeshPart", "MeshId", "NotAccessible"),
-    ("MeshPart", "MeshContent", "NotAccessible"),
-    ("MeshPart", "JointOffset", "NotAccessible"),
-    ("MeshPart", "HasJointOffset", "NotAccessible"),
-    ("MeshPart", "HasSkinnedMesh", "NotAccessible"),
-    ("Humanoid", "UsesAvatarCollider", "NotAccessible"),
-    ("EditableMesh", "FixedSize", "RobloxEngine"),
-    // (a play test's client, recorded with our own automation tool: the probe studio_players_client_writes)
-    ("Player", "Presence", "RobloxEngine"),
-];
+#[doc(hidden)]
+pub use r_engine_base::instance::in_base;
+#[doc(hidden)]
+pub use r_engine_luacore::instance::in_luacore;
+#[doc(hidden)]
+pub use r_engine_kinds::instance::in_kinds;
+pub use in_base::UNCOPIED;
+pub(crate) use in_luacore::is_value_object;
+use in_luacore::{
+    AncestryChain, CopySeen, CopyStep, Lock, OPEN_PROPERTIES,
+    REFUSED_WRITES, with_scratch,
+};
+pub use in_luacore::{Member, WriteGate, makes};
+use in_kinds::{CARRY_WALK, COPY_WALK, MOVE_WALK};
+pub use in_kinds::new_refusal;
 
 impl Engine {
     /// ResolveMember: property (reflection), behaviour method, reflected method, event, callback,
@@ -269,95 +226,6 @@ pub fn create_named_str(state: &mut State, reflection: &Reflection, class: Class
     id
 }
 
-/// Services a script's `Instance.new` makes all the same: a new instance of the class outside the DataModel, as a playing client and a
-/// server make one (measured in Roblox 0.747, every class data/reflection.json, data/reflection-security.json and rbx-dom's database
-/// name: tools/parity/probes/instance_new_refusals.luau); every other service is "Unable to create an Instance of type".
-const MADE_SERVICES: &[&str] = &["HeightmapImporterService", "MemoryStoreService", "ProximityPromptService", "TestService", "VirtualInputManager"];
-
-/// Classes whose making needs capabilities a script may lack, with them: the class's New permit (data/reflection-security.json), for
-/// the three services its GetService permit. A client's `Instance.new` raises "The current thread cannot create 'Breakpoint' (lacking
-/// capability RobloxScript)" for code that lacks one, naming the first it lacks (measured likewise, a game script's set; a plugin's
-/// code, r-engine's edit run context, holds Plugin). Player's (WritePlayer) is refused at identity 4 too, before the parent argument is
-/// looked at (measured likewise, the command bar's identity: tools/parity/probes/player_new.luau): a play run's harness lets players
-/// in with Context.Join (record/run.rs). The edit run context still makes one (Studio's edit mode is not measured).
-const NEW_PERMITS: &[(&str, &str)] = &[
-    ("AvatarAbilityRules", "RobloxScript"),
-    ("Breakpoint", "RobloxScript"),
-    ("CSGDictionaryService", "RobloxEngine"),
-    ("CustomLog", "InternalTest"),
-    ("DebuggerWatch", "LocalUser"),
-    ("ExplorerFilter", "RobloxScript"),
-    ("FlyweightService", "RobloxEngine"),
-    ("FollowRotationBoneBehavior", "InternalTest"),
-    ("FollowTwistBoneBehavior", "InternalTest"),
-    ("Noise", "RobloxScript"),
-    ("NonReplicatedCSGDictionaryService", "RobloxEngine"),
-    ("Player", "WritePlayer"),
-    ("PluginAction", "Plugin"),
-    ("PluginCapabilities", "Plugin"),
-    ("RTAnimationTracker", "RobloxScript"),
-    ("RealtimeMedia", "InternalTest"),
-    ("RelativeGui", "RobloxScript | UI"),
-    ("StandalonePluginScripts", "Plugin"),
-    ("StateMachineDefinition", "RobloxScript"),
-    ("StudioAttachment", "RobloxScript"),
-    ("StudioCallout", "RobloxScript"),
-    ("TrackerStreamAnimation", "RobloxScript"),
-    ("VideoDeviceInput", "RobloxScript"),
-];
-
-/// Classes a client's `Instance.new` refuses with words of their own (measured likewise)
-const NEW_REFUSALS: &[(&str, &str)] = &[
-    ("AuroraScript", "This type can not be instantiated"),
-    ("InternalSyncItem", "Internal Permission is required for this feature."),
-    ("ParabolaAdornment", "ParabolaAdornment may only be instantiated by CoreScripts at this time"),
-];
-
-/// What `Instance.new(class_name)` (and `Instance.fromExisting` of one) raises for code holding the capabilities `held`
-/// (services/reflection_data.rs) before it makes anything, in a play run (`play`) or the edit run context: None when the class's
-/// making is no capability's or the code holds it.
-pub fn new_refusal(class_name: &str, held: u64, play: bool) -> Option<String> {
-    if let Some(&(_, message)) = NEW_REFUSALS.iter().find(|&&(class, _)| class == class_name) {
-        return Some(message.to_string());
-    }
-    let &(_, need) = NEW_PERMITS.iter().find(|&&(class, _)| class == class_name && (play || class != "Player"))?;
-    let capability = crate::services::reflection_data::first_lacking(held, crate::services::reflection_data::caps_of(need))?;
-    Some(format!("The current thread cannot create '{class_name}' (lacking capability {capability})"))
-}
-
-/// Whether `Instance.new` makes instances of `class`, capabilities aside ([`new_refusal`]); it and `Instance.fromExisting` raise "Unable to
-/// create an Instance of type" of any other
-pub fn makes(reflection: &Reflection, class: ClassId) -> bool {
-    let class = reflection.class(class);
-    class.creatable || MADE_SERVICES.contains(&&*class.name)
-}
-
-/// InstanceModule.New: `Instance.new(ClassName, Parent)`.
-pub fn new_instance(
-    state: &mut State,
-    reflection: &Reflection,
-    hooks: &Hooks,
-    class_name: &str,
-    parent: Option<InstanceId>,
-) -> ScriptResult<InstanceId> {
-    let class = reflection
-        .class_id(class_name)
-        .filter(|&class| makes(reflection, class))
-        .ok_or_else(|| ScriptError::plain(format!("Unable to create an Instance of type \"{class_name}\"")))?;
-    let id = create(state, reflection, class);
-    state.dom.at_mut(id).set_flag(flags::SCRIPT_CREATED, true);
-    // a GetTextBoundsParams' Parent is locked as an instance's from the start: "The Parent property of Instance is locked, current
-    // parent: NULL, new parent Workspace", Instance.new's parent argument too (measured, Studio 0.747, a client and a server:
-    // tools/parity/probes/instance_api_texts.luau)
-    if &*reflection.class(class).name == "GetTextBoundsParams" {
-        state.dom.at_mut(id).set_flag(flags::PARENT_LOCKED, true);
-    }
-    if let Some(parent) = parent {
-        set_parent(state, reflection, hooks, id, Some(parent))?;
-    }
-    Ok(id)
-}
-
 // Signals
 
 /// The event signal `name` of an instance, created on first use (GetSignal).
@@ -386,11 +254,6 @@ pub fn event_signal(state: &mut State, reflection: &Reflection, id: InstanceId, 
         state.signals.share(signal, changed);
     }
     signal
-}
-
-#[inline]
-pub(crate) fn is_value_object(reflection: &Reflection, class: ClassId) -> bool {
-    reflection.class(class).flags & crate::reflection::class_flags::VALUE_BASE != 0
 }
 
 /// GetPropertyChangedSignal's signal for `name` (created on first use).
@@ -443,7 +306,8 @@ pub fn attribute_signal(state: &mut State, id: InstanceId, name: &Str) -> Signal
 }
 
 #[inline]
-pub(crate) fn existing_event(state: &State, id: InstanceId, name: NameId) -> Option<SignalId> {
+#[doc(hidden)]
+pub fn existing_event(state: &State, id: InstanceId, name: NameId) -> Option<SignalId> {
     let instance = state.dom.at(id);
     if !instance.has_cold() {
         return None;
@@ -453,7 +317,8 @@ pub(crate) fn existing_event(state: &State, id: InstanceId, name: NameId) -> Opt
 
 /// Whether `id`'s event `name` has any connected handler or waiter (lets callers skip building event arguments).
 #[inline]
-pub(crate) fn has_event_handlers(state: &State, id: InstanceId, name: NameId) -> bool {
+#[doc(hidden)]
+pub fn has_event_handlers(state: &State, id: InstanceId, name: NameId) -> bool {
     existing_event(state, id, name).is_some_and(|signal| state.signals.has_handlers(signal))
 }
 
@@ -539,7 +404,8 @@ pub fn fire_event_measured(state: &mut State, id: InstanceId, name: NameId, args
 }
 
 /// [`fire_event_measured`] carrying the sending VM when an argument holds a function in a split DataModel (lua/vms.rs)
-pub(crate) fn fire_event_measured_from(
+#[doc(hidden)]
+pub fn fire_event_measured_from(
     state: &mut State,
     id: InstanceId,
     name: NameId,
@@ -554,12 +420,14 @@ pub(crate) fn fire_event_measured_from(
 }
 
 /// [`fire_event_measured`] when the caller already looked up `signal`
-pub(crate) fn fire_signal_measured(state: &mut State, signal: SignalId, args: Vec<Value>, kind: SignalKind) {
+#[doc(hidden)]
+pub fn fire_signal_measured(state: &mut State, signal: SignalId, args: Vec<Value>, kind: SignalKind) {
     fire_measured(state, signal, args, kind);
 }
 
 /// [`fire`] for an event of the kinds Studio's bench measured (cost.rs `signal_costs`, `signal_kinds`)
-fn fire_measured(state: &mut State, signal: SignalId, args: Vec<Value>, kind: SignalKind) {
+#[doc(hidden)]
+pub fn fire_measured(state: &mut State, signal: SignalId, args: Vec<Value>, kind: SignalKind) {
     let (queue, resume) = crate::cost::signal_costs(kind);
     fire_costing(state, signal, args, queue, resume, kind);
 }
@@ -573,7 +441,9 @@ pub fn raw_set_silent(state: &mut State, reflection: &Reflection, id: InstanceId
 
 /// RawSet's store (one property lookup): (whether the value changed, the previous value when it
 /// did).
-fn store(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameId, value: Value) -> (bool, Value) {
+#[doc(hidden)]
+#[inline]
+pub fn store(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameId, value: Value) -> (bool, Value) {
     let (changed, old) = state.dom.exchange(id, name, value);
     if changed {
         if name == K::Name as NameId {
@@ -589,30 +459,9 @@ fn store(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameI
     (changed, old)
 }
 
-/// RawSet: stores a value and fires change notifications when it differs.
-pub fn raw_set(
-    state: &mut State,
-    reflection: &Reflection,
-    hooks: &Hooks,
-    id: InstanceId,
-    name: NameId,
-    value: Value,
-) -> bool {
-    let (changed, old) = store(state, reflection, id, name, value);
-    if changed {
-        notify_changed(state, reflection, hooks, id, name, Some(old));
-    } else {
-        // Model:PivotTo writing a part where it is still moves its assembly (world/joints.rs)
-        super::world::joints::written_unchanged(state, reflection, id, name);
-        for hook in &hooks.property_unchanged {
-            hook(state, id, name);
-        }
-    }
-    changed
-}
-
 /// Stores a value the engine computed, as physics moves parts in Roblox: no Changed events (scripts
 /// see none), but the PropertyChanged hooks run (a recorder sees it). Returns whether it changed.
+#[inline]
 pub fn raw_set_unsignalled(
     state: &mut State,
     reflection: &Reflection,
@@ -628,28 +477,6 @@ pub fn raw_set_unsignalled(
         state.quiet_write = false;
     }
     changed
-}
-
-/// NotifyChanged: Changed / GetPropertyChangedSignal events (measured order: other instances fire
-/// Changed(name) before the property signal; ValueBase objects fire the property signal first and
-/// Changed(value) only for Value), then the PropertyChanged hooks.
-pub fn notify_changed(
-    state: &mut State,
-    reflection: &Reflection,
-    hooks: &Hooks,
-    id: InstanceId,
-    name: NameId,
-    old: Option<Value>,
-) {
-    // (a GuiObject's Interactable: GuiState's Changed first, styles/mod.rs; a GuiState: the state before the frame's first change)
-    if name == state.styles.interactable {
-        crate::styles::before_changed(state, reflection, hooks, id, name, old.as_ref());
-    } else if name == state.styles.gui_state {
-        crate::styles::gui_state_changing(state, id, old.as_ref());
-    }
-    let mark = state.sched.deferred_mark();
-    notify_changed_events(state, reflection, hooks, id, name, old.as_ref());
-    notify_changed_hooks(state, reflection, hooks, id, name, old, mark);
 }
 
 /// game.ItemChanged(object, descriptor): "Fires when a property of any object in the DataModel is changed" (DataModel's page), for an
@@ -672,7 +499,8 @@ fn item_changed(state: &mut State, reflection: &Reflection, id: InstanceId, name
 }
 
 /// NotifyChanged's events (Changed and the property signals, with the derived views').
-fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
+#[doc(hidden)]
+pub fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
     item_changed(state, reflection, id, name);
     // Nothing fires on an instance with no signals created (derived::changed_views only computes views that someone listens to)
     let instance = state.dom.at(id);
@@ -753,33 +581,6 @@ fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: &Hoo
     }
 }
 
-/// NotifyChanged's hooks (the PropertyChanged hooks, rigid assemblies). `mark`: where the deferred queue ended before the change's events.
-fn notify_changed_hooks(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<Value>, mark: usize) {
-    // (a text object's ContentText follows its Text with its own events: gui/rich_text.rs)
-    if name == K::Text as NameId {
-        crate::gui::rich_text::text_changed(state, reflection, id);
-    }
-    hooks.run_property_changed(state, id, name);
-    if name == K::Name as NameId
-        && !state.sched.child_waiters_empty()
-        && let Some(parent) = state.dom.at(id).parent
-    {
-        crate::scheduler::child_named(state, parent, id);
-    }
-    // (CreateCollection's collections: services/collections.rs)
-    if state.collection.handles.has_live() {
-        super::services::collections::property_changed(state, reflection, id, name, mark);
-    }
-    // Rigid assemblies: a part's CFrame moves its assembly, a joint's change settles it
-    if state.joints.has_property_work(name) {
-        super::world::joints::property_changed(state, reflection, hooks, id, name, old.as_ref());
-    }
-    // (what the write did to the spatial grid's units: world/broadphase.rs settle)
-    if !state.joints.grid_links.is_empty() || state.spatial.has_pending() {
-        super::world::broadphase::settle(state, reflection);
-    }
-}
-
 /// Changed and the property's own signal for a property the engine computes rather than stores (no hooks run): Camera's
 /// DiagonalFieldOfView and MaxAxisFieldOfView beside FieldOfView (world/camera_fov.rs).
 pub fn fire_computed_changed(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameId) {
@@ -825,80 +626,12 @@ fn fire_changed(state: &mut State, reflection: &Reflection, id: InstanceId, name
     }
 }
 
-// Hierarchy
-
-/// Cap on retained capacity for thread-local walk stacks.
-const SCRATCH_CAP: usize = 4096;
-
-enum CopyStep {
-    /// Copy the instance, then its subtree under the copy of the second (none for the root)
-    Copy(InstanceId, Option<InstanceId>),
-    /// Attach the copy to its parent's copy, its subtree made
-    Attach(InstanceId, InstanceId),
-}
-
-thread_local! {
-    static MOVE_WALK: std::cell::RefCell<Vec<(InstanceId, usize)>> = const { std::cell::RefCell::new(Vec::new()) };
-    static CARRY_WALK: std::cell::RefCell<Vec<(InstanceId, usize, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
-    static COPY_WALK: std::cell::RefCell<Vec<CopyStep>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-#[inline]
-fn with_scratch<T, R>(cell: &'static std::thread::LocalKey<std::cell::RefCell<Vec<T>>>, f: impl FnOnce(&mut Vec<T>) -> R) -> R {
-    cell.with(|slot| match slot.try_borrow_mut() {
-        Ok(mut vec) => {
-            vec.clear();
-            let result = f(&mut vec);
-            vec.clear();
-            if vec.capacity() > SCRATCH_CAP {
-                vec.shrink_to(SCRATCH_CAP);
-            }
-            result
-        }
-        Err(_) => {
-            let mut vec = Vec::new();
-            f(&mut vec)
-        }
-    })
-}
-
-thread_local! {
-    /// Reusable stack for descendant `Sound` ids collected during [`walk_crossing`] (sliced by `sound_start` for re-entrancy).
-    static MOVE_SOUNDS: std::cell::RefCell<Vec<InstanceId>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-#[inline(never)]
-fn finish_crossing_sounds(state: &mut State, reflection: &Reflection, start: usize, inside: bool) {
-    MOVE_SOUNDS.with(|cell| {
-        let mut buf = cell.borrow_mut();
-        if start < buf.len() {
-            crate::world::sound::tree_moved_list(state, reflection, &buf[start..], inside);
-        }
-        buf.truncate(start);
-        if buf.is_empty() && buf.capacity() > SCRATCH_CAP {
-            buf.shrink_to(SCRATCH_CAP);
-        }
-    });
-}
-
-#[cold]
-#[inline(never)]
-fn discard_crossing_sounds(start: usize) {
-    MOVE_SOUNDS.with(|cell| {
-        if let Ok(mut buf) = cell.try_borrow_mut() {
-            buf.truncate(start);
-            if buf.is_empty() && buf.capacity() > SCRATCH_CAP {
-                buf.shrink_to(SCRATCH_CAP);
-            }
-        }
-    });
-}
-
 /// One preorder walk of a non-leaf subtree crossing the DataModel edge (`inside_before != inside_after`):
 /// sums per-instance `cost::moved` in exact preorder, counts nested depths (`nested`) and instances (`count`),
 /// checks for any `BasePart` (`has_part`), collects descendant `Sound` ids in exact preorder into `sounds`,
 /// and updates `touched.entered` when entering or leaving the Workspace (`placed_now`).
-fn walk_crossing(
+#[doc(hidden)]
+pub fn walk_crossing(
     state: &State,
     reflection: &Reflection,
     touched: &mut crate::cost::Touched,
@@ -947,7 +680,8 @@ fn walk_crossing(
 /// part below a WorldRoot of the subtree keeps its world); and each instance again when the move takes the subtree into or out of
 /// the Workspace (`placed_now`). Also returns `(nested_parts, count, has_part)` and updates `touched.entered` when `placed_now` is set.
 #[allow(clippy::too_many_arguments)]
-fn carried(
+#[doc(hidden)]
+pub fn carried(
     state: &State,
     reflection: &Reflection,
     touched: &mut crate::cost::Touched,
@@ -1018,7 +752,8 @@ fn carried(
 
 /// How many instances a subtree outside the DataModel holds, itself included, and the levels they sit below it past the first,
 /// summed for its other instances and its parts (cost.rs nested, REPARENTED_LOOSE_NESTED: a flat subtree has none).
-fn walk_loose(
+#[doc(hidden)]
+pub fn walk_loose(
     state: &State,
     touched: &mut crate::cost::Touched,
     id: InstanceId,
@@ -1072,32 +807,9 @@ fn walk_loose(
     (count, nested, has_part)
 }
 
-/// Stack-backed ancestor chain (avoids two heap allocations per reparent for trees up to 16 deep).
-enum AncestryChain {
-    Inline { buf: [InstanceId; 16], len: u8 },
-    Heap(Vec<InstanceId>),
-}
-
-impl AncestryChain {
-    #[inline]
-    fn as_slice(&self) -> &[InstanceId] {
-        match self {
-            AncestryChain::Inline { buf, len } => &buf[..*len as usize],
-            AncestryChain::Heap(vec) => vec.as_slice(),
-        }
-    }
-}
-
-impl std::ops::Deref for AncestryChain {
-    type Target = [InstanceId];
-    #[inline]
-    fn deref(&self) -> &[InstanceId] {
-        self.as_slice()
-    }
-}
-
 /// `from` and its ancestors, nearest first.
-fn ancestry(state: &State, from: Option<InstanceId>) -> AncestryChain {
+#[doc(hidden)]
+pub fn ancestry(state: &State, from: Option<InstanceId>) -> AncestryChain {
     let mut buf = [InstanceId { index: 0, generation: 0 }; 16];
     let mut len = 0usize;
     let mut current = from;
@@ -1125,7 +837,8 @@ fn ancestry(state: &State, from: Option<InstanceId>) -> AncestryChain {
 /// both fire them (an arrival probe, 2026-10-23): for each instance of `root`'s subtree in
 /// GetDescendants' order (the root first, depth first), every ancestor in `ancestors` (nearest first) that has the event.
 /// An ancestor the subtree stays under (a move inside one folder) fires nothing: the caller leaves it out.
-fn fire_descendant_events(state: &mut State, ancestors: &[InstanceId], root: InstanceId, event: NameId) {
+#[doc(hidden)]
+pub fn fire_descendant_events(state: &mut State, ancestors: &[InstanceId], root: InstanceId, event: NameId) {
     let mut listeners: Vec<SignalId> = Vec::new();
     for &node in ancestors {
         if let Some(signal) = existing_event(state, node, event)
@@ -1159,45 +872,13 @@ fn fire_descendant_events(state: &mut State, ancestors: &[InstanceId], root: Ins
     }
 }
 
-/// [`fire_descendant_events`] of a player leaving Players (services/players.rs): on a server the character's step, then the
-/// PlayerGui's destroy, come after the nearest ancestor's (Players') DescendantRemoving of the player and before the rest, in
-/// GetDescendants' order as ever; on a client the character's step comes before them all.
-fn leaving_descendant_events(state: &mut State, reflection: &Reflection, hooks: &Hooks, ancestors: &[InstanceId], player: InstanceId) {
-    let event = K::DescendantRemoving as NameId;
-    if !super::services::players::on_server(state) || ancestors.is_empty() {
-        super::services::players::remove_character(state, reflection, hooks, player);
-        super::services::players::destroy_player_gui(state, reflection, hooks, player);
-        fire_descendant_events(state, ancestors, player, event);
-        return;
-    }
-    if let Some(signal) = existing_event(state, ancestors[0], event) {
-        fire_measured(state, signal, vec![Value::Instance(player)], SignalKind::DescendantRemoving);
-    }
-    super::services::players::remove_character(state, reflection, hooks, player);
-    super::services::players::destroy_player_gui(state, reflection, hooks, player);
-    let listeners: Vec<(usize, SignalId)> =
-        ancestors.iter().enumerate().filter_map(|(index, &node)| existing_event(state, node, event).map(|signal| (index, signal))).collect();
-    if listeners.is_empty() {
-        return;
-    }
-    let mut nodes = vec![player];
-    nodes.extend(state.dom.descendants(player));
-    for (position, node) in nodes.into_iter().enumerate() {
-        for &(index, signal) in &listeners {
-            if position == 0 && index == 0 {
-                continue;
-            }
-            fire_measured(state, signal, vec![Value::Instance(node)], SignalKind::DescendantRemoving);
-        }
-    }
-}
-
 /// AncestryChanged of every instance of the moved subtree, children before the instance (post-order, measured in Studio
 /// with the others above: A1, A2, A, B1, B, C, U for U(A(A1, A2), B(B1), C)).
 /// The subtree's AncestryChanged events, in its post-order; a script among them that came to run starts or one that left stops
 /// right after its own (a 0.747 client and server queue a start there: scripts.rs). `old_chain` and `new_chain` are the old and
 /// current parent chains of `root`.
-fn fire_ancestry_changed(
+#[doc(hidden)]
+pub fn fire_ancestry_changed(
     state: &mut State,
     root: InstanceId,
     new_parent: Option<InstanceId>,
@@ -1232,19 +913,9 @@ fn fire_ancestry_changed(
     }
 }
 
-/// How an instance's Parent is locked, where it is (set_parent; the class's part is [`ParentLock`]).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Lock {
-    /// "Cannot change Parent of type X", every write
-    Class,
-    /// "The Parent property of X is locked, current parent: P, new parent Y", once the parent it has passed as no change
-    Instance,
-    /// A settings root's capability error, once the parent it has passed and "its own parent" was looked at
-    SettingsRoot,
-}
-
 /// An instance's full name for an error that names it, at what a client spends building it (cost.rs full_name).
-fn named(state: &State, reflection: &Reflection, id: InstanceId) -> String {
+#[doc(hidden)]
+pub fn named(state: &State, reflection: &Reflection, id: InstanceId) -> String {
     let (name, names) = state.dom.full_name_counted(reflection, id);
     let work = crate::cost::full_name(names, name.len());
     state.sched.charge(work);
@@ -1252,7 +923,8 @@ fn named(state: &State, reflection: &Reflection, id: InstanceId) -> String {
     name
 }
 
-fn parent_lock(state: &State, reflection: &Reflection, id: InstanceId) -> Option<Lock> {
+#[doc(hidden)]
+pub fn parent_lock(state: &State, reflection: &Reflection, id: InstanceId) -> Option<Lock> {
     let instance = state.dom.at(id);
     let class = reflection.class(instance.class);
     let locked = instance.has(flags::PARENT_LOCKED);
@@ -1275,75 +947,10 @@ fn parent_lock(state: &State, reflection: &Reflection, id: InstanceId) -> Option
     Some(Lock::Instance)
 }
 
-/// InstanceModule.SetParent.
-pub fn set_parent(
-    state: &mut State,
-    reflection: &Reflection,
-    hooks: &Hooks,
-    id: InstanceId,
-    new_parent: Option<InstanceId>,
-) -> ScriptResult<()> {
-    // A Parent write meets three checks in turn (measured in a playing client and a server, Studio 0.747, every service a game
-    // script gets and every locked instance the engine makes: tools/parity/probes/parent_locks.luau; a 0.748 client reads the
-    // same). What is locked by class refuses every write, the parent it has and itself too: "Cannot change Parent of type
-    // Lighting" (112 services, the settings services, UserGameSettings, Terrain, a player's PlayerGui and PlayerScripts,
-    // StarterPlayer's script folders: reflection.rs ParentLock). Then the parent it has is no change and raises nothing. Then
-    // what is locked as an instance refuses, naming its parent: "The Parent property of Workspace is locked, current parent:
-    // <the place's name>, new parent NULL" (the DataModel, 29 services, a destroyed instance, the PlayerMouse); a settings
-    // root raises its capability error there, but made its own parent "Attempt to set GlobalBasicSettings as its own parent".
-    // An unlocked instance (the Camera, the Player, its Backpack and character) made its own parent raises "Attempt to set X
-    // as its own parent", and set below its descendant the circular-reference text.
-    let lock = parent_lock(state, reflection, id);
-    if lock == Some(Lock::Class) {
-        return Err(ScriptError::plain(format!("Cannot change Parent of type {}", reflection.class(state.dom.at(id).class).name)));
-    }
-    if state.dom.at(id).parent == new_parent {
-        return Ok(());
-    }
-    let name_of = |parent: Option<InstanceId>| parent.map_or_else(|| "NULL".to_string(), |parent| state.dom.at(parent).name.to_string());
-    match lock {
-        Some(Lock::SettingsRoot) if new_parent == Some(id) => {
-            return Err(ScriptError::plain(format!("Attempt to set {} as its own parent", named(state, reflection, id))));
-        }
-        Some(Lock::SettingsRoot) => {
-            let label = super::services::settings::parent_label(reflection, state.dom.at(id).class);
-            return Err(ScriptError::plain(format!("The current thread cannot set '{label} parent' (lacking capability RobloxScript)")));
-        }
-        Some(Lock::Instance) => {
-            return Err(ScriptError::plain(format!(
-                "The Parent property of {} is locked, current parent: {}, new parent {}",
-                state.dom.at(id).name,
-                name_of(state.dom.at(id).parent),
-                name_of(new_parent)
-            )));
-        }
-        _ => {}
-    }
-    if let Some(parent) = new_parent
-        && let Some(message) = parent_rule(reflection, state.dom.at(id).class, state.dom.at(parent).class)
-    {
-        return Err(ScriptError::plain(message));
-    }
-    // (a service Instance.new made goes under no instance: "Invalid parent for Service. TestService cannot be parented to Workspace .",
-    // measured in Roblox 0.747, a client and a server, tools/parity/probes/instance_new_refusals.luau)
-    if let Some(parent) = new_parent
-        && reflection.class(state.dom.at(id).class).service
-        && Some(state.dom.at(parent).class) != reflection.k(crate::reflection::KClass::DataModel)
-    {
-        let class = &reflection.class(state.dom.at(id).class).name;
-        return Err(ScriptError::plain(format!("Invalid parent for Service. {class} cannot be parented to {} .", state.dom.at(parent).name)));
-    }
-    reparent(state, reflection, hooks, id, new_parent)
-}
-
-/// [`set_parent`] without the instance's own locks: the engine's own move of what refuses a script's
-pub(crate) fn set_parent_unlocked(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, new_parent: Option<InstanceId>) -> ScriptResult<()> {
-    reparent(state, reflection, hooks, id, new_parent)
-}
-
 /// The ancestors among `leaving` (those a move takes `id` away from) whose PrimaryPart is `id` or one of its descendants, with
 /// PrimaryPart's name: none when no ancestor is left behind.
-fn released_primaries(state: &State, reflection: &Reflection, leaving: &[InstanceId], id: InstanceId) -> Option<(NameId, Vec<InstanceId>)> {
+#[doc(hidden)]
+pub fn released_primaries(state: &State, reflection: &Reflection, leaving: &[InstanceId], id: InstanceId) -> Option<(NameId, Vec<InstanceId>)> {
     if leaving.is_empty() {
         return None;
     }
@@ -1361,294 +968,6 @@ fn released_primaries(state: &State, reflection: &Reflection, leaving: &[Instanc
         }
     }
     models.map(|models| (primary, models))
-}
-
-/// The parent some classes require, as a playing client and a server refuse another (a Parent write and Instance.new's parent
-/// alike; nil and a parent's own move are fine): an AdPortal goes under a Part (no other BasePart), an Animator under a Humanoid or
-/// an AnimationController, a Bone under a BasePart or a Bone, a WrapLayer or WrapTarget under a MeshPart (measured, Studio 0.747:
-/// tools/parity/probes/instance_api_texts.luau).
-#[inline]
-fn parent_rule(reflection: &Reflection, class: ClassId, parent: ClassId) -> Option<&'static str> {
-    use crate::reflection::parent_rules as pr;
-    let child_rule = reflection.class(class).parent_rule;
-    let parent_rule = reflection.class(parent).parent_rule;
-    if (parent_rule & pr::TEXT_CHANNEL_WINDOW) == 0 && (child_rule & pr::CHILD_MASK) == 0 {
-        return None;
-    }
-    parent_rule_slow(reflection, child_rule, parent_rule, parent)
-}
-
-#[cold]
-#[inline(never)]
-fn parent_rule_slow(reflection: &Reflection, child_rule: u8, parent_rule: u8, parent: ClassId) -> Option<&'static str> {
-    use crate::reflection::parent_rules as pr;
-    // (a TextChannelWindow takes scripts and three UI objects only, a client and a server alike: measured in Roblox 0.747,
-    // tools/parity/probes/parent_rules.luau)
-    if (parent_rule & pr::TEXT_CHANNEL_WINDOW) != 0 && (child_rule & pr::TEXT_CHANNEL_CHILD) == 0 {
-        return Some("TextChannelWindow only accepts Script, LocalScript, ModuleScript, UICorner, UIAspectRatioConstraint, or UISizeConstraint as children");
-    }
-    let is = |name: &str| reflection.is_a(parent, name);
-    match child_rule & pr::CHILD_MASK {
-        pr::AD_PORTAL if &*reflection.class(parent).name != "Part" => Some("AdPortal must be parented to a Part."),
-        pr::ANIMATOR if !is("Humanoid") && !is("AnimationController") => Some("Animator has to be placed under Humanoid or AnimationController!"),
-        pr::BONE if !is("BasePart") && !is("Bone") => Some("Bones must be parented to a BasePart or another Bone."),
-        pr::BASE_WRAP if !is("MeshPart") => Some("BaseWrap must be parented to a MeshPart."),
-        _ => None,
-    }
-}
-
-/// set_parent past its Parent locks: the new parent's own checks, then the move and its events.
-fn reparent(
-    state: &mut State,
-    reflection: &Reflection,
-    hooks: &Hooks,
-    id: InstanceId,
-    new_parent: Option<InstanceId>,
-) -> ScriptResult<()> {
-    let old_parent = state.dom.at(id).parent;
-    if old_parent == new_parent {
-        return Ok(());
-    }
-    if let Some(parent) = new_parent {
-        // nothing goes under a settings root or one of its services (services/settings.rs; measured: "Not allowed to add that
-        // under settings", for settings() and UserSettings() alike)
-        let top = match state.dom.at(parent).parent {
-            None => Some(parent),
-            Some(up) if state.dom.at(up).parent.is_none() => Some(up),
-            Some(_) => None,
-        };
-        if top.is_some_and(|top| super::services::settings::is_root(reflection, state.dom.at(top).class)) {
-            return Err(ScriptError::plain("Not allowed to add that under settings"));
-        }
-        if parent == id {
-            return Err(ScriptError::plain(format!("Attempt to set {} as its own parent", named(state, reflection, id))));
-        }
-        if !state.dom.at(id).children.is_empty() && state.dom.is_descendant_of(parent, id) {
-            return Err(ScriptError::plain(format!(
-                "Attempt to set parent of {} to {} would result in circular reference",
-                named(state, reflection, id),
-                named(state, reflection, parent)
-            )));
-        }
-    }
-    // Lazily imported instances: a moved subtree is made whole first (its descendants fire their
-    // events, and what references them within their model exists), and a new parent's own children
-    // come before the new child
-    if state.dom.at(id).flags & (flags::LAZY_REGION | flags::LAZY_ABOVE) != 0 {
-        super::project::materialize_region(state, reflection, id);
-    }
-    if let Some(parent) = new_parent.filter(|&parent| state.dom.at(parent).has(flags::LAZY_PENDING)) {
-        super::project::materialize_lazy(state, reflection, parent);
-    }
-    // The two ancestor chains, nearest first, each up to its root, and how many ancestors they share: chains of one tree meet and go
-    // on together to the root, so what they share is a common tail (an ancestor the subtree keeps is told nothing:
-    // Root.DescendantAdded / DescendantRemoving stay quiet when a model moves from Root.Units to Root.Other)
-    let old_chain = ancestry(state, old_parent);
-    let new_chain = ancestry(state, new_parent);
-    let kept = old_chain.iter().rev().zip(new_chain.iter().rev()).take_while(|(old, new)| old == new).count();
-    let in_data_model = |chain: &[InstanceId]| state.collection.game.is_some_and(|game| chain.last() == Some(&game));
-    let (inside_before, inside_after) = (in_data_model(&old_chain), in_data_model(&new_chain));
-    // CollectionService: tagged instances entering or leaving the DataModel (services/mod.rs
-    // CollectionState; Studio fires the removed signals with DescendantRemoving, before ChildRemoved
-    // and AncestryChanged, and the added ones with DescendantAdded)
-    let (was_inside, now_inside) = if state.collection.tagged { (inside_before, inside_after) } else { (false, false) };
-    // (entering the Workspace: the frame's first entry runs the engine's code for it cold, the first part's more (cost.rs Path::Enter,
-    // EnterPart); each instance's entry is noted, so a destroy knows the engine took it into its frame work: destroy_live)
-    // the work clock (crate::cost): the chains' walks, and Studio's cost of a subtree entering or leaving the DataModel, or of what a
-    // move inside it or outside it carries — computed with `touched.entered` and descendant Sound presence in a single subtree walk.
-    let chains = crate::cost::reparent_chains(old_chain.len(), new_chain.len(), kept);
-    let (work, first, sound_start) = {
-        let mut touched = state.sched.touched.borrow_mut();
-        let (was_placed, now_placed) = match touched.workspace {
-            Some(ws) => (old_chain.contains(&ws), new_chain.contains(&ws)),
-            None => (false, false),
-        };
-        let placed_changed = was_placed != now_placed;
-        let placed_now = placed_changed.then_some(now_placed);
-        let (branch, nested_parts, count, has_part, sound_start) = if inside_before != inside_after {
-            let root = state.dom.at(id);
-            if root.children.is_empty() {
-                let root_part = touched.kind(root.class) == crate::cost::ColdKind::Part;
-                if let Some(now_placed) = placed_now {
-                    touched.set_entered(id.index, now_placed);
-                }
-                let branch = crate::cost::MOVE_BASE + touched.moved(reflection, root.class);
-                (branch, 0, 1, root_part, None)
-            } else {
-                let (moved_sum, nested, count, has_part, sound_start) = MOVE_SOUNDS.with(|cell| {
-                    let mut buf = cell.borrow_mut();
-                    let start = buf.len();
-                    let (moved_sum, nested, count, has_part) = walk_crossing(state, reflection, &mut touched, id, placed_now, &mut buf);
-                    let sound_start = (buf.len() > start).then_some(start);
-                    (moved_sum, nested, count, has_part, sound_start)
-                });
-                let branch = crate::cost::MOVE_BASE + moved_sum + crate::cost::nested(crate::cost::MOVED_NESTED, nested);
-                (branch, nested[1], count, has_part, sound_start)
-            }
-        } else if inside_after {
-            let (carried_work, nested_parts, count, has_part) = carried(state, reflection, &mut touched, id, old_parent, new_parent, kept, placed_now);
-            (crate::cost::REPARENTED + carried_work, nested_parts, count, has_part, None)
-        } else {
-            let (count, nested, has_part) = walk_loose(state, &mut touched, id, placed_now);
-            let branch = crate::cost::REPARENTED_LOOSE
-                + count as f64 * crate::cost::REPARENTED_LOOSE_INSTANCE
-                + crate::cost::nested(crate::cost::REPARENTED_LOOSE_NESTED, nested);
-            (branch, nested[1], count, has_part, None)
-        };
-        // (parts taken into or out of the Workspace, for how deep they sit below the moved instance: cost.rs PLACED_NESTED_PART)
-        let work = branch + chains + if placed_changed { nested_parts as f64 * crate::cost::PLACED_NESTED_PART[usize::from(was_placed)] } else { 0.0 };
-        let mut first = 0.0;
-        if placed_changed && now_placed {
-            touched.count(|ops| ops.entered += count as u64);
-            first += touched.first_path(crate::cost::Path::Enter);
-            if has_part {
-                first += touched.first_path(crate::cost::Path::EnterPart);
-            }
-        }
-        (work, first, sound_start)
-    };
-    state.sched.charge(work);
-    crate::boundary::add_cost(work);
-    if first > 0.0 {
-        state.sched.charge(first);
-        crate::boundary::add_cost(first);
-    }
-    let sv_at_walk = state.dom.structure_version;
-    if let Some(old) = old_parent {
-        // (a player leaving Players: its character's step and PlayerRemoving come in among its removal events, where a server
-        // and a client put them: services/players.rs)
-        let leaving = super::services::players::leaving(state, id, old);
-        if leaving {
-            leaving_descendant_events(state, reflection, hooks, &old_chain[..old_chain.len() - kept], id);
-        } else {
-            fire_descendant_events(state, &old_chain[..old_chain.len() - kept], id, K::DescendantRemoving as NameId);
-        }
-        if was_inside && !now_inside {
-            super::services::subtree_moved(state, id, false);
-        }
-        if leaving {
-            super::services::players::player_removing(state, id, old);
-        }
-    }
-    // A Model whose PrimaryPart leaves it lets go of it (measured in a 0.747 playing client and a server:
-    // tools/parity/probes/engine_data_methods.luau): an ancestor the move leaves whose PrimaryPart is the moved instance or under it
-    // reads nil from the move on (its Changed fires), destroyed or taken out alike; a part moved deeper inside, or the whole model
-    // moved, keeps it, and a PrimaryPart set to a part outside the model stays until that part leaves it after joining
-    let released = released_primaries(state, reflection, &old_chain[..old_chain.len() - kept], id);
-    // (out of the old parent and under the new one, its home in the tree worked out once: dom.rs reparent; a client looks for the
-    // child from the start of its old parent's list, in the order it keeps them in: cost.rs CHILD_SEARCHED)
-    let unchanged_before = state.dom.structure_version == sv_at_walk;
-    let workspace_crossing = super::world::physics::events::workspace_crossing(state, reflection, &old_chain, &new_chain);
-    if workspace_crossing == Some(false) { super::world::physics::events::withdraw_tree(state, reflection, id, false); }
-    let searched = state.dom.reparent(id, new_parent);
-    let sv_after_reparent = state.dom.structure_version;
-    if searched > 0 {
-        let work = searched as f64 * crate::cost::CHILD_SEARCHED;
-        state.sched.charge(work);
-        crate::boundary::add_cost(work);
-    }
-    let id_class = state.dom.at(id).class;
-    let is_any_tool = reflection.class(id_class).flags & crate::reflection::class_flags::TOOL != 0;
-    let mark = state.sched.deferred_mark();
-    notify_changed_hooks(state, reflection, hooks, id, K::Parent as NameId, None, mark);
-    if let Some(old) = old_parent {
-        if is_any_tool {
-            super::services::context_actions::tool_moved(state, reflection, id, old, false);
-        }
-        if let Some(signal) = existing_event(state, old, K::ChildRemoved as NameId).filter(|&s| state.signals.has_handlers(s)) {
-            fire_measured(state, signal, vec![Value::Instance(id)], SignalKind::ChildRemoved);
-        }
-    }
-    if let Some(parent) = new_parent {
-        // (Studio: every DescendantAdded of the subtree, then any before-child-added setup such as Players.PlayerAdded, then ChildAdded)
-        fire_descendant_events(state, &new_chain[..new_chain.len() - kept], id, K::DescendantAdded as NameId);
-        // (CollectionService's added signal for a tagged subtree entering the DataModel comes with them, before ChildAdded: measured,
-        // Roblox 0.747, tools/parity/probes/collection_updates.luau)
-        if now_inside && !was_inside {
-            super::services::subtree_moved(state, id, true);
-        }
-        for hook in &hooks.before_child_added {
-            hook(state, hooks, id, old_parent, parent);
-        }
-        if !state.sched.child_waiters_empty() {
-            crate::scheduler::child_named(state, parent, id);
-        }
-        if is_any_tool {
-            super::services::context_actions::tool_moved(state, reflection, id, parent, true);
-        }
-        if let Some(signal) = existing_event(state, parent, K::ChildAdded as NameId).filter(|&s| state.signals.has_handlers(s)) {
-            fire_measured(state, signal, vec![Value::Instance(id)], SignalKind::ChildAdded);
-        }
-        // (the dump's deprecated childAdded is a signal of its own that fires with ChildAdded: measured,
-        // tools/parity/probes/aliases.luau)
-        if let Some(alias) = reflection.child_added_alias
-            && let Some(signal) = existing_event(state, parent, alias).filter(|&s| state.signals.has_handlers(s))
-        {
-            fire_measured(state, signal, vec![Value::Instance(id)], SignalKind::ChildAdded);
-        }
-    }
-    // (an equipped tool leaving its model: its grip and Unequipped, after the new parent's ChildAdded and before its AncestryChanged:
-    // services/tools.rs)
-    if is_any_tool {
-        if let Some(old) = old_parent
-            && state.collection.tools.has_held()
-        {
-            super::services::tools::left(state, reflection, hooks, id, old, new_parent, inside_before && !inside_after);
-        }
-    } else if inside_before && !inside_after && state.collection.tools.has_held() {
-        super::services::tools::left_data_model(state, reflection, hooks, id);
-    }
-    if unchanged_before && state.dom.structure_version == sv_after_reparent {
-        fire_ancestry_changed(state, id, new_parent, &old_chain, &new_chain);
-    } else {
-        let current_chain = ancestry(state, state.dom.at(id).parent);
-        fire_ancestry_changed(state, id, new_parent, &old_chain, &current_chain);
-    }
-    // (the moved instance's own Changed("Parent") and Parent property signal come last: measured with the others)
-    notify_changed_events(state, reflection, hooks, id, K::Parent as NameId, None);
-    if let Some((primary, models)) = released {
-        for model in models {
-            raw_set(state, reflection, hooks, model, primary, Value::Nil);
-        }
-    }
-    for hook in &hooks.hierarchy_changed {
-        hook(state, id, old_parent, new_parent);
-    }
-    // (the Sounds that came into the DataModel or left it with it load or unload as one that moved itself: world/sound.rs;
-    // when no hook changed the DOM hierarchy since walk_crossing, hand the collected preorder Sound list straight to
-    // tree_moved_list without walking the subtree a second time)
-    if inside_before != inside_after && !state.dom.at(id).children.is_empty() {
-        if unchanged_before && state.dom.structure_version == sv_after_reparent {
-            if let Some(start) = sound_start {
-                finish_crossing_sounds(state, reflection, start, inside_after);
-            }
-        } else {
-            if let Some(start) = sound_start {
-                discard_crossing_sounds(start);
-            }
-            crate::world::sound::tree_moved(state, reflection, id, inside_after);
-        }
-    } else if let Some(start) = sound_start {
-        discard_crossing_sounds(start);
-    }
-    // (a Tool coming into a model with a Humanoid: Equipped, then its grip; a client's grip of one that left goes now; a model coming
-    // into the DataModel equips its tools in the Workspace: services/tools.rs)
-    if is_any_tool && Some(id_class) == state.collection.tools.class {
-        super::services::tools::moved(state, reflection, hooks, id, old_parent, new_parent);
-    } else if inside_after && !inside_before && state.collection.tools.takes_entries() {
-        super::services::tools::entered_data_model(state, reflection, hooks, id);
-    }
-    // Joints and parts entering a WorldRoot link up, and those leaving every world leave their parts' lists of active joints
-    // (world::joints)
-    super::world::joints::reparented(state, reflection, hooks, id, old_parent, new_parent);
-    // (an accessory coming into a character in the Workspace, or leaving one, and a character coming into the Workspace with its
-    // accessories: their joints, services/accessories.rs)
-    super::services::accessories::moved(state, reflection, hooks, id, [old_parent, new_parent], [&old_chain, &new_chain]);
-    if workspace_crossing == Some(true) { super::world::physics::events::withdraw_tree(state, reflection, id, true); }
-    if !state.joints.grid_links.is_empty() || state.spatial.has_pending() {
-        super::world::broadphase::settle(state, reflection);
-    }
-    Ok(())
 }
 
 // Clone
@@ -1746,19 +1065,6 @@ fn copied(state: &mut State, map: &[(InstanceId, InstanceId)], flags_seen: &Copy
     }
     crate::meshes_collision::cloned(state, map);
 }
-
-#[derive(Default)]
-struct CopySeen {
-    refs: bool,
-    own_attrs: bool,
-    tags: bool,
-}
-
-/// Classes whose instances are copied by nothing, as if not Archivable: Clone of one is nil, a clone of what holds one leaves it out,
-/// Instance.fromExisting raises "Unable to create an Instance of type" and ResetPropertyToDefault "cannot be used on" it (measured,
-/// Roblox 0.747, a client and a server: tools/parity/probes/pathfinding.luau, a server's text_filter.luau; a Translator's and an
-/// AnimationTrack's fromExisting and ResetPropertyToDefault raise the same there, which is not followed)
-pub const UNCOPIED: &[&str] = &["Path", "TextFilterResult"];
 
 /// Copies `original`'s subtree, its Archivable instances, each before its children, each copy attached to its parent's copy
 /// once the copy's own subtree is made. A stack of steps in place of recursion: a script can build a chain deeper than any
@@ -1959,54 +1265,9 @@ impl KeptTree {
     }
 }
 
-// Attributes and tags
-
-/// SetAttribute after type validation: stores (or removes) and fires AttributeChanged plus the
-/// attribute's own signal when the value changed.
-pub fn set_attribute(state: &mut State, reflection: &Reflection, id: InstanceId, name: Str, value: Value) {
-    let instance = state.dom.at_mut(id);
-    // (an Instance attribute keeps its instance as an instance property does: lua::raw's collector walks both)
-    if value.references_instance() {
-        instance.flags |= flags::HOLDS_REFS;
-    }
-    let index = instance.cold().attributes.iter().position(|(n, _)| *n == name);
-    match (index, value.is_nil()) {
-        (Some(index), _) if instance.cold().attributes.as_slice()[index].1.same(&value) => return,
-        (None, true) => return,
-        (Some(index), true) => {
-            instance.cold_mut().attributes.own_mut().remove(index);
-        }
-        (Some(index), false) => instance.cold_mut().attributes.own_mut()[index].1 = value,
-        (None, false) => instance.cold_mut().attributes.own_mut().push((name.clone(), value)),
-    }
-    instance.version = instance.version.wrapping_add(1);
-    let _ = reflection;
-    if let Some(signal) = existing_event(state, id, K::AttributeChanged as NameId) {
-        fire_measured(state, signal, vec![Value::String(name.clone())], SignalKind::Attribute);
-    }
-    if let Some(signal) = state.dom.at(id).cold().signals.as_ref().and_then(|s| s.attribute(name.as_bytes())) {
-        fire_measured(state, signal, Vec::new(), SignalKind::Attribute);
-    }
-    // (a rule's or a sheet's: a token, styles/mod.rs)
-    crate::styles::attribute_changed(state, id);
-    crate::services::audio::touched(state, id);
-}
-
-pub fn add_tag(state: &mut State, id: InstanceId, tag: Str) {
-    if state.dom.at(id).cold().tags.contains(&tag) {
-        return;
-    }
-    state.dom.at_mut(id).cold_mut().tags.push(tag.clone());
-    state.dom.bump_version(id);
-    super::services::tag_added(state, id, &tag);
-    super::services::collections::tag_changed(state, id);
-    crate::styles::tag_changed(state, id);
-    crate::services::audio::touched(state, id);
-    log_tag(state, id, &tag);
-}
-
 /// A loopback run's server logs a replicated instance's tag change (loopback/replicate.rs)
-fn log_tag(state: &mut State, id: InstanceId, tag: &Str) {
+#[doc(hidden)]
+pub fn log_tag(state: &mut State, id: InstanceId, tag: &Str) {
     if state.dom.at(id).flags & flags::REPLICATED != 0
         && let Some(log) = state.loopback_log.as_mut()
     {
@@ -2014,23 +1275,9 @@ fn log_tag(state: &mut State, id: InstanceId, tag: &Str) {
     }
 }
 
-pub fn remove_tag(state: &mut State, id: InstanceId, tag: &Str) {
-    // (looked for before the tags are taken to change: an instance with none holds no place for them)
-    let Some(index) = state.dom.at(id).cold().tags.iter().position(|t| t == tag) else {
-        return;
-    };
-    let tags = &mut state.dom.at_mut(id).cold_mut().tags;
-    tags.remove(index);
-    state.dom.bump_version(id);
-    super::services::tag_removed(state, id, tag);
-    super::services::collections::tag_changed(state, id);
-    crate::styles::tag_changed(state, id);
-    crate::services::audio::touched(state, id);
-    log_tag(state, id, tag);
-}
-
 /// A service: a parent-locked instance of a service class under a service provider (the DataModel, a settings root).
-fn is_service(state: &State, reflection: &Reflection, id: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn is_service(state: &State, reflection: &Reflection, id: InstanceId) -> bool {
     let instance = state.dom.at(id);
     instance.has(flags::PARENT_LOCKED)
         && reflection.class(instance.class).service
@@ -2038,78 +1285,6 @@ fn is_service(state: &State, reflection: &Reflection, id: InstanceId) -> bool {
             let class = state.dom.at(parent).class;
             Some(class) == reflection.class_id("DataModel") || super::services::settings::is_root(reflection, class)
         })
-}
-
-/// The first half of Destroy (after its Destroying handlers were queued): marks the instance destroyed,
-/// unparents it and locks its parent. Returns the children to destroy next.
-pub fn begin_destroy(
-    state: &mut State,
-    reflection: &Reflection,
-    hooks: &Hooks,
-    id: InstanceId,
-) -> ScriptResult<Vec<InstanceId>> {
-    // a service stays as it was: "The Parent property of Lighting is locked" (measured, tools/parity/probes/hierarchy.luau); a
-    // settings root too, naming its first service (settings(): "The Parent property of Game Options is locked", measured)
-    if state.dom.at(id).has(flags::PARENT_LOCKED) {
-        if is_service(state, reflection, id) {
-            return Err(ScriptError::plain(format!("The Parent property of {} is locked", state.dom.at(id).name)));
-        }
-        let instance = state.dom.at(id);
-        if instance.parent.is_none()
-            && let Some(&first) = instance.children.first()
-            && super::services::settings::is_root(reflection, instance.class)
-        {
-            return Err(ScriptError::plain(format!("The Parent property of {} is locked", state.dom.at(first).name)));
-        }
-    }
-    // what is locked by class but no service (measured in a 0.747 client and server, tools/parity/probes/parent_locks.luau):
-    // Terrain refuses ("Cannot Destroy() Terrain"), StarterPlayer's script folders refuse naming their full name ("The Parent
-    // property of StarterPlayer.StarterPlayerScripts is locked"), and a player's PlayerGui and PlayerScripts are destroyed,
-    // their class's lock kept
-    if parent_lock(state, reflection, id) == Some(Lock::Class) {
-        match &*reflection.class(state.dom.at(id).class).name {
-            "Terrain" => return Err(ScriptError::plain("Cannot Destroy() Terrain")),
-            // (and TextChatService's configurations and a connection's replicators likewise; a ScreenshotHud and a
-            // BubbleChatConfiguration are destroyed, as a PlayerGui is: tools/parity/probes/starting_tree.luau, starting_place.luau)
-            "StarterPlayerScripts" | "StarterCharacterScripts" | "ChannelTabsConfiguration" | "ChatInputBarConfiguration" | "ChatWindowConfiguration"
-            | "ClientReplicator" | "ServerReplicator"
-                // (the engine's own, at the end of a client's connection: services/starting.rs end_own_connection)
-                if !state.starting.ends(id) =>
-            {
-                return Err(ScriptError::plain(format!("The Parent property of {} is locked", named(state, reflection, id))));
-            }
-            _ => {}
-        }
-    }
-    state.dom.at_mut(id).set_flag(flags::DESTROYED, true);
-    if state.dom.at(id).parent.is_some() {
-        reparent(state, reflection, hooks, id, None)?;
-    }
-    // A destroyed Model lets go of its PrimaryPart (measured in Studio, 5 of 5; unparenting keeps it): the
-    // part it named stays collectable once the Model is the last thing that referenced it
-    if reflection.is_a(state.dom.at(id).class, "Model")
-        && let Some(primary) = reflection.name_id("PrimaryPart")
-        && matches!(state.dom.raw_get(id, primary), Some(Value::Instance(_)))
-    {
-        raw_set(state, reflection, hooks, id, primary, Value::Nil);
-    }
-    state.dom.at_mut(id).set_flag(flags::PARENT_LOCKED, true);
-    Ok(state.dom.at(id).children.to_vec())
-}
-
-/// The rest of Destroy: its signals' connections read disconnected at once and no later fire reaches them, while the handlers
-/// Destroy queued for them still run; their slots go at the next resumption point, after those ([`release_retired`]; the
-/// rule: signal.rs `retire_all`). (The instance keeps its tags, as in Studio: CollectionService's removed signals fired when it
-/// left the DataModel.)
-pub fn finish_destroy(state: &mut State, id: InstanceId) {
-    if let Some(signals) = state.dom.at(id).cold().signals.as_deref() {
-        let ids: Vec<SignalId> = signals.all().collect();
-        for signal in ids {
-            state.signals.retire_all(signal);
-        }
-    }
-    state.sched.defer(JobTarget::DisconnectAll(id), Vec::new());
-    super::services::collections::destroyed(state, id);
 }
 
 /// Lets the connections Destroy took out of an instance's signals go (Destroy's deferred cleanup, after the handlers it queued).

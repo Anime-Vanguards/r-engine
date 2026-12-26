@@ -1,5 +1,9 @@
 //! Executed code, rather than a span between two program counters, determines a frame's cold charge.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
 use super::*;
 
 const BODY: usize = 300;

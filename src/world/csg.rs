@@ -35,15 +35,10 @@ use rbx_dom_weak::types::Variant;
 use rustc_hash::FxHashMap;
 
 use crate::{
-    Engine, InstanceId, NameId, ScriptError, State,
-    instance as core,
-    lua::{Args, Flow, Ret, convert},
-    meshes::UvTriangles,
-    services::{Behaviors, method},
-    reflection::EnumItemId,
-    value::{Str, Value},
-    world::frame,
+    Engine, InstanceId, NameId, ScriptError, State, instance as core, lua::{Flow, convert}, meshes::UvTriangles,
+    reflection::EnumItemId, value::{Str, Value}, world::frame,
 };
+
 
 /// A point's side of a plane closer than this is on it
 const EPSILON: f64 = 1e-5;
@@ -67,20 +62,27 @@ impl Plane {
 /// on a curved surface (a ball's, a cylinder's side); and its texture coordinates, a MeshPart's: the parts/solid-modeling page, "The
 /// UVs of the main part's mesh are used ... the UVs of faces originating from the other parts are given UVs of (0, 0)"
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[doc(hidden)]
 pub struct Tag {
+    #[doc(hidden)]
     pub color: [u8; 3],
+    #[doc(hidden)]
     pub face: u8,
     /// While an operation runs: the facet a piece lies on ([`Facet`], its index + 1), whose normals and UVs it takes; 0 for none
+    #[doc(hidden)]
     pub source: u32,
     /// A triangle's corners' normals, where they are not its own flat one: a ball's and a cylinder's side's point out from the
     /// middle, so it shades round
+    #[doc(hidden)]
     pub normals: Option<[Vec3; 3]>,
     /// A triangle's corners' UVs, where it has its own: a MeshPart's mesh, the main part's faces in a result of one
+    #[doc(hidden)]
     pub uv: Option<[[f32; 2]; 3]>,
 }
 
 /// Triangles in a part's frame, each with the [`Tag`] of the part it came from
-pub(crate) type Tagged = Vec<([Vec3; 3], Tag)>;
+#[doc(hidden)]
+pub type Tagged = Vec<([Vec3; 3], Tag)>;
 
 #[derive(Clone, Debug)]
 struct Polygon {
@@ -258,6 +260,7 @@ impl Tree {
 
 /// What an operation makes of the calling part's solid and another's
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub enum Operation {
     Union,
     Subtract,
@@ -303,6 +306,7 @@ fn combine(operation: Operation, a: Vec<Polygon>, b: Vec<Polygon>) -> Vec<Polygo
 
 /// A part's solid, as the reference's shapes are: Block, Ball, Cylinder along X, Wedge and CornerWedge
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub enum Shape {
     Block,
     Ball,
@@ -475,16 +479,22 @@ fn fan(ring: &[usize], corners: &[DVec3]) -> Vec<[DVec3; 3]> {
 }
 
 /// One operand: its solid's shape and where it is
+#[doc(hidden)]
 pub struct Solid {
+    #[doc(hidden)]
     pub shape: Solidity,
+    #[doc(hidden)]
     pub frame: Affine3A,
+    #[doc(hidden)]
     pub size: Vec3,
     /// What its boundary's pieces carry: its Color (a shape's faces add their own sides)
+    #[doc(hidden)]
     pub tag: Tag,
 }
 
 /// A part's solid: one of the shapes, or a mesh's or an earlier result's triangles (with their tags) in its own frame at the size they
 /// were made
+#[doc(hidden)]
 pub enum Solidity {
     Shape(Shape),
     Triangles { triangles: Vec<([Vec3; 3], Tag)>, made: Vec3 },
@@ -599,6 +609,7 @@ fn bounds<'a>(triangles: impl Iterator<Item = &'a ([DVec3; 3], Tag)>) -> (DVec3,
 
 /// BasePart's methods' result: in `main`'s rotation at the centre of its box (the module's docs): its frame, its size and its
 /// tagged triangles about its centre; none when it is empty
+#[doc(hidden)]
 pub fn operate(operation: Operation, main: &Solid, others: &[Solid]) -> Option<(Affine3A, Vec3, Tagged)> {
     let triangles = solid_triangles(operation, main, others)?;
     let (low, high) = bounds(triangles.iter());
@@ -616,6 +627,7 @@ pub fn operate(operation: Operation, main: &Solid, others: &[Solid]) -> Option<(
 /// GeometryService's methods' results: each in `main`'s frame ("All the returned parts are in the coordinate space of the main
 /// part"), with `split` one for each body (triangles joined by their edges), else one: each one's size and tagged triangles about
 /// `main`'s origin; none when it is empty
+#[doc(hidden)]
 pub fn operate_in_place(operation: Operation, main: &Solid, others: &[Solid], split: bool) -> Option<Vec<(Vec3, Tagged)>> {
     let triangles = solid_triangles(operation, main, others)?;
     let groups = if split { bodies(&triangles) } else { vec![(0..triangles.len()).collect()] };
@@ -669,6 +681,7 @@ fn bodies(triangles: &[([DVec3; 3], Tag)]) -> Vec<Vec<usize>> {
 /// size when made (the `InitialSize` beside it). Version 2, where some triangle has UVs ([`Tag`]'s uv: a MeshPart's result from a
 /// main part with a mesh), is version 1 followed by V UVs (2 f32 each, as a mesh file stores them: (0, 0) the texture's top-left
 /// pixel; (0, 0) for a triangle without).
+#[doc(hidden)]
 pub fn mesh_bytes(triangles: &[([Vec3; 3], Tag)]) -> Vec<u8> {
     let count = triangles.len() as u32;
     let textured = triangles.iter().any(|(_, tag)| tag.uv.is_some());
@@ -695,12 +708,14 @@ pub fn mesh_bytes(triangles: &[([Vec3; 3], Tag)]) -> Vec<u8> {
 }
 
 /// A triangle's own normal (zero for one with no area)
+#[doc(hidden)]
 pub fn flat_normal(t: &[Vec3; 3]) -> Vec3 {
     (t[1] - t[0]).cross(t[2] - t[0]).normalize_or_zero()
 }
 
 /// [`mesh_bytes`] read back: each triangle with its first corner's colour and face, its corners' normals where they are not its flat
 /// one, and its corners' UVs in version 2
+#[doc(hidden)]
 pub fn mesh_of(bytes: &[u8]) -> Option<Vec<([Vec3; 3], Tag)>> {
     let word = |at: usize| bytes.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
     let version = word(8)?;
@@ -732,7 +747,8 @@ pub fn mesh_of(bytes: &[u8]) -> Option<Vec<([Vec3; 3], Tag)>> {
 /// How many results have been made, in every engine of the process: each one's geometry key
 static MADE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-fn err(message: impl Into<String>) -> Flow {
+#[doc(hidden)]
+pub fn err(message: impl Into<String>) -> Flow {
     Flow::Error(ScriptError::plain(message))
 }
 
@@ -741,23 +757,29 @@ fn err(message: impl Into<String>) -> Flow {
 const CARRIED: &[&str] = &["Color", "Material", "MaterialVariant", "Reflectance", "Transparency", "AudioCanCollide", "CanCollide", "Anchored", "CustomPhysicalProperties"];
 
 /// The ids a run reads, looked up once per call
-struct Ids {
+#[doc(hidden)]
+pub struct Ids {
     cframe: NameId,
     size: NameId,
     shape: NameId,
     color: NameId,
-    collision: NameId,
-    render: NameId,
-    fluid: Option<NameId>,
+    #[doc(hidden)]
+    pub collision: NameId,
+    #[doc(hidden)]
+    pub render: NameId,
+    #[doc(hidden)]
+    pub fluid: Option<NameId>,
     triangle_count: NameId,
     name: NameId,
     mesh_id: Option<NameId>,
     initial_size: Option<NameId>,
     /// Whether a MeshPart takes part: the results are MeshParts then (set per call)
-    meshed: bool,
+    #[doc(hidden)]
+    pub meshed: bool,
 }
 
-fn ids(engine: &Engine) -> Result<Ids, Flow> {
+#[doc(hidden)]
+pub fn ids(engine: &Engine) -> Result<Ids, Flow> {
     let n = |text: &str| engine.reflection.name_id(text).ok_or_else(|| err("solid modelling is not available"));
     Ok(Ids {
         cframe: n("CFrame")?,
@@ -799,7 +821,8 @@ fn made_triangles(state: &State, ids: &Ids, part: InstanceId) -> Option<(Tagged,
 }
 
 /// A MeshPart's mesh content id (MeshId), when it has one
-fn mesh_uri(engine: &Engine, state: &State, ids: &Ids, part: InstanceId) -> Option<String> {
+#[doc(hidden)]
+pub fn mesh_uri(engine: &Engine, state: &State, ids: &Ids, part: InstanceId) -> Option<String> {
     if !engine.reflection.is_a(state.dom.get(part)?.class, "MeshPart") { return None; }
     match ids.mesh_id.and_then(|n| state.dom.raw_get(part, n)) {
         Some(Value::String(uri)) if !uri.is_empty() => Some(uri.to_string()),
@@ -807,32 +830,11 @@ fn mesh_uri(engine: &Engine, state: &State, ids: &Ids, part: InstanceId) -> Opti
     }
 }
 
-/// The operands of a call, `main` first: each MeshPart's mesh is read from its file before the engine's state is borrowed (an
-/// asset's may be fetched), and what is not emulated is reported once the borrow ends
-fn solids(lua: &Lua, engine: &Engine, ids: &Ids, main: InstanceId, others: &[InstanceId]) -> Result<(Solid, Vec<Solid>), Flow> {
-    let parts: Vec<InstanceId> = std::iter::once(main).chain(others.iter().copied().filter(|&other| other != main)).collect();
-    let uris: Vec<Option<String>> = {
-        let state = engine.state.borrow();
-        parts.iter().map(|&part| mesh_uri(engine, &state, ids, part)).collect()
-    };
-    let meshes: Vec<Option<UvTriangles>> = uris.iter().map(|uri| uri.as_deref().and_then(|uri| crate::meshes::uv_triangles(engine, uri))).collect();
-    let mut missing = Vec::new();
-    let solids = {
-        let state = engine.state.borrow();
-        parts.iter().zip(meshes).map(|(&part, mesh)| solid_of(engine, &state, ids, part, mesh, &mut missing)).collect::<Result<Vec<_>, _>>()?
-    };
-    for class in missing {
-        engine.missing(lua, &class, "solid modelling with its own geometry").map_err(Flow::Error)?;
-    }
-    let mut solids = solids.into_iter();
-    let main = solids.next().ok_or_else(|| err("Argument 1 missing or nil"))?;
-    Ok((main, solids.collect()))
-}
-
 /// A part as an operand: a MeshPart's mesh (`mesh`, read from its file, with its UVs), else its own triangles where the engine holds
 /// them, else its shape; a MeshPart with no mesh is its box, and a mesh or a union from a file that the engine holds no triangles of
 /// is its box too, its class added to `missing`
-fn solid_of(engine: &Engine, state: &State, ids: &Ids, part: InstanceId, mesh: Option<UvTriangles>, missing: &mut Vec<String>) -> Result<Solid, Flow> {
+#[doc(hidden)]
+pub fn solid_of(engine: &Engine, state: &State, ids: &Ids, part: InstanceId, mesh: Option<UvTriangles>, missing: &mut Vec<String>) -> Result<Solid, Flow> {
     let reflection = &engine.reflection;
     let class_id = state.dom.at(part).class;
     let class = reflection.class(class_id).name.to_string();
@@ -868,12 +870,14 @@ fn solid_of(engine: &Engine, state: &State, ids: &Ids, part: InstanceId, mesh: O
 }
 
 /// Whether a MeshPart is among the parts
-fn meshed(engine: &Engine, main: InstanceId, others: &[InstanceId]) -> bool {
+#[doc(hidden)]
+pub fn meshed(engine: &Engine, main: InstanceId, others: &[InstanceId]) -> bool {
     let state = engine.state.borrow();
     std::iter::once(&main).chain(others).any(|&part| state.dom.get(part).is_some_and(|instance| engine.reflection.is_a(instance.class, "MeshPart")))
 }
 
-fn instances_of(value: &LuaValue) -> Vec<InstanceId> {
+#[doc(hidden)]
+pub fn instances_of(value: &LuaValue) -> Vec<InstanceId> {
     match value {
         LuaValue::Table(table) => table.clone().sequence_values::<LuaValue>().filter_map(|value| value.ok().and_then(|value| crate::lua::raw::instance_id(&value))).collect(),
         _ => Vec::new(),
@@ -881,10 +885,12 @@ fn instances_of(value: &LuaValue) -> Vec<InstanceId> {
 }
 
 /// The fidelities a result takes, each its property and its item (none: the property's default)
-type Fidelities = [(NameId, Option<EnumItemId>); 3];
+#[doc(hidden)]
+pub type Fidelities = [(NameId, Option<EnumItemId>); 3];
 
 /// A new result of `operation` from `main`, at `placed` and `size`, holding `triangles` (its collision geometry and its mesh)
-fn make(engine: &Rc<Engine>, ids: &Ids, operation: Operation, main: InstanceId, (placed, size): (&Affine3A, Vec3), triangles: &[([Vec3; 3], Tag)], fidelities: &Fidelities) -> Result<InstanceId, Flow> {
+#[doc(hidden)]
+pub fn make(engine: &Rc<Engine>, ids: &Ids, operation: Operation, main: InstanceId, (placed, size): (&Affine3A, Vec3), triangles: &[([Vec3; 3], Tag)], fidelities: &Fidelities) -> Result<InstanceId, Flow> {
     let reflection = &engine.reflection;
     let (class, label) = match operation {
         // (a MeshPart among the parts makes the results MeshParts: a Studio 0.751 server's union of a Part and a new MeshPart,
@@ -934,86 +940,10 @@ fn make(engine: &Rc<Engine>, ids: &Ids, operation: Operation, main: InstanceId, 
     Ok(result)
 }
 
-fn fidelity(engine: &Engine, value: &LuaValue, enum_name: &str, default: &str) -> Option<EnumItemId> {
+#[doc(hidden)]
+pub fn fidelity(engine: &Engine, value: &LuaValue, enum_name: &str, default: &str) -> Option<EnumItemId> {
     match convert::from_lua(value) {
         Value::EnumItem(item) => Some(item),
         _ => engine.reflection.enum_item(enum_name, default),
-    }
-}
-
-/// BasePart:UnionAsync, SubtractAsync, IntersectAsync(parts, collisionfidelity?, renderFidelity?)
-fn run(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, operation: Operation) -> Ret {
-    // (a Studio 0.751 play test's client refuses all three with these words; its server runs them: recordings of
-    // studio_base_part_edges, 2026-12-18)
-    if engine.options.run_context == crate::RunContext::Client {
-        return Err(err("CSG API can only be called from the Server."));
-    }
-    let mut ids = ids(engine)?;
-    let others = instances_of(args.get(1));
-    ids.meshed = meshed(engine, id, &others);
-    let fidelities: Fidelities = [
-        (ids.collision, fidelity(engine, args.get(2), "CollisionFidelity", "Default")),
-        (ids.render, fidelity(engine, args.get(3), "RenderFidelity", "Automatic")),
-        (ids.render, None),
-    ];
-    let (main, rest) = solids(lua, engine, &ids, id, &others)?;
-    let Some((placed, size, triangles)) = operate(operation, &main, &rest) else {
-        // (a subtraction that leaves nothing answers nil, no error: a Studio 0.751 server, studio_base_part_edges; the page's
-        // "it will fail")
-        engine.state.borrow_mut().sched.schedule_task(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Nil]);
-        return Err(Flow::Yield);
-    };
-    let result = make(engine, &ids, operation, id, (&placed, size), &triangles, &fidelities)?;
-    // (the reference's methods yield: the result comes back on the next resumption)
-    engine.state.borrow_mut().sched.schedule_task(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Instance(result)]);
-    Err(Flow::Yield)
-}
-
-/// GeometryService:UnionAsync, SubtractAsync, IntersectAsync(part, parts, options?): an array of results, each in the main part's
-/// frame; the options' CollisionFidelity, RenderFidelity, FluidFidelity and SplitApart ("Default is true (split)")
-fn run_service(lua: &Lua, engine: &Rc<Engine>, args: &Args, operation: Operation) -> Ret {
-    let mut ids = ids(engine)?;
-    let Some(id) = crate::lua::raw::instance_id(args.get(1)) else { return Err(err("Argument 1 missing or nil")) };
-    let others = instances_of(args.get(2));
-    ids.meshed = meshed(engine, id, &others);
-    let option = |key: &str| match args.get(3) {
-        LuaValue::Table(table) => table.get::<LuaValue>(key).unwrap_or(LuaValue::Nil),
-        _ => LuaValue::Nil,
-    };
-    let split = !matches!(option("SplitApart"), LuaValue::Boolean(false));
-    let fidelities: Fidelities = [
-        (ids.collision, fidelity(engine, &option("CollisionFidelity"), "CollisionFidelity", "Default")),
-        (ids.render, fidelity(engine, &option("RenderFidelity"), "RenderFidelity", "Automatic")),
-        (ids.fluid.unwrap_or(ids.render), ids.fluid.and_then(|_| fidelity(engine, &option("FluidFidelity"), "FluidFidelity", "Automatic"))),
-    ];
-    let (main, rest) = solids(lua, engine, &ids, id, &others)?;
-    let Some(bodies) = operate_in_place(operation, &main, &rest, split) else {
-        return Err(err("The solid modelling operation made empty geometry"));
-    };
-    let mut results = Vec::with_capacity(bodies.len());
-    for (size, triangles) in &bodies {
-        results.push(make(engine, &ids, operation, id, (&main.frame, *size), triangles, &fidelities)?);
-    }
-    let list = lua.create_table()?;
-    for (index, result) in results.into_iter().enumerate() {
-        list.raw_set(index + 1, crate::lua::instance_value(lua, engine, result)?)?;
-    }
-    engine.state.borrow_mut().sched.schedule_task(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Lua(Box::new(LuaValue::Table(list)))]);
-    Err(Flow::Yield)
-}
-
-pub(crate) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
-    let reflection = engine.reflection.clone();
-    let operations = [("UnionAsync", Operation::Union), ("SubtractAsync", Operation::Subtract), ("IntersectAsync", Operation::Intersect)];
-    for (class, on_service) in [("BasePart", false), ("GeometryService", true)] {
-        let Some(class) = reflection.class_id(class) else { continue };
-        for (method_name, operation) in operations {
-            let Some(name) = reflection.name_id(method_name) else { continue };
-            if on_service {
-                behaviors.add_method(class, name, method(move |lua, engine, _, args| run_service(lua, engine, args, operation)));
-            } else {
-                behaviors.add_method(class, name, method(move |lua, engine, id, args| run(lua, engine, id, args, operation)));
-            }
-        }
     }
 }

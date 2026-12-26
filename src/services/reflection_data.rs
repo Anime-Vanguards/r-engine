@@ -21,73 +21,26 @@ use serde::Deserialize;
 use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde_json::value::RawValue;
 
-/// The capabilities in the order SecurityCapabilities prints them (src/lua/prelude.luau CapabilityOrder, which a test
-/// compares with this): a set's bit `n` is the `n`th of them.
-pub const CAPABILITY_ORDER: [&str; 51] = [
-    "Plugin", "LocalUser", "WritePlayer", "RobloxScript", "RobloxEngine", "RunClientScript", "RunServerScript", "AccessOutsideWrite",
-    "Unassigned", "LoadUnownedAsset", "LoadString", "ScriptGlobals", "CreateInstances", "Basic", "Audio", "DataStore", "Network",
-    "Physics", "UI", "CSG", "Chat", "Animation", "AvatarAppearance", "Input", "Environment", "RemoteEvent", "LegacySound",
-    "Players", "CapabilityControl", "AssetRead", "AssetManagement", "DynamicGeneration", "PlatformAvatarEditing",
-    "AssetCreateUpdate", "Capture", "SensitiveInput", "Monetization", "LoadOwnedAsset", "Social", "ServerCommunication",
-    "Logging", "PromptExternalPurchase", "Groups", "Teleport", "Consequences", "Material", "AvatarBehavior", "RemoteCommand",
-    "InternalTest", "PluginOrOpenCloud", "Assistant",
-];
-
-/// A set of capabilities: bit `n` is [`CAPABILITY_ORDER`]'s `n`th.
-pub type Caps = u64;
-
-/// Unassigned's bit: a requirement never needs it (Debris.MaxItems's Write permit names it and shows whatever the set holds)
-pub(crate) const UNASSIGNED: Caps = 1 << 8;
-
-/// A game script's set (SecurityCapabilities.fromCurrent, the same on a client and a server): RunClientScript to
-/// AvatarBehavior, every capability but the first five and the last four.
-pub const SCRIPT_CAPS: Caps = ((1 << 47) - 1) & !((1 << 5) - 1);
-
-/// A plugin's set, what r-engine's edit run context holds: a game script's and Plugin and PluginOrOpenCloud. A plugin's code (Studio 0.748, edit
-/// mode) is refused what needs RobloxScript, RobloxEngine or LocalUser (lua/capabilities.rs). The command bar's identity 4
-/// holds LocalUser too: a playing client's identity-4 job reads DataCost and RobloxLocked, writes Lighting.LightingStyle, and is refused
-/// what needs RobloxScript, RobloxEngine or InternalTest (Roblox 0.747, every property data/capability-properties.rs lists that the
-/// job reaches); SecurityCapabilities.fromCurrent() prints a game script's set at identities 2, 4 and 8 alike.
-pub const PLUGIN_CAPS: Caps = SCRIPT_CAPS | 1 | (1 << 49);
-
-/// The command bar's identity 4, what a harness run at `--identity 4` holds (Options::identity): a plugin's set and LocalUser.
-/// Measured on Roblox 0.747, a playing client and a server: a job at identity 4 writes RunContext and Source
-/// (PluginOrOpenCloud), makes a PluginAction (Plugin) and a DebuggerWatch (LocalUser), and is refused a Breakpoint (RobloxScript)
-/// and a Player (WritePlayer): tools/parity/probes/identity_four.luau, player_new.luau.
-pub const IDENTITY_4_CAPS: Caps = PLUGIN_CAPS | (1 << 1);
+#[doc(hidden)]
+pub use r_engine_base::services::reflection_data::in_base;
+#[doc(hidden)]
+pub use r_engine_kinds::services::reflection_data::in_kinds;
+#[doc(hidden)]
+pub use in_base::{CAPABILITY_ORDER, Caps, caps_of};
+pub(crate) use in_kinds::UNASSIGNED;
+#[doc(hidden)]
+pub use in_kinds::{IDENTITY_4_CAPS, PLUGIN_CAPS, SCRIPT_CAPS, first_lacking};
 
 /// Whether `held` holds every capability of `need` (Unassigned is always held)
+#[doc(hidden)]
 pub fn holds(held: Caps, need: Caps) -> bool {
     need & !(held | UNASSIGNED) == 0
 }
 
-/// The capability of `need` that `held` lacks, the first in [`CAPABILITY_ORDER`] when it lacks several (a client's error names one;
-/// which of several is not measured: no permit a game script can reach needs two it lacks); None when it holds them all.
-pub fn first_lacking(held: Caps, need: Caps) -> Option<&'static str> {
-    let missing = need & !(held | UNASSIGNED);
-    (missing != 0).then(|| CAPABILITY_ORDER[missing.trailing_zeros() as usize])
-}
-
-/// The set a permit's text names ("Basic | UI"; "" none). A name not in [`CAPABILITY_ORDER`] (the set's other names for two,
-/// and anything newer) is read as its alias or left out.
-pub fn caps_of(text: &str) -> Caps {
-    let mut caps = 0;
-    for name in text.split('|').map(str::trim).filter(|name| !name.is_empty()) {
-        let name = match name {
-            "AssetRequire" => "LoadUnownedAsset",
-            "Avatar" => "AvatarAppearance",
-            other => other,
-        };
-        if let Some(at) = CAPABILITY_ORDER.iter().position(|known| *known == name) {
-            caps |= 1 << at;
-        }
-    }
-    caps
-}
-
 /// An action a Permits table names
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Action(pub &'static str);
+#[doc(hidden)]
+pub struct Action(#[doc(hidden)] pub &'static str);
 
 const ACTIONS: &[&str] = &["New", "GetService", "Read", "Write", "ReadParallel", "WriteParallel", "Call", "CallParallel", "Listen", "ListenParallel"];
 
@@ -96,6 +49,7 @@ fn action(name: &str) -> Option<Action> {
 }
 
 /// A member's or class's permits: each action a script may take and the capabilities it needs
+#[doc(hidden)]
 pub type Permits = Box<[(Action, Caps)]>;
 
 /// Display data: Category and, when deprecated, DeprecationMessage
@@ -103,70 +57,111 @@ pub(crate) type Display = Box<[(Box<str>, Box<str>)]>;
 
 /// A ReflectionType: the keys its table has
 #[derive(Debug, Default)]
+#[doc(hidden)]
 pub struct Type {
+    #[doc(hidden)]
     pub script: Option<Box<str>>,
+    #[doc(hidden)]
     pub engine: Option<Box<str>>,
+    #[doc(hidden)]
     pub enum_name: Option<Box<str>>,
+    #[doc(hidden)]
     pub instance: Option<Box<str>>,
 }
 
 #[derive(Debug)]
+#[doc(hidden)]
 pub struct Parameter {
+    #[doc(hidden)]
     pub name: Box<str>,
+    #[doc(hidden)]
     pub ty: Type,
     /// Its DefaultValue as the dump encodes it (crate::value::decode_default reads it), when it has one
+    #[doc(hidden)]
     pub default: Option<serde_json::Value>,
 }
 
 #[derive(Debug)]
+#[doc(hidden)]
 pub struct Property {
+    #[doc(hidden)]
     pub name: Box<str>,
+    #[doc(hidden)]
     pub ty: Type,
+    #[doc(hidden)]
     pub serialized: bool,
     /// ContentType: an Enum.AssetType item's name
+    #[doc(hidden)]
     pub content: Option<Box<str>>,
+    #[doc(hidden)]
     pub permits: Permits,
+    #[doc(hidden)]
     pub display: Display,
     /// What listing it needs
+    #[doc(hidden)]
     pub visible: Caps,
 }
 
 #[derive(Debug)]
+#[doc(hidden)]
 pub struct Method {
+    #[doc(hidden)]
     pub name: Box<str>,
+    #[doc(hidden)]
     pub returns: Type,
+    #[doc(hidden)]
     pub parameters: Box<[Parameter]>,
+    #[doc(hidden)]
     pub permits: Permits,
+    #[doc(hidden)]
     pub display: Display,
     /// ReleaseState: `None` for "Stable", else the state's name ("Ephemeral": a temporary method)
+    #[doc(hidden)]
     pub state: Option<Box<str>>,
     /// Context: what an ephemeral method is for
+    #[doc(hidden)]
     pub context: Option<Box<str>>,
 }
 
 #[derive(Debug)]
+#[doc(hidden)]
 pub struct Event {
+    #[doc(hidden)]
     pub name: Box<str>,
+    #[doc(hidden)]
     pub parameters: Box<[Parameter]>,
+    #[doc(hidden)]
     pub permits: Permits,
+    #[doc(hidden)]
     pub display: Display,
 }
 
+#[doc(hidden)]
 pub struct Class {
+    #[doc(hidden)]
     pub name: Box<str>,
+    #[doc(hidden)]
     pub superclass: Option<u32>,
+    #[doc(hidden)]
     pub serialized: bool,
+    #[doc(hidden)]
     pub display: Display,
+    #[doc(hidden)]
     pub permits: Permits,
     /// GetClass and GetClasses can give it (false for the settings classes and a name only a Subclasses list has)
+    #[doc(hidden)]
     pub listed: bool,
     /// The member queries answer for it (false for a name only a Subclasses list has)
+    #[doc(hidden)]
     pub answers: bool,
     /// What GetClass and GetClasses need to give it
+    #[doc(hidden)]
     pub list: Caps,
     /// What the member queries need to answer for it
+    #[doc(hidden)]
     pub members: Caps,
     /// Every class whose superclass it is, in name order
+    #[doc(hidden)]
     pub subclasses: Box<[u32]>,
     /// Its object in data/reflection.json, and its entry in data/reflection-security.json (`classes` or `extend`)
     dump: Option<&'static RawValue>,
@@ -177,19 +172,26 @@ pub struct Class {
 
 /// A class's own members, in the client's order
 #[derive(Debug, Default)]
+#[doc(hidden)]
 pub struct Members {
+    #[doc(hidden)]
     pub properties: Box<[Property]>,
+    #[doc(hidden)]
     pub methods: Box<[Method]>,
+    #[doc(hidden)]
     pub events: Box<[Event]>,
 }
 
+#[doc(hidden)]
 pub struct Data {
     /// In name order
+    #[doc(hidden)]
     pub classes: Box<[Class]>,
     by_name: FxHashMap<Box<str>, u32>,
 }
 
 impl Data {
+    #[doc(hidden)]
     pub fn index(&self, name: &str) -> Option<u32> {
         self.by_name.get(name).copied()
     }
@@ -208,6 +210,7 @@ impl Data {
     }
 
     /// The class's own members (read on first use)
+    #[doc(hidden)]
     pub fn members(&self, class: u32) -> &Members {
         let class = &self.classes[class as usize];
         class.own.get_or_init(|| members_of(class))
@@ -217,6 +220,7 @@ impl Data {
 static DATA: OnceLock<Data> = OnceLock::new();
 
 /// The classes, read on first use (a few milliseconds; their members wait for a query that needs them).
+#[doc(hidden)]
 pub fn data() -> &'static Data {
     DATA.get_or_init(|| build(crate::data::REFLECTION, crate::data::REFLECTION_SECURITY))
 }

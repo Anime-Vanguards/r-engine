@@ -1,6 +1,12 @@
 //! LocalizationTable, Translator and LocalizationService's translators through the script API (localization.rs). Every
 //! expected line is one a 0.747 playing client printed for the same script (tools/parity/expected/localization_*.txt).
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

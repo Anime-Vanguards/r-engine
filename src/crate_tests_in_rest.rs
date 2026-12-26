@@ -68,12 +68,14 @@ fn the_kept_part_of_a_vms_counters_prices_as_the_whole() {
 }
 }
 pub mod project {
-    pub use r_engine::project::*;
-    pub use r_engine::Engine;
-    pub use r_engine::dom::InstanceId;
+    pub use ::rbx_dom_weak::WeakDom;
     pub use ::std::path::Path;
     pub use ::std::path::PathBuf;
-    pub use ::rbx_dom_weak::WeakDom;
+    pub use r_engine::Engine;
+    pub use r_engine::dom::InstanceId;
+#[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)] use r_engine::lua::shared_table::TrieInLualib as _;
+    pub use r_engine::project::*;
     pub use r_engine::services;
     pub(crate) mod root_listing_tests;
     pub(crate) mod studio_index_tests;
@@ -99,7 +101,8 @@ fn a_scan_lists_dot_directories_but_not_what_a_git_directory_below_holds() {
 /// the runs after it.
 #[test]
 fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::atomic::Ordering;
     let flights: std::sync::Arc<ScanFlights<u32>> = std::sync::Arc::new(ScanFlights::new());
     let (started, wait_started) = std::sync::mpsc::channel();
     let owner = {
@@ -150,11 +153,13 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
 }
     #[cfg(windows)]
     pub mod kept_listing {
-        pub use r_engine::project::kept_listing::*;
-        pub use ::std::sync::Arc;
-        pub use ::std::os::windows::io::AsRawHandle;
-        pub use r_engine::project::ScanNode;
         pub use ::std::ffi::c_void;
+        pub use ::std::os::windows::io::AsRawHandle;
+        pub use ::std::sync::Arc;
+#[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)] use r_engine::lua::shared_table::TrieInLualib as _;
+        pub use r_engine::project::ScanNode;
+        pub use r_engine::project::kept_listing::*;
 
     #[test]
     fn a_kept_listing_follows_every_change_below_it() {
@@ -214,7 +219,8 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
     /// saw nothing: `left: ["a.luau"]`.)
     #[test]
     fn a_kept_listing_sees_a_change_while_the_thread_that_listed_does_not_run() {
-        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::atomic::AtomicBool;
+        use std::sync::atomic::Ordering;
         unsafe extern "system" {
             fn GetCurrentProcess() -> *mut c_void;
             fn GetProcessAffinityMask(process: *mut c_void, process_mask: *mut usize, system_mask: *mut usize) -> i32;
@@ -270,7 +276,9 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
     /// processors here. (A port with a thread limit, the default one included, saw nothing: `left: ["a.luau"]`.)
     #[test]
     fn a_kept_listing_sees_a_change_while_the_threads_that_looked_run_on() {
-        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        use std::sync::atomic::AtomicBool;
+        use std::sync::atomic::AtomicUsize;
+        use std::sync::atomic::Ordering;
         let (root, path) = folder("running");
         let names = |node: &ScanNode| node.dirs["Folder"].entries.to_vec();
         kept(&path);
@@ -325,9 +333,9 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
         pub(crate) mod tests;
     }
     pub mod ignore_paths {
-        pub use r_engine::project::ignore_paths::*;
-        pub use ::std::sync::Arc;
         pub use ::std::path::Path;
+        pub use ::std::sync::Arc;
+        pub use r_engine::project::ignore_paths::*;
         pub(crate) mod tests;
     }
     pub mod localization_csv {
@@ -335,55 +343,55 @@ fn a_scan_flight_whose_owner_panics_wakes_its_waiters_and_frees_the_key() {
         pub(crate) mod tests;
     }
     pub mod model_assets {
-        pub use r_engine::project::model_assets::*;
-        pub use ::std::sync::Arc;
-        pub use ::std::sync::Condvar;
-        pub use ::std::time::Duration;
-        pub use r_engine::Engine;
+        pub use ::rbx_dom_weak::WeakDom;
         pub use ::rustc_hash::FxHashMap;
-        pub use r_engine::dom::InstanceId;
-        pub use r_engine::project::plan::store::Mapping;
-        pub use r_engine::project::plan::ModelPlan;
-        pub use ::std::sync::Mutex;
+        pub use ::std::cell::RefCell;
         pub use ::std::path::Path;
         pub use ::std::path::PathBuf;
         pub use ::std::rc::Rc;
-        pub use ::std::cell::RefCell;
-        pub use ::rbx_dom_weak::WeakDom;
-        pub use r_engine::instance as core;
+        pub use ::std::sync::Arc;
+        pub use ::std::sync::Condvar;
+        pub use ::std::sync::Mutex;
+        pub use ::std::time::Duration;
+        pub use r_engine::Engine;
+        pub use r_engine::dom::InstanceId;
         pub use r_engine::dom::flags;
+        pub use r_engine::instance as core;
+        pub use r_engine::project::model_assets::*;
+        pub use r_engine::project::plan::ModelPlan;
+        pub use r_engine::project::plan::store::Mapping;
         pub use r_engine::services;
         pub(crate) mod tests;
     }
     pub mod plan {
-        pub use r_engine::project::plan::*;
-        pub use ::std::sync::Arc;
-        pub use r_engine::Engine;
-        pub use ::rbx_dom_weak::types::Variant;
         pub use ::rbx_dom_weak::WeakDom;
         pub use ::rbx_dom_weak::types as dom;
+        pub use ::rbx_dom_weak::types::Variant;
+        pub use ::std::sync::Arc;
+        pub use r_engine::Engine;
+        pub use r_engine::project::plan::*;
         pub(crate) mod tests;
         pub mod codec {
+            pub use ::rbx_dom_weak::types as dom;
+            pub use ::rbx_dom_weak::types::Variant;
+            pub use r_engine::project::plan::ModelPlan;
             pub use r_engine::project::plan::codec::*;
             pub use r_engine::project::plan::store::Array;
             pub use r_engine::project::plan::store::Mapping;
-            pub use r_engine::project::plan::ModelPlan;
-            pub use ::rbx_dom_weak::types::Variant;
-            pub use ::rbx_dom_weak::types as dom;
             pub(crate) mod tests;
         }
         pub mod store {
-            pub use r_engine::project::plan::store::*;
             pub use ::std::sync::Arc;
+            pub use r_engine::project::plan::store::*;
             #[cfg(windows)]
             pub(crate) mod tests;
         }
     }
     pub mod received {
-        pub use r_engine::project::received::*;
-        pub use ::rbx_dom_weak::types::Variant;
         pub use ::rbx_dom_weak::WeakDom;
         pub use ::rbx_dom_weak::types as dom;
+        pub use ::rbx_dom_weak::types::Variant;
+        pub use r_engine::project::received::*;
         pub(crate) mod tests;
     }
 }
@@ -392,17 +400,17 @@ pub mod alloc {
     pub(crate) mod tests;
 }
 pub mod boot_pack {
-    pub use r_engine::boot_pack::*;
-    pub use r_engine::lua::modules::store;
     pub use ::std::path::PathBuf;
+    pub use r_engine::boot_pack::*;
     pub use r_engine::files;
     pub use r_engine::lua::modules;
+    pub use r_engine::lua::modules::store;
     pub use r_engine::project;
     pub(crate) mod tests;
 }
 pub mod boundary {
-    pub use r_engine::boundary::*;
     pub use ::rustc_hash::FxHashSet;
+    pub use r_engine::boundary::*;
     pub(crate) mod tests;
 }
 pub mod content_id {
@@ -410,9 +418,9 @@ pub mod content_id {
     pub(crate) mod tests;
 }
 pub mod env_track {
-    pub use r_engine::env_track::*;
     pub use ::std::sync::OnceLock;
     pub use ::std::sync::atomic::Ordering;
+    pub use r_engine::env_track::*;
     pub(crate) mod tests;
 }
 pub mod fetches {
@@ -425,35 +433,35 @@ pub mod files {
     pub use r_engine_test_help::files::settle;
 }
 pub mod images {
-    pub use r_engine::images::*;
     pub use ::std::sync::atomic::AtomicU64;
-    pub use r_engine::Engine;
     pub use ::std::sync::atomic::Ordering;
     pub use ::std::time::SystemTime;
+    pub use r_engine::Engine;
+    pub use r_engine::images::*;
     pub(crate) mod tests;
 }
 pub mod launch {
-    pub use r_engine::launch::*;
     pub use ::std::path::Path;
     pub use ::std::path::PathBuf;
     pub use r_engine::RunContext;
+    pub use r_engine::launch::*;
     pub use r_engine::project;
     pub(crate) mod tests;
 }
 pub mod loopback {
     pub use r_engine::loopback::*;
     pub mod bridge {
-        pub use r_engine::loopback::bridge::*;
         pub use r_engine::dom::InstanceId;
         pub use r_engine::loopback::Side;
+        pub use r_engine::loopback::bridge::*;
         pub(crate) mod tests;
     }
     pub mod thread {
-        pub use r_engine::loopback::thread::*;
         pub use ::std::panic::AssertUnwindSafe;
-        pub use r_engine::emulator::Emulator;
-        pub use r_engine::Engine;
         pub use ::std::panic::catch_unwind;
+        pub use r_engine::Engine;
+        pub use r_engine::emulator::Emulator;
+        pub use r_engine::loopback::thread::*;
         pub(crate) mod tests;
     }
     pub mod wire {
@@ -464,37 +472,37 @@ pub mod loopback {
     }
 }
 pub mod luau_profile {
-    pub use r_engine::luau_profile::*;
     pub use ::rustc_hash::FxHashMap;
+    pub use r_engine::luau_profile::*;
     pub(crate) mod folded_tests;
 }
 pub mod lune_json {
-    pub use r_engine::lune_json::*;
     pub use ::serde_json::Value as Json;
+    pub use r_engine::lune_json::*;
     pub(crate) mod tests;
 }
 pub mod meshes {
-    pub use r_engine::meshes::*;
-    pub use ::std::sync::Arc;
-    pub use r_engine::lua::Args;
-    pub use r_engine::Engine;
+    pub use ::glam::Vec3;
     pub use ::mlua::prelude::Lua;
     pub use ::mlua::prelude::LuaMultiValue;
     pub use ::mlua::prelude::LuaValue;
-    pub use ::glam::Vec3;
+    pub use ::std::sync::Arc;
+    pub use r_engine::Engine;
+    pub use r_engine::lua::Args;
+    pub use r_engine::meshes::*;
     pub(crate) mod tests;
 }
 pub mod meshes_collision {
     pub use r_engine::meshes_collision::*;
     pub mod query {
-        pub use r_engine::meshes_collision::query::*;
         pub use ::glam::DVec3;
+        pub use r_engine::meshes_collision::query::*;
         pub use r_engine::world::physics::collide::proximity::Proximity;
         pub(crate) mod tests;
     }
     pub mod saved {
-        pub use r_engine::meshes_collision::saved::*;
         pub use ::glam::Vec3;
+        pub use r_engine::meshes_collision::saved::*;
         pub(crate) mod tests;
     }
 }
@@ -503,12 +511,12 @@ pub mod microprofile {
     pub(crate) mod tests;
 }
 pub mod mount {
-    pub use r_engine::mount::*;
-    pub use r_engine::Engine;
-    pub use ::std::time::Instant;
     pub use ::mlua::prelude::Lua;
     pub use ::std::path::PathBuf;
     pub use ::std::rc::Rc;
+    pub use ::std::time::Instant;
+    pub use r_engine::Engine;
+    pub use r_engine::mount::*;
     pub use r_engine::project;
     pub(crate) mod template_tests;
 }
@@ -521,29 +529,29 @@ pub mod player_scripts {
     pub(crate) mod tests;
 }
 pub mod profile {
-    pub use r_engine::profile::*;
     pub use ::std::cell::Cell;
     pub use ::std::cell::RefCell;
+    pub use r_engine::profile::*;
     pub(crate) mod tests;
 }
 pub mod profiler {
     pub use r_engine::profiler::*;
     pub mod caches {
-        pub use r_engine::profiler::caches::*;
         pub use ::std::sync::atomic::AtomicUsize;
         pub use ::std::sync::atomic::Ordering;
+        pub use r_engine::profiler::caches::*;
         pub(crate) mod tests;
     }
     pub mod diff {
-        pub use r_engine::profiler::diff::*;
         pub use ::serde_json::Value as Json;
+        pub use r_engine::profiler::diff::*;
         pub(crate) mod tests;
     }
     pub mod hw {
         pub use r_engine::profiler::hw::*;
-        pub use r_engine::profiler::hw::readings::Counts;
         pub use r_engine::profiler::hw::protocol::MAX_COUNTERS;
         pub use r_engine::profiler::hw::protocol::Slice;
+        pub use r_engine::profiler::hw::readings::Counts;
         pub(crate) mod tests;
         pub mod client {
             pub use r_engine::profiler::hw::client::*;
@@ -558,9 +566,9 @@ pub mod profiler {
             pub(crate) mod tests;
         }
         pub mod readings {
-            pub use r_engine::profiler::hw::readings::*;
             pub use r_engine::profiler::hw::protocol::MAX_COUNTERS;
             pub use r_engine::profiler::hw::protocol::Slice;
+            pub use r_engine::profiler::hw::readings::*;
             pub(crate) mod tests;
         }
     }
@@ -569,24 +577,24 @@ pub mod profiler {
         pub(crate) mod tests;
     }
     pub mod memory {
-        pub use r_engine::profiler::memory::*;
         pub use ::std::ffi::c_void;
+        pub use r_engine::profiler::memory::*;
         pub use r_engine::profiler::vm;
         pub(crate) mod tests;
     }
     pub mod report {
-        pub use r_engine::profiler::report::*;
-        pub use r_engine::profiler::Config;
         pub use ::rustc_hash::FxHashMap;
         pub use ::serde_json::Value as Json;
-        pub use r_engine::profiler::json_writer::JsonWriter;
+        pub use r_engine::profiler::Config;
         pub use r_engine::profiler::Row;
         pub use r_engine::profiler::Run;
-        pub use r_engine::profiler::json_writer::SortedMap;
-        pub use r_engine::profiler::json_writer::WriteJson;
         pub use r_engine::profiler::cpu;
         pub use r_engine::profiler::hw;
+        pub use r_engine::profiler::json_writer::JsonWriter;
+        pub use r_engine::profiler::json_writer::SortedMap;
+        pub use r_engine::profiler::json_writer::WriteJson;
         pub use r_engine::profiler::memory;
+        pub use r_engine::profiler::report::*;
         pub use r_engine::profiler::vm;
         pub(crate) mod frame_tests;
         pub(crate) mod tests;
@@ -596,52 +604,52 @@ pub mod profiler {
         pub(crate) mod tests;
     }
     pub mod whatif {
-        pub use r_engine::profiler::whatif::*;
         pub use ::rustc_hash::FxHashMap;
         pub use ::serde_json::Value as Json;
+        pub use r_engine::profiler::whatif::*;
         pub(crate) mod tests;
     }
 }
 pub mod rojo {
-    pub use r_engine::rojo::*;
     pub use ::std::path::Path;
     pub use ::std::path::PathBuf;
+    pub use r_engine::rojo::*;
     pub(crate) mod tests;
 }
 pub mod serve {
-    pub use r_engine::serve::*;
-    pub use ::std::sync::atomic::AtomicBool;
-    pub use ::std::sync::atomic::AtomicU64;
-    pub use ::std::sync::Condvar;
-    pub use ::std::time::Duration;
-    pub use ::std::time::Instant;
-    pub use ::std::sync::Mutex;
-    pub use ::std::sync::atomic::Ordering;
-    pub use ::std::path::Path;
-    pub use ::std::time::SystemTime;
+    pub use ::std::collections::VecDeque;
     pub use ::std::net::TcpListener;
     pub use ::std::net::TcpStream;
+    pub use ::std::path::Path;
+    pub use ::std::sync::Condvar;
+    pub use ::std::sync::Mutex;
+    pub use ::std::sync::atomic::AtomicBool;
+    pub use ::std::sync::atomic::AtomicU64;
+    pub use ::std::sync::atomic::Ordering;
+    pub use ::std::time::Duration;
+    pub use ::std::time::Instant;
+    pub use ::std::time::SystemTime;
     pub use ::std::time::UNIX_EPOCH;
-    pub use ::std::collections::VecDeque;
     pub use r_engine::launch;
     pub use r_engine::lua::modules;
     pub use r_engine::record::prepare;
+    pub use r_engine::serve::*;
     pub(crate) mod tests;
     pub mod client {
-        pub use r_engine::serve::client::*;
-        pub use ::std::time::Duration;
-        pub use ::std::time::Instant;
         pub use ::std::fs::OpenOptions;
         pub use ::std::path::Path;
         pub use ::std::path::PathBuf;
+        pub use ::std::time::Duration;
+        pub use ::std::time::Instant;
         pub use ::std::time::SystemTime;
+        pub use r_engine::serve::client::*;
         pub use r_engine::serve::services_dir;
         pub(crate) mod tests;
     }
     pub mod token {
-        pub use r_engine::serve::token::*;
         pub use ::std::fs::File;
         pub use ::std::path::PathBuf;
+        pub use r_engine::serve::token::*;
         pub(crate) mod tests;
     }
 }
@@ -652,10 +660,10 @@ pub mod sort {
     pub(crate) mod tests;
 }
 pub mod sound_length {
-    pub use r_engine::sound_length::*;
+    pub use ::std::path::Path;
     pub use ::symphonia::core::checksum::Crc32;
     pub use ::symphonia::core::io::Monitor;
-    pub use ::std::path::Path;
+    pub use r_engine::sound_length::*;
     pub(crate) mod tests;
 }
 pub mod sound_wave {
@@ -667,8 +675,8 @@ pub mod timing {
     pub(crate) mod tests;
 }
 pub mod value {
-    pub use r_engine::value::*;
     pub use r_engine::reflection::Reflection;
+    pub use r_engine::value::*;
     pub(crate) mod tests;
 }
 pub mod video_info {
@@ -676,10 +684,10 @@ pub mod video_info {
     pub(crate) mod tests;
 }
 pub mod vm_assert {
-    pub use r_engine::vm_assert::*;
-    pub use ::std::sync::Arc;
     pub use ::serde_json::Value as Json;
+    pub use ::std::sync::Arc;
     pub use ::std::sync::Mutex;
+    pub use r_engine::vm_assert::*;
     pub(crate) mod tests;
 }
 pub mod lua {

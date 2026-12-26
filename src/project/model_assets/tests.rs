@@ -1,3 +1,9 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use super::*;
 use serde_json::json;
 
@@ -1117,7 +1123,7 @@ fn bundles_decode_ahead() {
     let _ = std::fs::remove_dir_all(&directory);
 }
 
-/// `R_ENGINE_CONVERSION_DIGEST` included from `OUT_DIR/conversion_digest.rs` matches `build.rs`'s
+/// `R_ENGINE_CONVERSION_DIGEST` included from `OUT_DIR/conversion_digest.rs` matches `build/digest.rs`'s
 /// FNV-1a digest over `INPUTS` and keys `<bundle>.plan` identically.
 #[test]
 fn conversion_digest_matches_build_script_and_keys_plans() {
@@ -1137,15 +1143,36 @@ fn conversion_digest_matches_build_script_and_keys_plans() {
     }
 
     let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
-    let source = std::fs::read_to_string(root.join("build.rs")).unwrap();
-    let block = source.split("const INPUTS: &[&str] = &[").nth(1).unwrap().split("];").next().unwrap();
-    let inputs: Vec<&str> = block.lines().filter_map(|line| line.trim().strip_prefix('"').and_then(|rest| rest.strip_suffix("\","))).collect();
-    assert!(!inputs.is_empty());
+    // the strings of a list in a build script
+    let strings = |file: &str, head: &str| -> Vec<String> {
+        let source = std::fs::read_to_string(root.join(file)).unwrap();
+        let block = source.split(head).nth(1).unwrap().split("];").next().unwrap();
+        block.split('"').skip(1).step_by(2).map(str::to_owned).collect()
+    };
+    // each input with the crate that has the file, and the crates that take part in a conversion: theirs are the files that count
+    let inputs = strings("build/conversion.rs", "INPUTS: &[(&str, &str)] = &[");
+    let crates = strings("crates/r-engine-engine/build.rs", "CRATES: &[&str] = &[");
+    assert!(!inputs.is_empty() && inputs.len() % 2 == 0 && !crates.is_empty());
 
     let mut list = Vec::new();
-    for input in inputs {
-        walk(&root.join(input), &mut list);
+    for input in inputs.chunks(2) {
+        let (input, home) = (&input[0], &input[1]);
+        if home.is_empty() || crates.contains(home) {
+            walk(&root.join(input), &mut list);
+        }
+        if let Some(module) = input.strip_suffix(".rs") {
+            let folder = module.strip_suffix("/lib").or(module.strip_suffix("/mod")).unwrap_or(module);
+            for name in &crates {
+                walk(&root.join(format!("{folder}/in_{name}.rs")), &mut list);
+            }
+        }
     }
+    list.retain(|file| {
+        let part = file.file_stem().and_then(|stem| stem.to_str()).and_then(|stem| stem.strip_prefix("in_"));
+        part.is_none_or(|name| crates.iter().any(|one| one == name))
+    });
+    crate::sort::ord(&mut list);
+    list.dedup();
     let mut material = Vec::new();
     for file in &list {
         let relative = file.strip_prefix(root).unwrap_or(file).to_string_lossy().replace('\\', "/");

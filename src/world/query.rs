@@ -37,64 +37,20 @@ use crate::meshes_collision::query::Sweep;
 use super::grid::{self, Passed, Walked};
 use super::{cframe_arg, cframe_name, frame, vector_arg};
 use crate::{
-    ClassId, Engine, InstanceId, K, NameId, Reflection, State,
-    lua::{Args, Flow, enum_item_value, instance_id, instance_value, raise, values},
-    reflection::EnumItemId,
-    services::MethodFn,
-    value::Value,
+    Engine, InstanceId, K, NameId, Reflection, State,
+    lua::{Args, Flow, enum_item_value, instance_id, instance_value, raise, values}, reflection::EnumItemId,
+    services::MethodFn, value::Value,
 };
 
-/// A part's query geometry: its frame (unit axes, centre) and shape.
-#[derive(Clone, Copy, Debug)]
-pub enum Shape {
-    /// Half extents along the part's axes
-    Box(Vec3),
-    Ball(f32),
-    /// Along the part's X axis: half length, radius
-    Cylinder(f32, f32),
-    /// A wedge's or a corner wedge's own shape (world/convex.rs), its box's half extents
-    Wedge(Vec3),
-    CornerWedge(Vec3),
-    /// A TrussPart: its box, but a ray entering it through an edge or touching it ([`ray_truss`])
-    Truss(Vec3),
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct Solid {
-    pub part: InstanceId,
-    pub frame: Affine3A,
-    pub shape: Shape,
-}
-
-impl Solid {
-    /// The oriented box that bounds it (its half extents).
-    pub fn half_extents(&self) -> Vec3 {
-        match self.shape {
-            Shape::Box(half) | Shape::Truss(half) => half,
-            Shape::Ball(radius) => Vec3::splat(radius),
-            Shape::Cylinder(half_length, radius) => Vec3::new(half_length, radius, radius),
-            Shape::Wedge(half) | Shape::CornerWedge(half) => half,
-        }
-    }
-
-    /// Its hull, for a wedge or a corner wedge
-    pub(crate) fn hull(&self) -> Option<convex::Hull> {
-        match self.shape {
-            Shape::Wedge(half) => Some(convex::Hull::new(convex::Kind::Wedge, half)),
-            Shape::CornerWedge(half) => Some(convex::Hull::new(convex::Kind::CornerWedge, half)),
-            _ => None,
-        }
-    }
-
-    /// The convex shape a box query, a Blockcast or a Shapecast meets: a wedge's hull, else its box (a ball's and a cylinder's
-    /// too, as a Blockcast meets them)
-    pub(crate) fn polytope(&self) -> convex::Polytope {
-        match self.hull() {
-            Some(hull) => convex::Polytope::of_hull(&self.frame, &hull),
-            None => convex::Polytope::of_box(&self.frame, self.half_extents()),
-        }
-    }
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::query::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::query::in_engine;
+pub(crate) mod in_physics;
+pub(crate) use in_kinds::ShapeNames;
+pub use in_kinds::{Shape, Solid};
+pub use in_engine::{Filter, Listed};
+use crate::world::query::in_physics::FilterInPhysics as _;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Hit {
@@ -107,9 +63,13 @@ pub struct Hit {
 /// A mesh ray can meet an edge slightly off its line. For such hits the client reports
 /// the convex target witness and measures distance from the origin to that point.
 #[derive(Clone, Copy)]
-pub(crate) struct RaySurface {
+#[doc(hidden)]
+pub struct RaySurface {
+    #[doc(hidden)]
     pub time: f32,
+    #[doc(hidden)]
     pub local_normal: Vec3,
+    #[doc(hidden)]
     pub position: Option<Vec3>,
 }
 
@@ -119,307 +79,15 @@ impl From<(f32, Vec3)> for RaySurface {
     }
 }
 
-/// Which parts a query sees (RaycastParams / OverlapParams): a part passes both of the params'
-/// filters, FilterType with FilterDescendantsInstances and ExcludeInstances with IncludeInstances.
-/// A part must pass both, as on a playing client (measured, Studio 0.747, client and server: every combination of FilterType,
-/// FilterDescendantsInstances and the two lists through GetPartBoundsInBox and Raycast, tools/parity/probes/query_filter_combine.luau).
-#[derive(Clone, Debug, Default)]
-pub struct Filter {
-    /// FilterType Include (or the legacy Whitelist): FilterDescendantsInstances lists what is seen
-    pub include: bool,
-    /// FilterDescendantsInstances, sorted, without repeats
-    pub instances: Vec<InstanceId>,
-    /// Each of `instances`' first place among the list's instances, the order a client checks them in
-    positions: Vec<u32>,
-    /// How many instances FilterDescendantsInstances holds, repeats counted
-    scanned: usize,
-    /// The list read with each instance's place (storage kept between queries)
-    pairs: Vec<(InstanceId, u32)>,
-    /// ExcludeInstances
-    pub exclude_instances: Listed,
-    /// IncludeInstances
-    pub include_instances: Listed,
-    pub respect_can_collide: bool,
-    pub max_parts: usize,
-    /// Parts with CanQuery and CanCollide both off are seen too: the PlayerMouse's view of the Workspace (world/mouse.rs), and a query
-    /// whose params set BruteForceAllSlow
-    pub unqueryable: bool,
-    /// The groups the params' CollisionGroup collides with, as bits by id, and the parts' CollisionGroupId (physics.rs
-    /// query_mask); None: every group
-    pub group_mask: Option<(u32, NameId)>,
-    /// RaycastParams.Margin, which "expands the cast shape uniformly in every direction" (Roblox's reference): studs on every side
-    pub margin: f32,
-    /// RaycastParams.SizeGradient: "the shape starts at its original size and is scaled by 1 + SizeGradient by the end of the cast,
-    /// interpolating in between"
-    pub gradient: f32,
-}
-
-/// An instance list that may be nil (`{Instance}?`): `given` false for nil; the instances sorted,
-/// without repeats.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Listed {
-    pub given: bool,
-    pub ids: Vec<InstanceId>,
-}
-
-impl Listed {
-    /// `value` read into this list (its storage kept): a table's array part, or a lone instance,
-    /// as the legacy list reads; anything else is nil. How many entries it read.
-    fn read(&mut self, value: &LuaValue) -> usize {
-        self.given = matches!(value, LuaValue::Table(_)) || instance_id(value).is_some();
-        read_instances(value, &mut self.ids)
-    }
-}
-
 /// What a query pays for reading its params' lists (FilterDescendantsInstances, ExcludeInstances, IncludeInstances), as a client
 /// reads them at every query: cost.rs PARAMS_LIST for each list that holds anything and PARAMS_LISTED for each entry it holds.
 fn list_reads(lists: [usize; 3]) -> f64 {
     lists.into_iter().filter(|&entries| entries > 0).map(|entries| crate::cost::PARAMS_LIST + entries as f64 * crate::cost::PARAMS_LISTED).sum()
 }
 
-impl Filter {
-    /// Whether the part `id` passes. FilterDescendantsInstances must list the part or an ancestor
-    /// exactly when FilterType is Include. Of the part and then each ancestor in turn, the first that
-    /// ExcludeInstances or IncludeInstances lists decides, ExcludeInstances first when both list it;
-    /// with none listed the part passes unless IncludeInstances is given (nil lets everything through,
-    /// `{}` nothing). That is the announcement's own sample (devforum.roblox.com/t/4563575), except
-    /// its last line, `return include ~= nil`, which inverts what its text says of nil and `{}`.
-    fn admits(&self, state: &State, id: InstanceId) -> bool {
-        self.check(state, id, false).0
-    }
-
-    /// [`Filter::admits`]'s answer, and with `costed` what a client spends on deciding it (else 0): for FilterDescendantsInstances,
-    /// a walk up from the part for each instance of the list in its order until one is the part or an ancestor of it, every walk
-    /// before it to the top of the tree, each step at cost.rs filter_step for the part's depth; for ExcludeInstances and
-    /// IncludeInstances, one walk up until either list names an instance, each instance looked at a cost.rs listed_step for each
-    /// list that holds any.
-    pub(crate) fn check(&self, state: &State, id: InstanceId, costed: bool) -> (bool, f64) {
-        let (exclude, include) = (&self.exclude_instances.ids, &self.include_instances.ids);
-        let lists = !exclude.is_empty() || !include.is_empty();
-        let scanning = !self.instances.is_empty();
-        // (the first instance of FilterDescendantsInstances, in the list's order, that is the part or an ancestor: its place and
-        // how far up it is)
-        let mut first: Option<(u32, u32)> = None;
-        let (mut decided, mut looked) = (None, 0u32);
-        let (mut current, mut up) = (Some(id), 0u32);
-        while let Some(node) = current {
-            if scanning
-                && let Ok(at) = self.instances.binary_search(&node)
-                && first.is_none_or(|(place, _)| self.positions[at] < place)
-            {
-                first = Some((self.positions[at], up));
-            }
-            if lists && decided.is_none() {
-                looked += 1;
-                if exclude.binary_search(&node).is_ok() {
-                    decided = Some(false);
-                } else if include.binary_search(&node).is_ok() {
-                    decided = Some(true);
-                }
-            }
-            // (nothing further up can change either answer, nor, once the list's first instance is found, what it costs; else
-            // the walk goes on to the top, as a client's check of each instance before the first it finds does)
-            let scanned = !scanning || if costed { first.is_some_and(|(place, _)| place == 0) } else { first.is_some() };
-            if scanned && (decided.is_some() || !lists) {
-                break;
-            }
-            current = state.dom.at(node).parent;
-            up += u32::from(current.is_some());
-        }
-        let admitted = first.is_some() == self.include && decided.unwrap_or(!self.include_instances.given);
-        if !costed {
-            return (admitted, 0.0);
-        }
-        let mut seconds = 0.0;
-        if scanning {
-            // (past the top, `up` is how many ancestors the part has: what a walk that finds nothing takes)
-            let steps = match first {
-                Some((place, at)) => f64::from(place) * f64::from(up) + f64::from(at),
-                None => self.scanned as f64 * f64::from(up),
-            };
-            seconds += steps * crate::cost::filter_step(up);
-        }
-        if lists {
-            let step: f64 = [exclude, include].iter().filter(|ids| !ids.is_empty()).map(|ids| crate::cost::listed_step(ids.len())).sum();
-            seconds += f64::from(looked) * step;
-        }
-        (admitted, seconds)
-    }
-
-    /// Whether a query with this filter sees the indexed part `part` (world/broadphase.rs): CanQuery and CanCollide off left out (unless the
-    /// view takes such parts), CanCollide off left out with RespectCanCollide, and what [`Filter::admits`] says.
-    pub(crate) fn sees(&self, state: &State, part: InstanceId, entry: &Entry) -> bool {
-        self.flags_pass(entry) && self.groups_pass(state, part) && self.admits(state, part)
-    }
-
-    /// Whether the indexed part's flags let a query with this filter see it, before its lists are asked: CanQuery or CanCollide (unless the view
-    /// takes parts with it off) and CanCollide with RespectCanCollide.
-    fn flags_pass(&self, entry: &Entry) -> bool {
-        (self.unqueryable || entry.can_query) && (!self.respect_can_collide || entry.can_collide)
-    }
-
-    /// Whether the part's collision group (its CollisionGroupId, read when the params' group does not collide with every group)
-    /// collides with the params' (a part in a group that is not registered collides with all)
-    fn groups_pass(&self, state: &State, part: InstanceId) -> bool {
-        let Some((mask, name)) = self.group_mask else { return true };
-        match state.dom.raw_get(part, name) {
-            Some(Value::Number(id)) if (0.0..32.0).contains(id) => mask & (1u32 << (*id as u32)) != 0,
-            _ => true,
-        }
-    }
-
-    /// RaycastParams / OverlapParams (a prelude proxy of the type `kind`; nil for the default params) read into this filter, its
-    /// lists' storage kept: a query reading its params allocates nothing.
-    fn read(&mut self, engine: &Engine, world: InstanceId, kind: Params, params: &LuaValue) {
-        let data = params_data(engine, kind, params);
-        // (a proxy's stored fields are a plain table: raw reads, without mlua's protected call)
-        let get = |key: &str| match &data {
-            Some(data) => data.raw_get::<LuaValue>(key).unwrap_or(LuaValue::Nil),
-            None => LuaValue::Nil,
-        };
-        // FilterType Exclude by default, Include also for the legacy Whitelist
-        self.include = match get("FilterType") {
-            LuaValue::UserData(ud) => ud
-                .borrow::<crate::lua::types::LEnumItem>()
-                .map(|item| matches!(&*engine.reflection.enum_item_info(item.0).name, "Include" | "Whitelist"))
-                .unwrap_or(false),
-            _ => false,
-        };
-        self.max_parts = match get("MaxParts") {
-            LuaValue::Number(n) if n > 0.0 => n as usize,
-            LuaValue::Integer(n) if n > 0 => n as usize,
-            _ => 0,
-        };
-        let descendants = self.read_scanned(&get("FilterDescendantsInstances"));
-        let excluded = self.exclude_instances.read(&get("ExcludeInstances"));
-        let included = self.include_instances.read(&get("IncludeInstances"));
-        self.respect_can_collide = matches!(get("RespectCanCollide"), LuaValue::Boolean(true));
-        // (the group the params name, Default when none are given, in the queried world's groups)
-        let (group_mask, named) = match get("CollisionGroup") {
-            LuaValue::String(name) => super::super::services::physics::query_mask(engine, world, &name.as_bytes()),
-            _ => super::super::services::physics::query_mask(engine, world, b"Default"),
-        };
-        self.group_mask = group_mask;
-        let number = |key: &str| match get(key) {
-            LuaValue::Number(n) => n as f32,
-            LuaValue::Integer(n) => n as f32,
-            _ => 0.0,
-        };
-        self.margin = number("Margin");
-        self.gradient = number("SizeGradient");
-        // ("the query will ignore all part collision properties and perform a brute-force check on every part": Roblox's reference)
-        self.unqueryable = matches!(get("BruteForceAllSlow"), LuaValue::Boolean(true));
-        if self.unqueryable {
-            self.respect_can_collide = false;
-            self.group_mask = None;
-        }
-        charge_query(engine, list_reads([descendants, excluded, included]) + if named { crate::cost::QUERY_PARAMS_GROUP } else { 0.0 });
-    }
-
-    /// FilterDescendantsInstances (or a legacy list) into `instances` and `positions`; how many entries it read.
-    fn read_scanned(&mut self, value: &LuaValue) -> usize {
-        let pairs = &mut self.pairs;
-        pairs.clear();
-        let mut read = 0;
-        match value {
-            // (from 1 to its length, nil holes skipped: a legacy list as a client reads it, measured; a params list holds no holes)
-            LuaValue::Table(table) => {
-                for index in 1..=table.raw_len() {
-                    let value = table.raw_get::<LuaValue>(index).unwrap_or(LuaValue::Nil);
-                    if value.is_nil() {
-                        continue;
-                    }
-                    read += 1;
-                    if let Some(id) = instance_id(&value) {
-                        pairs.push((id, pairs.len() as u32));
-                    }
-                }
-            }
-            other => {
-                pairs.extend(instance_id(other).map(|id| (id, 0)));
-                read = pairs.len();
-            }
-        }
-        self.file_pairs();
-        read
-    }
-
-    /// Leaves `parts`, and what is in them, out.
-    pub(crate) fn leave_out(&mut self, parts: &[InstanceId]) {
-        self.include = false;
-        self.pairs.clear();
-        self.pairs.extend(parts.iter().enumerate().map(|(at, &part)| (part, at as u32)));
-        self.file_pairs();
-    }
-
-    /// Sees what a part of the collision group `group` in `world` collides with, CanQuery on or off.
-    pub(crate) fn collide_as(&mut self, engine: &Engine, world: InstanceId, group: &[u8]) {
-        self.respect_can_collide = true;
-        self.unqueryable = true;
-        self.group_mask = super::super::services::physics::query_mask(engine, world, group).0;
-    }
-
-    /// `pairs` into `instances` and `positions`: each instance once, at its first place.
-    fn file_pairs(&mut self) {
-        self.scanned = self.pairs.len();
-        self.pairs.sort_unstable();
-        self.pairs.dedup_by_key(|(id, _)| *id);
-        self.instances.clear();
-        self.instances.extend(self.pairs.iter().map(|(id, _)| *id));
-        self.positions.clear();
-        self.positions.extend(self.pairs.iter().map(|(_, place)| *place));
-    }
-
-    /// A legacy FindPartOnRay filter: `list` (an ignore list, or with `include` a whitelist) alone.
-    fn read_list(&mut self, engine: &Engine, world: InstanceId, list: &LuaValue, include: bool) {
-        // (the Default group's: measured, FindPartOnRay misses a part in a group Default does not collide with)
-        self.group_mask = super::super::services::physics::query_mask(engine, world, b"Default").0;
-        self.include = include;
-        self.read_scanned(list);
-        self.exclude_instances.read(&LuaValue::Nil);
-        self.include_instances.read(&LuaValue::Nil);
-        self.respect_can_collide = false;
-        self.max_parts = 0;
-        self.unqueryable = false;
-        self.margin = 0.0;
-        self.gradient = 0.0;
-    }
-}
-
-/// Interned reflection ids used by [`solid_with`], resolved once per engine so broadphase entry refreshes do zero string hashes.
-#[derive(Clone, Copy)]
-pub(super) struct ShapeNames {
-    pub cframe: NameId,
-    part: Option<ClassId>,
-    shape: Option<NameId>,
-    wedge_part: Option<ClassId>,
-    corner_wedge_part: Option<ClassId>,
-    truss_part: Option<ClassId>,
-    ball: Option<EnumItemId>,
-    cylinder: Option<EnumItemId>,
-    wedge: Option<EnumItemId>,
-    corner_wedge: Option<EnumItemId>,
-}
-
-impl ShapeNames {
-    pub(super) fn resolve(reflection: &Reflection) -> Option<Self> {
-        Some(ShapeNames {
-            cframe: reflection.name_id("CFrame")?,
-            part: reflection.class_id("Part"),
-            shape: reflection.name_id("Shape"),
-            wedge_part: reflection.class_id("WedgePart"),
-            corner_wedge_part: reflection.class_id("CornerWedgePart"),
-            truss_part: reflection.class_id("TrussPart"),
-            ball: reflection.enum_item("PartType", "Ball"),
-            cylinder: reflection.enum_item("PartType", "Cylinder"),
-            wedge: reflection.enum_item("PartType", "Wedge"),
-            corner_wedge: reflection.enum_item("PartType", "CornerWedge"),
-        })
-    }
-}
-
 /// The shape `part` collides as (unit-scale frame; the size is in the shape), using pre-resolved reflection ids.
-pub(super) fn solid_with(state: &State, reflection: &Reflection, names: &ShapeNames, part: InstanceId) -> Solid {
+#[doc(hidden)]
+pub fn solid_with(state: &State, reflection: &Reflection, names: &ShapeNames, part: InstanceId) -> Solid {
     let instance = state.dom.at(part);
     let transform = frame::affine_of(state.dom.raw_get_of(instance, names.cframe));
     let frame = unit_frame(&transform);
@@ -519,7 +187,8 @@ fn keep_filter(engine: &Engine, filter: Filter) {
 }
 
 /// What a spatial query of the Workspace does first ([`take_in_of`]); its world's index.
-pub(crate) fn take_in(engine: &Engine) -> Option<u32> {
+#[doc(hidden)]
+pub fn take_in(engine: &Engine) -> Option<u32> {
     take_in_of(engine, engine.world().workspace)
 }
 
@@ -530,7 +199,8 @@ pub(crate) fn take_in(engine: &Engine) -> Option<u32> {
 /// it nothing). A client keeps an index for each world, and a WorldModel's query takes in its own world's new parts and leaves
 /// the Workspace's waiting (and the other way round: measured, world/region.rs), at the same price. Its world's index, none for a
 /// WorldModel outside the DataModel.
-pub(crate) fn take_in_of(engine: &Engine, world: InstanceId) -> Option<u32> {
+#[doc(hidden)]
+pub fn take_in_of(engine: &Engine, world: InstanceId) -> Option<u32> {
     let (index, waiting, opened) = broadphase::take_in(engine, world);
     if waiting > 0 {
         charge_query(engine, crate::cost::QUERY_TAKE_IN + waiting as f64 * crate::cost::QUERY_TAKEN_PART);
@@ -540,25 +210,29 @@ pub(crate) fn take_in_of(engine: &Engine, world: InstanceId) -> Option<u32> {
 }
 
 /// [`take_in`] for a path search (world/navigation.rs), which a script's call pays for with its own price
-pub(crate) fn take_in_uncharged(engine: &Engine) -> Option<u32> {
+#[doc(hidden)]
+pub fn take_in_uncharged(engine: &Engine) -> Option<u32> {
     broadphase::take_in(engine, engine.world().workspace).0
 }
 
 /// The Workspace's index brought up to the dom's changes (world/broadphase.rs open), the spatial index's wait left as it is: the
 /// PlayerMouse's reads and GetLargestCutoffDistance take nothing in (world/mouse.rs, world/camera_moves.rs).
-pub(crate) fn refresh(engine: &Engine) -> Option<u32> {
+#[doc(hidden)]
+pub fn refresh(engine: &Engine) -> Option<u32> {
     broadphase::open(engine, engine.world().workspace).0
 }
 
 /// The Workspace's parts but Terrain, a WorldModel's in it included (world/broadphase.rs placed_parts), into `out` in no particular
 /// order: what a collision-group change works out the ids of (services/physics.rs).
-pub(crate) fn placed_parts(engine: &Engine, out: &mut Vec<InstanceId>) {
+#[doc(hidden)]
+pub fn placed_parts(engine: &Engine, out: &mut Vec<InstanceId>) {
     broadphase::placed_parts(engine, out);
 }
 
 /// The parts of `world`'s box walk over `lo`..`hi` (the query's world box, clamped: [`clamped`]) in its order, a cell's `first`
 /// list first, to `then` with what the walk did.
-pub(crate) fn walk_box<R>(engine: &Engine, world: u32, lo: Vec3, hi: Vec3, first: u8, then: impl FnOnce(&[(InstanceId, Entry)], Walked) -> R) -> R {
+#[doc(hidden)]
+pub fn walk_box<R>(engine: &Engine, world: u32, lo: Vec3, hi: Vec3, first: u8, then: impl FnOnce(&[(InstanceId, Entry)], Walked) -> R) -> R {
     let cache = query_cache(engine);
     let mut near = cache.near.take();
     near.clear();
@@ -584,7 +258,8 @@ fn every_part<R>(engine: &Engine, world: u32, then: impl FnOnce(&[(InstanceId, E
 /// The parts of `world`'s ray walk along the segment from `origin` along `direction` in its order (world/grid.rs walk_ray: level 0
 /// first, each level's cells in the order the segment enters them, a cell's anchored parts first), each with the index of the
 /// first cell of the walk's cells that holds it, to `then` with those cells.
-pub(crate) fn walk_ray<R>(engine: &Engine, world: u32, origin: Vec3, direction: Vec3, then: impl FnOnce(&[(InstanceId, Entry, u32)], &[Passed]) -> R) -> R {
+#[doc(hidden)]
+pub fn walk_ray<R>(engine: &Engine, world: u32, origin: Vec3, direction: Vec3, then: impl FnOnce(&[(InstanceId, Entry, u32)], &[Passed]) -> R) -> R {
     let cache = query_cache(engine);
     let (mut near, mut passed) = cache.rays.take();
     near.clear();
@@ -608,7 +283,8 @@ pub(crate) const CLAMP: f32 = 7500.0;
 pub(crate) const RAY_CUT: f32 = 15000.0;
 
 /// A query's world box `center` +- `extent`, clamped to its centre +- [`CLAMP`] on each axis, and whether the clamp cut it
-pub(crate) fn clamped(center: Vec3, extent: Vec3) -> (Vec3, Vec3, bool) {
+#[doc(hidden)]
+pub fn clamped(center: Vec3, extent: Vec3) -> (Vec3, Vec3, bool) {
     let reach = extent.min(Vec3::splat(CLAMP));
     (center - reach, center + reach, reach != extent)
 }
@@ -731,7 +407,8 @@ fn box_extent(frame: &Affine3A, size: Vec3) -> Option<Vec3> {
 }
 
 /// A solid's centre and the half size of its world-aligned box: its collision box turned into the world, `|R| * half` (float32).
-pub(crate) fn world_reach(solid: &Solid) -> (Vec3, Vec3) {
+#[doc(hidden)]
+pub fn world_reach(solid: &Solid) -> (Vec3, Vec3) {
     let m = solid.frame.matrix3;
     let half = solid.half_extents();
     let reach = Vec3::new(
@@ -758,7 +435,8 @@ pub(crate) fn mesh_reach(state: &State, solid: &Solid) -> Option<(Vec3, Vec3)> {
     Some((frame::translation(&bounds.frame), box_extent(&bounds.frame, bounds.half_extents() * 2.0)?))
 }
 
-pub(crate) fn touch_reach(state: &State, solid: &Solid) -> (Vec3, Vec3) {
+#[doc(hidden)]
+pub fn touch_reach(state: &State, solid: &Solid) -> (Vec3, Vec3) {
     mesh_reach(state, solid).unwrap_or_else(|| world_reach(solid))
 }
 
@@ -766,7 +444,9 @@ pub(crate) fn touch_reach(state: &State, solid: &Solid) -> (Vec3, Vec3) {
 /// it first touches it: (fraction of the direction, local normal), or None (a ray starting inside or on its surface does not hit,
 /// nor one only reaching it at its end). A swept sphere meets a box as the box grown by its radius with rounded edges and corners
 /// ([`sweep_sphere_box`]), a ball or cylinder grown by it.
-pub(crate) fn ray_solid(solid: &Solid, origin: Vec3, direction: Vec3, grow: f32) -> Option<(f32, Vec3)> {
+#[doc(hidden)]
+#[inline]
+pub fn ray_solid(solid: &Solid, origin: Vec3, direction: Vec3, grow: f32) -> Option<(f32, Vec3)> {
     // a ray passing beyond the solid's bounding sphere misses it, found before the frame's inverse (most of a map's solids)
     let center = frame::translation(&solid.frame);
     let reach = solid.half_extents().length() + grow;
@@ -1030,14 +710,18 @@ fn cast_ray_by<'a>(
 }
 
 /// The axes and half extents of an oriented box.
-pub(super) struct Oriented {
-    pub(super) center: Vec3,
+#[doc(hidden)]
+pub struct Oriented {
+    #[doc(hidden)]
+    pub center: Vec3,
     axes: [Vec3; 3],
     half: Vec3,
 }
 
 impl Oriented {
-    pub(super) fn of(frame: &Affine3A, half: Vec3) -> Self {
+    #[doc(hidden)]
+    #[inline]
+    pub fn of(frame: &Affine3A, half: Vec3) -> Self {
         Oriented {
             center: frame::translation(frame),
             axes: [Vec3::from(frame.matrix3.x_axis), Vec3::from(frame.matrix3.y_axis), Vec3::from(frame.matrix3.z_axis)],
@@ -1045,13 +729,17 @@ impl Oriented {
         }
     }
 
-    pub(super) fn radius(&self, axis: Vec3) -> f32 {
+    #[doc(hidden)]
+    #[inline]
+    pub fn radius(&self, axis: Vec3) -> f32 {
         (0..3).map(|i| self.axes[i].dot(axis).abs() * self.half[i]).sum()
     }
 }
 
 /// The separating axes of two boxes (their own and the cross products).
-pub(super) fn sat_axes(a: &Oriented, b: &Oriented) -> Vec<Vec3> {
+#[doc(hidden)]
+#[inline]
+pub fn sat_axes(a: &Oriented, b: &Oriented) -> Vec<Vec3> {
     let mut axes = Vec::with_capacity(15);
     axes.extend_from_slice(&a.axes);
     axes.extend_from_slice(&b.axes);
@@ -1354,7 +1042,9 @@ fn bounding_box(solid: &Solid) -> Solid {
 }
 
 /// Whether `solid`'s bounding box overlaps the sphere (`center`, `radius`).
-pub(crate) fn bounds_overlap_sphere(solid: &Solid, center: Vec3, radius: f32) -> bool {
+#[doc(hidden)]
+#[inline]
+pub fn bounds_overlap_sphere(solid: &Solid, center: Vec3, radius: f32) -> bool {
     let local = solid.frame.inverse().transform_point3(center);
     let half = solid.half_extents();
     (local - local.clamp(-half, half)).length() <= radius
@@ -1366,7 +1056,8 @@ pub(crate) fn bounds_overlap_sphere(solid: &Solid, center: Vec3, radius: f32) ->
 /// fitted to Studio 0.749 simulator probes from before 2026-12-17, which are not an allowed source, and stay unverified.
 /// r-engine's f32 poses leave about 1e-5 stud of overlap at a flush pair when one part is turned, so the threshold sits
 /// above that.
-pub(crate) const QUERY_OVERLAP: f32 = 1e-4;
+#[doc(hidden)]
+pub const QUERY_OVERLAP: f32 = 1e-4;
 
 /// Whether `solid` overlaps the part `query` by more than [`QUERY_OVERLAP`], each as its own shape (GetPartsInPart: a wedge's and
 /// a corner wedge's own, measured; a ball's sphere; anything else its box)
@@ -1411,7 +1102,7 @@ fn params_data(engine: &Engine, kind: Params, params: &LuaValue) -> Option<LuaTa
 
 /// The params type a query takes
 #[derive(Clone, Copy, PartialEq)]
-enum Params {
+pub(crate) enum Params {
     Raycast,
     Overlap,
 }
@@ -1532,23 +1223,6 @@ fn base_part(engine: &Engine, part: Option<InstanceId>, message: &str) -> Result
     }
 }
 
-/// The instances of an instance list (a table's array part, or a lone instance) into `ids`, sorted,
-/// without repeats (the filters search them); how many entries it read.
-fn read_instances(value: &LuaValue, ids: &mut Vec<InstanceId>) -> usize {
-    ids.clear();
-    let mut read = 0;
-    match value {
-        LuaValue::Table(table) => ids.extend(table.sequence_values::<LuaValue>().filter_map(|v| v.ok()).inspect(|_| read += 1).filter_map(|v| instance_id(&v))),
-        other => {
-            ids.extend(instance_id(other));
-            read = ids.len();
-        }
-    }
-    ids.sort_unstable();
-    ids.dedup();
-    read
-}
-
 fn material_of(engine: &Engine, part: InstanceId) -> Option<EnumItemId> {
     let name = engine.reflection.name_id("Material")?;
     engine.state.borrow().dom.raw_get(part, name).and_then(Value::as_enum)
@@ -1596,7 +1270,8 @@ fn found_nothing(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, filter: Filt
     parts_table(lua, engine, std::iter::empty())
 }
 
-pub(super) fn parts_table(lua: &Lua, engine: &Rc<Engine>, parts: impl IntoIterator<Item = InstanceId>) -> Result<LuaMultiValue, Flow> {
+#[doc(hidden)]
+pub fn parts_table(lua: &Lua, engine: &Rc<Engine>, parts: impl IntoIterator<Item = InstanceId>) -> Result<LuaMultiValue, Flow> {
     let table = lua.create_table()?;
     for part in parts {
         table.raw_push(instance_value(lua, engine, part)?)?;
@@ -1763,7 +1438,8 @@ fn cast_counts<'a>(state: &State, near: impl IntoIterator<Item = (InstanceId, &'
 
 /// The first part a ray meets in `world`, for the engine's own sensing (world/part_sensor.rs): a [`raycast`] that costs the work
 /// clock nothing.
-pub(crate) fn probe_ray(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
+#[doc(hidden)]
+pub fn probe_ray(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
     if !finite_path(origin, direction) {
         return None;
     }
@@ -1783,7 +1459,8 @@ pub(crate) fn probe_ray(engine: &Engine, world: InstanceId, filter: &Filter, ori
 }
 
 /// The first part a box meets in `world`, for the engine's own sensing: a Blockcast that costs the work clock nothing.
-pub(crate) fn probe_box(engine: &Engine, world: InstanceId, filter: &Filter, frame: &Affine3A, size: Vec3, direction: Vec3) -> Option<Hit> {
+#[doc(hidden)]
+pub fn probe_box(engine: &Engine, world: InstanceId, filter: &Filter, frame: &Affine3A, size: Vec3, direction: Vec3) -> Option<Hit> {
     if !finite_path(frame.translation.into(), direction) || !finite_frame(frame) {
         return None;
     }
@@ -1945,7 +1622,8 @@ pub(crate) fn charge_ray_walk(engine: &Engine, walk: RayWalk) {
 
 /// What a path that crossed `crossed` parts pays: [`crate::cost::RAY_MET`] when it met any, and `each` for every part after the
 /// first (GetPartsObscuringTarget's segments: world/camera.rs; the PlayerMouse's ray: world/mouse.rs).
-pub(crate) fn charge_crossed(engine: &Engine, crossed: usize, each: f64, kinds: u8) {
+#[doc(hidden)]
+pub fn charge_crossed(engine: &Engine, crossed: usize, each: f64, kinds: u8) {
     if crossed > 0 {
         let seconds = crate::cost::RAY_MET + (crossed - 1) as f64 * each;
         charge_query(engine, seconds);
@@ -1956,7 +1634,8 @@ pub(crate) fn charge_crossed(engine: &Engine, crossed: usize, each: f64, kinds: 
 /// Whether `target` is `part` or an ancestor of it, and how many steps up a client's walk from `part` takes to find it: to it, or
 /// to the top of the tree when it is not there (the part's ancestors). The PlayerMouse's TargetFilter and the ignore lists of
 /// GetLargestCutoffDistance and GetPartsObscuringTarget are checked so (world/mouse.rs, camera_moves.rs, camera.rs).
-pub(crate) fn steps_up_to(state: &State, part: InstanceId, target: InstanceId) -> (bool, u32) {
+#[doc(hidden)]
+pub fn steps_up_to(state: &State, part: InstanceId, target: InstanceId) -> (bool, u32) {
     let (mut current, mut steps) = (Some(part), 0u32);
     while let Some(node) = current {
         if node == target {
@@ -1969,7 +1648,9 @@ pub(crate) fn steps_up_to(state: &State, part: InstanceId, target: InstanceId) -
 }
 
 /// A spatial query's charge beyond its call's price (cost.rs QUERY_BOX_PART, RAY_CROSSED)
-pub(crate) fn charge_query(engine: &Engine, seconds: f64) {
+#[doc(hidden)]
+#[inline]
+pub fn charge_query(engine: &Engine, seconds: f64) {
     if seconds > 0.0 {
         engine.state.borrow().sched.charge(seconds);
         crate::boundary::add_cost(seconds);

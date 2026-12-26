@@ -1,0 +1,119 @@
+//! What the crate `anim` has of `world`, which itself is in `world`
+
+use super::*;
+use crate::services::in_engine::GetterFn;
+use crate::services::in_engine::SetterFn;
+use glam::Affine3A;
+use glam::Vec3;
+use std::rc::Rc;
+use super::super::derived::ReadFn;
+use super::super::derived::ViewEvents;
+use super::super::derived::WriteFn;
+use super::super::derived;
+
+/// A Bone's read-only animated member: `read` of the CFrame `of` gives.
+#[doc(hidden)]
+pub fn bone_member(engine: &Rc<Engine>, member: &str, of: fn(&State, &Engine, InstanceId) -> Affine3A) {
+    let (Some(class), Some(name)) = (engine.reflection.class_id("Bone"), name(engine, member)) else { return };
+    let getter: GetterFn = Rc::new(move |lua, engine, id| {
+        let value = frame::cframe_value(&of(&engine.state.borrow(), engine, id));
+        Ok(convert::to_lua(lua, engine, &value)?)
+    });
+    engine.behaviors.borrow_mut().add_getter(class, name, getter);
+}
+
+/// Tool.GripPos, GripRight, GripUp and GripForward, views of its Grip (the Tool page of Roblox's API reference: "All of these properties
+/// are stored in a single CFrame in the Tool.Grip property", GripRight its R00, R10, R20, GripUp its R01, R11, R21). GripForward is
+/// -R02, -R12, -R22 (Studio 0.751.630, its recording of docs_input_play_1, an identity and a turned Grip; the page leaves the sign
+/// out). A change fires Grip's events alone (tools/parity/probes/loopback/character_client_tools.luau, "property writes").
+#[doc(hidden)]
+pub fn grip_view(engine: &Rc<Engine>, view: &str, read: fn(&Affine3A) -> Vec3, write: fn(&mut Affine3A, Vec3)) {
+    let Some(grip) = name(engine, "Grip") else { return };
+    let read: ReadFn = Rc::new(move |value| frame::vector_value(read(&frame::affine_of(value))));
+    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
+        let Some(value) = frame::vector_of(&value) else { return };
+        let mut next = frame::affine_of(state.dom.raw_get(id, grip));
+        write(&mut next, value);
+        core::raw_set(state, reflection, hooks, id, grip, frame::cframe_value(&next));
+    });
+    derived::add_view(engine, "Tool", view, "Grip", ViewEvents::None, read, write);
+}
+
+/// A view of a CFrame property: `read` turns the transform into the view's value, `write` the
+/// assigned value and the current transform into the new one. `alone`: writing it moves a part
+/// without its assembly (BasePart Position / Orientation / Rotation, joints.rs).
+#[doc(hidden)]
+pub fn cframe_view(engine: &Rc<Engine>, class_name: &str, view: &str, read: fn(&Affine3A) -> Value, write: fn(&Affine3A, &Value) -> Option<Affine3A>, alone: bool) {
+    let cframe = cframe_name(engine);
+    let read: ReadFn = Rc::new(move |value| read(&frame::affine_of(value)));
+    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
+        let current = frame::affine_of(state.dom.raw_get(id, cframe));
+        let Some(next) = write(&current, &value) else { return };
+        if alone {
+            joints::move_alone(state, reflection, hooks, id, cframe, &next);
+        } else {
+            core::raw_set(state, reflection, hooks, id, cframe, frame::cframe_value(&next));
+        }
+    });
+    derived::add_view(engine, class_name, view, "CFrame", ViewEvents::After, read, write);
+}
+
+/// An attachment's world-space member: `read` of its world CFrame; `write` (when settable) the
+/// new world CFrame from the assigned value, stored relative to its parent.
+#[doc(hidden)]
+pub fn world_member(engine: &Rc<Engine>, member: &str, read: fn(&Affine3A) -> Value, write: Option<fn(&Affine3A, &Value) -> Option<Affine3A>>) {
+    let (Some(class), Some(name)) = (engine.reflection.class_id("Attachment"), name(engine, member)) else { return };
+    let extra = crate::cost::read_property_extra(member);
+    let getter: GetterFn = Rc::new(move |lua, engine, id| {
+        if extra > 0.0 {
+            engine.state.borrow().sched.charge(extra);
+            crate::boundary::add_cost(extra);
+        }
+        let value = read(&world_cframe(&engine.state.borrow(), engine, id));
+        Ok(convert::to_lua(lua, engine, &value)?)
+    });
+    let mut behaviors = engine.behaviors.borrow_mut();
+    behaviors.add_getter(class, name, getter);
+    let Some(write) = write else { return };
+    let Some(info) = engine.reflection.class_property(class, name).cloned() else { return };
+    let whole = member == "WorldCFrame";
+    let local_axis: Option<fn(&Affine3A, Vec3) -> Affine3A> = match member {
+        "WorldAxis" => Some(frame::with_axis),
+        "WorldSecondaryAxis" => Some(frame::with_secondary_axis),
+        _ => None,
+    };
+    let setter: SetterFn = Rc::new(move |lua, engine, id, value| {
+        let assigned = convert::coerce(lua, engine, &info, &value)?;
+        let (world, parent) = {
+            let state = engine.state.borrow();
+            (world_cframe(&state, engine, id), hung_from(&state, engine, id))
+        };
+        // (a WorldAxis or WorldSecondaryAxis write is the axis turned into the parent's space, `Rᵀ v` in a client's float order,
+        // written as the Axis or SecondaryAxis: a -0 the local write makes stays, as on a client; measured,
+        // tools/parity/probes/attachment_axes.luau `worldaxis`, `worldsecondary`)
+        if let Some(local_axis) = local_axis {
+            let Some(axis) = frame::vector_of(&assigned) else { return Ok(()) };
+            let held = frame::affine_of(engine.state.borrow().dom.raw_get(id, cframe_name(engine)));
+            let next = local_axis(&held, frame::vector_to_object(&parent, axis));
+            if next != held {
+                set_cframe(engine, id, &next);
+            }
+            return Ok(());
+        }
+        let Some(next) = write(&world, &assigned) else { return Ok(()) };
+        // (a WorldCFrame write stores its parent's inverse times it, in a client's float order, as a CFrame write stores it:
+        // frame::attachment_stored, frame::object_space)
+        if whole {
+            let held = frame::affine_of(engine.state.borrow().dom.raw_get(id, cframe_name(engine)));
+            set_cframe(engine, id, &frame::attachment_store(&held, &frame::object_space(&parent, &next), Some(&next)).0);
+            return Ok(());
+        }
+        // (a write the attachment refuses leaves it as it was, without the float steps of going through its parent)
+        if next == world {
+            return Ok(());
+        }
+        set_cframe(engine, id, &(parent.inverse() * next));
+        Ok(())
+    });
+    behaviors.add_setter(class, name, setter);
+}

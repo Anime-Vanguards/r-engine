@@ -95,6 +95,7 @@ fn signed_rank_counts(n: usize) -> Vec<f64> {
 }
 
 /// The largest sum c with P(sum <= c) <= `tail`, None when even a sum of 0 is likelier
+#[doc(hidden)]
 pub fn signed_rank_critical(n: usize, tail: f64) -> Option<usize> {
     let counts = signed_rank_counts(n);
     let total = 2f64.powi(n as i32);

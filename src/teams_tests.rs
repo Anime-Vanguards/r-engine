@@ -1,6 +1,12 @@
 //! Teams (services/teams.rs) through `r-engine run`: the team a server gives each joining player, how a player's Team, TeamColor
 //! and Neutral follow one another, what a loopback client sees of its own player, and a client-only run's local player.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::path::PathBuf;
 
 use crate::{

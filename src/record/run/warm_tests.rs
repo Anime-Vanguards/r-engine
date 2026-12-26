@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
 /// A warm-up reads its project's lists, leaves another live checkout's alone and deletes a removed checkout's
 #[test]
 fn a_warm_up_reads_its_projects_lists_and_drops_those_of_removed_checkouts() {

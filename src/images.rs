@@ -51,7 +51,8 @@ fn have(engine: &Engine, uri: &str, asset: crate::content_id::AssetRef, cache: &
 }
 
 /// Whether image `uri` is on its way (a live engine: [`load`] reads it once it is not). `again`: one that failed is tried again.
-pub(crate) fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
+#[doc(hidden)]
+pub fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
     if engine.options.local_file(uri).is_some() {
         return false;
     }
@@ -436,6 +437,7 @@ pub fn draw_transformed(target: &mut [u8], area: Area, kind: Blend, source: Sour
     }
 }
 
+#[doc(hidden)]
 pub static NEXT: AtomicU64 = AtomicU64::new(0);
 static PRUNED: AtomicBool = AtomicBool::new(false);
 
@@ -465,6 +467,7 @@ pub fn save(engine: &Engine, width: u32, height: u32, rgba: &[u8]) -> Result<Pat
 
 /// Allocates a new `{pid}-{index}.png` file without overwriting an existing snapshot left by an
 /// earlier process that happened to share this PID (for example after Windows PID reuse).
+#[doc(hidden)]
 pub fn create_snapshot(directory: &Path, pid: u32, next: &AtomicU64) -> Result<(PathBuf, File), String> {
     loop {
         let index = next.fetch_add(1, Ordering::Relaxed);

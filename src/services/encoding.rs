@@ -7,6 +7,7 @@
 //! server (tools/parity/probes/encoding_hash.luau): see [`hash_algorithm`] and [`install`]. Each member costs the work clock what a
 //! client spends on what it handles once it answered (cost.rs `hash_algorithm_prices` and after; [`charge`]).
 
+#[doc(hidden)]
 pub mod digest;
 
 use std::rc::Rc;

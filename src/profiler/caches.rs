@@ -41,6 +41,7 @@ fn sessions() -> MutexGuard<'static, Sessions> {
 pub static TEST_SESSION_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());
 
 /// Instances touched on background threads (outside any session thread) while a single caches session is active.
+#[doc(hidden)]
 pub static BG_TOUCHED: Mutex<Option<rustc_hash::FxHashSet<u64>>> = Mutex::new(None);
 
 struct LocalCaches {
@@ -218,6 +219,7 @@ pub fn named_evicted(id: usize, count: u64) {
     }
 }
 
+#[doc(hidden)]
 pub fn bg_counts(index: usize) -> Counts {
     BG_COUNTS.get(index).map_or_else(Counts::default, |slot| Counts { hits: slot[0].load(Ordering::Relaxed), misses: slot[1].load(Ordering::Relaxed), evictions: slot[2].load(Ordering::Relaxed) })
 }
@@ -334,6 +336,7 @@ fn reset_bg() {
 }
 
 /// Starts counting caches on this thread (a `--profile caches` session's start).
+#[doc(hidden)]
 pub fn begin() {
     let was_active = LOCAL.with(|local| {
         let mut local = local.borrow_mut();
@@ -357,6 +360,7 @@ pub fn begin() {
 }
 
 /// Stops counting caches on this thread and returns this session's snapshot and facts.
+#[doc(hidden)]
 pub fn finish() -> (Vec<(&'static str, &'static str, Counts)>, Facts) {
     let (was_active, mut slots, local_touched) = LOCAL.with(|local| {
         let mut local = local.borrow_mut();
@@ -391,7 +395,8 @@ pub fn finish() -> (Vec<(&'static str, &'static str, Counts)>, Facts) {
 }
 
 /// Stops counting caches on this thread without building a report (session dropped early).
-pub(crate) fn cancel() {
+#[doc(hidden)]
+pub fn cancel() {
     let was_active = LOCAL
         .try_with(|local| {
             let mut local = local.borrow_mut();

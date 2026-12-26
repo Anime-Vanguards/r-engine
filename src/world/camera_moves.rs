@@ -57,7 +57,10 @@ use crate::{
     services::Behaviors,
 };
 
-type V = [f32; 3];
+#[doc(hidden)]
+pub use r_engine_kinds::world::camera_moves::in_kinds;
+use in_kinds::V;
+pub use in_kinds::Tween;
 
 fn rows_of(transform: &Affine3A) -> f32m::Rot {
     let m = transform.matrix3;
@@ -124,7 +127,8 @@ fn write(engine: &Engine, camera: InstanceId, name: NameId, transform: &Affine3A
 // PanUnits / TiltUnits
 
 /// An int argument as a client casts it: rounded half away from zero, the int's least past its range.
-pub(super) fn int_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i32, Flow> {
+#[doc(hidden)]
+pub fn int_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i32, Flow> {
     let value = args.get(at);
     let number = match value {
         LuaValue::Nil => return raise(format!("Argument {at} missing or nil")),
@@ -361,18 +365,6 @@ fn largest_cutoff(engine: &Engine, names: &Names, camera: InstanceId, ignore: Ve
     largest
 }
 
-// Interpolate
-
-/// An Interpolate tween: where it starts and ends (position, focus point, up vector), its length and how far it is.
-pub struct Tween {
-    from: [V; 3],
-    to: [V; 3],
-    duration: f32,
-    elapsed: f32,
-    /// A Focus write: the tween ends at the next render step
-    ending: bool,
-}
-
 fn ends(transform: &Affine3A, focus: &Affine3A) -> [V; 3] {
     [frame::translation(transform).to_array(), frame::translation(focus).to_array(), f32m::column(&rows_of(transform), 1)]
 }
@@ -442,25 +434,8 @@ fn camera_argument(engine: &Engine, args: &Args, at: usize) -> Result<Affine3A, 
     cframe_arg(value).map_or_else(|| raise(format!("Unable to cast {} to CoordinateFrame", camera::cast_name(engine, value))), Ok)
 }
 
-/// Camera's deprecated CoordinateFrame and focus read and write CFrame and Focus; a CFrame change fires CoordinateFrame's
-/// Changed after CFrame's, a Focus change none for focus (measured: PanUnits fires "CFrame, CoordinateFrame",
-/// ZoomToExtents "CFrame, CoordinateFrame, Focus"). Called once the camera's behaviours are in (derived::add_view takes them).
-pub(super) fn install_aliases(engine: &Rc<Engine>) {
-    for (alias, source, events) in [("CoordinateFrame", "CFrame", crate::derived::ViewEvents::After), ("focus", "Focus", crate::derived::ViewEvents::None)] {
-        let Some(target) = engine.reflection.name_id(source) else { continue };
-        let read: crate::derived::ReadFn = Rc::new(|value| value.cloned().unwrap_or_else(|| frame::cframe_value(&Affine3A::IDENTITY)));
-        // (CoordinateFrame refuses what CFrame refuses: camera.rs takes; focus takes anything, as Focus does)
-        let refusing = source == "CFrame";
-        let write: crate::derived::WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-            if !refusing || camera::takes(&value) {
-                core::raw_set(state, reflection, hooks, id, target, value);
-            }
-        });
-        crate::derived::add_view(engine, "Camera", alias, source, events, read, write);
-    }
-}
-
-pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, camera_class: ClassId) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, camera_class: ClassId) {
     let mut add_method = |member: &str, f: crate::services::MethodFn| {
         if let Some(name) = engine.reflection.name_id(member) {
             behaviors.add_method(camera_class, name, f);

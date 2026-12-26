@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use crate::{Emulator, Engine, Options, RunContext, mount::ProjectSpec};
 
 #[test]

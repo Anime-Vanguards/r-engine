@@ -22,51 +22,45 @@
 //! once none of its instances has a userdata, nothing in the engine references it (instance
 //! properties, queued events and timers, pins) and it is not the DataModel.
 
-use std::{
-    cell::{Cell, RefCell},
-    ffi::{c_char, c_int, c_void},
-    panic::{AssertUnwindSafe, catch_unwind},
-    rc::Rc,
-    sync::{Arc, OnceLock},
-};
+use std::{cell::{Cell, RefCell}, ffi::{c_char, c_int, c_void}, panic::{AssertUnwindSafe, catch_unwind}, rc::Rc};
 
 use mlua::{ffi, prelude::*};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{
-    Flow, instance as linstance,
-    instance::{find_first_child, find_first_child_which_is_a, materialize, materialize_named},
-};
-use crate::{
-    ClassId, Engine, InstanceId, K, NameId, Reflection, State,
-    dom::flags,
-    instance::{self as core, Member as Resolved, WriteGate},
-    reflection::ScriptType,
-    value::{Str, Value},
-};
+use crate::{ClassId, Engine, InstanceId, K, NameId, State, dom::flags, instance as core, value::Value};
 
-/// The userdata tag of Instances (mlua uses 1 and its internal destructor tag).
-pub const INSTANCE_TAG: c_int = 73;
-/// A tag only used to check the Udata header layout at startup.
-const PROBE_TAG: c_int = 74;
+#[doc(hidden)]
+pub use r_engine_base::lua::raw::in_base;
+#[doc(hidden)]
+pub use r_engine_luacore::lua::raw::in_luacore;
+#[doc(hidden)]
+pub use r_engine_kinds::lua::raw::in_kinds;
+pub use in_base::INSTANCE_TAG;
+pub(crate) use in_luacore::BridgeSlot;
+use in_luacore::{
+    CHILDREN_KEY, EMPTY_MEMBER, ENTRY_CALLS, ENTRY_HANDLER, ENTRY_VALUE, Gc,
+    KEPT_RECHECK_FRAMES, LEN_OFFSET, Member, Moved, Out, REGISTRY,
+    Refs, TAG_OFFSET, UTAG_PROXY, ValueCache, guard,
+    lua_settypeofnames, member_ic_key, member_ic_slot, push_bytes, replaced_continue, replaced_value, write_refused_price,
+};
+use in_kinds::{SYNC_MOVED, SYNC_WALK};
 
 #[repr(C)]
-struct Payload {
-    index: u32,
-    generation: u32,
+#[doc(hidden)]
+pub struct Payload {
+    #[doc(hidden)]
+    pub index: u32,
+    #[doc(hidden)]
+    pub generation: u32,
     /// The instance's creation serial: what the patched VM hashes an Instance key by (ltable.cpp `hashuserdata`). A slot is
     /// reused when the collector frees an instance, which depends on the heap, so a slot hash orders `pairs` differently per run.
     serial: u32,
-    api: *const Api,
+    #[doc(hidden)]
+    pub api: *const Api,
 }
 
-const PAYLOAD_SIZE: usize = std::mem::size_of::<Payload>();
-
-const REGISTRY: c_int = ffi::LUA_REGISTRYINDEX;
-
-// Udata header (lobject.h): tt, marked, memcat, tag (u8 each), len (int), metatable, data
-const TAG_OFFSET: usize = 13;
-const LEN_OFFSET: usize = 12;
+#[doc(hidden)]
+pub const PAYLOAD_SIZE: usize = std::mem::size_of::<Payload>();
 
 /// The instance behind a userdata (no Lua call: reads the Udata header in front of the payload).
 #[inline]
@@ -95,462 +89,76 @@ pub fn instance_id(value: &LuaValue) -> Option<InstanceId> {
     }
 }
 
-// Dispatch
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Read {
-    /// A reflected property without a getter: the stored value or the class default
-    Plain,
-    Name,
-    Parent,
-    ClassName,
-    /// Sound's computed playback reads (world/sound.rs)
-    SoundTimePosition,
-    SoundIsPlaying,
-    SoundIsPaused,
-    SoundIsLoaded,
-    SoundTimeLength,
-    Method,
-    Event,
-    /// Not a member: a child by name, else an error
-    Child,
-    /// Getters, callbacks: `instance::get`
-    Slow,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Write {
-    /// A writable reflected property without a setter (property index)
-    Plain(u32),
-    /// A Sound or SoundGroup Volume write: held to 0..10 (NaN kept, -0 kept) inline by `linstance::volume_for`, skipping PRE_STORE
-    Volume(u32),
-    Parent,
-    Name,
-    Slow,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Base {
-    FindFirstChild,
-    IsA,
-    GetChildren,
-    GetDescendants,
-    FindFirstChildOfClass,
-    FindFirstChildWhichIsA,
-    FindFirstAncestor,
-    FindFirstAncestorOfClass,
-    FindFirstAncestorWhichIsA,
-    IsDescendantOf,
-    IsAncestorOf,
-    GetPropertyChangedSignal,
-    GetAttribute,
-    SetAttribute,
-    GetFullName,
-    WaitForChild,
-    HasTag,
-    /// BindableEvent:Fire (services/mod.rs): fires Event with the arguments
-    FireBindable,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Call {
-    /// An Instance method implemented inline (the base behaviour, not overridden)
-    Base(Base),
-    /// Any other method: its function (protocol or Luau) called from C
-    Function,
-    /// Not a method: `instance[key](instance, ...)`
-    NotMethod,
-}
-
-#[derive(Clone, Copy, Debug)]
-struct Member {
-    read: Read,
-    write: Write,
-    call: Call,
-    /// Slot in the functions table of the function `instance[key]` returns (0: not yet made)
-    index_fn: c_int,
-    /// Slot of the function a method call runs (0: not yet made)
-    call_fn: c_int,
-    /// What a call of it costs Studio (crate::cost), charged to the work clock
-    cost: f32,
-    /// The name its value is kept under: the key's own, or for a deprecated lower-case property the property it
-    /// stands for (`brickColor` -> BrickColor, Engine::member_name)
-    name: NameId,
-    /// A BasePart's read of where it is or how it moves (CFrame, Position, Orientation, Velocity, RotVelocity,
-    /// AssemblyAngularVelocity): a client works the part out again and keeps its motion (world/gravity.rs placed_read)
-    placed: bool,
-    /// Precomputed write flags and prices for `Write::Plain` and `Write::Name`
-    write_plan: linstance::WritePlan,
-    /// A `Call::Base` method the reference does not mark Safe: a parallel part's call is refused (lua/thread_safety.rs)
-    parallel_refused: bool,
-    /// A property the reference does not mark Safe: a parallel part's write is refused (lua/thread_safety.rs)
-    parallel_write: bool,
-    /// An event the reference does not mark Safe, or a property it marks Unsafe: a parallel part's read is refused
-    /// (lua/thread_safety.rs)
-    parallel_read: bool,
-}
-
-fn base_method(name: NameId) -> Option<Base> {
-    const MAP: &[(K, Base)] = &[
-        (K::FindFirstChild, Base::FindFirstChild),
-        (K::findFirstChild, Base::FindFirstChild),
-        (K::IsA, Base::IsA),
-        (K::isA, Base::IsA),
-        (K::GetChildren, Base::GetChildren),
-        (K::children, Base::GetChildren),
-        (K::getChildren, Base::GetChildren),
-        (K::GetDescendants, Base::GetDescendants),
-        (K::FindFirstChildOfClass, Base::FindFirstChildOfClass),
-        (K::FindFirstChildWhichIsA, Base::FindFirstChildWhichIsA),
-        (K::FindFirstAncestor, Base::FindFirstAncestor),
-        (K::FindFirstAncestorOfClass, Base::FindFirstAncestorOfClass),
-        (K::FindFirstAncestorWhichIsA, Base::FindFirstAncestorWhichIsA),
-        (K::IsDescendantOf, Base::IsDescendantOf),
-        (K::isDescendantOf, Base::IsDescendantOf),
-        (K::IsAncestorOf, Base::IsAncestorOf),
-        (K::GetPropertyChangedSignal, Base::GetPropertyChangedSignal),
-        (K::GetAttribute, Base::GetAttribute),
-        (K::SetAttribute, Base::SetAttribute),
-        (K::GetFullName, Base::GetFullName),
-        (K::WaitForChild, Base::WaitForChild),
-        (K::HasTag, Base::HasTag),
-    ];
-    MAP.iter().find(|(k, _)| *k as NameId == name).map(|(_, base)| *base)
-}
-
-fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
-    let reflection = &engine.reflection;
-    let base_class = reflection.class_id("Instance").expect("Instance class");
-    // (a deprecated lower-case property is the property it stands for: its value, setter and Changed)
-    let name = engine.member_name(class, key);
-    let mut member = Member { read: Read::Slow, write: Write::Slow, call: Call::NotMethod, index_fn: 0, call_fn: 0, cost: crate::cost::method(reflection.name(name)) as f32, name, placed: false, write_plan: linstance::EMPTY_WRITE_PLAN, parallel_refused: false, parallel_write: false, parallel_read: false };
-    match engine.resolve_member(class, name) {
-        Resolved::Property { property, getter, setter, write } => {
-            member.placed = crate::world::gravity::placed_member(engine, class, name);
-            member.parallel_write = !super::thread_safety::is_safe(engine, class, name);
-            member.parallel_read = super::thread_safety::is_unreadable(engine, class, name);
-            let behaviors = engine.behaviors.borrow();
-            let base_getter = |n: K| {
-                name == n as NameId
-                    && match (behaviors.find_getter(reflection, class, name), behaviors.find_getter(reflection, base_class, name)) {
-                        (Some(a), Some(b)) => Rc::ptr_eq(a, b),
-                        _ => false,
-                    }
-            };
-            member.read = if !getter {
-                if property.is_some() { Read::Plain } else { Read::Slow }
-            } else if base_getter(K::Name) {
-                Read::Name
-            } else if base_getter(K::Parent) {
-                Read::Parent
-            } else if base_getter(K::ClassName) {
-                Read::ClassName
-            } else if let Some(fast) = behaviors
-                .find_getter(reflection, class, name)
-                .and_then(|found| crate::world::sound::fast_read(engine, class, name, found))
-            {
-                match fast {
-                    crate::world::sound::FastRead::TimePosition => Read::SoundTimePosition,
-                    crate::world::sound::FastRead::IsPlaying => Read::SoundIsPlaying,
-                    crate::world::sound::FastRead::IsPaused => Read::SoundIsPaused,
-                    crate::world::sound::FastRead::IsLoaded => Read::SoundIsLoaded,
-                    crate::world::sound::FastRead::TimeLength => Read::SoundTimeLength,
-                }
-            } else {
-                Read::Slow
-            };
-            let base_setter = |n: K| {
-                name == n as NameId
-                    && match (behaviors.find_setter(reflection, class, name), behaviors.find_setter(reflection, base_class, name)) {
-                        (Some(a), Some(b)) => Rc::ptr_eq(a, b),
-                        _ => false,
-                    }
-            };
-            member.write = if !matches!(write, WriteGate::Open) {
-                // (a write its capabilities refuse raises, and one they grant passes a read-only property: lua/instance.rs assign)
-                Write::Slow
-            } else if setter {
-                if base_setter(K::Parent) {
-                    Write::Parent
-                } else if base_setter(K::Name) {
-                    Write::Name
-                } else {
-                    Write::Slow
-                }
-            } else {
-                match property {
-                    Some(index) if !reflection.property(index).read_only => Write::Plain(index),
-                    _ => Write::Slow,
-                }
-            };
-            if matches!(member.write, Write::Plain(_) | Write::Name) {
-                member.write_plan = linstance::write_plan(engine, class, name);
-                if let Write::Plain(index) = member.write
-                    && member.write_plan.flags & linstance::write_flags::VOLUME != 0
-                {
-                    member.write = Write::Volume(index);
-                }
-            }
-        }
-        Resolved::Method { implemented } => {
-            member.read = Read::Method;
-            member.call = Call::Function;
-            if implemented {
-                let owner = engine.behaviors.borrow().find_method(reflection, class, name).map(|(owner, _)| owner);
-                if owner == Some(base_class) {
-                    if let Some(base) = base_method(name) {
-                        member.call = Call::Base(base);
-                    }
-                } else if owner.is_some() && owner == reflection.class_id("BindableEvent") && name == K::Fire as NameId {
-                    member.call = Call::Base(Base::FireBindable);
-                }
-                member.parallel_refused = matches!(member.call, Call::Base(_)) && super::thread_safety::refusal(engine, class, name).is_some();
-            }
-        }
-        Resolved::Event => {
-            member.read = Read::Event;
-            member.parallel_read = !super::thread_safety::is_safe(engine, class, name);
-        }
-        Resolved::Callback => {}
-        // (a property the code lacks the capability for: its read and write raise, before any child of its name is looked for)
-        Resolved::Refused { .. } => {}
-        Resolved::None => member.read = Read::Child,
-    }
-    member
-}
-
-/// GetChildren templates in a weak-valued Luau table (key `(instance, CHILDREN_KEY)`, version: its child_version).
-/// (Datatype property values are no longer kept: each read is a new userdata, as a client's is.)
-#[derive(Default)]
-struct ValueCache {
-    map: FxHashMap<(InstanceId, NameId), (u32, c_int)>,
-    free: Vec<c_int>,
-    next: c_int,
-}
-
-/// The value-cache key of an instance's GetChildren list (version: its child_version).
-const CHILDREN_KEY: NameId = NameId::MAX;
-
-impl ValueCache {
-    fn slot(&mut self, key: (InstanceId, NameId), version: u32) -> c_int {
-        let slot = match self.map.get(&key) {
-            Some(&(_, slot)) => slot,
-            None => match self.free.pop() {
-                Some(slot) => slot,
-                None => {
-                    self.next += 1;
-                    self.next
-                }
-            },
-        };
-        self.map.insert(key, (version, slot));
-        slot
-    }
-}
-
-/// Userdata lifetime bookkeeping (touched by the destructor: never allocate Lua memory while
-/// this is borrowed).
-#[derive(Default)]
-struct Gc {
-    /// Live userdata per slot index (0 or 1, 2 while a collected one awaits its destructor)
-    live: Vec<u32>,
-    /// Wrappers of newly attached instances kept until the next engine collection
-    anchored: FxHashSet<InstanceId>,
-    /// Slots whose last userdata was freed since the last collection
-    dead: Vec<u32>,
-    /// Instances that were unparented since the last collection
-    orphans: Vec<InstanceId>,
-    /// Per parentless root a collection found held: the instance that held it (`find_garbage`)
-    holders: FxHashMap<InstanceId, InstanceId>,
-    /// Roots whose tree an instance property or queued work (not a Luau userdata or a pin) kept at the last
-    /// collection: nothing signals the day that reference goes, so they are looked at again (`find_garbage`)
-    kept: Vec<InstanceId>,
-    /// Frames since the last collection
-    frames: u32,
-}
-
-/// A parent change the anchor table has not seen yet.
-#[derive(Clone, Copy)]
-struct Moved {
-    id: InstanceId,
-    /// The DataModel membership of the subtree changed: re-anchor the whole subtree
-    subtree: bool,
-    unparented: bool,
-}
-
-/// Registry references (for C) of the Luau tables and functions the fast path uses.
-#[derive(Default, Clone, Copy)]
-struct Refs {
-    instances: c_int,
-    anchors: c_int,
-    values: c_int,
-    enums: c_int,
-    enum_ids: c_int,
-    signals: c_int,
-    functions: c_int,
-    slow_index: c_int,
-    slow_newindex: c_int,
-    resolve_call: c_int,
-    bridge: c_int,
-    replacements: c_int,
-}
-
-const MEMBER_IC_SIZE: usize = 512;
-const MEMBER_IC_MASK: usize = MEMBER_IC_SIZE - 1;
-const EMPTY_MEMBER: Member = Member {
-    read: Read::Child,
-    write: Write::Slow,
-    call: Call::NotMethod,
-    index_fn: 0,
-    call_fn: 0,
-    cost: 0.0,
-    name: 0,
-    placed: false,
-    write_plan: linstance::EMPTY_WRITE_PLAN,
-    parallel_refused: false,
-    parallel_write: false,
-    parallel_read: false,
-};
-
-#[inline]
-fn member_ic_key(class: ClassId, name: NameId) -> u64 {
-    ((u64::from(class) + 1) << 32) | u64::from(name)
-}
-
-#[inline]
-fn member_ic_slot(class: ClassId, name: NameId) -> usize {
-    ((class as usize).wrapping_mul(0x9e37_79b9) ^ (name as usize)) & MEMBER_IC_MASK
-}
-
-/// Single-ownership handle to the VM's registry-rooted bridge table (slot 1 transfers values between
-/// Rust/mlua and a Luau C stack with zero pcall or closure allocation). Holding an `Rc<BridgeSlot>`
-/// keeps the `LuaRegistryKey` alive so `registry_ref` cannot be unreffed or recycled while any holder
-/// (`Api` or `globals::ReuseBridge`) still uses it.
-pub(crate) struct BridgeSlot {
-    table: LuaTable,
-    registry_ref: c_int,
-    _key: LuaRegistryKey,
-}
-
-impl BridgeSlot {
-    fn new(lua: &Lua) -> LuaResult<Self> {
-        let table = lua.create_table_with_capacity(1, 0)?;
-        let key = lua.create_registry_value(table.clone())?;
-        let registry_ref = key.id();
-        Ok(Self { table, registry_ref, _key: key })
-    }
-
-    #[inline]
-    pub(crate) fn registry_ref(&self) -> c_int {
-        self.registry_ref
-    }
-
-    /// Pushes an mlua value onto `state` through the bridge table (zero Luau heap allocations, zero pcall).
-    /// Returns `false` (leaving `state`'s stack height unchanged) if the stack cannot hold 3 slots,
-    /// storing into the bridge slot fails, or the registry slot does not hold a table.
-    ///
-    /// # Safety
-    /// `state` must be a live thread of the VM that created this [`BridgeSlot`]. Stack capacity for
-    /// 3 slots and the registry slot's table type are checked in-code.
-    #[must_use]
-    pub(crate) unsafe fn push<V: mlua::IntoLua>(&self, state: *mut ffi::lua_State, value: V) -> bool {
-        #[cfg(debug_assertions)]
-        let top_before = unsafe { ffi::lua_gettop(state) };
-        if unsafe { ffi::lua_checkstack(state, 3) } == 0 {
-            return false;
-        }
-        if self.table.raw_set(1, value).is_err() {
-            return false;
-        }
-        unsafe {
-            let kind = ffi::lua_rawgeti_(state, REGISTRY, self.registry_ref);
-            if kind != ffi::LUA_TTABLE {
-                ffi::lua_pop(state, 1);
-                let _ = self.table.raw_set(1, LuaValue::Nil);
-                return false;
-            }
-            ffi::lua_rawgeti_(state, -1, 1);
-            ffi::lua_pushnil(state);
-            ffi::lua_rawseti_(state, -3, 1);
-            ffi::lua_remove(state, -2);
-            #[cfg(debug_assertions)]
-            debug_assert_eq!(ffi::lua_gettop(state), top_before + 1, "BridgeSlot::push must grow stack by 1");
-        }
-        true
-    }
-
-    /// Pops the top value from `state` as an mlua value through the bridge table (zero pcall).
-    ///
-    /// # Safety
-    /// `state` must be a live thread of the VM that created this [`BridgeSlot`] with at least 1 value
-    /// on the stack. Stack capacity for 1 free slot and the registry slot's table type are checked in-code.
-    pub(crate) unsafe fn pop(&self, state: *mut ffi::lua_State) -> LuaResult<LuaValue> {
-        #[cfg(debug_assertions)]
-        let top_before = unsafe { ffi::lua_gettop(state) };
-        #[cfg(debug_assertions)]
-        debug_assert!(top_before >= 1, "BridgeSlot::pop requires at least 1 value on the stack");
-        if unsafe { ffi::lua_checkstack(state, 1) } == 0 {
-            return Err(LuaError::StackError);
-        }
-        unsafe {
-            let kind = ffi::lua_rawgeti_(state, REGISTRY, self.registry_ref);
-            if kind != ffi::LUA_TTABLE {
-                ffi::lua_pop(state, 1);
-                return Err(LuaError::runtime("BridgeSlot registry ref does not hold a table"));
-            }
-            ffi::lua_insert(state, -2);
-            ffi::lua_rawseti_(state, -2, 1);
-            ffi::lua_pop(state, 1);
-            #[cfg(debug_assertions)]
-            debug_assert_eq!(ffi::lua_gettop(state), top_before - 1, "BridgeSlot::pop must shrink stack by 1");
-        }
-        let value = self.table.raw_get(1);
-        let _ = self.table.raw_set(1, LuaValue::Nil);
-        value
-    }
-}
-
 /// Per-engine state of the raw Instance API (one per Lua state; payloads point at it).
 pub struct Api {
-    engine: *const Engine,
-    lua: mlua::WeakLua,
+    #[doc(hidden)]
+    pub engine: *const Engine,
+    #[doc(hidden)]
+    pub lua: mlua::WeakLua,
     /// The VM's main thread, for [`Api`]'s drop (used only while `lua` upgrades)
-    main: *mut ffi::lua_State,
+    #[doc(hidden)]
+    pub main: *mut ffi::lua_State,
     /// Whether `useratom` maps strings to this reflection's NameIds
-    atoms: bool,
-    refs: Refs,
+    #[doc(hidden)]
+    pub atoms: bool,
+    #[doc(hidden)]
+    pub refs: Refs,
     /// The registry slot of the metatable of an Object that is no Instance ([`set_object_metatable`]; 0 until it is set)
-    object_metatable: Cell<c_int>,
-    instances: LuaTable,
-    anchors: LuaTable,
-    values_table: LuaTable,
-    enums: LuaTable,
-    enum_ids: LuaTable,
-    signals: LuaTable,
-    functions: LuaTable,
+    #[doc(hidden)]
+    pub object_metatable: Cell<c_int>,
+    #[doc(hidden)]
+    pub instances: LuaTable,
+    #[doc(hidden)]
+    pub anchors: LuaTable,
+    #[doc(hidden)]
+    pub values_table: LuaTable,
+    #[doc(hidden)]
+    pub enums: LuaTable,
+    #[doc(hidden)]
+    pub enum_ids: LuaTable,
+    #[doc(hidden)]
+    pub signals: LuaTable,
+    #[doc(hidden)]
+    pub functions: LuaTable,
     /// Shared registry-rooted bridge table (slot 1) owned alongside `globals::ReuseBridge`
-    bridge: Rc<BridgeSlot>,
-    create: RefCell<Option<LuaFunction>>,
+    #[doc(hidden)]
+    pub bridge: Rc<BridgeSlot>,
+    #[doc(hidden)]
+    pub create: RefCell<Option<LuaFunction>>,
     /// Direct-mapped inline cache in front of `members` (avoids RefCell borrow + hash lookup on hits).
-    member_ic: Box<[Cell<(u64, Member)>]>,
-    members: RefCell<FxHashMap<(ClassId, NameId), Member>>,
-    values: RefCell<ValueCache>,
-    next_function: Cell<c_int>,
-    gc: RefCell<Gc>,
-    moved: Rc<RefCell<Vec<Moved>>>,
+    #[doc(hidden)]
+    pub member_ic: Box<[Cell<(u64, Member)>]>,
+    #[doc(hidden)]
+    pub members: RefCell<FxHashMap<(ClassId, NameId), Member>>,
+    #[doc(hidden)]
+    pub values: RefCell<ValueCache>,
+    #[doc(hidden)]
+    pub next_function: Cell<c_int>,
+    #[doc(hidden)]
+    pub gc: RefCell<Gc>,
+    #[doc(hidden)]
+    pub moved: Rc<RefCell<Vec<Moved>>>,
     /// The scheduler's work clock charges (Scheduler.work)
-    work: Rc<Cell<f64>>,
+    #[doc(hidden)]
+    pub work: Rc<Cell<f64>>,
     /// While above 0 the engine's own Luau prices itself and the charges are dropped (Scheduler.muted)
-    muted: Rc<Cell<u32>>,
-    touched: Rc<RefCell<crate::cost::Touched>>,
+    #[doc(hidden)]
+    pub muted: Rc<Cell<u32>>,
+    #[doc(hidden)]
+    pub touched: Rc<RefCell<crate::cost::Touched>>,
     /// The methods Context.Replace replaced, by instance and method: the slot of each one's entry in `replacements`
-    replaced: RefCell<FxHashMap<(InstanceId, NameId), c_int>>,
+    #[doc(hidden)]
+    pub replaced: RefCell<FxHashMap<(InstanceId, NameId), c_int>>,
     /// Whether any method is replaced: the one check a member read or call makes before it looks in `replaced`
-    replacing: Cell<bool>,
+    #[doc(hidden)]
+    pub replacing: Cell<bool>,
     /// The replaced methods' entries ([`ENTRY_HANDLER`], [`ENTRY_CALLS`], [`ENTRY_VALUE`])
-    replacements: LuaTable,
-    _keys: Vec<LuaRegistryKey>,
-    _object_metatable: RefCell<Option<LuaRegistryKey>>,
+    #[doc(hidden)]
+    pub replacements: LuaTable,
+    #[doc(hidden)]
+    pub _keys: Vec<LuaRegistryKey>,
+    #[doc(hidden)]
+    pub _object_metatable: RefCell<Option<LuaRegistryKey>>,
 }
 
 /// Every Instance userdata reaches its Api through a raw pointer ([`Payload`]`::api`), and the VM runs [`instance_dtor`] on each
@@ -572,12 +180,14 @@ impl Drop for Api {
 
 impl Api {
     #[inline]
-    fn engine(&self) -> &Engine {
+    #[doc(hidden)]
+    pub fn engine(&self) -> &Engine {
         unsafe { &*self.engine }
     }
 
     #[inline]
-    pub(crate) fn engine_ref(&self) -> &Engine {
+    #[doc(hidden)]
+    pub fn engine_ref(&self) -> &Engine {
         self.engine()
     }
 
@@ -586,7 +196,8 @@ impl Api {
     /// # Safety
     /// `state` must be a live thread of this API's VM. Stack capacity for 3 slots is checked in-code.
     #[must_use]
-    pub(crate) unsafe fn push_bridged<V: mlua::IntoLua>(&self, state: *mut ffi::lua_State, value: V) -> bool {
+    #[doc(hidden)]
+    pub unsafe fn push_bridged<V: mlua::IntoLua>(&self, state: *mut ffi::lua_State, value: V) -> bool {
         // SAFETY: caller guarantees `state` belongs to this API's VM; `self.bridge` owns its registry key.
         unsafe { self.bridge.push(state, value) }
     }
@@ -603,7 +214,8 @@ impl Api {
 
     /// Charges script work to the work clock (crate::cost).
     #[inline]
-    fn charge(&self, seconds: f64) {
+    #[doc(hidden)]
+    pub fn charge(&self, seconds: f64) {
         if self.muted.get() == 0 {
             crate::cost::tally_charge(seconds);
             crate::boundary::charged(seconds);
@@ -615,7 +227,8 @@ impl Api {
     /// Luau pricing a whole call (muted); `name` None, or `child`, is a child looked up by name.
     #[inline]
     #[allow(clippy::too_many_arguments)]
-    fn cross(&self, kind: crate::boundary::Kind, class: ClassId, name: Option<NameId>, child: bool, id: InstanceId, cost: f64, changed: bool) {
+    #[doc(hidden)]
+    pub fn cross(&self, kind: crate::boundary::Kind, class: ClassId, name: Option<NameId>, child: bool, id: InstanceId, cost: f64, changed: bool) {
         if crate::boundary::active() && self.muted.get() == 0 {
             let engine = self.engine();
             let reflection = &engine.reflection;
@@ -641,46 +254,23 @@ impl Api {
         }
     }
 
-    #[inline]
-    fn member(&self, class: ClassId, name: NameId) -> Member {
-        let key = member_ic_key(class, name);
-        let slot = &self.member_ic[member_ic_slot(class, name)];
-        let (cached_key, cached_member) = slot.get();
-        if cached_key == key {
-            crate::profiler::caches::hit(crate::profiler::caches::Cache::Members);
-            return cached_member;
-        }
-        self.member_slow(class, name, key, slot)
-    }
-
-    #[inline(never)]
-    fn member_slow(&self, class: ClassId, name: NameId, key: u64, slot: &Cell<(u64, Member)>) -> Member {
-        if let Some(&member) = self.members.borrow().get(&(class, name)) {
-            crate::profiler::caches::hit(crate::profiler::caches::Cache::Members);
-            slot.set((key, member));
-            return member;
-        }
-        crate::profiler::caches::miss(crate::profiler::caches::Cache::Members);
-        let member = compute_member(self.engine(), class, name);
-        self.members.borrow_mut().insert((class, name), member);
-        slot.set((key, member));
-        member
-    }
-
-    fn set_member(&self, class: ClassId, name: NameId, member: Member) {
+    #[doc(hidden)]
+    pub fn set_member(&self, class: ClassId, name: NameId, member: Member) {
         self.members.borrow_mut().insert((class, name), member);
         self.member_ic[member_ic_slot(class, name)].set((member_ic_key(class, name), member));
     }
 
     #[inline]
-    fn replacement(&self, id: InstanceId, class: ClassId, name: NameId) -> Option<c_int> {
+    #[doc(hidden)]
+    pub fn replacement(&self, id: InstanceId, class: ClassId, name: NameId) -> Option<c_int> {
         if !self.replacing.get() {
             return None;
         }
         self.replaced.borrow().get(&(id, replaced_name(self.engine(), class, name))).copied()
     }
 
-    fn next_function_slot(&self) -> c_int {
+    #[doc(hidden)]
+    pub fn next_function_slot(&self) -> c_int {
         let slot = self.next_function.get() + 1;
         self.next_function.set(slot);
         slot
@@ -695,7 +285,8 @@ impl Api {
         gc.live[index] += 1;
     }
 
-    fn value_slot(&self, key: (InstanceId, NameId), version: u32) -> c_int {
+    #[doc(hidden)]
+    pub fn value_slot(&self, key: (InstanceId, NameId), version: u32) -> c_int {
         self.values.borrow_mut().slot(key, version)
     }
 
@@ -709,24 +300,10 @@ impl Api {
     }
 }
 
-static ATOM_REFLECTION: OnceLock<Arc<Reflection>> = OnceLock::new();
-
-/// `useratom`: a string's atom is its member NameId (-1: not a member name, -2: look it up). The VM asks once per new string,
-/// and the answer is a lookup by its bytes: the member atoms cache's miss (a later read off the string is its hit).
-unsafe extern "C-unwind" fn user_atom(_state: *mut ffi::lua_State, s: *const c_char, len: usize) -> i16 {
-    let Some(reflection) = ATOM_REFLECTION.get() else { return -2 };
-    crate::profiler::caches::miss(crate::profiler::caches::Cache::Atoms);
-    let bytes = unsafe { std::slice::from_raw_parts(s as *const u8, len) };
-    match reflection.name_id_bytes(bytes) {
-        Some(id) if id < i16::MAX as NameId => id as i16,
-        Some(_) => -2,
-        None => -1,
-    }
-}
-
 /// The name id of an atom-carrying string.
 #[inline]
-unsafe fn name_of(api: &Api, s: *const c_char, atom: c_int) -> Option<NameId> {
+#[doc(hidden)]
+pub unsafe fn name_of(api: &Api, s: *const c_char, atom: c_int) -> Option<NameId> {
     if api.atoms && atom >= 0 {
         crate::profiler::caches::hit(crate::profiler::caches::Cache::Atoms);
         return Some(atom as NameId);
@@ -741,6 +318,7 @@ unsafe fn name_of(api: &Api, s: *const c_char, atom: c_int) -> Option<NameId> {
 }
 
 /// The engine's raw API.
+#[inline]
 pub fn api(engine: &Engine) -> Option<Rc<Api>> {
     engine.lua.borrow().raw.clone()
 }
@@ -750,7 +328,8 @@ pub fn api(engine: &Engine) -> Option<Rc<Api>> {
 /// # Safety
 /// `state` must be a live thread of `engine`'s VM. Stack capacity for 3 slots is checked in-code.
 #[must_use]
-pub(crate) unsafe fn push_bridged<V: mlua::IntoLua>(state: *mut ffi::lua_State, engine: &Engine, value: V) -> bool {
+#[doc(hidden)]
+pub unsafe fn push_bridged<V: mlua::IntoLua>(state: *mut ffi::lua_State, engine: &Engine, value: V) -> bool {
     let refs = engine.lua.borrow();
     let Some(api) = refs.raw.as_deref() else { return false };
     // SAFETY: caller's contract
@@ -762,7 +341,8 @@ pub(crate) unsafe fn push_bridged<V: mlua::IntoLua>(state: *mut ffi::lua_State, 
 /// # Safety
 /// `state` must be a live thread of `engine`'s VM with at least 1 value on the stack. Stack capacity
 /// for 1 free slot is checked in-code.
-pub(crate) unsafe fn pop_bridged(state: *mut ffi::lua_State, engine: &Engine) -> Option<LuaResult<LuaValue>> {
+#[doc(hidden)]
+pub unsafe fn pop_bridged(state: *mut ffi::lua_State, engine: &Engine) -> Option<LuaResult<LuaValue>> {
     let refs = engine.lua.borrow();
     let api = refs.raw.as_deref()?;
     // SAFETY: caller's contract
@@ -818,240 +398,6 @@ pub fn registry_names(engine: &Engine) -> Vec<(c_int, &'static str)> {
     ]
 }
 
-fn registry_table(lua: &Lua, keys: &mut Vec<LuaRegistryKey>, mode: Option<&str>) -> LuaResult<(LuaTable, c_int)> {
-    let table = lua.create_table()?;
-    if let Some(mode) = mode {
-        let meta = lua.create_table()?;
-        meta.raw_set("__mode", mode)?;
-        table.set_metatable(Some(meta))?;
-    }
-    let key = lua.create_registry_value(table.clone())?;
-    let id = key.id();
-    keys.push(key);
-    Ok((table, id))
-}
-
-fn registry_function(lua: &Lua, keys: &mut Vec<LuaRegistryKey>, function: LuaFunction) -> LuaResult<c_int> {
-    let key = lua.create_registry_value(function)?;
-    let id = key.id();
-    keys.push(key);
-    Ok(id)
-}
-
-/// Creates the raw API's tables, fallback functions and bookkeeping (Engine.Start, before any
-/// enum item, signal or instance reaches Luau). The metatable is installed by [`set_metatable`].
-pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    // (a first touch is priced by the instance's class: cost.rs COLD_TOUCH_GUI)
-    engine.state.borrow().sched.touched.borrow_mut().set_prices(&engine.reflection);
-    let mut keys = Vec::new();
-    let (instances, instances_ref) = registry_table(lua, &mut keys, Some("v"))?;
-    let (anchors, anchors_ref) = registry_table(lua, &mut keys, None)?;
-    // A cached list holds all its children. Only a list handed to a script should keep them alive.
-    let (values_table, values_ref) = registry_table(lua, &mut keys, Some("v"))?;
-    let (enums, enums_ref) = registry_table(lua, &mut keys, None)?;
-    let (enum_ids, enum_ids_ref) = registry_table(lua, &mut keys, None)?;
-    // (weak, as the instances' is: a signal no script holds goes with the next collection, and a read makes it again)
-    let (signals, signals_ref) = registry_table(lua, &mut keys, Some("v"))?;
-    let (functions, functions_ref) = registry_table(lua, &mut keys, None)?;
-    let (replacements, replacements_ref) = registry_table(lua, &mut keys, None)?;
-    let bridge = Rc::new(BridgeSlot::new(lua)?);
-    let bridge_ref = bridge.registry_ref();
-    super::globals::install_reuse_bridge(lua, bridge.clone());
-
-    // Fallbacks (mlua functions called from C): (value, message, level) / (message, level)
-    let e = engine.clone();
-    let slow_index = lua.create_function(move |lua, (this, key): (LuaValue, LuaValue)| {
-        let Some(id) = instance_id(&this) else { return Err(LuaError::runtime("invalid Instance")) };
-        match linstance::get(lua, &e, id, &key) {
-            Ok(value) => Ok((value, LuaValue::Nil, 0)),
-            Err(Flow::Error(error)) => Ok((LuaValue::Nil, LuaValue::String(lua.create_string(&error.message)?), error.level as i64)),
-            Err(Flow::Fail(error)) => Err(error),
-            Err(Flow::Yield) => Err(LuaError::runtime("attempt to yield across metamethod/C-call boundary")),
-            Err(Flow::Raised(value)) => Ok((LuaValue::Nil, LuaValue::String(lua.create_string(Flow::raised_text(&value))?), 0)),
-        }
-    })?;
-    let e = engine.clone();
-    let slow_newindex = lua.create_function(move |lua, (this, key, value): (LuaValue, LuaValue, LuaValue)| {
-        let Some(id) = instance_id(&this) else { return Err(LuaError::runtime("invalid Instance")) };
-        match linstance::assign(lua, &e, id, &key, &value) {
-            Ok(()) => Ok((LuaValue::Nil, 0)),
-            Err(Flow::Error(error)) => Ok((LuaValue::String(lua.create_string(&error.message)?), error.level as i64)),
-            Err(Flow::Fail(error)) => Err(error),
-            Err(Flow::Yield) => Err(LuaError::runtime("attempt to yield across metamethod/C-call boundary")),
-            Err(Flow::Raised(value)) => Ok((LuaValue::String(lua.create_string(Flow::raised_text(&value))?), 0)),
-        }
-    })?;
-    let e = engine.clone();
-    let resolve_call = lua.create_function(move |lua, (this, key): (LuaValue, LuaString)| {
-        let Some(id) = instance_id(&this) else { return Err(LuaError::runtime("invalid Instance")) };
-        // (a method Roblox's reflection data lists and the engine lacks: lua/listed_members.rs)
-        let listed = || Ok(super::listed_members::method_for_call(lua, &e, id, &key.as_bytes())?.map_or(LuaValue::Nil, LuaValue::Function));
-        let Some(name) = e.reflection.name_id_bytes(&key.as_bytes()) else { return listed() };
-        let class = e.state.borrow().dom.at(id).class;
-        let function = linstance::call_function(lua, &e, class, name)?;
-        if function.is_none() {
-            return listed();
-        }
-        if let (Some(function), Some(api)) = (&function, api(&e)) {
-            let slot = api.next_function_slot();
-            api.functions.raw_set(slot, function.clone())?;
-            let mut member = api.member(class, name);
-            member.call_fn = slot;
-            api.set_member(class, name, member);
-        }
-        Ok(function.map_or(LuaValue::Nil, LuaValue::Function))
-    })?;
-    let refs = Refs {
-        instances: instances_ref,
-        anchors: anchors_ref,
-        values: values_ref,
-        enums: enums_ref,
-        enum_ids: enum_ids_ref,
-        signals: signals_ref,
-        functions: functions_ref,
-        slow_index: registry_function(lua, &mut keys, slow_index)?,
-        slow_newindex: registry_function(lua, &mut keys, slow_newindex)?,
-        resolve_call: registry_function(lua, &mut keys, resolve_call)?,
-        bridge: bridge_ref,
-        replacements: replacements_ref,
-    };
-
-    let atoms = Arc::ptr_eq(ATOM_REFLECTION.get_or_init(|| engine.reflection.clone()), &engine.reflection);
-    let moved: Rc<RefCell<Vec<Moved>>> = Rc::default();
-    // SAFETY: `lua` is open; its main thread lives as long as it does
-    let main = unsafe { ffi::lua_mainthread(lua.state()) };
-    let api = Rc::new(Api {
-        engine: Rc::as_ptr(engine),
-        lua: lua.weak(),
-        main,
-        atoms,
-        refs,
-        object_metatable: Cell::new(0),
-        instances,
-        anchors,
-        values_table,
-        enums,
-        enum_ids,
-        signals,
-        functions,
-        bridge,
-        create: RefCell::new(None),
-        member_ic: vec![Cell::new((0u64, EMPTY_MEMBER)); MEMBER_IC_SIZE].into_boxed_slice(),
-        members: RefCell::default(),
-        values: RefCell::default(),
-        next_function: Cell::new(0),
-        gc: RefCell::default(),
-        moved: moved.clone(),
-        work: engine.state.borrow().sched.work.clone(),
-        muted: engine.state.borrow().sched.muted.clone(),
-        touched: engine.state.borrow().sched.touched.clone(),
-        replaced: RefCell::default(),
-        replacing: Cell::new(false),
-        replacements,
-        _keys: keys,
-        _object_metatable: RefCell::default(),
-    });
-
-    // The userdata factory for Rust callers (instance_value), with the Api as upvalue
-    let api_ptr = Rc::as_ptr(&api) as *mut c_void;
-    let create: LuaFunction = unsafe {
-        lua.exec_raw((), |state| {
-            if atoms {
-                (*ffi::lua_callbacks(state)).useratom = Some(user_atom);
-            }
-            ffi::lua_setuserdatadtor(state, INSTANCE_TAG, Some(instance_dtor));
-            let counters = crate::cost::lua_workcounters(state);
-            {
-                let mut engine_state = engine.state.borrow_mut();
-                engine_state.sched.vm_counters = Some(counters);
-                crate::luau_profile::set_work_source(
-                    engine_state.sched.work.clone(),
-                    engine_state.sched.work_drained.clone(),
-                    counters,
-                );
-            }
-            ffi::lua_pushlightuserdata(state, api_ptr);
-            ffi::lua_pushcclosurek(state, create_instance, c"Instance".as_ptr(), 1, None);
-        })?
-    };
-    *api.create.borrow_mut() = Some(create);
-    engine.lua.borrow_mut().raw = Some(api);
-    // (the collector steps by the scripts' work, not by the host's speed: at the same points in every run;
-    // `--native` turns work counters off and lets the collector keep the wall clock)
-    if engine.options.native {
-        crate::cost::set_work_counting(lua, false);
-    } else {
-        let counters = engine.state.borrow().sched.vm_counters;
-        if let Some(counters) = counters {
-            crate::cost::install_gc_clock(lua, counters)?;
-        }
-        crate::scheduler::start_cold_tracking(lua, engine);
-    }
-    // (the engine's own C functions, mlua's callback among them: the objects they make for a script are priced with their operation)
-    crate::cost::mark_host_functions(
-        lua,
-        &[
-            meta_index,
-            meta_newindex,
-            meta_namecall,
-            meta_tostring,
-            create_instance,
-            instance_new,
-            table_namecall,
-            typeof_c,
-            super::vector_methods::vector_namecall,
-            super::shared_table::update_c,
-            super::shared_table::increment_c,
-            lune_roblox::datatypes::script_error::datatype_namecall,
-        ],
-    )?;
-
-    // Parent changes that move a subtree into or out of the DataModel re-anchor its userdata
-    engine.hooks.borrow_mut().hierarchy_changed.push(Box::new(move |state, id, old, new| {
-        let game = state.collection.game;
-        let was = old.is_some_and(|parent| rooted(state, parent, game));
-        let now = new.is_some_and(|parent| rooted(state, parent, game));
-        if was != now || new.is_none() {
-            moved.borrow_mut().push(Moved { id, subtree: was != now, unparented: new.is_none() });
-        }
-    }));
-    Ok(())
-}
-
-/// Installs the Instance metatable (`__type`, `__metatable`, `__iter` set by the caller) with the
-/// C metamethods, after checking the Udata header layout `instance_of_ud` reads.
-pub fn set_metatable(lua: &Lua, metatable: LuaTable) -> LuaResult<()> {
-    let key = lua.create_registry_value(metatable)?;
-    let id = key.id();
-    let layout_ok: bool = unsafe {
-        lua.exec_raw((), |state| {
-            let probe = ffi::lua_newuserdatatagged(state, PAYLOAD_SIZE, PROBE_TAG) as *const u8;
-            let ok = *probe.sub(TAG_OFFSET) as c_int == PROBE_TAG
-                && std::ptr::read_unaligned(probe.sub(LEN_OFFSET) as *const i32) as usize == PAYLOAD_SIZE
-                && ffi::lua_userdatatag(state, -1) == PROBE_TAG;
-            ffi::lua_pop(state, 1);
-            ffi::lua_rawgeti_(state, REGISTRY, id);
-            // (the three have no name, as a client's: `debug.info(f, "n")` of each is "", measured in Studio 0.750; services.luau's
-            // ScriptLevel tells a `:` call by the nameless C frame)
-            ffi::lua_pushcclosurek(state, meta_index, std::ptr::null(), 0, None);
-            ffi::lua_setfield(state, -2, c"__index".as_ptr());
-            ffi::lua_pushcclosurek(state, meta_newindex, std::ptr::null(), 0, None);
-            ffi::lua_setfield(state, -2, c"__newindex".as_ptr());
-            ffi::lua_pushcclosurek(state, meta_namecall, std::ptr::null(), 0, Some(namecall_continue));
-            ffi::lua_setfield(state, -2, c"__namecall".as_ptr());
-            ffi::lua_pushcclosurek(state, meta_tostring, c"__tostring".as_ptr(), 0, None);
-            ffi::lua_setfield(state, -2, c"__tostring".as_ptr());
-            ffi::lua_setuserdatametatable(state, INSTANCE_TAG);
-            ffi::lua_pushboolean(state, ok as c_int);
-        })?
-    };
-    lua.remove_registry_value(key)?;
-    if !layout_ok {
-        return Err(LuaError::runtime("engine: unexpected Luau Udata layout (lua/raw.rs)"));
-    }
-    Ok(())
-}
-
 /// The metatable of the Objects that are no Instances (an EditableImage, an EditableMesh): the Instance one `metatable` with
 /// `typeof`'s name "Object", as a client names them (Studio 0.747 and 0.751, a client and a server:
 /// tools/parity/probes/argument_checks_emulated.luau). [`push_instance_with`] gives it to each as its userdata is made.
@@ -1079,7 +425,8 @@ pub(super) fn object_type_name(engine: &Engine, id: InstanceId) -> &'static str 
 
 /// The userdata of an instance (cached; created on first use).
 /// The engine's main VM, while it runs (for engine code that calls the engine's Luau from where no Lua is at hand)
-pub(crate) fn engine_lua(engine: &Engine) -> Option<Lua> {
+#[doc(hidden)]
+pub fn engine_lua(engine: &Engine) -> Option<Lua> {
     let api = engine.lua.borrow().raw.clone()?;
     api.lua.try_upgrade()
 }
@@ -1135,29 +482,6 @@ pub fn remember_signal(engine: &Engine, signal: u32, value: &LuaAnyUserData) -> 
     }
     Ok(())
 }
-
-/// Records the function `instance[key]` returns for a method (so C returns it directly).
-pub fn remember_index_function(engine: &Engine, class: ClassId, name: NameId, function: &LuaFunction) -> LuaResult<()> {
-    let Some(api) = api(engine) else { return Ok(()) };
-    let mut member = api.member(class, name);
-    if member.index_fn != 0 {
-        return Ok(());
-    }
-    let slot = api.next_function_slot();
-    api.functions.raw_set(slot, function.clone())?;
-    member.index_fn = slot;
-    api.set_member(class, name, member);
-    Ok(())
-}
-
-// Replaced methods (Context.Replace, record/run.rs)
-
-/// A replaced method's entry: the handler (nil: the engine's own method runs)
-const ENTRY_HANDLER: c_int = 1;
-/// A replaced method's entry: the current spy's calls (nil once restored)
-const ENTRY_CALLS: c_int = 2;
-/// A replaced method's entry: the value `instance.Method` reads ([`replaced_value`])
-const ENTRY_VALUE: c_int = 3;
 
 /// Replaces the method `name` of the instance `target` (`id`) for every call of it on that instance, a `:` call ([`namecall_replaced`])
 /// or its value read while replaced ([`replaced_value`]): `handler` runs, or without one `original`, the engine's own method value.
@@ -1216,123 +540,10 @@ pub fn replaced_name(engine: &Engine, class: ClassId, name: NameId) -> NameId {
     reflection.method_alias(class, name).filter(|&(_, from)| from == class).map(|(twin, _)| twin).or_else(|| engine.behaviors.borrow().twin(reflection, class, name)).unwrap_or(name)
 }
 
-/// Appends the arguments after self (stack 2..=`last`) as a new list, with their count in `n` as table.pack keeps it, to the calls
-/// of the replacement entry at stack index `entry`. False once that replacement was restored.
-unsafe fn record_call(state: *mut ffi::lua_State, entry: c_int, last: c_int) -> bool {
-    unsafe {
-        ffi::lua_rawcheckstack(state, 3);
-        let current = ffi::lua_rawgeti_(state, entry, ENTRY_CALLS) == ffi::LUA_TTABLE;
-        if current {
-            ffi::lua_createtable(state, last - 1, 1);
-            for index in 2..=last {
-                ffi::lua_pushvalue(state, index);
-                ffi::lua_rawseti_(state, -2, index - 1);
-            }
-            ffi::lua_pushinteger_(state, last - 1);
-            ffi::lua_rawsetfield(state, -2, c"n".as_ptr());
-            let count = ffi::lua_objlen(state, -2) as c_int;
-            ffi::lua_rawseti_(state, -2, count + 1);
-        }
-        ffi::lua_pop(state, 1);
-        current
-    }
-}
-
-/// The value `instance.Method` reads while the method is replaced on that instance (upvalues: the instance, the engine's own method
-/// value, the entry). A call with that instance as self is recorded and runs the handler, or without one the engine's method value.
-/// A call with any other self, and every call once restored, runs the engine's method value.
-unsafe extern "C-unwind" fn replaced_value(state: *mut ffi::lua_State) -> c_int {
-    unsafe {
-        let top = ffi::lua_gettop(state);
-        let entry = ffi::lua_upvalueindex(3);
-        let recorded = top >= 1 && ffi::lua_rawequal(state, 1, ffi::lua_upvalueindex(1)) != 0 && record_call(state, entry, top);
-        if !recorded || ffi::lua_rawgeti_(state, entry, ENTRY_HANDLER) != ffi::LUA_TFUNCTION {
-            if recorded {
-                ffi::lua_pop(state, 1);
-            }
-            ffi::lua_pushvalue(state, ffi::lua_upvalueindex(2));
-        }
-        ffi::lua_insert(state, 1);
-        ffi::lua_call(state, top, ffi::LUA_MULTRET);
-        if ffi::lua_status(state) != ffi::LUA_OK {
-            return -1;
-        }
-        ffi::lua_gettop(state)
-    }
-}
-
-/// [`replaced_value`] after its call yielded: the results are the stack ([`namecall_continue`]).
-unsafe extern "C-unwind" fn replaced_continue(state: *mut ffi::lua_State, _status: c_int) -> c_int {
-    unsafe {
-        ffi::lua_rawcheckstack(state, 1);
-        ffi::lua_gettop(state)
-    }
-}
-
-/// A `:` call of a method replaced on this instance (`slot`: its entry): recorded, then its handler runs with self and the arguments,
-/// or without one the call goes on as if nothing were replaced.
-unsafe fn namecall_replaced(state: *mut ffi::lua_State, slot: c_int) -> c_int {
-    unsafe {
-        let Some((api, _)) = this(state) else { raise(state, "invalid Instance".into(), 0) };
-        let last = ffi::lua_gettop(state);
-        ffi::lua_rawcheckstack(state, 3);
-        ffi::lua_rawgeti_(state, REGISTRY, api.refs.replacements);
-        ffi::lua_rawgeti_(state, -1, slot);
-        ffi::lua_remove(state, -2);
-        let entry = last + 1;
-        record_call(state, entry, last);
-        let handler = ffi::lua_rawgeti_(state, entry, ENTRY_HANDLER) == ffi::LUA_TFUNCTION;
-        ffi::lua_remove(state, entry);
-        if !handler {
-            ffi::lua_pop(state, 1);
-            let out = guard(|| namecall_fast(state, false));
-            return namecall_out(state, out);
-        }
-        ffi::lua_insert(state, 1);
-        ffi::lua_call(state, last, ffi::LUA_MULTRET);
-        if ffi::lua_status(state) != ffi::LUA_OK {
-            return -1;
-        }
-        namecall_finish(state, Some(api))
-    }
-}
-
-// C helpers
-
-enum Out {
-    /// Return this many values from the C function
-    Ret(c_int),
-    /// Raise a script error (level 1: prefixed with the calling line's position)
-    Raise(String, u8),
-    /// Take the mlua fallback
-    Slow,
-    /// (namecall) call the member's function
-    General,
-    /// (namecall) `instance[key](instance, ...)`
-    NotMethod,
-    /// (namecall) a method Context.Replace replaced on the instance: its entry's slot ([`namecall_replaced`])
-    Replaced(c_int),
-}
-
-#[inline]
-fn guard(body: impl FnOnce() -> Out) -> Out {
-    match catch_unwind(AssertUnwindSafe(body)) {
-        Ok(out) => out,
-        Err(panic) if super::refs::is_exhaustion(&*panic) => Out::Raise(super::refs::message(), 0),
-        Err(panic) => {
-            let message = panic
-                .downcast_ref::<&str>()
-                .map(|s| s.to_string())
-                .or_else(|| panic.downcast_ref::<String>().cloned())
-                .unwrap_or_else(|| "panic".into());
-            Out::Raise(format!("engine error: {message}"), 0)
-        }
-    }
-}
-
 /// Raises a string error, charged what a client spends on it (lua/cfunction.rs charge_raised). Every Rust value of the caller
 /// must be dropped already (the message is dropped here before `lua_error` unwinds).
-unsafe fn raise(state: *mut ffi::lua_State, message: String, level: u8) -> ! {
+#[doc(hidden)]
+pub unsafe fn raise(state: *mut ffi::lua_State, message: String, level: u8) -> ! {
     unsafe {
         super::cfunction::charge_raised(state, level > 0);
         if level > 0 {
@@ -1349,7 +560,8 @@ unsafe fn raise(state: *mut ffi::lua_State, message: String, level: u8) -> ! {
 
 /// Raises the message on top of the stack (with the calling line's position unless level is 0), charged what a client spends
 /// on it (lua/cfunction.rs charge_raised).
-pub(crate) unsafe fn raise_top(state: *mut ffi::lua_State, level: c_int) -> ! {
+#[doc(hidden)]
+pub unsafe fn raise_top(state: *mut ffi::lua_State, level: c_int) -> ! {
     unsafe {
         super::cfunction::charge_raised(state, level != 0);
         if level != 0 {
@@ -1362,7 +574,8 @@ pub(crate) unsafe fn raise_top(state: *mut ffi::lua_State, level: c_int) -> ! {
 }
 
 #[inline]
-unsafe fn this<'a>(state: *mut ffi::lua_State) -> Option<(&'a Api, InstanceId)> {
+#[doc(hidden)]
+pub unsafe fn this<'a>(state: *mut ffi::lua_State) -> Option<(&'a Api, InstanceId)> {
     unsafe {
         let payload = ffi::lua_touserdatatagged(state, 1, INSTANCE_TAG) as *const Payload;
         if payload.is_null() {
@@ -1375,7 +588,8 @@ unsafe fn this<'a>(state: *mut ffi::lua_State) -> Option<(&'a Api, InstanceId)> 
 
 /// Whether the stack value at `index` is an instance of `class` or of one of its subclasses: a method's check of its self
 /// (lua/cfunction.rs over_luau_method, as lua/instance.rs checks a Rust method's). An instance that is gone passes, as there.
-pub(crate) unsafe fn stack_instance_is_a(state: *mut ffi::lua_State, index: c_int, class: ClassId) -> bool {
+#[doc(hidden)]
+pub unsafe fn stack_instance_is_a(state: *mut ffi::lua_State, index: c_int, class: ClassId) -> bool {
     unsafe {
         let payload = ffi::lua_touserdatatagged(state, index, INSTANCE_TAG) as *const Payload;
         if payload.is_null() {
@@ -1389,35 +603,15 @@ pub(crate) unsafe fn stack_instance_is_a(state: *mut ffi::lua_State, index: c_in
     }
 }
 
-/// The manifest bundle placeholders ([`flags::BUNDLE_ROOT`]) among a Luau-implemented method's arguments (stack slots 2 and up)
-/// become their bundles' instances first, as a Rust method's arguments do (lua/instance.rs reveal_arguments): the method works
-/// on the instance the game has there
-pub(crate) unsafe fn reveal_stack_arguments(state: *mut ffi::lua_State) {
-    unsafe {
-        let top = ffi::lua_gettop(state);
-        for index in 2..=top {
-            let payload = ffi::lua_touserdatatagged(state, index, INSTANCE_TAG) as *const Payload;
-            if payload.is_null() {
-                continue;
-            }
-            let payload = &*payload;
-            let engine = &*(*payload.api).engine;
-            let id = InstanceId { index: payload.index, generation: payload.generation };
-            let placeholder = engine.state.try_borrow().is_ok_and(|dom_state| dom_state.dom.get(id).is_some_and(|instance| instance.has(flags::BUNDLE_ROOT)));
-            if placeholder {
-                super::instance::reveal_bundle(engine, id);
-            }
-        }
-    }
-}
-
 #[inline]
 /// The instance the stack value at `index` is, if any.
-pub(crate) unsafe fn stack_instance(state: *mut ffi::lua_State, index: c_int) -> Option<InstanceId> {
+#[doc(hidden)]
+pub unsafe fn stack_instance(state: *mut ffi::lua_State, index: c_int) -> Option<InstanceId> {
     unsafe { arg_instance(state, index) }
 }
 
-unsafe fn arg_instance(state: *mut ffi::lua_State, index: c_int) -> Option<InstanceId> {
+#[doc(hidden)]
+pub unsafe fn arg_instance(state: *mut ffi::lua_State, index: c_int) -> Option<InstanceId> {
     unsafe {
         let payload = ffi::lua_touserdatatagged(state, index, INSTANCE_TAG) as *const Payload;
         if payload.is_null() {
@@ -1427,25 +621,9 @@ unsafe fn arg_instance(state: *mut ffi::lua_State, index: c_int) -> Option<Insta
     }
 }
 
-#[inline]
-unsafe fn arg_bytes<'a>(state: *mut ffi::lua_State, index: c_int) -> Option<&'a [u8]> {
-    unsafe {
-        if ffi::lua_type(state, index) != ffi::LUA_TSTRING {
-            return None;
-        }
-        let mut len = 0usize;
-        let data = ffi::lua_tolstring(state, index, &mut len);
-        Some(std::slice::from_raw_parts(data as *const u8, len))
-    }
-}
-
-#[inline]
-unsafe fn push_bytes(state: *mut ffi::lua_State, bytes: &[u8]) {
-    unsafe { ffi::lua_pushlstring_(state, bytes.as_ptr() as *const c_char, bytes.len()) }
-}
-
 /// Whether an instance is in the DataModel (its root is the game).
-fn rooted(state: &State, id: InstanceId, game: Option<InstanceId>) -> bool {
+#[doc(hidden)]
+pub fn rooted(state: &State, id: InstanceId, game: Option<InstanceId>) -> bool {
     let Some(game) = game else { return false };
     let mut current = id;
     loop {
@@ -1457,7 +635,8 @@ fn rooted(state: &State, id: InstanceId, game: Option<InstanceId>) -> bool {
 }
 
 /// Pushes the userdata of an instance (the cached one, or a new one).
-unsafe fn push_instance(state: *mut ffi::lua_State, api: &Api, dom_state: Option<&State>, id: InstanceId) {
+#[doc(hidden)]
+pub unsafe fn push_instance(state: *mut ffi::lua_State, api: &Api, dom_state: Option<&State>, id: InstanceId) {
     unsafe {
         ffi::lua_rawgeti_(state, REGISTRY, api.refs.instances);
         let cache = ffi::lua_gettop(state);
@@ -1498,119 +677,9 @@ unsafe fn push_instance_with(state: *mut ffi::lua_State, api: &Api, dom_state: O
     }
 }
 
-/// `Instance.new(className, parent)` (InstanceModule.New) as a C function. A parent that is neither nil nor an Instance
-/// raises Luau's `invalid argument #2 to 'new' (Instance expected, got number)` at the calling line, typeof's name for any
-/// value (a thread, an Enum, a newproxy, an InstanceHandle alike), once the class name has passed (`Unable to create an
-/// Instance of type "X"` comes first; measured, Studio 0.748, a client and a server alike:
-/// tools/parity/probes/object_parameter_casts.luau).
-unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_int {
-    crate::boundary::enter(state);
-    // (host time: the call's time is its line's)
-    let _time = unsafe { crate::luau_profile::ApiCall::new(state) };
-    // A class name that is neither a string nor a number raises Luau's `invalid argument #1 to 'new' (string expected, got nil)` at
-    // the calling line, typeof's name for any value, and none at all `missing argument #1 to 'new' (string expected)` (measured,
-    // Studio 0.747, a client and a server: tools/parity/probes/instance_api_texts.luau)
-    unsafe {
-        let kind = ffi::lua_type(state, 1);
-        if kind != ffi::LUA_TSTRING && kind != ffi::LUA_TNUMBER {
-            super::cfunction::charge_raised(state, true);
-            ffi::luaL_typeerror(state, 1, c"string".as_ptr())
-        }
-    }
-    let bad_parent = std::cell::Cell::new(false);
-    let out = guard(|| unsafe {
-        let api = &*(ffi::lua_touserdata(state, ffi::lua_upvalueindex(1)) as *const Api);
-        let engine = api.engine();
-        let class_name = match arg_bytes(state, 1) {
-            Some(bytes) => String::from_utf8_lossy(bytes).into_owned(),
-            None if ffi::lua_type(state, 1) == ffi::LUA_TNUMBER => {
-                ffi::lua_pushvalue(state, 1);
-                let mut len = 0usize;
-                let data = ffi::lua_tolstring(state, -1, &mut len);
-                let text = if data.is_null() {
-                    String::new()
-                } else {
-                    String::from_utf8_lossy(std::slice::from_raw_parts(data as *const u8, len)).into_owned()
-                };
-                ffi::lua_pop(state, 1);
-                text
-            }
-            None => String::new(),
-        };
-        // (a class whose making needs a capability the code lacks, or one a client never makes for a script: instance.rs
-        // new_refusal; SAFETY: `state` is the running thread that called Instance.new)
-        if let Some(message) = core::new_refusal(&class_name, engine.capabilities_of(state), !engine.options.edit_mode()) {
-            let error = crate::ScriptError::plain(message);
-            return Out::Raise(error.message, error.level);
-        }
-        let parent = arg_instance(state, 2);
-        if parent.is_none() && ffi::lua_type(state, 2) > ffi::LUA_TNIL && engine.reflection.class_id(&class_name).is_some_and(|class| engine.reflection.class(class).creatable) {
-            bad_parent.set(true);
-            return Out::Ret(0);
-        }
-        // (the bundles waiting at the parent import first: they come before the new child, as in the game, where they are in
-        // place: project::model_assets before_child)
-        #[cfg(feature = "bundles")]
-        if let Some(parent) = parent {
-            crate::project::model_assets::before_child(engine, parent);
-        }
-        let created = {
-            let hooks = engine.hooks.borrow();
-            let mut dom_state = engine.state.borrow_mut();
-            core::new_instance(&mut dom_state, &engine.reflection, &hooks, &class_name, parent)
-        };
-        match created {
-            Ok(id) => {
-                {
-                    let dom_state = engine.state.borrow();
-                    let class = dom_state.dom.at(id).class;
-                    let cost = crate::cost::created(&engine.reflection, class);
-                    api.charge(cost);
-                    api.touched.borrow().book_kinds_with(cost, || crate::cost::created_kinds(&engine.reflection, class));
-                    if crate::boundary::active() && api.muted.get() == 0 {
-                        crate::boundary::record_named(crate::boundary::Kind::Create, "Instance", &format!("new({})", engine.reflection.class(class).name), cost);
-                    }
-                    {
-                        let mut touched = api.touched.borrow_mut();
-                        touched.mark(id.index); // (an instance made this frame is hot)
-                        touched.count(|ops| ops.created += 1);
-                    }
-                    push_instance(state, api, Some(&dom_state), id);
-                }
-                sync_if_moved(state, api);
-                events_at_once(api);
-                Out::Ret(1)
-            }
-            Err(error) => Out::Raise(error.message, error.level),
-        }
-    });
-    if bad_parent.get() {
-        unsafe {
-            super::cfunction::charge_raised(state, true);
-            ffi::luaL_typeerror(state, 2, c"Instance".as_ptr())
-        }
-    }
-    match out {
-        Out::Ret(count) => count,
-        Out::Raise(message, level) => unsafe { raise(state, message, level) },
-        _ => 0,
-    }
-}
-
-/// The `Instance.new` function.
-pub fn instance_new_function(lua: &Lua, engine: &Engine) -> LuaResult<LuaFunction> {
-    let api = api(engine).expect("raw Instance API not installed");
-    let api_ptr = Rc::as_ptr(&api) as *mut c_void;
-    unsafe {
-        lua.exec_raw((), |state| {
-            ffi::lua_pushlightuserdata(state, api_ptr);
-            ffi::lua_pushcclosurek(state, instance_new, c"new".as_ptr(), 1, None);
-        })
-    }
-}
-
 /// `create(index, generation)`: the userdata factory Rust callers use.
-unsafe extern "C-unwind" fn create_instance(state: *mut ffi::lua_State) -> c_int {
+#[doc(hidden)]
+pub unsafe extern "C-unwind" fn create_instance(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let api = &*(ffi::lua_touserdata(state, ffi::lua_upvalueindex(1)) as *const Api);
         let index = ffi::lua_tonumberx(state, 1, std::ptr::null_mut()) as u32;
@@ -1620,7 +689,8 @@ unsafe extern "C-unwind" fn create_instance(state: *mut ffi::lua_State) -> c_int
     }
 }
 
-unsafe extern "C" fn instance_dtor(_state: *mut ffi::lua_State, data: *mut c_void) {
+#[doc(hidden)]
+pub unsafe extern "C" fn instance_dtor(_state: *mut ffi::lua_State, data: *mut c_void) {
     unsafe {
         let payload = &*(data as *const Payload);
         let api = &*payload.api;
@@ -1637,273 +707,18 @@ unsafe extern "C" fn instance_dtor(_state: *mut ffi::lua_State, data: *mut c_voi
     }
 }
 
-/// Pushes a stored property value if C can (primitives, instances, mirrored enum items, datatype
-/// values made anew); `false` leaves the stack unchanged.
-unsafe fn push_value(state: *mut ffi::lua_State, api: &Api, dom_state: &State, _id: InstanceId, _name: NameId, value: Option<&Value>) -> bool {
-    unsafe {
-        match value {
-            None | Some(Value::Nil) => ffi::lua_pushnil(state),
-            Some(Value::Bool(b)) => ffi::lua_pushboolean(state, *b as c_int),
-            Some(Value::Number(n)) => ffi::lua_pushnumber(state, *n),
-            Some(Value::String(s)) => push_bytes(state, s.as_bytes()),
-            Some(Value::EnumItem(item)) => {
-                ffi::lua_rawgeti_(state, REGISTRY, api.refs.enums);
-                let found = ffi::lua_rawgeti_(state, -1, *item as c_int + 1) != ffi::LUA_TNIL;
-                ffi::lua_remove(state, -2);
-                if !found {
-                    ffi::lua_pop(state, 1);
-                    return false;
-                }
-            }
-            Some(Value::Instance(target)) => {
-                // (a property holding a service Studio's own code made reads nil for game code, as a client's does:
-                // services/studio_view.rs)
-                if dom_state.dom.get(*target).is_some() && !crate::services::studio_view::hides(api.engine(), state, *target) {
-                    push_instance(state, api, Some(dom_state), *target);
-                } else {
-                    ffi::lua_pushnil(state);
-                }
-            }
-            // (a Vector3 is the native vector type)
-            Some(Value::Vector3(v)) => ffi::lua_pushvector(state, v.x, v.y, v.z),
-            // (each read is a new userdata, as a client's is: lua/instance.rs read_property. Made here and handed to the stack
-            // through the bridge table, so the read stays on this path)
-            Some(
-                value @ (Value::UDim(_)
-                | Value::UDim2(_)
-                | Value::Vector2(_)
-                | Value::Color3(_)
-                | Value::Rect(_)
-                | Value::NumberRange(_)
-                | Value::NumberSequence(_)
-                | Value::ColorSequence(_)
-                | Value::Dom(_)),
-            ) => {
-                crate::profiler::caches::miss(crate::profiler::caches::Cache::Values);
-                let Some(lua) = api.lua.try_upgrade() else { return false };
-                let Ok(converted) = super::convert::to_lua(&lua, api.engine(), value) else { return false };
-                if !api.push_bridged(state, converted) {
-                    return false;
-                }
-            }
-            Some(_) => return false,
-        }
-        true
-    }
-}
-
-// __index
-
-unsafe extern "C-unwind" fn meta_index(state: *mut ffi::lua_State) -> c_int {
-    crate::boundary::enter(state);
-    crate::boundary::access_begin(state);
-    // (host time: the call's time is its line's)
-    let _time = unsafe { crate::luau_profile::ApiCall::new(state) };
-    let out = guard(|| unsafe { index_fast(state) });
-    let count = match out {
-        Out::Ret(count) => count,
-        Out::Raise(message, level) => unsafe { raise(state, message, level) },
-        _ => unsafe { index_slow(state) },
-    };
-    crate::boundary::access_end(state, false);
-    count
-}
-
 /// What a read's value adds to its price (cost.rs `read_value`), charged and booked to the read's boundary crossing
-fn read_extra(api: &Api, seconds: f64) {
+#[doc(hidden)]
+#[inline]
+pub fn read_extra(api: &Api, seconds: f64) {
     if seconds > 0.0 {
         api.charge(seconds);
         crate::boundary::add_cost(seconds);
     }
 }
 
-unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
-    unsafe {
-        let Some((api, id)) = this(state) else { return Out::Slow };
-        let engine = api.engine();
-        let (mut class, placeholder, serial) = {
-            let dom_state = engine.state.borrow();
-            let instance = dom_state.dom.at(id);
-            (instance.class, instance.has(flags::BUNDLE_ROOT), instance.serial)
-        };
-        let cost = crate::cost::READ + api.touched.borrow_mut().touch(id.index, class, serial);
-        api.charge(cost);
-        let mut atom: c_int = 0;
-        let key = ffi::lua_tostringatom(state, 2, &mut atom);
-        if key.is_null() {
-            return Out::Slow;
-        }
-        let name = name_of(api, key, atom);
-        // (a bundle's placeholder a script holds becomes the bundle's instance before anything but
-        // its name or parent, which are the instance's too, is read)
-        if placeholder && name != Some(K::Name as NameId) && name != Some(K::Parent as NameId) {
-            linstance::reveal_bundle(engine, id);
-            class = engine.state.borrow().dom.at(id).class;
-        }
-        if crate::cost::tally_enabled() {
-            crate::cost::tally_member("read", &engine.reflection.class(class).name, || std::ffi::CStr::from_ptr(key).to_string_lossy().into_owned());
-        }
-        let mut name = name;
-        let mut read = match name {
-            Some(name) => api.member(class, name),
-            None => EMPTY_MEMBER,
-        };
-        // A key that names no member and no child reads the member it names with its first letter upper-cased
-        // (`part.anchored`, instance.rs `get`): only after the child lookup has missed, so exact names never pay for it
-        let mut child = None;
-        let mut lower_first = 0.0;
-        if matches!(read.read, Read::Child) {
-            let bytes = arg_bytes(state, 2).unwrap_or_default();
-            materialize_named(engine, id);
-            child = engine.state.borrow().dom.find_child(id, bytes);
-            // (a service Studio's own code made, which game code does not see: the slow path reads it as the client does,
-            // services/studio_view.rs)
-            if child.is_some_and(|found| crate::services::studio_view::hides(engine, state, found)) {
-                return Out::Slow;
-            }
-            if child.is_none()
-                && let Some(target) = engine.reflection.upper_first_id(bytes)
-            {
-                let member = api.member(class, target);
-                if !matches!(member.read, Read::Child) {
-                    // (the child lookup that missed is the engine's code too: its first use in the frame is charged)
-                    lower_first = crate::cost::LOWER_FIRST + api.touched.borrow_mut().first_use(crate::cost::MemberUse::Read, crate::cost::CHILD_LOOKUP);
-                    api.charge(lower_first);
-                    name = Some(target);
-                    read = member;
-                }
-            }
-        }
-        // (the engine's code for the member, cold at the frame's first use: cost.rs FIRST_READ)
-        let used = match name {
-            Some(name) if !matches!(read.read, Read::Child) => name,
-            _ => crate::cost::CHILD_LOOKUP,
-        };
-        let first = api.touched.borrow_mut().first_use(crate::cost::MemberUse::Read, used);
-        if first > 0.0 {
-            api.charge(first);
-        }
-        api.cross(crate::boundary::Kind::Get, class, name, matches!(read.read, Read::Child), id, cost + lower_first + first, true);
-        // (an event or an Unsafe property a parallel part may not read: lua/thread_safety.rs)
-        if read.parallel_read && super::actors::in_parallel(engine, state as usize) && !super::thread_safety::engine_frame(state) {
-            let use_ = if matches!(read.read, Read::Event) { super::thread_safety::Use::Access } else { super::thread_safety::Use::Read };
-            return Out::Raise(super::thread_safety::message(engine, use_, class, read.name), 0);
-        }
-        // (a part's place or motion: a client works it out again where its assembly moved, keeping its motion: world/gravity.rs)
-        if read.placed {
-            let walk = crate::world::gravity::placed_read(&mut engine.state.borrow_mut(), &engine.reflection, id);
-            read_extra(api, walk);
-        }
-        match read.read {
-            Read::Plain => {
-                let name = read.name;
-                let dom_state = engine.state.borrow();
-                let value = dom_state.dom.raw_get(id, name);
-                read_extra(api, crate::cost::read_value(value));
-                if push_value(state, api, &dom_state, id, name, value) { Out::Ret(1) } else { Out::Slow }
-            }
-            Read::Name => {
-                read_extra(api, crate::cost::READ_STRING_EXTRA);
-                let dom_state = engine.state.borrow();
-                let instance = dom_state.dom.at(id);
-                match instance.stored(K::Name as NameId) {
-                    Some(Value::String(name)) => push_bytes(state, name.as_bytes()),
-                    Some(_) => push_bytes(state, b""),
-                    // the class's default name, which is not always the class's own (a BoolValue is "Value", a
-                    // BindableEvent "Event", a WedgePart "Wedge": Studio's defaults in data/reflection.json; measured in a
-                    // playing client for BindableEvent, tools/parity/probes/instances.luau)
-                    None => push_bytes(state, instance.name.as_bytes()),
-                }
-                Out::Ret(1)
-            }
-            Read::Parent => {
-                let dom_state = engine.state.borrow();
-                match dom_state.dom.at(id).parent {
-                    Some(parent) => {
-                        read_extra(api, crate::cost::READ_INSTANCE_EXTRA);
-                        push_instance(state, api, Some(&dom_state), parent)
-                    }
-                    None => ffi::lua_pushnil(state),
-                }
-                Out::Ret(1)
-            }
-            Read::ClassName => {
-                read_extra(api, crate::cost::READ_STRING_EXTRA);
-                push_bytes(state, engine.reflection.class(class).name.as_bytes());
-                Out::Ret(1)
-            }
-            Read::SoundTimePosition => {
-                let dom_state = engine.state.borrow();
-                ffi::lua_pushnumber(state, crate::world::sound::fast_time_position(&dom_state, id, read.name));
-                Out::Ret(1)
-            }
-            Read::SoundIsPlaying => {
-                let dom_state = engine.state.borrow();
-                ffi::lua_pushboolean(state, crate::world::sound::fast_is_playing(&dom_state, id) as c_int);
-                Out::Ret(1)
-            }
-            Read::SoundIsPaused => {
-                let dom_state = engine.state.borrow();
-                ffi::lua_pushboolean(state, (!crate::world::sound::fast_is_playing(&dom_state, id)) as c_int);
-                Out::Ret(1)
-            }
-            Read::SoundIsLoaded => {
-                let dom_state = engine.state.borrow();
-                match crate::world::sound::fast_is_loaded(&dom_state, id) {
-                    Some(loaded) => {
-                        ffi::lua_pushboolean(state, loaded as c_int);
-                        Out::Ret(1)
-                    }
-                    None => Out::Slow,
-                }
-            }
-            Read::SoundTimeLength => {
-                let dom_state = engine.state.borrow();
-                match crate::world::sound::fast_time_length(&dom_state, id) {
-                    Some(length) => {
-                        ffi::lua_pushnumber(state, length);
-                        Out::Ret(1)
-                    }
-                    None => Out::Slow,
-                }
-            }
-            Read::Method => {
-                if let Some(slot) = api.replacement(id, class, read.name) {
-                    ffi::lua_rawgeti_(state, REGISTRY, api.refs.replacements);
-                    ffi::lua_rawgeti_(state, -1, slot);
-                    ffi::lua_rawgeti_(state, -1, ENTRY_VALUE);
-                    return Out::Ret(1);
-                }
-                if read.index_fn == 0 {
-                    return Out::Slow;
-                }
-                ffi::lua_rawgeti_(state, REGISTRY, api.refs.functions);
-                ffi::lua_rawgeti_(state, -1, read.index_fn);
-                Out::Ret(1)
-            }
-            Read::Event => {
-                let signal = core::event_signal(&mut engine.state.borrow_mut(), &engine.reflection, id, name.unwrap_or_default());
-                ffi::lua_rawgeti_(state, REGISTRY, api.refs.signals);
-                if ffi::lua_rawgeti_(state, -1, signal as c_int + 1) == ffi::LUA_TNIL {
-                    ffi::lua_pop(state, 2);
-                    return Out::Slow;
-                }
-                Out::Ret(1)
-            }
-            Read::Child => {
-                let Some(child) = child else { return Out::Slow };
-                read_extra(api, crate::cost::READ_CHILD_EXTRA);
-                linstance::reached(engine, child);
-                let dom_state = engine.state.borrow();
-                push_instance(state, api, Some(&dom_state), child);
-                Out::Ret(1)
-            }
-            Read::Slow => Out::Slow,
-        }
-    }
-}
-
-unsafe fn index_slow(state: *mut ffi::lua_State) -> c_int {
+#[doc(hidden)]
+pub unsafe fn index_slow(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let Some((api, _)) = this(state) else { raise(state, "invalid Instance".into(), 0) };
         ffi::lua_settop(state, 2);
@@ -1921,160 +736,10 @@ unsafe fn index_slow(state: *mut ffi::lua_State) -> c_int {
     }
 }
 
-// __newindex
-
-unsafe extern "C-unwind" fn meta_newindex(state: *mut ffi::lua_State) -> c_int {
-    crate::trace::enter(state);
-    crate::boundary::enter(state);
-    crate::boundary::access_begin(state);
-    // (host time: the call's time is its line's)
-    let _time = unsafe { crate::luau_profile::ApiCall::new(state) };
-    let out = guard(|| unsafe { newindex_fast(state) });
-    match out {
-        Out::Ret(_) => {}
-        Out::Raise(message, level) => unsafe {
-            super::cfunction::charge_raised_extra(state, write_refused_price(message.as_bytes(), c_int::from(level)));
-            raise(state, message, level)
-        },
-        _ => unsafe { newindex_slow(state) },
-    }
-    unsafe {
-        if let Some((api, _)) = this(state) {
-            sync_if_moved(state, api);
-            events_at_once(api);
-        }
-    }
-    crate::boundary::access_end(state, true);
-    0
-}
-
-unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
-    unsafe {
-        let Some((api, id)) = this(state) else { return Out::Slow };
-        let mut atom: c_int = 0;
-        let key = ffi::lua_tostringatom(state, 2, &mut atom);
-        if key.is_null() {
-            return Out::Slow;
-        }
-        let Some(name) = name_of(api, key, atom) else { return Out::Slow };
-        let engine = api.engine();
-        let (mut class, placeholder) = {
-            let dom_state = engine.state.borrow();
-            let instance = dom_state.dom.at(id);
-            (instance.class, instance.has(flags::BUNDLE_ROOT))
-        };
-        if placeholder {
-            linstance::reveal_bundle(engine, id);
-            class = engine.state.borrow().dom.at(id).class;
-        }
-        let member = api.member(class, name);
-        // (a property a parallel part may not write, before its value is looked at: lua/thread_safety.rs)
-        if member.parallel_write && super::actors::in_parallel(engine, state as usize) && !super::thread_safety::engine_frame(state) {
-            return Out::Raise(super::thread_safety::message(engine, super::thread_safety::Use::Write, class, member.name), 0);
-        }
-        let kind = ffi::lua_type(state, 3);
-        match member.write {
-            Write::Plain(property) => {
-                let info = engine.reflection.property(property);
-                let value = match (info.script_type, kind) {
-                    (ScriptType::Number, ffi::LUA_TNUMBER) => {
-                        let number = super::convert::number_for(engine, info, ffi::lua_tonumberx(state, 3, std::ptr::null_mut()));
-                        // (a number the property refuses raises on the general path: convert.rs refused_number)
-                        if info.limits == crate::reflection::Limits::Positive && !(number > 0.0) {
-                            return Out::Slow;
-                        }
-                        Value::Number(number)
-                    }
-                    (ScriptType::Boolean, ffi::LUA_TBOOLEAN) => Value::Bool(ffi::lua_toboolean(state, 3) != 0),
-                    (ScriptType::Boolean, ffi::LUA_TNIL) => Value::Bool(false),
-                    (ScriptType::String, ffi::LUA_TSTRING) => Value::String(super::convert::property_text(arg_bytes(state, 3).unwrap_or_default())),
-                    (ScriptType::Instance, ffi::LUA_TNIL) => Value::Nil,
-                    (ScriptType::Instance, ffi::LUA_TUSERDATA) => match arg_instance(state, 3) {
-                        // (an Instance of a class the property does not take: the fallback raises, convert.rs cast_instance)
-                        Some(target) if info.instance_class.is_none_or(|class| linstance::is_of(engine, target, class)) => Value::Instance(target),
-                        _ => return Out::Slow,
-                    },
-                    (ScriptType::EnumItem, ffi::LUA_TUSERDATA) if info.enum_name.is_some() => {
-                        ffi::lua_rawgeti_(state, REGISTRY, api.refs.enum_ids);
-                        ffi::lua_pushvalue(state, 3);
-                        let found = ffi::lua_rawget(state, -2) == ffi::LUA_TNUMBER;
-                        let item = ffi::lua_tonumberx(state, -1, std::ptr::null_mut()) as u32;
-                        ffi::lua_pop(state, 2);
-                        if !found || Some(engine.reflection.enum_item_info(item).enum_type) != info.enum_type {
-                            return Out::Slow;
-                        }
-                        Value::EnumItem(item)
-                    }
-                    // Datatypes, strings for numbers / enums, ...: Coerce on the value as mlua
-                    // sees it (its errors are left to the fallback)
-                    _ => match bridged_coerce(state, api, engine, info, 3) {
-                        Some(value) => value,
-                        None => return Out::Slow,
-                    },
-                };
-                linstance::script_set_property_planned(engine, id, member.name, value, &member.write_plan);
-                Out::Ret(0)
-            }
-            Write::Volume(property) => {
-                let value = if kind == ffi::LUA_TNUMBER {
-                    let mut number = ffi::lua_tonumberx(state, 3, std::ptr::null_mut()) as f32 as f64;
-                    linstance::volume_for(engine, id, member.name, &mut number);
-                    Value::Number(number)
-                } else {
-                    let info = engine.reflection.property(property);
-                    let Some(mut value) = bridged_coerce(state, api, engine, info, 3) else {
-                        return Out::Slow;
-                    };
-                    if let Value::Number(number) = &mut value {
-                        linstance::volume_for(engine, id, member.name, number);
-                    }
-                    value
-                };
-                linstance::script_set_property_planned(engine, id, member.name, value, &member.write_plan);
-                Out::Ret(0)
-            }
-            Write::Parent => {
-                let parent = match kind {
-                    ffi::LUA_TNIL => None,
-                    _ => match arg_instance(state, 3) {
-                        Some(parent) => Some(parent),
-                        None => return Out::Slow,
-                    },
-                };
-                // (priced by the reparenting itself: instance.rs set_parent adds its charge to this crossing; a write of the
-                // parent it has changes nothing and costs cost.rs PARENT_KEPT)
-                let changed = engine.state.borrow().dom.get(id).is_none_or(|instance| instance.parent != parent);
-                api.cross(crate::boundary::Kind::Set, class, Some(K::Parent as NameId), false, id, 0.0, changed);
-                match linstance::set_parent(engine, id, parent) {
-                    Ok(()) => {
-                        if !changed {
-                            linstance::charge_parent_kept(engine);
-                        }
-                        Out::Ret(0)
-                    }
-                    Err(Flow::Error(error)) => Out::Raise(error.message, error.level),
-                    Err(_) => Out::Slow,
-                }
-            }
-            Write::Name => {
-                // (a number is written as its text, as the setter writes it, so a number written again changes nothing and costs
-                // an unchanged write: measured, Studio 0.747, a headless client and a server, a Folder's Name written 5 again and
-                // again 0.074-0.079 us against "5" 0.065, where r-engine charged a changed write each time, 0.33)
-                if kind == ffi::LUA_TNUMBER {
-                    ffi::lua_tolstring(state, 3, std::ptr::null_mut());
-                }
-                let Some(bytes) = arg_bytes(state, 3) else { return Out::Slow };
-                linstance::script_set_property_planned(engine, id, K::Name as NameId, Value::String(super::convert::property_text(bytes)), &member.write_plan);
-                Out::Ret(0)
-            }
-            Write::Slow => Out::Slow,
-        }
-    }
-}
-
 /// Coerce of the value at `index` (passed to Rust through the bridge table); `None` when it
 /// fails (the fallback raises the error).
-unsafe fn bridged_coerce(
+#[doc(hidden)]
+pub unsafe fn bridged_coerce(
     state: *mut ffi::lua_State,
     api: &Api,
     engine: &Engine,
@@ -2101,7 +766,8 @@ unsafe fn bridged_coerce(
     super::convert::coerce(&lua, engine, info, &value).ok()
 }
 
-unsafe fn newindex_slow(state: *mut ffi::lua_State) {
+#[doc(hidden)]
+pub unsafe fn newindex_slow(state: *mut ffi::lua_State) {
     unsafe {
         let Some((api, _)) = this(state) else { raise(state, "invalid Instance".into(), 0) };
         ffi::lua_settop(state, 3);
@@ -2126,342 +792,8 @@ unsafe fn newindex_slow(state: *mut ffi::lua_State) {
     }
 }
 
-/// What a client spends on a property write it refuses past the error's own price (lua/cfunction.rs charge_raised), told by the
-/// error's words (measured, Studio 0.747, a playing client and a server: cost.rs WRITE_REFUSED, WRITE_CAST_REFUSED): a value of the
-/// wrong type for a property that is no enum ("Unable to assign property Size. Vector3 expected, got string"), and the other
-/// refusals (read only, an enum's unknown item or a value an enum cannot take, an Instance of a class the property does not take, a
-/// locked Parent, a circular one). An error raised at the script's line (a Parent written a number) and a member that is not (an
-/// unknown member's write) cost the error alone.
-fn write_refused_price(message: &[u8], level: c_int) -> f64 {
-    let contains = |text: &[u8], needle: &[u8]| text.windows(needle.len()).any(|window| window == needle);
-    if level != 0 {
-        return 0.0;
-    }
-    if let Some(rest) = message.strip_prefix(b"Unable to assign property ") {
-        // (the property's name, then ". " and why: "Property is read only", "Invalid value ... for enum", "EnumItem, number, or
-        // string expected, got ...", "EnumItem of type ... expected, got ...", "<Type> expected, got <type>")
-        let reason = rest.windows(2).position(|pair| pair == b". ").map_or(rest, |at| &rest[at + 2..]);
-        let enum_or_rule = reason.starts_with(b"EnumItem") || reason.starts_with(b"Invalid value") || !contains(reason, b" expected, got ");
-        return if enum_or_rule { crate::cost::WRITE_REFUSED } else { crate::cost::WRITE_CAST_REFUSED };
-    }
-    let class = message.starts_with(b"Expected ") && contains(message, b" got ") && message.ends_with(b".");
-    if class || message.starts_with(b"The Parent property of ") || contains(message, b" would result in circular reference") {
-        crate::cost::WRITE_REFUSED
-    } else {
-        0.0
-    }
-}
-
-// __namecall
-
-unsafe extern "C-unwind" fn meta_namecall(state: *mut ffi::lua_State) -> c_int {
-    crate::trace::enter(state);
-    crate::boundary::enter(state);
-    // (host time: the call's time is its line's)
-    let _time = unsafe { crate::luau_profile::ApiCall::new(state) };
-    let out = guard(|| unsafe { namecall_fast(state, true) });
-    unsafe { namecall_out(state, out) }
-}
-
-unsafe fn namecall_out(state: *mut ffi::lua_State, out: Out) -> c_int {
-    unsafe {
-        match out {
-            Out::Ret(count) => {
-                if let Some((api, _)) = this(state) {
-                    events_at_once(api);
-                }
-                count
-            }
-            Out::Raise(message, level) => raise(state, message, level),
-            Out::General => namecall_general(state),
-            Out::NotMethod | Out::Slow => namecall_listed(state),
-            Out::Replaced(slot) => namecall_replaced(state, slot),
-        }
-    }
-}
-
-/// A method call whose key names no method the engine has: the method Roblox's reflection data lists for the class, when it
-/// does (resolve_call's fallback, lua/listed_members.rs), else [`namecall_index`]'s error
-unsafe fn namecall_listed(state: *mut ffi::lua_State) -> c_int {
-    unsafe {
-        let Some((api, _)) = this(state) else { raise(state, "invalid Instance".into(), 0) };
-        let key = ffi::lua_namecallatom(state, std::ptr::null_mut());
-        if key.is_null() {
-            raise(state, "invalid namecall".into(), 0)
-        }
-        ffi::lua_rawgeti_(state, REGISTRY, api.refs.resolve_call);
-        ffi::lua_pushvalue(state, 1);
-        ffi::lua_pushstring_(state, key);
-        ffi::lua_call(state, 2, 1);
-        if ffi::lua_type(state, -1) == ffi::LUA_TNIL {
-            ffi::lua_pop(state, 1);
-            return namecall_index(state);
-        }
-        // (its function neither yields nor answers the engine's protocol: a report, or a refusal raised)
-        ffi::lua_insert(state, 1);
-        let count = ffi::lua_gettop(state) - 1;
-        ffi::lua_call(state, count, ffi::LUA_MULTRET);
-        ffi::lua_gettop(state)
-    }
-}
-
-/// After a yield: the results are the stack. A Luau method that yielded inside its call leaves them
-/// above the frame's top (the VM lowered it to the call's base when it yielded), so the frame grows
-/// over them first, as Luau's own continuations do (luaB_pcallcont); reading them otherwise reads
-/// past the frame (a test build, which keeps the VM's stack checks, stops the process there: Cargo.toml `luau-asserts`).
-unsafe extern "C-unwind" fn namecall_continue(state: *mut ffi::lua_State, _status: c_int) -> c_int {
-    unsafe {
-        ffi::lua_rawcheckstack(state, 1);
-        namecall_finish(state, None)
-    }
-}
-
-/// The member's function (made by the `resolve_call` fallback the first time), called with the
-/// arguments; protocol results raise or yield from here.
-unsafe fn namecall_general(state: *mut ffi::lua_State) -> c_int {
-    unsafe {
-        let Some((api, id)) = this(state) else { raise(state, "invalid Instance".into(), 0) };
-        let mut atom: c_int = 0;
-        let key = ffi::lua_namecallatom(state, &mut atom);
-        if key.is_null() {
-            raise(state, "invalid namecall".into(), 0)
-        }
-        // (the method namecall_fast found: by the key, or by the key with its first letter upper-cased)
-        let class = api.engine().state.borrow().dom.at(id).class;
-        let (name, slot) = match method_member(api, class, key, name_of(api, key, atom)) {
-            Some((name, member, _)) => (Some(name), member.call_fn),
-            None => (None, 0),
-        };
-        if slot != 0 {
-            ffi::lua_rawgeti_(state, REGISTRY, api.refs.functions);
-            ffi::lua_rawgeti_(state, -1, slot);
-            ffi::lua_remove(state, -2);
-        } else {
-            ffi::lua_rawgeti_(state, REGISTRY, api.refs.resolve_call);
-            ffi::lua_pushvalue(state, 1);
-            match name {
-                Some(name) => push_bytes(state, api.engine().reflection.name(name).as_bytes()),
-                None => ffi::lua_pushstring_(state, key),
-            }
-            ffi::lua_call(state, 2, 1);
-            if ffi::lua_type(state, -1) == ffi::LUA_TNIL {
-                ffi::lua_pop(state, 1);
-                return namecall_index(state);
-            }
-        }
-        ffi::lua_insert(state, 1);
-        let count = ffi::lua_gettop(state) - 1;
-        // (the call is priced: a Luau method's function, shared with its value, charges nothing more: [`charge_luau_value_call`])
-        if let Some(name) = name {
-            NAMECALLED.with(|called| called.set(name));
-        }
-        ffi::lua_call(state, count, ffi::LUA_MULTRET);
-        NAMECALLED.with(|called| called.set(NameId::MAX));
-        if ffi::lua_status(state) != ffi::LUA_OK {
-            // the Luau method yielded: namecall_continue finishes when it returns
-            return -1;
-        }
-        namecall_finish(state, Some(api))
-    }
-}
-
-/// Results of a member function (the whole stack): protocol errors and yields, else returned.
-unsafe fn namecall_finish(state: *mut ffi::lua_State, api: Option<&Api>) -> c_int {
-    unsafe {
-        let count = ffi::lua_gettop(state);
-        if count >= 1
-            && ffi::lua_type(state, 1) == ffi::LUA_TLIGHTUSERDATA
-            && ffi::lua_tolightuserdata(state, 1) == super::signal_marker_ptr()
-        {
-            let kind = ffi::lua_tonumberx(state, 2, std::ptr::null_mut()) as c_int;
-            if kind == 1 {
-                let level = ffi::lua_tonumberx(state, 4, std::ptr::null_mut()) as c_int;
-                ffi::lua_settop(state, 3);
-                raise_top(state, level)
-            }
-            ffi::lua_settop(state, 0);
-            if let Some(api) = api {
-                sync_if_moved(state, api);
-            }
-            return ffi::lua_yield(state, 0);
-        }
-        if let Some(api) = api {
-            sync_if_moved(state, api);
-            events_at_once(api);
-        }
-        count
-    }
-}
-
-/// A method call whose key names no method of the instance, by its own name or with its first letter upper-cased: a client
-/// raises `<key> is not a valid member of <Class> "<full name>"` for a property, an event, a callback or a child as for an
-/// unknown key (measured: `part:Anchored()`, `part:touched()`, a child's name; tools/parity/probes/camelcase.luau).
-unsafe fn namecall_index(state: *mut ffi::lua_State) -> c_int {
-    unsafe {
-        let Some((api, id)) = this(state) else { raise(state, "invalid Instance".into(), 0) };
-        let key = ffi::lua_namecallatom(state, std::ptr::null_mut());
-        if key.is_null() {
-            raise(state, "invalid namecall".into(), 0)
-        }
-        let engine = api.engine();
-        if engine.state.borrow().dom.at(id).has(flags::BUNDLE_ROOT) {
-            linstance::reveal_bundle(engine, id);
-        }
-        let message = linstance::not_a_member_message(engine, id, std::ffi::CStr::from_ptr(key).to_bytes());
-        raise(state, message, 0)
-    }
-}
-
-/// The member a method call `instance:key(...)` runs: the exact name's, else (a key that names no method of the class) the
-/// method the key names with its first letter upper-cased (`part:getPropertyChangedSignal`, docs/engine.md "Member names"),
-/// with what finding it that way adds to the call's price (cost.rs LOWER_FIRST); else the exact name's member that is no
-/// method, if any.
-unsafe fn method_member(api: &Api, class: ClassId, key: *const c_char, exact: Option<NameId>) -> Option<(NameId, Member, f64)> {
-    let exact = exact.map(|name| (name, api.member(class, name)));
-    if let Some((name, member)) = exact
-        && !matches!(member.call, Call::NotMethod)
-    {
-        return Some((name, member, 0.0));
-    }
-    let bytes = unsafe { std::ffi::CStr::from_ptr(key) }.to_bytes();
-    if let Some(target) = api.engine().reflection.upper_first_id(bytes) {
-        let member = api.member(class, target);
-        if !matches!(member.call, Call::NotMethod) {
-            return Some((target, member, crate::cost::LOWER_FIRST));
-        }
-    }
-    exact.map(|(name, member)| (name, member, 0.0))
-}
-
-/// `replaced`: whether a method Context.Replace replaced on the instance is taken to [`namecall_replaced`] (false: the call it lets
-/// through)
-unsafe fn namecall_fast(state: *mut ffi::lua_State, replaced: bool) -> Out {
-    unsafe {
-        let Some((api, id)) = this(state) else { return Out::Raise("invalid Instance".into(), 0) };
-        let mut atom: c_int = 0;
-        let key = ffi::lua_namecallatom(state, &mut atom);
-        if key.is_null() {
-            return Out::Raise("invalid namecall".into(), 0);
-        }
-        let exact = name_of(api, key, atom);
-        if exact.is_none() && !(*key as u8).is_ascii_lowercase() {
-            return Out::NotMethod;
-        }
-        let engine = api.engine();
-        let (mut class, placeholder) = {
-            let dom_state = engine.state.borrow();
-            let instance = dom_state.dom.at(id);
-            (instance.class, instance.has(flags::BUNDLE_ROOT))
-        };
-        if placeholder {
-            linstance::reveal_bundle(engine, id);
-            class = engine.state.borrow().dom.at(id).class;
-        }
-        let Some((name, member, lower_first)) = method_member(api, class, key, exact) else { return Out::NotMethod };
-        if replaced && let Some(slot) = api.replacement(id, class, name) {
-            return Out::Replaced(slot);
-        }
-        charge_method(api, engine, id, class, name, &member, lower_first, true);
-        match member.call {
-            // (a method a parallel part may not call, before its self and arguments: lua/thread_safety.rs; the C function's state
-            // is the running thread's)
-            Call::Base(_) if member.parallel_refused && super::actors::in_parallel(engine, state as usize) && !super::thread_safety::engine_frame(state) => {
-                Out::Raise(super::thread_safety::refusal(engine, class, name).map(|text| text.to_string()).unwrap_or_default(), 0)
-            }
-            Call::Base(base) => base_call(state, api, engine, id, class, base),
-            Call::Function => Out::General,
-            Call::NotMethod => Out::NotMethod,
-        }
-    }
-}
-
-/// What a method's call costs the work clock beyond the call itself, charged (and crossed for the boundary profile): the method's own
-/// price (cost.rs method, `extra` beside it), the instance's first touch in the frame, with `first_call` the method's first call in the
-/// frame (its code cold: cost.rs FIRST_CALL), and PivotTo's cold parts.
-fn charge_method(api: &Api, engine: &Engine, id: InstanceId, class: ClassId, name: NameId, member: &Member, extra: f64, first_call: bool) {
-    if crate::cost::tally_enabled() {
-        crate::cost::tally_member("call", &engine.reflection.class(class).name, || engine.reflection.name(name).to_string());
-    }
-    let serial = engine.state.borrow().dom.at(id).serial;
-    let cost = {
-        let mut touched = api.touched.borrow_mut();
-        // (where the method's own price came from: cost.rs method_kinds)
-        touched.book_kinds_with(member.cost as f64, || crate::cost::method_kinds(engine.reflection.name(name)));
-        let first = if first_call { touched.first_use(crate::cost::MemberUse::Call, name) } else { 0.0 };
-        member.cost as f64 + touched.touch(id.index, class, serial) + first + extra
-    };
-    // (PivotTo: the frame's first one, and the parts it carries and what hangs on them that the frame had not touched: cost.rs
-    // Path::Pivot, priced here so the engine's Luau body is unchanged)
-    let cost = if api.touched.borrow().pivot_to == Some(name) { cost + linstance::pivot_cold(engine, id) } else { cost };
-    api.charge(cost);
-    api.cross(crate::boundary::Kind::Method, class, Some(name), false, id, cost, true);
-}
-
-thread_local! {
-    /// The method a `:` call is about to run through its member function ([`namecall_general`]), whose price [`namecall_fast`]
-    /// charged: a Luau method's function, which a function value shares, takes it ([`namecalled`]) and charges nothing more.
-    static NAMECALLED: Cell<NameId> = const { Cell::new(NameId::MAX) };
-}
-
-/// Whether the running call of method `name`'s function came from a `:` call ([`NAMECALLED`], taken), not from its function value.
-pub(crate) fn namecalled(name: NameId) -> bool {
-    NAMECALLED.with(|called| {
-        let was = called.get() == name;
-        if was {
-            called.set(NameId::MAX);
-        }
-        was
-    })
-}
-
-/// A method called through its function value (`local f = workspace.Raycast; f(workspace, ...)`, `pcall(part.GetAttribute, part,
-/// "a")`, a value called on another instance of the class) costs a client what the `:` call costs (Roblox 0.747, a headless
-/// playing client, seven sessions of 15-sample medians of 200 calls scaled by a gauge in each sample, the value's call against the
-/// `:` call: FindFirstChild 0.072 / 0.073 us, IsA 0.041 / 0.041, GetAttribute 0.067 / 0.064, GetChildren of five 0.128 / 0.121,
-/// GetPivot 0.070 / 0.067, SetAttribute 0.097 / 0.095, GetFullName 0.064 / 0.064, IsDescendantOf 0.052 / 0.050, WaitForChild 0.070
-/// / 0.069, GetPropertyChangedSignal 0.289 / 0.264, Raycast 0.567 / 0.564, a missing Raycast 0.411 / 0.397), where r-engine charged the
-/// function's own call alone (0.03 us).
-/// So the value's call is priced as [`namecall_fast`] prices the `:` call, but for the method's first call in the frame, which the
-/// function's own first call stands for (cfunction.rs Kind::Served); the method's behaviour then charges what the `:` call's inline
-/// path does ([`base_call`]: a list's entries, a property signal, the ancestors walked). Charged once self passed its check.
-pub(crate) fn charge_value_call(engine: &Engine, id: InstanceId, name: NameId) {
-    let Some(api) = api(engine) else { return };
-    let class = {
-        let state = engine.state.borrow();
-        let Some(instance) = state.dom.get(id) else { return };
-        (!instance.has(flags::BUNDLE_ROOT)).then_some(instance.class)
-    };
-    let class = match class {
-        Some(class) => class,
-        None => {
-            linstance::reveal_bundle(engine, id);
-            engine.state.borrow().dom.at(id).class
-        }
-    };
-    let member = api.member(class, name);
-    if !matches!(member.call, Call::NotMethod) {
-        charge_method(&api, engine, id, class, name, &member, 0.0, false);
-    }
-}
-
-/// [`charge_value_call`]'s price for a method implemented in the engine's Luau, whose one function a `:` call runs too: charged unless the
-/// `:` call charged it ([`namecalled`]). Self is the stack's first value, its class checked already.
-pub(crate) unsafe fn charge_luau_value_call(state: *mut ffi::lua_State, name: NameId) {
-    unsafe {
-        if namecalled(name) {
-            return;
-        }
-        let Some((api, id)) = this(state) else { return };
-        let engine = api.engine();
-        let Some(class) = engine.state.try_borrow().ok().and_then(|state| state.dom.get(id).map(|instance| instance.class)) else { return };
-        let member = api.member(class, name);
-        if !matches!(member.call, Call::NotMethod) {
-            charge_method(api, engine, id, class, name, &member, 0.0, false);
-        }
-    }
-}
-
-unsafe fn push_optional_instance(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: Option<InstanceId>) -> Out {
+#[doc(hidden)]
+pub unsafe fn push_optional_instance(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: Option<InstanceId>) -> Out {
     unsafe {
         match id {
             Some(id) => {
@@ -2474,7 +806,8 @@ unsafe fn push_optional_instance(state: *mut ffi::lua_State, api: &Api, engine: 
     }
 }
 
-unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_state: &State, ids: &[InstanceId]) -> Out {
+#[doc(hidden)]
+pub unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_state: &State, ids: &[InstanceId]) -> Out {
     unsafe {
         api.charge(ids.len() as f64 * crate::cost::LISTED);
         crate::boundary::add_cost(ids.len() as f64 * crate::cost::LISTED);
@@ -2490,414 +823,24 @@ unsafe fn push_instance_list(state: *mut ffi::lua_State, api: &Api, dom_state: &
     }
 }
 
-fn class_name_is(engine: &Engine, class: ClassId, wanted: Option<&[u8]>) -> bool {
+#[doc(hidden)]
+pub fn class_name_is(engine: &Engine, class: ClassId, wanted: Option<&[u8]>) -> bool {
     wanted == Some(engine.reflection.class(class).name.as_bytes())
 }
 
-fn is_a_bytes(engine: &Engine, class: ClassId, wanted: Option<&[u8]>) -> bool {
+#[doc(hidden)]
+#[inline]
+pub fn is_a_bytes(engine: &Engine, class: ClassId, wanted: Option<&[u8]>) -> bool {
     match wanted.and_then(|w| std::str::from_utf8(w).ok()) {
         Some(wanted) => engine.reflection.is_a(class, wanted),
         None => false,
     }
 }
 
-/// A base method's string parameter (stack index 2) as the inline call reads it, as a client casts it (services::strings): a string
-/// as it is, a number as its `%.20g` text (convert::cast_number_text, which calls nothing in the VM, so the call keeps its price),
-/// nil "Argument 1 missing or nil"; any other value is the behaviour's (Out::General), which warns and casts it.
-unsafe fn param_text<'a>(state: *mut ffi::lua_State) -> Result<std::borrow::Cow<'a, [u8]>, Out> {
-    unsafe {
-        match ffi::lua_type(state, 2) {
-            ffi::LUA_TSTRING => Ok(std::borrow::Cow::Borrowed(arg_bytes(state, 2).unwrap_or_default())),
-            ffi::LUA_TNUMBER => {
-                let number = ffi::lua_tonumberx(state, 2, std::ptr::null_mut());
-                Ok(std::borrow::Cow::Owned(super::convert::cast_number_text(number).into_bytes()))
-            }
-            kind if kind <= ffi::LUA_TNIL => Err(Out::Raise("Argument 1 missing or nil".into(), 0)),
-            _ => Err(Out::General),
-        }
-    }
-}
-
-/// A child search's recursive flag (stack index 3) as the inline call reads it: none or nil false, a boolean, a number true unless
-/// 0; any other value is the behaviour's (Out::General), which refuses it as a client does (lua/instance.rs `searching`).
-unsafe fn recursive_flag(state: *mut ffi::lua_State) -> Result<bool, Out> {
-    unsafe {
-        match ffi::lua_type(state, 3) {
-            ffi::LUA_TBOOLEAN => Ok(ffi::lua_toboolean(state, 3) != 0),
-            ffi::LUA_TNUMBER => Ok(ffi::lua_tonumberx(state, 3, std::ptr::null_mut()) != 0.0),
-            kind if kind <= ffi::LUA_TNIL => Ok(false),
-            _ => Err(Out::General),
-        }
-    }
-}
-
-/// The base Instance methods inline (same semantics as lua/instance.rs install_base).
-unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: InstanceId, class: ClassId, base: Base) -> Out {
-    unsafe {
-        match base {
-            Base::FindFirstChild => {
-                let recursive = match recursive_flag(state) {
-                    Ok(recursive) => recursive,
-                    Err(out) => return out,
-                };
-                let name = match param_text(state) {
-                    Ok(name) => name,
-                    Err(out) => return out,
-                };
-                let mut looked = 0;
-                let hidden = crate::services::studio_view::hidden_from(engine, state);
-                let found = linstance::find_first_child_counting(engine, id, Some(&name), recursive, &mut looked, hidden.as_deref());
-                linstance::charge_find(engine, looked, recursive);
-                push_optional_instance(state, api, engine, found)
-            }
-            Base::IsA => {
-                let wanted = match param_text(state) {
-                    Ok(wanted) => wanted,
-                    Err(out) => return out,
-                };
-                ffi::lua_pushboolean(state, is_a_bytes(engine, class, Some(&wanted)) as c_int);
-                Out::Ret(1)
-            }
-            Base::GetChildren => {
-                materialize(engine, id);
-                // (the services Studio's own code made, which game code does not list: services/studio_view.rs; not kept)
-                if let Some(hidden) = crate::services::studio_view::hidden_from(engine, state) {
-                    let dom_state = engine.state.borrow();
-                    let children: Vec<InstanceId> = dom_state.dom.at(id).children.iter().copied().filter(|child| !hidden.contains(child)).collect();
-                    api.charge(children.len() as f64 * crate::cost::LISTED);
-                    crate::boundary::add_cost(children.len() as f64 * crate::cost::LISTED);
-                    return push_instance_list(state, api, &dom_state, &children);
-                }
-                let dom_state = engine.state.borrow();
-                let instance = dom_state.dom.at(id);
-                let key = (id, CHILDREN_KEY);
-                let cached = match api.values.borrow().map.get(&key) {
-                    Some(&(version, slot)) if version == instance.child_version => Some(slot),
-                    _ => None,
-                };
-                if let Some(slot) = cached {
-                    ffi::lua_rawgeti_(state, REGISTRY, api.refs.values);
-                    if ffi::lua_rawgeti_(state, -1, slot) == ffi::LUA_TTABLE {
-                        api.charge(instance.children.len() as f64 * crate::cost::LISTED);
-                        crate::boundary::add_cost(instance.children.len() as f64 * crate::cost::LISTED);
-                        lua_clonetable(state, -1);
-                        return Out::Ret(1);
-                    }
-                    ffi::lua_pop(state, 2);
-                }
-                push_instance_list(state, api, &dom_state, instance.children.slice());
-                // Clone the private template while it is live and the list is unchanged.
-                if !instance.children.is_empty() && rooted(&dom_state, id, dom_state.collection.game) {
-                    let slot = api.value_slot(key, instance.child_version);
-                    ffi::lua_rawgeti_(state, REGISTRY, api.refs.values);
-                    ffi::lua_pushvalue(state, -2);
-                    ffi::lua_rawseti_(state, -2, slot);
-                    ffi::lua_pop(state, 1);
-                    lua_clonetable(state, -1);
-                }
-                Out::Ret(1)
-            }
-            Base::GetDescendants => {
-                crate::project::materialize_deep(engine, id);
-                let mut descendants = engine.state.borrow().dom.descendants(id);
-                if let Some(hidden) = crate::services::studio_view::hidden_from(engine, state) {
-                    crate::services::studio_view::without(engine, &mut descendants, &hidden);
-                }
-                let dom_state = engine.state.borrow();
-                // (the frame's first GetDescendants runs its code cold: cost.rs Path::Descendants)
-                let first = {
-                    let mut touched = api.touched.borrow_mut();
-                    touched.count(|ops| ops.queries += 1);
-                    touched.first_path(crate::cost::Path::Descendants)
-                };
-                if first > 0.0 {
-                    api.charge(first);
-                    crate::boundary::add_cost(first);
-                }
-                push_instance_list(state, api, &dom_state, &descendants)
-            }
-            Base::FindFirstChildOfClass => {
-                let wanted = match param_text(state) {
-                    Ok(wanted) => wanted,
-                    Err(out) => return out,
-                };
-                let wanted = Some(&*wanted);
-                materialize(engine, id);
-                let hidden = crate::services::studio_view::hidden_from(engine, state);
-                let found = linstance::find_child_where(engine, id, hidden.as_deref(), |dom_state, child| class_name_is(engine, dom_state.dom.at(child).class, wanted));
-                push_optional_instance(state, api, engine, found)
-            }
-            Base::FindFirstChildWhichIsA => {
-                let recursive = match recursive_flag(state) {
-                    Ok(recursive) => recursive,
-                    Err(out) => return out,
-                };
-                let wanted = match param_text(state) {
-                    Ok(wanted) => wanted,
-                    Err(out) => return out,
-                };
-                let hidden = crate::services::studio_view::hidden_from(engine, state);
-                let found = find_first_child_which_is_a(engine, id, Some(&wanted), recursive, hidden.as_deref());
-                push_optional_instance(state, api, engine, found)
-            }
-            Base::FindFirstAncestor => {
-                let wanted = match param_text(state) {
-                    Ok(wanted) => wanted,
-                    Err(out) => return out,
-                };
-                let wanted = Some(&*wanted);
-                let (found, steps) = {
-                    let dom_state = engine.state.borrow();
-                    let mut current = dom_state.dom.at(id).parent;
-                    let mut steps = 0;
-                    while let Some(node) = current {
-                        steps += 1;
-                        if wanted == Some(dom_state.dom.at(node).name.as_bytes()) {
-                            break;
-                        }
-                        current = dom_state.dom.at(node).parent;
-                    }
-                    (current, steps)
-                };
-                linstance::charge_ancestors(engine, steps);
-                push_optional_instance(state, api, engine, found)
-            }
-            Base::FindFirstAncestorOfClass => {
-                let wanted = match param_text(state) {
-                    Ok(wanted) => wanted,
-                    Err(out) => return out,
-                };
-                let wanted = Some(&*wanted);
-                let (found, steps) = {
-                    let dom_state = engine.state.borrow();
-                    let mut current = dom_state.dom.at(id).parent;
-                    let mut steps = 0;
-                    while let Some(node) = current {
-                        steps += 1;
-                        if class_name_is(engine, dom_state.dom.at(node).class, wanted) {
-                            break;
-                        }
-                        current = dom_state.dom.at(node).parent;
-                    }
-                    (current, steps)
-                };
-                linstance::charge_ancestors(engine, steps);
-                push_optional_instance(state, api, engine, found)
-            }
-            Base::FindFirstAncestorWhichIsA => {
-                let wanted = match param_text(state) {
-                    Ok(wanted) => wanted,
-                    Err(out) => return out,
-                };
-                let wanted = Some(&*wanted);
-                let (found, steps) = {
-                    let dom_state = engine.state.borrow();
-                    let mut current = dom_state.dom.at(id).parent;
-                    let mut steps = 0;
-                    while let Some(node) = current {
-                        steps += 1;
-                        if is_a_bytes(engine, dom_state.dom.at(node).class, wanted) {
-                            break;
-                        }
-                        current = dom_state.dom.at(node).parent;
-                    }
-                    (current, steps)
-                };
-                linstance::charge_ancestors(engine, steps);
-                push_optional_instance(state, api, engine, found)
-            }
-            Base::IsDescendantOf => {
-                let result = match arg_instance(state, 2) {
-                    Some(ancestor) => linstance::descendant_of(engine, id, ancestor),
-                    // (every instance is a descendant of nil, as in Roblox; no argument and other values: lua/instance.rs
-                    // object_arg)
-                    None if ffi::lua_type(state, 2) == ffi::LUA_TNIL => true,
-                    None => return Out::General,
-                };
-                ffi::lua_pushboolean(state, result as c_int);
-                Out::Ret(1)
-            }
-            Base::IsAncestorOf => {
-                let result = match arg_instance(state, 2) {
-                    Some(descendant) => linstance::descendant_of(engine, descendant, id),
-                    None if ffi::lua_type(state, 2) == ffi::LUA_TNIL => false,
-                    None => return Out::General,
-                };
-                ffi::lua_pushboolean(state, result as c_int);
-                Out::Ret(1)
-            }
-            Base::GetPropertyChangedSignal => {
-                // (the behaviour charges PROPERTY_SIGNAL where this path leaves the call to it)
-                let Some(name) = arg_bytes(state, 2).and_then(|b| engine.reflection.name_id_bytes(b)) else {
-                    return Out::General;
-                };
-                if !matches!(engine.resolve_member(class, name), Resolved::Property { .. }) {
-                    return Out::General;
-                }
-                let signal = core::property_signal(&mut engine.state.borrow_mut(), &engine.reflection, id, name);
-                ffi::lua_rawgeti_(state, REGISTRY, api.refs.signals);
-                if ffi::lua_rawgeti_(state, -1, signal as c_int + 1) == ffi::LUA_TNIL {
-                    ffi::lua_pop(state, 2);
-                    return Out::General;
-                }
-                api.charge(crate::cost::PROPERTY_SIGNAL);
-                Out::Ret(1)
-            }
-            Base::GetAttribute => {
-                // (a number names the attribute of its text, as SetAttribute takes it, and any other value but a string is cast or
-                // raises: the behaviour)
-                let Some(name) = arg_bytes(state, 2) else { return Out::General };
-                let dom_state = engine.state.borrow();
-                let value = dom_state.dom.at(id).attribute(name);
-                match value {
-                    None | Some(Value::Nil | Value::Bool(_) | Value::Number(_) | Value::String(_)) => {
-                        push_value(state, api, &dom_state, id, 0, value);
-                        Out::Ret(1)
-                    }
-                    Some(_) => Out::General,
-                }
-            }
-            Base::SetAttribute => {
-                // Primitive values under a string name (others: typeof checks, coercion)
-                let Some(name) = arg_bytes(state, 2) else { return Out::General };
-                // (a name Roblox refuses raises in the behaviour: lua/instance.rs attribute_name_error)
-                if linstance::attribute_name_error(name).is_some() {
-                    return Out::General;
-                }
-                let value = match ffi::lua_type(state, 3) {
-                    ffi::LUA_TNIL | ffi::LUA_TNONE => Value::Nil,
-                    ffi::LUA_TBOOLEAN => Value::Bool(ffi::lua_toboolean(state, 3) != 0),
-                    ffi::LUA_TNUMBER => Value::Number(ffi::lua_tonumberx(state, 3, std::ptr::null_mut())),
-                    ffi::LUA_TSTRING => Value::String(Str::new(arg_bytes(state, 3).unwrap_or_default())),
-                    _ => return Out::General,
-                };
-                linstance::set_attribute(engine, id, Str::new(name), value);
-                Out::Ret(0)
-            }
-            Base::FireBindable => {
-                // Primitive and instance arguments (others: the behaviour's from_lua conversion)
-                let count = ffi::lua_gettop(state);
-                let mut arguments = Vec::with_capacity(count.max(1) as usize - 1);
-                for index in 2..=count {
-                    arguments.push(match ffi::lua_type(state, index) {
-                        ffi::LUA_TNIL => Value::Nil,
-                        ffi::LUA_TBOOLEAN => Value::Bool(ffi::lua_toboolean(state, index) != 0),
-                        ffi::LUA_TNUMBER => Value::Number(ffi::lua_tonumberx(state, index, std::ptr::null_mut())),
-                        ffi::LUA_TSTRING => Value::String(Str::new(arg_bytes(state, index).unwrap_or_default())),
-                        ffi::LUA_TUSERDATA => match arg_instance(state, index) {
-                            Some(target) => Value::Instance(target),
-                            None => return Out::General,
-                        },
-                        _ => return Out::General,
-                    });
-                }
-                // (what the arguments' copy costs: lua/bindable.rs fire_price)
-                let price = super::bindable::fire_price(&arguments);
-                if price > 0.0 {
-                    api.charge(price);
-                    crate::boundary::add_cost(price);
-                }
-                core::fire_event_measured(&mut engine.state.borrow_mut(), id, K::Event as NameId, arguments, crate::cost::SignalKind::Bindable);
-                Out::Ret(0)
-            }
-            Base::GetFullName => {
-                let name = linstance::full_name_bytes(engine, id);
-                push_bytes(state, &name);
-                Out::Ret(1)
-            }
-            Base::WaitForChild => {
-                let Some(name) = arg_bytes(state, 2) else { return Out::General };
-                // (a timeout of 0 or less raises before the lookup: instance.rs wait_for_child)
-                if ffi::lua_type(state, 3) == ffi::LUA_TNUMBER {
-                    let timeout = ffi::lua_tonumberx(state, 3, std::ptr::null_mut());
-                    if timeout <= 0.0 || timeout.is_nan() {
-                        return Out::General;
-                    }
-                }
-                match find_first_child(engine, id, Some(name), false) {
-                    Some(child) => push_optional_instance(state, api, engine, Some(child)),
-                    None => Out::General,
-                }
-            }
-            Base::HasTag => {
-                let tag = match param_text(state) {
-                    Ok(tag) => tag,
-                    Err(out) => return out,
-                };
-                let has = engine.state.borrow().dom.at(id).cold().tags.iter().any(|t| t.as_bytes() == &*tag);
-                ffi::lua_pushboolean(state, has as c_int);
-                Out::Ret(1)
-            }
-        }
-    }
-}
-
-// Other engine userdata: methods from a table
-
-/// `__namecall` of engine userdata whose members are methods in a table (RBXScriptSignal,
-/// RBXScriptConnection). Upvalues: 1 = methods (name -> function; protocol results are checked),
-/// 2 = the type name, 3 = properties (name -> the Luau type name of its value).
-unsafe extern "C-unwind" fn table_namecall(state: *mut ffi::lua_State) -> c_int {
-    unsafe {
-        let key = ffi::lua_namecallatom(state, std::ptr::null_mut());
-        if key.is_null() {
-            raise(state, "invalid namecall".into(), 0)
-        }
-        ffi::lua_pushstring_(state, key);
-        if ffi::lua_rawget(state, ffi::lua_upvalueindex(1)) == ffi::LUA_TFUNCTION {
-            ffi::lua_insert(state, 1);
-            let count = ffi::lua_gettop(state) - 1;
-            ffi::lua_call(state, count, ffi::LUA_MULTRET);
-            if ffi::lua_status(state) != ffi::LUA_OK {
-                return -1;
-            }
-            return namecall_finish(state, None);
-        }
-        ffi::lua_pop(state, 1);
-        let name = std::ffi::CStr::from_ptr(key).to_string_lossy().into_owned();
-        ffi::lua_pushstring_(state, key);
-        let (message, level) = if ffi::lua_rawget(state, ffi::lua_upvalueindex(3)) == ffi::LUA_TSTRING {
-            (format!("attempt to call a {} value", arg_bytes(state, -1).map(String::from_utf8_lossy).unwrap_or_default()), 1)
-        } else {
-            // (a member error: Roblox raises it without the script's position)
-            let type_name = arg_bytes(state, ffi::lua_upvalueindex(2)).map(String::from_utf8_lossy).unwrap_or_default();
-            (format!("{name} is not a valid member of {type_name}"), 0)
-        };
-        drop(name);
-        ffi::lua_pop(state, 1);
-        raise(state, message, level)
-    }
-}
-
-/// Gives the metatable of `sample`'s type a table-dispatched `__namecall` (see `table_namecall`).
-pub fn set_table_namecall(lua: &Lua, sample: &LuaAnyUserData, methods: LuaTable, type_name: &str, properties: LuaTable) -> LuaResult<()> {
-    unsafe {
-        lua.exec_raw::<()>((sample, methods, type_name, properties), |state| {
-            // stack: sample, methods, type name, properties
-            if ffi::lua_getmetatable(state, 1) != 0 {
-                ffi::lua_pushvalue(state, 2);
-                ffi::lua_pushvalue(state, 3);
-                ffi::lua_pushvalue(state, 4);
-                ffi::lua_pushcclosurek(state, table_namecall, c"__namecall".as_ptr(), 3, Some(namecall_continue));
-                ffi::lua_setfield(state, -2, c"__namecall".as_ptr());
-                ffi::lua_pop(state, 1);
-            }
-        })
-    }
-}
-
-// typeof
-
-unsafe extern "C-unwind" {
-    fn lua_clonetable(state: *mut ffi::lua_State, index: c_int);
-    fn lua_settypeofnames(state: *mut ffi::lua_State, index: c_int, vectorname: *const c_char);
-}
-
-const UTAG_PROXY: c_int = ffi::LUA_UTAG_LIMIT + 1;
-
 /// `typeof` (prelude.luau Typeof): a registered table / proxy type, Vector3 for native vectors,
 /// else Luau's typeof (a userdata's `__type`, an Instance's too, except for newproxy proxies). Upvalue: the registry.
-unsafe extern "C-unwind" fn typeof_c(state: *mut ffi::lua_State) -> c_int {
+#[doc(hidden)]
+pub unsafe extern "C-unwind" fn typeof_c(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         // `typeof()` raises "missing argument #1", as type() does, at the line that called it, none from pcall(typeof) (measured
         // in a playing client, Studio 0.744: tools/parity/probes/values.luau, and 0.747: engine_functions.luau)
@@ -2946,7 +889,8 @@ pub fn typeof_function(lua: &Lua, registry: LuaTable) -> LuaResult<LuaFunction> 
 
 // __tostring
 
-unsafe extern "C-unwind" fn meta_tostring(state: *mut ffi::lua_State) -> c_int {
+#[doc(hidden)]
+pub unsafe extern "C-unwind" fn meta_tostring(state: *mut ffi::lua_State) -> c_int {
     let out = guard(|| unsafe {
         let Some((api, id)) = this(state) else { return Out::Raise("invalid Instance".into(), 0) };
         let engine = api.engine();
@@ -2961,31 +905,12 @@ unsafe extern "C-unwind" fn meta_tostring(state: *mut ffi::lua_State) -> c_int {
     }
 }
 
-// Anchoring and collection
-
-/// Runs the handlers the call just made queued to run at once (a place of SignalBehavior Immediate: scheduler.rs
-/// `run_at_once`), before it returns to its script. They run on threads of their own: the calling thread's stack is untouched.
-fn events_at_once(api: &Api) {
-    if !api.engine().state.try_borrow().is_ok_and(|state| state.sched.has_at_once()) {
-        return;
-    }
-    let _ = catch_unwind(AssertUnwindSafe(|| {
-        let Some(lua) = api.lua.try_upgrade() else { return };
-        let Some(engine) = lua.app_data_ref::<Rc<Engine>>().map(|engine| Rc::clone(&engine)) else { return };
-        let _ = crate::scheduler::run_at_once(&lua, &engine);
-    }));
-}
-
-unsafe fn sync_if_moved(state: *mut ffi::lua_State, api: &Api) {
+#[doc(hidden)]
+pub unsafe fn sync_if_moved(state: *mut ffi::lua_State, api: &Api) {
     if api.moved.borrow().is_empty() {
         return;
     }
     let _ = catch_unwind(AssertUnwindSafe(|| unsafe { sync(state, api) }));
-}
-
-thread_local! {
-    static SYNC_MOVED: RefCell<Vec<Moved>> = const { RefCell::new(Vec::new()) };
-    static SYNC_WALK: RefCell<Vec<InstanceId>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Applies queued parent changes to the anchor table: userdata of instances that entered the
@@ -3099,10 +1024,6 @@ unsafe fn sync(state: *mut ffi::lua_State, api: &Api) {
         });
     }
 }
-
-/// Frames between looks at the trees a property or queued work kept (a tween that ends, an ObjectValue that is
-/// cleared): about two seconds at 60 fps.
-const KEPT_RECHECK_FRAMES: u32 = 120;
 
 /// Collects when enough garbage candidates piled up (called once per rendered frame).
 pub fn collect_if_due(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
@@ -3419,26 +1340,4 @@ pub fn stats(engine: &Engine) -> (usize, usize, usize) {
     let gc = api.gc.borrow();
     let live = gc.live.iter().filter(|&&n| n > 0).count();
     (live, gc.anchored.len(), gc.dead.len() + gc.orphans.len())
-}
-
-/// A Luau C-API helper's stack contract, checked where checks are on (a debug build, the library's own tests): runs `body`, the
-/// helper's work, and when it returns, by any return in it, checks that the stack is `pushed` slots higher than when it started (0
-/// for a helper that leaves the stack as it found it). An error that unwinds out of `body` (a Luau error, an allocation failure)
-/// skips the check: what the stack holds in the middle of an error is no helper's contract. Elsewhere it is `body()`.
-///
-/// # Safety
-/// `state` must be a live thread, and stay so while `body` runs.
-#[inline(always)]
-#[allow(unused_variables)]
-pub(crate) unsafe fn stack_checked<R>(state: *mut mlua::ffi::lua_State, pushed: c_int, body: impl FnOnce() -> R) -> R {
-    let checked = cfg!(debug_assertions) || crate::testing::on();
-    // SAFETY: the caller's
-    let expected = if checked { unsafe { mlua::ffi::lua_gettop(state) + pushed } } else { 0 };
-    let result = body();
-    if checked {
-        // SAFETY: the caller's
-        let top = unsafe { mlua::ffi::lua_gettop(state) };
-        assert_eq!(top, expected, "a Luau C-API helper left the stack at {top} slots, its contract says {expected}");
-    }
-    result
 }

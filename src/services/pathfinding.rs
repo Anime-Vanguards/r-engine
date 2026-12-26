@@ -49,6 +49,11 @@ use crate::{
     },
 };
 
+#[doc(hidden)]
+pub use r_engine_kinds::services::pathfinding::in_kinds;
+pub(crate) use in_kinds::Known;
+pub use in_kinds::Request;
+
 /// The furthest apart a request's points may be, in studs (measured: 3,000 is taken, the next float32 refused)
 const REACH: f32 = 3000.0;
 const TOO_LONG: &str = "PathfindingService: path request is too long.";
@@ -56,33 +61,12 @@ const TOO_LONG: &str = "PathfindingService: path request is too long.";
 /// session to session; r-engine's is the game time's own)
 const STEP: f64 = 0.1;
 
-/// A thread waiting for its path
-pub struct Request {
-    pub thread: LuaThread,
-    /// When the job's step that answers it is due, once a frame took it up ([`take_up`])
-    pub due: Option<f64>,
-    /// The Path that computes; none for the service's calls, which answer a Path made when they are answered
-    path: Option<InstanceId>,
-    start: Vec3,
-    finish: Vec3,
-}
-
-/// A Path's agent and what its last computation found
-#[derive(Default)]
-pub(crate) struct Known {
-    agent: Agent,
-    waypoints: Vec<Waypoint>,
-    /// The waypoint (from 0) it is blocked at, as Blocked last told
-    blocked: Option<usize>,
-    /// What stood about the route when it was last looked at ([`navigation::stamp`])
-    stamp: Option<u64>,
-}
-
 /// A frame's start (scheduler.rs heartbeat_timers, where a loopback run's answered calls resume): the requests a step of the job that
 /// came due answers resume, in the order they were made; what they defer waits for the flush after the legacy resumptions. Measured
 /// in a rendered client: the calls resume after the render step's PreRender handlers, before wait()'s resumptions and PreAnimation, and
 /// a thread one defers runs after wait()'s. Nothing waiting: one compare.
-pub(crate) fn answer(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn answer(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let answered: Vec<Request> = {
         let mut state = engine.state.borrow_mut();
         if state.sched.pathfinding.is_empty() {
@@ -173,7 +157,8 @@ fn watch(engine: &Engine) {
 /// A frame takes up the requests made since the last one did, after its legacy resumptions and before PreAnimation (scheduler.rs): the
 /// job's first step after this frame's time answers them. (Measured: a call made at wait()'s resumptions is answered 1 to 6 frames
 /// later, one made at PreAnimation, PreSimulation, PostSimulation, task.wait's resumptions or Heartbeat 2 to 7.)
-pub(crate) fn take_up(engine: &Engine) {
+#[doc(hidden)]
+pub fn take_up(engine: &Engine) {
     let mut state = engine.state.borrow_mut();
     if state.sched.pathfinding.is_empty() {
         return;
@@ -401,7 +386,8 @@ fn vector_value(at: Vec3) -> LuaValue {
 /// The stack height a Dictionary argument's outermost table sits at ([`bindable::capture`])
 const HEIGHT: usize = 2;
 
-pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let mut add = |class: &str, member: &str, function: super::MethodFn| {
         if let (Some(class), Some(member)) = (reflection.class_id(class), reflection.name_id(member)) {

@@ -1,6 +1,12 @@
 //! Touches of parts a player owns, in a loopback session with physics (world/physics/events/reports.rs): the owner's client finds
 //! them and the server fires them. Each scene runs with the server on the client's thread and on one of its own.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use crate::{Emulator, Engine, Options, RunContext, loopback, loopback_tests::{lines, run_pair}, mount::ProjectSpec, record::run, scheduler};
 
 /// What a pair printed whose client steps ahead of its server, the server on the client's thread or on one of its own

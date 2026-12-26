@@ -17,10 +17,15 @@ fn support(a: Placed<'_>, b: Placed<'_>, n: DVec3) -> Vertex {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct Witness {
+    #[doc(hidden)]
     pub a: DVec3,
+    #[doc(hidden)]
     pub b: DVec3,
+    #[doc(hidden)]
     pub n: DVec3,
+    #[doc(hidden)]
     pub depth: f64,
 }
 
@@ -186,6 +191,7 @@ pub(super) fn point_cast(target: Placed<'_>, start: DVec3, path: DVec3) -> Optio
     None
 }
 
+#[doc(hidden)]
 pub fn query(a: Placed<'_>, b: Placed<'_>, margin: f64, separated: &mut bool) -> Option<Witness> {
     let eps = ((a.radius() + b.radius()) * 2e-12).max(1e-14);
     for start in [(b.center - a.center).normalize_or(DVec3::Y), DVec3::X, DVec3::Y, DVec3::Z, DVec3::ONE.normalize()] {

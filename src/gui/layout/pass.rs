@@ -27,6 +27,10 @@ use crate::{
     value::{Str, Value},
 };
 
+#[doc(hidden)]
+pub use r_engine_kinds::gui::layout::pass::in_kinds;
+pub(crate) use in_kinds::{Line, ListScratch, Resolved};
+
 const INF: f64 = f64::INFINITY;
 const MEMO_LIMIT: usize = 8;
 const SOURCE_SANS: &[u8] = b"rbxasset://fonts/families/SourceSansPro.json";
@@ -242,6 +246,7 @@ fn local_units(value: f64, scale: f64) -> f64 {
 /// line and wrapped 30 px labels: the parity backlog's probe/r-interface-R100-LAYOUT-2 tb_runs, 1x and 1.5x). The next read,
 /// or the frame's layout, gives the new value. Never for rich text, nor (`Pass::text_bounds_may_hold`) a TextBox, TextScaled
 /// text or an AutomaticSize label the write resizes. A label never laid out compares with 0 (it reports (0, 0) until then).
+#[doc(hidden)]
 pub fn holds_text_bounds(old: Option<&TextMeasure>, info: &TextMeasure, dpi: f64) -> bool {
     if info.rich || old.is_some_and(|old| old.width == info.width) {
         return false;
@@ -556,63 +561,25 @@ fn text_object<'s>(
     }
 }
 
-/// A UIListLayout line: its items `start..end` (positions in the flow), sizes along both axes.
-pub(crate) struct Line {
-    start: usize,
-    end: usize,
-    main: f64,
-    cross: f64,
-    sum: f64,
-    used: f64,
-}
-
-/// ListLayout's reused vectors.
-#[derive(Default)]
-pub(crate) struct ListScratch {
-    lines: Vec<Line>,
-    mains: Vec<f64>,
-    grow: Vec<f64>,
-    shrink: Vec<f64>,
-    crosses: Vec<f64>,
-    limits: Vec<(f64, f64)>,
-}
-
-/// Reused vectors of the list branch of LayoutChildren (taken while in use: lists do not nest
-/// within one LayoutChildren call's list step).
-#[derive(Default)]
-pub(crate) struct ListVectors {
-    pub list: ListScratch,
-    pub sizes: Vec<[f64; 2]>,
-    pub offsets: Vec<(f64, f64)>,
-}
-
-/// A child's resolved size in its parent's LayoutChildren.
-#[derive(Clone, Copy)]
-pub(crate) struct Resolved {
-    w: f64,
-    h: f64,
-    base_w: f64,
-    base_h: f64,
-    own_scale: f64,
-    is_automatic: bool,
-    visible: bool,
-    measure: Option<(f64, f64)>,
-    grow: Option<(Option<f64>, Option<f64>)>,
-    basis: Option<(Option<f64>, Option<f64>)>,
-    start_y: Option<f64>,
-}
-
 type Collect<'c> = &'c mut dyn FnMut(&mut Pass, InstanceId, &Record);
 
-pub(crate) struct Pass<'a> {
+#[doc(hidden)]
+pub struct Pass<'a> {
+    #[doc(hidden)]
     pub l: &'a mut Layout,
+    #[doc(hidden)]
     pub state: &'a mut State,
+    #[doc(hidden)]
     pub hooks: &'a Hooks,
+    #[doc(hidden)]
     pub reflection: &'a Reflection,
+    #[doc(hidden)]
     pub text: &'a dyn TextLayouter,
     /// The engine, for the text layouter alone (the pass holds its state)
+    #[doc(hidden)]
     pub engine: &'a crate::Engine,
     /// The tree being laid out is held by nothing (`unheld`)
+    #[doc(hidden)]
     pub loose: bool,
 }
 

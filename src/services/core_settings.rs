@@ -32,6 +32,10 @@ use crate::{
     lua::{Args, Ret, bindable, instance_id, none, raise, typeof_value, types::LEnumItem},
 };
 
+#[doc(hidden)]
+pub use r_engine_kinds::services::core_settings::in_kinds;
+pub(crate) use in_kinds::ChatSetting;
+
 /// The names SetCore takes on a client: those Roblox's core scripts register (Roblox's StarterGui documentation, its SetCore list and
 /// the GetCore names it marks settable). Any other raises.
 const SET_CORE: &[&str] = &[
@@ -51,14 +55,6 @@ const THEME: [(&str, &str); 30] = [
     ("ScrollRightImage", "string"), ("SelectedCharacterIndicator", "Instance"), ("Size", "UDim2"), ("MinSize", "Vector2"), ("MaxSize", "Vector2"),
     ("AspectRatio", "number"), ("AnchorPoint", "Vector2"), ("OnScreenPosition", "UDim2"), ("OffScreenPosition", "UDim2"),
 ];
-
-/// A chat setting whose SetCore takes in the deferred queue ([`chat_active`])
-#[derive(Clone, Copy)]
-pub(crate) enum ChatSetting {
-    Active,
-    BarDisabled,
-    WindowPosition,
-}
 
 /// The stack height the value's outermost table sits at (lua/bindable.rs)
 const HEIGHT: usize = 2;

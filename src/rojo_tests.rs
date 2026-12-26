@@ -1,6 +1,10 @@
 //! `--rojo <file.project.json>` (src/rojo.rs, launch.rs, mount.rs): runs of a Rojo project file's tree through
 //! `record::run`, as `r-engine run --rojo` makes them, read from their output.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::path::{Path, PathBuf};
 
 use crate::{launch::Host, record::run};

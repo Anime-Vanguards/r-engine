@@ -2,10 +2,14 @@
 use super::body::BodyId;
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Islands {
     parent: Vec<BodyId>,
+    #[doc(hidden)]
     pub quiet: Vec<bool>,
+    #[doc(hidden)]
     pub stride: Vec<usize>,
+    #[doc(hidden)]
     pub rate_change: Vec<Option<super::rows::RateChange>>,
 }
 
@@ -35,6 +39,7 @@ impl Islands {
         id
     }
 
+    #[inline]
     pub fn join(&mut self, a: BodyId, b: BodyId) {
         let (a, b) = (self.root(a), self.root(b));
         self.parent[a.max(b)] = a.min(b);

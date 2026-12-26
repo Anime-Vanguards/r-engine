@@ -19,6 +19,7 @@
 use glam::{Mat3, Vec3};
 
 /// Lift curve knots C(s) at s = 0, 0.1, ..., 1 and the cubic spline's second derivatives (natural at 0, slope 1.303867 at 1).
+#[doc(hidden)]
 pub const PLATE_C: [f32; 11] = [0.0, 0.31065866, 0.6118092, 0.8704122, 0.8296747, 0.74952245, 0.72050756, 0.7369189, 0.79280335, 0.8822043, 1.0];
 const PLATE_M: [f32; 11] = [0.0, -2.9948394, 6.274499, -47.631718, 4.6481566, 5.3901787, 4.4735627, 3.9713147, 3.3250332, 2.8384411, 2.3580763];
 /// Ball drag: F = -ρ·(BALL_DRAG·d²·|v| + BALL_SPIN_DRAG·d³·|ω|)·v; spin-down T = -ρ·(BALL_SPIN·d⁵·|ω| + BALL_SPIN_FLOW·d⁴·|v|)·ω.
@@ -28,6 +29,7 @@ const BALL_SPIN: f32 = 2.48257e-4;
 const BALL_SPIN_FLOW: f32 = 5.6045e-4;
 const MIN_SIZE: f32 = 0.05;
 
+#[doc(hidden)]
 pub fn plate_c(s: f32) -> f32 {
     let s = s.clamp(0.0, 1.0);
     let k = ((s * 10.0) as usize).min(9);
@@ -45,11 +47,13 @@ struct Ball { centre: Vec3, d: f32 }
 /// One box part: its centre (body frame) and its face samples relative to that centre, for both passes; its box (for
 /// shielding) and the shield factor of each face triangle (face * 2 + triangle), 1 when nothing blocks it.
 #[derive(Clone, Debug, Default)]
-pub struct Faces { centre: Vec3, samples: Vec<Sample>, mirror: Vec<Sample>, rot: Mat3, half: Vec3, pub shield: [f32; 12] }
+#[doc(hidden)]
+pub struct Faces { centre: Vec3, samples: Vec<Sample>, mirror: Vec<Sample>, rot: Mat3, half: Vec3, #[doc(hidden)] pub shield: [f32; 12] }
 
 /// A body's aerodynamic surface in its own frame (relative to its centre of mass, as installed).
 #[derive(Clone, Debug, Default)]
 pub struct AeroBody {
+    #[doc(hidden)]
     pub parts: Vec<Faces>,
     balls: Vec<Ball>,
     /// Whether any face triangle is shielded (`finish`).

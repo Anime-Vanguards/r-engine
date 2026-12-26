@@ -18,81 +18,329 @@
 //! Rotation = CFrame:ToEulerAnglesXYZ() in degrees, an attachment's World* = its parent part's
 //! CFrame times its own); their change events fire after the CFrame's.
 
-pub mod aero;
-pub mod box_cast;
-pub mod broadphase;
+pub use r_engine_kinds::world::aero;
+#[doc(hidden)]
+pub use r_engine_physics::world::box_cast;
+pub mod broadphase {
+    pub use r_engine_physics::world::broadphase::*;
+}
 pub mod camera;
-pub mod character_mood;
-pub mod default_listener;
-pub mod character_sounds;
-pub mod csg;
-pub mod convex;
-mod camera_fov;
-pub(crate) mod camera_moves;
+#[doc(hidden)]
+pub mod character_mood {
+    pub use r_engine_engine::world::character_mood::in_engine;
+    pub use r_engine_kinds::world::character_mood::in_kinds;
+    #[doc(hidden)]
+    pub mod in_world;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::world::character_mood::in_kinds::Bound;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::world::character_mood::in_engine::Names;
+}
+#[doc(hidden)]
+pub mod default_listener {
+    pub use r_engine_kinds::world::default_listener::in_kinds;
+    #[doc(hidden)]
+    pub mod in_world;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::in_engine::Engine;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::value::Value;
+}
+#[doc(hidden)]
+pub mod character_sounds {
+    pub use r_engine_engine::world::character_sounds::in_engine;
+    pub use r_engine_kinds::world::character_sounds::in_kinds;
+}
+#[doc(hidden)]
+pub use r_engine_solver::world::convex;
+#[doc(hidden)]
+pub mod camera_fov;
+#[doc(hidden)]
+pub mod camera_moves;
+#[doc(hidden)]
 pub mod faces;
 pub mod frame;
-pub mod gravity;
-pub mod grid;
-pub mod humanoid;
-pub mod interact;
-pub mod joints;
+pub mod gravity {
+    #[doc(hidden)]
+    pub use r_engine_kinds::world::gravity::compound;
+    #[doc(hidden)]
+    pub use r_engine_engine::world::gravity::in_engine;
+    #[doc(hidden)]
+    pub use r_engine_kinds::world::gravity::in_kinds;
+    #[doc(hidden)]
+    pub use r_engine_physics::world::gravity::in_physics;
+    #[doc(hidden)]
+    pub use r_engine_solver::world::gravity::in_solver;
+    #[doc(hidden)]
+    pub mod in_world;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::reflection::Reflection;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::world::gravity::in_kinds::Setup;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::in_engine::State;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::value::Value;
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::gravity::in_world::{assemblies_changed, part_point};
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::{frame, joints};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::world::gravity::in_engine::{part_body, part_local_point};
+}
+pub use r_engine_solver::world::grid;
+pub mod humanoid {
+    #[doc(hidden)]
+    pub use r_engine_engine::world::humanoid::in_engine;
+    #[doc(hidden)]
+    pub use r_engine_kinds::world::humanoid::in_kinds;
+}
+pub mod interact {
+    #[doc(hidden)]
+    pub use r_engine_kinds::world::interact::in_kinds;
+}
+pub mod joints {
+    pub use r_engine_physics::world::joints::*;
+    #[doc(hidden)]
+    pub mod in_world;
+    #[doc(hidden)]
+    pub mod listed {
+        pub use r_engine_engine::world::joints::listed::*;
+        pub use r_engine_physics::world::joints::listed::in_physics;
+        #[allow(unused_imports)]
+        pub(crate) use r_engine_physics::world::joints::listed::in_physics::moved_descendants;
+    }
+    
+    pub use crate::world::joints::in_world::{property_changed, reparented, move_alone};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::reflection::{ClassId, NameId, Reflection};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::in_engine::{Hooks, State};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_kinds::world::joints::in_kinds::{Kind, inverse, motor_transform, turn_z};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_engine::world::joints::in_engine::{Setup, assemblies_of, cframe_of, component, derive_weld, edges, ensure_scanned, is_anchored, parts_of, setup_of, world_root};
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::value::Value;
+    #[allow(unused_imports)]
+    pub(crate) use crate::instance as core;
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::frame;
+}
+#[doc(hidden)]
 pub mod model_bounds;
 pub mod mouse;
-pub mod navigation;
-pub(crate) mod ownership;
-pub(crate) mod part_sensor;
+#[doc(hidden)]
+pub mod navigation {
+    pub use r_engine_kinds::world::navigation::in_kinds;
+}
+#[doc(hidden)]
+pub mod ownership {
+    pub use r_engine_engine::world::ownership::in_engine;
+    pub use r_engine_kinds::world::ownership::in_kinds;
+}
+#[doc(hidden)]
+pub mod part_sensor;
+#[doc(hidden)]
 pub mod parts;
-pub mod physics;
-pub mod query;
-pub mod region;
-pub mod sound;
+pub mod physics {
+    pub use r_engine_engine::world::physics::*;
+    #[doc(hidden)]
+    pub mod body {
+        pub use r_engine_solver::world::physics::body::*;
+        pub use r_engine_engine::world::physics::body::in_engine;
+        pub use r_engine_engine::world::physics::body::in_engine::{MeshFloorInEngine, BodiesInEngine};
+    }
+    #[doc(hidden)]
+    pub mod constraints {
+        pub mod animation {
+            pub use r_engine_engine::world::physics::constraints::animation::*;
+        }
+        pub mod articulated {
+            pub use r_engine_engine::world::physics::constraints::articulated::*;
+        }
+        pub use r_engine_engine::world::physics::constraints::ball_socket;
+        pub mod cylindrical {
+            pub use r_engine_engine::world::physics::constraints::cylindrical::*;
+        }
+        pub mod distance {
+            pub use r_engine_engine::world::physics::constraints::distance::*;
+            #[doc(hidden)]
+            pub mod in_world;
+            #[allow(unused_imports)]
+            pub(crate) use crate::world::physics::constraints::distance::in_world::reel;
+            #[allow(unused_imports)]
+            pub(crate) use r_engine_engine::in_engine::Engine;
+            #[allow(unused_imports)]
+            pub(crate) use r_engine_engine::world::physics::constraints::inputs::Inputs;
+            #[allow(unused_imports)]
+            pub(crate) use r_engine_solver::world::physics::constraints::distance::in_solver::{REEL, closing};
+        }
+        pub mod drive {
+            pub use r_engine_engine::world::physics::constraints::drive::*;
+        }
+        pub mod geometry {
+            pub use r_engine_engine::world::physics::constraints::geometry::*;
+        }
+        pub use r_engine_engine::world::physics::constraints::hinge;
+        pub mod inputs {
+            pub use r_engine_engine::world::physics::constraints::inputs::*;
+        }
+        pub use r_engine_solver::world::physics::constraints::pivot_pairs;
+        pub use r_engine_engine::world::physics::constraints::prismatic;
+        pub mod torsion {
+            pub use r_engine_engine::world::physics::constraints::torsion::*;
+        }
+        pub use r_engine_engine::world::physics::constraints::universal;
+    }
+    #[doc(hidden)]
+    pub mod controllers {
+        pub use r_engine_engine::world::physics::controllers::in_engine;
+        pub use r_engine_kinds::world::physics::controllers::in_kinds;
+    }
+    #[doc(hidden)]
+    pub mod endpoint {
+        pub use r_engine_solver::world::physics::endpoint::*;
+        pub use r_engine_engine::world::physics::endpoint::in_engine;
+    }
+    #[doc(hidden)]
+    pub mod events {
+        pub use r_engine_engine::world::physics::events::in_engine;
+        pub use r_engine_kinds::world::physics::events::in_kinds;
+        pub use r_engine_physics::world::physics::events::in_physics;
+        pub mod reports {
+            pub use r_engine_engine::world::physics::events::reports::in_engine;
+            pub use r_engine_kinds::world::physics::events::reports::in_kinds;
+        }
+    }
+    #[doc(hidden)]
+    pub mod humanoid {
+        pub mod activity {
+            pub use r_engine_engine::world::physics::humanoid::activity::*;
+        }
+        pub mod climb {
+            pub use r_engine_kinds::world::physics::humanoid::climb::in_kinds;
+        }
+        pub mod floor {
+            pub use r_engine_kinds::world::physics::humanoid::floor::in_kinds;
+        }
+        pub use r_engine_engine::world::physics::humanoid::in_engine;
+        pub use r_engine_kinds::world::physics::humanoid::in_kinds;
+        pub use r_engine_kinds::world::physics::humanoid::motion;
+        pub mod scale {
+            pub use r_engine_kinds::world::physics::humanoid::scale::in_kinds;
+        }
+        pub mod seat {
+            pub use r_engine_kinds::world::physics::humanoid::seat::in_kinds;
+        }
+        pub use r_engine_kinds::world::physics::humanoid::steady;
+        pub mod translation {
+            pub use r_engine_engine::world::physics::humanoid::translation::*;
+        }
+        pub mod walk {
+            pub mod flight {
+                pub use r_engine_engine::world::physics::humanoid::walk::flight::*;
+            }
+            pub use r_engine_engine::world::physics::humanoid::walk::in_engine;
+            pub use r_engine_kinds::world::physics::humanoid::walk::in_kinds;
+            pub mod mixed {
+                pub use r_engine_engine::world::physics::humanoid::walk::mixed::in_engine;
+                pub use r_engine_kinds::world::physics::humanoid::walk::mixed::in_kinds;
+            }
+            pub mod slice {
+                pub use r_engine_engine::world::physics::humanoid::walk::slice::*;
+            }
+            pub use r_engine_kinds::world::physics::humanoid::walk::tick;
+        }
+    }
+    #[doc(hidden)]
+    pub use r_engine_physics::world::physics::in_physics;
+    pub mod rows {
+        pub use r_engine_solver::world::physics::rows::*;
+        #[doc(hidden)]
+        pub use r_engine_engine::world::physics::rows::in_engine;
+        pub use r_engine_engine::world::physics::rows::in_engine::{Step, Source, register, retain_endpoint, retained_parts_at_root, release_endpoint, wake};
+        #[doc(hidden)]
+        pub use r_engine_engine::world::physics::rows::in_engine::Sources;
+    }
+    #[doc(hidden)]
+    pub mod skateboard {
+        pub use r_engine_solver::world::physics::skateboard::*;
+        pub use r_engine_engine::world::physics::skateboard::in_engine;
+        pub use r_engine_kinds::world::physics::skateboard::in_kinds;
+        pub use r_engine_kinds::world::physics::skateboard::in_kinds::Names;
+        pub use r_engine_engine::world::physics::skateboard::in_engine::BoardInEngine;
+    }
+    #[doc(hidden)]
+    pub mod summaries {
+        pub use r_engine_engine::world::physics::summaries::in_engine;
+        pub use r_engine_kinds::world::physics::summaries::in_kinds;
+    }
+}
+pub mod query {
+    pub use r_engine_physics::world::query::*;
+}
+pub mod sound {
+    #[doc(hidden)]
+    pub use r_engine_engine::world::sound::in_engine;
+    #[doc(hidden)]
+    pub use r_engine_kinds::world::sound::in_kinds;
+}
+#[doc(hidden)]
 pub mod sound_rules;
-pub mod terrain;
+pub mod terrain {
+    pub use r_engine_kinds::world::terrain::*;
+    #[doc(hidden)]
+    pub mod in_world;
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::terrain::in_world::MATERIALS;
+}
+#[doc(hidden)]
 pub mod terrain_saved;
+#[doc(hidden)]
 pub mod terrain_cells;
+#[doc(hidden)]
 pub mod terrain_colors;
-pub mod wireframe;
+pub mod wireframe {
+    pub use r_engine_kinds::world::wireframe::*;
+    #[doc(hidden)]
+    pub mod in_world;
+    pub use crate::world::wireframe::in_world::encoded;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+}
 
 
 use std::rc::Rc;
 
 use glam::{Affine3A, Vec3};
 use mlua::prelude::*;
-use rbx_dom_weak::types::Variant;
 
 use super::{
-    Engine, InstanceId, NameId, State,
-    derived::{self, ReadFn, ViewEvents, WriteFn},
-    instance as core,
-    lua::{Args, Flow, convert, none, raise, values},
-    services::{GetterFn, MethodFn, SetterFn},
+    Engine, InstanceId, NameId, State, instance as core, lua::{Args, Flow, convert, raise}, services::MethodFn,
     value::Value,
 };
 
-/// What the world did that no property records.
-#[derive(Clone, Debug, PartialEq)]
-pub enum WorldEvent {
-    /// `ParticleEmitter:Emit(count)`, from where the emitter was at the call (`from`, when observers
-    /// are installed): Roblox spawns the particles in the call (not measured here), so a script that
-    /// moves an attachment between calls in one frame leaves a burst at each place
-    Emit { emitter: InstanceId, count: f64, from: Option<Emission> },
-    /// `ParticleEmitter:Clear()`, `Trail:Clear()`
-    Clear { instance: InstanceId },
-    /// `Sound:Play()` (which starts or restarts it) or `:Resume()` that started it, or `SoundService:PlayLocalSound(sound)` on a
-    /// client (`local`): world/sound.rs
-    SoundPlayed { sound: InstanceId, local: bool },
-    /// `Sound:Stop()` / `:Pause()` that stopped it (world/sound.rs)
-    SoundStopped { sound: InstanceId },
-}
-
-/// Where an emit's particles leave from: the world CFrame of the emitter's part or attachment at the
-/// call (a bone's where its animation puts it, as the recorder draws attachments), and a part's Size
-/// then (a part's emitter spawns over it).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Emission {
-    pub cframe: Affine3A,
-    pub part_size: Option<Vec3>,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::in_engine;
+#[doc(hidden)]
+pub use r_engine_physics::world::in_physics;
+pub use in_kinds::{Emission, WorldEvent};
+pub(crate) use in_engine::world_root_of;
+use in_engine::{hung_from, transformed_cframe};
+pub use in_engine::{cframe_name, world_cframe};
+pub(crate) use in_physics::objects_arg;
+pub use in_physics::{cframe_arg, cframe_of, vector_arg};
 
 /// Where `emitter` emits from now; None when it is on neither a part nor an attachment (r-object holds
 /// such an emitter at the world's origin, as Studio draws one).
@@ -116,7 +364,8 @@ pub fn emission(state: &State, engine: &Engine, emitter: InstanceId) -> Option<E
 }
 
 /// Whether anything observes the world's events (a recorder): what only they read is worked out then.
-fn observed(engine: &Engine) -> bool {
+#[doc(hidden)]
+pub fn observed(engine: &Engine) -> bool {
     !engine.hooks.borrow().world_events.is_empty()
 }
 
@@ -129,34 +378,6 @@ pub fn report(engine: &Engine, event: WorldEvent) {
     let mut state = engine.state.borrow_mut();
     for observer in &hooks.world_events {
         observer(&mut state, &event);
-    }
-}
-
-fn name(engine: &Engine, text: &str) -> Option<NameId> {
-    engine.reflection.name_id(text)
-}
-
-/// A Vector3 argument or value (the native vector, or a Lune Vector3).
-pub fn vector_arg(value: &LuaValue) -> Option<Vec3> {
-    match convert::from_lua(value) {
-        Value::Vector3(v) => Some(Vec3::new(v.x, v.y, v.z)),
-        _ => None,
-    }
-}
-
-/// A CFrame argument.
-pub fn cframe_arg(value: &LuaValue) -> Option<Affine3A> {
-    cframe_of(&convert::from_lua(value))
-}
-
-/// A CFrame value as a transform (None for anything else).
-pub fn cframe_of(value: &Value) -> Option<Affine3A> {
-    match value {
-        Value::Dom(variant) => match &**variant {
-            Variant::CFrame(cframe) => Some(frame::to_affine(cframe)),
-            _ => None,
-        },
-        _ => None,
     }
 }
 
@@ -176,7 +397,8 @@ pub fn cframe_of(value: &Value) -> Option<Affine3A> {
 /// and parts outside the Workspace move. The list is read once, its Instances kept with their places and its holes counted, not
 /// kept; a call that raises past the casts costs each entry's read (cost.rs BULK_LISTED), and one that moves its holes'
 /// (BULK_HOLE), as a client spends them.
-fn bulk_moves(lua: &Lua, engine: &Engine, args: &Args, base_part: Option<crate::ClassId>) -> Result<BulkMoves, Flow> {
+#[doc(hidden)]
+pub fn bulk_moves(lua: &Lua, engine: &Engine, args: &Args, base_part: Option<crate::ClassId>) -> Result<BulkMoves, Flow> {
     let mode = match args.get(3) {
         LuaValue::Nil => None,
         value => match engine.reflection.enum_id("BulkMoveMode").and_then(|id| convert::coerce_enum_arg(lua, engine, id, value)) {
@@ -228,9 +450,12 @@ fn bulk_moves(lua: &Lua, engine: &Engine, args: &Args, base_part: Option<crate::
 }
 
 /// What BulkMoveTo was asked: each part's target and the mode it gave (None: the default, FireAllEvents).
-struct BulkMoves {
-    moves: Vec<(InstanceId, Affine3A)>,
-    mode: Option<u32>,
+#[doc(hidden)]
+pub struct BulkMoves {
+    #[doc(hidden)]
+    pub moves: Vec<(InstanceId, Affine3A)>,
+    #[doc(hidden)]
+    pub mode: Option<u32>,
 }
 
 /// An argument a method takes as an Array: a table keyed 1..n only, or an empty one. Measured: nil "Argument 2 missing or nil", a
@@ -246,33 +471,13 @@ fn array_arg(engine: &Engine, value: &LuaValue, index: usize) -> Result<LuaTable
     }
 }
 
-/// An argument a method takes as a list of Instances (an ignore list, BulkMoveTo's part list), as a client checks it: any table
-/// (a dictionary too: its array part is the list), else "Argument <n> missing or nil" when the call has no such argument and
-/// "Expected table argument, got <type>" for one it has, the type as Luau's `type()` names it: nil, userdata (an Instance, an
-/// EnumItem, a CFrame), vector (a Vector3), number, string, boolean, function, thread or buffer (measured, Studio 0.748).
-pub(super) fn objects_arg(args: &Args, index: usize) -> Result<LuaTable, Flow> {
-    if args.len() <= index {
-        return raise(format!("Argument {index} missing or nil"));
-    }
-    match args.get(index) {
-        LuaValue::Table(table) => Ok(table.clone()),
-        other => {
-            let kind = match other {
-                LuaValue::Number(_) | LuaValue::Integer(_) => "number",
-                LuaValue::UserData(_) | LuaValue::LightUserData(_) => "userdata",
-                other => other.type_name(),
-            };
-            raise(format!("Expected table argument, got {kind}"))
-        }
-    }
-}
-
 /// The list argument (1) of UnjoinFromOutsiders and JoinToOutsiders: the table [`objects_arg`] takes, its array part read raw, nil
 /// holes skipped and any other entry that is no Instance "Unable to cast value to Object" (measured, 0.748 and 0.747), in order,
 /// repeats kept (joints.rs walks them once). Each entry read and each hole cost what a playing client spends on them (cost.rs
 /// UNJOIN_ENTRY, UNJOIN_HOLE; JoinToOutsiders' read with a mode of None: 0.04 to 0.09 us an entry at 1,000 and 10,000), and each
 /// entry before one that raises LIST_CAST_FAILED, as an ignore list's do; the holes are counted, not kept.
-fn joints_list(engine: &Engine, args: &Args) -> Result<Vec<InstanceId>, Flow> {
+#[doc(hidden)]
+pub fn joints_list(engine: &Engine, args: &Args) -> Result<Vec<InstanceId>, Flow> {
     let objects = objects_arg(args, 1)?;
     let mut listed = Vec::new();
     let length = objects.raw_len();
@@ -303,13 +508,18 @@ pub(super) fn ignore_list(engine: &Engine, args: &Args, index: usize) -> Result<
 
 /// An ignore list's Instances as [`ignore_list`] reads them, each with its first place among them (the order a client checks
 /// them in: camera.rs parts_obscuring), and how many it holds, repeats counted.
-pub(super) struct IgnoreList {
+#[doc(hidden)]
+pub struct IgnoreList {
+    #[doc(hidden)]
     pub ids: Vec<InstanceId>,
+    #[doc(hidden)]
     pub places: Vec<u32>,
+    #[doc(hidden)]
     pub count: usize,
 }
 
-pub(super) fn ordered_ignore_list(engine: &Engine, args: &Args, index: usize) -> Result<IgnoreList, Flow> {
+#[doc(hidden)]
+pub fn ordered_ignore_list(engine: &Engine, args: &Args, index: usize) -> Result<IgnoreList, Flow> {
     let table = objects_arg(args, index)?;
     let (mut pairs, mut holes) = (Vec::new(), 0usize);
     for at in 1..=table.raw_len() {
@@ -335,132 +545,6 @@ pub(super) fn ordered_ignore_list(engine: &Engine, args: &Args, index: usize) ->
     Ok(IgnoreList { ids, places, count })
 }
 
-/// The interned name "CFrame" (not one of reflection.rs's pre-interned names).
-pub fn cframe_name(engine: &Engine) -> NameId {
-    engine.reflection.name_id("CFrame").expect("the reflection names CFrame")
-}
-
-/// An instance's world CFrame as Roblox places it: a part's CFrame, an attachment's (a bone's too)
-/// parent's frame times its own, anything else the identity.
-pub fn world_cframe(state: &State, engine: &Engine, id: InstanceId) -> Affine3A {
-    let reflection = &engine.reflection;
-    let class = state.dom.at(id).class;
-    if reflection.is_a(class, "Attachment") {
-        let own = frame::affine_of(state.dom.raw_get(id, cframe_name(engine)));
-        return hung_from(state, engine, id) * own;
-    }
-    if reflection.is_a(class, "BasePart") {
-        return frame::affine_of(state.dom.raw_get(id, cframe_name(engine)));
-    }
-    Affine3A::IDENTITY
-}
-
-/// The frame an attachment hangs from, measured in Studio (2026-10-17): its nearest ancestor that is
-/// an attachment, a part or a model, past Folders, Configurations, Accessories and the like; a model's
-/// is its pivot (one without parts or a stored pivot: the identity), a WorldModel's or the
-/// Workspace's the identity, and none at all leaves its own CFrame as its world one. An effect kept its beams' attachments in a Folder
-/// under a ball part: r-engine hung them from the origin, 2,900 studs off Studio's.
-///
-/// An attachment hangs from in turn what its own holder hangs from, times its own frame: a bone where its animation puts it
-/// (CFrame * Transform, so a chain carries its parents' animation), any other attachment its CFrame. Measured in Studio: a child
-/// bone's WorldCFrame carries its parent bone's Transform (not its own), and an Attachment under a bone follows the bone's
-/// TransformedWorldCFrame (an animated creature rig: the attachments on its animated bones were 74 studs off Studio's, at their
-/// rest pose). The chain is walked up with each attachment's frame kept and multiplied from the top down, not recursed through:
-/// a script can nest attachments deeper than any thread's stack holds frames for.
-fn hung_from(state: &State, engine: &Engine, id: InstanceId) -> Affine3A {
-    // (the frames of the attachments above, nearest first: the first few in place, so a short chain allocates nothing)
-    const INLINE: usize = 8;
-    let mut inline = [Affine3A::IDENTITY; INLINE];
-    let mut spill: Vec<Affine3A> = Vec::new();
-    let mut count = 0;
-    let mut from = id;
-    let top = loop {
-        match holder(state, engine, from) {
-            Holder::Attachment(attachment) => {
-                let own = if engine.reflection.is_a(state.dom.at(attachment).class, "Bone") {
-                    transformed_cframe(state, engine, attachment)
-                } else {
-                    frame::affine_of(state.dom.raw_get(attachment, cframe_name(engine)))
-                };
-                if count < INLINE {
-                    inline[count] = own;
-                } else {
-                    spill.push(own);
-                }
-                count += 1;
-                from = attachment;
-            }
-            Holder::Top(frame) => break frame,
-        }
-    };
-    (0..count).rev().fold(top, |frame, index| frame * if index < INLINE { inline[index] } else { spill[index - INLINE] })
-}
-
-/// What an attachment hangs from ([`hung_from`])
-enum Holder {
-    /// An attachment (a bone too), which hangs from its own holder
-    Attachment(InstanceId),
-    /// A frame that hangs from nothing: a part's CFrame, a model's pivot, or the identity
-    Top(Affine3A),
-}
-
-/// The holder of `id`: its nearest ancestor that is an attachment, a part or a model, past the rest
-fn holder(state: &State, engine: &Engine, id: InstanceId) -> Holder {
-    let reflection = &engine.reflection;
-    let mut at = state.dom.parent_of(id);
-    while let Some(ancestor) = at {
-        let class = state.dom.at(ancestor).class;
-        if reflection.is_a(class, "Attachment") {
-            return Holder::Attachment(ancestor);
-        }
-        if reflection.is_a(class, "BasePart") {
-            return Holder::Top(frame::affine_of(state.dom.raw_get(ancestor, cframe_name(engine))));
-        }
-        if reflection.is_a(class, "Model") && !reflection.is_a(class, "WorldRoot") {
-            return Holder::Top(model_pivot(state, engine, ancestor));
-        }
-        if reflection.is_a(class, "PVInstance") {
-            return Holder::Top(Affine3A::IDENTITY);
-        }
-        at = state.dom.parent_of(ancestor);
-    }
-    Holder::Top(Affine3A::IDENTITY)
-}
-
-/// Model:GetPivot as lua/services.luau has it: the PrimaryPart's pivot, else the stored
-/// WorldPivotData, else the centre of its parts' world-axis bounds (the identity without parts).
-pub(crate) fn model_pivot(state: &State, engine: &Engine, model: InstanceId) -> Affine3A {
-    let reflection = &engine.reflection;
-    if let Some(Value::Instance(primary)) = name(engine, "PrimaryPart").and_then(|primary| state.dom.raw_get(model, primary)) {
-        let offset = name(engine, "PivotOffset").map(|offset| frame::affine_of(state.dom.raw_get(*primary, offset))).unwrap_or(Affine3A::IDENTITY);
-        return frame::affine_of(state.dom.raw_get(*primary, cframe_name(engine))) * offset;
-    }
-    if let Some(stored) = name(engine, "WorldPivotData").and_then(|data| state.dom.at(model).stored(data))
-        && matches!(stored, Value::Dom(variant) if matches!(**variant, Variant::CFrame(_) | Variant::OptionalCFrame(Some(_))))
-    {
-        return frame::affine_of(Some(stored));
-    }
-    let (Some(size_name), cframe) = (name(engine, "Size"), cframe_name(engine)) else { return Affine3A::IDENTITY };
-    let mut bounds: Option<(Vec3, Vec3)> = None;
-    let mut stack = vec![model];
-    while let Some(node) = stack.pop() {
-        if reflection.is_a(state.dom.at(node).class, "BasePart") {
-            let transform = frame::affine_of(state.dom.raw_get(node, cframe));
-            let half = match state.dom.raw_get(node, size_name) {
-                Some(Value::Vector3(size)) => Vec3::new(size.x, size.y, size.z) / 2.0,
-                _ => Vec3::ZERO,
-            };
-            for corner in 0..8 {
-                let sign = Vec3::new(if corner & 1 == 0 { -1.0 } else { 1.0 }, if corner & 2 == 0 { -1.0 } else { 1.0 }, if corner & 4 == 0 { -1.0 } else { 1.0 });
-                let point = transform.transform_point3(half * sign);
-                bounds = Some(bounds.map_or((point, point), |(low, high)| (low.min(point), high.max(point))));
-            }
-        }
-        stack.extend(state.dom.children_of(node).iter().copied());
-    }
-    bounds.map_or(Affine3A::IDENTITY, |(low, high)| Affine3A::from_translation((low + high) / 2.0))
-}
-
 /// A Bone's world CFrame with the animation applied (Bone.TransformedWorldCFrame): its parent's
 /// (a parent bone's own TransformedWorldCFrame, so a chain carries its parents' animation: [`hung_from`]) times
 /// CFrame * Transform. WorldCFrame stays the un-transformed reference (Bone's documentation).
@@ -469,396 +553,110 @@ pub fn transformed_world_cframe(state: &State, engine: &Engine, id: InstanceId) 
     hung_from(state, engine, id) * local
 }
 
-/// Bone.TransformedCFrame: CFrame * Transform, relative to its parent.
-fn transformed_cframe(state: &State, engine: &Engine, id: InstanceId) -> Affine3A {
-    let own = frame::affine_of(state.dom.raw_get(id, cframe_name(engine)));
-    let transform = name(engine, "Transform").map(|transform| frame::affine_of(state.dom.raw_get(id, transform))).unwrap_or(Affine3A::IDENTITY);
-    own * transform
-}
-
-/// A Bone's read-only animated member: `read` of the CFrame `of` gives.
-fn bone_member(engine: &Rc<Engine>, member: &str, of: fn(&State, &Engine, InstanceId) -> Affine3A) {
-    let (Some(class), Some(name)) = (engine.reflection.class_id("Bone"), name(engine, member)) else { return };
-    let getter: GetterFn = Rc::new(move |lua, engine, id| {
-        let value = frame::cframe_value(&of(&engine.state.borrow(), engine, id));
-        Ok(convert::to_lua(lua, engine, &value)?)
-    });
-    engine.behaviors.borrow_mut().add_getter(class, name, getter);
-}
-
 /// Sets a CFrame property through RawSet (its change events and observers run).
-fn set_cframe(engine: &Engine, id: InstanceId, transform: &Affine3A) {
+#[doc(hidden)]
+pub fn set_cframe(engine: &Engine, id: InstanceId, transform: &Affine3A) {
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
     core::raw_set(&mut state, &engine.reflection, &hooks, id, cframe_name(engine), frame::cframe_value(transform));
 }
 
-/// Tool.GripPos, GripRight, GripUp and GripForward, views of its Grip (the Tool page of Roblox's API reference: "All of these properties
-/// are stored in a single CFrame in the Tool.Grip property", GripRight its R00, R10, R20, GripUp its R01, R11, R21). GripForward is
-/// -R02, -R12, -R22 (Studio 0.751.630, its recording of docs_input_play_1, an identity and a turned Grip; the page leaves the sign
-/// out). A change fires Grip's events alone (tools/parity/probes/loopback/character_client_tools.luau, "property writes").
-fn grip_view(engine: &Rc<Engine>, view: &str, read: fn(&Affine3A) -> Vec3, write: fn(&mut Affine3A, Vec3)) {
-    let Some(grip) = name(engine, "Grip") else { return };
-    let read: ReadFn = Rc::new(move |value| frame::vector_value(read(&frame::affine_of(value))));
-    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        let Some(value) = frame::vector_of(&value) else { return };
-        let mut next = frame::affine_of(state.dom.raw_get(id, grip));
-        write(&mut next, value);
-        core::raw_set(state, reflection, hooks, id, grip, frame::cframe_value(&next));
-    });
-    derived::add_view(engine, "Tool", view, "Grip", ViewEvents::None, read, write);
-}
-
-/// A view of a CFrame property: `read` turns the transform into the view's value, `write` the
-/// assigned value and the current transform into the new one. `alone`: writing it moves a part
-/// without its assembly (BasePart Position / Orientation / Rotation, joints.rs).
-fn cframe_view(engine: &Rc<Engine>, class_name: &str, view: &str, read: fn(&Affine3A) -> Value, write: fn(&Affine3A, &Value) -> Option<Affine3A>, alone: bool) {
-    let cframe = cframe_name(engine);
-    let read: ReadFn = Rc::new(move |value| read(&frame::affine_of(value)));
-    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        let current = frame::affine_of(state.dom.raw_get(id, cframe));
-        let Some(next) = write(&current, &value) else { return };
-        if alone {
-            joints::move_alone(state, reflection, hooks, id, cframe, &next);
-        } else {
-            core::raw_set(state, reflection, hooks, id, cframe, frame::cframe_value(&next));
-        }
-    });
-    derived::add_view(engine, class_name, view, "CFrame", ViewEvents::After, read, write);
-}
-
-fn read_position(t: &Affine3A) -> Value {
+#[doc(hidden)]
+pub fn read_position(t: &Affine3A) -> Value {
     frame::vector_value(frame::translation(t))
 }
 
-fn write_position(t: &Affine3A, value: &Value) -> Option<Affine3A> {
+#[doc(hidden)]
+pub fn write_position(t: &Affine3A, value: &Value) -> Option<Affine3A> {
     Some(frame::with_translation(t, frame::vector_of(value)?))
 }
 
-fn read_orientation(t: &Affine3A) -> Value {
+#[doc(hidden)]
+pub fn read_orientation(t: &Affine3A) -> Value {
     frame::vector_value(frame::orientation(&t.matrix3.into()))
 }
 
-fn write_orientation(t: &Affine3A, value: &Value) -> Option<Affine3A> {
+#[doc(hidden)]
+pub fn write_orientation(t: &Affine3A, value: &Value) -> Option<Affine3A> {
     Some(Affine3A::from_mat3_translation(frame::from_orientation(frame::vector_of(value)?), frame::translation(t)))
 }
 
-fn read_rotation(t: &Affine3A) -> Value {
+#[doc(hidden)]
+pub fn read_rotation(t: &Affine3A) -> Value {
     frame::vector_value(frame::rotation_xyz(&t.matrix3.into()))
 }
 
 /// A part's Orientation and Rotation: to the thousandth of a degree (frame::part_degrees)
-fn read_part_orientation(t: &Affine3A) -> Value {
+#[doc(hidden)]
+pub fn read_part_orientation(t: &Affine3A) -> Value {
     frame::vector_value(frame::part_degrees(frame::orientation(&t.matrix3.into())))
 }
 
-fn read_part_rotation(t: &Affine3A) -> Value {
+#[doc(hidden)]
+pub fn read_part_rotation(t: &Affine3A) -> Value {
     frame::vector_value(frame::part_degrees(frame::rotation_xyz(&t.matrix3.into())))
 }
 
-fn write_rotation(t: &Affine3A, value: &Value) -> Option<Affine3A> {
+#[doc(hidden)]
+pub fn write_rotation(t: &Affine3A, value: &Value) -> Option<Affine3A> {
     Some(Affine3A::from_mat3_translation(frame::from_rotation_xyz(frame::vector_of(value)?), frame::translation(t)))
 }
 
 /// An Attachment's Orientation and Rotation: the rotation stored as its CFrame write stores one (frame::attachment_stored)
-fn write_attachment_orientation(t: &Affine3A, value: &Value) -> Option<Affine3A> {
+#[doc(hidden)]
+pub fn write_attachment_orientation(t: &Affine3A, value: &Value) -> Option<Affine3A> {
     Some(frame::attachment_stored(t, &write_orientation(t, value)?))
 }
 
-fn write_attachment_rotation(t: &Affine3A, value: &Value) -> Option<Affine3A> {
+#[doc(hidden)]
+pub fn write_attachment_rotation(t: &Affine3A, value: &Value) -> Option<Affine3A> {
     Some(frame::attachment_stored(t, &write_rotation(t, value)?))
 }
 
-fn read_axis(t: &Affine3A) -> Value {
+#[doc(hidden)]
+pub fn read_axis(t: &Affine3A) -> Value {
     frame::vector_value(Vec3::from(t.matrix3.x_axis))
 }
 
-fn write_axis(t: &Affine3A, value: &Value) -> Option<Affine3A> {
+#[doc(hidden)]
+pub fn write_axis(t: &Affine3A, value: &Value) -> Option<Affine3A> {
     Some(frame::with_axis(t, frame::vector_of(value)?))
 }
 
-fn write_primary_axis(t: &Affine3A, value: &Value) -> Option<Affine3A> {
+#[doc(hidden)]
+pub fn write_primary_axis(t: &Affine3A, value: &Value) -> Option<Affine3A> {
     Some(frame::with_primary_axis(t, frame::vector_of(value)?))
 }
 
-fn read_secondary_axis(t: &Affine3A) -> Value {
+#[doc(hidden)]
+pub fn read_secondary_axis(t: &Affine3A) -> Value {
     frame::vector_value(Vec3::from(t.matrix3.y_axis))
 }
 
-fn write_secondary_axis(t: &Affine3A, value: &Value) -> Option<Affine3A> {
+#[doc(hidden)]
+pub fn write_secondary_axis(t: &Affine3A, value: &Value) -> Option<Affine3A> {
     Some(frame::with_secondary_axis(t, frame::vector_of(value)?))
 }
 
-/// An attachment's world-space member: `read` of its world CFrame; `write` (when settable) the
-/// new world CFrame from the assigned value, stored relative to its parent.
-fn world_member(engine: &Rc<Engine>, member: &str, read: fn(&Affine3A) -> Value, write: Option<fn(&Affine3A, &Value) -> Option<Affine3A>>) {
-    let (Some(class), Some(name)) = (engine.reflection.class_id("Attachment"), name(engine, member)) else { return };
-    let extra = crate::cost::read_property_extra(member);
-    let getter: GetterFn = Rc::new(move |lua, engine, id| {
-        if extra > 0.0 {
-            engine.state.borrow().sched.charge(extra);
-            crate::boundary::add_cost(extra);
-        }
-        let value = read(&world_cframe(&engine.state.borrow(), engine, id));
-        Ok(convert::to_lua(lua, engine, &value)?)
-    });
-    let mut behaviors = engine.behaviors.borrow_mut();
-    behaviors.add_getter(class, name, getter);
-    let Some(write) = write else { return };
-    let Some(info) = engine.reflection.class_property(class, name).cloned() else { return };
-    let whole = member == "WorldCFrame";
-    let local_axis: Option<fn(&Affine3A, Vec3) -> Affine3A> = match member {
-        "WorldAxis" => Some(frame::with_axis),
-        "WorldSecondaryAxis" => Some(frame::with_secondary_axis),
-        _ => None,
-    };
-    let setter: SetterFn = Rc::new(move |lua, engine, id, value| {
-        let assigned = convert::coerce(lua, engine, &info, &value)?;
-        let (world, parent) = {
-            let state = engine.state.borrow();
-            (world_cframe(&state, engine, id), hung_from(&state, engine, id))
-        };
-        // (a WorldAxis or WorldSecondaryAxis write is the axis turned into the parent's space, `Rᵀ v` in a client's float order,
-        // written as the Axis or SecondaryAxis: a -0 the local write makes stays, as on a client; measured,
-        // tools/parity/probes/attachment_axes.luau `worldaxis`, `worldsecondary`)
-        if let Some(local_axis) = local_axis {
-            let Some(axis) = frame::vector_of(&assigned) else { return Ok(()) };
-            let held = frame::affine_of(engine.state.borrow().dom.raw_get(id, cframe_name(engine)));
-            let next = local_axis(&held, frame::vector_to_object(&parent, axis));
-            if next != held {
-                set_cframe(engine, id, &next);
-            }
-            return Ok(());
-        }
-        let Some(next) = write(&world, &assigned) else { return Ok(()) };
-        // (a WorldCFrame write stores its parent's inverse times it, in a client's float order, as a CFrame write stores it:
-        // frame::attachment_stored, frame::object_space)
-        if whole {
-            let held = frame::affine_of(engine.state.borrow().dom.raw_get(id, cframe_name(engine)));
-            set_cframe(engine, id, &frame::attachment_store(&held, &frame::object_space(&parent, &next), Some(&next)).0);
-            return Ok(());
-        }
-        // (a write the attachment refuses leaves it as it was, without the float steps of going through its parent)
-        if next == world {
-            return Ok(());
-        }
-        set_cframe(engine, id, &(parent.inverse() * next));
-        Ok(())
-    });
-    behaviors.add_setter(class, name, setter);
-}
-
-fn write_cframe(_: &Affine3A, value: &Value) -> Option<Affine3A> {
+#[doc(hidden)]
+pub fn write_cframe(_: &Affine3A, value: &Value) -> Option<Affine3A> {
     cframe_of(value)
 }
 
-fn read_cframe(t: &Affine3A) -> Value {
+#[doc(hidden)]
+pub fn read_cframe(t: &Affine3A) -> Value {
     frame::cframe_value(t)
 }
 
-fn method(f: impl Fn(&Lua, &Rc<Engine>, InstanceId, &Args) -> Result<LuaMultiValue, Flow> + 'static) -> MethodFn {
+#[doc(hidden)]
+pub fn method(f: impl Fn(&Lua, &Rc<Engine>, InstanceId, &Args) -> Result<LuaMultiValue, Flow> + 'static) -> MethodFn {
     Rc::new(f)
-}
-
-/// Installs the world's behaviours (after Derived.Install, which owns the view table).
-pub fn install(engine: &Rc<Engine>) {
-    // Parts: Position, Orientation and Rotation are views of CFrame (writing one moves the part
-    // without its assembly)
-    cframe_view(engine, "BasePart", "Position", read_position, write_position, true);
-    cframe_view(engine, "BasePart", "Orientation", read_part_orientation, write_orientation, true);
-    cframe_view(engine, "BasePart", "Rotation", read_part_rotation, write_rotation, true);
-    // Attachments: the same of their own CFrame, plus the axes
-    cframe_view(engine, "Attachment", "Position", read_position, write_position, false);
-    cframe_view(engine, "Attachment", "Orientation", read_orientation, write_attachment_orientation, false);
-    cframe_view(engine, "Attachment", "Rotation", read_rotation, write_attachment_rotation, false);
-    cframe_view(engine, "Attachment", "Axis", read_axis, write_axis, false);
-    cframe_view(engine, "Attachment", "SecondaryAxis", read_secondary_axis, write_secondary_axis, false);
-    world_member(engine, "WorldCFrame", read_cframe, Some(write_cframe));
-    world_member(engine, "WorldPosition", read_position, Some(write_position));
-    world_member(engine, "WorldOrientation", read_orientation, Some(write_orientation));
-    world_member(engine, "WorldRotation", read_rotation, None);
-    world_member(engine, "WorldAxis", read_axis, Some(write_axis));
-    world_member(engine, "WorldSecondaryAxis", read_secondary_axis, Some(write_secondary_axis));
-    bone_member(engine, "TransformedCFrame", transformed_cframe);
-    grip_view(engine, "GripPos", frame::translation, |grip, at| *grip = frame::with_translation(grip, at));
-    grip_view(engine, "GripRight", |grip| Vec3::from(grip.matrix3.x_axis), |grip, axis| grip.matrix3.x_axis = axis.into());
-    grip_view(engine, "GripUp", |grip| Vec3::from(grip.matrix3.y_axis), |grip, axis| grip.matrix3.y_axis = axis.into());
-    grip_view(engine, "GripForward", |grip| -Vec3::from(grip.matrix3.z_axis), |grip, axis| grip.matrix3.z_axis = (-axis).into());
-    bone_member(engine, "TransformedWorldCFrame", transformed_world_cframe);
-
-    let reflection = engine.reflection.clone();
-    let mut behaviors = engine.behaviors.borrow_mut();
-
-    // ParticleEmitter:Emit(count = 16) / Clear(), Trail:Clear(): nothing is simulated, they are reported
-    if let (Some(emitter), Some(emit), Some(clear)) = (reflection.class_id("ParticleEmitter"), name(engine, "Emit"), name(engine, "Clear")) {
-        behaviors.add_method(emitter, emit, method(|_, engine, id, args| {
-            let count = match args.get(1) {
-                LuaValue::Nil => 16.0,
-                _ => args.number(1).unwrap_or(16.0),
-            };
-            // (the frame's first Emit runs the engine's code for it cold, and an emitter the frame had not touched (the namecall's
-            // touch said) is read cold: cost.rs Path::Emit, EMIT_COLD)
-            {
-                let state = engine.state.borrow();
-                let mut touched = state.sched.touched.borrow_mut();
-                touched.count(|ops| ops.emits += 1);
-                let class = state.dom.at(id).class;
-                let cold = touched.first_path(crate::cost::Path::Emit)
-                    + if touched.take_last_cold() { touched.cold(crate::cost::EMIT_COLD, crate::cost::ColdKey::Instance(id.index, class)) } else { 0.0 };
-                drop(touched);
-                state.sched.charge(cold);
-                crate::boundary::add_cost(cold);
-            }
-            let from = if observed(engine) { emission(&engine.state.borrow(), engine, id) } else { None };
-            report(engine, WorldEvent::Emit { emitter: id, count, from });
-            Ok(none())
-        }));
-        behaviors.add_method(emitter, clear, method(|_, engine, id, _| {
-            report(engine, WorldEvent::Clear { instance: id });
-            Ok(none())
-        }));
-    }
-    if let (Some(trail), Some(clear)) = (reflection.class_id("Trail"), name(engine, "Clear")) {
-        behaviors.add_method(trail, clear, method(|_, engine, id, _| {
-            report(engine, WorldEvent::Clear { instance: id });
-            Ok(none())
-        }));
-    }
-
-    // Workspace.Terrain: its Terrain child, made when first asked for
-    if let (Some(workspace), Some(member)) = (reflection.class_id("Workspace"), name(engine, "Terrain")) {
-        behaviors.add_getter(workspace, member, Rc::new(move |lua, engine, id| match terrain(engine, id) {
-            Some(found) => Ok(super::lua::instance_value(lua, engine, found)?),
-            None => Ok(LuaValue::Nil),
-        }));
-    }
-
-    // Terrain:CountCells(): r-engine's Terrain holds no voxels (measured on a Studio 0.747 playing client and server:
-    // empty Terrain returns 0 and ignores extra arguments; wrong/missing self raises "Expected ':' not '.' calling
-    // member function CountCells", tools/parity/probes/selection_terrain.luau).
-    if let (Some(terrain_class), Some(count_cells)) = (reflection.class_id("Terrain"), name(engine, "CountCells")) {
-        behaviors.add_method(terrain_class, count_cells, method(|_, _, _, _| Ok(values([LuaValue::Number(0.0)]))));
-    }
-
-    // Workspace:BulkMoveTo(parts, cframes, mode): each part's CFrame, with its events, once the lists pass a client's checks
-    // (bulk_moves)
-    if let (Some(world_root), Some(bulk)) = (reflection.class_id("WorldRoot"), name(engine, "BulkMoveTo")) {
-        let base_part = reflection.class_id("BasePart");
-        behaviors.add_method(world_root, bulk, method(move |lua, engine, _, args| {
-            let BulkMoves { moves, mode } = bulk_moves(lua, engine, args, base_part)?;
-            // (the default mode fires every event; Studio: 1.03 us a part, FireCFrameChanged 0.42)
-            let each = match mode {
-                Some(item) if &*engine.reflection.enum_item_info(item).name == "FireCFrameChanged" => crate::cost::BULK_MOVED,
-                _ => crate::cost::BULK_MOVED_ALL_EVENTS,
-            };
-            // (the frame's first BulkMoveTo runs the engine's code for it cold, and a part the frame had not touched is read cold with
-            // the emitters it carries: cost.rs Path::BulkMove, BULK_COLD_PART, BULK_COLD_EMITTER)
-            let mut cold = engine.state.borrow().sched.touched.borrow_mut().first_path(crate::cost::Path::BulkMove);
-            // (its moves carry their assemblies but pay nothing for the joints between assemblies: cost.rs JOINT_ACROSS; lowered when
-            // the guard drops, a panic in a move included)
-            let moving = joints::bulk_moving(&engine.state);
-            for (id, target) in moves {
-                {
-                    let state = engine.state.borrow();
-                    let mut touched = state.sched.touched.borrow_mut();
-                    touched.count(|ops| ops.bulk_moved += 1);
-                    if touched.mark_moved(id.index) {
-                        let mut extra = crate::cost::BULK_COLD_PART;
-                        for node in state.dom.descendants(id) {
-                            if touched.is_emitter(state.dom.at(node).class) {
-                                extra += crate::cost::BULK_COLD_EMITTER;
-                            }
-                        }
-                        cold += touched.cold(extra, crate::cost::ColdKey::Instance(id.index, state.dom.at(id).class));
-                    }
-                }
-                // (a part stores the rotation as a client does: frame::stored_rotation, measured through BulkMoveTo too)
-                set_cframe(engine, id, &frame::stored_transform(&target));
-                engine.state.borrow().sched.charge(each);
-                // (booked to the call, so a boundary profile shows what BulkMoveTo's parts cost)
-                crate::boundary::add_cost(each);
-            }
-            drop(moving);
-            if cold > 0.0 {
-                engine.state.borrow().sched.charge(cold);
-                crate::boundary::add_cost(cold);
-            }
-            Ok(none())
-        }));
-    }
-    // Workspace:UnjoinFromOutsiders(objects): the list is checked as an ignore list is (objects_arg; an entry that is no Instance
-    // "Unable to cast value to Object", nil holes skipped, measured on 0.748), every entry before any joint goes (joints.rs; the
-    // list's price: joints_list)
-    if let (Some(workspace), Some(member)) = (reflection.class_id("Workspace"), name(engine, "UnjoinFromOutsiders")) {
-        behaviors.add_method(workspace, member, method(|_, engine, id, args| {
-            let listed = joints_list(engine, args)?;
-            joints::unjoin_from_outsiders(engine, id, &listed)?;
-            Ok(none())
-        }));
-    }
-    // Workspace:JoinToOutsiders(objects, jointType) (a playing client and its server alike, Roblox 0.747: tools/parity/probes/
-    // join_to_outsiders.luau): the mode is cast first, as an enum argument is (JointCreationMode: an item, an item's exact name, a
-    // number cut toward zero to an item's value, so 0.5 and -0.5 are All, 1.5 Surface, 2.9 None, and 3, -1, NaN and infinities are
-    // refused; nil or none "Argument 2 missing or nil", anything else "Unable to cast <what it is> to JointCreationMode", named as
-    // a cast names it: camera::cast_name), then the list, as UnjoinFromOutsiders reads it, a mode of None too, which then makes
-    // nothing. All and Surface do the same (joints.rs join_to_outsiders: the surfaces make no difference)
-    if let (Some(workspace), Some(member), Some(modes)) = (reflection.class_id("Workspace"), name(engine, "JoinToOutsiders"), reflection.enum_id("JointCreationMode")) {
-        behaviors.add_method(workspace, member, method(move |lua, engine, id, args| {
-            let value = args.get(2);
-            if value.is_nil() {
-                return raise("Argument 2 missing or nil");
-            }
-            let cut = match value {
-                LuaValue::Number(number) => LuaValue::Number(number.trunc()),
-                other => other.clone(),
-            };
-            let Some(mode) = super::lua::convert::coerce_enum(lua, engine, modes, &cut) else {
-                return raise(format!("Unable to cast {} to JointCreationMode", camera::cast_name(engine, value)));
-            };
-            let listed = joints_list(engine, args)?;
-            query::charge_query(engine, crate::cost::JOIN_CAST);
-            if &*engine.reflection.enum_item_info(mode).name != "None" {
-                joints::join_to_outsiders(engine, id, &listed)?;
-            }
-            Ok(none())
-        }));
-    }
-    drop(behaviors);
-    broadphase::install(engine);
-    query::install(engine);
-    region::install(engine);
-    terrain::install(engine);
-    terrain_cells::install(engine);
-    terrain_colors::install(engine);
-    camera::install(engine);
-    mouse::install(engine);
-    interact::install(engine);
-    keep_homes(engine);
-    joints::install(engine);
-    gravity::install(engine);
-    let sensor = part_sensor::install(engine);
-    physics::controllers::install_directions(engine);
-    if engine.options.physics && !engine.options.edit_mode() {
-        let before = engine.hooks.borrow().named_property_hook_count();
-        physics::install(engine, sensor);
-        engine.hooks.borrow_mut().mark_physics_present_hooks_from(before);
-    } else if !engine.options.physics {
-        physics::install_count_without_physics(engine);
-    }
-    parts::install(engine);
-    let before_humanoid = engine.hooks.borrow().named_property_hook_count();
-    humanoid::install(engine);
-    if let Some(cframe) = engine.reflection.name_id("CFrame") {
-        engine.hooks.borrow_mut().mark_quiet_cframe_hooks_from(before_humanoid, cframe);
-    }
-    // (Sounds: loads, lengths and playback, Play / Pause / Resume / Stop and SoundService:PlayLocalSound included)
-    sound::install(engine);
-    engine.clear_member_cache();
 }
 
 /// The dom keeps each instance's home from here on (dom.rs Dom::home): its nearest WorldRoot or JointsService ancestor, where
 /// [`world_root_of`] and joints.rs read which world a part or a joint is in without walking up to it.
-fn keep_homes(engine: &Engine) {
+#[doc(hidden)]
+pub fn keep_homes(engine: &Engine) {
     let reflection = &engine.reflection;
     let (Some(world_root), joints_service) = (reflection.class_id("WorldRoot"), reflection.class_id("JointsService")) else {
         return;
@@ -876,23 +674,11 @@ fn keep_homes(engine: &Engine) {
     state.dom.keep_unread(["CollisionGroup", "CollisionGroupId"].into_iter().filter_map(|name| reflection.name_id(name)).collect());
 }
 
-/// The WorldRoot `id` is in (its nearest WorldRoot ancestor: the Workspace or a WorldModel), from the homes the dom keeps
-/// ([`keep_homes`]): one lookup, or two past JointsService, however deep `id` is.
-pub(crate) fn world_root_of(state: &State, reflection: &super::Reflection, world_root: super::ClassId, id: InstanceId) -> Option<InstanceId> {
-    let mut home = state.dom.home(id);
-    while let Some(node) = home {
-        if reflection.class(state.dom.at(node).class).is_a(world_root) {
-            return Some(node);
-        }
-        home = state.dom.home(node);
-    }
-    None
-}
-
 /// Whether the live instance `id` is in the Workspace (dom.rs Dom::is_descendant_of_home) and how many WorldModels are above it (the
 /// homes above it but the Workspace or JointsService at their top: cost.rs world_levels), from what the dom keeps above its home
 /// (dom.rs Dom::homes_above): one lookup however deep it is and however many WorldModels are nested above it.
-pub(crate) fn placement(dom: &crate::dom::Dom, reflection: &super::Reflection, workspace: InstanceId, id: InstanceId) -> (bool, u32) {
+#[doc(hidden)]
+pub fn placement(dom: &crate::dom::Dom, reflection: &super::Reflection, workspace: InstanceId, id: InstanceId) -> (bool, u32) {
     let placed = dom.is_descendant_of_home(id, workspace);
     let above = dom.homes_above(id);
     let levels = match above.top {
@@ -901,16 +687,4 @@ pub(crate) fn placement(dom: &crate::dom::Dom, reflection: &super::Reflection, w
         None => 0,
     };
     (placed, levels)
-}
-
-/// The Workspace's Terrain, made when it is missing (services/starting.rs)
-pub fn terrain(engine: &Engine, workspace: InstanceId) -> Option<InstanceId> {
-    crate::services::starting::terrain(engine, workspace)
-}
-
-/// An explosion's crater in the Terrain: FillBall(Air) of radius BlastRadius at the explosion, Water cells left as they were
-/// (Studio 0.747 events/explosion-terrain, a radius-8 crater in solid rock: occupancy 216 to 180.15625; Studio 0.751
-/// studio_terrain_voxels_crater cell by cell: world/terrain.rs)
-fn excavate_explosion_crater(engine: &Engine, _terrain: InstanceId, centre: glam::Vec3, radius: f32) {
-    terrain::crater(engine, centre, radius);
 }

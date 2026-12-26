@@ -1,6 +1,10 @@
 //! The audio graph's rules (services/audio.rs) as a 0.747 client and server showed them, run as `r-engine run` harnesses; AudioPlayer
 //! cases play own tones (tests/data/sounds) placed in the run's download cache, so no asset is fetched.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::path::Path;
 
 use crate::{launch::Host, record::run};

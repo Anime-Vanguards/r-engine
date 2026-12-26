@@ -35,6 +35,10 @@ use crate::{
     value::{Str, Value},
 };
 
+#[doc(hidden)]
+pub use r_engine_kinds::services::settings::in_kinds;
+pub use in_kinds::is_root;
+
 /// settings()'s services: (class, name), in the order a client holds them (all eight from the start, Studio's among them).
 pub const GLOBAL_SERVICES: &[(&str, &str)] = &[
     ("GameSettings", "Game Options"),
@@ -167,12 +171,6 @@ impl Setting {
             Item(enum_name, item) => Value::EnumItem(reflection.enum_item(enum_name, item)?),
         })
     }
-}
-
-/// A settings root (GlobalSettings, UserSettings): a GenericSettings, the class of both.
-#[inline]
-pub fn is_root(reflection: &Reflection, class: ClassId) -> bool {
-    reflection.class(class).flags & crate::reflection::class_flags::SETTINGS_ROOT != 0
 }
 
 /// The name a settings root's Parent write names: "The current thread cannot set 'settings parent' (lacking capability

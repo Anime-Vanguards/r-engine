@@ -3,6 +3,10 @@
 //! copy, the live changes, a session's view, a streaming place and the place snapshot's instances alike; and what moves in and out of
 //! one leaves and enters the client's view (tools/parity/probes/loopback/camera_not_replicated.luau).
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use crate::loopback_tests::{lines, run_pair};
 
 /// Both sides' helpers: a tree as `Name{children by name}`, and a Camera with a Part, what is in that, and a Folder

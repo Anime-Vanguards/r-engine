@@ -66,6 +66,11 @@ use crate::{
     value::{ContentValue, Str, Value},
 };
 
+#[doc(hidden)]
+pub use r_engine_sound::meshes::in_sound;
+pub(crate) use in_sound::UvTriangles;
+
+#[doc(hidden)]
 pub const VERTEX: u64 = 1;
 const NORMAL: u64 = 2;
 const COLOR: u64 = 3;
@@ -119,6 +124,7 @@ fn wrong_kind(kind: u64, id: i64) -> Flow {
 /// out again, the last freed first, under its next generation, and the Get* lists read a dense array where a new item
 /// goes at the end and a removed one's place is taken by the last one.
 #[derive(Clone, Debug)]
+#[doc(hidden)]
 pub struct Slots<T> {
     items: Vec<Option<T>>,
     /// Per slot, how often it was freed: the generation its ids carry
@@ -162,6 +168,7 @@ impl<T> Slots<T> {
         self.places[slot as usize] = self.listed.len() as u32;
         self.listed.push(slot);
     }
+    #[doc(hidden)]
     pub fn add(&mut self, item: T) -> u32 {
         let slot = self.take();
         self.put(slot, item);
@@ -210,6 +217,7 @@ impl<T> Slots<T> {
         self.listed.len()
     }
     /// The id of live slot `slot`.
+    #[doc(hidden)]
     pub fn id(&self, kind: u64, slot: u32) -> f64 {
         make_id(kind, self.generations.get(slot as usize).copied().unwrap_or(0), slot)
     }
@@ -274,6 +282,7 @@ struct Bone {
 
 #[derive(Clone, Debug, Default)]
 pub struct Mesh {
+    #[doc(hidden)]
     pub positions: Slots<Vec3>,
     /// None: automatic (the faces' normal)
     normals: Slots<Option<Vec3>>,
@@ -1079,6 +1088,7 @@ fn bone_position(bones: &Slots<Bone>, index: u32) -> Vec3 {
 
 /// The engine's meshes, the parts bound to them and the meshes changed since their last snapshot.
 #[derive(Default)]
+#[doc(hidden)]
 pub struct MeshExtension {
     meshes: RefCell<FxHashMap<InstanceId, Mesh>>,
     users: RefCell<FxHashMap<InstanceId, Vec<InstanceId>>>,
@@ -1088,6 +1098,7 @@ pub struct MeshExtension {
     names: RefCell<Option<Rc<Names>>>,
     /// Decoded asset meshes by what their content id names ([`asset_key`]; cached per engine for session wait parity)
     #[cfg_attr(not(feature = "meshes"), allow(dead_code))]
+    #[doc(hidden)]
     pub assets: RefCell<FxHashMap<String, Arc<Mesh>>>,
     /// Asset keys already fetched in this engine whose decoded `Arc<Mesh>` was shed during standby compaction,
     /// preserving exact `fetching()` and `CreateEditableMeshAsync` first-fetch wait parity.
@@ -1105,6 +1116,7 @@ impl crate::Extension for MeshExtension {
     }
 }
 
+#[doc(hidden)]
 pub fn asset_seen(engine: &Engine, key: &str) -> bool {
     let ext = extension(engine);
     ext.assets.borrow().contains_key(key) || ext.seen_assets.borrow().contains(key)
@@ -1112,6 +1124,7 @@ pub fn asset_seen(engine: &Engine, key: &str) -> bool {
 
 /// Sheds decoded asset meshes held per engine and per process before a standby process parks,
 /// recording shed keys in `seen_assets` so session wait parity stays identical on wake.
+#[doc(hidden)]
 pub fn compact_for_standby(engine: &Engine) {
     #[cfg(feature = "meshes")]
     {
@@ -1136,6 +1149,7 @@ pub fn compact_for_standby(engine: &Engine) {
     let _ = engine;
 }
 
+#[doc(hidden)]
 pub fn extension(engine: &Engine) -> &MeshExtension {
     engine.extension_or_insert_with(MeshExtension::default)
 }
@@ -1218,6 +1232,7 @@ fn sequence(table: &LuaTable) -> Vec<LuaValue> {
 
 /// The vertex a BatchAdd face names (measured: the client's errors for an id of another kind, a number that is no id,
 /// and a vertex that is gone).
+#[doc(hidden)]
 pub fn face_vertex(m: &Mesh, value: &LuaValue) -> Result<u32, Flow> {
     let id = match value {
         LuaValue::Number(n) => id_of_number(*n),
@@ -1275,6 +1290,7 @@ fn slots_of<T>(slots: &Slots<T>, kind: u64, ids: &[i64]) -> Vec<u32> {
 /// An int64 argument as the client casts one (measured: a number rounds half away from zero, a numeric string reads as
 /// its number and a boolean as 1 or 0; another string is "Unable to cast string to int64", nil "Argument 2 missing or
 /// nil"; other values unmeasured, cast errors naming their type).
+#[doc(hidden)]
 pub fn int64_arg(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i64, Flow> {
     let value = args.get(at);
     let number = match value {
@@ -1309,6 +1325,7 @@ fn check_kind(id: i64, kind: u64) -> Result<(), Flow> {
 
 /// Element `index` (from 1) of an id array a per-vertex batch reads: a number, a numeric string, else "<method>: <name>
 /// at index <index> is not a number" (measured; an id plus 0.5 reads the id).
+#[doc(hidden)]
 pub fn element_id(lua: &Lua, value: &LuaValue, method: &str, name: &str, index: usize) -> Result<i64, Flow> {
     let number = match value {
         LuaValue::Integer(n) => return Ok(i64::from(*n)),
@@ -1432,6 +1449,7 @@ fn content_uri(value: &LuaValue) -> Option<String> {
 /// What the mesh content id `uri` names, as the decoded meshes are kept by: a local file's path, else the asset version
 /// a client reads ([`crate::content_id::asset`]: two spellings of one version are one mesh), else the id as written
 /// (each kind marked, so `rbxassetid://N?version=2`, which loads nothing, is not version 2's key).
+#[doc(hidden)]
 pub fn asset_key(engine: &Engine, uri: &str) -> String {
     match engine.options.local_file(uri) {
         Some(path) => format!("file {}", path.display()),
@@ -1445,7 +1463,8 @@ static KEPT_ASSETS: OnceLock<Mutex<FxHashMap<PathBuf, (files::Stamp, Arc<Mesh>)>
 
 /// Drops cached decoded mesh assets whose files changed or disappeared since they were decoded.
 #[cfg(feature = "meshes")]
-pub(crate) fn forget_stale_meshes() {
+#[doc(hidden)]
+pub fn forget_stale_meshes() {
     if let Some(cache) = KEPT_ASSETS.get() {
         if let Ok(mut cache) = cache.lock() {
             cache.retain(|path, (stamp, _)| files::stamp(path) == Some(*stamp));
@@ -1497,6 +1516,7 @@ fn have(engine: &Engine, uri: &str, asset: crate::content_id::AssetRef, cache: &
 /// Whether the mesh asset `uri` is on its way (a live engine: [`load_asset`] reads it once it is not). `again`: one that failed
 /// is tried again.
 #[cfg(feature = "meshes")]
+#[doc(hidden)]
 pub fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
     if engine.options.local_file(uri).is_some() || asset_seen(engine, &asset_key(engine, uri)) {
         return false;
@@ -1507,7 +1527,8 @@ pub fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
 }
 
 #[cfg(not(feature = "meshes"))]
-pub(crate) fn fetching(_: &Engine, _: &str, _: bool) -> bool {
+#[doc(hidden)]
+pub fn fetching(_: &Engine, _: &str, _: bool) -> bool {
     false
 }
 
@@ -1536,9 +1557,6 @@ fn kept_mesh(path: &Path, uri: &str) -> Result<Arc<Mesh>, String> {
 fn load_asset(_: &Engine, uri: &str) -> Result<Arc<Mesh>, String> {
     Err(format!("{uri}: this build decodes no mesh assets (feature `meshes`)"))
 }
-
-/// A mesh's triangles, each with its corners' UVs, and the size of their box ([`uv_triangles`])
-pub(crate) type UvTriangles = (Vec<([Vec3; 3], [[f32; 2]; 3])>, Vec3);
 
 /// The [`UvTriangles`] of the mesh a MeshPart's MeshId names, for solid modelling (world/csg.rs): the snapshot CreateMeshPartAsync
 /// wrote, a local file or an asset already here; none when it is not here yet or cannot be read

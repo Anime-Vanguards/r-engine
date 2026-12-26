@@ -17,59 +17,30 @@
 //!   [`LAST_USER_ID`]), a Player's UserId for Player.User (0 on a client in a place with no GameId, the server has it) and 0 for one
 //!   read from text. A copy (a bindable's, a remote's, an Actor message's) carries it too.
 
-use std::rc::Rc;
 
 use mlua::prelude::*;
 
 use super::{
-    Args, Flow, convert, enum_item_value, lock_metatable, raise, raise_at_caller,
-    types::{LEnumItem, charge_handle, read_only_members, unknown_member},
-    typeof_value, values, wrapped,
+    Args, Flow, convert, enum_item_value, lock_metatable, raise, raise_at_caller, types::LEnumItem, typeof_value,
 };
 use crate::{Engine, InstanceId, K, NameId};
 
+#[doc(hidden)]
+pub use r_engine_kinds::lua::users::in_kinds;
+pub use in_kinds::LUser;
+
 /// The domains a User can be of: Enum.DomainType's values (1 an experience, 3 an OAuth application)
-const EXPERIENCE: u8 = 1;
+#[doc(hidden)]
+pub const EXPERIENCE: u8 = 1;
 const OAUTH: u8 = 3;
 
 /// The highest id a User of `fromId` is taken for as a user id (a thumbnail's address names 0 above it, 549,755,813,888 +
 /// 6,999,999,999: measured in Roblox 0.747)
-const LAST_USER_ID: i64 = 556_755_813_887;
+#[doc(hidden)]
+pub const LAST_USER_ID: i64 = 556_755_813_887;
 
-const NO_PREFIX: &str = "User string is missing required prefix";
-
-#[derive(Clone, Copy, Debug)]
-pub struct LUser {
-    pub domain: u8,
-    pub domain_id: i64,
-    pub id: i64,
-    /// What a method's "User" argument takes the value for (the module's notes)
-    pub user_id: i64,
-}
-
-impl LUser {
-    fn same(&self, other: &LUser) -> bool {
-        (self.domain, self.domain_id, self.id) == (other.domain, other.domain_id, other.id)
-    }
-
-    pub fn text(&self) -> String {
-        let mut bytes = [0; 17];
-        bytes[0] = self.domain;
-        bytes[1..9].copy_from_slice(&self.domain_id.to_be_bytes());
-        bytes[9..].copy_from_slice(&self.id.to_be_bytes());
-        format!("U1.{}", base64::encode_config(bytes, base64::URL_SAFE_NO_PAD))
-    }
-
-    /// What a method's "User" argument takes it for
-    pub fn user_id(&self) -> i64 {
-        self.user_id
-    }
-
-    /// The numbers a remote sends it as (loopback/wire.rs)
-    pub fn sent(&self) -> [i64; 3] {
-        [self.domain_id, self.id, self.user_id]
-    }
-}
+#[doc(hidden)]
+pub const NO_PREFIX: &str = "User string is missing required prefix";
 
 /// A new User value.
 pub fn value(lua: &Lua, user: LUser) -> LuaResult<LuaValue> {
@@ -162,7 +133,8 @@ pub fn argument(engine: &Engine, value: &LuaValue, index: usize, yields: bool) -
 }
 
 /// fromId's number argument `at`, cut toward zero
-fn id_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i64, Flow> {
+#[doc(hidden)]
+pub fn id_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i64, Flow> {
     let number = match args.get(at) {
         value @ (LuaValue::Number(_) | LuaValue::Integer(_) | LuaValue::String(_)) => lua.coerce_number(value.clone())?,
         _ => None,
@@ -174,7 +146,8 @@ fn id_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i64
 }
 
 /// fromId's domain type: an item of Enum.DomainType a User can be of
-fn domain_argument(engine: &Engine, value: &LuaValue) -> Result<u8, Flow> {
+#[doc(hidden)]
+pub fn domain_argument(engine: &Engine, value: &LuaValue) -> Result<u8, Flow> {
     let item = match value {
         LuaValue::UserData(ud) => ud.borrow::<LEnumItem>().ok().map(|item| item.0),
         _ => None,
@@ -193,114 +166,12 @@ fn domain_argument(engine: &Engine, value: &LuaValue) -> Result<u8, Flow> {
 }
 
 /// Enum.DomainType's item of a User's domain
-fn domain_value(lua: &Lua, engine: &Engine, domain: u8) -> LuaResult<LuaValue> {
+#[doc(hidden)]
+pub fn domain_value(lua: &Lua, engine: &Engine, domain: u8) -> LuaResult<LuaValue> {
     let reflection = &engine.reflection;
     let item = reflection.enum_id("DomainType").and_then(|id| reflection.enums[id as usize].by_value.get(&i64::from(domain)).copied());
     match item {
         Some(item) => enum_item_value(lua, engine, item),
         None => Ok(LuaValue::Nil),
     }
-}
-
-#[inline(never)]
-pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    // ToString, for `.` (a new C function each read) and for `:` (the __namecall's, whose self is always a User)
-    let e = engine.clone();
-    let to_string = super::create_boxed_fn(lua, Box::new(move |lua, args: LuaMultiValue| {
-        let args = Args::new(args);
-        super::encode(lua, match of(args.get(0)) {
-            Some(user) => {
-                charge_handle(&e, crate::cost::USER_TEXT);
-                lua.create_string(user.text()).map(|text| values([LuaValue::String(text)])).map_err(Flow::from)
-            }
-            None if args.is_empty() => raise_at_caller("missing argument #1 to 'ToString' (User expected)"),
-            None => raise_at_caller(format!("invalid argument #1 to 'ToString' (User expected, got {})", typeof_value(&e, args.get(0)))),
-        })
-    }))?;
-    let e = engine.clone();
-    let dotted = to_string.clone();
-    let index = wrapped(lua, engine, "__index", move |lua, args| {
-        let args = Args::new(args);
-        if let (Some(user), LuaValue::String(key)) = (of(args.get(0)), args.get(1)) {
-            match &*key.as_bytes() {
-                b"Id" => return Ok(values([LuaValue::Number(user.id as f64)])),
-                b"DomainId" => return Ok(values([LuaValue::Number(user.domain_id as f64)])),
-                b"DomainType" => {
-                    charge_handle(&e, crate::cost::USER_DOMAIN_TYPE);
-                    return Ok(values([domain_value(lua, &e, user.domain)?]));
-                }
-                b"ToString" => return Ok(values([LuaValue::Function(super::cfunction::over_rust(lua, "ToString", super::cfunction::Kind::Served, dotted.clone())?)])),
-                _ => {}
-            }
-        }
-        unknown_member(&e, args.get(1), "User", false)
-    })?;
-    let newindex = read_only_members(lua, engine, "User", &["Id", "DomainId", "DomainType"])?;
-    let e = engine.clone();
-    let text = super::create_boxed_val(lua, Box::new(move |lua, this| {
-        charge_handle(&e, crate::cost::USER_TEXT);
-        Ok(LuaValue::String(lua.create_string(of(&this).map(|user| user.text()).unwrap_or_default())?))
-    }))?;
-    let e = engine.clone();
-    let eq = super::create_boxed_val2(lua, Box::new(move |_, a, b| {
-        charge_handle(&e, crate::cost::USER_EQ);
-        Ok(LuaValue::Boolean(matches!((of(&a), of(&b)), (Some(a), Some(b)) if a.same(&b))))
-    }))?;
-    lua.register_userdata_type::<LUser>(|registry| {
-        registry.add_meta_field("__type", "User");
-        registry.add_meta_field("__index", index);
-        registry.add_meta_field("__newindex", newindex);
-        registry.add_meta_field("__tostring", text);
-        registry.add_meta_field("__eq", eq);
-    })?;
-    let sample = lua.create_any_userdata(LUser { domain: EXPERIENCE, domain_id: 0, id: 0, user_id: 0 })?;
-    lock_metatable(lua, &sample)?;
-    let calls = lua.create_table()?;
-    calls.raw_set("ToString", to_string)?;
-    super::raw::set_table_namecall(lua, &sample, calls, "User", lua.create_table()?)?;
-
-    let library = lua.create_table()?;
-    let e = engine.clone();
-    library.set(
-        "fromId",
-        wrapped(lua, engine, "fromId", move |lua, args| {
-            let args = Args::new(args);
-            if !matches!(args.len(), 1 | 3) {
-                return raise("Invalid number of arguments. Expected either (domainUserId) or (domainUserId, domainType, domainId).");
-            }
-            let id = id_argument(lua, &e, &args, 0)?;
-            let (domain, domain_id) = if args.len() == 3 {
-                let domain = domain_argument(&e, args.get(1))?;
-                (domain, id_argument(lua, &e, &args, 2)?)
-            } else {
-                (EXPERIENCE, e.options.profile.game.game_id() as i64)
-            };
-            let user_id = if id > LAST_USER_ID { 0 } else { id };
-            Ok(values([value(lua, LUser { domain, domain_id, id, user_id })?]))
-        })?,
-    )?;
-    let e = engine.clone();
-    library.set(
-        "fromString",
-        wrapped(lua, engine, "fromString", move |lua, args| {
-            let args = Args::new(args);
-            // (no text, nil, reads as an empty one; a number as its text)
-            let text = match args.get(0) {
-                LuaValue::Nil => None,
-                text @ (LuaValue::String(_) | LuaValue::Number(_) | LuaValue::Integer(_)) => lua.coerce_string(text.clone())?,
-                other => return raise_at_caller(format!("invalid argument #1 to 'fromString' (string expected, got {})", typeof_value(&e, other))),
-            };
-            let read = parse(&text.map(|text| text.as_bytes().to_vec()).unwrap_or_default());
-            if !matches!(read, Err(NO_PREFIX)) {
-                charge_handle(&e, crate::cost::USER_READ);
-            }
-            match read {
-                Ok(user) => Ok(values([value(lua, user)?])),
-                Err(message) => raise(message),
-            }
-        })?,
-    )?;
-    library.set_readonly(true);
-    engine.lua.borrow_mut().libraries.insert("User", library);
-    Ok(())
 }

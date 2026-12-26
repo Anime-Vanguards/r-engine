@@ -2,6 +2,12 @@
 //! thread's cycles of a run that `work` (stepping), `alloc`, `heap`, `time` or `boundary` slows come from a pass of their own
 //! (`<profile>/cpu-pass`, `--profile cpu` alone), so `--profile all` reports the host time a frame a run without them takes.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::{
     path::{Path, PathBuf},
     process::Command,

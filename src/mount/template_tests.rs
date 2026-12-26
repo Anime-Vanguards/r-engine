@@ -1,3 +1,7 @@
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
 use super::*;
 use crate::{Emulator, Options};
 

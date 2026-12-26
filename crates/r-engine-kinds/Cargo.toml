@@ -1,0 +1,46 @@
+# A part of r-engine's library: its files are in ../../src, and ../../src/crate_kinds.rs names its modules.
+[package]
+name = "r-engine-kinds"
+version.workspace = true
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-2.0-or-later"
+publish = false
+build = "build.rs"
+
+[lib]
+path = "../../src/crate_kinds.rs"
+# (no tests in here: they are in crates of their own, and a program of this crate alone would miss what the crates above give it)
+test = false
+bench = false
+doctest = false
+
+[features]
+default = ["jit", "bundles", "meshes", "cli"]
+jit = ["mlua/luau-jit", "r-engine-deps/jit", "r-engine-base/jit", "r-engine-luacore/jit", "r-engine-project/jit", "r-engine-solver/jit"]
+bundles = ["r-engine-deps/bundles", "r-engine-base/bundles", "r-engine-luacore/bundles", "r-engine-project/bundles", "r-engine-solver/bundles"]
+meshes = ["r-engine-deps/meshes", "r-engine-base/meshes", "r-engine-luacore/meshes", "r-engine-project/meshes", "r-engine-solver/meshes"]
+cli = ["r-engine-deps/cli", "r-engine-base/cli", "r-engine-luacore/cli", "r-engine-project/cli", "r-engine-solver/cli"]
+dhat-heap = ["r-engine-deps/dhat-heap", "r-engine-base/dhat-heap", "r-engine-luacore/dhat-heap", "r-engine-project/dhat-heap", "r-engine-solver/dhat-heap"]
+
+[dependencies]
+r-engine-deps = { path = "../r-engine-deps", default-features = false }
+r-engine-base = { path = "../r-engine-base", default-features = false }
+r-engine-luacore = { path = "../r-engine-luacore", default-features = false }
+r-engine-project = { path = "../r-engine-project", default-features = false }
+r-engine-solver = { path = "../r-engine-solver", default-features = false }
+
+glam = { workspace = true }
+lune-roblox = { workspace = true }
+mlua = { workspace = true }
+rayon = { workspace = true }
+rbx_dom_weak = { workspace = true }
+rustc-hash = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }
+zstd = { workspace = true }
+base64 = { workspace = true }
+
+[dev-dependencies]
+mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }

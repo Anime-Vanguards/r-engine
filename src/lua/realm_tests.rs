@@ -3,6 +3,10 @@
 //! script's table whose metatable carries a made-up VM field, a table without one, a value that is no table), every helper reads
 //! the realm the engine registered alone and leaves the caller's stack as its contract says, a value below untouched.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::cell::RefCell;
 use std::ffi::c_int;
 

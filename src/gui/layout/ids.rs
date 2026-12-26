@@ -262,7 +262,8 @@ macro_rules! names {
         #[derive(Clone, Copy)]
         pub struct Names { $(pub $field: NameId),* }
         impl Names {
-            fn resolve(reflection: &Reflection) -> Names {
+            #[doc(hidden)]
+            pub fn resolve(reflection: &crate::reflection::Reflection) -> Names {
                 Names { $($field: reflection.name_id(stringify!($field)).unwrap_or(MISSING)),* }
             }
         }
@@ -293,7 +294,8 @@ macro_rules! classes {
         #[derive(Clone, Copy)]
         pub struct Classes { $(pub $field: ClassId),* }
         impl Classes {
-            fn resolve(reflection: &Reflection) -> Classes {
+            #[doc(hidden)]
+            pub fn resolve(reflection: &crate::reflection::Reflection) -> Classes {
                 Classes { $($field: reflection.class_id(stringify!($field)).unwrap_or(ClassId::MAX)),* }
             }
         }

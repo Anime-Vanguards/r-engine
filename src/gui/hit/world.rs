@@ -15,55 +15,9 @@ use crate::{
     world as engine_world,
 };
 
-/// The classes and names a BillboardGui's place reads
-#[allow(non_snake_case)]
-pub(super) struct Ids {
-    BasePart: ClassId,
-    Attachment: ClassId,
-    Model: ClassId,
-    Workspace: Option<ClassId>,
-    Adornee: NameId,
-    Size: NameId,
-    SizeOffset: NameId,
-    StudsOffset: NameId,
-    StudsOffsetWorldSpace: NameId,
-    ExtentsOffset: NameId,
-    ExtentsOffsetWorldSpace: NameId,
-    MaxDistance: NameId,
-    AlwaysOnTop: NameId,
-    FieldOfView: NameId,
-    CFrame: NameId,
-    PrimaryPart: NameId,
-    PivotOffset: NameId,
-    WorldPivot: NameId,
-}
-
-impl Ids {
-    pub(super) fn new(reflection: &Reflection) -> Option<Ids> {
-        let class = |name: &str| reflection.class_id(name);
-        let name = |name: &str| reflection.name_id(name);
-        Some(Ids {
-            BasePart: class("BasePart")?,
-            Attachment: class("Attachment")?,
-            Model: class("Model")?,
-            Workspace: class("Workspace"),
-            Adornee: name("Adornee")?,
-            Size: name("Size")?,
-            SizeOffset: name("SizeOffset")?,
-            StudsOffset: name("StudsOffset")?,
-            StudsOffsetWorldSpace: name("StudsOffsetWorldSpace")?,
-            ExtentsOffset: name("ExtentsOffset")?,
-            ExtentsOffsetWorldSpace: name("ExtentsOffsetWorldSpace")?,
-            MaxDistance: name("MaxDistance")?,
-            AlwaysOnTop: name("AlwaysOnTop")?,
-            FieldOfView: name("FieldOfView")?,
-            CFrame: name("CFrame")?,
-            PrimaryPart: name("PrimaryPart")?,
-            PivotOffset: name("PivotOffset")?,
-            WorldPivot: name("WorldPivot")?,
-        })
-    }
-}
+#[doc(hidden)]
+pub use r_engine_kinds::gui::hit::world::in_kinds;
+pub(crate) use in_kinds::Ids;
 
 /// Where a BillboardGui is on the screen
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -332,7 +286,8 @@ fn model_box(engine: &Engine, state: &State, w: &Ids, model: InstanceId) -> (Fra
 /// 0.751 (r-interface recording ui-world/surface-billboard-values, billboards in a part 20.4 studs before a scriptable camera): 0
 /// right after one gets its parent; 20.4 frames later, with a StudsOffset of (2, 1, 0) too, 30.4 on an Adornee 10 studs farther, 20
 /// with a DistanceStep of 1 and of 4; once the camera is 27.9 away, 27.9, and 28 with either step.
-pub(crate) struct Distances {
+#[doc(hidden)]
+pub struct Distances {
     billboard: ClassId,
     containers: [Option<ClassId>; 3],
     current: NameId,
@@ -342,7 +297,8 @@ pub(crate) struct Distances {
 }
 
 impl Distances {
-    pub(crate) fn new(reflection: &Reflection) -> Option<Distances> {
+    #[doc(hidden)]
+    pub fn new(reflection: &Reflection) -> Option<Distances> {
         Some(Distances {
             billboard: reflection.class_id("BillboardGui")?,
             containers: [reflection.class_id("Workspace"), reflection.class_id("PlayerGui"), reflection.class_id("CoreGui")],
@@ -366,7 +322,8 @@ impl Distances {
         false
     }
 
-    pub(crate) fn update(&self, engine: &Engine) {
+    #[doc(hidden)]
+    pub fn update(&self, engine: &Engine) {
         if engine.options.server() {
             return;
         }

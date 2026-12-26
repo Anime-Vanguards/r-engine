@@ -18,49 +18,18 @@ use mlua::Lua;
 
 use crate::{Emulator, Engine};
 
+#[doc(hidden)]
+pub use r_engine_kinds::loopback::thread::in_kinds;
+use in_kinds::Inherited;
+pub use in_kinds::Pending;
+
 type Call = Box<dyn FnOnce(&Emulator) + Send>;
-
-/// What a thread of an engine takes from the thread that made it ([`EngineThread::spawn`]): what decides what an engine does. The
-/// thread's own profiles (profiler, timing, files' notes; a Luau profile begins with it, into a file of its own) and caches (a kept bundle store, template files) are its own:
-/// they change what is measured or how soon something loads, never what an engine does.
-struct Inherited {
-    /// Its env job (a profile's switches, a test's)
-    job: Option<std::sync::Arc<crate::env_track::Job>>,
-    /// The hour its engines' wall clocks start at (a batch's: scheduler.rs pin_hour)
-    hour: Option<f64>,
-}
-
-impl Inherited {
-    fn here() -> Inherited {
-        Inherited { job: crate::env_track::current(), hour: crate::scheduler::pinned_hour() }
-    }
-
-    fn enter(self) -> (crate::env_track::Entered, Option<crate::scheduler::HourPin>) {
-        (crate::env_track::enter(self.job), self.hour.map(crate::scheduler::pin_hour))
-    }
-}
 
 /// An engine on a thread of its own: calls to it run there in the order sent; dropped, it drops the engine there and the
 /// thread ends
 pub struct EngineThread {
     calls: Option<mpsc::Sender<Call>>,
     thread: Option<std::thread::JoinHandle<()>>,
-}
-
-/// A call [`EngineThread::post`]ed, its answer to come
-pub struct Pending<R> {
-    answer: mpsc::Receiver<std::thread::Result<R>>,
-}
-
-impl<R> Pending<R> {
-    /// Waits for the answer (the call's panic, again here)
-    pub fn wait(self) -> R {
-        match self.answer.recv() {
-            Ok(Ok(answer)) => answer,
-            Ok(Err(panic)) => resume_unwind(panic),
-            Err(_) => panic!("an engine's thread ended before it answered"),
-        }
-    }
 }
 
 impl EngineThread {

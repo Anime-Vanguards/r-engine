@@ -31,6 +31,7 @@ use rbx_dom_weak::{
 };
 use rustc_hash::FxHashMap;
 
+#[doc(hidden)]
 pub type Rot = [[f32; 3]; 3];
 
 /// What a property of an instance is, for its load

@@ -22,26 +22,16 @@ use mlua::Lua;
 use super::{Flow, raise};
 use crate::{ClassId, Engine, NameId, services::reflection_data};
 
-/// The methods whose Call permit needs a capability a game script lacks: the class that declares each, its name and those capabilities,
-/// sorted by the two names (tools/capability-properties.mjs).
-pub const METHOD_CAPABILITIES: &[(&str, &str, &str)] = include!("method_capabilities.rs");
-
-/// Those the engine emulates for code that may call them; every other one is an unemulated method, past its refusal.
-pub const EMULATED: &[(&str, &str)] = &[
-    ("Animator", "StepAnimations"), ("AssetService", "GetComposedDecalLayers"), ("DataModel", "GetJobsInfo"), ("Instance", "GetDebugId"), ("Player", "LoadCharacterBlocking"),
-    ("Players", "SetChatStyle"),
-    ("PluginManager", "CreatePlugin"),
-    ("RenderSettings", "GetMaxQualityLevel"),
-    ("RunService", "IsEdit"), ("ScriptEditorService", "GetEditorSource"), ("ScriptEditorService", "UpdateSourceAsync"),
-    ("Selection", "Add"),
-    ("Selection", "Get"),
-    ("Selection", "Remove"),
-    ("Selection", "Set"),
-];
+#[doc(hidden)]
+pub use r_engine_luacore::lua::capabilities::in_luacore;
+#[doc(hidden)]
+pub use in_luacore::{EMULATED, METHOD_CAPABILITIES};
 
 /// What a call of a method needs that a game script lacks
+#[doc(hidden)]
 pub struct Permit {
     /// The class that declares the method
+    #[doc(hidden)]
     pub declaring: ClassId,
     name: NameId,
     need: u64,
@@ -49,7 +39,8 @@ pub struct Permit {
 
 impl Permit {
     /// Raises what a client raises for a call by code that lacks the capability.
-    pub(crate) fn check(&self, lua: &Lua, engine: &Engine) -> Result<(), Flow> {
+    #[doc(hidden)]
+    pub fn check(&self, lua: &Lua, engine: &Engine) -> Result<(), Flow> {
         match reflection_data::first_lacking(engine.capabilities(lua), self.need) {
             Some(capability) => raise(format!("The current thread cannot call '{}' (lacking capability {capability})", engine.reflection.name(self.name))),
             None => Ok(()),
@@ -58,6 +49,7 @@ impl Permit {
 }
 
 /// What a call of method `name` of `class`, declared there or in a superclass, needs that a game script lacks; None for a method scripts call
+#[doc(hidden)]
 pub fn permit(engine: &Engine, class: ClassId, name: NameId) -> Option<Permit> {
     let reflection = &engine.reflection;
     let declaring = reflection.declaring_class(class, name);
@@ -67,7 +59,8 @@ pub fn permit(engine: &Engine, class: ClassId, name: NameId) -> Option<Permit> {
 }
 
 /// Guards the engine's own behaviours for refused methods ([`EMULATED`]), before a host's layers, whose behaviours are called as they are.
-pub(crate) fn guard_emulated(engine: &Engine) {
+#[doc(hidden)]
+pub fn guard_emulated(engine: &Engine) {
     let mut behaviors = engine.behaviors.borrow_mut();
     for &(class, method) in EMULATED {
         if let (Some(class), Some(method)) = (engine.class_id(class), engine.reflection.name_id(method)) {

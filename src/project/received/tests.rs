@@ -1,3 +1,7 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use rbx_dom_weak::{InstanceBuilder, ustr};
 
 use super::*;

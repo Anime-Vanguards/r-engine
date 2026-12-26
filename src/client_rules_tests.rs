@@ -4,6 +4,12 @@
 //! InputActions (tools/parity/probes animation_members, gui_screen, camera_headless, translator_wait, method_values, euler_lock,
 //! attachment_axes).
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

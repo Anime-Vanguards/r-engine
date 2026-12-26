@@ -40,12 +40,18 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use crate::{
-    ClassId, Engine, InstanceId, NameId, State, animation,
-    dom::flags::DESTROYED,
-    scheduler::{JobTarget, Muted, TimerKind},
-    value::Value,
-};
+use crate::{Engine, InstanceId, animation, scheduler::{JobTarget, Muted, TimerKind}, value::Value};
+
+#[doc(hidden)]
+pub use r_engine_kinds::world::character_mood::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::character_mood::in_engine;
+#[doc(hidden)]
+pub use r_engine_world::world::character_mood::in_world;
+use in_kinds::Bound;
+use in_engine::Names;
+pub(crate) use in_world::changed;
+use in_world::{Act, DELAY, alive, animations_of, child_versions, play_next};
 
 
 thread_local! {
@@ -53,91 +59,10 @@ thread_local! {
     pub static LOOKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-/// How long after the load the track plays, in seconds (measured)
-const DELAY: f64 = 0.1;
-
-/// The asset of a default R15 character's mood (lua/rigs.luau). A client reads its track's Length as 0 and Looped false, as a track
-/// without its clip reads here: what is lost without the file is the face it poses.
-const DEFAULT: u64 = 14366558676;
-
-/// Whether asset `id` is the default mood's, which a run that cannot load it plays without a warning (animation/source.rs)
-pub(crate) fn is_default(id: u64) -> bool {
-    id == DEFAULT
-}
-
-/// A client's mood track (State.mood; none until its own character changes, so none on a server)
-#[derive(Default)]
-pub(crate) struct Mood {
-    /// A MoodsEnabled was in the character's Animate: no track is loaded any more
-    off: bool,
-    /// The player's Character changed since the last look
-    dirty: bool,
-    /// A look's job is queued
-    queued: bool,
-    bound: Option<Bound>,
-    /// The track loaded last and not ended yet (pinned)
-    track: Option<InstanceId>,
-    /// `dom.structure_version` at the last look
-    structure: u64,
-    names: Option<Names>,
-}
-
-/// The own character and what the track needs of it, as the last look found them
-struct Bound {
-    character: InstanceId,
-    /// The first it has, kept from then on
-    humanoid: Option<InstanceId>,
-    head: Option<InstanceId>,
-    face: Option<InstanceId>,
-    animate: Option<InstanceId>,
-    /// Animate is in the character (one taken out is watched on, its mood's changes count)
-    animate_in: bool,
-    mood: Option<InstanceId>,
-    animator: Option<InstanceId>,
-    /// Everything was there once: changes of the mood's Animations count from then on
-    ready: bool,
-    /// mood's Animations
-    animations: Vec<InstanceId>,
-    /// The one played (pinned: it plays on when it is taken out), and its version
-    animation: Option<InstanceId>,
-    version: u32,
-    /// The child_version of the character, the Head, Animate, mood and the Humanoid
-    children: [u32; 5],
-}
-
-/// What a look reads, interned once
-#[derive(Clone, Copy)]
-struct Names {
-    character: NameId,
-    humanoid: ClassId,
-    face_controls: ClassId,
-    animation: ClassId,
-    animator: ClassId,
-}
-
-impl Names {
-    fn of(engine: &Engine) -> Option<Names> {
-        let r = &engine.reflection;
-        Some(Names {
-            character: r.name_id("Character")?,
-            humanoid: r.class_id("Humanoid")?,
-            face_controls: r.class_id("FaceControls")?,
-            animation: r.class_id("Animation")?,
-            animator: r.class_id("Animator")?,
-        })
-    }
-}
-
-/// The client's own player's Character changed (services/players.rs set_character), or a loopback client's copies came in
-/// (world/sound.rs joined): the next frame's start looks.
-#[inline]
-pub(crate) fn changed(state: &mut State) {
-    state.mood.get_or_insert_with(Box::default).dirty = true;
-}
-
 /// A client's network step (services/players.rs network_step, after a loopback run's receive point): the own character's change is
 /// looked at in deferred work, after the handlers of what came in; what else changed, now. Nothing changed: two compares.
-pub(crate) fn network_step(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn network_step(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     {
         let state = engine.state.borrow();
         let Some(mood) = state.mood.as_deref() else { return Ok(()) };
@@ -198,11 +123,6 @@ fn look_if_changed(lua: &Lua, engine: &Rc<Engine>, received: bool) {
     look(lua, engine, received);
 }
 
-fn child_versions(dom: &crate::dom::Dom, bound: &Bound) -> [u32; 5] {
-    [Some(bound.character), bound.head, bound.animate, bound.mood, bound.humanoid]
-        .map(|id| id.and_then(|id| dom.get(id)).map_or(u32::MAX, |instance| instance.child_version))
-}
-
 /// The own character as it is now (a deferred job of [`network_step`]'s): the last one's track ends, and the new one's is loaded when
 /// it has all it needs, the engine's own work no script pays for.
 fn take_character(lua: &Lua, engine: &Rc<Engine>) {
@@ -256,16 +176,6 @@ fn take_character(lua: &Lua, engine: &Rc<Engine>) {
     if character.is_some() {
         look(lua, engine, false);
     }
-}
-
-/// What a look found to do, in order
-enum Act {
-    /// The track stopped and destroyed
-    End,
-    /// The same, and the Animation's track loaded and due to play
-    Load,
-    /// Loaded on an Animator that came anew: the track of the one before is let go as it is
-    Anew,
 }
 
 /// Compares the own character with what the last look found, and does what the changes ask for (module documentation, "Changes").
@@ -380,22 +290,6 @@ fn look(lua: &Lua, engine: &Rc<Engine>, received: bool) {
     drop(muted);
 }
 
-/// The Animations among the children of `mood`
-fn animations_of(dom: &crate::dom::Dom, names: &Names, mood: InstanceId) -> Vec<InstanceId> {
-    dom.at(mood).children.iter().copied().filter(|&child| dom.at(child).class == names.animation).collect()
-}
-
-/// Makes `animation` the one played, kept alive while it is.
-fn play_next(dom: &mut crate::dom::Dom, bound: &mut Bound, animation: Option<InstanceId>) {
-    if let Some(id) = animation {
-        dom.pin(id);
-        bound.version = dom.at(id).version;
-    }
-    if let Some(id) = std::mem::replace(&mut bound.animation, animation) {
-        dom.unpin(id);
-    }
-}
-
 /// Stops and destroys the track.
 fn end(lua: &Lua, engine: &Rc<Engine>) {
     let track = engine.state.borrow_mut().mood.as_deref_mut().and_then(|mood| mood.track.take());
@@ -405,10 +299,6 @@ fn end(lua: &Lua, engine: &Rc<Engine>) {
         let _ = crate::lua::instance::destroy(lua, engine, track);
     }
     engine.state.borrow_mut().dom.unpin(track);
-}
-
-fn alive(state: &State, track: InstanceId) -> bool {
-    state.dom.get(track).is_some_and(|instance| !instance.has(DESTROYED))
 }
 
 /// Ends the track (or lets it go: `ends` false) and loads the Animation's, due to play in [`DELAY`]. After a MoodsEnabled, nothing.

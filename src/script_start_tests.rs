@@ -2,6 +2,14 @@
 //! patches/luau/30-thread-script-globals.patch). The lines are what a 0.747 playing client and server printed for the same scripts
 //! (tools/parity/probes/script_starts.luau, script_stops.luau and thread_globals.luau; the client's and the server's alike).
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

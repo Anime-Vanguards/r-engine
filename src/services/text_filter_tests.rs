@@ -1,6 +1,8 @@
 //! The text filter (text_filter.rs): who may ask it, what it answers and refuses, that a result is a client's, and that each call that
 //! filters nothing reports itself. Measured rules: tools/parity/probes/text_filter.luau, loopback/text_filter_players.luau.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

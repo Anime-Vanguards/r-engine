@@ -56,113 +56,28 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use crate::{
-    ClassId, Engine, Hooks, InstanceId, K, NameId, Reflection, State,
-    dom::flags,
-    instance as core,
-    reflection::EnumItemId,
-    scheduler::Muted,
+    Engine, Hooks, InstanceId, K, NameId, Reflection, State, dom::flags, instance as core, scheduler::Muted,
     value::Value,
 };
+
+#[doc(hidden)]
+pub use r_engine_kinds::services::players::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::services::players::in_engine;
+#[doc(hidden)]
+pub use r_engine_gui::services::players::in_gui;
+use in_kinds::{Kick, Load, Names, SpawnNames};
+pub(crate) use in_engine::in_players;
 
 /// How long after the leave the character is destroyed, then the Player (PlayerCharacterDestroyBehavior Default or Enabled)
 const CHARACTER_LIFETIME: f64 = 1.0;
 const PLAYER_LIFETIME: f64 = 5.0;
 /// Kick: the server closes the player's connection at the first frame that starts more than this long after the call
 const KICK_DELAY: f64 = 1.0;
-/// A client's Kick of its own player: the server's frames from the one the closing reaches it in to the leave. What the client sent
-/// in the frame before the call still reaches the server; the leave came two or three frames after the one that took it, three in 5 of
-/// 6 kicks at 60 Hz and in 8 of 15 with 30 and 20 Hz (the client in a process of its own), so it counts frames and not time
-const OWN_KICK_FRAMES: u32 = 2;
 /// A joining player's character load starts this long after the join: the third frame on (measured in Roblox 0.747, two sessions
 /// of three joins each: CharacterAdded 2 to 4 frames after PlayerAdded for a StarterCharacter or without the avatar's appearance; with
 /// it the load waits for the appearance too, server.luau JOIN_APPEARANCE)
 const JOIN_LOAD_DELAY: f64 = 0.05;
-
-/// What the leave reads, interned once ([`install`])
-#[derive(Clone, Copy)]
-struct Names {
-    players: ClassId,
-    player: ClassId,
-    player_gui: Option<ClassId>,
-    /// What a server's Character write spawns ([`respawn_backpack`], [`reset_player_gui`])
-    spawn: Option<SpawnNames>,
-    character: NameId,
-    character_added: NameId,
-    character_removing: NameId,
-    player_removing: NameId,
-    /// PlayerRemoving's second argument: why the player left (none where the dump lacks the enum)
-    creator_kick: Option<EnumItemId>,
-    unknown_exit: Option<EnumItemId>,
-    idled: Option<NameId>,
-    destroy_behavior: Option<NameId>,
-    disabled: Option<EnumItemId>,
-    /// What a load reads ([`load_character`], [`network_step`])
-    appearance_loaded: Option<NameId>,
-    auto_loads: Option<NameId>,
-    respawn_time: Option<NameId>,
-}
-
-/// The classes and the property a spawn reads
-#[derive(Clone, Copy)]
-struct SpawnNames {
-    backpack: ClassId,
-    starter_gear: ClassId,
-    starter_pack: ClassId,
-    starter_gui: ClassId,
-    reset_on_spawn: NameId,
-}
-
-/// A kicked player waiting to leave ([`kick`], [`kicked_itself`], [`network_step`]), or one whose client left ([`leave_soon`]:
-/// closed already)
-struct Kick {
-    player: InstanceId,
-    /// The call's time and the delay: the first frame that starts after it closes the connection
-    due: f64,
-    /// Its own client closed the connection: the network steps left before the one it leaves at (0: only the server kicked it)
-    frames: u32,
-    /// Its own client closed the connection (loopback/mod.rs let_go at the leave)
-    own: bool,
-    /// The connection closed (in an earlier frame): the player leaves at this frame's network step
-    closed: bool,
-    /// A Player:Kick closed it, not the client leaving: PlayerRemoving's reason
-    kicked: bool,
-}
-
-/// The engine's part of players leaving (State.collection, services' state)
-#[derive(Default)]
-pub(crate) struct Departures {
-    names: Option<Names>,
-    server: bool,
-    workspace: Option<InstanceId>,
-    /// A client run's own player, which never leaves this way
-    local: Option<InstanceId>,
-    /// A loopback run's client: its own player leaves as any other when its server takes it out
-    loopback_client: bool,
-    /// What is to be destroyed and when (virtual time), pinned until then ([`destroy_due`])
-    pending: Vec<(f64, InstanceId)>,
-    /// Players kicked and not yet gone
-    kicks: Vec<Kick>,
-    /// The player a Kick is taking out now ([`player_removing`]'s reason)
-    kicked: Option<InstanceId>,
-    /// When the own player last made an input ([`input_made`]), and how often it has been told it is idle since ([`tell_idle`])
-    last_input: f64,
-    idle_told: u32,
-    /// Players a server's Character write spawned: a later spawn copies StarterGui's guis that reset on spawn only
-    spawned: Vec<InstanceId>,
-    /// Characters the engine loads itself (Players.CharacterAutoLoads): a joining player's, a dead character's player's
-    loads: Vec<Load>,
-    /// A server's SpawnerService, once its first load made it ([`load_character`])
-    spawner: bool,
-}
-
-/// A character the engine is to load ([`joined`], [`humanoid_died`], [`network_step`])
-struct Load {
-    player: InstanceId,
-    /// The first frame that starts after this loads it
-    due: f64,
-    /// The dead character it replaces (none: a join's): nothing loads once the player's Character is another
-    after: Option<InstanceId>,
-}
 
 /// Interns what the leave reads (services.rs install_players).
 pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) {
@@ -208,27 +123,9 @@ pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) 
     departures.server = server;
 }
 
-/// The Workspace and the local player, once the DataModel has them (Engine::set_world).
-pub(crate) fn set_world(state: &mut State, workspace: InstanceId, local: Option<InstanceId>) {
-    state.collection.departures.workspace = Some(workspace);
-    state.collection.departures.local = local;
-    state.collection.departures.last_input = state.sched.now;
-}
-
-impl Departures {
-    /// The local player, on a client
-    pub(crate) fn local(&self) -> Option<InstanceId> {
-        self.local
-    }
-
-    /// The Workspace, once the DataModel has it
-    pub(crate) fn workspace(&self) -> Option<InstanceId> {
-        self.workspace
-    }
-}
-
 /// A loopback run's client (loopback::link): its own player leaves as any player when the server's removal reaches it.
-pub(crate) fn set_loopback_client(state: &mut State) {
+#[doc(hidden)]
+pub fn set_loopback_client(state: &mut State) {
     state.collection.departures.loopback_client = true;
 }
 
@@ -258,12 +155,6 @@ pub(crate) fn backpack_holder(state: &State, backpack: InstanceId) -> Option<Ins
     }
 }
 
-/// Whether `player` is in Players (a loopback run's check that its server took the player out)
-pub(crate) fn in_players(state: &State, player: InstanceId) -> bool {
-    let Some(names) = state.collection.departures.names else { return true };
-    state.dom.get(player).and_then(|instance| instance.parent).is_some_and(|parent| state.dom.at(parent).class == names.players)
-}
-
 /// Whether the leave runs a server's way (the character's step inside Players' DescendantRemoving of the player)
 pub(crate) fn on_server(state: &State) -> bool {
     state.collection.departures.server
@@ -272,13 +163,15 @@ pub(crate) fn on_server(state: &State) -> bool {
 /// Whether property `name` of instance `id` is a Player's Character (a script's write and a loopback client's replicated change
 /// of it go through [`set_character`]: one compare for any other write)
 #[inline]
-pub(crate) fn is_character(state: &State, id: InstanceId, name: NameId) -> bool {
+#[doc(hidden)]
+pub fn is_character(state: &State, id: InstanceId, name: NameId) -> bool {
     state.collection.departures.names.is_some_and(|names| names.character == name && state.dom.at(id).class == names.player)
 }
 
 /// A script's write of a Player's Character (lua/instance.rs script_set_property): [`set_character`], the old character taken
 /// out on a server, where a write of an instance is also a spawn ([`Spawn`]). Returns whether the value changed.
-pub(crate) fn write_character(engine: &Engine, player: InstanceId, value: Value) -> bool {
+#[doc(hidden)]
+pub fn write_character(engine: &Engine, player: InstanceId, value: Value) -> bool {
     let server = {
         let mut state = engine.state.borrow_mut();
         // (a character a script gives a joining player takes the place of the one its join would load)
@@ -327,7 +220,8 @@ fn materialize_templates(engine: &Engine, player: InstanceId) {
 /// server, where they fall against the Workspace's ChildAdded is not measured). The old character is destroyed a second on, as a
 /// written one is. A server's first load then makes its SpawnerService ([`make_spawner`]). The engine's own step: muted (the
 /// call's price is the caller's, server.luau).
-pub(crate) fn load_character(engine: &Rc<Engine>, player: InstanceId, model: InstanceId, appearance: bool) {
+#[doc(hidden)]
+pub fn load_character(engine: &Rc<Engine>, player: InstanceId, model: InstanceId, appearance: bool) {
     materialize_templates(engine, player);
     let muted = Muted::raise(&engine.state.borrow().sched.muted);
     let (workspace, first) = {
@@ -402,7 +296,8 @@ pub(crate) fn joined(state: &mut State, player: InstanceId) {
 }
 
 /// The player whose Character is `character`.
-pub(crate) fn of_character(state: &State, character: InstanceId) -> Option<InstanceId> {
+#[doc(hidden)]
+pub fn of_character(state: &State, character: InstanceId) -> Option<InstanceId> {
     let names = state.collection.departures.names?;
     let players = state.collection.game.and_then(|game| state.dom.find_child_of_class(game, names.players))?;
     state.dom.at(players).children.iter().copied().find(|&child| {
@@ -413,7 +308,8 @@ pub(crate) fn of_character(state: &State, character: InstanceId) -> Option<Insta
 /// A Humanoid a server's step killed (world/humanoid.rs): when it is a player's character's and Players.CharacterAutoLoads is on at
 /// the death, the player's character loads again at the first frame that starts more than Players.RespawnTime after it (61 frames
 /// for 1 s at 60 Hz, measured), unless its Character is another by then. CharacterAutoLoads switched on after the death loads nothing.
-pub(crate) fn humanoid_died(state: &mut State, humanoid: InstanceId) {
+#[doc(hidden)]
+pub fn humanoid_died(state: &mut State, humanoid: InstanceId) {
     let departures = &state.collection.departures;
     let (Some(names), true) = (departures.names, departures.server) else { return };
     let Some(character) = state.dom.at(humanoid).parent else { return };
@@ -430,7 +326,8 @@ pub(crate) fn humanoid_died(state: &mut State, humanoid: InstanceId) {
 
 /// The characters whose load came due (a server's [`network_step`]): each still in Players, its Character still the dead one (or, for
 /// a join, CharacterAutoLoads still on and no character set), loads through the engine's Luau (server.luau R.AutoLoad), muted.
-fn due_loads(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn due_loads(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let due: Vec<(InstanceId, bool)> = {
         let mut state = engine.state.borrow_mut();
         if state.collection.departures.loads.is_empty() {
@@ -598,7 +495,8 @@ pub(crate) fn destroy_player_gui(state: &mut State, reflection: &Reflection, hoo
 
 /// `root` and what it holds destroyed as Destroy does, on the state alone (lua/instance.rs destroy_subtree's order: each instance's
 /// Destroying, then its removal, then its children's in turn; what the engine destroys holds no bundle to import first).
-pub(crate) fn destroy_tree(state: &mut State, reflection: &Reflection, hooks: &Hooks, root: InstanceId) {
+#[doc(hidden)]
+pub fn destroy_tree(state: &mut State, reflection: &Reflection, hooks: &Hooks, root: InstanceId) {
     let mut steps = vec![(root, false)];
     while let Some((id, finish)) = steps.pop() {
         if finish {
@@ -708,7 +606,8 @@ fn destroy_disabled(state: &State, names: Names) -> bool {
 /// Player:Kick on a server (server.luau): the player stays until the server's timer closes its connection, at the first frame
 /// that starts more than a second after the call, and leaves at the next frame's network step ([`network_step`]). A second
 /// Kick changes nothing; a player not in Players is not kicked.
-pub(crate) fn kick(state: &mut State, player: InstanceId) {
+#[doc(hidden)]
+pub fn kick(state: &mut State, player: InstanceId) {
     let Some(names) = state.collection.departures.names else { return };
     let in_players = state.dom.get(player).and_then(|instance| instance.parent).is_some_and(|parent| state.dom.at(parent).class == names.players);
     if !state.collection.departures.server || !in_players || state.collection.departures.kicks.iter().any(|kick| kick.player == player) {
@@ -718,86 +617,10 @@ pub(crate) fn kick(state: &mut State, player: InstanceId) {
     state.collection.departures.kicks.push(Kick { player, due, frames: 0, own: false, closed: false, kicked: true });
 }
 
-/// A loopback client's Kick of its own player, on the server (loopback/mod.rs kicked_itself): the player leaves at the network step
-/// [`OWN_KICK_FRAMES`] after the frame the closing reaches the server in, `latency` frames from now, or sooner when a
-/// Kick of the server's own comes due first.
-pub(crate) fn kicked_itself(state: &mut State, player: InstanceId, latency: u32) {
-    if state.collection.departures.names.is_none() || !in_players(state, player) {
-        return;
-    }
-    let frames = latency + OWN_KICK_FRAMES - 1;
-    let kicks = &mut state.collection.departures.kicks;
-    match kicks.iter_mut().find(|kick| kick.player == player) {
-        Some(kick) if kick.closed => {}
-        Some(kick) => (kick.frames, kick.own) = (frames, true),
-        None => kicks.push(Kick { player, due: f64::INFINITY, frames, own: true, closed: false, kicked: true }),
-    }
-}
-
-/// A player a play run's harness lets in (Context.Join, record/run.rs): a new Player named and identified as `profile` gives
-/// (lua/globals.rs set_identity), its answers from `profile` unless it is the run's own player, whose are the run's (lua/stubs.rs
-/// add_joined_profile), entering Players as any joining player does (services/mod.rs: on a server its StarterGear, Backpack and
-/// PlayerGui and its team, then PlayerAdded, then ChildAdded) in the engine's own step, which no script pays for. Another player's
-/// profile that sets no identity.userId gets the lowest id from 1 up that no player in the game has, nor the run's own player, nor
-/// a loopback client's. A user in the game already is refused: a user is in a game once. So is a loopback client's user while its
-/// client is connected (joined or waiting to); once that client left or was cut off, its user may join again under the same
-/// UserId, as a player with no client (Roblox lets a user who left join the same server again).
-pub(crate) fn join(lua: &Lua, engine: &Rc<Engine>, mut profile: Rc<crate::client_profile::ClientProfile>, own: bool) -> Result<InstanceId, String> {
-    let players = crate::services::get_service(engine, engine.world().game, "Players").map_err(|_| "the run has no Players".to_string())?;
-    let class = engine.reflection.class_id("Player").ok_or("no Player class")?;
-    {
-        let state = engine.state.borrow();
-        let ids: Vec<(f64, InstanceId)> = state.dom.at(players).children.iter().filter(|&&child| state.dom.at(child).class == class).filter_map(|&child| Some((state.dom.number(child, K::UserId as NameId)?, child))).collect();
-        // (a loopback server's clients' users, each with whether its client is connected: joined or waiting to, not left nor cut off)
-        let clients: Vec<(f64, bool)> = engine.loopback().map_or_else(Vec::new, |endpoint| {
-            endpoint
-                .links
-                .borrow()
-                .iter()
-                .filter_map(|link| {
-                    let (player, _) = link.player.get()?;
-                    let connected = !link.left.get() && !link.cut.get();
-                    Some((state.dom.number(player, K::UserId as NameId)?, connected))
-                })
-                .collect()
-        });
-        if !own && profile.identity.user_id.is_none() {
-            let taken = |id: f64| id == engine.profile().identity.user_id() || ids.iter().any(|&(held, _)| held == id) || clients.iter().any(|&(client, _)| client == id);
-            let free = (1..).map(f64::from).find(|&id| !taken(id)).unwrap_or(1.0);
-            Rc::make_mut(&mut profile).identity.user_id = Some(free);
-        }
-        let user_id = profile.identity.user_id();
-        if let Some(&(_, present)) = ids.iter().find(|&&(held, _)| held == user_id) {
-            let name = String::from_utf8_lossy(state.dom.at(present).name.as_bytes()).into_owned();
-            return Err(format!("user {user_id} is in the game already ({name}): give the player an identity.userId of its own"));
-        }
-        if !own && clients.contains(&(user_id, true)) {
-            // (a run given a client profile, --client-profile or its environment variable: a source besides the device shorthands
-            // launch.rs client_profiles records)
-            let profiled = engine.profile().sources.iter().any(|source| source != "R_ENGINE_DEVICE" && source != "--device");
-            let whose = if profiled { "a client of the run (--client-profile)" } else { "the run's loopback client" };
-            return Err(format!("user {user_id} is {whose}: give the player an identity.userId of its own"));
-        }
-    }
-    let player = {
-        let mut state = engine.state.borrow_mut();
-        let player = core::create_named(&mut state, &engine.reflection, class, profile.identity.name());
-        crate::lua::globals::set_identity(&mut state, &engine.reflection, player, &profile);
-        player
-    };
-    if !own {
-        crate::lua::stubs::add_joined_profile(lua, engine, profile).map_err(|error| error.to_string())?;
-    }
-    let muted = Muted::raise(&engine.state.borrow().sched.muted);
-    let joined = crate::lua::instance::set_parent(engine, player, Some(players));
-    drop(muted);
-    joined.map_err(|_| "the player cannot join".to_string())?;
-    Ok(player)
-}
-
 /// A player's client leaving (Context.Leave, record/run.rs): the player leaves at the next frame's network step ([`network_step`]),
 /// as one whose connection closed, the engine's own step no script pays for. False when it is not in Players.
-pub(crate) fn leave_soon(state: &mut State, player: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn leave_soon(state: &mut State, player: InstanceId) -> bool {
     if state.collection.departures.names.is_none() || !in_players(state, player) {
         return false;
     }
@@ -810,47 +633,22 @@ pub(crate) fn leave_soon(state: &mut State, player: InstanceId) -> bool {
     true
 }
 
-/// A server frame's network step (scheduler.rs heartbeat_timers, after a loopback run's receive point): a kicked player whose
-/// connection closed in an earlier frame (or whose client left: [`leave_soon`]) leaves now, as the engine's own step that no script
-/// pays for; a kick whose second has
-/// passed closes its player's connection (a loopback run's client hears nothing the server sends from now on:
-/// loopback::connection_closed). A kicked player that left meanwhile is forgotten. Nothing kicked: one compare.
-pub(crate) fn network_step(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    close_connections(lua, engine)?;
-    if !engine.options.edit_mode() {
-        tell_idle(&mut engine.state.borrow_mut());
-    }
-    // (the characters the engine loads itself: a joined player's, a dead one's after RespawnTime)
-    due_loads(lua, engine)?;
-    // (the connections of the players that left: their ServerReplicators go after the leave's own events)
-    let own_closed = super::starting::end_connections(&mut engine.state.borrow_mut(), &engine.reflection, &engine.hooks.borrow());
-    // (and a client's own, which its Kick closed)
-    if own_closed {
-        super::starting::end_own_connection(lua, engine);
-    }
-    // (a client's character sounds, after what came in: world/character_sounds.rs)
-    crate::world::character_sounds::network_step(lua, engine)?;
-    // (and its own character's mood track: world/character_mood.rs)
-    crate::world::character_mood::network_step(lua, engine)?;
-    // (and a joined client's default AudioListener: world/default_listener.rs)
-    crate::world::default_listener::network_step(engine);
-    Ok(())
-}
-
 /// Seconds without an input before a client's Player.Idled fires, and between its calls from then on, as its page states them
 /// ("approximately two minutes", "every 30 seconds for as long as the player remains idle")
 const IDLE_AFTER: f64 = 120.0;
 const IDLE_EVERY: f64 = 30.0;
 
 /// An input of the own player's (context_actions.rs deliver): its idle time starts over.
-pub(crate) fn input_made(state: &mut State) {
+#[doc(hidden)]
+pub fn input_made(state: &mut State) {
     let now = state.sched.now;
     let departures = &mut state.collection.departures;
     (departures.last_input, departures.idle_told) = (now, 0);
 }
 
 /// Player.Idled of a client's own player, with the seconds since its last input. A server's never fires.
-fn tell_idle(state: &mut State) {
+#[doc(hidden)]
+pub fn tell_idle(state: &mut State) {
     let departures = &state.collection.departures;
     let idle = state.sched.now - departures.last_input;
     if departures.server || idle < IDLE_AFTER + IDLE_EVERY * f64::from(departures.idle_told) {
@@ -861,70 +659,11 @@ fn tell_idle(state: &mut State) {
     core::fire_event(state, player, idled, vec![Value::Number(idle)]);
 }
 
-fn close_connections(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    let (leaving, closing, own) = {
-        let mut state = engine.state.borrow_mut();
-        if state.collection.departures.kicks.is_empty() {
-            return Ok(());
-        }
-        let Some(names) = state.collection.departures.names else { return Ok(()) };
-        // (the frames' times are sums of their durations: a frame on the second's edge counts as not past it)
-        let now = state.sched.now - 1e-6;
-        let kicks = std::mem::take(&mut state.collection.departures.kicks);
-        let (mut leaving, mut closing, mut kept, mut own) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        for kick in kicks {
-            let present = state.dom.get(kick.player).and_then(|instance| instance.parent).is_some_and(|parent| state.dom.at(parent).class == names.players);
-            if !present {
-                continue;
-            }
-            if kick.closed {
-                leaving.push((kick.player, kick.kicked));
-                if kick.own {
-                    own.push(kick.player);
-                }
-            } else if now > kick.due {
-                closing.push(kick.player);
-                kept.push(Kick { closed: true, ..kick });
-            } else if kick.frames > 0 {
-                // (its client closed the connection itself: nothing to cut off here)
-                kept.push(Kick { frames: kick.frames - 1, closed: kick.frames == 1, ..kick });
-            } else {
-                kept.push(kick);
-            }
-        }
-        state.collection.departures.kicks = kept;
-        (leaving, closing, own)
-    };
-    for player in closing {
-        crate::loopback::connection_closed(lua, engine, player)?;
-    }
-    if !leaving.is_empty() {
-        let muted = Muted::raise(&engine.state.borrow().sched.muted);
-        for (player, kicked) in leaving {
-            engine.state.borrow_mut().collection.departures.kicked = kicked.then_some(player);
-            let _ = crate::lua::instance::set_parent(engine, player, None);
-        }
-        engine.state.borrow_mut().collection.departures.kicked = None;
-        drop(muted);
-    }
-    // (the players whose own clients closed their connections: the calls waiting on them raise now)
-    for player in own {
-        crate::loopback::let_go(lua, engine, player)?;
-    }
-    Ok(())
-}
-
-/// Whether the frame's network step and departure step have nothing to do: no kick, character load, connection end or departure
-/// waits (scheduler.rs skip_idle)
-pub(crate) fn idle(state: &crate::State) -> bool {
-    let departures = &state.collection.departures;
-    departures.kicks.is_empty() && departures.loads.is_empty() && departures.pending.is_empty() && state.starting.idle()
-}
-
 /// A play frame's step where task.delay threads resume (scheduler.rs heartbeat_timers, after the simulation events): the departed
 /// characters and Players whose time came (a second, or five, after the leave) are destroyed, as the engine's own step that no
 /// script pays for (nor a resumed thread's price: there is none). They stay pinned until then. Nothing departed: one compare.
-pub(crate) fn destroy_due(lua: &Lua, engine: &Rc<Engine>, now: f64) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn destroy_due(lua: &Lua, engine: &Rc<Engine>, now: f64) -> LuaResult<()> {
     // (the frames' times are sums of their durations: five seconds of them can fall a rounding short of the leave's time + 5)
     let now = now + 1e-6;
     let due: Vec<InstanceId> = {

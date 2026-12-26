@@ -2,38 +2,19 @@ use glam::Vec3;
 use crate::InstanceId;
 use super::{body::{Bodies, BodyId}, events::Events, island::Islands};
 
-// Creator Hub, Physics / Sleep system. Angular thresholds measure rim speed in studs/s.
-// Studio 0.747 sleep-speeds, a two-stud block on a frictionless plane: 0.32 stops, 0.329 keeps moving.
-pub(super) const LINEAR: f32 = 0.325;
-const RIM: f32 = 0.42;
-// Both 0.747 sleep-speeds takes stop a radius-0.5 ball at 0.5 rad/s. A radius-one ball at 0.3 stays awake.
-const BALL_RIM: f32 = 0.25;
-const ACCELERATION: f32 = 0.24;
-// Both 0.747 sleep-speeds server takes stopped the slow boxes on frame 110 after the write on 80.
-// Their PostSimulation clocks accumulated 124 fine ticks; the translating control ran on its own clock.
-const CONTACT_QUIET_TIME: f32 = 124.0 / 240.0;
-// The unsupported launch and resting hinge/rope controls slept after 32 nominal frames.
-const FREE_QUIET_TIME: f32 = 127.0 / 240.0;
-const NONE: usize = usize::MAX;
-
-#[derive(Clone, Copy)]
-struct Support {
-    first: BodyId,
-    floor: BodyId,
-    previous: BodyId,
-    next: BodyId,
-}
-
-impl Support {
-    const EMPTY: Self = Self { first: NONE, floor: NONE, previous: NONE, next: NONE };
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::sleep::in_kinds;
+pub(crate) use in_kinds::LINEAR;
+use in_kinds::{ACCELERATION, BALL_RIM, CONTACT_QUIET_TIME, FREE_QUIET_TIME, NONE, RIM, Support};
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Sleep {
     group: Vec<BodyId>,
     head: Vec<BodyId>,
     next: Vec<BodyId>,
     supports: Vec<Support>,
+    #[doc(hidden)]
     pub changed: Vec<BodyId>,
 }
 

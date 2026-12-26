@@ -1,52 +1,44 @@
 //! A pair in one part of a crowd can change the next tick's contacts.
 //! Keep gathering and integrating at the normal cadence. Between those
 //! operations take only motors whose current sensor columns are clear.
-use super::{Bodies, BodyId, Bounds, Controllers, Frame, H, Physics, Rig, State, Step, Walk, floor, motion, record_control, torque};
+use super::{Bodies, BodyId, Bounds, Frame, Rig, Walk, record_control};
 use crate::world::physics::collide::Pose;
 use glam::Vec3;
 
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::humanoid::walk::slice::in_kinds;
+use in_kinds::Lane;
+
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Slices {
-    columns: Vec<Column>,
-    owners: Vec<bool>,
-    lanes: Vec<Lane>,
-    pub(super) selected: Vec<(usize, Walk)>,
-    goals: Vec<Vec3>,
+    #[doc(hidden)]
+    pub columns: Vec<Column>,
+    #[doc(hidden)]
+    pub owners: Vec<bool>,
+    #[doc(hidden)]
+    pub lanes: Vec<Lane>,
+    #[doc(hidden)]
+    pub selected: Vec<(usize, Walk)>,
+    #[doc(hidden)]
+    pub goals: Vec<Vec3>,
     #[doc(hidden)]
     pub count: usize,
 }
 
-#[derive(Clone, Copy)]
-enum Lane {
-    Open(usize),
-    Blocked,
-    Direct(BodyId),
-}
-
-struct Column {
-    rider: Option<usize>,
-    resting: bool,
-    bounds: Bounds,
+#[doc(hidden)]
+pub struct Column {
+    #[doc(hidden)]
+    pub rider: Option<usize>,
+    #[doc(hidden)]
+    pub resting: bool,
+    #[doc(hidden)]
+    pub bounds: Bounds,
 }
 
 impl Column {
-    // All geometry and any floor rays of this rig fit in the horizontal
-    // projection. Test both directions: another rig can stand on this one.
-    fn new(index: usize, r: &Rig, b: &Bodies) -> Option<(Self, usize)> {
-        let d = r.drive;
-        let (_, i, part) = b.slot(d.root)?;
-        if !super::eligible_body(b, i, r) || !matches!(d.state, super::RUNNING | super::super::JUMPING | super::super::FREEFALL | super::super::LANDED) {
-            return None;
-        }
-        let pose = Pose { pos: b.pos[i], rot: b.rot_mat[i] };
-        let root = pose.compose(b.part_pose[part]);
-        let radius = super::sensor_radius(&d);
-        let hull = Bounds::walker_column(b, i, pose)?;
-        let bounds = hull.join(Bounds { lo: root.pos - Vec3::splat(radius), hi: root.pos + Vec3::splat(radius) });
-        Some((Self { rider: Some(index), resting: false, bounds }, part))
-    }
-
-    fn obstacle(b: &Bodies, id: BodyId, frame: Frame<'_>) -> Option<Self> {
+    #[doc(hidden)]
+    pub fn obstacle(b: &Bodies, id: BodyId, frame: Frame<'_>) -> Option<Self> {
         let m = &b.meta[id];
         let pose = Pose { pos: b.pos[id], rot: b.rot_mat[id] };
         let mut bounds = Bounds::walker_column(b, id, pose)?;
@@ -64,82 +56,9 @@ impl Column {
     }
 }
 
-impl super::Runner {
-    // The isolated box is the sole surface in Footprint::sense. No other
-    // geometry can supply a tread, wall or slope. The first tick has already
-    // sampled the material, so this observation lasts only until emit.
-    fn observation(&self, b: &Bodies, r: &Rig) -> Option<floor::Observation> {
-        let piece = &b.shapes[self.platform];
-        let pose = self.motion.pose.compose(self.root);
-        let (point, _) = self.support(pose)?;
-        let floor = floor::Surface { body: piece.body, part: piece.part, point, height: point.y,
-            normal: Vec3::Y, friction: floor::walking_friction(piece.material), material: r.floor };
-        let mut observation = floor::Observation { floor: Some(floor), clear: true, ..Default::default() };
-        if r.sensor.pair_margin {
-            let local = self.floor_local(pose.pos);
-            observation.flat_margin = (self.half.x - local.x.abs()).min(self.half.z - local.z.abs())
-                - floor::Footprint::radius(r.drive.size * 0.5);
-        }
-        Some(observation)
-    }
-}
-
 impl Slices {
-    fn separate(&mut self, b: &Bodies, rigs: &[Rig], loose: bool, frame: Frame<'_>, mixed: &super::mixed::Mixed) -> Option<bool> {
-        self.columns.clear();
-        let mut can_wake = false;
-        self.lanes.clear();
-        self.lanes.resize(rigs.len(), Lane::Blocked);
-        if loose {
-            self.owners.clear();
-            self.owners.resize(b.meta.len(), false);
-        }
-        for (index, r) in rigs.iter().enumerate() {
-            if loose && (r.drive.state == super::super::DEAD || r.binding.body.is_some_and(|id| !b.meta[id].prepared)) {
-                self.lanes[index] = Lane::Blocked;
-                continue;
-            }
-            if loose && std::mem::replace(&mut self.owners[r.binding.body?], true) { return None; }
-            // The mixed guard already proved that none of the held sweeps
-            // intersect any other shape or sensor column on this tick. They
-            // cannot block another rider or wake a support. Keep them out of
-            // both lists while running the original selection for everyone else.
-            if mixed.held != 0 && mixed.floor(r.binding.body?).is_some() {
-                self.lanes[index] = Lane::Blocked;
-                continue;
-            }
-            let (column, part) = Column::new(index, r, b)?;
-            self.lanes[index] = Lane::Open(part);
-            self.columns.push(column);
-        }
-        if loose {
-            // Every other moving or resting part is a potential floor, even if its
-            // assembly is no longer driven. Rebuild from its current pose on each
-            // tick. A contact can invalidate a prediction made at the frame start.
-            for (id, m) in b.meta.iter().enumerate() {
-                if !m.valid || m.anchored || self.owners[id] { continue; }
-                if m.held || m.invalid_rotation || m.visual_parts != 0 { return None; }
-                if !b.shapes[m.shapes.clone()].iter().any(|piece| piece.collidable) { continue; }
-                self.columns.push(Column::obstacle(b, id, frame)?);
-            }
-        }
-        self.columns.sort_unstable_by(|a, b| a.bounds.lo.x.total_cmp(&b.bounds.lo.x));
-        for (index, a) in self.columns.iter().enumerate() {
-            for b in &self.columns[index + 1..] {
-                if b.bounds.lo.x > a.bounds.hi.x { break; }
-                if a.bounds.lo.z <= b.bounds.hi.z && b.bounds.lo.z <= a.bounds.hi.z {
-                    // A newly woken support forces a second gather. Do not
-                    // hide any rider while an emitted row could wake one.
-                    can_wake |= a.resting && b.rider.is_some() || b.resting && a.rider.is_some();
-                    if let Some(i) = a.rider { self.lanes[i] = Lane::Blocked; }
-                    if let Some(i) = b.rider { self.lanes[i] = Lane::Blocked; }
-                }
-            }
-        }
-        Some(can_wake)
-    }
-
-    pub(in crate::world::physics::humanoid) fn floor(&self, index: usize) -> Option<BodyId> {
+    #[doc(hidden)]
+    pub fn floor(&self, index: usize) -> Option<BodyId> {
         // Only between selection and solve. Active IDs can visit the rigs in
         // a different order than their slots in the controller.
         if self.selected.is_empty() { return None; }
@@ -149,24 +68,8 @@ impl Slices {
         }
     }
 
-    fn solve(&mut self, step: &Step<'_>, packed: bool) {
-        let inverse = |w: &Walk| step.b.inv_inertia[w.body];
-        let mut start = 0;
-        if packed {
-            for group in self.selected.as_chunks_mut::<4>().0 {
-                let spins = super::angular::torques(group.each_ref().map(|(_, w)| inverse(w)),
-                    group.each_ref().map(|(_, w)| w.spin), std::array::from_fn(|i| self.goals[start + i]));
-                for ((_, w), spin) in group.iter_mut().zip(spins) { w.spin = spin; }
-                start += 4;
-            }
-        }
-        for ((_, w), goal) in self.selected[start..].iter_mut().zip(&self.goals[start..]) {
-            w.spin = torque(w.spin, inverse(w), *goal);
-        }
-        self.selected.retain(|(_, w)| w.spin.is_finite() && w.linear.is_finite());
-    }
-
-    pub(super) fn finish(&mut self, b: &mut Bodies, rigs: &mut [Rig], number: u64, check: bool) {
+    #[doc(hidden)]
+    pub fn finish(&mut self, b: &mut Bodies, rigs: &mut [Rig], number: u64, check: bool) {
         for (index, w) in self.selected.drain(..) {
             let i = w.body;
             let r = &mut rigs[index];
@@ -193,51 +96,4 @@ impl Slices {
             b.velocity.spin[i] = w.spin;
         }
     }
-}
-
-pub(in crate::world::physics) fn stage(scene: &mut Physics, state: &State, frame: Frame<'_>, sleep_changed: bool) {
-    let Some(handle) = &state.humanoids.control else { return };
-    if frame.air.is_some() || !scene.sources.only_source() || !scene.bodies.drive_samples.is_empty() { return; }
-    let mut controls = handle.borrow_mut();
-    let Controllers { rigs, steady, translation, walkers: batch, activity, .. } = &mut *controls;
-    if !batch.enabled || batch.pending && batch.mixed.held == 0 || steady.ordinary_rows() || translation.enabled || !batch.per_slice { return; }
-    let b = &mut scene.bodies;
-    if rigs.is_empty() || sleep_changed && !batch.loose { return; }
-    let loose = rigs.len() != b.awake.len() || rigs.len() != activity.awake.len()
-        || b.awake.iter().any(|&i| activity.only_rider(i).is_none())
-        || b.meta.iter().any(|m| m.valid && !m.anchored && !m.prepared);
-    if loose && (!batch.loose || rigs.iter().any(|r| r.drive.state != super::super::DEAD
-        && r.binding.body.is_none_or(|i| activity.only_rider(i) != Some(r.id)))) { return; }
-    let slices = &mut batch.slices;
-    let Some(can_wake) = slices.separate(b, rigs, loose, frame, &batch.mixed) else { return };
-    let mut step = Step { state, b, frame, decay: motion::turn_decay(H), platform: None, turned: batch.turned };
-    let slice = frame.schedule.slice;
-    slices.goals.clear();
-    for (index, r) in rigs.iter_mut().enumerate() {
-        // Column::new validated the binding and body. Between separation
-        // and selection Step holds only shared body access. No gather,
-        // rebind or wake can occur until this loop has finished.
-        let Lane::Open(part) = slices.lanes[index] else { continue };
-        let Some(mut runner) = step.ready(index, r, Some(part)) else { continue };
-        let Some(goal) = step.targets::<true, false>(&mut runner, slice) else { continue };
-        if !scene.broad.isolated(runner.region, runner.platform) { continue; }
-        if can_wake {
-            // A sleeping support might be woken by another motor. Supply only
-            // this tick's observation. Motors::emit still writes every row and
-            // gather sees every body, even if a new contact changes the solve.
-            if let Some(stats) = &mut batch.stats { stats.observations += 1; }
-            r.first_observation = runner.observation(b, r).map(|floor| (floor, None));
-            continue;
-        }
-        slices.selected.push((index, runner.motion));
-        slices.goals.push(goal);
-    }
-    slices.solve(&step, batch.packed);
-    for (index, w) in &slices.selected {
-        slices.lanes[*index] = Lane::Direct(w.floor);
-        if !batch.check { b.meta[w.body].held = true; }
-        if let Some(stats) = &mut batch.stats && !std::mem::replace(&mut stats.seen[*index], true) { stats.direct += 1; }
-    }
-    if crate::testing::on() { slices.count += slices.selected.len(); }
-    batch.direct_ticks += slices.selected.len();
 }

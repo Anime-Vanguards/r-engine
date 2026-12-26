@@ -6,6 +6,10 @@
 //!   r-engine serve [--status | --stop]                            the service (src/serve)
 //!   r-engine --version
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::{launch::Host, record, serve};
 
 /// mimalloc instead of the system heap: the same results, faster allocation-heavy script code. What a
@@ -19,6 +23,10 @@ struct Allocator;
 
 #[cfg(not(feature = "dhat-heap"))]
 mod heap {
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
     use std::ffi::c_void;
 
     // (mimalloc, linked by the mimalloc crate)

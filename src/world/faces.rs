@@ -232,6 +232,7 @@ fn overlaps(first: &[[f32; 2]], second: &[[f32; 2]]) -> bool {
 
 /// `subject` (points with a height) clipped to the convex outline `window` (Sutherland-Hodgman), the heights carried along
 /// its edges.
+#[doc(hidden)]
 pub fn clip(subject: &[([f32; 2], f32)], window: &[[f32; 2]]) -> Vec<([f32; 2], f32)> {
     let count = window.len() as f32;
     let middle = window.iter().fold([0.0f32; 2], |sum, point| [sum[0] + point[0] / count, sum[1] + point[1] / count]);

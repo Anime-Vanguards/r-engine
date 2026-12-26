@@ -89,8 +89,10 @@ fn run_here(args: &[String], record: bool) -> i32 {
 /// sim: 0.63 s and 1.31 core-s here, 0.75 s and 1.22 core-s through a warm service, 2026-11-02), and
 /// starting one cost ~0.4 s and ~0.4 core-s more and left ~400 MB held until it exited. The jobs of a
 /// burst (a batch, @align passes, parallel lanes) share the service and its prepared runs.
+#[doc(hidden)]
 pub const BURST: Duration = Duration::from_secs(10);
 
+#[doc(hidden)]
 pub fn burst(state_dir: &Path, build: &str, env: &str) -> bool {
     let last = services_dir(state_dir).join(format!("{build}-{env}.last"));
     let previous = std::fs::read_to_string(&last).ok().and_then(|text| text.trim().parse::<u128>().ok());
@@ -100,6 +102,7 @@ pub fn burst(state_dir: &Path, build: &str, env: &str) -> bool {
 
 /// A job of this build and environment came now (it starts, or one that ran in its client ended): the services folder's
 /// `<build>-<env>.last` says so to the next ([`burst`]). The time written, or none when it could not be written.
+#[doc(hidden)]
 pub fn jobs_came(state_dir: &Path, build: &str, env: &str) -> Option<u128> {
     let last = services_dir(state_dir).join(format!("{build}-{env}.last"));
     let now = SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
@@ -195,6 +198,7 @@ fn read_info(path: &Path) -> Option<ServiceInfo> {
 }
 
 #[cfg(windows)]
+#[doc(hidden)]
 pub fn alive(pid: u32) -> bool {
     unsafe extern "system" {
         fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut std::ffi::c_void;
@@ -224,16 +228,19 @@ fn service_image(path: &Path) -> bool {
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-fn alive(pid: u32) -> bool {
+#[doc(hidden)]
+pub fn alive(pid: u32) -> bool {
     process_image(pid).is_some_and(|image| service_image(&image))
 }
 
 #[cfg(target_os = "linux")]
+#[doc(hidden)]
 pub fn process_image(pid: u32) -> Option<PathBuf> {
     std::fs::read_link(format!("/proc/{pid}/exe")).ok()
 }
 
 #[cfg(target_os = "macos")]
+#[doc(hidden)]
 pub fn process_image(pid: u32) -> Option<PathBuf> {
     use std::os::unix::ffi::OsStrExt;
     unsafe extern "C" {
@@ -247,7 +254,8 @@ pub fn process_image(pid: u32) -> Option<PathBuf> {
 }
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-fn alive(_pid: u32) -> bool {
+#[doc(hidden)]
+pub fn alive(_pid: u32) -> bool {
     true
 }
 
@@ -271,6 +279,7 @@ fn request(state_dir: &Path, info: &ServiceInfo, method: &str, path: &str, body:
     http::request(info.port, method, path, proof(state_dir, info).as_deref(), body, timeout)
 }
 
+#[doc(hidden)]
 pub fn health(state_dir: &Path, info: &ServiceInfo) -> Option<serde_json::Value> {
     let (status, body) = request(state_dir, info, "GET", "/health", b"", Duration::from_secs(3)).ok()?;
     (status == 200).then(|| serde_json::from_slice(&body).ok()).flatten()
@@ -331,6 +340,7 @@ pub fn ensure(state_dir: &Path) -> Result<ServiceInfo, String> {
 /// Where a service's process gets its program from, so that the binary can be rebuilt, removed or renamed while the
 /// service runs, without a copy of it where the system allows ([`ServiceBinary::chosen`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub enum ServiceBinary {
     /// The binary itself, at its own path. Unix: a running program's file can be removed and replaced, and the
     /// process keeps the file it started from.
@@ -353,6 +363,7 @@ pub enum ServiceBinary {
 impl ServiceBinary {
     /// `R_ENGINE_SERVICE_LINK`: `0` a copy, `1` a link, and otherwise what costs no copy on the system (`unix`: the binary
     /// itself; Windows: a link).
+    #[doc(hidden)]
     pub fn chosen(setting: Option<&str>, unix: bool) -> ServiceBinary {
         match setting {
             Some("0") => ServiceBinary::Copy,
@@ -367,6 +378,7 @@ impl ServiceBinary {
 /// of the binary's own file, or a file of its own with the binary's bytes (where no link could be made); without, only
 /// a file of its own with the binary's bytes. A file that merely has the name is not taken for the binary: a link is
 /// no independent copy, and a file of other bytes is not this build.
+#[doc(hidden)]
 pub fn usable(target: &Path, exe: &Path, link: bool) -> bool {
     match crate::files::same_file_checked(target, exe) {
         Some(true) => link,
@@ -376,6 +388,7 @@ pub fn usable(target: &Path, exe: &Path, link: bool) -> bool {
 }
 
 /// Whether two files hold the same bytes (their lengths first, then their content, block by block)
+#[doc(hidden)]
 pub fn same_bytes(left: &Path, right: &Path) -> bool {
     use std::io::Read;
     let (Ok(left_meta), Ok(right_meta)) = (std::fs::metadata(left), std::fs::metadata(right)) else { return false };
@@ -396,6 +409,7 @@ pub fn same_bytes(left: &Path, right: &Path) -> bool {
 }
 
 /// Publishes `exe` to `target` (linking when `link` is true and supported, else copying) via a unique temp file.
+#[doc(hidden)]
 pub fn publish_binary(exe: &Path, directory: &Path, name: &str, target: &Path, link: bool) -> Result<PathBuf, String> {
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -424,10 +438,12 @@ pub fn publish_binary(exe: &Path, directory: &Path, name: &str, target: &Path, l
 
 /// The lock on a state dir's service binaries (`<state dir>/services/bin.lock`, outside `bin/`), held while one
 /// starter publishes its binary, removes other builds' and starts its service: released when dropped.
+#[doc(hidden)]
 pub struct BinLock(#[allow(dead_code)] std::fs::File);
 
 /// Takes the lock on the state dir's service binaries, waiting for another starter's. A lock that cannot be taken is
 /// an error: without it this starter would publish and remove files while another does, so it does neither.
+#[doc(hidden)]
 pub fn lock_bin(state_dir: &Path) -> Result<BinLock, String> {
     let dir = services_dir(state_dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("making {}: {e}", dir.display()))?;
@@ -454,6 +470,7 @@ pub fn service_binary(exe: &Path, state_dir: &Path, build: &str, link: bool) -> 
 /// A file already there under the build's name is used only when it is the binary as asked for ([`usable`]); else it
 /// is replaced, or, when a running service holds it, the build's second name (`r-engine-<build>-copy.exe`) is used the
 /// same way.
+#[doc(hidden)]
 pub fn service_binary_held(exe: &Path, state_dir: &Path, build: &str, link: bool) -> Result<(PathBuf, BinLock), String> {
     let bin_lock = lock_bin(state_dir)?;
     let directory = state_dir.join("bin");
@@ -485,6 +502,7 @@ pub fn service_binary_held(exe: &Path, state_dir: &Path, build: &str, link: bool
 /// The builds whose files in a state dir's `bin` stay: those with a service on record, and those a starter is
 /// starting now (its start lock in `services`, `<build>-<env>.lock`, not stale: [`ensure`]), whose service has no
 /// record yet.
+#[doc(hidden)]
 pub fn kept_builds(state_dir: &Path) -> Vec<String> {
     let mut builds: Vec<String> = recorded(state_dir).into_iter().map(|info| info.build).collect();
     if let Ok(entries) = std::fs::read_dir(services_dir(state_dir)) {

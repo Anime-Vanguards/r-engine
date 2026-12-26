@@ -374,16 +374,20 @@ struct DirectoryMetadata {
 }
 
 /// A meta file's values, read as Rojo reads it (lenient JSON, data_files.rs)
-pub(crate) struct Meta {
+#[doc(hidden)]
+pub struct Meta {
+    #[doc(hidden)]
     pub class_name: Option<String>,
     /// Its `id`, which Rojo's Ref attributes name ([`crate::project::resolve_rojo_refs`])
+    #[doc(hidden)]
     pub id: Option<String>,
     properties: Vec<(String, UnresolvedValue)>,
     attributes: Vec<(String, UnresolvedValue)>,
 }
 
 /// Why a meta file's values were not applied: Rojo refuses the build in each case
-pub(crate) enum MetaError {
+#[doc(hidden)]
+pub enum MetaError {
     /// A property that does not resolve (Rojo: "error applying meta file <path>", then this)
     Property(String),
     /// An attribute that does not (Rojo says this alone)
@@ -396,7 +400,8 @@ impl Meta {
     /// A meta file's bytes; `directory` for an init.meta.json. Err: why Rojo refuses it ("JSONC parse error (...)", "File
     /// contains no JSON value", "Invalid JSON structure (...)"), which Rojo prefixes with "File contained malformed
     /// .meta.json data" (or "init.meta.json") and the file.
-    pub(crate) fn read(bytes: &[u8], directory: bool) -> Result<Meta, String> {
+    #[doc(hidden)]
+    pub fn read(bytes: &[u8], directory: bool) -> Result<Meta, String> {
         let (class_name, id, properties, attributes) = if directory {
             let meta: DirectoryMetadata = super::data_files::read_json_as(bytes)?;
             (meta.class_name, meta.id, meta.properties, meta.attributes)
@@ -413,14 +418,16 @@ impl Meta {
     }
 
     /// Whether it sets no value
-    pub(crate) fn is_empty(&self) -> bool {
+    #[doc(hidden)]
+    pub fn is_empty(&self) -> bool {
         self.properties.is_empty() && self.attributes.is_empty()
     }
 
     /// Its values on an instance of class `class_name` named `name`, as `rojo build` writes them (resolved by the class's
     /// property types, then through rbx_binary): a decoded model whose root holds that one instance. Its attributes replace
     /// a property `Attributes` it also gives, as Rojo inserts them after the properties.
-    pub(crate) fn model(self, class_name: &str, name: &str) -> Result<WeakDom, MetaError> {
+    #[doc(hidden)]
+    pub fn model(self, class_name: &str, name: &str) -> Result<WeakDom, MetaError> {
         self.model_skipping(class_name, name, &[]).map(|(dom, _)| dom)
     }
 
@@ -454,7 +461,8 @@ impl Meta {
 
 /// The `id` a `.model.json` gives its top instance, which Rojo's Ref attributes name (`rojo build` 7.6.1; a child's `id` names
 /// nothing); None for one that gives none or doesn't read
-pub(crate) fn top_id(bytes: &[u8]) -> Option<String> {
+#[doc(hidden)]
+pub fn top_id(bytes: &[u8]) -> Option<String> {
     #[derive(Deserialize)]
     struct Top {
         id: Option<String>,
@@ -465,14 +473,16 @@ pub(crate) fn top_id(bytes: &[u8]) -> Option<String> {
 /// rbx_binary's `problem` writing a lone instance named `name` ([`written`]), naming it `full_name` instead: rbx_binary 3 names an
 /// instance by its path below the root ("on instance Part", "The instance Part had a property"), where `rojo build` names the
 /// instance the node stands for ("on instance ReplicatedStorage.Part")
-pub(crate) fn named(problem: &str, name: &str, full_name: &str) -> String {
+#[doc(hidden)]
+pub fn named(problem: &str, name: &str, full_name: &str) -> String {
     problem.replace(&format!("instance {name}"), &format!("instance {full_name}"))
 }
 
 /// What rbx_binary says writing a Ref into property `property` of an instance of class `class_name` named `name`, which is no Ref
 /// property ("Property type mismatch: Expected StringValue.Value to be of type String, ..."): Rojo refuses such a build. None
 /// when it writes (a property rbx-dom doesn't know)
-pub(crate) fn ref_refused(class_name: &str, name: &str, property: &str) -> Option<String> {
+#[doc(hidden)]
+pub fn ref_refused(class_name: &str, name: &str, property: &str) -> Option<String> {
     let builder = InstanceBuilder::new(class_name).with_name(name).with_property(property, rbx_dom_weak::types::Ref::new());
     written(builder).err()
 }
@@ -481,8 +491,10 @@ pub(crate) fn ref_refused(class_name: &str, name: &str, property: &str) -> Optio
 /// when the project is read ([`NodeValues::new`], [`check_tree`]), resolved where the node's instance is made, by its class
 /// ([`NodeValues::model`]).
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct NodeValues {
     /// The project file, as messages name it
+    #[doc(hidden)]
     pub file: String,
     properties: Vec<(String, serde_json::Value)>,
     attributes: Vec<(String, serde_json::Value)>,
@@ -492,7 +504,8 @@ impl NodeValues {
     /// The values of node `node` (its path in the tree, for messages) of project file `file`; None when it gives none. Err: why
     /// Rojo refuses the project (7.6.1: "Error parsing Rojo project", "Failed to deserialize JSON"): either is not an object,
     /// or a value has none of the forms a value takes (null, `[[0, 1], [0, 2]]`, an attribute `{"x": 1}`).
-    pub(crate) fn new(properties: Option<&serde_json::Value>, attributes: Option<&serde_json::Value>, node: &str, file: &str) -> Result<Option<NodeValues>, String> {
+    #[doc(hidden)]
+    pub fn new(properties: Option<&serde_json::Value>, attributes: Option<&serde_json::Value>, node: &str, file: &str) -> Result<Option<NodeValues>, String> {
         let read = |field: &str, value: Option<&serde_json::Value>| -> Result<Vec<(String, serde_json::Value)>, String> {
             let Some(value) = value else { return Ok(Vec::new()) };
             let serde_json::Value::Object(entries) = value else {
@@ -516,7 +529,8 @@ impl NodeValues {
     /// Its values on an instance of class `class_name` named `name`, as `rojo build` 7.6.1 writes them (snapshot_project_node):
     /// as a meta file's ([`Meta::model`]), with `Name` and `Parent` resolved and then left out, which Rojo warns about. The
     /// names of those it gave.
-    pub(crate) fn model(&self, class_name: &str, name: &str) -> Result<(WeakDom, Vec<String>), MetaError> {
+    #[doc(hidden)]
+    pub fn model(&self, class_name: &str, name: &str) -> Result<(WeakDom, Vec<String>), MetaError> {
         // (each value deserialized when the project was read)
         let read = |entries: &[(String, serde_json::Value)]| entries.iter().filter_map(|(key, value)| Some((key.clone(), UnresolvedValue::deserialize(value).ok()?))).collect();
         let meta = Meta { class_name: None, id: None, properties: read(&self.properties), attributes: read(&self.attributes) };

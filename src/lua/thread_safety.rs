@@ -26,14 +26,17 @@ use super::{Flow, raise};
 use crate::{ClassId, Engine, NameId};
 
 /// The methods the reference marks Safe: the class that declares each and its name, sorted by the two
+#[doc(hidden)]
 pub const SAFE: &[(&str, &str)] = include!("thread_safe_members.rs");
 
 /// The properties the reference marks Unsafe ("Cannot be read or written in parallel"), as [`SAFE`]
+#[doc(hidden)]
 pub const UNSAFE_PROPERTIES: &[(&str, &str)] = include!("thread_unsafe_properties.rs");
 
 /// What a parallel part does with a member that is refused there
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Use {
+#[doc(hidden)]
+pub enum Use {
     /// Calls a method
     Call,
     /// Writes a property
@@ -51,18 +54,21 @@ fn declared(engine: &Engine, class: ClassId, name: NameId) -> (&str, &str) {
 }
 
 /// Whether the reference marks `class`'s member `name` Safe
-pub(crate) fn is_safe(engine: &Engine, class: ClassId, name: NameId) -> bool {
+#[doc(hidden)]
+pub fn is_safe(engine: &Engine, class: ClassId, name: NameId) -> bool {
     let (declaring, member) = declared(engine, class, name);
     SAFE.binary_search_by(|&(owner, safe)| (owner, safe).cmp(&(declaring, member))).is_ok()
 }
 
 /// Whether the reference marks `class`'s property `name` Unsafe, so that a parallel part may not read it
-pub(crate) fn is_unreadable(engine: &Engine, class: ClassId, name: NameId) -> bool {
+#[doc(hidden)]
+pub fn is_unreadable(engine: &Engine, class: ClassId, name: NameId) -> bool {
     UNSAFE_PROPERTIES.binary_search(&declared(engine, class, name)).is_ok()
 }
 
 /// What a parallel part's `use_` of `class`'s member `name` raises
-pub(crate) fn message(engine: &Engine, use_: Use, class: ClassId, name: NameId) -> String {
+#[doc(hidden)]
+pub fn message(engine: &Engine, use_: Use, class: ClassId, name: NameId) -> String {
     let (declaring, member) = declared(engine, class, name);
     match use_ {
         Use::Call => format!("Function {declaring}.{member} is not safe to call in parallel"),
@@ -73,13 +79,15 @@ pub(crate) fn message(engine: &Engine, use_: Use, class: ClassId, name: NameId) 
 }
 
 /// What a call of `class`'s method `name` raises in a parallel part; None for a Safe one
-pub(crate) fn refusal(engine: &Engine, class: ClassId, name: NameId) -> Option<Rc<str>> {
+#[doc(hidden)]
+pub fn refusal(engine: &Engine, class: ClassId, name: NameId) -> Option<Rc<str>> {
     (!is_safe(engine, class, name)).then(|| Rc::from(message(engine, Use::Call, class, name)))
 }
 
 /// Raises `refusal` when the running thread is in a parallel phase's parallel part and a script's code made the call
 #[inline]
-pub(crate) fn check(lua: &Lua, engine: &Engine, refusal: &Option<Rc<str>>) -> Result<(), Flow> {
+#[doc(hidden)]
+pub fn check(lua: &Lua, engine: &Engine, refusal: &Option<Rc<str>>) -> Result<(), Flow> {
     // SAFETY: the running thread's state, valid while the callback runs
     if let Some(text) = refusal
         && engine.parallel_phases.get() > 0
@@ -96,7 +104,8 @@ pub(crate) fn check(lua: &Lua, engine: &Engine, refusal: &Option<Rc<str>>) -> Re
 ///
 /// # Safety
 /// `state` is the running thread's state.
-pub(crate) unsafe fn engine_frame(state: *mut ffi::lua_State) -> bool {
+#[doc(hidden)]
+pub unsafe fn engine_frame(state: *mut ffi::lua_State) -> bool {
     unsafe {
         let mut debug: ffi::lua_Debug = std::mem::zeroed();
         let mut level = 0;

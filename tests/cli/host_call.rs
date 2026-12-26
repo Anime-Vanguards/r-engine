@@ -4,6 +4,10 @@
 //! nothing runs the harness twice while it talks to a host; an address that is not a numeric loopback one fails the run at its
 //! start; the token reaches the host alone; game code cannot redirect a harness's Context.
 
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::skateboard::BoardInEngine as _;
 use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},

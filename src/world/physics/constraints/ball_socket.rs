@@ -1,7 +1,8 @@
 use super::{Coordinate, Inputs, Limits, Pair, Rows};
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) struct BallSocket {
+#[doc(hidden)]
+pub struct BallSocket {
     cone: Option<(f32, f32)>,
     twist: Option<Limits>,
     friction: f32,

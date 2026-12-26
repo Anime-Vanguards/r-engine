@@ -68,19 +68,23 @@ pub fn read(bytes: Vec<u8>) -> Result<Length, String> {
 
 /// An MPEG audio Layer III frame's header: what the walk needs of it.
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct Mp3Frame {
     /// The header's version bits: 3 MPEG-1, 2 MPEG-2, 0 MPEG-2.5
     version: u8,
     rate: u32,
     /// Bytes from this header to the next one
+    #[doc(hidden)]
     pub size: usize,
     /// Bytes of side information after the header (where a first frame's Xing, Info tag starts)
+    #[doc(hidden)]
     pub side: usize,
 }
 
 impl Mp3Frame {
     /// The frame whose header starts at `at`, if one does (Layer III only; no free-format bitrate, whose size is unknown).
     #[inline]
+    #[doc(hidden)]
     pub fn at(bytes: &[u8], at: usize) -> Option<Mp3Frame> {
         const KBPS: [[u16; 15]; 2] = [[0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]];
         let &[sync, flags, rates, mode] = bytes.get(at..at.checked_add(4)?)? else { return None };
@@ -167,6 +171,7 @@ fn read_mp3(bytes: &[u8]) -> Result<Length, Option<String>> {
 }
 
 /// Fallback through Symphonia's full Ogg demuxer (errors, multi-stream, chained, non-Vorbis or unusual pages).
+#[doc(hidden)]
 pub fn read_symphonia(bytes: Vec<u8>) -> Result<Length, String> {
     let source = MediaSourceStream::new(Box::new(Cursor::new(bytes)), MediaSourceStreamOptions::default());
     let mut reader = symphonia::default::formats::OggReader::try_new(source, FormatOptions::default()).map_err(|error| format!("an Ogg stream that does not read: {error}"))?;
@@ -194,6 +199,7 @@ pub fn read_symphonia(bytes: Vec<u8>) -> Result<Length, String> {
     Ok(Length { frames, rate })
 }
 
+#[doc(hidden)]
 pub struct OggPage<'a> {
     absgp: u64,
     serial: u32,
@@ -207,6 +213,7 @@ pub struct OggPage<'a> {
 
 /// Reads one Ogg page from `bytes[*pos..]` and verifies its Ogg CRC-32; returns `None` on any structural or checksum issue.
 #[inline]
+#[doc(hidden)]
 pub fn next_page<'a>(bytes: &'a [u8], pos: &mut usize) -> Option<OggPage<'a>> {
     let rest = bytes.get(*pos..)?;
     if rest.len() < 27 || &rest[..4] != b"OggS" || rest[4] != 0 {
@@ -254,6 +261,7 @@ pub fn next_page<'a>(bytes: &'a [u8], pos: &mut usize) -> Option<OggPage<'a>> {
 /// parsing the Vorbis identification and setup headers for mode block sizes, and inspecting only each audio packet's first byte
 /// (bit 0 = audio flag, bits 1..=6 = mode number) with Symphonia's page start/end trimming rules. Returns `None` on anything
 /// unusual or invalid so [`read_symphonia`] handles it with its exact error messages.
+#[doc(hidden)]
 pub fn fast_read(bytes: &[u8]) -> Option<Length> {
     let mut pos = 0usize;
     let first = next_page(bytes, &mut pos)?;
@@ -645,7 +653,8 @@ pub fn of_file(path: &Path) -> Result<Length, String> {
 }
 
 /// [`of_file`] when the caller already queried `path`'s [`files::Stamp`] (avoids a second stat syscall).
-pub(crate) fn of_file_stamped(path: &Path, stamp: files::Stamp) -> Result<Length, String> {
+#[doc(hidden)]
+pub fn of_file_stamped(path: &Path, stamp: files::Stamp) -> Result<Length, String> {
     files::note_stamp(path, Some(stamp));
     of_file_stamped_inner(path, stamp)
 }

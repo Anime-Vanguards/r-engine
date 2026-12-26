@@ -17,7 +17,7 @@
 // src/reflection.rs reads it (Reflection::restriction); what a client does with each is in docs/engine.md "Capabilities".
 //
 // A method's entry is (the class that declares it, its name, the capabilities of its Call permit a game script lacks), sorted by the two
-// names; src/lua/capabilities.rs reads it. (It is no file of data/, which build.rs hashes into the cached model plans' digest.)
+// names; src/lua/capabilities.rs reads it. (It is no file of data/, which build/conversion.rs counts into the cached model plans' digest.)
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

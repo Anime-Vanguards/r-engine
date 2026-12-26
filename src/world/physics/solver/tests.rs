@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
 use super::*;
 use crate::{InstanceId, world::{gravity::Body, physics::{body::Collider, broad::Broad, collide::{Pose, Shape}, contact::Material, sleep::Sleep}}};
 use glam::Mat3;

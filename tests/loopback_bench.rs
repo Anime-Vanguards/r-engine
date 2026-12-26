@@ -3,6 +3,10 @@
 //! `cargo test --release --test loopback_bench -- --ignored --nocapture`. Each row is the median of nine repeats, each a
 //! fresh setup timed against the same frames without the work; the workloads are tools/bench/loopback/work.luau.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::time::Instant;
 
 use r_engine::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};

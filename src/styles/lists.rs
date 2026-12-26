@@ -27,18 +27,12 @@
 //!   destroys them and makes one StyleDerive (named StyleDerive) for each sheet given, its index as Priority; an entry that is no
 //!   StyleSheet raises `Expected StyleSheet at index <i>, got <nil|ClassName>`.
 
-use std::rc::Rc;
 
 use mlua::prelude::*;
 
 use super::Names;
-use crate::{
-    ClassId, Engine, InstanceId, State,
-    instance as core,
-    lua::{Args, Flow, instance::set_parent, instance::set_property, instance_value, none, raise, values},
-    services::{Behaviors, method},
-    value::Value,
-};
+use crate::{ClassId, Engine, InstanceId, State, instance as core, lua::{Flow, instance_value, raise}, value::Value};
+
 
 /// The StyleSheet or StyleRule whose list a rule (or derive) under `parent` is in: `parent`, past the Folders above it, if it is one
 pub(crate) fn base_of(state: &State, names: &Names, mut parent: Option<InstanceId>) -> Option<InstanceId> {
@@ -79,7 +73,8 @@ fn listed(state: &State, class: ClassId, base: InstanceId) -> Vec<(InstanceId, u
 }
 
 /// A rule's or derive's Priority
-fn priority(state: &State, names: &Names, id: InstanceId) -> f64 {
+#[doc(hidden)]
+pub fn priority(state: &State, names: &Names, id: InstanceId) -> f64 {
     state.dom.raw_get(id, names.priority).and_then(Value::as_number).unwrap_or(0.0)
 }
 
@@ -93,7 +88,8 @@ fn ordered(state: &State, class: ClassId, base: InstanceId) -> Vec<InstanceId> {
 
 /// A StyleSheet's or StyleRule's rule list, as GetStyleRules gives it (the order a cascade reads a base's rules in, each before
 /// its own nested rules)
-pub(crate) fn rules_of(state: &State, base: InstanceId) -> Vec<InstanceId> {
+#[doc(hidden)]
+pub fn rules_of(state: &State, base: InstanceId) -> Vec<InstanceId> {
     match state.styles.names {
         Some(names) => ordered(state, names.rule, base),
         None => Vec::new(),
@@ -102,7 +98,8 @@ pub(crate) fn rules_of(state: &State, base: InstanceId) -> Vec<InstanceId> {
 
 /// A StyleSheet's StyleDerives in derive order (each one's StyleSheet is a sheet it derives from; a derive without one derives from
 /// nothing)
-pub(crate) fn derives_of(state: &State, sheet: InstanceId) -> Vec<InstanceId> {
+#[doc(hidden)]
+pub fn derives_of(state: &State, sheet: InstanceId) -> Vec<InstanceId> {
     match state.styles.names {
         Some(names) if state.dom.at(sheet).class == names.sheet => ordered(state, names.derive, sheet),
         _ => Vec::new(),
@@ -126,7 +123,8 @@ fn list_changed(state: &mut State, names: &Names, base: Option<InstanceId>) {
 
 /// Runs a list call's changes to `base` with its StyleRulesChanged held, then fires it once if `changed` (the call moved a rule or
 /// changed one's Priority)
-fn one_change(engine: &Engine, names: &Names, base: InstanceId, changed: bool, call: impl FnOnce() -> Result<(), Flow>) -> Result<(), Flow> {
+#[doc(hidden)]
+pub fn one_change(engine: &Engine, names: &Names, base: InstanceId, changed: bool, call: impl FnOnce() -> Result<(), Flow>) -> Result<(), Flow> {
     let held = engine.state.borrow_mut().styles.quiet.replace(base);
     let done = call();
     let mut state = engine.state.borrow_mut();
@@ -174,7 +172,8 @@ pub(super) fn moved(state: &mut State, id: InstanceId, old: Option<InstanceId>, 
 }
 
 /// The Priority hook: a listed rule's change of Priority reorders its list
-pub(super) fn priority_changed(state: &mut State, id: InstanceId, _name: crate::NameId) {
+#[doc(hidden)]
+pub fn priority_changed(state: &mut State, id: InstanceId, _name: crate::NameId) {
     let Some(names) = state.styles.names else { return };
     if state.dom.at(id).class != names.rule || state.styles.stray.contains(&id) {
         return;
@@ -184,7 +183,8 @@ pub(super) fn priority_changed(state: &mut State, id: InstanceId, _name: crate::
 }
 
 /// The instance an argument names if it is one of `class` (exactly), else the text an entry check names it by ("nil" or its class)
-fn of_class(engine: &Engine, value: &LuaValue, class: ClassId) -> Result<InstanceId, String> {
+#[doc(hidden)]
+pub fn of_class(engine: &Engine, value: &LuaValue, class: ClassId) -> Result<InstanceId, String> {
     let found = crate::lua::instance_id(value).and_then(|id| engine.state.borrow().dom.get(id).map(|instance| (id, instance.class)));
     match found {
         Some((id, kind)) if kind == class => Ok(id),
@@ -195,7 +195,8 @@ fn of_class(engine: &Engine, value: &LuaValue, class: ClassId) -> Result<Instanc
 
 /// A list argument's entries, each one of `class` (`label` its name in the error): the list a client takes, or the error it raises
 /// for the first that is not
-fn entries(engine: &Engine, list: &LuaValue, class: ClassId, label: &str) -> Result<Vec<InstanceId>, Flow> {
+#[doc(hidden)]
+pub fn entries(engine: &Engine, list: &LuaValue, class: ClassId, label: &str) -> Result<Vec<InstanceId>, Flow> {
     // (lua/arguments.rs checked the table and its entries' types already)
     let LuaValue::Table(list) = list else { return raise(format!("Expected table argument, got {}", list.type_name())) };
     let mut out = Vec::with_capacity(list.raw_len());
@@ -210,7 +211,8 @@ fn entries(engine: &Engine, list: &LuaValue, class: ClassId, label: &str) -> Res
 
 /// An int argument as a client casts one: a number rounds half away from zero, and one that is no int32 (infinity and NaN
 /// included) is the least; a string reads as a number, true is 1; nil is 0
-fn int_arg(lua: &Lua, value: &LuaValue) -> Result<i32, Flow> {
+#[doc(hidden)]
+pub fn int_arg(lua: &Lua, value: &LuaValue) -> Result<i32, Flow> {
     let number = match value {
         LuaValue::Nil => return Ok(0),
         LuaValue::Number(number) => *number,
@@ -222,103 +224,11 @@ fn int_arg(lua: &Lua, value: &LuaValue) -> Result<i32, Flow> {
     Ok(if rounded >= i32::MIN as f64 && rounded <= i32::MAX as f64 { rounded as i32 } else { i32::MIN })
 }
 
-fn instances(lua: &Lua, engine: &Engine, ids: impl IntoIterator<Item = InstanceId>) -> LuaResult<LuaValue> {
+#[doc(hidden)]
+pub fn instances(lua: &Lua, engine: &Engine, ids: impl IntoIterator<Item = InstanceId>) -> LuaResult<LuaValue> {
     let table = lua.create_table()?;
     for id in ids {
         table.raw_push(instance_value(lua, engine, id)?)?;
     }
     Ok(LuaValue::Table(table))
-}
-
-pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Names, base: ClassId) {
-    let reflection = engine.reflection.clone();
-    let names = *names;
-    // (each method's arguments are checked first as a client checks them: lua/arguments.rs, the measured texts of
-    // tools/parity/expected/argument_checks_members.txt)
-    let mut add = |class: ClassId, name: &str, function: crate::services::MethodFn| {
-        if let Some(name) = reflection.name_id(name) {
-            behaviors.add_method(class, name, function);
-            behaviors.check_arguments(class, name);
-        }
-    };
-
-    add(base, "GetStyleRules", method(|lua, engine, id, _| {
-        let rules = rules_of(&engine.state.borrow(), id);
-        Ok(values([instances(lua, engine, rules)?]))
-    }));
-
-    add(base, "InsertStyleRule", method(move |lua, engine, id, args: &Args| {
-        let Ok(rule) = of_class(engine, args.get(1), names.rule) else { return raise("InsertStyleRule(): Expected StyleRule, got nil") };
-        let given = match args.get(2) {
-            LuaValue::Nil => None,
-            value => Some(int_arg(lua, value)? as f64),
-        };
-        let changed = {
-            let state = engine.state.borrow();
-            state.dom.at(rule).parent != Some(id) || given.is_some_and(|given| self::priority(&state, &names, rule) != given)
-        };
-        one_change(engine, &names, id, changed, || {
-            if let Some(given) = given {
-                set_property(engine, rule, names.priority, Value::Number(given));
-            }
-            set_parent(engine, rule, Some(id))
-        })?;
-        Ok(none())
-    }));
-
-    add(base, "SetStyleRules", method(move |_, engine, id, args: &Args| {
-        let given = entries(engine, args.get(1), names.rule, "StyleRule")?;
-        // (the list is emptied: each rule in it is out of it, whether it stays a child or goes)
-        let (old, moved_in) = {
-            let mut state = engine.state.borrow_mut();
-            let old = rules_of(&state, id);
-            for &rule in &old {
-                state.styles.stray.insert(rule);
-            }
-            let moved_in = given.iter().enumerate().any(|(index, &rule)| state.dom.at(rule).parent != Some(id) || self::priority(&state, &names, rule) != index as f64);
-            (old, moved_in)
-        };
-        let going: Vec<InstanceId> = old.iter().copied().filter(|rule| !given.contains(rule)).collect();
-        if !going.is_empty() {
-            engine.output("warn", "Unparenting existing styles in SetStyles().", None);
-        }
-        one_change(engine, &names, id, moved_in || !going.is_empty(), || {
-            for rule in going {
-                set_parent(engine, rule, None)?;
-            }
-            for (index, &rule) in given.iter().enumerate() {
-                set_property(engine, rule, names.priority, Value::Number(index as f64));
-                set_parent(engine, rule, Some(id))?;
-            }
-            Ok(())
-        })?;
-        Ok(none())
-    }));
-
-    add(names.sheet, "GetDerives", method(move |lua, engine, id, _| {
-        let sheets: Vec<InstanceId> = {
-            let state = engine.state.borrow();
-            derives_of(&state, id).into_iter().filter_map(|derive| state.dom.raw_get(derive, names.style_sheet).and_then(Value::as_instance)).filter(|&sheet| state.dom.get(sheet).is_some()).collect()
-        };
-        Ok(values([instances(lua, engine, sheets)?]))
-    }));
-
-    add(names.sheet, "SetDerives", method(move |lua, engine, id, args: &Args| {
-        let given = entries(engine, args.get(1), names.sheet, "StyleSheet")?;
-        let old = derives_of(&engine.state.borrow(), id);
-        for derive in old {
-            crate::lua::instance::destroy(lua, engine, derive)?;
-        }
-        for (index, &sheet) in given.iter().enumerate() {
-            let derive = {
-                let mut state = engine.state.borrow_mut();
-                let derive = core::create(&mut state, &engine.reflection, names.derive);
-                core::raw_set_silent(&mut state, &engine.reflection, derive, names.priority, Value::Number(index as f64));
-                core::raw_set_silent(&mut state, &engine.reflection, derive, names.style_sheet, Value::Instance(sheet));
-                derive
-            };
-            set_parent(engine, derive, Some(id))?;
-        }
-        Ok(none())
-    }));
 }

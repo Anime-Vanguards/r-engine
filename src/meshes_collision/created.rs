@@ -8,11 +8,13 @@ use rustc_hash::FxHashMap;
 use super::{Bounds, Moments, Piece};
 
 #[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
+#[doc(hidden)]
 pub enum Fidelity { Box, Hull, Default, Precise }
 
 /// [`Created::parts`]
 #[derive(Clone, Debug)]
-pub(crate) struct CreatedParts {
+#[doc(hidden)]
+pub struct CreatedParts {
     points: std::sync::Arc<[Vec3]>,
     faces: std::sync::Arc<[[usize; 3]]>,
     min: Vec3,
@@ -20,6 +22,7 @@ pub(crate) struct CreatedParts {
     fidelity: Fidelity,
 }
 
+#[doc(hidden)]
 pub struct Created {
     points: Vec<Vec3>,
     faces: Vec<[usize; 3]>,
@@ -47,6 +50,7 @@ fn root(parents: &mut [usize], mut at: usize) -> usize {
 }
 
 impl Created {
+    #[doc(hidden)]
     pub fn fidelity_name(&self) -> &'static str {
         match self.fidelity {
             Fidelity::Box if !self.offset_box() => "Box",
@@ -56,6 +60,7 @@ impl Created {
         }
     }
 
+    #[doc(hidden)]
     pub fn new(triangles: impl Iterator<Item = [Vec3; 3]>, fidelity: Fidelity) -> Self {
         let mut points = Vec::new();
         let mut distinct = FxHashMap::default();
@@ -74,17 +79,20 @@ impl Created {
     }
 
     /// The same geometry made again of [`Created::parts`] (its topology worked out when first asked, as for any)
-    pub(super) fn of_parts(parts: &CreatedParts) -> Self {
+    #[doc(hidden)]
+    pub fn of_parts(parts: &CreatedParts) -> Self {
         Self { points: parts.points.to_vec(), faces: parts.faces.to_vec(), min: parts.min, max: parts.max, fidelity: parts.fidelity, topology: OnceCell::new() }
     }
 
     fn offset_box(&self) -> bool { self.min != -self.max }
 
     /// The size of its points' box
-    pub(super) fn extent(&self) -> Vec3 { self.max - self.min }
+    #[doc(hidden)]
+    pub fn extent(&self) -> Vec3 { self.max - self.min }
 
     /// Its triangles' corners
-    pub(super) fn triangles(&self) -> Vec<[Vec3; 3]> {
+    #[doc(hidden)]
+    pub fn triangles(&self) -> Vec<[Vec3; 3]> {
         self.faces.iter().map(|face| face.map(|i| self.points[i])).collect()
     }
 
@@ -93,6 +101,7 @@ impl Created {
         (0..3).find(|&i| extent[i] == 0.0 && extent[(i + 1) % 3] > 0.0 && extent[(i + 2) % 3] > 0.0)
     }
 
+    #[doc(hidden)]
     pub fn collision_bounds(&self) -> Option<Bounds> {
         if self.points.is_empty() { return None; }
         if matches!(self.fidelity, Fidelity::Box) && !self.offset_box() { return Some(Bounds::Part); }
@@ -137,6 +146,7 @@ impl Created {
         })
     }
 
+    #[doc(hidden)]
     pub fn moments(&self) -> Option<Moments> {
         let origin = self.points.first()?.as_dvec3();
         let (mut volume, mut first, mut second) = (0.0, DVec3::ZERO, DMat3::ZERO);
@@ -177,6 +187,7 @@ impl Created {
         })
     }
 
+    #[doc(hidden)]
     pub fn pieces(&self) -> Option<Rc<[Piece]>> {
         if (matches!(self.fidelity, Fidelity::Box) && self.offset_box())
             || (matches!(self.fidelity, Fidelity::Hull) && self.thin_axis().is_some()) {

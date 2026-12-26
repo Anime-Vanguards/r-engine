@@ -34,6 +34,7 @@ use yaml_rust2::Yaml;
 
 /// How deeply a data file may nest. `rojo build` 7.6.1 builds every file this deep (a client compiles none past 255 levels)
 /// and overflows its stack from about 1,300 levels (objects) to 1,700 (TOML arrays); r-engine refuses a file past this.
+#[doc(hidden)]
 pub const MAX_DEPTH: usize = 1000;
 
 /// Nesting past this is parsed on a thread of its own, with the stack the deepest file needs
@@ -43,6 +44,7 @@ const SHALLOW: usize = 128;
 /// nesting past [`SHALLOW`]): that source is what a client runs, and it doesn't compile ([`json_module_source`]). Its numbers
 /// keep subnormals, as Rojo's do: the source Rojo writes holds them, and a client's compiler reads them as they are (a 0.747
 /// client and server: `4.9406564584124654e-324` written out in 326 digits is 2^-1074, which its `%.17g` prints as 0).
+#[doc(hidden)]
 pub fn json_module(bytes: &[u8]) -> Result<Option<serde_json::Value>, String> {
     let value = read_json(bytes)?;
     // (a NUL is `\u0000` in strict JSON, a raw byte or that escape in JSONC: no source without either holds one)
@@ -55,12 +57,14 @@ pub fn json_module(bytes: &[u8]) -> Result<Option<serde_json::Value>, String> {
 }
 
 /// The Luau source `rojo build` writes for a JSON module (`return ...`)
+#[doc(hidden)]
 pub fn json_module_source(bytes: &[u8]) -> Result<String, String> {
     json_source(read_json(bytes)?)
 }
 
 /// The Luau source `rojo build` writes for a JSON module's value
-pub(crate) fn json_source(value: serde_json::Value) -> Result<String, String> {
+#[doc(hidden)]
+pub fn json_source(value: serde_json::Value) -> Result<String, String> {
     crate::lua::float_mode::default_mode(|| json_source_now(value))
 }
 
@@ -76,6 +80,7 @@ fn json_source_now(value: serde_json::Value) -> Result<String, String> {
 /// Strict JSON reads through serde_json at its speed, as jsonc-parser would read it; anything else, any `\u` escape of a
 /// surrogate and any long number through jsonc-parser itself. In the default float mode, as Rojo reads it, whatever mode a
 /// script's call runs in.
+#[doc(hidden)]
 pub fn read_json(bytes: &[u8]) -> Result<serde_json::Value, String> {
     crate::lua::float_mode::default_mode(|| read_json_now(bytes))
 }
@@ -119,6 +124,7 @@ fn jsonc_value(value: jsonc_parser::ast::Value) -> serde_json::Value {
 
 /// Whether strict JSON text has a number r-engine's serde_json may read as another double than Rojo's does ([`rojo_number`]): one
 /// with an exponent, more than 15 digits and a fraction, or more digits than a u64 holds
+#[doc(hidden)]
 pub fn has_long_number(json: &[u8]) -> bool {
     let mut at = 0;
     while at < json.len() {
@@ -155,6 +161,7 @@ pub fn has_long_number(json: &[u8]) -> bool {
 /// that fits 64 bits is itself; any other is its first digits, as many as fit a u64, as a double, times or over a power of
 /// ten: the nearest double for up to 15 digits, often the next one for 17 (`422.85714285714283` reads 422.8571428571428, as
 /// `rojo build` 7.6.1 writes it). None for what it refuses: no JSON number, or one out of a double's range.
+#[doc(hidden)]
 pub fn rojo_number(text: &[u8]) -> Option<serde_json::Number> {
     let (positive, digits) = match text {
         [b'-', rest @ ..] => (false, rest),
@@ -254,6 +261,7 @@ fn powers_of_ten() -> &'static [f64; 309] {
 /// A JSON file read as [`read_json`] reads it, as strict JSON text that keeps its keys in the file's order (a reader that
 /// takes them in that order: a project file's tree, rojo.rs): the file's own text when it is strict JSON, else the value
 /// jsonc-parser read written out (each string and number as jsonc-parser converts it)
+#[doc(hidden)]
 pub fn read_json_text(bytes: &[u8]) -> Result<std::borrow::Cow<'_, str>, String> {
     let text = std::str::from_utf8(bytes).map_err(|error| format!("File is not valid UTF-8 ({error})"))?;
     if serde_json::from_str::<serde::de::IgnoredAny>(text).is_ok() && !has_surrogate_escape(bytes) {
@@ -312,6 +320,7 @@ pub(crate) fn read_json_as<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Resu
 }
 
 /// The Luau source `rojo build` writes for a TOML file, or its reason to refuse it (toml's error)
+#[doc(hidden)]
 pub fn toml_module_source(bytes: &[u8]) -> Result<String, String> {
     if bracket_depth(bytes) > MAX_DEPTH {
         return Err(too_deep());
@@ -325,6 +334,7 @@ pub fn toml_module_source(bytes: &[u8]) -> Result<String, String> {
 }
 
 /// The Luau source `rojo build` writes for a YAML file, or its reason to refuse it (as Rojo says it)
+#[doc(hidden)]
 pub fn yaml_module_source(bytes: &[u8]) -> Result<String, String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "File was not valid UTF-8".to_string())?;
     let text = text.to_string();
@@ -342,7 +352,8 @@ pub fn yaml_module_source(bytes: &[u8]) -> Result<String, String> {
 }
 
 /// Whether a reason this module gives is r-engine's nesting limit ([`MAX_DEPTH`]) rather than one of Rojo's
-pub(crate) fn is_too_deep(reason: &str) -> bool {
+#[doc(hidden)]
+pub fn is_too_deep(reason: &str) -> bool {
     reason.starts_with("it nests more than")
 }
 
@@ -439,6 +450,7 @@ fn bracket_depth(bytes: &[u8]) -> usize {
 }
 
 /// How deeply a JSON value nests (a scalar is 0), without recursion
+#[doc(hidden)]
 pub fn json_depth(value: &serde_json::Value) -> usize {
     let mut deepest = 0;
     let mut stack = vec![(value, 0usize)];

@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use serde_json::json;
 
 use super::*;

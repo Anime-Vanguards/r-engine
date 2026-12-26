@@ -18,6 +18,7 @@ use super::vm::{self, Booking, Payer};
 use crate::cost::{ColdKey, MemberUse, Path};
 use crate::{ClassId, reflection::NameId};
 
+
 /// A cold charge in the frame now: who paid it, what it cost, whether other code touched its object since
 #[derive(Clone, Copy, Debug)]
 struct Record {
@@ -32,12 +33,18 @@ struct Record {
 /// yielded), and the clock's advance between two reads by one run (`between` seconds over `intervals`). The rest describes the last
 /// read, to tell whether the next one continues its run.
 #[derive(Clone, Copy, Debug, Default)]
-struct ClockReads {
-    reads: u64,
-    frames: u64,
-    runs: u64,
-    intervals: u64,
-    between: f64,
+#[doc(hidden)]
+pub struct ClockReads {
+    #[doc(hidden)]
+    pub reads: u64,
+    #[doc(hidden)]
+    pub frames: u64,
+    #[doc(hidden)]
+    pub runs: u64,
+    #[doc(hidden)]
+    pub intervals: u64,
+    #[doc(hidden)]
+    pub between: f64,
     /// The last read's frame, call-tree node, node calls, thread, the thread's resumptions then, and the clock it returned
     frame: u64,
     node: i32,
@@ -88,7 +95,8 @@ pub struct ClockLine {
 
 /// What the totals name a charge by: an instance's first touch by its class, the rest as their key says
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-enum TotalKey {
+#[doc(hidden)]
+pub enum TotalKey {
     Instance(ClassId),
     Member(MemberUse, NameId),
     Path(Path),
@@ -110,17 +118,23 @@ impl TotalKey {
 
 /// Everything charged cold for one [`TotalKey`] over the profile
 #[derive(Default, Debug)]
-struct Total {
-    cost: f64,
-    charges: u64,
-    shared: u64,
+#[doc(hidden)]
+pub struct Total {
+    #[doc(hidden)]
+    pub cost: f64,
+    #[doc(hidden)]
+    pub charges: u64,
+    #[doc(hidden)]
+    pub shared: u64,
     /// The cost each instruction (function, pc) paid
-    payers: FxHashMap<(i32, i32), f64>,
+    #[doc(hidden)]
+    pub payers: FxHashMap<(i32, i32), f64>,
 }
 
 /// A connected handler's site: the instruction that connected it, and its signal's name
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-struct Site {
+#[doc(hidden)]
+pub struct Site {
     function: i32,
     pc: i32,
     signal: String,
@@ -128,7 +142,8 @@ struct Site {
 
 /// The runs of the handlers one connect site made
 #[derive(Default, Debug)]
-struct Handlers {
+#[doc(hidden)]
+pub struct Handlers {
     runs: u64,
     /// Seconds of the work clock the engine's delivery cost, and the runs' whole work (dispatch included)
     dispatch: f64,
@@ -138,43 +153,57 @@ struct Handlers {
 
 /// The resumptions of the threads that waited on one line
 #[derive(Default, Debug)]
-struct Resumes {
-    count: u64,
-    seconds: f64,
+#[doc(hidden)]
+pub struct Resumes {
+    #[doc(hidden)]
+    pub count: u64,
+    #[doc(hidden)]
+    pub seconds: f64,
 }
 
 #[derive(Default)]
-struct State {
+#[doc(hidden)]
+pub struct State {
     frame: FxHashMap<ColdKey, Record>,
-    totals: FxHashMap<TotalKey, Total>,
+    #[doc(hidden)]
+    pub totals: FxHashMap<TotalKey, Total>,
     /// The engine's cold charges nothing else touched in their frame, by (function, pc, node)
-    exclusive: FxHashMap<(i32, i32, i32), f64>,
+    #[doc(hidden)]
+    pub exclusive: FxHashMap<(i32, i32, i32), f64>,
     /// The site that connected each connection
     connections: FxHashMap<u32, Site>,
-    handlers: FxHashMap<Site, Handlers>,
+    #[doc(hidden)]
+    pub handlers: FxHashMap<Site, Handlers>,
     /// Resumptions by (function, pc) of the line the thread waited on
-    resumes: FxHashMap<(i32, i32), Resumes>,
+    #[doc(hidden)]
+    pub resumes: FxHashMap<(i32, i32), Resumes>,
     /// Fires of events no bench measured, which borrow a price (cost.rs signal_kinds)
-    unmeasured_fires: u64,
+    #[doc(hidden)]
+    pub unmeasured_fires: u64,
     /// os.clock reads by (function, pc) (a line that reads it more than once a run of its function is a budget loop's check: its work
     /// depends on the clock, so a frozen clock changes what it does)
-    clock_reads: FxHashMap<(i32, i32), ClockReads>,
+    #[doc(hidden)]
+    pub clock_reads: FxHashMap<(i32, i32), ClockReads>,
     frames: u64,
 }
 
 thread_local! {
-    static ON: Cell<bool> = const { Cell::new(false) };
-    static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+    #[doc(hidden)]
+    pub static ON: Cell<bool> = const { Cell::new(false) };
+    #[doc(hidden)]
+    pub static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
 }
 
 /// Starts keeping attributions on this thread (a `work` profile's install)
-pub(super) fn begin() {
+#[doc(hidden)]
+pub fn begin() {
     STATE.with(|state| *state.borrow_mut() = Some(State::default()));
     ON.with(|on| on.set(true));
 }
 
 #[inline]
-pub(crate) fn on() -> bool {
+#[doc(hidden)]
+pub fn on() -> bool {
     ON.with(Cell::get)
 }
 
@@ -245,7 +274,8 @@ pub fn clock_read(lua: &mlua::Lua, clock: f64) {
 }
 
 /// Moves the frame's charges into the totals; a charge nothing else shared is also the payer's exclusive saving
-fn settle(state: &mut State) {
+#[doc(hidden)]
+pub fn settle(state: &mut State) {
     for (key, record) in state.frame.drain() {
         let total = state.totals.entry(TotalKey::of(key)).or_default();
         total.cost += record.cost;
@@ -374,66 +404,9 @@ pub struct Results {
     pub clock_reads: Vec<ClockLine>,
 }
 
-/// Names the engine's classes and members for the report (without an engine, by their ids)
-struct Names<'a> {
-    engine: Option<&'a crate::Engine>,
-}
-
-impl Names<'_> {
-    fn class(&self, class: ClassId) -> String {
-        match self.engine {
-            Some(engine) => engine.reflection.class(class).name.to_string(),
-            None => format!("class #{class}"),
-        }
-    }
-
-    fn member(&self, name: NameId) -> String {
-        if name == crate::cost::CHILD_LOOKUP {
-            return "(a child found by name)".to_string();
-        }
-        match self.engine {
-            Some(engine) => engine.reflection.name(name).to_string(),
-            None => format!("member #{name}"),
-        }
-    }
-
-    /// What kind of object `key` is, and its name
-    fn describe(&self, key: TotalKey) -> (&'static str, String) {
-        match key {
-            TotalKey::Instance(class) => ("instance", self.class(class)),
-            TotalKey::Member(member_use, name) => {
-                let verb = match member_use {
-                    MemberUse::Read => "read of",
-                    MemberUse::Write => "write of",
-                    MemberUse::Call => "call of",
-                };
-                ("member", format!("{verb} {}", self.member(name)))
-            }
-            TotalKey::Path(path) => ("engine path", format!("{path:?}")),
-            TotalKey::Cloned(class) => ("first clone", self.class(class)),
-            TotalKey::Destroyed(class) => ("first destroy", self.class(class)),
-        }
-    }
-}
-
-/// The cold charges by object, the dearest first
-fn cold_objects(totals: FxHashMap<TotalKey, Total>, names: &Names) -> Vec<ColdObject> {
-    let mut objects: Vec<ColdObject> = Vec::new();
-    for (key, total) in totals {
-        let (kind, name) = names.describe(key);
-        let mut payers: Vec<Payer> = Vec::new();
-        for ((function, pc), cost) in total.payers {
-            payers.push(Payer { function, pc, cost });
-        }
-        crate::sort::by(&mut payers, |a, b| b.cost.total_cmp(&a.cost).then(a.function.cmp(&b.function)).then(a.pc.cmp(&b.pc)));
-        objects.push(ColdObject { kind, name, cost: total.cost, charges: total.charges, shared: total.shared, payers });
-    }
-    crate::sort::by(&mut objects, |a, b| b.cost.total_cmp(&a.cost).then(a.kind.cmp(b.kind)).then(a.name.cmp(&b.name)));
-    objects
-}
-
 /// The handlers by connect site, the heaviest first
-fn handler_sites(handlers: FxHashMap<Site, Handlers>) -> Vec<HandlerSite> {
+#[doc(hidden)]
+pub fn handler_sites(handlers: FxHashMap<Site, Handlers>) -> Vec<HandlerSite> {
     let mut sites: Vec<HandlerSite> = Vec::new();
     for (site, handlers) in handlers {
         sites.push(HandlerSite {
@@ -448,33 +421,4 @@ fn handler_sites(handlers: FxHashMap<Site, Handlers>) -> Vec<HandlerSite> {
     }
     crate::sort::by(&mut sites, |a, b| b.work.total_cmp(&a.work).then(a.function.cmp(&b.function)).then(a.pc.cmp(&b.pc)).then(a.signal.cmp(&b.signal)));
     sites
-}
-
-/// Ends the attributions and names them (`engine`'s reflection names classes and members)
-pub(super) fn finish(engine: Option<&crate::Engine>) -> Option<Results> {
-    ON.with(|on| on.set(false));
-    let mut state = STATE.with(|state| state.borrow_mut().take())?;
-    settle(&mut state);
-
-    let cold = cold_objects(state.totals, &Names { engine });
-
-    let mut exclusive: Vec<ExclusiveCharge> = Vec::new();
-    for ((function, pc, node), cost) in state.exclusive {
-        exclusive.push(ExclusiveCharge { function, pc, node, cost });
-    }
-    crate::sort::by_key(&mut exclusive, |charge| (charge.function, charge.pc, charge.node));
-
-    let mut resumes: Vec<ResumeSite> = Vec::new();
-    for ((function, pc), line) in state.resumes {
-        resumes.push(ResumeSite { function, pc, count: line.count, cost: line.seconds });
-    }
-    crate::sort::by(&mut resumes, |a, b| b.cost.total_cmp(&a.cost).then(a.function.cmp(&b.function)).then(a.pc.cmp(&b.pc)));
-
-    let mut clock_reads: Vec<ClockLine> = Vec::new();
-    for ((function, pc), line) in state.clock_reads {
-        clock_reads.push(ClockLine { function, pc, reads: line.reads, frames: line.frames, runs: line.runs, intervals: line.intervals, between: line.between });
-    }
-    crate::sort::by(&mut clock_reads, |a, b| b.reads.cmp(&a.reads).then(a.function.cmp(&b.function)).then(a.pc.cmp(&b.pc)));
-
-    Some(Results { cold, exclusive, handlers: handler_sites(state.handlers), resumes, unmeasured_fires: state.unmeasured_fires, clock_reads })
 }

@@ -1,15 +1,15 @@
-use glam::{Vec2, Vec3};
+use glam::Vec3;
 use super::super::rows::{Row, Step};
 use super::axes::{columns, At, Axes, Frame, Limit, Pair};
 use super::{Kind, properties::Props};
 
-pub(super) enum Target {
-    Vector(Vec3),
-    Plane { axes: [Vec3; 2], speed: Vec2 },
-    Line { axis: Vec3, speed: f32 },
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::movers::velocity::in_kinds;
+pub(crate) use in_kinds::Target;
 
-pub(super) struct Velocity {
+#[doc(hidden)]
+pub struct Velocity {
+    #[doc(hidden)]
     pub frame: Frame,
     target: Target,
     limit: Limit,

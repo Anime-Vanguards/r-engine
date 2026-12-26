@@ -1,66 +1,85 @@
 use crate::{InstanceId, State, reflection::{EnumItemId, NameId, Reflection}};
 use super::{Drive, Limits};
 
-#[derive(Clone, Copy)]
-pub(super) struct DriveNames {
-    kind: NameId,
-    velocity: NameId,
-    acceleration: NameId,
-    motor_effort: NameId,
-    goal: NameId,
-    speed: NameId,
-    response: NameId,
-    servo_effort: NameId,
-}
+#[doc(hidden)]
+pub use r_engine_solver::world::physics::constraints::inputs::in_solver;
+pub(crate) use in_solver::{DriveNames, StopNames};
 
-#[derive(Clone, Copy)]
-pub(super) struct StopNames {
-    pub enabled: NameId,
-    lower: NameId,
-    pub upper: NameId,
-    pub bounce: NameId,
-}
-
-pub(super) struct Keys {
+#[doc(hidden)]
+pub struct Keys {
+    #[doc(hidden)]
     pub ends: [NameId; 2],
+    #[doc(hidden)]
     pub enabled: NameId,
+    #[doc(hidden)]
     pub anchored: NameId,
+    #[doc(hidden)]
     pub cframe: NameId,
+    #[doc(hidden)]
     pub transform: NameId,
     /// An AnimationConstraint's IsKinematic
+    #[doc(hidden)]
     pub kinematic: NameId,
+    #[doc(hidden)]
     pub part_motion: [NameId; 4],
+    #[doc(hidden)]
     pub hinge: DriveNames,
+    #[doc(hidden)]
     pub slide: DriveNames,
+    #[doc(hidden)]
     pub cylinder: DriveNames,
+    #[doc(hidden)]
     pub hinge_stops: StopNames,
+    #[doc(hidden)]
     pub slide_stops: StopNames,
+    #[doc(hidden)]
     pub cylinder_stops: StopNames,
+    #[doc(hidden)]
     pub twist_stops: StopNames,
+    #[doc(hidden)]
     pub inclination: NameId,
+    #[doc(hidden)]
     pub friction: NameId,
+    #[doc(hidden)]
     pub max_angle: NameId,
     /// A rod's and a rope's Length
+    #[doc(hidden)]
     pub length: NameId,
     /// A rod's LimitAngle0 and LimitAngle1
+    #[doc(hidden)]
     pub rod_angles: [NameId; 2],
+    #[doc(hidden)]
     pub winch_enabled: NameId,
+    #[doc(hidden)]
     pub winch_target: NameId,
+    #[doc(hidden)]
     pub winch_speed: NameId,
+    #[doc(hidden)]
     pub winch_force: NameId,
+    #[doc(hidden)]
     pub winch_response: NameId,
+    #[doc(hidden)]
     pub free_length: NameId,
+    #[doc(hidden)]
     pub min_length: NameId,
+    #[doc(hidden)]
     pub max_length: NameId,
+    #[doc(hidden)]
     pub stiffness: NameId,
+    #[doc(hidden)]
     pub damping: NameId,
+    #[doc(hidden)]
     pub max_force: NameId,
+    #[doc(hidden)]
     pub max_torque: NameId,
     /// An AnimationConstraint's LinearStrength and AngularStrength
+    #[doc(hidden)]
     pub strengths: [NameId; 2],
     /// An AnimationConstraint's LinearDamping and AngularDamping
+    #[doc(hidden)]
     pub ratios: [NameId; 2],
     /// A Rotate's Part0, Part1, C0 and C1 (articulated.rs `Kind::Rotate`)
+    #[doc(hidden)]
     pub rotate: [NameId; 4],
     motor: EnumItemId,
     servo: EnumItemId,
@@ -119,9 +138,13 @@ impl Keys {
     }
 }
 
-pub(super) struct Inputs<'a> {
+#[doc(hidden)]
+pub struct Inputs<'a> {
+    #[doc(hidden)]
     pub keys: &'a Keys,
+    #[doc(hidden)]
     pub state: &'a State,
+    #[doc(hidden)]
     pub id: InstanceId,
 }
 

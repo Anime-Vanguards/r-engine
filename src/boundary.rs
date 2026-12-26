@@ -162,12 +162,15 @@ struct MemberStat {
 }
 
 #[derive(Default, Clone)]
+#[doc(hidden)]
 pub struct Phase {
     name: String,
     seconds: f64,
     /// the physical frames the phase ran in, and how many there are (a frame the phase was marked in the middle of counts
     /// once for each phase it ran in)
+    #[doc(hidden)]
     pub frames: u64,
+    #[doc(hidden)]
     pub frame_ids: FxHashSet<u64>,
     stats: FxHashMap<(u32, u32), Stat>,
     members: FxHashMap<u32, MemberStat>,
@@ -181,6 +184,7 @@ pub struct Phase {
 impl Phase {
     /// Notes that the phase ran in this physical frame, which counts once however often the phase is marked in it.
     /// Frame 0 is the count before the first render, not a frame, so it is never recorded.
+    #[doc(hidden)]
     pub fn ran_in_frame(&mut self, frame: u64) {
         if frame == 0 {
             return;
@@ -307,7 +311,8 @@ struct OpenStep {
 /// the step began in and the phase marked later have then run in the frame the step renders, so both get it. A step
 /// that does not render (a recorded replay's tail, which only resumes timers) is no frame, so its phases get none.
 /// The render count only moves when the step renders, which is how the guard tells the two apart when the step ends.
-pub(crate) struct Frame {
+#[doc(hidden)]
+pub struct Frame {
     /// whether this guard opened the step; false for a step started inside another, which the outer guard accounts for
     opened_step: bool,
 }
@@ -315,7 +320,8 @@ pub(crate) struct Frame {
 impl Frame {
     /// Opens a step. When one is already open (a step that runs another, as `step` runs `step_recorded`), this does
     /// nothing, and the outer guard counts the phases at its end.
-    pub(crate) fn begin() -> Self {
+    #[doc(hidden)]
+    pub fn begin() -> Self {
         let mut opened_step = false;
         with(|recorder| {
             if recorder.open_step.is_some() {
@@ -362,6 +368,7 @@ struct Access {
 /// A property read or write begins: what the VM's call counters read now, so its end can book what its own C and host
 /// calls cost the work clock
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
+#[inline]
 pub fn access_begin(state: *mut ffi::lua_State) {
     if !active() {
         return;
@@ -527,6 +534,7 @@ pub fn record_named(kind: Kind, class: &str, member: &str, cost: f64) {
 }
 
 /// More cost for the crossing just recorded (a method's whole-call price, a list's elements): added to it, not counted again.
+#[inline]
 pub fn add_cost(seconds: f64) {
     with(|recorder| {
         if let Some(key) = recorder.last {

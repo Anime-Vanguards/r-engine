@@ -4,6 +4,14 @@
 //! task.synchronize outside an Actor, memory categories, method values, a Luau method's self, Model's primary part CFrame,
 //! HumanoidDescription's emotes, and the stubs that only check their arguments.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

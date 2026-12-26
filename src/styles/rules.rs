@@ -64,18 +64,21 @@ fn blob(state: &State, id: InstanceId, name: NameId) -> Option<&Str> {
 }
 
 /// A rule's values, as its PropertiesSerialize holds them (sorted by name; an entry of a type the engine cannot hold is its bytes)
+#[doc(hidden)]
 pub fn properties(state: &State, reflection: &Reflection, rule: InstanceId) -> Table {
     let Some(names) = state.styles.names else { return Vec::new() };
     blob(state, rule, names.properties).map_or_else(Vec::new, |bytes| codec::decode_table(reflection, bytes.as_bytes()))
 }
 
 /// A rule's transitions, as its PropertyTransitionsSerialize holds them (`*` the default)
+#[doc(hidden)]
 pub fn transitions(state: &State, rule: InstanceId) -> Transitions {
     let Some(names) = state.styles.names else { return Vec::new() };
     blob(state, rule, names.transitions).map_or_else(Vec::new, |bytes| codec::decode_transitions(bytes.as_bytes()))
 }
 
 /// A query's conditions, as its ConditionsSerialize holds them
+#[doc(hidden)]
 pub fn conditions(state: &State, reflection: &Reflection, query: InstanceId) -> Table {
     let Some(names) = state.styles.names else { return Vec::new() };
     blob(state, query, names.conditions).map_or_else(Vec::new, |bytes| codec::decode_table(reflection, bytes.as_bytes()))
@@ -312,7 +315,8 @@ fn tween_info(lua: &Lua, engine: &Engine, transition: &Transition) -> LuaResult<
     Ok(LuaValue::UserData(tween_info_value(lua, info)?))
 }
 
-pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Names) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Names) {
     let reflection = engine.reflection.clone();
     let names = *names;
     let mut add = |class: ClassId, name: &str, function: crate::services::MethodFn| {

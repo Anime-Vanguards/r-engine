@@ -33,82 +33,25 @@
 //! A collision-group change lists the Workspace's parts from here ([`part_ids`], services/physics.rs), and puts the changed
 //! ones in the Workspace's order ([`sort_by_order`]).
 
-use glam::{Affine3A, Vec3};
+use glam::Vec3;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{
-    frame,
-    grid::{self, Filing, Grid, Passed, Walked},
-    query::{Shape, Solid},
-};
+use super::grid::{self, Filing, Passed, Walked};
 use crate::{
     ClassId, Engine, InstanceId, K, NameId, State,
     dom::{Dom, Watch, flags},
     value::Value,
 };
 
-/// A part in an index: its solid and what the queries' filters read of it, as the dom last held them
-#[derive(Clone, Copy, Debug)]
-pub struct Entry {
-    pub solid: Solid,
-    /// A query sees it: CanQuery is not false, or CanCollide is not (a playing client queries a part with CanQuery off while
-    /// CanCollide is on, whichever was written first: measured, Studio 0.747, client and server, tools/parity/probes/query_canquery.luau)
-    pub can_query: bool,
-    /// CanCollide is not false
-    pub can_collide: bool,
-}
-
-impl Entry {
-    /// What a part that came into a wait holds until its world's index reads it (the next query reads every part that came in)
-    fn unread(part: InstanceId) -> Entry {
-        Entry { solid: Solid { part, frame: Affine3A::IDENTITY, shape: Shape::Box(Vec3::ZERO) }, can_query: false, can_collide: false }
-    }
-}
-
-/// Where a unit is: waiting to be taken in, filed in the grid, or in the loose list (its box not finite)
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Place {
-    Waits,
-    Filed(Filing),
-    Loose,
-}
-
-/// What a world's grid files: a unit, one rigid assembly (a part linked to no other alone), its parts in the order a walk lists
-/// them (its first, then the rest: two parts its root first, three or more in the order they were made: measured, Studio 0.747, a
-/// playing client and a server alike, tools/parity/probes/grid_welds.luau), and where it is
-#[derive(Debug)]
-struct Unit {
-    first: u32,
-    rest: Vec<u32>,
-    place: Place,
-    /// Its place in its world's wait or loose list, while it is in one
-    at: u32,
-    /// Its root's entry ([`refresh_root`]), stale after a write that may have changed it
-    root: u32,
-    root_stale: bool,
-    /// Its parts are to be put in their walk order again ([`ready_unit`])
-    unsorted: bool,
-    /// In the settle's list of units to file again ([`Spatial::mark_dirty`])
-    dirty: bool,
-    /// How many times its slot was freed: a unit freed since a settle marked it is not the one marked
-    generation: u32,
-    /// How many of its parts are anchored (one at most once its assembly settled: each anchored part roots an assembly of its own)
-    anchored: u32,
-}
-
-impl Unit {
-    /// Its parts' entries, in the order a walk lists them
-    fn parts(&self) -> impl Iterator<Item = u32> + '_ {
-        std::iter::once(self.first).chain(self.rest.iter().copied())
-    }
-
-    fn len(&self) -> usize {
-        1 + self.rest.len()
-    }
-}
-
-/// No unit (an entry's unit while it has none, a free unit's first part)
-const NONE: u32 = u32::MAX;
+#[doc(hidden)]
+pub use r_engine_kinds::world::broadphase::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::broadphase::in_engine;
+pub(crate) use in_kinds::Pending;
+use in_kinds::{NONE, Names, Place, Split, WATCH_GEOMETRY, WATCH_RANK, WATCH_SIZE};
+pub use in_kinds::{Entry, WorldIndex};
+use in_engine::{ready_unit, refresh_root, unit_place};
+pub use in_engine::{Spatial, stored};
 
 thread_local! {
     /// How many times an index has walked the Workspace on this thread (tests)
@@ -138,246 +81,6 @@ fn taken(_count: usize) {
 #[doc(hidden)]
 fn scan() -> bool {
     SCAN.with(|scan| scan.get())
-}
-
-/// The classes and properties the indexes read, resolved once
-#[derive(Clone, Copy)]
-struct Names {
-    base_part: ClassId,
-    terrain: ClassId,
-    world_root: ClassId,
-    cframe: NameId,
-    can_query: Option<NameId>,
-    can_collide: Option<NameId>,
-    can_touch: Option<NameId>,
-    anchored: Option<NameId>,
-    shapes: super::query::ShapeNames,
-}
-
-/// One world's index: its grid of units, its wait, and its parts' entries
-pub struct WorldIndex {
-    /// Its WorldRoot (the Workspace, or a WorldModel)
-    root: InstanceId,
-    grid: Grid,
-    entries: Vec<Entry>,
-    /// Each entry's part (stale for a free entry), when it was made (instance.rs serial: a unit of three or more lists its parts by
-    /// it) and its unit
-    parts: Vec<InstanceId>,
-    serials: Vec<u32>,
-    unit_of: Vec<u32>,
-    free: Vec<u32>,
-    /// The entries in use, in no particular order, and each one's place in that list ([`part_ids`] reads the parts held without
-    /// the free entries)
-    live: Vec<u32>,
-    live_at: Vec<u32>,
-    units: Vec<Unit>,
-    free_units: Vec<u32>,
-    /// The units waiting to be taken in, in the order they came
-    wait: Vec<u32>,
-    /// How many parts the waiting units hold
-    waiting: usize,
-    /// The units whose box is not finite: a walk gives them last, in this order
-    loose: Vec<u32>,
-    /// How many instances the last walk of its world visited (its log's limit)
-    walked: usize,
-    /// A walk of its world read it (an index a wait made reads its world whole at its first query, whatever log its WorldRoot kept)
-    read: bool,
-}
-
-impl WorldIndex {
-    fn new(root: InstanceId) -> Self {
-        WorldIndex {
-            root,
-            grid: Grid::default(),
-            entries: Vec::new(),
-            parts: Vec::new(),
-            serials: Vec::new(),
-            unit_of: Vec::new(),
-            free: Vec::new(),
-            live: Vec::new(),
-            live_at: Vec::new(),
-            units: Vec::new(),
-            free_units: Vec::new(),
-            wait: Vec::new(),
-            waiting: 0,
-            loose: Vec::new(),
-            walked: 0,
-            read: false,
-        }
-    }
-
-    /// How many parts it holds, waiting ones too
-    pub fn len(&self) -> usize {
-        self.live.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.live.is_empty()
-    }
-
-    /// The log's limit: twice the parts held and the instances the last walk of its world visited, so the log overflows only
-    /// after as many distinct instances changed (each is logged once until taken) as the walk it forces visits
-    fn limit(&self) -> usize {
-        (self.len() * 2).max(self.walked).max(4096)
-    }
-
-    fn give(&self, entry: u32) -> (InstanceId, Entry) {
-        (self.parts[entry as usize], self.entries[entry as usize])
-    }
-
-    /// The place of `entry`'s unit
-    fn place_of(&self, entry: u32) -> Place {
-        self.units[self.unit_of[entry as usize] as usize].place
-    }
-
-    /// A new unit of the parts `entries`, nowhere yet (taken as waiting, put in no list)
-    fn new_unit(&mut self, entries: &[u32]) -> u32 {
-        let several = entries.len() > 1;
-        let mut unit = Unit { first: entries[0], rest: entries[1..].to_vec(), place: Place::Waits, at: NONE, root: entries[0], root_stale: several, unsorted: several, dirty: false, generation: 0, anchored: 0 };
-        let id = match self.free_units.pop() {
-            Some(id) => {
-                unit.generation = self.units[id as usize].generation;
-                self.units[id as usize] = unit;
-                id
-            }
-            None => {
-                self.units.push(unit);
-                (self.units.len() - 1) as u32
-            }
-        };
-        for &entry in entries {
-            self.unit_of[entry as usize] = id;
-        }
-        id
-    }
-
-    /// Frees a unit that is in no list and no cell.
-    fn free_unit(&mut self, unit: u32) {
-        let held = &mut self.units[unit as usize];
-        held.first = NONE;
-        held.rest = Vec::new();
-        held.at = NONE;
-        held.dirty = false;
-        held.generation = held.generation.wrapping_add(1);
-        self.free_units.push(unit);
-    }
-
-    /// Takes `unit` out of its place (its cells, the wait or the loose list, the list's last taking its place), in none until it is
-    /// given one ([`WorldIndex::set_place`] with `fresh`) or freed.
-    fn take_unit(&mut self, unit: u32, frame: u64) {
-        match self.units[unit as usize].place {
-            Place::Filed(filing) => self.grid.unfile(unit, &filing, frame),
-            Place::Loose => self.take_from(unit, false),
-            Place::Waits => self.take_from(unit, true),
-        }
-    }
-
-    /// A filed or loose `unit` out of its place and at the end of the wait; one that waits stays where it is.
-    fn requeue(&mut self, unit: u32, frame: u64) {
-        if self.units[unit as usize].place == Place::Waits {
-            return;
-        }
-        self.take_unit(unit, frame);
-        self.units[unit as usize].dirty = false;
-        self.set_place(unit, Place::Waits, true, frame);
-    }
-
-    /// Moves `unit` from its place to `place`: out of its cells (the lists' last taking its place), the wait or the loose list (the
-    /// list's last taking its place there too), into the new cells at their ends or at the end of the wait or the loose list; a
-    /// filing of the same level, list and flags moves only the cells that changed. `fresh`: the unit is in no list or cell yet.
-    fn set_place(&mut self, unit: u32, place: Place, fresh: bool, frame: u64) {
-        let old = self.units[unit as usize].place;
-        if !fresh && old == place {
-            return;
-        }
-        match (old, place) {
-            (Place::Filed(a), Place::Filed(b)) if !fresh && a.level == b.level && a.list == b.list && a.off == b.off => self.grid.move_cells(unit, &a, &b, frame),
-            _ => {
-                if !fresh {
-                    match old {
-                        Place::Filed(filing) => self.grid.unfile(unit, &filing, frame),
-                        Place::Loose => self.take_from(unit, false),
-                        Place::Waits => self.take_from(unit, true),
-                    }
-                }
-                match place {
-                    Place::Filed(filing) => self.grid.file(unit, &filing, frame),
-                    Place::Loose => self.push_to(unit, false),
-                    Place::Waits => self.push_to(unit, true),
-                }
-            }
-        }
-        self.units[unit as usize].place = place;
-    }
-
-    /// Takes `unit` out of the wait (or the loose list) in a step: the last takes its place.
-    fn take_from(&mut self, unit: u32, wait: bool) {
-        let at = self.units[unit as usize].at as usize;
-        let count = self.units[unit as usize].len();
-        let list = if wait { &mut self.wait } else { &mut self.loose };
-        if list.get(at) != Some(&unit) {
-            return;
-        }
-        list.swap_remove(at);
-        if let Some(&moved) = list.get(at) {
-            self.units[moved as usize].at = at as u32;
-        }
-        self.units[unit as usize].at = NONE;
-        if wait {
-            self.waiting -= count;
-        }
-    }
-
-    /// Puts `unit` at the end of the wait (or the loose list).
-    fn push_to(&mut self, unit: u32, wait: bool) {
-        let list = if wait { &mut self.wait } else { &mut self.loose };
-        self.units[unit as usize].at = list.len() as u32;
-        list.push(unit);
-        if wait {
-            self.waiting += self.units[unit as usize].len();
-        }
-    }
-}
-
-/// The spatial indexes of an engine (`State::spatial`): the Workspace's and each WorldModel's, and which holds each part
-#[derive(Default)]
-pub struct Spatial {
-    names: Option<Names>,
-    /// What a write of each property does to its part's unit, by name id ([`stored`]: WATCH_*; 0 nothing)
-    watched: Vec<u8>,
-    worlds: Vec<Option<Box<WorldIndex>>>,
-    free_worlds: Vec<u32>,
-    /// Each WorldRoot's index
-    by_root: FxHashMap<InstanceId, u32>,
-    /// Each dom slot's index and entry, plus one (0: none)
-    slots: Vec<(u32, u32)>,
-    /// Scratch kept between syncs
-    seen: FxHashSet<InstanceId>,
-    walk: Vec<InstanceId>,
-    order: Vec<InstanceId>,
-    /// The WorldModels inside the Workspace its index met, whose indexes it makes (their parts are in the Workspace, and its
-    /// collision groups' ids are theirs too: [`placed_parts`])
-    nested: Vec<InstanceId>,
-    /// What the writes since the last settle left for it ([`settle`])
-    pending: Pending,
-    /// The settle's pieces whose root had no unit yet (a part coming in later in the write), each with that root: joined at its end
-    orphans: Vec<(InstanceId, InstanceId)>,
-    /// While the settle splits units, the joins the splits ask for wait (a join could take in a unit not split yet): the parts to put in
-    /// units by their roots, and the parts whose units join the units their links reach
-    deferring: bool,
-    later_regroups: Vec<(u32, Vec<InstanceId>)>,
-    later_joins: Vec<(u32, InstanceId)>,
-    /// When each part came into the Workspace's world through a Parent write, by a number that grows ([`entered`]); a part that
-    /// leaves it is forgotten, and the parts there before any write (a mounted place's) have none
-    entered: FxHashMap<InstanceId, u64>,
-    entries: u64,
-}
-
-impl Spatial {
-    #[inline]
-    pub(crate) fn has_pending(&self) -> bool {
-        !self.pending.is_empty()
-    }
 }
 
 /// Resolves the names the indexes read (world/mod.rs install).
@@ -422,12 +125,6 @@ pub fn install(engine: &Engine) {
     }
     spatial.names = Some(names);
 }
-
-/// What a property's write does ([`Spatial::watched`]): files the unit again (CFrame, CanCollide, CanTouch), that and, in a unit of
-/// several, its root (Size), its root (Massless, RootPriority, Name), its list and its assemblies (Anchored)
-const WATCH_GEOMETRY: u8 = 1;
-const WATCH_SIZE: u8 = 2;
-const WATCH_RANK: u8 = 3;
 const WATCH_ANCHORED: u8 = 4;
 
 fn is_part(engine: &Engine, names: Names, class: ClassId) -> bool {
@@ -435,78 +132,11 @@ fn is_part(engine: &Engine, names: Names, class: ClassId) -> bool {
     info.is_a(names.base_part) && !info.is_a(names.terrain)
 }
 
-/// The place a unit's parts give it now: the union of their filed boxes (each part's box grown by the margin in its own axes, then the
-/// world box of that, float32 at its position: grid.rs filed_box), on that union's level (measured: two 1-stud parts welded 147
-/// studs apart are on level 0, 149 apart on level 1), in the anchored list when one of them is anchored (an unanchored part welded to
-/// an anchored one is in the anchored list), off when every part has CanCollide and CanTouch both off (a pair one of whose parts has
-/// both off keeps its place: measured); the loose list when a part's box is not finite.
-fn unit_place(state: &State, names: &Names, world: u32, unit: u32) -> Place {
-    let index = state.spatial.index(world);
-    let dom = &state.dom;
-    let (mut bounds, mut anchored, mut off) = (None::<(Vec3, Vec3)>, false, true);
-    for entry in index.units[unit as usize].parts() {
-        let part = index.parts[entry as usize];
-        let instance = dom.at(part);
-        let transform = frame::affine_of(dom.raw_get_of(instance, names.cframe));
-        let size = match dom.raw_get_of(instance, K::Size as NameId) {
-            Some(Value::Vector3(v)) => Vec3::new(v.x, v.y, v.z),
-            _ => Vec3::ONE,
-        };
-        let Some((mut lo, mut hi)) = grid::filed_box(&transform, size) else { return Place::Loose };
-        if let Some((centre, extent)) = crate::meshes_collision::query_bounds(state, part, size) {
-            let placed = glam::Affine3A { translation: transform.transform_point3(centre).into(), ..transform };
-            let Some((surface_lo, surface_hi)) = grid::filed_box(&placed, extent) else { return Place::Loose };
-            lo = lo.min(surface_lo);
-            hi = hi.max(surface_hi);
-        }
-        bounds = Some(match bounds {
-            Some((a, b)) => (a.min(lo), b.max(hi)),
-            None => (lo, hi),
-        });
-        if !anchored && let Some(n) = names.anchored {
-            anchored = dom.raw_get_of(instance, n).and_then(Value::as_bool) == Some(true);
-        }
-        if off {
-            let is_false = |n: Option<NameId>| n.and_then(|n| dom.raw_get_of(instance, n)).and_then(Value::as_bool) == Some(false);
-            off = is_false(names.can_collide) && is_false(names.can_touch);
-        }
-    }
-    let Some((lo, hi)) = bounds else { return Place::Loose };
-    Filing::of_box(lo, hi, if anchored { grid::ANCHORED } else { grid::UNANCHORED }, off).map_or(Place::Loose, Place::Filed)
-}
-
 /// How many of `unit`'s parts are anchored, counted from the dom (a unit just made)
 fn count_anchored(state: &mut State, names: &Names, world: u32, unit: u32) {
     let index = state.spatial.index(world);
     let count = index.units[unit as usize].parts().filter(|&entry| names.anchored.and_then(|n| state.dom.boolean(index.parts[entry as usize], n)) == Some(true)).count() as u32;
     state.spatial.index_mut(world).units[unit as usize].anchored = count;
-}
-
-/// `unit` readied for a walk: its root worked out again if stale, its parts in the order a walk lists them (two: the root first;
-/// three or more: the order they were made)
-fn ready_unit(state: &mut State, reflection: &crate::Reflection, world: u32, unit: u32) {
-    let held = &state.spatial.index(world).units[unit as usize];
-    if held.root_stale {
-        refresh_root(state, reflection, world, unit);
-    }
-    let index = state.spatial.index_mut(world);
-    let held = &index.units[unit as usize];
-    if !held.unsorted {
-        return;
-    }
-    let mut parts: Vec<u32> = held.parts().collect();
-    if parts.len() == 2 {
-        if parts[1] == held.root {
-            parts.swap(0, 1);
-        }
-    } else {
-        let serials = &index.serials;
-        parts.sort_by_key(|&entry| serials[entry as usize]);
-    }
-    let held = &mut index.units[unit as usize];
-    held.first = parts[0];
-    held.rest = parts[1..].to_vec();
-    held.unsorted = false;
 }
 
 /// A part's entry, read from the dom now
@@ -518,271 +148,10 @@ fn entry_of(state: &State, engine: &Engine, names: &Names, part: InstanceId) -> 
     Entry { solid, can_query: can_collide || not_false(names.can_query), can_collide }
 }
 
-impl Spatial {
-    fn index(&self, world: u32) -> &WorldIndex {
-        self.worlds[world as usize].as_deref().expect("a live index")
-    }
-
-    fn index_mut(&mut self, world: u32) -> &mut WorldIndex {
-        self.worlds[world as usize].as_deref_mut().expect("a live index")
-    }
-
-    /// The index of the world of the WorldRoot `root`, if made
-    pub fn world(&self, root: InstanceId) -> Option<u32> {
-        self.by_root.get(&root).copied()
-    }
-
-    /// `part`'s index and entry, if an index holds it
-    fn holder(&self, part: InstanceId) -> Option<(u32, u32)> {
-        let &(world, entry) = self.slots.get(part.index as usize)?;
-        if world == 0 {
-            return None;
-        }
-        let index = self.worlds.get(world as usize - 1)?.as_deref()?;
-        (index.parts.get(entry as usize - 1) == Some(&part)).then_some((world - 1, entry - 1))
-    }
-
-    fn make(&mut self, root: InstanceId) -> u32 {
-        let index = Box::new(WorldIndex::new(root));
-        let world = match self.free_worlds.pop() {
-            Some(world) => {
-                self.worlds[world as usize] = Some(index);
-                world
-            }
-            None => {
-                self.worlds.push(Some(index));
-                (self.worlds.len() - 1) as u32
-            }
-        };
-        self.by_root.insert(root, world);
-        world
-    }
-
-    /// Drops the index of the WorldRoot `root` (a WorldModel freed or out of the DataModel), its parts' entries and its wait with it.
-    fn drop_world(&mut self, dom: &mut Dom, root: InstanceId) {
-        let Some(world) = self.by_root.remove(&root) else { return };
-        let index = self.worlds[world as usize].take().expect("a live index");
-        for &entry in &index.live {
-            let part = index.parts[entry as usize];
-            if self.slots.get(part.index as usize) == Some(&(world + 1, entry + 1)) {
-                self.slots[part.index as usize] = (0, 0);
-            }
-            if let Some(instance) = dom.get_mut(part) {
-                instance.flags &= !(flags::INDEXED | flags::LOGGED);
-            }
-        }
-        self.free_worlds.push(world);
-    }
-
-    /// A new entry in `world` for `part` (taken out of any other index first; `serial` when it was made), in no unit yet
-    fn add(&mut self, world: u32, part: InstanceId, entry: Entry, serial: u32, frame: u64) -> u32 {
-        if let Some((other, old)) = self.holder(part) {
-            self.remove(other, old, frame);
-        } else if let Some(&(other, old)) = self.slots.get(part.index as usize).filter(|&&(other, _)| other != 0) {
-            // (a slot's earlier instance, freed and not yet taken out)
-            if let Some(index) = self.worlds.get(other as usize - 1).and_then(|index| index.as_deref())
-                && index.parts.get(old as usize - 1).is_some()
-                && index.live_at.get(old as usize - 1).is_some_and(|&at| index.live.get(at as usize) == Some(&(old - 1)))
-            {
-                self.remove(other - 1, old - 1, frame);
-            }
-        }
-        let index = self.index_mut(world);
-        let at = match index.free.pop() {
-            Some(at) => {
-                index.entries[at as usize] = entry;
-                index.parts[at as usize] = part;
-                index.serials[at as usize] = serial;
-                index.unit_of[at as usize] = NONE;
-                at
-            }
-            None => {
-                index.entries.push(entry);
-                index.parts.push(part);
-                index.serials.push(serial);
-                index.unit_of.push(NONE);
-                (index.entries.len() - 1) as u32
-            }
-        };
-        if index.live_at.len() <= at as usize {
-            index.live_at.resize(at as usize + 1, 0);
-        }
-        index.live_at[at as usize] = index.live.len() as u32;
-        index.live.push(at);
-        let slot = part.index as usize;
-        if self.slots.len() <= slot {
-            self.slots.resize(slot + 1, (0, 0));
-        }
-        self.slots[slot] = (world + 1, at + 1);
-        at
-    }
-
-    /// A new entry in `world` for `part` in a unit of its own at `place`
-    fn add_alone(&mut self, world: u32, part: InstanceId, entry: Entry, serial: u32, place: Place, frame: u64) -> u32 {
-        let at = self.add(world, part, entry, serial, frame);
-        let index = self.index_mut(world);
-        let unit = index.new_unit(&[at]);
-        index.set_place(unit, place, true, frame);
-        at
-    }
-
-    /// Takes `entry` out of `world`'s index: out of its unit (a unit left with no part out of its cells, the wait or the loose
-    /// list, and freed), its entry freed.
-    fn remove(&mut self, world: u32, entry: u32, frame: u64) {
-        let index = self.index_mut(world);
-        let unit = index.unit_of[entry as usize];
-        if unit != NONE {
-            let held = &mut index.units[unit as usize];
-            if held.rest.is_empty() {
-                let place = held.place;
-                match place {
-                    Place::Filed(filing) => index.grid.unfile(unit, &filing, frame),
-                    Place::Loose => index.take_from(unit, false),
-                    Place::Waits => index.take_from(unit, true),
-                }
-                index.free_unit(unit);
-            } else {
-                // (a part leaving a unit of several: the others stay in it, its root to be worked out again)
-                if held.first == entry {
-                    held.first = held.rest.pop().expect("a unit of several");
-                } else if let Some(at) = held.rest.iter().position(|&e| e == entry) {
-                    held.rest.swap_remove(at);
-                }
-                if held.root == entry {
-                    held.root = held.first;
-                    held.root_stale = true;
-                }
-                held.unsorted = true;
-                if held.place == Place::Waits {
-                    index.waiting -= 1;
-                }
-            }
-            index.unit_of[entry as usize] = NONE;
-        }
-        let part = index.parts[entry as usize];
-        index.free.push(entry);
-        let at = index.live_at[entry as usize] as usize;
-        index.live.swap_remove(at);
-        if let Some(&moved) = index.live.get(at) {
-            index.live_at[moved as usize] = at as u32;
-        }
-        if self.slots.get(part.index as usize) == Some(&(world + 1, entry + 1)) {
-            self.slots[part.index as usize] = (0, 0);
-        }
-    }
-}
-
-/// What a write does to a part's unit, by the property written ([`stored`])
-#[derive(Clone, Copy, PartialEq)]
-enum Change {
-    /// CFrame, CanCollide, CanTouch: the unit's box or flags
-    Geometry,
-    /// Size: its box and, in a unit of several parts, its root
-    Size,
-    /// Massless, RootPriority, Name: the root of a unit of several parts
-    Rank,
-    Anchored,
-}
-
-/// A property of `id` was stored (instance.rs store: every write, signalled or not). A write of CFrame, Size, CanCollide or
-/// CanTouch of a part an index holds files its unit again at the next settle ([`settle`]: a moved assembly once however many of its
-/// parts moved), an Anchored write moves its unit to its new list at once, and a write of Size, Massless, RootPriority or Name of a
-/// part of a unit of several files that unit again at the end of its world's wait (measured, Studio 0.747, a playing client and a
-/// server alike, tools/parity/probes/grid_assemblies.luau: a pair filed in a cell, one part resized or made Massless, its
-/// RootPriority or Name written, whether its root changes or not, is listed after the parts filed after it; a Material,
-/// CustomPhysicalProperties, Shape, Transparency, Color, CollisionGroup, CanCollide or CanTouch write keeps its place, and a waiting
-/// unit keeps its place in the wait).
-#[inline]
-pub fn stored(state: &mut State, reflection: &crate::Reflection, id: InstanceId, name: NameId) {
-    let Some(&kind) = state.spatial.watched.get(name as usize) else { return };
-    if kind == 0 {
-        return;
-    }
-    let Some((world, entry)) = state.spatial.holder(id) else { return };
-    let change = match kind {
-        WATCH_GEOMETRY => Change::Geometry,
-        WATCH_SIZE => Change::Size,
-        WATCH_RANK => Change::Rank,
-        _ => Change::Anchored,
-    };
-    let index = state.spatial.index(world);
-    let unit = index.unit_of[entry as usize];
-    if unit == NONE {
-        return;
-    }
-    let several = index.units[unit as usize].len() > 1;
-    let frame = state.sched.frame;
-    match change {
-        Change::Anchored => anchored_write(state, reflection, world, unit, entry, id),
-        Change::Rank | Change::Size if several => {
-            let index = state.spatial.index_mut(world);
-            index.units[unit as usize].root_stale = true;
-            index.units[unit as usize].unsorted = true;
-            index.requeue(unit, frame);
-        }
-        Change::Rank => {}
-        Change::Geometry | Change::Size => state.spatial.mark_dirty(world, unit),
-    }
-}
-
-/// The Geometry case of stored during an uninterrupted assembly publication.
-/// Marking dirty is idempotent on a unit. Retain the
-/// first occurrence in order and recheck each part's current unit membership.
-pub(super) fn part_moved(state: &mut State, part: InstanceId, name: NameId, previous: &mut Option<(u32, u32)>) {
-    if state.spatial.watched.get(name as usize) != Some(&WATCH_GEOMETRY) { return; }
-    let Some((world, unit)) = state.spatial.unit_of(part) else { return };
-    if *previous == Some((world, unit)) { return; }
-    *previous = Some((world, unit));
-    state.spatial.mark_dirty(world, unit);
-}
-
-/// ApplyMesh can move the collision bounds across cells while Size stays unchanged.
-pub(crate) fn mesh_bounds_changed(state: &mut State, part: InstanceId) {
-    if let Some((world, entry)) = state.spatial.holder(part) {
-        let unit = state.spatial.index(world).unit_of[entry as usize];
-        if unit != NONE { state.spatial.mark_dirty(world, unit); }
-    }
-}
-
-/// An Anchored write of `part` (its `entry`), in `unit` of `world`: the unit's anchored count and root kept up (an anchored part roots
-/// its assembly; the root freed, the root is worked out again when next needed) and, filed, the unit at the end of the other list when
-/// its list changed (measured: a pair or a chain welded, one part anchored, goes to the end of the anchored list as one, its root
-/// first; freed again, to the end of the free list). The assemblies it splits or joins are worked out at the settle.
-fn anchored_write(state: &mut State, reflection: &crate::Reflection, world: u32, unit: u32, entry: u32, part: InstanceId) {
-    let Some(names) = state.spatial.names else { return };
-    let now = names.anchored.and_then(|n| state.dom.boolean(part, n)) == Some(true);
-    let index = state.spatial.index_mut(world);
-    let before = index.parts[index.units[unit as usize].root as usize];
-    let held = &mut index.units[unit as usize];
-    let was = held.anchored;
-    if now {
-        held.anchored += 1;
-    } else {
-        held.anchored = held.anchored.saturating_sub(1);
-    }
-    if now && was == 0 {
-        held.root = entry;
-        held.root_stale = false;
-        held.unsorted = true;
-    } else if !now && held.root == entry {
-        held.root_stale = true;
-        held.unsorted = true;
-    }
-    let list = if held.anchored > 0 { grid::ANCHORED } else { grid::UNANCHORED };
-    if let Place::Filed(filing) = held.place
-        && list != filing.list
-    {
-        ready_unit(state, reflection, world, unit);
-        let place = unit_place(state, &names, world, unit);
-        let frame = state.sched.frame;
-        state.spatial.index_mut(world).set_place(unit, place, false, frame);
-    }
-    state.spatial.pending.anchored.push((part, before));
-}
-
 /// The Parent write of `id` going on starts putting parts in waits (camera_moves.rs's hierarchy hook): they come in as `id`'s subtree
 /// is taken up ([`settle`]).
-pub(crate) fn parent_write(state: &mut State, id: InstanceId) {
+#[doc(hidden)]
+pub fn parent_write(state: &mut State, id: InstanceId) {
     state.spatial.pending.moved = Some(id);
 }
 
@@ -790,21 +159,24 @@ pub(crate) fn parent_write(state: &mut State, id: InstanceId) {
 /// takes the subtree up: the moved instance first, then the rest each after its own descendants, world/joints.rs taken_up). A
 /// client keeps its parts in the order they came into the world (a part moved, written or put in another Folder of it keeps its
 /// place; one taken out and back is last), which Workspace:JoinToOutsiders welds a part's outsiders in (world/joints.rs).
-pub(crate) fn entered(state: &mut State, part: InstanceId) {
+#[doc(hidden)]
+pub fn entered(state: &mut State, part: InstanceId) {
     let spatial = &mut state.spatial;
     spatial.entries += 1;
     spatial.entered.insert(part, spatial.entries);
 }
 
 /// `part` left the Workspace's world, or is freed: [`entered`] forgets it.
-pub(crate) fn not_entered(state: &mut State, part: InstanceId) {
+#[doc(hidden)]
+pub fn not_entered(state: &mut State, part: InstanceId) {
     if !state.spatial.entered.is_empty() {
         state.spatial.entered.remove(&part);
     }
 }
 
 /// When `part` came into the Workspace's world ([`entered`]): 0 for a part there before any Parent write.
-pub(crate) fn entered_at(state: &State, part: InstanceId) -> u64 {
+#[doc(hidden)]
+pub fn entered_at(state: &State, part: InstanceId) -> u64 {
     state.spatial.entered.get(&part).copied().unwrap_or(0)
 }
 
@@ -812,7 +184,8 @@ pub(crate) fn entered_at(state: &State, part: InstanceId) -> u64 {
 /// subtree up): its world's index (made first when it has none) holds it from now, and the settle at the write's end puts it at the
 /// end of the world's wait in a unit of its own, joined to the units its links reach as they start ([`settle`]), until a query of
 /// that world or the physics step takes the wait in. A part already in that world's index stays where it is.
-pub(crate) fn wait_in(state: &mut State, root: InstanceId, part: InstanceId) {
+#[doc(hidden)]
+pub fn wait_in(state: &mut State, root: InstanceId, part: InstanceId) {
     if state.spatial.names.is_none() {
         return;
     }
@@ -833,7 +206,8 @@ pub(crate) fn wait_in(state: &mut State, root: InstanceId, part: InstanceId) {
 /// come in): out of its index at once. A unit whose parts all leave goes at once, from its cells, its wait or the loose list (the
 /// list's last taking its place: measured, a subtree's parts go out one at a time, tools/parity/probes/grid_subtree.luau); one that
 /// keeps some loses this one and splits at the settle by the links that are left, as a client's assembly splits ([`settle`]).
-pub(crate) fn wait_out(state: &mut State, reflection: &crate::Reflection, root: InstanceId, part: InstanceId) {
+#[doc(hidden)]
+pub fn wait_out(state: &mut State, reflection: &crate::Reflection, root: InstanceId, part: InstanceId) {
     let Some(world) = state.spatial.world(root) else { return };
     let Some((holder, entry)) = state.spatial.holder(part) else { return };
     if holder != world {
@@ -892,35 +266,6 @@ pub(crate) fn wait_out(state: &mut State, reflection: &crate::Reflection, root: 
     }
 }
 
-/// What a write left for the settle at its end ([`settle`]): the subtree a Parent write moved and the parts it brought into waits
-/// (in the order they came), the units that lost parts that left, the parts whose Anchored changed, and the units whose box changed
-#[derive(Default)]
-pub(crate) struct Pending {
-    moved: Option<InstanceId>,
-    entering: Vec<(InstanceId, InstanceId)>,
-    splits: Vec<Split>,
-    /// Parts whose Anchored was written, each with its unit's root before the write
-    anchored: Vec<(InstanceId, InstanceId)>,
-    dirty: Vec<(u32, u32, u32)>,
-}
-
-impl Pending {
-    fn is_empty(&self) -> bool {
-        self.entering.is_empty() && self.splits.is_empty() && self.anchored.is_empty() && self.dirty.is_empty()
-    }
-}
-
-/// A unit that lost a part that left its world, to split by the links left: its world, the unit and its generation (a unit freed
-/// since is no longer this one), its root before, and the parts the leaving part's joints linked it to, in the order they named it
-#[derive(Debug)]
-struct Split {
-    world: u32,
-    unit: u32,
-    generation: u32,
-    old_root: InstanceId,
-    links: Vec<InstanceId>,
-}
-
 /// Whether world/joints.rs kept the roots of the component of `unit`'s parts through the write ([`super::joints::roots_kept`]), read
 /// before the settle's own reads make it a tree: a component of one anchored part or none needs nothing kept
 fn claims_kept(state: &State, world: u32, unit: u32) -> bool {
@@ -931,26 +276,6 @@ fn claims_kept(state: &State, world: u32, unit: u32) -> bool {
         Some(count) if count <= 1 => true,
         Some(_) => super::joints::roots_kept(state, any),
         None => held.anchored == 0,
-    }
-}
-
-impl Spatial {
-    /// Marks `unit` of `world` to be filed again at the next settle, once
-    fn mark_dirty(&mut self, world: u32, unit: u32) {
-        let held = &mut self.index_mut(world).units[unit as usize];
-        if held.dirty || held.place == Place::Waits {
-            return;
-        }
-        held.dirty = true;
-        let generation = held.generation;
-        self.pending.dirty.push((world, unit, generation));
-    }
-
-    /// The world and unit of `part`, if an index holds it in a unit
-    fn unit_of(&self, part: InstanceId) -> Option<(u32, u32)> {
-        let (world, entry) = self.holder(part)?;
-        let unit = self.index(world).unit_of[entry as usize];
-        (unit != NONE).then_some((world, unit))
     }
 }
 
@@ -976,7 +301,8 @@ impl Spatial {
 /// fewest links left going on first, until one is left ([`race`]): only the pieces that split off are walked, so a leaf leaving a hub
 /// of 5,000 parts walks the leaf. A join moves the parts of the unit without the root. Where two anchored parts' assemblies meet, the
 /// parts of the units involved are put in units by their roots as world/joints.rs works them out ([`regroup`]).
-pub(crate) fn settle(state: &mut State, reflection: &crate::Reflection) {
+#[doc(hidden)]
+pub fn settle(state: &mut State, reflection: &crate::Reflection) {
     if state.joints.grid_links.is_empty() && state.spatial.pending.is_empty() {
         return;
     }
@@ -1207,26 +533,6 @@ fn replay_order(state: &State, pending: &Pending, links: &[(InstanceId, Instance
     }
     replayed.order.sort_by_key(|link| (link.when, link.newest));
     replayed
-}
-
-/// The root of `unit`'s assembly worked out again from its parts: the part a client roots it at (world/joints.rs root_first: an
-/// anchored one, else the better ranked, of equal ones the later made)
-fn refresh_root(state: &mut State, reflection: &crate::Reflection, world: u32, unit: u32) {
-    let index = state.spatial.index(world);
-    let held = &index.units[unit as usize];
-    let mut best = held.first;
-    for entry in held.rest.iter().copied() {
-        if super::joints::root_first(state, reflection, index.parts[entry as usize], index.parts[best as usize]) {
-            best = entry;
-        }
-    }
-    let index = state.spatial.index_mut(world);
-    let held = &mut index.units[unit as usize];
-    if held.root != best {
-        held.unsorted = true;
-    }
-    held.root = best;
-    held.root_stale = false;
 }
 
 /// The root of `unit` as a part, worked out again first if stale
@@ -1738,18 +1044,21 @@ fn regroup(state: &mut State, reflection: &crate::Reflection, world: u32, parts:
 
 /// Whether the world of `root` has an index holding any part, waiting ones too (camera_moves.rs: a subtree leaving it is walked
 /// to take them out)
-pub(crate) fn holds_any(state: &State, root: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn holds_any(state: &State, root: InstanceId) -> bool {
     state.spatial.world(root).is_some_and(|world| !state.spatial.index(world).is_empty())
 }
 
 /// The WorldModel `root` left the DataModel or was freed: its index goes, its parts' entries and its wait with it.
-pub(crate) fn world_gone(state: &mut State, root: InstanceId) {
+#[doc(hidden)]
+pub fn world_gone(state: &mut State, root: InstanceId) {
     let State { spatial, dom, .. } = state;
     spatial.drop_world(dom, root);
 }
 
 /// `id` is about to be freed: out of any index (its slot is reused), as a part leaving its world ([`wait_out`]).
-pub(crate) fn freed(state: &mut State, reflection: &crate::Reflection, id: InstanceId) {
+#[doc(hidden)]
+pub fn freed(state: &mut State, reflection: &crate::Reflection, id: InstanceId) {
     not_entered(state, id);
     if let Some((world, _)) = state.spatial.holder(id) {
         let root = state.spatial.index(world).root;
@@ -1814,7 +1123,8 @@ fn take_out(state: &mut State, reflection: &crate::Reflection, world: u32, part:
 /// for the Workspace's; for a WorldModel's, cost.rs FIND_NODE for each instance its index looked at, in its log (what moved, and
 /// the walks below what moved within the world) or in a walk of its world, and MODEL_INDEX_PART for each part such a walk filed
 /// (r-engine's own work: a client files a world's parts as they come in, at the price of taking them in).
-pub(crate) fn open(engine: &Engine, root: InstanceId) -> (Option<u32>, f64) {
+#[doc(hidden)]
+pub fn open(engine: &Engine, root: InstanceId) -> (Option<u32>, f64) {
     open_inner(engine, root, true)
 }
 
@@ -2183,7 +1493,8 @@ fn walk_world(state: &mut State, engine: &Engine, names: Names, world: u32, root
 /// A query of the world of `root` takes in the units that wait for it, in the order they came: each filed at the end of its
 /// cells' lists. Its index (made first when it has none: none for a WorldModel outside the DataModel), how many parts it took in
 /// and what opening the index cost.
-pub(crate) fn take_in(engine: &Engine, root: InstanceId) -> (Option<u32>, usize, f64) {
+#[doc(hidden)]
+pub fn take_in(engine: &Engine, root: InstanceId) -> (Option<u32>, usize, f64) {
     let (world, opened) = open(engine, root);
     let mut state = engine.state.borrow_mut();
     let taken = match world {
@@ -2279,7 +1590,8 @@ pub(crate) fn walk_box(state: &mut State, world: u32, lo: Vec3, hi: Vec3, first:
 
 /// [`walk_box`] a part at a time: `visit` is given each part of the walk with its entry until it returns false (world/region.rs:
 /// ArePartsTouchingOthers' walk stops at the first part touching), the world's parts whose box is not finite last. What it did.
-pub(crate) fn visit_box(state: &mut State, world: u32, lo: Vec3, hi: Vec3, first: u8, mut visit: impl FnMut(InstanceId, &Entry) -> bool) -> Walked {
+#[doc(hidden)]
+pub fn visit_box(state: &mut State, world: u32, lo: Vec3, hi: Vec3, first: u8, mut visit: impl FnMut(InstanceId, &Entry) -> bool) -> Walked {
     let State { spatial, sched, .. } = state;
     let index = spatial.index_mut(world);
     let slots = index.units.len();

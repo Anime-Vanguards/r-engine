@@ -17,6 +17,10 @@ use crate::{
     world::frame,
 };
 
+#[doc(hidden)]
+pub use r_engine_project::record::encode::in_project;
+pub use in_project::dom_property;
+
 /// A playback number: five decimals, as the recorder this one replaced wrote them (and no negative zero).
 pub fn round(value: f64) -> f64 {
     let rounded = (value * 1e5).round() / 1e5;
@@ -154,19 +158,6 @@ pub fn numbers(value: &Json) -> Option<Vec<f64>> {
     }
     let mut out = Vec::new();
     flatten(value, &mut out).then_some(out)
-}
-
-/// rbx-dom's descriptor of `class.property` (walking up the superclasses).
-pub fn dom_property(class_name: &str, property: &str) -> Option<&'static rbx_reflection::PropertyDescriptor<'static>> {
-    let database = rbx_reflection_database::get().ok()?;
-    let mut current = database.classes.get(class_name);
-    while let Some(class) = current {
-        if let Some(descriptor) = class.properties.get(property) {
-            return Some(descriptor);
-        }
-        current = class.superclass.and_then(|name| database.classes.get(name));
-    }
-    None
 }
 
 /// `value` as the variant rbx-dom stores `data_type` in; `refs` maps recorded instances to their

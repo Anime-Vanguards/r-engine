@@ -41,6 +41,8 @@ on:
       - 'tools/download.mjs'
       - 'patches/**'
       - 'src/**'
+      - 'build/**'
+      - 'crates/**'
       - 'vendor/**'
       - 'data/**'
       - 'LICENSE'
@@ -118,7 +120,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          key=$(node tools/release/build-cache.mjs Cargo.toml crates/tests_help/Cargo.toml crates/tests_in_rest/Cargo.toml crates/tests_in_script/Cargo.toml crates/tests_in_world/Cargo.toml crates/tests_pair/Cargo.toml crates/tests_script/Cargo.toml crates/tests_sim/Cargo.toml crates/tests_world/Cargo.toml profile-view/Cargo.toml tests/animation/Cargo.toml tests/host/Cargo.toml tests/mode/Cargo.toml tests/planted/Cargo.toml Cargo.lock .cargo/config.toml)
+          key=$(node tools/release/build-cache.mjs Cargo.toml crates/r-engine-test-help/Cargo.toml crates/r-engine-tests-in-rest/Cargo.toml crates/r-engine-tests-in-script/Cargo.toml crates/r-engine-tests-in-world/Cargo.toml crates/r-engine-tests-pair/Cargo.toml crates/r-engine-tests-script/Cargo.toml crates/r-engine-tests-sim/Cargo.toml crates/r-engine-tests-world/Cargo.toml crates/r-engine-anim/Cargo.toml crates/r-engine-base/Cargo.toml crates/r-engine-deps/Cargo.toml crates/r-engine-engine/Cargo.toml crates/r-engine-gui/Cargo.toml crates/r-engine-guiserv/Cargo.toml crates/r-engine-kinds/Cargo.toml crates/r-engine-luacore/Cargo.toml crates/r-engine-lualib/Cargo.toml crates/r-engine-motion/Cargo.toml crates/r-engine-physics/Cargo.toml crates/r-engine-profiler/Cargo.toml crates/r-engine-project/Cargo.toml crates/r-engine-record/Cargo.toml crates/r-engine-script/Cargo.toml crates/r-engine-services/Cargo.toml crates/r-engine-solver/Cargo.toml crates/r-engine-sound/Cargo.toml crates/r-engine-sync/Cargo.toml crates/r-engine-top/Cargo.toml crates/r-engine-world/Cargo.toml profile-view/Cargo.toml tests/animation/Cargo.toml tests/host/Cargo.toml tests/mode/Cargo.toml tests/planted/Cargo.toml Cargo.lock .cargo/config.toml)
           release_commit=$(node tools/release/build-cache.mjs --is-release-commit)
           echo "key=$key" >> "$GITHUB_OUTPUT"
           echo "release-commit=$release_commit" >> "$GITHUB_OUTPUT"
@@ -275,7 +277,7 @@ jobs:
       - name: Leave r-engine's own files out of the build cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.version.outputs.release-commit != 'true' && vars.RELEASE_BUILD_CACHE != 'off' && !inputs.clean-build && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
         shell: bash
-        run: node tools/release/build-cache.mjs --prune target/release "target/$TARGET/release" --names r-engine
+        run: node tools/release/build-cache.mjs --prune target/release "target/$TARGET/release" --names r-engine,r-engine-anim,r-engine-base,r-engine-deps,r-engine-engine,r-engine-gui,r-engine-guiserv,r-engine-kinds,r-engine-luacore,r-engine-lualib,r-engine-motion,r-engine-physics,r-engine-profiler,r-engine-project,r-engine-record,r-engine-script,r-engine-services,r-engine-solver,r-engine-sound,r-engine-sync,r-engine-top,r-engine-world
       - name: Store the compiled dependencies for later runs on main
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.version.outputs.release-commit != 'true' && vars.RELEASE_BUILD_CACHE != 'off' && !inputs.clean-build && steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' && steps.build.outcome == 'success' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

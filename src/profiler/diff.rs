@@ -88,22 +88,30 @@ impl Figure {
 
 /// Per-function figures keyed across runs
 #[derive(Default, Clone, Copy)]
+#[doc(hidden)]
 pub struct FunctionFigures {
+    #[doc(hidden)]
     pub self_work: f64,
     total_work: f64,
+    #[doc(hidden)]
     pub calls: f64,
+    #[doc(hidden)]
     pub insns: f64,
+    #[doc(hidden)]
     pub alloc: f64,
     time: f64,
     /// The cold and first-use charges in the self work, when the profile splits them (functions[].self.cold_work_ms)
+    #[doc(hidden)]
     pub cold: Option<f64>,
 }
 
 /// A function as a diff pairs it: its figures, and what tells it apart across an edit
 #[derive(Default, Clone)]
+#[doc(hidden)]
 pub struct FunctionEntry {
     label: String,
     harness: bool,
+    #[doc(hidden)]
     pub figures: FunctionFigures,
     module: String,
     name: String,
@@ -214,6 +222,7 @@ fn moved_count(before: f64, after: f64) -> bool {
 /// its engine charges grow twentyfold), so without the split in both profiles no function is tagged; a C function, which
 /// runs no instructions to tell its path by, never is. A function whose work did not move (a row kept for its allocations
 /// alone) was not priced differently either
+#[doc(hidden)]
 pub fn price_only(b: &FunctionEntry, a: &FunctionEntry) -> bool {
     let close = |x: f64, y: f64| (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1.0);
     let same_path = close(b.figures.calls, a.figures.calls) && close(b.figures.insns, a.figures.insns) && b.figures.insns > 0.0 && (b.ops.is_empty() || a.ops.is_empty() || b.ops == a.ops);
@@ -242,6 +251,7 @@ fn shared_scope(before: &Json, after: &Json) -> Option<Vec<String>> {
 /// the work, calls and instructions are those phases' and only the game's side of the work (a C function's part done for
 /// the harness's code goes with the harness); allocations and host time stay the whole run's.
 #[inline(never)]
+#[doc(hidden)]
 pub fn functions(profile: &Json, scope: Option<&[String]>) -> FxHashMap<String, FunctionEntry> {
     // each function's instructions by opcode over the run, from its lines
     let mut ops: FxHashMap<i64, FxHashMap<String, f64>> = FxHashMap::default();
@@ -661,6 +671,7 @@ pub fn compare(before: &Json, after: &Json, top: usize) -> (String, Json) {
 
 /// Compares two profiles; the text summary and compact serialized `diff.json`
 #[inline(never)]
+#[doc(hidden)]
 pub fn compare_serialized(before: &Json, after: &Json, top: usize) -> (String, String) {
     // (profiles of two versions: what changed meaning between them is left out, rather than read as a change)
     let versions = (before["version"].as_u64().unwrap_or(1), after["version"].as_u64().unwrap_or(1));

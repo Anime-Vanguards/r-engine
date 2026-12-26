@@ -1,5 +1,11 @@
 //! StarterGui:SetCore (core_settings.rs) in short: tools/parity/probes/set_core.luau and set_core_args.luau have it whole.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

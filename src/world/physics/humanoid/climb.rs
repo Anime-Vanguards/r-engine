@@ -3,11 +3,9 @@
 use glam::Vec3;
 use super::{floor::{self, Footprint, Sensor}, super::{collide::Shape, rows::{BodyId, Step}}};
 
-#[derive(Clone, Copy)]
-pub(super) struct Ladder {
-    pub body: BodyId,
-    pub toward: Vec3,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::humanoid::climb::in_kinds;
+pub(crate) use in_kinds::Ladder;
 
 struct WallSamples {
     origin: f32,

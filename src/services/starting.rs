@@ -48,6 +48,11 @@ use crate::{
     value::{Str, Value},
 };
 
+#[doc(hidden)]
+pub use r_engine_kinds::services::starting::in_kinds;
+use in_kinds::{Connection, Own};
+pub use in_kinds::Starting;
+
 /// The services a playing client's DataModel lists once a game's scripts run, in order (FindService finds them without a
 /// GetService first): GetService of any other makes it and fires the DataModel's ServiceAdded (measured, 0.747, a playing client
 /// and a server: every service class looked up with FindService, tools/parity/probes/service_names.luau's sweep; ServiceAdded for
@@ -155,98 +160,6 @@ const SHARED: &[&str] = &["Workspace", "StarterPlayer", "TextChatService"];
 /// stands for 256 of them, numbered from 0. Sections: what every session has, what a connection has on either side, and what only a
 /// client's or a server's has.
 const STATS_ITEMS: &str = include_str!("stats_items.txt");
-
-/// A player's connection to a server: the player, its ServerReplicator and its items under the Stats' Network, once each was made,
-/// and whether the player came into Players yet (a loopback client's connection opens a resumption before: [`open`]).
-#[derive(Debug)]
-struct Connection {
-    player: InstanceId,
-    replicator: Option<InstanceId>,
-    stats: Option<InstanceId>,
-    joined: bool,
-}
-
-/// An engine's starting instances that are not made yet, and a server's connections.
-#[derive(Default, Debug)]
-pub struct Starting {
-    play: bool,
-    server: bool,
-    /// A run in Studio: a client holds [`STUDIO_CLIENT_SERVICES`] too
-    studio: bool,
-    /// What holds starting children that are not made yet
-    waiting: Vec<InstanceId>,
-    /// The highest slot in `waiting`: a look at the children of anything above it is one compare
-    highest: u32,
-    connections: Vec<Connection>,
-    /// The players that left since the last network step: their connections end at it ([`end_connections`])
-    left: Vec<InstanceId>,
-    /// Every ServerReplicator's player, from when it came into Players (GetPlayer answers it after the leave too)
-    players: Vec<(InstanceId, InstanceId)>,
-    /// A client's boot before its load: its ReplicatedFirst scripts' starts ([`begin_load`])
-    loading: bool,
-    /// A client's connection to its server, which its Kick of its own player closes ([`close_own_connection`])
-    own: Own,
-}
-
-/// A client's connection to its server
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
-enum Own {
-    #[default]
-    Open,
-    /// Closed in the frame of this time: what stands for it goes at a later frame's network step ([`end_own_connection`])
-    Closing(f64),
-    /// Its ClientReplicator is being destroyed, by the engine and no script
-    Ending(InstanceId),
-    Closed,
-}
-
-impl Starting {
-    /// An engine's as it starts: a play run's or edit mode's, a server's or a client's
-    pub fn begin(&mut self, play: bool, server: bool, studio: bool) {
-        (self.play, self.server, self.studio) = (play, server, studio);
-    }
-
-    /// Whether no player's connection waits to end at the next network step ([`end_connections`])
-    pub(crate) fn idle(&self) -> bool {
-        self.left.is_empty() && !matches!(self.own, Own::Closing(_))
-    }
-
-    /// Whether the engine itself is destroying the replicator `id` (a script's Destroy of one is refused: instance.rs)
-    pub(crate) fn ends(&self, id: InstanceId) -> bool {
-        self.own == Own::Ending(id)
-    }
-
-    /// Whether `id` holds starting children that are not made yet ([`make`])
-    #[inline]
-    pub fn waits(&self, id: InstanceId) -> bool {
-        id.index <= self.highest && self.waiting.contains(&id)
-    }
-
-    /// `id`, of class `class`, was made by the engine: its starting children are made when something looks for them
-    pub fn note(&mut self, id: InstanceId, class: &str) {
-        let holds = match class {
-            "Workspace" | "GuiService" | "StarterPlayer" | "TextChatService" => true,
-            "DataModel" | "Stats" => self.play,
-            "NetworkClient" | "Player" => self.play && !self.server,
-            "NetworkServer" => self.play && self.server,
-            _ => false,
-        };
-        if holds {
-            self.waiting.push(id);
-            self.highest = self.highest.max(id.index);
-        }
-    }
-
-    fn take(&mut self, id: InstanceId) -> bool {
-        match self.waiting.iter().position(|&waiting| waiting == id) {
-            Some(at) => {
-                self.waiting.swap_remove(at);
-                true
-            }
-            None => false,
-        }
-    }
-}
 
 /// DataModel:IsLoaded: false on a playing server, and on a client during its boot's ReplicatedFirst starts
 #[inline]
@@ -522,7 +435,8 @@ pub(super) fn left(state: &mut State, player: InstanceId) {
 
 /// A server's network step, after its leaves: the connections of the players that left end (their ServerReplicators and Stats items go).
 /// Returns whether a client's own connection closed ([`end_own_connection`]).
-pub(super) fn end_connections(state: &mut State, reflection: &Reflection, hooks: &Hooks) -> bool {
+#[doc(hidden)]
+pub fn end_connections(state: &mut State, reflection: &Reflection, hooks: &Hooks) -> bool {
     if state.starting.left.is_empty() {
         return own_closed(state);
     }
@@ -547,7 +461,8 @@ fn own_closed(state: &State) -> bool {
 }
 
 /// A client's Kick of its own player closed its connection: its ClientReplicator is still there in the call's frame
-pub(crate) fn close_own_connection(state: &mut State) {
+#[doc(hidden)]
+pub fn close_own_connection(state: &mut State) {
     if state.starting.own == Own::Open {
         state.starting.own = Own::Closing(state.sched.now);
     }
@@ -556,7 +471,8 @@ pub(crate) fn close_own_connection(state: &mut State) {
 /// A client's network step, the frame after its Kick closed the connection: its ClientReplicator is destroyed (Destroying, then the
 /// NetworkClient's ChildRemoved, then AncestryChanged: measured at this frame's start, tools/parity/probes/loopback/own_kick.luau)
 /// and the connection's Stats items go (gone when read 3 s on). What nothing looked for yet is never made. No script pays for it.
-pub(super) fn end_own_connection(lua: &Lua, engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn end_own_connection(lua: &Lua, engine: &Rc<Engine>) {
     let replicator = {
         let mut state = engine.state.borrow_mut();
         let state = &mut *state;
@@ -623,7 +539,8 @@ const TERRAIN_KEEPS: &[&str] = &[
 
 /// Installs what the instances a session starts with answer of their own: a NetworkReplicator's GetPlayer and the writes the Terrain
 /// keeps nothing of.
-pub(super) fn install(behaviors: &mut Behaviors, reflection: &Reflection) {
+#[doc(hidden)]
+pub fn install(behaviors: &mut Behaviors, reflection: &Reflection) {
     if let (Some(replicator), Some(get_player)) = (reflection.class_id("NetworkReplicator"), reflection.name_id("GetPlayer")) {
         behaviors.add_method(replicator, get_player, method(|lua, engine, id, _| {
             Ok(values([match replicator_player(engine, id) {
@@ -669,9 +586,11 @@ fn item_class(letter: &str) -> &'static str {
 }
 
 /// One section of [`STATS_ITEMS`]
-pub struct Items(pub &'static str);
+#[doc(hidden)]
+pub struct Items(#[doc(hidden)] pub &'static str);
 
 impl Items {
+    #[doc(hidden)]
     pub fn of(section: &str) -> Items {
         let start = STATS_ITEMS.find(section).map_or(STATS_ITEMS.len(), |at| at + section.len());
         let rest = &STATS_ITEMS[start..];

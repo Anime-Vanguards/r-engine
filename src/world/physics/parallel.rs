@@ -25,16 +25,21 @@ use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::Instant;
 
 /// Maximum total participants (calling thread + up to 15 helper threads).
+#[doc(hidden)]
 pub const MAX_WORKERS: usize = 16;
 const MAX_HELPERS: usize = MAX_WORKERS - 1;
 /// Default worker cap when `RAYON_NUM_THREADS` is unset (matches `serve::size_pool`).
 const DEFAULT_MAX_WORKERS: usize = 8;
 /// Maximum parallel work chunks per dispatch (fits on stack with zero heap allocation).
+#[doc(hidden)]
 pub const MAX_CHUNKS: usize = 32;
 
 /// Solver work weights (1 unit ~= 1 scalar PGS equation sweep ~= 2-3 ns).
+#[doc(hidden)]
 pub const SOLVER_EXT_ROW_WORK: usize = 12;
+#[doc(hidden)]
 pub const SOLVER_CONTACT_ROW_WORK: usize = 36;
+#[doc(hidden)]
 pub const SOLVER_CONTACT_BIAS_WORK: usize = 4;
 
 /// Solver break-even thresholds (calibrated against single-thread solve + gather/scatter cost).
@@ -42,6 +47,7 @@ pub const SOLVER_CONTACT_BIAS_WORK: usize = 4;
 /// ~14.4k ext, `walk-200` ~28.8k contacts); small 100-box / 200-ball piles (`perf/pile-100` ~56k,
 /// `perf/bowl-200` ~54k) all stay strictly serial. Multi-island piles (`pile-1000-fall` ~160k,
 /// `pile-3000-fall` ~480k) and two-wall `blast-500` (~140k) scale across cores.
+#[doc(hidden)]
 pub const SOLVER_MIN_TOTAL_WORK: usize = 80_000;
 pub(super) const SOLVER_MIN_OFF_CRITICAL_WORK: usize = 36_000;
 pub(super) const SOLVER_TARGET_BATCH_WORK: usize = 32_000;
@@ -52,7 +58,8 @@ pub(super) const NARROW_MIN_TOTAL_WORK: usize = 24_000;
 pub(super) const NARROW_TARGET_CHUNK_WORK: usize = 8_000;
 
 /// Broadphase break-even thresholds (1 unit ~= 1 AABB/BVH test ~= 3-5 ns).
-pub(super) const BROAD_MIN_ACTIVE: usize = 384;
+#[doc(hidden)]
+pub const BROAD_MIN_ACTIVE: usize = 384;
 pub(super) const BROAD_MIN_TOTAL_WORK: usize = 40_000;
 pub(super) const BROAD_TARGET_CHUNK_WORK: usize = 16_000;
 
@@ -79,7 +86,9 @@ const HARD_STALL_WAIT_NS: u64 = 10_000_000;
 const ECO_HARD_STALL_WAIT_NS: u64 = 3_000_000;
 const STALL_DEBT_LIMIT_US: u32 = 10_000;
 const ECO_STALL_DEBT_LIMIT_US: u32 = 3_000;
+#[doc(hidden)]
 pub const CLEAN_RECOVERY_DISPATCHES: u32 = 16;
+#[doc(hidden)]
 pub const THROTTLE_COOLDOWN_FRAMES: u32 = 8;
 const ECO_THROTTLE_COOLDOWN_FRAMES: u32 = 16;
 const MAX_BACKOFF_SHIFT: u32 = 2;
@@ -97,21 +106,28 @@ const EPOCH_MASK: usize = usize::MAX >> EPOCH_SHIFT;
 
 /// Planned batch/worker counts for the parallel island solver.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct SolverPlan {
+    #[doc(hidden)]
     pub workers: usize,
+    #[doc(hidden)]
     pub batches: usize,
 }
 
 /// Planned worker and chunk counts for parallel narrowphase or broadphase.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct ChunkPlan {
+    #[doc(hidden)]
     pub workers: usize,
+    #[doc(hidden)]
     pub chunks: usize,
 }
 
 /// Decide worker and batch counts for the island solver using work units and Amdahl critical path.
 /// Never splits when total work is below break-even or when work outside the largest island
 /// (`total_work - largest_work`) cannot repay dispatch and gather/scatter overhead.
+#[doc(hidden)]
 pub fn plan_solver(total_work: usize, largest_work: usize, island_count: usize, max_workers: usize) -> SolverPlan {
     if max_workers < 2 || island_count < 2 || total_work < SOLVER_MIN_TOTAL_WORK {
         return SolverPlan { workers: 1, batches: 1 };
@@ -139,6 +155,7 @@ pub fn plan_solver(total_work: usize, largest_work: usize, island_count: usize, 
 }
 
 /// Decide worker and chunk counts for narrowphase pair evaluation.
+#[doc(hidden)]
 pub fn plan_narrowphase(total_work: usize, pair_count: usize, max_workers: usize) -> ChunkPlan {
     if max_workers < 2 || pair_count < NARROW_MIN_PAIRS || total_work < NARROW_MIN_TOTAL_WORK {
         return ChunkPlan { workers: 1, chunks: 1 };
@@ -153,6 +170,7 @@ pub fn plan_narrowphase(total_work: usize, pair_count: usize, max_workers: usize
 }
 
 /// Decide worker and chunk counts for broadphase active-proxy queries.
+#[doc(hidden)]
 pub fn plan_broadphase(total_work: usize, active_count: usize, max_workers: usize) -> ChunkPlan {
     if max_workers < 2 || active_count < BROAD_MIN_ACTIVE || total_work < BROAD_MIN_TOTAL_WORK {
         return ChunkPlan { workers: 1, chunks: 1 };
@@ -218,6 +236,7 @@ fn host_cpu_budget() -> (usize, bool) {
     (std::thread::available_parallelism().map_or(1, |n| n.get()).max(1), false)
 }
 
+#[doc(hidden)]
 pub fn parse_env_threads(raw: &str) -> Option<usize> {
     // Match Rayon's `RAYON_NUM_THREADS=0` semantics ("choose automatically").
     raw.trim().parse::<usize>().ok().filter(|&n| n > 0)
@@ -258,6 +277,7 @@ fn effective_budget() -> (usize, bool) {
 }
 
 /// Current worker budget visible to physics stages inside or outside a [`StepGuard`].
+#[doc(hidden)]
 pub fn max_workers() -> usize {
     STEP_TLS.with(|tls| {
         if tls.depth.get() > 0 {
@@ -269,7 +289,8 @@ pub fn max_workers() -> usize {
 }
 
 /// Effective worker budget after applying the pool's adaptive contention cap (if leased).
-pub(super) fn active_workers() -> usize {
+#[doc(hidden)]
+pub fn active_workers() -> usize {
     let base = max_workers();
     if base < 2 {
         return 1;
@@ -285,12 +306,16 @@ pub(super) fn active_workers() -> usize {
     }
 }
 
+#[doc(hidden)]
 pub struct StepTls {
+    #[doc(hidden)]
     pub depth: Cell<u32>,
     step_id: Cell<u64>,
     max_workers: Cell<usize>,
     eco: Cell<bool>,
+    #[doc(hidden)]
     pub holds_pool: Cell<bool>,
+    #[doc(hidden)]
     pub in_dispatch: Cell<bool>,
     refresh_countdown: Cell<u32>,
 }
@@ -318,10 +343,12 @@ pub(super) fn step_id() -> u64 {
 /// Zero-cost on small frames (never touches globals or atomics unless a stage actually dispatches).
 /// Dropping before publication immediately clears `keep_warm` so workers park with 0% CPU.
 /// `!Send` / `!Sync` so the lease is always released on the acquiring thread, even on out-of-order drops.
+#[doc(hidden)]
 pub struct StepGuard {
     _not_send: std::marker::PhantomData<*const ()>,
 }
 
+#[doc(hidden)]
 pub fn begin_step() -> StepGuard {
     STEP_TLS.with(|tls| {
         let depth = tls.depth.get();
@@ -373,6 +400,7 @@ impl Drop for StepGuard {
 /// (including the calling thread). Falls back cleanly to serial execution when `task_count < 2`,
 /// `requested_workers < 2`, the calling thread is already inside a dispatch, or another thread
 /// already holds the pool lease.
+#[doc(hidden)]
 pub fn dispatch(task_count: usize, requested_workers: usize, f: impl Fn(usize) + Sync) {
     if task_count < 2 || requested_workers < 2 || STEP_TLS.with(|tls| tls.in_dispatch.get()) {
         for idx in 0..task_count {
@@ -463,6 +491,7 @@ unsafe impl<T: Send> Send for SyncMutPtr<T> {}
 unsafe impl<T: Send> Sync for SyncMutPtr<T> {}
 
 /// Run `f(index, &mut slice[index])` across disjoint elements of `slice` in parallel.
+#[doc(hidden)]
 pub fn par_for_each_mut<T: Send>(slice: &mut [T], requested_workers: usize, f: impl Fn(usize, &mut T) + Sync) {
     let len = slice.len();
     if len < 2 || requested_workers < 2 {
@@ -513,16 +542,22 @@ impl WorkerWake {
     }
 }
 
+#[doc(hidden)]
 pub struct PhysicsPool {
     hot: HotAtomics,
     job: JobSlot,
     busy: AtomicBool,
+    #[doc(hidden)]
     pub eco_mode: AtomicBool,
     parked_mask: AtomicU32,
     spawned: AtomicUsize,
+    #[doc(hidden)]
     pub throttle_cap: AtomicUsize,
+    #[doc(hidden)]
     pub cooldown_frames: AtomicU32,
+    #[doc(hidden)]
     pub backoff_level: AtomicU32,
+    #[doc(hidden)]
     pub stall_debt_us: AtomicU32,
     clean_dispatches: AtomicU32,
     epoch: AtomicUsize,
@@ -543,6 +578,7 @@ pub struct PhysicsPool {
 unsafe impl Send for PhysicsPool {}
 unsafe impl Sync for PhysicsPool {}
 
+#[doc(hidden)]
 pub static POOL: OnceLock<PhysicsPool> = OnceLock::new();
 
 /// The physics threads of the process's `r-engine run --batch-stream` jobs (record/batch_stream.rs): `total` tokens, one held by every
@@ -568,12 +604,16 @@ fn tokens_on() -> bool {
     *ON.get_or_init(|| std::env::var_os("R_ENGINE_JOB_PARALLEL_TOKENS").is_none_or(|value| value != "0"))
 }
 
+#[doc(hidden)]
 pub struct JobTls {
     /// The thread's stream job's `maxThreads` (0: no job)
+    #[doc(hidden)]
     pub max: Cell<usize>,
     /// The extra tokens it holds
+    #[doc(hidden)]
     pub held: Cell<usize>,
     /// Its pool, when it may use helpers
+    #[doc(hidden)]
     pub pool: Cell<Option<&'static PhysicsPool>>,
 }
 
@@ -643,6 +683,7 @@ fn job_step_budget() -> Option<usize> {
 
 /// The extra tokens a job of `maxThreads` `max` holding `held` of them holds for its next step, of `total` tokens of which
 /// `used` are held: what the jobs started since lack given back (`used` past `total`), else free ones taken up to `max - 1`
+#[doc(hidden)]
 pub fn rebalance(total: usize, used: &AtomicUsize, held: usize, max: usize) -> usize {
     let mut seen = used.load(Ordering::Acquire);
     if seen > total && held > 0 {
@@ -666,6 +707,7 @@ fn current_pool() -> Option<&'static PhysicsPool> {
 }
 
 impl PhysicsPool {
+    #[doc(hidden)]
     pub fn new() -> Self {
         Self {
             hot: HotAtomics { state: AtomicUsize::new(0), next_task: AtomicUsize::new(0), active_helpers: AtomicUsize::new(0) },
@@ -692,6 +734,7 @@ impl PhysicsPool {
         }
     }
 
+    #[doc(hidden)]
     pub fn try_acquire(&self, keep_warm: bool, eco: bool) -> bool {
         if self.busy.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).is_ok() {
             self.eco_mode.store(eco, Ordering::Relaxed);
@@ -702,6 +745,7 @@ impl PhysicsPool {
         }
     }
 
+    #[doc(hidden)]
     pub fn tick_cooldown(&self, budget: usize) {
         let cur = self.throttle_cap.load(Ordering::Relaxed);
         if cur >= MAX_WORKERS {
@@ -739,6 +783,7 @@ impl PhysicsPool {
         }
     }
 
+    #[doc(hidden)]
     pub fn record_dispatch_timing(
         &self,
         work_ns: u64,
@@ -818,6 +863,7 @@ impl PhysicsPool {
         }
     }
 
+    #[doc(hidden)]
     pub fn release(&self) {
         self.job.keep_warm.store(false, Ordering::Release);
         self.busy.store(false, Ordering::Release);

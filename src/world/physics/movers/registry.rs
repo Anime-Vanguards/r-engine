@@ -1,16 +1,22 @@
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 use glam::{Affine3A, Mat3};
 use rustc_hash::FxHashMap;
-use crate::{ClassId, Engine, InstanceId, Reflection, State};
+use crate::{ClassId, InstanceId, Reflection, State};
 use crate::world::{frame, joints, world_root_of};
 use super::super::{collide::Pose, rows::{self, BodyChange, BodyId, Step}};
 use super::activity::{Activity, Membership};
 use super::{axes::{End, Frame, Pair}, properties::{Keys, Props}, rocket::Flight, startup::Startup, Drive, Kind};
 
-pub(super) type Movers = Rc<RefCell<Registry>>;
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::movers::registry::in_kinds;
+use in_kinds::{Launch, Suspended};
+
+#[doc(hidden)]
+pub type Movers = Rc<RefCell<Registry>>;
 
 #[derive(Clone, Copy, PartialEq)]
-struct Attachment { part: InstanceId, local: Affine3A }
+#[doc(hidden)]
+pub struct Attachment { part: InstanceId, local: Affine3A }
 
 impl Attachment {
     fn end(&self, step: &Step<'_>, body: BodyId) -> Option<End> {
@@ -22,7 +28,8 @@ impl Attachment {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) struct Binding { first: Attachment, second: Option<Attachment> }
+#[doc(hidden)]
+pub struct Binding { first: Attachment, second: Option<Attachment> }
 
 impl Binding {
     pub fn parts(self) -> [Option<InstanceId>; 2] { [Some(self.first.part), self.second.map(|b| b.part)] }
@@ -32,32 +39,50 @@ impl Binding {
             reference: match self.second { Some(b) => Some(b.end(step, bodies[1]?)?), None => None } })
     }
 
-    fn wake(&self, state: &mut State) {
+    #[doc(hidden)]
+    pub fn wake(&self, state: &mut State) {
         rows::wake(state, self.first.part);
         if let Some(b) = self.second { rows::wake(state, b.part); }
     }
 
-    fn includes(&self, part: InstanceId) -> bool { self.first.part == part || self.second.is_some_and(|b| b.part == part) }
+    #[doc(hidden)]
+    pub fn includes(&self, part: InstanceId) -> bool { self.first.part == part || self.second.is_some_and(|b| b.part == part) }
 }
 
-pub(super) struct Entry {
+#[doc(hidden)]
+pub struct Entry {
+    #[doc(hidden)]
     pub id: InstanceId,
+    #[doc(hidden)]
     pub binding: Binding,
+    #[doc(hidden)]
     pub membership: Membership,
+    #[doc(hidden)]
     pub drive: Drive,
+    #[doc(hidden)]
     pub flight: Flight,
+    #[doc(hidden)]
     pub startup: Option<Startup>,
 }
 
-pub(super) struct Layout {
-    r: Arc<Reflection>,
+#[doc(hidden)]
+pub struct Layout {
+    #[doc(hidden)]
+    pub r: Arc<Reflection>,
+    #[doc(hidden)]
     pub keys: Keys,
-    classes: Vec<(ClassId, Kind)>,
-    by_class: Vec<Option<Kind>>,
-    part: ClassId,
-    attachment: ClassId,
-    world: ClassId,
-    bone: Option<ClassId>,
+    #[doc(hidden)]
+    pub classes: Vec<(ClassId, Kind)>,
+    #[doc(hidden)]
+    pub by_class: Vec<Option<Kind>>,
+    #[doc(hidden)]
+    pub part: ClassId,
+    #[doc(hidden)]
+    pub attachment: ClassId,
+    #[doc(hidden)]
+    pub world: ClassId,
+    #[doc(hidden)]
+    pub bone: Option<ClassId>,
 }
 
 impl Layout {
@@ -123,27 +148,34 @@ impl Layout {
     }
 }
 
-#[derive(Clone, Copy, Default)]
-struct Launch { fired: bool, reached: bool }
-
-/// The part and the starts a disabled drive had taken
-type Suspended = (InstanceId, u8);
-
-pub(super) struct Registry {
+#[doc(hidden)]
+pub struct Registry {
+    #[doc(hidden)]
     pub layout: Layout,
+    #[doc(hidden)]
     pub entries: Vec<Entry>,
+    #[doc(hidden)]
     pub activity: Activity,
-    by_id: FxHashMap<InstanceId, usize>,
-    launches: FxHashMap<InstanceId, Launch>,
+    #[doc(hidden)]
+    pub by_id: FxHashMap<InstanceId, usize>,
+    #[doc(hidden)]
+    pub launches: FxHashMap<InstanceId, Launch>,
+    #[doc(hidden)]
     pub check_reached: Vec<(usize, InstanceId)>,
-    suspended: FxHashMap<InstanceId, Suspended>,
+    #[doc(hidden)]
+    pub suspended: FxHashMap<InstanceId, Suspended>,
     /// Registry index, first row in this source’s solved slice, and row count.
+    #[doc(hidden)]
     pub feedback_rows: Vec<(usize, usize, usize)>,
     /// The bodies rigid alignments still carry to their goals.
+    #[doc(hidden)]
     pub carried: Vec<BodyId>,
-    recheck: Vec<(InstanceId, Kind)>,
+    #[doc(hidden)]
+    pub recheck: Vec<(InstanceId, Kind)>,
+    #[doc(hidden)]
     pub reached: Vec<InstanceId>,
-    pending_signals: Vec<InstanceId>,
+    #[doc(hidden)]
+    pub pending_signals: Vec<InstanceId>,
 }
 
 impl Registry {
@@ -182,7 +214,8 @@ impl Registry {
         }
     }
 
-    fn remove(&mut self, state: &mut State, id: InstanceId) {
+    #[doc(hidden)]
+    pub fn remove(&mut self, state: &mut State, id: InstanceId) {
         if let Some(index) = self.by_id.remove(&id) {
             self.activity.assign(&mut self.entries, index, [None; 2]);
             let old = self.entries.swap_remove(index);
@@ -195,7 +228,8 @@ impl Registry {
         }
     }
 
-    fn sync(&mut self, state: &mut State, id: InstanceId, kind: Kind, changed: bool) {
+    #[doc(hidden)]
+    pub fn sync(&mut self, state: &mut State, id: InstanceId, kind: Kind, changed: bool) {
         let props = self.layout.props(state, id);
         let binding = self.layout.binding(&props, kind);
         let launch = self.launches.get(&id).copied().unwrap_or_default();
@@ -257,7 +291,8 @@ impl Registry {
         binding.wake(state);
     }
 
-    fn sync_all(&mut self, state: &mut State) {
+    #[doc(hidden)]
+    pub fn sync_all(&mut self, state: &mut State) {
         // These class indices also cover place loads and whole models parented in one operation.
         // Only a hierarchy or attachment edit walks them. Unparented templates generate no solver work.
         let mut pending = std::mem::take(&mut self.recheck);
@@ -284,87 +319,4 @@ impl Registry {
         self.sync(state, id, Kind::RocketPropulsion, true);
         if let Some(&index) = self.by_id.get(&id) { self.entries[index].flight.reset(reached); }
     }
-}
-
-pub(super) fn install(engine: &Rc<Engine>) -> Option<Movers> {
-    let r = &engine.reflection;
-    let classes: Vec<_> = Kind::CLASSES.iter().filter_map(|&(name, kind)| r.class_id(name).map(|id| (id, kind))).collect();
-    let mut by_class = vec![None; r.classes.len()];
-    let mut state = engine.state.borrow_mut();
-    for &(class, kind) in &classes {
-        by_class[class as usize] = Some(kind);
-        state.dom.count_of_class(class);
-    }
-    let layout = Layout { r: r.clone(), keys: Keys::new(r), classes, by_class, part: r.class_id("BasePart")?,
-        attachment: r.class_id("Attachment")?, world: r.class_id("WorldRoot")?, bone: r.class_id("Bone") };
-    let mut registry = Registry { layout, entries: Vec::new(), activity: Activity::default(), by_id: FxHashMap::default(),
-        launches: FxHashMap::default(), check_reached: Vec::new(), suspended: FxHashMap::default(), feedback_rows: Vec::new(), carried: Vec::new(), recheck: Vec::new(), reached: Vec::new(), pending_signals: Vec::new() };
-    registry.sync_all(&mut state);
-    drop(state);
-    let movers = Rc::new(RefCell::new(registry));
-    // In both 0.747 rocket-signal-phase takes the client and server each delivered
-    // four callbacks. A listener added during Heartbeat received the crossing.
-    let (pending, quiet) = (movers.clone(), movers.clone());
-    let idle = crate::scheduler::IdleHook { idle: Rc::new(move |_| quiet.borrow().pending_signals.is_empty()), skipped: None };
-    engine.state.borrow_mut().sched.add_idle_hook(crate::scheduler::Phase::Heartbeat, Rc::new(move |_, engine, _| {
-        let mut registry = pending.borrow_mut();
-        if !registry.pending_signals.is_empty() {
-            let name = registry.layout.keys.reached;
-            let mut state = engine.state.borrow_mut();
-            for id in registry.pending_signals.drain(..) {
-                if state.dom.get(id).is_some() { crate::instance::fire_event(&mut state, id, name, Vec::new()); }
-            }
-        }
-        Ok(())
-    }), idle);
-    let mut hooks = engine.hooks.borrow_mut();
-    let group = movers.clone();
-    hooks.hierarchy_changed.push(Box::new(move |state, id, _, _| {
-        if state.physics.is_none() { return; }
-        let mut registry = group.borrow_mut();
-        let Some(obj) = state.dom.get(id) else { return };
-        if let Some(kind) = registry.layout.by_class[obj.class as usize] {
-            registry.sync(state, id, kind, false);
-        } else if !obj.children.is_empty() || registry.layout.r.class(obj.class).is_a(registry.layout.attachment) {
-            registry.sync_all(state);
-        }
-    }));
-    let group = movers.clone();
-    let names = movers.borrow().layout.keys.inputs();
-    let watched = names.clone();
-    // The registry returns immediately while simulate holds the scene.
-    hooks.add_non_motion_hook(&names, Box::new(move |state, id, name| {
-        if state.physics.is_none() { return; }
-        let Some(obj) = state.dom.get(id) else { return };
-        let mut registry = group.borrow_mut();
-        let layout = &registry.layout;
-        if let Some(kind) = layout.by_class[obj.class as usize] {
-            if watched.binary_search(&name).is_err() { return; }
-            let new_target = (kind == Kind::RocketPropulsion && (name == layout.keys.target || name == layout.keys.target_offset))
-                || (kind == Kind::BodyPosition && name == layout.keys.position);
-            if new_target && let Some(launch) = registry.launches.get_mut(&id) { launch.reached = false; }
-            registry.sync(state, id, kind, true);
-            if new_target && let Some(&index) = registry.by_id.get(&id) { registry.entries[index].flight.reset(false); }
-        } else if [layout.keys.cframe, layout.keys.transform, layout.keys.anchored, layout.keys.linear_motion, layout.keys.angular_motion,
-            layout.keys.velocity, layout.keys.rot_velocity].contains(&name) {
-            let class = layout.r.class(obj.class);
-            if class.is_a(layout.attachment) {
-                registry.sync_all(state);
-            } else if class.is_a(layout.part) {
-                for entry in &registry.entries {
-                    if entry.binding.includes(id) || matches!(&entry.drive, Drive::Rocket(r) if r.target == Some(id)) {
-                        entry.binding.wake(state);
-                    }
-                }
-            }
-        }
-    }));
-    let group = movers.clone();
-    hooks.instance_freed.push(Box::new(move |state, id| {
-        let mut registry = group.borrow_mut();
-        registry.launches.remove(&id);
-        registry.suspended.remove(&id);
-        registry.remove(state, id);
-    }));
-    Some(movers)
 }

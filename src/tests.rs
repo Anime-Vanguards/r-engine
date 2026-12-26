@@ -2,6 +2,16 @@
 //! smoke}.luau and the probe expectations the differential harness checks against the Luau
 //! runtime). Each test starts a fresh engine without a project.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::skateboard::BoardInEngine as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

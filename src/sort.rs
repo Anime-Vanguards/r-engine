@@ -5,16 +5,19 @@
 //! through [`by`], [`by_key`], and [`ord`], which instantiate driftsort once (for `usize`)
 //! and permute the slice in place via a single non-generic byte-swap routine.
 
+#[doc(hidden)]
 pub mod order;
 
 pub(crate) use order::{by, by_key};
 
 /// Sorts `slice` stably in ascending order without monomorphizing `slice::sort` per `T`.
+#[doc(hidden)]
 pub fn ord<T: Ord>(slice: &mut [T]) {
     by(slice, Ord::cmp);
 }
 
 /// Type-erased channels sharing one `mpsc::channel<Box<dyn Any + Send>>` monomorphization.
+#[doc(hidden)]
 pub mod channel {
     use std::{
         any::Any,
@@ -70,11 +73,13 @@ pub mod channel {
     }
 
     impl<T: Send + 'static> Receiver<T> {
-        pub(crate) fn recv(&self) -> Result<T, RecvError> {
+        #[doc(hidden)]
+        pub fn recv(&self) -> Result<T, RecvError> {
             raw_recv(&self.inner).map(|boxed| *boxed.downcast::<T>().expect("channel type"))
         }
 
-        pub(crate) fn try_recv(&self) -> Result<T, TryRecvError> {
+        #[doc(hidden)]
+        pub fn try_recv(&self) -> Result<T, TryRecvError> {
             raw_try_recv(&self.inner).map(|boxed| *boxed.downcast::<T>().expect("channel type"))
         }
 

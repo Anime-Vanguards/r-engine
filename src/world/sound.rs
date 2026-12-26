@@ -81,214 +81,34 @@
 //! (its asset still loading included), one whose asset does not load never, and a Sound that leaves the DataModel or takes a new
 //! SoundId falls silent until it loads again.
 
-use std::{
-    path::PathBuf,
-    rc::{Rc, Weak},
-};
+use std::rc::{Rc, Weak};
 
-use mlua::prelude::*;
-use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::sound_rules as rules;
 use crate::{
-    ClassId, Engine, InstanceId, NameId, Reflection, State, instance as core,
-    lua::{Args, none},
-    services::{GetterFn, getter, method},
+    ClassId, Engine, InstanceId, NameId, Reflection, State, instance as core, lua::Args, services::GetterFn,
     value::{Str, Value},
 };
 
-
-/// What the rules read, interned once.
-pub struct Names {
-    pub sound: ClassId,
-    pub sound_id: NameId,
-    pub playing: NameId,
-    pub time_position: NameId,
-    pub playback_speed: NameId,
-    pub looped: NameId,
-    pub regions_enabled: NameId,
-    pub playback_region: NameId,
-    pub loop_region: NameId,
-    pub is_loaded: NameId,
-    pub time_length: NameId,
-    pub played: NameId,
-    pub paused: NameId,
-    pub resumed: NameId,
-    pub stopped: NameId,
-    pub ended: NameId,
-    pub loaded: NameId,
-    pub did_loop: NameId,
-    /// Whether a removal from the DataModel plays a copy (only a recording hears it)
-    pub play_on_remove: NameId,
-    /// What only a recording reads: the Sound's own gain, its SoundGroup and the group's (record/mod.rs's sound log)
-    pub volume: NameId,
-    pub sound_group: NameId,
-    pub group: Option<ClassId>,
-}
-
-impl Names {
-    fn new(reflection: &Reflection) -> Option<Names> {
-        let name = |text: &str| reflection.name_id(text);
-        Some(Names {
-            volume: name("Volume")?,
-            sound_group: name("SoundGroup")?,
-            group: reflection.class_id("SoundGroup"),
-            sound: reflection.class_id("Sound")?,
-            sound_id: name("SoundId")?,
-            playing: name("Playing")?,
-            time_position: name("TimePosition")?,
-            playback_speed: name("PlaybackSpeed")?,
-            looped: name("Looped")?,
-            regions_enabled: name("PlaybackRegionsEnabled")?,
-            playback_region: name("PlaybackRegion")?,
-            loop_region: name("LoopRegion")?,
-            is_loaded: name("IsLoaded")?,
-            time_length: name("TimeLength")?,
-            played: name("Played")?,
-            paused: name("Paused")?,
-            resumed: name("Resumed")?,
-            stopped: name("Stopped")?,
-            ended: name("Ended")?,
-            loaded: name("Loaded")?,
-            did_loop: name("DidLoop")?,
-            play_on_remove: name("PlayOnRemove")?,
-        })
-    }
-}
-
-/// Where a Sound's asset is.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Load {
-    /// No SoundId
-    None,
-    /// An id that did not load: tried again for a new id, or when the Sound comes back into the DataModel
-    Failed,
-    /// A SoundId, outside the DataModel: it loads when it comes in
-    Waiting,
-    /// In the DataModel: loads at the next sound step
-    Due,
-    /// Loaded: its length in seconds
-    Loaded(f64),
-}
-
-impl Load {
-    /// The asset's length, once it has loaded.
-    #[inline]
-    pub fn length(self) -> Option<f64> {
-        match self {
-            Load::Loaded(length) => Some(length),
-            _ => None,
-        }
-    }
-}
-
-/// One Sound's state.
-#[derive(Clone, Copy, Debug)]
-pub struct Playback {
-    pub load: Load,
-    /// The playhead (source seconds) at engine time `at`, moving at `speed` while it advances ([`Playback::advancing`])
-    pub position: f64,
-    pub at: f64,
-    pub speed: f64,
-    /// Whether the playhead moves: Playing, loaded and in the DataModel
-    pub advancing: bool,
-    /// Where Play starts: the last TimePosition written (0 at first and after a Stop)
-    pub start: f64,
-    /// DidLoop's count since the last Play
-    pub loops: u32,
-    /// Listed for the step ([`Sounds::stepped`])
-    listed: bool,
-    /// A Play() (or a loopback server's, on a client's copy) not heard yet: the playhead's next start is a [`Change::Play`]
-    pending_play: bool,
-    /// Its load completes without Changed or Loaded: a Sound in the DataModel since before anything asked of it (a mount's, a
-    /// loopback client's join copy) was loaded before any script could listen ([`refresh_load`])
-    quiet: bool,
-    /// A read gives the playhead's exact place until the next step (a client's read after a LoopRegion wrap of a playhead that started
-    /// past the loop's end: [`wrap_of`])
-    exact: bool,
-    /// The anchor is where a start put it (a Play, a Resume, a Playing write, a TimePosition written while it plays): no step has
-    /// moved it since ([`wrap_of`])
-    fresh: bool,
-    /// Cached playback/loop window and Looped flag for [`Self::window_version`] (instance.version) and current load
-    window_version: u32,
-    window_valid: bool,
-    looped: bool,
-    /// The loop is a LoopRegion within the part played (not the part played itself)
-    loop_region: bool,
-    win_start: f64,
-    /// `loop_end` when `looped`, else `win_end`
-    active_end: f64,
-    loop_start: f64,
-}
-
-impl Default for Playback {
-    fn default() -> Self {
-        Playback {
-            load: Load::None,
-            position: 0.0,
-            at: 0.0,
-            speed: 1.0,
-            advancing: false,
-            start: 0.0,
-            loops: 0,
-            listed: false,
-            pending_play: false,
-            quiet: false,
-            exact: false,
-            fresh: false,
-            window_version: 0,
-            window_valid: false,
-            looped: false,
-            loop_region: false,
-            win_start: 0.0,
-            active_end: 0.0,
-            loop_start: 0.0,
-        }
-    }
-}
-
-impl Playback {
-    /// The playhead at engine time `now` (unrounded).
-    #[inline]
-    pub fn position_at(&self, now: f64) -> f64 {
-        if self.advancing { self.position + (now - self.at) * self.speed } else { self.position }
-    }
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::sound::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::sound::in_engine;
+use in_kinds::read_of;
+pub use in_kinds::{Change, Listener, Load, Names, Playback, whole_ms};
+pub(crate) use in_engine::copy_read;
+use in_engine::WeakGetter;
+pub use in_engine::{Observer, Sounds};
 
 /// Which of Sound's default getters `lua/raw.rs` can answer directly in C without falling back through mlua.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum FastRead {
+#[doc(hidden)]
+pub enum FastRead {
     TimePosition,
     IsPlaying,
     IsPaused,
     IsLoaded,
     TimeLength,
-}
-
-type WeakGetter = Weak<dyn Fn(&Lua, &Rc<Engine>, InstanceId) -> Result<LuaValue, crate::lua::Flow>>;
-
-/// Weak references to the getters [`install`] registered on `Sound`, so `lua/raw.rs` only uses its C fast path when no host
-/// layer replaced the getter.
-struct DefaultGetters {
-    time_position: WeakGetter,
-    is_loaded: WeakGetter,
-    time_length: WeakGetter,
-    is_playing: Option<(NameId, WeakGetter)>,
-    is_playing_lower: Option<(NameId, WeakGetter)>,
-    is_paused: Option<(NameId, WeakGetter)>,
-}
-
-/// Where SoundService hears from (lua/services.luau's SetListener tells it, `R.SoundListener`): the CurrentCamera until set.
-/// [`listener_cframe`] gives its frame, which a recording reads each frame (record/mod.rs `listen`): `Camera` the CurrentCamera's
-/// CFrame, `CFrame` the one given, `ObjectPosition` the object's position turned as the camera is, `ObjectCFrame` the object's CFrame;
-/// a Model's is its pivot, an Attachment's its WorldCFrame. (The CFrame boxed: State's layout as it was.)
-#[derive(Clone, Debug, Default, PartialEq)]
-pub enum Listener {
-    #[default]
-    Camera,
-    CFrame(Box<glam::Affine3A>),
-    ObjectPosition(InstanceId),
-    ObjectCFrame(InstanceId),
 }
 
 /// Where the world's Sounds are heard from now, `camera` the CurrentCamera's CFrame ([`Listener`]); None where nothing is heard.
@@ -312,131 +132,10 @@ pub fn listener_cframe(state: &State, engine: &Engine, camera: glam::Affine3A) -
     rules::listener_frame(&listener, rules::Frame::from(&camera)).map(glam::Affine3A::from)
 }
 
-/// The engine's Sounds (State.sounds).
-pub struct Sounds {
-    /// Where SoundService hears from ([`Listener`])
-    pub listener: Listener,
-    names: Option<Rc<Names>>,
-    pub kept: FxHashMap<InstanceId, Playback>,
-    /// Those the step looks at: a load due or waiting, or playing and loaded
-    stepped: Vec<InstanceId>,
-    /// A transport change of this module's own is being stored: the property hook leaves it alone
-    writing: bool,
-    /// Each SoundId's length or why it has none, read once an engine ([`length_of`])
-    lengths: FxHashMap<Str, Result<f64, String>>,
-    /// The ids whose failure was said
-    warned: FxHashSet<Str>,
-    /// How many Sounds in the DataModel have each id loaded now: another Sound of one of these loads at once ([`refresh_load`]), of
-    /// any other id at the next step (a 0.747 client reloads an id no Sound holds any more, a frame later too: S02 kit reload.luau)
-    held: FxHashMap<Str, u32>,
-    /// The id each of those Sounds holds ([`hold`], [`release`]: a SoundId write has stored the new one when the hook runs)
-    holding: FxHashMap<InstanceId, Str>,
-    /// The first step looked for Sounds that were in the DataModel and Playing before anything asked of them ([`sweep`])
-    swept: bool,
-    /// An edit run: Sounds load, but no playhead moves ([`start_advancing`])
-    edit: bool,
-    /// Who hears each [`Change`] (a recorder's sound log); None: nothing is reported
-    observer: Option<Observer>,
-    /// Number of entries in [`Self::kept`] whose `advancing` is true (lets non-advancing reads skip the map when 0)
-    advancing_count: u32,
-    /// `dom.structure_version` as of which every listed Sound's DataModel membership matches its [`Load`]
-    checked_structure: u64,
-    /// Interned `Playing` property name for [`fast_is_playing`] without dereferencing `Rc<Names>`
-    playing_name: NameId,
-    /// Interned `TimePosition` and `PlaybackSpeed` for [`script_write`]'s first look at every number write (none before [`install`])
-    time_position_name: NameId,
-    playback_speed_name: NameId,
-    sound_class: ClassId,
-    /// Default getters installed by [`install`], for [`fast_read`]
-    getters: Option<DefaultGetters>,
-    /// Cached `<state dir>/sounds` path so [`length_of`] avoids env lookups and path joins on every load
-    sounds_dir: Option<PathBuf>,
-    /// A client's characters with their Sounds (world/character_sounds.rs; none until a Character changes on a client)
-    pub(crate) characters: Option<Box<super::character_sounds::Characters>>,
-    /// The audio graph: wires, AudioPlayers, emitters and listeners (services/audio.rs; made at install)
-    pub(crate) audio: Option<Box<crate::services::audio::Audio>>,
-}
-
-impl Default for Sounds {
-    fn default() -> Self {
-        Sounds {
-            listener: Listener::Camera,
-            names: None,
-            kept: FxHashMap::default(),
-            stepped: Vec::new(),
-            writing: false,
-            lengths: FxHashMap::default(),
-            warned: FxHashSet::default(),
-            held: FxHashMap::default(),
-            holding: FxHashMap::default(),
-            swept: false,
-            edit: false,
-            observer: None,
-            advancing_count: 0,
-            checked_structure: u64::MAX,
-            playing_name: 0,
-            time_position_name: NameId::MAX,
-            playback_speed_name: NameId::MAX,
-            sound_class: ClassId::MAX,
-            getters: None,
-            sounds_dir: None,
-            characters: None,
-            audio: None,
-        }
-    }
-}
-
-impl Sounds {
-    /// Reports each [`Change`] from now on to `observer` (a recorder's sound log: one per engine, the recorded side's).
-    pub fn observe(&mut self, observer: Observer) {
-        self.observer = Some(observer);
-    }
-
-    /// The Sound class (`ClassId::MAX` before [`install`]).
-    #[inline]
-    pub(crate) fn sound_class(&self) -> ClassId {
-        self.sound_class
-    }
-
-    /// Whether Sound `id` is heard (its playhead advancing) now.
-    #[inline]
-    pub(crate) fn is_heard(&self, id: InstanceId) -> bool {
-        self.advancing_count > 0 && self.kept.get(&id).is_some_and(|kept| kept.advancing)
-    }
-}
-
-/// What a Sound's playback did that a mixer hears, reported where it happens ([`Sounds::observe`]): the playhead started or stopped
-/// moving, the playback closed, or what it plays changed in place.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Change {
-    /// The playhead started moving after a Play() (the Sound's, or a loopback server's on a client's copy), at the call or when the
-    /// Sound loaded; a Play() of a playing Sound starts it again
-    Play,
-    /// It started moving otherwise: Resume(), a Playing write, a load or a return to the DataModel while Playing
-    Resume,
-    /// It stopped moving and holds its place: Pause(), a Playing write, leaving the DataModel, a new SoundId
-    Pause,
-    /// The playback closed: Stop() of a playing Sound (a loopback server's too, on a client's copy), or its Destroy
-    Stop,
-    /// It reached its natural end
-    End,
-    /// What it plays changed in place: a TimePosition write, PlaybackSpeed, Volume, Looped, the regions, its SoundGroup, a new
-    /// SoundId while it was not heard
-    Set,
-    /// SoundService:PlayLocalSound: a copy of the Sound plays once from its TimePosition as a read gives it now, held to the playback
-    /// region (never looped)
-    Local,
-    /// The Sound, with PlayOnRemove set, left the DataModel (it or an ancestor: `from` is the parent that one had): a copy plays as a
-    /// local one does, heard from where the Sound's parent is, or `from` when it was the Sound that left
-    Removed { from: InstanceId },
-}
-
-/// Hears each [`Change`] of a Sound, with the state as the change left it.
-pub type Observer = Rc<dyn Fn(&State, InstanceId, Change)>;
-
 /// Tells the observer, if any, of `change`.
 #[inline]
-fn report(state: &State, id: InstanceId, change: Change) {
+#[doc(hidden)]
+pub fn report(state: &State, id: InstanceId, change: Change) {
     if let Some(observer) = &state.sounds.observer {
         observer(state, id, change);
     }
@@ -466,14 +165,23 @@ pub struct Heard {
 
 /// Borrowed view of [`Heard`] for in-crate hot paths (record/mod.rs): avoids cloning `sound_id`.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct HeardRef<'a> {
+#[doc(hidden)]
+pub struct HeardRef<'a> {
+    #[doc(hidden)]
     pub sound_id: Option<&'a Str>,
+    #[doc(hidden)]
     pub volume: f64,
+    #[doc(hidden)]
     pub group_volume: f64,
+    #[doc(hidden)]
     pub speed: f64,
+    #[doc(hidden)]
     pub position: f64,
+    #[doc(hidden)]
     pub looped: bool,
+    #[doc(hidden)]
     pub playback_region: Option<(f64, f64)>,
+    #[doc(hidden)]
     pub loop_region: Option<(f64, f64)>,
 }
 
@@ -493,7 +201,8 @@ pub fn heard(state: &State, id: InstanceId, change: Change) -> Option<Heard> {
 }
 
 /// Borrowed form of [`heard`]: single instance lookup, single `window` calculation, no `Str` clone.
-pub(crate) fn heard_ref<'a>(state: &'a State, id: InstanceId, change: Change) -> Option<HeardRef<'a>> {
+#[doc(hidden)]
+pub fn heard_ref<'a>(state: &'a State, id: InstanceId, change: Change) -> Option<HeardRef<'a>> {
     let names = state.sounds.names.as_deref()?;
     let inst = state.dom.get(id)?;
     if inst.class != names.sound {
@@ -620,18 +329,21 @@ pub fn group_volume(state: &State, id: InstanceId) -> f64 {
 }
 
 /// The SoundGroup a Sound's copy plays in (a local play's, PlayOnRemove's): the one its SoundGroup property names.
-pub(crate) fn copy_group(state: &State, id: InstanceId) -> Option<InstanceId> {
+#[doc(hidden)]
+pub fn copy_group(state: &State, id: InstanceId) -> Option<InstanceId> {
     let names = state.sounds.names.as_deref()?;
     rules::Tree::sound_group(&Tree { state, names }, id)
 }
 
 /// The gain of a copy's group now ([`rules::copy_group_gain`]).
-pub(crate) fn copy_gain(state: &State, group: InstanceId) -> f64 {
+#[doc(hidden)]
+pub fn copy_gain(state: &State, group: InstanceId) -> f64 {
     state.sounds.names.as_deref().map_or(1.0, |names| rules::copy_group_gain(&Tree { state, names }, group))
 }
 
 /// Whether a copy of `id` made now has to wait for the asset ([`rules::heard`]): none has read it yet.
-pub(crate) fn copy_waits(state: &State, id: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn copy_waits(state: &State, id: InstanceId) -> bool {
     let Some(names) = state.sounds.names.as_deref() else { return false };
     let read = matches!(state.sounds.kept.get(&id).map(|kept| kept.load), Some(Load::Loaded(_)))
         || matches!(state.dom.get(id).and_then(|sound| sound.stored(names.sound_id)), Some(Value::String(uri)) if known_length(state, uri).is_some());
@@ -642,7 +354,8 @@ pub(crate) fn copy_waits(state: &State, id: InstanceId) -> bool {
 /// 0..10, an infinity to its end, NaN keeping the value it has (a 0.747 client and server alike, parity probe sound_group_volume).
 /// Held in place; only NaN looks at the state ([`volume_held`]).
 #[inline]
-pub(crate) fn volume_as_stored(engine: &Engine, id: InstanceId, name: NameId, number: &mut f64) {
+#[doc(hidden)]
+pub fn volume_as_stored(engine: &Engine, id: InstanceId, name: NameId, number: &mut f64) {
     if number.is_nan() {
         *number = volume_held(engine, id, name);
     } else {
@@ -657,14 +370,9 @@ fn volume_held(engine: &Engine, id: InstanceId, name: NameId) -> f64 {
     engine.state.borrow().dom.number(id, name).unwrap_or(0.5)
 }
 
-/// A client's TimePosition read of a playing Sound: whole milliseconds.
-#[inline]
-pub fn whole_ms(seconds: f64) -> f64 {
-    (seconds * 1000.0).round() / 1000.0
-}
-
 /// Identifies Sound's default getters for `lua/raw.rs`'s C read fast path (only when no layer replaced the getter).
-pub(crate) fn fast_read(engine: &Engine, class: ClassId, name: NameId, found: &GetterFn) -> Option<FastRead> {
+#[doc(hidden)]
+pub fn fast_read(engine: &Engine, class: ClassId, name: NameId, found: &GetterFn) -> Option<FastRead> {
     let state = engine.state.borrow();
     let names = state.sounds.names.as_deref()?;
     if class != names.sound {
@@ -704,7 +412,8 @@ pub(crate) fn fast_read(engine: &Engine, class: ClassId, name: NameId, found: &G
 
 /// C fast-path `Sound.TimePosition` read.
 #[inline]
-pub(crate) fn fast_time_position(state: &State, id: InstanceId, prop: NameId) -> f64 {
+#[doc(hidden)]
+pub fn fast_time_position(state: &State, id: InstanceId, prop: NameId) -> f64 {
     if state.sounds.advancing_count > 0
         && let Some(kept) = state.sounds.kept.get(&id)
         && kept.advancing
@@ -714,27 +423,24 @@ pub(crate) fn fast_time_position(state: &State, id: InstanceId, prop: NameId) ->
     stored_time_position(state, prop, id)
 }
 
-/// A moving playhead's TimePosition read: whole milliseconds, or its exact place just after a wrap that keeps it ([`Playback::exact`]).
-#[inline]
-fn read_of(kept: &Playback, now: f64) -> f64 {
-    if kept.exact { kept.position } else { whole_ms(kept.position_at(now)) }
-}
-
 /// C fast-path `Sound.IsPlaying` / `isPlaying` read (and negated for `IsPaused`).
 #[inline]
-pub(crate) fn fast_is_playing(state: &State, id: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn fast_is_playing(state: &State, id: InstanceId) -> bool {
     matches!(state.dom.at(id).stored(state.sounds.playing_name), Some(Value::Bool(true)))
 }
 
 /// C fast-path `Sound.IsLoaded` read; `None` when the Sound has never been looked at yet (falls back to `state_of`).
 #[inline]
-pub(crate) fn fast_is_loaded(state: &State, id: InstanceId) -> Option<bool> {
+#[doc(hidden)]
+pub fn fast_is_loaded(state: &State, id: InstanceId) -> Option<bool> {
     state.sounds.kept.get(&id).map(|kept| matches!(kept.load, Load::Loaded(_)))
 }
 
 /// C fast-path `Sound.TimeLength` read; `None` when the Sound has never been looked at yet (falls back to `state_of`).
 #[inline]
-pub(crate) fn fast_time_length(state: &State, id: InstanceId) -> Option<f64> {
+#[doc(hidden)]
+pub fn fast_time_length(state: &State, id: InstanceId) -> Option<f64> {
     state.sounds.kept.get(&id).map(|kept| match kept.load {
         Load::Loaded(length) => length,
         _ => 0.0,
@@ -745,7 +451,8 @@ pub(crate) fn fast_time_length(state: &State, id: InstanceId) -> Option<f64> {
 /// the coercing one alike: these have no setter) is a number for a Sound's TimePosition (`Some(true)`) or PlaybackSpeed
 /// (`Some(false)`), which [`script_write`] stores; two compares of the name for any other write.
 #[inline]
-pub(crate) fn written(state: &State, id: InstanceId, name: NameId, value: &Value) -> Option<bool> {
+#[doc(hidden)]
+pub fn written(state: &State, id: InstanceId, name: NameId, value: &Value) -> Option<bool> {
     let sounds = &state.sounds;
     let time = name == sounds.time_position_name;
     ((time || name == sounds.playback_speed_name) && matches!(value, Value::Number(_)) && state.dom.at(id).class == sounds.sound_class).then_some(time)
@@ -756,7 +463,8 @@ pub(crate) fn written(state: &State, id: InstanceId, name: NameId, value: &Value
 /// read before the write, so a write of the value it last held still moves the playhead. Priced as a client's or a server's (cost.rs
 /// SOUND_TIME_POSITION_WRITE): a TimePosition write costs a seek whatever it stores, more when it changes and more again when the
 /// Sound is heard; a PlaybackSpeed write that stores nothing new is quiet.
-pub(crate) fn script_write(engine: &Engine, id: InstanceId, name: NameId, time: bool, value: &Value) -> (bool, f64) {
+#[doc(hidden)]
+pub fn script_write(engine: &Engine, id: InstanceId, name: NameId, time: bool, value: &Value) -> (bool, f64) {
     let &Value::Number(to) = value else { return (false, crate::cost::WRITE_QUIET) };
     if to.is_nan() {
         return (false, crate::cost::WRITE_QUIET);
@@ -795,27 +503,32 @@ pub(crate) fn store_read(state: &mut State, reflection: &Reflection, id: Instanc
     held.is_some()
 }
 
-fn names(state: &State) -> Option<Rc<Names>> {
+#[doc(hidden)]
+pub fn names(state: &State) -> Option<Rc<Names>> {
     state.sounds.names.clone()
 }
 
 #[inline]
-fn is_sound(state: &State, names: &Names, id: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn is_sound(state: &State, names: &Names, id: InstanceId) -> bool {
     state.dom.get(id).is_some_and(|instance| instance.class == names.sound)
 }
 
 #[inline]
-fn in_data_model(state: &State, game: InstanceId, id: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn in_data_model(state: &State, game: InstanceId, id: InstanceId) -> bool {
     state.dom.is_descendant_of(id, game)
 }
 
 #[inline]
-fn has_sound_id(state: &State, names: &Names, id: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn has_sound_id(state: &State, names: &Names, id: InstanceId) -> bool {
     matches!(state.dom.at(id).stored(names.sound_id), Some(Value::String(text)) if !text.as_bytes().is_empty())
 }
 
 /// ContentProvider reads the same SoundId as the player, even before a sound is parented.
-pub(crate) fn preload_uri(state: &State, id: InstanceId) -> Option<Str> {
+#[doc(hidden)]
+pub fn preload_uri(state: &State, id: InstanceId) -> Option<Str> {
     let names = state.sounds.names.as_deref()?;
     is_sound(state, names, id).then(|| sound_id(state, names, id))
 }
@@ -828,7 +541,8 @@ fn sound_id(state: &State, names: &Names, id: InstanceId) -> Str {
 }
 
 #[inline]
-fn playing(state: &State, names: &Names, id: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn playing(state: &State, names: &Names, id: InstanceId) -> bool {
     matches!(state.dom.at(id).stored(names.playing), Some(Value::Bool(true)))
 }
 
@@ -841,7 +555,8 @@ fn stored_time_position(state: &State, prop: NameId, id: InstanceId) -> f64 {
 }
 
 #[inline]
-fn set_advancing(kept: &mut Playback, advancing_count: &mut u32, on: bool) {
+#[doc(hidden)]
+pub fn set_advancing(kept: &mut Playback, advancing_count: &mut u32, on: bool) {
     if kept.advancing != on {
         kept.advancing = on;
         if on {
@@ -879,7 +594,8 @@ fn window_of(state: &State, inst: &crate::dom::Instance, names: &Names, length: 
 /// The Sound's state, made at its first use: Play starts at the TimePosition it has then (one a place saved, a clone's: a 0.747
 /// client's Play of a Sound saved at rest with TimePosition 2 starts at 2, of a clone of one paused at 0.597 at 0.597; S02 kit P8, C9).
 #[inline]
-fn kept(state: &mut State, id: InstanceId) -> &mut Playback {
+#[doc(hidden)]
+pub fn kept(state: &mut State, id: InstanceId) -> &mut Playback {
     let prop = state.sounds.time_position_name;
     let dom = &state.dom;
     state.sounds.kept.entry(id).or_insert_with(|| Playback { start: first_start(dom, prop, id), ..Playback::default() })
@@ -895,7 +611,8 @@ fn first_start(dom: &crate::dom::Dom, prop: NameId, id: InstanceId) -> f64 {
 
 /// Why a Sound's load is looked at again ([`refresh_load`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Look {
+#[doc(hidden)]
+pub enum Look {
     /// It came into or left the DataModel, itself or with an ancestor: it loads as a client's does then
     Moved,
     /// It took a new SoundId
@@ -906,7 +623,8 @@ enum Look {
 }
 
 /// Counts `id` as holding its SoundId loaded ([`Sounds::held`]).
-fn hold(sounds: &mut Sounds, id: InstanceId, uri: &Str) {
+#[doc(hidden)]
+pub fn hold(sounds: &mut Sounds, id: InstanceId, uri: &Str) {
     if let std::collections::hash_map::Entry::Vacant(slot) = sounds.holding.entry(id) {
         slot.insert(uri.clone());
         *sounds.held.entry(uri.clone()).or_default() += 1;
@@ -914,7 +632,8 @@ fn hold(sounds: &mut Sounds, id: InstanceId, uri: &Str) {
 }
 
 /// Stops counting `id` as holding an id loaded ([`hold`]).
-fn release(sounds: &mut Sounds, id: InstanceId) {
+#[doc(hidden)]
+pub fn release(sounds: &mut Sounds, id: InstanceId) {
     if let Some(uri) = sounds.holding.remove(&id)
         && let Some(count) = sounds.held.get_mut(&uri)
     {
@@ -929,7 +648,8 @@ fn release(sounds: &mut Sounds, id: InstanceId) {
 /// the DataModel has loaded now loads at once (its Changed and Loaded fire now, as a client's do).
 /// A loaded one stays loaded unless it takes a new id; a Playing one starts once it has loaded. One
 /// first asked of while in the DataModel loads quietly ([`Look::Asked`]): at once when its length is known, else at the next step.
-fn refresh_load(state: &mut State, reflection: &Reflection, names: &Names, game: InstanceId, id: InstanceId, look: Look) {
+#[doc(hidden)]
+pub fn refresh_load(state: &mut State, reflection: &Reflection, names: &Names, game: InstanceId, id: InstanceId, look: Look) {
     let inside = in_data_model(state, game, id);
     refresh_load_known(state, reflection, names, id, look, inside);
 }
@@ -993,7 +713,8 @@ fn refresh_load_known(state: &mut State, reflection: &Reflection, names: &Names,
 /// Leaving, only the Sounds something asked of have a load to undo. Nothing for an engine with no Sound (the class is counted from
 /// [`install`] on); else one more walk of the tree that moved (the move walked it once already: cost.rs moved), in its order.
 #[inline]
-pub(crate) fn tree_moved(state: &mut State, reflection: &Reflection, id: InstanceId, inside: bool) {
+#[doc(hidden)]
+pub fn tree_moved(state: &mut State, reflection: &Reflection, id: InstanceId, inside: bool) {
     let class = state.sounds.sound_class;
     if class != ClassId::MAX && (inside || !state.sounds.kept.is_empty()) && state.dom.count_of_class(class) > 0 {
         tree_walk(state, reflection, id, inside, class);
@@ -1039,31 +760,14 @@ fn tree_refresh_list(state: &mut State, reflection: &Reflection, sounds: &[Insta
 }
 
 /// A load that completed: Changed for IsLoaded and TimeLength, then Loaded(SoundId).
-fn loaded_now(state: &mut State, reflection: &Reflection, names: &Names, id: InstanceId) {
+#[doc(hidden)]
+pub fn loaded_now(state: &mut State, reflection: &Reflection, names: &Names, id: InstanceId) {
     core::fire_computed_changed(state, reflection, id, names.is_loaded);
     core::fire_computed_changed(state, reflection, id, names.time_length);
     if core::has_event_handlers(state, id, names.loaded) {
         let uri = sound_id(state, names, id);
         core::fire_event(state, id, names.loaded, vec![Value::String(uri)]);
     }
-}
-
-/// Reads the asset's length of a Sound in the DataModel that nothing asked of before: it has been loaded since before any script ran
-/// ([`state_of`]). A file read or a download, once an id an engine, outside any state borrow. Any other Sound costs a look.
-fn resolve(engine: &Engine, id: InstanceId) {
-    let uri = {
-        let state = engine.state.borrow();
-        let Some(names) = state.sounds.names.as_deref() else { return };
-        if state.sounds.kept.contains_key(&id) {
-            return;
-        }
-        let Some(Value::String(uri)) = state.dom.at(id).stored(names.sound_id) else { return };
-        if uri.as_bytes().is_empty() || state.sounds.lengths.contains_key(uri) || !in_data_model(&state, engine.world().game, id) {
-            return;
-        }
-        uri.clone()
-    };
-    let _ = length_of(engine, &uri);
 }
 
 /// Unloads a loaded Sound: IsLoaded false (Changed, when it was loaded), the playhead held where it is (heard as a
@@ -1101,7 +805,8 @@ fn unload(state: &mut State, names: &Names, id: InstanceId, reflection: &Reflect
 /// part's start (a client's Resume reads it so at once): heard as a [`Change::Play`] after a Play(), else a [`Change::Resume`]. In an
 /// edit run no playhead moves: Studio 0.748's edit DataModel loads Sounds and fires the methods' events, but a Playing Sound is
 /// silent and its TimePosition holds (no Ended, no DidLoop; S02 kit edit.luau, two hidden Studio sessions, two rounds each).
-fn start_advancing(state: &mut State, names: &Names, id: InstanceId) {
+#[doc(hidden)]
+pub fn start_advancing(state: &mut State, names: &Names, id: InstanceId) {
     if state.sounds.edit {
         return;
     }
@@ -1160,12 +865,14 @@ fn stop_advancing(engine: &Engine, state: &mut State, names: &Names, id: Instanc
 
 /// TimePosition read: a playing Sound's playhead in whole milliseconds, else the value held.
 #[inline]
-fn read_time_position(state: &State, names: &Names, id: InstanceId) -> f64 {
+#[doc(hidden)]
+pub fn read_time_position(state: &State, names: &Names, id: InstanceId) -> f64 {
     fast_time_position(state, id, names.time_position)
 }
 
 /// Moves TimePosition to `to` as a method does: Changed when the read it had differs.
-fn move_time_position(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, to: f64) {
+#[doc(hidden)]
+pub fn move_time_position(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, to: f64) {
     let advancing_before = if state.sounds.advancing_count > 0 {
         state.sounds.kept.get(&id).filter(|kept| kept.advancing).map(|kept| read_of(kept, state.sched.time()))
     } else {
@@ -1181,7 +888,8 @@ fn move_time_position(engine: &Engine, state: &mut State, names: &Names, id: Ins
 }
 
 /// Sets Playing as a method does (Changed when it changes; the hook leaves it alone).
-fn set_playing(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, on: bool) {
+#[doc(hidden)]
+pub fn set_playing(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, on: bool) {
     let hooks = engine.hooks.borrow();
     state.sounds.writing = true;
     core::raw_set(state, &engine.reflection, &hooks, id, names.playing, Value::Bool(on));
@@ -1192,7 +900,8 @@ fn set_playing(engine: &Engine, state: &mut State, names: &Names, id: InstanceId
 /// a Sound with no parent (a client's and a server's fire none of Played, Paused, Resumed and Stopped then; one in a parentless
 /// tree fires them: tools/parity/probes/sound_outside.luau). Skips cloning SoundId and allocating the argument list when neither a
 /// local handler nor loopback replication needs it.
-fn fire(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, event: NameId) {
+#[doc(hidden)]
+pub fn fire(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, event: NameId) {
     let replicate = state.loopback_log.is_some();
     let local = core::has_event_handlers(state, id, event);
     if !replicate && !local || state.dom.at(id).parent.is_none() {
@@ -1210,33 +919,6 @@ fn fire(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, event
     core::fire_event(state, id, event, args);
 }
 
-/// Sound:Play().
-pub fn play(engine: &Rc<Engine>, id: InstanceId) -> Option<super::WorldEvent> {
-    resolve(engine, id);
-    let mut state = engine.state.borrow_mut();
-    let names = names(&state)?;
-    let state = &mut *state;
-    refresh_load(state, &engine.reflection, &names, engine.world().game, id, Look::Asked);
-    let was = playing(state, &names, id);
-    if !was {
-        fire(engine, state, &names, id, names.played);
-    }
-    // (TimePosition moves to the last one written, Changed when that changes it; a place before the playback region plays, and
-    // reads, from the region's start: start_advancing. A client's Play() of a Sound at 0 with a region from 2 fires no Changed.)
-    let start = state.sounds.kept.get(&id).map_or(0.0, |kept| kept.start);
-    move_time_position(engine, state, &names, id, start);
-    {
-        // (a playing Sound starts again: heard as a Play of the playback it had; one not loaded yet is heard when it loads)
-        let sounds = &mut state.sounds;
-        let kept = sounds.kept.entry(id).or_default();
-        (kept.loops, kept.pending_play) = (0, true);
-        set_advancing(kept, &mut sounds.advancing_count, false);
-    }
-    set_playing(engine, state, &names, id, true);
-    start_advancing(state, &names, id);
-    Some(super::WorldEvent::SoundPlayed { sound: id, local: false })
-}
-
 /// Sound:Pause().
 pub fn pause(engine: &Rc<Engine>, id: InstanceId) -> Option<super::WorldEvent> {
     let mut state = engine.state.borrow_mut();
@@ -1251,25 +933,6 @@ pub fn pause(engine: &Rc<Engine>, id: InstanceId) -> Option<super::WorldEvent> {
     }
     set_playing(engine, state, &names, id, false);
     Some(super::WorldEvent::SoundStopped { sound: id })
-}
-
-/// Sound:Resume().
-pub fn resume(engine: &Rc<Engine>, id: InstanceId) -> Option<super::WorldEvent> {
-    {
-        let state = engine.state.borrow();
-        if playing(&state, names(&state)?.as_ref(), id) {
-            return None;
-        }
-    }
-    resolve(engine, id);
-    let mut state = engine.state.borrow_mut();
-    let names = names(&state)?;
-    let state = &mut *state;
-    refresh_load(state, &engine.reflection, &names, engine.world().game, id, Look::Asked);
-    fire(engine, state, &names, id, names.resumed);
-    set_playing(engine, state, &names, id, true);
-    start_advancing(state, &names, id);
-    Some(super::WorldEvent::SoundPlayed { sound: id, local: false })
 }
 
 /// Sound:Stop().
@@ -1293,7 +956,8 @@ pub fn stop(engine: &Rc<Engine>, id: InstanceId) -> Option<super::WorldEvent> {
 /// A Sound's property changed (a script's write, a loopback client's replicated change, a clone's or a mount's store): a SoundId
 /// loads again, Playing starts or holds the playhead, TimePosition moves it and is where Play starts, PlaybackSpeed takes over from
 /// the playhead's place.
-fn property_changed(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, name: NameId) {
+#[doc(hidden)]
+pub fn property_changed(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, name: NameId) {
     if state.sounds.writing {
         return;
     }
@@ -1338,136 +1002,31 @@ fn property_changed(engine: &Engine, state: &mut State, names: &Names, id: Insta
     }
 }
 
-/// The length of SoundId `uri`, read once an engine: an asset id's from `<id>.ogg` or `<id>.mp3` in an `--animations` folder, else
-/// from the download cache, `<state dir>/sounds/<id>` (fetched into it as keyframes are, crate::fetches::have: not `--offline`
-/// beyond the worker's own cache). None while a live engine
-/// downloads it: the Sound loads at a later step.
-pub(crate) fn length_of(engine: &Engine, uri: &Str) -> Option<Result<f64, String>> {
-    let cache = {
-        let mut state = engine.state.borrow_mut();
-        if let Some(known) = state.sounds.lengths.get(uri) {
-            return Some(known.clone());
-        }
-        state.sounds.sounds_dir.get_or_insert_with(|| crate::state_dir(&engine.options.repo).join("sounds")).clone()
-    };
-    let text = String::from_utf8_lossy(uri.as_bytes());
-    let mut fetching = false;
-    let found = (|| {
-        let trimmed = text.trim_start();
-        if trimmed.len() >= 11 && trimmed.as_bytes()[..11].eq_ignore_ascii_case(b"rbxasset://") {
-            // (a client's character sounds' content, whose lengths a client reads: world/character_sounds.rs)
-            return super::character_sounds::length(trimmed).ok_or_else(|| "r-engine has none of Studio's own content files".to_string());
-        }
-        let asset = crate::content_id::asset(&text).ok_or_else(|| "not an asset id".to_string())?;
-        if let Some(given) = crate::animation::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
-            return crate::sound_length::of_file(&given).map(crate::sound_length::Length::seconds);
-        }
-        let cached = cache.join(asset.file_stem());
-        let stamp = match crate::files::stamp(&cached) {
-            Some(stamp) if !stamp.directory && !crate::fetches::live(engine) => stamp,
-            _ => {
-                let wanted = crate::fetches::Wanted { uri: &text, asset, cached: &cached, cache: &cache, again: false, fresh: false };
-                // (read on the thread that downloaded it: sound_length keeps it)
-                let prepare = || Some(Box::new(|path: &std::path::Path| drop(crate::sound_length::of_file(path))) as crate::fetches::Prepare);
-                if crate::fetches::have(engine, &wanted, prepare)? == crate::fetches::Have::Fetching {
-                    fetching = true;
-                    return Err(String::new());
-                }
-                crate::files::stamp(&cached).filter(|stamp| !stamp.directory).ok_or_else(|| format!("{}: not found", cached.display()))?
-            }
-        };
-        crate::sound_length::of_file_stamped(&cached, stamp).map(crate::sound_length::Length::seconds)
-    })();
-    if fetching {
-        return None;
-    }
-    engine.state.borrow_mut().sounds.lengths.insert(uri.clone(), found.clone());
-    Some(found)
-}
-
-/// The file of SoundId `uri` [`length_of`] reads, when it is on this machine: an `--animations` folder's `<id>.ogg` or `<id>.mp3`, else
-/// the download cache's `<state dir>/sounds/<id>` (fetched by [`length_of`] as the sound loaded); `rbxasset://sounds/<file>` where the
-/// user's own Studio install holds it (player_scripts.rs `install`), read in place
-pub(crate) fn asset_file(engine: &Engine, uri: &Str) -> Option<std::path::PathBuf> {
-    const CONTENT_SOUNDS: &str = "rbxasset://sounds/";
-    let text = String::from_utf8_lossy(uri.as_bytes());
-    let trimmed = text.trim();
-    if trimmed.get(..CONTENT_SOUNDS.len()).is_some_and(|start| start.eq_ignore_ascii_case(CONTENT_SOUNDS)) {
-        let name = &trimmed[CONTENT_SOUNDS.len()..];
-        // (a file of that folder itself, not a path out of it)
-        if name.is_empty() || name.contains(['/', '\\', ':']) || name == ".." {
-            return None;
-        }
-        let file = crate::player_scripts::install()?.join("content").join("sounds").join(name);
-        return file.is_file().then_some(file);
-    }
-    let asset = crate::content_id::asset(&text)?;
-    if let Some(given) = crate::animation::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
-        return Some(given);
-    }
-    let cache = engine.state.borrow_mut().sounds.sounds_dir.get_or_insert_with(|| crate::state_dir(&engine.options.repo).join("sounds")).clone();
-    let cached = cache.join(asset.file_stem());
-    cached.is_file().then_some(cached)
-}
-
 /// Whether a Sound in the DataModel holds `uri` loaded now ([`Sounds::held`]): an AudioPlayer of it loads at once (services/audio.rs)
-pub(crate) fn held_loaded(state: &State, uri: &Str) -> bool {
+#[doc(hidden)]
+pub fn held_loaded(state: &State, uri: &Str) -> bool {
     state.sounds.held.contains_key(uri)
 }
 
 /// The length [`length_of`] read of `uri` before, if it read one
-pub(crate) fn known_length(state: &State, uri: &Str) -> Option<f64> {
+#[doc(hidden)]
+pub fn known_length(state: &State, uri: &Str) -> Option<f64> {
     state.sounds.lengths.get(uri).and_then(|found| found.as_ref().ok().copied())
 }
 
 /// Whether the frame's sound step has anything to look at (no Sound asked of: no step, not even its profiler mark, after the first
 /// one's [`sweep`]).
 #[inline]
-pub(crate) fn due(engine: &Engine) -> bool {
+#[doc(hidden)]
+pub fn due(engine: &Engine) -> bool {
     let state = engine.state.borrow();
     !state.sounds.stepped.is_empty() || !state.sounds.swept
 }
 
-/// The first step after the DataModel was made or a loopback client's copies came in ([`joined`]): each Sound in it that is Playing
-/// and that nothing asked of (a mount's saved playing one, a join copy of a playing one) plays from its TimePosition from now, as a
-/// 0.747 server and client play those from the place's load, before any script (S02 kit P1-P7, two sessions: in the Workspace, a
-/// part, SoundService, ReplicatedStorage, a server's ServerStorage; from a saved TimePosition of 10; their natural ends and loops
-/// fire Ended and DidLoop). Its length is read now (a file read or a download, once an id an engine). One in a lazily imported model
-/// that is not made yet starts when it is first asked of. Nothing in an edit run (no playhead moves) or an engine with no Sound.
-#[cold]
-#[inline(never)]
-fn sweep(engine: &Rc<Engine>) {
-    let found: Vec<InstanceId> = {
-        let mut state = engine.state.borrow_mut();
-        state.sounds.swept = true;
-        let Some(names) = state.sounds.names.clone() else { return };
-        if state.sounds.edit || state.dom.count_of_class(names.sound) == 0 {
-            return;
-        }
-        let state = &*state;
-        let names = &*names;
-        let Some(game) = state.collection.game else { return };
-        let Some(slots) = state.dom.tracked_slots(names.sound) else { return };
-        slots
-            .iter()
-            .filter_map(|&slot| state.dom.id_at_slot(slot))
-            .filter(|&id| !state.sounds.kept.contains_key(&id) && playing(state, names, id) && has_sound_id(state, names, id) && in_data_model(state, game, id))
-            .collect()
-    };
-    for id in found {
-        resolve(engine, id);
-        let mut state = engine.state.borrow_mut();
-        let state = &mut *state;
-        let Some(names) = names(state) else { return };
-        if !state.sounds.kept.contains_key(&id) {
-            refresh_load(state, &engine.reflection, &names, engine.world().game, id, Look::Asked);
-        }
-    }
-}
-
 /// A loopback client's copies of the server's DataModel came in (loopback/replicate.rs join): the next step looks for Playing ones
 /// ([`sweep`]).
-pub(crate) fn joined(state: &mut State) {
+#[doc(hidden)]
+pub fn joined(state: &mut State) {
     state.sounds.swept = false;
     // (the players' characters among them get their Sounds: world/character_sounds.rs)
     super::character_sounds::changed(state);
@@ -1475,34 +1034,11 @@ pub(crate) fn joined(state: &mut State) {
     super::character_mood::changed(state);
 }
 
-/// The TimePosition a copy of the Sound `original` takes (instance.rs's Clone, a loopback server's tree or join copy for its client):
-/// a playing Sound's read now, where a 0.747 client's copy plays from once it is in the DataModel and loaded, Playing kept and no
-/// Played fired (a clone of a Sound 0.448 s in reads 0.448, one held out of the DataModel 0.5 s first still 0.427, a server's Sound
-/// played 0.5 s in ServerStorage and then moved into the Workspace reaches its client at 0.491: S02 kit C5-C7, P4copy, R3, R4,
-/// K6; two sessions). None for any other, which copies what it stores. One compare of the class for other instances.
-#[inline]
-pub(crate) fn copy_read(state: &State, class: ClassId, original: InstanceId) -> Option<(NameId, f64)> {
-    let sounds = &state.sounds;
-    if class != sounds.sound_class || sounds.advancing_count == 0 {
-        return None;
-    }
-    let kept = sounds.kept.get(&original).filter(|kept| kept.advancing)?;
-    Some((sounds.time_position_name, read_of(kept, state.sched.time())))
-}
-
-/// instance.rs's Clone made `copy` of the Sound `original`: it stores [`copy_read`]'s TimePosition, if any (out of line: Clone asks
-/// [`Sounds::sound_class`] first).
-#[inline(never)]
-pub(crate) fn copied(state: &mut State, original: InstanceId, copy: InstanceId) {
-    if let Some((name, at)) = copy_read(state, state.sounds.sound_class, original) {
-        state.dom.at_mut(copy).store(name, Value::Number(at));
-    }
-}
-
 /// [`copy_read`] put into the values a loopback server sends its client of `original` (loopback/replicate.rs: a tree that comes in,
 /// the join's copies), in their name order.
 #[inline]
-pub(crate) fn put_read(state: &State, class: ClassId, original: InstanceId, props: &mut Vec<(NameId, Value)>) {
+#[doc(hidden)]
+pub fn put_read(state: &State, class: ClassId, original: InstanceId, props: &mut Vec<(NameId, Value)>) {
     if let Some((name, at)) = copy_read(state, class, original) {
         match props.binary_search_by_key(&name, |(n, _)| *n) {
             Ok(index) => props[index].1 = Value::Number(at),
@@ -1511,69 +1047,23 @@ pub(crate) fn put_read(state: &State, class: ClassId, original: InstanceId, prop
     }
 }
 
-pub(crate) fn has_copy_read(state: &State, class: ClassId, original: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn has_copy_read(state: &State, class: ClassId, original: InstanceId) -> bool {
     copy_read(state, class, original).is_some()
 }
 
 /// Outcome of one Sound's in-state step.
-enum StepOut {
+#[doc(hidden)]
+pub enum StepOut {
     Keep,
     Drop,
     LoadDue(Str),
 }
 
-/// The frame's sound step (services/mod.rs: at the frame's start, before PreAnimation): due loads complete, unloaded Sounds that
-/// left the DataModel let go, playing ones end or go round. Whether it fired anything (the caller flushes then). Nothing to do
-/// costs one look at an empty list.
-pub(crate) fn step(engine: &Rc<Engine>) -> bool {
-    if !engine.state.borrow().sounds.swept {
-        sweep(engine);
-    }
-    let mut state = engine.state.borrow_mut();
-    if state.sounds.stepped.is_empty() {
-        return false;
-    }
-    let Some(names) = names(&state) else { return false };
-    let game = engine.world().game;
-    let now = state.sched.time();
-    let start_structure = state.dom.structure_version;
-    let check_tree = state.sounds.checked_structure != start_structure;
-    let mut listed = std::mem::take(&mut state.sounds.stepped);
-    let mut fired = false;
-    let mut write = 0usize;
-    for read in 0..listed.len() {
-        let id = listed[read];
-        let keep = match step_one(&mut state, &engine.reflection, &names, game, now, check_tree, id, &mut fired) {
-            StepOut::Keep => true,
-            StepOut::Drop => false,
-            StepOut::LoadDue(uri) => {
-                drop(state);
-                let keep = complete_load(engine, &names, &uri, now, id, &mut fired);
-                state = engine.state.borrow_mut();
-                keep
-            }
-        };
-        if keep {
-            listed[write] = id;
-            write += 1;
-        } else if let Some(kept) = state.sounds.kept.get_mut(&id) {
-            kept.listed = false;
-        }
-    }
-    listed.truncate(write);
-    if state.dom.structure_version == start_structure {
-        state.sounds.checked_structure = start_structure;
-    }
-    if !state.sounds.stepped.is_empty() {
-        listed.append(&mut state.sounds.stepped);
-    }
-    state.sounds.stepped = listed;
-    fired
-}
-
 /// One Sound's step under a held state borrow; returns `StepOut::LoadDue` only when asset I/O is needed outside the borrow.
 #[allow(clippy::too_many_arguments)]
-fn step_one(state: &mut State, reflection: &Reflection, names: &Names, game: InstanceId, now: f64, check_tree: bool, id: InstanceId, fired: &mut bool) -> StepOut {
+#[doc(hidden)]
+pub fn step_one(state: &mut State, reflection: &Reflection, names: &Names, game: InstanceId, now: f64, check_tree: bool, id: InstanceId, fired: &mut bool) -> StepOut {
     let Some(instance) = state.dom.get(id) else { return StepOut::Drop };
     if instance.class != names.sound {
         return StepOut::Drop;
@@ -1645,54 +1135,6 @@ fn step_one(state: &mut State, reflection: &Reflection, names: &Names, game: Ins
     }
 }
 
-/// Completes a due asset load outside the state borrow, then runs the playing step if the Sound is already Playing.
-fn complete_load(engine: &Rc<Engine>, names: &Names, uri: &Str, now: f64, id: InstanceId, fired: &mut bool) -> bool {
-    let reflection = &engine.reflection;
-    // (the asset's length: a file read or a download, once an id an engine, outside any state borrow; one on its way keeps the
-    // Sound due)
-    let Some(found) = length_of(engine, uri) else { return true };
-    *fired = true;
-    let failure = {
-        let mut state = engine.state.borrow_mut();
-        let state = &mut *state;
-        match found {
-            Ok(length) => {
-                let quiet = {
-                    let kept = kept(state, id);
-                    (kept.load, kept.window_valid) = (Load::Loaded(length), false);
-                    std::mem::take(&mut kept.quiet)
-                };
-                hold(&mut state.sounds, id, uri);
-                if !quiet {
-                    loaded_now(state, reflection, names, id);
-                }
-                if !playing(state, names, id) {
-                    return false;
-                }
-                start_advancing(state, names, id);
-                let version = state.dom.at(id).version;
-                let fresh = state.sounds.kept.get_mut(&id).is_some_and(|kept| std::mem::take(&mut kept.fresh));
-                return matches!(step_loaded(state, reflection, names, now, id, version, length, fresh, fired), StepOut::Keep);
-            }
-            Err(why) => {
-                let quiet = {
-                    let kept = kept(state, id);
-                    (kept.load, kept.window_valid) = (Load::Failed, false);
-                    std::mem::take(&mut kept.quiet)
-                };
-                if !quiet {
-                    core::fire_computed_changed(state, reflection, id, names.time_length);
-                }
-                state.sounds.warned.insert(uri.clone()).then_some(why)
-            }
-        }
-    };
-    if let Some(why) = failure {
-        engine.output("error", format!("Failed to load sound {uri}: {why}"), None);
-    }
-    false
-}
-
 /// Where a looped playhead at `at`, past its loop's end, goes round to at a step, and whether a read gives that place exactly: the
 /// loop's start plus the time past the end, within the loop. One that started past the end (a Play, a Resume or a TimePosition
 /// written there: its `fresh` anchor is past it) goes as a 0.747 client's does (S02 kit L1-L13, two sessions): with a LoopRegion, so, read
@@ -1713,7 +1155,8 @@ fn wrap_of(kept: &Playback, at: f64, now: f64, fresh: bool) -> (f64, bool) {
 
 /// Steps one loaded Sound: checks cached window/looped state, advances or wraps/ends it.
 #[allow(clippy::too_many_arguments)]
-fn step_loaded(state: &mut State, reflection: &Reflection, names: &Names, now: f64, id: InstanceId, version: u32, length: f64, fresh: bool, fired: &mut bool) -> StepOut {
+#[doc(hidden)]
+pub fn step_loaded(state: &mut State, reflection: &Reflection, names: &Names, now: f64, id: InstanceId, version: u32, length: f64, fresh: bool, fired: &mut bool) -> StepOut {
     let (win, looped) = {
         let Some(kept) = state.sounds.kept.get(&id) else { return StepOut::Drop };
         if !kept.advancing {
@@ -1783,7 +1226,8 @@ fn step_loaded(state: &mut State, reflection: &Reflection, names: &Names, now: f
 
 /// SoundService:PlayLocalSound(sound): a client plays a copy nothing reads (its properties and events stay as they were); the
 /// recorder hears it as a local play. (A server refuses it before this runs: lua/sides.rs.)
-fn play_local(engine: &Rc<Engine>, args: &Args) {
+#[doc(hidden)]
+pub fn play_local(engine: &Rc<Engine>, args: &Args) {
     if let Some(sound) = args.instance(1) {
         {
             let state = engine.state.borrow();
@@ -1813,7 +1257,8 @@ fn copyable(state: &State, names: &Names, id: InstanceId) -> bool {
 /// observer, for a move from a parent of a Sound or of an instance that holds others; a removal from the DataModel with a Sound in the engine looks at the Sounds when there are
 /// fewer of them than the removed instance has children, else walks what left once more (the move itself walked it).
 #[inline(never)]
-fn removed(weak: &Weak<Engine>, state: &mut State, names: &Names, id: InstanceId, old: Option<InstanceId>, new: Option<InstanceId>) {
+#[doc(hidden)]
+pub fn removed(weak: &Weak<Engine>, state: &mut State, names: &Names, id: InstanceId, old: Option<InstanceId>, new: Option<InstanceId>) {
     let Some(from) = old else { return };
     // (the Sound class is counted from install on)
     let sounds = state.dom.count_of_class(names.sound);
@@ -1858,7 +1303,8 @@ fn removed(weak: &Weak<Engine>, state: &mut State, names: &Names, id: InstanceId
 /// A loopback server's Played, Paused or Stopped (`event`) reaching a client's copy (loopback/replicate.rs), before the changes
 /// that follow it: what the copy's playback does next is heard as that call's (a start after Played as a Play, a Stopped closes the
 /// playback). Only a recorded client asks.
-pub(crate) fn replicated_event(engine: &Engine, state: &mut State, copy: InstanceId, event: NameId) {
+#[doc(hidden)]
+pub fn replicated_event(engine: &Engine, state: &mut State, copy: InstanceId, event: NameId) {
     if state.sounds.observer.is_none() {
         return;
     }
@@ -1882,250 +1328,4 @@ pub(crate) fn replicated_event(engine: &Engine, state: &mut State, copy: Instanc
         }
         report(state, copy, Change::Stop);
     }
-}
-
-pub(super) fn install(engine: &Rc<Engine>) {
-    let reflection = engine.reflection.clone();
-    let Some(names) = Names::new(&reflection).map(Rc::new) else { return };
-    {
-        let mut state = engine.state.borrow_mut();
-        state.sounds.playing_name = names.playing;
-        state.sounds.time_position_name = names.time_position;
-        state.sounds.playback_speed_name = names.playback_speed;
-        state.sounds.sound_class = names.sound;
-        state.sounds.names = Some(names.clone());
-        state.sounds.edit = engine.options.edit_mode();
-        // (the Sound class counted from here on, while the arena is small: a tree's move and the first step ask how many there are
-        // and where, tree_moved and sweep; an engine that makes no Sound pays a bit test per instance made, as for any class)
-        state.dom.count_of_class(names.sound);
-    }
-    let sound = names.sound;
-    let mut behaviors = engine.behaviors.borrow_mut();
-    // (each reports the transport change it made to the world's observers, a recorder: engine::world's SoundPlayed and SoundStopped)
-    type Call = fn(&Rc<Engine>, InstanceId) -> Option<super::WorldEvent>;
-    for (member, call) in [("Play", play as Call), ("Pause", pause), ("Resume", resume), ("Stop", stop)] {
-        if let Some(member) = reflection.name_id(member) {
-            behaviors.add_method(sound, member, method(move |_, engine, id, _| {
-                if let Some(event) = call(engine, id) {
-                    super::report(engine, event);
-                }
-                Ok(none())
-            }));
-        }
-    }
-    if let (Some(service), Some(member)) = (reflection.class_id("SoundService"), reflection.name_id("PlayLocalSound")) {
-        let n = names.clone();
-        behaviors.add_method(service, member, method(move |_, engine, _, args| {
-            // (nil itself, and an instance that is no Sound: "SoundService:PlayLocalSound expects a Sound object.", measured, playing
-            // clients: tools/parity/probes/argument_checks_emulated.luau, world_sound_reads.luau)
-            let no_sound = args.instance(1).is_some_and(|id| !is_sound(&engine.state.borrow(), &n, id));
-            if no_sound || (args.len() >= 2 && args.get(1).is_nil()) {
-                return crate::lua::raise("SoundService:PlayLocalSound expects a Sound object.");
-            }
-            play_local(engine, args);
-            Ok(none())
-        }));
-    }
-    let n = names.clone();
-    let time_position_getter = getter(move |_, engine, id| Ok(LuaValue::Number(read_time_position(&engine.state.borrow(), &n, id))));
-    let time_position_weak = Rc::downgrade(&time_position_getter);
-    behaviors.add_getter(sound, names.time_position, time_position_getter);
-
-    let n = names.clone();
-    let is_loaded_getter = getter(move |_, engine, id| {
-        let loaded = matches!(state_of(engine, &n, id), Some(Load::Loaded(_)));
-        Ok(LuaValue::Boolean(loaded))
-    });
-    let is_loaded_weak = Rc::downgrade(&is_loaded_getter);
-    behaviors.add_getter(sound, names.is_loaded, is_loaded_getter);
-
-    let n = names.clone();
-    let time_length_getter = getter(move |_, engine, id| {
-        let length = match state_of(engine, &n, id) {
-            Some(Load::Loaded(length)) => length,
-            _ => 0.0,
-        };
-        Ok(LuaValue::Number(length))
-    });
-    let time_length_weak = Rc::downgrade(&time_length_getter);
-    behaviors.add_getter(sound, names.time_length, time_length_getter);
-
-    // PlaybackLoudness: 0 at rest, as a client reads it; a loaded Sound that plays has a loudness r-engine does not work out
-    if let Some(member) = reflection.name_id("PlaybackLoudness") {
-        behaviors.add_getter(sound, member, getter(move |lua, engine, id| {
-            if engine.state.borrow().sounds.kept.get(&id).is_some_and(|kept| kept.advancing) {
-                engine.missing(lua, "Sound", "PlaybackLoudness")?;
-            }
-            Ok(LuaValue::Number(0.0))
-        }));
-    }
-    let mut is_playing_weak = None;
-    let mut is_playing_lower_weak = None;
-    let mut is_paused_weak = None;
-    for (member, on) in [("IsPlaying", true), ("isPlaying", true), ("IsPaused", false)] {
-        let Some(member_id) = reflection.name_id(member) else { continue };
-        let n = names.clone();
-        let g = getter(move |_, engine, id| Ok(LuaValue::Boolean(playing(&engine.state.borrow(), &n, id) == on)));
-        let w = Rc::downgrade(&g);
-        match member {
-            "IsPlaying" => is_playing_weak = Some((member_id, w)),
-            "isPlaying" => is_playing_lower_weak = Some((member_id, w)),
-            "IsPaused" => is_paused_weak = Some((member_id, w)),
-            _ => {}
-        }
-        behaviors.add_getter(sound, member_id, g);
-    }
-    engine.state.borrow_mut().sounds.getters = Some(DefaultGetters {
-        time_position: time_position_weak,
-        is_loaded: is_loaded_weak,
-        time_length: time_length_weak,
-        is_playing: is_playing_weak,
-        is_playing_lower: is_playing_lower_weak,
-        is_paused: is_paused_weak,
-    });
-
-    // (TimePosition and PlaybackSpeed have no setter: a script's write takes the plain write path, fast or slow, and
-    // script_write stores and prices it there, once)
-    drop(behaviors);
-
-    let mut hooks = engine.hooks.borrow_mut();
-    let watched = [
-        names.sound_id, names.playing, names.time_position, names.playback_speed,
-        names.volume, names.looped, names.regions_enabled, names.playback_region, names.loop_region, names.sound_group,
-    ];
-    let (n, weak) = (names.clone(), Rc::downgrade(engine));
-    // A moving BasePart cannot be a Sound.
-    hooks.add_non_motion_hook(&watched, Box::new(move |state, id, name| {
-        let inst = state.dom.at(id);
-        if inst.class != sound || state.sounds.writing {
-            return;
-        }
-        if name == n.volume {
-            // Volume cannot change playback/loop regions or Looped: carry the cached window across the
-            // single version bump this write made so per-frame fades stay on step_one's fast path.
-            if state.sounds.advancing_count > 0 {
-                let version = inst.version;
-                if let Some(kept) = state.sounds.kept.get_mut(&id)
-                    && kept.window_valid
-                    && kept.window_version.wrapping_add(1) == version
-                {
-                    kept.window_version = version;
-                }
-            }
-            if state.sounds.observer.is_some() {
-                report(state, id, Change::Set);
-            }
-            return;
-        }
-        if name == n.sound_id || name == n.playing || name == n.time_position || name == n.playback_speed {
-            if let Some(engine) = weak.upgrade() {
-                property_changed(&engine, state, &n, id, name);
-            }
-        } else {
-            if name == n.sound_group && state.sounds.advancing_count > 0 {
-                let version = inst.version;
-                if let Some(kept) = state.sounds.kept.get_mut(&id)
-                    && kept.window_valid
-                    && kept.window_version.wrapping_add(1) == version
-                {
-                    kept.window_version = version;
-                }
-            }
-            let region = name == n.regions_enabled || name == n.playback_region || name == n.loop_region;
-            let now = state.sched.time();
-            if region && let Some(kept) = state.sounds.kept.get_mut(&id).filter(|kept| kept.advancing) {
-                // (heard at the write: the playhead goes on from its place now, or from the part's start when that is past it: step_loaded)
-                (kept.position, kept.at, kept.window_valid) = (kept.position_at(now), now, false);
-            }
-            if state.sounds.observer.is_some() && (region || name == n.looped || name == n.sound_group) {
-                report(state, id, Change::Set);
-            }
-        }
-    }));
-    let (n, weak) = (names.clone(), Rc::downgrade(engine));
-    hooks.hierarchy_changed.push(Box::new(move |state, id, old, new| {
-        let inst = state.dom.at(id);
-        let is_this_sound = inst.class == sound;
-        // (PlayOnRemove's copies, for a recording only, of a move from a parent of a Sound or of what holds anything)
-        if state.sounds.observer.is_some()
-            && old.is_some()
-            && (is_this_sound || !inst.children.is_empty())
-        {
-            removed(&weak, state, &n, id, old, new);
-        }
-        if is_this_sound {
-            // (a destroyed Sound's playback closes where its playhead is, before it unloads)
-            if state.sounds.observer.is_some() && state.dom.at(id).has(crate::dom::flags::DESTROYED) {
-                report(state, id, Change::Stop);
-            }
-            let Some(engine) = weak.upgrade() else { return };
-            refresh_load(state, &engine.reflection, &n, engine.world().game, id, Look::Moved);
-            if !state.sounds.stepped.is_empty() {
-                let bump = u64::from(old.is_some()) + u64::from(new.is_some());
-                if state.sounds.checked_structure.wrapping_add(bump) == state.dom.structure_version {
-                    let same_side = state.dom.at(id).children.is_empty() || {
-                        let game = engine.world().game;
-                        let under = |p: Option<InstanceId>| p.is_some_and(|p| p == game || in_data_model(state, game, p));
-                        under(old) == under(new)
-                    };
-                    if same_side {
-                        state.sounds.checked_structure = state.dom.structure_version;
-                    }
-                }
-            }
-            return;
-        }
-        if !state.sounds.stepped.is_empty() {
-            let bump = u64::from(old.is_some()) + u64::from(new.is_some());
-            if state.sounds.checked_structure.wrapping_add(bump) == state.dom.structure_version {
-                let same_side = state.dom.at(id).children.is_empty()
-                    || weak.upgrade().is_some_and(|engine| {
-                        let game = engine.world().game;
-                        let under = |p: Option<InstanceId>| p.is_some_and(|p| p == game || in_data_model(state, game, p));
-                        under(old) == under(new)
-                    });
-                if same_side {
-                    state.sounds.checked_structure = state.dom.structure_version;
-                }
-            }
-        }
-    }));
-    hooks.instance_freed.push(Box::new(|state, id| {
-        if state.sounds.kept.is_empty() {
-            return;
-        }
-        if state.sounds.observer.is_some() && state.sounds.kept.contains_key(&id) {
-            // (a Sound freed before a step unloaded it: its playback closes where it is)
-            report(state, id, Change::Stop);
-        }
-        if let Some(removed) = state.sounds.kept.remove(&id) {
-            if removed.advancing {
-                state.sounds.advancing_count = state.sounds.advancing_count.saturating_sub(1);
-            }
-            if matches!(removed.load, Load::Loaded(_)) {
-                release(&mut state.sounds, id);
-            }
-            if removed.listed {
-                state.sounds.stepped.retain(|&listed| listed != id);
-            }
-        }
-    }));
-    drop(hooks);
-    // (the audio graph's AudioPlayers share these Sounds' asset lengths and loads: services/audio.rs)
-    crate::services::audio::install(engine);
-}
-
-/// A Sound's load as a read finds it: one nothing asked of before is looked at now: in the DataModel, it has been loaded since before
-/// any script could listen (its length read now; a 0.747 server's Sounds in the place read IsLoaded true from its first script on, a
-/// client's from its first job: S02 kit P1-P8), else it loads when it comes in.
-fn state_of(engine: &Rc<Engine>, names: &Names, id: InstanceId) -> Option<Load> {
-    if !engine.state.borrow().sounds.kept.contains_key(&id) {
-        resolve(engine, id);
-    }
-    let mut state = engine.state.borrow_mut();
-    let state = &mut *state;
-    if !state.sounds.kept.contains_key(&id) {
-        refresh_load(state, &engine.reflection, names, engine.world().game, id, Look::Asked);
-    }
-    state.sounds.kept.get(&id).map(|kept| kept.load)
 }

@@ -44,17 +44,20 @@
 //!   scripts that are a descendent of that Actor` unless the calling code runs in that Actor's VM (its scripts and the modules they
 //!   require, wherever those are; not a nested Actor's scripts).
 
-use std::collections::VecDeque;
 use std::rc::Rc;
 
 use mlua::prelude::*;
-use rustc_hash::FxHashMap;
 
-use super::{Args, Flow, Ret, none, raise, values};
+use super::{Args, Flow, Ret, raise, values};
 use super::vms::{Vm, vm_key};
 use crate::signal::{ConnectionId, SignalId};
 use crate::value::{Str, Value};
 use crate::{Engine, InstanceId};
+
+#[doc(hidden)]
+pub use r_engine_kinds::lua::actors::in_kinds;
+use in_kinds::{Phase, Work};
+pub use in_kinds::Parallel;
 
 /// The Actor `id` is or is under, the nearest.
 pub fn actor_of(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
@@ -68,35 +71,6 @@ pub fn actor_of(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
         at = state.dom.parent_of(current);
     }
     None
-}
-
-/// Parallel work waiting for the next parallel point ([`parallel_point`]).
-enum Work {
-    /// A ConnectParallel handler's thread, made when its signal fired, with the fire's arguments
-    Handler(LuaThread, LuaMultiValue),
-    /// A BindToMessageParallel binding's message: the binding and the message's arguments (copied when it was sent)
-    Message(ConnectionId, Vec<Value>),
-    /// A thread of an Actor's script that called task.desynchronize in serial code
-    Resume(LuaThread),
-}
-
-/// Where the threads of a parallel phase stand.
-#[derive(Default)]
-pub struct Parallel {
-    /// Threads of running parallel phases: true while the thread is in the parallel part of its callback
-    modes: FxHashMap<usize, bool>,
-    /// The phases running (a parallel handler can fire a signal with parallel handlers): the innermost last
-    phases: Vec<Phase>,
-    /// What the next parallel point runs, in the order it came
-    pending: Vec<Work>,
-}
-
-#[derive(Default)]
-struct Phase {
-    /// Threads that called task.synchronize, in the order they did
-    synchronized: VecDeque<LuaThread>,
-    /// Threads that called task.desynchronize, in the order they did
-    desynchronized: VecDeque<LuaThread>,
 }
 
 fn key(thread: &LuaThread) -> usize {
@@ -154,7 +128,9 @@ fn in_parallel_part(lua: &Lua, engine: &Engine) -> bool {
 
 /// Whether the thread whose state is `thread` (a C function's own `lua_State`: a thread's pointer, as [`key`] takes it) runs in the
 /// parallel part of a running parallel phase: nothing is looked up while no phase runs (lua/thread_safety.rs)
-pub(crate) fn in_parallel(engine: &Engine, thread: usize) -> bool {
+#[doc(hidden)]
+#[inline]
+pub fn in_parallel(engine: &Engine, thread: usize) -> bool {
     engine.parallel_phases.get() > 0
         && engine.modules.try_borrow().is_ok_and(|modules| modules.parallel.modes.get(&thread).copied().unwrap_or(false))
 }
@@ -173,64 +149,13 @@ pub fn parallel_waiting(engine: &Engine) -> bool {
 
 /// How many rounds one parallel point runs before it leaves the rest to the next point (r-engine's guard against parallel work that
 /// sends itself forever, which a client runs until it stops responding)
-const MAX_ROUNDS: usize = 100_000;
-
-/// A frame event's parallel point, after its serial handlers and the flush of their deferred work: the parallel work waiting
-/// ([`Work`]) in rounds until none is left, then the flush of what it left. Nothing at all when nothing waits.
-pub fn parallel_point(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    if !parallel_waiting(engine) {
-        return Ok(());
-    }
-    let mut rounds = 0;
-    loop {
-        let work = {
-            let work = std::mem::take(&mut engine.modules.borrow_mut().parallel.pending);
-            engine.has_parallel_pending.set(false);
-            work
-        };
-        if work.is_empty() {
-            break;
-        }
-        rounds += 1;
-        if rounds > MAX_ROUNDS {
-            engine.output("error", format!("r-engine: parallel work went on for {MAX_ROUNDS} rounds of one parallel phase (an Actor's message sending itself?); the rest waits for the next phase"), None);
-            engine.modules.borrow_mut().parallel.pending.splice(0..0, work);
-            engine.has_parallel_pending.set(true);
-            break;
-        }
-        let mut threads = Vec::with_capacity(work.len());
-        for item in work {
-            match item {
-                Work::Handler(thread, values) => threads.push((thread, values)),
-                Work::Resume(thread) => threads.push((thread, LuaMultiValue::new())),
-                Work::Message(connection, args) => {
-                    if !crate::scripts::handler_may_run(&mut engine.state.borrow_mut(), connection) {
-                        continue;
-                    }
-                    let maker = crate::scripts::maker(engine, connection);
-                    let begun = engine.state.borrow_mut().signals.begin_handler(connection);
-                    if let Some((callback, _)) = begun {
-                        let mut values = LuaMultiValue::with_capacity(args.len());
-                        for value in &args {
-                            values.push_back(super::convert::to_lua(lua, engine, value)?);
-                        }
-                        let thread = lua.create_thread(callback)?;
-                        crate::scripts::adopt_if(lua, &thread, maker.as_ref());
-                        threads.push((thread, values));
-                    }
-                }
-            }
-        }
-        if !threads.is_empty() {
-            parallel_phase(lua, engine, threads);
-        }
-    }
-    crate::scheduler::flush_deferred(lua, engine)
-}
+#[doc(hidden)]
+pub const MAX_ROUNDS: usize = 100_000;
 
 /// One round of a parallel point: `threads` (with their arguments) run their parallel parts, then their synchronized parts, and so
 /// on until all have finished.
-fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, LuaMultiValue)>) {
+#[doc(hidden)]
+pub fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, LuaMultiValue)>) {
     {
         let mut modules = engine.modules.borrow_mut();
         modules.parallel.phases.push(Phase::default());
@@ -266,6 +191,7 @@ fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, LuaMu
 /// The VM the running thread's innermost script frame runs in (C functions and the engine's own Luau skipped): the Studio VM for a
 /// thread of it (lua/vms.rs), else the one its environment's metatable names (an Actor VM's: lua/vms.rs env_realm, which believes
 /// only the metatables an engine made), the game's for the game's scripts; None when no script frame runs.
+#[doc(hidden)]
 pub fn caller_vm(lua: &Lua) -> Option<Vm> {
     use mlua::ffi;
     // SAFETY: the running thread's state, valid while the callback runs; each frame's function is pushed and popped again
@@ -310,7 +236,8 @@ pub fn caller_in_actor(lua: &Lua) -> bool {
 /// A sent value as another VM receives it: each function in it, at top level or in its tables, a new function that raises
 /// "Attempt to load a function from a different Lua VM" when called (lua/vms.rs foreign; measured, a 0.747 playing client: a
 /// function sent from a game script to an Actor's script arrives so, called without a position).
-fn across(lua: &Lua, value: Value) -> LuaResult<Value> {
+#[doc(hidden)]
+pub fn across(lua: &Lua, value: Value) -> LuaResult<Value> {
     use super::bindable::{Copied, Sent};
     fn has_function(sent: &Sent) -> bool {
         match sent {
@@ -370,7 +297,8 @@ fn topic_signal(engine: &Engine, actor: InstanceId, topic: &[u8], create: bool) 
 
 /// A message to `actor`'s bindings of `topic` (taken now), with its arguments copied already: a serial binding's handler through a
 /// deferred job that queues it (at once from a parallel thread), a parallel binding's at the next parallel point.
-fn post(lua: &Lua, engine: &Engine, actor: InstanceId, topic: &[u8], args: Vec<Value>) {
+#[doc(hidden)]
+pub fn post(lua: &Lua, engine: &Engine, actor: InstanceId, topic: &[u8], args: Vec<Value>) {
     let Some(signal) = topic_signal(engine, actor, topic, false) else { return };
     let direct = in_parallel_part(lua, engine);
     let mut state = engine.state.borrow_mut();
@@ -406,22 +334,10 @@ pub fn queue_handler(state: &mut crate::State, connection: ConnectionId, signal:
     state.sched.defer_handler(target, args, resume, signal);
 }
 
-/// Actor:BindToMessage / BindToMessageParallel / SendMessage.
-pub fn install(engine: &Rc<Engine>, behaviors: &mut crate::services::Behaviors) {
-    let reflection = engine.reflection.clone();
-    let Some(actor) = reflection.class_id("Actor") else { return };
-    for (member, parallel) in [("BindToMessage", false), ("BindToMessageParallel", true)] {
-        let Some(name) = reflection.name_id(member) else { continue };
-        behaviors.add_method(actor, name, crate::services::method(move |lua, engine, id, args| bind(lua, engine, id, args, member, parallel)));
-    }
-    if let Some(name) = reflection.name_id("SendMessage") {
-        behaviors.add_method(actor, name, crate::services::method(send_message));
-    }
-}
-
 /// BindToMessage(topic, callback): the arguments cast from the last (the callback: nil "Argument 2 missing or nil", another value
 /// "Unable to cast double to Function"; the topic a string parameter), then the caller's VM checked.
-fn bind(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, member: &str, parallel: bool) -> Ret {
+#[doc(hidden)]
+pub fn bind(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, member: &str, parallel: bool) -> Ret {
     let callback = match args.get(2) {
         LuaValue::Function(callback) => callback.clone(),
         LuaValue::Nil => return raise("Argument 2 missing or nil"),
@@ -459,8 +375,11 @@ fn bind(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, member: &st
 /// [`TOPIC_BYTE`].
 const MESSAGE_ARGUMENTS: f64 = 65e-9;
 const MESSAGE_ARGUMENT: f64 = 16e-9;
+#[doc(hidden)]
 pub const MESSAGE_TABLE: f64 = 105e-9;
+#[doc(hidden)]
 pub const MESSAGE_FIRST_TABLE: f64 = 45e-9;
+#[doc(hidden)]
 pub const MESSAGE_ITEM: f64 = 15e-9;
 pub(crate) const MESSAGE_ENTRY: f64 = 82e-9;
 /// Each byte of a string or a buffer SendMessage copies, and [`MESSAGE_FIRST_BYTE`] more for each of its first 1,000; a string that is
@@ -473,8 +392,10 @@ const MESSAGE_BYTE: f64 = 0.033e-9;
 const MESSAGE_FIRST_BYTE: f64 = 0.13e-9;
 /// Each byte of the topic, and [`TOPIC_FIRST_BYTE`] more for each of its first 1,000 (the same sessions: a topic of 100 bytes 0.11 us
 /// more than one of one, of 10,000 3.7 to 8.1).
-const TOPIC_BYTE: f64 = 0.5e-9;
-const TOPIC_FIRST_BYTE: f64 = 0.61e-9;
+#[doc(hidden)]
+pub const TOPIC_BYTE: f64 = 0.5e-9;
+#[doc(hidden)]
+pub const TOPIC_FIRST_BYTE: f64 = 0.61e-9;
 
 /// What copying `bytes` bytes costs ([`MESSAGE_BYTE`])
 fn bytes_price(bytes: usize, copies: f64) -> f64 {
@@ -482,7 +403,8 @@ fn bytes_price(bytes: usize, copies: f64) -> f64 {
 }
 
 /// The copy part of SendMessage's price ([`MESSAGE_ARGUMENTS`] and after) for its copied arguments
-fn message_price(sent: &[Value]) -> f64 {
+#[doc(hidden)]
+pub fn message_price(sent: &[Value]) -> f64 {
     use super::bindable::{Copied, Key, Sent};
     fn walk(sent: &Sent, tables: &mut u32) -> f64 {
         match sent {
@@ -518,38 +440,4 @@ fn message_price(sent: &[Value]) -> f64 {
         price += MESSAGE_FIRST_TABLE;
     }
     price
-}
-
-/// SendMessage(topic, ...): the arguments copied as BindableEvent:Fire copies them, the topic a string parameter (nil "Argument 1
-/// missing or nil"); an Actor outside the DataModel refuses.
-fn send_message(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args) -> Ret {
-    super::refs::admit(engine, super::refs::Hold::Work, "SendMessage")?;
-    let height = args.0.len();
-    let mut tally = super::bindable::Tally::default();
-    let mut sent = Vec::with_capacity(args.0.len().saturating_sub(2));
-    let mut has_function = false;
-    for argument in args.0.iter().skip(2) {
-        match super::bindable::sent_value_checked(lua, engine, argument, height, &mut tally, &mut has_function) {
-            Ok(value) => sent.push(value),
-            Err(refused) => return refused.raise(),
-        }
-    }
-    let topic = match args.get(1) {
-        LuaValue::Nil => return raise("Argument 1 missing or nil"),
-        value => super::convert::string_param(lua, engine, value, 1, true)?,
-    };
-    if !crate::services::in_data_model(&engine.state.borrow(), id) {
-        return raise("Actor:SendMessage may only be called on Actors attached to the DataModel.");
-    }
-    let price = message_price(&sent) + topic.len() as f64 * TOPIC_BYTE + topic.len().min(1000) as f64 * TOPIC_FIRST_BYTE;
-    if price > 0.0 {
-        engine.state.borrow().sched.charge(price);
-        crate::boundary::add_cost(price);
-    }
-    // (sent from another VM, its functions arrive as ones that raise when called: [`across`])
-    if has_function && (unsafe { super::vms::studio_thread_in(engine, lua.state()) } || caller_vm(lua) != Some(Vm::Actor(vm_key(id)))) {
-        sent = sent.into_iter().map(|value| across(lua, value)).collect::<LuaResult<_>>()?;
-    }
-    post(lua, engine, id, &topic, sent);
-    Ok(none())
 }

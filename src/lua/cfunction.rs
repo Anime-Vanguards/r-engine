@@ -26,38 +26,22 @@
 //! read as values or written in Luau) costs what the engine Luau that stood for it did, a host call and its first call in a frame
 //! (LUAU_HOSTCALL, LUAU_COLD_HOSTFUNC: the measured prices of a datatype's operation), a metamethod included.
 
-use std::collections::HashMap;
-use std::ffi::{CStr, CString, c_char, c_int};
-use std::sync::{Mutex, OnceLock};
+use std::ffi::c_int;
 
 use mlua::{ffi, prelude::*};
 
-/// How a script's call of an engine function is priced (the module's docs).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// A global or a library's function: a C function's call (LUAU_CCALL) and first call in a frame (LUAU_COLD_CFUNC)
-    Library,
-    /// An operation the engine serves (a datatype's, an object's member): the engine Luau's host call (LUAU_HOSTCALL) and first
-    /// call in a frame (LUAU_COLD_HOSTFUNC) it was
-    Served,
-}
-
-unsafe extern "C-unwind" {
-    fn lua_setenginecfunction(f: ffi::lua_CFunction, served: c_int);
-    fn lua_pcallyieldable(state: *mut ffi::lua_State, nargs: c_int, nresults: c_int, errfunc: c_int) -> c_int;
-}
-
-/// A C closure keeps the pointer to its debug name, so names live for the process: one copy of each.
-pub(crate) fn interned(name: &str) -> *const c_char {
-    static NAMES: OnceLock<Mutex<HashMap<String, &'static CStr>>> = OnceLock::new();
-    let mut names = NAMES.get_or_init(Default::default).lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some(found) = names.get(name) {
-        return found.as_ptr();
-    }
-    let text: &'static CStr = Box::leak(CString::new(name.replace('\0', "")).unwrap_or_default().into_boxed_c_str());
-    names.insert(name.to_string(), text);
-    text.as_ptr()
-}
+#[doc(hidden)]
+pub use r_engine_luacore::lua::cfunction::in_luacore;
+#[doc(hidden)]
+pub use r_engine_engine::lua::cfunction::in_engine;
+pub(crate) use in_luacore::interned;
+use in_luacore::{
+    is_raw, lua_setenginecfunction, luau_call, luau_library, luau_served,
+    raw_continue, raw_library, raw_served,
+};
+pub use in_luacore::{Kind, RawBody, RawContinue, extra};
+pub(crate) use in_engine::{charge_error_work, charge_raised};
+use in_engine::{answered, luau_continue, rust_continue, rust_library, rust_served};
 
 /// Marks the trampolines as the VM's engine functions (lua_setenginecfunction), once a process, before any script runs.
 pub fn install() {
@@ -147,11 +131,6 @@ pub unsafe fn replace_with_copy(state: *mut ffi::lua_State) {
     }
 }
 
-/// Whether `function` is a raw engine function's trampoline ([`raw`])
-fn is_raw(function: ffi::lua_CFunction) -> bool {
-    std::ptr::fn_addr_eq(function, raw_library as ffi::lua_CFunction) || std::ptr::fn_addr_eq(function, raw_served as ffi::lua_CFunction)
-}
-
 /// The continuation of a C function this module makes (none for any other)
 fn continuation_of(function: ffi::lua_CFunction) -> Option<ffi::lua_Continuation> {
     let is = |candidate: ffi::lua_CFunction| std::ptr::fn_addr_eq(candidate, function);
@@ -222,18 +201,6 @@ pub fn over_luau_method(
     }
 }
 
-/// A raw engine function's body: run in the engine function's own C frame, with the stack of a C function (its arguments), its
-/// extra values at [`extra`]`(1)` and up. It returns its count of results, or `lua_yield`'s value, after which `resume` (the
-/// continuation given with it) runs when the thread is resumed, with the slots below the yielded values kept.
-pub type RawBody = unsafe fn(*mut ffi::lua_State) -> c_int;
-/// A raw engine function's continuation (see [`RawBody`]).
-pub type RawContinue = unsafe fn(*mut ffi::lua_State, c_int) -> c_int;
-
-/// The stack index of a raw engine function's extra value `n` (1-based).
-pub fn extra(n: c_int) -> c_int {
-    ffi::lua_upvalueindex(2 + n)
-}
-
 /// An engine function named `name` whose body runs in its own C frame ([`RawBody`]), over `extras`.
 pub fn raw(lua: &Lua, name: &str, kind: Kind, body: RawBody, resume: Option<RawContinue>, extras: Vec<LuaValue>) -> LuaResult<LuaFunction> {
     install();
@@ -276,195 +243,6 @@ fn closure(lua: &Lua, name: &str, trampoline: ffi::lua_CFunction, continuation: 
     }
 }
 
-// Over Rust
-
-// (each kind's trampoline is a function of its own, which the VM tells apart by its address: the kind is kept in its code, as an
-// operand the optimizer cannot drop, so identical-code folding cannot merge a library trampoline with a served one)
-unsafe extern "C-unwind" fn rust_library(state: *mut ffi::lua_State) -> c_int {
-    unsafe { rust_call(state, Kind::Library) }
-}
-
-unsafe extern "C-unwind" fn rust_served(state: *mut ffi::lua_State) -> c_int {
-    unsafe { rust_call(state, Kind::Served) }
-}
-
-#[inline(always)]
-unsafe fn rust_call(state: *mut ffi::lua_State, kind: Kind) -> c_int {
-    std::hint::black_box(kind);
-    unsafe {
-        let count = ffi::lua_gettop(state);
-        ffi::lua_rawcheckstack(state, 1);
-        ffi::lua_pushvalue(state, ffi::lua_upvalueindex(1));
-        ffi::lua_insert(state, 1);
-        // (yieldable: this function has a continuation, so the Rust may check that the thread can yield as its caller can)
-        ffi::lua_call(state, count, ffi::LUA_MULTRET);
-        finish(state)
-    }
-}
-
-/// The body's results (the whole stack): a protocol error raised from here, a protocol yield made from here, else returned.
-unsafe fn finish(state: *mut ffi::lua_State) -> c_int {
-    unsafe {
-        let count = ffi::lua_gettop(state);
-        if count >= 1 && ffi::lua_type(state, 1) == ffi::LUA_TLIGHTUSERDATA && ffi::lua_tolightuserdata(state, 1) == super::signal_marker_ptr() {
-            let kind = ffi::lua_tonumberx(state, 2, std::ptr::null_mut()) as c_int;
-            if kind == 1 {
-                let level = ffi::lua_tonumberx(state, 4, std::ptr::null_mut()) as c_int;
-                ffi::lua_settop(state, 3);
-                raise_at(state, level)
-            }
-            // (the scheduler has the thread's resumption: its values are the call's results, which the continuation returns)
-            ffi::lua_settop(state, 0);
-            return ffi::lua_yield(state, 0);
-        }
-        count
-    }
-}
-
-/// Charges the work clock what a client spends on an error an engine function raises, from where r-engine raises one: an engine
-/// function's error ([`raise_at`], and an engine Luau body's raised again by [`luau_continue`]), an Instance metamethod's
-/// (lua/raw.rs raise, raise_top) and require's (lua/builtins.rs). The error is the cost, whatever raised it (a playing client and
-/// a server, Studio 0.747): cost.rs RAISED for a plain error, the engine's own ("Argument 1 missing or nil", a member that is not,
-/// a service name, a spatial query's), RAISED_AT_CALLER for one at the calling line, an argument check in Luau's words (`positioned`).
-/// Nothing when the error goes back to the engine's own Luau (the frame it returns to is a chunk of the engine's, or a C function
-/// one called: its pcall), which handles it or raises it again from its engine function, charged then; nothing while the engine's
-/// Luau prices a whole call (the clock muted). The VM counts the throw itself as a script's error (cost.rs SCRIPT_ERROR: the
-/// innermost Luau frame is the script's exactly when the error does not go back to the engine's Luau), so this charges the rest.
-///
-/// # Safety
-/// `state` must be the running thread, inside the C function that raises the error.
-pub(crate) unsafe fn charge_raised(state: *mut ffi::lua_State, positioned: bool) {
-    let total = if positioned { crate::cost::RAISED_AT_CALLER } else { crate::cost::RAISED };
-    unsafe { charge_raised_extra(state, total - crate::cost::SCRIPT_ERROR) }
-}
-
-/// Charges `seconds` for an error the running C function raises into a script, past what [`charge_raised`] charges (a refused
-/// property write: lua/raw.rs), under the same conditions.
-///
-/// # Safety
-/// As [`charge_raised`].
-pub(crate) unsafe fn charge_raised_extra(state: *mut ffi::lua_State, seconds: f64) {
-    unsafe {
-        if seconds <= 0.0 || raised_into_engine(state) {
-            return;
-        }
-        let lua = Lua::get_or_init_from_ptr(state);
-        let Ok(Some(engine)) = lua.try_app_data_ref::<std::rc::Rc<crate::Engine>>() else { return };
-        let Ok(engine_state) = engine.state.try_borrow() else { return };
-        engine_state.sched.charge(seconds);
-        if !engine_state.sched.is_muted() {
-            crate::boundary::add_cost(seconds);
-        }
-    }
-}
-
-/// Charges what a client spends on a script's error that r-engine has no throw for, past the call (cost.rs CONVERSION_FAILED, a failed
-/// conversion that raises nothing; CONNECT_FAILED_LOGGED, an error the engine logs), as an engine charge: nothing while the clock is
-/// muted.
-pub(crate) fn charge_error_work(engine: &crate::Engine, seconds: f64) {
-    let Ok(state) = engine.state.try_borrow() else { return };
-    state.sched.charge(seconds);
-    if !state.sched.is_muted() {
-        crate::boundary::add_cost(seconds);
-    }
-}
-
-/// Whether an error the running C function raises now goes back to the engine's own Luau: its caller is a chunk of the engine's
-/// (`r-interface.*`, `r-engine.*`, mlua's own), or a C function such a chunk called.
-unsafe fn raised_into_engine(state: *mut ffi::lua_State) -> bool {
-    fn engine_chunk(frame: &ffi::lua_Debug) -> bool {
-        if frame.source.is_null() {
-            return false;
-        }
-        let source = unsafe { CStr::from_ptr(frame.source) }.to_bytes();
-        let name = source.strip_prefix(b"=").or_else(|| source.strip_prefix(b"@")).unwrap_or(source);
-        name.starts_with(b"r-interface.") || name.starts_with(b"r-engine.") || name.starts_with(b"__mlua")
-    }
-    unsafe {
-        let mut frame: ffi::lua_Debug = std::mem::zeroed();
-        if ffi::lua_getinfo(state, 1, c"s".as_ptr(), &mut frame) == 0 {
-            return false;
-        }
-        if engine_chunk(&frame) {
-            return true;
-        }
-        let c_function = !frame.what.is_null() && CStr::from_ptr(frame.what).to_bytes() == b"C";
-        c_function && ffi::lua_getinfo(state, 2, c"s".as_ptr(), &mut frame) != 0 && engine_chunk(&frame)
-    }
-}
-
-/// Whether the error on top of the stack is a string positioned at the calling line (`luaL_where(L, 1)`'s text begins it).
-unsafe fn at_caller(state: *mut ffi::lua_State) -> bool {
-    unsafe {
-        if ffi::lua_type(state, -1) != ffi::LUA_TSTRING {
-            return false;
-        }
-        ffi::lua_rawcheckstack(state, 1);
-        ffi::luaL_where(state, 1);
-        let (mut where_length, mut length) = (0, 0);
-        let position = ffi::lua_tolstring(state, -1, &mut where_length);
-        let message = ffi::lua_tolstring(state, -2, &mut length);
-        let positioned = where_length > 0
-            && length >= where_length
-            && std::slice::from_raw_parts(message.cast::<u8>(), where_length) == std::slice::from_raw_parts(position.cast::<u8>(), where_length);
-        ffi::lua_pop(state, 1);
-        positioned
-    }
-}
-
-/// Raises the message on top of the stack, after the position of the function `level` frames up (1: this C function's caller,
-/// the script line that called the engine function), or alone for level 0.
-unsafe fn raise_at(state: *mut ffi::lua_State, level: c_int) -> ! {
-    unsafe {
-        charge_raised(state, level > 0);
-        if level > 0 {
-            ffi::luaL_where(state, level);
-            ffi::lua_insert(state, -2);
-            ffi::lua_concat(state, 2);
-        }
-        ffi::lua_error(state)
-    }
-}
-
-/// After a protocol yield: the values the thread was resumed with are the stack (grown over them first, as raw.rs's namecall
-/// continuation does), and they are the call's results, or a protocol error the call raises once resumed (a load that failed
-/// while it waited: text_measure.rs), as raw.rs's namecall continuation reads them. (Only four values can be one: a resumption
-/// with any other count, task.wait's every frame, pays a compare.)
-unsafe extern "C-unwind" fn rust_continue(state: *mut ffi::lua_State, _status: c_int) -> c_int {
-    unsafe {
-        ffi::lua_rawcheckstack(state, 1);
-        let count = ffi::lua_gettop(state);
-        if count == 4 && ffi::lua_tolightuserdata(state, 1) == super::signal_marker_ptr() && ffi::lua_tonumberx(state, 2, std::ptr::null_mut()) as c_int == 1 {
-            let level = ffi::lua_tonumberx(state, 4, std::ptr::null_mut()) as c_int;
-            ffi::lua_settop(state, 3);
-            raise_at(state, level)
-        }
-        count
-    }
-}
-
-// Over Luau
-
-unsafe extern "C-unwind" fn luau_library(state: *mut ffi::lua_State) -> c_int {
-    unsafe { luau_call(state, Kind::Library) }
-}
-
-unsafe extern "C-unwind" fn luau_served(state: *mut ffi::lua_State) -> c_int {
-    unsafe { luau_call(state, Kind::Served) }
-}
-
-#[inline(always)]
-unsafe fn luau_call(state: *mut ffi::lua_State, kind: Kind) -> c_int {
-    std::hint::black_box(kind);
-    unsafe {
-        let count = ffi::lua_gettop(state);
-        ffi::lua_rawcheckstack(state, 1);
-        ffi::lua_pushvalue(state, ffi::lua_upvalueindex(1));
-        ffi::lua_insert(state, 1);
-        lua_pcallyieldable(state, count, ffi::LUA_MULTRET, 0)
-    }
-}
-
 unsafe extern "C-unwind" fn luau_method(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         if ffi::lua_type(state, ffi::lua_upvalueindex(6)) == ffi::LUA_TFUNCTION {
@@ -486,68 +264,5 @@ unsafe extern "C-unwind" fn luau_method(state: *mut ffi::lua_State) -> c_int {
             answered(state, 5, ffi::lua_gettop(state));
         }
         luau_call(state, Kind::Served)
-    }
-}
-
-/// Runs the mlua function at `upvalue` over the first `count` stack values: what it raises is raised from here, else the stack is as it was.
-unsafe fn answered(state: *mut ffi::lua_State, upvalue: c_int, count: c_int) {
-    unsafe {
-        let top = ffi::lua_gettop(state);
-        ffi::lua_rawcheckstack(state, count.max(4) + 1);
-        ffi::lua_pushvalue(state, ffi::lua_upvalueindex(upvalue));
-        for index in 1..=count {
-            ffi::lua_pushvalue(state, index);
-        }
-        ffi::lua_call(state, count, 4);
-        if ffi::lua_type(state, -4) == ffi::LUA_TLIGHTUSERDATA && ffi::lua_tolightuserdata(state, -4) == super::signal_marker_ptr() {
-            ffi::lua_settop(state, -2);
-            raise_at(state, 0)
-        }
-        ffi::lua_settop(state, top);
-    }
-}
-
-/// The body's outcome, when it returns at once or after yielding: its results, or its error raised again as it was raised.
-unsafe extern "C-unwind" fn luau_continue(state: *mut ffi::lua_State, status: c_int) -> c_int {
-    unsafe {
-        ffi::lua_rawcheckstack(state, 1);
-        if status != ffi::LUA_OK {
-            charge_raised(state, at_caller(state));
-            ffi::lua_error(state)
-        }
-        ffi::lua_gettop(state)
-    }
-}
-
-// Raw
-
-unsafe extern "C-unwind" fn raw_library(state: *mut ffi::lua_State) -> c_int {
-    unsafe { raw_call(state, Kind::Library) }
-}
-
-unsafe extern "C-unwind" fn raw_served(state: *mut ffi::lua_State) -> c_int {
-    unsafe { raw_call(state, Kind::Served) }
-}
-
-#[inline(always)]
-unsafe fn raw_call(state: *mut ffi::lua_State, kind: Kind) -> c_int {
-    std::hint::black_box(kind);
-    unsafe {
-        // SAFETY: the first upvalue is the body's pointer, which [`raw`] put there
-        let body: RawBody = std::mem::transmute::<*mut std::ffi::c_void, RawBody>(ffi::lua_tolightuserdata(state, ffi::lua_upvalueindex(1)));
-        body(state)
-    }
-}
-
-unsafe extern "C-unwind" fn raw_continue(state: *mut ffi::lua_State, status: c_int) -> c_int {
-    unsafe {
-        ffi::lua_rawcheckstack(state, 1);
-        let resume = ffi::lua_tolightuserdata(state, ffi::lua_upvalueindex(2));
-        if resume.is_null() {
-            return ffi::lua_gettop(state);
-        }
-        // SAFETY: the second upvalue is the continuation's pointer, which [`raw`] put there
-        let resume: RawContinue = std::mem::transmute::<*mut std::ffi::c_void, RawContinue>(resume);
-        resume(state, status)
     }
 }

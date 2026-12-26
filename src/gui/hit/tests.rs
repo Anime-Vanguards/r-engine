@@ -1,6 +1,12 @@
 //! GetGuiObjectsAtPosition and the screen a ScreenGui is laid out in, through the script API, against recordings of a Studio
 //! play test (r-engine tools/parity/probes, recordings under parity/<probe>/ named at each test).
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

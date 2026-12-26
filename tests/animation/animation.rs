@@ -8,6 +8,7 @@ mod sort;
 #[path = "../../src/animation"]
 pub mod animation {
     mod arc_cosine;
+    #[path = "keys.rs"]
     pub mod curve;
     pub mod sampling;
     pub mod turns;

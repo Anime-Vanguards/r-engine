@@ -97,7 +97,8 @@ fn release(engine: &Engine, names: &Names, id: InstanceId, submitted: bool) {
     set_property(engine, id, names.selection, Value::Number(-1.0));
 }
 
-pub(super) fn install(behaviors: &mut Behaviors, reflection: &Reflection) {
+#[doc(hidden)]
+pub fn install(behaviors: &mut Behaviors, reflection: &Reflection) {
     let Some(names) = Names::new(reflection).map(Rc::new) else { return };
     let (taking, releasing) = (names.clone(), names);
     let methods: [(&str, &str, MethodFn); 4] = [

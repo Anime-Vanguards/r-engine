@@ -459,6 +459,7 @@ fn list_by_handle(path: &Path) -> Option<Vec<Listed>> {
 }
 
 #[cfg(windows)]
+#[doc(hidden)]
 pub fn list_by_find(path: &Path) -> Option<Vec<Listed>> {
     use std::os::windows::ffi::OsStrExt;
     // (past MAX_PATH the plain call fails: the caller lists through std, which adds the \\?\ prefix)
@@ -605,19 +606,22 @@ pub fn is_file(path: &Path) -> bool {
 
 /// Whether two existing paths identify the same file (`Some(true)`), distinct files (`Some(false)`),
 /// or could not both be queried for file identity (`None`).
-pub(crate) fn same_file_checked(left: &Path, right: &Path) -> Option<bool> {
+#[doc(hidden)]
+pub fn same_file_checked(left: &Path, right: &Path) -> Option<bool> {
     Some(file_id(left)? == file_id(right)?)
 }
 
 /// Whether two existing paths identify the same file, including links and differently spelled paths. A path that cannot
 /// be read has no identity, so it is never the same file as anything.
+#[doc(hidden)]
 pub fn same_file(left: &Path, right: &Path) -> bool {
     same_file_checked(left, right) == Some(true)
 }
 
 /// The device and inode that name the file `path` ends at (links followed).
 #[cfg(unix)]
-pub(crate) fn file_id(path: &Path) -> Option<(u64, u64)> {
+#[doc(hidden)]
+pub fn file_id(path: &Path) -> Option<(u64, u64)> {
     use std::os::unix::fs::MetadataExt;
     let metadata = std::fs::metadata(path).ok()?;
     Some((metadata.dev(), metadata.ino()))
@@ -625,6 +629,7 @@ pub(crate) fn file_id(path: &Path) -> Option<(u64, u64)> {
 
 /// The volume and file index that name the file `path` ends at (links followed).
 #[cfg(windows)]
+#[doc(hidden)]
 pub fn file_id(path: &Path) -> Option<(u64, u64)> {
     use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
     /// Windows' BY_HANDLE_FILE_INFORMATION; only the volume and the index are read.
@@ -658,7 +663,8 @@ pub fn file_id(path: &Path) -> Option<(u64, u64)> {
 
 /// Without an inode or a file index, the canonical path is the best identity there is.
 #[cfg(not(any(unix, windows)))]
-fn file_id(path: &Path) -> Option<std::path::PathBuf> {
+#[doc(hidden)]
+pub fn file_id(path: &Path) -> Option<std::path::PathBuf> {
     std::fs::canonicalize(path).ok()
 }
 
@@ -692,7 +698,8 @@ pub fn dir_id(_path: &Path) -> Option<(u64, [u64; 2])> {
 /// frozen batch/play run, so module and JSON loaders reuse them without opening each file handle.
 static LISTED_STAMPS: std::sync::OnceLock<std::sync::RwLock<rustc_hash::FxHashMap<String, FileStamp>>> = std::sync::OnceLock::new();
 
-pub(crate) fn remember_listed_stamps(stamps: impl IntoIterator<Item = (String, FileStamp)>) {
+#[doc(hidden)]
+pub fn remember_listed_stamps(stamps: impl IntoIterator<Item = (String, FileStamp)>) {
     let cache = LISTED_STAMPS.get_or_init(|| crate::alloc::long_lived(Default::default));
     if let Ok(mut map) = cache.write() {
         crate::alloc::long_lived(|| {
@@ -703,7 +710,8 @@ pub(crate) fn remember_listed_stamps(stamps: impl IntoIterator<Item = (String, F
     }
 }
 
-pub(crate) fn remembered_stamp(path: &str) -> Option<FileStamp> {
+#[doc(hidden)]
+pub fn remembered_stamp(path: &str) -> Option<FileStamp> {
     let cache = LISTED_STAMPS.get()?;
     let map = cache.read().ok()?;
     if let Some(&stamp) = map.get(path) {
@@ -783,7 +791,8 @@ fn noting(f: impl FnOnce(&mut Noted)) {
     });
 }
 
-pub(crate) fn is_noting() -> bool {
+#[doc(hidden)]
+pub fn is_noting() -> bool {
     NOTING.with(|noting| noting.try_borrow().is_ok_and(|noting| noting.is_some()))
 }
 
@@ -807,7 +816,8 @@ pub fn note_stamp(path: &Path, stamp: Option<Stamp>) {
 /// Notes that this thread's engine read a source file `path` under a verified [`FileStamp`].
 /// If strict identity could not be established, marks the prepared checkpoint unchecked so it is
 /// never reused across equal-length / restored-mtime replacements.
-pub(crate) fn note_strict_source(path: &Path, stamp: Option<FileStamp>) {
+#[doc(hidden)]
+pub fn note_strict_source(path: &Path, stamp: Option<FileStamp>) {
     if is_noting() {
         match stamp.filter(FileStamp::strict) {
             Some(full) => noting(|noted| noted.strict_files.push((path.to_path_buf(), full))),

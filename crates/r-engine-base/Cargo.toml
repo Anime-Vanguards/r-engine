@@ -1,0 +1,52 @@
+# A part of r-engine's library: its files are in ../../src, and ../../src/crate_base.rs names its modules.
+[package]
+name = "r-engine-base"
+version.workspace = true
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-2.0-or-later"
+publish = false
+build = "build.rs"
+
+[lib]
+path = "../../src/crate_base.rs"
+# (no tests in here: they are in crates of their own, and a program of this crate alone would miss what the crates above give it)
+test = false
+bench = false
+doctest = false
+
+[features]
+default = ["jit", "bundles", "meshes", "cli"]
+jit = ["mlua/luau-jit", "r-engine-deps/jit"]
+bundles = ["dep:sha2", "r-engine-deps/bundles"]
+meshes = ["r-engine-deps/meshes"]
+cli = ["dep:mimalloc", "dep:sha2", "r-engine-deps/cli"]
+dhat-heap = ["dep:dhat", "r-engine-deps/dhat-heap"]
+
+[dependencies]
+r-engine-deps = { path = "../r-engine-deps", default-features = false }
+
+chrono = { workspace = true }
+glam = { workspace = true }
+lune-roblox = { workspace = true }
+mlua = { workspace = true }
+png = { workspace = true }
+rayon = { workspace = true }
+rbx_dom_weak = { workspace = true }
+rbx_reflection = { workspace = true }
+rbx_reflection_database = { workspace = true }
+rustc-hash = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true, optional = true }
+mimalloc = { workspace = true, optional = true }
+dhat = { workspace = true, optional = true }
+toml = { workspace = true }
+symphonia = { workspace = true }
+base64 = { workspace = true }
+
+[dev-dependencies]
+mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
+
+[build-dependencies]
+cc = "1.5.1"

@@ -18,105 +18,20 @@ use std::collections::BTreeMap;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{BOTH_ENDS, InterestChange, PartPair, TouchNames, sync_interest};
-use crate::{
-    Engine, InstanceId, State, instance,
-    loopback::{Bridge, Side, bridge::Msg},
-    value::Value,
-    world::{joints, ownership::{self, Packet}},
-};
+use super::{BOTH_ENDS, InterestChange, PartPair, sync_interest};
+use crate::{Engine, InstanceId, State, loopback::{Bridge, Side, bridge::Msg}, world::{joints, ownership::Packet}};
+
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::events::reports::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::physics::events::reports::in_engine;
+pub(crate) use in_kinds::Reports;
+use in_kinds::{Open, Told, keyed};
+pub(crate) use in_engine::fire;
 
 /// Frames after a touch between two players' parts ended in which the other player's word of the pair is taken for the same touch,
 /// seen later (r-engine's choice: well over what a message and `--receive-buffer` take)
 const ECHO: u64 = 60;
-
-#[derive(Default)]
-pub(in crate::world) struct Reports {
-    /// Client: the parts whose TouchInterest is a copy of the server's
-    pub copied: FxHashSet<InstanceId>,
-    /// Client: the tree changed since [`watch_copies`] last looked
-    pub moved: bool,
-    copies: usize,
-    /// Client: the step's touches that began (true) or ended, with the ends they were reported to
-    pub found: Vec<(bool, PartPair, u8)>,
-    /// Client: the touches the server was told of and that go on
-    told: BTreeMap<PartPair, Told>,
-    /// Client: the grant under which the server was last told all that a body touches
-    known: FxHashMap<InstanceId, u64>,
-    /// Server: the touches under way that a player reported, or that the server found before it gave the body to one
-    open: BTreeMap<PartPair, Open>,
-    /// Server: who spoke for a pair of two players' parts last, and until when the other is not heard ([`ECHO`])
-    spoke: BTreeMap<PartPair, (InstanceId, u64)>,
-}
-
-struct Told {
-    /// The pair in the server's ids (a part freed here has no id there any more)
-    parts: [InstanceId; 2],
-    root: InstanceId,
-    serial: u64,
-}
-
-struct Open {
-    /// The body whose owner speaks for the pair, its grant, and whether that owner has named the pair under it
-    root: InstanceId,
-    serial: u64,
-    known: bool,
-    /// The ends whose Touched fired and whose TouchEnded has not
-    reported: u8,
-}
-
-/// A pair by its parts' order, its ends' bits with it.
-fn keyed(parts: [InstanceId; 2], ends: u8) -> (PartPair, u8) {
-    let [a, b] = parts;
-    if a <= b { ((a, b), ends) } else { ((b, a), (ends & 1) << 1 | ends >> 1) }
-}
-
-impl Reports {
-    /// Server: the ends of a touch its own step found that have heard of it already, while the body was a player's.
-    pub fn taken_over(&mut self, pair: PartPair) -> u8 {
-        if self.open.is_empty() { return 0; }
-        let (key, _) = keyed([pair.0, pair.1], 0);
-        let Some(open) = self.open.remove(&key) else { return 0 };
-        // (back in the caller's order)
-        if key == pair { open.reported } else { (open.reported & 1) << 1 | open.reported >> 1 }
-    }
-
-    /// CanTouch went off on `part`: it hears no more of its touches, as of those its own side finds.
-    pub fn mute(&mut self, part: InstanceId) {
-        for (&(a, b), open) in &mut self.open {
-            if a == part { open.reported &= !1; }
-            if b == part { open.reported &= !2; }
-        }
-    }
-}
-
-/// Fires Touched or TouchEnded on the `ends` of a pair, and a Touched that begins on an end that is a part of a listening Humanoid's
-/// character (`limbs`, [`super::sync_humanoid`]) on that Humanoid too, with the other part and the limb, unless the other part is of the
-/// same character ("This event will not fire when limbs belonging to the Humanoid come into contact with themselves", Roblox's Humanoid
-/// reference). A part or Humanoid that has no listener left after it is `spent`.
-pub(super) fn fire(state: &mut State, names: &TouchNames, began: bool, (a, b): PartPair, ends: u8, limbs: [Option<InstanceId>; 2], spent: &mut Vec<InstanceId>) -> bool {
-    let event = if began { names.begin } else { names.end };
-    let mut fired = false;
-    if state.dom.get(a).is_none() || state.dom.get(b).is_none() { return false; }
-    for (end, (part, other)) in [(a, b), (b, a)].into_iter().enumerate() {
-        if ends & (1 << end) == 0 { continue; }
-        if instance::has_event_handlers(state, part, event) {
-            instance::fire_event(state, part, event, vec![Value::Instance(other)]);
-            fired = true;
-            if !instance::has_event_handlers(state, part, names.begin) && !instance::has_event_handlers(state, part, names.end) {
-                spent.push(part);
-            }
-        }
-        let Some(humanoid) = limbs[end].filter(|&humanoid| began && state.dom.get(humanoid).is_some()) else { continue };
-        let own = state.dom.at(humanoid).parent.is_some_and(|character| other == character || state.dom.is_descendant_of(other, character));
-        if !own && instance::has_event_handlers(state, humanoid, names.begin) {
-            instance::fire_event(state, humanoid, names.begin, vec![Value::Instance(other), Value::Instance(part)]);
-            fired = true;
-            if !instance::has_event_handlers(state, humanoid, names.begin) { spent.push(humanoid); }
-        }
-    }
-    fired
-}
 
 /// [`fire`] outside the physics step, for the server.
 fn fire_now(engine: &Engine, state: &mut State, began: bool, pair: PartPair, ends: u8) -> bool {
@@ -371,9 +286,4 @@ pub(in crate::world) fn send(engine: &Engine, state: &mut State, bridge: &Bridge
     }
     let reports = &mut state.physics.as_mut().expect("installed physics state").events.reports;
     (reports.told, reports.known) = (told, known);
-}
-
-/// Client: whether the touches its step finds are kept for the server ([`Reports::found`]).
-pub(super) fn reporting(state: &State) -> bool {
-    ownership::simulates_for_server(state)
 }

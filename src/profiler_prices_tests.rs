@@ -15,6 +15,12 @@
 //! collected heap. A store that inserts a key runs on tables made before the timed loop (a pool, made again for each run), so no
 //! allocation is timed.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::skateboard::BoardInEngine as _;
 use std::time::Instant;
 
 use mlua::prelude::*;

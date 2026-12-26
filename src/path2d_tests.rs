@@ -1,6 +1,14 @@
 //! Path2D through the script API and the host's side of it (path2d.rs). The numbers are the ones a playing client
 //! printed (tools/parity/expected/path2d.txt, path2d_layout.txt).
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

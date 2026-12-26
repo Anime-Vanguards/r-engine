@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use super::*;
 
 /// The reference's sentences (module docs), through the methods.

@@ -26,42 +26,30 @@
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::Names;
-use crate::{
-    ClassId, InstanceId, NameId, Reflection, State,
-    dom::Dom,
-    reflection::{EnumItemId, K},
-    value::{Str, Value},
-};
+use crate::{ClassId, InstanceId, State, dom::Dom, reflection::EnumItemId, value::{Str, Value}};
+
+#[doc(hidden)]
+pub use r_engine_kinds::styles::query::in_kinds;
+pub(crate) use in_kinds::BUILTINS;
+use in_kinds::Held;
 
 /// The device facts a query compares (the run's client profile, else the properties' defaults: a server's KeyboardAndMouse, Medium,
 /// false, Small; a playing desktop client's display is Medium, client_profile.rs viewport_display_size)
 #[derive(Clone, Copy, Debug, Default)]
+#[doc(hidden)]
 pub struct Device {
+    #[doc(hidden)]
     pub input: Option<EnumItemId>,
+    #[doc(hidden)]
     pub text_size: Option<EnumItemId>,
+    #[doc(hidden)]
     pub reduced_motion: bool,
+    #[doc(hidden)]
     pub display: Option<EnumItemId>,
     /// The built-in `@Name` selectors that hold for it, as bits by [`BUILTINS`]' index
+    #[doc(hidden)]
     pub builtins: u16,
 }
-
-/// The built-in query selectors, which "can match an instance without a StyleQuery instance" (StyleRule.Selector,
-/// https://create.roblox.com/docs/reference/engine/classes/StyleRule#Selector): each holds while its condition, as a StyleQuery
-/// of that condition compares it, holds for the device
-pub(crate) const BUILTINS: [(&str, &str, &str); 12] = [
-    ("ReducedMotionEnabledFalse", "", "false"),
-    ("ReducedMotionEnabledTrue", "", "true"),
-    ("PreferredInputGamepad", "PreferredInput", "Gamepad"),
-    ("PreferredInputKeyboardAndMouse", "PreferredInput", "KeyboardAndMouse"),
-    ("PreferredInputTouch", "PreferredInput", "Touch"),
-    ("PreferredTextSizeMedium", "PreferredTextSize", "Medium"),
-    ("PreferredTextSizeLarge", "PreferredTextSize", "Large"),
-    ("PreferredTextSizeLarger", "PreferredTextSize", "Larger"),
-    ("PreferredTextSizeLargest", "PreferredTextSize", "Largest"),
-    ("ViewportDisplaySizeSmall", "DisplaySize", "Small"),
-    ("ViewportDisplaySizeMedium", "DisplaySize", "Medium"),
-    ("ViewportDisplaySizeLarge", "DisplaySize", "Large"),
-];
 
 impl Device {
     /// The run's (its client profile's, as services/mod.rs's getters answer)
@@ -102,33 +90,34 @@ impl Device {
     }
 }
 
-/// A query as the last check found it
-#[derive(Clone, Debug)]
-struct Held {
-    parent: Option<InstanceId>,
-    name: Str,
-    active: bool,
-}
-
 /// What the pass keeps of the queries ([`super::Styles::queries`])
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Queries {
     /// A StyleQuery exists (the dom's count, at the last pass): the hooks note changes only then
+    #[doc(hidden)]
     pub live: bool,
     /// Check every query (the first pass with one; a copy made in place, loopback's; new unindexed queries)
+    #[doc(hidden)]
     pub full: bool,
     /// Queries to check
+    #[doc(hidden)]
     pub dirty: FxHashSet<InstanceId>,
     /// Live StyleQuery instances currently accounted for in `ancestors`
+    #[doc(hidden)]
     pub counted: FxHashSet<InstanceId>,
     /// Strict ancestors of indexed StyleQuery instances -> number of indexed StyleQuery descendants under them
+    #[doc(hidden)]
     pub ancestors: FxHashMap<InstanceId, u32>,
     /// Dense slot bitset mirroring `ancestors` so unrelated reparents skip hashing in O(1)
     ancestor_bits: Vec<u64>,
-    held: FxHashMap<InstanceId, Held>,
+    #[doc(hidden)]
+    pub held: FxHashMap<InstanceId, Held>,
     /// By parent: the names of its active queries, as the last pass left them (what `@Name` matches)
+    #[doc(hidden)]
     pub active: FxHashMap<InstanceId, Vec<Str>>,
     /// The device's facts (read at the first check)
+    #[doc(hidden)]
     pub device: Option<Device>,
 }
 
@@ -173,7 +162,8 @@ impl Queries {
         }
     }
 
-    pub(crate) fn clear_index(&mut self) {
+    #[doc(hidden)]
+    pub fn clear_index(&mut self) {
         self.counted.clear();
         self.ancestors.clear();
         self.ancestor_bits.fill(0);
@@ -181,7 +171,8 @@ impl Queries {
 
     /// Whether `id` currently has at least one indexed StyleQuery descendant (3-instruction bitset check).
     #[inline]
-    pub(crate) fn has_descendant(&self, id: InstanceId) -> bool {
+    #[doc(hidden)]
+    pub fn has_descendant(&self, id: InstanceId) -> bool {
         self.has_ancestor_bit(id.index) && self.ancestors.contains_key(&id)
     }
 
@@ -212,7 +203,8 @@ impl Queries {
     }
 
     /// Rebuilds the ancestor index from the full list of live StyleQuery instances.
-    pub(crate) fn rebuild_index(&mut self, dom: &Dom, ids: &[InstanceId]) {
+    #[doc(hidden)]
+    pub fn rebuild_index(&mut self, dom: &Dom, ids: &[InstanceId]) {
         self.clear_index();
         for &id in ids {
             if self.counted.insert(id)
@@ -242,7 +234,8 @@ impl Queries {
     /// Updates ancestor counts and dirty queries when `id` moves from `old` to `new`.
     /// Unrelated reparents return in O(1) without hashing or touching the DataModel chain.
     #[inline]
-    pub(crate) fn moved(&mut self, dom: &Dom, names: &Names, id: InstanceId, old: Option<InstanceId>, new: Option<InstanceId>) {
+    #[doc(hidden)]
+    pub fn moved(&mut self, dom: &Dom, names: &Names, id: InstanceId, old: Option<InstanceId>, new: Option<InstanceId>) {
         if self.full {
             return;
         }
@@ -300,7 +293,8 @@ impl Queries {
         }
     }
 
-    fn unlist(&mut self, parent: InstanceId, name: &Str) {
+    #[doc(hidden)]
+    pub fn unlist(&mut self, parent: InstanceId, name: &Str) {
         if let Some(names) = self.active.get_mut(&parent) {
             if let Some(at) = names.iter().position(|held| held == name) {
                 names.remove(at);
@@ -310,128 +304,4 @@ impl Queries {
             }
         }
     }
-}
-
-/// Whether `id` is in the DataModel `game`
-fn in_data_model(state: &State, mut at: Option<InstanceId>, game: InstanceId) -> bool {
-    while let Some(here) = at {
-        if here == game {
-            return true;
-        }
-        at = state.dom.get(here).and_then(|instance| instance.parent);
-    }
-    false
-}
-
-/// Whether a query whose parent is `parent` may be active: the parent a GuiBase2d in the DataModel
-fn inside(state: &State, reflection: &Reflection, names: &Names, parent: Option<InstanceId>, game: InstanceId) -> bool {
-    parent.is_some_and(|parent| state.dom.get(parent).is_some_and(|instance| reflection.class(instance.class).is_a(names.gui_base)) && in_data_model(state, Some(parent), game))
-}
-
-/// The size a query compares for `parent`: the AbsoluteSize a GUI layer stored, else on a client the class's (a ScreenGui's is the
-/// screen's, 800 x 600) and on a server 0 x 0 (a server lays its GUI out only when a script reads a size: expected/server/
-/// style_queries.txt "Small max 200 in Gui" is active)
-fn size_of(state: &State, parent: InstanceId, server: bool) -> rbx_dom_weak::types::Vector2 {
-    let name = K::AbsoluteSize as NameId;
-    let value = if server { state.dom.at(parent).stored(name) } else { state.dom.raw_get(parent, name) };
-    match value {
-        Some(Value::Vector2(size)) => *size,
-        _ => rbx_dom_weak::types::Vector2::new(0.0, 0.0),
-    }
-}
-
-/// Whether a query's conditions hold for its parent `parent`
-fn holds(state: &State, reflection: &Reflection, device: &Device, query: InstanceId, parent: InstanceId, server: bool) -> bool {
-    let size = size_of(state, parent, server);
-    // (an item of another enum, or another type, is ignored)
-    let same = |held: &Value, enum_name: &str, now: Option<EnumItemId>| match held {
-        Value::EnumItem(item) if Some(reflection.enum_item_info(*item).enum_type) == reflection.enum_id(enum_name) => Some(*item) == now,
-        _ => true,
-    };
-    for (name, held) in super::conditions(state, reflection, query) {
-        let super::Held::Value(value) = held else { continue };
-        let ok = match name.as_bytes() {
-            b"MinSize" => match value {
-                Value::Vector2(min) => size.x >= min.x && size.y >= min.y,
-                _ => true,
-            },
-            b"MaxSize" => match value {
-                Value::Vector2(max) => size.x < max.x && size.y < max.y,
-                _ => true,
-            },
-            b"AspectRatioRange" => match value {
-                Value::NumberRange(range) => {
-                    let ratio = size.x / size.y;
-                    !(ratio < range.min || ratio >= range.max)
-                }
-                _ => true,
-            },
-            b"PreferredInput" => same(&value, "PreferredInput", device.input),
-            b"PreferredTextSize" => same(&value, "PreferredTextSize", device.text_size),
-            b"ViewportDisplaySize" => same(&value, "DisplaySize", device.display),
-            b"ReducedMotionEnabled" => match value {
-                Value::Bool(on) => on == device.reduced_motion,
-                _ => true,
-            },
-            _ => true,
-        };
-        if !ok {
-            return false;
-        }
-    }
-    true
-}
-
-/// The query part of a pass: checks the queries a change touched; returns the parents whose `@Name` matches changed (they restyle
-/// at the next pass) and the queries whose IsActive changed, with the new value
-pub(crate) fn check(state: &mut State, reflection: &Reflection, names: &Names, game: InstanceId, server: bool, queries: &mut Queries) -> (Vec<InstanceId>, Vec<(InstanceId, bool)>) {
-    let mut ids: Vec<InstanceId> = Vec::new();
-    if queries.full {
-        ids = state.dom.instances_of_class(names.query);
-        queries.rebuild_index(&state.dom, &ids);
-    }
-    ids.extend(queries.dirty.drain());
-    queries.full = false;
-    ids.sort_unstable_by_key(|id| (id.index, id.generation));
-    ids.dedup();
-    let mut restyle: Vec<InstanceId> = Vec::new();
-    let mut set: Vec<(InstanceId, bool)> = Vec::new();
-    let device = queries.device.unwrap_or_default();
-    for id in ids {
-        let mut placed = false;
-        let now = state.dom.get(id).filter(|instance| instance.class == names.query).map(|instance| {
-            let parent = instance.parent;
-            placed = inside(state, reflection, names, parent, game);
-            let active = placed && parent.is_some_and(|parent| holds(state, reflection, &device, id, parent, server));
-            Held { parent, name: instance.name.clone(), active }
-        });
-        if let Some(now) = &now
-            && placed
-            && now.active != (state.dom.raw_get(id, names.is_active).and_then(Value::as_bool) == Some(true))
-        {
-            set.push((id, now.active));
-        }
-        // the `@Name` matches of the old parent and the new one, where they changed
-        let old = queries.held.get(&id).filter(|held| held.active).map(|held| (held.parent, held.name.clone()));
-        let new = now.as_ref().filter(|held| held.active).map(|held| (held.parent, held.name.clone()));
-        if old != new {
-            if let Some((Some(parent), name)) = &old {
-                queries.unlist(*parent, name);
-                restyle.push(*parent);
-            }
-            if let Some((Some(parent), name)) = &new {
-                queries.active.entry(*parent).or_default().push(name.clone());
-                restyle.push(*parent);
-            }
-        }
-        match now {
-            Some(now) => {
-                queries.held.insert(id, now);
-            }
-            None => {
-                queries.held.remove(&id);
-            }
-        }
-    }
-    (restyle, set)
 }

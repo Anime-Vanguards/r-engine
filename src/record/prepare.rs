@@ -135,6 +135,7 @@ pub fn prepare(args: &[String], host: &Host, record: bool) -> Result<Prepared, S
 }
 
 /// [`prepare`], told whether the process has a host (`host_call`)
+#[doc(hidden)]
 pub fn prepare_with(args: &[String], host: &Host, record: bool, host_call: bool) -> Result<Prepared, String> {
     if host_call {
         return Err("a run that talks to its host (Context.HostCall) is never prepared ahead: its calls would be made twice".into());

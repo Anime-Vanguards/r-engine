@@ -5,38 +5,11 @@ use crate::InstanceId;
 use super::{Controllers, RUNNING, rows::{BodyChange, BodyChangeKind, BodyId, Step}};
 use super::super::Physics;
 
-#[derive(Default)]
-pub struct Binding {
-    pub body: Option<BodyId>,
-    awake_slot: Option<usize>,
-    pending: bool,
-}
-
-#[derive(Default)]
-struct Riders {
-    ids: Vec<InstanceId>,
-    supported_sleep: bool,
-    publication_pending: bool,
-}
-
-#[derive(Default)]
-pub struct Activity {
-    by_body: Vec<Riders>,
-    publish: Vec<BodyId>,
-    by_root: Vec<Vec<InstanceId>>,
-    pending: Vec<InstanceId>,
-    pub awake: Vec<InstanceId>,
-    unordered: bool,
-}
-
-impl Activity {
-    pub fn active(&self) -> bool { !self.awake.is_empty() || !self.pending.is_empty() }
-
-    pub(super) fn only_rider(&self, body: BodyId) -> Option<InstanceId> {
-        let [id] = self.by_body.get(body)?.ids.as_slice() else { return None };
-        Some(*id)
-    }
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::humanoid::activity::in_kinds;
+use in_kinds::Riders;
+#[doc(hidden)]
+pub use in_kinds::{Activity, Binding};
 
 impl Controllers {
     fn supported_rider(&self, body: BodyId) -> bool {
@@ -80,7 +53,8 @@ impl Controllers {
         }
     }
 
-    pub(super) fn watch_root(&mut self, i: usize, old: Option<InstanceId>) {
+    #[doc(hidden)]
+    pub fn watch_root(&mut self, i: usize, old: Option<InstanceId>) {
         let rig = &self.rigs[i];
         if let Some(old) = old { self.activity.by_root[old.index as usize].retain(|&id| id != rig.id); }
         let root = rig.drive.root.index as usize;
@@ -118,7 +92,8 @@ impl Controllers {
         self.set_awake(i, false);
     }
 
-    pub(super) fn bodies_changed(&mut self, step: &Step<'_>, changes: &[BodyChange]) {
+    #[doc(hidden)]
+    pub fn bodies_changed(&mut self, step: &Step<'_>, changes: &[BodyChange]) {
         for change in changes {
             let body = change.body;
             self.resting_change(change, || {
@@ -150,7 +125,8 @@ impl Controllers {
         }
     }
 
-    pub(super) fn bind(&mut self, step: &Step<'_>) {
+    #[doc(hidden)]
+    pub fn bind(&mut self, step: &Step<'_>) {
         while let Some(id) = self.activity.pending.pop() {
             let Some(i) = self.index(id) else { continue };
             let rig = &mut self.rigs[i];
@@ -177,7 +153,8 @@ impl Controllers {
     /// Studio awake-welded-members: a supported R6 publishes 7/8/9 members with
     /// zero/one/two visual followers. Anchoring withdraws that same contribution
     /// inside the write. A script that re-enables an already sleeping rig leaves it asleep.
-    pub(super) fn publish_resting(&mut self, scene: &mut Physics, workspace: InstanceId) {
+    #[doc(hidden)]
+    pub fn publish_resting(&mut self, scene: &mut Physics, workspace: InstanceId) {
         let bodies = &mut scene.bodies;
         // Sleep transitions at write-back precede their delivery to row sources.
         for change in &bodies.changes {

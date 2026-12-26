@@ -1,80 +1,15 @@
 //! Compact storage for five frequently replaced properties of welded parts.
 //! All five values are final when written. Only their Value wrappers (including
 //! the Rc that a script may retain) need allocating when read.
-use super::{Dom, InstanceId, NameId, Props, Value, MOTION_ASSEMBLY_ANGULAR, MOTION_ASSEMBLY_LINEAR, MOTION_CFRAME, MOTION_ROT_VELOCITY, MOTION_VELOCITY};
+use super::{Dom, InstanceId, NameId, Props, Value};
 use crate::world::frame;
 use glam::{Affine3A, Vec3};
-use rbx_dom_weak::types::{Variant, Vector3};
-use std::{cell::OnceCell, rc::Rc};
+use rbx_dom_weak::types::Variant;
+use std::cell::OnceCell;
 
-// Keep the values written together on every step adjacent, before the
-// sorted property list and script snapshots. Keep a single allocation.
-#[repr(C)]
-pub struct Published {
-    pub(super) frame: Affine3A,
-    velocity: Vec3,
-    linear: Vec3,
-    spin: Vec3,
-    names: [NameId; 5],
-    read: std::cell::Cell<bool>,
-    slots: [usize; 5],
-    pub(super) properties: Vec<(NameId, Value)>,
-    wrapped: OnceCell<[Value; 5]>,
-}
-
-impl Published {
-    fn wrap(&self) -> [Value; 5] {
-        let v = |p: Vec3| Value::Vector3(Vector3::new(p.x, p.y, p.z));
-        [Value::Dom(Rc::new(Variant::CFrame(frame::from_affine(&self.frame)))), v(self.velocity), v(self.linear), v(self.spin), v(self.spin)]
-    }
-
-    fn snapshot(&self) -> &[Value; 5] {
-        self.read.set(true);
-        self.wrapped.get_or_init(|| self.wrap())
-    }
-
-    pub(super) fn get(&self, name: NameId) -> Option<&Value> {
-        if let Some(i) = self.names.iter().position(|&n| n == name) { return Some(&self.snapshot()[i]); }
-        self.properties.binary_search_by_key(&name, |p| p.0).ok().map(|i| &self.properties[i].1)
-    }
-
-    pub(super) fn at(&self, index: usize) -> &Value {
-        match self.slots.iter().position(|&slot| slot == index) {
-            Some(i) => &self.snapshot()[i],
-            None => &self.properties[index].1,
-        }
-    }
-
-    pub(super) fn unpack(&mut self) -> Vec<(NameId, Value)> {
-        let values = self.wrapped.take().unwrap_or_else(|| self.wrap());
-        for (index, value) in self.slots.into_iter().zip(values) { self.properties[index].1 = value; }
-        std::mem::take(&mut self.properties)
-    }
-
-    #[inline]
-    pub(super) fn place(&mut self, delta: &Affine3A, centre: Vec3, moved: Vec3, linear: Vec3, spin: Vec3) -> (u8, Vec3) {
-        let frame = super::turn_about(centre, moved, delta, self.frame);
-        let velocity = linear + spin.cross(Vec3::from(frame.translation) - (centre + moved));
-        (self.update(frame, velocity, linear, spin), velocity)
-    }
-
-    #[inline]
-    pub(super) fn update(&mut self, frame: Affine3A, velocity: Vec3, linear: Vec3, spin: Vec3) -> u8 {
-        let mut changed = 0;
-        if self.frame != frame { changed |= MOTION_CFRAME; }
-        if self.velocity != velocity { changed |= MOTION_VELOCITY; }
-        if self.linear != linear { changed |= MOTION_ASSEMBLY_LINEAR; }
-        if self.spin != spin { changed |= MOTION_ASSEMBLY_ANGULAR | MOTION_ROT_VELOCITY; }
-        // Equality ignores signed zero, but subsequent motion and reads see its bits.
-        self.frame = frame;
-        self.velocity = velocity;
-        self.linear = linear;
-        self.spin = spin;
-        // Avoid touching the cold property snapshots between script reads.
-        if self.read.replace(false) { self.wrapped.take(); }
-        changed
-    }
-}
+#[doc(hidden)]
+pub use r_engine_base::dom::published::in_base;
+pub use in_base::Published;
 
 impl Props {
     #[inline]
@@ -110,6 +45,7 @@ impl Dom {
     /// its successors take the general writer. No callback can run between
     /// these writes, so the global write count can be advanced once.
     #[inline]
+    #[doc(hidden)]
     pub fn write_assembly(&mut self, parts: &[InstanceId], names: [NameId; 5], delta: &Affine3A,
         (centre, moved): (Vec3, Vec3), (linear, spin): (Vec3, Vec3), output: &mut [(u8, Vec3)]) -> usize {
         let watched = !self.world_logs.is_empty() || (!self.rig_watch.is_empty()
@@ -141,6 +77,7 @@ impl Dom {
         count
     }
 
+    #[doc(hidden)]
     pub fn part_frame(&self, id: InstanceId, name: NameId) -> Affine3A {
         let instance = self.at(id);
         if let Props::Published(p) = &instance.props && p.names[0] == name { return p.frame; }

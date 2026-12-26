@@ -7,7 +7,6 @@
 //! bundle's placeholder in the model (a script's look at one imports it), a PrimaryPart that is no part, a value of another type, and
 //! an answer that is not a number somewhere: which of two such values a sum keeps, and so its sign, is the compiler's choice.
 
-use std::rc::Rc;
 
 use lune_roblox::datatypes::types::float32::{self as f32m, Rot, Vec3};
 use mlua::prelude::*;
@@ -20,8 +19,10 @@ use crate::{
     value::Value,
 };
 
+
 /// Whether the native versions run (`R_ENGINE_NATIVE_MODEL_BOUNDS`, on unless 0)
-pub(crate) fn enabled() -> bool {
+#[doc(hidden)]
+pub fn enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     crate::env_track::cached(crate::env_track::Key::R_ENGINE_NATIVE_MODEL_BOUNDS, &ENABLED, |value| value != Some("0"))
 }
@@ -31,65 +32,9 @@ thread_local! {
     pub static ANSWERED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// Puts the native bodies in the place of services.luau's, each with the Luau one for what it leaves. The methods stay what they were,
-/// `Priced(Body)`: a script's call is charged for entering that function (the VM's host call, its first use in a frame), so only
-/// the `Body` it holds changes.
-pub(crate) fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    if !enabled() {
-        return Ok(());
-    }
-    type Native = fn(&Lua, &Engine, InstanceId) -> LuaResult<Option<Vec<LuaValue>>>;
-    let behaviors = engine.behaviors.borrow();
-    let add = |class: &str, name: &str, native: Native| {
-        let (Some(class), Some(name)) = (engine.reflection.class_id(class), engine.reflection.name_id(name)) else { return Ok(()) };
-        let Some(priced) = behaviors.lua_method(class, name) else { return Ok(()) };
-        let Some((at, luau)) = held_body(lua, &priced)? else { return Ok(()) };
-        let e = engine.clone();
-        let body = lua.create_function(move |lua, args: LuaMultiValue| {
-            let native = match args.front().and_then(crate::lua::instance_id) {
-                Some(id) => native(lua, &e, id)?,
-                None => None,
-            };
-            match native {
-                Some(answer) => {
-                    if crate::testing::on() {
-                        ANSWERED.with(|answered| answered.set(answered.get() + 1));
-                    }
-                    Ok(LuaMultiValue::from_vec(answer))
-                }
-                None => luau.call::<LuaMultiValue>(args),
-            }
-        })?;
-        // SAFETY: the function and the body are pushed as the arguments; `at` is one of the function's upvalues (held_body)
-        unsafe {
-            lua.exec_raw::<()>((priced, body), |state| {
-                mlua::ffi::lua_setupvalue(state, 1, at);
-                mlua::ffi::lua_settop(state, 0);
-            })
-        }
-    };
-    add("PVInstance", "GetPivot", |lua, engine, id| {
-        let Some(pivot) = pivot(engine, id) else { return Ok(None) };
-        charge(engine, crate::cost::MODEL_QUERY);
-        // (a part's pivot, a model's PrimaryPart's, is a placed read: what a client spends working its place out again)
-        crate::world::gravity::pivot_read(engine, id);
-        Ok(Some(vec![pivot.to_lua(lua)?]))
-    })?;
-    add("Model", "GetBoundingBox", |lua, engine, id| {
-        let Some((centre, size)) = bounding_box(engine, id) else { return Ok(None) };
-        charge(engine, crate::cost::MODEL_QUERY);
-        Ok(Some(vec![centre.to_lua(lua)?, vector(size)]))
-    })?;
-    add("Model", "GetExtentsSize", |_, engine, id| {
-        let Some((_, size)) = bounding_box(engine, id) else { return Ok(None) };
-        charge(engine, crate::cost::MODEL_EXTENTS_QUERY);
-        Ok(Some(vec![vector(size)]))
-    })?;
-    Ok(())
-}
-
 /// The `Body` a `Priced(Body)` function holds, and which of its upvalues it is: the only one that is a Luau function
-fn held_body(lua: &Lua, priced: &LuaFunction) -> LuaResult<Option<(std::ffi::c_int, LuaFunction)>> {
+#[doc(hidden)]
+pub fn held_body(lua: &Lua, priced: &LuaFunction) -> LuaResult<Option<(std::ffi::c_int, LuaFunction)>> {
     use mlua::ffi;
     let mut at = 0;
     // SAFETY: the function is pushed as the argument; each upvalue is popped but the Luau function, left as the one result (else nil)
@@ -112,16 +57,19 @@ fn held_body(lua: &Lua, priced: &LuaFunction) -> LuaResult<Option<(std::ffi::c_i
     Ok(body.map(|body| (at, body)))
 }
 
-fn charge(engine: &Engine, seconds: f64) {
+#[doc(hidden)]
+pub fn charge(engine: &Engine, seconds: f64) {
     engine.state.borrow().sched.charge_priced(seconds);
 }
 
-fn vector(v: Vec3) -> LuaValue {
+#[doc(hidden)]
+pub fn vector(v: Vec3) -> LuaValue {
     LuaValue::Vector(mlua::Vector::new(v[0], v[1], v[2]))
 }
 
 /// A CFrame as the scripts' arithmetic takes it: its position and its rotation by rows
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct Frame {
     position: Vec3,
     rotation: Rot,
@@ -138,7 +86,8 @@ impl Frame {
         Some(Frame { position: row(&v.position), rotation: [row(&o.x), row(&o.y), row(&o.z)] })
     }
 
-    fn to_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
+    #[doc(hidden)]
+    pub fn to_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
         let row = |r: Vec3| dom::Vector3::new(r[0], r[1], r[2]);
         let [x, y, z] = self.rotation;
         let frame = dom::CFrame::new(row(self.position), dom::Matrix3::new(row(x), row(y), row(z)));
@@ -316,6 +265,7 @@ fn is_part(engine: &Engine, id: InstanceId) -> bool {
 }
 
 /// services.luau `GetPivotInner` of a part or a Model
+#[doc(hidden)]
 pub fn pivot(engine: &Engine, id: InstanceId) -> Option<Frame> {
     let names = Names::of(engine)?;
     let pivot = if is_part(engine, id) {
@@ -336,6 +286,7 @@ fn loose_pivot(parts: &[Part]) -> Frame {
 }
 
 /// services.luau `GetBoundingBoxInner` of a Model: the box's centre and size, about the model's pivot
+#[doc(hidden)]
 pub fn bounding_box(engine: &Engine, model: InstanceId) -> Option<(Frame, Vec3)> {
     if !is_model(engine, model) {
         return None;

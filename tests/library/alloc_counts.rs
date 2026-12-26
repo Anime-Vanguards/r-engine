@@ -3,6 +3,10 @@
 //! (src/record/run.rs). The suites count their own thread's allocations and live/peak heap bytes through one
 //! thread-local global allocator so the engine test binary links once.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
     alloc::{GlobalAlloc, Layout, System},
     cell::Cell,
@@ -70,6 +74,10 @@ fn run(emulator: &r_engine::Emulator, name: &str, source: &str) {
 }
 
 mod loopback_alloc {
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
     use r_engine::{Emulator, Engine, Options, RunContext, loopback, mount::ProjectSpec};
 
     use super::{allocations, live, run};
@@ -376,6 +384,8 @@ mod loopback_alloc {
 }
 
 mod query_memory {
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
     use r_engine::{Emulator, Engine, Options, mount::ProjectSpec};
 
     use super::{peak_during, run};

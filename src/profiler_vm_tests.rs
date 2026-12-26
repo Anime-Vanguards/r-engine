@@ -2,6 +2,16 @@
 //! ran them (the opcodes the loader rewrites for a member name's key included), the builtin calls' declines and why, a C
 //! function's row at its call sites, and a Luau function a C function calls counted per invocation.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInAnim as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

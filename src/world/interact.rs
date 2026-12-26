@@ -52,95 +52,17 @@ use mlua::prelude::*;
 
 use super::{camera, frame, query, world_cframe};
 use crate::{
-    ClassId, Engine, InstanceId, NameId, State, instance as core,
-    reflection::EnumItemId,
-    scheduler::{IdleHook, Phase},
+    Engine, InstanceId, NameId, State, instance as core, reflection::EnumItemId, scheduler::{IdleHook, Phase},
     value::Value,
 };
 
+#[doc(hidden)]
+pub use r_engine_kinds::world::interact::in_kinds;
+use in_kinds::{Act, DragAct, Events, Hold, Names};
+pub use in_kinds::{Interact, PromptInput};
+
 /// How far the mouse reaches: the PlayerMouse's own ray (world/mouse.rs)
 const REACH: f32 = 10000.0;
-
-/// What this module reads and fires, interned once ([`install`])
-struct Names {
-    click_detector: ClassId,
-    drag_detector: Option<ClassId>,
-    prompt: ClassId,
-    base_part: ClassId,
-    attachment: ClassId,
-    model: ClassId,
-    reach: NameId,
-    character: NameId,
-    primary_part: NameId,
-    can_query: NameId,
-    enabled: NameId,
-    exclusivity: NameId,
-    style: NameId,
-    clickable: Option<NameId>,
-    line_of_sight: NameId,
-    hold_duration: NameId,
-    indicator_distance: Option<NameId>,
-    keyboard_key: NameId,
-    gamepad_key: NameId,
-    max_prompts: NameId,
-    max_indicators: Option<NameId>,
-    one_per_button: Option<EnumItemId>,
-    one_globally: Option<EnumItemId>,
-    custom: Option<EnumItemId>,
-    /// Keyboard, Gamepad, Touch
-    input_types: [Option<EnumItemId>; 3],
-    /// MouseHoverEnter, MouseHoverLeave
-    hover: [NameId; 2],
-    /// MouseClick, RightMouseClick
-    clicks: [NameId; 2],
-    /// MouseClick's deprecated name
-    old_click: Option<NameId>,
-    policy: Option<NameId>,
-    nobody: Option<EnumItemId>,
-    switch_keys: [Option<NameId>; 2],
-    backspace: Option<EnumItemId>,
-    /// LeftControl and RightControl
-    ctrl: [Option<EnumItemId>; 2],
-    /// A prompt's events
-    own: Events,
-    /// The service's for them
-    service: Events,
-}
-
-struct Events {
-    shown: NameId,
-    hidden: NameId,
-    hold_began: NameId,
-    hold_ended: NameId,
-    triggered: NameId,
-    trigger_ended: NameId,
-    indicator_shown: Option<NameId>,
-    indicator_hidden: Option<NameId>,
-}
-
-/// The input a player uses, which a prompt is shown for
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PromptInput {
-    #[default]
-    Keyboard,
-    Gamepad,
-    Touch,
-}
-
-/// A prompt whose button is down
-struct Hold {
-    prompt: InstanceId,
-    /// Its HoldDuration at the press, and when the press has lasted that long
-    duration: f64,
-    due: f64,
-    triggered: bool,
-    /// When it went down (the scheduler's time)
-    began: f64,
-    /// The key that holds it (none: InputHoldBegin, or the pointer on the drawn prompt)
-    key: Option<EnumItemId>,
-    /// Held by the mouse or a finger on the drawn prompt ([`press_prompt`])
-    pointer: bool,
-}
 
 /// A shown prompt whose UI the host draws ([`shown_prompts`])
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -168,61 +90,13 @@ pub struct PromptHold {
     pub pointer: bool,
 }
 
-/// What the mouse did to a dragged object, for services.luau's R.DragStep
-enum Act {
-    Start { detector: InstanceId, part: InstanceId, hit: Vec3 },
-    Move,
-    End,
-}
-
-/// An [`Act`] with the cursor's ray then and whether the modifier key was down
-struct DragAct {
-    act: Act,
-    ray: (Vec3, Vec3),
-    switched: bool,
-    touch: bool,
-}
-
-/// State.interact
-#[derive(Default)]
-pub struct Interact {
-    /// The PlayerMouse Player:GetMouse() made, once a script asked for it (a host shows its Icon)
-    pub player_mouse: Option<InstanceId>,
-    names: Option<Rc<Names>>,
-    /// Where the mouse is in the viewport, none off the world (over a GUI that takes it, or out of the window)
-    mouse: Option<(f32, f32)>,
-    hovered: Option<InstanceId>,
-    /// The detectors MouseButton1 and MouseButton2 went down over
-    pressed: [Option<InstanceId>; 2],
-    input: PromptInput,
-    /// The prompts shown, and the input they were shown for
-    shown: Vec<InstanceId>,
-    shown_for: PromptInput,
-    /// Each shown prompt as a host draws it: when it was last shown (the scheduler's time), and its ClickablePrompt then. Studio's
-    /// prompt keeps the value it was shown with: turned off while it showed, a click still triggered it, and turned off while it was
-    /// hidden, none did (Studio 0.751 play tests, two takes each: parity/play_probe_074, parity/play_probe_104)
-    shown_since: Vec<(InstanceId, f64, bool)>,
-    indicated: Vec<InstanceId>,
-    holds: Vec<Hold>,
-    /// Whether the host draws Roblox's own prompt UI ([`draw_prompts`])
-    prompt_ui: bool,
-    /// The keys that are down, taken or not
-    keys_down: Vec<EnumItemId>,
-    /// Whether MouseButton1 went down with Ctrl held ([`tool_click`])
-    ctrl_click: bool,
-    /// The DragDetector whose object the mouse drags, where the mouse last was, and the ray and modifier DragStep last got
-    dragging: Option<InstanceId>,
-    drag_at: (f32, f32),
-    drag_last: Option<((Vec3, Vec3), bool)>,
-    drag_acts: Vec<DragAct>,
-}
-
 /// Whether there may be a ClickDetector or a DragDetector: one read each
 fn has_detectors(state: &State, names: &Names) -> bool {
     state.dom.tracked_count(names.click_detector) > 0 || names.drag_detector.is_some_and(|drag| state.dom.tracked_count(drag) > 0)
 }
 
-fn names_of(engine: &Engine) -> Option<Rc<Names>> {
+#[doc(hidden)]
+pub fn names_of(engine: &Engine) -> Option<Rc<Names>> {
     engine.state.borrow().interact.names.clone()
 }
 
@@ -231,7 +105,8 @@ fn held(state: &State, id: InstanceId, name: NameId) -> Option<InstanceId> {
     state.dom.raw_get(id, name).and_then(Value::as_instance).filter(|&value| state.dom.get(value).is_some())
 }
 
-fn item(state: &State, id: InstanceId, name: NameId) -> Option<EnumItemId> {
+#[doc(hidden)]
+pub fn item(state: &State, id: InstanceId, name: NameId) -> Option<EnumItemId> {
     state.dom.raw_get(id, name).and_then(Value::as_enum)
 }
 
@@ -581,7 +456,8 @@ pub fn press_prompt(engine: &Engine, prompt: InstanceId, down: bool) {
 
 /// Whether the local player's MouseButton1 going down (`begin`) or up reaches its tool: Tool.Activated "is not fired if the Ctrl key is
 /// pressed during the click", and Deactivated fires "while the tool is equipped and activated", so not for such a click either
-pub(crate) fn tool_click(engine: &Engine, begin: bool) -> bool {
+#[doc(hidden)]
+pub fn tool_click(engine: &Engine, begin: bool) -> bool {
     let Some(names) = names_of(engine) else { return true };
     let interact = &mut engine.state.borrow_mut().interact;
     if begin {
@@ -589,45 +465,6 @@ pub(crate) fn tool_click(engine: &Engine, begin: bool) -> bool {
         !interact.ctrl_click
     } else {
         !std::mem::take(&mut interact.ctrl_click)
-    }
-}
-
-/// A keyboard's or a gamepad's key went down or up: a press nothing took (`taken`, as [`button`]'s) presses the shown prompts it is the
-/// key of, a release lets go of those it holds
-pub fn key(engine: &Engine, code: EnumItemId, down: bool, taken: bool) {
-    let Some(names) = names_of(engine) else { return };
-    {
-        let keys = &mut engine.state.borrow_mut().interact.keys_down;
-        keys.retain(|&key| key != code);
-        if down {
-            keys.push(code);
-        }
-    }
-    if down && taken {
-        return;
-    }
-    if down && Some(code) == names.backspace {
-        crate::services::tools::drop_tools(engine);
-    }
-    if down {
-        let pressed: Vec<InstanceId> = {
-            let state = engine.state.borrow();
-            let interact = &state.interact;
-            let is_held = |prompt: InstanceId| interact.holds.iter().any(|hold| hold.prompt == prompt);
-            let shown = interact.shown.iter().copied().filter(|&prompt| state.dom.get(prompt).is_some() && !is_held(prompt));
-            shown.filter(|&prompt| [names.keyboard_key, names.gamepad_key].iter().any(|&name| item(&state, prompt, name) == Some(code))).collect()
-        };
-        for prompt in pressed {
-            // (one the frame showed may have been turned off since)
-            if usable(engine, &names, prompt) {
-                hold_begin(engine, &names, prompt, Some(code), false);
-            }
-        }
-        return;
-    }
-    let let_go: Vec<InstanceId> = engine.state.borrow().interact.holds.iter().filter(|hold| hold.key == Some(code)).map(|hold| hold.prompt).collect();
-    for prompt in let_go {
-        hold_end(engine, &names, prompt);
     }
 }
 
@@ -651,7 +488,8 @@ fn fire_prompt(engine: &Engine, prompt: InstanceId, event: NameId, service_event
 }
 
 /// Whether `prompt` can be pressed: enabled, in the Workspace, and the service on
-fn usable(engine: &Engine, names: &Names, prompt: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn usable(engine: &Engine, names: &Names, prompt: InstanceId) -> bool {
     let service = prompt_service(engine);
     let state = engine.state.borrow();
     state.dom.get(prompt).is_some()
@@ -665,7 +503,8 @@ fn is_held(engine: &Engine, prompt: InstanceId) -> bool {
 }
 
 /// A prompt's button goes down: by its key, InputHoldBegin, or the pointer on the drawn prompt
-fn hold_begin(engine: &Engine, names: &Names, prompt: InstanceId, key: Option<EnumItemId>, pointer: bool) {
+#[doc(hidden)]
+pub fn hold_begin(engine: &Engine, names: &Names, prompt: InstanceId, key: Option<EnumItemId>, pointer: bool) {
     let duration = {
         let mut state = engine.state.borrow_mut();
         let duration = state.dom.number(prompt, names.hold_duration).unwrap_or(0.0);
@@ -682,7 +521,8 @@ fn hold_begin(engine: &Engine, names: &Names, prompt: InstanceId, key: Option<En
 }
 
 /// A prompt's button is let go
-fn hold_end(engine: &Engine, names: &Names, prompt: InstanceId) {
+#[doc(hidden)]
+pub fn hold_end(engine: &Engine, names: &Names, prompt: InstanceId) {
     let hold = {
         let mut state = engine.state.borrow_mut();
         let holds = &mut state.interact.holds;
@@ -904,7 +744,8 @@ fn show(engine: &Engine, names: &Names) {
 
 /// What a loopback client's player did to a detector or a prompt arriving at its server (services/tools.rs from_client): `event` there,
 /// with the server's player, and for a prompt the service's
-pub(crate) fn from_client(engine: &Engine, target: InstanceId, player: InstanceId, event: NameId) {
+#[doc(hidden)]
+pub fn from_client(engine: &Engine, target: InstanceId, player: InstanceId, event: NameId) {
     let Some(names) = names_of(engine) else { return };
     let service = prompt_service(engine);
     let mut state = engine.state.borrow_mut();
@@ -976,7 +817,8 @@ fn names(engine: &Engine) -> Option<Names> {
 }
 
 /// InputHoldBegin and InputHoldEnd, and a client's frame step (after the Heartbeat handlers: the services' hooks come first)
-pub(crate) fn install(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>) {
     let Some(names) = names(engine).map(Rc::new) else { return };
     let client = crate::lua::sides::side(engine) == Some(crate::lua::sides::Side::Client);
     for (member, begin) in [("InputHoldBegin", true), ("InputHoldEnd", false)] {

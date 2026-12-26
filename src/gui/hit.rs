@@ -31,10 +31,7 @@
 //!   session's earlier probes gui_detached (13) and gui_grid_constraints (1) left in ScreenGuis of the StarterGui, while the
 //!   PlayerGui's call at the same point lists only the probe's own four.
 
-use std::{
-    cell::{Cell, RefCell},
-    rc::Rc,
-};
+use std::rc::Rc;
 
 use super::{
     layout::{Layout, Record, Transform, absolute_position, ids::F, record::{compose, rotation_about}},
@@ -42,134 +39,19 @@ use super::{
 };
 use crate::{ClassId, Engine, InstanceId, NameId, Reflection, State, value::Value};
 
-mod world;
+#[doc(hidden)]
+pub mod world;
 
-pub(crate) use world::Distances;
 
-
-/// A CanvasGroup an entry is drawn in: its rect, and whether it is culled. A turned one cuts nothing off its descendants (None).
-#[derive(Clone, Debug)]
-struct Group {
-    rect: Option<[f64; 4]>,
-    culled: bool,
-}
-
-/// One GuiObject of the draw order
-#[derive(Clone, Debug)]
-struct Entry {
-    id: InstanceId,
-    /// The record's X, Y, W, H (a negative size the other way round)
-    rect: [f64; 4],
-    /// The same at its AbsolutePosition, unturned
-    flat: [f64; 4],
-    /// A ScrollingFrame: its shape is within its unturned rect too
-    scroller: bool,
-    /// None = identity
-    matrix: Option<Transform>,
-    clip: Option<[f64; 4]>,
-    culled: bool,
-    groups: Option<Rc<Vec<Group>>>,
-    /// The LayerCollector it is drawn in
-    root: InstanceId,
-    /// Its instance's serial when the order was made
-    serial: u32,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::gui::hit::in_kinds;
+use in_kinds::{Entry, Group, Ids};
+pub use in_kinds::Hits;
 
 const IDENTITY: Transform = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 
 /// Measured (5009 points): rects and clips are closed on all four edges
 const EPSILON: f64 = 1e-6;
-
-/// The classes and names hit-testing reads
-#[allow(non_snake_case)]
-struct Ids {
-    GuiObject: ClassId,
-    LayerCollector: ClassId,
-    ScreenGui: ClassId,
-    BillboardGui: Option<ClassId>,
-    Folder: Option<ClassId>,
-    PlayerGui: Option<ClassId>,
-    CoreGui: Option<ClassId>,
-    StarterGui: Option<ClassId>,
-    Players: Option<ClassId>,
-    ScrollingFrame: Option<ClassId>,
-    CanvasGroup: Option<ClassId>,
-    UICorner: Option<ClassId>,
-    texts: [Option<ClassId>; 3],
-    ZIndex: NameId,
-    Rotation: NameId,
-    ClipsDescendants: NameId,
-    CanvasPosition: NameId,
-    AutomaticSize: NameId,
-    Enabled: NameId,
-    DisplayOrder: NameId,
-    ZIndexBehavior: NameId,
-    radii: Option<[NameId; 4]>,
-    global: Option<u32>,
-    auto_none: Option<u32>,
-    world: Option<world::Ids>,
-}
-
-impl Ids {
-    fn new(reflection: &Reflection) -> Option<Ids> {
-        let class = |name: &str| reflection.class_id(name);
-        let name = |name: &str| reflection.name_id(name);
-        Some(Ids {
-            GuiObject: class("GuiObject")?,
-            LayerCollector: class("LayerCollector")?,
-            ScreenGui: class("ScreenGui")?,
-            BillboardGui: class("BillboardGui"),
-            Folder: class("Folder"),
-            PlayerGui: class("PlayerGui"),
-            CoreGui: class("CoreGui"),
-            StarterGui: class("StarterGui"),
-            Players: class("Players"),
-            ScrollingFrame: class("ScrollingFrame"),
-            CanvasGroup: class("CanvasGroup"),
-            UICorner: class("UICorner"),
-            texts: [class("TextLabel"), class("TextButton"), class("TextBox")],
-            ZIndex: name("ZIndex")?,
-            Rotation: name("Rotation")?,
-            ClipsDescendants: name("ClipsDescendants")?,
-            CanvasPosition: name("CanvasPosition")?,
-            AutomaticSize: name("AutomaticSize")?,
-            Enabled: name("Enabled")?,
-            DisplayOrder: name("DisplayOrder")?,
-            ZIndexBehavior: name("ZIndexBehavior")?,
-            radii: (|| Some([name("TopLeftRadius")?, name("TopRightRadius")?, name("BottomRightRadius")?, name("BottomLeftRadius")?]))(),
-            global: reflection.enum_item("ZIndexBehavior", "Global"),
-            auto_none: reflection.enum_item("AutomaticSize", "None"),
-            world: world::Ids::new(reflection),
-        })
-    }
-
-    fn is(&self, reflection: &Reflection, class: ClassId, of: ClassId) -> bool {
-        reflection.class(class).is_a(of)
-    }
-}
-
-/// A draw order and the layout's geometry version, the tree's structure version and the GUI property changes it was made at
-type LiveOrder = (u64, u64, u64, Rc<Vec<Entry>>);
-
-/// The hit-testing state of an engine (`Engine::gui`)
-#[derive(Default)]
-pub struct Hits {
-    ids: RefCell<Option<Rc<Ids>>>,
-    /// How many instances had been made at the last frame's draw (`Dom::created`): those made since are not listed
-    made: Cell<u32>,
-    /// The ScreenGuis' draw order as it is now, and the layout's geometry version, the tree's structure version and the
-    /// changes of the GUI properties it reads that it was made at
-    live: RefCell<Option<LiveOrder>>,
-    /// Changes of the GUI properties the order reads (other than the layout's geometry)
-    changes: Cell<u64>,
-}
-
-impl Hits {
-    pub(crate) fn teardown(&self) {
-        drop(self.ids.borrow_mut().take());
-        drop(self.live.borrow_mut().take());
-    }
-}
 
 fn ids(engine: &Engine) -> Option<Rc<Ids>> {
     let hits = &engine.gui.hits;
@@ -183,7 +65,8 @@ fn ids(engine: &Engine) -> Option<Rc<Ids>> {
 
 /// GetGuiObjectsAtPosition, the hook that keeps the draw order current and the frame point that marks what was drawn
 /// (gui::install, a server's too)
-pub(crate) fn install(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>) {
     let Some(ids) = ids(engine) else { return };
     if let Some(name) = engine.reflection.name_id("GetGuiObjectsAtPosition") {
         // (the arguments are cast as a client casts them first: lua/arguments.rs CHECKED_EMULATED)

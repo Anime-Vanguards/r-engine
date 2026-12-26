@@ -1,6 +1,16 @@
 //! A loopback run's pair (src/loopback): a server and its client in one process. Each test runs a harness with Server and
 //! Client sides through `record::run` as `r-engine run --run-context loopback` does, and reads both sides' output.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::world::physics::skateboard::BoardInEngine as _;
 use std::path::{Path, PathBuf};
 
 use crate::{

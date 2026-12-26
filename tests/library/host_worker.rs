@@ -1,6 +1,8 @@
 //! A library host keeps the paths and worker handoff it used before standalone binaries.
 #![cfg(feature = "bundles")]
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
 use std::{path::{Path, PathBuf}, process::Command};
 use r_engine::{Engine, Options, animation::{self, Loading}};
 

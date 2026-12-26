@@ -1,7 +1,8 @@
 use super::{Coordinate, Drive, Inputs, Limits, Pair, Rows};
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) struct Prismatic {
+#[doc(hidden)]
+pub struct Prismatic {
     drive: Drive,
     stops: Option<Limits>,
 }

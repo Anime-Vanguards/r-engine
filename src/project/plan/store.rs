@@ -14,6 +14,7 @@ use std::sync::Arc;
 ///
 /// # Safety
 /// The type is `#[repr(C)]`, has no padding and no invalid bit patterns, and its alignment is at most 4.
+#[doc(hidden)]
 pub unsafe trait Pod: Copy + 'static {}
 
 unsafe impl Pod for u8 {}
@@ -21,6 +22,7 @@ unsafe impl Pod for u32 {}
 unsafe impl Pod for f32 {}
 
 /// A file, or a range of one, mapped read-only.
+#[doc(hidden)]
 pub struct Mapping {
     base: *const u8,
     len: usize,
@@ -70,6 +72,7 @@ unsafe impl Sync for Mapping {}
 impl Mapping {
     /// `path` mapped read-only, or None (empty files, other systems, any failure).
     #[cfg(all(windows, target_endian = "little"))]
+    #[doc(hidden)]
     pub fn open(path: &std::path::Path) -> Option<Arc<Mapping>> {
         use std::os::windows::fs::OpenOptionsExt;
         use std::os::windows::io::AsRawHandle;
@@ -96,7 +99,8 @@ impl Mapping {
     }
 
     #[cfg(not(all(windows, target_endian = "little")))]
-    pub(crate) fn open(_path: &std::path::Path) -> Option<Arc<Mapping>> {
+    #[doc(hidden)]
+    pub fn open(_path: &std::path::Path) -> Option<Arc<Mapping>> {
         None
     }
 
@@ -104,6 +108,7 @@ impl Mapping {
     /// the file, a system without mappings here, any failure). The module store reads its payload files so: a file
     /// that is only ever appended to, whose later bytes are another range's.
     #[cfg(windows)]
+    #[doc(hidden)]
     pub fn range(file: &std::fs::File, offset: u64, len: usize) -> Option<Arc<Mapping>> {
         use std::os::windows::io::AsRawHandle;
         use sys::*;
@@ -131,7 +136,8 @@ impl Mapping {
     }
 
     #[cfg(all(unix, target_pointer_width = "64"))]
-    pub(crate) fn range(file: &std::fs::File, offset: u64, len: usize) -> Option<Arc<Mapping>> {
+    #[doc(hidden)]
+    pub fn range(file: &std::fs::File, offset: u64, len: usize) -> Option<Arc<Mapping>> {
         use std::os::fd::AsRawFd;
         use sys::*;
         if len == 0 || offset.checked_add(len as u64)? > file.metadata().ok()?.len() {
@@ -149,10 +155,12 @@ impl Mapping {
     }
 
     #[cfg(not(any(windows, all(unix, target_pointer_width = "64"))))]
-    pub(crate) fn range(_file: &std::fs::File, _offset: u64, _len: usize) -> Option<Arc<Mapping>> {
+    #[doc(hidden)]
+    pub fn range(_file: &std::fs::File, _offset: u64, _len: usize) -> Option<Arc<Mapping>> {
         None
     }
 
+    #[doc(hidden)]
     pub fn bytes(&self) -> &[u8] {
         unsafe { std::slice::from_raw_parts(self.base, self.len) }
     }
@@ -174,6 +182,7 @@ impl Drop for Mapping {
 }
 
 /// One of a plan's arrays: its own block, or a range of its mapped file.
+#[doc(hidden)]
 pub enum Array<T: Pod> {
     Owned(Box<[T]>),
     Mapped { file: Arc<Mapping>, offset: usize, len: usize },
@@ -182,7 +191,8 @@ pub enum Array<T: Pod> {
 impl<T: Pod> Array<T> {
     /// `len` items at byte `offset` of `bytes` (in range, `offset` a multiple of 4): a range of `file`
     /// when `bytes` lies inside `file` and is aligned for `T`, else copied.
-    pub(crate) fn read(bytes: &[u8], file: Option<&Arc<Mapping>>, offset: usize, len: usize) -> Array<T> {
+    #[doc(hidden)]
+    pub fn read(bytes: &[u8], file: Option<&Arc<Mapping>>, offset: usize, len: usize) -> Array<T> {
         let size = len * std::mem::size_of::<T>();
         debug_assert!(offset + size <= bytes.len() && offset % std::mem::align_of::<T>() == 0);
         if let Some(file) = file {
@@ -207,7 +217,8 @@ impl<T: Pod> Array<T> {
     }
 
     /// The array in a block of its exact size made now (a mapped one stays mapped).
-    pub(crate) fn compacted(&self) -> Array<T> {
+    #[doc(hidden)]
+    pub fn compacted(&self) -> Array<T> {
         match self {
             Array::Owned(items) => {
                 let mut fresh = Vec::with_capacity(items.len());
@@ -219,7 +230,9 @@ impl<T: Pod> Array<T> {
     }
 
     /// The items' bytes: their little-endian encoding (see [`Pod`]).
-    pub(crate) fn bytes(&self) -> &[u8] {
+    #[doc(hidden)]
+    #[doc(hidden)]
+    pub fn bytes(&self) -> &[u8] {
         let items: &[T] = self;
         unsafe { std::slice::from_raw_parts(items.as_ptr() as *const u8, std::mem::size_of_val(items)) }
     }

@@ -1,3 +1,7 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use crate::{Engine, Options, RunContext, lua, world::tests::run};
 
 #[test]

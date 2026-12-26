@@ -1,6 +1,10 @@
 //! world/parts.rs and the legacy motors (world/joints.rs) as a Studio 0.747 playing client answers them
 //! (tools/parity/probes/part_joints.luau, part_methods.luau, model_methods.luau, legacy_motors.luau).
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::Lua;

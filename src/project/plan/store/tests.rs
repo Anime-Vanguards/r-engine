@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::world::physics::skateboard::BoardInEngine as _;
 use super::*;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;

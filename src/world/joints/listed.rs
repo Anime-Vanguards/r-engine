@@ -1,24 +1,18 @@
 //! Parts keep one ordered list of rigid joints, solver constraints and Rotate joints.
 //! Studio 0.747 part_tree_kinds and part_joint_lists, and Studio 0.751 studio_joint_membership, measured the swaps.
-use rustc_hash::FxHashMap;
-use super::{InstanceId, Joints, Kind, NameId, Reflection, Setup, State, Value, attachments, reference};
-use crate::reflection::{ClassId, EnumItemId};
+use super::{InstanceId, Joints, NameId, Reflection, Setup, State, Value, attachments, reference};
+use crate::reflection::EnumItemId;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Ends { Pair, Force, Velocity, Alignment }
+#[doc(hidden)]
+pub use r_engine_kinds::world::joints::listed::in_kinds;
+pub(crate) use in_kinds::Ends;
+use in_kinds::moved;
 
-pub(super) fn kind(reflection: &Reflection, class: ClassId) -> Kind {
-    if ["Rotate", "RotateP", "RotateV"].iter().any(|name| reflection.is_a(class, name)) { return Kind::Rotate; }
-    if !reflection.is_a(class, "Constraint") { return Kind::Other; }
-    let ends = if ["VectorForce", "Torque"].iter().any(|name| reflection.is_a(class, name)) { Ends::Force }
-        else if ["AngularVelocity", "LinearVelocity"].iter().any(|name| reflection.is_a(class, name)) { Ends::Velocity }
-        else if ["AlignPosition", "AlignOrientation"].iter().any(|name| reflection.is_a(class, name)) { Ends::Alignment }
-        else { Ends::Pair };
-    Kind::Solver(ends)
-}
-
-pub(super) struct Modes {
+#[doc(hidden)]
+pub struct Modes {
+    #[doc(hidden)]
     pub mode: Option<NameId>,
+    #[doc(hidden)]
     pub relative_to: Option<NameId>,
     single: [Option<EnumItemId>; 2],
     other: Option<EnumItemId>,
@@ -48,7 +42,8 @@ pub(super) fn parts(state: &State, setup: &Setup, joint: InstanceId) -> [Option<
     attachments(state, setup, joint).map(|a| enclosing_part(state, setup, state.dom.parent_of(a?)))
 }
 
-fn enclosing_part(state: &State, setup: &Setup, mut id: Option<InstanceId>) -> Option<InstanceId> {
+#[doc(hidden)]
+pub fn enclosing_part(state: &State, setup: &Setup, mut id: Option<InstanceId>) -> Option<InstanceId> {
     while let Some(node) = id {
         let object = state.dom.get(node)?;
         if setup.is_part_class(object.class) { return Some(node); }
@@ -57,63 +52,14 @@ fn enclosing_part(state: &State, setup: &Setup, mut id: Option<InstanceId>) -> O
     None
 }
 
-pub(super) fn moved_descendants(state: &mut State, reflection: &Reflection, setup: &Setup, id: InstanceId,
-    old: Option<InstanceId>, new: Option<InstanceId>) {
-    let node = state.dom.at(id);
-    if node.children.is_empty() || setup.is_part_class(node.class)
-        || enclosing_part(state, setup, old) == enclosing_part(state, setup, new) { return; }
-    for end in state.dom.descendants(id) {
-        let Some(joints) = state.joints.by_attachment.get(&end).cloned() else { continue };
-        for joint in joints {
-            if state.dom.get(joint).is_some_and(|j| matches!(setup.kind(j.class), Kind::Solver(_))) {
-                super::index_joint(state, reflection, setup, joint);
-                super::refresh_attached(state, reflection, setup, joint, None);
-            }
-        }
-    }
-}
-
-type Places = [(InstanceId, u32); 2];
-
-/// In Studio 0.747 part_joint_lists, returning A registers its own Rotate between
-/// the external rope and the Motor6D and Weld that already have a home. Returning
-/// C, which owns no Rotate, preserves the external Weld, Hinge, Motor6D order.
-pub(super) fn return_order(state: &State, setup: &Setup, part: InstanceId, joints: &mut [InstanceId], from_nil: bool) {
-    if from_nil {
-        // Studio 0.751 studio_attachment_reads: the already-parented Rope, Weld and nested
-        // socket returned in endpoint naming order. A Rotate under the part followed
-        // its sibling Hinge; moving it outside put it between the weld and socket.
-        if joints.iter().any(|&id| matches!(setup.kind(state.dom.at(id).class), Kind::Solver(_) | Kind::Rotate)) {
-            joints.reverse();
-        }
-        return;
-    }
-    let mut at = 0;
-    for i in 0..joints.len() {
-        let joint = joints[i];
-        let kind = setup.kind(state.dom.at(joint).class);
-        if kind == Kind::Rotate && state.dom.parent_of(joint) == Some(part) {
-            joints[at..=i].rotate_right(1);
-            at += 1;
-        } else if at == i && matches!(kind, Kind::Solver(_)) {
-            at += 1;
-        }
-    }
-}
-
-fn moved(places: &mut FxHashMap<InstanceId, Places>, joint: InstanceId, part: InstanceId, index: usize) {
-    super::step();
-    if let Some(ends) = places.get_mut(&joint) {
-        for slot in ends.iter_mut().filter(|slot| slot.0 == part) { slot.1 = index as u32; }
-    }
-}
-
 impl Joints {
-    pub(in crate::world) fn naming(&self, attachment: InstanceId) -> &[InstanceId] {
+    #[doc(hidden)]
+    pub fn naming(&self, attachment: InstanceId) -> &[InstanceId] {
         self.by_attachment.get(&attachment).map(Vec::as_slice).unwrap_or_default()
     }
 
-    pub(in crate::world) fn on_part(&self, part: InstanceId) -> &[InstanceId] {
+    #[doc(hidden)]
+    pub fn on_part(&self, part: InstanceId) -> &[InstanceId] {
         self.listed.get(&part).map(Vec::as_slice).unwrap_or_default()
     }
 
@@ -143,7 +89,8 @@ impl Joints {
         self.listed_stamps.insert(joint, self.listings);
     }
 
-    pub(super) fn detach_listed(&mut self, joint: InstanceId) {
+    #[doc(hidden)]
+    pub fn detach_listed(&mut self, joint: InstanceId) {
         let Some(places) = self.listed_parts.remove(&joint) else { return };
         self.listed_stamps.remove(&joint);
         let single = places[0].0 == places[1].0;

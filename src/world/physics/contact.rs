@@ -2,6 +2,7 @@ use glam::Vec3;
 use super::{body::Bodies, broad::Pair, collide::{Manifold, Pose}};
 
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct Material {
     wf: f32,
     we: f32,
@@ -28,17 +29,25 @@ impl Material {
 }
 
 #[derive(Clone, Copy, Default)]
+#[doc(hidden)]
 pub struct Impulse {
+    #[doc(hidden)]
     pub feature: u32,
+    #[doc(hidden)]
     pub normal: f32,
+    #[doc(hidden)]
     pub tangent: Vec3,
 }
 
 #[derive(Clone, Copy, Default)]
+#[doc(hidden)]
 pub struct Cache {
+    #[doc(hidden)]
     pub normal: Vec3,
+    #[doc(hidden)]
     pub points: [Impulse; 4],
     anchors: [[Vec3; 2]; 4],
+    #[doc(hidden)]
     pub len: usize,
 }
 
@@ -96,7 +105,9 @@ impl Cache {
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Contacts {
+    #[doc(hidden)]
     pub current: Vec<(Pair, Cache)>,
     previous: Vec<(Pair, Cache)>,
     invalid: Vec<bool>,

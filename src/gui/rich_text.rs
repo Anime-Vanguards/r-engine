@@ -8,6 +8,9 @@ use std::borrow::Cow;
 use super::num::c_isspace;
 use crate::{InstanceId, K, NameId, Reflection, State, value::Value};
 
+#[doc(hidden)]
+pub use r_engine_world::gui::rich_text::in_world;
+
 fn entity(name: &[u8]) -> Option<u8> {
     Some(match name {
         b"lt" => b'<',
@@ -343,13 +346,4 @@ pub fn content_text(state: &State, reflection: &Reflection, id: InstanceId) -> V
     let text = text_of(state.dom.raw_get(id, K::Text as NameId));
     let rich = matches!(state.dom.raw_get(id, K::RichText as NameId), Some(Value::Bool(true)));
     shown(reflection, text, rich).into_owned()
-}
-
-/// A text object's Text changed: its ContentText's Changed and property signal, after Text's, whether or not what it shows changed
-/// (`<u>Hi</u>` to `<b>Hi</b>` fires them); a write of RichText changes ContentText without them (measured, content_text.luau)
-pub(crate) fn text_changed(state: &mut State, reflection: &Reflection, id: InstanceId) {
-    let class = state.dom.at(id).class;
-    if reflection.class_property(class, K::ContentText as NameId).is_some() {
-        crate::instance::fire_computed_changed(state, reflection, id, K::ContentText as NameId);
-    }
 }

@@ -35,8 +35,8 @@ pub mod world {
     pub mod physics {
         pub use r_engine::world::physics::*;
         pub mod collide {
-            pub use r_engine::world::physics::collide::*;
             pub use ::std::sync::Arc;
+            pub use r_engine::world::physics::collide::*;
             pub(crate) mod reference;
             pub(crate) mod differential;
             pub(crate) mod tests;

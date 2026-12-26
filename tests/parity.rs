@@ -7,6 +7,10 @@
 //! the stand-in clips in tools/parity/animations (`--animations`), so no run needs asset access; where this machine fetches
 //! the real assets, the probes that load them are also checked on those.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},

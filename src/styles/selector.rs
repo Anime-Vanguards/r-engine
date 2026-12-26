@@ -31,6 +31,12 @@ use rbx_dom_weak::types as _;
 
 use crate::{ClassId, InstanceId, Reflection, State, value::Str};
 
+#[doc(hidden)]
+pub use r_engine_kinds::styles::selector::in_kinds;
+pub(crate) use in_kinds::Combinator;
+#[doc(hidden)]
+pub use in_kinds::{Group, Segment, Selector};
+
 pub(crate) const INVALID: &str = "Selector was invalid, but no error message was generated.";
 const EXPECTED_PART: &str = "Expected a selector part, but found nothing.";
 const GROUPS_START: &str = "Selector groups must start with a selector and be separated by ','";
@@ -57,71 +63,6 @@ pub(crate) const PSEUDO_NAMED: [&str; 2] = ["UIStroke", "UIShadow"];
 /// The GuiStates a `:State` part names, as bits of [`Segment::states`] (the enum's values: Idle 0, Hover 1, Press 2,
 /// NonInteractable 3)
 pub(crate) const STATES: [&str; 4] = ["idle", "hover", "press", "noninteractable"];
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Combinator {
-    /// `>>`, or none: below the previous segment's element (the first segment: the scope root or below it)
-    Descendant,
-    /// `>`: a child of the previous segment's element (the first segment: the scope root or a child of it)
-    Child,
-    /// `::`: the pseudo-instance the previous segment's element has
-    Pseudo,
-}
-
-/// One element's filters
-#[derive(Clone, Debug)]
-pub struct Segment {
-    pub combinator: Combinator,
-    /// Written with its combinator (a nested rule's first segment then continues its parent's chain instead of merging into it)
-    pub explicit: bool,
-    pub class: Option<ClassId>,
-    pub name: Option<Str>,
-    pub tags: Vec<Str>,
-    /// [`STATES`] bits: the element's GuiState must be each (two states match nothing)
-    pub states: u8,
-    pub queries: Vec<Str>,
-}
-
-impl Segment {
-    fn new(combinator: Combinator, explicit: bool) -> Self {
-        Segment { combinator, explicit, class: None, name: None, tags: Vec::new(), states: 0, queries: Vec::new() }
-    }
-
-    fn is_empty(&self) -> bool {
-        self.class.is_none() && self.name.is_none() && self.tags.is_empty() && self.states == 0 && self.queries.is_empty()
-    }
-}
-
-/// A chain of segments, the last the styled element (or its pseudo-instance)
-#[derive(Clone, Debug)]
-pub struct Group {
-    pub segments: Vec<Segment>,
-}
-
-impl Group {
-    /// The segment that names the styled instance: the last, or the one before a pseudo-instance
-    pub fn target(&self) -> Option<&Segment> {
-        self.segments.iter().rev().find(|segment| segment.combinator != Combinator::Pseudo)
-    }
-
-    /// Whether the group styles a pseudo-instance (styles/pseudo.rs) rather than the matched instance
-    pub fn pseudo(&self) -> bool {
-        self.segments.last().is_some_and(|segment| segment.combinator == Combinator::Pseudo)
-    }
-}
-
-/// A parsed (and, for a nested rule, composed) selector
-#[derive(Clone, Debug, Default)]
-pub struct Selector {
-    pub groups: Vec<Group>,
-    /// The first error found (SelectorError), None for none
-    pub error: Option<Cow<'static, str>>,
-    /// No syntax error: the groups apply
-    pub valid: bool,
-    /// A group's element is only property comparators (`[Name=x]`): invalid as a rule's own selector, valid nested, merging
-    /// nothing into its parent's element (`groups` holds it then)
-    pub nested_only: bool,
-}
 
 struct Parser<'a> {
     reflection: &'a Reflection,
@@ -644,6 +585,7 @@ fn check_pseudo(reflection: &Reflection, groups: &[Group]) -> Option<Cow<'static
 
 /// A selector's SelectorError alone without allocating [`Group`]/[`Segment`]/[`Str`] nodes.
 /// Returns the exact same `Option<Cow<'static, str>>` as `parse(reflection, text).error`.
+#[doc(hidden)]
 pub fn error_only(reflection: &Reflection, text: &[u8]) -> Option<Cow<'static, str>> {
     let mut parser = Parser { reflection, text, at: 0, error: None, bare: false };
     match parser.selector_error_only() {
@@ -655,6 +597,7 @@ pub fn error_only(reflection: &Reflection, text: &[u8]) -> Option<Cow<'static, s
 }
 
 /// A selector as a rule's own Selector text gives it
+#[doc(hidden)]
 pub fn parse(reflection: &Reflection, text: &[u8]) -> Selector {
     let mut parser = Parser { reflection, text, at: 0, error: None, bare: false };
     match parser.selector() {

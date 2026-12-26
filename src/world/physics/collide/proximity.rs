@@ -4,15 +4,21 @@ use std::sync::{Arc, OnceLock};
 use super::{contacts, cylinder, poly, sat, support, Pose, Shape};
 
 /// Signed witness distance and a certified lower limit on separation along the outward target normal.
+#[doc(hidden)]
 pub struct Proximity {
+    #[doc(hidden)]
     pub distance: f64,
+    #[doc(hidden)]
     pub plane_gap: f64,
+    #[doc(hidden)]
     pub normal: DVec3,
+    #[doc(hidden)]
     pub target: DVec3,
 }
 
 /// Playing-client query-boundaries: the moving shape keeps every nonzero axis of its override.
-pub(crate) fn query_primitive(shape: Shape) -> Shape {
+#[doc(hidden)]
+pub fn query_primitive(shape: Shape) -> Shape {
     let (half, kind) = match &shape {
         Shape::Box { half } => (*half, 0),
         Shape::Wedge { half } => (*half, 1),
@@ -51,7 +57,8 @@ pub(crate) fn query_primitive(shape: Shape) -> Shape {
 }
 
 /// Return the last separating axis before normalization and the actual target witness.
-pub(crate) fn point_cast_axis(shape: &Shape, pose: &Pose, origin: DVec3, path: DVec3) -> Option<(f64, DVec3, DVec3)> {
+#[doc(hidden)]
+pub fn point_cast_axis(shape: &Shape, pose: &Pose, origin: DVec3, path: DVec3) -> Option<(f64, DVec3, DVec3)> {
     if !origin.is_finite() || !path.is_finite() || path == DVec3::ZERO || !contacts::valid(shape, pose) { return None; }
     let base = pose.pos.as_dvec3();
     let frame = poly::Frame::new(shape, pose);
@@ -60,12 +67,14 @@ pub(crate) fn point_cast_axis(shape: &Shape, pose: &Pose, origin: DVec3, path: D
     Some((time, normal, base + witness))
 }
 
-pub(crate) fn point_cast(shape: &Shape, pose: &Pose, origin: DVec3, path: DVec3) -> Option<(f64, DVec3, DVec3)> {
+#[doc(hidden)]
+pub fn point_cast(shape: &Shape, pose: &Pose, origin: DVec3, path: DVec3) -> Option<(f64, DVec3, DVec3)> {
     let (time, axis, point) = point_cast_axis(shape, pose, origin, path)?;
     Some((time, axis.try_normalize()?, point))
 }
 
 /// Both shapes are placed relative to the target. A moving ball of radius zero is a point ray.
+#[doc(hidden)]
 pub fn proximity(
     a: &Shape, pa: &Pose, offset: DVec3, b: &Shape, pb: &Pose,
 ) -> Option<Proximity> {
@@ -73,7 +82,8 @@ pub fn proximity(
 }
 
 /// The exact closest-feature normal gives the derivative along a grazing cast's search interval.
-pub(crate) fn closest_features(a: &Shape, pa: &Pose, offset: DVec3, b: &Shape, pb: &Pose) -> Option<Proximity> {
+#[doc(hidden)]
+pub fn closest_features(a: &Shape, pa: &Pose, offset: DVec3, b: &Shape, pb: &Pose) -> Option<Proximity> {
     boundary_distance(a, pa, offset, b, pb, true)
 }
 

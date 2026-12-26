@@ -1,0 +1,1007 @@
+//! What the crate `services` has of `animation`, which itself is in `anim`
+
+use super::*;
+use crate::lua::instance_value;
+use crate::lua::none;
+use crate::lua::signal_value;
+use crate::lua::values;
+use crate::services::Behaviors;
+use crate::services::FIRST;
+use crate::services::content_provider::Status;
+use crate::services::content_provider;
+use crate::services::method;
+use crate::services::strings;
+use mlua::prelude::*;
+use std::rc::Rc;
+use std::sync::Arc;
+
+/// The Animator of a Humanoid or AnimationController: its Animator child, else a new one (as
+/// Humanoid:LoadAnimation makes it).
+fn animator_of(engine: &Engine, names: &Names, owner: InstanceId, make: bool) -> Result<Option<InstanceId>, Flow> {
+    let mut state = engine.state.borrow_mut();
+    if state.dom.at(owner).class == names.animator_class {
+        return Ok(Some(owner));
+    }
+    let found = state.dom.children_of(owner).iter().copied().find(|&child| state.dom.at(child).class == names.animator_class);
+    if found.is_some() || !make {
+        return Ok(found);
+    }
+    let hooks = engine.hooks.borrow();
+    let animator = core::new_instance(&mut state, &engine.reflection, &hooks, "Animator", Some(owner)).map_err(Flow::Error)?;
+    Ok(Some(animator))
+}
+
+/// ContentProvider:PreloadAsync's animations: every Animation among `items` and their descendants
+/// starts its asset's fetch (cost::ANIMATION_FETCH). Returns the seconds until the last of them arrives
+/// (0 when all are here; None while a live engine downloads one of them, crate::fetches: ask again, `again` false) and, for each item that is or holds an Animation, the ids of those that have one, in tree
+/// order, with whether each loads ([`source::preloaded`]): what PreloadAsync calls back with (None for an item that
+/// holds none). Measured:
+/// PreloadAsync waits for them, then LoadAnimation has Length at once; in Studio 0.747's client
+/// (2026-11-24) it calls back once per Animation that has an id, with that id and Success or Failure,
+/// and not for the Folder holding them or an Animation without one.
+///
+/// A server never ends an image's fetch (Studio 0.751, `studio_preload_files`): true when an item names an image there, and its report
+/// holds what else it names.
+pub fn preload(engine: &Rc<Engine>, items: &[InstanceId], again: bool) -> (Option<f64>, Vec<Preloaded>, bool) {
+    preload_items(engine, &items.iter().map(|&id| PreloadItem::Instance(id)).collect::<Vec<_>>(), again)
+}
+
+enum Asset {
+    Animation(String),
+    Sound(Str),
+    /// An image's or a mesh's, which another property names (content_provider.rs `held`)
+    Held(String, content_provider::Kind),
+    Uri(String),
+}
+
+#[doc(hidden)]
+pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) -> (Option<f64>, Vec<Preloaded>, bool) {
+    let Some((_, names)) = extension(engine).state.borrow().clone() else { return (Some(0.0), vec![None; items.len()], false) };
+    let server = engine.options.server();
+    let uris = {
+        let state = engine.state.borrow();
+        let mut uris = Vec::new();
+        for item in items {
+            let item = match item {
+                PreloadItem::Instance(id) => *id,
+                PreloadItem::Uri(uri) => {
+                    uris.push(Some(vec![Asset::Uri(uri.clone())]));
+                    continue;
+                }
+            };
+            let mut held = Vec::new();
+            let mut others = Vec::new();
+            if state.dom.get(item).is_some() {
+                for id in std::iter::once(item).chain(state.dom.descendants(item)) {
+                    if state.dom.at(id).class == names.animation_class {
+                        held.push(Asset::Animation(animation_uri(&state, &names, id)));
+                    } else if let Some(uri) = crate::world::sound::preload_uri(&state, id) {
+                        held.push(Asset::Sound(uri));
+                    } else {
+                        content_provider::held(engine, &state, id, &mut others);
+                        held.extend(others.drain(..).map(|(uri, kind)| Asset::Held(uri, kind)));
+                    }
+                }
+            }
+            uris.push((!held.is_empty()).then_some(held));
+        }
+        uris
+    };
+    let now = engine.state.borrow().sched.now;
+    let mut wait: f64 = 0.0;
+    let (mut fetching, mut never) = (false, false);
+    let mut reports = Vec::with_capacity(uris.len());
+    for held in uris {
+        let Some(held) = held else {
+            reports.push(None);
+            continue;
+        };
+        let mut report = Vec::new();
+        for asset in held {
+            let uri = match &asset {
+                Asset::Animation(uri) | Asset::Held(uri, _) | Asset::Uri(uri) => uri.as_str(),
+                Asset::Sound(uri) => &uri.to_str_lossy(),
+            };
+            if uri.is_empty() {
+                continue;
+            }
+            // (a text id is fetched as an image, but one of a clip r-engine has: a script's AnimationId)
+            let image = match &asset {
+                Asset::Held(_, kind) => *kind == content_provider::Kind::Image,
+                Asset::Uri(uri) => !source::known_animation(engine, uri),
+                Asset::Animation(_) | Asset::Sound(_) => false,
+            };
+            if server && image {
+                never = true;
+                continue;
+            }
+            // (every one is asked for before the first is waited for)
+            let result = match &asset {
+                // (a Sound's file of Roblox's own reads Success on a client and a server, there or not)
+                Asset::Sound(_) if content_provider::is_content_file(uri) => Some((false, true)),
+                Asset::Sound(sound) => crate::world::sound::length_of(engine, sound).map(|result| (false, result.is_ok())),
+                Asset::Held(uri, kind) => {
+                    let (loads, logged) = content_provider::fetch(engine, uri, *kind);
+                    // (the call waits a frame at least, so that what it logged reaches MessageOut first)
+                    if logged {
+                        wait = wait.max(f64::MIN_POSITIVE);
+                    }
+                    Some((false, loads))
+                }
+                Asset::Uri(uri) if !source::known_animation(engine, uri) => content_provider::preload_uri(engine, uri, again).map(|loads| (false, loads)),
+                _ => source::preloaded(engine, uri, again),
+            };
+            let Some((fetched, loads)) = result else {
+                content_provider::set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
+                fetching = true;
+                continue;
+            };
+            if fetched {
+                let remaining = source::arrival(engine, uri) - now;
+                if remaining > 0.0 {
+                    content_provider::set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
+                    wait = wait.max(remaining);
+                }
+            }
+            report.push((uri.to_owned(), loads));
+        }
+        reports.push(Some(report));
+    }
+    ((!fetching).then_some(wait), reports, never)
+}
+
+fn load(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
+    let animation = args.instance(1).filter(|&id| engine.state.borrow().dom.at(id).class == names.animation_class);
+    let Some(animation) = animation else {
+        return Err(Flow::Error(ScriptError::plain("LoadAnimation requires an Animation object")));
+    };
+    let animator = animator_of(engine, names, owner, true)?.expect("made");
+    let track = load_track(engine, shared, names, animator, animation, Relay::Own)?;
+    Ok(values([instance_value(lua, engine, track)?]))
+}
+
+/// A new track of `animator` for `animation` (LoadAnimation's work)
+fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: InstanceId, animation: InstanceId, relay: Relay) -> Result<InstanceId, Flow> {
+    let (uri, animation_name) = {
+        let state = engine.state.borrow();
+        (animation_uri(&state, names, animation), state.dom.at(animation).name.clone())
+    };
+
+    let played_copy = source::played_copy(engine, &uri);
+    // (an `active://` id that is none, or names no registered clip, raises here)
+    let live = match source::active_clip(engine, &uri) {
+        Some(found) => Some(found.map_err(|problem| Flow::Error(ScriptError::plain(problem)))?),
+        None => played_copy,
+    };
+    // (measured in Studio 0.747's client, 2026-11-24: an empty id, and one the Animator cannot read, raise here too;
+    // crate::content_id::animation)
+    if uri.is_empty() {
+        return Err(Flow::Error(ScriptError::plain(crate::content_id::EMPTY_FOR_LOAD)));
+    }
+    if !source::is_registered(engine, &uri) {
+        crate::content_id::animation(&uri).map_err(|problem| Flow::Error(ScriptError::plain(problem)))?;
+    }
+    let mut pending = None;
+    let clip = match source::resolve(engine, &uri, true) {
+        Ok(source::Plays::Clip(clip)) => Some(played_copy.map_or(clip, |copy| Arc::new(live_clip(engine, copy)))),
+        Ok(source::Plays::Nothing) => None,
+        // (Length 0 until it arrives, as a client's first fetch: [`fetched`])
+        Ok(source::Plays::Fetching(file)) => {
+            pending = Some(Pending::File(file));
+            None
+        }
+        Err(error) => {
+            warn_unloaded(engine, &uri, &error);
+            None
+        }
+    };
+    if live.is_none() && clip.as_ref().is_some_and(|clip| !clip.curve) {
+        source::loaded_as_registered(engine, &uri);
+    }
+    // An asset not fetched yet arrives later (cost::ANIMATION_FETCH); a registered sequence is here
+    let registered = source::is_registered(engine, &uri);
+    let clip = match clip {
+        Some(found) if !registered => {
+            let arrives = source::arrival(engine, &uri);
+            if arrives > engine.state.borrow().sched.now + 1e-9 {
+                pending = Some(Pending::At(arrives, found));
+                None
+            } else {
+                Some(found)
+            }
+        }
+        other => other,
+    };
+    let reflection = &engine.reflection;
+    let track = {
+        let mut state = engine.state.borrow_mut();
+        let track = core::create(&mut state, reflection, names.track_class);
+        set(&mut state, reflection, track, crate::K::Name as NameId, Value::String(animation_name));
+        set(&mut state, reflection, track, names.animation, Value::Instance(animation));
+        let (length, looped, priority) = clip.as_ref().map_or((0.0, false, clip::PRIORITY_ACTION), |clip| (clip.length as f64, clip.looped, clip.priority));
+        set(&mut state, reflection, track, names.length, Value::Number(length));
+        set(&mut state, reflection, track, names.looped, Value::Bool(looped));
+        if let Some(item) = names.priority_item(priority) {
+            set(&mut state, reflection, track, names.priority, Value::EnumItem(item));
+        }
+        set(&mut state, reflection, track, names.is_playing, Value::Bool(false));
+        set(&mut state, reflection, track, names.speed, Value::Number(1.0));
+        set(&mut state, reflection, track, names.time_position, Value::Number(0.0));
+        // (measured: WeightTarget is 0 until the track is played)
+        set(&mut state, reflection, track, names.weight_current, Value::Number(0.0));
+        set(&mut state, reflection, track, names.weight_target, Value::Number(0.0));
+        track
+    };
+    if live.is_some() {
+        follow(engine, shared, names);
+    }
+    let mut animations = shared.borrow_mut();
+    if pending.is_some() {
+        content_provider::set(engine, &mut engine.state.borrow_mut(), &uri, Status::Loading);
+        animations.pending.push(track);
+    } else if clip.is_some() && !registered {
+        content_provider::finish(engine, &uri, true);
+    }
+    if let Some(live) = live {
+        animations.live.entry(live).or_default().push(track);
+    }
+    animations.tracks.insert(track, Track {
+        animator,
+        clip,
+        pending,
+        live,
+        stale: false,
+        written: None,
+        set_looped: false,
+        set_priority: false,
+        playing: false,
+        active: false,
+        time: 0.0,
+        speed: 1.0,
+        weight: 0.0,
+        weight_target: 0.0,
+        fade_left: 0.0,
+        order: 0,
+        markers: Vec::new(),
+        asset: Str::from(uri.as_str()),
+        relay,
+        prop_version: 0,
+        prop_cached: false,
+        cached_looped: false,
+        cached_priority_rank: priority_rank(clip::PRIORITY_ACTION),
+        stored_time: 0.0,
+        stored_weight: 0.0,
+        stored_playing: false,
+    });
+    Ok(track)
+}
+
+/// A new track of `animator` for `animation` that the engine plays itself in a client script's place (world/character_mood.rs), its
+/// Priority written Core; None where LoadAnimation raises.
+pub(crate) fn load_engine_track(engine: &Rc<Engine>, animator: InstanceId, animation: InstanceId) -> Option<InstanceId> {
+    let (shared, names) = engine.extension::<AnimationExtension>()?.state.borrow().clone()?;
+    let track = load_track(engine, &shared, &names, animator, animation, Relay::Own).ok()?;
+    if let Some(core) = names.priority_item(clip::PRIORITY_CORE) {
+        write_flag(engine, &shared, &names, track, names.priority, Value::EnumItem(core));
+    }
+    Some(track)
+}
+
+fn playing_tracks(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: InstanceId) -> Result<LuaMultiValue, Flow> {
+    let table = lua.create_table()?;
+    if let Some(animator) = animator_of(engine, names, owner, false)? {
+        let mut found: Vec<(u64, InstanceId)> = shared
+            .borrow()
+            .tracks
+            .iter()
+            .filter(|(_, track)| track.animator == animator && track.playing)
+            .map(|(&id, track)| (track.order, id))
+            .collect();
+        crate::sort::ord(&mut found);
+        for (_, id) in found {
+            table.raw_push(instance_value(lua, engine, id)?)?;
+        }
+    }
+    Ok(values([LuaValue::Table(table)]))
+}
+
+/// The other side's track changed (loopback/replicate.rs): its copy here, the one track of `animator` for `asset` (however many
+/// tracks of the asset the sender has, they all drive the one copy: measured, two played on the server list one track on a client,
+/// with the weight of the last played and the Looped written to the first, and a stop of either stops it), made by the first Play
+/// (named "Animation" after its Animation, a new one that is in no place with the sender's AnimationId) and let go once
+/// it has ended (the asset's next Play then makes a new one, whose fade starts from 0: a server and two clients
+/// of Studio 0.751 our own automation tool ran, two sessions alike, recording automation/loopback/animation_replication), takes the
+/// change as a script's own call would: AnimationPlayed fires at each Play, a playing copy's fade starts from the weight it has,
+/// the time runs on from the sender's time at the change, held while its asset is on the way here, and it steps and poses here. On
+/// the server, `from` is the player whose client sent it: its changes go on to the other clients ([`replicate`]).
+#[doc(hidden)]
+pub fn receive(engine: &Rc<Engine>, animator: InstanceId, asset: &Str, op: &TrackOp, from: Option<InstanceId>) {
+    let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
+    if engine.state.borrow().dom.get(animator).is_none_or(|instance| instance.class != names.animator_class || instance.has(crate::dom::flags::DESTROYED)) {
+        return;
+    }
+    let mut found = shared.borrow().copies.get(&animator).and_then(|copies| copies.iter().find(|(kept, _)| kept == asset).map(|&(_, track)| track));
+    if let Some(track) = found.filter(|track| matches!(op, TrackOp::Play { .. }) && !shared.borrow().active.contains(track)) {
+        if let Some(copies) = shared.borrow_mut().copies.get_mut(&animator) {
+            copies.retain(|&(_, kept)| kept != track);
+        }
+        engine.state.borrow_mut().dom.unpin(track);
+        found = None;
+    }
+    let track = match found {
+        Some(track) => track,
+        None => {
+            if !matches!(op, TrackOp::Play { .. }) {
+                return;
+            }
+            let animation = {
+                let hooks = engine.hooks.borrow();
+                let mut state = engine.state.borrow_mut();
+                let Ok(animation) = core::new_instance(&mut state, &engine.reflection, &hooks, "Animation", None) else { return };
+                set(&mut state, &engine.reflection, animation, names.animation_id, Value::String(asset.clone()));
+                animation
+            };
+            let relay = Relay::Copy(from);
+            let Ok(track) = load_track(engine, &shared, &names, animator, animation, relay) else { return };
+            engine.state.borrow_mut().dom.pin(track);
+            shared.borrow_mut().copies.entry(animator).or_default().push((asset.clone(), track));
+            track
+        }
+    };
+    match *op {
+        TrackOp::Play { fade, weight, speed, time, looped, priority } => {
+            if let Some(looped) = looped {
+                write_flag(engine, &shared, &names, track, names.looped, Value::Bool(looped));
+            }
+            if let Some(priority) = priority {
+                write_flag(engine, &shared, &names, track, names.priority, Value::EnumItem(priority));
+            }
+            play(engine, &shared, &names, track, fade, weight, speed);
+            let started = shared.borrow().tracks.get(&track).map(|kept| kept.time);
+            if started.is_some_and(|started| started != time) {
+                write_time(engine, &shared, &names, track, time);
+            }
+        }
+        TrackOp::Stop(fade) => {
+            // (one already stopped, by the sender's other track of its asset, fires Stopped again: measured, two stopped in one frame
+            // fire it twice on each client)
+            if shared.borrow().tracks.get(&track).is_some_and(|kept| kept.playing) {
+                stop(engine, &shared, &names, track, fade);
+            } else {
+                let mut state = engine.state.borrow_mut();
+                if state.dom.get(track).is_some() {
+                    core::fire_event(&mut state, track, names.stopped, Vec::new());
+                }
+            }
+        }
+        TrackOp::Speed(speed) => adjust_speed(engine, &shared, &names, track, speed),
+        TrackOp::Weight(weight, fade) => adjust_weight(engine, &shared, &names, track, weight, fade),
+        TrackOp::Time(time) => write_time(engine, &shared, &names, track, time),
+        TrackOp::Looped(looped) => write_flag(engine, &shared, &names, track, names.looped, Value::Bool(looped)),
+        TrackOp::Priority(priority) => write_flag(engine, &shared, &names, track, names.priority, Value::EnumItem(priority)),
+    }
+}
+
+pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
+    let Some(names) = Names::new(&engine.reflection) else { return };
+    let names = Rc::new(names);
+    let shared: Shared = Rc::default();
+
+    // A freed track (unreachable and not playing) drops its state and marker signals
+    let freed = shared.clone();
+    engine.hooks.borrow_mut().instance_freed.push(Box::new(move |state, id| {
+        let mut animations = freed.borrow_mut();
+        if let Some(track) = animations.tracks.remove(&id) {
+            for (_, signal) in track.markers {
+                state.signals.free(signal);
+            }
+            animations.active.retain(|&active| active != id);
+            animations.pending.retain(|&pending| pending != id);
+            if let Some(live) = track.live {
+                if let Some(tracks) = animations.live.get_mut(&live) {
+                    tracks.retain(|&kept| kept != id);
+                    if tracks.is_empty() {
+                        animations.live.remove(&live);
+                    }
+                }
+            }
+        }
+        // (an Animator freed lets its copies of the other side's tracks go: receive)
+        if !animations.copies.is_empty()
+            && let Some(copies) = animations.copies.remove(&id)
+        {
+            for (_, track) in copies {
+                state.dom.unpin(track);
+            }
+        }
+        if !animations.rigs.is_empty() {
+            animations.rigs.remove(&id);
+        }
+        if !animations.last_poses.is_empty() {
+            animations.last_poses.remove(&id);
+        }
+        if !animations.placement_cache.is_empty() {
+            animations.placement_cache.remove(&id);
+        }
+    }));
+
+    // Looped and Priority a script writes hold when the asset arrives (measured)
+    for property in [names.looped, names.priority] {
+        let (s, n) = (shared.clone(), names.clone());
+        let setter: crate::services::SetterFn = Rc::new(move |lua, engine, id, value| {
+            let class = engine.state.borrow().dom.at(id).class;
+            let Some(info) = engine.reflection.class_property(class, property).cloned() else { return Ok(()) };
+            let coerced = crate::lua::convert::coerce(lua, engine, &info, &value)?;
+            write_flag(engine, &s, &n, id, property, coerced);
+            Ok(())
+        });
+        behaviors.add_setter(names.track_class, property, setter);
+    }
+
+
+    // TimePosition written by a script reads at once as the step will take it ([`write_time`])
+    let (s, n) = (shared.clone(), names.clone());
+    behaviors.add_setter(names.track_class, names.time_position, Rc::new(move |lua, engine, id, value| {
+        let class = engine.state.borrow().dom.at(id).class;
+        let Some(info) = engine.reflection.class_property(class, n.time_position).cloned() else { return Ok(()) };
+        let coerced = crate::lua::convert::coerce(lua, engine, &info, &value)?;
+        // (NaN changes nothing, a quiet write: the time held reads on, playing or not; measured, a 0.747 client and server, a track
+        // whose asset had not arrived: track_write_price.luau)
+        if matches!(coerced, Value::Number(time) if time.is_nan()) {
+            return Ok(());
+        }
+        match coerced {
+            Value::Number(time) => write_time(engine, &s, &n, id, time),
+            other => {
+                crate::lua::instance::set_property(engine, id, n.time_position, other);
+            }
+        }
+        Ok(())
+    }));
+    // A Transform a script writes fires no Changed, a Motor6D's, a Bone's or an AnimationConstraint's (measured likewise; the
+    // constraint's in a 0.747 client and server, animation_constraints.luau), as the Animator's own writes
+    for class in [Some(names.motor6d), Some(names.bone), names.animation_constraint].into_iter().flatten() {
+        let n = names.clone();
+        behaviors.add_setter(class, names.transform, Rc::new(move |lua, engine, id, value| {
+            let class = engine.state.borrow().dom.at(id).class;
+            let Some(info) = engine.reflection.class_property(class, n.transform).cloned() else { return Ok(()) };
+            let coerced = crate::lua::convert::coerce(lua, engine, &info, &value)?;
+            let hooks = engine.hooks.borrow();
+            let mut state = engine.state.borrow_mut();
+            if core::raw_set_unsignalled(&mut state, &engine.reflection, &hooks, id, n.transform, coerced) {
+                crate::world::joints::property_changed(&mut state, &engine.reflection, &hooks, id, n.transform, None);
+            }
+            Ok(())
+        }));
+    }
+
+    let reflection = engine.reflection.clone();
+    let add = |behaviors: &mut Behaviors, class: &str, name: &str, function: crate::services::MethodFn| {
+        if let (Some(class), Some(name)) = (reflection.class_id(class), reflection.name_id(name)) {
+            behaviors.add_method(class, name, function);
+        }
+    };
+
+    for class in ["Animator", "Humanoid", "AnimationController"] {
+        let (s, n) = (shared.clone(), names.clone());
+        add(behaviors, class, "LoadAnimation", method(move |lua, engine, id, args| load(lua, engine, &s, &n, id, args)));
+        let (s, n) = (shared.clone(), names.clone());
+        add(behaviors, class, "GetPlayingAnimationTracks", method(move |lua, engine, id, _| playing_tracks(lua, engine, &s, &n, id)));
+    }
+
+    // Animator:GetTrackByAnimationId(id): the first played of this animator's tracks that play or fade out whose Animation's
+    // AnimationId is that text exactly (measured, a 0.747 playing client: a track loaded and not played, or stopped and faded,
+    // is not found; " rbxassetid://0" and "rbxassetid://00" do not find one of "rbxassetid://0"; an AnimationId changed after the
+    // load counts as it is now). The id is a ContentId: nil "Argument 1 missing or nil", another value "Unable to cast <value> to
+    // ContentId".
+    let (s, n) = (shared.clone(), names.clone());
+    add(behaviors, "Animator", "GetTrackByAnimationId", method(move |lua, engine, id, args| {
+        let wanted = match args.get(1) {
+            LuaValue::Nil => return Err(Flow::Error(ScriptError::plain("Argument 1 missing or nil"))),
+            LuaValue::String(text) => text.as_bytes().to_vec(),
+            other => return Err(Flow::Error(ScriptError::plain(format!("Unable to cast {} to ContentId", crate::services::tween::cast_name(engine, other))))),
+        };
+        let mut found: Vec<(u64, InstanceId)> = s.borrow().tracks.iter().filter(|(_, track)| track.animator == id && track.active).map(|(&id, track)| (track.order, id)).collect();
+        crate::sort::ord(&mut found);
+        let matching = {
+            let state = engine.state.borrow();
+            found.into_iter().map(|(_, track)| track).find(|&track| match state.dom.get(track).and_then(|instance| instance.stored(n.animation)) {
+                Some(Value::Instance(animation)) => state.dom.get(*animation).is_some() && state.dom.raw_get(*animation, n.animation_id).and_then(Value::as_str).is_some_and(|text| text.as_bytes() == wanted.as_slice()),
+                _ => false,
+            })
+        };
+        match matching {
+            Some(track) => Ok(values([instance_value(lua, engine, track)?])),
+            None => Ok(values([LuaValue::Nil])),
+        }
+    }));
+
+    // Animator:StepAnimations(delta): this animator's tracks advance and pose its rig, as the frame's step does for all.
+    // Plugin security (Roblox's API reference): a game's script may not call it (lua/capabilities.rs), the command bar and
+    // plugins of an edit session may (measured there, Studio 0.747), where a running game refuses the command bar's call.
+    let edit = engine.options.edit_mode();
+    add(behaviors, "Animator", "StepAnimations", method(move |_, engine, id, args| {
+        if !edit {
+            return Err(Flow::Error(ScriptError::plain("Animator:StepAnimations() can only be used when the game is not running!")));
+        }
+        // (measured: a number, or a string of one. A delta below 0, or one that is no number, steps like any other:
+        // `advance` and `fade_step` say what comes of it)
+        let delta = match args.get(1) {
+            LuaValue::Nil => return Err(Flow::Error(ScriptError::plain("Argument 1 missing or nil"))),
+            LuaValue::Number(n) => *n,
+            LuaValue::Integer(n) => *n as f64,
+            LuaValue::Boolean(flag) => *flag as u8 as f64,
+            LuaValue::String(text) => match text.to_string_lossy().trim().parse::<f64>() {
+                Ok(number) => number,
+                Err(_) => return Err(Flow::Error(ScriptError::plain("Unable to cast string to float"))),
+            },
+            LuaValue::Table(_) => return Err(Flow::Error(ScriptError::plain("Unable to cast Array to float"))),
+            other => return Err(Flow::Error(ScriptError::plain(format!("Unable to cast {} to float", crate::lua::typeof_value(engine, other))))),
+        };
+        step_of(engine, delta, Some(id));
+        Ok(none())
+    }));
+
+    let (s, n) = (shared.clone(), names.clone());
+    add(behaviors, "AnimationTrack", "Play", method(move |_, engine, _, args| {
+        play(engine, &s, &n, track_of(args)?, number_arg(args, 1, DEFAULT_FADE), number_arg(args, 2, 1.0), number_arg(args, 3, 1.0));
+        Ok(none())
+    }));
+    let (s, n) = (shared.clone(), names.clone());
+    add(behaviors, "AnimationTrack", "Stop", method(move |_, engine, _, args| {
+        stop(engine, &s, &n, track_of(args)?, number_arg(args, 1, DEFAULT_FADE));
+        Ok(none())
+    }));
+    let (s, n) = (shared.clone(), names.clone());
+    add(behaviors, "AnimationTrack", "AdjustSpeed", method(move |_, engine, _, args| {
+        adjust_speed(engine, &s, &n, track_of(args)?, number_arg(args, 1, 1.0));
+        Ok(none())
+    }));
+    let (s, n) = (shared.clone(), names.clone());
+    add(behaviors, "AnimationTrack", "AdjustWeight", method(move |_, engine, _, args| {
+        adjust_weight(engine, &s, &n, track_of(args)?, number_arg(args, 1, 1.0), number_arg(args, 2, DEFAULT_FADE));
+        Ok(none())
+    }));
+    let s = shared.clone();
+    // (a marker's and a keyframe's name read as a client reads a string parameter: services::strings)
+    add(behaviors, "AnimationTrack", "GetMarkerReachedSignal", strings(FIRST, method(move |lua, engine, _, args| {
+        let id = track_of(args)?;
+        let name = args.string(1).map(|s| s.to_string_lossy()).unwrap_or_default();
+        let existing = s.borrow().tracks.get(&id).and_then(|track| track.markers.iter().find(|(n, _)| *n == name).map(|(_, signal)| *signal));
+        let signal = match existing {
+            Some(signal) => signal,
+            None => {
+                let signal = engine.state.borrow_mut().signals.create(Str::from(name.as_str()));
+                if let Some(track) = s.borrow_mut().tracks.get_mut(&id) {
+                    track.markers.push((name, signal));
+                }
+                signal
+            }
+        };
+        Ok(values([signal_value(lua, engine, signal)?]))
+    })));
+    let s = shared.clone();
+    add(behaviors, "AnimationTrack", "GetTimeOfKeyframe", strings(FIRST, method(move |_, _, _, args| {
+        let id = track_of(args)?;
+        let name = args.string(1).map(|s| s.to_string_lossy()).unwrap_or_default();
+        let clip = s.borrow().tracks.get(&id).and_then(|track| track.clip.clone());
+        // Measured (Studio 0.747): a CurveAnimation's track knows no keyframe names
+        if clip.as_ref().is_some_and(|clip| clip.curve) {
+            return Err(Flow::Error(ScriptError::plain("Invalid operation for this animation format.")));
+        }
+        // Measured (a 0.747 playing client and server: animation_writes.luau): before the clip arrived it raises the format's
+        // error; a name no keyframe has "Could not find a keyframe by that name!" (Studio 0.747)
+        let Some(clip) = clip.filter(|clip| clip.length > 0.0 || !clip.names.is_empty()) else {
+            return Err(Flow::Error(ScriptError::plain("Invalid operation for this animation format.")));
+        };
+        match clip.time_of(&name) {
+            Some(time) => Ok(values([LuaValue::Number(time as f64)])),
+            None => Err(Flow::Error(ScriptError::plain("Could not find a keyframe by that name!"))),
+        }
+    })));
+
+    // Registering a clip of this run: a temporary id for it (GetKeyframeSequenceAsync and GetAnimationClipAsync yield: Luau
+    // stubs, lua/services.luau, over source::sequence and source::animation_clip). Measured in Studio 0.747:
+    // KeyframeSequenceProvider:RegisterKeyframeSequence takes a CurveAnimation as it takes a KeyframeSequence, and does
+    // not look inside it; it takes any other instance too, a Folder say, whose id plays nothing (source::register).
+    // AnimationClipProvider's two refuse a CurveAnimation whose Position or Rotation child is of another class
+    // (curve_clip::validate) and anything that is not a clip; the Active ones give "active://N", counted from 0 across
+    // each service (source::active_clip), and KeyframeSequenceProvider's takes a KeyframeSequence only. The two that
+    // are not Active keep the clip as it is when registered and give the id that content has (source::register).
+    // A live game (`--studio false`) refuses all four first, before their argument: "Usage error: RegisterKeyframeSequence can
+    // only be called in Studio." and "... can only be used in Solo mode." (RegisterActiveAnimationClip's names
+    // RegisterActiveKeyframeSequence), as a running 0.747 client and server do (tools/parity/probes/animation_members.luau); a
+    // Studio session, r-engine's default, registers, as Studio's previews of unpublished animations do; but a Studio play test
+    // refuses the two Active ones with the same "Solo mode" message, on its client as on its server (Studio 0.751:
+    // tools/parity/probes/docs_animation_clip_provider.luau and docs_keyframe_sequence_provider.luau), so only an edit session
+    // gives an active id.
+    let register = |active: bool, curves: bool, checked: bool, refusal: &'static str, live: &'static str| {
+        method(move |lua, engine, _, args| {
+            if (!engine.options.studio && !engine.options.edit_mode()) || (active && !engine.options.edit_mode()) {
+                return Err(Flow::Error(ScriptError::plain(live)));
+            }
+            if args.get(1).is_nil() {
+                return Err(Flow::Error(ScriptError::plain("Argument 1 missing or nil")));
+            }
+            if !active && args.instance(1).is_none() {
+                return Err(Flow::Error(ScriptError::plain("Unable to cast value to Object")));
+            }
+            let class = args.instance(1).map(|id| engine.reflection.class(engine.state.borrow().dom.at(id).class).name.clone());
+            // (whether it is a CurveAnimation; None for what is no clip)
+            let (instance, curve) = match (args.instance(1), class.as_deref()) {
+                (Some(id), Some("KeyframeSequence")) => (id, Some(false)),
+                (Some(id), Some("CurveAnimation")) if curves => (id, Some(true)),
+                (Some(id), _) if !active && !checked => (id, None),
+                _ => return Err(Flow::Error(ScriptError::plain(refusal))),
+            };
+            if checked && curve == Some(true) {
+                let state = engine.state.borrow();
+                let tree = clip::EngineTree { state: &state, reflection: &engine.reflection };
+                curve_clip::validate(&tree, instance).map_err(|problem| Flow::Error(ScriptError::plain(problem)))?;
+            }
+            let uri = if active {
+                let mut loader = source::loader(engine).borrow_mut();
+                // (AnimationClipProvider's list is the one that checks its clips)
+                let list = if checked { &mut loader.active_clips } else { &mut loader.active_sequences };
+                list.push(instance);
+                let uri = format!("active://{}", list.len() - 1);
+                drop(loader);
+                engine.state.borrow_mut().dom.pin(instance);
+                uri
+            } else {
+                source::register(engine, instance, curve)
+            };
+            Ok(values([LuaValue::String(lua.create_string(&uri)?)]))
+        })
+    };
+    add(behaviors, "KeyframeSequenceProvider", "RegisterKeyframeSequence", register(false, true, false, "RegisterKeyframeSequence requires a KeyframeSequence", "Usage error: RegisterKeyframeSequence can only be called in Studio."));
+    add(behaviors, "KeyframeSequenceProvider", "RegisterActiveKeyframeSequence", register(true, false, false, "Argument must be a 'KeyframeSequence' object", "Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode."));
+    add(behaviors, "AnimationClipProvider", "RegisterAnimationClip", register(false, true, true, "Invalid AnimationClip instance passed to registerAnimationClip", "Usage error: RegisterAnimationClip can only be called in Studio."));
+    add(behaviors, "AnimationClipProvider", "RegisterActiveAnimationClip", register(true, true, true, "Argument must be an 'AnimationClip' object", "Usage error: RegisterActiveKeyframeSequence can only be used in Solo mode."));
+
+    curves::install(engine, behaviors);
+    members::install(engine, behaviors);
+
+    *extension(engine).state.borrow_mut() = Some((shared, names));
+}
+
+/// Tracks whose asset has arrived take its clip: Length, and Looped / Priority unless a script set
+/// them; a playing one starts from its TimePosition and its fade from weight 0 (measured).
+fn arrive(engine: &Rc<Engine>, shared: &Shared, names: &Names) {
+    let now = engine.state.borrow().sched.now;
+    let arrived = {
+        let mut guard = shared.borrow_mut();
+        let animations = &mut *guard;
+        let mut arrived = Vec::new();
+        let state = engine.state.borrow();
+        animations.pending.retain(|id| {
+            let Some(track) = animations.tracks.get_mut(id) else { return false };
+            // (an asset arrives for an animator in the DataModel only: [`placement`])
+            if placement(&state, &engine.reflection, names, track.animator) == Placement::Outside && state.dom.get(track.animator).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED)) {
+                return true;
+            }
+            let Some(Pending::At(_, clip)) = track.pending.take_if(|pending| matches!(pending, Pending::At(at, _) if *at <= now + 1e-9)) else { return track.pending.is_some() };
+            track.clip = Some(clip.clone());
+            track.prop_cached = false;
+            if track.playing {
+                track.weight = 0.0;
+            }
+            arrived.push((*id, clip, track.set_looped, track.set_priority, track.asset.clone()));
+            false
+        });
+        arrived
+    };
+    let reflection = &engine.reflection;
+    let mut state = engine.state.borrow_mut();
+    for (id, clip, set_looped, set_priority, uri) in arrived {
+        content_provider::set(engine, &mut state, &uri.to_str_lossy(), Status::Success);
+        if state.dom.get(id).is_none() {
+            continue;
+        }
+        set(&mut state, reflection, id, names.length, Value::Number(clip.length as f64));
+        if !set_looped {
+            set(&mut state, reflection, id, names.looped, Value::Bool(clip.looped));
+        }
+        if let Some(item) = names.priority_item(clip.priority).filter(|_| !set_priority) {
+            set(&mut state, reflection, id, names.priority, Value::EnumItem(item));
+        }
+    }
+}
+
+fn warn_unloaded(engine: &Engine, uri: &str, error: &str) {
+    content_provider::finish(engine, uri, false);
+    if !source::reads_without_clip(uri) && source::first_failure(engine, uri) {
+        engine.warn(format!("Failed to load animation {uri}: {error} (its tracks play without keyframes)"));
+    }
+}
+
+/// Files a live engine downloaded are here (crate::fetches): the tracks that wait for them have their clips, which they take as
+/// any other asset's ([`arrive`]), not before the time a client's first fetch takes ([`source::arrival`]). A track whose file
+/// could not be had plays without keyframes.
+pub(crate) fn fetched(engine: &Engine, arrivals: &[crate::fetches::Arrival]) {
+    let Some((shared, _)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
+    let waiting: Vec<(InstanceId, Str)> = {
+        let animations = shared.borrow();
+        let arrived = |id: &InstanceId| {
+            let track = animations.tracks.get(id)?;
+            matches!(&track.pending, Some(Pending::File(file)) if arrivals.iter().any(|arrival| arrival.file == *file)).then(|| (*id, track.asset.clone()))
+        };
+        animations.pending.iter().filter_map(arrived).collect()
+    };
+    for (id, asset) in waiting {
+        let uri = String::from_utf8_lossy(asset.as_bytes()).into_owned();
+        let pending = match source::resolve(engine, &uri, false) {
+            Ok(source::Plays::Clip(clip)) => Some(Pending::At(source::arrival(engine, &uri), clip)),
+            Ok(source::Plays::Fetching(file)) => Some(Pending::File(file)),
+            Ok(source::Plays::Nothing) => None,
+            Err(error) => {
+                warn_unloaded(engine, &uri, &error);
+                None
+            }
+        };
+        if let Some(track) = shared.borrow_mut().tracks.get_mut(&id) {
+            track.pending = pending;
+        }
+    }
+}
+
+/// Animation assets arriving where no Animator steps (edit mode).
+pub fn arrivals(engine: &Rc<Engine>) {
+    let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
+    if !shared.borrow().pending.is_empty() {
+        arrive(engine, &shared, &names);
+    }
+}
+
+/// The Animator step (play mode, after PreAnimation): every active track advances by `delta`, then
+/// each animator writes its rig's blended pose.
+pub fn step(engine: &Rc<Engine>, delta: f64) {
+    step_of(engine, delta, None);
+}
+
+/// [`step`] for every animator, or for `only` (Animator:StepAnimations).
+fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
+    let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
+    {
+        let animations = shared.borrow();
+        if animations.pending.is_empty() && animations.active.is_empty() {
+            return;
+        }
+    }
+    if !shared.borrow().pending.is_empty() {
+        arrive(engine, &shared, &names);
+    }
+    if shared.borrow().active.is_empty() {
+        return;
+    }
+    let reflection = &engine.reflection;
+    let mut scratch = std::mem::take(&mut shared.borrow_mut().scratch);
+    scratch.active.clear();
+    scratch.held.clear();
+    scratch.rigs.clear();
+    for (_, mut tracks) in scratch.animators.drain(..) {
+        tracks.clear();
+        scratch.track_pool.push(tracks);
+    }
+    scratch.animator_at.clear();
+    // (the frame's step passes over the animators outside a WorldRoot, but for a destroyed one, which stops its tracks;
+    // Animator:StepAnimations steps the one it is called on)
+    let has_live = {
+        let mut animations = shared.borrow_mut();
+        let state = engine.state.borrow();
+        let structure_version = state.dom.structure_version;
+        if animations.placement_version != structure_version {
+            animations.placement_version = structure_version;
+            animations.placement_cache.clear();
+        }
+        let Animations { active, tracks, placement_cache, live, .. } = &mut *animations;
+        for &id in active.iter() {
+            let animator = tracks[&id].animator;
+            let include = match only {
+                Some(only) => animator == only,
+                None => {
+                    let skipped = *scratch.held.entry(animator).or_insert_with(|| {
+                        let destroyed = state.dom.get(animator).is_none_or(|instance| instance.has(crate::dom::flags::DESTROYED));
+                        if destroyed {
+                            return false;
+                        }
+                        let where_is = *placement_cache.entry(animator).or_insert_with(|| placement(&state, reflection, &names, animator));
+                        where_is != Placement::World
+                    });
+                    !skipped
+                }
+            };
+            if include {
+                scratch.active.push(id);
+            }
+        }
+        !live.is_empty()
+    };
+    if has_live {
+        for &id in &scratch.active {
+            refresh(engine, &shared, id);
+        }
+    }
+    // Advance every active track under one borrow of `shared` and `state` (no hooks run here: only raw_set_silent and
+    // deferred event queueing).
+    let mut last_poses = {
+        let mut animations = shared.borrow_mut();
+        let mut state = engine.state.borrow_mut();
+        for &id in &scratch.active {
+            scratch.fired.clear();
+            let animator = animations.tracks[&id].animator;
+            let still = only.is_none()
+                && scratch
+                    .rigs
+                    .entry(animator)
+                    .or_insert_with(|| cached_rig_in(&mut animations.rigs, &mut state, reflection, &names, animator))
+                    .as_ref()
+                    .is_some_and(|rig| rig.all.is_empty());
+            let alive_animator = state.dom.get(animator).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED));
+            let track_inst = state.dom.get(id);
+            let alive = alive_animator && track_inst.is_some();
+            let inst_version = track_inst.map(|i| i.version);
+            let track = animations.tracks.get_mut(&id).expect("active track");
+            let cache_valid = track.prop_cached && inst_version == Some(track.prop_version);
+            let (looped, priority_rank_val, set_time) = if cache_valid {
+                (track.cached_looped, track.cached_priority_rank, track.written)
+            } else {
+                let looped = state.dom.boolean(id, names.looped).unwrap_or(false);
+                let priority = state.dom.raw_get(id, names.priority).and_then(Value::as_enum).map_or(clip::PRIORITY_ACTION, |item| reflection.enum_item_info(item).value as u32);
+                let set_time = track.written.or_else(|| state.dom.number(id, names.time_position).filter(|&t| t != track.time && !(t.is_nan() && track.time.is_nan())));
+                (looped, priority_rank(priority), set_time)
+            };
+            track.written = None;
+            // (a track whose asset is on the way holds: TimePosition as set, weight 0)
+            let waiting = track.pending.is_some();
+            let mut finished = !alive;
+            // (measured: a track whose weight is no number, after a delta below 0 on a finished fade, is stepped no
+            // more: its time, weight and IsPlaying stay)
+            if alive && !waiting && track.weight.is_finite() {
+                if track.fade_left <= 0.0 && (!track.playing || track.weight_target.abs() <= IDLE_WEIGHT) {
+                    // Its fade is over and it is stopped or was faded to nothing: it ends before anything else moves
+                    finished = true;
+                } else {
+                    let clip = track.clip.clone();
+                    if let (Some(time), Some(clip)) = (set_time, clip.as_ref()) {
+                        // A script set TimePosition: play on from there (what was skipped does not fire). Measured: a clip of
+                        // Length 0 takes any time; a looped track takes the time into the clip (5 or 1 of a 1 s clip read
+                        // 0, 7.25 reads 0.25, -0.3 reads 0.7, -2.5 reads 0.5), and a CurveAnimation's that lands on 0 s from
+                        // below ends a pass (-1 fires "End"); one that does not loop is held inside the clip
+                        let (time, length) = (time as f32, clip.length);
+                        track.time = if length <= 0.0 {
+                            time
+                        } else if looped {
+                            let inside = time.rem_euclid(length);
+                            if clip.curve && time < 0.0 && inside == 0.0 {
+                                scratch.fired.push(Fire::Keyframe("End".to_string()));
+                            }
+                            inside
+                        } else {
+                            time.clamp(0.0, length)
+                        } as f64;
+                    }
+                    if !still {
+                        fade_step(track, delta);
+                        if let Some(clip) = clip {
+                            if track.playing { advance(track, &clip, delta, looped, &mut scratch.fired) } else { drift(track, &clip, delta, looped) }
+                        }
+                    }
+                }
+            }
+            let (time, weight, mut playing) = (track.time, track.weight, track.playing);
+            let (prev_time, prev_weight, prev_playing) = (track.stored_time, track.stored_weight, track.stored_playing);
+            if finished {
+                track.active = false;
+                track.prop_cached = false;
+                if track.playing {
+                    // (it was faded to nothing, or its rig was destroyed)
+                    track.playing = false;
+                    playing = false;
+                    scratch.fired.push(Fire::Stopped);
+                }
+                scratch.fired.push(Fire::Ended);
+                animations.active.retain(|&active| active != id);
+            }
+            if inst_version.is_none() {
+                continue;
+            }
+            if !finished {
+                if !waiting && (!cache_valid || time.to_bits() != prev_time.to_bits()) {
+                    set(&mut state, reflection, id, names.time_position, Value::Number(time));
+                }
+                if !cache_valid || weight.to_bits() != prev_weight.to_bits() {
+                    set(&mut state, reflection, id, names.weight_current, Value::Number(weight as f64));
+                }
+            }
+            let new_playing = playing && !finished;
+            if !cache_valid || new_playing != prev_playing {
+                set(&mut state, reflection, id, names.is_playing, Value::Bool(new_playing));
+            }
+            if !scratch.fired.is_empty() {
+                let markers = &animations.tracks[&id].markers;
+                for fire in scratch.fired.drain(..) {
+                    match fire {
+                        Fire::Keyframe(name) => core::fire_event(&mut state, id, names.keyframe_reached, vec![Value::String(Str::from(name.as_str()))]),
+                        Fire::Marker(name, value) => {
+                            if let Some((_, signal)) = markers.iter().find(|(n, _)| *n == name) {
+                                core::fire(&mut state, *signal, vec![Value::String(Str::new(&value))]);
+                            }
+                        }
+                        Fire::DidLoop => core::fire_event(&mut state, id, names.did_loop, Vec::new()),
+                        Fire::Stopped => {
+                            set(&mut state, reflection, id, names.weight_target, Value::Number(0.0));
+                            core::fire_event(&mut state, id, names.stopped, Vec::new());
+                        }
+                        Fire::Ended => core::fire_event(&mut state, id, names.ended, Vec::new()),
+                    }
+                }
+            }
+            if finished {
+                state.dom.unpin(id);
+            } else if !waiting && time.is_finite() && weight.is_finite() {
+                let track = animations.tracks.get_mut(&id).expect("active track");
+                track.prop_version = state.dom.at(id).version;
+                track.prop_cached = true;
+                track.cached_looped = looped;
+                track.cached_priority_rank = priority_rank_val;
+                track.stored_time = time;
+                track.stored_weight = weight;
+                track.stored_playing = new_playing;
+            } else {
+                animations.tracks.get_mut(&id).expect("active track").prop_cached = false;
+            }
+        }
+        // Each animator's tracks that are still stepped, gathered in one pass over the active ones (every animator looked through
+        // all of them: with 60 enemies of two tracks each 7,000 track lookups and clip clones a step), the animators in
+        // creation order, not the map's: a joint two animators pose is written by the later one, and a slot is reused when
+        // the collector frees an instance, so slot order differs between two runs of one scene
+        for &id in &animations.active {
+            let track = &animations.tracks[&id];
+            if only.is_some_and(|only| track.animator != only) || scratch.held.get(&track.animator) == Some(&true) {
+                continue;
+            }
+            let index = *scratch.animator_at.entry(track.animator).or_insert_with(|| {
+                let buf = scratch.track_pool.pop().unwrap_or_default();
+                scratch.animators.push((track.animator, buf));
+                scratch.animators.len() - 1
+            });
+            let Some(clip) = track.clip.clone() else { continue };
+            // (a weight that is no number poses nothing either, nor does a CurveAnimation at a time that is none)
+            if !(track.weight >= POSING_WEIGHT) || clip.curve && track.time.is_nan() {
+                continue;
+            }
+            let rank = if track.prop_cached && state.dom.get(id).is_some_and(|i| i.version == track.prop_version) {
+                track.cached_priority_rank
+            } else {
+                let priority = state.dom.raw_get(id, names.priority).and_then(Value::as_enum).map_or(clip::PRIORITY_ACTION, |item| reflection.enum_item_info(item).value as u32);
+                priority_rank(priority)
+            };
+            scratch.animators[index].1.push((clip, track.time as f32, track.weight, rank));
+        }
+        if scratch.animators.len() > 1 {
+            crate::sort::by_key(&mut scratch.animators, |(id, _)| state.dom.get(*id).map_or(0, |instance| instance.serial));
+        }
+        // Ensure every posing animator has its rig resolved before releasing the `shared` borrow (so hooks running
+        // during `pose` never collide with a held borrow on `shared`).
+        for &(animator, _) in &scratch.animators {
+            scratch.rigs.entry(animator).or_insert_with(|| cached_rig_in(&mut animations.rigs, &mut state, reflection, &names, animator));
+        }
+        std::mem::take(&mut animations.last_poses)
+    };
+    let should_cache = engine.loopback.borrow().is_some() || scratch.animators.len() > 1;
+    // (Animator:StepAnimations, Studio's edit session, takes sampled rotations through an axis and an angle; a running game's
+    // frame step does not: clip::through_angle. A server drives no FaceControls: a 0.747 server's stay where a script put them)
+    let posing = Posing { turn: only.is_some(), faces: !engine.options.server() };
+    {
+        let hooks = engine.hooks.borrow();
+        let mut state = engine.state.borrow_mut();
+        for &(animator, ref tracks) in &scratch.animators {
+            let Some(rig) = scratch.rigs.get(&animator).and_then(|r| r.as_ref()) else { continue };
+            pose_rig(&mut state, reflection, &hooks, &names, animator, rig, tracks, should_cache, posing, &mut last_poses, &mut scratch.pose);
+        }
+    }
+    let mut animations = shared.borrow_mut();
+    animations.last_poses = last_poses;
+    animations.scratch = scratch;
+}

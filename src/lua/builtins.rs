@@ -8,17 +8,11 @@ use std::ffi::c_int;
 
 use mlua::{ffi, prelude::*};
 
-use super::cfunction::{self, Kind, extra};
+use super::cfunction::{self, extra};
 
-/// print or warn (`kind`): each argument written as `tostring` writes it (its `__tostring` called from here), a SharedTable
-/// marked first as a client marks one it writes (lua/shared_table.rs `mark_value`, through `mark`), joined by spaces and handed to
-/// `output` (prelude.luau's former Stringify and Print, as they did).
-pub fn output_function(lua: &Lua, kind: &'static str, output: LuaFunction, mark: LuaFunction) -> LuaResult<LuaFunction> {
-    let extras = vec![LuaValue::String(lua.create_string(kind)?), LuaValue::Function(output), LuaValue::Function(mark)];
-    cfunction::raw(lua, kind, Kind::Library, output_body, None, extras)
-}
 
-unsafe fn output_body(state: *mut ffi::lua_State) -> c_int {
+#[doc(hidden)]
+pub unsafe fn output_body(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         let count = ffi::lua_gettop(state);
         ffi::luaL_checkstack(state, 2 * count + 4, c"print".as_ptr());
@@ -46,33 +40,6 @@ unsafe fn output_body(state: *mut ffi::lua_State) -> c_int {
         ffi::lua_call(state, 2, 0);
         0
     }
-}
-
-/// The scripts' require, one global function as a client's is (every script's environment reads it through its metatable,
-/// lua/modules.rs environment_in): the module's value, through `begin` and `run` (lua/modules.rs require_begin and require_run,
-/// as prelude.luau Require answers them). It finds the requiring script as a client does, at each call: the nearest Luau function
-/// up the stack (C functions such as pcall passed over, and the engine's own Luau, which runs in the VM's globals), whose
-/// environment's own `script` (read raw, as it is at the call: a `setfenv` or a write of `script` changes it) is the script a
-/// path is resolved from, and whose environment's metatable says which VM's records to read (an Actor's VM: lua/vms.rs env_realm).
-/// With no Luau function on the stack (`coroutine.create(require)`) a path raises; an Instance is required in the realm of the thread's
-/// own script globals. Measured, a
-/// 0.747 playing client and a server: tools/parity/probes/script_env.luau. A module that must load has its chunk run on a thread of
-/// its own (require_run, as a client does), and one whose chunk yielded, or whose loading another thread began, is waited for (a
-/// yield, then the asking again).
-pub fn require_function(lua: &Lua, begin: LuaFunction, run: LuaFunction) -> LuaResult<LuaFunction> {
-    let extras = vec![LuaValue::Function(begin), LuaValue::Function(run)];
-    cfunction::raw(lua, "require", Kind::Library, require_body, Some(require_resume), extras)
-}
-
-/// [`require_function`] wired to `engine`'s raw API so cached `require(ModuleScript)` hits return directly from C without
-/// stack walks, `RequireBegin` calls, or per-call mlua registry handles.
-pub(crate) fn require_function_for(lua: &Lua, engine: &std::rc::Rc<crate::Engine>, begin: LuaFunction, run: LuaFunction) -> LuaResult<LuaFunction> {
-    let api_val = match super::raw::api(engine) {
-        Some(api) => LuaValue::LightUserData(mlua::LightUserData(std::rc::Rc::as_ptr(&api) as *mut std::ffi::c_void)),
-        None => LuaValue::Nil,
-    };
-    let extras = vec![LuaValue::Function(begin), LuaValue::Function(run), api_val];
-    cfunction::raw(lua, "require", Kind::Library, require_body, Some(require_resume), extras)
 }
 
 /// The field of a script environment's metatable that holds its VM's key (lua/vms.rs to_lua: true for the Studio VM, an Actor's
@@ -144,6 +111,7 @@ pub(super) unsafe fn push_requiring_env(state: *mut ffi::lua_State) -> bool {
 
 /// The VM a require on `state` reads ([`push_requiring_env`]'s environment, by its metatable: lua/vms.rs env_realm), for the cached
 /// path when Actor VMs exist and the thread is not a Studio one
+#[doc(hidden)]
 pub unsafe fn caller_vm_from_stack(state: *mut ffi::lua_State, game_meta: *const std::ffi::c_void) -> super::vms::Vm {
     unsafe {
         ffi::luaL_checkstack(state, 6, c"require".as_ptr());
@@ -161,6 +129,7 @@ pub unsafe fn caller_vm_from_stack(state: *mut ffi::lua_State, game_meta: *const
 /// private marker for the harness's own code, an Actor's whole key, true for the Studio VM); `false` for the script when no
 /// function is on the stack. A thread of the Studio VM requires from it whatever the function's environment (lua/vms.rs: its
 /// trusted context, which a `setfenv` does not move).
+#[doc(hidden)]
 pub unsafe fn push_caller(state: *mut ffi::lua_State, api: Option<&super::raw::Api>, need_script: bool, need_private: bool) {
     unsafe {
         ffi::luaL_checkstack(state, 8, c"require".as_ptr());
@@ -239,7 +208,8 @@ unsafe fn push_realm(state: *mut ffi::lua_State, (vm, private): (super::vms::Vm,
 /// harness's when its environment is one of the harness's ([`push_calling_env`]: the engine's own frames passed over by their
 /// mark; no fallback to the thread's globals, which a coroutine game code makes on the harness's thread inherits). The Studio VM and
 /// an Actor's VM have no such environment: nothing changes there.
-pub(crate) fn install_environment_guard() {
+#[doc(hidden)]
+pub fn install_environment_guard() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     // SAFETY: the guard follows lua_FenvGuard's contract (the patch's lua.h): it leaves the stack as it found it, but for getfenv's
     // answer, which it may replace
@@ -327,7 +297,8 @@ const PHASE: c_int = 2;
 /// Waiting on a module's load: ask again when resumed
 const WAITING: ffi::lua_Integer = 1;
 
-unsafe fn require_body(state: *mut ffi::lua_State) -> c_int {
+#[doc(hidden)]
+pub unsafe fn require_body(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         ffi::lua_settop(state, TARGET);
         // Fast path: cached `require(ModuleScript)` returns straight from C (no stack walk in Game/Studio VMs, no RequireBegin call).
@@ -449,7 +420,8 @@ unsafe fn require_ask(state: *mut ffi::lua_State) -> c_int {
     }
 }
 
-unsafe fn require_resume(state: *mut ffi::lua_State, _status: c_int) -> c_int {
+#[doc(hidden)]
+pub unsafe fn require_resume(state: *mut ffi::lua_State, _status: c_int) -> c_int {
     unsafe {
         match ffi::lua_tointegerx(state, PHASE, std::ptr::null_mut()) {
             WAITING => require_ask(state),
@@ -472,15 +444,8 @@ unsafe fn raise(state: *mut ffi::lua_State, positioned: bool) -> ! {
     }
 }
 
-/// coroutine.create or wrap (`name`): the VM's own (`native`), after charging the script for the thread it makes as task.spawn
-/// does (cost.rs THREAD, through `charge`) and checking its function here, so an error names the line that called it.
-pub fn coroutine_function(lua: &Lua, name: &'static str, native: LuaFunction, charge: LuaFunction, seconds: f64, made: Option<LuaFunction>) -> LuaResult<LuaFunction> {
-    let made = made.map_or(LuaValue::Nil, LuaValue::Function);
-    let extras = vec![LuaValue::Function(native), LuaValue::Function(charge), LuaValue::Number(seconds), made];
-    cfunction::raw(lua, name, Kind::Library, coroutine_body, None, extras)
-}
-
-unsafe fn coroutine_body(state: *mut ffi::lua_State) -> c_int {
+#[doc(hidden)]
+pub unsafe fn coroutine_body(state: *mut ffi::lua_State) -> c_int {
     unsafe {
         ffi::luaL_checkstack(state, 3, c"coroutine".as_ptr());
         ffi::lua_pushvalue(state, extra(2));

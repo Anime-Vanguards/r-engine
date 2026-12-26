@@ -43,15 +43,18 @@
 //! Cost: nothing on a server or for a client without a player's character; a bound character a state change's few writes and,
 //! each frame while Running or FreeFalling plays by the rules, two reads and a compare.
 
-use std::{cell::Cell, rc::Rc};
+use std::rc::Rc;
 
-use mlua::prelude::*;
 
-use crate::{
-    ClassId, Engine, InstanceId, NameId, State, instance as core,
-    scheduler::{JobTarget, Muted},
-    value::{Str, Value},
-};
+use crate::{Engine, InstanceId, NameId, State, instance as core, scheduler::Muted, value::Value};
+
+#[doc(hidden)]
+pub use r_engine_kinds::world::character_sounds::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::world::character_sounds::in_engine;
+use in_kinds::Bound;
+pub(crate) use in_engine::Characters;
+use in_engine::Names;
 
 
 /// Enum.HumanoidStateType's values the rules read (world/humanoid.rs keeps the same)
@@ -60,13 +63,15 @@ const GETTING_UP: u8 = 2;
 const JUMPING: u8 = 3;
 const FREEFALL: u8 = 5;
 const LANDED: u8 = 7;
-const RUNNING: u8 = 8;
+#[doc(hidden)]
+pub const RUNNING: u8 = 8;
 const RUNNING_NO_PHYSICS: u8 = 10;
 const SEATED: u8 = 13;
 const DEAD: u8 = 15;
 
 /// The nine Sounds, in the order they come into the root part: name, SoundId, Looped, PlaybackSpeed (measured)
-pub(crate) const SOUNDS: [(&str, &str, bool, f32); 9] = [
+#[doc(hidden)]
+pub const SOUNDS: [(&str, &str, bool, f32); 9] = [
     ("Climbing", "rbxasset://sounds/action_footsteps_plastic.mp3", true, 1.0),
     ("Died", "rbxasset://sounds/uuhhh.mp3", false, 1.0),
     ("GettingUp", "rbxasset://sounds/action_get_up.mp3", false, 1.0),
@@ -84,9 +89,11 @@ const LANDING: usize = 5;
 const FREE_FALLING: usize = 7;
 const RUNNING_SOUND: usize = 8;
 /// Looped-sound bits that [`step`] checks each frame.
-const FRAME_RULED: u16 = (1 << RUNNING_SOUND) | (1 << FREE_FALLING);
+#[doc(hidden)]
+pub const FRAME_RULED: u16 = (1 << RUNNING_SOUND) | (1 << FREE_FALLING);
 /// The order a client destroys them in (measured, every take alike)
-const DESTROY_ORDER: [usize; 9] = [0, 1, 2, 8, 6, 5, 3, 7, 4];
+#[doc(hidden)]
+pub const DESTROY_ORDER: [usize; 9] = [0, 1, 2, 8, 6, 5, 3, 7, 4];
 
 /// The lengths a client reads (TimeLength) of its content ids these Sounds play, which r-engine holds no file of (world/sound.rs), and
 /// of one more that scripts play: Studio's `sounds/electronicpingshort.wav`, which no install's content folder holds
@@ -105,134 +112,23 @@ const LENGTHS: [(&str, f64); 9] = [
 ];
 
 /// The length a client reads of content id `uri` when it is one of these Sounds' (world/sound.rs length_of)
-pub(crate) fn length(uri: &str) -> Option<f64> {
+#[doc(hidden)]
+pub fn length(uri: &str) -> Option<f64> {
     LENGTHS.iter().find(|(id, _)| id.eq_ignore_ascii_case(uri.trim())).map(|&(_, seconds)| seconds)
-}
-
-/// One player's character with its Sounds
-struct Bound {
-    player: InstanceId,
-    character: InstanceId,
-    humanoid: InstanceId,
-    root: InstanceId,
-    sounds: [InstanceId; 9],
-    /// The last state taken (RunningNoPhysics as Running)
-    taken: u8,
-    /// The looped Sounds playing by the rules, a bit each by index
-    looped: u16,
-    /// FreeFalling's regions set
-    regions: bool,
-    /// True when the last [`step`] pass needed no write for this character, was independent of `delta`,
-    /// and saw every read instance parented (`parent.is_some()`), so unchanged DOM versions imply no work.
-    step_settled: Cell<bool>,
-    step_structure: Cell<u64>,
-    /// `(root.version, humanoid.version, sound.version)` at the time `step_settled` was set.
-    step_versions: Cell<(u32, u32, u32)>,
-}
-
-/// A client's characters with Sounds (State.sounds.characters; none on a server)
-#[derive(Default)]
-pub(crate) struct Characters {
-    /// The place holds its own RbxCharacterSounds: nothing here (decided at the first look)
-    off: Option<bool>,
-    /// A Character changed or a client joined since the last look
-    dirty: bool,
-    /// A look's job is queued
-    queued: bool,
-    bound: Vec<Bound>,
-    /// Characters still without a Humanoid or a root part, looked at each frame
-    waiting: Vec<InstanceId>,
-    /// State changes of bound Humanoids since the Humanoids' step began: (Humanoid, state)
-    moves: Vec<(InstanceId, u8)>,
-    /// A state's writes are being made ([`take_moves`]): their Changed events wait in `held` for [`step`]
-    holding: bool,
-    /// The properties those writes changed, whose Changed events [`step`] fires: (Sound, property)
-    held: Vec<(InstanceId, NameId)>,
-    /// What the rules read, interned at the first look
-    names: Option<Rc<Names>>,
-    /// Number of `bound` entries with `bound.looped & FRAME_RULED != 0`.
-    frame_ruled: u32,
-    /// True when every `FRAME_RULED` entry in `bound` settled at `settled_write_version` / `settled_structure_version`.
-    all_settled: Cell<bool>,
-    settled_write_version: Cell<u64>,
-    settled_structure_version: Cell<u64>,
-    /// Last `dom.structure_version` where [`network_step`] verified every bound character still holds its parts and `waiting` was empty.
-    checked_structure: Cell<Option<u64>>,
-}
-
-/// What the rules read, interned once
-struct Names {
-    players: ClassId,
-    player: ClassId,
-    humanoid: ClassId,
-    base_part: ClassId,
-    sound: ClassId,
-    character: NameId,
-    archivable: NameId,
-    sound_id: NameId,
-    looped: NameId,
-    playback_speed: NameId,
-    volume: NameId,
-    min_distance: NameId,
-    max_distance: NameId,
-    playing: NameId,
-    time_position: NameId,
-    regions_enabled: NameId,
-    loop_region: NameId,
-    velocity: NameId,
-    move_direction: NameId,
-}
-
-impl Names {
-    /// The engine's, interned once
-    fn of(engine: &Engine) -> Option<Rc<Names>> {
-        if let Some(names) = engine.state.borrow().sounds.characters.as_deref().and_then(|characters| characters.names.clone()) {
-            return Some(names);
-        }
-        let names = Rc::new(Names::new(engine)?);
-        if let Some(characters) = engine.state.borrow_mut().sounds.characters.as_deref_mut() {
-            characters.names = Some(names.clone());
-        }
-        Some(names)
-    }
-
-    fn new(engine: &Engine) -> Option<Names> {
-        let r = &engine.reflection;
-        let name = |n: &str| r.name_id(n);
-        Some(Names {
-            players: r.class_id("Players")?,
-            player: r.class_id("Player")?,
-            humanoid: r.class_id("Humanoid")?,
-            base_part: r.class_id("BasePart")?,
-            sound: r.class_id("Sound")?,
-            character: name("Character")?,
-            archivable: name("Archivable")?,
-            sound_id: name("SoundId")?,
-            looped: name("Looped")?,
-            playback_speed: name("PlaybackSpeed")?,
-            volume: name("Volume")?,
-            min_distance: name("RollOffMinDistance")?,
-            max_distance: name("RollOffMaxDistance")?,
-            playing: name("Playing")?,
-            time_position: name("TimePosition")?,
-            regions_enabled: name("PlaybackRegionsEnabled")?,
-            loop_region: name("LoopRegion")?,
-            velocity: name("AssemblyLinearVelocity")?,
-            move_direction: name("MoveDirection")?,
-        })
-    }
 }
 
 /// A player's Character changed on a client (services/players.rs set_character), or a loopback client's copies came in
 /// (world/sound.rs joined): the next look binds and unbinds.
 #[inline]
-pub(crate) fn changed(state: &mut State) {
+#[doc(hidden)]
+pub fn changed(state: &mut State) {
     state.sounds.characters.get_or_insert_with(Box::default).dirty = true;
 }
 
 /// A Humanoid changed state (world/humanoid.rs, as it fires the state's events): kept for [`take_moves`] when it is a bound one's.
 #[inline]
-pub(crate) fn moved(state: &mut State, humanoid: InstanceId, to: u8) {
+#[doc(hidden)]
+pub fn moved(state: &mut State, humanoid: InstanceId, to: u8) {
     if let Some(characters) = state.sounds.characters.as_deref_mut()
         && characters.bound.iter().any(|bound| bound.humanoid == humanoid)
     {
@@ -240,212 +136,9 @@ pub(crate) fn moved(state: &mut State, humanoid: InstanceId, to: u8) {
     }
 }
 
-/// A client's network step (services/players.rs network_step, after a loopback run's receive point): when a Character changed,
-/// a bound character lost its Humanoid or root part or a waiting one has them now, queues the look ([`look`]) as deferred
-/// work, after the handlers of what came in (CharacterAdded's, CharacterRemoving's, the removals'). Nothing to look at: one compare.
-pub(crate) fn network_step(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    {
-        let state = engine.state.borrow();
-        let Some(characters) = state.sounds.characters.as_deref() else { return Ok(()) };
-        // (an edit run runs no player's scripts)
-        if characters.queued || characters.off == Some(true) || engine.options.edit_mode() {
-            return Ok(());
-        }
-        let sv = state.dom.structure_version;
-        if !characters.dirty && characters.waiting.is_empty() && characters.checked_structure.get() == Some(sv) {
-            return Ok(());
-        }
-        let lost = |bound: &Bound| {
-            let child = |id: InstanceId| state.dom.get(id).is_some_and(|instance| instance.parent == Some(bound.character));
-            !child(bound.humanoid) || !child(bound.root)
-        };
-        let ready = |&character: &InstanceId| {
-            state.dom.get(character).is_some() && state.dom.find_child(character, b"Humanoid").is_some() && state.dom.find_child(character, b"HumanoidRootPart").is_some()
-        };
-        if !characters.dirty && !characters.waiting.iter().any(ready) && !characters.bound.iter().any(lost) {
-            if characters.waiting.is_empty() {
-                characters.checked_structure.set(Some(sv));
-            }
-            return Ok(());
-        }
-    }
-    let weak = Rc::downgrade(engine);
-    let job = lua.create_function(move |lua, ()| {
-        if let Some(engine) = weak.upgrade() {
-            look(lua, &engine);
-        }
-        Ok(())
-    })?;
-    let thread = lua.create_thread(job)?;
-    let mut state = engine.state.borrow_mut();
-    if let Some(characters) = state.sounds.characters.as_deref_mut() {
-        characters.queued = true;
-    }
-    state.sched.defer(JobTarget::Thread(thread), Vec::new());
-    Ok(())
-}
-
-/// The look (a deferred job of [`network_step`]'s): each bound character that is no longer its player's Character or lost its
-/// Humanoid or root part has its Sounds destroyed, then each player's Character with both and no Sounds gets them, the engine's
-/// own work no script pays for.
-fn look(lua: &Lua, engine: &Rc<Engine>) {
-    let Some(names) = Names::of(engine) else { return };
-    let off = {
-        let mut state = engine.state.borrow_mut();
-        let Some(characters) = state.sounds.characters.as_deref_mut() else { return };
-        characters.queued = false;
-        characters.dirty = false;
-        characters.off
-    };
-    let off = off.unwrap_or_else(|| {
-        let off = own_script(engine);
-        if let Some(characters) = engine.state.borrow_mut().sounds.characters.as_deref_mut() {
-            characters.off = Some(off);
-        }
-        off
-    });
-    if off {
-        return;
-    }
-    let muted = Muted::raise(&engine.state.borrow().sched.muted);
-    // (the players' characters, in Players' order)
-    let wanted: Vec<(InstanceId, InstanceId)> = {
-        let state = engine.state.borrow();
-        let players = state.collection.game.and_then(|game| state.dom.find_child_of_class(game, names.players));
-        players
-            .map(|players| {
-                state.dom.at(players).children.iter().filter_map(|&player| {
-                    if state.dom.at(player).class != names.player {
-                        return None;
-                    }
-                    match state.dom.at(player).stored(names.character) {
-                        Some(Value::Instance(character)) if state.dom.get(*character).is_some() => Some((player, *character)),
-                        _ => None,
-                    }
-                }).collect()
-            })
-            .unwrap_or_default()
-    };
-    // (the Sounds of a character that lost them go first, as a client's do before it makes a new character's)
-    let ended: Vec<[InstanceId; 9]> = {
-        let mut state = engine.state.borrow_mut();
-        let state = &mut *state;
-        let dom = &state.dom;
-        let Some(characters) = state.sounds.characters.as_deref_mut() else { return };
-        let mut ended = Vec::new();
-        characters.bound.retain(|bound| {
-            let child = |id: InstanceId| dom.get(id).is_some_and(|instance| instance.parent == Some(bound.character));
-            let kept = wanted.contains(&(bound.player, bound.character)) && child(bound.humanoid) && child(bound.root);
-            if !kept {
-                ended.push(bound.sounds);
-            }
-            kept
-        });
-        characters.frame_ruled = characters.bound.iter().filter(|bound| bound.looped & FRAME_RULED != 0).count() as u32;
-        characters.all_settled.set(false);
-        characters.checked_structure.set(None);
-        characters.waiting.clear();
-        ended
-    };
-    for sounds in ended {
-        for index in DESTROY_ORDER {
-            if engine.state.borrow().dom.get(sounds[index]).is_some() {
-                let _ = crate::lua::instance::destroy(lua, engine, sounds[index]);
-            }
-        }
-    }
-    for (player, character) in wanted {
-        let parts = {
-            let state = engine.state.borrow();
-            if state.sounds.characters.as_deref().is_some_and(|characters| characters.bound.iter().any(|bound| bound.character == character)) {
-                continue;
-            }
-            let is = |id: InstanceId, class: ClassId| engine.reflection.class(state.dom.at(id).class).is_a(class);
-            let humanoid = state.dom.find_child(character, b"Humanoid").filter(|&id| is(id, names.humanoid));
-            let root = state.dom.find_child(character, b"HumanoidRootPart").filter(|&id| is(id, names.base_part));
-            humanoid.zip(root)
-        };
-        match parts {
-            Some((humanoid, root)) => bind(engine, &names, player, character, humanoid, root),
-            None => {
-                if let Some(characters) = engine.state.borrow_mut().sounds.characters.as_deref_mut() {
-                    characters.waiting.push(character);
-                }
-            }
-        }
-    }
-    drop(muted);
-}
-
-/// Whether the place holds its own RbxCharacterSounds in StarterPlayer.StarterPlayerScripts (any instance of that name: a
-/// LocalScript or a Folder alike, measured). The folders' children are made first (a project's lazy ones, a Studio snapshot's
-/// placeholders), as a client's copy of StarterPlayerScripts makes them; no script found them, so no placeholder counts as used.
-fn own_script(engine: &Engine) -> bool {
-    let child = |parent: InstanceId, name: &[u8]| {
-        crate::lua::instance::materialize(engine, parent);
-        engine.state.borrow().dom.find_child(parent, name)
-    };
-    let game = engine.world().game;
-    let Some(starter) = crate::services::find_service(engine, game, "StarterPlayer") else { return false };
-    // (Roblox's own, which the run's server put in with the default player scripts, is this module's to stand in for:
-    // player_scripts.rs)
-    // (a split pair's client has it from the join: loopback/mod.rs join)
-    let default = match engine.loopback() {
-        Some(endpoint) if endpoint.bridge.split() => endpoint.bridge.server_default_sounds.get(),
-        _ => engine.peer_server().is_some_and(|(_, server)| server.default_sounds.get()),
-    };
-    !default && child(starter, b"StarterPlayerScripts").is_some_and(|scripts| child(scripts, b"RbxCharacterSounds").is_some())
-}
-
-/// Makes a character's nine Sounds in its root part and takes the Humanoid's state.
-fn bind(engine: &Rc<Engine>, names: &Names, player: InstanceId, character: InstanceId, humanoid: InstanceId, root: InstanceId) {
-    let mut sounds = [root; 9];
-    {
-        let mut state = engine.state.borrow_mut();
-        let reflection = &engine.reflection;
-        for (index, &(name, id, looped, speed)) in SOUNDS.iter().enumerate() {
-            let sound = core::create_named(&mut state, reflection, names.sound, name);
-            for (property, value) in [
-                (names.archivable, Value::Bool(false)),
-                (names.volume, Value::Number(f64::from(0.65f32))),
-                (names.min_distance, Value::Number(5.0)),
-                (names.max_distance, Value::Number(150.0)),
-                (names.sound_id, Value::String(Str::from(id))),
-                (names.looped, Value::Bool(looped)),
-                (names.playback_speed, Value::Number(f64::from(speed))),
-            ] {
-                core::raw_set_silent(&mut state, reflection, sound, property, value);
-            }
-            sounds[index] = sound;
-        }
-    }
-    for &sound in &sounds {
-        let _ = crate::lua::instance::set_parent(engine, sound, Some(root));
-    }
-    let state_now = crate::world::humanoid::state_now(&engine.state.borrow(), &engine.reflection, humanoid).unwrap_or(RUNNING);
-    {
-        let mut state = engine.state.borrow_mut();
-        let Some(characters) = state.sounds.characters.as_deref_mut() else { return };
-        characters.bound.push(Bound {
-            player,
-            character,
-            humanoid,
-            root,
-            sounds,
-            taken: u8::MAX,
-            looped: 0,
-            regions: false,
-            step_settled: Cell::new(false),
-            step_structure: Cell::new(0),
-            step_versions: Cell::new((0, 0, 0)),
-        });
-        characters.checked_structure.set(None);
-    }
-    take(engine, names, humanoid, state_now);
-}
-
 /// The state changes of the Humanoids' step, taken in order (services/mod.rs, after the step and before the flush of its events).
-pub(crate) fn take_moves(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn take_moves(engine: &Rc<Engine>) {
     let moves = {
         let mut state = engine.state.borrow_mut();
         match state.sounds.characters.as_deref_mut() {
@@ -470,7 +163,8 @@ fn set_holding(engine: &Engine, on: bool) {
 }
 
 /// Bound Humanoid `humanoid` in state `to` (module documentation, "The states").
-fn take(engine: &Rc<Engine>, names: &Names, humanoid: InstanceId, to: u8) {
+#[doc(hidden)]
+pub fn take(engine: &Rc<Engine>, names: &Names, humanoid: InstanceId, to: u8) {
     let to = if to == RUNNING_NO_PHYSICS { RUNNING } else { to };
     let (sounds, root, regions) = {
         let mut state = engine.state.borrow_mut();
@@ -752,7 +446,8 @@ fn scan_frame_ruled(
 
 /// Each frame, before Stepped's handlers (services/mod.rs): Running and FreeFalling by the root's speed (module documentation,
 /// "Each frame"), `delta` the frame's dt. Nothing bound: one compare.
-pub(crate) fn step(engine: &Rc<Engine>, delta: f64) {
+#[doc(hidden)]
+pub fn step(engine: &Rc<Engine>, delta: f64) {
     let mut pending_first: Option<(InstanceId, NameId, Value)> = None;
     let mut pending_more: Vec<(InstanceId, NameId, Value)> = Vec::new();
     let has_held = {

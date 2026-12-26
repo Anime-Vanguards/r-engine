@@ -66,6 +66,7 @@ pub(crate) const TOKEN_VAR: &str = "R_ENGINE_HOST_TOKEN";
 
 /// The longest request or reply, in bytes (64 MiB): far past a file, a stream's chunk or a JSON message a harness passes, and
 /// small enough that a reply this long is a harness's choice, not a length prefix gone wrong
+#[doc(hidden)]
 pub const MAX_FRAME: usize = 64 << 20;
 
 /// What a reply's buffer reserves before its bytes come (64 KiB); it grows as they come
@@ -91,6 +92,7 @@ static HOST: OnceLock<Option<Link>> = OnceLock::new();
 static TAKEN: OnceLock<Result<(), String>> = OnceLock::new();
 
 /// A host: where it listens, the token, and the session (calls take turns on it)
+#[doc(hidden)]
 pub struct Link {
     address: SocketAddr,
     token: Vec<u8>,
@@ -101,32 +103,43 @@ pub struct Link {
 
 /// The link between calls
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Session {
     /// A call is in progress (on another thread), and holds the connection
     busy: bool,
     /// The connection, once dialled
+    #[doc(hidden)]
     pub connection: Option<Connection>,
     /// Why the session ended (its connection failed or was lost): every later call raises it, and nothing dials again
+    #[doc(hidden)]
     pub lost: Option<String>,
 }
 
+#[doc(hidden)]
 pub struct Connection {
+    #[doc(hidden)]
     pub stream: TcpStream,
     /// The token went out on it
+    #[doc(hidden)]
     pub greeted: bool,
     /// Its reads and writes have a timeout set (a call with a deadline set one; a call without clears it)
+    #[doc(hidden)]
     pub timed: bool,
 }
 
 /// Why a call failed: the message the harness's call raises (after `Context.HostCall: `), and whether the run's wall-clock cap
 /// ended the wait
 #[derive(Debug, PartialEq, Eq)]
+#[doc(hidden)]
 pub struct Failure {
+    #[doc(hidden)]
     pub message: String,
+    #[doc(hidden)]
     pub capped: bool,
 }
 
 impl Failure {
+    #[doc(hidden)]
     pub fn new(message: String) -> Failure {
         Failure { message, capped: false }
     }
@@ -134,8 +147,11 @@ impl Failure {
 
 /// What a call came to, and how long its thread was blocked in it: waiting for its turn, for the dial, and inside the socket's
 /// reads and writes (the time the watchdog is given back: watchdog.rs `refund`)
+#[doc(hidden)]
 pub struct Called {
+    #[doc(hidden)]
     pub result: Result<Vec<u8>, Failure>,
+    #[doc(hidden)]
     pub blocked: Duration,
 }
 
@@ -175,12 +191,14 @@ pub unsafe fn take_environment(use_them: bool) -> Result<(), String> {
 }
 
 /// Whether this process's runs have `Context.HostCall`
-pub(crate) fn configured() -> bool {
+#[doc(hidden)]
+pub fn configured() -> bool {
     HOST.get().is_some_and(Option::is_some)
 }
 
 /// What the two variables' values say: the host's address and the token, none (neither set), or what is wrong (never quoting
 /// either value)
+#[doc(hidden)]
 pub fn setting(address: Option<OsString>, token: Option<OsString>) -> Result<Option<(SocketAddr, Vec<u8>)>, String> {
     let (address, token) = (address.filter(|value| !value.is_empty()), token.filter(|value| !value.is_empty()));
     match (address, token) {
@@ -207,6 +225,7 @@ const EXPECTED: &str = "a numeric loopback address and port, 127.x.y.z:<port> or
 /// IPv4-mapped one (`[::ffff:127.0.0.1]`), an IPv6 scope (`%0` included), a port with leading zeros, a missing port and anything
 /// that is not exactly an address and a port are refused. The errors name the variable, never its value (a token set there by
 /// mistake is not printed); one that parsed says how to write it.
+#[doc(hidden)]
 pub fn parse_address(text: &str) -> Result<SocketAddr, String> {
     let Ok(address) = text.parse::<SocketAddr>() else { return Err(format!("{ADDRESS_VAR} is not {EXPECTED}")) };
     let loopback = match address {
@@ -234,7 +253,8 @@ pub fn parse_address(text: &str) -> Result<SocketAddr, String> {
 
 /// `Context.HostCall`'s call: `request` sent to this process's host, its reply read. `deadline` is the run's wall-clock deadline,
 /// when it has one (watchdog.rs): the call ends there, whatever it is doing.
-pub(crate) fn call(request: &[u8], deadline: Option<Instant>) -> Called {
+#[doc(hidden)]
+pub fn call(request: &[u8], deadline: Option<Instant>) -> Called {
     match HOST.get().and_then(Option::as_ref) {
         Some(link) => link.call(request, deadline),
         None => Called { result: Err(Failure::new(format!("no host ({ADDRESS_VAR} and {TOKEN_VAR} are not set)"))), blocked: Duration::ZERO },
@@ -262,6 +282,7 @@ fn timed_out(error: &std::io::Error) -> bool {
 }
 
 /// Why a dial gave no connection: it was not tried (the deadline came first), or it was and failed
+#[doc(hidden)]
 pub enum Dialled {
     NotTried(Failure),
     Failed(Failure),
@@ -276,10 +297,12 @@ enum Ended {
 }
 
 impl Link {
+    #[doc(hidden)]
     pub fn new(address: SocketAddr, token: Vec<u8>) -> Link {
         Link { address, token, session: Mutex::new(Session::default()), turn: Condvar::new() }
     }
 
+    #[doc(hidden)]
     pub fn lock(&self) -> MutexGuard<'_, Session> {
         self.session.lock().unwrap_or_else(|poison| poison.into_inner())
     }
@@ -288,6 +311,7 @@ impl Link {
     /// request's frame sent, the reply's frame read; all of it no later than `deadline`, checked again before each wait, read and
     /// write and before the reply is given. What it refused before it sent a byte leaves the connection as it was; a failure of the
     /// connection ends the session ([`Session::lost`]).
+    #[doc(hidden)]
     pub fn call(&self, request: &[u8], deadline: Option<Instant>) -> Called {
         let mut blocked = Duration::ZERO;
         let result = self.take_turn(request, deadline, &mut blocked);
@@ -380,6 +404,7 @@ impl Link {
     /// The dial's connection, unless it reached r-engine itself: when nothing listens on the port, the system can give the dial that
     /// same port as its own, and TCP joins the two ends (a simultaneous open). r-engine would send itself the token and read it back
     /// as the reply; it is refused as a refused dial is, before anything is sent
+    #[doc(hidden)]
     pub fn connected(&self, stream: TcpStream) -> Result<Connection, Dialled> {
         if let (Ok(local), Ok(peer)) = (stream.local_addr(), stream.peer_addr())
             && local == peer
@@ -395,10 +420,15 @@ impl Link {
 /// One exchange's reads and writes on a connection: each no later than the deadline (the time left set as its timeout just
 /// before it; one that timed out within [`TIMER_SLACK`] of the deadline ends at it, with the cap), the time blocked in them
 /// counted, the bytes sent counted
+#[doc(hidden)]
 pub struct Io<'a> {
+    #[doc(hidden)]
     pub connection: &'a mut Connection,
+    #[doc(hidden)]
     pub deadline: Option<Instant>,
+    #[doc(hidden)]
     pub blocked: &'a mut Duration,
+    #[doc(hidden)]
     pub sent: usize,
 }
 
@@ -475,6 +505,7 @@ impl Io<'_> {
         Ok(())
     }
 
+    #[doc(hidden)]
     pub fn write_all(&mut self, mut bytes: &[u8]) -> Result<(), Failure> {
         while !bytes.is_empty() {
             self.arm(false)?;
@@ -497,6 +528,7 @@ impl Io<'_> {
         Ok(())
     }
 
+    #[doc(hidden)]
     pub fn read(&mut self, buffer: &mut [u8]) -> Result<usize, Failure> {
         loop {
             self.arm(true)?;

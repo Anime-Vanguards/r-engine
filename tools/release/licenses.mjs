@@ -168,7 +168,8 @@ export function licenses(metadata, root = ROOT) {
 	const appendix = new Set(); // licenses whose standard text is added at the end
 	const available = []; // the license files read so far, which the appendix takes its texts from
 
-	const packages = normalPackages(metadata);
+	// (the engine's own crates, crates/, are the package r-engine's parts and stand under its entry)
+	const packages = normalPackages(metadata).filter((pkg) => !forwardSlashes(path.relative(metadata.workspace_root, path.dirname(pkg.manifest_path))).startsWith("crates/"));
 	for (const pkg of packages) {
 		const directory = packageRoot(metadata, pkg, root);
 		const files = licenseFiles(directory);

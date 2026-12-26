@@ -1,53 +1,29 @@
 //! Floor samples in the root's horizontal frame. Geometry comes from the solver at the
 //! current substep, including unanchored supports and parts carried by another assembly.
 use glam::{Affine3A, Vec3};
-use crate::{InstanceId, State, reflection::EnumItemId, world::{convex, query}};
+use crate::{InstanceId, State, world::{convex, query}};
 use super::super::{body::{Collider, FloorGeometry}, collide::{Pose, Shape}, contact::Material, rows::{BodyId, Step}};
 
-#[derive(Clone, Copy)]
-pub(super) struct Surface {
-    pub body: BodyId,
-    pub part: InstanceId,
-    pub point: Vec3,
-    pub height: f32,
-    pub normal: Vec3,
-    pub friction: f32,
-    pub material: Option<EnumItemId>,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::humanoid::floor::in_kinds;
+pub(crate) use in_kinds::{Sensor, Surface, WalkPlane};
+#[doc(hidden)]
+pub use in_kinds::Observation;
 
-pub(super) struct Footprint {
+#[doc(hidden)]
+pub struct Footprint {
+    #[doc(hidden)]
     pub centre: Vec3,
+    #[doc(hidden)]
     pub right: Vec3,
+    #[doc(hidden)]
     pub back: Vec3,
+    #[doc(hidden)]
     pub half: Vec3,
+    #[doc(hidden)]
     pub reach: f32,
+    #[doc(hidden)]
     pub front: f32,
-}
-
-#[derive(Clone, Copy, Default)]
-pub struct Observation {
-    pub floor: Option<Surface>,
-    pub walk_plane: Option<WalkPlane>,
-    pub wall_floor: Option<f32>,
-    pub possible_ladder: bool,
-    pub clear: bool,
-    pub flat_margin: f32,
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct WalkPlane {
-    pub normal: Vec3,
-    origin: Vec3,
-    height: f32,
-    stationary: bool,
-}
-
-impl WalkPlane {
-    pub fn support_height(self, position: Vec3) -> Option<f32> {
-        if !self.stationary || self.normal == Vec3::Y { return None; }
-        let travel = (position - self.origin).with_y(0.0);
-        Some(self.height - self.normal.y * self.normal.dot(travel))
-    }
 }
 
 /// Studio 0.747 support-limits: both rigs held on seven of 25 signed peg centers.
@@ -229,14 +205,6 @@ impl Footprint {
     }
 }
 
-#[derive(Clone, Copy)]
-pub(super) struct Sensor {
-    pub pair_margin: bool,
-    pub group: u32,
-    pub material_name: crate::NameId,
-    pub truss: crate::ClassId,
-}
-
 /// The spatial grid level of a floor piece's filed box (world/grid.rs). Where two pieces meet a sample at the same height, the
 /// one on the lower level wins: floor-coplanar-tie (Studio 0.749, two takes): a 3-stud pad flush in a 256-stud floor gave the
 /// pad's FloorMaterial from PH1 in all eight lanes, whichever was made first, Part or SpawnLocation, whichever material each
@@ -246,19 +214,12 @@ fn tie_level(step: &Step<'_>, piece: &Collider) -> u8 {
     crate::world::grid::part_level(hi - lo + Vec3::splat(2.0 * crate::world::grid::MARGIN))
 }
 
-pub(super) fn walking_friction(floor: Material) -> f32 {
+#[doc(hidden)]
+pub fn walking_friction(floor: Material) -> f32 {
     // traction-law: giving every body part friction 0.05 or 1 gave the same
     // acceleration. The moving side contributed friction 0.3 at unit weight.
     let walking = Material::from_properties([0.0, 0.3, 0.0, 1.0, 0.0, 0.0]);
     floor.combine(walking).0
-}
-
-impl Sensor {
-    pub fn allows(&self, piece: &super::super::rows::Collider) -> bool {
-        // PhysicsService updates both sides of every group pair. The floor's
-        // current mask also covers registry changes made during PreSimulation.
-        self.group == 0 || piece.group == 0 || self.group & piece.mask != 0
-    }
 }
 
 enum FloorRay<'a> {

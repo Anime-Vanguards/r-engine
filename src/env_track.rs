@@ -206,6 +206,7 @@ impl Key {
         NAMES.iter().position(|known| *known == name).map(|index| ALL[index])
     }
 
+    #[doc(hidden)]
     pub fn word_bit(self) -> (usize, u64) {
         (self as usize / 64, 1u64 << (self as usize % 64))
     }
@@ -286,10 +287,13 @@ thread_local! {
 }
 
 /// Keys read outside any job: every job counts them as read
+#[doc(hidden)]
 pub static AMBIENT: [AtomicU64; WORDS] = [const { AtomicU64::new(0) }; WORDS];
+#[doc(hidden)]
 pub static AMBIENT_UNKNOWN: AtomicBool = AtomicBool::new(false);
 
 /// `R_ENGINE_ENV_TRACK=0` stops the noting: every job's list is then empty and incomplete
+#[doc(hidden)]
 pub fn tracking() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("R_ENGINE_ENV_TRACK").is_none_or(|value| value != "0"))

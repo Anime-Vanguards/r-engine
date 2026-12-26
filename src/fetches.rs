@@ -24,6 +24,11 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{Engine, content_id::AssetRef};
 
+#[doc(hidden)]
+pub use r_engine_kinds::fetches::in_kinds;
+pub(crate) use in_kinds::Prepare;
+pub use in_kinds::Download;
+
 /// How many files download at once, each through an asset worker of its own
 const FETCHERS: usize = 4;
 
@@ -48,43 +53,45 @@ pub struct Arrival {
 
 /// What a call finds of a file ([`have`])
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Have {
+#[doc(hidden)]
+pub enum Have {
     Here,
     /// On its way (a live engine only)
     Fetching,
 }
 
-/// What reads a file that just downloaded, on the thread that downloaded it: the decoded value goes into the process's own
-/// caches, so the frame that takes the file does not decode it.
-pub(crate) type Prepare = Box<dyn FnOnce(&Path) + Send>;
-
-/// Downloads an asset's file (its worker uri) to a path ([`Engine::set_asset_download`])
-pub type Download = dyn Fn(&str, &Path) -> Result<(), String> + Send + Sync;
-
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Fetches {
+    #[doc(hidden)]
     pub live: RefCell<Option<Live>>,
 }
 
 impl crate::Extension for Fetches {}
 
+#[doc(hidden)]
 pub struct Live {
     /// Downloads run beside the frames: from [`begin`] on
     begun: bool,
     /// The files a replayed run asked for and did not have (None: a run of its own)
     replay: Option<FxHashSet<String>>,
-    files: FxHashMap<String, Known>,
+    #[doc(hidden)]
+    pub files: FxHashMap<String, Known>,
     /// The files on their way, in the order they were asked for
-    waiting: Vec<String>,
+    #[doc(hidden)]
+    pub waiting: Vec<String>,
     /// The files asked for since [`asked`] was last read
     asked: Vec<String>,
     /// A test's downloads, in the place of the host's
+    #[doc(hidden)]
     pub download: Option<Arc<Download>>,
     /// The fetchers its downloads run on: the process's, or a test's own ([`tests::begin_for_test`])
+    #[doc(hidden)]
     pub fetchers: Arc<Fetchers>,
 }
 
-enum Known {
+#[doc(hidden)]
+pub enum Known {
     /// Its download, None in a replay whose run never got it or failed to
     Fetching(Option<Arc<Fetch>>),
     Here,
@@ -93,17 +100,20 @@ enum Known {
 
 /// One download, shared by every engine of the process that wants the file
 #[derive(Default)]
-struct Fetch {
+#[doc(hidden)]
+pub struct Fetch {
     done: Mutex<Option<Result<(), String>>>,
     ended: Condvar,
 }
 
 impl Fetch {
-    fn result(&self) -> Option<Result<(), String>> {
+    #[doc(hidden)]
+    pub fn result(&self) -> Option<Result<(), String>> {
         self.done.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
     }
 
-    fn wait(&self) -> Result<(), String> {
+    #[doc(hidden)]
+    pub fn wait(&self) -> Result<(), String> {
         let mut done = self.done.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         loop {
             if let Some(result) = &*done {
@@ -147,7 +157,8 @@ pub fn begin(engine: &Engine, mode: Mode) {
 }
 
 /// Whether `engine` was readied for live fetches ([`prepare`])
-pub(crate) fn prepared(engine: &Engine) -> bool {
+#[doc(hidden)]
+pub fn prepared(engine: &Engine) -> bool {
     engine.extension::<Fetches>().is_some_and(|fetches| fetches.live.borrow().is_some())
 }
 
@@ -166,24 +177,32 @@ fn name_of(cached: &Path) -> String {
 }
 
 /// How a call asks for a file ([`have`])
-pub(crate) struct Wanted<'a> {
+#[doc(hidden)]
+pub struct Wanted<'a> {
     /// The content id a script named it by, for errors
+    #[doc(hidden)]
     pub uri: &'a str,
+    #[doc(hidden)]
     pub asset: AssetRef,
     /// Where it is kept, and the folder of that
+    #[doc(hidden)]
     pub cached: &'a Path,
+    #[doc(hidden)]
     pub cache: &'a Path,
     /// A new request: one that failed before is tried again. A call that only looks whether an earlier request ended passes
     /// false, and gets its error.
+    #[doc(hidden)]
     pub again: bool,
     /// The file there now does not do: an asset's latest version, which each call fetches
+    #[doc(hidden)]
     pub fresh: bool,
 }
 
 /// Whether the file `wanted` names can be read now. One that is not there is downloaded: at once, the call waiting for it, or
 /// beside the frames in a live engine, where the answer is [`Have::Fetching`] until the host took its arrival. Err when it
 /// cannot be had.
-pub(crate) fn have(engine: &Engine, wanted: &Wanted, prepare: impl FnOnce() -> Option<Prepare>) -> Result<Have, String> {
+#[doc(hidden)]
+pub fn have(engine: &Engine, wanted: &Wanted, prepare: impl FnOnce() -> Option<Prepare>) -> Result<Have, String> {
     // (one on its way for another engine of the process may be half written)
     let there = |fetchers: &Arc<Fetchers>| !wanted.fresh && !fetchers.running(wanted.cached) && crate::files::is_file(wanted.cached);
     let fetches = engine.extension::<Fetches>();
@@ -243,68 +262,9 @@ pub fn asked(engine: &Engine) -> Vec<String> {
     fetches.live.borrow_mut().as_mut().map(|live| std::mem::take(&mut live.asked)).unwrap_or_default()
 }
 
-/// Between two frames of a live run: the files whose downloads ended since the last call arrive. Never waits.
-pub fn take(engine: &Engine) -> Vec<Arrival> {
-    let arrived: Vec<Arrival> = {
-        let Some(fetches) = engine.extension::<Fetches>() else { return Vec::new() };
-        let mut slot = fetches.live.borrow_mut();
-        let Some(live) = slot.as_mut().filter(|live| !live.waiting.is_empty()) else { return Vec::new() };
-        let mut arrived = Vec::new();
-        let files = &mut live.files;
-        live.waiting.retain(|name| {
-            let Some(Known::Fetching(Some(fetch))) = files.get(name) else { return false };
-            let Some(result) = fetch.result() else { return true };
-            arrived.push(Arrival { file: name.clone(), error: result.err() });
-            false
-        });
-        for arrival in &arrived {
-            live.files.insert(arrival.file.clone(), arrival.known());
-        }
-        arrived
-    };
-    if !arrived.is_empty() {
-        crate::animation::fetched(engine, &arrived);
-    }
-    arrived
-}
-
-/// Before a replayed frame: the files that arrived before it in the run arrive, waited for. Err for one this run did not ask for,
-/// or cannot get though the run did: the frames from here on are not the run's.
-pub fn give(engine: &Engine, arrivals: &[Arrival]) -> Result<(), String> {
-    if arrivals.is_empty() {
-        return Ok(());
-    }
-    let mut problem = None;
-    {
-        let Some(fetches) = engine.extension::<Fetches>() else { return Err("this run fetches nothing beside its frames".into()) };
-        for arrival in arrivals {
-            let found = fetches.live.borrow_mut().as_mut().and_then(|live| match live.files.get(&arrival.file) {
-                Some(Known::Fetching(fetch)) => Some(fetch.clone()),
-                _ => None,
-            });
-            let Some(fetch) = found else {
-                problem.get_or_insert_with(|| format!("{} arrived in the run and was not asked for here", arrival.file));
-                continue;
-            };
-            let mut known = arrival.known();
-            if arrival.error.is_none()
-                && let Some(Err(error)) = fetch.map(|fetch| fetch.wait())
-            {
-                problem.get_or_insert_with(|| format!("{} arrived in the run and could not be had here: {error}", arrival.file));
-                known = Known::Failed(error);
-            }
-            if let Some(live) = fetches.live.borrow_mut().as_mut() {
-                live.waiting.retain(|name| *name != arrival.file);
-                live.files.insert(arrival.file.clone(), known);
-            }
-        }
-    }
-    crate::animation::fetched(engine, arrivals);
-    problem.map_or(Ok(()), Err)
-}
-
 impl Arrival {
-    fn known(&self) -> Known {
+    #[doc(hidden)]
+    pub fn known(&self) -> Known {
         self.error.clone().map_or(Known::Here, Known::Failed)
     }
 }
@@ -328,6 +288,7 @@ struct Request {
 /// engines ([`process_fetchers`]); an engine under test has its own, so no test waits for another test's downloads (two tests
 /// whose downloads each waited until four of them ran at once shared the process's four fetchers and waited for good).
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Fetchers {
     pool: Mutex<Pool>,
     /// A request was queued

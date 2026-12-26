@@ -1,28 +1,66 @@
-mod animation;
-pub mod articulated;
-mod ball_socket;
-mod cylindrical;
-mod distance;
-mod drive;
-mod geometry;
-mod hinge;
-mod inputs;
-pub mod pivot_pairs;
-mod prismatic;
-mod torsion;
-mod universal;
+#[doc(hidden)]
+pub mod animation {
+    pub use r_engine_engine::world::physics::constraints::animation::*;
+}
+#[doc(hidden)]
+pub mod articulated {
+    pub use r_engine_engine::world::physics::constraints::articulated::*;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_solver::world::physics::constraints::articulated::in_solver::{CLASSES, Kind, pose};
+}
+#[doc(hidden)]
+pub use r_engine_engine::world::physics::constraints::ball_socket;
+#[doc(hidden)]
+pub mod cylindrical {
+    pub use r_engine_engine::world::physics::constraints::cylindrical::*;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_solver::world::physics::constraints::cylindrical::in_solver::inclination;
+}
+#[doc(hidden)]
+pub mod distance {
+    pub use r_engine_engine::world::physics::constraints::distance::*;
+    pub use r_engine_world::world::physics::constraints::distance::in_world;
+}
+#[doc(hidden)]
+pub mod drive {
+    pub use r_engine_engine::world::physics::constraints::drive::*;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_solver::world::physics::constraints::drive::in_solver::Drive;
+}
+#[doc(hidden)]
+pub mod geometry {
+    pub use r_engine_engine::world::physics::constraints::geometry::*;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_solver::world::physics::constraints::geometry::in_solver::{Rows, Warm, angle, cross_axis, position};
+}
+#[doc(hidden)]
+pub use r_engine_engine::world::physics::constraints::hinge;
+#[doc(hidden)]
+pub mod inputs {
+    pub use r_engine_engine::world::physics::constraints::inputs::*;
+}
+#[doc(hidden)]
+pub use r_engine_solver::world::physics::constraints::pivot_pairs;
+#[doc(hidden)]
+pub use r_engine_engine::world::physics::constraints::prismatic;
+#[doc(hidden)]
+pub mod torsion {
+    pub use r_engine_engine::world::physics::constraints::torsion::*;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_solver::world::physics::constraints::torsion::in_solver::parting;
+}
+#[doc(hidden)]
+pub use r_engine_engine::world::physics::constraints::universal;
 
 use std::rc::Rc;
 use mlua::Value as LuaValue;
 use crate::{Engine, lua::convert, services::{getter, method}, value::Value, world};
 use articulated::{CLASSES, Kind, pose};
-pub(super) use distance::{Winches, reel};
-use drive::{Coordinate, Drive, Limits};
-use geometry::{Pair, Rows, Warm, angle, cross_axis, position};
+use geometry::{angle, position};
 use inputs::{Inputs, Keys};
-pub(super) use pivot_pairs::PivotPairs;
 
-pub(super) fn install(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>) {
     let keys = Rc::new(Keys::new(&engine.reflection));
     articulated::install(engine, keys.clone());
     distance::install(engine, keys.clone());

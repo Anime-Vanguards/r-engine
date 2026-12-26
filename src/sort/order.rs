@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 
 /// Sorts `slice` stably using `cmp` without monomorphizing `slice::sort_by` per `(T, F)`.
+#[doc(hidden)]
 pub fn by<T>(slice: &mut [T], mut cmp: impl FnMut(&T, &T) -> Ordering) {
     if slice.len() <= 1 {
         return;
@@ -14,6 +15,7 @@ pub fn by<T>(slice: &mut [T], mut cmp: impl FnMut(&T, &T) -> Ordering) {
 }
 
 /// Sorts `slice` stably by `key` without monomorphizing `slice::sort_by_key` per `(T, F)`.
+#[doc(hidden)]
 pub fn by_key<T, K: Ord>(slice: &mut [T], mut key: impl FnMut(&T) -> K) {
     if slice.len() <= 1 {
         return;

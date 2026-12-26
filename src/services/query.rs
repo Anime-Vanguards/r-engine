@@ -34,27 +34,12 @@ use crate::{
     project,
 };
 
-#[derive(Debug, Default)]
-pub struct Compound {
-    /// Every class filter must hold (a space between filters does not start a new step: "Part Part" is one)
-    pub classes: Vec<String>,
-    pub names: Vec<String>,
-    pub tags: Vec<String>,
-    pub properties: Vec<(String, bool, Option<String>)>,
-    pub not: Vec<Vec<Selector>>,
-    pub has: Vec<Vec<Selector>>,
-}
-
-#[derive(Debug)]
-pub struct Step {
-    pub child_only: bool,
-    pub compound: Compound,
-}
-
-#[derive(Debug)]
-pub struct Selector {
-    pub steps: Vec<Step>,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::services::query::in_kinds;
+#[doc(hidden)]
+pub use r_engine_world::services::query::in_world;
+#[doc(hidden)]
+pub use in_kinds::{Compound, Selector, Step};
 
 fn is_word(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
@@ -235,6 +220,7 @@ impl Parser<'_> {
 }
 
 /// The selectors of a query; an empty (or blank) query has none.
+#[doc(hidden)]
 pub fn parse_list(text: &[u8]) -> Result<Vec<Selector>, String> {
     if text.iter().all(|byte| byte.is_ascii_whitespace()) {
         return Ok(Vec::new());
@@ -507,20 +493,6 @@ pub(super) fn parse_collection(text: &[u8]) -> Result<Vec<Selector>, String> {
         None => Ok(list),
         Some(byte) => Err(format!("Unexpected trailing character: '{}'", byte as char)),
     }
-}
-
-/// Whether `id` may be one of what `list` matches, by what the instance holds alone (the last step's classes, names and tags; its
-/// property, attribute, :not() and :has() tests and the steps above it taken as passing)
-pub(super) fn may_match(state: &crate::State, reflection: &crate::reflection::Reflection, id: InstanceId, list: &[Selector]) -> bool {
-    let instance = state.dom.at(id);
-    list.iter().any(|selector| {
-        selector.steps.last().is_some_and(|step| {
-            let compound = &step.compound;
-            compound.classes.iter().all(|class| reflection.is_a(instance.class, class))
-                && compound.names.iter().all(|name| instance.name.as_bytes() == name.as_bytes())
-                && compound.tags.iter().all(|tag| instance.cold().tags.iter().any(|held| held.as_bytes() == tag.as_bytes()))
-        })
-    })
 }
 
 /// Whether `id` has every tag the last step of one of `list`'s selectors asks for

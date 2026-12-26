@@ -1,13 +1,14 @@
-//! What the tests of more than one crate use (crates/tests_*).
+//! What the tests of more than one crate use (crates/r-engine-tests-*).
 #![allow(unused_imports)]
 
 pub use r_engine::*;
 pub mod player_scripts {
     pub use r_engine::player_scripts::*;
     pub mod tests {
+#[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
 use std::cell::RefCell;
 use std::path::PathBuf;
-use super::{INSTALL};
+use super::INSTALL;
 
 /// Runs `f` with `root` as the install every run on this thread finds
 pub fn with_install<T>(root: Option<PathBuf>, f: impl FnOnce() -> T) -> T {
@@ -20,11 +21,11 @@ pub fn with_install<T>(root: Option<PathBuf>, f: impl FnOnce() -> T) -> T {
     }
 }
 pub mod fetches {
-    pub use r_engine::fetches::*;
+    pub use ::std::path::Path;
     pub use ::std::sync::Arc;
     pub use ::std::time::Duration;
     pub use r_engine::Engine;
-    pub use ::std::path::Path;
+    pub use r_engine::fetches::*;
     pub mod tests {
 use super::*;
 
@@ -56,8 +57,10 @@ pub fn take_all(engine: &Engine, count: usize) -> Vec<Arrival> {
 pub mod world {
     pub use r_engine::world::*;
     pub mod tests {
-use std::{cell::RefCell, rc::Rc};
 use mlua::prelude::*;
+#[allow(unused_imports)] use r_engine::lua::shared_table::EntriesInLualib as _;
+use std::cell::RefCell;
+use std::rc::Rc;
 use super::WorldEvent;
 use crate::{
     Engine, Options,
@@ -165,11 +168,14 @@ pub fn start_play() -> (Lua, Rc<Engine>) {
 pub mod meshes_collision {
     pub use r_engine::meshes_collision::*;
     pub mod tests {
-use super::*;
+use crate::Options;
+use crate::lua;
 use crate::world::physics::collide::Pose;
-use crate::{Options, lua};
 use mlua::Lua;
-use rbx_dom_weak::{InstanceBuilder, WeakDom, types as dom};
+use rbx_dom_weak::InstanceBuilder;
+use rbx_dom_weak::WeakDom;
+use rbx_dom_weak::types as dom;
+use super::*;
 
 pub const SHEET_HULL: &str = "Q1NHUEhTCAAAAAEAKLUv/SCgVQIAlAIBAAAACAAAAAwXBGDAwJqZGb4AAEDAAADAQJqZGT4AAEBAP7UKQD7AQA4gwDAYPRj4kitj2275ZGyD4r5APxhBEAAH8ME26BE=";
 

@@ -22,27 +22,17 @@ use std::rc::Rc;
 
 use glam::{Affine3A, Vec3A};
 
-use crate::{Engine, InstanceId, State, Value, instance as core, scheduler::Phase};
+use crate::{Engine, InstanceId, Value, instance as core, scheduler::Phase};
 
-
-/// A client's default listener (State.default_listener)
-#[derive(Default)]
-pub(crate) struct DefaultListener {
-    /// The client joined, and its place's property is not looked at yet
-    joined: bool,
-    /// With the property at Character: the character that has its Attachment, and that Attachment
-    bound: Option<(InstanceId, InstanceId)>,
-    /// With the property at Character: the AudioDeviceOutput made
-    output: Option<InstanceId>,
-}
-
-/// A client joined its server (lua/globals.rs join_local_player): its next network step looks at the place's property
-pub(crate) fn joined(state: &mut State) {
-    state.default_listener.joined = true;
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::default_listener::in_kinds;
+#[doc(hidden)]
+pub use r_engine_world::world::default_listener::in_world;
+use in_world::character_of;
 
 /// A client's network step (services/players.rs network_step), its first after the join: its scripts started, its load over
-pub(crate) fn network_step(engine: &Engine) {
+#[doc(hidden)]
+pub fn network_step(engine: &Engine) {
     if !std::mem::take(&mut engine.state.borrow_mut().default_listener.joined) {
         return;
     }
@@ -90,16 +80,6 @@ fn make(engine: &Engine, service: InstanceId, parent: InstanceId, output: Option
     core::raw_set(state, reflection, &hooks, wire, target, Value::Instance(output));
     core::set_parent(state, reflection, &hooks, wire, Some(listener)).ok()?;
     Some(output)
-}
-
-/// The local player's Character with its PrimaryPart, when it has both
-fn character_of(engine: &Engine, state: &State) -> Option<(InstanceId, InstanceId)> {
-    let held = |id: InstanceId, name: &str| {
-        let value = state.dom.raw_get(id, engine.reflection.name_id(name)?).and_then(Value::as_instance)?;
-        state.dom.get(value).map(|_| value)
-    };
-    let character = held(engine.world().local_player?, "Character")?;
-    Some((character, held(character, "PrimaryPart")?))
 }
 
 /// A client's frame with the property at Character: a new character gets its Attachment, and the Attachment faces as the camera does

@@ -9,39 +9,12 @@ use std::rc::Rc;
 
 use super::{install::pages_shown, mark_changed, pages};
 use crate::{
-    Engine, InstanceId,
-    instance::fire_event,
-    lua::{instance::set_property, none, raise},
-    scheduler::{IdleHook, Phase},
-    services::{Behaviors, MethodFn, tween},
-    value::Value,
+    Engine, InstanceId, instance::fire_event, lua::instance::set_property, scheduler::{IdleHook, Phase}, value::Value,
 };
 
-/// A UIPageLayout whose page changed, until it is at rest and its events are out
-pub(crate) struct PageTurn {
-    pub layout: InstanceId,
-    pub circular: bool,
-    /// How many pages CurrentPage was ahead of the view when the turn began (negative: behind)
-    ahead: f64,
-    elapsed: f64,
-    /// The length of the turn in seconds; 0 without animation
-    time: f64,
-    style: String,
-    direction: String,
-    /// The pages that were in view when last looked
-    shown: Vec<InstanceId>,
-}
-
-impl PageTurn {
-    pub fn moving(&self) -> bool {
-        self.elapsed < self.time
-    }
-
-    /// How many pages CurrentPage is ahead of the view
-    pub fn left(&self) -> f64 {
-        if self.moving() { self.ahead * (1.0 - tween::ease(self.elapsed / self.time, &self.style, &self.direction)) } else { 0.0 }
-    }
-}
+#[doc(hidden)]
+pub use r_engine_kinds::gui::layout::pages::in_kinds;
+pub(crate) use in_kinds::PageTurn;
 
 fn property(engine: &Engine, id: InstanceId, name: &str) -> Option<Value> {
     let name = engine.reflection.name_id(name)?;
@@ -64,7 +37,8 @@ fn item(engine: &Engine, id: InstanceId, name: &str, default: &str) -> String {
 }
 
 /// Lays out the pages of `layout`, its siblings
-fn ensure(engine: &Engine, layout: InstanceId) {
+#[doc(hidden)]
+pub fn ensure(engine: &Engine, layout: InstanceId) {
     let parent = engine.state.borrow().dom.get(layout).and_then(|instance| instance.parent);
     if let Some(parent) = parent {
         super::ensure(engine, parent);
@@ -76,7 +50,8 @@ fn index_of(list: &[InstanceId], page: Option<InstanceId>) -> usize {
 }
 
 /// Turns `layout` to `page`. `step`: the way a Next (1) or Previous (-1) goes, also where the other way round is as short
-pub(super) fn turn_to(engine: &Engine, layout: InstanceId, page: InstanceId, step: Option<i64>) {
+#[doc(hidden)]
+pub fn turn_to(engine: &Engine, layout: InstanceId, page: InstanceId, step: Option<i64>) {
     let Some(current_page) = engine.reflection.name_id("CurrentPage") else { return };
     ensure(engine, layout);
     let list = pages(engine, layout);
@@ -114,7 +89,8 @@ pub(super) fn turn_to(engine: &Engine, layout: InstanceId, page: InstanceId, ste
 }
 
 /// Turns `layout` a page on (1) or back (-1), past an end only when Circular: whether it turned
-pub(super) fn step(engine: &Engine, layout: InstanceId, step: i64) -> bool {
+#[doc(hidden)]
+pub fn step(engine: &Engine, layout: InstanceId, step: i64) -> bool {
     let list = pages(engine, layout);
     let current = property(engine, layout, "CurrentPage").and_then(|value| value.as_instance());
     let wanted = index_of(&list, current) as i64 + step;
@@ -130,47 +106,9 @@ pub(super) fn step(engine: &Engine, layout: InstanceId, step: i64) -> bool {
     true
 }
 
-pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
-    let Some(class) = engine.reflection.class_id("UIPageLayout") else { return };
-    let n = |name: &str| engine.reflection.name_id(name);
-    // (the first page once laid out: Studio 0.751, recording ui-layout/page-layout/2026-12-17, read before any turn)
-    if let Some(name) = n("CurrentPage") {
-        behaviors.add_getter(class, name, super::install::lazy_parent(name));
-    }
-    if let Some(name) = n("JumpTo") {
-        let jump: MethodFn = Rc::new(|_, engine, id, args| {
-            ensure(engine, id);
-            match args.instance(1).filter(|page| pages(engine, id).contains(page)) {
-                Some(page) => turn_to(engine, id, page, None),
-                None => return raise("UIPageLayout:JumpTo expects a page of the layout"),
-            }
-            Ok(none())
-        });
-        behaviors.add_method(class, name, jump);
-    }
-    if let Some(name) = n("JumpToIndex") {
-        let jump: MethodFn = Rc::new(|_, engine, id, args| {
-            let list = pages(engine, id);
-            let index = args.number(1).unwrap_or(0.0);
-            if !list.is_empty() && index.is_finite() {
-                turn_to(engine, id, list[(index.trunc() as i64).rem_euclid(list.len() as i64) as usize], None);
-            }
-            Ok(none())
-        });
-        behaviors.add_method(class, name, jump);
-    }
-    for (member, by) in [("Next", 1), ("Previous", -1)] {
-        let Some(name) = n(member) else { continue };
-        let navigate: MethodFn = Rc::new(move |_, engine, id, _| {
-            step(engine, id, by);
-            Ok(none())
-        });
-        behaviors.add_method(class, name, navigate);
-    }
-}
-
 /// The turns step with the frame's tweens; their events fire once the frame is laid out
-pub(super) fn install_hooks(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install_hooks(engine: &Rc<Engine>) {
     let idle = || IdleHook {
         idle: Rc::new(|engine| engine.layout().try_borrow().is_ok_and(|guard| guard.as_ref().is_none_or(|layout| layout.page_turns.is_empty()))),
         skipped: None,

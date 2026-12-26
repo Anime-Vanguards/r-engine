@@ -67,7 +67,8 @@ fn count(bytes: usize, values: u64) {
 
 /// What a JSONEncode or JSONDecode of `bytes` of text holding `values` values costs the work clock (cost.rs [`crate::cost::json`]),
 /// and counts them
-pub(crate) fn priced(bytes: usize, values: u64, decode: bool) -> f64 {
+#[doc(hidden)]
+pub fn priced(bytes: usize, values: u64, decode: bool) -> f64 {
     count(bytes, values);
     crate::cost::json(bytes, values, decode)
 }
@@ -86,8 +87,11 @@ const INF: &str = r#"{"m":null,"t":"numeric","v":"inf"}"#;
 const NEG_INF: &str = r#"{"m":null,"t":"numeric","v":"-inf"}"#;
 
 /// A result and the number of JSON values that were written or made for it, which price the call ([`priced`])
+#[doc(hidden)]
 pub struct Counted<T> {
+    #[doc(hidden)]
     pub result: T,
+    #[doc(hidden)]
     pub values: u64,
 }
 
@@ -124,6 +128,7 @@ impl Written<'_> {
 
 /// HttpService:JSONEncode of `value`, or the message it raises. The writers count each value they write ([`Written`]), one count
 /// for the whole call.
+#[doc(hidden)]
 pub fn encode_counted(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Counted<String>, Refused> {
     let mut text = String::new();
     let timeout = engine.state.borrow().sched.timeout.as_ref().map(|timeout| timeout.limit()).filter(|limit| *limit > 0.0);
@@ -227,6 +232,7 @@ fn write_string(bytes: &[u8], out: &mut String) -> Result<(), String> {
 }
 
 /// A number's text (the module documentation's rules).
+#[doc(hidden)]
 pub fn write_number(value: f64, out: &mut String) {
     if value.is_nan() {
         return out.push_str(NAN);
@@ -419,6 +425,7 @@ enum Json {
 }
 
 /// HttpService:JSONDecode of `text`, or the message it raises.
+#[doc(hidden)]
 pub fn decode_counted(lua: &Lua, text: &[u8]) -> Result<Counted<LuaValue>, String> {
     let mut values = 0;
     let value = decode_inner(lua, text, &mut values)?;

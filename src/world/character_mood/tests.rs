@@ -1,6 +1,12 @@
 //! A client's own character's mood track (world/character_mood.rs): `r-engine record` runs of harnesses and their printed lines. The
 //! real client's answers to the same changes are the parity probes' (loopback/character_mood.luau, character_mood_changes.luau).
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use crate::world::character_sounds::tests::{others, printed, record};
 
 /// A character a client script makes for its own player, with all its mood needs; `Watch` prints its Animator's tracks' events with

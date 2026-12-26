@@ -1,6 +1,14 @@
 //! Recorder checks: a scripted world, run frame by frame, recorded into a scene, a playback, the
 //! events and the camera track.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInAnim as _;
 use mlua::prelude::*;
 use rbx_dom_weak::types::Variant;
 use serde_json::{Map, Value as Json, json};

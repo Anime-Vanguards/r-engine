@@ -303,7 +303,9 @@ impl CachedStat {
     }
 }
 
+#[doc(hidden)]
 pub struct BatchFsCache {
+    #[doc(hidden)]
     pub disabled: AtomicBool,
     cached_bytes: AtomicUsize,
     files: [RwLock<FxHashMap<String, Option<Arc<[u8]>>>>; FS_CACHE_SHARDS],
@@ -312,6 +314,7 @@ pub struct BatchFsCache {
 }
 
 impl BatchFsCache {
+    #[doc(hidden)]
     pub fn new() -> Self {
         Self {
             disabled: AtomicBool::new(false),
@@ -328,6 +331,7 @@ impl BatchFsCache {
         (h.finish() as usize) & (FS_CACHE_SHARDS - 1)
     }
 
+    #[doc(hidden)]
     pub fn invalidate_if_repo_path(&self, raw_path: &str) {
         let norm = normalize_path(raw_path);
         if is_inside_repo(&norm) {
@@ -631,6 +635,7 @@ impl TraceState {
     }
 }
 
+#[doc(hidden)]
 pub fn normalize_path(raw: &str) -> String {
     let mut path = raw.replace('\\', "/");
     let prefix = if path.starts_with('/') {
@@ -684,6 +689,7 @@ fn join_norm(base_dir: &str, rel: &str) -> String {
     }
 }
 
+#[doc(hidden)]
 pub fn is_inside_repo(normalized: &str) -> bool {
     if normalized.starts_with('/') {
         return false;
@@ -698,6 +704,7 @@ pub fn is_inside_repo(normalized: &str) -> bool {
     true
 }
 
+#[doc(hidden)]
 pub fn parse_immutable_git_show(program: &str, args: &[String]) -> Option<String> {
     if program != "git" {
         return None;
@@ -2107,6 +2114,7 @@ fn lua_to_json(val: &LuaValue, depth: usize) -> LuaResult<Json> {
 }
 
 /// Minimal RFC 3174 SHA-1 for `@lune/serde`'s `hash("sha1", ...)`.
+#[doc(hidden)]
 pub fn sha1_hex(data: &[u8]) -> String {
     let mut h: [u32; 5] = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476, 0xC3D2_E1F0];
     let bit_len = (data.len() as u64) * 8;
@@ -2670,8 +2678,11 @@ fn load_and_run_file(lua: &Lua, rt: &Rc<LuneRuntime>, file_path: &str, is_entry:
 // Single script execution
 // ---------------------------------------------------------------------------
 
+#[doc(hidden)]
 pub struct RunOutcome {
+    #[doc(hidden)]
     pub code: i32,
+    #[doc(hidden)]
     pub output: String,
     trace: Option<Json>,
 }
@@ -2695,6 +2706,7 @@ fn format_print_args(lua: &Lua, args: &LuaMultiValue) -> String {
     line
 }
 
+#[doc(hidden)]
 pub fn run_one(
     script: &str,
     args: Vec<String>,

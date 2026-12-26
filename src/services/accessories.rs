@@ -48,47 +48,11 @@ use std::rc::Rc;
 
 use rbx_dom_weak::types::{self as dom, Variant};
 
-use crate::{ClassId, Hooks, InstanceId, NameId, Reflection, State, instance as core, reflection::EnumItemId, scheduler::Muted, value::Value};
+use crate::{ClassId, Hooks, InstanceId, NameId, Reflection, State, instance as core, scheduler::Muted, value::Value};
 
-/// Interned ids the joins read and write
-#[derive(Clone, Copy)]
-pub(crate) struct Names {
-    accoutrement: ClassId,
-    /// Accessory, the one class that keeps an OriginalSize and takes an R15 body's scales
-    accessory: Option<ClassId>,
-    /// The classes an accessory is of (the dom counts each exactly): Accoutrement, Accessory, Hat
-    kinds: [Option<ClassId>; 3],
-    humanoid: ClassId,
-    model: ClassId,
-    base_part: ClassId,
-    attachment: ClassId,
-    joint: ClassId,
-    weld: ClassId,
-    rigid: ClassId,
-    vector3_value: ClassId,
-    number_value: Option<ClassId>,
-    transmitter: Option<ClassId>,
-    part0: NameId,
-    part1: NameId,
-    c0: NameId,
-    c1: NameId,
-    attachment0: NameId,
-    attachment1: NameId,
-    cframe: NameId,
-    size: NameId,
-    value: NameId,
-    can_collide: NameId,
-    attachment_point: NameId,
-    rig_type: NameId,
-    r15: Option<EnumItemId>,
-}
-
-/// The joins' state: the names, and whether the run is a server's (only a server joins an accessory that comes in)
-#[derive(Default)]
-pub(crate) struct Accessories {
-    names: Option<Names>,
-    server: bool,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::services::accessories::in_kinds;
+pub(crate) use in_kinds::{Accessories, Names};
 
 pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) {
     let class = |name| reflection.class_id(name);
@@ -273,7 +237,8 @@ fn untouchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names:
 
 /// The Humanoid `humanoid`'s scales sized its R15 body: the accessories its character holds with no joint are joined to it, as those a
 /// character brings into the Workspace are
-pub(crate) fn scaled(engine: &crate::Engine, humanoid: InstanceId) {
+#[doc(hidden)]
+pub fn scaled(engine: &crate::Engine, humanoid: InstanceId) {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let reflection = &engine.reflection;

@@ -1,0 +1,64 @@
+//! What the crate `kinds` has of `world::ownership`, which itself is in `motion`
+
+use super::*;
+use glam::Affine3A;
+use glam::Vec3;
+use std::collections::VecDeque;
+
+/// Frames the server keeps an automatic body a player had once a server script writes its velocity or CFrame; the player gets
+/// it back at the end of the last one (Studio 0.751: about three seconds, and a Color write takes nothing back:
+/// tools/parity/probes/loopback/studio_ownership_auto.luau)
+#[doc(hidden)]
+pub const SERVER_WRITE_HOLD: u64 = 180;
+
+/// `--receive-buffer`: a remote body's motion waiting to show ([`show_buffered`])
+#[derive(Default)]
+#[doc(hidden)]
+pub struct Buffered {
+    /// The first frame the body's motion shows again (a side that gave the body away keeps its own last state until then)
+    #[doc(hidden)]
+    pub hold_until: u64,
+    /// Client: the server's physics moves of the body's parts (arrival frame, part, property, value), oldest first
+    #[doc(hidden)]
+    pub writes: VecDeque<(u64, InstanceId, NameId, Value)>,
+    /// Server: the owner's poses (arrival frame, player, grant serial, pose), oldest first
+    #[doc(hidden)]
+    pub poses: VecDeque<(u64, InstanceId, u64, Motion)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[doc(hidden)]
+pub struct Grant {
+    #[doc(hidden)]
+    pub player: InstanceId,
+    #[doc(hidden)]
+    pub serial: u64,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub struct Motion {
+    #[doc(hidden)]
+    pub frame: Affine3A,
+    #[doc(hidden)]
+    pub linear: Vec3,
+    #[doc(hidden)]
+    pub angular: Vec3,
+    #[doc(hidden)]
+    pub state: Option<u8>,
+}
+
+#[derive(Clone)]
+pub enum Packet {
+    Grant { root: InstanceId, serial: Option<u64>, motion: Option<Motion> },
+    Pose { root: InstanceId, serial: u64, motion: Motion },
+    Walk { humanoid: InstanceId, direction: Vec3, strength: f32 },
+    /// A client to the server: its own character jumped off its seat
+    LeaveSeat { humanoid: InstanceId },
+    /// A client to the server: a touch that the body it owns began or ended, the parts by the server's ids, a bit in `ends` for each
+    /// part it is reported to (world/physics/events/reports.rs)
+    Touch { root: InstanceId, serial: u64, began: bool, parts: [InstanceId; 2], ends: u8 },
+    /// A client to the server: it has named every touch of the body under this grant
+    TouchesKnown { root: InstanceId, serial: u64 },
+    /// Server to a client, `--receive-buffer`: another player owns `root` from now on (`on`) or no longer does
+    Relayed { root: InstanceId, on: bool },
+}

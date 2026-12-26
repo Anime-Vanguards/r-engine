@@ -1,6 +1,12 @@
 //! Script-level checks of the 3D world: part and attachment CFrame views, Workspace.Terrain, the
 //! spatial queries and the calls reported as world events.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 pub use r_engine_test_help::world::tests::*;
 use std::{cell::RefCell, rc::Rc};
 

@@ -1,14 +1,21 @@
 //! Scalar rows use the driven body's velocity minus the reference body's velocity.
 use glam::{Mat3, Vec3};
-use super::super::rows::{BodyId, Jacobian, Row, Step};
+use super::super::rows::{BodyId, Jacobian, Row};
 use super::super::collide::Pose;
 
+
 #[derive(Clone, Copy)]
-pub(super) struct End {
+#[doc(hidden)]
+pub struct End {
+    #[doc(hidden)]
     pub body: BodyId,
+    #[doc(hidden)]
     pub pose: Pose,
+    #[doc(hidden)]
     pub centre: Vec3,
+    #[doc(hidden)]
     pub linear: Vec3,
+    #[doc(hidden)]
     pub spin: Vec3,
 }
 
@@ -17,13 +24,17 @@ impl End {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Pair {
+#[doc(hidden)]
+pub struct Pair {
+    #[doc(hidden)]
     pub driven: End,
+    #[doc(hidden)]
     pub reference: Option<End>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum Frame { World, First, Second }
+#[doc(hidden)]
+pub enum Frame { World, First, Second }
 
 impl Frame {
     pub fn basis(self, pair: Pair) -> Mat3 {
@@ -36,12 +47,17 @@ impl Frame {
 }
 
 #[derive(Clone, Copy)]
-pub(super) enum At { Centre, Points, Angular, LineOfSight(Vec3) }
+#[doc(hidden)]
+pub enum At { Centre, Points, Angular, LineOfSight(Vec3) }
 
 #[derive(Clone, Copy)]
-pub(super) struct Axes {
+#[doc(hidden)]
+pub struct Axes {
+    #[doc(hidden)]
     pub pair: Pair,
+    #[doc(hidden)]
     pub at: At,
+    #[doc(hidden)]
     pub reaction: bool,
 }
 
@@ -100,27 +116,5 @@ impl Axes {
 
 }
 
-#[derive(Clone, Copy)]
-pub(super) enum Limit { Magnitude(f32), PerAxis(Vec3), Unlimited }
-
-impl Limit {
-    pub fn drive(self, step: &Step<'_>, rows: &mut Vec<Row>, motion: Axes, axes: &[Vec3], targets: Vec3, dt: f32) {
-        let start = rows.len();
-        for (i, &axis) in axes.iter().enumerate() {
-            let force = match self {
-                Self::Magnitude(x) => x,
-                Self::PerAxis(v) => v[i],
-                Self::Unlimited => f32::INFINITY,
-            };
-            let cap = force.max(0.0) * dt;
-            if cap > 0.0 && axis.is_finite() && axis != Vec3::ZERO && targets[i].is_finite() {
-                rows.push(motion.row(axis, targets[i], [-cap, cap]));
-            }
-        }
-        if let Self::Magnitude(force) = self && force.is_finite() && rows.len() - start > 1 {
-            step.limit_magnitude(rows, start, force * dt);
-        }
-    }
-}
-
-pub(super) fn columns(basis: Mat3) -> [Vec3; 3] { [basis.x_axis, basis.y_axis, basis.z_axis] }
+#[doc(hidden)]
+pub fn columns(basis: Mat3) -> [Vec3; 3] { [basis.x_axis, basis.y_axis, basis.z_axis] }

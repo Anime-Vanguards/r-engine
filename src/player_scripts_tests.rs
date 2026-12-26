@@ -2,6 +2,8 @@
 //! the install's layout (the project files, the script files, a character's Animate) holding scripts of these tests' own,
 //! never Roblox's.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::path::{Path, PathBuf};
 
 use crate::{launch::Host, loopback_tests::lines, player_scripts, record::run};

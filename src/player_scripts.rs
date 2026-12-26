@@ -27,27 +27,12 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::{Engine, InstanceId};
 
+#[doc(hidden)]
+pub use r_engine_kinds::player_scripts::in_kinds;
+pub use in_kinds::{Defaults, Node};
+
 /// The names a server puts into `StarterPlayerScripts`, in its order
 pub const NAMES: [&str; 3] = ["PlayerModule", "PlayerScriptsLoader", "RbxCharacterSounds"];
-
-/// A script or folder of the defaults
-#[derive(Debug)]
-pub struct Node {
-    pub name: Box<str>,
-    pub class: &'static str,
-    pub source: Option<Arc<[u8]>>,
-    pub children: Vec<Node>,
-}
-
-/// What an install gives
-#[derive(Debug, Default)]
-pub struct Defaults {
-    /// `PlayerModule`, `PlayerScriptsLoader`, `RbxCharacterSounds`, in [`NAMES`]' order (one the install lacks is left out)
-    pub roots: Vec<Node>,
-    /// The default `Animate`'s code for an R15 rig and an R6 one
-    pub animate_r15: Option<Arc<[u8]>>,
-    pub animate_r6: Option<Arc<[u8]>>,
-}
 
 /// The order a 0.747 server's `PlayerModule` lists the children of each of its folders in (measured: its descendants'
 /// names, two sessions alike). A child the list does not name follows those it names, in the install's order.

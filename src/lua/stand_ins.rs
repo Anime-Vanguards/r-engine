@@ -26,88 +26,16 @@ use std::rc::Rc;
 use mlua::prelude::*;
 use rbx_dom_weak::types::{self as dom, Variant};
 
-use super::{Flow, Ret, arguments::Signature, convert, instance_value, none, sides::{self, Side}, types, values};
+use super::{Flow, types};
 use crate::{
-    ClassId, Engine, NameId,
-    dom::flags,
-    instance as core,
-    reflection::ScriptType,
-    signal::SignalId,
-    value::{Value, zero_value},
+    ClassId, Engine, NameId, instance as core, reflection::ScriptType, signal::SignalId, value::{Value, zero_value},
 };
 
-/// Methods that wait by the rule above and answer in the call (in a thread that cannot yield as well), on the side given or on every side
-/// that takes their calls: measured likewise. Others answer at once for what they are given and wait for the rest (an empty list of
-/// badges, a VideoPlayer without a video): they wait here.
-pub const AT_ONCE: &[(&str, &str, Option<Side>)] = &[
-    ("AdService", "GetAdAvailabilityNowAsync", None),
-    ("AnalyticsService", "GetPlayerSegmentsAsync", None),
-    ("AvatarCreationService", "RequestAvatarGenerationSessionAsync", None),
-    ("BadgeService", "GetUserBadgesAsync", None),
-    ("BadgeService", "IsDisabled", None),
-    ("BadgeService", "IsLegal", None),
-    ("CaptureService", "ReadCapturesFromGalleryAsync", None),
-    ("Chat", "CanUserChatAsync", None),
-    ("Chat", "CanUsersChatAsync", None),
-    ("ExperienceNotificationService", "CanPromptOptInAsync", None),
-    ("FluidForceSensor", "EvaluateAsync", None),
-    ("PointsService", "AwardPoints", None),
-    ("PointsService", "GetGamePointBalance", None),
-    ("PointsService", "GetPointBalance", None),
-    ("SceneAnalysisService", "GetAnimationMemoryAsync", None),
-    ("SceneAnalysisService", "GetAudioMemoryAsync", None),
-    ("SceneAnalysisService", "GetCollisionGeometryMemoryAsync", None),
-    ("SceneAnalysisService", "GetInstanceCompositionAsync", None),
-    ("SceneAnalysisService", "GetTriangleCompositionAsync", None),
-    ("SceneAnalysisService", "GetUnparentedInstancesAsync", None),
-    ("TextService", "GetTextSizeOffsetAsync", None),
-    ("VoiceChatService", "IsVoiceEnabledForUserIdAsync", Some(Side::Server)),
-];
-
-/// Methods that raise on a client and a server whatever they are given, as Roblox has them switched off or took them out ("AudioRecorder
-/// is not enabled yet", "Querying applied forces is not currently supported."): no script gets a value from them, so they return nothing
-/// and wait for nothing. Measured likewise.
-pub const SWITCHED_OFF: &[(&str, &str)] = &[
-    ("AssetService", "CreateAssetAsync"),
-    ("AssetService", "CreateAssetVersionAsync"),
-    ("AssetService", "CreatePlaceInPlayerInventoryAsync"),
-    ("AssetService", "CreateTextureAsync"),
-    ("AssetService", "PromptImportAnimationClipFromVideoAsync"),
-    ("AudioRecorder", "CanRecordAsync"),
-    ("AudioRecorder", "GetUnrecordableInstancesAsync"),
-    ("AudioRecorder", "RecordAsync"),
-    ("AudioStreamReader", "Peek"),
-    ("AudioStreamReader", "Read"),
-    ("AudioStreamWriter", "Space"),
-    ("AudioStreamWriter", "Write"),
-    ("CommerceService", "UserEligibleForRealWorldCommerceAsync"),
-    ("Constraint", "GetDebugAppliedForce"),
-    ("Constraint", "GetDebugAppliedTorque"),
-    ("ControlState", "HasField"),
-    ("FeatureMatchingService", "CreateTable"),
-    ("FeatureMatchingTable", "GetSchema"),
-    ("HttpRbxApiService", "RequestLimitedAsync"),
-    ("LayerCollector", "GetLayoutNodeTree"),
-    ("MLService", "CreateSessionAsync"),
-    ("MarketplaceService", "CanUsersTransferRobuxAsync"),
-    ("MeshPart", "GetSurfaceSlotsAsync"),
-    ("ModerationService", "BindViolationProcessor"),
-    ("ModerationService", "MockViolationCallbackAsync"),
-    ("OpenCloudService", "GetApiV1"),
-    ("QueueService", "GetStandardQueue"),
-    ("SocialService", "PromptRateExperienceAsync"),
-    ("Terrain", "IterateVoxelsAsync_beta"),
-    ("Terrain", "ModifyVoxelsAsync_beta"),
-    ("Terrain", "ReadVoxelsAsync_beta"),
-    ("Terrain", "WriteVoxelsAsync_beta"),
-    ("TestService", "ScopeTime"),
-    ("TextChatService", "GetChatGroupsAsync"),
-    ("VoiceChatService", "GetChatGroupsAsync"),
-];
 
 /// What the reflection says a method returns
 #[derive(Debug)]
-enum Kind {
+#[doc(hidden)]
+pub enum Kind {
     /// No value, or any number of them (a Tuple)
     Nothing,
     /// One value, which the type does not fix
@@ -123,7 +51,8 @@ enum Kind {
 
 impl Kind {
     /// A method's last word in src/lua/method_arguments.rs
-    fn parse(engine: &Engine, word: &str) -> Self {
+    #[doc(hidden)]
+    pub fn parse(engine: &Engine, word: &str) -> Self {
         let reflection = &engine.reflection;
         if word.is_empty() || word == "Tuple" {
             return Self::Nothing;
@@ -169,101 +98,42 @@ impl Kind {
 }
 
 /// An unemulated method's answer
+#[doc(hidden)]
 pub struct StandIn {
-    name: NameId,
-    kind: Kind,
+    #[doc(hidden)]
+    pub name: NameId,
+    #[doc(hidden)]
+    pub kind: Kind,
     /// It answers at the next frame's start
+    #[doc(hidden)]
     pub waits: bool,
     /// What its connections and signal are of; nothing fires it
-    signal: Cell<Option<SignalId>>,
+    #[doc(hidden)]
+    pub signal: Cell<Option<SignalId>>,
 }
 
 /// A call waiting for its answer
-pub(crate) struct Waiting {
+#[doc(hidden)]
+pub struct Waiting {
+    #[doc(hidden)]
     pub thread: LuaThread,
-    stand_in: Rc<StandIn>,
+    #[doc(hidden)]
+    pub stand_in: Rc<StandIn>,
 }
 
 impl StandIn {
-    /// The answer of method `name` of `class`, declared there or in a superclass; one no game script may call (`signature` is None)
-    /// returns nothing.
-    pub fn new(engine: &Engine, class: ClassId, name: NameId, signature: Option<&Signature>) -> Rc<Self> {
-        let reflection = &engine.reflection;
-        let (owner, method) = (&*reflection.class(reflection.declaring_class(class, name)).name, reflection.name(name));
-        let (kind, waits) = match signature {
-            Some(signature) if !SWITCHED_OFF.contains(&(owner, method)) => {
-                let at_once = AT_ONCE.iter().any(|&(class, name, side)| (class, name) == (owner, method) && (side.is_none() || side == sides::side(engine)));
-                (Kind::parse(engine, signature.returns), signature.yields && !at_once)
-            }
-            _ => (Kind::Nothing, false),
-        };
-        Rc::new(Self { name, kind, waits, signal: Cell::new(None) })
-    }
-
     /// Refuses a call that would wait in a thread that cannot (before it reports itself)
-    pub(crate) fn check(&self, lua: &Lua) -> Result<(), Flow> {
+    #[doc(hidden)]
+    pub fn check(&self, lua: &Lua) -> Result<(), Flow> {
         if self.waits { super::refuse_unyieldable(&lua.current_thread(), super::NOT_YIELDABLE) } else { Ok(()) }
     }
 
-    /// Answers a call that passed [`Self::check`], now or at the next frame's start
-    pub(crate) fn answer(self: &Rc<Self>, lua: &Lua, engine: &Engine) -> Ret {
-        if self.waits {
-            engine.state.borrow_mut().sched.stand_ins.push(Waiting { thread: lua.current_thread(), stand_in: self.clone() });
-            return Err(Flow::Yield);
-        }
-        Ok(self.values(lua, engine)?)
-    }
-
-    pub fn values(&self, lua: &Lua, engine: &Engine) -> LuaResult<LuaMultiValue> {
-        Ok(values([match &self.kind {
-            Kind::Nothing => return Ok(none()),
-            Kind::Nil => LuaValue::Nil,
-            Kind::Held(value) => convert::to_lua(lua, engine, value)?,
-            Kind::Table => LuaValue::Table(lua.create_table()?),
-            Kind::Buffer => LuaValue::Buffer(lua.create_buffer([])?),
-            &Kind::Instance(class) => {
-                let id = {
-                    let mut state = engine.state.borrow_mut();
-                    let id = core::create(&mut state, &engine.reflection, class);
-                    state.dom.at_mut(id).set_flag(flags::SCRIPT_CREATED, true);
-                    id
-                };
-                instance_value(lua, engine, id)?
-            }
-            Kind::Connection => connection(lua, engine, self.signal(engine))?,
-            Kind::Signal => super::signal_value(lua, engine, self.signal(engine))?,
-        }]))
-    }
-
-    fn signal(&self, engine: &Engine) -> SignalId {
+    #[doc(hidden)]
+    pub fn signal(&self, engine: &Engine) -> SignalId {
         self.signal.get().unwrap_or_else(|| {
             let signal = types::new_signal(engine, engine.reflection.name(self.name));
             self.signal.set(Some(signal));
             signal
         })
     }
-}
-
-/// A new RBXScriptConnection to a signal nothing fires, its handler nothing
-pub(crate) fn connection(lua: &Lua, engine: &Engine, signal: SignalId) -> LuaResult<LuaValue> {
-    let connection = engine.state.borrow_mut().signals.connect_with(signal, lua.create_function(|_, ()| Ok(()))?, false, false);
-    Ok(LuaValue::UserData(lua.create_any_userdata(types::LConnection(connection))?))
-}
-
-/// A frame's start (scheduler.rs heartbeat_timers): the calls made since the last one resume with their answers, in their order.
-/// Nothing waiting: one compare.
-pub(crate) fn answer(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    if engine.state.borrow().sched.stand_ins.is_empty() {
-        return Ok(());
-    }
-    let waiting = std::mem::take(&mut engine.state.borrow_mut().sched.stand_ins);
-    for Waiting { thread, stand_in } in waiting {
-        if !crate::scheduler::can_resume(engine, &thread) {
-            continue;
-        }
-        let results = stand_in.values(lua, engine)?;
-        crate::scheduler::charge_dispatch_to(lua, engine, &thread, crate::cost::RESUMED_DELAY, 0);
-        crate::scheduler::resume_ready(lua, engine, &thread, results);
-    }
-    Ok(())
 }

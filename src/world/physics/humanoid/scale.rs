@@ -4,32 +4,8 @@ use std::rc::Rc;
 use mlua::prelude::*;
 use crate::{Engine, InstanceId, State};
 
-#[derive(Default)]
-pub(in crate::world) struct Changes {
-    pending: Vec<InstanceId>,
-    slots: Vec<Option<(InstanceId, bool)>>,
-}
-
-impl Changes {
-    fn add(&mut self, humanoid: InstanceId, initial: bool) {
-        let i = humanoid.index as usize;
-        if self.slots.len() <= i { self.slots.resize(i + 1, None); }
-        if let Some((id, first)) = &mut self.slots[i] && *id == humanoid {
-            *first &= initial;
-            return;
-        }
-        self.slots[i] = Some((humanoid, initial));
-        self.pending.push(humanoid);
-    }
-
-    fn next(&mut self) -> Option<(InstanceId, bool)> {
-        while let Some(h) = self.pending.pop() {
-            let slot = &mut self.slots[h.index as usize];
-            if slot.is_some_and(|(id, _)| id == h) { return slot.take(); }
-        }
-        None
-    }
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::humanoid::scale::in_kinds;
 
 /// The Humanoid's scale values a write of which resizes a live R15 (Roblox's reference, Humanoid.AutomaticScalingEnabled: "Changing the
 /// value of any of these causes the character's body parts and accessories to change size, but only if AutomaticScalingEnabled is true")

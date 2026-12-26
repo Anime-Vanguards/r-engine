@@ -4,6 +4,10 @@
 //! The Luau sources live in tests/luau/ and run through mlua directly, so they exercise the same VM
 //! build the engine links.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use mlua::{chunk::Compiler, Function, Lua, LuaSerdeExt, Result, Table, Value};
 
 const TABLE_FIND: &str = include_str!("../luau/table_find.luau");

@@ -1,0 +1,75 @@
+//! What the crate `world` has of `instance`, which itself is in `engine`
+
+use super::*;
+
+/// RawSet: stores a value and fires change notifications when it differs.
+pub fn raw_set(
+    state: &mut State,
+    reflection: &Reflection,
+    hooks: &Hooks,
+    id: InstanceId,
+    name: NameId,
+    value: Value,
+) -> bool {
+    let (changed, old) = store(state, reflection, id, name, value);
+    if changed {
+        notify_changed(state, reflection, hooks, id, name, Some(old));
+    } else {
+        // Model:PivotTo writing a part where it is still moves its assembly (world/joints.rs)
+        super::super::world::joints::written_unchanged(state, reflection, id, name);
+        for hook in &hooks.property_unchanged {
+            hook(state, id, name);
+        }
+    }
+    changed
+}
+
+/// NotifyChanged: Changed / GetPropertyChangedSignal events (measured order: other instances fire
+/// Changed(name) before the property signal; ValueBase objects fire the property signal first and
+/// Changed(value) only for Value), then the PropertyChanged hooks.
+pub fn notify_changed(
+    state: &mut State,
+    reflection: &Reflection,
+    hooks: &Hooks,
+    id: InstanceId,
+    name: NameId,
+    old: Option<Value>,
+) {
+    // (a GuiObject's Interactable: GuiState's Changed first, styles/mod.rs; a GuiState: the state before the frame's first change)
+    if name == state.styles.interactable {
+        crate::styles::before_changed(state, reflection, hooks, id, name, old.as_ref());
+    } else if name == state.styles.gui_state {
+        crate::styles::gui_state_changing(state, id, old.as_ref());
+    }
+    let mark = state.sched.deferred_mark();
+    notify_changed_events(state, reflection, hooks, id, name, old.as_ref());
+    notify_changed_hooks(state, reflection, hooks, id, name, old, mark);
+}
+
+/// NotifyChanged's hooks (the PropertyChanged hooks, rigid assemblies). `mark`: where the deferred queue ended before the change's events.
+#[doc(hidden)]
+pub fn notify_changed_hooks(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<Value>, mark: usize) {
+    // (a text object's ContentText follows its Text with its own events: gui/rich_text.rs)
+    if name == K::Text as NameId {
+        crate::gui::rich_text::text_changed(state, reflection, id);
+    }
+    hooks.run_property_changed(state, id, name);
+    if name == K::Name as NameId
+        && !state.sched.child_waiters_empty()
+        && let Some(parent) = state.dom.at(id).parent
+    {
+        crate::scheduler::child_named(state, parent, id);
+    }
+    // (CreateCollection's collections: services/collections.rs)
+    if state.collection.handles.has_live() {
+        super::super::services::collections::property_changed(state, reflection, id, name, mark);
+    }
+    // Rigid assemblies: a part's CFrame moves its assembly, a joint's change settles it
+    if state.joints.has_property_work(name) {
+        super::super::world::joints::property_changed(state, reflection, hooks, id, name, old.as_ref());
+    }
+    // (what the write did to the spatial grid's units: world/broadphase.rs settle)
+    if !state.joints.grid_links.is_empty() || state.spatial.has_pending() {
+        super::super::world::broadphase::settle(state, reflection);
+    }
+}

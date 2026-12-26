@@ -2,23 +2,20 @@ use glam::{Mat3, Quat};
 use super::super::rows::Row;
 use super::{Pair, Rows, angle, position};
 
-#[derive(Clone, Copy, PartialEq)]
-pub(super) enum Drive {
-    Free,
-    Motor { velocity: f32, effort: f32, acceleration: f32 },
-    Servo { goal: f32, effort: f32, speed: f32, response: f32 },
-}
+#[doc(hidden)]
+pub use r_engine_solver::world::physics::constraints::drive::in_solver;
+pub(crate) use in_solver::Drive;
+use in_solver::wrapped;
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) struct Limits {
+#[doc(hidden)]
+pub struct Limits {
+    #[doc(hidden)]
     pub lower: f32,
+    #[doc(hidden)]
     pub upper: f32,
+    #[doc(hidden)]
     pub restitution: f32,
-}
-
-fn wrapped(angle: f32) -> f32 {
-    if angle.abs() <= std::f32::consts::PI { angle }
-    else { (angle + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI }
 }
 
 impl Limits {
@@ -66,9 +63,13 @@ impl Limits {
     }
 }
 
-pub(super) struct Coordinate {
+#[doc(hidden)]
+pub struct Coordinate {
+    #[doc(hidden)]
     pub row: Row,
+    #[doc(hidden)]
     pub value: f32,
+    #[doc(hidden)]
     pub angular: bool,
 }
 

@@ -10,6 +10,7 @@
 //! ("Unsupported feature: kern off"). Of a list with more than one bad entry the first is named.
 
 /// The supported subset
+#[doc(hidden)]
 pub const SUPPORTED: [&str; 4] = ["calt", "liga", "ss03", "zero"];
 
 /// Why a feature string is refused

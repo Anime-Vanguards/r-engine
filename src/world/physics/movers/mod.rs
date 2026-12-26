@@ -1,17 +1,39 @@
 //! Mover constraints and BodyMovers. Properties and attachment frames are resolved on writes;
 //! the solver sees a dense list of installed drives and the current assembly layout.
-mod activity;
-mod alignment;
-mod axes;
-mod forces;
-mod properties;
-mod registry;
-mod rocket;
+#[doc(hidden)]
+pub mod activity;
+#[doc(hidden)]
+pub mod alignment;
+#[doc(hidden)]
+pub mod axes {
+    pub use r_engine_kinds::world::physics::movers::axes::*;
+    #[doc(hidden)]
+    pub mod in_engine;
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::physics::movers::axes::in_engine::Limit;
+    #[allow(unused_imports)]
+    pub(crate) use r_engine_solver::world::physics::rows::Row;
+}
+#[doc(hidden)]
+pub mod forces;
+#[doc(hidden)]
+pub mod properties {
+    pub use r_engine_kinds::world::physics::movers::properties::*;
+    #[doc(hidden)]
+    pub mod in_engine;
+    #[allow(unused_imports)]
+    pub(crate) use crate::world::physics::movers::properties::in_engine::Props;
+}
+#[doc(hidden)]
+pub mod registry;
+#[doc(hidden)]
+pub mod rocket;
+#[doc(hidden)]
 pub mod startup;
-mod velocity;
+#[doc(hidden)]
+pub mod velocity;
 
-use std::rc::Rc;
-use crate::{Engine, State};
+use crate::State;
 use super::rows::{self, BodyChange, Connection, Row, Source, Step};
 use alignment::{Alignment, Gyro};
 use axes::Pair;
@@ -21,31 +43,12 @@ use registry::{Movers, Registry};
 use rocket::{Flight, Rocket};
 use velocity::Velocity;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    LinearVelocity, BodyVelocity, BodyAngularVelocity, AlignOrientation, AlignPosition, BodyForce,
-    AngularVelocity, VectorForce, Torque, LineForce, BodyPosition, BodyGyro, BodyThrust, RocketPropulsion,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::physics::movers::in_kinds;
+use in_kinds::Kind;
 
-impl Kind {
-    const CLASSES: [(&'static str, Self); 14] = [
-        ("LinearVelocity", Self::LinearVelocity), ("BodyVelocity", Self::BodyVelocity),
-        ("BodyAngularVelocity", Self::BodyAngularVelocity), ("AlignOrientation", Self::AlignOrientation),
-        ("AlignPosition", Self::AlignPosition), ("BodyForce", Self::BodyForce), ("AngularVelocity", Self::AngularVelocity),
-        ("VectorForce", Self::VectorForce), ("Torque", Self::Torque), ("LineForce", Self::LineForce),
-        ("BodyPosition", Self::BodyPosition), ("BodyGyro", Self::BodyGyro), ("BodyThrust", Self::BodyThrust),
-        ("RocketPropulsion", Self::RocketPropulsion),
-    ];
-    fn sampled_drive(self) -> bool {
-        matches!(self, Self::LinearVelocity | Self::BodyVelocity | Self::BodyAngularVelocity | Self::BodyPosition)
-    }
-
-    fn modern(self) -> bool {
-        matches!(self, Self::LinearVelocity | Self::AngularVelocity | Self::AlignOrientation | Self::AlignPosition | Self::VectorForce | Self::Torque | Self::LineForce)
-    }
-}
-
-enum Drive { Velocity(Velocity), Alignment(Alignment), Gyro(Gyro), Force(Force), Rocket(Rocket) }
+#[doc(hidden)]
+pub enum Drive { Velocity(Velocity), Alignment(Alignment), Gyro(Gyro), Force(Force), Rocket(Rocket) }
 
 impl Drive {
     fn read(kind: Kind, p: &Props<'_>) -> Self {
@@ -139,86 +142,5 @@ impl Source for Movers {
     fn end_frame(&mut self, state: &mut State) {
         self.borrow_mut().publish(state);
     }
-}
-
-pub(super) fn install(engine: &Rc<Engine>) {
-    let Some(movers) = registry::install(engine) else { return };
-    install_reads(engine, &movers);
-    install_orientation(engine);
-    if let Some(owner) = engine.reflection.class_id("RocketPropulsion") {
-        let mut behaviors = engine.behaviors.borrow_mut();
-        for (name, on) in [("Fire", true), ("fire", true), ("Abort", false)] {
-            if let Some(method) = engine.reflection.name_id(name) {
-                let movers = movers.clone();
-                behaviors.add_method(owner, method, crate::services::method(move |_, engine, id, _| {
-                    movers.borrow_mut().fire(&mut engine.state.borrow_mut(), id, on);
-                    Ok(crate::lua::none())
-                }));
-            }
-        }
-    }
-    rows::register(engine, movers);
-}
-
-fn install_reads(engine: &Engine, movers: &Movers) {
-    use crate::{lua, services::{getter, method}, world::frame};
-    let mut behaviors = engine.behaviors.borrow_mut();
-    let r = &engine.reflection;
-    for &(class, kind) in &Kind::CLASSES {
-        let Some(owner) = r.class_id(class) else { continue };
-        if kind.modern() {
-            if let Some(name) = r.name_id("Active") {
-                let movers = movers.clone();
-                behaviors.add_getter(owner, name, getter(move |_, engine, id| {
-                    let active = movers.borrow().layout.active(&mut engine.state.borrow_mut(), id, kind);
-                    Ok(mlua::Value::Boolean(active))
-                }));
-            }
-            // Studio 0.747 joint-membership, both body identifiers, ordinary game-script identity.
-            for member in ["GetDebugAppliedForce", "GetDebugAppliedTorque"] {
-                if let Some(name) = r.name_id(member) {
-                    behaviors.add_method(owner, name, method(|_, _, _, _| lua::raise("Querying applied forces is not currently supported.")));
-                }
-            }
-        }
-        if matches!(kind, Kind::BodyVelocity | Kind::BodyPosition)
-            && let (Some(name), Some(alias)) = (r.name_id("GetLastForce"), r.name_id("lastForce"))
-        {
-            // Studio 0.747 legacy-movers returned zero even on the force-limited, accelerating body.
-            behaviors.add_method_and_alias(owner, name, alias, method(|lua, engine, _, _| {
-                Ok(crate::lua::values([lua::convert::to_lua(lua, engine, &frame::vector_value(glam::Vec3::ZERO))?]))
-            }));
-        }
-    }
-}
-
-fn install_orientation(engine: &Rc<Engine>) {
-    use crate::{instance, lua, world, Value};
-    let r = &engine.reflection;
-    let (Some(class), Some(primary), Some(align), Some(parallel), Some(all)) = (r.class_id("AlignOrientation"),
-        r.name_id("PrimaryAxisOnly"), r.name_id("AlignType"), r.enum_item("AlignType", "Parallel"), r.enum_item("AlignType", "AllAxes")) else { return };
-    // In both 0.747 movers/look-at-goal captures the latest write set the translation for both getters.
-    world::cframe_view(engine, "AlignOrientation", "LookAtPosition", world::read_position, world::write_position, false);
-    world::cframe_view(engine, "AlignOrientation", "PrimaryAxis", world::read_axis, world::write_primary_axis, false);
-    world::cframe_view(engine, "AlignOrientation", "SecondaryAxis", world::read_secondary_axis, world::write_secondary_axis, false);
-    let mut behaviors = engine.behaviors.borrow_mut();
-    behaviors.add_setter(class, primary, Rc::new(move |_, engine, id, value| {
-        let mut state = engine.state.borrow_mut();
-        let hooks = engine.hooks.borrow();
-        let only = !matches!(value, mlua::Value::Nil | mlua::Value::Boolean(false));
-        instance::raw_set(&mut state, &engine.reflection, &hooks, id, primary, Value::Bool(only));
-        instance::raw_set(&mut state, &engine.reflection, &hooks, id, align, Value::EnumItem(if only { parallel } else { all }));
-        Ok(())
-    }));
-    behaviors.add_setter(class, align, Rc::new(move |lua_state, engine, id, value| {
-        let r = &engine.reflection;
-        let property = r.class_property(class, align).expect("AlignType property");
-        let value = lua::convert::coerce(lua_state, engine, property, &value)?;
-        let mut state = engine.state.borrow_mut();
-        let hooks = engine.hooks.borrow();
-        instance::raw_set(&mut state, r, &hooks, id, align, value);
-        instance::raw_set(&mut state, r, &hooks, id, primary, Value::Bool(false));
-        Ok(())
-    }));
 }
 

@@ -3,6 +3,12 @@
 //! curves built for this), and a CurveAnimation playing on a small rig (poses, events, blending and
 //! the provider calls Studio gave for the same clips).
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use super::tests::{check, run, start};

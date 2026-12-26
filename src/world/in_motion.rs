@@ -1,0 +1,204 @@
+//! What the crate `motion` has of `world`, which itself is in `world`
+
+use super::*;
+use glam::Vec3;
+use mlua::prelude::*;
+use std::rc::Rc;
+use super::super::lua::none;
+use super::super::lua::values;
+
+/// Installs the world's behaviours (after Derived.Install, which owns the view table).
+pub fn install(engine: &Rc<Engine>) {
+    // Parts: Position, Orientation and Rotation are views of CFrame (writing one moves the part
+    // without its assembly)
+    cframe_view(engine, "BasePart", "Position", read_position, write_position, true);
+    cframe_view(engine, "BasePart", "Orientation", read_part_orientation, write_orientation, true);
+    cframe_view(engine, "BasePart", "Rotation", read_part_rotation, write_rotation, true);
+    // Attachments: the same of their own CFrame, plus the axes
+    cframe_view(engine, "Attachment", "Position", read_position, write_position, false);
+    cframe_view(engine, "Attachment", "Orientation", read_orientation, write_attachment_orientation, false);
+    cframe_view(engine, "Attachment", "Rotation", read_rotation, write_attachment_rotation, false);
+    cframe_view(engine, "Attachment", "Axis", read_axis, write_axis, false);
+    cframe_view(engine, "Attachment", "SecondaryAxis", read_secondary_axis, write_secondary_axis, false);
+    world_member(engine, "WorldCFrame", read_cframe, Some(write_cframe));
+    world_member(engine, "WorldPosition", read_position, Some(write_position));
+    world_member(engine, "WorldOrientation", read_orientation, Some(write_orientation));
+    world_member(engine, "WorldRotation", read_rotation, None);
+    world_member(engine, "WorldAxis", read_axis, Some(write_axis));
+    world_member(engine, "WorldSecondaryAxis", read_secondary_axis, Some(write_secondary_axis));
+    bone_member(engine, "TransformedCFrame", transformed_cframe);
+    grip_view(engine, "GripPos", frame::translation, |grip, at| *grip = frame::with_translation(grip, at));
+    grip_view(engine, "GripRight", |grip| Vec3::from(grip.matrix3.x_axis), |grip, axis| grip.matrix3.x_axis = axis.into());
+    grip_view(engine, "GripUp", |grip| Vec3::from(grip.matrix3.y_axis), |grip, axis| grip.matrix3.y_axis = axis.into());
+    grip_view(engine, "GripForward", |grip| -Vec3::from(grip.matrix3.z_axis), |grip, axis| grip.matrix3.z_axis = (-axis).into());
+    bone_member(engine, "TransformedWorldCFrame", transformed_world_cframe);
+
+    let reflection = engine.reflection.clone();
+    let mut behaviors = engine.behaviors.borrow_mut();
+
+    // ParticleEmitter:Emit(count = 16) / Clear(), Trail:Clear(): nothing is simulated, they are reported
+    if let (Some(emitter), Some(emit), Some(clear)) = (reflection.class_id("ParticleEmitter"), name(engine, "Emit"), name(engine, "Clear")) {
+        behaviors.add_method(emitter, emit, method(|_, engine, id, args| {
+            let count = match args.get(1) {
+                LuaValue::Nil => 16.0,
+                _ => args.number(1).unwrap_or(16.0),
+            };
+            // (the frame's first Emit runs the engine's code for it cold, and an emitter the frame had not touched (the namecall's
+            // touch said) is read cold: cost.rs Path::Emit, EMIT_COLD)
+            {
+                let state = engine.state.borrow();
+                let mut touched = state.sched.touched.borrow_mut();
+                touched.count(|ops| ops.emits += 1);
+                let class = state.dom.at(id).class;
+                let cold = touched.first_path(crate::cost::Path::Emit)
+                    + if touched.take_last_cold() { touched.cold(crate::cost::EMIT_COLD, crate::cost::ColdKey::Instance(id.index, class)) } else { 0.0 };
+                drop(touched);
+                state.sched.charge(cold);
+                crate::boundary::add_cost(cold);
+            }
+            let from = if observed(engine) { emission(&engine.state.borrow(), engine, id) } else { None };
+            report(engine, WorldEvent::Emit { emitter: id, count, from });
+            Ok(none())
+        }));
+        behaviors.add_method(emitter, clear, method(|_, engine, id, _| {
+            report(engine, WorldEvent::Clear { instance: id });
+            Ok(none())
+        }));
+    }
+    if let (Some(trail), Some(clear)) = (reflection.class_id("Trail"), name(engine, "Clear")) {
+        behaviors.add_method(trail, clear, method(|_, engine, id, _| {
+            report(engine, WorldEvent::Clear { instance: id });
+            Ok(none())
+        }));
+    }
+
+    // Workspace.Terrain: its Terrain child, made when first asked for
+    if let (Some(workspace), Some(member)) = (reflection.class_id("Workspace"), name(engine, "Terrain")) {
+        behaviors.add_getter(workspace, member, Rc::new(move |lua, engine, id| match terrain(engine, id) {
+            Some(found) => Ok(super::super::lua::instance_value(lua, engine, found)?),
+            None => Ok(LuaValue::Nil),
+        }));
+    }
+
+    // Terrain:CountCells(): r-engine's Terrain holds no voxels (measured on a Studio 0.747 playing client and server:
+    // empty Terrain returns 0 and ignores extra arguments; wrong/missing self raises "Expected ':' not '.' calling
+    // member function CountCells", tools/parity/probes/selection_terrain.luau).
+    if let (Some(terrain_class), Some(count_cells)) = (reflection.class_id("Terrain"), name(engine, "CountCells")) {
+        behaviors.add_method(terrain_class, count_cells, method(|_, _, _, _| Ok(values([LuaValue::Number(0.0)]))));
+    }
+
+    // Workspace:BulkMoveTo(parts, cframes, mode): each part's CFrame, with its events, once the lists pass a client's checks
+    // (bulk_moves)
+    if let (Some(world_root), Some(bulk)) = (reflection.class_id("WorldRoot"), name(engine, "BulkMoveTo")) {
+        let base_part = reflection.class_id("BasePart");
+        behaviors.add_method(world_root, bulk, method(move |lua, engine, _, args| {
+            let BulkMoves { moves, mode } = bulk_moves(lua, engine, args, base_part)?;
+            // (the default mode fires every event; Studio: 1.03 us a part, FireCFrameChanged 0.42)
+            let each = match mode {
+                Some(item) if &*engine.reflection.enum_item_info(item).name == "FireCFrameChanged" => crate::cost::BULK_MOVED,
+                _ => crate::cost::BULK_MOVED_ALL_EVENTS,
+            };
+            // (the frame's first BulkMoveTo runs the engine's code for it cold, and a part the frame had not touched is read cold with
+            // the emitters it carries: cost.rs Path::BulkMove, BULK_COLD_PART, BULK_COLD_EMITTER)
+            let mut cold = engine.state.borrow().sched.touched.borrow_mut().first_path(crate::cost::Path::BulkMove);
+            // (its moves carry their assemblies but pay nothing for the joints between assemblies: cost.rs JOINT_ACROSS; lowered when
+            // the guard drops, a panic in a move included)
+            let moving = joints::bulk_moving(&engine.state);
+            for (id, target) in moves {
+                {
+                    let state = engine.state.borrow();
+                    let mut touched = state.sched.touched.borrow_mut();
+                    touched.count(|ops| ops.bulk_moved += 1);
+                    if touched.mark_moved(id.index) {
+                        let mut extra = crate::cost::BULK_COLD_PART;
+                        for node in state.dom.descendants(id) {
+                            if touched.is_emitter(state.dom.at(node).class) {
+                                extra += crate::cost::BULK_COLD_EMITTER;
+                            }
+                        }
+                        cold += touched.cold(extra, crate::cost::ColdKey::Instance(id.index, state.dom.at(id).class));
+                    }
+                }
+                // (a part stores the rotation as a client does: frame::stored_rotation, measured through BulkMoveTo too)
+                set_cframe(engine, id, &frame::stored_transform(&target));
+                engine.state.borrow().sched.charge(each);
+                // (booked to the call, so a boundary profile shows what BulkMoveTo's parts cost)
+                crate::boundary::add_cost(each);
+            }
+            drop(moving);
+            if cold > 0.0 {
+                engine.state.borrow().sched.charge(cold);
+                crate::boundary::add_cost(cold);
+            }
+            Ok(none())
+        }));
+    }
+    // Workspace:UnjoinFromOutsiders(objects): the list is checked as an ignore list is (objects_arg; an entry that is no Instance
+    // "Unable to cast value to Object", nil holes skipped, measured on 0.748), every entry before any joint goes (joints.rs; the
+    // list's price: joints_list)
+    if let (Some(workspace), Some(member)) = (reflection.class_id("Workspace"), name(engine, "UnjoinFromOutsiders")) {
+        behaviors.add_method(workspace, member, method(|_, engine, id, args| {
+            let listed = joints_list(engine, args)?;
+            joints::unjoin_from_outsiders(engine, id, &listed)?;
+            Ok(none())
+        }));
+    }
+    // Workspace:JoinToOutsiders(objects, jointType) (a playing client and its server alike, Roblox 0.747: tools/parity/probes/
+    // join_to_outsiders.luau): the mode is cast first, as an enum argument is (JointCreationMode: an item, an item's exact name, a
+    // number cut toward zero to an item's value, so 0.5 and -0.5 are All, 1.5 Surface, 2.9 None, and 3, -1, NaN and infinities are
+    // refused; nil or none "Argument 2 missing or nil", anything else "Unable to cast <what it is> to JointCreationMode", named as
+    // a cast names it: camera::cast_name), then the list, as UnjoinFromOutsiders reads it, a mode of None too, which then makes
+    // nothing. All and Surface do the same (joints.rs join_to_outsiders: the surfaces make no difference)
+    if let (Some(workspace), Some(member), Some(modes)) = (reflection.class_id("Workspace"), name(engine, "JoinToOutsiders"), reflection.enum_id("JointCreationMode")) {
+        behaviors.add_method(workspace, member, method(move |lua, engine, id, args| {
+            let value = args.get(2);
+            if value.is_nil() {
+                return raise("Argument 2 missing or nil");
+            }
+            let cut = match value {
+                LuaValue::Number(number) => LuaValue::Number(number.trunc()),
+                other => other.clone(),
+            };
+            let Some(mode) = super::super::lua::convert::coerce_enum(lua, engine, modes, &cut) else {
+                return raise(format!("Unable to cast {} to JointCreationMode", camera::cast_name(engine, value)));
+            };
+            let listed = joints_list(engine, args)?;
+            query::charge_query(engine, crate::cost::JOIN_CAST);
+            if &*engine.reflection.enum_item_info(mode).name != "None" {
+                joints::join_to_outsiders(engine, id, &listed)?;
+            }
+            Ok(none())
+        }));
+    }
+    drop(behaviors);
+    broadphase::install(engine);
+    query::install(engine);
+    region::install(engine);
+    terrain::install(engine);
+    terrain_cells::install(engine);
+    terrain_colors::install(engine);
+    camera::install(engine);
+    mouse::install(engine);
+    interact::install(engine);
+    keep_homes(engine);
+    joints::install(engine);
+    gravity::install(engine);
+    let sensor = part_sensor::install(engine);
+    physics::controllers::install_directions(engine);
+    if engine.options.physics && !engine.options.edit_mode() {
+        let before = engine.hooks.borrow().named_property_hook_count();
+        physics::install(engine, sensor);
+        engine.hooks.borrow_mut().mark_physics_present_hooks_from(before);
+    } else if !engine.options.physics {
+        physics::install_count_without_physics(engine);
+    }
+    parts::install(engine);
+    let before_humanoid = engine.hooks.borrow().named_property_hook_count();
+    humanoid::install(engine);
+    if let Some(cframe) = engine.reflection.name_id("CFrame") {
+        engine.hooks.borrow_mut().mark_quiet_cframe_hooks_from(before_humanoid, cframe);
+    }
+    // (Sounds: loads, lengths and playback, Play / Pause / Resume / Stop and SoundService:PlayLocalSound included)
+    sound::install(engine);
+    engine.clear_member_cache();
+}

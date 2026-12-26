@@ -35,6 +35,10 @@ use rustc_hash::FxHashMap;
 use super::{frame, query, query::{Shape, Solid}, terrain};
 use crate::{Engine, InstanceId, NameId, reflection::EnumItemId, value::Value};
 
+#[doc(hidden)]
+pub use r_engine_kinds::world::navigation::in_kinds;
+pub(crate) use in_kinds::{Action, Agent, Waypoint};
+
 /// The most an agent walks up or down from one place to the next, in studs
 const STEP: f32 = 2.0;
 /// How far up or down a jump goes (a character's default CharacterJumpHeight)
@@ -53,38 +57,6 @@ const LIMIT: f32 = 65_536.0;
 const FALL: f32 = 20.0;
 /// What a stud of a part's material costs when Costs gives it math.huge (own: a floor Studio still routes across, the module's notes)
 const DEAREST_MATERIAL: f32 = 1e6;
-
-/// CreatePath's agentParameters
-#[derive(Clone, Debug)]
-pub(crate) struct Agent {
-    pub radius: f32,
-    pub height: f32,
-    pub can_jump: bool,
-    pub can_climb: bool,
-    pub spacing: f32,
-    pub costs: FxHashMap<String, f32>,
-}
-
-impl Default for Agent {
-    fn default() -> Self {
-        Agent { radius: 2.0, height: 5.0, can_jump: true, can_climb: false, spacing: 4.0, costs: FxHashMap::default() }
-    }
-}
-
-/// A PathWaypoint's Action
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Action {
-    Walk = 0,
-    Jump = 1,
-    Custom = 2,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct Waypoint {
-    pub position: Vec3,
-    pub action: Action,
-    pub label: String,
-}
 
 /// A PathfindingModifier's part
 struct Region {
@@ -730,12 +702,14 @@ fn modifiers(engine: &Engine) -> (Vec<Region>, Vec<Link>) {
 
 /// The half width an agent of AgentRadius `radius` needs free beside it: max(min(r, 1), round(1.5 r - 10)), halves rounded up (a fit
 /// of a Studio 0.751 play test's 285 answers, which a door's place and its wall's thickness break at the edge: module notes)
+#[doc(hidden)]
 pub fn clearance_of(radius: f32) -> f32 {
     radius.min(1.0).max((1.5 * radius - 10.0 + 0.5).floor())
 }
 
 /// The route an agent takes from one point to another, None without one
-pub(crate) fn find(engine: &Engine, agent: &Agent, start: Vec3, finish: Vec3) -> Option<Vec<Waypoint>> {
+#[doc(hidden)]
+pub fn find(engine: &Engine, agent: &Agent, start: Vec3, finish: Vec3) -> Option<Vec<Waypoint>> {
     if !start.is_finite() || !finish.is_finite() || !agent.radius.is_finite() || !agent.height.is_finite() || agent.radius > 64.0 {
         return None;
     }
@@ -754,7 +728,8 @@ pub(crate) fn find(engine: &Engine, agent: &Agent, start: Vec3, finish: Vec3) ->
 
 /// The first waypoint (from 0, at or after `from`) an agent no longer gets to: an obstacle stands at it or on the way to it, or its
 /// floor is gone
-pub(crate) fn first_blocked(engine: &Engine, agent: &Agent, waypoints: &[Waypoint], from: usize) -> Option<usize> {
+#[doc(hidden)]
+pub fn first_blocked(engine: &Engine, agent: &Agent, waypoints: &[Waypoint], from: usize) -> Option<usize> {
     let (first, last) = (waypoints.first()?, waypoints.last()?);
     let mut map = Map::new(engine, agent, first.position, last.position)?;
     for waypoint in waypoints {
@@ -796,7 +771,8 @@ impl Map<'_> {
 }
 
 /// What stands about a route, as a number that changes when a part there comes, goes, moves or changes what it collides with
-pub(crate) fn stamp(engine: &Engine, waypoints: &[Waypoint]) -> u64 {
+#[doc(hidden)]
+pub fn stamp(engine: &Engine, waypoints: &[Waypoint]) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hash = rustc_hash::FxHasher::default();
     let Some(world) = query::take_in_uncharged(engine) else { return 0 };

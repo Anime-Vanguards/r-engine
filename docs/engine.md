@@ -48,7 +48,8 @@ src/watchdog.rs          Script timeout, wall-clock cap, and parent-exit watchdo
 src/hostcall.rs          Context.HostCall: a harness's connection to the program that started the run
 src/trace.rs, census.rs  Context.TraceWrites and Context.Census (plus lua/holders.rs for Context.Holders)
 src/timing.rs, files.rs  Phase timers, cache file stamps, and long-lived heap (alloc.rs)
-build.rs                 Writes OUT_DIR/conversion_digest.rs (R_ENGINE_CONVERSION_DIGEST) keying cached `<bundle>.plan` files
+build.rs                 Compiles the C++ half of the program's heap
+build/                   What the crates' build scripts share: conversion.rs lists what decides a cached `<bundle>.plan` file, digest.rs digests it
 vendor/, patches/        Vendored patched Luau VM, mlua-sys, and Lune datatypes (tools/vendor.mjs)
 ```
 
@@ -183,7 +184,7 @@ In standalone release builds (even when `--repo` is passed), clients resolve pat
 - **Normalized service key:** Standalone services receive the full client environment and hash it after resolving known paths (`PATH`, `NODE_PATH`, user/temp dirs, state overrides, `R_INTERFACE_ENGINE_DUMP`, `R_INTERFACE_CLOCK`, profile outputs, `R_ENGINE_ASSET_WORKER`), uppercasing Windows var names, and pinning `R_INTERFACE_STATE_DIR`. Values are never stored in service records. Unknown relative env vars resolve against `<state dir>` consistently for both direct runs and services.
 - **Relative per-user dirs:** Relative values of `LOCALAPPDATA`, `HOME`, `XDG_CACHE_HOME`, `APPDATA`, and `USERPROFILE` are ignored when choosing the default cache path, then absolutized (along with `TMP`, `TEMP`, `TMPDIR`) before reaching workers.
 - **Worker output handling:** Standalone workers receive absolute project, manifest, and output paths; relative reply `file` paths resolve in `<state dir>`. If a worker writes a bundle to a different path than requested, `r-engine` copies it into `<state dir>` so the compiled `.plan` stays cached in state. (Animation replies pointing to the same file via symlink/alias skip copying by file identity.)
-- **Caching:** Bundles cache at `<state dir>/model-bundles/asset-<AssetId>-v<Version>.rbxm` with memory-mapped compiled `<file>.<key digest>.plan` files beside them (the key: `build.rs` conversion digest and file stamp, so builds that convert differently keep their own; the four last used of a bundle are kept, and none unused for 14 days). `recent-*.txt` triggers background pre-decoding on subsequent runs of the same scene.
+- **Caching:** Bundles cache at `<state dir>/model-bundles/asset-<AssetId>-v<Version>.rbxm` with memory-mapped compiled `<file>.<key digest>.plan` files beside them (the key: the conversion digest, `build/conversion.rs`, and file stamp, so builds that convert differently keep their own; the four last used of a bundle are kept, and none unused for 14 days). `recent-*.txt` triggers background pre-decoding on subsequent runs of the same scene.
 
 Checkout builds and embedded library hosts preserve their original relative paths, worker lookup, and service key rules.
 

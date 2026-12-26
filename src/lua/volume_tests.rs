@@ -4,6 +4,8 @@
 //! the value and a -0 kept, as a 0.747 client and server do (parity probe sound_group_volume). Rust 1.90 builds of the fast path
 //! stored +0 for a -0 before volume_for tested it by its bits.
 
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use mlua::prelude::*;
 
 use crate::{Emulator, Engine, Options, RunContext, lua::globals::CallOutcome, mount::ProjectSpec};

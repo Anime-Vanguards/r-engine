@@ -47,56 +47,25 @@ use lune_roblox::datatypes::types as lune;
 use lune_roblox::datatypes::types::float32 as f32m;
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 
-use super::{cframe_name, frame, method, query, vector_arg};
+use super::{cframe_name, frame, query, vector_arg};
 use crate::{
-    Engine, InstanceId, K, NameId,
-    instance as core,
-    lua::{Args, Flow, convert, instance_id, instance_value, raise, typeof_value, types::LEnumItem, values},
-    value::Value,
+    Engine, InstanceId, K, NameId, instance as core, lua::{Args, Flow, instance_value, raise, values}, value::Value,
 };
 
-/// What cameras hold beyond their properties (`State::cameras`): the roll SetRoll gave a camera, float32. A CFrame write keeps
-/// it; CameraType leaving Scriptable drops it (measured: Fixed and back to Scriptable reads 0). Also the field of view a
-/// DiagonalFieldOfView or MaxAxisFieldOfView write left in radians, Interpolate's tweens, the parts the spatial index has
-/// not taken in yet, the Workspace's and each WorldModel's (camera_fov.rs, camera_moves.rs), and the stack the hierarchy hook
-/// keeps between its runs.
-#[derive(Default)]
-pub struct Cameras {
-    rolls: FxHashMap<InstanceId, f32>,
-    /// The cameras besides the start camera that have the window for their viewport: each one a render step found current, and
-    /// the cameras the engine made to be current (they keep it)
-    screened: FxHashSet<InstanceId>,
-    /// The cameras besides the start camera whose near plane is 0.1 studs out: each one a render step found current
-    near: FxHashSet<InstanceId>,
-    /// A script of a client wrote CurrentCamera nil: the cameras the engine makes from then on look at [`AFTER_NIL`]
-    nil_written: bool,
-    /// A client keeps the field of view in radians: what a DiagonalFieldOfView / MaxAxisFieldOfView write stored, with the
-    /// FieldOfView it reads as (float32 bits), while FieldOfView still holds that
-    pub(super) radians: FxHashMap<InstanceId, (u32, f32)>,
-    /// The field-of-view member a write is going through (its own Changed fired first)
-    pub(super) writing_view: Option<NameId>,
-    /// Interpolate's tweens, by camera
-    pub(super) tweens: FxHashMap<InstanceId, super::camera_moves::Tween>,
-    /// Cameras whose tween ended this render step: InterpolationFinished fires after the PreRender handlers
-    pub(super) finished: Vec<InstanceId>,
-    /// An Interpolate step is writing CFrame and Focus (not a script's write)
-    pub(super) stepping: bool,
-    /// The stack the hierarchy hook walks a moved subtree with, kept between its runs (camera_moves.rs)
-    pub(super) walk: Vec<(InstanceId, Option<InstanceId>)>,
-    /// The parts that walk met, each with the WorldModel above it within the subtree
-    pub(super) walked: Vec<(InstanceId, Option<InstanceId>)>,
-}
+#[doc(hidden)]
+pub use r_engine_kinds::world::camera::in_kinds;
+#[doc(hidden)]
+pub use r_engine_script::world::camera::in_script;
+#[doc(hidden)]
+pub use r_engine_physics::world::camera::in_physics;
+pub use in_kinds::Cameras;
+pub(crate) use in_script::cast_name;
+pub(crate) use in_physics::float_argument;
 
-impl Cameras {
-    #[inline]
-    pub(crate) fn has_active_tweens(&self) -> bool {
-        !self.stepping && !self.tweens.is_empty()
-    }
-}
-
-struct View {
+#[doc(hidden)]
+pub struct View {
     transform: Affine3A,
     tan_y: f32,
     width: f32,
@@ -180,11 +149,13 @@ pub fn near_plane(engine: &Engine, camera: InstanceId) -> f32 {
 
 /// The top inset the camera's screen forms measure from: GuiService's (the client profile's device.topbarInset) for the camera with the screen's
 /// viewport, none for a camera in its 1 x 1 viewport, whose screen forms are its viewport forms.
-fn screen_inset(engine: &Engine, camera: InstanceId) -> Option<f32> {
+#[doc(hidden)]
+pub fn screen_inset(engine: &Engine, camera: InstanceId) -> Option<f32> {
     has_screen(engine, camera).then_some(engine.options.profile.device.topbar_inset() as f32)
 }
 
-fn view(engine: &Engine, camera: InstanceId) -> View {
+#[doc(hidden)]
+pub fn view(engine: &Engine, camera: InstanceId) -> View {
     let state = engine.state.borrow();
     let transform = frame::affine_of(state.dom.raw_get(camera, cframe_name(engine)));
     // (`tan(radians / 2)` of the radians a client holds, `degrees * pi / 180` in float32: camera_fov.rs)
@@ -200,7 +171,8 @@ impl View {
     /// As a client computes it (18 of 18 measured values to the bit): the projection and view matrices multiplied into one in
     /// float32 (`f = 1 / tan(v / 2)`, the x row scaled by `f / aspect`, the view's translation `-(row . camera)` folded in, so a
     /// camera far from the origin loses bits to cancellation as a client does), the point through it, `1 / w` taken once.
-    fn project(&self, point: Vec3) -> (Vec3, bool) {
+    #[doc(hidden)]
+    pub fn project(&self, point: Vec3) -> (Vec3, bool) {
         let m = self.transform.matrix3;
         let c = Vec3::from(self.transform.translation);
         let rows = [Vec3::from(m.x_axis), Vec3::from(m.y_axis), Vec3::from(m.z_axis)];
@@ -222,7 +194,8 @@ impl View {
     /// The unit ray through a viewport pixel, from its point on the near plane, `depth` studs along it. As a client computes it
     /// (21 of 21 origins and directions measured to the bit): the pixel's offset from the viewport's centre over the focal length
     /// in pixels `(h / 2) / tan(v / 2)` (one for both axes), made a unit vector (lune's unit3), then the origin `near / -z` along it.
-    fn ray(&self, x: f32, y: f32, depth: f32) -> (Vec3, Vec3) {
+    #[doc(hidden)]
+    pub fn ray(&self, x: f32, y: f32, depth: f32) -> (Vec3, Vec3) {
         let focal = (self.height * 0.5) / self.tan_y;
         let local = f32m::unit3([(x - self.width * 0.5) / focal, (self.height * 0.5 - y) / focal, -1.0]);
         let direction = self.transform.transform_vector3(Vec3::from_array(local));
@@ -245,68 +218,20 @@ pub fn viewport_ray(engine: &Engine, camera: InstanceId, x: f32, y: f32, depth: 
     view(engine, camera).ray(x, y, depth)
 }
 
-fn point(at: Vec3, visible: bool) -> LuaResult<LuaMultiValue> {
+#[doc(hidden)]
+pub fn point(at: Vec3, visible: bool) -> LuaResult<LuaMultiValue> {
     Ok(LuaMultiValue::from_vec(vec![LuaValue::Vector(mlua::Vector::new(at.x, at.y, at.z)), LuaValue::Boolean(visible)]))
 }
 
-fn ray(lua: &Lua, (origin, direction): (Vec3, Vec3)) -> LuaResult<LuaMultiValue> {
+#[doc(hidden)]
+pub fn ray(lua: &Lua, (origin, direction): (Vec3, Vec3)) -> LuaResult<LuaMultiValue> {
     let ray = lune::Ray::from(dom::Ray::new(dom::Vector3::new(origin.x, origin.y, origin.z), dom::Vector3::new(direction.x, direction.y, direction.z)));
     LuaValue::UserData(lune_roblox::datatypes::create::ray(lua, ray)?).into_lua_multi(lua)
 }
 
-/// What a value is called in a cast error, as a client names it: a number "double", a boolean "bool", a table "Array" (empty or
-/// with an array part) or "Dictionary", an Instance "Instance", an EnumItem its enum ("Unable to cast KeyCode to float"), a CFrame
-/// "CoordinateFrame", a function "Function", an RBXScriptSignal "EventInstance", an Enum, Enums, RotationCurveKey, thread or plain userdata "null",
-/// a Rect "Rect2D", an RBXScriptConnection "Connection" (a Path's casts: tools/parity/probes/pathfinding_compute.luau), any other
-/// value its typeof. Measured on a playing client and its server (Studio 0.748), the same in each of the Camera's casts
-/// (to float, int, Vector3, CoordinateFrame, CameraPanMode and Array) and in BulkMoveTo's; EncodingService's casts to HashAlgorithm
-/// name values the same way (0.747).
-pub(crate) fn cast_name(engine: &Engine, value: &LuaValue) -> String {
-    match value {
-        LuaValue::Number(_) | LuaValue::Integer(_) => "double".into(),
-        LuaValue::Boolean(_) => "bool".into(),
-        LuaValue::Table(table) => {
-            let array = table.raw_len() > 0 || table.clone().pairs::<LuaValue, LuaValue>().next().is_none();
-            (if array { "Array" } else { "Dictionary" }).into()
-        }
-        LuaValue::Function(_) => "Function".into(),
-        LuaValue::Thread(_) => "null".into(),
-        other if instance_id(other).is_some() => "Instance".into(),
-        other => {
-            if let LuaValue::UserData(ud) = other
-                && let Ok(item) = ud.borrow::<LEnumItem>()
-            {
-                return engine.reflection.enum_item_type_name(item.0).to_string();
-            }
-            match typeof_value(engine, other).as_str() {
-                "CFrame" => "CoordinateFrame".into(),
-                "RBXScriptSignal" => "EventInstance".into(),
-                "RBXScriptConnection" => "Connection".into(),
-                "Rect" => "Rect2D".into(),
-                "Enum" | "Enums" | "RotationCurveKey" | "userdata" => "null".into(),
-                name => name.into(),
-            }
-        }
-    }
-}
-
-/// A float argument: a number, a boolean (true is 1), or a string that reads as a number; float32.
-pub(super) fn float_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<f32, Flow> {
-    match args.get(at) {
-        LuaValue::Nil => raise(format!("Argument {at} missing or nil")),
-        LuaValue::Number(number) => Ok(*number as f32),
-        LuaValue::Integer(number) => Ok(*number as f32),
-        LuaValue::Boolean(on) => Ok(u8::from(*on) as f32),
-        value @ LuaValue::String(_) => match lua.coerce_number(value.clone())? {
-            Some(number) => Ok(number as f32),
-            None => raise("Unable to cast string to float"),
-        },
-        other => raise(format!("Unable to cast {} to float", cast_name(engine, other))),
-    }
-}
-
 /// The world point argument of WorldTo*Point.
-fn vector3_argument(engine: &Engine, args: &Args, at: usize) -> Result<Vec3, Flow> {
+#[doc(hidden)]
+pub fn vector3_argument(engine: &Engine, args: &Args, at: usize) -> Result<Vec3, Flow> {
     let value = args.get(at);
     if value.is_nil() {
         return raise(format!("Argument {at} missing or nil"));
@@ -320,19 +245,22 @@ fn vector3_argument(engine: &Engine, args: &Args, at: usize) -> Result<Vec3, Flo
 /// A ViewportPointToRay / ScreenPointToRay call's (x, y, depth), each a float argument, checked from the last to the first: the
 /// depth (nil takes 0), then y, then x (measured: no arguments raise "Argument 2 missing or nil", (Instance, 1, KeyCode) "Unable to
 /// cast KeyCode to float").
-fn ray_arguments(lua: &Lua, engine: &Engine, args: &Args) -> Result<(f32, f32, f32), Flow> {
+#[doc(hidden)]
+pub fn ray_arguments(lua: &Lua, engine: &Engine, args: &Args) -> Result<(f32, f32, f32), Flow> {
     let depth = if args.get(3).is_nil() { 0.0 } else { float_argument(lua, engine, args, 3)? };
     let y = float_argument(lua, engine, args, 2)?;
     let x = float_argument(lua, engine, args, 1)?;
     Ok((x, y, depth))
 }
 
-fn roll(engine: &Engine, camera: InstanceId) -> f32 {
+#[doc(hidden)]
+pub fn roll(engine: &Engine, camera: InstanceId) -> f32 {
     engine.state.borrow().cameras.rolls.get(&camera).copied().unwrap_or(0.0)
 }
 
 /// Whether the camera's CameraType is Scriptable (SetRoll requires it).
-pub(super) fn scriptable(engine: &Engine, camera: InstanceId) -> bool {
+#[doc(hidden)]
+pub fn scriptable(engine: &Engine, camera: InstanceId) -> bool {
     let (Some(name), Some(item)) = (engine.reflection.name_id("CameraType"), engine.reflection.enum_item("CameraType", "Scriptable")) else { return false };
     engine.state.borrow().dom.raw_get(camera, name).and_then(Value::as_enum) == Some(item)
 }
@@ -340,7 +268,8 @@ pub(super) fn scriptable(engine: &Engine, camera: InstanceId) -> bool {
 /// GetRenderCFrame: the CFrame turned by the roll about its look vector, `CFrame * CFrame.Angles(0, 0, -roll)` in float32 (lune's
 /// helpers, by rows; measured to the bit: roll 0.5 turns the right vector toward -up). Computed at roll 0 too, so the default
 /// camera's -0 terms read 0, as a client's do.
-fn render_cframe(engine: &Engine, camera: InstanceId) -> Affine3A {
+#[doc(hidden)]
+pub fn render_cframe(engine: &Engine, camera: InstanceId) -> Affine3A {
     let transform = frame::affine_of(engine.state.borrow().dom.raw_get(camera, cframe_name(engine)));
     let m = transform.matrix3;
     let rows = [[m.x_axis.x, m.y_axis.x, m.z_axis.x], [m.x_axis.y, m.y_axis.y, m.z_axis.y], [m.x_axis.z, m.y_axis.z, m.z_axis.z]];
@@ -349,7 +278,8 @@ fn render_cframe(engine: &Engine, camera: InstanceId) -> Affine3A {
     Affine3A::from_mat3_translation(Mat3::from_cols(column(0), column(1), column(2)), frame::translation(&transform))
 }
 
-fn number(number: f32) -> Result<LuaMultiValue, Flow> {
+#[doc(hidden)]
+pub fn number(number: f32) -> Result<LuaMultiValue, Flow> {
     Ok(values([LuaValue::Number(f64::from(number))]))
 }
 
@@ -384,77 +314,23 @@ pub fn current(engine: &Engine) -> Option<InstanceId> {
     }
 }
 
-/// Makes `camera` the CurrentCamera (none for nil). When that changes it, every other Camera that is a child of the Workspace is
-/// parented to nil, in child order, after the Workspace's Changed (in play mode: edit mode keeps the plain write).
-fn make_current(engine: &Engine, camera: Option<InstanceId>) {
-    let workspace = engine.world().workspace;
-    let hooks = engine.hooks.borrow();
-    let mut state = engine.state.borrow_mut();
-    let value = camera.map_or(Value::Nil, Value::Instance);
-    if !core::raw_set(&mut state, &engine.reflection, &hooks, workspace, K::CurrentCamera as NameId, value) || engine.options.edit_mode() {
-        return;
-    }
-    let Some(camera) = camera else { return };
-    let others: Vec<InstanceId> =
-        state.dom.children_of(workspace).iter().copied().filter(|&child| child != camera && engine.reflection.is_a(state.dom.at(child).class, "Camera")).collect();
-    for other in others {
-        let _ = core::set_parent(&mut state, &engine.reflection, &hooks, other, None);
-    }
-}
-
 
 /// The rotation, from (0, 20, 20), of a camera a client's engine makes after a nil CurrentCamera: the sine and cosine of its look down at
 /// (0, 4, 0), as Studio prints them (tools/parity/probes/camera_current.luau)
-const AFTER_NIL: (f32, f32) = (0.62469506, 0.7808688);
+#[doc(hidden)]
+pub const AFTER_NIL: (f32, f32) = (0.62469506, 0.7808688);
 
 /// Whether the CurrentCamera is in the Workspace: [`settle_current`] has nothing to do
-fn settled(engine: &Engine) -> bool {
+#[doc(hidden)]
+pub fn settled(engine: &Engine) -> bool {
     let workspace = engine.world().workspace;
     current(engine).is_some_and(|camera| engine.state.borrow().dom.is_descendant_of(camera, workspace))
 }
 
-/// After the PostSimulation handlers: a CurrentCamera that is nil or not in the Workspace gives way to the Workspace's first
-/// Camera child, or else to a new Camera named "Camera" put in the Workspace, which has the window for its viewport at once.
-fn settle_current(engine: &Engine) {
-    let workspace = engine.world().workspace;
-    // (a server's camera for a CurrentCamera that left the Workspace has 800 x 600, for one written nil 1 x 1: viewport_size)
-    let replaced = current(engine).is_some();
-    let picked = {
-        let state = engine.state.borrow();
-        if current(engine).is_some_and(|camera| state.dom.is_descendant_of(camera, workspace)) {
-            return;
-        }
-        state.dom.children_of(workspace).iter().copied().find(|&child| engine.reflection.is_a(state.dom.at(child).class, "Camera"))
-    };
-    let camera = match picked {
-        Some(camera) => camera,
-        None => {
-            let Some(class) = engine.reflection.class_id("Camera") else { return };
-            let cframe = cframe_name(engine);
-            let hooks = engine.hooks.borrow();
-            let mut state = engine.state.borrow_mut();
-            let camera = core::create_named(&mut state, &engine.reflection, class, "Camera");
-            if state.cameras.nil_written {
-                let (sine, cosine) = AFTER_NIL;
-                let rows = dom::Matrix3::new(dom::Vector3::new(1.0, 0.0, -0.0), dom::Vector3::new(-0.0, cosine, sine), dom::Vector3::new(0.0, -sine, cosine));
-                let look = Value::Dom(Rc::new(dom::Variant::CFrame(dom::CFrame::new(dom::Vector3::new(0.0, 20.0, 20.0), rows))));
-                core::raw_set_silent(&mut state, &engine.reflection, camera, cframe, look);
-            }
-            if replaced || !engine.options.server() {
-                state.cameras.screened.insert(camera);
-            }
-            if core::set_parent(&mut state, &engine.reflection, &hooks, camera, Some(workspace)).is_err() {
-                return;
-            }
-            camera
-        }
-    };
-    make_current(engine, Some(camera));
-}
-
 /// The render step, after the PreRender handlers: the CurrentCamera takes the window for its viewport and a near plane 0.1 out
 /// for good, ViewportSize's Changed and then NearPlaneZ's firing for what changed.
-fn promote_current(engine: &Engine) {
+#[doc(hidden)]
+pub fn promote_current(engine: &Engine) {
     let Some(camera) = current(engine) else { return };
     if camera == engine.world().camera {
         return;
@@ -521,7 +397,8 @@ fn ignore_walk(state: &crate::State, ignored: &super::IgnoreList, part: Instance
 /// part a cast checks OBSCURING_CHECKED and each step of those walks, counted here in a pass over each point's parts (a part
 /// at the k-th place among a point's parts is checked by each cast whose hit is at or past it, and by the last); an entry of the
 /// points that is no Vector3 costs OBSCURING_SKIPPED, a point that is not finite OBSCURING_NOT_FINITE.
-fn parts_obscuring(lua: &Lua, engine: &Rc<Engine>, camera: InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
+#[doc(hidden)]
+pub fn parts_obscuring(lua: &Lua, engine: &Rc<Engine>, camera: InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
     // (the ignore list, its second argument, is checked first: measured, ("x", "y") raises "Expected table argument, got string";
     // none given "Argument 2 missing or nil", nil "Expected table argument, got nil", an Instance "... got userdata")
     let ignored = super::ordered_ignore_list(engine, args, 2)?;
@@ -610,143 +487,6 @@ fn parts_obscuring(lua: &Lua, engine: &Rc<Engine>, camera: InstanceId, args: &Ar
     Ok(values([LuaValue::Table(table)]))
 }
 
-/// The methods in this module's notes after the projections, and the hooks that keep the rolls: CameraType leaving Scriptable drops a
-/// camera's, a freed camera's goes.
-fn install_methods(engine: &Rc<Engine>, add: &mut impl FnMut(&str, super::MethodFn)) {
-    add("GetRoll", method(|_, engine, id, _| number(roll(engine, id))));
-    // (outside Scriptable it warns and changes nothing: measured on a Fixed camera and the CurrentCamera, Custom)
-    add("SetRoll", method(|lua, engine, id, args| {
-        let roll = float_argument(lua, engine, args, 1)?;
-        if scriptable(engine, id) {
-            engine.state.borrow_mut().cameras.rolls.insert(id, roll);
-        } else {
-            engine.warn("SetRoll can only be used on Camera objects with a CameraType of Scriptable");
-        }
-        Ok(LuaMultiValue::new())
-    }));
-    add("GetRenderCFrame", method(|lua, engine, id, _| Ok(values([convert::to_lua(lua, engine, &frame::cframe_value(&render_cframe(engine, id)))?]))));
-    // (documented as broken: 0 on every camera measured)
-    add("GetPanSpeed", method(|_, _, _, _| number(0.0)));
-    add("GetTiltSpeed", method(|_, _, _, _| number(0.0)));
-    // (no effect on a desktop client; the argument is checked as a CameraPanMode, nil taking the default, an item of another
-    // enum named by its enum: "Unable to cast CameraType to CameraPanMode")
-    add("SetCameraPanMode", method(|lua, engine, _, args| {
-        let value = args.get(1);
-        if value.is_nil() || engine.reflection.enum_id("CameraPanMode").and_then(|id| convert::coerce_enum_arg(lua, engine, id, value)).is_some() {
-            return Ok(LuaMultiValue::new());
-        }
-        raise(format!("Unable to cast {} to CameraPanMode", cast_name(engine, value)))
-    }));
-    add("GetPartsObscuringTarget", Rc::new(parts_obscuring));
-    let mut hooks = engine.hooks.borrow_mut();
-    if let (Some(camera_type), Some(scriptable)) = (engine.reflection.name_id("CameraType"), engine.reflection.enum_item("CameraType", "Scriptable")) {
-        hooks.add_property_hook_for(&[camera_type], Box::new(move |state, id, name| {
-            if name == camera_type && state.dom.raw_get(id, camera_type).and_then(Value::as_enum) != Some(scriptable) {
-                state.cameras.rolls.remove(&id);
-                // (an Interpolate tween is cancelled, InterpolationFinished never fires: measured, a Fixed write mid-tween)
-                state.cameras.tweens.remove(&id);
-            }
-        }));
-    }
-    hooks.instance_freed.push(Box::new(|state, id| {
-        state.cameras.rolls.remove(&id);
-        state.cameras.radians.remove(&id);
-        state.cameras.tweens.remove(&id);
-        state.cameras.screened.remove(&id);
-        state.cameras.near.remove(&id);
-    }));
-}
-
-pub fn install(engine: &Rc<Engine>) {
-    let Some(camera) = engine.reflection.class_id("Camera") else { return };
-    let mut behaviors = engine.behaviors.borrow_mut();
-    let mut add = |member: &str, f: super::MethodFn| {
-        if let Some(name) = engine.reflection.name_id(member) {
-            behaviors.add_method(camera, name, f);
-        }
-    };
-    add("WorldToViewportPoint", method(|_, engine, id, args| {
-        let (at, visible) = view(engine, id).project(vector3_argument(engine, args, 1)?);
-        Ok(point(at, visible)?)
-    }));
-    add("WorldToScreenPoint", method(|_, engine, id, args| {
-        let (at, visible) = view(engine, id).project(vector3_argument(engine, args, 1)?);
-        let at = match screen_inset(engine, id) {
-            Some(inset) => at - Vec3::new(0.0, inset, 0.0),
-            None => at,
-        };
-        Ok(point(at, visible)?)
-    }));
-    add("ViewportPointToRay", method(|lua, engine, id, args| {
-        let (x, y, depth) = ray_arguments(lua, engine, args)?;
-        Ok(ray(lua, view(engine, id).ray(x, y, depth))?)
-    }));
-    add("ScreenPointToRay", method(|lua, engine, id, args| {
-        let (x, y, depth) = ray_arguments(lua, engine, args)?;
-        let y = screen_inset(engine, id).map_or(y, |inset| y + inset);
-        Ok(ray(lua, view(engine, id).ray(x, y, depth))?)
-    }));
-    install_methods(engine, &mut add);
-    super::camera_fov::install(engine, &mut behaviors, camera);
-    super::camera_moves::install(engine, &mut behaviors, camera);
-    if let Some(name) = engine.reflection.name_id("NearPlaneZ") {
-        behaviors.add_getter(camera, name, Rc::new(|_, engine, id| Ok(LuaValue::Number(-f64::from(near_plane(engine, id))))));
-    }
-    // FieldOfView stays within 1 to 120 degrees, and a NaN written leaves it as it was (measured on a new camera and the
-    // CurrentCamera: 0.5, -0, 1e-40 and -inf read 1, 120.5 and inf 120, a string that is no number 1 as it reads 0; a tween
-    // past 120 ends at 120, and writing 200 at 120 fires no Changed)
-    if let Some(name) = engine.reflection.name_id("FieldOfView")
-        && let Some(info) = engine.reflection.class_property(camera, name).cloned()
-    {
-        behaviors.add_setter(
-            camera,
-            name,
-            Rc::new(move |lua, engine, id, value| {
-                if let Value::Number(degrees) = convert::coerce(lua, engine, &info, &value)?
-                    && !degrees.is_nan()
-                {
-                    // (a client keeps radians and reads them back: stored is what it reads, 11.000000953674316 for 11, the radians
-                    // kept beside it; a write of a number whose radians the camera holds changes nothing and fires no Changed:
-                    // camera_fov.rs)
-                    let radians = degrees.clamp(1.0, 120.0) as f32 * std::f32::consts::PI / 180.0;
-                    if super::camera_fov::radians(&engine.state.borrow(), name, id).to_bits() != radians.to_bits() {
-                        let read = radians * 180.0 / std::f32::consts::PI;
-                        engine.state.borrow_mut().cameras.radians.insert(id, (read.to_bits(), radians));
-                        crate::lua::instance::set_property(engine, id, name, Value::Number(f64::from(read)));
-                    }
-                }
-                Ok(())
-            }),
-        );
-    }
-    if let Some(workspace) = engine.reflection.class_id("Workspace") {
-        // (a script's write: nil or a Camera, anywhere, destroyed too; the cast is before this, convert.rs cast_instance)
-        behaviors.add_setter(workspace, K::CurrentCamera as NameId, Rc::new(|_, engine, _, value| {
-            let camera = instance_id(&value);
-            if camera.is_none() && !engine.options.server() && !engine.options.edit_mode() {
-                engine.state.borrow_mut().cameras.nil_written = true;
-            }
-            make_current(engine, camera);
-            Ok(())
-        }));
-    }
-    drop(behaviors);
-    super::camera_moves::install_aliases(engine);
-    // (the simulation step runs in play mode only; a server has no render step)
-    let mut state = engine.state.borrow_mut();
-    let idle = crate::scheduler::IdleHook { idle: Rc::new(settled), skipped: None };
-    state.sched.add_idle_hook(crate::scheduler::Phase::Simulation, Rc::new(|_, engine, _| {
-        settle_current(engine);
-        Ok(())
-    }), idle);
-    if !engine.options.server() && !engine.options.edit_mode() {
-        state.sched.add_hook(crate::scheduler::Phase::PreRender, Rc::new(|_, engine, _| {
-            promote_current(engine);
-            Ok(())
-        }));
-    }
-}
-
 /// A client's camera when its own character comes (measured, a 0.747 playing client: tools/parity/probes/loopback/camera_spawn.luau,
 /// camera_respawn.luau, three captures each): when the local player's Character becomes a model holding a Humanoid, a
 /// CurrentCamera with no CameraSubject takes the Humanoid as its subject, then CameraType Custom (the first spawn: the camera
@@ -754,7 +494,8 @@ pub fn install(engine: &Rc<Engine>) {
 /// keeps its type; Fixed, Watch, Orbital and Scriptable keep both, whatever the subject (an old Humanoid or a part). Each change
 /// fires its Changed events after the Character's, at that frame. A model with no Humanoid, and Character nil, change nothing.
 /// It is the engine's own, with or without Roblox's camera scripts (a place's own empty PlayerModule saw it too).
-pub(crate) fn character_came(state: &mut crate::State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, character: InstanceId) {
+#[doc(hidden)]
+pub fn character_came(state: &mut crate::State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, character: InstanceId) {
     let (Some(workspace), Some(current), Some(subject), Some(camera_type), Some(humanoid_class)) = (
         crate::scripts::world_of(state).0,
         reflection.name_id("CurrentCamera"),

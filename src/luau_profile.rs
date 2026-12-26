@@ -47,6 +47,7 @@ use std::{
 
 use rustc_hash::FxHashMap;
 
+
 /// The profiles share process-wide switches (a guard's drop turns them all off): a test that starts one
 /// holds this lock until its guard drops (`claim`), so two tests never run a profile at once.
 #[doc(hidden)]
@@ -83,23 +84,29 @@ fn release() {
     CLAIMED.with(|claimed| claimed.borrow_mut().take());
 }
 
-static TICKS: AtomicU64 = AtomicU64::new(0);
-static ENABLED: AtomicUsize = AtomicUsize::new(0);
+#[doc(hidden)]
+pub static TICKS: AtomicU64 = AtomicU64::new(0);
+#[doc(hidden)]
+pub static ENABLED: AtomicUsize = AtomicUsize::new(0);
 /// Count of threads whose profiling suite currently samples host time (profiler.rs `time`): off, one relaxed load.
 static SUITE_TIME_ACTIVE: AtomicUsize = AtomicUsize::new(0);
 /// Shared monotonic 1 ms ticker for active suite host-time sessions: (refcount, stop flag).
 static SUITE_TICKER_SHARED: Mutex<(usize, Option<Arc<AtomicBool>>)> = Mutex::new((0, None));
 
 thread_local! {
-    static LOCAL_ENABLED: Cell<bool> = const { Cell::new(false) };
-    static LOCAL_WORK_CLOCK: Cell<bool> = const { Cell::new(false) };
-    static LOCAL_ALLOC_ENABLED: Cell<bool> = const { Cell::new(false) };
+    #[doc(hidden)]
+    pub static LOCAL_ENABLED: Cell<bool> = const { Cell::new(false) };
+    #[doc(hidden)]
+    pub static LOCAL_WORK_CLOCK: Cell<bool> = const { Cell::new(false) };
+    #[doc(hidden)]
+    pub static LOCAL_ALLOC_ENABLED: Cell<bool> = const { Cell::new(false) };
     /// Whether this thread's profiling suite currently samples host time
     static LOCAL_SUITE_TIME: Cell<bool> = const { Cell::new(false) };
     /// Whether this thread holds a reference to [`SUITE_TICKER_SHARED`]
     static LOCAL_SUITE_TICKER: Cell<bool> = const { Cell::new(false) };
     /// The tick this thread's suite safepoint work last ran at
-    static SUITE_SEEN: Cell<u64> = const { Cell::new(0) };
+    #[doc(hidden)]
+    pub static SUITE_SEEN: Cell<u64> = const { Cell::new(0) };
     /// The tick this thread's host time last booked at
     static TIME_SEEN: Cell<u64> = const { Cell::new(0) };
     /// Whether this thread's interpreter is running (the VM's enter and leave hook)
@@ -107,7 +114,8 @@ thread_local! {
 }
 
 #[inline]
-fn suite_time_active() -> bool {
+#[doc(hidden)]
+pub fn suite_time_active() -> bool {
     SUITE_TIME_ACTIVE.load(Ordering::Relaxed) != 0 && LOCAL_SUITE_TIME.with(Cell::get)
 }
 /// The VM's count of the C calls scripts make (its work counters' `ccalls`, while the suite samples host time), read at safepoints:
@@ -130,7 +138,8 @@ fn c_calls_now(counter: *const u64) -> u64 {
 }
 
 /// Watches the VM's count of the C calls scripts make (its work counters' `ccalls` field; null: none) for host time's samples
-pub(crate) fn watch_c_calls(counter: *const u64) {
+#[doc(hidden)]
+pub fn watch_c_calls(counter: *const u64) {
     let now = c_calls_now(counter);
     C_CALLS.with(|calls| *calls.borrow_mut() = CCalls { counter, levels: vec![(now, now)] });
 }
@@ -146,7 +155,9 @@ pub(crate) fn c_called() -> bool {
 
 /// A safepoint's interrupt: the levels follow the interpreter's entries (a level a callback ended gives its C calls back: they are
 /// not the calling frame's), and then whether it comes from inside a C function, which consumes nothing
-fn c_calls_follow(state: *mut mlua::ffi::lua_State) -> bool {
+#[allow(clippy::not_unsafe_ptr_arg_deref)] // (visible above for the interrupt only, which hands on the VM's own state)
+#[doc(hidden)]
+pub fn c_calls_follow(state: *mut mlua::ffi::lua_State) -> bool {
     C_CALLS.with(|calls| {
         let mut calls = calls.borrow_mut();
         if calls.counter.is_null() {
@@ -169,7 +180,8 @@ fn c_calls_follow(state: *mut mlua::ffi::lua_State) -> bool {
 }
 
 /// A Luau safepoint: its level's C calls so far are the next sample's starting point
-fn c_calls_seen() {
+#[doc(hidden)]
+pub fn c_calls_seen() {
     C_CALLS.with(|calls| {
         let mut calls = calls.borrow_mut();
         let now = c_calls_now(calls.counter);
@@ -181,6 +193,7 @@ fn c_calls_seen() {
 
 /// The ticker's count (a millisecond a tick since it started)
 #[inline]
+#[doc(hidden)]
 pub fn ticks() -> u64 {
     if crate::testing::on()
         && let Some(manual) = MANUAL_TICKS.with(std::cell::Cell::get)
@@ -194,7 +207,8 @@ thread_local! {
     /// A test's own clock for the suite's host time on its thread (`manual_ticks`): what the bookings see in place of the ticker's
     static MANUAL_TICKS: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
     /// A test's clock that ticks at every so many safepoints of the interpreter (`ticks_every`): (every, safepoints so far)
-    static SAFEPOINT_TICKS: std::cell::Cell<Option<(u64, u64)>> = const { std::cell::Cell::new(None) };
+    #[doc(hidden)]
+    pub static SAFEPOINT_TICKS: std::cell::Cell<Option<(u64, u64)>> = const { std::cell::Cell::new(None) };
 }
 
 /// Makes the test clock (`manual_ticks`) tick once every `every` safepoints of the interpreter on this thread (None: only when
@@ -220,66 +234,39 @@ pub fn advance_ticks(ticks: u64) {
 
 /// The tick host time last booked at ([`TIME_SEEN`])
 #[inline]
+#[doc(hidden)]
 pub fn seen() -> u64 {
     TIME_SEEN.with(Cell::get)
 }
 
 #[inline]
-pub(crate) fn set_seen(ticks: u64) {
+#[doc(hidden)]
+pub fn set_seen(ticks: u64) {
     TIME_SEEN.with(|seen| seen.set(ticks));
 }
 
 /// The safepoint's work ran for `ticks` ([`SUITE_SEEN`])
 #[inline]
-pub(crate) fn set_suite_seen(ticks: u64) {
+#[doc(hidden)]
+pub fn set_suite_seen(ticks: u64) {
     SUITE_SEEN.with(|seen| seen.set(ticks));
 }
 
 #[inline]
-pub(crate) fn in_vm() -> bool {
+#[doc(hidden)]
+pub fn in_vm() -> bool {
     IN_VM.with(Cell::get)
 }
 
 #[inline]
-pub(crate) fn set_in_vm(running: bool) {
+#[doc(hidden)]
+pub fn set_in_vm(running: bool) {
     IN_VM.with(|in_vm| in_vm.set(running));
 }
 
-/// An Instance API call (its C metamethod's entry and return) while the suite samples host time: the time it took is booked to
-/// its own line, not to the next safepoint after it (a loop's edge took a 3,000-write loop's writes). Off, one atomic load.
-pub struct ApiCall(*mut mlua::ffi::lua_State);
-
-impl ApiCall {
-    /// # Safety
-    /// `state` is a live thread of the VM the profile runs on, and stays one until the returned ApiCall is dropped.
-    #[inline]
-    pub unsafe fn new(state: *mut mlua::ffi::lua_State) -> ApiCall {
-        if !suite_time_active() {
-            return ApiCall(std::ptr::null_mut());
-        }
-        let now = ticks();
-        if now != seen() {
-            unsafe { crate::profiler::time_call(state, true, now) };
-        }
-        ApiCall(state)
-    }
-}
-
-impl Drop for ApiCall {
-    #[inline]
-    fn drop(&mut self) {
-        if self.0.is_null() {
-            return;
-        }
-        let now = ticks();
-        if now != seen() {
-            unsafe { crate::profiler::time_call(self.0, false, now) };
-        }
-    }
-}
-
 /// Starts the ticker for the profiling suite's host time samples (profiler.rs): the ticks it starts from
-pub(crate) fn start_suite_ticker() -> u64 {
+#[doc(hidden)]
+pub fn start_suite_ticker() -> u64 {
     if LOCAL_SUITE_TIME.with(Cell::get) {
         stop_suite_ticker();
     }
@@ -325,7 +312,8 @@ pub(crate) fn start_suite_ticker() -> u64 {
     base
 }
 
-pub(crate) fn stop_suite_ticker() {
+#[doc(hidden)]
+pub fn stop_suite_ticker() {
     watch_c_calls(std::ptr::null());
     let was_active = LOCAL_SUITE_TIME.try_with(|active| active.replace(false)).unwrap_or(false);
     if was_active {
@@ -347,11 +335,15 @@ pub(crate) fn stop_suite_ticker() {
 /// since the last one, so the samples follow the model's cost, not the host's
 const WORK_QUANTUM: f64 = 1e-6;
 
-struct Samples {
+#[doc(hidden)]
+pub struct Samples {
     path: PathBuf,
-    seen: u64,
-    phase: String,
-    stacks: FxHashMap<String, u64>,
+    #[doc(hidden)]
+    pub seen: u64,
+    #[doc(hidden)]
+    pub phase: String,
+    #[doc(hidden)]
+    pub stacks: FxHashMap<String, u64>,
     stop: Arc<AtomicBool>,
     /// The work-clock profile: seconds of Studio time per stack, and the total when last sampled
     work: FxHashMap<String, f64>,
@@ -370,11 +362,13 @@ struct WorkSource {
 
 static ALLOC_ENABLED: AtomicUsize = AtomicUsize::new(0);
 
-struct Allocations {
+#[doc(hidden)]
+pub struct Allocations {
     path: PathBuf,
     step: u64,
     random: u64,
-    phase: String,
+    #[doc(hidden)]
+    pub phase: String,
     /// (bytes, allocations) per stack: one key for both files (a stack is ~1 KB of text; a HUD scene's
     /// profile samples ~15k of them)
     stacks: FxHashMap<String, (f64, f64)>,
@@ -382,12 +376,15 @@ struct Allocations {
 
 thread_local! {
     /// The VM of a loopback pair's server on this thread, beside its client's ([`install_server`]): its main thread's state
-    static SERVER_VM: Cell<*mut mlua::ffi::lua_State> = const { Cell::new(std::ptr::null_mut()) };
+    #[doc(hidden)]
+    pub static SERVER_VM: Cell<*mut mlua::ffi::lua_State> = const { Cell::new(std::ptr::null_mut()) };
     /// That server is stepping ([`server_step`])
     static IN_SERVER: Cell<bool> = const { Cell::new(false) };
     static WORK_SOURCE: RefCell<Option<WorkSource>> = const { RefCell::new(None) };
-    static SAMPLES: RefCell<Option<Samples>> = const { RefCell::new(None) };
-    static ALLOCATIONS: RefCell<Option<Allocations>> = const { RefCell::new(None) };
+    #[doc(hidden)]
+    pub static SAMPLES: RefCell<Option<Samples>> = const { RefCell::new(None) };
+    #[doc(hidden)]
+    pub static ALLOCATIONS: RefCell<Option<Allocations>> = const { RefCell::new(None) };
 }
 
 /// Whether this thread samples a time or an allocation profile now ([`begin`], [`begin_allocations`]): the profiles
@@ -412,7 +409,8 @@ pub fn begin() -> Option<ProfileGuard> {
 
 /// [`begin`] on the thread of another engine of the run (a loopback pair's server on a thread of its own: loopback/thread.rs): what it
 /// samples goes to files of its own, each variable's with `.<name>` after it
-pub(crate) fn begin_beside(name: &str) -> Option<ProfileGuard> {
+#[doc(hidden)]
+pub fn begin_beside(name: &str) -> Option<ProfileGuard> {
     begin_for(Some(name))
 }
 
@@ -443,6 +441,7 @@ fn begin_time(beside: Option<&str>) -> bool {
 
 /// Starts the time profile on this thread: host time from a 1 ms ticker, or the work clock's charges
 /// (`work_clock`), written to `path` when a [`ProfileGuard`] drops.
+#[doc(hidden)]
 pub fn begin_time_at(path: PathBuf, work_clock: bool, microseconds: bool) -> bool {
     claim();
     start_time(path, work_clock, microseconds)
@@ -512,6 +511,7 @@ fn begin_allocations_from_env(beside: Option<&str>) -> bool {
 
 /// Starts the allocation profile on this thread: bytes to `path`, counts to `path.counts`, one
 /// sample per `step` bytes allocated (1: every allocation). Written when a [`ProfileGuard`] drops.
+#[doc(hidden)]
 pub fn begin_allocations(path: PathBuf, step: u64) {
     claim();
     ALLOCATIONS.with(|allocations| {
@@ -528,31 +528,9 @@ pub fn begin_allocations(path: PathBuf, step: u64) {
     }
 }
 
-/// Samples recorded after the first reply belong to the frame loop.
-pub fn mark_frames() {
-    set_phase("frames");
-}
-
-/// Names the phase the samples after this call belong to (the first segment of every stack):
-/// `startup` until the harness's first reply, then `frames`, or what `Context.ProfilePhase(name)`
-/// set, so a harness can read its steady state apart from its setup.
-pub fn set_phase(name: &str) {
-    crate::boundary::set_phase(name);
-    crate::profiler::phase(name);
-    SAMPLES.with(|samples| {
-        if let Some(samples) = samples.borrow_mut().as_mut() {
-            samples.phase = name.into();
-        }
-    });
-    ALLOCATIONS.with(|allocations| {
-        if let Some(allocations) = allocations.borrow_mut().as_mut() {
-            allocations.phase = name.into();
-        }
-    });
-}
-
 /// The phase of this thread's profile ([`set_phase`]), for another engine's thread to take on ([`begin_beside`]); none without one
-pub(crate) fn phase_here() -> Option<String> {
+#[doc(hidden)]
+pub fn phase_here() -> Option<String> {
     if active_here() {
         let time = SAMPLES.with(|samples| samples.borrow().as_ref().map(|samples| samples.phase.clone()));
         return time.or_else(|| ALLOCATIONS.with(|allocations| allocations.borrow().as_ref().map(|allocations| allocations.phase.clone())));
@@ -591,55 +569,10 @@ unsafe extern "C-unwind" fn allocating(state: *mut mlua::ffi::lua_State, _block:
     });
 }
 
-/// Runs a step of r-engine's own engine (the Animator, joint and physics steps the scheduler makes between a
-/// frame's Luau handlers, the recorder's sampling) and, in the host-time profile, books its time to
-/// `phase;(r-engine engine step: name)` instead of to the next Luau safepoint, where they made a spring module's
-/// PreSimulation and PostSimulation handlers and a Stepped handler's first native line look like 25-57 % of a frame
-/// (the same time with no springs and no enemies), and a recorder's walk the first handler's loop line. Luau a step
-/// runs is booked as its own (the VM's enter and leave hook).
-pub fn engine_step<R>(name: &str, step: impl FnOnce() -> R) -> R {
-    // (the hardware counters' readings around the step, whether host time is sampled or not: its counts are its own)
-    let counted = crate::profiler::hw_step(Some(name));
-    let result = timed_engine_step(name, step);
-    if counted {
-        crate::profiler::hw_step(None);
-    }
-    result
-}
-
-/// [`engine_step`]'s host time: a frame of its own for the step in the samples
-fn timed_engine_step<R>(name: &str, step: impl FnOnce() -> R) -> R {
-    if suite_time_active() {
-        crate::profiler::time_step(Some(name));
-        let result = step();
-        crate::profiler::time_step(None);
-        return result;
-    }
-    if ENABLED.load(Ordering::Relaxed) == 0 || !LOCAL_ENABLED.with(Cell::get) || LOCAL_WORK_CLOCK.with(Cell::get) {
-        return step();
-    }
-    let start = TICKS.load(Ordering::Relaxed);
-    let seen = SAMPLES.with(|samples| samples.try_borrow().ok().and_then(|samples| samples.as_ref().map(|samples| samples.seen)));
-    let result = step();
-    let ticks = TICKS.load(Ordering::Relaxed) - start;
-    SAMPLES.with(|samples| {
-        let Ok(mut samples) = samples.try_borrow_mut() else {
-            return;
-        };
-        let Some(samples) = samples.as_mut() else {
-            return;
-        };
-        if ticks > 0 && Some(samples.seen) == seen {
-            samples.seen += ticks;
-            *samples.stacks.entry(engine_row(&samples.phase, name)).or_default() += ticks;
-        }
-    });
-    result
-}
-
 /// This thread did nothing until now (an engine's own thread between its calls): in the host-time profile the time since the last sample
 /// is no script's, so the next one does not carry it
-pub(crate) fn idle_until_now() {
+#[doc(hidden)]
+pub fn idle_until_now() {
     if ENABLED.load(Ordering::Relaxed) == 0 || !LOCAL_ENABLED.with(Cell::get) {
         return;
     }
@@ -746,78 +679,16 @@ fn folded_stack(state: *mut mlua::ffi::lua_State, phase: &str, line_under_native
     frames.join(";")
 }
 
-unsafe extern "C-unwind" fn sampling_interrupt(state: *mut mlua::ffi::lua_State, gc: i32) {
-    if gc < 0 {
-        sample(state);
-        if crate::testing::on() {
-            SAFEPOINT_TICKS.with(|ticks| {
-                if let Some((every, seen)) = ticks.get() {
-                    ticks.set(Some((every, seen + 1)));
-                    if (seen + 1) % every == 0 {
-                        advance_ticks(1);
-                    }
-                }
-            });
-        }
-        // (the suite's host time and counters: a compare of the ticker with the tick last booked, and nothing more until it moves)
-        if suite_time_active() {
-            let in_c = c_calls_follow(state);
-            let now = ticks();
-            if now != SUITE_SEEN.with(Cell::get) {
-                unsafe { crate::profiler::safepoint(state, now) };
-            }
-            // (the next sample's C calls count from here, unless a C function still runs: an interrupt from inside it)
-            if !in_c {
-                c_calls_seen();
-            }
-        }
-        if crate::boundary::on() {
-            unsafe { crate::boundary::safepoint(state) };
-        }
-        // (a profile holds the interrupt slot: the script timeout checks from here)
-        unsafe { crate::watchdog::check(state) };
-    } else {
-        // (a collector step's start and end)
-        unsafe { crate::profiler::gc_interrupt(state) };
-    }
-}
-
-/// Makes `lua`'s interrupt sample stacks, and its allocator callback record them, while a profile
-/// is active (the engine CLI; the native app's worker samples from its cancellation interrupt
-/// instead). Nothing without a profile.
-pub fn install(lua: &mlua::Lua) {
-    let time = LOCAL_ENABLED.with(Cell::get);
-    let allocations = LOCAL_ALLOC_ENABLED.with(Cell::get);
-    let boundary = crate::boundary::active();
-    // the profiling suite (profiler.rs): its interrupt work (host time samples, the collector's steps) and its own
-    // allocation callback, which takes the place of this one
-    let suite = crate::profiler::active();
-    let suite_interrupt = suite && crate::profiler::wants_interrupt();
-    let suite_allocations = suite && crate::profiler::wants_allocations();
-    if !time && !allocations && !boundary && !suite {
-        return;
-    }
-    if time || boundary || suite_interrupt {
-        unsafe { (*callbacks(lua)).interrupt = Some(sampling_interrupt) };
-    }
-    if allocations && !suite_allocations {
-        hook_allocations(lua);
-    } else if allocations {
-        eprintln!("R_INTERFACE_LUAU_ALLOC_PROFILE is not written: the profile's own allocation profile (--profile alloc) takes the VM's allocation callback");
-    }
-    if suite {
-        crate::profiler::install(lua);
-    }
-}
-
 /// `lua`'s VM's callbacks, read straight from its state: `exec_raw` would run a protected call, which makes a closure on
 /// the VM's heap, and those few bytes move where the collector's later cycles begin, so what a script reads of memory
 /// (collectgarbage("count")) differed at some frames with a profile that hooks the VM this way
-fn callbacks(lua: &mlua::Lua) -> *mut mlua::ffi::lua_Callbacks {
+#[doc(hidden)]
+pub fn callbacks(lua: &mlua::Lua) -> *mut mlua::ffi::lua_Callbacks {
     unsafe { mlua::ffi::lua_callbacks(lua.state()) }
 }
 
 /// Points `lua`'s `onallocate` callback at the allocation profile of the thread it runs on.
+#[doc(hidden)]
 pub fn hook_allocations(lua: &mlua::Lua) {
     unsafe { (*callbacks(lua)).onallocate = Some(allocating) };
 }
@@ -825,30 +696,10 @@ pub fn hook_allocations(lua: &mlua::Lua) {
 /// What the rows of a server's work start with after the phase, in a profile its client's are in too
 const SERVER: &str = "(loopback server)";
 
-/// [`install`] for the VM of a loopback pair's server on the client's thread, whose stacks go into the client's profile under [`SERVER`]. Not
-/// in a work-clock profile, which reads one VM's clock, the client's; nor beside the profiling suite or a boundary profile, which take one
-/// VM's interrupts. (A server on a thread of its own has its own profile: [`begin_beside`].)
-pub fn install_server(lua: &mlua::Lua) {
-    let (time, allocations) = (LOCAL_ENABLED.with(Cell::get), LOCAL_ALLOC_ENABLED.with(Cell::get));
-    if !time && !allocations {
-        return;
-    }
-    if LOCAL_WORK_CLOCK.with(Cell::get) || crate::profiler::active() || crate::boundary::active() {
-        eprintln!("The Luau profile leaves out the loopback server's scripts: it samples them only on the host's clock, with no other profile");
-        return;
-    }
-    SERVER_VM.with(|vm| vm.set(unsafe { mlua::ffi::lua_mainthread(lua.state()) }));
-    if time {
-        unsafe { (*callbacks(lua)).interrupt = Some(sampling_interrupt) };
-    }
-    if allocations {
-        hook_allocations(lua);
-    }
-}
-
 /// Runs a step of the server [`install_server`] hooked. The host-time profile books a stretch of native time to the next safepoint, so it is
 /// settled at both ends: what passed before the step is not its first handler's, nor the step's last native work the client's.
-pub(crate) fn server_step<R>(step: impl FnOnce() -> R) -> R {
+#[doc(hidden)]
+pub fn server_step<R>(step: impl FnOnce() -> R) -> R {
     if SERVER_VM.with(Cell::get).is_null() || ENABLED.load(Ordering::Relaxed) == 0 || !LOCAL_ENABLED.with(Cell::get) {
         return step();
     }
@@ -875,7 +726,8 @@ fn settle(name: &str) {
 }
 
 /// The row of an engine step: the server's under its own name
-fn engine_row(phase: &str, name: &str) -> String {
+#[doc(hidden)]
+pub fn engine_row(phase: &str, name: &str) -> String {
     let side = if IN_SERVER.with(Cell::get) { format!(";{SERVER}") } else { String::new() };
     format!("{phase}{side};(r-engine engine step: {name})")
 }
@@ -883,6 +735,7 @@ fn engine_row(phase: &str, name: &str) -> String {
 pub struct ProfileGuard;
 
 /// Folded lines, largest first.
+#[doc(hidden)]
 pub fn folded<'a>(rows: impl Iterator<Item = (&'a str, f64)>) -> Vec<(&'a str, u64)> {
     let mut rows: Vec<_> = rows.map(|(stack, weight)| (stack, weight.round() as u64)).collect();
     rows.retain(|row| row.1 > 0);
@@ -892,6 +745,7 @@ pub fn folded<'a>(rows: impl Iterator<Item = (&'a str, f64)>) -> Vec<(&'a str, u
 
 /// Writes `stack weight` lines to `path` as they go (the profile of a long run is tens of MB: it was
 /// built as one string first, at the end of the run).
+#[doc(hidden)]
 pub fn write_folded<'a>(path: &std::path::Path, rows: impl IntoIterator<Item = (&'a str, u64)>) -> std::io::Result<()> {
     use std::io::Write;
     let mut out = std::io::BufWriter::with_capacity(1 << 16, std::fs::File::create(path)?);

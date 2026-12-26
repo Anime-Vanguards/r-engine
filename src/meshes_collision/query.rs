@@ -99,6 +99,7 @@ impl Body {
 
 const CONTACT_EPS: f64 = 1e-8;
 
+#[doc(hidden)]
 pub fn first_contact(
     path: DVec3, length: f64, mut proximity: impl FnMut(f64, bool) -> Option<Proximity>,
 ) -> Option<(f64, DVec3, DVec3)> {

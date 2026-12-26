@@ -2,21 +2,30 @@
 //! can provide a joint frame without entering the scene's body or collider maps.
 use glam::Vec3;
 use rustc_hash::FxHashMap;
-use crate::{Engine, InstanceId, State};
-use super::{Physics, body::{Bodies, BodyId, Pieces}, collide::Pose, gravity, joints};
+use crate::InstanceId;
+use super::{body::{Bodies, BodyId, Pieces}, collide::Pose, gravity};
+
 
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub struct Binding {
+    #[doc(hidden)]
     pub root: InstanceId,
+    #[doc(hidden)]
     pub body: BodyId,
+    #[doc(hidden)]
     pub local: Pose,
 }
 
+#[doc(hidden)]
 pub struct Lease {
-    part: InstanceId,
+    #[doc(hidden)]
+    pub part: InstanceId,
     users: usize,
-    binding: Option<Binding>,
-    queued: bool,
+    #[doc(hidden)]
+    pub binding: Option<Binding>,
+    #[doc(hidden)]
+    pub queued: bool,
 }
 
 impl Lease {
@@ -29,11 +38,16 @@ impl Lease {
 }
 
 #[derive(Default)]
+#[doc(hidden)]
 pub struct Endpoints {
+    #[doc(hidden)]
     pub parts: FxHashMap<u32, Lease>,
     roots: FxHashMap<InstanceId, Vec<InstanceId>>,
+    #[doc(hidden)]
     pub world: Option<BodyId>,
+    #[doc(hidden)]
     pub pending: Vec<InstanceId>,
+    #[doc(hidden)]
     pub changed: Vec<InstanceId>,
 }
 
@@ -81,7 +95,8 @@ impl Endpoints {
         }
     }
 
-    fn bind(&mut self, part: InstanceId, next: Option<Binding>) {
+    #[doc(hidden)]
+    pub fn bind(&mut self, part: InstanceId, next: Option<Binding>) {
         let old_root = self.binding(part).map(|b| b.root);
         let new_root = next.map(|b| b.root);
         if old_root != new_root {
@@ -92,12 +107,14 @@ impl Endpoints {
         self.changed.push(part);
     }
 
+    #[inline]
     pub fn mark(&mut self, part: InstanceId) {
         if let Some(lease) = self.parts.get_mut(&part.index).filter(|lease| lease.part == part) {
             lease.enqueue(&mut self.pending);
         }
     }
 
+    #[inline]
     pub fn mark_root(&mut self, root: InstanceId) {
         if !self.roots.is_empty() && let Some(parts) = self.roots.get(&root) {
             for part in parts {
@@ -108,7 +125,8 @@ impl Endpoints {
 }
 
 impl Bodies {
-    fn inertial_world(&mut self, workspace: InstanceId) -> BodyId {
+    #[doc(hidden)]
+    pub fn inertial_world(&mut self, workspace: InstanceId) -> BodyId {
         if let Some(id) = self.endpoints.world { return id; }
         let body = gravity::Body { mass: 1.0, centre: Vec3::ZERO, inertia: glam::Mat3::IDENTITY };
         let id = self.install(None, workspace, &[], body, Some(workspace), &mut Pieces::default());
@@ -134,55 +152,5 @@ impl Bodies {
             (id, item.local)
         };
         Some(Pose { pos: self.pos[body], rot: self.rot_mat[body] }.compose(local))
-    }
-}
-
-impl Physics {
-    pub(super) fn resolve_endpoints(&mut self, engine: &Engine, state: &mut State) {
-        if self.bodies.endpoints.pending.is_empty() { return; }
-        let mut pending = std::mem::take(&mut self.bodies.endpoints.pending);
-        for &part in &pending {
-            let Some(lease) = self.bodies.endpoints.parts.get_mut(&part.index) else { continue };
-            if lease.part != part || !std::mem::take(&mut lease.queued) { continue; }
-            let owner = |binding: Binding| (binding.root, binding.body);
-            let previous = lease.binding.map(owner);
-            let binding = self.endpoint_binding(engine, state, part);
-            if let Some(next) = binding && previous != Some(owner(next))
-                && self.bodies.inv_mass[next.body] > 0.0 && self.sleep.sleeping(next.body) {
-                // A new constraint can first acquire a hidden member while the carrier sleeps.
-                // Source activation observes this wake in the same step as the resolved binding.
-                self.sleep_changed |= self.sleep.wake(&mut self.bodies, next.body, &mut self.events);
-            }
-            self.bodies.endpoints.bind(part, binding);
-        }
-        pending.clear();
-        self.bodies.endpoints.pending = pending;
-        self.sleep.reserve(self.bodies.meta.len());
-    }
-
-    fn endpoint_binding(&mut self, engine: &Engine, state: &mut State, part: InstanceId) -> Option<Binding> {
-        if let Some(id) = self.bodies.find(part) && self.bodies.live(id) {
-            return Some(Binding { root: self.bodies.meta[id].root, body: id, local: Pose::IDENTITY });
-        }
-        let reflection = &engine.reflection;
-        let workspace = engine.world().workspace;
-        let obj = state.dom.get(part)?;
-        if !reflection.class(obj.class).is_a(self.names.part)
-            || crate::world::world_root_of(state, reflection, self.names.world_root, part) != Some(workspace) { return None; }
-        let root = joints::grid_root(state, reflection, part);
-        let frame = crate::world::world_cframe(state, engine, part);
-        if !frame.is_finite() { return None; }
-        let pose = Pose { pos: frame.translation.into(), rot: frame.matrix3.into() };
-        let b = &mut self.bodies;
-        let mut carrier = b.find(root);
-        if carrier.is_none() && state.dom.boolean(root, self.names.participation.anchored) == Some(true) {
-            if joints::link_count(state, root) != 0 {
-                carrier = joints::assembly_parts(state, reflection, root).iter().find_map(|&p| b.find(p));
-            }
-            if carrier.is_none() { return Some(Binding { root, body: b.inertial_world(workspace), local: pose }); }
-        }
-        let body = carrier.filter(|&id| b.live(id))?;
-        let inverse = b.rot_mat[body].transpose();
-        Some(Binding { root, body, local: Pose { pos: inverse * (pose.pos - b.pos[body]), rot: inverse * pose.rot } })
     }
 }

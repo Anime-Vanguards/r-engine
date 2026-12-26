@@ -111,634 +111,41 @@ use std::{
 };
 
 use mlua::prelude::*;
-use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Behaviors, MethodFn, method, values};
-use crate::{
-    ClassId, Engine, Hooks, InstanceId, NameId, Reflection, RunContext, State,
-    instance as core,
-    lua::{Args, Flow, convert, none, raise, typeof_value},
-    value::{Str, Value},
-};
+use crate::{Engine, InstanceId, NameId, State, lua::{Args, Flow, convert, none, raise, typeof_value}, value::Value};
 
-/// The groups a DataModel holds at most (GetMaxCollisionGroups)
-const MAX_GROUPS: usize = 32;
-/// The longest group name, in bytes
-const MAX_NAME: usize = 100;
-const DEFAULT: &[u8] = b"Default";
+#[doc(hidden)]
+pub use r_engine_kinds::services::physics::in_kinds;
+#[doc(hidden)]
+pub use r_engine_engine::services::physics::in_engine;
+#[doc(hidden)]
+pub use r_engine_physics::services::physics::in_physics;
+#[doc(hidden)]
+pub use r_engine_world::services::physics::in_world;
+#[doc(hidden)]
+pub use r_engine_services::services::physics::in_services;
+use in_kinds::{DEFAULT, MAX_GROUPS, Owner, Registry};
+pub use in_kinds::Snapshot;
+pub(crate) use in_engine::Groups;
+use in_engine::charge_on;
+use in_world::MAX_NAME;
+use in_services::{Resolved, looked_at};
+#[doc(hidden)]
+pub use in_services::{LOOKED_AT, apply_model_snapshot, sent_models};
+use crate::services::physics::in_physics::GroupsInPhysics as _;
+use crate::services::physics::in_services::GroupsInServices as _;
+use crate::services::physics::in_world::GroupsInWorld as _;
 /// PhysicsService's methods WorldRoot has too
 const WORLD_ROOT_METHODS: &[&str] = &["CollisionGroupSetCollidable", "CollisionGroupsAreCollidable", "GetMaxCollisionGroups", "GetRegisteredCollisionGroups", "IsCollisionGroupRegistered", "RegisterCollisionGroup", "RenameCollisionGroup", "UnregisterCollisionGroup"];
-/// What a WorldModel with UseWorkspaceCollisionGroups true warns once, after its full name and ": " (Studio 0.748)
-const OWN_GROUPS_UNUSED: &str = "UseWorkspaceCollisionGroups is true, so this WorldModel's own collision groups are not the ones used for its simulation. If you meant to access or change the simulated groups, set UseWorkspaceCollisionGroups to false or edit them on the Workspace.";
-
-/// One world's groups: the DataModel's, or a WorldModel's own.
-#[derive(Clone)]
-struct Registry {
-    /// The group with each id, 0 (Default) to 31
-    names: [Option<Box<[u8]>>; MAX_GROUPS],
-    /// Each id's mask: bit i set when the group collides with group i (a free id's is all ones)
-    masks: [u32; MAX_GROUPS],
-}
-
-impl Registry {
-    fn new() -> Self {
-        let mut names: [Option<Box<[u8]>>; MAX_GROUPS] = std::array::from_fn(|_| None);
-        names[0] = Some(DEFAULT.into());
-        Self { names, masks: [u32::MAX; MAX_GROUPS] }
-    }
-
-    fn id(&self, name: &[u8]) -> Option<usize> {
-        self.names.iter().position(|held| held.as_deref() == Some(name))
-    }
-
-    fn full(&self) -> bool {
-        self.names.iter().all(Option::is_some)
-    }
-
-    /// A new group at the lowest free id (the caller checked there is one), colliding with every group.
-    fn add(&mut self, name: &[u8]) -> usize {
-        let id = self.names.iter().position(Option::is_none).expect("a free id");
-        self.names[id] = Some(name.into());
-        self.masks[id] = u32::MAX;
-        id
-    }
-
-    /// The group's id freed: every group collides with whatever takes it next.
-    fn remove(&mut self, id: usize) {
-        self.names[id] = None;
-        for mask in &mut self.masks {
-            *mask |= 1 << id;
-        }
-    }
-
-    fn set_collidable(&mut self, a: usize, b: usize, collidable: bool) {
-        if collidable {
-            self.masks[a] |= 1 << b;
-            self.masks[b] |= 1 << a;
-        } else {
-            self.masks[a] &= !(1 << b);
-            self.masks[b] &= !(1 << a);
-        }
-    }
-
-    /// The groups in id order as GetRegisteredCollisionGroups (and, `with_id`, GetCollisionGroups) lists them: a new table
-    /// of new entries each call.
-    fn list(&self, lua: &Lua, with_id: bool) -> LuaResult<LuaTable> {
-        let list = lua.create_table()?;
-        for (id, name) in self.names.iter().enumerate() {
-            let Some(name) = name else { continue };
-            let entry = lua.create_table_with_capacity(0, 3)?;
-            if with_id {
-                entry.raw_set("id", id as f64)?;
-            }
-            entry.raw_set("mask", self.masks[id] as i32 as f64)?;
-            entry.raw_set("name", lua.create_string(name)?)?;
-            list.raw_push(entry)?;
-        }
-        Ok(list)
-    }
-
-    /// Default alone, colliding with itself: what a WorldModel's groups are until its first change (a free id's mask is never
-    /// read, and with no other group Default's has every other bit set).
-    fn is_default(&self) -> bool {
-        self.names[1..].iter().all(Option::is_none) && self.masks[0] == u32::MAX
-    }
-
-    fn snapshot(&self) -> Snapshot {
-        Snapshot { names: self.names.clone(), masks: self.masks, touched: false }
-    }
-
-    fn from_snapshot(snapshot: Snapshot) -> Self {
-        Self { names: snapshot.names, masks: snapshot.masks }
-    }
-}
-
-/// A world's collision-group registry as replicated from server to client (loopback/bridge.rs): the DataModel's, or a
-/// WorldModel's.
-#[derive(Clone)]
-pub struct Snapshot {
-    pub names: [Option<Box<[u8]>>; MAX_GROUPS],
-    pub masks: [u32; MAX_GROUPS],
-    /// A frame's snapshot: one of the changes since the last flush left the registry with more than Default (or Default not
-    /// colliding with all), so the client follows it from now on, as that change's own snapshot would have made it (false at
-    /// the join, and for a WorldModel sent whole that did not change since the last flush, whose snapshot decides that alone)
-    pub touched: bool,
-}
-
-/// A world with groups: the DataModel's (PhysicsService's and the Workspace's, its parts those of the Workspace that are in
-/// no WorldModel), or a WorldModel's own.
-#[derive(Clone, Copy, PartialEq)]
-enum Owner {
-    Shared,
-    Model(InstanceId),
-}
-
-/// What the methods, the part setters and the hooks share: one engine's registries and the names they use.
-pub(crate) struct Groups {
-    /// The DataModel's groups
-    registry: RefCell<Registry>,
-    /// Each WorldModel's own groups, by instance, from its first change (one never changed reads as Default alone);
-    /// dropped when the instance is freed
-    models: RefCell<FxHashMap<InstanceId, Registry>>,
-    /// Default alone, what a WorldModel with no groups of its own reads: one for every read, not one made for each
-    default: Registry,
-    /// The WorldModels that warned that their own groups are not the ones used (once each)
-    warned: RefCell<FxHashSet<InstanceId>>,
-    /// A loopback server's WorldModels whose groups changed since its last flush, each with whether one of those changes left
-    /// them other than Default alone ([`Snapshot::touched`]): its log holds a marker for each ([`Groups::queue_model`])
-    unsent: RefCell<FxHashMap<InstanceId, bool>>,
-    /// The markers logged since the last flush: as many WorldModels as `unsent` has held since (the flush takes out those it
-    /// sends), the size [`flush_done`] keeps its table at
-    logged: Cell<usize>,
-    /// A loopback server's registry changed since the frame's last flush: its log holds the one marker that sends it
-    /// ([`Groups::replicate`]), and whether a change left it other than Default alone ([`Snapshot::touched`])
-    queued: Cell<bool>,
-    touched: Cell<bool>,
-    /// The run has touched collision groups: parts' CollisionGroupId follows the registries from now on (the module's notes)
-    tracking: Cell<bool>,
-    /// The last CollisionGroup write changed its part's CollisionGroupId ([`wrote_id`])
-    wrote_id: Cell<bool>,
-    world_root: ClassId,
-    world_model: ClassId,
-    base_part: ClassId,
-    /// The Terrain, a part the broadphase leaves out ([`Groups::resolve_placed`])
-    terrain: Option<ClassId>,
-    /// BasePart.CollisionGroup and CollisionGroupId, WorldModel.UseWorkspaceCollisionGroups
-    group: NameId,
-    group_id: NameId,
-    use_workspace: NameId,
-}
-
-impl Groups {
-    /// The groups a method called on `id` works on: a WorldModel's own, else the DataModel's (PhysicsService, the Workspace).
-    fn world(&self, engine: &Engine, id: InstanceId) -> Owner {
-        let state = engine.state.borrow();
-        let model = state.dom.get(id).is_some_and(|instance| engine.reflection.class(instance.class).is_a(self.world_model));
-        if model { Owner::Model(id) } else { Owner::Shared }
-    }
-
-    fn read<R>(&self, world: Owner, read: impl FnOnce(&Registry) -> R) -> R {
-        match world {
-            Owner::Shared => read(&self.registry.borrow()),
-            Owner::Model(id) => match self.models.borrow().get(&id) {
-                Some(registry) => read(registry),
-                None => read(&self.default),
-            },
-        }
-    }
-
-    /// A WorldModel's registry is made by its first change: a call that leaves Default alone (an unknown name unregistered or
-    /// renamed, a refused CollisionGroupSetCollidable) makes none, so none is sent to a loopback client or copied by Clone.
-    /// One it has stays when it is back to Default alone, so a loopback client's copy is sent that too.
-    fn write<R>(&self, world: Owner, write: impl FnOnce(&mut Registry) -> R) -> R {
-        match world {
-            Owner::Shared => write(&mut self.registry.borrow_mut()),
-            Owner::Model(id) => {
-                let mut models = self.models.borrow_mut();
-                if let Some(registry) = models.get_mut(&id) {
-                    return write(registry);
-                }
-                let mut registry = Registry::new();
-                let result = write(&mut registry);
-                if !registry.is_default() {
-                    models.insert(id, registry);
-                }
-                result
-            }
-        }
-    }
-
-    fn uses_workspace(&self, state: &State, model: InstanceId) -> bool {
-        matches!(state.dom.raw_get(model, self.use_workspace), Some(Value::Bool(true)))
-    }
-
-    /// The registry a world's parts take their ids from: a WorldModel with UseWorkspaceCollisionGroups true uses the
-    /// DataModel's.
-    fn used(&self, state: &State, world: Owner) -> Owner {
-        match world {
-            Owner::Model(model) if self.uses_workspace(state, model) => Owner::Shared,
-            world => world,
-        }
-    }
-
-    /// A WorldModel's first call (past its casts) while UseWorkspaceCollisionGroups is true warns once, naming it by its full
-    /// name at what a client spends building one (lua::instance::full_name).
-    fn warn_unused(&self, engine: &Engine, world: Owner) {
-        let Owner::Model(model) = world else { return };
-        if !self.uses_workspace(&engine.state.borrow(), model) || self.warned.borrow().contains(&model) {
-            return;
-        }
-        let name = crate::lua::instance::full_name(engine, model);
-        self.warned.borrow_mut().insert(model);
-        engine.warn(format!("{name}: {OWN_GROUPS_UNUSED}"));
-    }
-
-    /// A playing client reads every world's groups but may change only a WorldModel's that is outside the DataModel. Returns
-    /// whether it found the WorldModel outside it (a client's change, which looked: its parts are in no world), so
-    /// [`Groups::changed`] does not look again.
-    fn server_only(&self, engine: &Engine, world: Owner) -> Result<bool, Flow> {
-        if engine.options.run_context != RunContext::Client || engine.options.edit_mode() {
-            return Ok(false);
-        }
-        let inside = match world {
-            Owner::Shared => true,
-            Owner::Model(model) => engine.world.get().is_some_and(|data_model| self.model_inside(&engine.state.borrow(), data_model, model)),
-        };
-        if inside { raise("This API can only be used on the server!") } else { Ok(true) }
-    }
-
-    /// A script's change of a world's groups (a server's, a client's of a WorldModel outside the DataModel, or in edit): when
-    /// a group came, went or changed its name (`ids`), the parts that use them take their ids again, at what a server spends
-    /// on that ([`Resolved::charge`]); a loopback client hears of it. `outside`: [`Groups::server_only`] found the WorldModel
-    /// outside the DataModel, so there are no parts to work out and no walk up to look for it again.
-    fn changed(&self, engine: &Engine, world: Owner, ids: bool, outside: bool) {
-        if engine.options.physics && world == Owner::Shared && let Some(scene) = &mut engine.state.borrow_mut().physics { scene.geometry_changed(); }
-        if ids {
-            self.tracking.set(true);
-            if !outside {
-                self.resolve_world(engine, world).charge(engine);
-            }
-        }
-        match world {
-            Owner::Shared => self.replicate(engine),
-            Owner::Model(model) => self.queue_model(engine, model),
-        }
-    }
-
-    fn snapshot(&self) -> Snapshot {
-        self.registry.borrow().snapshot()
-    }
-
-    /// A loopback client takes the groups its server sent, the DataModel's or a WorldModel's copy's, at the join or once in a
-    /// frame's changes. Groups other than Default alone, or a frame whose changes left them so ([`Snapshot::touched`]), start
-    /// its parts' tracking. The parts that use them take their ids again, unless the parts were already followed and no
-    /// group's name changed (a WorldModel's copy with no groups yet holds Default alone): a mask alone leaves the ids, as
-    /// CollisionGroupSetCollidable leaves them on the server. One rule for both kinds of snapshot. A snapshot of the groups the
-    /// client holds that leaves its tracking as it was (the join's Default alone from a server that never touched its groups)
-    /// changes nothing and looks at no part. The parts it works out cost what a client spends on them (cost.rs CLIENT_GROUP_PART,
-    /// CLIENT_GROUP_CHANGED), and a WorldModel's walk to them, r-engine's own work, what the server's change pays for it.
-    fn apply(&self, engine: &Engine, world: Owner, snapshot: Snapshot) {
-        let followed = self.tracking.get();
-        let touched = snapshot.touched;
-        let registry = Registry::from_snapshot(snapshot);
-        let (held, renamed) = self.read(world, |held| (held.names == registry.names && held.masks == registry.masks, held.names != registry.names));
-        let masks_changed = self.read(world, |held| (0..MAX_GROUPS).filter(|&id| held.masks[id] != registry.masks[id]).fold(0u32, |bits, id| bits | 1 << id));
-        let masks_changed = (masks_changed != 0).then_some(masks_changed);
-        let follows = followed || touched || !registry.is_default();
-        if held && follows == followed {
-            return;
-        }
-        if engine.options.physics && world == Owner::Shared && let Some(scene) = &mut engine.state.borrow_mut().physics { scene.geometry_changed(); }
-        self.tracking.set(follows);
-        match world {
-            Owner::Shared => *self.registry.borrow_mut() = registry,
-            Owner::Model(model) => {
-                self.models.borrow_mut().insert(model, registry);
-            }
-        }
-        if !followed || renamed {
-            self.resolve_world(engine, world).charge_client(engine);
-        } else if let (Owner::Shared, Some(changed)) = (world, masks_changed) {
-            // (a snapshot that changed masks alone: the client works out its parts in those groups again, at what it spends on
-            // them, cost.rs CLIENT_GROUP_MASK_PART; it changes no id)
-            let (_, grouped) = self.parts_in(engine, changed);
-            charge_on(&engine.state.borrow(), grouped as f64 * crate::cost::CLIENT_GROUP_MASK_PART);
-        }
-    }
-
-    /// The Workspace's parts (as a group change looks at them: [`Groups::resolve_placed`]) and how many of them are in a group of
-    /// `groups` (bit i: the group with id i), by the CollisionGroupId each holds.
-    fn parts_in(&self, engine: &Engine, groups: u32) -> (usize, usize) {
-        let Some(data_model) = engine.world.get() else { return (0, 0) };
-        let mut parts = Vec::new();
-        crate::world::query::placed_parts(engine, &mut parts);
-        let state = engine.state.borrow();
-        let grouped = parts
-            .iter()
-            .filter(|&&part| state.dom.home(part) == Some(data_model.workspace))
-            .filter(|&&part| {
-                let id = state.dom.raw_get(part, self.group_id).and_then(Value::as_number).unwrap_or(-1.0);
-                (0.0..32.0).contains(&id) && groups & (1 << id as u32) != 0
-            })
-            .count();
-        (parts.len(), grouped)
-    }
-
-    /// A change a loopback client hears of: the first since the frame's last flush logs a marker, in its place among the
-    /// frame's changes, and the flush sends the registry as it is then (loopback/replicate.rs flush, [`flushed`]), as a
-    /// property's changes in a frame go out once with its last value. A frame that changes the groups many times sends one
-    /// snapshot, and its client takes the parts' ids in once.
-    fn replicate(&self, engine: &Engine) {
-        let mut state = engine.state.borrow_mut();
-        let Some(log) = state.loopback_log.as_mut() else { return };
-        if !self.registry.borrow().is_default() {
-            self.touched.set(true);
-        }
-        if !self.queued.replace(true) {
-            log.push(crate::loopback::replicate::Change::CollisionGroups);
-        }
-    }
-
-    /// A loopback server's WorldModel whose groups changed: the first change since the frame's last flush logs a marker, in its
-    /// place among the frame's changes, and the flush sends its groups as they are then ([`flushed_model`]), once however often
-    /// they changed, noting whether a change left them other than Default alone, as [`Groups::replicate`] does for the
-    /// DataModel's. A WorldModel with no groups of its own has nothing to send.
-    fn queue_model(&self, engine: &Engine, model: InstanceId) {
-        let mut state = engine.state.borrow_mut();
-        let Some(log) = state.loopback_log.as_mut() else { return };
-        let Some(touched) = self.models.borrow().get(&model).map(|registry| !registry.is_default()) else { return };
-        let mut unsent = self.unsent.borrow_mut();
-        if let Some(held) = unsent.get_mut(&model) {
-            *held |= touched;
-        } else {
-            unsent.insert(model, touched);
-            self.logged.set(self.logged.get() + 1);
-            log.push(crate::loopback::replicate::Change::WorldGroups(model));
-        }
-    }
-
-    fn is_part(&self, reflection: &Reflection, state: &State, id: InstanceId) -> bool {
-        reflection.class(state.dom.at(id).class).is_a(self.base_part)
-    }
-
-    /// Whether `node` is in the DataModel: up the tree to it.
-    fn inside(state: &State, data_model: crate::World, node: Option<InstanceId>) -> bool {
-        node.is_some_and(|node| node == data_model.game || state.dom.is_descendant_of(node, data_model.game))
-    }
-
-    /// Whether the WorldModel `model` is in the DataModel, and how many of its ancestors that looked at: one in the Workspace is
-    /// found from the homes the dom keeps (dom.rs Dom::is_descendant_of_home) and looks at none; another is looked for up the
-    /// tree, a parent at a time.
-    fn model_inside_walked(&self, state: &State, data_model: crate::World, model: InstanceId) -> (bool, usize) {
-        if state.dom.is_descendant_of_home(model, data_model.workspace) {
-            return (true, 0);
-        }
-        state.dom.is_descendant_of_steps(model, data_model.game)
-    }
-
-    /// [`Groups::model_inside_walked`]'s answer for a method call, a part's CollisionGroup write or a change of
-    /// UseWorkspaceCollisionGroups, which pay for the ancestors it looked at as IsDescendantOf does (cost.rs ANCESTOR_STEP:
-    /// lua::instance::descendant_of), on the state the caller holds. A Parent write's hook does not: the move paid for the
-    /// ancestor chains of the old parent and the new one (cost.rs reparent_chains), and a WorldModel above either is in its
-    /// chain.
-    fn model_inside(&self, state: &State, data_model: crate::World, model: InstanceId) -> bool {
-        let (inside, steps) = self.model_inside_walked(state, data_model, model);
-        charge_on(state, steps as f64 * crate::cost::ANCESTOR_STEP);
-        inside
-    }
-
-    /// The world of what is under `node` (a part's parent): the nearest WorldRoot at or above it, found from the homes the dom
-    /// keeps (dom.rs Dom::home_step: one step a WorldRoot above it, however deep it is). The Workspace, or a WorldModel while it
-    /// is in the DataModel; None elsewhere. `paid`: whether the caller paid for the walk up a WorldModel's chain already (a
-    /// Parent write's hook), else it is charged here ([`Groups::model_inside`]).
-    fn world_at(&self, state: &State, reflection: &Reflection, data_model: crate::World, node: Option<InstanceId>, paid: bool) -> Option<Owner> {
-        let mut at = node;
-        while let Some(id) = at {
-            if id == data_model.workspace {
-                return Some(Owner::Shared);
-            }
-            let class = reflection.class(state.dom.at(id).class);
-            if class.is_a(self.world_model) {
-                let inside = if paid { self.model_inside_walked(state, data_model, id).0 } else { self.model_inside(state, data_model, id) };
-                return inside.then_some(Owner::Model(id));
-            }
-            if class.is_a(self.world_root) {
-                return None;
-            }
-            at = state.dom.home_step(id);
-        }
-        None
-    }
-
-    /// The parts whose nearest world is the WorldModel `root`'s: its descendants but those in a WorldModel below it, in
-    /// GetDescendants' order, and how many other instances the walk looked at (no index is read for them: the module's
-    /// notes).
-    fn parts_of(&self, state: &State, reflection: &Reflection, root: InstanceId) -> (Vec<InstanceId>, usize) {
-        let mut parts = Vec::new();
-        let mut walked = 0;
-        let mut stack: Vec<InstanceId> = state.dom.at(root).children.iter().rev().copied().collect();
-        while let Some(node) = stack.pop() {
-            let instance = state.dom.at(node);
-            let class = reflection.class(instance.class);
-            if class.is_a(self.base_part) {
-                parts.push(node);
-            } else {
-                walked += 1;
-                if class.is_a(self.world_model) {
-                    continue;
-                }
-            }
-            stack.extend(instance.children.iter().rev().copied());
-        }
-        (parts, walked)
-    }
-
-    /// The id of the group the part's CollisionGroup names in `registry`, -1 for a name that is not registered, as
-    /// CollisionGroupId holds it.
-    fn group_id_of(&self, state: &State, registry: &Registry, part: InstanceId) -> Value {
-        let id = state.dom.raw_get(part, self.group).and_then(Value::as_str).and_then(|name| registry.id(name.as_bytes()));
-        Value::Number(id.map_or(-1.0, |id| id as f64))
-    }
-
-    /// The part takes the id its CollisionGroup has in `world`'s registry ([`Groups::group_id_of`]): as a write does (Changed
-    /// fires when it differs), or `quiet`ly. Returns whether the id changed.
-    fn resolve(&self, state: &mut State, reflection: &Reflection, hooks: &Hooks, world: Owner, part: InstanceId, quiet: bool) -> bool {
-        let value = self.read(world, |registry| self.group_id_of(state, registry, part));
-        if quiet {
-            core::raw_set_unsignalled(state, reflection, hooks, part, self.group_id, value)
-        } else {
-            core::raw_set(state, reflection, hooks, part, self.group_id, value)
-        }
-    }
-
-    /// The parts of the world that uses `world`'s registry take their ids again: a group came, went or changed its name. The
-    /// DataModel's reaches the Workspace's own parts ([`Groups::resolve_placed`]); a WorldModel's its parts while it is in the
-    /// DataModel and uses its own groups ([`Groups::resolve_model`]).
-    fn resolve_world(&self, engine: &Engine, world: Owner) -> Resolved {
-        match world {
-            Owner::Shared => {
-                let placed = self.resolve_placed(engine);
-                let borrowing = self.resolve_borrowing(engine);
-                Resolved { parts: placed.parts + borrowing.parts, changed: placed.changed + borrowing.changed, ordered: placed.ordered, walked: placed.walked + borrowing.walked }
-            }
-            Owner::Model(model) => self.resolve_model(engine, model),
-        }
-    }
-
-    /// The parts of each WorldModel in the DataModel that uses the Workspace's groups (UseWorkspaceCollisionGroups true) take the
-    /// DataModel's ids again, firing Changed where one changes: those the walk of its descendants finds ([`Groups::parts_of`]).
-    fn resolve_borrowing(&self, engine: &Engine) -> Resolved {
-        let Some(data_model) = engine.world.get() else { return Resolved::default() };
-        let reflection = &engine.reflection;
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        let models = state.dom.instances_of_class(self.world_model);
-        let mut resolved = Resolved::default();
-        for model in models {
-            if !self.uses_workspace(&state, model) || !self.model_inside(&state, data_model, model) {
-                continue;
-            }
-            let (parts, walked) = self.parts_of(&state, reflection, model);
-            looked_at(parts.len() + walked);
-            resolved.parts += parts.len();
-            resolved.walked += walked;
-            for part in parts {
-                resolved.changed += usize::from(self.resolve(&mut state, reflection, &hooks, Owner::Shared, part, false));
-            }
-        }
-        resolved
-    }
-
-    /// The Workspace's own parts take the DataModel's ids again. The parts are those the spatial queries' broadphase holds
-    /// (world/query.rs `placed_parts`, brought up to the dom's changes), and the Terrain in the Workspace, which it leaves out:
-    /// the Workspace's other instances are not looked at, as a server's change costs next to nothing more beside 100,000
-    /// Folders (the module's notes). The broadphase holds the parts of the WorldModels in the Workspace too, whose world is
-    /// their WorldModel's: each is looked at and left out (its home is not the Workspace). A part whose id stays stores it,
-    /// firing nothing, in the broadphase's order; the parts whose ids change take theirs, firing Changed, in the order the
-    /// Workspace's descendants are listed (broadphase.rs `sort_by_order`), the order a walk of the Workspace gave them. Returns
-    /// how many parts it looked at, how many of their ids changed and what putting those in order costs.
-    fn resolve_placed(&self, engine: &Engine) -> Resolved {
-        let Some(data_model) = engine.world.get() else { return Resolved::default() };
-        let mut parts = Vec::new();
-        crate::world::query::placed_parts(engine, &mut parts);
-        let reflection = &engine.reflection;
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        looked_at(parts.len());
-        if let Some(terrain) = self.terrain {
-            let terrains = state.dom.instances_of_class(terrain);
-            looked_at(terrains.len());
-            parts.extend(terrains.into_iter().filter(|&id| state.dom.is_descendant_of_home(id, data_model.workspace)));
-        }
-        let registry = self.registry.borrow();
-        let mut changes = Vec::new();
-        for &part in &parts {
-            if state.dom.home(part) != Some(data_model.workspace) {
-                continue;
-            }
-            let id = self.group_id_of(&state, &registry, part);
-            if state.dom.raw_get(part, self.group_id).is_some_and(|held| held.same(&id)) {
-                core::raw_set(&mut state, reflection, &hooks, part, self.group_id, id);
-            } else {
-                changes.push((part, id));
-            }
-        }
-        let steps = crate::world::broadphase::sort_by_order(&state.dom, data_model.workspace, &mut changes, |(part, _)| *part);
-        let mut resolved = Resolved { parts: parts.len(), ordered: crate::world::broadphase::order_cost(steps, changes.len()), ..Resolved::default() };
-        for (part, id) in changes {
-            resolved.changed += usize::from(core::raw_set(&mut state, reflection, &hooks, part, self.group_id, id));
-        }
-        resolved
-    }
-
-    /// The WorldModel `model`'s own parts take its ids again, while it is in the DataModel and uses its own groups: those the
-    /// walk of its descendants finds ([`Groups::parts_of`]), in that order. Returns how many parts it looked at, how many of
-    /// their ids changed and how many other instances the walk looked at.
-    fn resolve_model(&self, engine: &Engine, model: InstanceId) -> Resolved {
-        let Some(data_model) = engine.world.get() else { return Resolved::default() };
-        let reflection = &engine.reflection;
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        if self.uses_workspace(&state, model) || !self.model_inside(&state, data_model, model) {
-            return Resolved::default();
-        }
-        let (parts, walked) = self.parts_of(&state, reflection, model);
-        looked_at(parts.len() + walked);
-        let mut resolved = Resolved { parts: parts.len(), walked, ..Resolved::default() };
-        for part in parts {
-            resolved.changed += usize::from(self.resolve(&mut state, reflection, &hooks, Owner::Model(model), part, false));
-        }
-        resolved
-    }
-
-    /// A part's CollisionGroup written, by the property or SetPartCollisionGroup: "" is ignored and a longer name cut to
-    /// 100 bytes; a change in a world works out its CollisionGroupId.
-    fn write_name(&self, engine: &Engine, part: InstanceId, name: &[u8]) {
-        self.tracking.set(true);
-        self.wrote_id.set(false);
-        if name.is_empty() {
-            return;
-        }
-        let name = &name[..name.len().min(MAX_NAME)];
-        let reflection = &engine.reflection;
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        if !core::raw_set(&mut state, reflection, &hooks, part, self.group, Value::String(Str::new(name))) {
-            return;
-        }
-        let Some(data_model) = engine.world.get() else { return };
-        let parent = state.dom.at(part).parent;
-        if let Some(world) = self.world_at(&state, reflection, data_model, parent, false) {
-            let world = self.used(&state, world);
-            self.wrote_id.set(self.resolve(&mut state, reflection, &hooks, world, part, false));
-        }
-    }
-}
 
 /// Whether the behaviour setter of the property `name` that just ran was CollisionGroup's and changed its part's
 /// CollisionGroupId: a client counts that write one more change of the part, which lua/instance.rs `assign` charges for the
 /// WorldModels above it (cost.rs part_changes: 3, else 2). A write leaves the id where it works no id out (out of every world
 /// in the DataModel) and where the new name has the old one's id.
-pub(crate) fn wrote_id(engine: &Engine, name: NameId) -> bool {
+#[doc(hidden)]
+pub fn wrote_id(engine: &Engine, name: NameId) -> bool {
     engine.physics.get().is_some_and(|groups| name == groups.group && groups.wrote_id.get())
-}
-
-/// Charges the work clock `seconds` on the state the caller holds, as [`Resolved::charge_in`] does.
-fn charge_on(state: &State, seconds: f64) {
-    if seconds > 0.0 {
-        state.sched.charge(seconds);
-        crate::boundary::add_cost(seconds);
-    }
-}
-
-thread_local! {
-    /// How many instances the group changes have looked at on this thread, each Terrain and each part they work out, and each
-    /// other instance a WorldModel's walk looks at (tests)
-    pub static LOOKED_AT: Cell<u64> = const { Cell::new(0) };
-}
-
-/// Counts instances a group change looked at ([`LOOKED_AT`], tests)
-fn looked_at(_count: usize) {
-    if crate::testing::on() {
-        LOOKED_AT.with(|looked| looked.set(looked.get() + _count as u64));
-    }
-}
-
-/// The parts a group change looked at, those whose CollisionGroupId it changed, and r-engine's own walks for them.
-#[derive(Default, Clone, Copy, Debug, PartialEq)]
-struct Resolved {
-    parts: usize,
-    changed: usize,
-    /// What the walks that put the changed parts in the Workspace's order cost past their allowance (broadphase.rs
-    /// `order_cost`: r-engine's own work, for parts whose paths meet only far up), in seconds
-    ordered: f64,
-    /// The other instances a walk of a WorldModel's descendants looked at for its parts ([`Groups::parts_of`]: r-engine's own work,
-    /// at a recursive find's price for a node, cost.rs FIND_NODE)
-    walked: usize,
-}
-
-impl Resolved {
-    /// What a server spends on them beyond the call (cost.rs COLLISION_GROUP_PART, COLLISION_GROUP_CHANGED), and r-engine's walks
-    /// that order them and that find a WorldModel's parts.
-    fn charge(self, engine: &Engine) {
-        self.charge_in(&engine.state.borrow());
-    }
-
-    /// [`Resolved::charge`] where the state is borrowed already.
-    fn charge_in(self, state: &State) {
-        self.charge_at(state, crate::cost::COLLISION_GROUP_PART, crate::cost::COLLISION_GROUP_CHANGED);
-    }
-
-    /// What a client spends on them taking in a snapshot of its server's groups (cost.rs CLIENT_GROUP_PART, CLIENT_GROUP_CHANGED),
-    /// and r-engine's walks.
-    fn charge_client(self, engine: &Engine) {
-        self.charge_at(&engine.state.borrow(), crate::cost::CLIENT_GROUP_PART, crate::cost::CLIENT_GROUP_CHANGED);
-    }
-
-    fn charge_at(self, state: &State, part: f64, changed: f64) {
-        let parts = self.parts as f64 * part + self.changed as f64 * changed;
-        charge_on(state, parts + self.ordered + self.walked as f64 * crate::cost::FIND_NODE);
-    }
 }
 
 /// A value's name in a failed cast, as these methods name it (measured: Array, Function, buffer, Instance, Vector3, and an
@@ -843,54 +250,22 @@ fn unregister(groups: Rc<Groups>, side_first: bool) -> MethodFn {
     })
 }
 
-/// What a spatial query of the WorldRoot `root` reads of the group `name` its params give (world/query.rs Filter): which groups
-/// it collides with, as bits by id, in the registry the parts of that world take their ids from (a WorldModel's own while it uses
-/// them, else the DataModel's); None when it collides with every group: a name that is not registered there (measured, Studio
-/// 0.747, a server and a loopback client alike: tools/parity/probes/query_collision_groups.luau), or a run that never touched
-/// collision groups (Default alone, colliding with itself).
-/// Also whether the name is a registered group other than Default (a query with such params costs a client more: cost.rs
-/// QUERY_PARAMS_GROUP), and the parts' CollisionGroupId (whose value is a part's group id).
-pub(crate) fn query_mask(engine: &Engine, root: InstanceId, name: &[u8]) -> (Option<(u32, NameId)>, bool) {
-    let Some(groups) = engine.physics.get() else { return (None, false) };
-    if !groups.tracking.get() {
-        return (None, false);
-    }
-    let world = {
-        let state = engine.state.borrow();
-        let model = state.dom.get(root).is_some_and(|instance| engine.reflection.class(instance.class).is_a(groups.world_model));
-        groups.used(&state, if model { Owner::Model(root) } else { Owner::Shared })
-    };
-    let id = groups.read(world, |registry| registry.id(name).map(|id| (id, registry.masks[id])));
-    (id.map(|(_, mask)| mask).filter(|&mask| mask != u32::MAX).map(|mask| (mask, groups.group_id)), id.is_some_and(|(id, _)| id != 0))
-}
-
-/// Clone gives each WorldModel's copy the original's groups.
-pub(crate) fn cloned(engine: &Engine, pairs: &[(InstanceId, InstanceId)]) {
-    let Some(groups) = engine.physics.get() else { return };
-    let mut models = groups.models.borrow_mut();
-    if models.is_empty() {
-        return;
-    }
-    for &(original, copy) in pairs {
-        if let Some(registry) = models.get(&original).cloned() {
-            models.insert(copy, registry);
-        }
-    }
-}
-
-pub(crate) fn contact_masks(engine: &Engine, state: &State, root: InstanceId) -> [u32; MAX_GROUPS] {
+#[doc(hidden)]
+pub fn contact_masks(engine: &Engine, state: &State, root: InstanceId) -> [u32; MAX_GROUPS] {
     let Some(groups) = engine.physics.get() else { return [u32::MAX; MAX_GROUPS] };
     let world = if root == engine.world().workspace { Owner::Shared } else { Owner::Model(root) };
     groups.read(groups.used(state, world), |registry| registry.masks)
 }
 
 /// The engine's collision-group registry snapshot for loopback join replication.
+#[doc(hidden)]
 pub fn snapshot(engine: &Engine) -> Option<Snapshot> {
     engine.physics.get().map(|groups| groups.snapshot())
 }
 
 /// A loopback server's frame is being flushed (its log taken): the registry as it is now if it changed since the last flush,
 /// for the place of the log's marker; the next change logs a marker again.
+#[doc(hidden)]
 pub fn flushed(engine: &Engine) -> Option<Snapshot> {
     let groups = engine.physics.get()?;
     if !groups.queued.replace(false) {
@@ -900,6 +275,7 @@ pub fn flushed(engine: &Engine) -> Option<Snapshot> {
 }
 
 /// Applies a replicated collision-group snapshot on a loopback client.
+#[doc(hidden)]
 pub fn apply_snapshot(engine: &Engine, snapshot: Snapshot) {
     if let Some(groups) = engine.physics.get() {
         groups.apply(engine, Owner::Shared, snapshot);
@@ -907,6 +283,7 @@ pub fn apply_snapshot(engine: &Engine, snapshot: Snapshot) {
 }
 
 /// The WorldModels with groups of their own, as they are, for a loopback client's join: each copy the join made takes them.
+#[doc(hidden)]
 pub fn model_snapshots(engine: &Engine) -> Vec<(InstanceId, Snapshot)> {
     let Some(groups) = engine.physics.get() else { return Vec::new() };
     groups.models.borrow().iter().map(|(&id, registry)| (id, registry.snapshot())).collect()
@@ -915,47 +292,21 @@ pub fn model_snapshots(engine: &Engine) -> Vec<(InstanceId, Snapshot)> {
 /// A loopback server's flush met the marker of a WorldModel whose groups changed ([`Groups::queue_model`]) and the client has
 /// its copy: its groups as they are now, once for the frame's changes ([`Snapshot::touched`] as they left them); None when
 /// they went with the WorldModel's tree in this flush ([`sent_models`]).
+#[doc(hidden)]
 pub fn flushed_model(engine: &Engine, model: InstanceId) -> Option<Snapshot> {
     let groups = engine.physics.get()?;
     let touched = groups.unsent.borrow_mut().remove(&model)?;
     groups.models.borrow().get(&model).map(|registry| Snapshot { touched, ..registry.snapshot() })
 }
 
-/// The WorldModels with groups of their own among `ids` (a tree a loopback server sends whole, or an instance it sends again
-/// as it comes back into the replicated containers), each with its groups, by its place among `ids`: the client's copy takes
-/// them before the tree enters, with the frame's changes to them ([`Snapshot::touched`]), so their marker sends nothing more.
-/// Nothing is looked up while no WorldModel has groups.
-pub fn sent_models(engine: &Engine, ids: impl Iterator<Item = InstanceId>) -> Vec<(u32, Snapshot)> {
-    let Some(groups) = engine.physics.get() else { return Vec::new() };
-    let models = groups.models.borrow();
-    if models.is_empty() {
-        return Vec::new();
-    }
-    let mut unsent = groups.unsent.borrow_mut();
-    ids.enumerate()
-        .filter_map(|(index, id)| {
-            let registry = models.get(&id)?;
-            let touched = unsent.remove(&id).unwrap_or(false);
-            Some((index as u32, Snapshot { touched, ..registry.snapshot() }))
-        })
-        .collect()
-}
-
 /// A loopback server's flush is done: the WorldModels whose markers it met while the client had no copy of them to send to
 /// log a marker again at their next change (a copy the client is sent later comes with its groups: [`sent_models`]). Their
 /// table is emptied as dom.rs `clear_set` empties a set, at the size of what the frame logged ([`Groups::logged`]): after a
 /// frame that changed the groups of a million WorldModels, a flush that empties one entry rewrites no table of millions.
+#[doc(hidden)]
 pub fn flush_done(engine: &Engine) {
     if let Some(groups) = engine.physics.get() {
         crate::dom::clear_map(&mut groups.unsent.borrow_mut(), groups.logged.replace(0));
-    }
-}
-
-/// A loopback client's copy of a server WorldModel takes its groups (its parts their ids, under the rule the DataModel's
-/// follow: [`Groups::apply`]).
-pub fn apply_model_snapshot(engine: &Engine, model: InstanceId, snapshot: Snapshot) {
-    if let Some(groups) = engine.physics.get() {
-        groups.apply(engine, Owner::Model(model), snapshot);
     }
 }
 

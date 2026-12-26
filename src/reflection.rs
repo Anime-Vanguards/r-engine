@@ -46,6 +46,7 @@ use rbx_dom_weak::types::Variant;
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
 
+#[doc(hidden)]
 pub mod members;
 
 pub use members::{
@@ -261,6 +262,7 @@ pub struct PropertyInfo {
     /// Instance)
     pub instance_type: Option<Box<str>>,
     /// The class an Instance written to it must be of ([`Self::instance_type`]'s); None for a property any Instance may be written to
+    #[doc(hidden)]
     pub instance_class: Option<ClassId>,
     /// The dump's display data, as [`ClassInfo::display`] ([`DisplayData`]): every property of the dump has a Category, and a
     /// deprecated one a DeprecationMessage ([`Self::category`], [`Self::deprecation_message`]); none for the others
@@ -384,7 +386,8 @@ impl PropertyInfo {
     /// expected, got table"): the engine's own type, an Instance-typed property's class. Measured in Roblox 0.747, two
     /// sessions of a client and two of a server: every property a game script reaches whose write can be refused for its type,
     /// 834 of them, each written 46 kinds of value (an Instance, content or datatype property) or 7 (the others).
-    pub(crate) fn cast_type(&self) -> &str {
+    #[doc(hidden)]
+    pub fn cast_type(&self) -> &str {
         match self.script_type {
             ScriptType::Instance => self.instance_type.as_deref().unwrap_or("Instance"),
             ScriptType::CFrame => "CoordinateFrame",
@@ -444,7 +447,8 @@ pub const CLASS_LOCKED: &[&str] = &[
 
 /// Precomputed per-class hot-path predicates (`ClassInfo::flags`), filled once when a [`Reflection`] loads so write
 /// pricing, reparent checks and event dispatch read a single bitmask instead of hashing class names.
-pub(crate) mod class_flags {
+#[doc(hidden)]
+pub mod class_flags {
     pub const BASE_PART: u32 = 1 << 0;
     pub const CAMERA: u32 = 1 << 1;
     pub const ATTACHMENT: u32 = 1 << 2;
@@ -468,7 +472,8 @@ pub(crate) mod class_flags {
 }
 
 /// Precomputed per-class parent-rule tags (`ClassInfo::parent_rule`) checked by `instance::parent_rule`.
-pub(crate) mod parent_rules {
+#[doc(hidden)]
+pub mod parent_rules {
     pub const CHILD_MASK: u8 = 0x0F;
     pub const AD_PORTAL: u8 = 1;
     pub const ANIMATOR: u8 = 2;
@@ -496,9 +501,11 @@ pub struct ClassInfo {
     /// Its instances are copied by nothing ([`crate::instance::UNCOPIED`])
     pub uncopied: bool,
     /// Hot-path class flags ([`class_flags`])
-    pub(crate) flags: u32,
+    #[doc(hidden)]
+    pub flags: u32,
     /// Hot-path parent rule tags ([`parent_rules`])
-    pub(crate) parent_rule: u8,
+    #[doc(hidden)]
+    pub parent_rule: u8,
     ancestors: Box<[u64]>,
     /// Resolved (inherited) members
     pub properties: FxHashMap<NameId, u32>,
@@ -582,17 +589,21 @@ pub struct Reflection {
     pub child_added_alias: Option<NameId>,
     pub changed_alias: Option<NameId>,
     /// The methods, events and callbacks with all the dump says of them, built on first use (members.rs)
+    #[doc(hidden)]
     pub members: OnceLock<members::Members>,
     /// The dump they are built from (the compiled-in one; [`Self::from_dump`] builds them at once)
+    #[doc(hidden)]
     pub member_source: DumpSource,
     /// The names a client knows ([`Self::knows_name`]), built on first use
     known_names: OnceLock<FxHashSet<Box<str>>>,
     /// What a property's Read and Write permits need, by its declaring class ([`CAPABILITY_PROPERTIES`], [`Self::restriction`])
     restrictions: FxHashMap<(ClassId, NameId), Restriction>,
     /// The ids of the well-known classes this reflection has, by [`KClass`]'s number ([`Self::k`])
+    #[doc(hidden)]
     pub well_known: Vec<Option<ClassId>>,
     /// Cached NameId of `PrimaryPart` (used on reparent)
-    pub(crate) primary_part: Option<NameId>,
+    #[doc(hidden)]
+    pub primary_part: Option<NameId>,
     /// What tells this reflection from every other the process made ([`Self::unique`])
     unique: Unique,
 }
@@ -639,6 +650,7 @@ pub const CAPABILITY_PROPERTIES: &[(&str, &str, Option<&str>, Option<&str>, bool
 /// class of database 700, a playing client and a server, script identity 2: `game:FindService("StreamingService")` and a settings
 /// root's GetService raised "'StreamingService' is not a valid Service name"; tools/parity/probes/service_names.luau and
 /// global_settings_services.luau). Database 741 lists the others of database 700's no more (`names_rbx_dom_dropped_stay_unknown`).
+#[doc(hidden)]
 pub const GONE_CLASSES: &[&str] = &["BulkImportService", "PlayerDataRecord", "PlayerDataRecordConfig"];
 
 /// Classes rbx-dom's database (Roblox 741) describes beyond the dump's that its database 700 did not: the engine leaves them out
@@ -647,6 +659,7 @@ pub const GONE_CLASSES: &[&str] = &["BulkImportService", "PlayerDataRecord", "Pl
 /// Service name", and the plugin services an edit run makes, tools/parity/probes/plugin_services.luau). The other classes it
 /// describes beyond the dump are the ones a 0.747 client was measured to know (with every name of database 700: [`GONE_CLASSES`]
 /// are those it does not), each of them in data/reflection-security.json (`rbx_dom_classes_beyond_the_dump_are_measured_ones`).
+#[doc(hidden)]
 pub const NEWER_CLASSES: &[&str] = &[
     "AnimatedImage", "AnimatedImageService", "AnimatedImageTrack", "AppAgeSignalsService", "AssetQualityService", "AvatarAbilityRules",
     "BackendReplicatedStorage", "BackendServerScriptService", "BackendServerStorage", "BranchService", "CallingService",
@@ -663,6 +676,7 @@ pub const NEWER_CLASSES: &[&str] = &[
 ];
 
 /// Whether the engine loads rbx-dom's description of a class (one the dump has, or one beyond it a 0.747 client knows).
+#[doc(hidden)]
 pub fn takes_dom_class(name: &str) -> bool {
     !GONE_CLASSES.contains(&name) && !NEWER_CLASSES.contains(&name)
 }
@@ -672,6 +686,7 @@ pub fn takes_dom_class(name: &str) -> bool {
 /// server alike: tools/parity/probes/service_names.luau). Database 741 lists the others of database 700's no more
 /// (`DROPPED_NAMES` in the tests); of the 155 names it lists that 700 did not, a client knows all but two
 /// (tools/parity/probes/service_names_newer.luau, Roblox 0.747, 2026-12-11).
+#[doc(hidden)]
 pub const GONE_NAMES: &[&str] = &[
     "DefaultRecordName", "FlushedTime", "LoadFailureBehavior", "LoadedTime", "ModifiedTime", "NewRecord", "PrimalPhysicsSolver",
     "Readable", "RecordName", "StepIdOffset", "Writable", "shap", "siz",
@@ -697,6 +712,7 @@ const TYPE_NAMES: &[&str] = &[
 
 /// The dump the member info is built from, which Debug gives as its size only.
 #[derive(Clone, Copy, Default)]
+#[doc(hidden)]
 pub struct DumpSource(Option<&'static [u8]>);
 
 impl std::fmt::Debug for DumpSource {
@@ -710,6 +726,7 @@ impl std::fmt::Debug for DumpSource {
 
 /// Members services.luau / query.luau give behaviours that the Studio dump does not list (Player
 /// methods are not in it), interned at load so behaviours can register them ([`BEHAVIOR_METHODS`] files them).
+#[doc(hidden)]
 pub const BEHAVIOR_ONLY_NAMES: &[&str] = &[
     "ClearCharacterAppearance",
     "DistanceFromCharacter", "GetFriendsOnline", "GetJoinData", "GetMouse", "GetNetworkPing", "GetRankInGroup",
@@ -728,6 +745,7 @@ pub const BEHAVIOR_ONLY_NAMES: &[&str] = &[
 /// lists them for the class. The engine finds their behaviours; the metadata lists them as [`MemberOrigin::Engine`] members,
 /// with no parameters or types (none are recorded). members.rs's tests check this list and [`BEHAVIOR_PROPERTIES`] against a
 /// started engine's behaviours in the client, server and edit run contexts.
+#[doc(hidden)]
 pub const BEHAVIOR_METHODS: &[(&str, &[&str])] = &[
     ("Player", BEHAVIOR_ONLY_NAMES),
     ("NetworkServer", &["EncryptStringForPlayerId"]),
@@ -737,6 +755,7 @@ pub const BEHAVIOR_METHODS: &[(&str, &[&str])] = &[
 /// The properties a script reads (and writes) only through the engine's behaviours: (class, name, script type, engine type,
 /// read-only, serialized). Scripts' Source, which the dump lists for no class (its engine type unrecorded), and TextBox's
 /// LocalizedText, which the dump lists for TextLabel and TextButton only (the types and serialization are theirs).
+#[doc(hidden)]
 pub const BEHAVIOR_PROPERTIES: &[(&str, &str, &str, &str, bool, bool)] =
     &[("LuaSourceContainer", "Source", "string", "", false, true), ("TextBox", "LocalizedText", "string", "string", true, false)];
 
@@ -823,12 +842,14 @@ const EVENT_SUPPLEMENT: &[(&str, &[&str])] = &[
 // A default of a [`PROPERTY_SUPPLEMENT`] row that the dump or rbx-dom lists already is theirs (apply_supplements skips it).
 /// A default Roblox's documentation gives ([`DOCUMENTED_DEFAULTS`])
 #[derive(Clone, Copy)]
+#[doc(hidden)]
 pub enum DocumentedDefault {
     Item(&'static str, &'static str),
 }
 
 /// Defaults Roblox's documentation states (create.roblox.com/docs, creator-docs 922ac3d7; 998990ac for the 0.751 rows) where the dump
 /// records another or, for a property it lacks, none; they replace the dump's.
+#[doc(hidden)]
 pub const DOCUMENTED_DEFAULTS: &[(&str, &str, DocumentedDefault)] = &[
     // (GuiObject.InputSink: "It defaults to InputSink.None, except on GuiButton objects (ImageButton and TextButton)": a TextBox, no
     // GuiButton, reads Activate in Studio 0.751, a play test's client, as the dump has it: tools/parity/probes/studio_defaults_gui1.luau)
@@ -978,6 +999,7 @@ const READ_ONLY_SUPPLEMENT: &[(&str, &str)] = &[
 
 /// The classes the Instance properties of a class only rbx-dom describes take ([`PropertyInfo::instance_type`]: rbx-dom names
 /// none), as data/reflection-security.json lists them, those a game script may write: (class, property, the class)
+#[doc(hidden)]
 pub const INSTANCE_TYPE_SUPPLEMENT: &[(&str, &str, &str)] = &[
     ("Player", "Character", "Model"),
     ("Player", "RespawnLocation", "SpawnLocation"),
@@ -1071,6 +1093,7 @@ const CALLBACK_SUPPLEMENT: &[(&str, &[&str])] = &[
 ];
 
 /// The dump as written by the Studio plugin: empty tables may be `[]` or `{}` anywhere.
+#[doc(hidden)]
 pub fn list(value: Option<&serde_json::Value>) -> &[serde_json::Value] {
     match value {
         Some(serde_json::Value::Array(items)) => items,
@@ -1078,12 +1101,16 @@ pub fn list(value: Option<&serde_json::Value>) -> &[serde_json::Value] {
     }
 }
 
+#[doc(hidden)]
 pub fn text<'a>(value: Option<&'a serde_json::Value>) -> Option<&'a str> {
     value.and_then(|v| v.as_str())
 }
 
+#[doc(hidden)]
 pub struct DumpEnumItem {
+    #[doc(hidden)]
     pub name: String,
+    #[doc(hidden)]
     pub value: f64,
 }
 
@@ -2145,6 +2172,7 @@ impl Reflection {
     }
 
     /// `Class.Ancestors[Name]` by name (false for unknown class names).
+    #[inline]
     pub fn is_a(&self, class: ClassId, ancestor: &str) -> bool {
         self.class_id(ancestor).is_some_and(|id| self.class(class).is_a(id))
     }

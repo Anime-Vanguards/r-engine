@@ -3,6 +3,10 @@
 //! harness's Context.ClientProfile / SetClientProfile and the run's summary. Each test runs a harness through `record::run`
 //! as `r-engine run` does.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
 use std::path::PathBuf;
 
 use crate::{

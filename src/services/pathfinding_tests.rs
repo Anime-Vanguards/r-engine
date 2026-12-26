@@ -2,6 +2,12 @@
 //! route ends in NoPath, what a route is made of, and when and where in the frame a computation answers. Measured rules: tools/parity/probes/pathfinding.luau,
 //! pathfinding_compute.luau.
 
+#[allow(unused_imports)]
+use r_engine::lua::globals::CallInSync as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use mlua::prelude::*;

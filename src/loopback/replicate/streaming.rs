@@ -10,7 +10,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::{Bridge, Change, ClassId, Engine, InstanceId, NameId, Reflection, State, Value, Withheld};
 use crate::world::{frame, gravity, joints};
 
-pub(super) struct Streaming {
+#[doc(hidden)]
+pub struct Streaming {
     workspace: InstanceId,
     part: ClassId,
     model: ClassId,
@@ -68,7 +69,8 @@ impl Streaming {
         })
     }
 
-    pub(super) fn changed(&self, log: &[Change]) -> bool {
+    #[doc(hidden)]
+    pub fn changed(&self, log: &[Change]) -> bool {
         log.iter().any(|change| match change {
             Change::Focus | Change::Moved { .. } => true,
             Change::Prop(_, name, _) => [self.cframe, self.size, self.character, self.primary, self.focus, self.mode].contains(name),
@@ -76,7 +78,8 @@ impl Streaming {
         })
     }
 
-    pub(super) fn mask(&self, id: InstanceId) -> u64 {
+    #[doc(hidden)]
+    pub fn mask(&self, id: InstanceId) -> u64 {
         self.outside.get(&id).copied().unwrap_or(0)
     }
 
@@ -159,7 +162,8 @@ impl Streaming {
 
     /// Re-evaluate the roots for one client. Changes to focus or position may put a whole subtree
     /// in or out of view without changing its server parent. The usual hide/reveal path handles both.
-    pub(super) fn update(&mut self, state: &mut State, reflection: &Reflection, withheld: &Withheld, link: &Bridge, changes: &mut Vec<InstanceId>) {
+    #[doc(hidden)]
+    pub fn update(&mut self, state: &mut State, reflection: &Reflection, withheld: &Withheld, link: &Bridge, changes: &mut Vec<InstanceId>) {
         let Some((player, _)) = link.player.get().filter(|(player, _)| state.dom.get(*player).is_some()) else { return };
         let bit = link.bit.get();
         self.gather(state, reflection, withheld, player);

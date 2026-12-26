@@ -1,6 +1,12 @@
 //! AnimationTracks: sampling, easing and blending (Rust), and the script API in a running game:
 //! playback, fades, priorities, looping, markers, Stopped / Ended, loading from files.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::rc::Rc;
 
 use glam::{Quat, Vec3A};

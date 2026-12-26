@@ -23,7 +23,8 @@ pub(crate) fn globs(list: Option<Vec<&str>>) -> Result<Vec<Arc<Glob>>, String> {
 }
 
 /// [`globs`] of a project file read as JSON; none when it names none
-pub(crate) fn project_globs(project: &serde_json::Value) -> Result<Vec<Arc<Glob>>, String> {
+#[doc(hidden)]
+pub fn project_globs(project: &serde_json::Value) -> Result<Vec<Arc<Glob>>, String> {
     let mut rules = match project.get("globIgnorePaths") {
         Some(list) => globs(list.as_array().and_then(|list| list.iter().map(serde_json::Value::as_str).collect())),
         None => Ok(Vec::new()),
@@ -37,8 +38,11 @@ pub(crate) fn project_globs(project: &serde_json::Value) -> Result<Vec<Arc<Glob>
 /// A custom rule follows the same project-relative paths as an ignore glob. Only dispatch
 /// JSONC files through it, leaving the mount of older projects unchanged.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct SyncRule {
+#[doc(hidden)]
+pub struct SyncRule {
+    #[doc(hidden)]
     pub kind: String,
+    #[doc(hidden)]
     pub suffix: Option<String>,
     exclude: Option<Glob>,
 }
@@ -55,32 +59,40 @@ pub(crate) fn sync_rule<'a>(get: impl Fn(&str) -> Option<&'a str>) -> Option<Arc
 
 /// A glob as a mount meets it below one folder
 #[derive(Clone, Debug, PartialEq)]
+#[doc(hidden)]
 pub struct IgnoreRule {
+    #[doc(hidden)]
     pub glob: Arc<Glob>,
     /// The folder's path on disk, `/`-separated
+    #[doc(hidden)]
     pub root: String,
     /// The folder's path from the project file's folder on, up to the separator before a name: "", "src/", "../shared/"
+    #[doc(hidden)]
     pub prefix: String,
 }
 
 impl IgnoreRule {
-    pub(crate) fn is_sync(&self) -> bool {
+    #[doc(hidden)]
+    pub fn is_sync(&self) -> bool {
         self.glob.sync.is_some()
     }
 
-    pub(crate) fn sync(&self, path: &str) -> Option<&SyncRule> {
+    #[doc(hidden)]
+    pub fn sync(&self, path: &str) -> Option<&SyncRule> {
         let rule = self.glob.sync.as_deref()?;
         let relative = format!("{}{}", self.prefix, path.strip_prefix(&self.root)?.trim_start_matches('/'));
         (self.glob.matches(relative.as_bytes()) && !rule.exclude.as_ref().is_some_and(|exclude| exclude.matches(relative.as_bytes()))).then_some(rule)
     }
 
     /// The rule of `glob` in the folder of its project file
+    #[doc(hidden)]
     pub fn of_project(glob: Arc<Glob>, folder: &str) -> IgnoreRule {
         IgnoreRule { glob, root: folder.to_string(), prefix: String::new() }
     }
 
     /// The rule of `glob`, whose project file's folder is `base`, below the folder Rojo reaches as `folder` (the project files'
     /// own spelling); None below a folder whose path does not start with `base`
+    #[doc(hidden)]
     pub fn spelled(glob: Arc<Glob>, base: &Path, folder: &Path) -> Option<IgnoreRule> {
         let entry = folder.join("x");
         let prefix = up_to_name(entry.strip_prefix(base).ok()?);
@@ -88,12 +100,14 @@ impl IgnoreRule {
     }
 
     /// The rule as it is where its folder is at `root`
-    pub(crate) fn at(mut self, root: &str) -> IgnoreRule {
+    #[doc(hidden)]
+    pub fn at(mut self, root: &str) -> IgnoreRule {
         self.root = root.to_string();
         self
     }
 
     /// The path of `directory` from the project file's folder on, as [`IgnoreRule::prefix`] spells it
+    #[doc(hidden)]
     pub fn prefix_of(&self, directory: &str) -> Option<String> {
         match directory.strip_prefix(self.root.as_str())? {
             "" => Some(self.prefix.clone()),
@@ -103,6 +117,7 @@ impl IgnoreRule {
 }
 
 /// `rules` as they are below folder `target`, which a project file in `folder` reaches by the relative `$path` `path`
+#[doc(hidden)]
 pub fn along(rules: &[IgnoreRule], folder: &str, path: &Path, target: &str) -> Rc<[IgnoreRule]> {
     rules
         .iter()
@@ -126,18 +141,21 @@ fn up_to_name(entry: &Path) -> String {
 }
 
 /// Which entries of one directory its rules leave out
-pub(crate) struct LeftOut<'a> {
+#[doc(hidden)]
+pub struct LeftOut<'a> {
     /// Each glob that reaches the directory, with the path its entries start with and that path's length
     rules: Vec<(&'a Glob, String, usize)>,
 }
 
 impl<'a> LeftOut<'a> {
-    pub(crate) fn new(rules: &'a [IgnoreRule], directory: &str) -> LeftOut<'a> {
+    #[doc(hidden)]
+    pub fn new(rules: &'a [IgnoreRule], directory: &str) -> LeftOut<'a> {
         let rules = rules.iter().filter(|rule| !rule.is_sync()).filter_map(|rule| rule.prefix_of(directory).map(|prefix| (&*rule.glob, prefix.len(), prefix)));
         LeftOut { rules: rules.map(|(glob, length, prefix)| (glob, prefix, length)).collect() }
     }
 
-    pub(crate) fn has(&mut self, entry: &str) -> bool {
+    #[doc(hidden)]
+    pub fn has(&mut self, entry: &str) -> bool {
         self.rules.iter_mut().any(|(glob, path, length)| {
             path.truncate(*length);
             path.push_str(entry);
@@ -150,6 +168,7 @@ impl<'a> LeftOut<'a> {
 /// any bytes (`/` too), `**` between separators (`a/**/b`, `**/b`) any folders, `/**` at the end what is below, `[a-c]` and
 /// `[!a-c]` (`[^a-c]`) one byte, `{a,b}` either. On Windows `\` is `/`; elsewhere it escapes the character after it.
 #[derive(Clone, Debug)]
+#[doc(hidden)]
 pub struct Glob {
     pattern: String,
     steps: Vec<Step>,
@@ -192,6 +211,7 @@ enum Part {
 
 impl Glob {
     /// Why globset refuses the pattern, in its words
+    #[doc(hidden)]
     pub fn new(pattern: &str) -> Result<Glob, String> {
         let mut parser = Parser { open: vec![Vec::new()], chars: pattern.chars().peekable(), last: None, before: None };
         parser.parse()?;
@@ -209,6 +229,7 @@ impl Glob {
     }
 
     /// Whether the glob matches the whole `path` (every step it can be at is followed at once: no backtracking)
+    #[doc(hidden)]
     pub fn matches(&self, path: &[u8]) -> bool {
         let end = self.steps.len();
         let (mut now, mut next) = (Vec::new(), Vec::new());

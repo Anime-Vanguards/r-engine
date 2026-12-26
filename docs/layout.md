@@ -50,7 +50,8 @@ src/
   trace.rs             Context.TraceWrites (Luau call sites of Parent/property writes)
   census.rs            Context.Census (live threads, connections, timers, instances by source line)
 
-build.rs               Computes conversion digest keying cached `<bundle>.plan` files
+build.rs               Compiles the C++ half of the program's heap
+build/                 What the crates' build scripts share: the digest keying cached `<bundle>.plan` files
 data/                  Compiled-in Studio reflection dump (reflection.json; tools/dump-reflection.luau,
                        tools/reflection-diff.mjs), font enums, text metrics, and the canonical normalization table
                        utf8.nfcnormalize / nfdnormalize read (unicode-normalization.rs; tools/unicode-normalization.mjs)
@@ -70,3 +71,45 @@ tests/                 Library tests in one binary (`library.rs`: the patched VM
                        process guards
 docs/engine.md         Public engine contract: architecture, rules, and formats
 ```
+
+## Crates
+
+The library is 21 crates in `crates/`. Each `Cargo.toml` there points to a root file, `src/crate_<name>.rs`, which names
+the crate's modules; the source files themselves stay in the folders above. A crate can use only the ones before it:
+
+```text
+r-engine-deps      no code: the outside crates and their features, for all the others
+r-engine-base      compiled-in data, reflection, values, costs, file helpers, the watchdog, the profilers' counters
+r-engine-luacore   the lowest part of the Luau API: arguments, method tables, raw access to the VM
+r-engine-project   Rojo mounting, project files, model plans, model assets
+r-engine-solver    physics: collision shapes and the constraint solver
+r-engine-kinds     types that the state holds: joints, terrain, GUI layout, tweens, boot packs
+r-engine-engine    `Engine`, `State`, the DOM, instances, the scheduler, the physics state
+r-engine-script    requires, the VM's threads and actors, datatypes
+r-engine-physics   joints, the broadphase, spatial queries
+r-engine-world     parts, cameras, frames, sensors
+r-engine-sound     sounds, CSG, regions, navigation
+r-engine-anim      animations, meshes, images
+r-engine-gui       GUI layout, styles, hit tests
+r-engine-services  most services and the instances' Luau methods
+r-engine-guiserv   audio, input actions, localization, tweens
+r-engine-lualib    globals, shared tables, the Luau stubs
+r-engine-motion    the physics step, humanoids, gravity
+r-engine-sync      loopback replication
+r-engine-record    the recorder
+r-engine-profiler  the reports' JSON writer
+r-engine-top       profile reports, `r-engine serve`, Lune runs
+```
+
+- Paths don't change: a crate's root file also passes on the modules of the crates below it, so `crate::world::frame` means the
+  same in every crate, and `r_engine::world::frame` the same for a program that uses the library.
+- A module can have parts in other crates: what needs more than the module's crate has, and what a crate below it needs.
+  Such a part is `in_<crate>.rs` in the module's folder: `src/world/in_services.rs` is what `r-engine-services` holds of `world`.
+- What another crate uses has to be `pub`; it carries `#[doc(hidden)]` when it isn't part of the library's API.
+- A new module inside an existing one is declared in its parent's file. A new top-level module is declared in the root file of
+  its crate and passed on in the root files of the crates above it and in `src/lib.rs`.
+- When the compiler doesn't find something that a crate further up has, move the new code up (into that crate's
+  `in_<crate>.rs`) or hand the function in from above; a crate can't depend on one above it.
+- A small function that other crates call in a hot loop needs `#[inline]`: without it the call isn't inlined across crates.
+- Tests are in `crates/r-engine-tests-*`, by the part of the engine they need; their root files are `src/crate_tests_*.rs`.
+

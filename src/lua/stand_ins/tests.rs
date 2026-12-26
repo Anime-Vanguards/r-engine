@@ -1,3 +1,9 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInAnim as _;
 use super::*;
 use crate::{Options, RunContext, lua::arguments::METHOD_ARGUMENTS};
 

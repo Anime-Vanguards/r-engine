@@ -2,6 +2,12 @@
 //! `--unemulated error`, every use) writes an Output line of kind `missing` with the script's position, and `r-engine run` / `r-engine record` summaries list them all (`unemulated`:
 //! member, count, first position). Each test runs a harness as `r-engine run` does (record::run).
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
 use std::path::PathBuf;
 
 use serde_json::{Value as Json, json};

@@ -4,6 +4,14 @@
 //! finish, repeat reads beside unchanged writes, a folder that kept profile.json alone, and a quiet run that must
 //! report nothing.
 
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::TrieInLualib as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInScript as _;
+#[allow(unused_imports)]
+use r_engine::lua::stand_ins::StandInInAnim as _;
 mod common;
 #[path = "planted/engine.rs"]
 mod engine;

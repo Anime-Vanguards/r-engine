@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::lua::shared_table::EntriesInLualib as _;
 use super::*;
 
 fn at(id: u64, version: Option<u64>) -> Option<AssetRef> {

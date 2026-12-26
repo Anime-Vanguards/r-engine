@@ -34,7 +34,8 @@ use crate::{
 /// What a callback that answers no value, more than one, or yields raises
 const RETURN_COUNT: &str = "ScriptEditorService: Unexpected error (Incorrect number of return values.) while invoking UpdateSourceAsync";
 
-pub(super) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let Some(service) = reflection.class_id("ScriptEditorService") else { return };
     let Some(container) = reflection.class_id("LuaSourceContainer") else { return };
@@ -153,6 +154,7 @@ fn text_of(lua: &Lua, engine: &Engine, value: &LuaValue) -> Result<Vec<u8>, Flow
 
 /// C's `%.<precision>g` of `number`: `precision` significant digits, trailing zeros dropped, in exponent form (`1e+20`) when the
 /// exponent is below -4 or at least `precision`
+#[doc(hidden)]
 pub fn percent_g(number: f64, precision: usize) -> String {
     if !number.is_finite() {
         return if number.is_nan() { "nan".into() } else if number > 0.0 { "inf".into() } else { "-inf".into() };

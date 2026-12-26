@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use r_engine::world::physics::skateboard::BoardInEngine as _;
 use super::*;
 
 /// A reading switches the thread out and back: its helper answers every one, a reading takes microseconds, and the

@@ -1,0 +1,27 @@
+[package]
+name = "r-engine-test-help"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "../../src/crate_tests_help.rs"
+doctest = false
+
+[features]
+# r-engine's own, on as in its default build. A test behind a feature that its crate doesn't name would be left out without a
+# word, so that is an error here (unexpected_cfgs)
+default = ["jit", "bundles", "meshes", "cli"]
+jit = ["r-engine/jit"]
+bundles = ["r-engine/bundles"]
+meshes = ["r-engine/meshes"]
+cli = ["r-engine/cli"]
+dhat-heap = ["r-engine/dhat-heap"]
+
+[lints.rust]
+unexpected_cfgs = "deny"
+
+[dependencies]
+r-engine = { path = "../.." }
+mlua = { workspace = true }
+rbx_dom_weak = { workspace = true }

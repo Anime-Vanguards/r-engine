@@ -73,7 +73,9 @@ pub enum Reply {
     Results(Results),
 }
 
+#[doc(hidden)]
 pub const REQUEST_START: u8 = 1;
+#[doc(hidden)]
 pub const REQUEST_STOP: u8 = 2;
 const REPLY_STARTED: u8 = 1;
 const REPLY_ERROR: u8 = 2;
