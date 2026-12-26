@@ -763,7 +763,7 @@ fn modify_dyn(entries: &mut Entries, key: &[u8], source: &[u8], context: &[u8], 
     if entries.find(&changed.key, &changed.source, &changed.context).is_some_and(|other| other != at) {
         return Err(("The modified entry would conflict with an existing entry.".into(), true));
     }
-    if entries.refile(at, |entry| edit(entry)).is_err() {
+    if !entries.refile(at, |entry| edit(entry)) {
         return Err(("Failed to add entry to index after modifying.".into(), true));
     }
     Ok(())

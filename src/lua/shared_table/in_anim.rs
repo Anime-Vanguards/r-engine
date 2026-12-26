@@ -121,6 +121,7 @@ pub enum Stored {
 
 impl Entries {
     #[doc(hidden)]
+    #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
         self.numbers.len + self.strings.len
     }

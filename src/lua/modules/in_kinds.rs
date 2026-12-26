@@ -219,6 +219,7 @@ pub enum Text {
 impl Text {
     /// The text's length in bytes
     #[doc(hidden)]
+    #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
         match self {
             Text::Held(bytes) => bytes.len(),

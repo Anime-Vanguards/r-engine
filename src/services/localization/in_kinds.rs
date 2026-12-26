@@ -77,6 +77,7 @@ impl Entries {
     }
 
     #[doc(hidden)]
+    #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
         self.groups.iter().map(|group| group.entries.len()).sum()
     }
@@ -141,23 +142,23 @@ impl Entries {
         self.groups[group].entries.remove(place)
     }
 
-    /// An entry changed (`edit`) and filed again where its new Source, Context and Key put it; Err, the entry dropped, when it is
+    /// An entry changed (`edit`) and filed again where its new Source, Context and Key put it; false, the entry dropped, when it is
     /// left with no key and no Source. A Source no group has yet takes over the entry's old group when the entry was all it
     /// held (measured: the entry keeps its group's place); else the entry goes to its Source's group, made last when there is
     /// none
     #[doc(hidden)]
-    pub fn refile(&mut self, at: At, edit: impl FnOnce(&mut Entry)) -> Result<(), ()> {
+    pub fn refile(&mut self, at: At, edit: impl FnOnce(&mut Entry)) -> bool {
         let mut entry = self.remove(at);
         edit(&mut entry);
         if entry.key.is_empty() && entry.source.is_empty() {
-            return Err(());
+            return false;
         }
         let (group, _) = at;
         if self.groups[group].entries.is_empty() && self.groups[group].source != entry.source && !self.groups.iter().any(|held| held.source == entry.source) {
             self.groups[group].source = entry.source.clone();
         }
         self.insert(entry);
-        Ok(())
+        true
     }
 }
 

@@ -134,12 +134,14 @@ pub fn ready_unit(state: &mut State, reflection: &crate::Reflection, world: u32,
 
 impl Spatial {
     #[doc(hidden)]
+    #[allow(clippy::should_implement_trait)]
     #[inline]
     pub fn index(&self, world: u32) -> &WorldIndex {
         self.worlds[world as usize].as_deref().expect("a live index")
     }
 
     #[doc(hidden)]
+    #[allow(clippy::should_implement_trait)]
     #[inline]
     pub fn index_mut(&mut self, world: u32) -> &mut WorldIndex {
         self.worlds[world as usize].as_deref_mut().expect("a live index")

@@ -23,6 +23,7 @@ impl Changes {
     }
 
     #[doc(hidden)]
+    #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> Option<(InstanceId, bool)> {
         while let Some(h) = self.pending.pop() {
             let slot = &mut self.slots[h.index as usize];
