@@ -256,9 +256,9 @@ pub struct Moved {
 #[doc(hidden)]
 pub struct Refs {
     #[doc(hidden)]
-    pub instances: c_int,
-    #[doc(hidden)]
     pub anchors: c_int,
+    #[doc(hidden)]
+    pub weak_values: c_int,
     #[doc(hidden)]
     pub values: c_int,
     #[doc(hidden)]
@@ -284,6 +284,7 @@ pub struct Refs {
 #[doc(hidden)]
 pub const MEMBER_IC_SIZE: usize = 512;
 const MEMBER_IC_MASK: usize = MEMBER_IC_SIZE - 1;
+
 #[doc(hidden)]
 pub const EMPTY_MEMBER: Member = Member {
     read: Read::Child,

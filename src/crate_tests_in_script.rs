@@ -210,6 +210,20 @@ pub mod lua {
         pub use r_engine::lua::builtins::*;
         mod tests;
     }
+    pub mod raw {
+        pub use r_engine::lua::raw::*;
+        pub use ::std::panic::AssertUnwindSafe;
+        pub use ::std::panic::catch_unwind;
+        pub use ::mlua::ffi;
+        pub use r_engine::Engine;
+        pub use ::mlua::prelude::Lua;
+        pub use ::mlua::prelude::FromLuaMulti;
+        pub use ::mlua::prelude::LuaAnyUserData;
+        pub use ::mlua::prelude::LuaFunction;
+        pub use ::mlua::prelude::LuaTable;
+        pub use ::mlua::prelude::LuaValue;
+        mod instance_cache_tests;
+    }
 }
 pub mod lune_run {
     pub use ::mlua::prelude::Lua;

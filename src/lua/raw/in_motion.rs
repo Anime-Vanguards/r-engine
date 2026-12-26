@@ -20,7 +20,8 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // (a first touch is priced by the instance's class: cost.rs COLD_TOUCH_GUI)
     engine.state.borrow().sched.touched.borrow_mut().set_prices(&engine.reflection);
     let mut keys = Vec::new();
-    let (instances, instances_ref) = registry_table(lua, &mut keys, Some("v"))?;
+    let (weak_values, weak_values_ref) = registry_table(lua, &mut keys, None)?;
+    weak_values.raw_set("__mode", "v")?;
     let (anchors, anchors_ref) = registry_table(lua, &mut keys, None)?;
     // A cached list holds all its children. Only a list handed to a script should keep them alive.
     let (values_table, values_ref) = registry_table(lua, &mut keys, Some("v"))?;
@@ -78,8 +79,8 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         Ok(function.map_or(LuaValue::Nil, LuaValue::Function))
     })?;
     let refs = Refs {
-        instances: instances_ref,
         anchors: anchors_ref,
+        weak_values: weak_values_ref,
         values: values_ref,
         enums: enums_ref,
         enum_ids: enum_ids_ref,
@@ -103,7 +104,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         atoms,
         refs,
         object_metatable: Cell::new(0),
-        instances,
+        instance_pages: RefCell::new(Vec::new()),
         anchors,
         values_table,
         enums,
