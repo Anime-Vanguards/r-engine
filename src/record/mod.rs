@@ -3056,6 +3056,31 @@ fn reference_names(inner: &mut Inner, engine: &Engine, class: ClassId) -> Arc<[N
     names
 }
 
+/// The instance reference `name` of `id` as the recording keeps it. A SurfaceGui or BillboardGui that lies in its own Adornee is kept
+/// without one, which draws the same: a GUI of the PlayerGui is recorded in its Adornee ([`Inner::adorned`]) and names it, and what
+/// draws the recording tells the two apart by that (Studio draws nothing in the ViewportFrames of a GUI that was never in the PlayerGui).
+fn recorded_reference(inner: &Inner, state: &State, engine: &Engine, id: InstanceId, name: NameId) -> Option<InstanceId> {
+    let now = state.dom.raw_get(id, name).and_then(Value::as_instance)?;
+    let class = state.dom.at(id).class;
+    let own = engine.reflection.name_id("Adornee") == Some(name)
+        && (is_a(engine, class, "SurfaceGuiBase") || is_a(engine, class, "BillboardGui"))
+        && !inner.adorned.contains_key(&id)
+        && placed_parent(state, engine, id) == Some(now);
+    (!own).then_some(now)
+}
+
+/// Every instance reference of a record as it is now.
+fn resample_references(inner: &mut Inner, state: &State, engine: &Engine, index: usize) {
+    let (frame, id) = (inner.frame, inner.records[index].id);
+    for slot in 0..inner.records[index].refs.len() {
+        let now = recorded_reference(inner, state, engine, id, inner.records[index].refs[slot].0);
+        let handed = if inner.fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)).map_or(0, |c| c.ref_changes) } else { 0 };
+        if change_reference_with_cursor(&mut inner.records[index], slot, now, frame, handed) {
+            inner.mark_touched(index);
+        }
+    }
+}
+
 /// Records an instance reference's value at `frame` when it changed (the latest in a frame wins).
 fn change_reference_with_cursor(record: &mut Record, slot: usize, now: Option<InstanceId>, frame: u32, handed: usize) -> bool {
     let (name, last) = record.refs[slot];
@@ -4130,8 +4155,14 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
         join(parent.map(|p| inner.records[p].path.as_str()), &unique)
     };
     let plan = snapshot_plan(inner, engine, class);
-    let (properties, references) = snapshot(state, engine, id, &plan);
-    let refs = reference_names(inner, engine, class).iter().map(|&name| (name, state.dom.raw_get(id, name).and_then(Value::as_instance))).collect();
+    let (properties, mut references) = snapshot(state, engine, id, &plan);
+    let names = reference_names(inner, engine, class);
+    let refs: Vec<(NameId, Option<InstanceId>)> = names.iter().map(|&name| (name, recorded_reference(inner, state, engine, id, name))).collect();
+    if let Some(adornee) = engine.reflection.name_id("Adornee")
+        && refs.iter().any(|&(name, now)| name == adornee && now.is_none())
+    {
+        references.retain(|(property, _)| property.as_str() != "Adornee");
+    }
     let visibility = if lighting_root {
         Visibility::Lighting
     } else if materials {
@@ -4432,13 +4463,7 @@ fn resample(inner: &mut Inner, state: &State, engine: &Engine, index: usize) {
     let class = inner.records[index].class;
     let id = inner.records[index].id;
     let fast_paths = inner.fast_paths;
-    for slot in 0..inner.records[index].refs.len() {
-        let now = state.dom.raw_get(id, inner.records[index].refs[slot].0).and_then(Value::as_instance);
-        let handed = if fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)).map_or(0, |c| c.ref_changes) } else { 0 };
-        if change_reference_with_cursor(&mut inner.records[index], slot, now, frame, handed) {
-            inner.mark_touched(index);
-        }
-    }
+    resample_references(inner, state, engine, index);
     for &(name, track, _) in tracked(inner, engine, class).iter() {
         match track {
             Track::Motion => {
@@ -4714,7 +4739,7 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
     // SurfaceGuis and BillboardGuis in the local player's PlayerGui adorned to something in the world
     // draw there as if parented to it (a portal window can host its SurfaceGui in PlayerGui); its
     // ScreenGuis, in it or a Folder of it, draw on the screen (a cutscene's fade) unless `skip_screen_gui` is set.
-    inner.adorned.clear();
+    let adorned = std::mem::take(&mut inner.adorned);
     inner.screens.clear();
     inner.player_gui_world_tops.clear();
     let player_gui = world.local_player.and_then(|player| state.dom.children_of(player).iter().copied().find(|&c| is_a(engine, state.dom.at(c).class, "PlayerGui")));
@@ -4873,6 +4898,8 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
     let mut found: Vec<usize> = Vec::with_capacity(inner.present_list.len() + 16);
     // (where each listed entry's records start in `found`, for the segments this walk keeps)
     let mut found_at: Vec<usize> = Vec::with_capacity(if made.is_empty() { 0 } else { now.len() + 1 });
+    // The GUIs that went out of the PlayerGui since the last walk, or into it: one that lies in its Adornee now is drawn in the same place
+    let crossed: FxHashSet<InstanceId> = adorned.keys().filter(|id| !inner.adorned.contains_key(id)).chain(inner.adorned.keys().filter(|id| !adorned.contains_key(id))).copied().collect();
 
     // Appearances, comings back and moves inside the world
     for &entry in &now {
@@ -4918,6 +4945,9 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
                     inner.records[index].parent_id = current_parent;
                     inner.records[index].home = path;
                     inner.records[index].home_parent = parent;
+                    resample_references(inner, state, engine, index);
+                } else if !crossed.is_empty() && crossed.contains(&id) {
+                    resample_references(inner, state, engine, index);
                 }
                 if !inner.present.get(index).copied().unwrap_or(false) {
                     inner.mark_touched(index);
@@ -5566,7 +5596,7 @@ fn sample_changes(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lightin
         }
         // an instance reference written after it appeared (a beam given its attachments once parented)
         if let Some(slot) = inner.records[index].refs.iter().position(|&(reference, _)| reference == name) {
-            let now = state.dom.raw_get(id, name).and_then(Value::as_instance);
+            let now = recorded_reference(inner, state, engine, id, name);
             let handed = if fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)).map_or(0, |c| c.ref_changes) } else { 0 };
             if change_reference_with_cursor(&mut inner.records[index], slot, now, frame, handed) {
                 inner.mark_touched(index);
