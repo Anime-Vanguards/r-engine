@@ -1,5 +1,7 @@
 -- parity: capture=hand
 -- ViewportFrame.LightDirection written too short to be a direction: the least length kept, its events, a clone, a tween and a style.
+-- Captured by hand in a play test of an unmodified Studio 0.751, on its client and on its server, through a Studio MCP server that calls
+-- documented scripting APIs only: two takes of each agree.
 local function text(Value)
 	return `{P.f32(Value.X)} {P.f32(Value.Y)} {P.f32(Value.Z)}`
 end
