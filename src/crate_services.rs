@@ -89,25 +89,9 @@ pub use r_engine_base::cost;
 pub use r_engine_base::data;
 pub mod derived {
     pub use r_engine_anim::derived::in_anim;
-    pub use r_engine_engine::derived::*;
-    #[doc(hidden)]
-    pub mod in_services;
-    pub use crate::derived::in_services::install;
-    #[allow(unused_imports)] pub(crate) use crate::instance as core;
-    #[allow(unused_imports)] pub(crate) use r_engine_anim::derived::in_anim::BODY_LIMBS;
     pub use r_engine_anim::derived::in_anim::add_view;
-    #[allow(unused_imports)] pub(crate) use r_engine_anim::derived::in_anim::view_behaviours;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::VariantNames;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::color_byte;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_physical_properties;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::nearest_brick_color;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::part_brick_color;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+    pub use r_engine_engine::derived::*;
     pub use r_engine_world::derived::in_world;
-    #[allow(unused_imports)] pub(crate) use r_engine_world::derived::in_world::color_view;
-    #[allow(unused_imports)] pub(crate) use r_engine_world::derived::in_world::raw_set;
 }
 pub mod dom {
     pub use r_engine_engine::dom::*;
@@ -450,7 +434,6 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use crate::lua::thread_safety;
         #[allow(unused_imports)] pub(crate) use crate::project;
         #[allow(unused_imports)] pub(crate) use crate::scheduler;
-        #[allow(unused_imports)] pub(crate) use r_engine_anim::lua::instance::in_anim::copied_datatype;
         #[allow(unused_imports)] pub(crate) use r_engine_anim::lua::instance::in_anim::read_property;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;

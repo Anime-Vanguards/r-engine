@@ -1,4 +1,4 @@
-//! What the crate `services` has of `derived`, which itself is in `engine`
+//! What the crate `lualib` has of `derived`, which itself is in `engine`
 
 use super::*;
 use crate::derived::in_anim::DescriptionPartsInAnim as _;
@@ -416,11 +416,24 @@ pub fn install(engine: &Rc<Engine>) {
 }
 
 /// Methods of `DescriptionParts` that need what only this crate and those above it have
-pub(crate) trait DescriptionPartsInServices: ::core::marker::Sized {
+pub(crate) trait DescriptionPartsInLualib: ::core::marker::Sized {
+    /// [`find`](Self::find) for a script's read or write, which pays for the children it looks at.
+    fn find_charged(&self, engine: &Engine, id: InstanceId, kind: crate::reflection::EnumItemId) -> Option<InstanceId>;
     fn install(self: &Rc<Self>, engine: &Rc<Engine>);
 }
 
-impl DescriptionPartsInServices for DescriptionParts {
+impl DescriptionPartsInLualib for DescriptionParts {
+    fn find_charged(&self, engine: &Engine, id: InstanceId, kind: crate::reflection::EnumItemId) -> Option<InstanceId> {
+        let (found, looked) = {
+            let state = engine.state.borrow();
+            let children = state.dom.at(id).children.slice();
+            let found = self.find(&state, id, kind);
+            (found, found.and_then(|x| children.iter().position(|&y| y == x)).map_or(children.len(), |at| at + 1))
+        };
+        crate::lua::instance::charge_find(engine, looked, false);
+        found
+    }
+
     fn install(self: &Rc<Self>, engine: &Rc<Engine>) {
         let mut behaviors = engine.behaviors.borrow_mut();
         for &(kind, names) in &self.parts {
@@ -428,7 +441,7 @@ impl DescriptionPartsInServices for DescriptionParts {
                 let parts = self.clone();
                 behaviors.add_getter(self.parent, name, Rc::new(move |lua, engine, id| {
                     crate::lua::instance::materialize(engine, id);
-                    let child = parts.find(&engine.state.borrow(), id, kind);
+                    let child = parts.find_charged(engine, id, kind);
                     let (object, property) = child.map_or((id, name), |x| (x, source));
                     crate::lua::instance::read_property(lua, engine, object, property)
                 }));
@@ -437,12 +450,16 @@ impl DescriptionPartsInServices for DescriptionParts {
                 behaviors.add_setter(self.parent, name, Rc::new(move |lua, engine, id, value| {
                     let value = convert::coerce(lua, engine, &info, &value)?;
                     crate::lua::instance::materialize(engine, id);
+                    let found = parts.find_charged(engine, id, kind);
                     let mut state = engine.state.borrow_mut();
                     let r = &engine.reflection;
                     let hooks = engine.hooks.borrow();
-                    if let Some(child) = parts.find(&state, id, kind) {
+                    if let Some(child) = found {
                         core::raw_set(&mut state, r, &hooks, child, source, value);
                     } else {
+                        let cost = crate::cost::created(r, parts.child);
+                        state.sched.charge(cost);
+                        crate::boundary::add_cost(cost);
                         let child = core::create(&mut state, r, parts.child);
                         core::raw_set_silent(&mut state, r, child, parts.kind, Value::EnumItem(kind));
                         for (legacy, key) in names.into_iter().zip(parts.fields) {
@@ -469,11 +486,11 @@ impl DescriptionPartsInServices for DescriptionParts {
 }
 
 /// Methods of `AccessoryFields` that need what only this crate and those above it have
-pub(crate) trait AccessoryFieldsInServices: ::core::marker::Sized {
+pub(crate) trait AccessoryFieldsInLualib: ::core::marker::Sized {
     fn install(engine: &Rc<Engine>) -> Option<Rc<Self>>;
 }
 
-impl AccessoryFieldsInServices for AccessoryFields {
+impl AccessoryFieldsInLualib for AccessoryFields {
     fn install(engine: &Rc<Engine>) -> Option<Rc<Self>> {
         let r = engine.reflection.clone();
         let fields = ["Hat", "Hair", "Face", "Neck", "Shoulder", "Front", "Back", "Waist"].iter().filter_map(|&name| {
@@ -489,6 +506,8 @@ impl AccessoryFieldsInServices for AccessoryFields {
             let entries = parts.clone();
             engine.behaviors.borrow_mut().add_getter(parts.parent, name, Rc::new(move |lua, engine, id| {
                 crate::lua::instance::materialize(engine, id);
+                let looked = engine.state.borrow().dom.at(id).children.slice().len();
+                crate::lua::instance::charge_find(engine, looked, false);
                 let state = engine.state.borrow();
                 let mut ids = String::new();
                 for &part in state.dom.at(id).children.slice() {

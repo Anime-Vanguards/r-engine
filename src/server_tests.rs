@@ -2935,6 +2935,44 @@ fn set_accessories_preserves_omitted_transforms_and_puffiness() {
     "#, 0.2);
 }
 
+/// One id on a rigid and a layered entry: the same list given again leaves the same two children, however often.
+#[test]
+fn set_accessories_given_the_same_list_again_adds_no_child() {
+    run(RunContext::Server, r#"
+        local Hat = {AssetId = 25, AccessoryType = Enum.AccessoryType.Hat}
+        local Jacket = {AssetId = 25, AccessoryType = Enum.AccessoryType.Jacket, Order = 1}
+        local D = Instance.new("HumanoidDescription")
+        for Call = 1, 4 do
+            D:SetAccessories({Hat, Jacket}, true)
+            local Types = {}
+            for _, Entry in D:GetAccessories(true) do table.insert(Types, Entry.AccessoryType.Name) end
+            assert(table.concat(Types, ",") == "Jacket,Hat" and #D:GetChildren() == 2, `call {Call}: {table.concat(Types, ",")}`)
+        end
+        D:SetAccessories({Hat}, true)
+        assert(#D:GetChildren() == 1 and D.HatAccessory == "25")
+    "#, 0.2);
+}
+
+/// A description from an older file holds its rigid ids as a string alone. A layered accessory of the same type leaves them.
+#[test]
+fn a_layered_accessory_leaves_an_older_files_rigid_ids() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let (lua, engine) = start(RunContext::Server);
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    dom.insert(dom.root_ref(), InstanceBuilder::new("HumanoidDescription").with_name("Saved").with_property("HairAccessory", "17,19"));
+    let plan = std::sync::Arc::new(super::project::ModelPlan::new(&engine.reflection, &dom, dom.root().children()));
+    let storage = engine.state.borrow().dom.find_child(engine.world().game, b"ReplicatedStorage").unwrap();
+    plan.instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, storage);
+    run_in(&lua, &engine, r#"
+        local D = game:GetService("ReplicatedStorage").Saved
+        assert(D.HairAccessory == "17,19", D.HairAccessory)
+        D:SetAccessories({{AssetId = 23, AccessoryType = Enum.AccessoryType.Hair, Order = 1}}, false)
+        assert(D.HairAccessory == "17,19" and #D:GetAccessories(true) == 3, D.HairAccessory)
+        D.HairAccessory = "18"
+        assert(D.HairAccessory == "18" and #D:GetAccessories(true) == 2, D.HairAccessory)
+    "#, 0.1);
+}
+
 #[test]
 fn accessory_properties_see_unopened_model_children() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Enum};

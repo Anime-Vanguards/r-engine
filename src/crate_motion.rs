@@ -49,8 +49,8 @@ pub mod derived {
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::VariantNames;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_variant_physics;
     pub use r_engine_engine::derived::*;
-    pub use r_engine_services::derived::in_services;
-    pub use r_engine_services::derived::in_services::install;
+    pub use r_engine_lualib::derived::in_lualib;
+    pub use r_engine_lualib::derived::in_lualib::install;
     pub use r_engine_world::derived::in_world;
 }
 pub mod dom {

@@ -46,8 +46,8 @@ pub mod derived {
     pub use r_engine_anim::derived::in_anim;
     pub use r_engine_anim::derived::in_anim::add_view;
     pub use r_engine_engine::derived::*;
-    pub use r_engine_services::derived::in_services;
-    pub use r_engine_services::derived::in_services::install;
+    pub use r_engine_lualib::derived::in_lualib;
+    pub use r_engine_lualib::derived::in_lualib::install;
     pub use r_engine_world::derived::in_world;
 }
 pub mod dom {

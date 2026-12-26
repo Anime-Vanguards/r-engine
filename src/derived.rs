@@ -335,8 +335,10 @@ impl AccessoryFields {
         if state.dom.at(owner).class != self.parent { return; }
         // IsLayered and Order can change before AccessoryType. Studio still signals the old rigid type then.
         if let Some(name) = self.type_field(state, id) {
-            // A child takes over from the older, saved string even when later removed.
-            state.dom.at_mut(owner).unstore(name);
+            // A rigid child takes over from the older, saved string even when later removed. A layered one is in no string.
+            if self.field(state, id).is_some() {
+                state.dom.at_mut(owner).unstore(name);
+            }
             core::fire_computed_changed(state, r, owner, name);
         }
     }

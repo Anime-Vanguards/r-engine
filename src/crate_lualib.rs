@@ -41,11 +41,26 @@ pub use r_engine_base::cost;
 pub use r_engine_base::data;
 pub mod derived {
     pub use r_engine_anim::derived::in_anim;
-    pub use r_engine_anim::derived::in_anim::add_view;
     pub use r_engine_engine::derived::*;
-    pub use r_engine_services::derived::in_services;
-    pub use r_engine_services::derived::in_services::install;
+    #[doc(hidden)]
+    pub mod in_lualib;
+    pub use crate::derived::in_lualib::install;
+    #[allow(unused_imports)] pub(crate) use crate::instance as core;
+    #[allow(unused_imports)] pub(crate) use r_engine_anim::derived::in_anim::BODY_LIMBS;
+    pub use r_engine_anim::derived::in_anim::add_view;
+    #[allow(unused_imports)] pub(crate) use r_engine_anim::derived::in_anim::view_behaviours;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::VariantNames;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::color_byte;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_physical_properties;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::nearest_brick_color;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::part_brick_color;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
     pub use r_engine_world::derived::in_world;
+    #[allow(unused_imports)] pub(crate) use r_engine_world::derived::in_world::color_view;
+    #[allow(unused_imports)] pub(crate) use r_engine_world::derived::in_world::raw_set;
 }
 pub mod dom {
     pub use r_engine_engine::dom::*;
@@ -290,20 +305,9 @@ pub mod lua {
         pub use r_engine_engine::lua::raw::*;
         #[doc(hidden)]
         pub mod in_lualib;
-        pub use r_engine_services::lua::raw::in_services;
-        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::charge_method;
-        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::events_at_once;
-        pub use r_engine_services::lua::raw::in_services::instance_new_function;
-        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::method_member;
-        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::namecall_finish;
-        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::namecall_general;
-        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::namecall_listed;
-        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::push_value;
-        pub use r_engine_services::lua::raw::in_services::remember_index_function;
-        pub use r_engine_services::lua::raw::in_services::set_table_namecall;
-        
         #[allow(unused_imports)] pub(crate) use crate::dom::flags;
         #[allow(unused_imports)] pub(crate) use crate::instance as core;
+        #[allow(unused_imports)] pub(crate) use crate::lua::raw::in_lualib::meta_namecall;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
@@ -323,6 +327,17 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::raw::in_luacore::push_bytes;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::raw::in_luacore::record_call;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::raw::in_luacore::recursive_flag;
+        pub use r_engine_services::lua::raw::in_services;
+        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::charge_method;
+        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::events_at_once;
+        pub use r_engine_services::lua::raw::in_services::instance_new_function;
+        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::method_member;
+        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::namecall_finish;
+        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::namecall_general;
+        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::namecall_listed;
+        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::raw::in_services::push_value;
+        pub use r_engine_services::lua::raw::in_services::remember_index_function;
+        pub use r_engine_services::lua::raw::in_services::set_table_namecall;
     }
     pub mod refs {
         pub use r_engine_engine::lua::refs::in_engine;

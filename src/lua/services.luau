@@ -3027,7 +3027,9 @@ local function ReplaceAccessories(Self, List, IncludeRigid, OnlyType)
 	end
 	local Changed = {}
 	for _, Child in Old do
-		if not Kept[Child.AssetId] then
+		-- (two children may share an id, a rigid one and a layered one: the entry took the last, and the other goes, so that the same
+		-- list given again leaves the same children)
+		if not Kept[Child.AssetId] or ById[Child.AssetId] ~= Child then
 			local Field = not Child.IsLayered and RigidField[Child.AccessoryType.Name]
 			if not OnlyType and Field then Changed[Field] = true end
 			Child:Destroy()
