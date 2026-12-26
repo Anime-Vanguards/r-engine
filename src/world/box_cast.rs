@@ -24,7 +24,8 @@ use glam::DVec3;
 use super::convex::Polytope;
 
 /// A convex shape as the cast sees it
-pub(super) trait Support {
+#[doc(hidden)]
+pub trait Support {
     /// Its corner furthest along `d`
     fn support(&self, d: DVec3) -> DVec3;
 }
