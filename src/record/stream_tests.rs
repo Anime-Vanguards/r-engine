@@ -1644,6 +1644,99 @@ end)
     }
 }
 
+/// A world GUI in its own Adornee was handed out without one; moved into the PlayerGui, drawn in the same place, a later take gives it
+/// the Adornee, and moved back, another takes it away again. Beside it stands a model big enough that the walks keep its segment.
+#[test]
+fn a_handed_out_gui_that_crosses_the_player_gui_gets_its_adornee_and_loses_it() {
+    if !super::typed_delta_enabled() {
+        return;
+    }
+    const SCRIPT: &str = r#"
+local pg = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+local crowd = Instance.new("Model")
+crowd.Name = "Crowd"
+for i = 1, 40 do
+    local part = Instance.new("Part")
+    part.Name = "P" .. i
+    part.Anchored = true
+    part.Parent = crowd
+end
+crowd.Parent = workspace
+local board = Instance.new("Part")
+board.Name = "Board"
+board.Anchored = true
+board.Parent = workspace
+local sign = Instance.new("SurfaceGui")
+sign.Name = "Sign"
+sign.Adornee = board
+Instance.new("ViewportFrame").Parent = sign
+sign.Parent = board
+local frame = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+    frame += 1
+    if frame == 3 then
+        sign.Parent = pg
+    elseif frame == 6 then
+        sign.Parent = board
+    end
+end)
+"#;
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    let [typed, serialized] = [(); 2].map(|()| Recorder::install(&engine, 60.0));
+    typed.stream_with(StreamOptions::default());
+    serialized.stream_with(StreamOptions::default());
+    let script = {
+        let mut state = engine.state.borrow_mut();
+        let class = engine.reflection.class_id("ModuleScript").unwrap();
+        crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
+    };
+    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+    let function = lua.load(SCRIPT).set_name("=Harness").set_environment(env).into_function().expect("compile");
+    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
+    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
+        panic!("harness failed: {message}");
+    }
+    // (each take that names the Adornee: its frame, and whether it gives one)
+    let (mut typed_changes, mut serialized_changes) = (Vec::new(), Vec::new());
+    let mut names: std::collections::HashMap<u32, String> = std::collections::HashMap::new();
+    for frame in 0..=9u32 {
+        if frame > 0 {
+            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("frame");
+        }
+        typed.sample(&engine, frame);
+        let take = typed.take_typed().expect("a typed take");
+        names.extend(take.instances.iter().map(|instance| (instance.record_id, instance.name.clone())));
+        assert!(take.refs.iter().all(|named| named.property.as_str() != "Adornee"), "frame {frame}: {:?}", take.refs);
+        for action in &take.actions {
+            if let DeltaAction::SetRef { record_id, property, target_record, .. } = action {
+                assert_eq!((names[record_id].as_str(), property.as_str()), ("Sign", "Adornee"));
+                typed_changes.push((frame, target_record.map(|target| names[&target].clone())));
+            }
+        }
+        serialized.sample(&engine, frame);
+        let take = serialized.take().expect("a take");
+        assert!(take.refs.iter().all(|(_, property, _)| property != "Adornee"), "frame {frame}: {:?}", take.refs);
+        let playback: Json = serde_json::from_slice(&take.playback).unwrap();
+        for action in playback["actions"].as_array().unwrap() {
+            if let Some(adornee) = action["set"].get("Adornee") {
+                assert_eq!(action["target"], "Board.Sign");
+                serialized_changes.push((frame, adornee.as_str().map(str::to_string)));
+            }
+        }
+    }
+    let kept = typed.kept_walks();
+    drop(typed);
+    drop(serialized);
+    drop(lua);
+    engine.teardown();
+    let expected = [(3, Some("Board".to_string())), (6, None)];
+    assert_eq!(typed_changes, expected, "the typed takes");
+    assert_eq!(serialized_changes, expected, "the serialized takes");
+    assert!(kept >= 2, "both walks after a move kept the crowd's segment: {kept}");
+}
+
 /// The root Terrain's properties in scene.rbxm (None: no root Terrain) and the playback actions on it
 fn recorded_terrain(script: &str) -> (Option<rbx_dom_weak::UstrMap<rbx_dom_weak::types::Variant>>, Vec<Json>) {
     let (scene, playback, _) = run_script_serialized_bytes(script, 4, StreamOptions::default());
