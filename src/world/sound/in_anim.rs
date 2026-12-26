@@ -1,7 +1,6 @@
 //! What the crate `anim` has of `world::sound`, which itself is in `sound`
 
 use super::*;
-use std::path::PathBuf;
 use std::rc::Rc;
 
 /// Reads the asset's length of a Sound in the DataModel that nothing asked of before: it has been loaded since before any script ran
