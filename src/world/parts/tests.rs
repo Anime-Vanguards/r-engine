@@ -615,6 +615,72 @@ fn a_read_part_is_placed_with_those_it_hangs_from() {
     );
 }
 
+/// A WeldConstraint holds its parts as they stand when it first links them in the world, wherever it got them and whatever moved them
+/// since; from then on it keeps that offset, out of the world and in a clone too (Roblox 0.751, a client and a server alike:
+/// tools/parity/probes/weld_constraint_enters.luau, weld_cycle_enters.luau).
+#[test]
+fn a_weldconstraint_takes_its_offset_as_it_enters() {
+    check_both(
+        r#"
+        local Storage = game:GetService("ReplicatedStorage")
+        local Far = Vector3.zAxis * 5
+        local function Made(Home)
+            local M = Instance.new("Model")
+            M.Parent = Home
+            local A, B, Joint = Part("A", false, Vector3.one * 4, "none"), Part("B", false, Vector3.one * 2, "none"), Instance.new("WeldConstraint")
+            A.Position, B.Position = Vector3.new(0, 100, 0), Vector3.new(0, 100, 3)
+            A.Parent, B.Parent = M, M
+            Joint.Part0, Joint.Part1, Joint.Parent = A, B, A
+            return M, A, B, Joint
+        end
+        local function Check(Name, A, B, Want)
+            Is(B.Position.Z - A.Position.Z, Want, `{Name}, as it enters`)
+            A.CFrame += Vector3.xAxis * 10
+            Is(B.Position.Z - A.Position.Z, Want, `{Name}, with A moved`)
+            Is(B.Position.X, A.Position.X, `{Name}, along with A`)
+        end
+        for _, Home in { "nowhere", "in storage" } do
+            local M, A, B = Made(if Home == "nowhere" then nil else Storage)
+            B.Position += Far
+            M.Parent = workspace
+            Check(`a model made {Home}, B moved`, A, B, 8)
+            M, A, B = Made(if Home == "nowhere" then nil else Storage)
+            M:PivotTo(M:GetPivot() + Far)
+            M.Parent = workspace
+            Check(`a model made {Home}, moved whole`, A, B, 3)
+            M, A, B = Made(if Home == "nowhere" then nil else Storage)
+            local Copy = M:Clone()
+            Copy.B.Position += Far
+            Copy.Parent = workspace
+            Check(`a clone of a model made {Home}, its B moved`, Copy.A, Copy.B, 8)
+        end
+        -- one that has held its parts
+        for _, Case in {
+            { "the constraint out", function(M, A, B, Joint) Joint.Parent = nil B.Position += Far Joint.Parent = A end },
+            { "the model out", function(M, A, B) M.Parent = nil B.Position += Far M.Parent = workspace end },
+            { "B out", function(M, A, B) B.Parent = nil B.Position += Far B.Parent = M end },
+        } do
+            local M, A, B, Joint = Made(workspace)
+            Case[2](M, A, B, Joint)
+            Check(`held, {Case[1]}, B moved, in`, A, B, 3)
+        end
+        local M = Made(workspace)
+        local Copy = M:Clone()
+        Copy.B.Position += Far
+        Copy.Parent = workspace
+        Check("a clone of one that held its parts, its B moved", Copy.A, Copy.B, 3)
+        -- off as it gets its parts
+        local A, B, Joint = Part("A", false, Vector3.one * 4), Part("B", false, Vector3.one * 2), Instance.new("WeldConstraint")
+        A.Position, B.Position = Vector3.new(0, 100, 0), Vector3.new(0, 100, 3)
+        Joint.Enabled = false
+        Joint.Part0, Joint.Part1, Joint.Parent = A, B, A
+        B.Position += Far
+        Joint.Enabled = true
+        Check("off, B moved, on", A, B, 8)
+        "#,
+    );
+}
+
 /// A write while a joint holds an unread part: B's own CFrame write moves the root along and leaves B where the joint held it, a
 /// BulkMoveTo of B leaves both, the model's PivotTo keeps B where it stood before the joint, and MoveTo, TranslateBy and a ScaleTo read
 /// every part; a ScaleTo to the same scale reads none, a model's pivot without a PrimaryPart every one (Roblox 0.751, a server:

@@ -1,0 +1,27 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 25 of 25 lines all 2 sessions print alike; recording automation/server/weld_constraint_enters/2026-12-25-163309-d46780
+# captured: 2026-12-25
+made in nowhere, B moved, put in: B 8.0 away, with A along at 8.0, constraints 1
+made in nowhere, B moved, two waits, put in: B 8.0 away, with A along at 8.0, constraints 1
+made in ReplicatedStorage, B moved, put in: B 8.0 away, with A along at 8.0, constraints 1
+made in ReplicatedStorage, B moved, two waits, put in: B 8.0 away, with A along at 8.0, constraints 1
+a model in nowhere, B.Position written, put in: B 8.0 away, with A along at 8.0, constraints 1
+a model in nowhere, B.CFrame written, put in: B 8.0 away, with A along at 8.0, constraints 1
+a model in nowhere, A.CFrame written, put in: B 8.0 away, with A along at 8.0, constraints 1
+a model in nowhere, the model's PivotTo written, put in: B 3.0 away, with A along at 3.0, constraints 1
+a model in ReplicatedStorage, B.Position written, put in: B 8.0 away, with A along at 8.0, constraints 1
+a model in ReplicatedStorage, B.CFrame written, put in: B 8.0 away, with A along at 8.0, constraints 1
+a model in ReplicatedStorage, A.CFrame written, put in: B 8.0 away, with A along at 8.0, constraints 1
+a model in ReplicatedStorage, the model's PivotTo written, put in: B 3.0 away, with A along at 3.0, constraints 1
+held, the constraint out, B moved, in: B 3.0 away, with A along at 3.0, constraints 1
+held, the constraint out, B not moved, in: B 3.0 away, with A along at 3.0, constraints 1
+held, the model out, B moved, in: B 3.0 away, with A along at 3.0, constraints 1
+held, the model to ReplicatedStorage, B moved, in: B 3.0 away, with A along at 3.0, constraints 1
+held, the model out, B.CFrame written, in: B 3.0 away, with A along at 3.0, constraints 1
+held, B out, moved, in: B 3.0 away, with A along at 3.0, constraints 1
+a clone of a model in nowhere, B moved before: B 8.0 away, with A along at 8.0, constraints 1
+a clone of a model in nowhere, its B moved before it is put in: B 13.0 away, with A along at 13.0, constraints 1
+a clone of a model in ReplicatedStorage, B moved before: B 8.0 away, with A along at 8.0, constraints 1
+a clone of a model in ReplicatedStorage, its B moved before it is put in: B 13.0 away, with A along at 13.0, constraints 1
+a clone of a model in the Workspace: B 3.0 away, with A along at 3.0, constraints 1
+a clone of a model in the Workspace, its B moved before it is put in: B 3.0 away, with A along at 3.0, constraints 1
+off as it got its parts and entered, B moved, on: B 8.0 away, with A along at 8.0, constraints 1

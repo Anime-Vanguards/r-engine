@@ -1148,6 +1148,21 @@ fn rejoin_weld(state: &mut State, reflection: &Reflection, setup: &Setup, weld: 
     }
 }
 
+/// `weld` was switched on or (`repointed`) got a Part0 or Part1. One that links its parts now joins them ([`rejoin_weld`]). One that
+/// doesn't, being out of the world or off, and has both, has no offset yet: it takes the one they stand at when it first links them
+/// ([`moved_home`]), and from then on keeps it out of the world too, for a clone of it as well. Roblox 0.751, a client and a server
+/// alike: tools/parity/probes/weld_constraint_enters.luau, weld_cycle_enters.luau. (Not measured: one that has held its parts and is
+/// given a part out of the world.)
+fn weld_written(state: &mut State, reflection: &Reflection, setup: &Setup, weld: InstanceId, repointed: bool) {
+    if linked_pair(&state.joints, weld).is_some() {
+        rejoin_weld(state, reflection, setup, weld);
+    } else if repointed && weld_valid(state, setup, weld) && parts_of(state, setup, weld).iter().all(Option::is_some) {
+        let enabled = state.dom.boolean(weld, setup.enabled) != Some(false);
+        core::raw_set_silent(state, reflection, weld, setup.cframe0, frame::cframe_value(&Affine3A::IDENTITY));
+        core::raw_set_silent(state, reflection, weld, setup.weld_state, Value::Number(if enabled { 1.0 } else { 0.0 }));
+    }
+}
+
 /// A client was told a property of `joint` with no Changed: a WeldConstraint's offset places its parts.
 #[doc(hidden)]
 pub fn told_quietly(state: &mut State, reflection: &Reflection, hooks: &Hooks, joint: InstanceId, name: NameId) {
@@ -1509,7 +1524,7 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
             refresh_attached(state, reflection, &setup, id, None);
         }
         if kind == Kind::WeldConstraint && links {
-            rejoin_weld(state, reflection, &setup, id);
+            weld_written(state, reflection, &setup, id, name != setup.enabled);
         }
         // (enabling or disabling a joint that links two parts: their kept components join or split)
         if let (true, Some((first, second, on))) = (name == setup.enabled && state.joints.quiet == 0 && state.joints.batch == 0, clean_flip(&flips)) {
@@ -1907,7 +1922,7 @@ fn repointed(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &
     let before = ordered(&state.joints, joint);
     let flips = reindex(state, reflection, setup, joint, true);
     if kind == Kind::WeldConstraint {
-        rejoin_weld(state, reflection, setup, joint);
+        weld_written(state, reflection, setup, joint, true);
     }
     state.joints.unsettled = None;
     let started = match clean_flip(&flips) {
@@ -2615,6 +2630,12 @@ pub fn moved_home(state: &mut State, reflection: &Reflection, hooks: &Hooks, id:
         } else if reflection.class(class).is_a(setup.base_part) && state.joints.by_part.contains_key(&node) {
             seeds.push(node);
             moved.push(node);
+        }
+    }
+    // (a WeldConstraint that links its parts for the first time holds them as they stand now, before this write places any)
+    for &(joint, _) in &started {
+        if setup.kind(state.dom.at(joint).class) == Kind::WeldConstraint && !weld_valid(state, &setup, joint) {
+            derive_weld(state, reflection, &setup, joint);
         }
     }
     // (the lists of active joints, as a client takes the subtree up: none when it carries no joint and no part a joint names, the
