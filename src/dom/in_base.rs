@@ -37,7 +37,7 @@ pub struct InstanceSignals {
     pub events: Vec<(NameId, SignalId)>,
     pub properties: Vec<(NameId, SignalId)>,
     pub attributes: Vec<(Str, SignalId)>,
-    /// An Actor's message topics (lua/actors.rs)
+    /// An Actor's message topics (lua/actors.rs), or an AnimationTrack's markers by name (GetMarkerReachedSignal)
     pub messages: Vec<(Str, SignalId)>,
     /// GetStyledPropertyChangedSignal's, in the order they were made (styles/resolve.rs fires them in it)
     pub styled: Vec<(NameId, SignalId)>,

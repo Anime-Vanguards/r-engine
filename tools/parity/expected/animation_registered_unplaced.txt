@@ -1,0 +1,68 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's client, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording animation_registered_unplaced-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+KeyframeSequence, a new clip, into Workspace at PreAnimation | made 0, out 0, in 0 | here by PreAnimation, posed by PreSimulation
+KeyframeSequence, a new clip, into Workspace at PreSimulation | made 0, out 0, in 0 | here by PreAnimation, posed by PreSimulation
+KeyframeSequence, a new clip, into Workspace at Heartbeat | made 0, out 0, in 0 | here by PreAnimation, posed by PreSimulation
+KeyframeSequence, a new clip, into ReplicatedStorage at PreAnimation | made 0, out 0, in 0 | here by PreAnimation, posed by nil
+KeyframeSequence, a new clip, into ReplicatedStorage at PreSimulation | made 0, out 0, in 0 | here by PreAnimation, posed by nil
+KeyframeSequence, a new clip, into ReplicatedStorage at Heartbeat | made 0, out 0, in 0 | here by PreAnimation, posed by nil
+KeyframeSequence, a loaded clip, into Workspace at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by PreSimulation
+KeyframeSequence, a loaded clip, into Workspace at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by PreSimulation
+KeyframeSequence, a loaded clip, into Workspace at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by PreSimulation
+KeyframeSequence, a loaded clip, into ReplicatedStorage at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by nil
+KeyframeSequence, a loaded clip, into ReplicatedStorage at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by nil
+KeyframeSequence, a loaded clip, into ReplicatedStorage at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by nil
+KeyframeSequence, a copy given meanwhile, into Workspace at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by PreSimulation
+KeyframeSequence, a copy given meanwhile, into Workspace at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by PreSimulation
+KeyframeSequence, a copy given meanwhile, into Workspace at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by PreSimulation
+KeyframeSequence, a copy given meanwhile, into ReplicatedStorage at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by nil
+KeyframeSequence, a copy given meanwhile, into ReplicatedStorage at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by nil
+KeyframeSequence, a copy given meanwhile, into ReplicatedStorage at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by nil
+KeyframeSequence, a copy given before, into Workspace at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by PreSimulation
+KeyframeSequence, a copy given before, into Workspace at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by PreSimulation
+KeyframeSequence, a copy given before, into Workspace at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by PreSimulation
+KeyframeSequence, a copy given before, into ReplicatedStorage at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by nil
+KeyframeSequence, a copy given before, into ReplicatedStorage at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by nil
+KeyframeSequence, a copy given before, into ReplicatedStorage at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by nil
+CurveAnimation, a new clip, into Workspace at PreAnimation | made 0, out 0, in 0 | here by PreAnimation, posed by PreSimulation
+CurveAnimation, a new clip, into Workspace at PreSimulation | made 0, out 0, in 0 | here by PreAnimation, posed by PreSimulation
+CurveAnimation, a new clip, into Workspace at Heartbeat | made 0, out 0, in 0 | here by PreAnimation, posed by PreSimulation
+CurveAnimation, a new clip, into ReplicatedStorage at PreAnimation | made 0, out 0, in 0 | here by PreAnimation, posed by nil
+CurveAnimation, a new clip, into ReplicatedStorage at PreSimulation | made 0, out 0, in 0 | here by PreAnimation, posed by nil
+CurveAnimation, a new clip, into ReplicatedStorage at Heartbeat | made 0, out 0, in 0 | here by PreAnimation, posed by nil
+CurveAnimation, a loaded clip, into Workspace at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by PreSimulation
+CurveAnimation, a loaded clip, into Workspace at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by PreSimulation
+CurveAnimation, a loaded clip, into Workspace at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by PreSimulation
+CurveAnimation, a loaded clip, into ReplicatedStorage at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by nil
+CurveAnimation, a loaded clip, into ReplicatedStorage at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by nil
+CurveAnimation, a loaded clip, into ReplicatedStorage at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by nil
+CurveAnimation, a copy given meanwhile, into Workspace at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by PreSimulation
+CurveAnimation, a copy given meanwhile, into Workspace at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by PreSimulation
+CurveAnimation, a copy given meanwhile, into Workspace at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by PreSimulation
+CurveAnimation, a copy given meanwhile, into ReplicatedStorage at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by nil
+CurveAnimation, a copy given meanwhile, into ReplicatedStorage at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by nil
+CurveAnimation, a copy given meanwhile, into ReplicatedStorage at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by nil
+CurveAnimation, a copy given before, into Workspace at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by PreSimulation
+CurveAnimation, a copy given before, into Workspace at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by PreSimulation
+CurveAnimation, a copy given before, into Workspace at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by PreSimulation
+CurveAnimation, a copy given before, into ReplicatedStorage at PreAnimation | made 0, out 0, in 2 | here by PreAnimation, posed by nil
+CurveAnimation, a copy given before, into ReplicatedStorage at PreSimulation | made 0, out 0, in 2 | here by PreSimulation, posed by nil
+CurveAnimation, a copy given before, into ReplicatedStorage at Heartbeat | made 0, out 0, in 2 | here by Heartbeat, posed by nil
+KeyframeSequence, a new clip, under a WorldModel | made 0 | out 0, still, at rest | in 0, then 2, moved, posed
+KeyframeSequence, a loaded clip, under a WorldModel | made 0 | out 0, still, at rest | in 2, then 2, moved, posed
+CurveAnimation, a new clip, under a WorldModel | made 0 | out 0, still, at rest | in 0, then 2, moved, posed
+CurveAnimation, a loaded clip, under a WorldModel | made 0 | out 0, still, at rest | in 2, then 2, moved, posed
+KeyframeSequence, copy, edited, placed | 5 at 3 | a second track 5 at 3
+KeyframeSequence, copy, placed, edited | 5 at 3 | a second track 5 at 3
+KeyframeSequence, placed, copy, edited | 2 at 1 | a second track 2 at 1
+KeyframeSequence, placed for 3 frames, copy, edited | 2 at 1 | a second track 2 at 1
+KeyframeSequence, in ReplicatedStorage for 3 frames, copy, edited, placed | 2 at 1 | a second track 2 at 1
+KeyframeSequence, loaded by another rig, copy, edited, placed | 2 at 1 | a second track 2 at 1
+KeyframeSequence, copy, edited, another rig's track, placed | 5 at 3 | a second track 5 at 3
+CurveAnimation, copy, edited, placed | 5 at 3 | a second track 5 at 3
+CurveAnimation, copy, placed, edited | 5 at 3 | a second track 5 at 3
+CurveAnimation, placed, copy, edited | 5 at 3 | a second track 5 at 3
+CurveAnimation, placed for 3 frames, copy, edited | 5 at 3 | a second track 5 at 3
+CurveAnimation, in ReplicatedStorage for 3 frames, copy, edited, placed | 5 at 3 | a second track 5 at 3
+CurveAnimation, loaded by another rig, copy, edited, placed | 5 at 3 | a second track 5 at 3
+CurveAnimation, copy, edited, another rig's track, placed | 5 at 3 | a second track 5 at 3

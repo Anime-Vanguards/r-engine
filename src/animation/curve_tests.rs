@@ -330,6 +330,7 @@ fn a_curve_animation_poses_a_rig_as_studio_does() {
         Turn:InsertKey(RotationCurveKey.new(0, CFrame.Angles(0.2, 0, 0), L)) Turn:InsertKey(RotationCurveKey.new(1, CFrame.Angles(0, 1.1, 0.3), K)) Turn:InsertKey(RotationCurveKey.new(2.5, CFrame.Angles(-0.4, 0, 0.9), L))
         assert(Clip.Length == 2.5 and Clip.Loop == true and Clip.Priority == Enum.AnimationPriority.Action, "the clip's own members")
         local Track = Load(Animator, Clip)
+        task.wait() -- its first track has the clip a frame later
         assert(Track.Length == 2.5 and Track.Looped == true and Track.Priority == Enum.AnimationPriority.Action, `the track: {Track.Length}`)
         local Studio = {
             { 0, { 0,1,-1,0.67118758,-0.398428559,0.625109494,0.644241095,0.730661511,-0.226024702,-0.366688788,0.554426193,0.747094989 }, { 0,0,0,1,0,0,0,0.980068207,-0.198661417,0,0.198661417,0.980068207 } },
@@ -376,6 +377,7 @@ fn a_track_plays_thirty_samples_a_second() {
         local function X(cframe) return cframe.X end
         -- a step from 0 to 30 at 0.5 s, then 60 at 1 s
         local Step = Load(Animator, ArmClip(function(Arm) PositionX(Arm, { FK(0, 0, C), FK(0.5, 30, C), FK(1, 60, L) }) end))
+        task.wait() -- its first track has the clip a frame later
         assert(Step.Length == 1)
         Sweep(Step, { 0.45, 0.4666666, 0.4708333, 0.475, 0.4833333, 0.4958333, 0.5, 0.55, 0.95, 0.9708333, 0.9875 }, { 0, 0, 3.75, 7.5, 15, 26.25, 30, 30, 30, 33.75, 48.75 }, X)
         -- a Cubic 0 to 100 over 1 s: 0.0814815 at 1/120 s (the curve itself is 0.0207)
@@ -383,6 +385,7 @@ fn a_track_plays_thirty_samples_a_second() {
         Sweep(Cubic, { 1 / 120, 2 / 120, 4 / 120, 5 / 120, 0.5 }, { 0.081482, 0.162964, 0.325926, 0.562962, 50 }, X, 2e-4)
         -- 0.26 s long: the last sample is at 8/30 s, where the curve holds its last key
         local Odd = Load(Animator, ArmClip(function(Arm) PositionX(Arm, { FK(0, 0, L), FK(0.26, 26, L) }) end))
+        task.wait() -- its first track has the clip a frame later
         assert(Near(Odd.Length, 0.26, 1e-6), Odd.Length)
         Sweep(Odd, { 0.2, 0.25, 0.255, 0.2599 }, { 20, 24.6666679, 25.0666656, 25.4586678 }, X)
         -- a first key at 0.11 s: the samples still start at 0 s
@@ -480,6 +483,7 @@ fn markers_the_end_and_loops_fire_as_in_studio() {
         local Deep = Instance.new("MarkerCurve") Deep.Name = "Deep" Deep.Parent = Clip.Root.Arm
         Deep:InsertMarkerAtTime(0.5, "in a folder")
         local Track = Load(Animator, Clip)
+        task.wait() -- its first track has the clip a frame later
         assert(Track.Length == 1 and Track.Looped)
         local Fired = {}
         Track:GetMarkerReachedSignal("Step"):Connect(function(Value) table.insert(Fired, "Step:" .. Value) end)
@@ -498,6 +502,7 @@ fn markers_the_end_and_loops_fire_as_in_studio() {
         local Once = Instance.new("CurveAnimation") Once.Loop = false Once.Priority = Enum.AnimationPriority.Idle
         PositionX(Folder("Arm", Once), { FK(0, 1, L), FK(0.5, 3, L) })
         local Single = Load(Animator, Once)
+        task.wait() -- its first track has the clip a frame later
         assert(Single.Length == 0.5 and Single.Looped == false and Single.Priority == Enum.AnimationPriority.Idle)
         table.clear(Fired)
         Single.KeyframeReached:Connect(function(Name) table.insert(Fired, "KeyframeReached:" .. Name) end)
@@ -512,6 +517,20 @@ fn markers_the_end_and_loops_fire_as_in_studio() {
         -- 0.3 s and Ended comes a step after that: measured)
         assert(table.concat(Fired, " ") == "KeyframeReached:End Stopped DidLoop Ended", table.concat(Fired, " "))
         assert(Single.TimePosition == 0.5 and not Single.IsPlaying)
+        -- a destroyed track's connections are cut, its markers' too; it plays on, and one made afterwards hears it
+        local Gone = Load(Animator, Clip)
+        table.clear(Fired)
+        local Steps = Gone:GetMarkerReachedSignal("Step"):Connect(function(Value) table.insert(Fired, "Step:" .. Value) end)
+        Gone.KeyframeReached:Connect(function(Name) table.insert(Fired, "KeyframeReached:" .. Name) end)
+        Gone:Play(0)
+        Gone:Destroy()
+        assert(not Steps.Connected, "still connected")
+        task.wait(0.3)
+        assert(Gone.IsPlaying and #Fired == 0, table.concat(Fired, " "))
+        Gone:GetMarkerReachedSignal("Step"):Connect(function(Value) table.insert(Fired, "Step:" .. Value) end)
+        Gone.TimePosition = 0.2
+        task.wait(0.1)
+        assert(string.find(Fired[1] or "", "Step:"), "one made after Destroy")
         "#,
     );
 }

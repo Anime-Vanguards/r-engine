@@ -313,6 +313,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             // (each engine event's handlers and the flush after them share the script timeout's timer; Stepped and PreSimulation
             // share one: measured, a 0.747 headless client and a server, tools/parity/probes/timeout_points.luau)
             let point = super::super::scheduler::resumption_point(engine);
+            crate::animation::registered_arrivals(engine);
             fire_frame_event(lua, engine, K::PreAnimation as NameId, &[Value::Number(delta)])?;
             // The Animator step: AnimationTracks pose their rigs' joints (crate::animation)
             crate::luau_profile::engine_step("animation", || crate::animation::step(engine, delta));
