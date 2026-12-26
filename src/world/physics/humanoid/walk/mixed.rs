@@ -39,7 +39,7 @@ pub(in crate::world::physics) fn capture(b: &Bodies, broad: &Broad, sources: &So
             bits.extend(r.turning.snapshot());
             let f = r.feedback;
             bits.extend([f.ground, f.sampled, f.ladder, f.seat.is_some()].map(u32::from));
-            bits.extend([f.age, f.airborne, f.speed, f.spin, f.upright].map(f32::to_bits));
+            bits.extend([f.age, f.airborne, f.speed, f.spin].map(f32::to_bits));
             bits.push(r.support_speed.map_or(u32::MAX, f32::to_bits));
             bits.push(b.meta[i].support.unwrap_or(usize::MAX) as u32);
             bits.push(b.meta[i].driven_rate.ceiling.unwrap_or(usize::MAX) as u32);

@@ -104,7 +104,6 @@ pub struct Feedback {
     #[doc(hidden)]
     pub spin: f32,
     #[doc(hidden)]
-    pub upright: f32,
     #[doc(hidden)]
     pub sampled: bool,
     #[doc(hidden)]

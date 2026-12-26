@@ -309,7 +309,6 @@ impl Step<'_> {
             w.feedback.ground = true;
             w.feedback.airborne = 0.0;
             w.feedback.ladder = false;
-            w.feedback.upright = pose.rot.y_axis.y;
             w.feedback.speed = v.length();
             w.feedback.spin = w.spin.length();
             w.relative = v;

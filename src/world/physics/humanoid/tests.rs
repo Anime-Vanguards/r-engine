@@ -1547,7 +1547,7 @@ fn walking_batch_leaves_riders_walking_straight_ahead_to_the_steady_advance() {
         let [a, c] = states.each_ref().map(|s| s.humanoids.control.as_ref().unwrap().borrow());
         for (l, r) in a.rigs.iter().zip(&c.rigs) {
             let seen = |r: &super::Rig| [r.floor_offset.x, r.floor_offset.y, r.floor_offset.z, r.relative.x, r.relative.y, r.relative.z,
-                r.feedback.speed, r.feedback.spin, r.feedback.upright, r.support_speed.unwrap_or(0.0)].map(f32::to_bits);
+                r.feedback.speed, r.feedback.spin, r.support_speed.unwrap_or(0.0)].map(f32::to_bits);
             assert_eq!(seen(l), seen(r), "frame {frame}");
         }
     }

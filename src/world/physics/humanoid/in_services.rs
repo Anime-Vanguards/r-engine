@@ -39,7 +39,7 @@ impl FeedbackInServices for Feedback {
             RAGDOLL if self.speed <= 1.0 && self.spin <= 1.0 => GETTING_UP,
             // Both unsupported ragdoll-threshold controls recovered to Running one
             // sample after GettingUp. They returned to Freefall on the following sample.
-            GETTING_UP if self.upright > 0.0 => RUNNING,
+            // (GettingUp ends by where the root stands: world/humanoid.rs STANDS)
             JUMPING => FREEFALL,
             FREEFALL if self.ground => LANDED,
             LANDED if self.age >= 1.0 / 30.0 - 1e-6 => RUNNING,
