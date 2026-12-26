@@ -100,6 +100,19 @@ fn a_broken_box_files_nowhere() {
     assert!(!largest.is_empty() && largest.cells().count() <= 64);
 }
 
+/// A box wider than the world: its cells are counted without wrapping, so the walk goes over the nodes there are, not the range
+#[test]
+fn a_box_wider_than_the_world_walks_the_nodes_there_are() {
+    for far in [3e9, 1e12, f32::MAX] {
+        let mut grid = Grid::default();
+        grid.file(0, &Filing::of(&Affine3A::from_translation(Vec3::splat(4.0)), Vec3::splat(0.2), ANCHORED, false).expect("finite"), 1);
+        let mut got = Vec::new();
+        let walked = grid.walk_box(Vec3::splat(-far), Vec3::splat(far), 1, 8, ANCHORED, |entry| { got.push(entry); true });
+        assert_eq!((got.as_slice(), walked.given), ([0].as_slice(), 1));
+        assert!(walked.root_cells > 1 << 60, "{far}: {}", walked.root_cells);
+    }
+}
+
 /// A cell's lists keep the order parts came in; a part leaving gives its place to the last (notes: grid_order)
 #[test]
 fn a_cell_keeps_the_order_parts_came_in() {

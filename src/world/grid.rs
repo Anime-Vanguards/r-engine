@@ -411,6 +411,7 @@ fn within(key: Key, (lo, hi): (Key, Key)) -> bool {
     (0..3).all(|axis| lo[axis] <= key[axis] && key[axis] <= hi[axis])
 }
 
+/// (at most `u64::MAX`: a range of 2^24 cells an axis holds more)
 #[doc(hidden)]
 pub fn count((lo, hi): (Key, Key)) -> u64 {
     (0..3).map(|axis| (i64::from(hi[axis]) - i64::from(lo[axis]) + 1).max(0) as u64).fold(1, u64::saturating_mul)

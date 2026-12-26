@@ -9310,6 +9310,35 @@ fn rigid_physics_delivers_explosion_hits_before_the_impulse() {
     "#, 0.2);
 }
 
+/// A place file's BlastRadius can be past the 0 to 100 that a script's write is held in: the blast reaches 100 studs
+#[test]
+fn an_explosion_loaded_past_its_radius_limit_reaches_100_studs() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+
+    for radius in [250.0_f32, 1e12, f32::INFINITY] {
+        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() }).unwrap();
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).unwrap();
+        let model = WeakDom::new(InstanceBuilder::new("DataModel")
+            .with_child(InstanceBuilder::new("Explosion").with_property("BlastRadius", radius)));
+        let blast = crate::project::convert_instances(&engine, &model, model.root().children(), None)[0];
+        let test = compile(&lua, &engine, r#"
+            local blast = ...
+            workspace.Gravity = 0
+            local near, far = Instance.new("Part"), Instance.new("Part")
+            near.Position, near.Parent = Vector3.new(60, 400, 0), workspace
+            far.Position, far.Parent = Vector3.new(160, 400, 0), workspace
+            local hits = {}
+            blast.Position, blast.DestroyJointRadiusPercent = Vector3.new(0, 400, 0), 0
+            blast.Hit:Connect(function(part) table.insert(hits, part) end)
+            blast.Parent = workspace
+            task.wait(0.1)
+            assert(#hits == 1 and hits[1] == near, #hits)
+        "#);
+        call(&lua, &engine, &test, engine_lua::instance_value(&lua, &engine, blast).unwrap());
+    }
+}
+
 #[test]
 fn rigid_physics_withdraws_an_awake_assembly_when_membership_changes() {
     check_with(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }, r#"

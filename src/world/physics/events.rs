@@ -374,7 +374,8 @@ fn explode(engine: &Engine, names: BlastNames, blast: InstanceId) {
         let Some(setup) = state.gravity.setup.clone() else { return };
         let value = |name| state.dom.number(blast, name).unwrap_or_default() as f32;
         (state.dom.raw_get(blast, names.position).and_then(frame::vector_of).unwrap_or(Vec3::ZERO),
-            value(names.radius), value(names.pressure), value(names.fraction),
+            // (held as a script's write is: a place file's can be past it)
+            value(names.radius).clamp(0.0, 100.0), value(names.pressure), value(names.fraction),
             matches!(state.dom.raw_get(blast, names.kind), Some(Value::EnumItem(item)) if *item == names.craters), setup)
     };
     if radius.is_nan() || radius <= 0.0 { return; }
