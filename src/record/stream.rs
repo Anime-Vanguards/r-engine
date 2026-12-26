@@ -929,8 +929,12 @@ fn collect_action_refs(inner: &Inner, stream: &mut Stream, grown: &[usize], out:
         // a reference written to an instance not in the scene yet goes out as none, and as another `set` with the take that brings it;
         // one written over is no longer waited for
         for &(_, name, named) in &inner.records[index].ref_changes[stream.cursors[index].ref_changes..] {
+            let named = named.filter(|named| !inner.by_id.contains_key(named));
+            if named.is_none() && stream.pending.named.is_empty() {
+                continue;
+            }
             let property = ustr(inner.property_names.get(&name).map_or("", String::as_str));
-            match named.filter(|named| !inner.by_id.contains_key(named)) {
+            match named {
                 Some(target) => stream.pending.put(index, property, target, true),
                 None => stream.pending.forget(index, property),
             }
