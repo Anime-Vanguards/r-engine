@@ -1,0 +1,106 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two sessions and an edit session agree on every line, recording accessory_joints_brought-2026-12-27 (captured by hand)
+# captured: 2026-12-27
+R15 scaled, AccessoryRigidConstraint: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  a clone: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  brought by another: old AccessoryRigidConstraint to Rig's Head and new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  put into another in the Workspace: old AccessoryRigidConstraint to Rig's Head and new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  a clone, its scale 2: old AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0
+  brought by another, its scale 2: old AccessoryRigidConstraint to Rig's Head and new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0
+  put into another in the Workspace, then its scale 2: old AccessoryRigidConstraint to Rig's Head and new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0
+  taken out: no joint, size 1.5 1.5 1.5, point 0 -0.375 0 | put back: new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  into ReplicatedStorage: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | put back: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  its scale 2 in place: old AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0 | a width of 3 put in: old AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0
+R15 scaled, AccessoryWeld: old AccessoryWeld to its Head (0 -0.375 0, 0 0.5 0), size 1.5 1.5 1.5, point 0 -0.375 0
+  a clone: new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  brought by another: new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  put into another in the Workspace: new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  a clone, its scale 2: new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0
+  brought by another, its scale 2: new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0
+  put into another in the Workspace, then its scale 2: new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0
+  taken out: old AccessoryWeld to its Head (0 -0.375 0, 0 0.5 0), size 1.5 1.5 1.5, point 0 -0.375 0 | put back: new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  into ReplicatedStorage: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | put back: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  its scale 2 in place: new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0 | a width of 3 put in: new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0
+R15 scaled, HeadWeld: old HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  a clone: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  brought by another: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  put into another in the Workspace: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  a clone, its scale 2: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  brought by another, its scale 2: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  put into another in the Workspace, then its scale 2: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 2 2 2, point 0 -0.5 0
+  its scale 2 in place: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 2 2 2, point 0 -0.5 0 | a width of 3 put in: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 2 2 2, point 0 -0.5 0
+R15 with scaling off, AccessoryRigidConstraint: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  a clone: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  brought by another: old AccessoryRigidConstraint to Rig's Head and new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  put into another in the Workspace: old AccessoryRigidConstraint to Rig's Head and new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  a clone, its scale 2: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  brought by another, its scale 2: old AccessoryRigidConstraint to Rig's Head and new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  put into another in the Workspace, then its scale 2: old AccessoryRigidConstraint to Rig's Head and new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  taken out: no joint, size 1.5 1.5 1.5, point 0 -0.375 0 | put back: new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  into ReplicatedStorage: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | put back: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  its scale 2 in place: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | a width of 3 put in: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+R15 with scaling off, AccessoryWeld: old AccessoryWeld to its Head (0 -0.375 0, 0 0.5 0), size 1.5 1.5 1.5, point 0 -0.375 0
+  a clone: new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  brought by another: new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  put into another in the Workspace: new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  a clone, its scale 2: new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  brought by another, its scale 2: new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  put into another in the Workspace, then its scale 2: new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  taken out: old AccessoryWeld to its Head (0 -0.375 0, 0 0.5 0), size 1.5 1.5 1.5, point 0 -0.375 0 | put back: new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  into ReplicatedStorage: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | put back: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0
+  its scale 2 in place: old AccessoryWeld to its Head (0 -0.375 0, 0 0.5 0), size 1.5 1.5 1.5, point 0 -0.375 0 | a width of 3 put in: old AccessoryWeld to its Head (0 -0.375 0, 0 0.5 0), size 1.5 1.5 1.5, point 0 -0.375 0
+R15 with scaling off, HeadWeld: old HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  a clone: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  brought by another: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  put into another in the Workspace: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  a clone, its scale 2: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  brought by another, its scale 2: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  put into another in the Workspace, then its scale 2: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  its scale 2 in place: old HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0 | a width of 3 put in: old HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+R15 without scales, AccessoryRigidConstraint: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  a clone: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  brought by another: old AccessoryRigidConstraint to Rig's Head and new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  put into another in the Workspace: old AccessoryRigidConstraint to Rig's Head and new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  taken out: no joint, size 1 1 1, point 0 -0.25 0 | put back: new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  into ReplicatedStorage: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0 | put back: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+R15 without scales, AccessoryWeld: old AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0
+  a clone: new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  brought by another: new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  put into another in the Workspace: new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  taken out: old AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0 | put back: new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+  into ReplicatedStorage: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0 | put back: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+R15 without scales, HeadWeld: old HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  a clone: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  brought by another: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  put into another in the Workspace: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  taken out: no joint, size 1 1 1, point 0 -0.25 0 | put back: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+R6, AccessoryWeld: old AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0
+  a clone: new AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0
+  brought by another: new AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0
+  put into another in the Workspace: new AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0
+  taken out: no joint, size 1 1 1, point 0 -0.25 0 | put back: new AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0
+R6, HeadWeld: old HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  a clone: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  brought by another: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  put into another in the Workspace: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+  taken out: no joint, size 1 1 1, point 0 -0.25 0 | put back: new HeadWeld to its Head (0 0.5 0, 0 0 0), size 1 1 1, point 0 -0.25 0
+R15 scaled, a constraint to the attachment that matches: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | its scale 2: old AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0 | taken out: no joint, size 2 2 2, point 0 -0.5 0
+R15 scaled, a constraint to nothing: old AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | its scale 2: old AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0 | taken out: no joint, size 2 2 2, point 0 -0.5 0
+R15 scaled, a constraint from nothing: old AccessoryRigidConstraint to its Head and new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | its scale 2: old AccessoryRigidConstraint to its Head and new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0 | taken out: old AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0
+R15 scaled, a constraint the other way round: old AccessoryRigidConstraint to its Handle and new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | its scale 2: old AccessoryRigidConstraint to its Handle and new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0 | taken out: old AccessoryRigidConstraint to its Handle, size 2 2 2, point 0 -0.5 0
+R15 scaled, a constraint to another of its attachments: old AccessoryRigidConstraint to its HumanoidRootPart and new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | its scale 2: old AccessoryRigidConstraint to its HumanoidRootPart and new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0 | taken out: old AccessoryRigidConstraint to its HumanoidRootPart, size 2 2 2, point 0 -0.5 0
+R15 scaled, a constraint from another of the Handle's: old AccessoryRigidConstraint to its Head and new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | its scale 2: old AccessoryRigidConstraint to its Head and new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0 | taken out: old AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0
+R15 scaled, a constraint to another character: old AccessoryRigidConstraint to Else's Head and new AccessoryRigidConstraint to its Head, size 1.5 1.5 1.5, point 0 -0.375 0 | its scale 2: old AccessoryRigidConstraint to Else's Head and new AccessoryRigidConstraint to its Head, size 2 2 2, point 0 -0.5 0 | taken out: old AccessoryRigidConstraint to Else's Head, size 2 2 2, point 0 -0.5 0
+R15 without scales, a constraint to the attachment that matches: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0 | taken out: no joint, size 1 1 1, point 0 -0.25 0
+R15 without scales, a constraint to nothing: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0 | taken out: no joint, size 1 1 1, point 0 -0.25 0
+R15 without scales, a constraint from nothing: old AccessoryRigidConstraint to its Head and new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+R15 without scales, a constraint the other way round: old AccessoryRigidConstraint to its Handle and new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to its Handle, size 1 1 1, point 0 -0.25 0
+R15 without scales, a constraint to another of its attachments: old AccessoryRigidConstraint to its HumanoidRootPart and new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to its HumanoidRootPart, size 1 1 1, point 0 -0.25 0
+R15 without scales, a constraint from another of the Handle's: old AccessoryRigidConstraint to its Head and new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+R15 without scales, a constraint to another character: old AccessoryRigidConstraint to Else's Head and new AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to Else's Head, size 1 1 1, point 0 -0.25 0
+R6, a constraint to the attachment that matches: old AccessoryRigidConstraint to its Head and new AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+R6, a constraint to nothing: old AccessoryRigidConstraint to nothing and new AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to nothing, size 1 1 1, point 0 -0.25 0
+R6, a constraint from nothing: old AccessoryRigidConstraint to its Head and new AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+R6, a constraint the other way round: old AccessoryRigidConstraint to its Handle and new AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to its Handle, size 1 1 1, point 0 -0.25 0
+R6, a constraint to another of its attachments: old AccessoryRigidConstraint to its HumanoidRootPart and new AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to its HumanoidRootPart, size 1 1 1, point 0 -0.25 0
+R6, a constraint from another of the Handle's: old AccessoryRigidConstraint to its Head and new AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to its Head, size 1 1 1, point 0 -0.25 0
+R6, a constraint to another character: old AccessoryRigidConstraint to Else's Head and new AccessoryWeld to its Head (0 -0.25 0, 0 0.5 0), size 1 1 1, point 0 -0.25 0 | taken out: old AccessoryRigidConstraint to Else's Head, size 1 1 1, point 0 -0.25 0

@@ -63,7 +63,7 @@ pub(crate) fn rigs_mounted(engine: &Engine) {
             let heard = newest(state, h);
             let kept = state.humanoids.kept.entry(h).or_default();
             (kept.came, kept.heard) = (true, heard);
-            if scaled(state, h) { state.humanoids.scales.add(h, true); }
+            if scaled(state, h) { state.humanoids.scales.add(h, true, super::in_kinds::Join::None); }
         }
         resize
     };

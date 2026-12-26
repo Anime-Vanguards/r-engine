@@ -1,0 +1,66 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording accessory_automatic_scaling-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+R6 of a description, scaling on, dressed, then placed | at once Weld | later Weld | scaling turned Weld | out and in Weld
+R6 of parts, scaling on, dressed, then placed | at once Weld | later Weld | scaling turned Weld | out and in Weld
+R6 of parts with every scale, scaling on, dressed, then placed | at once Weld | later Weld | BodyHeightScale written Weld | scaling turned Weld | written Weld | out and in Weld
+R6 of a description, scaling on, placed, then dressed | at once Weld | later Weld | scaling turned Weld | out and in Weld
+R6 of parts, scaling on, placed, then dressed | at once Weld | later Weld | scaling turned Weld | out and in Weld
+R6 of parts with every scale, scaling on, placed, then dressed | at once Weld | later Weld | BodyHeightScale written Weld | scaling turned Weld | written Weld | out and in Weld
+R6 of a description, scaling off, dressed, then placed | at once Weld | later Weld | scaling turned Weld | out and in Weld
+R6 of parts, scaling off, dressed, then placed | at once Weld | later Weld | scaling turned Weld | out and in Weld
+R6 of parts with every scale, scaling off, dressed, then placed | at once Weld | later Weld | BodyHeightScale written Weld | scaling turned Weld | written Weld | out and in Weld
+R6 of a description, scaling off, placed, then dressed | at once Weld | later Weld | scaling turned Weld | out and in Weld
+R6 of parts, scaling off, placed, then dressed | at once Weld | later Weld | scaling turned Weld | out and in Weld
+R6 of parts with every scale, scaling off, placed, then dressed | at once Weld | later Weld | BodyHeightScale written Weld | scaling turned Weld | written Weld | out and in Weld
+R15 of a description, scaling on, dressed, then placed | at once RigidConstraint | later RigidConstraint | BodyHeightScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of parts, scaling on, dressed, then placed | at once RigidConstraint | later RigidConstraint | scaling turned RigidConstraint | out and in RigidConstraint
+R15 of parts with every scale, scaling on, dressed, then placed | at once RigidConstraint | later RigidConstraint | BodyHeightScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of a description, scaling on, placed, then dressed | at once RigidConstraint | later RigidConstraint | BodyHeightScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of parts, scaling on, placed, then dressed | at once RigidConstraint | later RigidConstraint | scaling turned RigidConstraint | out and in RigidConstraint
+R15 of parts with every scale, scaling on, placed, then dressed | at once RigidConstraint | later RigidConstraint | BodyHeightScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of a description, scaling off, dressed, then placed | at once RigidConstraint | later RigidConstraint | BodyHeightScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of parts, scaling off, dressed, then placed | at once RigidConstraint | later RigidConstraint | scaling turned RigidConstraint | out and in RigidConstraint
+R15 of parts with every scale, scaling off, dressed, then placed | at once RigidConstraint | later RigidConstraint | BodyHeightScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of a description, scaling off, placed, then dressed | at once RigidConstraint | later RigidConstraint | BodyHeightScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of parts, scaling off, placed, then dressed | at once RigidConstraint | later RigidConstraint | scaling turned RigidConstraint | out and in RigidConstraint
+R15 of parts with every scale, scaling off, placed, then dressed | at once RigidConstraint | later RigidConstraint | BodyHeightScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of parts with BodyHeightScale, scaling on, dressed, then placed | at once RigidConstraint | later RigidConstraint | BodyHeightScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of parts with BodyWidthScale, scaling on, dressed, then placed | at once RigidConstraint | later RigidConstraint | BodyWidthScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of parts with BodyDepthScale, scaling on, dressed, then placed | at once RigidConstraint | later RigidConstraint | BodyDepthScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of parts with HeadScale, scaling on, dressed, then placed | at once RigidConstraint | later RigidConstraint | HeadScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of parts with BodyTypeScale, scaling on, dressed, then placed | at once RigidConstraint | later RigidConstraint | BodyTypeScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R15 of parts with BodyProportionScale, scaling on, dressed, then placed | at once RigidConstraint | later RigidConstraint | BodyProportionScale written RigidConstraint | scaling turned RigidConstraint | written RigidConstraint | out and in RigidConstraint
+R6 of a description, dressed, then placed, scaling off Weld | turned on Weld | turned off Weld | turned on Weld
+R6 of a description, placed, then dressed, scaling off Weld | turned on Weld | turned off Weld | turned on Weld
+R6 of parts, dressed, then placed, scaling off Weld | turned on Weld | turned off Weld | turned on Weld
+R6 of parts, placed, then dressed, scaling off Weld | turned on Weld | turned off Weld | turned on Weld
+R6 of parts with every scale, dressed, then placed, scaling off Weld | turned on Weld | turned off Weld | turned on Weld
+R6 of parts with every scale, placed, then dressed, scaling off Weld | turned on Weld | turned off Weld | turned on Weld
+R15 of a description, dressed, then placed, scaling off RigidConstraint | turned on RigidConstraint | turned off RigidConstraint | turned on RigidConstraint
+R15 of a description, placed, then dressed, scaling off RigidConstraint | turned on RigidConstraint | turned off RigidConstraint | turned on RigidConstraint
+R15 of parts, dressed, then placed, scaling off RigidConstraint | turned on RigidConstraint | turned off RigidConstraint | turned on RigidConstraint
+R15 of parts, placed, then dressed, scaling off RigidConstraint | turned on RigidConstraint | turned off RigidConstraint | turned on RigidConstraint
+R15 of parts with every scale, dressed, then placed, scaling off RigidConstraint | turned on RigidConstraint | turned off RigidConstraint | turned on RigidConstraint
+R15 of parts with every scale, placed, then dressed, scaling off RigidConstraint | turned on RigidConstraint | turned off RigidConstraint | turned on RigidConstraint
+R6, a scale put in at 1: Weld | Weld
+R6, another scale put in at 1: Weld | Weld
+R6, the last scale taken out: Weld | Weld
+R6, one of two scales taken out: Weld | Weld
+R6, a value renamed to a scale: Weld | Weld
+R6, a scale renamed: Weld | Weld
+R6, a body type written: Weld | Weld
+R6, a scale written as it is: Weld | Weld
+R6, scaling written as it is: Weld | Weld
+R6, the rig type written as it is: Weld | Weld
+R6, the rig type written: Weld | Weld
+R15, a scale put in at 1: RigidConstraint | RigidConstraint
+R15, another scale put in at 1: RigidConstraint | RigidConstraint
+R15, the last scale taken out: RigidConstraint | RigidConstraint
+R15, one of two scales taken out: RigidConstraint | RigidConstraint
+R15, a value renamed to a scale: RigidConstraint | RigidConstraint
+R15, a scale renamed: RigidConstraint | RigidConstraint
+R15, a body type written: RigidConstraint | RigidConstraint
+R15, a scale written as it is: RigidConstraint | RigidConstraint
+R15, scaling written as it is: RigidConstraint | RigidConstraint
+R15, the rig type written as it is: RigidConstraint | RigidConstraint
+R15, the rig type written: RigidConstraint | RigidConstraint

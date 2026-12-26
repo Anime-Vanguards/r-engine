@@ -1206,7 +1206,7 @@ pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             let server = options.server();
             players::install(&mut engine.state.borrow_mut(), reflection, server);
             tools::install(&mut engine.state.borrow_mut(), reflection, server, options.edit_mode());
-            accessories::install(&mut engine.state.borrow_mut(), reflection, server);
+            accessories::install(&mut engine.state.borrow_mut(), reflection, server, options.edit_mode());
             let mut hooks = engine.hooks.borrow_mut();
             // Joining player setup (containers, team auto-assignment + Team.PlayerAdded, Players.PlayerAdded) runs before
             // Players.ChildAdded (measured in Studio 0.747, tools/parity/probes/loopback/team_join.luau).

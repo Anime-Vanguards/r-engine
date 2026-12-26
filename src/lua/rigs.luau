@@ -1041,8 +1041,8 @@ local function SizeLimb(Limb, Stretch, Left)
 	end
 	return Sized
 end
--- Returns whether its scales ask for another size of a part (an accessory a client holds unjoined is joined then, and not at a look
--- that changes nothing: services/accessories.rs scaled).
+-- Returns whether its scales ask for another size of a part (its accessories' Handles go with it then, and not at a look that changes
+-- nothing: services/accessories.rs fit).
 function Rigs.ChangeHeight(Humanoid)
 	if Humanoid.RigType ~= Enum.HumanoidRigType.R15 or not Humanoid.AutomaticScalingEnabled then return end
 	local Model = Humanoid.Parent
