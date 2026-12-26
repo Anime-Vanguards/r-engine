@@ -26,7 +26,8 @@ impl ControllersInMotion for Controllers {
             launch: motion::launch_speed(input.power_mode, input.jump, gravity), is_r15: input.is_r15, gravity };
         let idx = self.index(input.id);
         let group = super::super::group_index(state, input.root, n.group).map_or(0, |g| 1 << g);
-        let sensor = Sensor { pair_margin: self.translation.enabled, group, material_name: n.material, truss: n.truss };
+        // (pair_margin: `follow`, after every sync)
+        let sensor = Sensor { pair_margin: false, group, material_name: n.material, truss: n.truss };
         match idx {
             Some(i) => {
                 if self.rigs[i].holder != holder {

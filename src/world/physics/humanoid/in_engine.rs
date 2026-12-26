@@ -190,6 +190,12 @@ impl Controllers {
         true
     }
 
+    /// Takes whether Humanoid `id` is in the own character of this client's player ([`translation::Groups::follow`]).
+    #[doc(hidden)]
+    pub fn follow(&mut self, id: InstanceId, own: bool) {
+        if let Some(i) = self.index(id) { self.rigs[i].sensor.pair_margin = self.translation.follow(i, own); }
+    }
+
     #[doc(hidden)]
     pub fn release(&mut self, state: &mut State, id: InstanceId) {
         if let Some(i) = self.index(id) {

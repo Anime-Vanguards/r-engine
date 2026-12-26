@@ -648,6 +648,31 @@ fn humanoid_translation_follows_the_turn_rate_on_an_isolated_floor() {
 }
 
 #[test]
+fn a_client_moves_only_its_players_own_character_by_pairs() {
+    // The two travels of the test above: 0.06132 studs by pairs, 0.0568644 by single steps. Roblox's frames with a rig that a client's
+    // script made took odd numbers of ticks, as single steps do (measure-humanoid/client/traction-inertia, perf-baseline/client/walk-050).
+    let own = "local player = game:GetService('Players').LocalPlayer\nplayer.Character = model";
+    let left = format!("{own}\nframes(30)\nplayer.Character = nil");
+    for (character, displacement) in [("", 0.0568644), (own, 0.0613200), (left.as_str(), 0.0568644)] {
+        let options = Options { physics: true, mode: "play".into(), run_context: RunContext::Client, local_player: true, ..Options::default() };
+        let engine = Engine::new(options).unwrap();
+        let lua = mlua::Lua::new();
+        lua::start(&lua, &engine).unwrap();
+        run(&lua, &engine, &format!(r#"{RIG}
+            {character}
+            h.WalkSpeed = 4
+            frames(75)
+            local direction = Vector3.new(1, 0, -1).Unit
+            local start = root.Position
+            h:Move(direction)
+            repeat post:Wait() until root.AssemblyLinearVelocity:Dot(direction) > 0.1
+            local travel = (root.Position - start):Dot(direction)
+            assert(math.abs(travel - {displacement}) < 0.00002, tostring(travel))
+        "#));
+    }
+}
+
+#[test]
 fn humanoid_walk_speed_selects_the_ground_step_before_traction_builds() {
     // Both shallow-turn-onset takes gave the same first horizontal velocity on
     // the slick floor. The distance and yaw identify the different pose groups.

@@ -13,8 +13,11 @@ pub use in_kinds::Opening;
 #[derive(Default)]
 #[doc(hidden)]
 pub struct Groups {
+    /// Whether any rider moves by pairs
     #[doc(hidden)]
     pub enabled: bool,
+    /// Only the player's own character does: [`Groups::follow`]
+    own_only: bool,
     #[doc(hidden)]
     pub riders: Vec<Rider>,
     #[doc(hidden)]
@@ -32,19 +35,32 @@ pub struct Rider {
     impulse_frame: Option<u64>,
     fast_walk: Option<FastWalk>,
     settling_after_resize: bool,
+    own: bool,
 }
 
 impl Groups {
-    /// On for a client with a player of its own, whose character Roblox steps so (0.751 client readings of 2026-12-23 over
-    /// steps of 0.3 to 2 studs). `R_ENGINE_HUMANOID_PAIRED_TRANSLATION=0` turns it off there and `=1` on everywhere.
+    /// On for the own character of a client's player, which Roblox steps so (0.751 client readings of 2026-12-23 over steps of 0.3
+    /// to 2 studs). A rig that a client's script made is no player's, and Roblox's frames with such rigs took odd numbers of ticks
+    /// (measure-humanoid/client/traction-inertia, perf-baseline/client/walk-050).
+    /// `R_ENGINE_HUMANOID_PAIRED_TRANSLATION=0` turns it off and `=1` on for every Humanoid.
     pub fn new(engine: &crate::Engine) -> Self {
         let own = engine.options.run_context == crate::RunContext::Client && engine.options.local_player;
-        let enabled = match crate::env_track::var(crate::env_track::Key::R_ENGINE_HUMANOID_PAIRED_TRANSLATION).as_deref() {
-            Some("0") => false,
-            Some("1") => true,
-            _ => own,
+        let (enabled, own_only) = match crate::env_track::var(crate::env_track::Key::R_ENGINE_HUMANOID_PAIRED_TRANSLATION).as_deref() {
+            Some("0") => (false, false),
+            Some("1") => (true, false),
+            _ => (false, own),
         };
-        Self { enabled, ..Self::default() }
+        Self { enabled, own_only, ..Self::default() }
+    }
+
+    /// Takes whether the rider at `index` is the own character of this client's player, and gives whether it moves by pairs.
+    pub fn follow(&mut self, index: usize, own: bool) -> bool {
+        if !self.own_only { return self.enabled; }
+        if self.riders[index].own != own {
+            self.riders[index] = Rider { own, ..Rider::default() };
+            self.enabled = self.riders.iter().any(|rider| rider.own);
+        }
+        own
     }
 
     /// Whether a rider moved by pairs on the last tick before `next`. The frames of those readings then ended on whole pairs:
@@ -54,14 +70,20 @@ impl Groups {
     pub fn paired(&mut self, tick: usize) { self.paired_tick = Some(tick); }
 
     pub fn added(&mut self, count: usize) {
-        if self.enabled { self.riders.resize_with(count, Rider::default); }
+        if self.enabled || self.own_only { self.riders.resize_with(count, Rider::default); }
     }
 
     pub fn removed(&mut self, index: usize) {
-        if index < self.riders.len() { self.riders.swap_remove(index); }
+        if index >= self.riders.len() { return; }
+        self.riders.swap_remove(index);
+        if self.own_only { self.enabled = self.riders.iter().any(|rider| rider.own); }
     }
 
-    pub fn rider(&mut self, index: usize) -> Option<&mut Rider> { self.riders.get_mut(index) }
+    /// The rider at `index`, when it moves by pairs
+    pub fn rider(&mut self, index: usize) -> Option<&mut Rider> {
+        let own_only = self.own_only;
+        self.riders.get_mut(index).filter(|rider| !own_only || rider.own)
+    }
 }
 
 impl Rider {

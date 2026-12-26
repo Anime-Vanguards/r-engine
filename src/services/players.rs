@@ -305,6 +305,14 @@ pub fn of_character(state: &State, character: InstanceId) -> Option<InstanceId> 
     })
 }
 
+/// Whether `character` is `player`'s Character
+#[doc(hidden)]
+pub fn has_character(state: &State, player: InstanceId, character: InstanceId) -> bool {
+    let Some(names) = state.collection.departures.names else { return false };
+    let Some(player) = state.dom.get(player) else { return false };
+    matches!(player.stored(names.character), Some(Value::Instance(held)) if *held == character)
+}
+
 /// A Humanoid a server's step killed (world/humanoid.rs): when it is a player's character's and Players.CharacterAutoLoads is on at
 /// the death, the player's character loads again at the first frame that starts more than Players.RespawnTime after it (61 frames
 /// for 1 s at 60 Hz, measured), unless its Character is another by then. CharacterAutoLoads switched on after the death loads nothing.

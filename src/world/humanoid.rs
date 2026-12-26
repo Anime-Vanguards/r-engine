@@ -999,11 +999,15 @@ fn sync_controller(engine: &Engine, names: &Names, id: InstanceId, root: Option<
         (direction, kept.move_fraction)
     };
     let walk = if direction == Vec3::ZERO { WalkInput { face, ..WalkInput::default() } } else { WalkInput { direction, strength, face } };
-    if control.borrow_mut().update_input(state, id, root, machine, walk, can_support) { return; }
-    let (is_r15, legs) = rig_parts(state, &engine.reflection, names, id);
-    let input = super::physics::humanoid::Input { id, root, state: machine, can_support, walk, legs, is_r15,
-        power_mode: state.dom.boolean(id, names.use_jump_power) != Some(false), jump: jump_power(state, names, id) as f32 };
-    control.borrow_mut().sync(engine, state, input);
+    if !control.borrow_mut().update_input(state, id, root, machine, walk, can_support) {
+        let (is_r15, legs) = rig_parts(state, &engine.reflection, names, id);
+        let input = super::physics::humanoid::Input { id, root, state: machine, can_support, walk, legs, is_r15,
+            power_mode: state.dom.boolean(id, names.use_jump_power) != Some(false), jump: jump_power(state, names, id) as f32 };
+        control.borrow_mut().sync(engine, state, input);
+    }
+    let own = engine.world().local_player.is_some_and(|player| state.dom.at(id).parent
+        .is_some_and(|holder| crate::services::players::has_character(state, player, holder)));
+    control.borrow_mut().follow(id, own);
 }
 
 /// Health to 0 (Changed, its signal and HealthChanged when it was not).
