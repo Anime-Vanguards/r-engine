@@ -14,6 +14,8 @@ pub struct Names {
     #[doc(hidden)]
     pub seat: crate::ClassId, #[doc(hidden)] pub vehicle_seat: crate::ClassId, #[doc(hidden)] pub truss: crate::ClassId,
     #[doc(hidden)]
+    pub body_force: crate::ClassId, #[doc(hidden)] pub body_thrust: crate::ClassId, #[doc(hidden)] pub body_movers: [crate::ClassId; 5],
+    #[doc(hidden)]
     pub velocity: NameId, #[doc(hidden)] pub angular_velocity: NameId, #[doc(hidden)] pub running: NameId, #[doc(hidden)] pub climbing: NameId,
 }
 
@@ -24,6 +26,8 @@ impl Names {
             auto_rotate: r.name_id("AutoRotate")?, slope: r.name_id("MaxSlopeAngle")?, material: r.name_id("Material")?,
             floor: r.name_id("FloorMaterial")?, air: r.enum_item("Material", "Air")?, gravity: r.name_id("Gravity")?, group: r.name_id("CollisionGroupId")?,
             seat: r.class_id("Seat")?, vehicle_seat: r.class_id("VehicleSeat")?, truss: r.class_id("TrussPart")?,
+            body_force: r.class_id("BodyForce")?, body_thrust: r.class_id("BodyThrust")?,
+            body_movers: [r.class_id("BodyVelocity")?, r.class_id("BodyPosition")?, r.class_id("BodyGyro")?, r.class_id("BodyAngularVelocity")?, r.class_id("RocketPropulsion")?],
             velocity: r.name_id("AssemblyLinearVelocity")?, angular_velocity: r.name_id("AssemblyAngularVelocity")?,
             running: r.name_id("Running")?, climbing: r.name_id("Climbing")?,
         })

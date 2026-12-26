@@ -44,8 +44,43 @@ pub(crate) fn pulls_down(error: f32, velocity: f32, target: f32, dt: f32) -> boo
 /// Saturated air braking is 143 studs/s²; the floor limit varies with contact friction.
 #[doc(hidden)]
 pub fn drive_speed(current: Vec3, target: Vec3, acceleration: f32, dt: f32) -> Vec3 {
-    let correction = (target - current) * (150.0 * dt).min(1.0);
-    current + correction.clamp_length_max(acceleration * dt)
+    current + drive_change(target - current, Vec3::ZERO, acceleration, dt)
+}
+
+/// What the feet give toward a speed `error` away, and against the velocity a BodyForce gives in the same tick: no more than their grip
+/// has for both together.
+fn drive_change(error: Vec3, body_force: Vec3, acceleration: f32, dt: f32) -> Vec3 {
+    (error * (150.0 * dt).min(1.0) - body_force).clamp_length_max(acceleration * dt)
+}
+
+/// How far below its height (in studs) a pushed character still gets two ticks at once: a VectorForce of 2.2 weights down holds it 0.19
+/// below in pairs, from 2.5 on it goes tick by tick once it is 0.20 to 0.21 down, and 10 weights hold it at 0.65, not the 0.85 of pairs
+/// (Studio 0.751, tools/parity/probes/studio_character_movers.luau).
+pub(crate) const PAIRED_SAG: f32 = 0.2;
+
+/// The velocity change a Humanoid gives in each of two ticks while a mover acts on its character (mod.rs `held`): the mean of the two
+/// it would give one after the other from `start` alone, the height (`lift` below the standing one, none off the floor) held. Above the
+/// standing height a tick either pulls ([`pulls_down`]) or lets it fall, below it never pulls. `body_force` is the velocity its
+/// BodyForces and BodyThrusts give it in a tick: the Humanoid counts those as it does gravity, so its own change takes them off, sideways
+/// as far as its grip goes, and it always pulls where they outdo gravity. The other movers it doesn't count.
+#[allow(clippy::too_many_arguments)]
+#[doc(hidden)]
+pub fn pushed_change(start: Vec3, flat: Vec3, acceleration: f32, lift: Option<f32>, clearance: f32, gravity: f32, body_force: Vec3, ticks: u8, dt: f32) -> Pushed {
+    let (mut velocity, mut supports) = (start, false);
+    let weight = gravity - body_force.y / dt;
+    for _ in 0..ticks {
+        let planar = velocity.with_y(0.0);
+        let planar = planar + drive_change(flat - planar, body_force.with_y(0.0), acceleration, dt);
+        let falls = velocity.y - weight * dt;
+        let y = match lift {
+            Some(lift) if lift >= -SUPPORT_SLOP => support_speed(lift, velocity.y, dt).max(velocity.y - weight.max(0.0) * dt),
+            Some(lift) if weight < 0.0 || pulls_down(lift, velocity.y, clearance, dt) => lowering_speed(lift, velocity.y, clearance, weight, dt),
+            _ => falls,
+        };
+        supports |= y != falls;
+        velocity = planar.with_y(y - body_force.y);
+    }
+    Pushed { change: (velocity - start) / f32::from(ticks) + body_force, supports }
 }
 
 #[doc(hidden)]

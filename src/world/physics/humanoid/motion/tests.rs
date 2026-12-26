@@ -75,3 +75,77 @@ fn humanoid_motion_matches_the_measured_inputs_and_velocities() {
     }
     assert!((y - 38.19865).abs() < 0.00001 && (v - 31.916824).abs() < 0.0001);
 }
+
+/// Studio's heights after 8, 16, 24, 32 and 56 ticks from the header of tools/parity/probes/studio_character_movers.luau, for a
+/// VectorForce and a BodyForce of so many weights up. The position goes by the speed at the end of a pair here, as Studio's. The rest is
+/// from the same play tests: heights under a push down, and speeds sideways.
+#[test]
+fn a_pushed_humanoid_rises_and_slides_as_far_as_studios() {
+    let (h, g, still) = (1.0_f32 / 240.0, 196.2_f32, Vec3::ZERO);
+    for (body, weights, expected) in [
+        (false, 1.1, [0.068, 0.091, 0.084, 0.079, 0.078]),
+        (false, 1.3, [0.095, 0.178, 0.130, 0.108, 0.104]),
+        (false, 1.4, [0.109, 0.266, 0.175, 0.126, 0.117]),
+        (false, 1.7, [0.150, 0.452, 0.907, 1.515, 4.254]),
+        (false, 3.0, [0.327, 1.090, 2.289, 3.924, 11.445]),
+        (true, 1.5, [0.018, 0.026, 0.028, 0.029, 0.029]),
+        (true, 3.0, [0.037, 0.052, 0.057, 0.058, 0.058]),
+        (true, 10.0, [0.122, 0.173, 0.188, 0.193, 0.194]),
+    ] {
+        let (mut height, mut speed, force) = (0.0_f32, 0.0_f32, Vec3::Y * (weights * g * h));
+        let mut seen = Vec::new();
+        for tick in (2..=56).step_by(2) {
+            let pair = pushed_change(Vec3::Y * speed, still, 1000.0, Some(-height), 3.0, g, if body { force } else { still }, 2, h);
+            speed += 2.0 * (pair.change.y + if body { 0.0 } else { force.y });
+            height += 2.0 * h * speed;
+            if [8, 16, 24, 32, 56].contains(&tick) { seen.push(height); }
+        }
+        assert!(expected.iter().zip(&seen).all(|(a, b)| (a - b).abs() <= 0.0011 + 0.0005 * a), "{body} {weights}: {seen:?}");
+    }
+    // down: in pairs to a fifth of a stud, then tick by tick
+    for (body, weights, single, expected) in [
+        (false, 1.0, false, vec![(8, 0.053), (16, 0.076), (56, 0.085)]),
+        (false, 2.0, false, vec![(6, 0.085), (10, 0.123), (18, 0.156), (22, 0.163), (32, 0.168), (56, 0.169)]),
+        (true, 10.0, false, vec![(6, 0.098), (10, 0.141), (18, 0.179), (22, 0.186), (56, 0.194)]),
+        (false, 4.0, true, vec![(200, 0.262)]),
+        (false, 10.0, true, vec![(200, 0.654)]),
+    ] {
+        let (mut height, mut speed, force) = (0.0_f32, 0.0_f32, Vec3::NEG_Y * (weights * g * h));
+        let (ticks, step) = if single { (1, 1.0) } else { (2, 2.0) };
+        for tick in (usize::from(ticks)..=200).step_by(ticks.into()) {
+            let pair = pushed_change(Vec3::Y * speed, still, 1000.0, Some(-height), 3.0, g, if body { force } else { still }, ticks, h);
+            speed += step * (pair.change.y + if body { 0.0 } else { force.y });
+            height += step * h * speed;
+            let Some((_, studio)) = expected.iter().find(|at| at.0 == tick) else { continue };
+            assert!((height + studio).abs() < 0.0011, "{weights} down, after {tick}: {height}");
+        }
+    }
+    // sideways, with the grip the rig of the probe has on its floor: what it ends at...
+    let grip = 0.3 * 11.9 * 196.2;
+    let slide = |body: bool, force: f32, ticks: u8, pairs: usize| {
+        let (mut speed, force) = (still, Vec3::X * (force / 11.9 * h));
+        for _ in 0..pairs {
+            let pair = pushed_change(speed, still, grip, Some(0.0), 3.0, g, if body { force } else { still }, ticks, h);
+            speed += f32::from(ticks) * (pair.change + if body { still } else { force }).with_y(0.0);
+        }
+        speed.x
+    };
+    for (body, force, ticks, expected) in [
+        (false, 3000.0, 2, 2.445), (false, 3000.0, 1, 1.681), (false, 8000.0, 2, 7.212), (false, 8000.0, 1, 4.482),
+        (true, 3000.0, 2, 0.764), (true, 3000.0, 1, 0.0), (true, 8000.0, 2, 2.731), (true, 8000.0, 1, 0.0),
+    ] {
+        let speed = slide(body, force, ticks, 200);
+        assert!((speed - expected).abs() < 0.0011, "{body} {force} {ticks}: {speed}");
+    }
+    // ...and how fast a force past it takes the rig along
+    for (body, force, expected) in [
+        (false, 20000.0, [14.006, 30.343, 46.680, 79.355, 95.692]),
+        (true, 20000.0, [8.169, 24.506, 40.843, 73.518, 89.855]),
+        (true, 12000.0, [3.107, 8.240, 13.373, 23.639, 28.771]),
+    ] {
+        for (pairs, studio) in [1, 3, 5, 9, 11].into_iter().zip(expected) {
+            let speed = slide(body, force, 2, pairs);
+            assert!((speed - studio).abs() < 0.0021, "{body} {force} after {pairs} pairs: {speed}, Studio {studio}");
+        }
+    }
+}

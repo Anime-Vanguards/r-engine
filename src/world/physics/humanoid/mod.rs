@@ -20,9 +20,9 @@ pub mod motion {
     #[doc(hidden)]
     pub mod in_motion;
     pub use r_engine_services::world::physics::humanoid::motion::in_services;
-    pub use crate::world::physics::humanoid::motion::in_motion::{clearance, touchdown_speed, drive_speed, AIR_ACCELERATION, walk_velocity, launch_speed};
+    pub use crate::world::physics::humanoid::motion::in_motion::{clearance, touchdown_speed, drive_speed, pushed_change, AIR_ACCELERATION, walk_velocity, launch_speed};
     #[allow(unused_imports)]
-    pub(crate) use crate::world::physics::humanoid::motion::in_motion::{traction, turn_decay, lowering_speed, pulls_down, upright_speed};
+    pub(crate) use crate::world::physics::humanoid::motion::in_motion::{traction, turn_decay, lowering_speed, pulls_down, upright_speed, PAIRED_SAG};
     #[allow(unused_imports)]
     pub(crate) use r_engine_services::world::physics::humanoid::motion::in_services::{SUPPORT_SLOP, REST_SPEED};
 }
@@ -92,6 +92,15 @@ pub(crate) struct Input {
     pub legs: [Option<InstanceId>; 2], pub is_r15: bool, pub power_mode: bool, pub jump: f32,
 }
 
+/// What other sources' rows do to a body ([`Motors::pushed`])
+#[derive(Clone, Copy, Default)]
+struct Push {
+    /// The impulse of its BodyForces and BodyThrusts
+    body_force: Vec3,
+    /// Whether a constraint is solved on it: not the legacy movers, and not a force of its own size, as a VectorForce's
+    solved: bool,
+}
+
 struct Motors {
     controls: Handle,
     supports: Vec<(BodyId, BodyId)>,
@@ -99,6 +108,9 @@ struct Motors {
     // Count only bodies used by this emission. Slots outside the current generation
     // belong to an earlier step, including sleeping mechanisms and destroyed parts.
     uses: Vec<(u64, u8)>,
+    // The bodies an earlier source's rows act on this emission (a mover's, a constraint's), by generation. One a row only refers to
+    // (its Jacobian zero: Attachment1's body where the reaction is off) is not.
+    pushed: Vec<(u64, Push)>,
     generation: u64,
 }
 
@@ -162,6 +174,21 @@ impl rows::Source for Motors {
         let mut controls = self.controls.borrow_mut();
         controls.bind(step);
         let Controllers { names, rigs, slots, activity, changed, steady, translation, walkers, .. } = &mut *controls;
+        let mut last = (None, None);
+        for row in rows.iter() {
+            if row.mechanism != last.0 { last = (row.mechanism, row.mechanism.and_then(|id| step.state.dom.get(id)).map(|i| i.class)); }
+            let force = row.min_impulse == row.max_impulse;
+            let body_force = force && last.1.is_some_and(|class| class == names.body_force || class == names.body_thrust);
+            let solved = !force && last.1.is_some_and(|class| !names.body_movers.contains(&class));
+            for (body, end) in row.bodies.into_iter().zip(&row.jacobian) {
+                if end.linear == Vec3::ZERO && end.angular == Vec3::ZERO { continue; }
+                if self.pushed.len() <= body { self.pushed.resize(body + 1, (0, Push::default())); }
+                if self.pushed[body].0 != self.generation { self.pushed[body] = (self.generation, Push::default()); }
+                let push = &mut self.pushed[body].1;
+                if body_force { push.body_force += end.linear * row.max_impulse; }
+                push.solved |= solved;
+            }
+        }
         let trial = translation.enabled && translation.prepare(step, activity, slots, rigs);
         let first = steady.first_emission(step.state.sched.frame);
         let decay = motion::turn_decay(step.dt);
@@ -185,6 +212,12 @@ impl rows::Source for Motors {
             let drive = r.drive;
             let (v, spin) = step.velocities(body);
             let incoming = step.incoming_impulse(body);
+            // A BodyVelocity, LinearVelocity, AlignPosition or VectorForce lifts a standing character at once and pushes a walking one
+            // along, and an AlignOrientation turns it whatever AutoRotate says: the Humanoid's own forces are the ones it would use
+            // alone, and the mover's come on top (Studio 0.751, a play test's client and server alike:
+            // tools/parity/probes/studio_character_movers.luau).
+            let pushed = self.pushed.get(body).filter(|p| p.0 == self.generation).map(|p| p.1);
+            let fixed = incoming.is_some() || pushed.is_some();
             let (drive_v, drive_spin) = if incoming.is_some() { step.drive_velocities(body) } else { (v, spin) };
             let reach = drive.material_reach(true).max(drive.clearance);
             r.parts_frame = Some(step.state.sched.frame);
@@ -265,6 +298,36 @@ impl rows::Source for Motors {
                 drive.can_support && floor.is_some() && (lift >= -motion::SUPPORT_SLOP || lowering || retained && loaded) && !r.launch_pending && drive.state != JUMPING
                     && (loaded || drive_relative.y <= motion::REST_SPEED || r.support_speed.is_some_and(|last| drive_relative.y <= last + motion::REST_SPEED) || lowering && r.onset)
             };
+            // A mover on the rider: the Humanoid works its change out for two ticks from where the first finds it, as if nothing else acted,
+            // and gives half of it in each. So 1,000 N drives an 11.9-mass rig sideways at 0.82 studs/s, not the 0.56 of a brake that
+            // sees each tick's speed, and a lift of 1.1 to 1.4 weights holds it 0.08 to 0.12 studs up, where the spring's pull on the
+            // first tick and none on the second balance it. From 1.7 weights on the pull never starts, as `pulls_down` has it. A BodyForce
+            // or BodyThrust it sees as it does gravity, and holds against it: 10 weights lift it 0.19 studs, and sideways it holds with
+            // what its feet have, 8,300 N of 20,000 here. With a constraint solved on the rider, even one that turns it at 0, or on a
+            // loose platform that is awake, whatever its mass, it does see each tick, and the platform bears the Humanoid's own force
+            // alone. Asleep, a loose platform is like an anchored one. Off its feet it sees each tick too, and counts no BodyForce.
+            // (Studio 0.751, a play test's client and server: tools/parity/probes/studio_character_movers.luau)
+            let held = pushed.is_some() && incoming.is_none() && drive.driven() && !r.launch_pending && !matches!(drive.state, JUMPING | CLIMBING);
+            let push = pushed.unwrap_or_default();
+            let ground = floor.filter(|_| sensed && drive.can_support);
+            let traction = floor.filter(|_| sensed && (drive.state == RUNNING || ground.is_some()));
+            let body_force = traction.map_or(Vec3::ZERO, |_| push.body_force * step.inverse_mass(body));
+            let single = push.solved || traction.is_none() || ground.is_some() && lift > motion::PAIRED_SAG
+                || floor.is_some_and(|s| step.awake(s.body) && step.inverse_mass(s.body) != 0.0);
+            // (its second half is for the very next tick: asleep, seated or let go in between, the rider starts another)
+            let half = r.pushed_pair.take().filter(|half| !single && half.0 == step.fine_tick()).map(|half| half.1);
+            let pushed_change = held.then(|| half.unwrap_or_else(|| {
+                let normal = traction.map_or(Vec3::Y, |s| r.walk_plane.map_or(s.normal, |p| p.normal));
+                let flat = motion::walk_velocity(drive.walk, drive.speed, normal, drive.slope_cos).with_y(0.0);
+                let acceleration = traction.map_or(motion::AIR_ACCELERATION, |s| motion::traction(s.friction, step.inverse_mass(body).recip()));
+                let start = if traction.is_some() { r.relative } else { v };
+                let pair = motion::pushed_change(start, flat, acceleration, ground.is_some().then_some(lift), drive.clearance, drive.gravity, body_force, if single { 1 } else { 2 }, step.dt);
+                r.pushed_pair = (!single).then_some((step.fine_tick() + 1, pair));
+                pair
+            }));
+            let suspended = pushed_change.map_or(suspended, |pair| pair.supports);
+            // (each tick takes off the BodyForces it has itself: one gone or come between the two is not felt before the next pair)
+            let pushed_change = pushed_change.map(|pair| pair.change - body_force);
             // In rig-comparison both roles expose the material for the root's
             // starting height on the frame, including on the way up through a jump.
             if r.material_frame != Some(step.state.sched.frame) {
@@ -334,12 +397,12 @@ impl rows::Source for Motors {
                     let target = motion::drive_speed(planar, Vec3::ZERO, acceleration, step.dt);
                     for axis in [Vec3::X, Vec3::Z] {
                         let effort = (target - planar).dot(axis) * mass;
-                        let limits = if incoming.is_some() { [effort, effort] } else { [effort.min(0.0), effort.max(0.0)] };
+                        let limits = if fixed { [effort, effort] } else { [effort.min(0.0), effort.max(0.0)] };
                         rows.push(Row::point([ladder.body, body], [offset, Vec3::ZERO], axis, (target + (v - drive_v)).dot(axis), limits));
                     }
                     let tilt = pose.rot.y_axis.cross(Vec3::Y);
                     let restore = motion::upright_speed(tilt, drive_spin, true, step.dt, decay[0]);
-                    if contact || incoming.is_some() {
+                    if contact || fixed {
                         contact_torque(rows, step, body, restore, None, drive_spin * decay[0]);
                     } else {
                         for axis in [Vec3::X, Vec3::Z] { rows.push(single_angular(body, axis, restore.dot(axis))); }
@@ -354,7 +417,7 @@ impl rows::Source for Motors {
             // braked to 5.59034, the lost ledge to 19.37087. Both still read Running.
             let traction = ground.or_else(|| floor.filter(|_| (drive.state == RUNNING || walking_off) && sensed));
             let level = ground.is_some_and(|s| s.normal == Vec3::Y && step.velocities(s.body).1 == Vec3::ZERO);
-            let isolated = incoming.is_none() && step.uncoupled(body) && observation.clear && level && ground.is_some_and(|s| step.inverse_mass(s.body) == 0.0);
+            let isolated = !fixed && step.uncoupled(body) && observation.clear && level && ground.is_some_and(|s| step.inverse_mass(s.body) == 0.0);
             let mobile_floor = traction.filter(|s| step.inverse_mass(s.body) != 0.0);
             if let Some(s) = mobile_floor { count_drive(&mut self.uses, self.generation, s.body); }
             if let Some(s) = ground {
@@ -368,7 +431,9 @@ impl rows::Source for Motors {
                     // lost at most 0.4 per four ticks, even while the floor was sensed.
                     if isolated_floor && lift >= 0.0 { speed.max(v - drive.gravity * step.dt) } else { speed }
                 };
-                let target = if r.onset && !isolated_floor {
+                let target = if let Some(change) = pushed_change {
+                    drive_relative.y + change.y
+                } else if r.onset && !isolated_floor {
                     // standing-onset: hold position for two velocity ticks and integrate
                     // their final speed over both intervals, on the first moving frame only.
                     r.pair_speed.take().unwrap_or_else(|| {
@@ -380,18 +445,21 @@ impl rows::Source for Motors {
                 } else { next_speed(drive_relative.y) };
                 r.support_speed = Some(target);
                 let mut limits = [f32::NEG_INFINITY, f32::INFINITY];
-                let target = if incoming.is_some() {
+                let mut pulls = false;
+                let target = if fixed {
                     // In both external-forces takes, a grounded +15 Y impulse
                     // retained its speed for two ticks. The sampled support
                     // still balanced gravity during that first physical group.
                     let change = target - drive_relative.y;
-                    if step.inverse_mass(s.body) == 0.0 {
+                    if step.inverse_mass(s.body) == 0.0 || pushed_change.is_some() {
                         let effort = mass * (change + drive.gravity * step.dt);
                         limits = [effort, effort];
+                        pulls = effort < 0.0 && step.inverse_mass(s.body) != 0.0;
                     }
                     r.relative.y + change
                 } else { target };
-                rows.push(floor_row(step, body, s, Vec3::Y, target, limits));
+                // (the pull on a rider a mover lifts doesn't lift a loose platform: one of twice its mass stayed down to 0.01 studs)
+                rows.push(if pulls { single_linear(body, Vec3::Y, target, limits) } else { floor_row(step, body, s, Vec3::Y, target, limits) });
                 self.supports.push((body, s.body));
             } else { r.support_speed = None; }
             if r.launch_pending {
@@ -420,7 +488,7 @@ impl rows::Source for Motors {
             // traction-inertia: horizontal acceleration scales with assembly mass and
             // mixed friction, with the same coefficient at all three Workspace gravities.
             let acceleration = traction.map_or(motion::AIR_ACCELERATION, |s| motion::traction(s.friction, mass));
-            let target = motion::drive_speed(current, flat, acceleration, step.dt);
+            let target = pushed_change.map_or_else(|| motion::drive_speed(current, flat, acceleration, step.dt), |change| current + change.with_y(0.0));
             let cap = mass * acceleration * step.dt;
             let planar_axes: &[Vec3] = if r.jumped_from_climb { &[] } else { &[Vec3::X, Vec3::Z] };
             for &axis in planar_axes {
@@ -431,7 +499,7 @@ impl rows::Source for Motors {
                 // requested normal speed. Bound each component by the walking
                 // impulse computed before contacts, including at a zero speed error.
                 let effort = (speed - current.dot(axis)) * mass;
-                let limits = if incoming.is_some() || mobile_floor.is_some() {
+                let limits = if fixed || mobile_floor.is_some() {
                     // A running +16 X rig received +32 Z and ended the frame at
                     // +16 X / +23.9181 Z. Only the last two ticks braked the push.
                     [effort, effort]
@@ -470,11 +538,16 @@ impl rows::Source for Motors {
                 let paired = walk_pairs.unwrap_or(drive.state == RUNNING && level && r.relative.y.abs() <= motion::REST_SPEED && !r.onset);
                 let target = r.turning.speed(step.state.sched.frame, angle, drive_spin.y, step.dt, paired, decay);
                 (Some(target), angle == 0.0 && r.turning.can_skip_straight())
+            } else if held {
+                // (a rider that faces nowhere brakes a mover's turn as it does its own last one, by 100 of its speed a second: 10,000
+                // of torque turns this one at 9.63 rad/s, and an AngularVelocity of 7 rad/s with as much reaches it; the same probe)
+                r.turning.reset();
+                (Some(decay[0] * drive_spin.y - 100.0 * drive_spin.y * step.dt), false)
             } else {
                 r.turning.reset();
                 ((drive_spin.y != 0.0).then_some(0.0), drive_spin.y == 0.0)
             };
-            if contact || incoming.is_some() {
+            if contact || fixed {
                 contact_torque(rows, step, body, restore, yaw, drive_spin * decay[0]);
             } else {
                 for axis in [Vec3::X, Vec3::Z] {
@@ -572,7 +645,7 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
             Ok(crate::lua::values([crate::lua::convert::to_lua(lua, engine, &frame::vector_value(v))?]))
         }));
     }
-    rows::register(engine, Motors { controls: controls.clone(), supports: Vec::new(), redundant: Vec::new(), uses: Vec::new(), generation: 0 });
+    rows::register(engine, Motors { controls: controls.clone(), supports: Vec::new(), redundant: Vec::new(), uses: Vec::new(), pushed: Vec::new(), generation: 0 });
     let properties: Vec<_> = ["RigType", "HipHeight", "WalkSpeed", "AutoRotate", "MaxSlopeAngle",
         "UseJumpPower", "JumpPower", "JumpHeight", "Gravity"].iter().filter_map(|s| engine.reflection.name_id(s)).collect();
     let gravity = controls.borrow().names.gravity;

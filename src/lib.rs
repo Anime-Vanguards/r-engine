@@ -850,6 +850,7 @@ pub mod world {
                 pub use r_engine_motion::world::physics::humanoid::motion::in_motion::clearance;
                 pub use r_engine_motion::world::physics::humanoid::motion::in_motion::drive_speed;
                 pub use r_engine_motion::world::physics::humanoid::motion::in_motion::launch_speed;
+                pub use r_engine_motion::world::physics::humanoid::motion::in_motion::pushed_change;
                 pub use r_engine_motion::world::physics::humanoid::motion::in_motion::touchdown_speed;
                 pub use r_engine_motion::world::physics::humanoid::motion::in_motion::walk_velocity;
                 pub use r_engine_services::world::physics::humanoid::motion::in_services;

@@ -68,7 +68,7 @@ impl ControllersInMotion for Controllers {
                     relative: Vec3::ZERO, changed: false, reported_speed: 0.0,
                     binding: activity::Binding::default(), first_observation: None,
                     parts_frame: None,
-                    support_speed: None, impulse_lift: None, lowering: None, onset: false, pair_speed: None, turning: motion::Turning::default(),
+                    support_speed: None, impulse_lift: None, lowering: None, onset: false, pair_speed: None, pushed_pair: None, turning: motion::Turning::default(),
                     settings_dirty: false, input_frame: state.sched.frame,
                 });
                 self.translation.added(self.rigs.len());
