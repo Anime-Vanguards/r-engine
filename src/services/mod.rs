@@ -2243,6 +2243,23 @@ pub(crate) fn freeze_heartbeat(engine: &Rc<Engine>) {
     freeze_frame_event(engine, K::Heartbeat as NameId);
 }
 
+/// The render step's RenderStepped and PreRender reach the handlers they have now, before the pass over what the bindings deferred: one
+/// connected in that pass runs from the next step (Roblox 0.751, a client: tools/parity/probes/weld_places_bindings.luau)
+pub(crate) fn freeze_render_events(engine: &Rc<Engine>) {
+    freeze_frame_event(engine, K::RenderStepped as NameId);
+    freeze_frame_event(engine, K::PreRender as NameId);
+}
+
+/// Whether RunService's `event` is frozen now ([`freeze_frame_event`])
+#[doc(hidden)]
+pub fn frame_event_frozen(engine: &Rc<Engine>, event: NameId) -> bool {
+    let state = engine.state.borrow();
+    run_service_in(&state, engine.world().game)
+        .and_then(|run_service| state.dom.at(run_service).cold().signals.as_ref())
+        .and_then(|signals| signals.event(event))
+        .is_some_and(|signal| state.signals.is_frozen(signal))
+}
+
 /// The next fire of RunService's `event` reaches the handlers it has now (signal.rs freeze)
 #[doc(hidden)]
 pub fn freeze_frame_event(engine: &Rc<Engine>, event: NameId) {
@@ -2264,6 +2281,7 @@ pub fn fire_frame_event(lua: &Lua, engine: &Rc<Engine>, event: NameId, args: &[V
     };
     if let Some(signal) = signal {
         fire_immediate_costing(lua, engine, signal, args, crate::cost::FRAME_HANDLER)?;
+        engine.state.borrow_mut().signals.thaw(signal);
     }
     Ok(())
 }

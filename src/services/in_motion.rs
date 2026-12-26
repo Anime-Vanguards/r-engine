@@ -277,7 +277,10 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             }
             // (PreRender's handlers are those it has as RenderStepped fires: one a RenderStepped handler connects runs from the next
             // frame; Studio 0.751, a client: tools/parity/probes/gui_layout_read_points.luau)
-            freeze_frame_event(engine, K::PreRender as NameId);
+            // (a playing client's are taken earlier when the bindings deferred work: freeze_render_events)
+            if !frame_event_frozen(engine, K::PreRender as NameId) {
+                freeze_frame_event(engine, K::PreRender as NameId);
+            }
             fire_frame_event(lua, engine, K::RenderStepped as NameId, &[Value::Number(delta)])?;
             fire_frame_event(lua, engine, K::PreRender as NameId, &[Value::Number(delta)])
         }), server_idle());
@@ -327,6 +330,11 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             let point = super::super::scheduler::resumption_point(engine);
             // (a client's character sounds' frame, before Stepped's handlers: world/character_sounds.rs)
             crate::world::character_sounds::step(engine, delta);
+            // (PreSimulation's handlers are those it has as Stepped fires: one a Stepped handler connects runs from the next frame; Roblox
+            // 0.751, a client and a server: tools/parity/probes/frame_event_connects.luau)
+            if !frame_events_idle(engine, &[K::Stepped as NameId]) {
+                freeze_frame_event(engine, K::PreSimulation as NameId);
+            }
             fire_frame_event(lua, engine, K::Stepped as NameId, &[Value::Number(now), Value::Number(delta)])?;
             fire_frame_event(lua, engine, K::PreSimulation as NameId, &[Value::Number(delta)])?;
             // The deferred handlers of what Stepped and PreSimulation handlers did (a Changed or ChildAdded handler of a write)

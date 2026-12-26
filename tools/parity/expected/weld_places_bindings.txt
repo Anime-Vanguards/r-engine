@@ -1,0 +1,21 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 19 of 20 lines all 2 sessions print alike; recording automation/client/weld_places_bindings/2026-12-25-144908-669e9d
+# captured: 2026-12-25
+0 to 1: not
+1 to 99: not
+99 to 101: not
+101 to 199: not
+199 to 201: placed
+201 to 299: not
+299 to 301: not
+301 to 1999: not
+1999 to 2001: not
+2001 to 100000: not
+a Scriptable camera, 1 to 99: not
+a Scriptable camera, 99 to 101: not
+a Scriptable camera, 101 to 199: not
+a Scriptable camera, 199 to 201: not
+a Scriptable camera, 201 to 299: not
+a Scriptable camera, 299 to 301: not
+a Scriptable camera, 301 to 1999: not
+RenderStepped, connected in a thread that a binding defers: runs in a later one
+PreRender, connected in a thread that a binding defers: runs in a later one

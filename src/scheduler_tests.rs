@@ -996,3 +996,73 @@ fn destroying_silent_siblings_leaves_room_for_handlers() {
     assert_eq!(state.signals.counts().1, baseline);
     assert_eq!(global(&engine, "events").as_string().unwrap().to_str().unwrap().as_ref(), "once first last after");
 }
+/// PreSimulation's handlers are those it has as Stepped fires: a connection that a Stepped handler makes runs from the next frame on, and
+/// one that it ends runs no more (Roblox 0.751, a client and a server alike: tools/parity/probes/frame_event_connects.luau).
+#[test]
+fn a_presimulation_connection_made_in_stepped_waits_a_frame() {
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    run(
+        &lua,
+        &engine,
+        r#"
+        local RunService = game:GetService("RunService")
+        _G.Log = {}
+        local Old = RunService.PreSimulation:Connect(function() table.insert(_G.Log, "old") end)
+        RunService.Stepped:Once(function()
+            table.insert(_G.Log, "Stepped")
+            Old:Disconnect()
+            RunService.PreSimulation:Once(function() table.insert(_G.Log, "PreSimulation") end)
+            RunService.PostSimulation:Once(function() table.insert(_G.Log, "PostSimulation") end)
+        end)
+        "#,
+    );
+    for _ in 0..2 {
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    }
+    let log: Vec<String> = match global(&engine, "Log") {
+        LuaValue::Table(table) => table.sequence_values::<String>().map(Result::unwrap).collect(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(log.join(" "), "Stepped PostSimulation PreSimulation");
+}
+
+/// RenderStepped's and PreRender's handlers are taken before the pass over what the render step's bindings deferred: a connection made in
+/// that pass runs from the next step (Roblox 0.751, a playing client: tools/parity/probes/weld_places_bindings.luau).
+#[test]
+fn a_render_event_connected_in_a_bindings_deferred_thread_waits_a_step() {
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    run(
+        &lua,
+        &engine,
+        r#"
+        local RunService = game:GetService("RunService")
+        _G.Log = {}
+        local Step = 0
+        RunService:BindToRenderStep("Steps", 0, function()
+            Step += 1
+            if Step == 1 then
+                task.defer(function()
+                    for _, Name in { "RenderStepped", "PreRender" } do
+                        RunService[Name]:Once(function() table.insert(_G.Log, Name .. Step) end)
+                    end
+                end)
+            end
+        end)
+        RunService.PreRender:Connect(function() table.insert(_G.Log, "there" .. Step) end)
+        "#,
+    );
+    for _ in 0..2 {
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    }
+    let log: Vec<String> = match global(&engine, "Log") {
+        LuaValue::Table(table) => table.sequence_values::<String>().map(Result::unwrap).collect(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(log.join(" "), "there1 RenderStepped2 PreRender2 there2");
+}

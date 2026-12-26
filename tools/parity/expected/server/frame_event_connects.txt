@@ -1,0 +1,22 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 20 of 21 lines all 2 sessions print alike; recording automation/server/frame_event_connects/2026-12-25-143558-376382
+# captured: 2026-12-25
+Stepped, connected in PreAnimation's handler: runs in this frame; disconnected there: runs no more
+PreSimulation, connected in PreAnimation's handler: runs in this frame; disconnected there: runs no more
+PostSimulation, connected in PreAnimation's handler: runs in this frame; disconnected there: runs no more
+Heartbeat, connected in PreAnimation's handler: runs in this frame; disconnected there: runs no more
+PreAnimation, connected in Stepped's handler: runs in a later one; disconnected there: runs no more
+PreSimulation, connected in Stepped's handler: runs in a later one; disconnected there: runs no more
+PostSimulation, connected in Stepped's handler: runs in this frame; disconnected there: runs no more
+Heartbeat, connected in Stepped's handler: runs in this frame; disconnected there: runs no more
+PreAnimation, connected in PreSimulation's handler: runs in a later one; disconnected there: runs no more
+Stepped, connected in PreSimulation's handler: runs in a later one; disconnected there: runs no more
+PostSimulation, connected in PreSimulation's handler: runs in this frame; disconnected there: runs no more
+Heartbeat, connected in PreSimulation's handler: runs in this frame; disconnected there: runs no more
+PreAnimation, connected in PostSimulation's handler: runs in a later one; disconnected there: runs no more
+Stepped, connected in PostSimulation's handler: runs in a later one; disconnected there: runs no more
+PreSimulation, connected in PostSimulation's handler: runs in a later one; disconnected there: runs no more
+Heartbeat, connected in PostSimulation's handler: runs in this frame; disconnected there: runs no more
+PreAnimation, connected in Heartbeat's handler: runs in a later one; disconnected there: runs no more
+Stepped, connected in Heartbeat's handler: runs in a later one; disconnected there: runs no more
+PreSimulation, connected in Heartbeat's handler: runs in a later one; disconnected there: runs no more
+PostSimulation, connected in Heartbeat's handler: runs in a later one; disconnected there: runs no more

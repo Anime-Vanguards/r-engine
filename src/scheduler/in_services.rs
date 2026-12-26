@@ -682,6 +682,7 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         }
         // (a pass over nothing runs nothing: skipped)
         if queued > 0 {
+            crate::services::freeze_render_events(engine);
             flush_deferred_first(lua, engine, queued)?;
         }
         // (RenderStepped's and PreRender's handlers and the flush after them share the script timeout's timer, each binding has its

@@ -46,9 +46,9 @@ pub struct Signals {
     threads: Option<mlua::Table>,
     /// How many connected connections are ConnectParallel ones
     parallel_connections: usize,
-    /// A signal whose next fire reaches only the handlers it had when it was frozen ([`Signals::freeze`]), and how many of its
-    /// handlers came after (they are its last ones: handlers join at the end)
-    frozen: Option<(SignalId, usize)>,
+    /// The signals whose next fire reaches only the handlers they had when they were frozen ([`Signals::freeze`]), a frame's events at
+    /// most, each with how many of its handlers came after (they are its last ones: handlers join at the end)
+    frozen: Vec<(SignalId, usize)>,
     /// The last serial given ([`Signals::next_serial`])
     serial: u64,
 }
@@ -189,9 +189,7 @@ impl Signals {
         signal.handlers = Vec::new();
         signal.shared = SignalId::MAX;
         signal.flags = 0;
-        if self.frozen.is_some_and(|(frozen, _)| frozen == id) {
-            self.frozen = None;
-        }
+        self.frozen.retain(|&(frozen, _)| frozen != id);
         signal.generation = signal.generation.wrapping_add(1);
         self.free_signals.push(id);
         self.freed.push(id);
@@ -324,8 +322,7 @@ impl Signals {
             .position(|h| matches!(h, Handler::Connection(c) if *c == connection))
         {
             // (one that joined a frozen signal after it froze leaves the count)
-            if let Some((frozen, added)) = &mut self.frozen
-                && *frozen == signal
+            if let Some((_, added)) = self.frozen.iter_mut().find(|(frozen, _)| *frozen == signal)
                 && index + *added >= handlers.len()
             {
                 *added -= 1;
@@ -341,10 +338,7 @@ impl Signals {
         let connections = &self.connections;
         let entry = &mut self.signals[signal as usize];
         let len = entry.handlers.len();
-        let later = match self.frozen {
-            Some((frozen, added)) if frozen == signal => added.min(len),
-            _ => 0,
-        };
+        let later = self.frozen.iter().find(|(frozen, _)| *frozen == signal).map_or(0, |&(_, added)| added.min(len));
         let (mut index, mut later_gone) = (0, 0);
         entry.handlers.retain(|handler| {
             index += 1;
@@ -353,9 +347,7 @@ impl Signals {
             live
         });
         entry.dead = 0;
-        if let Some((frozen, added)) = &mut self.frozen
-            && *frozen == signal
-        {
+        if let Some((_, added)) = self.frozen.iter_mut().find(|(frozen, _)| *frozen == signal) {
             *added -= later_gone.min(*added);
         }
     }
@@ -371,15 +363,27 @@ impl Signals {
     /// that pass makes waits for the next frame's. Measured, a 0.747 playing client and server, the scripts' and a job's alike,
     /// and Studio 0.748's edit session: tools/parity/probes/edit_points.luau)
     pub fn freeze(&mut self, signal: SignalId) {
-        self.frozen = Some((signal, 0));
+        self.frozen.retain(|&(frozen, _)| frozen != signal);
+        self.frozen.push((signal, 0));
+    }
+
+    /// `signal` has fired, with handlers or none: it is frozen no more
+    #[inline]
+    pub fn thaw(&mut self, signal: SignalId) {
+        if !self.frozen.is_empty() {
+            self.frozen.retain(|&(frozen, _)| frozen != signal);
+        }
+    }
+
+    /// Whether `signal`'s next fire reaches only the handlers it had when it was frozen ([`Self::freeze`])
+    pub fn is_frozen(&self, signal: SignalId) -> bool {
+        self.frozen.iter().any(|&(frozen, _)| frozen == signal)
     }
 
     /// A handler joined `signal` (at the end of its list)
     #[inline]
     fn joined(&mut self, signal: SignalId) {
-        if let Some((frozen, added)) = &mut self.frozen
-            && *frozen == signal
-        {
+        if let Some((_, added)) = self.frozen.iter_mut().find(|(frozen, _)| *frozen == signal) {
             *added += 1;
         }
     }
@@ -389,13 +393,7 @@ impl Signals {
     /// fire before their handler runs does not reach them: measured, Studio 0.744, tools/parity/probes/signals.luau).
     pub fn take_handlers(&mut self, signal: SignalId) -> Vec<Handler> {
         // (a frozen signal's fire takes the handlers it had when it froze, those still there: the ones after them stay)
-        let later = match self.frozen {
-            Some((frozen, added)) if frozen == signal => {
-                self.frozen = None;
-                added
-            }
-            _ => 0,
-        };
+        let later = self.frozen.iter().position(|&(frozen, _)| frozen == signal).map_or(0, |at| self.frozen.swap_remove(at).1);
         let connections = &mut self.connections;
         let entry = &mut self.signals[signal as usize];
         let handlers = &mut entry.handlers;
@@ -455,9 +453,7 @@ impl Signals {
     fn take_all(&mut self, signal: SignalId) -> Vec<Handler> {
         let handlers = std::mem::take(&mut self.signals[signal as usize].handlers);
         self.signals[signal as usize].dead = 0;
-        if let Some((frozen, added)) = &mut self.frozen
-            && *frozen == signal
-        {
+        if let Some((_, added)) = self.frozen.iter_mut().find(|(frozen, _)| *frozen == signal) {
             *added = 0;
         }
         handlers
