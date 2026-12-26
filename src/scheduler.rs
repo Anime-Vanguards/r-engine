@@ -38,7 +38,9 @@ pub use r_engine_base::scheduler::in_base;
 pub use r_engine_luacore::scheduler::in_luacore;
 #[doc(hidden)]
 pub use r_engine_kinds::scheduler::in_kinds;
-pub(crate) use in_base::{DispatchPrice, Ran, Report, SignalMode, end_handler_sample, pack_outcome_for, pinned_hour};
+pub(crate) use in_base::{
+    DispatchPrice, Ran, Report, SignalMode, pack_outcome_for,
+};
 use in_base::{
     ANCESTRY_EVENTS, BeatClock, Beside, ChildWaiters, DEBRIS_LIMIT, EngineJob, EngineTimer, FROZEN_EPOCH_MILLIS,
     InvokeAnswer, LONGEST_GAME_STEP, ResumeError, RunClock, SHORTEST_STEP,
