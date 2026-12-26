@@ -317,6 +317,7 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
         .iter()
         .filter_map(|&name| engine.reflection.name_id(name).map(|id| (id, name)))
         .collect();
+    let parts = engine.hooks.borrow().derived.description.clone();
     stubs.raw_set("ModelLevel", crate::cost::MODEL_LEVEL)?;
     let e = engine.clone();
     stubs.raw_set(
@@ -341,14 +342,16 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
         "DescriptionAssets",
         super::super::lua_fn(lua, move |lua, target: LuaValue| {
             let id = instance_of(&target)?;
+            super::super::instance::materialize(&e, id);
             let state = e.state.borrow();
             let instance = state.dom.at(id);
-            if instance.props().is_empty() {
+            if instance.props().is_empty() && instance.children.is_empty() {
                 return Ok(LuaValue::Nil);
             }
             let mut named: Vec<&'static str> = Vec::new();
             for &(prop, name) in &assets {
-                let Some(value) = instance.stored(prop) else { continue };
+                let body = parts.as_ref().and_then(|parts| parts.asset(&state, id, prop));
+                let Some(value) = body.or_else(|| instance.stored(prop)) else { continue };
                 let empty = match value {
                     crate::value::Value::Nil => true,
                     crate::value::Value::Number(n) => *n == 0.0,

@@ -1,4 +1,4 @@
-//! What the crate `world` has of `derived`, which itself is in `anim`
+//! What the crate `world` has of `derived`, which itself is in `services`
 
 use super::*;
 use crate::dom::in_base::InstanceId;

@@ -1,4 +1,4 @@
-//! What the crate `base` has of `derived`, which itself is in `anim`
+//! What the crate `base` has of `derived`, which itself is in `services`
 
 use super::*;
 use crate::reflection::Reflection;

@@ -291,6 +291,9 @@ fn reparent(
         if let Some(signal) = existing_event(state, old, K::ChildRemoved as NameId).filter(|&s| state.signals.has_handlers(s)) {
             fire_measured(state, signal, vec![Value::Instance(id)], SignalKind::ChildRemoved);
         }
+        if let Some(parts) = &hooks.derived.description && id_class == parts.child {
+            parts.notify(state, reflection, id, old, None, true);
+        }
     }
     if let Some(parent) = new_parent {
         // (Studio: every DescendantAdded of the subtree, then any before-child-added setup such as Players.PlayerAdded, then ChildAdded)
@@ -302,6 +305,9 @@ fn reparent(
         }
         for hook in &hooks.before_child_added {
             hook(state, hooks, id, old_parent, parent);
+        }
+        if let Some(parts) = &hooks.derived.description && id_class == parts.child {
+            parts.notify(state, reflection, id, parent, None, false);
         }
         if !state.sched.child_waiters_empty() {
             crate::scheduler::child_named(state, parent, id);

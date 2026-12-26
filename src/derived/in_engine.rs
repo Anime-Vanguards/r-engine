@@ -1,4 +1,4 @@
-//! What the crate `engine` has of `derived`, which itself is in `anim`
+//! What the crate `engine` has of `derived`, which itself is in `services`
 
 use super::*;
 use crate::dom::in_base::InstanceId;
@@ -10,6 +10,7 @@ use rbx_dom_weak::types::Variant;
 use rustc_hash::FxHashMap;
 use std::cell::RefCell;
 use std::rc::Rc;
+use super::super::instance as core;
 
 pub type WriteFn = Rc<dyn Fn(&mut State, &Reflection, &Hooks, InstanceId, Value)>;
 
@@ -22,24 +23,35 @@ pub struct DerivedView {
 }
 
 /// The views one source change must consider, shared ([`DerivedViews::views_for`])
-type ViewList = Rc<[Rc<DerivedView>]>;
+#[doc(hidden)]
+pub type ViewList = Rc<[Rc<DerivedView>]>;
 
 /// Views by the class that declares them, and a per-(class, source) cache of the views an
 /// instance's source change must consider (DerivedFor).
 pub struct DerivedViews {
-    by_class: FxHashMap<(ClassId, NameId), Vec<Rc<DerivedView>>>,
-    cache: RefCell<FxHashMap<(ClassId, NameId), ViewList>>,
+    #[doc(hidden)]
+    pub by_class: FxHashMap<(ClassId, NameId), Vec<Rc<DerivedView>>>,
+    #[doc(hidden)]
+    pub cache: RefCell<FxHashMap<(ClassId, NameId), ViewList>>,
     /// Flat NameId filter: true only for the ~35 property names that are a derived source on any class.
-    has_source: Vec<bool>,
+    #[doc(hidden)]
+    pub has_source: Vec<bool>,
     /// Shared empty slice returned without RefCell/hash lookup when `!has_source[source]`.
-    empty: Rc<[Rc<DerivedView>]>,
+    #[doc(hidden)]
+    pub empty: Rc<[Rc<DerivedView>]>,
     /// BasePart, and the events a part fires beside a change of each source ([`Companions`])
-    part: Option<ClassId>,
-    part_companions: FxHashMap<NameId, Rc<Companions>>,
+    #[doc(hidden)]
+    pub part: Option<ClassId>,
+    #[doc(hidden)]
+    pub part_companions: FxHashMap<NameId, Rc<Companions>>,
     /// Flat NameId filter for the 7 BasePart companion sources.
-    has_companion: Vec<bool>,
+    #[doc(hidden)]
+    pub has_companion: Vec<bool>,
     /// An Attachment's CFrame change events ([`AttachmentEvents`])
-    attachment: Option<Rc<AttachmentEvents>>,
+    #[doc(hidden)]
+    pub attachment: Option<Rc<AttachmentEvents>>,
+    #[doc(hidden)]
+    pub description: Option<Rc<DescriptionParts>>,
 }
 
 impl Default for DerivedViews {
@@ -53,6 +65,7 @@ impl Default for DerivedViews {
             part_companions: FxHashMap::default(),
             has_companion: Vec::new(),
             attachment: None,
+            description: None,
         }
     }
 }
@@ -214,6 +227,62 @@ pub fn counting_variant(dom: &crate::dom::Dom, names: &VariantNames, service: In
 #[doc(hidden)]
 pub fn variant_material(dom: &crate::dom::Dom, names: &VariantNames, variant: InstanceId) -> crate::reflection::EnumItemId {
     dom.raw_get(variant, names.base_material).and_then(Value::as_enum).unwrap_or(names.plastic)
+}
+
+/// Studio 0.751.0.7511605, Play (docs/engine.md, HumanoidDescription): the six body ids and colours are views of the first
+/// matching BodyPartDescription. A script write creates it even for zero or black. A place file may carry the old fields alone.
+#[doc(hidden)]
+pub struct DescriptionParts {
+    #[doc(hidden)]
+    pub parent: ClassId,
+    #[doc(hidden)]
+    pub child: ClassId,
+    #[doc(hidden)]
+    pub kind: NameId,
+    #[doc(hidden)]
+    pub fields: [NameId; 2],
+    #[doc(hidden)]
+    pub parts: Vec<(crate::reflection::EnumItemId, [NameId; 2])>,
+}
+
+impl DescriptionParts {
+    pub(crate) fn field(&self, class: ClassId, name: NameId) -> Option<(crate::reflection::EnumItemId, NameId)> {
+        if class != self.parent { return None; }
+        self.parts.iter().find_map(|&(kind, names)| {
+            names.iter().position(|&n| n == name).map(|i| (kind, self.fields[i]))
+        })
+    }
+
+    #[doc(hidden)]
+    pub fn find(&self, state: &State, id: InstanceId, kind: crate::reflection::EnumItemId) -> Option<InstanceId> {
+        state.dom.at(id).children.slice().iter().copied().find(|&x| {
+            state.dom.at(x).class == self.child && state.dom.raw_get(x, self.kind).and_then(Value::as_enum) == Some(kind)
+        })
+    }
+
+    #[doc(hidden)]
+    pub fn asset<'a>(&self, state: &'a State, id: InstanceId, name: NameId) -> Option<&'a Value> {
+        let &(kind, _) = self.parts.iter().find(|(_, fields)| fields[0] == name)?;
+        state.dom.raw_get(self.find(state, id, kind)?, self.fields[0])
+    }
+
+    // The child fires before its parent's properties. Attachment reports non-default fields before ChildAdded;
+    // removal reports both properties after ChildRemoved, even if the value was zero or black.
+    #[doc(hidden)]
+    pub fn notify(&self, state: &mut State, r: &Reflection, id: InstanceId, parent: InstanceId, field: Option<NameId>, removed: bool) {
+        if state.dom.at(parent).class != self.parent { return; }
+        let Some(kind) = state.dom.raw_get(id, self.kind).and_then(Value::as_enum) else { return };
+        let Some(&(_, names)) = self.parts.iter().find(|(item, _)| *item == kind) else { return };
+        for (name, source) in names.into_iter().zip(self.fields) {
+            // Once a child replaces a legacy value, removing it must not expose the saved value again.
+            if field.is_none() { state.dom.at_mut(parent).unstore(name); }
+            let changed = match field {
+                Some(prop) => prop == source || prop == self.kind,
+                None => removed || !state.dom.raw_get(id, source).zip(state.dom.defaults.get(self.child, source)).is_some_and(|(a, b)| a.same(b)),
+            };
+            if changed { core::fire_computed_changed(state, r, parent, name); }
+        }
+    }
 }
 
 #[doc(hidden)]

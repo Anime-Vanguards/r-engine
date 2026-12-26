@@ -31,6 +31,7 @@ pub(crate) mod profiler_tests;
 pub(crate) mod profiler_prices_tests;
 pub(crate) mod profiler_vm_tests;
 pub use ::std::path::PathBuf;
+pub use ::std::sync::Arc;
 pub use r_engine_test_help::test_temp;
 pub use r_engine_test_help::test_wait;
 mod loopback_character_tests;

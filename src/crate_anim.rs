@@ -19,7 +19,24 @@ pub use r_engine_base::client_profile;
 pub use r_engine_base::content_id;
 pub use r_engine_base::cost;
 pub use r_engine_base::data;
-pub mod derived;
+pub mod derived {
+    #[doc(hidden)]
+    pub mod in_anim;
+    #[allow(unused_imports)] pub(crate) use crate::derived::in_anim::add_view;
+    #[allow(unused_imports)] pub(crate) use crate::lua::convert;
+    pub use r_engine_base::derived::in_base;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::ReadFn;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::ViewEvents;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+    pub use r_engine_engine::derived::in_engine;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::derived::in_engine::DerivedView;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::derived::in_engine::DescriptionParts;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::derived::in_engine::WriteFn;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::GetterFn;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::SetterFn;
+    pub use r_engine_world::derived::in_world;
+}
 pub mod dom {
     pub use r_engine_engine::dom::*;
     pub use r_engine_world::dom::in_world;
@@ -225,8 +242,6 @@ pub mod lua {
         #[doc(hidden)]
         pub mod in_anim;
         #[allow(unused_imports)] pub(crate) use crate::lua::convert;
-        #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_anim::copied_datatype;
-        #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_anim::read_property;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
@@ -602,9 +617,7 @@ pub mod services {
     #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::Args;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::Behaviors;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::GetterFn;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::MethodFn;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::SetterFn;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::getter;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::in_data_model;
     #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::Flow;

@@ -59,7 +59,7 @@ pub use r_engine_base::client_profile;
 pub use r_engine_base::content_id;
 pub use r_engine_base::cost;
 pub mod derived {
-    pub use r_engine_anim::derived::*;
+    pub use r_engine_services::derived::*;
 }
 pub mod dom {
     pub use r_engine_engine::dom::*;

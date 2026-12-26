@@ -43,11 +43,11 @@ pub use r_engine_base::content_id;
 pub use r_engine_base::cost;
 pub use r_engine_base::data;
 pub mod derived {
-    pub use r_engine_anim::derived::*;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::MATERIAL_PHYSICAL_PROPERTIES;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::VariantNames;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_variant_physics;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::derived::in_engine::counting_variant;
+    pub use r_engine_services::derived::*;
 }
 pub mod dom {
     #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::clear_map;

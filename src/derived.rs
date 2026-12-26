@@ -14,7 +14,7 @@ use std::rc::Rc;
 use rbx_dom_weak::types::{self as dom, Variant};
 
 use super::{
-    ClassId, Engine, NameId, lua::{convert, raise}, reflection::ScriptType, services::{GetterFn, SetterFn},
+    ClassId, Engine, NameId, lua::convert, reflection::ScriptType, services::{GetterFn, SetterFn},
     value::{ContentValue, Str, Value},
 };
 
@@ -24,18 +24,26 @@ pub use r_engine_base::derived::in_base;
 pub use r_engine_engine::derived::in_engine;
 #[doc(hidden)]
 pub use r_engine_world::derived::in_world;
+#[doc(hidden)]
+pub use r_engine_anim::derived::in_anim;
+pub(crate) mod in_services;
 pub(crate) use in_base::VariantNames;
 use in_base::{color_byte, material_physical_properties, nearest_brick_color, part_brick_color};
 pub use in_base::{AttachmentEvents, Companions, ReadFn, ViewEvents};
-pub(crate) use in_engine::material_variant_properties;
-use in_engine::derive_wrapper;
+pub(crate) use in_engine::{DescriptionParts, counting_variant, material_variant_properties, variant_material};
+use in_engine::{DeriveWrapper, derive_wrapper};
 pub use in_engine::{DerivedView, DerivedViews, WriteFn, changed_views};
 use in_world::{color_view, raw_set};
+use in_anim::{BODY_LIMBS, view_behaviours};
+pub use in_anim::add_view;
+use crate::derived::in_anim::DescriptionPartsInAnim as _;
+use crate::derived::in_services::DescriptionPartsInServices as _;
 
 /// Derived.Install: registers every view and its getter / setter behaviours.
 pub fn install(engine: &Rc<Engine>) {
     let reflection = engine.reflection.clone();
-    let mut views = DerivedViews::default();
+    let mut views = DerivedViews { description: DescriptionParts::of(&reflection).map(Rc::new), ..DerivedViews::default() };
+    if let Some(parts) = &views.description { parts.install(engine); }
     let mut getters: Vec<(ClassId, NameId, GetterFn)> = Vec::new();
     let mut setters: Vec<(ClassId, NameId, SetterFn)> = Vec::new();
 
@@ -123,7 +131,7 @@ pub fn install(engine: &Rc<Engine>) {
     // tools/parity/probes/loopback/character_appearance_offline.luau; r-engine kept the two apart, so a brick colour stayed the class
     // default, Cool yellow for the head)
     // (a write "will also set" the Color3: the BrickColor's Color as BrickColor.Color reads it, n * (1 / 255))
-    for limb in ["Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg"] {
+    for limb in BODY_LIMBS {
         let source = name_of(&format!("{limb}Color3"));
         let read: ReadFn = Rc::new(nearest_brick_color);
         let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
@@ -430,54 +438,4 @@ pub fn install(engine: &Rc<Engine>) {
     views.add_attachment_events(&reflection);
     engine.hooks.borrow_mut().derived = views;
     engine.clear_member_cache();
-}
-
-/// A view's getter (reads its source and converts) and setter (coerces to the view's type, then
-/// writes the source through `write`).
-fn view_behaviours(name: NameId, source: NameId, extra: f64, read: ReadFn, write: WriteFn) -> (GetterFn, SetterFn) {
-    let getter: GetterFn = Rc::new(move |lua, engine, id| {
-        if extra > 0.0 {
-            engine.state.borrow().sched.charge(extra);
-            crate::boundary::add_cost(extra);
-        }
-        crate::world::joints::unread::property_read(engine, id, source);
-        let value = (read)(engine.state.borrow().dom.raw_get(id, source));
-        Ok(convert::to_lua(lua, engine, &value)?)
-    });
-    let setter: SetterFn = Rc::new(move |lua, engine, id, value| {
-        let instance_class = engine.state.borrow().dom.at(id).class;
-        let info = engine.reflection.class_property(instance_class, name).cloned();
-        if info.as_ref().is_some_and(|i| i.read_only) {
-            return raise(format!("Unable to assign property {}. Property is read only", engine.reflection.name(name)));
-        }
-        let coerced = match &info {
-            Some(info) => convert::coerce(lua, engine, info, &value)?,
-            None => convert::from_lua(&value),
-        };
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        (write)(&mut state, &engine.reflection, &hooks, id, coerced);
-        Ok(())
-    });
-    (getter, setter)
-}
-
-/// Registers a view after Derived.Install (engine::world's views of a part's or attachment's
-/// CFrame): its getter / setter behaviours and its change events. False when the class or a name
-/// is unknown.
-pub fn add_view(engine: &Rc<Engine>, class_name: &str, name_str: &str, source: &str, events: ViewEvents, read: ReadFn, write: WriteFn) -> bool {
-    let reflection = &engine.reflection;
-    let (Some(class), Some(name), Some(source)) = (reflection.class_id(class_name), reflection.name_id(name_str), reflection.name_id(source)) else {
-        return false;
-    };
-    let extra = crate::cost::read_property_extra(name_str);
-    let (getter, setter) = view_behaviours(name, source, extra, read.clone(), write.clone());
-    {
-        let mut behaviors = engine.behaviors.borrow_mut();
-        behaviors.add_getter(class, name, getter);
-        behaviors.add_setter(class, name, setter);
-    }
-    engine.hooks.borrow_mut().derived.add(class, DerivedView { name, source, events, read, write });
-    engine.clear_member_cache();
-    true
 }

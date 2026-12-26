@@ -87,9 +87,7 @@ pub use r_engine_base::client_profile;
 pub use r_engine_base::content_id;
 pub use r_engine_base::cost;
 pub use r_engine_base::data;
-pub mod derived {
-    pub use r_engine_anim::derived::*;
-}
+pub mod derived;
 pub mod dom {
     pub use r_engine_engine::dom::*;
     pub use r_engine_world::dom::in_world;
@@ -431,6 +429,7 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use crate::lua::thread_safety;
         #[allow(unused_imports)] pub(crate) use crate::project;
         #[allow(unused_imports)] pub(crate) use crate::scheduler;
+        #[allow(unused_imports)] pub(crate) use r_engine_anim::lua::instance::in_anim::copied_datatype;
         #[allow(unused_imports)] pub(crate) use r_engine_anim::lua::instance::in_anim::read_property;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;

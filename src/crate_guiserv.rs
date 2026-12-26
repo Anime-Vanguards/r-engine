@@ -40,7 +40,7 @@ pub use r_engine_base::content_id;
 pub use r_engine_base::cost;
 pub use r_engine_base::data;
 pub mod derived {
-    pub use r_engine_anim::derived::*;
+    pub use r_engine_services::derived::*;
 }
 pub mod dom {
     #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::clear_map;
