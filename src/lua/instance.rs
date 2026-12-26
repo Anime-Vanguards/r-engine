@@ -2636,16 +2636,32 @@ fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     }));
     behaviors.add_method(base, K::IsPropertyModified as NameId, strings(NAME, method(|_, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "IsPropertyModified")?);
+        let class = engine.state.borrow().dom.at(id).class;
+        let parts = engine.hooks.borrow().derived.description.clone();
+        if let Some(parts) = parts && let Some((kind, source)) = parts.field(class, name) {
+            materialize(engine, id);
+            let state = engine.state.borrow();
+            if let Some(child) = parts.find(&state, id, kind) {
+                return Ok(values([LuaValue::Boolean(differs_from_default(&state, child, source))]));
+            }
+        }
         let modified = !no_default(engine, id, name) && differs_from_default(&engine.state.borrow(), id, name);
         Ok(values([LuaValue::Boolean(modified)]))
     })));
-    behaviors.add_method(base, K::ResetPropertyToDefault as NameId, strings(NAME, method(|_, engine, id, args| {
+    behaviors.add_method(base, K::ResetPropertyToDefault as NameId, strings(NAME, method(|lua, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "ResetPropertyToDefault")?);
         if no_default(engine, id, name) {
             return raise("Variant cast failed");
         }
-        // (a constrained value's default is written as any value: within its limits)
         let class = engine.state.borrow().dom.at(id).class;
+        // Reset is a write even on a new description. Keep the other field on the same child.
+        if engine.hooks.borrow().derived.description.as_ref().and_then(|parts| parts.field(class, name)).is_some() {
+            let default = engine.state.borrow().dom.defaults.get(class, name).cloned().unwrap();
+            let write = engine.behaviors.borrow().find_setter(&engine.reflection, class, name).cloned().unwrap();
+            write(lua, engine, id, convert::to_lua(lua, engine, &default)?)?;
+            return Ok(none());
+        }
+        // (a constrained value's default is written as any value: within its limits)
         if name == K::Value as NameId && crate::reflection::is_constrained_value(&engine.reflection.class(class).name) {
             let default = match engine.state.borrow().dom.defaults.get(class, name) {
                 Some(Value::Number(number)) => *number,

@@ -1700,6 +1700,7 @@ fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaR
         "DescriptionAssets",
         super::lua_fn(lua, move |lua, target: LuaValue| {
             let id = instance_of(&target)?;
+            super::instance::materialize(&e, id);
             let state = e.state.borrow();
             let instance = state.dom.at(id);
             if instance.props().is_empty() && instance.children.is_empty() {

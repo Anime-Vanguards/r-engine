@@ -426,7 +426,14 @@ impl DescriptionParts {
         })
     }
 
-    fn find(&self, state: &State, id: InstanceId, kind: crate::reflection::EnumItemId) -> Option<InstanceId> {
+    pub(crate) fn field(&self, class: ClassId, name: NameId) -> Option<(crate::reflection::EnumItemId, NameId)> {
+        if class != self.parent { return None; }
+        self.parts.iter().find_map(|&(kind, names)| {
+            names.iter().position(|&n| n == name).map(|i| (kind, self.fields[i]))
+        })
+    }
+
+    pub(crate) fn find(&self, state: &State, id: InstanceId, kind: crate::reflection::EnumItemId) -> Option<InstanceId> {
         state.dom.at(id).children.slice().iter().copied().find(|&x| {
             state.dom.at(x).class == self.child && state.dom.raw_get(x, self.kind).and_then(Value::as_enum) == Some(kind)
         })
@@ -445,11 +452,7 @@ impl DescriptionParts {
         let Some(&(_, names)) = self.parts.iter().find(|(item, _)| *item == kind) else { return };
         for (name, source) in names.into_iter().zip(self.fields) {
             // Once a child replaces a legacy value, removing it must not expose the saved value again.
-            if field.is_none() && state.dom.at(parent).stored(name).is_some()
-                && let Some(default) = state.dom.defaults.get(self.parent, name).cloned()
-            {
-                core::raw_set_silent(state, r, parent, name, default);
-            }
+            if field.is_none() { state.dom.at_mut(parent).unstore(name); }
             let changed = match field {
                 Some(prop) => prop == source || prop == self.kind,
                 None => removed || !state.dom.raw_get(id, source).zip(state.dom.defaults.get(self.child, source)).is_some_and(|(a, b)| a.same(b)),
@@ -464,6 +467,7 @@ impl DescriptionParts {
             for (name, source) in names.into_iter().zip(self.fields) {
                 let parts = self.clone();
                 behaviors.add_getter(self.parent, name, Rc::new(move |lua, engine, id| {
+                    crate::lua::instance::materialize(engine, id);
                     let child = parts.find(&engine.state.borrow(), id, kind);
                     let (object, property) = child.map_or((id, name), |x| (x, source));
                     crate::lua::instance::read_property(lua, engine, object, property)
@@ -472,6 +476,7 @@ impl DescriptionParts {
                 let Some(info) = engine.reflection.class_property(self.parent, name).cloned() else { continue };
                 behaviors.add_setter(self.parent, name, Rc::new(move |lua, engine, id, value| {
                     let value = convert::coerce(lua, engine, &info, &value)?;
+                    crate::lua::instance::materialize(engine, id);
                     let mut state = engine.state.borrow_mut();
                     let r = &engine.reflection;
                     let hooks = engine.hooks.borrow();
