@@ -1239,6 +1239,12 @@ pub fn is_constrained_value(class: &str) -> bool {
     matches!(class, "IntConstrainedValue" | "DoubleConstrainedValue")
 }
 
+
+thread_local! {
+    /// How many `Reflection::class_id` lookups this thread ran (for regression tests).
+    pub static CLASS_ID_LOOKUPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 impl Reflection {
     /// A number that names this reflection among all the process ever made: what a cache of things derived from a
     /// reflection (class ids, defaults, which directories are services) is keyed by. Its address does not do: a
@@ -2094,6 +2100,7 @@ impl Reflection {
 
     #[inline]
     pub fn class_id(&self, name: &str) -> Option<ClassId> {
+        let _ = CLASS_ID_LOOKUPS.try_with(|count| count.set(count.get() + 1));
         self.class_ids.get(name).copied()
     }
 

@@ -31,6 +31,7 @@ pub(crate) mod layer_tests;
 pub(crate) mod script_env_tests;
 pub(crate) mod script_start_tests;
 pub use ::std::cell::Cell;
+pub use ::std::sync::Arc;
 pub use r_engine_test_help::test_temp;
 pub mod lua {
     pub use r_engine::lua::*;
