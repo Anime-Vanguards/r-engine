@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { applyPatchText, extract } from "./vendor-process.mjs";
 
 // Keep the real spawnSync and its pipes. Shorten the deadline and stand in for the tool with a child
-// that ignores SIGTERM, but exits by itself if the deadline stops working.
+// that ignores SIGTERM, and exits by itself after a minute if the deadline stops working: long after
+// it, so a busy PC never lets the child end first.
 for (const [action, invoke] of [
 	["tar extracting source.tar.gz", () => extract("cache/source.tar.gz", ".")],
 	["git apply topic.patch", () => applyPatchText("patch\r\n", ".", "topic.patch")],
@@ -14,7 +15,7 @@ for (const [action, invoke] of [
 		const stub = t.mock.method(childProcess, "spawnSync", (_command, _args, options) => {
 			assert.equal(options.timeout, 120_000);
 			assert.equal(options.killSignal, "SIGKILL");
-			const stall = "process.on('SIGTERM', () => {}); setTimeout(() => process.exit(17), 3000)";
+			const stall = "process.on('SIGTERM', () => {}); setTimeout(() => process.exit(17), 60_000)";
 			return spawn(process.execPath, ["-e", stall], { ...options, timeout: 250 });
 		});
 		assert.throws(invoke, { message: `${action} timed out after 120 s` });
