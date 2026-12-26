@@ -1,0 +1,28 @@
+as it is, stepped: playing true weight 1.000 time 0.200 listed 1 x 3.000 fired nothing
+as it is, stepped after another: playing true weight 1.000 time 0.300 listed 1 x 3.000 fired nothing
+as it is, stopped and stepped: playing false weight 0.500 time 0.400 listed 1 x 1.500 fired Stopped
+as it is, stepped past the fade: playing false weight 0.000 time 0.550 listed 0 x 0.000 fired Stopped Ended
+Animator destroyed, stepped: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+Animator destroyed, stepped after another: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+Animator destroyed, stopped and stepped: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped
+Animator destroyed, stepped past the fade: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped
+controller destroyed, stepped: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+controller destroyed, stepped after another: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+controller destroyed, stopped and stepped: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped
+controller destroyed, stepped past the fade: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped
+model destroyed, stepped: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+model destroyed, stepped after another: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+model destroyed, stopped and stepped: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped
+model destroyed, stepped past the fade: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped
+model taken out, stepped: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+model taken out, stepped after another: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+model taken out, stopped and stepped: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped
+model taken out, stepped past the fade: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped
+joint disabled, stepped: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+joint disabled, stepped after another: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+joint disabled, stopped and stepped: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped
+joint disabled, stepped past the fade: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped
+arm destroyed, stepped: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+arm destroyed, stepped after another: playing true weight 1.000 time 0.100 listed 1 x 3.000 fired nothing
+arm destroyed, stopped and stepped: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped
+arm destroyed, stepped past the fade: playing false weight 1.000 time 0.100 listed 1 x 3.000 fired Stopped

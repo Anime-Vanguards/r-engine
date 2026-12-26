@@ -167,6 +167,12 @@ fn clips_at_the_edges_match_studio() {
     assert_golden(&golden_in("edit", include_str!("curve_golden/playback_clips.luau"), 60.0), include_str!("curve_golden/playback_clips.txt"), 0.0);
 }
 
+/// StepAnimations moves nothing of a destroyed Animator, of a model outside the world or of a rig no joint holds together.
+#[test]
+fn unstepped_tracks_match_studio() {
+    assert_golden(&golden_in("edit", include_str!("curve_golden/unstepped.luau"), 60.0), include_str!("curve_golden/unstepped.txt"), 0.0);
+}
+
 /// A track's weight in float32 over its fades, what Stopped and Ended fire and when, a track ended at once, and
 /// which joints a step writes: a joint keeps its pose when its last track is stopped at once.
 #[test]

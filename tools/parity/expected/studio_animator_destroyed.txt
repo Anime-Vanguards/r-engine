@@ -1,0 +1,32 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's client, run through a Studio MCP server that calls documented scripting APIs only; two play tests agree on every line, recording studio_animator_destroyed-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+Animator destroyed true weight 1 time stands true listed 1 events 0
+Animator destroyed then stopped false events Stopped
+controller destroyed true weight 1 time stands true listed 1 events 0
+controller destroyed then stopped false events Stopped
+model destroyed true weight 1 time stands true listed 1 events 0
+model destroyed then stopped false events Stopped
+model cleared true weight 1 time stands true listed 1 events 0
+model cleared then stopped false events Stopped
+arm destroyed true weight 1 time stands true listed 1 events 0
+arm destroyed then stopped false events Stopped Ended
+joint destroyed true weight 1 time stands true listed 1 events 0
+joint destroyed then stopped false events Stopped Ended
+model taken out true weight 1 time stands true listed 1 events 0
+model taken out then stopped false events Stopped
+arm taken out true weight 1 time stands true listed 1 events 0
+arm taken out then stopped false events Stopped Ended
+joint disabled true weight 1 time stands true listed 1 events 0
+joint disabled then stopped false events Stopped Ended
+Humanoid's Animator destroyed true weight 1 time stands true listed 1 events 0
+Humanoid's Animator destroyed then stopped false events Stopped
+Humanoid destroyed true weight 1 time stands true listed 1 events 0
+Humanoid destroyed then stopped false events Stopped
+Humanoid's joint disabled true weight 1 time stands true listed 1 events 0
+Humanoid's joint disabled then stopped false events Stopped Ended
+one with an end true events 0 pose 3
+a fade with the joint disabled false weight 1 listed 1 events Stopped
+enabled again weight 0 listed 0 events Stopped Ended
+model out true events 0
+model back false events Stopped Ended
+one that faded false listed 1 events Stopped
