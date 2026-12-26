@@ -2329,20 +2329,16 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
                 }
                 let old = previous.as_ref().and_then(Value::as_instance)
                     .filter(|&object| state.dom.get(object).is_some_and(|node| !node.has(flags::DESTROYED)));
-                if old.is_none() && next.is_some() && matches!(state.dom.raw_get(id, navigation), Some(Value::Bool(true))) {
-                    // U-CAS-NAV-CANCEL (context_actions): handlers read the new selection before the write's events.
-                    drop(state);
-                    context_actions::selection_started(lua, engine)?;
-                    state = engine.state.borrow_mut();
-                    if state.dom.at(id).stored(selected).and_then(Value::as_instance) != next {
-                        return Ok(()); // a handler selected something else
-                    }
-                }
-                core::notify_changed(&mut state, &engine.reflection, &engine.hooks.borrow(), id, selected, previous);
+                // Queue this write before Cancel can make a second one. Both sets of events run after the handler.
                 for (object, event) in [(old, lost), (next, gained)] {
                     if let Some(object) = object && core::has_event_handlers(&state, object, event) {
                         core::fire_event(&mut state, object, event, vec![Value::EnumItem(direction)]);
                     }
+                }
+                core::notify_changed(&mut state, &engine.reflection, &engine.hooks.borrow(), id, selected, previous);
+                if old.is_none() && next.is_some() && matches!(state.dom.raw_get(id, navigation), Some(Value::Bool(true))) {
+                    drop(state);
+                    context_actions::selection_started(lua, engine)?;
                 }
                 Ok(())
             }));

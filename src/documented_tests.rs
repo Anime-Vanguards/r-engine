@@ -1389,7 +1389,7 @@ fn scripted_selection_notifies_buttons_and_cancels_on_navigation_start() {
         local Screen = Instance.new("ScreenGui", game:GetService("Players").LocalPlayer.PlayerGui)
         local A, B = Instance.new("TextButton", Screen), Instance.new("TextButton", Screen)
         B.Position = UDim2.fromOffset(150, 0)
-        local Events, Cancels, Changes = {}, {}, 0
+        local Events, Cancels, Redirect = {}, {}, false
         for Name, Button in { A = A, B = B } do
             Button.SelectionGained:Connect(function(Direction)
                 assert(Direction == Enum.GuiNavigationDirection.None)
@@ -1400,9 +1400,12 @@ fn scripted_selection_notifies_buttons_and_cancels_on_navigation_start() {
                 table.insert(Events, Name .. "-")
             end)
         end
-        Gui:GetPropertyChangedSignal("SelectedObject"):Connect(function() Changes += 1 end)
+        Gui:GetPropertyChangedSignal("SelectedObject"):Connect(function() table.insert(Events, "prop") end)
         Actions:BindAction("Jump", function(_, State)
-            if State == Enum.UserInputState.Cancel then table.insert(Cancels, Gui.SelectedObject) end
+            if State == Enum.UserInputState.Cancel then
+                table.insert(Cancels, Gui.SelectedObject)
+                if Redirect then Gui.SelectedObject = B end
+            end
         end, false, Enum.KeyCode.ButtonA)
         assert(not pcall(function() Gui.SelectedObject = Screen end))
         Gui.SelectedObject = A
@@ -1412,8 +1415,9 @@ fn scripted_selection_notifies_buttons_and_cancels_on_navigation_start() {
         Gui.SelectedObject = nil
         Gui.SelectedObject = nil
         task.wait()
-        assert(Changes == 3 and #Cancels == 1 and Gui.SelectedObject == nil)
-        assert(table.concat(Events, " ") == "A+ A- B+ B-", table.concat(Events, " "))
+        assert(#Cancels == 1 and Gui.SelectedObject == nil)
+        assert(table.concat(Events, " ") == "A+ prop A- B+ prop B- prop", table.concat(Events, " "))
+        table.clear(Events)
         local NavigationChanges = 0
         Gui:GetPropertyChangedSignal("GuiNavigationEnabled"):Connect(function() NavigationChanges += 1 end)
         Gui.GuiNavigationEnabled = true
@@ -1427,6 +1431,15 @@ fn scripted_selection_notifies_buttons_and_cancels_on_navigation_start() {
         assert(#Cancels == 2 and Cancels[2] == B)
         task.wait()
         assert(NavigationChanges == 2)
+        assert(table.concat(Events, " ") == "A+ prop A- B+ prop B- prop B+ prop", table.concat(Events, " "))
+        Gui.SelectedObject = nil
+        task.wait()
+        table.clear(Events)
+        Redirect = true
+        Gui.SelectedObject = A
+        assert(#Cancels == 3 and Cancels[3] == A and Gui.SelectedObject == B and #Events == 0)
+        task.wait()
+        assert(table.concat(Events, " ") == "A+ prop A- B+ prop", table.concat(Events, " "))
         "##,
         0.2,
     );
