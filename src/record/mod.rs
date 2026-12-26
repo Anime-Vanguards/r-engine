@@ -310,15 +310,15 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
     ]
 };
 
-/// What r-object switches on and off (its `switchable` classes).
-const SWITCHABLE: &[&str] = &["ParticleEmitter", "Trail", "Beam", "PointLight", "SpotLight", "SurfaceLight", "Highlight", "Fire", "Smoke", "Sparkles"];
+/// Classes whose Enabled switch can also represent their absence.
+const SWITCHABLE: &[&str] = &["ParticleEmitter", "Trail", "Beam", "PointLight", "SpotLight", "SurfaceLight", "Fire", "Smoke", "Sparkles"];
 /// What `Clear()` and a hide empty.
 const CLEARABLE: &[&str] = &["ParticleEmitter", "Trail"];
 /// What a child of Lighting adds to the look.
 const LIGHTING_CHILDREN: &[&str] = &["Sky", "Atmosphere", "ColorCorrectionEffect", "BloomEffect", "BlurEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect"];
-/// What draws nothing itself but changes how its parent draws (a part's shape, a GUI's corners or layout, a
-/// character's clothing, a model's Humanoid), with no property that hides it: out of the world while it is gone.
-const MODIFIERS: &[&str] = &["DataModelMesh", "UIComponent", "CharacterAppearance", "Humanoid"];
+/// Modifiers leave the world with their parent. Even a disabled Highlight can affect how a part draws,
+/// so its membership has to be recorded independently of changes to Enabled.
+const MODIFIERS: &[&str] = &["DataModelMesh", "UIComponent", "CharacterAppearance", "Humanoid", "Highlight"];
 /// Never recorded, with everything under them: code, sounds, values and the like draw nothing (and
 /// the Terrain's Clouds play on [`CLOUDS`]).
 const SKIPPED: &[&str] = &[
@@ -393,9 +393,8 @@ enum Visibility {
     Visible,
     /// Parented out of Lighting (skies, atmospheres, post effects)
     Lighting,
-    /// Parented out of the world (SurfaceAppearances: a part shows the one it holds; meshes, UI
-    /// components, character appearances and Humanoids: [`MODIFIERS`]; Glass parts, which still draw at
-    /// Transparency 1: [`is_glass`])
+    /// Parented out of the world (SurfaceAppearances, [`MODIFIERS`] and Glass parts that still draw
+    /// at Transparency 1, see [`is_glass`])
     Detach,
     /// Never hidden: draws nothing and changes nothing its descendants do not hide themselves
     /// (folders, models, attachments, joints...)

@@ -644,6 +644,45 @@ fn glass_parts_leave_the_world_while_they_are_gone() {
     assert_eq!(pane, [0.0, 1.0]);
 }
 
+#[test]
+fn highlights_enter_and_leave_the_world_even_when_disabled() {
+    let (playback, _, scene, _) = record(
+        r#"
+        local model = Instance.new("Model")
+        model.Name = "Effect"
+        local part = Instance.new("Part")
+        part.Anchored = true
+        part.Transparency = 1
+        part.Parent = model
+        local glow = Instance.new("Highlight")
+        glow.Enabled = false
+        glow.Parent = model
+        task.delay(0.06, function() model.Parent = workspace end)
+        task.delay(0.12, function() glow.Enabled = true end)
+        task.delay(0.18, function() glow.Enabled = false end)
+        task.delay(0.24, function() model.Parent = nil end)
+        task.delay(0.30, function() model.Parent = workspace end)
+        task.delay(0.36, function() model:Destroy() end)
+        "#,
+        30,
+    );
+    let glow = instance(&scene, &["Effect", "Highlight"]);
+    assert_eq!(glow.properties.get(&"Enabled".into()), Some(&Variant::Bool(false)));
+    let target = "Effect.Highlight";
+    let moves = find(&playback["actions"], |a| a["target"] == target && a["parent"].is_string());
+    let names: Vec<_> = moves.iter().map(|a| a["parent"].as_str().unwrap()).collect();
+    assert_eq!(names, ["", "Effect", "", "Effect", ""], "{moves:?}");
+    for (action, at) in moves.iter().zip([0.0, 0.06, 0.24, 0.30, 0.36]) {
+        assert!((action["at"].as_f64().unwrap() - at).abs() < 0.02, "{action:?}");
+    }
+    let switches = find(&playback["actions"], |a| a["target"] == target && a["enabled"].is_boolean());
+    let values: Vec<_> = switches.iter().map(|a| a["enabled"].as_bool().unwrap()).collect();
+    assert_eq!(values, [true, false], "{switches:?}");
+    for (action, at) in switches.iter().zip([0.12, 0.18]) {
+        assert!((action["at"].as_f64().unwrap() - at).abs() < 0.02, "{action:?}");
+    }
+}
+
 /// A post effect in the camera draws as one in Lighting (measured in Studio), so it plays there:
 /// an effect can light its impact with a BloomEffect in workspace.CurrentCamera. The camera's
 /// other children stay roots of the scene.
