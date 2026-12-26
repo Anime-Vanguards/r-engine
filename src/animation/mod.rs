@@ -165,7 +165,7 @@ pub struct Track {
     /// What is left of the fade to `weight_target`, in seconds
     #[doc(hidden)]
     pub fade_left: f32,
-    /// When it was last played (GetPlayingAnimationTracks' order)
+    /// When it joined the tracks its Animator steps (GetPlayingAnimationTracks' order; a Play while it is there moves it nowhere)
     #[doc(hidden)]
     pub order: u64,
     #[doc(hidden)]
@@ -530,6 +530,16 @@ pub fn set(state: &mut State, reflection: &Reflection, id: InstanceId, name: Nam
     core::raw_set_silent(state, reflection, id, name, value);
 }
 
+/// [`set`] of a value whose change a script's Changed and GetPropertyChangedSignal hear: IsPlaying alone of what a track's calls and steps
+/// change (Studio 0.751, a play test's client and server alike: tools/parity/probes/studio_track_list.luau). No hook runs: a step calls it
+/// with the tracks borrowed.
+#[doc(hidden)]
+pub fn set_heard(state: &mut State, reflection: &Reflection, id: InstanceId, name: NameId, value: Value) {
+    if core::raw_set_silent(state, reflection, id, name, value) {
+        core::fire_computed_changed(state, reflection, id, name);
+    }
+}
+
 #[doc(hidden)]
 pub fn track_of(args: &Args) -> Result<InstanceId, Flow> {
     args.instance(0).ok_or_else(|| Flow::Error(ScriptError::plain("Expected ':' not '.' calling member function")))
@@ -747,10 +757,10 @@ pub fn play(engine: &Engine, shared: &Shared, names: &Names, id: InstanceId, fad
         // (measured: a track played backwards starts at the last key)
         track.time = track.clip.as_ref().filter(|_| speed < 0.0).map_or(0.0, |clip| clip.length as f64);
         track.speed = speed;
-        track.order = order;
         let animator = track.animator;
         if !track.active {
             track.active = true;
+            track.order = order;
             animations.active.push(id);
             // A playing track stays alive without script references
             engine.state.borrow_mut().dom.pin(id);
@@ -761,7 +771,7 @@ pub fn play(engine: &Engine, shared: &Shared, names: &Names, id: InstanceId, fad
     let reflection = &engine.reflection;
     {
         let mut state = engine.state.borrow_mut();
-        set(&mut state, reflection, id, names.is_playing, Value::Bool(true));
+        set_heard(&mut state, reflection, id, names.is_playing, Value::Bool(true));
         set(&mut state, reflection, id, names.time_position, Value::Number(time));
         set(&mut state, reflection, id, names.speed, Value::Number(speed));
         set(&mut state, reflection, id, names.weight_target, Value::Number(weight as f32 as f64));
@@ -798,9 +808,10 @@ pub fn stop(engine: &Engine, shared: &Shared, names: &Names, id: InstanceId, fad
     {
         let reflection = &engine.reflection;
         let mut state = engine.state.borrow_mut();
-        set(&mut state, reflection, id, names.is_playing, Value::Bool(false));
         set(&mut state, reflection, id, names.weight_target, Value::Number(0.0));
+        // (Stopped before IsPlaying's Changed: studio_track_list.luau)
         core::fire_event(&mut state, id, names.stopped, Vec::new());
+        set_heard(&mut state, reflection, id, names.is_playing, Value::Bool(false));
     }
     replicate(engine, shared, id, || TrackOp::Stop(fade));
 }
@@ -849,8 +860,8 @@ pub fn write_time(engine: &Engine, shared: &Shared, names: &Names, id: InstanceI
             }
         }
     }
-    // (stored as the other setters store: assign_member prices the write once, cost.rs measured_write)
-    crate::lua::instance::set_property(engine, id, names.time_position, Value::Number(shown));
+    // (no Changed, studio_track_list.luau; assign_member prices the write, cost.rs measured_write)
+    set(&mut engine.state.borrow_mut(), &engine.reflection, id, names.time_position, Value::Number(shown));
     replicate(engine, shared, id, || TrackOp::Time(time));
 }
 
@@ -867,7 +878,12 @@ pub fn write_flag(engine: &Engine, shared: &Shared, names: &Names, id: InstanceI
         Value::EnumItem(item) if !looped => Some(TrackOp::Priority(*item)),
         _ => None,
     };
-    crate::lua::instance::set_property(engine, id, property, value);
+    // (a write of Looped fires Changed, one of Priority or TimePosition none: studio_track_list.luau)
+    if looped {
+        crate::lua::instance::set_property(engine, id, property, value);
+    } else {
+        set(&mut engine.state.borrow_mut(), &engine.reflection, id, property, value);
+    }
     if let Some(op) = op {
         replicate(engine, shared, id, || op);
     }
