@@ -796,7 +796,7 @@ pub fn turn_z(angle: f32) -> Affine3A {
 /// 0.955336452 where the CFrame holds 0.955336511, and after a C0 turned by 0.2 a turn of 0.5 reads cos 0.87758255, not the matrix
 /// product's 0.87758261.
 #[doc(hidden)]
-pub fn through_quaternion(transform: Affine3A) -> Affine3A {
+pub fn pose_through_quaternion(transform: Affine3A) -> Affine3A {
     if transform.matrix3 == glam::Mat3A::IDENTITY {
         return transform;
     }

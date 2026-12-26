@@ -2712,11 +2712,11 @@ pub fn applied_transform(state: &State, setup: &Setup, joint: InstanceId) -> Aff
         .unwrap_or_else(|| frame::affine_of(state.dom.raw_get(joint, setup.transform)))
 }
 
-/// [`applied_transform`] of a Motor6D, as its joint turns by it ([`through_quaternion`]).
+/// [`applied_transform`] of a Motor6D, as its joint turns by it ([`pose_through_quaternion`]).
 #[inline]
 #[doc(hidden)]
 pub fn motor_pose(state: &State, setup: &Setup, joint: InstanceId) -> Affine3A {
-    through_quaternion(applied_transform(state, setup, joint))
+    pose_through_quaternion(applied_transform(state, setup, joint))
 }
 
 /// `copy` was cloned: an AnimationConstraint keeps its Transform in the copy, whose parts stand at rest until the simulation step

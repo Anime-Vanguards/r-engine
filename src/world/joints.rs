@@ -1602,7 +1602,7 @@ fn ranked_again(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup
 /// places them at once at rest, as if its Transform were the identity, and with its Transform from the next simulation step (Studio
 /// 0.747, a playing client and its server, two sessions: AssemblyRootPart reads the joined root at once, the part is at Part0 *
 /// Attachment0.CFrame * Attachment1.CFrame:Inverse() and from PostSimulation on where the Transform puts it, the Transform kept;
-/// animation_constraints.luau. An Enabled write that links places it with its Transform at once.)
+/// animation_constraints.luau. An Enabled write that links places it at once with its applied Transform: [`applied_transform`].)
 fn kinematic_changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup, joint: InstanceId) {
     ensure_scanned(state, reflection, setup);
     if state.joints.regroups() {
