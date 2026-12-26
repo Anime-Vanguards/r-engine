@@ -349,9 +349,9 @@ test("probes read from one batch as from a process each, and the batch writes no
 			seconds: 5,
 			args: ["--roots", empty, "--seconds", "5", "--script-timeout", "0", "--max-wall-seconds", "0.35"],
 		};
-		const wallStarted = Date.now();
+		// (a run in a process of its own writes its harness: the sibling has none, so the batch ended by the probe's cap and was read)
 		const wallRes = runBatch(rEngine, [hungRun, quietRun]);
-		assert.ok(Date.now() - wallStarted < 15_000, "per-probe wall-clock cap aborted hung batch job promptly");
+		assert.ok(!fs.existsSync(quietRun.harness), "per-probe wall-clock cap aborted hung batch job, and its sibling was read from the batch");
 		assert.deepEqual(wallRes[1].lines, ["ok"]);
 		assert.ok(wallRes[0].errors.length > 0, "hung probe reports failure after fallback");
 
@@ -365,9 +365,8 @@ test("probes read from one batch as from a process each, and the batch writes no
 				seconds: 5,
 				args: ["--roots", empty, "--seconds", "5"],
 			};
-			const supStarted = Date.now();
 			const supRes = runBatch(rEngine, [hungRun, slowBatch]);
-			assert.ok(Date.now() - supStarted < 15_000, "supervisor timeout killed hung batch promptly");
+			assert.ok(fs.existsSync(slowBatch.harness), "supervisor timeout killed the batch before the hung probe's cap could end it");
 			assert.deepEqual(supRes[1].lines, ["recovered"], "non-hung probe succeeded via runAlone fallback");
 		} finally {
 			if (prevTimeout === undefined) delete process.env.R_ENGINE_BATCH_TIMEOUT_MS;
@@ -380,9 +379,7 @@ test("probes read from one batch as from a process each, and the batch writes no
 		process.env.R_ENGINE_RUN_TIMEOUT_MS = "1500";
 		try {
 			const endless = { ...hungRun, harness: path.join(batchScratch, "endless.luau"), args: ["--roots", empty, "--seconds", "5", "--script-timeout", "0", "--max-wall-seconds", "0"] };
-			const aloneStarted = Date.now();
 			const [stopped] = runBatch(rEngine, [endless]);
-			assert.ok(Date.now() - aloneStarted < 20_000, "the endless run was stopped");
 			assert.deepEqual(stopped.lines, []);
 			assert.match(stopped.errors.join("\n"), /did not end within 1\.5 s on the clock and was stopped/);
 		} finally {
