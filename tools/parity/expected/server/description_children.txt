@@ -1,0 +1,35 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/description_children/20261225T172020Z-ae42
+# captured: 2026-12-25
+new: 0 
+new: AccessoryDescription[Unknown 0 false 0 1 (0 0 0) (0 0 0) (1 1 1)]
+new: BodyPartDescription[Head 0 (0 0 0) ]
+new: MakeupDescription[Face 0 0]
+property: 2 AccessoryDescription[Hat 10 false 0 1 (0 0 0) (0 0 0) (1 1 1)] AccessoryDescription[Hat 11 false 0 1 (0 0 0) (0 0 0) (1 1 1)]
+property: 2 AccessoryDescription[Hat 11 false 0 1 (0 0 0) (0 0 0) (1 1 1)] AccessoryDescription[Hat 12 false 0 1 (0 0 0) (0 0 0) (1 1 1)]
+property: the same instances false true
+property: 2 AccessoryDescription[Back 13 false 0 1 (0 0 0) (0 0 0) (1 1 1)] AccessoryDescription[Hat 14 false 0 1 (0 0 0) (0 0 0) (1 1 1)]
+property: 1 AccessoryDescription[Back 13 false 0 1 (0 0 0) (0 0 0) (1 1 1)]
+property: added 10 11 12 13 14
+body: 1 BodyPartDescription[Head 5 (0 0 0) ]
+body: 2 BodyPartDescription[Head 5 (1 0 0) ] BodyPartDescription[LeftArm 7 (0 0 0) ]
+body: 2 BodyPartDescription[Head 0 (1 0 0) ] BodyPartDescription[LeftArm 7 (0 0 0) ]
+body: 1 BodyPartDescription[Torso 0 (0 1 0) ]
+set: 3 AccessoryDescription[Hat 10 false 0 1 (0 0 0) (0 0 0) (1 1 1)] AccessoryDescription[Shirt 14 true 3 0.5 (0 0 0) (0 0 0) (1 1 1)] AccessoryDescription[Back 17 false 0 1 (1 2 3) (0 90 0) (2 2 2)]
+set: the same hat true
+set: 3 AccessoryDescription[Hat 10 false 0 1 (0 0 0) (0 0 0) (1 1 1)] AccessoryDescription[Back 17 false 0 1 (1 2 3) (0 90 0) (2 2 2)] AccessoryDescription[Jacket 15 true 1 1 (0 0 0) (0 0 0) (1 1 1)]
+set: 0 
+written: asset hat "99,11" hair "" back "" worn Hat:99, Hat:11
+written: type hat "11" hair "99" back "" worn Hair:99, Hat:11
+written: layered hat "" hair "99" back "" worn Hair:99, Hat:11 layered 4
+written: fired HatAccessory HairAccessory HatAccessory HatAccessory
+taken out: destroyed hat "11,12" hair "" back "" worn Hat:11, Hat:12
+taken out: parent nil hat "12" hair "" back "" worn Hat:12
+taken out: cleared hat "" hair "" back "" worn 
+added: rigid hat "10,77" hair "" back "" worn Hat:10, Hat:77
+added: layered hat "10,77" hair "" back "" worn Hat:10, Hat:77, Jacket:78 layered 2
+added: head 88 color (0 0 1)
+added: written 3 AccessoryDescription[Hat 10 false 0 1 (0 0 0) (0 0 0) (1 1 1)] AccessoryDescription[Jacket 78 true 2 1 (0 0 0) (0 0 0) (1 1 1)] BodyPartDescription[Head 88 (0 0 1) ]
+clone: 3 AccessoryDescription[Hat 10 false 0 1 (0 0 0) (0 0 0) (1 1 1)] AccessoryDescription[Jacket 15 true 1 0.5 (0 0 0) (0 0 0) (1 1 1)] BodyPartDescription[Head 5 (0 0 0) ] worn Hat:10, Jacket:15 layered 1 head 5
+clone: hat "10" hair "" back "" the copy's hat "20" hair "" back ""
+clone: not archivable: worn  hat "" hair "" back ""

@@ -167,14 +167,6 @@
 		{
 			"line": "haptic clone ",
 			"why": "a clone keeps the values a script gave its template through a method; r-engine's has none of them; open as CUSTOM-EVENT-CLONES"
-		},
-		{
-			"line": "description children ",
-			"why": "SetAccessories makes an AccessoryDescription below the HumanoidDescription for each accessory; r-engine keeps the list alone; open as HUMANOID-DESCRIPTION-CHILDREN"
-		},
-		{
-			"line": "description clone ",
-			"why": "a clone keeps the values a script gave its template through a method; r-engine's has none of them; open as CUSTOM-EVENT-CLONES"
 		}
 	],
 	"grid_welds": [
