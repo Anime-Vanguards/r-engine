@@ -297,10 +297,14 @@ pub fn blend(blend: Blend, source: [f32; 4], target: [u8; 4], solid: bool, cover
 #[derive(Clone, Copy, Debug)]
 pub struct Area {
     width: usize,
-    x1: usize,
-    y1: usize,
-    x2: usize,
-    y2: usize,
+    #[doc(hidden)]
+    pub x1: usize,
+    #[doc(hidden)]
+    pub y1: usize,
+    #[doc(hidden)]
+    pub x2: usize,
+    #[doc(hidden)]
+    pub y2: usize,
 }
 
 impl Area {
@@ -313,7 +317,8 @@ impl Area {
         (area.x1 < area.x2 && area.y1 < area.y2 && area.x2 <= width && area.y2.checked_mul(width)?.checked_mul(4)? <= len).then_some(area)
     }
 
-    fn offset(&self, x: usize, y: usize) -> usize {
+    #[doc(hidden)]
+    pub fn offset(&self, x: usize, y: usize) -> usize {
         (y * self.width + x) * 4
     }
 }
@@ -334,7 +339,8 @@ impl<'a> Source<'a> {
     }
 
     /// The pixel at x, y (inside the image), as the Luau read it: each byte over 255, in double precision
-    fn texel(&self, target: &[u8], x: usize, y: usize) -> [f64; 4] {
+    #[doc(hidden)]
+    pub fn texel(&self, target: &[u8], x: usize, y: usize) -> [f64; 4] {
         let rgba = self.rgba.unwrap_or(target);
         let offset = (y * self.width + x) * 4;
         [0, 1, 2, 3].map(|i| f64::from(rgba[offset + i]) / 255.0)
@@ -349,7 +355,8 @@ impl<'a> Source<'a> {
 }
 
 /// One pixel of a draw combined into the target (its channels in 0-1, single precision as `combine_as` takes them)
-fn put(target: &mut [u8], offset: usize, kind: Blend, colour: [f64; 4], solid: bool) {
+#[doc(hidden)]
+pub fn put(target: &mut [u8], offset: usize, kind: Blend, colour: [f64; 4], solid: bool) {
     let pixel = &mut target[offset..offset + 4];
     let combined = blend(kind, colour.map(|channel| channel as f32), [pixel[0], pixel[1], pixel[2], pixel[3]], solid, 1.0);
     pixel.copy_from_slice(&combined);
@@ -357,6 +364,15 @@ fn put(target: &mut [u8], offset: usize, kind: Blend, colour: [f64; 4], solid: b
 
 /// DrawRectangle: every pixel of the area combined with one colour (a shape's: `solid`)
 pub fn draw_colour(target: &mut [u8], area: Area, kind: Blend, colour: [f32; 4]) {
+    // Full coverage and no locks: Overwrite ignores the target, even for a transparent source.
+    if kind == CombineType::Overwrite.into() {
+        let pixel = blend(kind, colour, [0; 4], true, 1.0);
+        for y in area.y1..area.y2 {
+            let row = &mut target[area.offset(area.x1, y)..area.offset(area.x2, y)];
+            row.as_chunks_mut::<4>().0.fill(pixel);
+        }
+        return;
+    }
     for y in area.y1..area.y2 {
         for x in area.x1..area.x2 {
             let pixel = &mut target[area.offset(x, y)..area.offset(x, y) + 4];
@@ -368,6 +384,25 @@ pub fn draw_colour(target: &mut [u8], area: Area, kind: Blend, colour: [f32; 4])
 /// DrawImage: the image with its top left corner at `origin` (whole pixels), each of its pixels in the area combined into
 /// the target's, row by row
 pub fn draw_image(target: &mut [u8], area: Area, kind: Blend, source: Source, origin: [f64; 2]) {
+    // Overwrite without channel locks preserves every source byte. A self-draw still needs
+    // the pixel loop because it can read pixels written earlier in the same draw.
+    if let Some(rgba) = source.rgba
+        && kind == CombineType::Overwrite.into()
+        && origin.iter().all(|n| n.fract() == 0.0 && n.abs() <= u32::MAX as f64)
+        && area.x1 as f64 >= origin[0] && area.y1 as f64 >= origin[1]
+        && area.x2 as f64 - origin[0] <= source.width as f64 && area.y2 as f64 - origin[1] <= source.height as f64
+    {
+        let (u, v) = ((area.x1 as f64 - origin[0]) as usize, (area.y1 as f64 - origin[1]) as usize);
+        let width = area.x2 - area.x1;
+        let height = area.y2 - area.y1;
+        let (rows, len) = if width == source.width && width == area.width { (1, width * height * 4) } else { (height, width * 4) };
+        for row in 0..rows {
+            let from = ((v + row) * source.width + u) * 4;
+            let to = area.offset(area.x1, area.y1 + row);
+            target[to..to + len].copy_from_slice(&rgba[from..from + len]);
+        }
+        return;
+    }
     for y in area.y1..area.y2 {
         for x in area.x1..area.x2 {
             let (u, v) = (x as f64 - origin[0], y as f64 - origin[1]);
