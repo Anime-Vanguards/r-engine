@@ -10,9 +10,9 @@ pub struct Changes {
     /// Model:ScaleTo writes the scale values of a body it sizes itself: they ask for no resize ([`write_sized`])
     #[doc(hidden)]
     pub sized: bool,
-    /// A rig came into the Workspace: the write that brought it resizes it (in_services.rs `resize_entered`)
+    /// A resize was asked for: the write or Destroy that did it carries it out before it returns (in_services.rs `resize_asked`)
     #[doc(hidden)]
-    pub entered: bool,
+    pub asked: bool,
     /// The project is mounting: its rigs are resized once they are whole (in_services.rs `rigs_mounted`)
     #[doc(hidden)]
     pub mounting: bool,
@@ -31,6 +31,7 @@ impl Changes {
     #[doc(hidden)]
     pub fn add(&mut self, humanoid: InstanceId, initial: bool) {
         if self.sized || self.mounting || !initial && self.entering.contains(&humanoid) { return; }
+        self.asked = true;
         let i = humanoid.index as usize;
         if self.slots.len() <= i { self.slots.resize(i + 1, None); }
         if let Some((id, first)) = &mut self.slots[i] && *id == humanoid {
@@ -44,6 +45,8 @@ impl Changes {
     #[doc(hidden)]
     #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> Option<(InstanceId, bool)> {
+        // (all of them are carried out one after the other, not each inside the writes of the one before)
+        self.asked = false;
         while let Some(h) = self.pending.pop() {
             let slot = &mut self.slots[h.index as usize];
             if slot.is_some_and(|(id, _)| id == h) { return slot.take(); }

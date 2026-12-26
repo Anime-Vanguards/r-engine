@@ -3072,9 +3072,9 @@ fn humanoid_joint_offsets_written_after_a_rig_is_placed_stay() {
     }
 }
 
-/// Each rig a write brings is resized on its own: one that cannot be sized is reported and leaves the other its size and joints.
+/// Each rig a write brings is resized on its own, one with a Folder by a foot's name as one without a foot.
 #[test]
-fn humanoid_a_rig_that_cannot_be_sized_leaves_the_others() {
+fn humanoid_rigs_that_come_together_are_each_sized() {
     let (engine, lua) = scene(RunContext::Server);
     run(&lua, &engine, r#"
         for _, first in { "Broken", "Whole" } do
@@ -3091,7 +3091,9 @@ fn humanoid_a_rig_that_cannot_be_sized_leaves_the_others() {
                 h.RigType, h.Parent, model.Name, model.Parent = Enum.HumanoidRigType.R15, model, name, folder
             end
             folder.Parent = workspace
-            assert(folder.Whole.HumanoidRootPart.Size == Vector3.new(4, 3, 1), first .. " first: " .. tostring(folder.Whole.HumanoidRootPart.Size))
+            for _, model in folder:GetChildren() do
+                assert(model.HumanoidRootPart.Size == Vector3.new(4, 3, 1), `{first} first, {model.Name}: {model.HumanoidRootPart.Size}`)
+            end
         end
     "#);
 }
@@ -3128,6 +3130,84 @@ fn humanoid_a_rig_coming_in_stays_so_while_it_brings_another() {
         height.Value = 2
         assert(first.LowerTorso.Size == Vector3.new(2, 4, 1), "resized again once it is in")
     "#);
+}
+
+/// Many rigs that one Parent write brings in are sized one after the other inside it, and a tween of a scale sizes its body as it goes.
+#[test]
+fn humanoid_many_rigs_and_a_tweened_scale() {
+    for context in [RunContext::Client, RunContext::Server] {
+        let (engine, lua) = scene(context);
+        run(&lua, &engine, r#"
+            local folder, torsos, last = Instance.new("Folder"), {}, nil
+            for _ = 1, 100 do
+                local model, h, scale = Instance.new("Model"), Instance.new("Humanoid"), Instance.new("NumberValue")
+                scale.Name, scale.Value, scale.Parent = "BodyHeightScale", 1.5, h
+                for _, name in { "HumanoidRootPart", "LowerTorso", "UpperTorso" } do
+                    local part = Instance.new("Part")
+                    part.Name, part.Size, part.Anchored, part.Parent = name, Vector3.new(2, 2, 1), true, model
+                end
+                h.RigType, h.Parent, model.Parent = Enum.HumanoidRigType.R15, model, folder
+                table.insert(torsos, model.LowerTorso)
+                last = scale
+            end
+            folder.Parent = workspace
+            for i, torso in torsos do assert(torso.Size == Vector3.new(2, 3, 1), `{i}: {torso.Size}`) end
+            local tween = game:GetService("TweenService"):Create(last, TweenInfo.new(0.2, Enum.EasingStyle.Linear), { Value = 2 })
+            tween:Play()
+            repeat
+                game:GetService("RunService").Heartbeat:Wait()
+                local height = torsos[100].Size.Y
+                assert(math.abs(height - 2 * last.Value) < 1e-5, `{height} at {last.Value}`)
+            until tween.PlaybackState == Enum.PlaybackState.Completed
+            assert(torsos[100].Size == Vector3.new(2, 4, 1) and torsos[99].Size == Vector3.new(2, 3, 1), "the tweened rig alone")
+        "#);
+        // (SignalBehavior Immediate: a Size handler runs inside the tween's own write, and may make, play and cancel tweens there)
+        engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+        run(&lua, &engine, r#"
+            local service = game:GetService("TweenService")
+            local rig = workspace:FindFirstChildOfClass("Folder"):GetChildren()[100]
+            local torso, scale, ran = rig.LowerTorso, rig.Humanoid.BodyHeightScale, 0
+            torso:GetPropertyChangedSignal("Size"):Connect(function()
+                ran += 1
+                local tween = service:Create(torso, TweenInfo.new(0.05), { Transparency = ran % 2 })
+                tween:Play()
+                if ran % 3 == 0 then tween:Cancel() end
+            end)
+            local tween = service:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Linear), { Value = 3 })
+            tween:Play()
+            tween.Completed:Wait()
+            assert(ran > 3 and torso.Size == Vector3.new(2, 6, 1) and torso.Transparency > 0, `{ran} {torso.Size} {torso.Transparency}`)
+        "#);
+    }
+}
+
+/// However many values of one scale's name a Humanoid holds, the first to leave is the only one that resizes its body: the body keeps the
+/// size of the ones that were left then (the end of live_body_scale_values.luau, with more of them), also as Debris takes them out.
+#[test]
+fn humanoid_many_values_of_one_scale_name() {
+    for context in [RunContext::Client, RunContext::Server] {
+        let (engine, lua) = scene(context);
+        run(&lua, &engine, r#"
+            for _, case in { { "ClearAllChildren", 20000, 2 }, { "Debris", 900, 3 } } do
+                local model, h, head = Instance.new("Model"), Instance.new("Humanoid"), Instance.new("Part")
+                head.Name, head.Size, head.Anchored, head.Parent = "Head", Vector3.one, true, model
+                for i = 1, case[2] do
+                    local x = Instance.new("NumberValue")
+                    x.Name, x.Value, x.Parent = "HeadScale", if i == 1 then 2 else 3, h
+                end
+                h.RigType, h.Parent, model.Parent = Enum.HumanoidRigType.R15, model, workspace
+                assert(head.Size == Vector3.one * 2, tostring(head.Size))
+                if case[1] == "Debris" then
+                    for _, x in h:GetChildren() do game:GetService("Debris"):AddItem(x, 0) end
+                    task.wait(0.2)
+                else
+                    h:ClearAllChildren()
+                end
+                assert(#h:GetChildren() == 0, `{#h:GetChildren()} left`)
+                assert(head.Size == Vector3.one * case[3], `{case[1]}: {head.Size}`)
+            end
+        "#);
+    }
 }
 
 /// A description's rig is sized from its originals as it comes into the Workspace, in the step that made it as in a later one: a size a
@@ -3211,6 +3291,289 @@ fn humanoid_parts_that_come_after_their_humanoid_keep_their_sizes() {
     }
 }
 
+/// Where a body's scales end (Studio 0.751: tools/parity/probes/live_body_scale_ends.luau, whose numbers these are).
+#[test]
+fn humanoid_scales_at_their_ends() {
+    for context in [RunContext::Client, RunContext::Server] {
+        let (engine, lua) = scene(context);
+        run(&lua, &engine, r#"
+            local function part(name, size, parent)
+                local p = Instance.new("Part")
+                p.Name, p.Size, p.Anchored, p.Parent = name, size, true, parent
+                return p
+            end
+            local function person(parent, value)
+                local h, v = Instance.new("Humanoid"), Instance.new("NumberValue")
+                v.Name, v.Value, v.Parent, h.RigType, h.RequiresNeck, h.Parent = "BodyHeightScale", value, h, Enum.HumanoidRigType.R15, false, parent
+                return h, v
+            end
+            local function near(a, b, what) assert(math.abs(a - b) < 1e-4, `{what}: {a}, not {b}`) end
+            -- a Humanoid sizes the parts beside it in a Model alone, a Tool and the Workspace among them
+            for class, sized in { Model = true, Tool = true, Folder = false, Accessory = false, Part = false, Configuration = false } do
+                local holder = Instance.new(class)
+                local root = part("HumanoidRootPart", Vector3.new(2, 1, 1), holder)
+                person(holder, 2)
+                holder.Parent = workspace
+                assert(root.Size.Y == if sized then 2 else 1, `{class}: {root.Size}`)
+                assert((root:FindFirstChild("OriginalSize") ~= nil) == sized, class)
+                holder:Destroy()
+            end
+            local beside = part("Beside", Vector3.one, workspace)
+            local h = person(workspace, 2)
+            assert(beside.Size.Y == 2, "in the Workspace itself")
+            h:Destroy()
+            beside:Destroy()
+            -- the root's pivot: half the root down, or 0.025 studs, and still for less than 0.0032
+            local model = Instance.new("Model")
+            local root, lower = part("HumanoidRootPart", Vector3.new(2, 2, 1), model), part("LowerTorso", Vector3.new(2, 0.5, 1), model)
+            local function attach(name, y, parent)
+                local a = Instance.new("Attachment")
+                a.Name, a.Position, a.Parent = name, Vector3.new(0, y, 0), parent
+                return a
+            end
+            local pivot = attach("RootRigAttachment", -0.5, root)
+            attach("RootRigAttachment", 0.25, lower)
+            attach("LeftHipRigAttachment", -0.25, lower)
+            attach("RightHipRigAttachment", -0.25, lower)
+            local joint = Instance.new("Motor6D")
+            joint.Name, joint.Part0, joint.Part1, joint.Parent, model.PrimaryPart = "Root", root, lower, lower, root
+            local h, height = person(model, 1)
+            model.Parent = workspace
+            for _, case in { { 0.01, -0.02 }, { 0.02, -0.015 }, { 0.0251, -0.015 }, { 0.0499, -0.02495 }, { 1, -0.5 }, { 1.0063, -0.5 }, { 1.0064, -0.5032 } } do
+                height.Value = case[1]
+                near(pivot.Position.Y, case[2], `height {case[1]}`)
+                near(joint.C0.Position.Y, case[2], `the joint at height {case[1]}`)
+            end
+            -- a scale no float32 holds writes no Size, and the joints are the identity
+            height.Value = 1
+            for _, value in { math.huge, 1e300 } do
+                height.Value = value
+                assert(root.Size == Vector3.new(2, 2, 1) and lower.Size == Vector3.new(2, 0.5, 1), `{value}: {root.Size}`)
+                assert(pivot.Position.Y == math.huge and joint.C0 == CFrame.identity, `{value}: {pivot.Position} {joint.C0}`)
+                height.Value = 1
+                near(pivot.Position.Y, -0.5, "back")
+                near(joint.C0.Position.Y, -0.5, "the joint back")
+            end
+            -- a lower value than 0.01 is that, with its own Changed after that one's, and stays in a Humanoid that was never in the Workspace
+            local told = {}
+            height.Changed:Connect(function(value) table.insert(told, value) end)
+            height.Value = 0.007
+            near(height.Value, 0.01, "a held value")
+            near(root.Size.Y, 0.02, "its size")
+            model.Parent = nil
+            height.Value = 0.006
+            near(height.Value, 0.01, "a held value out of the Workspace")
+            task.wait()
+            near(told[1], 0.01, "the first Changed")
+            near(told[2], 0.007, "the second")
+            table.clear(told)
+            height.Value = 0
+            task.wait()
+            near(told[1], 0.01, "the first Changed of a whole number")
+            assert(told[2] == 0, "the second of it")
+            height.Parent = nil
+            height.Value = 0.005
+            near(height.Value, 0.005, "a value of its own")
+            height.Parent = h
+            near(height.Value, 0.01, "one that comes back")
+            h.RigType = Enum.HumanoidRigType.R6
+            height.Value = 0.004
+            near(height.Value, 0.004, "an R6's")
+            model.Parent = workspace
+            near(height.Value, 0.01, "an R6's as it comes in")
+            height.Value = 0 / 0
+            assert(height.Value ~= height.Value, "NaN stays")
+            model:Destroy()
+            -- a body that comes in with an accessory: with no scale value nothing is sized, with one the Handle is too
+            for _, value in { false, 2 } do
+                local model = Instance.new("Model")
+                local head = part("Head", Vector3.one, model)
+                part("HumanoidRootPart", Vector3.new(2, 2, 1), model)
+                local hat = Instance.new("Accessory")
+                local handle = part("Handle", Vector3.one, hat)
+                attach("HatAttachment", 0.5, head)
+                attach("HatAttachment", -0.5, handle)
+                hat.Parent = model
+                local h, height = person(model, 1)
+                height.Name = "HeadScale"
+                if value then height.Value = value else height:Destroy() end
+                model.Parent = workspace
+                assert(handle:FindFirstChildWhichIsA("RigidConstraint"), "joined")
+                assert((handle:FindFirstChild("OriginalSize") ~= nil) == (value ~= false), `{value}: the Handle's original`)
+                assert((head:FindFirstChild("OriginalSize") ~= nil) == (value ~= false), `{value}: the head's original`)
+                assert(handle.Size == Vector3.one * (value or 1), `{value}: {handle.Size}`)
+                -- a scale past every size moves its attachment, and writes no size
+                if value then
+                    height.Value = math.huge
+                    assert(handle.Size == Vector3.one * 2 and handle.HatAttachment.Position.Y == -math.huge, `{handle.Size} {handle.HatAttachment.Position}`)
+                end
+                model:Destroy()
+            end
+            -- a socket's friction goes with its limb's mass, whatever it was, beside an AnimationConstraint alone
+            local rig = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+            local torso = rig.UpperTorso
+            local waist = torso.WaistBallSocket
+            local usual = waist.MaxFrictionTorque
+            waist.MaxFrictionTorque, rig.HumanoidRootPart.Anchored = 100, true
+            rig.Parent = workspace
+            near(waist.MaxFrictionTorque, usual, "as it comes")
+            rig.Humanoid.BodyHeightScale.Value = 2
+            assert(math.abs(waist.MaxFrictionTorque - 2 * usual) < 1e-3, `at height 2: {waist.MaxFrictionTorque}`)
+            torso.Waist:Destroy()
+            waist.MaxFrictionTorque = 100
+            local motor = Instance.new("Motor6D")
+            motor.Name, motor.Part0, motor.Part1, motor.Parent = "Waist", rig.LowerTorso, torso, torso
+            rig.Humanoid.BodyHeightScale.Value = 1
+            assert(waist.MaxFrictionTorque == 100, "beside a Motor6D")
+        "#);
+    }
+}
+
+/// Each scale value sizes the body from its originals, with physics on or off, and the accessories with it (Studio 0.751:
+/// tools/parity/probes/live_body_scales.luau, whose numbers these are).
+#[test]
+fn humanoid_scale_values_size_a_live_body() {
+    for (physics, context) in [(true, RunContext::Client), (false, RunContext::Client), (false, RunContext::Server)] {
+        let engine = Engine::new(Options { physics, mode: "play".into(), run_context: context, local_player: false, ..Options::default() }).unwrap();
+        let lua = mlua::Lua::new();
+        lua::start(&lua, &engine).unwrap();
+        run(&lua, &engine, r#"
+            local model, h = Instance.new("Model"), Instance.new("Humanoid")
+            local function part(name, size, parent)
+                local p = Instance.new("Part")
+                p.Name, p.Size, p.Anchored, p.Parent = name, size, name ~= "Handle", parent
+                return p
+            end
+            local function attach(name, at, parent)
+                local a = Instance.new("Attachment")
+                a.Name, a.Position, a.Parent = name, at, parent
+                return a
+            end
+            local function near(a, b, what) assert((a - b).Magnitude < 1e-3, `{what}: {a}, not {b}`) end
+            local root, torso, head = part("HumanoidRootPart", Vector3.new(2, 2, 1), model), part("UpperTorso", Vector3.new(2, 1.5, 1), model), part("Head", Vector3.one * 1.25, model)
+            local loose, inner = part("Loose", Vector3.one, model), part("Inner", Vector3.one, torso)
+            local outer = attach("Outer", Vector3.one, torso)
+            local nested, deep = attach("Nested", Vector3.new(0.5, 0.5, 0), outer), attach("Deep", Vector3.one, inner)
+            local hat = Instance.new("Accessory")
+            local handle = part("Handle", Vector3.one, hat)
+            local mine = attach("BodyBackAttachment", Vector3.new(0.25, -0.5, 0.25), handle)
+            attach("BodyBackAttachment", Vector3.zero, torso)
+            hat.Parent = model
+            h.RigType, h.RequiresNeck, h.Parent, model.PrimaryPart = Enum.HumanoidRigType.R15, false, model, root
+            local function scale(name, value)
+                local v = h:FindFirstChild(name) or Instance.new("NumberValue")
+                v.Name, v.Value, v.Parent = name, value, h
+                return v
+            end
+            local height = scale("BodyHeightScale", 1)
+            height.Value = 2
+            near(torso.Size, Vector3.new(2, 1.5, 1), "never in the Workspace")
+            local world, other = Instance.new("WorldModel"), Instance.new("Model")
+            local body, person, value = part("UpperTorso", Vector3.new(2, 1.5, 1), other), Instance.new("Humanoid"), Instance.new("NumberValue")
+            value.Name, value.Value, value.Parent, person.RigType, person.Parent = "BodyHeightScale", 1, person, Enum.HumanoidRigType.R15, other
+            world.Parent, other.Parent = workspace, world
+            value.Value = 2
+            near(body.Size, Vector3.new(2, 1.5, 1), "in a WorldModel")
+            other.Parent = workspace
+            near(body.Size, Vector3.new(2, 3, 1), "out of the WorldModel")
+            world:Destroy()
+            other:Destroy()
+            height.Value = 1
+            model.Parent = workspace
+            height.Value = 1.5
+            near(torso.Size, Vector3.new(2, 2.25, 1), "height")
+            near(loose.Size, Vector3.new(1, 1.5, 1), "a part of no kind")
+            near(inner.Size, Vector3.one, "a part in a limb")
+            near(deep.Position, Vector3.new(1, 1.5, 1), "its attachment")
+            near(nested.Position, Vector3.new(0.5, 0.75, 0), "an attachment in an attachment")
+            near(handle.Size, Vector3.new(1, 1.5, 1), "an accessory")
+            near(mine.Position, Vector3.new(0.25, -0.75, 0.25), "an accessory's attachment")
+            local width = scale("BodyWidthScale", 2)
+            near(torso.Size, Vector3.new(4, 2.25, 1), "width")
+            near(handle.Size, Vector3.new(2, 1.5, 1), "an accessory again")
+            near(mine.Position, Vector3.new(0.5, -0.75, 0.25), "its attachment again")
+            -- (one that keeps no original is taken as scaled by the scales it meets, or as it is beside a BodyProportionScale)
+            local late = attach("Late", Vector3.new(1, 1.5, 1), torso)
+            height.Value = 1
+            near(late.Position, Vector3.new(1, 1.5, 1), "an attachment made at height 1.5, then height 1")
+            local proportion = scale("BodyProportionScale", 0)
+            local whole = attach("Whole", Vector3.new(0, 0.5, 0), torso)
+            height.Value = 1.5
+            near(whole.Position, Vector3.new(0, 0.75, 0), "made at height 1")
+            local other = attach("Other", Vector3.new(0, 0.5, 0), torso)
+            height.Value = 3
+            near(other.Position, Vector3.new(0, 1.5, 0), "made at height 1.5, beside a BodyProportionScale")
+            proportion:Destroy()
+            height.Value = 1.5
+            scale("HeadScale", 2)
+            near(head.Size, Vector3.one * 2.5, "head")
+            scale("BodyTypeScale", 1)
+            near(torso.Size, Vector3.new(4.132, 2.945, 1.14), "type")
+            near(head.Size, Vector3.one * 2.355, "the head's type")
+            h.BodyTypeScale:Destroy()
+            torso.Size = Vector3.one * 3
+            width.Value = 0
+            near(torso.Size, Vector3.new(0.02, 2.25, 1), "the least width")
+            width:Destroy()
+            near(torso.Size, Vector3.new(2, 2.25, 1), "no width")
+            model.Parent = nil
+            height.Value = 1
+            near(torso.Size, Vector3.new(2, 1.5, 1), "after it was in the Workspace")
+            h.AutomaticScalingEnabled = false
+            height.Value = 2
+            near(torso.Size, Vector3.new(2, 1.5, 1), "scaling off")
+            h.AutomaticScalingEnabled = true
+            near(torso.Size, Vector3.new(2, 3, 1), "scaling on")
+            -- Model:ScaleTo takes the scale values along and leaves the originals (studio_scale_to_members), so its sizes hold as
+            -- the body is sized again
+            scale("BodyWidthScale", 1)
+            scale("BodyDepthScale", 1)
+            model.Parent = nil
+            model:ScaleTo(2)
+            near(torso.Size, Vector3.new(4, 6, 2), "scaled")
+            model.Parent = workspace
+            near(torso.Size, Vector3.new(4, 6, 2), "scaled and placed")
+            near(head.Size, Vector3.one * 5, "its head")
+            near(handle.Size, Vector3.new(2, 4, 2), "its accessory")
+            model:ScaleTo(1)
+            height.Value = 1
+            near(torso.Size, Vector3.new(2, 1.5, 1), "scaled back")
+        "#);
+    }
+}
+
+/// A Handle's OriginalSize is made once, beside anything else of that name, and the Handle sized from it at each write of a scale.
+#[test]
+fn humanoid_a_handle_keeps_one_original_size() {
+    let (engine, lua) = scene(RunContext::Server);
+    run(&lua, &engine, r#"
+        local model, h, root, scale = Instance.new("Model"), Instance.new("Humanoid"), Instance.new("Part"), Instance.new("NumberValue")
+        root.Name, root.Size, root.Anchored, root.Parent = "HumanoidRootPart", Vector3.new(2, 2, 1), true, model
+        local head = root:Clone()
+        head.Name, head.Parent = "Head", model
+        h.RigType, h.Parent = Enum.HumanoidRigType.R15, model
+        scale.Name, scale.Parent = "BodyWidthScale", h
+        scale.Value = 1
+        local handles = {}
+        for i = 1, 2 do
+            local hat, handle, other = Instance.new("Accessory"), Instance.new("Part"), Instance.new("Folder")
+            handle.Name, handle.Size, handle.Parent, hat.Parent = "Handle", Vector3.new(i, 1, 1), hat, model
+            other.Name, other.Parent = "OriginalSize", handle
+            handles[i] = handle
+        end
+        model.Parent = workspace
+        for _, width in { 2, 3, 0.5 } do
+            scale.Value = width
+            for i, handle in handles do
+                assert(handle.Size == Vector3.new(i * width, 1, 1), `{i} at {width}: {handle.Size}`)
+                local kept = 0
+                for _, child in handle:GetChildren() do kept += if child.Name == "OriginalSize" then 1 else 0 end
+                assert(kept == 2, `{i} at {width}: {kept} of the name`)
+            end
+        end
+    "#);
+}
+
 /// A mount that fails leaves the engine as one that ended: the rigs that come later are resized.
 #[test]
 fn humanoid_rigs_are_resized_after_a_mount_that_failed() {
@@ -3228,7 +3591,7 @@ fn humanoid_rigs_are_resized_after_a_mount_that_failed() {
     "#);
 }
 
-/// The rigs of a mounted place are resized before its first script runs (Studio 0.751, a play test's server).
+/// The rigs of a mounted place are resized before its first script runs, and as an edit session opens it (Studio 0.751).
 #[test]
 fn humanoid_rigs_of_a_place_are_resized_before_its_scripts() {
     let folder = std::env::temp_dir().join(format!("r-engine-place-rigs-{}", std::process::id()));
@@ -3242,13 +3605,19 @@ fn humanoid_rigs_of_a_place_are_resized_before_its_scripts() {
         {"name": "HumanoidRootPart", "className": "Part", "properties": {"Size": [2, 2, 1], "Anchored": true}},
         {"name": "Humanoid", "className": "Humanoid", "properties": {"RigType": "R15"}, "children": [{"name": "BodyHeightScale", "className": "NumberValue", "properties": {"Value": 1.5}}]}
     ]}]}"#).unwrap();
-    let engine = Engine::new(Options { physics: true, mode: "play".into(), ..Options::default() }).unwrap();
-    let spec = crate::mount::ProjectSpec { roots: vec![folder.to_string_lossy().replace('\\', "/")], ..Default::default() };
-    let emulator = crate::Emulator::start(engine, &spec).unwrap();
-    emulator.run("Look", "print(workspace.Rig.HumanoidRootPart.Size, workspace.World.Rig.HumanoidRootPart.Size)").unwrap();
-    let output = emulator.output();
+    for mode in ["play", "edit"] {
+        let engine = Engine::new(Options { mode: mode.into(), ..Options::default() }).unwrap();
+        let spec = crate::mount::ProjectSpec { roots: vec![folder.to_string_lossy().replace('\\', "/")], ..Default::default() };
+        let emulator = crate::Emulator::start(engine, &spec).unwrap();
+        emulator.run("Look", "print(workspace.Rig.HumanoidRootPart.Size, workspace.World.Rig.HumanoidRootPart.Size)").unwrap();
+        let output = emulator.output();
+        assert!(output.iter().any(|entry| entry.message == "2, 3, 1 2, 2, 1"), "{mode}: {:?}", output.iter().map(|entry| entry.message.clone()).collect::<Vec<_>>());
+        // (one that leaves before the first step has been in the Workspace all the same)
+        emulator.run("Leave", "local rig = workspace.Rig rig.Parent = game.ReplicatedStorage rig.Humanoid.BodyHeightScale.Value = 2 print('out', rig.HumanoidRootPart.Size)").unwrap();
+        let output = emulator.output();
+        assert!(output.iter().any(|entry| entry.message == "out 2, 4, 1"), "{mode}: {:?}", output.iter().map(|entry| entry.message.clone()).collect::<Vec<_>>());
+    }
     let _ = std::fs::remove_dir_all(&folder);
-    assert!(output.iter().any(|entry| entry.message == "2, 3, 1 2, 2, 1"), "{:?}", output.iter().map(|entry| entry.message.clone()).collect::<Vec<_>>());
 }
 
 #[test]

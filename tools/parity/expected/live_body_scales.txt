@@ -1,0 +1,90 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's client, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording live_body_scales-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+BodyHeightScale put in at 1 | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyHeightScale 1.5 | root 2 3 1 at -0.75 | head 1.25 1.25 1.25 neck 0.625 | torso 2 2.25 1 shoulder 1.5 1.125 0 | arm 1 1.5 1 | legs 1.125 1.125 | knee 0.562 joint 0 -0.75 0 | hip 3
+BodyHeightScale taken out | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyWidthScale put in at 1 | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyWidthScale 1.5 | root 3 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 3 1.5 1 shoulder 2.25 0.75 0 | arm 1.5 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyWidthScale taken out | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyDepthScale put in at 1 | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyDepthScale 1.5 | root 2 2 1.5 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1.5 shoulder 1.5 0.75 0 | arm 1 1 1.5 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyDepthScale taken out | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+HeadScale put in at 1 | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+HeadScale 1.5 | root 2 2 1 at -0.5 | head 1.875 1.875 1.875 neck 0.938 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+HeadScale taken out | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyTypeScale put in at 1 | root 2 2 1 at -0.345 | head 1.178 1.178 1.178 neck 0.589 | torso 2.066 1.964 1.14 shoulder 1.549 0.982 0 | arm 1.129 1.342 1.132 | legs 1.13 1.13 | knee 0.565 joint 0 -0.753 0 | hip 2.952
+BodyTypeScale 1 | root 2 2 1 at -0.345 | head 1.178 1.178 1.178 neck 0.589 | torso 2.066 1.964 1.14 shoulder 1.549 0.982 0 | arm 1.129 1.342 1.132 | legs 1.13 1.13 | knee 0.565 joint 0 -0.753 0 | hip 2.952
+BodyTypeScale taken out | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyProportionScale put in at 1 | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyProportionScale 1 | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyProportionScale taken out | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+BodyTypeScale = 0.5 | root 2 2 1 at -0.423 | head 1.214 1.214 1.214 neck 0.607 | torso 2.033 1.732 1.07 shoulder 1.525 0.866 0 | arm 1.064 1.171 1.066 | legs 0.94 0.94 | knee 0.47 joint 0 -0.627 0 | hip 2.476
+BodyProportionScale = 0.5 | root 2 2 1 at -0.461 | head 1.199 1.214 1.199 neck 0.607 | torso 1.969 1.692 1.038 shoulder 1.477 0.846 0 | arm 1.033 1.137 1.035 | legs 0.901 0.901 | knee 0.451 joint 0 -0.613 0 | hip 2.403
+BodyHeightScale = 1.25 | root 2 2.5 1 at -0.576 | head 1.199 1.214 1.199 neck 0.607 | torso 1.969 2.116 1.038 shoulder 1.477 1.058 0 | arm 1.033 1.422 1.035 | legs 1.127 1.127 | knee 0.563 joint 0 -0.767 0 | hip 3.004
+BodyWidthScale = 0.75 | root 1.5 2.5 1 at -0.576 | head 1.199 1.214 1.199 neck 0.607 | torso 1.477 2.116 1.038 shoulder 1.108 1.058 0 | arm 0.775 1.422 1.035 | legs 1.127 1.127 | knee 0.563 joint 0 -0.767 0 | hip 3.004
+HeadScale = 1.5 | root 1.5 2.5 1 at -0.576 | head 1.799 1.821 1.799 neck 0.91 | torso 1.477 2.116 1.038 shoulder 1.108 1.058 0 | arm 0.775 1.422 1.035 | legs 1.127 1.127 | knee 0.563 joint 0 -0.767 0 | hip 3.004
+BodyTypeScale = 2 | root 1.5 2.5 1 at -0.527 | head 1.723 1.766 1.723 neck 0.883 | torso 1.454 2.356 1.077 shoulder 1.09 1.178 0 | arm 0.8 1.594 1.069 | legs 1.316 1.316 | knee 0.658 joint 0 -0.908 0 | hip 3.507
+BodyProportionScale = -1 | root 1.5 2.5 1 at -0.432 | head 1.766 1.766 1.766 neck 0.883 | torso 1.549 2.454 1.14 shoulder 1.162 1.227 0 | arm 0.847 1.678 1.132 | legs 1.412 1.412 | knee 0.706 joint 0 -0.941 0 | hip 3.69
+BodyTypeScale = -1 | root 1.5 2.5 1 at -0.625 | head 1.875 1.875 1.875 neck 0.938 | torso 1.5 1.875 1 shoulder 1.125 0.938 0 | arm 0.75 1.25 1 | legs 0.938 0.938 | knee 0.469 joint 0 -0.625 0 | hip 2.5
+HeadScale = 1 | root 1.5 2.5 1 at -0.625 | head 1.25 1.25 1.25 neck 0.625 | torso 1.5 1.875 1 shoulder 1.125 0.938 0 | arm 0.75 1.25 1 | legs 0.938 0.938 | knee 0.469 joint 0 -0.625 0 | hip 2.5
+BodyWidthScale = 1 | root 2 2.5 1 at -0.625 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.875 1 shoulder 1.5 0.938 0 | arm 1 1.25 1 | legs 0.938 0.938 | knee 0.469 joint 0 -0.625 0 | hip 2.5
+BodyHeightScale = 0 | root 2 0.02 1 at -0.02 | head 1.25 1.25 1.25 neck 0.625 | torso 2 0.015 1 shoulder 1.5 0.007 0 | arm 1 0.01 1 | legs 0.007 0.007 | knee 0.004 joint 0 -0.005 0 | hip 0.044
+BodyHeightScale = -1 | root 2 0.02 1 at -0.02 | head 1.25 1.25 1.25 neck 0.625 | torso 2 0.015 1 shoulder 1.5 0.007 0 | arm 1 0.01 1 | legs 0.007 0.007 | knee 0.004 joint 0 -0.005 0 | hip 0.044
+BodyHeightScale = nan | root 2 0.02 1 at -0.02 | head 1.25 1.25 1.25 neck 0.625 | torso 2 0.015 1 shoulder 1.5 0.007 0 | arm 1 0.01 1 | legs 0.007 0.007 | knee 0.004 joint 0 -0.005 0 | hip 0.044
+BodyHeightScale = 1 | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+in at 1.5 | root 3 3 1 at -1 | head 1.25 1.25 1.25 neck 0.625 | torso 3 2.25 1 shoulder 1.5 0.75 0 | arm 1.5 1.5 1 | legs 1.125 1.125 | knee 0.375 joint 0 -0.5 0 | hip 2.062
+then 1 | root 3 2 1 at -0.667 | head 1.25 1.25 1.25 neck 0.625 | torso 3 1.5 1 shoulder 1.5 0.5 0 | arm 1.5 1 1 | legs 0.75 0.75 | knee 0.25 joint 0 -0.333 0 | hip 1.375
+in at 1.5, a longer leg | root 3 3 1 at -1 | head 1.25 1.25 1.25 neck 0.625 | torso 3 2.25 1 shoulder 1.5 0.75 0 | arm 1.5 1.5 1 | legs 1.398 1.875 | knee 0.625 joint 0 -0.5 0 | hip 2.562
+then 1, a longer leg | root 3 2 1 at -0.667 | head 1.25 1.25 1.25 neck 0.625 | torso 3 1.5 1 shoulder 1.5 0.5 0 | arm 1.5 1 1 | legs 0.932 1.25 | knee 0.417 joint 0 -0.333 0 | hip 1.708
+the same value | nothing
+another value | 2 1.875 1
+a scale renamed | nothing
+named back | 2 1.875 1
+a scale out | 2 1.5 1
+in again | 2 1.875 1
+an IntValue | nothing
+RigType R6 | nothing
+a value as R6 | nothing
+RigType R15 | nothing
+scaling off | nothing
+a value while off | nothing
+scaling on | 2 2.25 1
+out of the game and into ReplicatedStorage | nothing
+a value there | 2 3 1
+into the Workspace | 2 3 1
+the Humanoid out | nothing
+a value while out | nothing
+the Humanoid in | 2 1.5 1
+a value of a rig that was never in the Workspace | nothing
+such a rig into ReplicatedStorage | nothing
+a value of it there | nothing
+it into the Workspace | 3 6 3
+as made | parts: the model's 1 1 1, a Folder's 1 1 1, a Model's 1 1 1, a limb's 1 1 1 | attachments: 1 1 1, on the root 1 1 1, on the limb's part 1 1 1, turned 1 1 1, in it 0.5 0.25 0
+height 1.5 | parts: the model's 1 1.5 1, a Folder's 1 1 1, a Model's 1 1 1, a limb's 1 1 1 | attachments: 1 1.5 1, on the root 1 1.5 1, on the limb's part 1 1.5 1, turned 1 1.5 1, in it 0.75 0.25 0
+width 2 | parts: the model's 2 1.5 1, a Folder's 1 1 1, a Model's 1 1 1, a limb's 1 1 1 | attachments: 2 1.5 1, on the root 2 1.5 1, on the limb's part 2 1.5 1, turned 2 1.5 1, in it 0.75 0.5 0
+height 1 | parts: the model's 4 2 2, a Folder's 1 1 1, a Model's 1 1 1, a limb's 1 1 1 | attachments: 2 1 1, on the root 2 1 1, on the limb's part 2 1 1, turned 2 1 1, in it 0.5 0.5 0
+made at width 2, height 1.5: 1 1.5 1, kept as 0.5 1.5 1
+an attachment at 0.75, beside none | made before 1.5, kept as 0.5 | after 0.75, kept as 0.25
+an attachment at 0.75, beside BodyWidthScale | made before 1.5, kept as 0.5 | after 0.75, kept as 0.25
+an attachment at 0.75, beside BodyDepthScale | made before 1.5, kept as 0.5 | after 0.75, kept as 0.25
+an attachment at 0.75, beside HeadScale | made before 1.5, kept as 0.5 | after 0.75, kept as 0.25
+an attachment at 0.75, beside BodyTypeScale | made before 1.5, kept as 0.5 | after 0.75, kept as 0.25
+an attachment at 0.75, beside BodyProportionScale | made before 2.25, kept as 0.75 | after 2.25, kept as 0.75
+an attachment at 0.75, beside BodyProportionScale as an IntValue | made before 2.25, kept as 0.75 | after 2.25, kept as 0.75
+no root part, height 1.5 | root none | head 1.25 1.25 1.25 neck 0.625 | torso 2 2.25 1 shoulder 1.5 1.125 0 | arm 1 1.5 1 | legs 1.125 1.125 | knee 0.562 joint 0 -0.5 0 | hip 2
+the part that was it 2 3 1
+in a WorldModel, height 1.5 | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 neck 0.625 | torso 2 1.5 1 shoulder 1.5 0.75 0 | arm 1 1 1 | legs 0.75 0.75 | knee 0.375 joint 0 -0.5 0 | hip 2
+then in the Workspace | root 2 3 1 at -1 | head 1.25 1.25 1.25 neck 0.625 | torso 2 2.25 1 shoulder 1.5 0.75 0 | arm 1 1.5 1 | legs 1.125 1.125 | knee 0.375 joint 0 -0.5 0 | hip 2.062
+accessories, BodyHeightScale 1 | head's 1 1 1 at 0.25 -0.5 0.25 | back's 1 1 1 at 0.25 -0.5 0.25
+accessories, BodyHeightScale 1.5 | head's 1 1 1 at 0.25 -0.5 0.25 | back's 1 1.5 1 at 0.25 -0.75 0.25
+accessories, HeadScale 2 | head's 2 2 2 at 0.5 -1 0.5 | back's 1 1.5 1 at 0.25 -0.75 0.25
+accessories, BodyTypeScale 1 | head's 1.884 1.884 1.884 at 0.471 -0.942 0.471 | back's 1.033 1.964 1.14 at 0.258 -0.982 0.285
+accessories, BodyWidthScale 0.5 | head's 1.884 1.884 1.884 at 0.471 -0.942 0.471 | back's 0.516 1.964 1.14 at 0.129 -0.982 0.285
+accessories, BodyHeightScale 1 | head's 1.884 1.884 1.884 at 0.471 -0.942 0.471 | back's 0.516 1.309 1.14 at 0.129 -0.655 0.285
+a description's body | root 2 2 1 at -1 | head 1.159 1.182 1.161 | torso 1.943 1.698 1.004 | leg 0.993 1.301 0.973 | hip 2.192 | friction 37.705
+BodyHeightScale 1.25 | root 2 2.5 1 at -1.25 | head 1.159 1.182 1.161 | torso 1.943 2.123 1.004 | leg 0.993 1.626 0.973 | hip 2.741 | friction 37.705
+BodyWidthScale 0.75 | root 1.5 2.5 1 at -1.25 | head 1.159 1.182 1.161 | torso 1.457 2.123 1.004 | leg 0.745 1.626 0.973 | hip 2.741 | friction 37.705
+BodyTypeScale 0 | root 1.5 2.5 1 at -1.25 | head 1.196 1.203 1.198 | torso 1.5 2 1 | leg 0.75 1.491 1 | hip 2.5 | friction 40.877
+BodyProportionScale 0 | root 1.5 2.5 1 at -1.25 | head 1.196 1.203 1.198 | torso 1.5 2 1 | leg 0.75 1.491 1 | hip 2.5 | friction 40.877
+HeadScale 1.5 | root 1.5 2.5 1 at -1.25 | head 1.794 1.804 1.797 | torso 1.5 2 1 | leg 0.75 1.491 1 | hip 2.5 | friction 137.958
+BodyHeightScale 1 | root 1.5 2 1 at -1 | head 1.794 1.804 1.797 | torso 1.5 1.6 1 | leg 0.75 1.193 1 | hip 2 | friction 137.958

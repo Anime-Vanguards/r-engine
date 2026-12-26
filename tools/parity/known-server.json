@@ -651,14 +651,18 @@
 			"why": "an AlignOrientation's LookAtPosition, PrimaryAxis and SecondaryAxis are its CFrame seen another way only in a run with physics; without it each keeps a value of its own"
 		}
 	],
-	"rig_entry_offsets": [
+	"live_body_scale_ends": [
 		{
-			"line": "joints held by Part0, the model parented, C0 and C1 written after ",
-			"why": "an attachment that keeps no OriginalPosition is scaled with its part, joint or not; Studio takes it as scaled already"
+			"line": "friction, AnimationConstraints, height 0.1 ",
+			"why": "the MaxFrictionTorque of a hand and a foot thinner than 0.05 studs: it goes by the part's Mass, and r-engine holds no mesh of a description's body, so it weighs those as boxes, which are never thinner than that"
 		},
 		{
-			"line": "joints held by Part0, its Humanoid parented, C0 and C1 written after ",
-			"why": "an attachment that keeps no OriginalPosition is scaled with its part, joint or not; Studio takes it as scaled already"
+			"line": "friction, AnimationConstraints and a torso of density 5, height 0.1 ",
+			"why": "the MaxFrictionTorque of a hand and a foot thinner than 0.05 studs: it goes by the part's Mass, and r-engine holds no mesh of a description's body, so it weighs those as boxes, which are never thinner than that"
+		},
+		{
+			"line": "before, back at 1, ",
+			"why": "Model:ScaleTo keeps a scale value held at 0.01 as the number it wrote, and gives that back: Studio does so too, but not once the body has come into the Workspace again in between (from the 0.01 then, to 1)"
 		}
 	]
 }

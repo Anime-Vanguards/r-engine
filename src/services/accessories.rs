@@ -28,7 +28,8 @@
 //!   (lua/rigs.luau BodyFactor: its kind's measured Normal and Slender from the Humanoid's BodyTypeScale and BodyProportionScale,
 //!   clamped to 0..1) and axes its scales (HeadScale on each axis for the Head, else BodyWidthScale, BodyHeightScale,
 //!   BodyDepthScale); a part of no kind, and the HeadWeld, factor 1 and the body's axes. A scale value the Humanoid lacks reads as
-//!   none (BodyTypeScale and BodyProportionScale 0, the others 1). A later scale write does not size it again.
+//!   none (BodyTypeScale and BodyProportionScale 0, the others 1). Each later resize of the body sizes the Handle again from its
+//!   OriginalSize, and moves its attachments with it (live_body_scales.luau).
 //! - **Leaving.** An accessory that leaves a model holding a Humanoid loses those joints, either side; one that goes out of the
 //!   Workspace (to nil) turns CanCollide on again, one dropped in the Workspace keeps it off.
 //!
@@ -47,6 +48,7 @@
 use std::rc::Rc;
 
 use rbx_dom_weak::types::{self as dom, Variant};
+use rustc_hash::FxHashMap;
 
 use crate::{ClassId, Hooks, InstanceId, NameId, Reflection, State, instance as core, scheduler::Muted, value::Value};
 
@@ -236,7 +238,7 @@ fn untouchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names:
 }
 
 /// The Humanoid `humanoid`'s scales sized its R15 body: the accessories its character holds with no joint are joined to it, as those a
-/// character brings into the Workspace are
+/// character brings into the Workspace are, and the Handles of the others are sized with the part they are joined to
 #[doc(hidden)]
 pub fn scaled(engine: &crate::Engine, humanoid: InstanceId) {
     let mut state = engine.state.borrow_mut();
@@ -250,7 +252,7 @@ pub fn scaled(engine: &crate::Engine, humanoid: InstanceId) {
     if !is_a(state, reflection, holder, names.model) || humanoid_of(state, reflection, &names, holder) != Some(humanoid) {
         return;
     }
-    let loose: Vec<InstanceId> = state
+    let held: Vec<InstanceId> = state
         .dom
         .at(holder)
         .children
@@ -258,15 +260,32 @@ pub fn scaled(engine: &crate::Engine, humanoid: InstanceId) {
         .copied()
         .filter(|&child| is_a(state, reflection, child, names.accoutrement))
         .filter(|&child| !crate::loopback::is_copy(engine, child))
-        .filter(|&child| handle_of(state, reflection, &names, child).is_some_and(|handle| joints_of(state, reflection, &names, handle, holder).is_empty()))
         .collect();
-    if loose.is_empty() {
-        return;
-    }
     let hooks = engine.hooks.borrow();
     let _muted = Muted::raise(&state.sched.muted);
-    for accessory in loose {
-        join(state, reflection, &hooks, &names, accessory, (holder, humanoid), Path::WithCharacter);
+    // (one look over the Head's welds, not one for each accessory)
+    let mut welds: FxHashMap<InstanceId, InstanceId> = FxHashMap::default();
+    for (weld, held) in head_welds(state, reflection, &names, holder) {
+        welds.entry(held).or_insert(weld);
+    }
+    for accessory in held {
+        let Some(handle) = handle_of(state, reflection, &names, accessory) else { continue };
+        let joint = own_joints(state, reflection, &names, handle).next().or_else(|| welds.get(&handle).copied());
+        let Some(joint) = joint else {
+            join(state, reflection, &hooks, &names, accessory, (holder, humanoid), Path::WithCharacter);
+            continue;
+        };
+        if !names.accessory.is_some_and(|class| is_a(state, reflection, accessory, class)) {
+            continue;
+        }
+        let refers = |state: &State, id: InstanceId, name: NameId| state.dom.raw_get(id, name).and_then(Value::as_instance);
+        let part = match state.dom.at(joint).name.as_bytes() {
+            b"AccessoryRigidConstraint" => refers(state, joint, names.attachment1).and_then(|theirs| state.dom.get(theirs)?.parent),
+            b"AccessoryWeld" => refers(state, joint, names.part1),
+            _ => None,
+        };
+        let original = original_size(state, reflection, &hooks, &names, handle);
+        resize(state, reflection, &hooks, &names, (handle, humanoid), (original, part.filter(|&part| state.dom.get(part).is_some())));
     }
 }
 
@@ -291,28 +310,26 @@ fn vector_of(state: &State, id: InstanceId, name: NameId) -> Option<dom::Vector3
     }
 }
 
-/// The joints `handle` has with the character `holder` ([`join`]'s): its children `AccessoryWeld` (a JointInstance) and
-/// `AccessoryRigidConstraint` (a RigidConstraint), and the holder's Head's `HeadWeld` holding it
+/// The joints of [`join`] in `handle` itself: its children `AccessoryWeld` (a JointInstance) and `AccessoryRigidConstraint` (a RigidConstraint)
+fn own_joints<'a>(state: &'a State, reflection: &'a Reflection, names: &'a Names, handle: InstanceId) -> impl Iterator<Item = InstanceId> + 'a {
+    state.dom.at(handle).children.iter().copied().filter(move |&child| {
+        let name = state.dom.at(child).name.as_bytes();
+        (name == b"AccessoryWeld" && is_a(state, reflection, child, names.joint)) || (name == b"AccessoryRigidConstraint" && is_a(state, reflection, child, names.rigid))
+    })
+}
+
+/// The `HeadWeld`s in the Head of the character `holder`, each with the Handle it holds
+fn head_welds<'a>(state: &'a State, reflection: &'a Reflection, names: &'a Names, holder: InstanceId) -> impl Iterator<Item = (InstanceId, InstanceId)> + 'a {
+    let head = state.dom.find_child(holder, b"Head");
+    head.into_iter().flat_map(|head| state.dom.at(head).children.iter().copied()).filter_map(move |child| {
+        let weld = state.dom.at(child).name.as_bytes() == b"HeadWeld" && is_a(state, reflection, child, names.joint);
+        Some((child, state.dom.raw_get(child, names.part1).filter(|_| weld)?.as_instance()?))
+    })
+}
+
+/// The joints `handle` has with the character `holder` ([`join`]'s): its own, and the holder's Head's `HeadWeld` holding it
 fn joints_of(state: &State, reflection: &Reflection, names: &Names, handle: InstanceId, holder: InstanceId) -> Vec<InstanceId> {
-    let mut found: Vec<InstanceId> = state
-        .dom
-        .at(handle)
-        .children
-        .iter()
-        .copied()
-        .filter(|&child| {
-            let name = state.dom.at(child).name.as_bytes();
-            (name == b"AccessoryWeld" && is_a(state, reflection, child, names.joint)) || (name == b"AccessoryRigidConstraint" && is_a(state, reflection, child, names.rigid))
-        })
-        .collect();
-    if let Some(head) = state.dom.find_child(holder, b"Head") {
-        found.extend(state.dom.at(head).children.iter().copied().filter(|&child| {
-            state.dom.at(child).name.as_bytes() == b"HeadWeld"
-                && is_a(state, reflection, child, names.joint)
-                && state.dom.raw_get(child, names.part1).and_then(Value::as_instance) == Some(handle)
-        }));
-    }
-    found
+    own_joints(state, reflection, names, handle).chain(head_welds(state, reflection, names, holder).filter(|&(_, held)| held == handle).map(|(weld, _)| weld)).collect()
 }
 
 /// Destroys the joints `handle` has with the character `holder` ([`joints_of`]); returns whether there were any
@@ -402,6 +419,8 @@ fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names
     let r15 = names.r15.is_some_and(|r15| matches!(state.dom.raw_get(humanoid, names.rig_type), Some(Value::EnumItem(item)) if *item == r15));
     // (an Accessory's alone: a plain Accoutrement gets none, measured)
     let sized = names.accessory.is_some_and(|class| is_a(state, reflection, accessory, class));
+    // (a body with no scale values comes in as it is: tools/parity/probes/live_body_scales.luau)
+    let sized = sized && (path == Path::CameIn || crate::world::physics::humanoid::scale::in_services::scaled(state, humanoid));
     let original = if sized && (path == Path::CameIn || r15) { Some(original_size(state, reflection, hooks, names, handle)) } else { None };
     if !is_a(state, reflection, holder, names.model) {
         return;
@@ -472,7 +491,8 @@ fn made_joint(
 
 /// The Handle's `OriginalSize` (a Vector3Value child), made from its Size when it has none
 fn original_size(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, handle: InstanceId) -> dom::Vector3 {
-    if let Some(kept) = state.dom.find_child(handle, b"OriginalSize").filter(|&kept| state.dom.at(kept).class == names.vector3_value) {
+    let named = |&child: &InstanceId| state.dom.at(child).class == names.vector3_value && state.dom.at(child).name.as_bytes() == b"OriginalSize";
+    if let Some(kept) = state.dom.at(handle).children.iter().copied().find(named) {
         return vector_of(state, kept, names.value).unwrap_or(dom::Vector3::new(0.0, 0.0, 0.0));
     }
     let size = vector_of(state, handle, names.size).unwrap_or(dom::Vector3::new(1.0, 1.0, 1.0));
@@ -482,24 +502,29 @@ fn original_size(state: &mut State, reflection: &Reflection, hooks: &Hooks, name
     size
 }
 
-/// An R15 body's Handle sized by its scales: (OriginalSize * factor) * axes, each attachment's position (position * factor) * axes;
-/// `part` the character's part it is joined to (none for the HeadWeld)
+/// An R15 body's Handle sized by its scales: (OriginalSize * factor) * axes, each attachment's position (position * factor) * axes, or,
+/// of a Handle sized before, times its new size over the one it had; `part` the character's part it is joined to (none for the HeadWeld)
 fn resize(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, (handle, humanoid): (InstanceId, InstanceId), (original, part): (dom::Vector3, Option<InstanceId>)) {
+    // (read as the body's are: lua/rigs.luau ChangeHeight; `f64::max` takes 0.01 over NaN, a clamp keeps it)
     let scale = |name: &[u8], missing: f64| scale_value(state, names, humanoid, name, missing);
-    let (body_type, proportion) = (scale(b"BodyTypeScale", 0.0).clamp(0.0, 1.0) as f32, scale(b"BodyProportionScale", 0.0).clamp(0.0, 1.0) as f32);
-    let body = [scale(b"BodyWidthScale", 1.0) as f32, scale(b"BodyHeightScale", 1.0) as f32, scale(b"BodyDepthScale", 1.0) as f32];
+    let [body_type, proportion] = [&b"BodyTypeScale"[..], b"BodyProportionScale"].map(|name| scale(name, 0.0).clamp(0.0, 1.0) as f32);
+    let body = [&b"BodyWidthScale"[..], b"BodyHeightScale", b"BodyDepthScale"].map(|name| scale(name, 1.0).max(0.01) as f32);
     let kind = part.and_then(|part| kind_of(state.dom.at(part).name.as_bytes()));
     let factor = kind.map_or([1.0; 3], |kind| body_factor(kind, body_type, proportion));
-    let axes = if kind == Some(0) { [scale(b"HeadScale", 1.0) as f32; 3] } else { body };
+    let axes = if kind == Some(0) { [scale(b"HeadScale", 1.0).clamp(0.01, f64::INFINITY) as f32; 3] } else { body };
     let scaled = |v: [f32; 3]| dom::Vector3::new((v[0] * factor[0]) * axes[0], (v[1] * factor[1]) * axes[1], (v[2] * factor[2]) * axes[2]);
     let size = scaled([original.x, original.y, original.z]);
-    if vector_of(state, handle, names.size) != Some(size) {
-        core::raw_set(state, reflection, hooks, handle, names.size, Value::Vector3(size));
+    let was = vector_of(state, handle, names.size).filter(|&was| was != original && was.x * was.y * was.z != 0.0);
+    let moved = |v: [f32; 3]| was.map_or_else(|| scaled(v), |was| dom::Vector3::new(v[0] * (size.x / was.x), v[1] * (size.y / was.y), v[2] * (size.z / was.z)));
+    // (stored as a write of Size is: held at 2048 studs, and one with an axis that is infinite or NaN not at all; the attachments go by the size asked for)
+    let held = dom::Vector3::new(size.x.clamp(0.001, 2048.0), size.y.clamp(0.001, 2048.0), size.z.clamp(0.001, 2048.0));
+    if [size.x, size.y, size.z].iter().all(|axis| axis.is_finite()) && vector_of(state, handle, names.size) != Some(held) {
+        core::raw_set(state, reflection, hooks, handle, names.size, Value::Vector3(held));
     }
     let attachments: Vec<InstanceId> = state.dom.at(handle).children.iter().copied().filter(|&child| is_a(state, reflection, child, names.attachment)).collect();
     for attachment in attachments {
         let at = cframe_of(state, attachment, names.cframe);
-        let position = scaled([at.position.x, at.position.y, at.position.z]);
+        let position = moved([at.position.x, at.position.y, at.position.z]);
         if position != at.position {
             core::raw_set(state, reflection, hooks, attachment, names.cframe, cframe_value(dom::CFrame::new(position, at.orientation)));
         }

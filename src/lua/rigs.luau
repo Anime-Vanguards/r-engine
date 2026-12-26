@@ -687,7 +687,8 @@ local R6_COLOR_PARTS = {
 }
 local R6_DESCRIPTION_PIVOT = CFrame.new(0, 19.5, 22.5, -1, 0, 0, 0, 1, 0, 0, 0, -1)
 
--- An attachment's position in its part (through the attachment it is in, for one inside another)
+-- An attachment's position in its part (through the attachment it is in, for one inside another), and a position in the part as the
+-- attachment it is in has it
 local function PositionOf(Attachment)
 	local At = RawGet(Attachment, "CFrame")
 	local Above = Attachment.Parent
@@ -695,6 +696,10 @@ local function PositionOf(Attachment)
 		At = RawGet(Above, "CFrame") * At
 	end
 	return At.Position
+end
+local function PlaceIn(Attachment, At)
+	local Above = Attachment.Parent
+	return if Above and Above:IsA("Attachment") then RawGet(Above, "CFrame"):PointToObjectSpace(At) else At
 end
 -- (stored as computed: an Attachment's CFrame write would make its rotation orthonormal again)
 local function MoveTo(Attachment, To, Notify)
@@ -707,11 +712,17 @@ end
 -- for powers of two of it) that can, and each mass the only float32. The 280 of description_scales.luau agree. Every scaling writes it,
 -- over whatever the torque was, also where the part's size stays and where the socket is not Enabled; the Mass counts the part's own
 -- density and is 0 where the part is Massless; Workspace.Gravity plays no part. The socket is the part's child of that name: another one
--- in the part, the body's under another name and one in a part that is not the body's keep theirs (ragdoll_torques.luau).
-local function SetTorque(Kind, Part)
+-- in the part, the body's under another name and one in a part that is not the body's keep theirs (ragdoll_torques.luau). A scale value
+-- (Live) writes only that of a part an AnimationConstraint holds: on a body of Motor6Ds they stay (live_body_scale_ends.luau).
+local function SetTorque(Kind, Part, Live)
 	local Entry = SOCKETS[Kind]
 	if not Entry then return end
-	local Socket = Part:FindFirstChild((string.match(Part.Name, "^Left") or string.match(Part.Name, "^Right") or "") .. Entry[1])
+	local Name = (string.match(Part.Name, "^Left") or string.match(Part.Name, "^Right") or "") .. Entry[1]
+	if Live then
+		local Joint = Part:FindFirstChild((string.gsub(Name, "BallSocket$", "")))
+		if not (Joint and Joint:IsA("AnimationConstraint") and Joint.Attachment0 and Joint.Attachment1) then return end
+	end
+	local Socket = Part:FindFirstChild(Name)
 	if Socket and Socket:IsA("BallSocketConstraint") then
 		Socket.MaxFrictionTorque = V(50 * Part.Mass, 0, 0).X / Entry[2]
 	end
@@ -731,6 +742,10 @@ local function KeepVector(Item, Name, Current)
 	if Kept then return if Kept:IsA("Vector3Value") then Kept.Value else Current end
 	return SaveVector(Item, Name, Current)
 end
+-- The height a root or a foot stands with: its size, from the 0.05 studs a part is simulated with at least (tools/parity/probes/live_body_scale_ends.luau)
+local function Standing(Part)
+	return math.max(Part.Size.Y, 0.05)
+end
 -- From the root's lower face down to a foot's sole, added up from the sole in float32: half the foot and its ankle pivot, then each
 -- limb's upper pivot before its lower one, then the lower torso's root pivot before its hip's, the root's pivot and half the root
 -- (studio_hip_height_sums: all 156 heights of 52 random rigs at three body heights).
@@ -742,11 +757,11 @@ local function LegHipHeight(Model, Root, Foot, Side)
 	end
 	local Hip, Knee, Ankle = Side .. "HipRigAttachment", Side .. "KneeRigAttachment", Side .. "AnkleRigAttachment"
 	local Thigh, Shin = Side .. "UpperLeg", Side .. "LowerLeg"
-	local Up = V(0, Foot.Size.Y, 0) / 2 + Y(Side .. "Foot", Ankle)
+	local Up = V(0, Standing(Foot), 0) / 2 + Y(Side .. "Foot", Ankle)
 	Up = Up + Y(Shin, Knee) - Y(Shin, Ankle)
 	Up = Up + Y(Thigh, Hip) - Y(Thigh, Knee)
 	Up = Up + Y("LowerTorso", "RootRigAttachment") - Y("LowerTorso", Hip)
-	return (Up - Y("HumanoidRootPart", "RootRigAttachment") - V(0, Root.Size.Y, 0) / 2).Y
+	return (Up - Y("HumanoidRootPart", "RootRigAttachment") - V(0, Standing(Root), 0) / 2).Y
 end
 -- With both legs the body stands at the lesser of their two heights, and at the greater when they are more than a twentieth apart (hip
 -- sockets well apart): every height the Studio 0.751 play-test recordings give, client and server (studio_leg_correction,
@@ -805,17 +820,12 @@ local function StandingHipHeight(Model, Root, Lower)
 	end
 	local Pivot = RigAttachment(Root, "Root")
 	local PivotY = if Pivot then RawGet(Pivot, "CFrame").Y else 0
-	return -PivotY - Root.Size.Y / 2
+	return -PivotY - Standing(Root) / 2
 end
 
 -- `Next`, unless it is near enough to `Now` to leave that
 local function Unless(Now, Next)
 	return if math.abs(Next - Now) < NEAR then Now else Next
-end
-
--- `Next`, unless it is `Now` but for float noise
-local function Holding(Now, Next)
-	return if math.abs(Next - Now) <= 1e-5 then Now else Next
 end
 
 local function VerticalFactor(Kind, BodyType, Proportion)
@@ -858,6 +868,7 @@ local function LegCorrection(Model, Lower, BodyType, Proportion, Height)
 	local A, B = Read("Left"), Read("Right")
 	if not A or not B then return end
 	if B.Length < A.Length then A, B = B, A end
+	if not (B.Length > A.Length) then return end -- (level, or neither has an end)
 	local Ratio = (V(0, B.Length, 0) / V(1, A.Length, 1)).Y
 	return { [A.Thigh] = Ratio, [A.Shin] = Ratio, [A.Foot] = Ratio }
 end
@@ -893,13 +904,19 @@ function Rigs.RebuildStandingHeight(Humanoid)
 	if not Found then return Unavailable() end
 	Humanoid.HipHeight = StandingHipHeight(Model, Root, BoundChild(Model, Root, "LowerTorso", "Root"))
 end
+-- (as a write of C0 keeps it: one that holds an infinity or a NaN is the identity)
+local function JointFrame(Attachment)
+	local Frame = RawGet(Attachment, "CFrame")
+	local At = Frame.Position
+	return if math.abs(At.X) + math.abs(At.Y) + math.abs(At.Z) < math.huge then Frame else CFrame.identity
+end
 local function UpdateMotorOffsets(Model, Live)
 	for _, Joint in Model:GetDescendants() do
 		if Joint:IsA("Motor6D") and Joint.Part0 and Joint.Part1 and (not Live or Joint.Parent == Joint.Part1) then
 			local A0, A1 = Joint.Part0:FindFirstChild(Joint.Name .. "RigAttachment"), Joint.Part1:FindFirstChild(Joint.Name .. "RigAttachment")
 			if A0 and A1 and (not Live or (A0:IsA("Attachment") and A1:IsA("Attachment"))) then
-				RawSet(Joint, "C0", RawGet(A0, "CFrame"), not Live)
-				RawSet(Joint, "C1", RawGet(A1, "CFrame"), not Live)
+				RawSet(Joint, "C0", JointFrame(A0), not Live)
+				RawSet(Joint, "C1", JointFrame(A1), not Live)
 			end
 		end
 	end
@@ -948,84 +965,115 @@ local function Scale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth
 	end
 end
 
--- Studio 0.747 scaling-metadata: the first active write stored 16 part sizes
--- and all 30 authored attachment positions. Later writes used these same originals.
--- Returns whether it gave a part another size (an accessory a client holds unjoined is joined then, and not at a look that changes
--- nothing: services/accessories.rs scaled).
+-- A live R15 body sized by its scale values, from the originals it keeps: as it comes into the Workspace and at each change of a
+-- scale (world/physics/humanoid/scale.rs). Every size, position, original, joint offset and HipHeight Studio 0.751 gives on a client
+-- and a server for tools/parity/probes/live_body_scales.luau:
+-- - A missing height, width, depth or head scale is 1, a missing type or proportion 0. None of the four is under 0.01 (their values are
+--   held there: scale.rs), and a height, width or depth of NaN is that; type and proportion are held in 0 to 1.
+-- - Every BasePart directly in the model is sized: OriginalSize * factor * axes, the factor its kind's (1 for HumanoidRootPart and
+--   any other part), the axes width, height and depth, HeadScale for the Head. So is every attachment below one of them, in another
+--   part too: OriginalPosition * factor * axes, in its part's space.
+-- - A part without an OriginalSize keeps the size it has as that. An attachment without an OriginalPosition is taken as scaled
+--   already, its position over the axes kept, unless the Humanoid holds a child named BodyProportionScale, of any class: then the
+--   position is kept as it is.
+-- - A size with an axis that is infinite (a scale no float32 holds) or NaN is not written, and the part keeps the one it has; its
+--   attachments go there.
+-- - A limb held by an AnimationConstraint has its socket's MaxFrictionTorque written (SetTorque).
+-- - A size, a place or a HipHeight that nearly holds already is not written, a last bit off it stays (studio_scale_to_kept "clone" and
+--   "replace"). How much more counts as nearly is not measured: Vector3:FuzzyEq's own 1e-5.
+-- - Without a HumanoidRootPart the joints and HipHeight stay. The root's own pivot stays for a move of less than 0.0032 studs, and
+--   HipHeight is never past 2048. That pivot keeps the X and Z it has, unlike any other attachment on the root (live_root_attachments).
+-- - Only a Model holds a body, and a Tool and the Workspace are Models: a Humanoid in a Folder, a Part or an Accessory sizes nothing.
+local function LiveScales(Humanoid)
+	local function Read(Name, Missing, Least, Most, NotNumber)
+		local Setting = Humanoid:FindFirstChild(Name)
+		if not Setting or not Setting:IsA("NumberValue") then return Missing end
+		return if Setting.Value == Setting.Value then math.clamp(Setting.Value, Least, Most) else NotNumber
+	end
+	local HeadScale = Read("HeadScale", 1, 0.01, math.huge, 0 / 0)
+	return {
+		Body = V(Read("BodyWidthScale", 1, 0.01, math.huge, 0.01), Read("BodyHeightScale", 1, 0.01, math.huge, 0.01), Read("BodyDepthScale", 1, 0.01, math.huge, 0.01)),
+		Head = V(HeadScale, HeadScale, HeadScale),
+		BodyType = Read("BodyTypeScale", 0, 0, 1, 0 / 0),
+		Proportion = Read("BodyProportionScale", 0, 0, 1, 0 / 0),
+		Whole = Humanoid:FindFirstChild("BodyProportionScale") ~= nil,
+	}
+end
+-- A part of such a body and its attachments, with the originals they keep from here on
+local function LiveLimb(Part, Scales)
+	local Kind = KindOf(Part.Name)
+	local Axes, Points = if Kind == "Head" then Scales.Head else Scales.Body, {}
+	local Original = KeepVector(Part, "OriginalSize", Part.Size)
+	for _, A in Part:GetDescendants() do
+		if A:IsA("Attachment") then
+			if not A:FindFirstChild("OriginalPosition") then SaveVector(A, "OriginalPosition", if Scales.Whole then PositionOf(A) else PositionOf(A) / Axes) end
+			table.insert(Points, A)
+		end
+	end
+	local Factor = if Kind and Scales.BodyType ~= 0 then BodyFactor(Kind, Scales.BodyType, Scales.Proportion) else Vector3.one
+	return { Part = Part, Kind = Kind, Original = Original, Points = Points, Factor = Factor, Axes = Axes }
+end
+local function Finite(Vector)
+	return math.abs(Vector.X) + math.abs(Vector.Y) + math.abs(Vector.Z) < math.huge
+end
+local function Holds(Has, Wants)
+	return Has == Wants or Finite(Wants) and Has:FuzzyEq(Wants)
+end
+-- Sizes it, `Stretch` the ratio of a shorter leg's part, but for the attachment `Left`; whether its scales ask for another size
+local function SizeLimb(Limb, Stretch, Left)
+	local Part, Original, Factor, Axes = Limb.Part, Limb.Original, Limb.Factor, Limb.Axes
+	local Size, Grown = (Original * Factor) * Axes, nil
+	if Stretch then
+		-- (what a stretched part's size and pivots are multiplied by: its scaled size over its saved one, times the ratio)
+		Grown = (V(0, Size.Y, 0) / V(1, Original.Y, 1)) * V(0, Stretch, 0)
+		Size = V(Size.X, Unless(Size.Y, (V(0, Original.Y, 0) * Grown).Y), Size.Z)
+	end
+	local Sized = not Holds(Part.Size, Size)
+	if Sized and Finite(Size) then Part.Size = Size end
+	SetTorque(Limb.Kind, Part, true)
+	for _, A in Limb.Points do
+		if A == Left then continue end
+		local Saved = KeepVector(A, "OriginalPosition", PositionOf(A))
+		local To = (Saved * Factor) * Axes
+		if Grown then To = V(To.X, Unless(To.Y, (V(0, Saved.Y, 0) * Grown).Y), To.Z) end
+		To = PlaceIn(A, To)
+		if not Holds(RawGet(A, "CFrame").Position, To) then MoveTo(A, To, true) end
+	end
+	return Sized
+end
+-- Returns whether its scales ask for another size of a part (an accessory a client holds unjoined is joined then, and not at a look
+-- that changes nothing: services/accessories.rs scaled).
 function Rigs.ChangeHeight(Humanoid)
 	if Humanoid.RigType ~= Enum.HumanoidRigType.R15 or not Humanoid.AutomaticScalingEnabled then return end
-	local Setting = Humanoid:FindFirstChild("BodyHeightScale")
 	local Model = Humanoid.Parent
-	local Root = Model and Model:FindFirstChild("HumanoidRootPart")
-	if not Root or not Root:IsA("BasePart") then return end
-	-- A width, depth or head scale other than 1 sizes the whole body from its originals, as a description's apply does: "Changing
-	-- the value of any of these causes the character's body parts and accessories to change size, but only if
-	-- AutomaticScalingEnabled is true" (Humanoid.AutomaticScalingEnabled; a play test's client doubled an R15 UpperTorso's width
-	-- with BodyWidthScale twice as large, and kept it with AutomaticScalingEnabled false: RUI-PLAY's docs_input_play_5)
-	local function Read(Name, Default)
-		local Value = Humanoid:FindFirstChild(Name)
-		return if Value and Value:IsA("NumberValue") and Value.Value == Value.Value then Value.Value else Default
+	if not Model or not Model:IsA("Model") then return end
+	local Scales, Limbs = LiveScales(Humanoid), {}
+	local Root = Model:FindFirstChild("HumanoidRootPart")
+	if Root and not Root:IsA("BasePart") then Root = nil end
+	for _, Part in Model:GetChildren() do
+		if Part:IsA("BasePart") then table.insert(Limbs, LiveLimb(Part, Scales)) end
 	end
-	local Width, Depth, Head = Read("BodyWidthScale", 1), Read("BodyDepthScale", 1), Read("HeadScale", 1)
-	if Width ~= 1 or Depth ~= 1 or Head ~= 1 then
-		return Rigs.Rescale(Model, Humanoid, Read("BodyTypeScale", DEFAULT_BODY_TYPE), Read("BodyProportionScale", 1), Width, Read("BodyHeightScale", 1), Depth, Head, true)
-	end
-	-- (a rig with another scale and no height: as at a height of 1, its joints set to their attachments. rig_entry_offsets "only")
-	local Height = if Setting and Setting:IsA("NumberValue") then Setting.Value else 1
-	if Height ~= Height or math.abs(Height) == math.huge then return end
-	local function ShapeScale(Name)
-		local Setting = Humanoid:FindFirstChild(Name)
-		return if Setting and Setting:IsA("NumberValue") then math.clamp(Setting.Value, 0, 1) else 0
-	end
-	local BodyType, Proportion = ShapeScale("BodyTypeScale"), ShapeScale("BodyProportionScale")
-	local Lower = BoundChild(Model, Root, "LowerTorso", "Root")
+	local Lower = Root and BoundChild(Model, Root, "LowerTorso", "Root")
 	local TorsoPivot = RigAttachment(Lower, "Root")
 	local LeftHip, RightHip = RigAttachment(Lower, "LeftHip"), RigAttachment(Lower, "RightHip")
-	local RootPivot = if TorsoPivot and LeftHip and RightHip then RigAttachment(Root, "Root") else nil
-	local Correction = LegCorrection(Model, Lower, BodyType, Proportion, Height)
+	local RootPivot = RigAttachment(Root, "Root")
+	local Follows = RootPivot and TorsoPivot and LeftHip and RightHip
+	local Correction = LegCorrection(Model, Lower, Scales.BodyType, Scales.Proportion, Scales.Body.Y)
 	local Sized = false
-	for _, Part in Model:GetChildren() do
-		local Kind = KindOf(Part.Name)
-		if not Part:IsA("BasePart") or (Part ~= Root and Kind == nil) then continue end
-		-- (the whole size and place, not the height alone: a size a script gave a part is gone on every axis, and a BodyTypeScale counts
-		-- on each. rig_entry_offsets "the root's size", "a type"; studio_scale_to_hip_height "rig without originals")
-		local Size, Fresh = Part.Size, not Part:FindFirstChild("OriginalSize")
-		local Original = KeepVector(Part, "OriginalSize", Size)
-		for _, A in Part:GetDescendants() do
-			if A:IsA("Attachment") and not A:FindFirstChild("OriginalPosition") then SaveVector(A, "OriginalPosition", PositionOf(A)) end
-		end
-		local Whole, Tall = if Kind and BodyType ~= 0 then BodyFactor(Kind, BodyType, Proportion) else Vector3.one, if Kind == "Head" then 1 else Height
-		local Stretch, Y = Correction and Correction[Part], ScaledHeight(Original.Y, Whole.Y, Tall)
-		-- (what a stretched part's size and pivots are multiplied by: its scaled size over its saved one, times the ratio)
-		local Grown = if Stretch then (V(0, Y, 0) / V(1, Original.Y, 1)) * V(0, Stretch, 0) else nil
-		if Stretch then Y = Unless(Y, (V(0, Original.Y, 0) * Grown).Y) end
-		local Next = V(Holding(Size.X, Original.X * Whole.X), Y, Holding(Size.Z, Original.Z * Whole.Z))
-		if Fresh or Size ~= Next then Part.Size, Sized = Next, true end
-		if Part == Root and not Lower then continue end
-		for _, A in Part:GetChildren() do
-			if not A:IsA("Attachment") or A == RootPivot then continue end
-			local P, Saved = RawGet(A, "CFrame").Position, KeepVector(A, "OriginalPosition", PositionOf(A))
-			local NewY = ScaledHeight(Saved.Y, Whole.Y, Tall)
-			if Grown then NewY = Unless(NewY, (V(0, Saved.Y, 0) * Grown).Y) end
-			local To = V(Holding(P.X, Saved.X * Whole.X), NewY, Holding(P.Z, Saved.Z * Whole.Z))
-			if P ~= To then MoveTo(A, To, true) end
-		end
+	for _, Limb in Limbs do
+		Sized = SizeLimb(Limb, Correction and Correction[Limb.Part], if Follows or not Lower then RootPivot else nil) or Sized
 	end
-	if RootPivot then
+	if not Root then return Sized end
+	if Follows then
 		-- hip-root-anchor: lowering either socket by 0.3 moved only the root-side
 		-- pivot from -0.700001 to -0.400002. A socket counts even if its leg's
 		-- joints are parented to Part0. The stored original and rotation survive.
 		local HipY = math.min(RawGet(LeftHip, "CFrame").Y, RawGet(RightHip, "CFrame").Y)
 		-- (the lower socket taken off first, then half the root, each in float32: every root pivot studio_hip_root_anchor and
 		-- humanoid_descriptions give, Studio 0.751, client and server; the other way round is a step off on a description's body)
-		local Y = ((V(0, RawGet(TorsoPivot, "CFrame").Y, 0) - V(0, HipY, 0)) - V(0, Root.Size.Y / 2, 0)).Y
+		local Y = ((V(0, RawGet(TorsoPivot, "CFrame").Y, 0) - V(0, HipY, 0)) - V(0, Standing(Root) / 2, 0)).Y
 		local P = RawGet(RootPivot, "CFrame").Position
 		if Unless(P.Y, Y) ~= P.Y then MoveTo(RootPivot, V(P.X, Y, P.Z), true) end
-	end
-	if Sized then
-		for _, Part in Model:GetChildren() do
-			if Part:IsA("BasePart") then SetTorque(KindOf(Part.Name), Part) end
-		end
 	end
 	UpdateMotorOffsets(Model, true)
 	-- scaling-joint-owner and hip-levels: either child-owned leg can supply the
@@ -1033,8 +1081,8 @@ function Rigs.ChangeHeight(Humanoid)
 	-- A height that differs from the one it has by float noise is not written: a body of HipHeight 2 whose legs come to 1.99999857 keeps
 	-- 2 at a scale of 1, and reads 1.99999857 once it has been another height in between (Studio 0.751, client and server:
 	-- studio_leg_correction "motor-equal"). The limit is r-engine's own.
-	local Standing = StandingHipHeight(Model, Root, Lower)
-	if math.abs(Standing - Humanoid.HipHeight) > 1e-5 then Humanoid.HipHeight = Standing end
+	local Hip = StandingHipHeight(Model, Root, Lower)
+	if math.abs(Hip) < math.huge and math.abs(Hip - Humanoid.HipHeight) > 1e-5 then Humanoid.HipHeight = math.clamp(Hip, -2048, 2048) end
 	return Sized
 end
 
@@ -1249,8 +1297,8 @@ end
 -- HumanoidRootPart's attachments move as its Size does, from where they are (their position over Size / OriginalSize, times the
 -- scales): its root attachment's OriginalPosition is no unscaled position (measured (0, -0.35, 0) against (0, -1, 0)), and the
 -- probe's root attachment reads (0, -1, 0) times BodyHeightScale after each apply.
--- (RescalePart: one part of it, a body part's Kind or the root's nil; whether its Size changed)
-local function RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Depth, HeadScale, Live)
+-- (RescalePart: one part of it, a body part's Kind or the root's nil)
+local function RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Depth, HeadScale)
 	local Factor, Axes = Vector3.one, V(Width, Height, Depth)
 	if Kind then
 		Factor = BodyFactor(Kind, math.clamp(BodyType, 0, 1), math.clamp(Proportion, 0, 1))
@@ -1267,58 +1315,43 @@ local function RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Dept
 	local Original = KeepVector(Part, "OriginalSize", Before)
 	local Size = (Original * Factor) * Axes
 	local Was = Before / Original
-	-- (Live, a scale value of a body in the world: a size, a place or a HipHeight that nearly holds already isn't written, a last bit off it stays,
-	-- studio_scale_to_kept "clone" and "replace". How much more counts as nearly is not measured: Vector3:FuzzyEq's own 1e-5)
-	local function Holds(Has, Wants)
-		return Has == Wants or Live and Has:FuzzyEq(Wants)
-	end
-	if Holds(Before, Size) then
-		Size = Before
-	else
+	if Size ~= Before then
 		Part.Size = Size
 	end
 	for _, X in Part:GetChildren() do
 		if X:IsA("Attachment") then
 			local To = if Kind then (KeepVector(X, "OriginalPosition", PositionOf(X)) * Factor) * Axes else (PositionOf(X) / Was) * Axes
-			if not Holds(RawGet(X, "CFrame").Position, To) then
+			if RawGet(X, "CFrame").Position ~= To then
 				MoveTo(X, To, true)
 			end
 		end
 	end
 	SetTorque(Kind, Part)
-	return Size ~= Before
 end
-local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth, HeadScale, Live)
-	local Sized = false
+local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth, HeadScale)
 	local Root = Model:FindFirstChild("HumanoidRootPart")
 	for _, Part in Model:GetChildren() do
 		local Kind = KindOf(Part.Name)
 		if Part:IsA("BasePart") and (Kind ~= nil or Part == Root) then
-			Sized = RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Depth, HeadScale, Live) or Sized
+			RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Depth, HeadScale)
 		end
 	end
 	UpdateMotorOffsets(Model, true)
 	local Hip = Root and SizedHipHeight(Model, Root)
-	if Hip and not (Live and math.abs(Hip - Humanoid.HipHeight) <= 1e-5) then
+	if Hip then
 		Humanoid.HipHeight = Hip
 	end
-	return Sized
 end
-
-Rigs.Rescale = Rescale
 
 -- Humanoid:ReplaceBodyPartR15's new part takes the size the body's scale values give it at once, from its OriginalSize or, without one,
 -- the Size it came with, which is saved then (Studio 0.751, client and server: studio_scale_to_kept "replace"). A body without the
 -- values, or whose AutomaticScalingEnabled is off, leaves it as it is.
 function Rigs.SizeReplaced(Humanoid, Part, Old)
-	local function Read(Name, Default)
-		local Value = Humanoid:FindFirstChild(Name)
-		return if Value and Value:IsA("NumberValue") and Value.Value == Value.Value then Value.Value else Default
-	end
-	local Height = Read("BodyHeightScale", nil)
-	if not Height or not Humanoid.AutomaticScalingEnabled then return end
-	local Kind = KindOf(Part.Name)
-	RescalePart(Part, Kind, Read("BodyTypeScale", 0), Read("BodyProportionScale", 0), Read("BodyWidthScale", 1), Height, Read("BodyDepthScale", 1), Read("HeadScale", 1), true)
+	local Setting = Humanoid:FindFirstChild("BodyHeightScale")
+	if not Setting or not Setting:IsA("NumberValue") or not Humanoid.AutomaticScalingEnabled then return end
+	local Kind, Scales = KindOf(Part.Name), LiveScales(Humanoid)
+	SizeLimb(LiveLimb(Part, Scales))
+	local Height = Scales.Body.Y
 	-- (another foot at twice the height raised HipHeight by a rule its one recording doesn't tell; at 1 it stayed)
 	if Height ~= 1 and Part.Size.Y ~= Old.Size.Y and (Kind == nil or Kind == "Foot" or Kind == "LowerTorso" or string.find(Kind, "Leg", 1, true)) then
 		Missing("Humanoid", "ReplaceBodyPartR15 (HipHeight with a leg of another height)")

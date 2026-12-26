@@ -1,0 +1,242 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's client, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line but those of scales out of their range, which are one session's, recording live_body_scale_ends-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+a Model, in | Loose 2 1.5 1, kept 2 1 1 | UpperTorso 2 1.5 1, kept 2 1 1 | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Model, height 2 | Loose 2 2 1, kept 2 1 1 | UpperTorso 2 2 1, kept 2 1 1 | point 0 0.667 0 | inner 1 1 1 | hip 2
+a Model and a root part, in | Loose 2 1.5 1, kept 2 1 1 | UpperTorso 2 1.5 1, kept 2 1 1 | HumanoidRootPart 2 1.5 1, kept 2 1 1 | point 0 0.5 0 | inner 1 1 1 | hip -0.75
+a Model and a root part, height 2 | Loose 2 2 1, kept 2 1 1 | UpperTorso 2 2 1, kept 2 1 1 | HumanoidRootPart 2 2 1, kept 2 1 1 | point 0 0.667 0 | inner 1 1 1 | hip -1
+a Folder, in | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Folder, height 2 | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Folder and a root part, in | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | HumanoidRootPart 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Folder and a root part, height 2 | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | HumanoidRootPart 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Folder and a whole body, in | Loose 2 1 1, none kept | UpperTorso 2 1.5 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Folder and a whole body, height 2 | Loose 2 1 1, none kept | UpperTorso 2 1.5 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Tool, in | Loose 2 1.5 1, kept 2 1 1 | UpperTorso 2 1.5 1, kept 2 1 1 | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Tool, height 2 | Loose 2 2 1, kept 2 1 1 | UpperTorso 2 2 1, kept 2 1 1 | point 0 0.667 0 | inner 1 1 1 | hip 2
+an Accessory, in | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+an Accessory, height 2 | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Part, in | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Part, height 2 | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Configuration, in | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Configuration, height 2 | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+the Workspace, in | Loose 2 1.5 1, kept 2 1 1 | UpperTorso 2 1.5 1, kept 2 1 1 | point 0 0.5 0 | inner 1 1 1 | hip 2
+the Workspace, height 2 | Loose 2 2 1, kept 2 1 1 | UpperTorso 2 2 1, kept 2 1 1 | point 0 0.667 0 | inner 1 1 1 | hip 2
+the Workspace and a root part, in | Loose 2 1.5 1, kept 2 1 1 | UpperTorso 2 1.5 1, kept 2 1 1 | HumanoidRootPart 2 1.5 1, kept 2 1 1 | point 0 0.5 0 | inner 1 1 1 | hip -0.75
+the Workspace and a root part, height 2 | Loose 2 2 1, kept 2 1 1 | UpperTorso 2 2 1, kept 2 1 1 | HumanoidRootPart 2 2 1, kept 2 1 1 | point 0 0.667 0 | inner 1 1 1 | hip -1
+a Humanoid, in | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+a Humanoid, height 2 | Loose 2 1 1, none kept | UpperTorso 2 1 1, none kept | point 0 0.5 0 | inner 1 1 1 | hip 2
+BodyHeightScale 1, sized before, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4
+BodyHeightScale 1, sized before, value 2, in the Workspace | root 2 4 1 at -1 | head 1.25 1.25 1.25 | torso 2 3 1, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4
+BodyHeightScale 1, sized before, ScaleTo 3 there | root 3 6 1.5 at -1.5 | head 1.875 1.875 1.875 | torso 3 4.5 1.5, kept 2 1.5 1, neck 0 6 0, joint 0 6 0 | hip 6
+BodyHeightScale 1, sized before, another scale put in | root 2 6 1 at -1.5 | head 1.25 1.25 1.25 | torso 2 4.5 1, kept 2 1.5 1, neck 0 6 0, joint 0 6 0 | hip 6
+BodyHeightScale 1, never sized, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, none kept, neck 0 4 0, joint 0 4 0 | hip 4
+BodyHeightScale 1, never sized, value 2, in the Workspace | root 4 8 2 at -3 | head 2.5 2.5 2.5 | torso 4 6 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4.25
+BodyHeightScale 1, never sized, ScaleTo 3 there | root 6 12 3 at -4.5 | head 3.75 3.75 3.75 | torso 6 9 3, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6.375
+BodyHeightScale 1, never sized, another scale put in | root 4 12 2 at -4.5 | head 2.5 2.5 2.5 | torso 4 9 2, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6.375
+BodyHeightScale 1.5, sized before, ScaleTo 2 | root 4 6 2 at -2 | head 2.5 2.5 2.5 | torso 4 4.5 2, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4.125
+BodyHeightScale 1.5, sized before, value 3, in the Workspace | root 2 6 1 at -2 | head 1.25 1.25 1.25 | torso 2 4.5 1, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4.125
+BodyHeightScale 1.5, sized before, ScaleTo 3 there | root 3 9 1.5 at -3 | head 1.875 1.875 1.875 | torso 3 6.75 1.5, kept 2 1.5 1, neck 0 6 0, joint 0 6 0 | hip 6.188
+BodyHeightScale 1.5, sized before, another scale put in | root 2 9 1 at -3 | head 1.25 1.25 1.25 | torso 2 6.75 1, kept 2 1.5 1, neck 0 6 0, joint 0 6 0 | hip 6.188
+BodyHeightScale 1.5, never sized, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, none kept, neck 0 4 0, joint 0 4 0 | hip 4
+BodyHeightScale 1.5, never sized, value 3, in the Workspace | root 4 12 2 at -5 | head 2.5 2.5 2.5 | torso 4 9 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4.5
+BodyHeightScale 1.5, never sized, ScaleTo 3 there | root 6 18 3 at -7.5 | head 3.75 3.75 3.75 | torso 6 13.5 3, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6.75
+BodyHeightScale 1.5, never sized, another scale put in | root 4 18 2 at -7.5 | head 2.5 2.5 2.5 | torso 4 13.5 2, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6.75
+BodyWidthScale 1, sized before, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4
+BodyWidthScale 1, sized before, value 2, in the Workspace | root 4 2 1 at -0.5 | head 1.25 1.25 1.25 | torso 4 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2
+BodyWidthScale 1, sized before, ScaleTo 3 there | root 6 3 1.5 at -0.75 | head 1.875 1.875 1.875 | torso 6 2.25 1.5, kept 2 1.5 1, neck 0 3 0, joint 0 3 0 | hip 3
+BodyWidthScale 1, sized before, another scale put in | root 6 2 1 at -0.5 | head 1.25 1.25 1.25 | torso 6 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2
+BodyWidthScale 1, never sized, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, none kept, neck 0 4 0, joint 0 4 0 | hip 4
+BodyWidthScale 1, never sized, value 2, in the Workspace | root 8 4 2 at -1 | head 2.5 2.5 2.5 | torso 8 3 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4
+BodyWidthScale 1, never sized, ScaleTo 3 there | root 12 6 3 at -1.5 | head 3.75 3.75 3.75 | torso 12 4.5 3, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6
+BodyWidthScale 1, never sized, another scale put in | root 12 4 2 at -1 | head 2.5 2.5 2.5 | torso 12 3 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4
+BodyWidthScale 1.5, sized before, ScaleTo 2 | root 6 4 2 at -1 | head 2.5 2.5 2.5 | torso 6 3 2, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4
+BodyWidthScale 1.5, sized before, value 3, in the Workspace | root 6 2 1 at -0.5 | head 1.25 1.25 1.25 | torso 6 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2
+BodyWidthScale 1.5, sized before, ScaleTo 3 there | root 9 3 1.5 at -0.75 | head 1.875 1.875 1.875 | torso 9 2.25 1.5, kept 2 1.5 1, neck 0 3 0, joint 0 3 0 | hip 3
+BodyWidthScale 1.5, sized before, another scale put in | root 9 2 1 at -0.5 | head 1.25 1.25 1.25 | torso 9 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2
+BodyWidthScale 1.5, never sized, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, none kept, neck 0 4 0, joint 0 4 0 | hip 4
+BodyWidthScale 1.5, never sized, value 3, in the Workspace | root 12 4 2 at -1 | head 2.5 2.5 2.5 | torso 12 3 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4
+BodyWidthScale 1.5, never sized, ScaleTo 3 there | root 18 6 3 at -1.5 | head 3.75 3.75 3.75 | torso 18 4.5 3, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6
+BodyWidthScale 1.5, never sized, another scale put in | root 18 4 2 at -1 | head 2.5 2.5 2.5 | torso 18 3 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4
+HeadScale 1, sized before, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4
+HeadScale 1, sized before, value 2, in the Workspace | root 2 2 1 at -0.5 | head 2.5 2.5 2.5 | torso 2 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2
+HeadScale 1, sized before, ScaleTo 3 there | root 3 3 1.5 at -0.75 | head 3.75 3.75 3.75 | torso 3 2.25 1.5, kept 2 1.5 1, neck 0 3 0, joint 0 3 0 | hip 3
+HeadScale 1, sized before, another scale put in | root 2 2 1 at -0.5 | head 3.75 3.75 3.75 | torso 2 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2
+HeadScale 1, never sized, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, none kept, neck 0 4 0, joint 0 4 0 | hip 4
+HeadScale 1, never sized, value 2, in the Workspace | root 4 4 2 at -1 | head 5 5 5 | torso 4 3 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4
+HeadScale 1, never sized, ScaleTo 3 there | root 6 6 3 at -1.5 | head 7.5 7.5 7.5 | torso 6 4.5 3, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6
+HeadScale 1, never sized, another scale put in | root 4 4 2 at -1 | head 7.5 7.5 7.5 | torso 4 3 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4
+HeadScale 1.5, sized before, ScaleTo 2 | root 4 4 2 at -1 | head 3.75 3.75 3.75 | torso 4 3 2, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4
+HeadScale 1.5, sized before, value 3, in the Workspace | root 2 2 1 at -0.5 | head 3.75 3.75 3.75 | torso 2 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2
+HeadScale 1.5, sized before, ScaleTo 3 there | root 3 3 1.5 at -0.75 | head 5.625 5.625 5.625 | torso 3 2.25 1.5, kept 2 1.5 1, neck 0 3 0, joint 0 3 0 | hip 3
+HeadScale 1.5, sized before, another scale put in | root 2 2 1 at -0.5 | head 5.625 5.625 5.625 | torso 2 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2
+HeadScale 1.5, never sized, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, none kept, neck 0 4 0, joint 0 4 0 | hip 4
+HeadScale 1.5, never sized, value 3, in the Workspace | root 4 4 2 at -1 | head 7.5 7.5 7.5 | torso 4 3 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4
+HeadScale 1.5, never sized, ScaleTo 3 there | root 6 6 3 at -1.5 | head 11.25 11.25 11.25 | torso 6 4.5 3, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6
+HeadScale 1.5, never sized, another scale put in | root 4 4 2 at -1 | head 11.25 11.25 11.25 | torso 4 3 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4
+BodyTypeScale 1, sized before, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4
+BodyTypeScale 1, sized before, value 0, in the Workspace | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 | torso 2 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2
+BodyTypeScale 1, sized before, ScaleTo 3 there | root 3 3 1.5 at -0.75 | head 1.875 1.875 1.875 | torso 3 2.25 1.5, kept 2 1.5 1, neck 0 3 0, joint 0 3 0 | hip 3
+BodyTypeScale 1, sized before, another scale put in | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 | torso 2 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2
+BodyTypeScale 1, never sized, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, none kept, neck 0 4 0, joint 0 4 0 | hip 4
+BodyTypeScale 1, never sized, value 0, in the Workspace | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4
+BodyTypeScale 1, never sized, ScaleTo 3 there | root 6 6 3 at -1.5 | head 3.75 3.75 3.75 | torso 6 4.5 3, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6
+BodyTypeScale 1, never sized, another scale put in | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1, sized before, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1, sized before, value 2, in the Workspace | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1, sized before, ScaleTo 3 there | root 6 6 3 at -1.5 | head 3.75 3.75 3.75 | torso 6 4.5 3, kept 2 1.5 1, neck 0 6 0, joint 0 6 0 | hip 6
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1, sized before, another scale put in | root 6 6 3 at -1.5 | head 3.75 3.75 3.75 | torso 6 4.5 3, kept 2 1.5 1, neck 0 6 0, joint 0 6 0 | hip 6
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1, never sized, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, none kept, neck 0 4 0, joint 0 4 0 | hip 4
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1, never sized, value 2, in the Workspace | root 8 8 4 at -3 | head 5 5 5 | torso 8 6 4, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4.25
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1, never sized, ScaleTo 3 there | root 12 12 6 at -4.5 | head 7.5 7.5 7.5 | torso 12 9 6, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6.375
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1, never sized, another scale put in | root 12 12 6 at -4.5 | head 7.5 7.5 7.5 | torso 12 9 6, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6.375
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1.5, sized before, ScaleTo 2 | root 6 6 3 at -2 | head 3.75 3.75 3.75 | torso 6 4.5 3, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4.125
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1.5, sized before, value 3, in the Workspace | root 6 6 3 at -2 | head 3.75 3.75 3.75 | torso 6 4.5 3, kept 2 1.5 1, neck 0 4 0, joint 0 4 0 | hip 4.125
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1.5, sized before, ScaleTo 3 there | root 9 9 4.5 at -3 | head 5.625 5.625 5.625 | torso 9 6.75 4.5, kept 2 1.5 1, neck 0 6 0, joint 0 6 0 | hip 6.188
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1.5, sized before, another scale put in | root 9 9 4.5 at -3 | head 5.625 5.625 5.625 | torso 9 6.75 4.5, kept 2 1.5 1, neck 0 6 0, joint 0 6 0 | hip 6.188
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1.5, never sized, ScaleTo 2 | root 4 4 2 at -1 | head 2.5 2.5 2.5 | torso 4 3 2, none kept, neck 0 4 0, joint 0 4 0 | hip 4
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1.5, never sized, value 3, in the Workspace | root 12 12 6 at -5 | head 7.5 7.5 7.5 | torso 12 9 6, kept 4 3 2, neck 0 4 0, joint 0 4 0 | hip 4.5
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1.5, never sized, ScaleTo 3 there | root 18 18 9 at -7.5 | head 11.25 11.25 11.25 | torso 18 13.5 9, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6.75
+BodyHeightScale BodyWidthScale BodyDepthScale HeadScale 1.5, never sized, another scale put in | root 18 18 9 at -7.5 | head 11.25 11.25 11.25 | torso 18 13.5 9, kept 4 3 2, neck 0 6 0, joint 0 6 0 | hip 6.75
+root 2, sole 0.25, height 0.01 | root 0.02 at -0.02 | sole 0.0025 | hip 0.04375
+root 2, sole 0.25, height 0.02 | root 0.04 at -0.015 | sole 0.005 | hip 0.0625
+root 2, sole 0.25, height 0.0249 | root 0.0498 at -0.015 | sole 0.00623 | hip 0.07414
+root 2, sole 0.25, height 0.0251 | root 0.0502 at -0.015 | sole 0.00628 | hip 0.07451
+root 2, sole 0.25, height 0.03 | root 0.06 at -0.015 | sole 0.0075 | hip 0.08125
+root 2, sole 0.25, height 0.0499 | root 0.0998 at -0.02495 | sole 0.01247 | hip 0.11856
+root 2, sole 0.25, height 0.0501 | root 0.1002 at -0.02495 | sole 0.01252 | hip 0.11884
+root 2, sole 0.25, height 0.1 | root 0.2 at -0.05 | sole 0.025 | hip 0.2125
+root 2, sole 0.25, height 0.124 | root 0.248 at -0.062 | sole 0.031 | hip 0.2575
+root 2, sole 0.25, height 0.126 | root 0.252 at -0.062 | sole 0.0315 | hip 0.26025
+root 2, sole 0.25, height 0.199 | root 0.398 at -0.0995 | sole 0.04975 | hip 0.39812
+root 2, sole 0.25, height 0.201 | root 0.402 at -0.0995 | sole 0.05025 | hip 0.401
+root 2, sole 0.25, height 0.5 | root 1 at -0.25 | sole 0.125 | hip 1
+root 0.4, sole 0.25, height 0.01 | root 0.004 at -0.02 | sole 0.0025 | hip 0.04375
+root 0.4, sole 0.25, height 0.02 | root 0.008 at -0.015 | sole 0.005 | hip 0.0625
+root 0.4, sole 0.25, height 0.0249 | root 0.00996 at -0.015 | sole 0.00623 | hip 0.07414
+root 0.4, sole 0.25, height 0.0251 | root 0.01004 at -0.015 | sole 0.00628 | hip 0.07461
+root 0.4, sole 0.25, height 0.03 | root 0.012 at -0.01 | sole 0.0075 | hip 0.08125
+root 0.4, sole 0.25, height 0.0499 | root 0.01996 at -0.00005 | sole 0.01247 | hip 0.11856
+root 0.4, sole 0.25, height 0.0501 | root 0.02004 at -0.00005 | sole 0.01252 | hip 0.11904
+root 0.4, sole 0.25, height 0.1 | root 0.04 at 0.025 | sole 0.025 | hip 0.2125
+root 0.4, sole 0.25, height 0.124 | root 0.0496 at 0.037 | sole 0.031 | hip 0.2575
+root 0.4, sole 0.25, height 0.126 | root 0.0504 at 0.037 | sole 0.0315 | hip 0.26205
+root 0.4, sole 0.25, height 0.199 | root 0.0796 at 0.0597 | sole 0.04975 | hip 0.39812
+root 0.4, sole 0.25, height 0.201 | root 0.0804 at 0.0597 | sole 0.05025 | hip 0.4026
+root 0.4, sole 0.25, height 0.5 | root 0.2 at 0.15 | sole 0.125 | hip 1
+root 2, sole 1, height 0.01 | root 0.02 at -0.02 | sole 0.01 | hip 0.0475
+root 2, sole 1, height 0.02 | root 0.04 at -0.015 | sole 0.02 | hip 0.07
+root 2, sole 1, height 0.0249 | root 0.0498 at -0.015 | sole 0.0249 | hip 0.08348
+root 2, sole 1, height 0.0251 | root 0.0502 at -0.015 | sole 0.0251 | hip 0.08393
+root 2, sole 1, height 0.03 | root 0.06 at -0.015 | sole 0.03 | hip 0.0925
+root 2, sole 1, height 0.0499 | root 0.0998 at -0.02495 | sole 0.0499 | hip 0.13727
+root 2, sole 1, height 0.0501 | root 0.1002 at -0.02495 | sole 0.0501 | hip 0.13767
+root 2, sole 1, height 0.1 | root 0.2 at -0.05 | sole 0.1 | hip 0.275
+root 2, sole 1, height 0.124 | root 0.248 at -0.062 | sole 0.124 | hip 0.341
+root 2, sole 1, height 0.126 | root 0.252 at -0.062 | sole 0.126 | hip 0.3455
+root 2, sole 1, height 0.199 | root 0.398 at -0.0995 | sole 0.199 | hip 0.54725
+root 2, sole 1, height 0.201 | root 0.402 at -0.0995 | sole 0.201 | hip 0.55175
+root 2, sole 1, height 0.5 | root 1 at -0.25 | sole 0.5 | hip 1.375
+small steps | 1.0063: -0.5, joint -0.5, hip 2.00945, neck 2.0126 | 1.00633: -0.50318, joint -0.50318, hip 2.0126, neck 2.01266 | 1: -0.5, joint -0.5, hip 2, neck 2 | 0.9937: -0.5, joint -0.5, hip 1.99055, neck 1.9874 | 0.99367: -0.49682, joint -0.49682, hip 1.98737, neck 1.98734 | 1.0063: -0.50315, joint -0.50315, hip 2.0126, neck 2.0126
+friction, AnimationConstraints, in | Head 37.705, UpperTorso 40.52, RightUpperArm 47.937, RightLowerArm 55.883, RightHand 16.18, RightUpperLeg 24.025, RightLowerLeg 67.24, RightFoot 25.253, Loose 100
+friction, AnimationConstraints, height 2 | Head 37.705, UpperTorso 81.039, RightUpperArm 95.874, RightLowerArm 111.766, RightHand 32.359, RightUpperLeg 48.05, RightLowerLeg 134.481, RightFoot 50.506, Loose 100
+friction, AnimationConstraints, height 0.1 | Head 37.705, UpperTorso 4.052, RightUpperArm 4.794, RightLowerArm 5.588, RightHand 1.673, RightUpperLeg 2.403, RightLowerLeg 6.724, RightFoot 2.611, Loose 100
+friction, AnimationConstraints, height 8 | Head 37.705, UpperTorso 324.156, RightUpperArm 383.496, RightLowerArm 447.062, RightHand 129.437, RightUpperLeg 192.202, RightLowerLeg 537.923, RightFoot 202.024, Loose 100
+friction, AnimationConstraints, height 1 | Head 37.705, UpperTorso 40.52, RightUpperArm 47.937, RightLowerArm 55.883, RightHand 16.18, RightUpperLeg 24.025, RightLowerLeg 67.24, RightFoot 25.253, Loose 100
+friction, AnimationConstraints and a torso of density 5, in | Head 37.705, UpperTorso 289.425, RightUpperArm 47.937, RightLowerArm 55.883, RightHand 16.18, RightUpperLeg 24.025, RightLowerLeg 67.24, RightFoot 25.253, Loose 100
+friction, AnimationConstraints and a torso of density 5, height 2 | Head 37.705, UpperTorso 578.85, RightUpperArm 95.874, RightLowerArm 111.766, RightHand 32.359, RightUpperLeg 48.05, RightLowerLeg 134.481, RightFoot 50.506, Loose 100
+friction, AnimationConstraints and a torso of density 5, height 0.1 | Head 37.705, UpperTorso 28.943, RightUpperArm 4.794, RightLowerArm 5.588, RightHand 1.673, RightUpperLeg 2.403, RightLowerLeg 6.724, RightFoot 2.611, Loose 100
+friction, AnimationConstraints and a torso of density 5, height 8 | Head 37.705, UpperTorso 2315.4, RightUpperArm 383.496, RightLowerArm 447.062, RightHand 129.437, RightUpperLeg 192.202, RightLowerLeg 537.923, RightFoot 202.024, Loose 100
+friction, AnimationConstraints and a torso of density 5, height 1 | Head 37.705, UpperTorso 289.425, RightUpperArm 47.937, RightLowerArm 55.883, RightHand 16.18, RightUpperLeg 24.025, RightLowerLeg 67.24, RightFoot 25.253, Loose 100
+friction, Motor6Ds, in | Head 100, UpperTorso 100, RightUpperLeg 100, RightLowerLeg 100, RightFoot 100, Loose 100
+friction, Motor6Ds, height 2 | Head 100, UpperTorso 100, RightUpperLeg 100, RightLowerLeg 100, RightFoot 100, Loose 100
+friction, Motor6Ds, height 0.1 | Head 100, UpperTorso 100, RightUpperLeg 100, RightLowerLeg 100, RightFoot 100, Loose 100
+friction, Motor6Ds, height 8 | Head 100, UpperTorso 100, RightUpperLeg 100, RightLowerLeg 100, RightFoot 100, Loose 100
+friction, Motor6Ds, height 1 | Head 100, UpperTorso 100, RightUpperLeg 100, RightLowerLeg 100, RightFoot 100, Loose 100
+BodyHeightScale inf | root 2 2 1 at inf | head 1.214 1.214 1.214 | torso 2.033 1.732 1.07, kept 2 1.5 1, neck 0 inf 0, joint 0 0 0 | hip 2.476 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale inf, width 1.5 | root 2 2 1 at inf | head 1.214 1.214 1.214 | torso 2.033 1.732 1.07, kept 2 1.5 1, neck 0 inf 0, joint 0 0 0 | hip 2.476 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale inf, then 0.5 | root 3 1 1 at -0.211 | head 1.214 1.214 1.214 | torso 3.049 0.866 1.07, kept 2 1.5 1, neck 0 1.155 0, joint 0 1.155 0 | hip 1.238 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale -inf | root 2 0.02 1 at -0.019 | head 1.214 1.214 1.214 | torso 2.033 0.017 1.07, kept 2 1.5 1, neck 0 0.023 0, joint 0 0.023 0 | hip 0.048 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale -inf, width 1.5 | root 3 0.02 1 at -0.019 | head 1.214 1.214 1.214 | torso 3.049 0.017 1.07, kept 2 1.5 1, neck 0 0.023 0, joint 0 0.023 0 | hip 0.048 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale -inf, then 0.5 | root 3 1 1 at -0.211 | head 1.214 1.214 1.214 | torso 3.049 0.866 1.07, kept 2 1.5 1, neck 0 1.155 0, joint 0 1.155 0 | hip 1.238 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 1e+300 | root 2 2 1 at inf | head 1.214 1.214 1.214 | torso 2.033 1.732 1.07, kept 2 1.5 1, neck 0 inf 0, joint 0 0 0 | hip 2.476 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 1e+300, width 1.5 | root 2 2 1 at inf | head 1.214 1.214 1.214 | torso 2.033 1.732 1.07, kept 2 1.5 1, neck 0 inf 0, joint 0 0 0 | hip 2.476 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 1e+300, then 0.5 | root 3 1 1 at -0.211 | head 1.214 1.214 1.214 | torso 3.049 0.866 1.07, kept 2 1.5 1, neck 0 1.155 0, joint 0 1.155 0 | hip 1.238 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 1e+39 | root 2 2 1 at inf | head 1.214 1.214 1.214 | torso 2.033 1.732 1.07, kept 2 1.5 1, neck 0 inf 0, joint 0 0 0 | hip 2.476 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 1e+39, width 1.5 | root 2 2 1 at inf | head 1.214 1.214 1.214 | torso 2.033 1.732 1.07, kept 2 1.5 1, neck 0 inf 0, joint 0 0 0 | hip 2.476 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 1e+39, then 0.5 | root 3 1 1 at -0.211 | head 1.214 1.214 1.214 | torso 3.049 0.866 1.07, kept 2 1.5 1, neck 0 1.155 0, joint 0 1.155 0 | hip 1.238 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 1e+30 | root 2 2048 1 at 577250027386721147587613687808 | head 1.214 1.214 1.214 | torso 2.033 2048 1.07, kept 2 1.5 1, neck 0 2309000109546884590350454751232 0, joint 0 2309000109546884590350454751232 0 | hip 2048 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 1e+30, width 1.5 | root 3 2048 1 at 577250027386721147587613687808 | head 1.214 1.214 1.214 | torso 3.049 2048 1.07, kept 2 1.5 1, neck 0 2309000109546884590350454751232 0, joint 0 2309000109546884590350454751232 0 | hip 2048 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 1e+30, then 0.5 | root 3 1 1 at -0.211 | head 1.214 1.214 1.214 | torso 3.049 0.866 1.07, kept 2 1.5 1, neck 0 1.155 0, joint 0 1.155 0 | hip 1.238 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 5000 | root 2 2048 1 at 1862.25 | head 1.214 1.214 1.214 | torso 2.033 2048 1.07, kept 2 1.5 1, neck 0 11545 0, joint 0 11545 0 | hip 2048 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 5000, width 1.5 | root 3 2048 1 at 1862.25 | head 1.214 1.214 1.214 | torso 3.049 2048 1.07, kept 2 1.5 1, neck 0 11545 0, joint 0 11545 0 | hip 2048 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyHeightScale 5000, then 0.5 | root 3 1 1 at -0.211 | head 1.214 1.214 1.214 | torso 3.049 0.866 1.07, kept 2 1.5 1, neck 0 1.155 0, joint 0 1.155 0 | hip 1.238 | hat 0.971 0.971 0.971 at 0 -0.485 0
+HeadScale inf | root 2 2 1 at -0.423 | head 1.214 1.214 1.214 | torso 2.033 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.971 0.971 0.971 at nan -inf nan
+HeadScale inf, width 1.5 | root 3 2 1 at -0.423 | head 1.214 1.214 1.214 | torso 3.049 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.971 0.971 0.971 at nan -inf nan
+HeadScale inf, then 0.5 | root 3 2 1 at -0.423 | head 0.607 0.607 0.607 | torso 3.049 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.485 0.485 0.485 at nan -inf nan
+HeadScale -inf | root 2 2 1 at -0.423 | head 0.012 0.012 0.012 | torso 2.033 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.01 0.01 0.01 at 0 -0.005 0
+HeadScale -inf, width 1.5 | root 3 2 1 at -0.423 | head 0.012 0.012 0.012 | torso 3.049 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.01 0.01 0.01 at 0 -0.005 0
+HeadScale -inf, then 0.5 | root 3 2 1 at -0.423 | head 0.607 0.607 0.607 | torso 3.049 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.485 0.485 0.485 at 0 -0.243 0
+HeadScale 1e+300 | root 2 2 1 at -0.423 | head 1.214 1.214 1.214 | torso 2.033 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.971 0.971 0.971 at nan -inf nan
+HeadScale 1e+300, width 1.5 | root 3 2 1 at -0.423 | head 1.214 1.214 1.214 | torso 3.049 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.971 0.971 0.971 at nan -inf nan
+HeadScale 1e+300, then 0.5 | root 3 2 1 at -0.423 | head 0.607 0.607 0.607 | torso 3.049 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.485 0.485 0.485 at nan -inf nan
+HeadScale 5000 | root 2 2 1 at -0.423 | head 2048 2048 2048 | torso 2.033 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 2048 2048 2048 at 0 -2427.5 0
+HeadScale 5000, width 1.5 | root 3 2 1 at -0.423 | head 2048 2048 2048 | torso 3.049 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 2048 2048 2048 at 0 -5754.645 0
+HeadScale 5000, then 0.5 | root 3 2 1 at -0.423 | head 0.607 0.607 0.607 | torso 3.049 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.485 0.485 0.485 at 0 -1.364 0
+BodyTypeScale inf | root 2 2 1 at -0.345 | head 1.178 1.178 1.178 | torso 2.066 1.964 1.14, kept 2 1.5 1, neck 0 2.618 0, joint 0 2.618 0 | hip 2.952 | hat 0.942 0.942 0.942 at 0 -0.471 0
+BodyTypeScale inf, width 1.5 | root 3 2 1 at -0.345 | head 1.178 1.178 1.178 | torso 3.099 1.964 1.14, kept 2 1.5 1, neck 0 2.618 0, joint 0 2.618 0 | hip 2.952 | hat 0.942 0.942 0.942 at 0 -0.471 0
+BodyTypeScale inf, then 0.5 | root 3 2 1 at -0.423 | head 1.214 1.214 1.214 | torso 3.049 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyTypeScale -inf | root 2 2 1 at -0.5 | head 1.25 1.25 1.25 | torso 2 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2 | hat 1 1 1 at 0 -0.5 0
+BodyTypeScale -inf, width 1.5 | root 3 2 1 at -0.5 | head 1.25 1.25 1.25 | torso 3 1.5 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 2 | hat 1 1 1 at 0 -0.5 0
+BodyTypeScale -inf, then 0.5 | root 3 2 1 at -0.423 | head 1.214 1.214 1.214 | torso 3.049 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyProportionScale inf | root 2 2 1 at -0.499 | head 1.185 1.214 1.185 | torso 1.905 1.653 1.007, kept 2 1.5 1, neck 0 2.204 0, joint 0 2.204 0 | hip 2.33 | hat 0.948 0.971 0.948 at 0 -0.485 0
+BodyProportionScale inf, width 1.5 | root 3 2 1 at -0.499 | head 1.185 1.214 1.185 | torso 2.858 1.653 1.007, kept 2 1.5 1, neck 0 2.204 0, joint 0 2.204 0 | hip 2.33 | hat 0.948 0.971 0.948 at 0 -0.485 0
+BodyProportionScale inf, then 0.5 | root 3 2 1 at -0.461 | head 1.199 1.214 1.199 | torso 2.954 1.692 1.038, kept 2 1.5 1, neck 0 2.257 0, joint 0 2.257 0 | hip 2.403 | hat 0.96 0.971 0.96 at 0 -0.485 0
+BodyProportionScale -inf | root 2 2 1 at -0.423 | head 1.214 1.214 1.214 | torso 2.033 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyProportionScale -inf, width 1.5 | root 3 2 1 at -0.423 | head 1.214 1.214 1.214 | torso 3.049 1.732 1.07, kept 2 1.5 1, neck 0 2.309 0, joint 0 2.309 0 | hip 2.476 | hat 0.971 0.971 0.971 at 0 -0.485 0
+BodyProportionScale -inf, then 0.5 | root 3 2 1 at -0.461 | head 1.199 1.214 1.199 | torso 2.954 1.692 1.038, kept 2 1.5 1, neck 0 2.257 0, joint 0 2.257 0 | hip 2.403 | hat 0.96 0.971 0.96 at 0 -0.485 0
+was in the Workspace, in a WorldModel, height 1.5 | root 2 3 1 at -0.75 | head 1.25 1.25 1.25 | torso 2 2.25 1, kept 2 1.5 1, neck 0 3 0, joint 0 3 0 | hip 3
+taken out and back under the WorldModel | root 2 3 1 at -0.75 | head 1.25 1.25 1.25 | torso 3 3 3, kept 2 1.5 1, neck 0 3 0, joint 0 3 0 | hip 3
+a clone out of the game, height 2 | root 2 3 1 at -0.75 | head 1.25 1.25 1.25 | torso 2 2.25 1, kept 2 1.5 1, neck 0 3 0, joint 0 3 0 | hip 3
+the clone in a WorldModel, height 2.5 | root 2 3 1 at -0.75 | head 1.25 1.25 1.25 | torso 2 2.25 1, kept 2 1.5 1, neck 0 3 0, joint 0 3 0 | hip 3
+the clone in the Workspace | root 2 5 1 at -1.25 | head 1.25 1.25 1.25 | torso 2 3.75 1, kept 2 1.5 1, neck 0 5 0, joint 0 5 0 | hip 5
+BodyHeightScale 0.007 | there: 0.01, in 0.01, later 0.01, told 0.01 0.007, torso 2 0.015 1, head 1.25 1.25 1.25 | before: 0.007, in 0.01, later 0.01, told 0.007 0.01, torso 2 0.015 1, head 1.25 1.25 1.25
+BodyHeightScale 0 | there: 0.01, in 0.01, later 0.01, told 0.01 0, torso 2 0.015 1, head 1.25 1.25 1.25 | before: 0, in 0.01, later 0.01, told 0 0.01, torso 2 0.015 1, head 1.25 1.25 1.25
+BodyHeightScale -1 | there: 0.01, in 0.01, later 0.01, told 0.01 -1, torso 2 0.015 1, head 1.25 1.25 1.25 | before: -1, in 0.01, later 0.01, told -1 0.01, torso 2 0.015 1, head 1.25 1.25 1.25
+BodyHeightScale 2 | there: 2, in 2, later 2, told 2, torso 2 3 1, head 1.25 1.25 1.25 | before: 2, in 2, later 2, told 2, torso 2 3 1, head 1.25 1.25 1.25
+BodyHeightScale nan | there: nan, in nan, later nan, told nan, torso 2 0.015 1, head 1.25 1.25 1.25 | before: nan, in nan, later nan, told nan, torso 2 0.015 1, head 1.25 1.25 1.25
+BodyHeightScale -inf | there: 0.01, in 0.01, later 0.01, told 0.01 -inf, torso 2 0.015 1, head 1.25 1.25 1.25 | before: -inf, in 0.01, later 0.01, told -inf 0.01, torso 2 0.015 1, head 1.25 1.25 1.25
+BodyWidthScale 0.007 | there: 0.01, in 0.01, later 0.01, told 0.01 0.007, torso 0.02 1.5 1, head 1.25 1.25 1.25 | before: 0.007, in 0.01, later 0.01, told 0.007 0.01, torso 0.02 1.5 1, head 1.25 1.25 1.25
+BodyWidthScale 0 | there: 0.01, in 0.01, later 0.01, told 0.01 0, torso 0.02 1.5 1, head 1.25 1.25 1.25 | before: 0, in 0.01, later 0.01, told 0 0.01, torso 0.02 1.5 1, head 1.25 1.25 1.25
+BodyWidthScale -1 | there: 0.01, in 0.01, later 0.01, told 0.01 -1, torso 0.02 1.5 1, head 1.25 1.25 1.25 | before: -1, in 0.01, later 0.01, told -1 0.01, torso 0.02 1.5 1, head 1.25 1.25 1.25
+BodyWidthScale 2 | there: 2, in 2, later 2, told 2, torso 4 1.5 1, head 1.25 1.25 1.25 | before: 2, in 2, later 2, told 2, torso 4 1.5 1, head 1.25 1.25 1.25
+BodyWidthScale nan | there: nan, in nan, later nan, told nan, torso 0.02 1.5 1, head 1.25 1.25 1.25 | before: nan, in nan, later nan, told nan, torso 0.02 1.5 1, head 1.25 1.25 1.25
+BodyWidthScale -inf | there: 0.01, in 0.01, later 0.01, told 0.01 -inf, torso 0.02 1.5 1, head 1.25 1.25 1.25 | before: -inf, in 0.01, later 0.01, told -inf 0.01, torso 0.02 1.5 1, head 1.25 1.25 1.25
+BodyDepthScale 0.007 | there: 0.01, in 0.01, later 0.01, told 0.01 0.007, torso 2 1.5 0.01, head 1.25 1.25 1.25 | before: 0.007, in 0.01, later 0.01, told 0.007 0.01, torso 2 1.5 0.01, head 1.25 1.25 1.25
+BodyDepthScale 0 | there: 0.01, in 0.01, later 0.01, told 0.01 0, torso 2 1.5 0.01, head 1.25 1.25 1.25 | before: 0, in 0.01, later 0.01, told 0 0.01, torso 2 1.5 0.01, head 1.25 1.25 1.25
+BodyDepthScale -1 | there: 0.01, in 0.01, later 0.01, told 0.01 -1, torso 2 1.5 0.01, head 1.25 1.25 1.25 | before: -1, in 0.01, later 0.01, told -1 0.01, torso 2 1.5 0.01, head 1.25 1.25 1.25
+BodyDepthScale 2 | there: 2, in 2, later 2, told 2, torso 2 1.5 2, head 1.25 1.25 1.25 | before: 2, in 2, later 2, told 2, torso 2 1.5 2, head 1.25 1.25 1.25
+BodyDepthScale nan | there: nan, in nan, later nan, told nan, torso 2 1.5 0.01, head 1.25 1.25 1.25 | before: nan, in nan, later nan, told nan, torso 2 1.5 0.01, head 1.25 1.25 1.25
+BodyDepthScale -inf | there: 0.01, in 0.01, later 0.01, told 0.01 -inf, torso 2 1.5 0.01, head 1.25 1.25 1.25 | before: -inf, in 0.01, later 0.01, told -inf 0.01, torso 2 1.5 0.01, head 1.25 1.25 1.25
+HeadScale 0.007 | there: 0.01, in 0.01, later 0.01, told 0.01 0.007, torso 2 1.5 1, head 0.012 0.012 0.012 | before: 0.007, in 0.01, later 0.01, told 0.007 0.01, torso 2 1.5 1, head 0.012 0.012 0.012
+HeadScale 0 | there: 0.01, in 0.01, later 0.01, told 0.01 0, torso 2 1.5 1, head 0.012 0.012 0.012 | before: 0, in 0.01, later 0.01, told 0 0.01, torso 2 1.5 1, head 0.012 0.012 0.012
+HeadScale -1 | there: 0.01, in 0.01, later 0.01, told 0.01 -1, torso 2 1.5 1, head 0.012 0.012 0.012 | before: -1, in 0.01, later 0.01, told -1 0.01, torso 2 1.5 1, head 0.012 0.012 0.012
+HeadScale 2 | there: 2, in 2, later 2, told 2, torso 2 1.5 1, head 2.5 2.5 2.5 | before: 2, in 2, later 2, told 2, torso 2 1.5 1, head 2.5 2.5 2.5
+HeadScale nan | there: nan, in nan, later nan, told nan, torso 2 1.5 1, head 0.625 0.625 0.625 | before: nan, in nan, later nan, told nan, torso 2 1.5 1, head 1.25 1.25 1.25
+HeadScale -inf | there: 0.01, in 0.01, later 0.01, told 0.01 -inf, torso 2 1.5 1, head 0.012 0.012 0.012 | before: -inf, in 0.01, later 0.01, told -inf 0.01, torso 2 1.5 1, head 0.012 0.012 0.012
+BodyTypeScale 0.007 | there: 0.007, in 0.007, later 0.007, told 0.007, torso 2 1.503 1.001, head 1.249 1.249 1.249 | before: 0.007, in 0.007, later 0.007, told 0.007, torso 2 1.503 1.001, head 1.249 1.249 1.249
+BodyTypeScale 0 | there: 0, in 0, later 0, told 0, torso 2 1.5 1, head 1.25 1.25 1.25 | before: 0, in 0, later 0, told 0, torso 2 1.5 1, head 1.25 1.25 1.25
+BodyTypeScale -1 | there: -1, in -1, later -1, told -1, torso 2 1.5 1, head 1.25 1.25 1.25 | before: -1, in -1, later -1, told -1, torso 2 1.5 1, head 1.25 1.25 1.25
+BodyTypeScale 2 | there: 2, in 2, later 2, told 2, torso 2.066 1.964 1.14, head 1.178 1.178 1.178 | before: 2, in 2, later 2, told 2, torso 2.066 1.964 1.14, head 1.178 1.178 1.178
+BodyTypeScale nan | there: nan, in nan, later nan, told nan, torso 2.033 1.732 1.07, head 1.214 1.214 1.214 | before: nan, in nan, later nan, told nan, torso 2 1.5 1, head 1.25 1.25 1.25
+BodyTypeScale -inf | there: -inf, in -inf, later -inf, told -inf, torso 2 1.5 1, head 1.25 1.25 1.25 | before: -inf, in -inf, later -inf, told -inf, torso 2 1.5 1, head 1.25 1.25 1.25
+BodyProportionScale 0.007 | there: 0.007, in 0.007, later 0.007, told 0.007, torso 2 1.5 1, head 1.25 1.25 1.25 | before: 0.007, in 0.007, later 0.007, told 0.007, torso 2 1.5 1, head 1.25 1.25 1.25
+BodyProportionScale 0 | there: 0, in 0, later 0, told 0, torso 2 1.5 1, head 1.25 1.25 1.25 | before: 0, in 0, later 0, told 0, torso 2 1.5 1, head 1.25 1.25 1.25
+BodyProportionScale -1 | there: -1, in -1, later -1, told -1, torso 2 1.5 1, head 1.25 1.25 1.25 | before: -1, in -1, later -1, told -1, torso 2 1.5 1, head 1.25 1.25 1.25
+BodyProportionScale 2 | there: 2, in 2, later 2, told 2, torso 2 1.5 1, head 1.25 1.25 1.25 | before: 2, in 2, later 2, told 2, torso 2 1.5 1, head 1.25 1.25 1.25
+BodyProportionScale nan | there: nan, in nan, later nan, told nan, torso 2 1.5 1, head 1.25 1.25 1.25 | before: nan, in nan, later nan, told nan, torso 2 1.5 1, head 1.25 1.25 1.25
+BodyProportionScale -inf | there: -inf, in -inf, later -inf, told -inf, torso 2 1.5 1, head 1.25 1.25 1.25 | before: -inf, in -inf, later -inf, told -inf, torso 2 1.5 1, head 1.25 1.25 1.25
+there, ScaleTo 0.01, height 0.01 | root 0.014 0.014 0.01 at -0.002 | head 0.009 0.009 0.009 | torso 0.014 0.01 0.01, kept 2 1.5 1, neck 0 0.02 0, joint 0 0.02 0 | hip 0.02
+there, later, height 0.01 | root 0.014 0.014 0.01 at -0.002 | head 0.009 0.009 0.009 | torso 0.014 0.01 0.01, kept 2 1.5 1, neck 0 0.02 0, joint 0 0.02 0 | hip 0.02
+there, back at 1, height 0.7, told 0.01 0.007 0.7 | root 1.4 1.4 1 at -0.2 | head 0.875 0.875 0.875 | torso 1.4 1.05 1, kept 2 1.5 1, neck 0 2 0, joint 0 2 0 | hip 1.963
+before, ScaleTo 0.01, height 0.01 | root 0.014 0.014 0.01 at -0.002 | head 0.009 0.009 0.009 | torso 0.014 0.01 0.01, kept 2 1.5 1, neck 0 0.02 0, joint 0 0.02 0 | hip 0.02
+before, later, height 0.01 | root 0.02 0.02 1 at -0.018 | head 0.012 0.012 0.012 | torso 0.02 0.015 1, kept 2 1.5 1, neck 0 0.029 0, joint 0 0.029 0 | hip 0.052
+before, back at 1, height 1, told 0.01 0.007 1 | root 2 2 100 at -1.786 | head 1.25 1.25 1.25 | torso 2 1.5 100, kept 2 1.5 1, neck 0 2.857 0, joint 0 2.857 0 | hip 5.179

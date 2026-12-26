@@ -1329,9 +1329,8 @@ fn members_answer_as_studio_recorded_them() {
 /// StarterGui.VirtualCursorMode; a joined client's Presence is Connected.
 #[test]
 fn width_scale_virtual_cursor_and_presence_answer_as_recorded() {
-    // (live scaling is the humanoid's, which runs with physics: world/physics/humanoid/scale.rs)
     let missing = run(
-        Options { physics: true, ..client() },
+        client(),
         r##"
         local Ratio = {}
         for _, On in { true, false } do
