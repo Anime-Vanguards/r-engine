@@ -1,0 +1,43 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's client, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording registered_clip_ids-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+a key's time | 40 ids of 40 clips, 40 the same for an equal one
+a key's value | 40 ids of 40 clips, 40 the same for an equal one
+a Keyframe's time | 40 ids of 40 clips, 40 the same for an equal one
+a Keyframe's name | 40 ids of 40 clips, 40 the same for an equal one
+a name of one byte over 127 | 40 ids of 40 clips, 40 the same for an equal one
+a tag of one byte over 127 | 40 ids of 40 clips, 40 the same for an equal one
+KeyframeSequence, Target on clip: not set | id 1 | the clip given holds nil
+KeyframeSequence, Target on clip: outside | id 2 | the clip given holds a handle of none
+KeyframeSequence, Target on clip: another outside | id 2 | the clip given holds a handle of none
+KeyframeSequence, Target on clip: none | id 2 | the clip given holds a handle of none
+KeyframeSequence, Target on clip: One | id 3 | the clip given holds One, its own
+KeyframeSequence, Target on clip: Two | id 4 | the clip given holds Two, its own
+KeyframeSequence, Target on clip: clip | id 5 | the clip given holds Held clip, its own
+KeyframeSequence, Target on One: not set | id 1 | the clip given holds nil
+KeyframeSequence, Target on One: outside | id 2 | the clip given holds a handle of none
+KeyframeSequence, Target on One: another outside | id 2 | the clip given holds a handle of none
+KeyframeSequence, Target on One: none | id 2 | the clip given holds a handle of none
+KeyframeSequence, Target on One: One | id 3 | the clip given holds One, its own
+KeyframeSequence, Target on One: Two | id 4 | the clip given holds Two, its own
+KeyframeSequence, Target on One: clip | id 5 | the clip given holds Held One, its own
+KeyframeSequence, Target on One: not set | KeyframeSequenceProvider's holds nil
+KeyframeSequence, Target on One: outside | KeyframeSequenceProvider's holds a handle of none
+KeyframeSequence, Target on One: another outside | KeyframeSequenceProvider's holds a handle of none
+KeyframeSequence, Target on One: none | KeyframeSequenceProvider's holds a handle of none
+KeyframeSequence, Target on One: One | KeyframeSequenceProvider's holds One, its own
+KeyframeSequence, Target on One: Two | KeyframeSequenceProvider's holds Two, its own
+KeyframeSequence, Target on One: clip | KeyframeSequenceProvider's holds a handle of none
+CurveAnimation, Target on clip: not set | id 1 | the clip given holds nil
+CurveAnimation, Target on clip: outside | id 2 | the clip given holds a handle of none
+CurveAnimation, Target on clip: another outside | id 2 | the clip given holds a handle of none
+CurveAnimation, Target on clip: none | id 2 | the clip given holds a handle of none
+CurveAnimation, Target on clip: One | id 3 | the clip given holds One, its own
+CurveAnimation, Target on clip: Two | id 4 | the clip given holds Two, its own
+CurveAnimation, Target on clip: clip | id 5 | the clip given holds Held clip, its own
+CurveAnimation, Target on One: not set | id 1 | the clip given holds nil
+CurveAnimation, Target on One: outside | id 2 | the clip given holds a handle of none
+CurveAnimation, Target on One: another outside | id 2 | the clip given holds a handle of none
+CurveAnimation, Target on One: none | id 2 | the clip given holds a handle of none
+CurveAnimation, Target on One: One | id 3 | the clip given holds One, its own
+CurveAnimation, Target on One: Two | id 4 | the clip given holds Two, its own
+CurveAnimation, Target on One: clip | id 5 | the clip given holds Held One, its own

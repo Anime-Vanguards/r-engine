@@ -1988,3 +1988,86 @@ fn clips_decoded_ahead_are_the_ones_a_load_decodes() {
     assert_eq!(super::source::decodes_at_once(&older, 4), 1, "one decode, the other threads waiting for it");
     let _ = std::fs::remove_dir_all(&directory);
 }
+
+/// Two clips get one id only when they are the same byte by byte: a curve's keys are kept as text that is no UTF-8 (source.rs digest;
+/// tools/parity/probes/registered_clip_ids.luau), so curves whose keys differ play their own. Tags count by their bytes too, and an
+/// attribute that holds an instance by its place in the clip, or as a handle of none, which is what the clip an id gives holds too.
+#[test]
+fn registered_curves_that_differ_in_a_key_get_their_own_ids() {
+    let source = r#"
+        local Clips, Ids, Count = game:GetService("AnimationClipProvider"), {}, 0
+        local function Curve(I)
+            local Clip, Root, Torso, Arm, Position = Instance.new("CurveAnimation"), Instance.new("Folder"), Instance.new("Folder"), Instance.new("Folder"), Instance.new("Vector3Curve")
+            Root.Name, Torso.Name, Arm.Name, Position.Name = "HumanoidRootPart", "Torso", "Right Arm", "Position"
+            for _, Time in { 0, 1 } do Position:X():InsertKey(FloatCurveKey.new(Time, I / 64, Enum.KeyInterpolationMode.Linear)) end
+            Position.Parent, Arm.Parent, Torso.Parent, Root.Parent = Arm, Torso, Root, Clip
+            return Clip
+        end
+        local Placed = {}
+        for I = 1, 40 do
+            local Id = Clips:RegisterAnimationClip(Curve(I))
+            assert(Id == Clips:RegisterAnimationClip(Curve(I)), "an equal clip has the same id")
+            if not Ids[Id] then Count += 1 end
+            Ids[Id] = true
+            local Model, Animator, Shoulder = Rig()
+            local Animation = Instance.new("Animation")
+            Animation.AnimationId = Id
+            local Track = Animator:LoadAnimation(Animation)
+            Track:Play(0)
+            Placed[I] = Shoulder
+        end
+        assert(Count == 40, `{Count} ids of 40 clips`)
+        task.wait(0.2)
+        for I, Shoulder in Placed do assert(near(Shoulder.Transform.X, I / 64, 1e-5), `clip {I} plays {Shoulder.Transform.X}`) end
+        local function Tagged(Byte) local Clip = Curve(1) Clip:AddTag(string.char(Byte)) return Clips:RegisterAnimationClip(Clip) end
+        assert(Tagged(128) ~= Tagged(129) and Tagged(128) == Tagged(128), "a tag's bytes")
+        local Clip, A, B, Inner = Curve(2), Instance.new("Folder"), Instance.new("Folder"), Instance.new("Folder")
+        Inner.Name, Inner.Parent = "Inner", Clip
+        local Bare = Clips:RegisterAnimationClip(Clip)
+        local function Held(On, Value) On:SetAttribute("Target", InstanceHandle.new(Value)) return Clips:RegisterAnimationClip(Clip) end
+        local Outside, Own, Root = Held(Clip, A), Held(Clip, Inner), Held(Clip, Clip)
+        assert(Outside == Held(Clip, B) and Outside == Held(Clip, nil), "any instance outside counts as none")
+        assert(Outside ~= Bare and Own ~= Bare and Own ~= Outside and Root ~= Own and Root ~= Outside, "one in the clip counts as its place")
+        Held(Clip, B)
+        local Got = Clips:GetAnimationClipAsync(Outside):GetAttribute("Target")
+        assert(typeof(Got) == "InstanceHandle" and Got:Get() == nil, "a handle of none")
+        local Copy, Whole = Clips:GetAnimationClipAsync(Own), Clips:GetAnimationClipAsync(Root)
+        assert(Copy:GetAttribute("Target"):Get() == Copy.Inner and Whole:GetAttribute("Target"):Get() == Whole, "the given clip's own")
+        local function Sequence(Value)
+            local Sequence, Folder = Instance.new("KeyframeSequence"), Instance.new("Folder")
+            Folder.Parent = Sequence
+            Folder:SetAttribute("Target", InstanceHandle.new(if Value == "clip" then Sequence else Folder))
+            return game:GetService("KeyframeSequenceProvider"):GetKeyframeSequenceAsync(Clips:RegisterAnimationClip(Sequence)):FindFirstChildOfClass("Folder")
+        end
+        assert(Sequence("clip"):GetAttribute("Target"):Get() == nil, "KeyframeSequenceProvider's root is none of the clip's")
+        local Folder = Sequence("Folder")
+        assert(Folder:GetAttribute("Target"):Get() == Folder, "the Folder's own")
+        "#;
+    check(&format!("{RIG}{source}"), 1.0);
+}
+
+/// The instances a clip's attributes hold cost a registering little: 50,000 Folders that each hold the last one, and 20,000 attributes
+/// that hold the end of a chain 20,000 deep, take about as long as the same clips with numbers in place of them (source.rs digest
+/// numbers the clip once: looking each one up among its parent's children and writing out its path cost the square of the clip's size).
+#[test]
+fn a_clip_whose_attributes_hold_instances_is_registered_as_fast_as_any() {
+    let (lua, engine) = start("play");
+    let time = |build: &str, held: &str| {
+        run(&lua, &engine, &format!("shared.Clip = Instance.new(\"KeyframeSequence\") local Clip, Held = shared.Clip, function(Target) return {held} end {build}"), 0.0);
+        let start = std::time::Instant::now();
+        run(&lua, &engine, "game:GetService(\"AnimationClipProvider\"):RegisterAnimationClip(shared.Clip)", 0.0);
+        start.elapsed().as_secs_f64()
+    };
+    let wide = r#"
+        for I = 1, 50000 do Instance.new("Folder").Parent = Clip end
+        local All = Clip:GetChildren()
+        for _, Folder in All do Folder:SetAttribute("Target", Held(All[#All])) end"#;
+    let deep = r#"
+        local End = Clip
+        for I = 1, 20000 do local Next = Instance.new("Folder") Next.Parent = End End = Next end
+        for I = 1, 20000 do Clip:SetAttribute(`Target{I}`, Held(End)) end"#;
+    let times = [("wide", wide), ("deep", deep)].map(|(name, build)| (name, time(build, "1"), time(build, "InstanceHandle.new(Target)")));
+    for (name, numbers, instances) in times {
+        assert!(instances < 5.0 * numbers + 0.2, "{name}: {instances:.4} s of host time, {numbers:.4} with numbers in place of the instances ({times:?})");
+    }
+}

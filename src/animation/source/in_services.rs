@@ -5,11 +5,12 @@ use rbx_dom_weak::WeakDom;
 
 /// A copy of the registered clip `uri` names as it was registered, as new unparented instances. GetAnimationClipAsync's
 /// (`bare` false) is a clone of the instance while that still has the content it was registered with, as before
-/// clips were kept, else made from what was kept; GetKeyframeSequenceAsync's (`bare`) is always made from what was
+/// clips were kept, else (and when an attribute holds an instance: [`crate::instance::KeptTree`]) made from what was kept; GetKeyframeSequenceAsync's (`bare`) is always made from what was
 /// kept, without the clip's own Name, attributes and tags (measured: a sequence named "Seq" with an attribute and a
 /// tag comes back named "KeyframeSequence" with neither, its Loop, Priority and everything below it as they were).
 fn copy_of_registered(engine: &Engine, uri: &str, registered: InstanceId, bare: bool) -> Option<InstanceId> {
-    if !bare && !changed_since(engine, uri, registered) {
+    let holds = loader(engine).borrow().kept.get(uri.trim()).is_some_and(|(_, kept)| kept.holds_instances());
+    if !bare && !holds && !changed_since(engine, uri, registered) {
         return crate::lua::instance::clone(engine, registered);
     }
     let slot = loader(engine).borrow();
