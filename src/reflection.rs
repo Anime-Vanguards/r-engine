@@ -262,6 +262,8 @@ pub enum Limits {
     /// More than 0, or refused: a write raises "UIAspectRatioConstraint.AspectRatio set to a non-positive value. Value must be a
     /// positive." and the property keeps what it holds; a style's is not applied
     Positive,
+    /// A Vector3 that points somewhere: one of next to no length is (-1, -1, -1) ([`Limits::direction`])
+    Direction,
 }
 
 impl Limits {
@@ -293,6 +295,7 @@ impl Limits {
             // (UIGradient.Scale is not kept here, though its page says "clamped to a minimum of 0.001": Studio 0.751.630 reads 0,
             // -2 and 0.0005 back as written, ui-world/defaults 2026-12-18-030430-9cf5cc; a gradient is drawn at 0.001 at least)
             ("UIAspectRatioConstraint", "AspectRatio") => Limits::Positive,
+            ("ViewportFrame", "LightDirection") => Limits::Direction,
             // (documented: "constrained to values between 0° and 89°", "clamped to the range [0, 64]", "a maximum value of 10 and a
             // minimum value of 0". StarterPlayer.CharacterJumpPower's "minimum of 0, and maximum of 1000" is not kept: a Studio 0.751
             // play test's client, and our own automation tool's server, read 2000 and -5 back as written,
@@ -355,6 +358,16 @@ impl Limits {
             Limits::Range(low, high) => number.clamp(low, high),
             _ => number,
         }
+    }
+
+    /// The Vector3 a [`Limits::Direction`] property keeps of a written or styled one. ViewportFrame.LightDirection keeps one of any
+    /// length down to 0.0031622937 studs, infinities and not-a-number too, and is its default for a shorter one (Studio 0.751, a play
+    /// test's client and its server alike, the least one kept along six ways: tools/parity/probes/light_direction.luau). The sum is in
+    /// float32: a float64's would keep one the client drops.
+    #[inline]
+    pub fn direction(self, [x, y, z]: [f32; 3]) -> [f32; 3] {
+        let square = x * x + y * y + z * z;
+        if self == Limits::Direction && square <= 1e-5 * (square + 1.0) && square.is_finite() { [-1.0; 3] } else { [x, y, z] }
     }
 }
 

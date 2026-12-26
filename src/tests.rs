@@ -16642,6 +16642,50 @@ fn gui_tween_methods_cast_refuse_and_need_the_data_model() {
     );
 }
 
+/// ViewportFrame.LightDirection too short to point anywhere is its default, by a write, a tween and a style
+/// (tools/parity/probes/light_direction.luau).
+#[test]
+fn a_viewport_light_direction_of_no_length_is_the_default() {
+    assert_script(
+        r#"
+        local Frame, Default = Instance.new("ViewportFrame"), Vector3.new(-1, -1, -1)
+        for _, Case in { { 0, 0, 0 }, { 0.00316, 0, 0 }, { 0, -0.003, 0 }, { 0.0018, 0.0018, 0.0018 } } do
+            Frame.LightDirection = Vector3.yAxis
+            Frame.LightDirection = Vector3.new(table.unpack(Case))
+            assert(Frame.LightDirection == Default and not Frame:IsPropertyModified("LightDirection"), `{Case[1]}, {Case[2]}: {Frame.LightDirection}`)
+        end
+        for _, Kept in { Vector3.new(0.0031623, 0, 0), Vector3.new(0, 0, -0.0032), Vector3.new(5, -3, 2), Vector3.new(math.huge, 0, 0) } do
+            Frame.LightDirection = Kept
+            assert(Frame.LightDirection == Kept, `{Kept}: {Frame.LightDirection}`)
+        end
+        Frame.LightDirection = Vector3.new(0 / 0, 0, 0)
+        assert(Frame.LightDirection.X ~= Frame.LightDirection.X, "not-a-number stays")
+        Frame.LightDirection = Default
+        local Fired = 0
+        Frame.Changed:Connect(function() Fired += 1 end)
+        Frame.LightDirection = Vector3.zero
+        task.wait()
+        assert(Fired == 0, "zero over the default is no change")
+        Frame.LightDirection = Vector3.yAxis
+        local Tween = game:GetService("TweenService"):Create(Frame, TweenInfo.new(0.05), { LightDirection = Vector3.zero })
+        Tween:Play()
+        Tween.Completed:Wait()
+        assert(Frame.LightDirection == Default, `tweened: {Frame.LightDirection}`)
+        local Gui, Sheet, Rule, Link = Instance.new("ScreenGui"), Instance.new("StyleSheet"), Instance.new("StyleRule"), Instance.new("StyleLink")
+        Rule.Selector = "ViewportFrame"
+        Rule:SetProperty("LightDirection", Vector3.yAxis)
+        Rule.Parent, Sheet.Parent, Link.StyleSheet, Link.Parent = Sheet, Gui, Sheet, Gui
+        local Styled = Instance.new("ViewportFrame")
+        Styled.Parent, Gui.Parent = Gui, game:GetService("Players").LocalPlayer.PlayerGui
+        task.wait(0.1)
+        assert(Styled:GetStyled("LightDirection") == Vector3.yAxis, `the rule applies: {Styled:GetStyled("LightDirection")}`)
+        Rule:SetProperty("LightDirection", Vector3.zero)
+        task.wait(0.1)
+        assert(Styled:GetStyled("LightDirection") == Default, `styled: {Styled:GetStyled("LightDirection")}`)
+        "#,
+    );
+}
+
 /// What Studio 0.747 does with the properties its dump adds beyond storing them: a Camera's projection properties drop
 /// every write, and some numbers hold a range (ParticleEmitter.TimeScale, ParticleEmitter2D's, UIBlur.Transparency,
 /// InputBinding.Deadzone). Every other new property of a creatable class read and wrote back as stored there (131 of them,
