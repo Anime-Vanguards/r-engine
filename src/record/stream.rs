@@ -8,8 +8,8 @@
 //! - **The scene:** the instances that came into the scene since the last take, as the scene file holds them (an rbxm file
 //!   whose roots each go under the scene path [`Streamed::parents`] names, or typed [`DeltaInstance`]s in [`LiveDeltaFrame`]),
 //!   and the instance references between them and what was already there. A reference to an instance that is not in the scene
-//!   yet is handed over when it comes (a written recording holds it from the start: the one difference, while what it names is
-//!   still hidden).
+//!   yet is handed over when it comes, the scene file's own as such and one written during the run as a `set` (a written recording
+//!   holds it from the start: the one difference, while what it names is still hidden).
 //! - **The playback:** every change as the `set`, `enabled`, `timeScale`, `emit`, `clear` and `parent` actions playback.json
 //!   holds, and every moving target's new keys. A streaming recorder writes no tweens and drops no key a straight line
 //!   reproduces (the written file's reducers look ahead); its motion tracks hold their keys in the order they were handed
@@ -17,12 +17,13 @@
 //! - **Frames:** a streaming recording's frames are at the engine clock's moments since frame 0 (a play window steps by the
 //!   wall clock), so its playback always lists them.
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
 use glam::Affine3A;
 use rbx_dom_weak::{InstanceBuilder, Ustr, WeakDom, types as dom, ustr};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Serialize;
 use serde_json::{Value as Json, json};
 
@@ -74,7 +75,8 @@ pub struct Streamed {
     /// Where each root of `scene` goes, in order: the scene path of the instance it goes under (empty: the scene's own root)
     pub parents: Vec<String>,
     /// Instance references the scene file holds that this take completes: (the path of the instance, the property, the path of
-    /// the instance it names), each to be set as that instance's value in the file
+    /// the instance it names), each to be set as that instance's value in the file. One written during the run is none of these: it
+    /// comes as a `set` of `playback`, to none while what it names is not in the scene, and to that with the take that brings it
     pub refs: Vec<(String, String, String)>,
     /// The playback's new entries as playback.json holds them: `{"actions": [...], "motion": [...], "frames": [...]}`, a
     /// motion entry per target that moved (or was pinned) with its new keys only, and the moments of the frames sampled
@@ -266,6 +268,8 @@ pub struct LiveDeltaFrame {
     pub time: f64,
     pub instances: Vec<DeltaInstance>,
     pub file_roots: Vec<InstanceBuilder>,
+    /// The scene file's references that this take completes ([`Streamed::refs`]); one written during the run is a
+    /// [`DeltaAction::SetRef`]
     pub refs: Vec<DeltaRef>,
     pub actions: Vec<DeltaAction>,
     pub motion: Vec<DeltaMotion>,
@@ -321,6 +325,81 @@ impl Default for ActionLog {
     }
 }
 
+/// The references to instances not in the scene yet, as the scene file holds them or as last written: one per record and property.
+#[derive(Default)]
+struct Pending {
+    /// Per record and property: the instance it names, and when it was asked for
+    named: FxHashMap<(usize, Ustr), (crate::InstanceId, u64)>,
+    /// Per instance named: the records and properties that name it, and whether the run wrote that, by when they were asked for
+    waiting: FxHashMap<crate::InstanceId, BTreeMap<u64, (usize, Ustr, bool)>>,
+    asked: u64,
+}
+
+/// A reference that waited for the instance it names ([`Pending::came`]).
+struct Came {
+    record: usize,
+    property: Ustr,
+    /// The record it names
+    found: usize,
+    /// Written during the run, not the scene file's own
+    written: bool,
+}
+
+thread_local! {
+    /// How many entries this thread's [`Pending::came`] took out and how many new records it looked at for them, in tests
+    pub static PENDING_STEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl Pending {
+    /// `record`'s `property` names `target`, which is not in the scene, and no longer what it named before. `written`: since a write
+    /// during the run, not in the scene file.
+    fn put(&mut self, record: usize, property: Ustr, target: crate::InstanceId, written: bool) {
+        self.forget(record, property);
+        self.asked += 1;
+        self.named.insert((record, property), (target, self.asked));
+        self.waiting.entry(target).or_default().insert(self.asked, (record, property, written));
+    }
+
+    fn forget(&mut self, record: usize, property: Ustr) {
+        if let Some((target, asked)) = self.named.remove(&(record, property))
+            && let Some(waiting) = self.waiting.get_mut(&target)
+        {
+            waiting.remove(&asked);
+            if waiting.is_empty() {
+                self.waiting.remove(&target);
+            }
+        }
+    }
+
+    /// Takes out the references to the records from `from` on, in the order they were asked for. One written over since is left out:
+    /// the write that did it is still to be handed over.
+    fn came(&mut self, inner: &Inner, from: usize) -> Vec<Came> {
+        if self.waiting.is_empty() {
+            return Vec::new();
+        }
+        let (mut came, mut steps) = (Vec::new(), 0);
+        for (index, record) in (from..).zip(inner.records.range(from..inner.records.len())) {
+            steps += 1;
+            if inner.by_id.get(&record.id) != Some(&index) {
+                continue;
+            }
+            for (asked, (source, property, written)) in self.waiting.remove(&record.id).unwrap_or_default() {
+                steps += 1;
+                self.named.remove(&(source, property));
+                let now = inner.records[source].refs.iter().find(|(name, _)| inner.property_names.get(name).is_some_and(|name| name == property.as_str()));
+                if now.is_none_or(|&(_, now)| now == Some(record.id)) {
+                    came.push((asked, Came { record: source, property, found: index, written }));
+                }
+            }
+        }
+        if crate::testing::on() {
+            PENDING_STEPS.with(|count| count.set(count.get() + steps));
+        }
+        came.sort_unstable_by_key(|&(asked, _)| asked);
+        came.into_iter().map(|(_, reference)| reference).collect()
+    }
+}
+
 /// A streaming recorder's state ([`Recorder::stream`]).
 #[derive(Default)]
 pub(super) struct Stream {
@@ -348,8 +427,7 @@ pub(super) struct Stream {
     frames: u32,
     /// The scene's own folders (Lighting's, the PlayerGui, the Players and the Teams) already handed over
     folders: [bool; 4],
-    /// References the scene file holds to instances not in the scene yet: (record, property, the instance it names)
-    pending: Vec<(usize, Ustr, crate::InstanceId)>,
+    pending: Pending,
     /// The records whose keys were handed over, in the order of their first ones: the written playback's motion order
     pub(super) motion_order: Vec<usize>,
     in_motion: FxHashSet<usize>,
@@ -361,6 +439,8 @@ pub(super) struct Stream {
     next_sibling: Vec<usize>,
     /// Every action handed over, in order (lazy `ActionRef`s by default, eager bytes under `R_ENGINE_TYPED_DELTA=0`)
     action_log: ActionLog,
+    /// The eager log's reference writes that named an instance not in the scene yet: their places there ([`playback`])
+    unnamed: Vec<(usize, ActionRef)>,
     /// The records the last take looked at ([`collect_grown`]): what a recorder that keeps no history cuts after it
     grown: Vec<usize>,
     /// The records of the first take: the scene file's own roots (`~StarterGui`, the run's `Lighting`) come after them
@@ -534,6 +614,7 @@ fn forget_handed(inner: &mut Inner, stream: &mut Stream) {
             }
         }
         ActionLog::Eager(log) => {
+            stream.unnamed.clear();
             log.clear();
             if shed && log.capacity() > 256 {
                 log.shrink_to_fit();
@@ -729,14 +810,9 @@ fn take(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> Streamed {
     stream.first_take.get_or_insert(to);
     stream.records = to;
     grow_cursors(&mut stream.cursors, to);
-    // references to instances that came in since they were asked for
-    stream.pending.retain(|&(index, property, target)| match inner.by_id.get(&target) {
-        Some(&found) if found < to => {
-            refs.push((inner.records[index].path.clone(), property.to_string(), inner.records[found].path.clone()));
-            false
-        }
-        _ => true,
-    });
+    // references to instances that came in since they were asked for: the scene file's, and below those written during the run
+    let (written, filed): (Vec<Came>, Vec<Came>) = stream.pending.came(inner, from).into_iter().partition(|came| came.written);
+    refs.extend(filed.iter().map(|came| (inner.records[came.record].path.clone(), came.property.to_string(), inner.records[came.found].path.clone())));
     let grown = collect_grown(inner, stream, from, to, touched);
     if inner.keep_none {
         stream.grown.clone_from(&grown);
@@ -755,10 +831,17 @@ fn take(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> Streamed {
         }
         ActionLog::Eager(eager) => {
             let serialized: Vec<Box<[u8]>> = scratch_refs.iter().map(|entry| serialize_action_ref(inner, *entry)).collect();
+            stream.unnamed.extend(unnamed(inner, eager.len(), &scratch_refs));
             eager.extend(serialized.iter().map(|entry| (0.0, entry.clone())));
             serialized
         }
     };
+    // A reference written during the run, at the frame what it names came in: an earlier take set it to none, which would win over one
+    // in `refs`. Not in the action log, whose write names the instance already (playback()).
+    actions.extend(written.iter().map(|came| {
+        let named = Some(inner.records[came.found].path.as_str());
+        serialize_element(&SetAction { at: time_of(inner, inner.records[came.found].appear), set: SingleField(came.property.as_str(), &named), target: &inner.records[came.record].path })
+    }));
     // Keep these out of the action log: write() adds the same track separately.
     if terrain.states_any() {
         let reveal_look = terrain.handed_root && !terrain.handed_look && terrain.drawn;
@@ -803,26 +886,29 @@ fn take_typed(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> LiveDe
     stream.first_take.get_or_insert(to);
     stream.records = to;
     grow_cursors(&mut stream.cursors, to);
-    stream.pending.retain(|&(index, property, target)| match inner.by_id.get(&target) {
-        Some(&found) if found < to => {
-            delta.refs.push(DeltaRef { source_record: index as u32, property, target_record: found as u32 });
-            false
-        }
-        _ => true,
-    });
+    let (written, filed): (Vec<Came>, Vec<Came>) = stream.pending.came(inner, from).into_iter().partition(|came| came.written);
+    delta.refs.extend(filed.iter().map(|came| DeltaRef { source_record: came.record as u32, property: came.property, target_record: came.found as u32 }));
     let grown = collect_grown(inner, stream, from, to, touched);
     if inner.keep_none {
         stream.grown.clone_from(&grown);
     }
     let mut scratch_refs = Vec::new();
     collect_action_refs(inner, stream, &grown, &mut scratch_refs, &mut delta.refs);
-    delta.actions.reserve(scratch_refs.len());
+    delta.actions.reserve(scratch_refs.len() + written.len());
     for &entry in &scratch_refs {
         delta.actions.push(decode_action_ref(inner, entry));
     }
+    // (as in take(): not in the action log)
+    delta.actions.extend(written.iter().map(|came| DeltaAction::SetRef {
+        at: time_of(inner, inner.records[came.found].appear),
+        record_id: came.record as u32,
+        property: came.property,
+        target_record: Some(came.found as u32),
+    }));
     match &mut stream.action_log {
         ActionLog::Lazy(log) => log.extend(scratch_refs),
         ActionLog::Eager(eager) => {
+            stream.unnamed.extend(unnamed(inner, eager.len(), &scratch_refs));
             eager.extend(scratch_refs.iter().map(|entry| (0.0, serialize_action_ref(inner, *entry))));
         }
     }
@@ -847,6 +933,15 @@ fn take_typed(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> LiveDe
 /// Appends new action references to `out` in exact [`Streamed`] order and advances cursors.
 fn collect_action_refs(inner: &Inner, stream: &mut Stream, grown: &[usize], out: &mut Vec<ActionRef>, player_first_refs: &mut Vec<DeltaRef>) {
     for &index in grown {
+        // a reference written to an instance not in the scene yet goes out as none, and as another `set` with the take that brings it;
+        // one written over is no longer waited for
+        for &(_, name, named) in &inner.records[index].ref_changes[stream.cursors[index].ref_changes..] {
+            let property = ustr(inner.property_names.get(&name).map_or("", String::as_str));
+            match named.filter(|named| !inner.by_id.contains_key(named)) {
+                Some(target) => stream.pending.put(index, property, target, true),
+                None => stream.pending.forget(index, property),
+            }
+        }
         record_action_refs(inner, Some(index as u32), &inner.records[index], &mut stream.cursors[index], out, ActionKind::Record);
     }
     if let Some(record) = inner.lighting.as_ref() {
@@ -1244,11 +1339,37 @@ fn physics_from(inner: &Inner, record: &Record) -> Option<f64> {
     record.physics_from.filter(|_| !record.physics_steered).map(|frame| time_of(inner, frame))
 }
 
+/// Of `actions`, to be logged from place `from` on, the reference writes that name an instance not in the scene yet, with their places.
+fn unnamed(inner: &Inner, from: usize, actions: &[ActionRef]) -> impl Iterator<Item = (usize, ActionRef)> {
+    actions.iter().enumerate().filter_map(move |(at, &action)| match action {
+        ActionRef::RecordRefChange { record, entry, target: None } if inner.records[record as usize].ref_changes[entry as usize].2.is_some() => Some((from + at, action)),
+        _ => None,
+    })
+}
+
+/// A handed over reference to an instance that was not in the scene yet, naming it if it came since, as a whole recording does.
+fn arrived(inner: &Inner, action: ActionRef) -> ActionRef {
+    match action {
+        ActionRef::RecordRefChange { record, entry, target: None } => {
+            let (_, _, named) = inner.records[record as usize].ref_changes[entry as usize];
+            let target = named.and_then(|named| inner.by_id.get(&named)).map(|&found| found as u32);
+            ActionRef::RecordRefChange { record, entry, target }
+        }
+        action => action,
+    }
+}
+
 /// A streaming recorder's playback, as the takes handed it over ([`Recorder::write`]).
 pub(super) fn playback(inner: &Inner, stream: &Stream) -> Playback {
     let actions = match &stream.action_log {
-        ActionLog::Lazy(log) => log.iter().map(|&entry| (0.0, serialize_action_ref(inner, entry))).collect(),
-        ActionLog::Eager(eager) => eager.clone(),
+        ActionLog::Lazy(log) => log.iter().map(|&entry| (0.0, serialize_action_ref(inner, arrived(inner, entry)))).collect(),
+        ActionLog::Eager(eager) => {
+            let mut actions = eager.clone();
+            for &(at, action) in &stream.unnamed {
+                actions[at].1 = serialize_action_ref(inner, arrived(inner, action));
+            }
+            actions
+        }
     };
     let motion = stream
         .motion_order
@@ -1329,7 +1450,7 @@ fn typed_fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize, de
             match inner.by_id.get(&target).copied() {
                 Some(found) if found >= from && found < to => inline_refs.push((property, found as u32)),
                 Some(found) if found < from => delta.refs.push(DeltaRef { source_record: (from + offset) as u32, property, target_record: found as u32 }),
-                _ => stream.pending.push((from + offset, property, target)),
+                _ => stream.pending.put(from + offset, property, target, false),
             }
         }
         delta.instances.push(DeltaInstance {
@@ -1433,7 +1554,7 @@ fn fragment(inner: &Inner, stream: &mut Stream, from: usize, to: usize, terrain:
                     }
                 }
                 Some(found) if found < from => completed.push((record.path.clone(), property.to_string(), inner.records[found].path.clone())),
-                _ => stream.pending.push((from + offset, property, target)),
+                _ => stream.pending.put(from + offset, property, target, false),
             }
         }
     }

@@ -719,6 +719,7 @@ fn typed_delta_kill_switch_restores_legacy_path() {
         .env("R_ENGINE_TYPED_DELTA", "0")
         .arg("--exact")
         .arg("record::stream_tests::kill_switch_child_check")
+        .arg("record::stream_tests::a_reference_written_before_its_target_came_is_handed_over_with_it")
         .arg("--nocapture")
         .output()
         .expect("spawn kill_switch_child_check");
@@ -1047,6 +1048,139 @@ fn resampling_same_frame_keeps_takes_and_written_recording_identical() {
         assert_eq!(taken_trans, written_trans, "use_typed={use_typed}: Transparency takes diverged from written playback.json");
         assert_eq!(taken_refs, written_refs, "use_typed={use_typed}: Attachment0 takes diverged from written playback.json");
     }
+}
+
+/// A reference written while what it names is out of the scene is set to none, and to that at the frame it comes, unless the property
+/// was written again before or in that frame; the written recording names it from the write on. One the scene file holds comes in
+/// `refs` with the take that brings what it names. Without typed takes too (the kill switch's child runs it).
+#[test]
+fn a_reference_written_before_its_target_came_is_handed_over_with_it() {
+    const SCRIPT: &str = r#"
+        local Base = Instance.new("Part")
+        Base.Name, Base.Anchored = "Base", true
+        local Waits, Drops, Turns, First, Held = Instance.new("Beam"), Instance.new("Beam"), Instance.new("Beam"), Instance.new("Beam"), Instance.new("Beam")
+        Waits.Name, Drops.Name, Turns.Name, First.Name, Held.Name = "Waits", "Drops", "Turns", "First", "Held"
+        Waits.Parent, Drops.Parent, Turns.Parent, First.Parent, Held.Parent = Base, Base, Base, Base, Base
+        local Here = Instance.new("Attachment")
+        Here.Name, Here.Parent = "Here", Base
+        local Late = Instance.new("Part")
+        Late.Name, Late.Anchored = "Late", true
+        local There = Instance.new("Attachment")
+        There.Name, There.Parent = "There", Late
+        First.Attachment0, Held.Attachment0 = There, There
+        Base.Parent = workspace
+        task.spawn(function()
+            task.wait()
+            Waits.Attachment0, Drops.Attachment0, Turns.Attachment0, First.Attachment0 = There, There, There, Here
+            task.wait()
+            Drops.Attachment0 = nil
+            task.wait()
+            Late.Parent, Turns.Attachment0 = workspace, Here
+        end)
+    "#;
+    let held = vec![("Base.Held".to_string(), "Attachment0".to_string(), "Late.There".to_string())];
+    let sets = |playback: &[u8], beam: &str| -> Vec<(f64, Json)> {
+        let playback: Json = serde_json::from_slice(playback).unwrap();
+        let actions = playback["actions"].as_array().unwrap();
+        let of_beam = actions.iter().filter(|action| action["target"] == beam);
+        of_beam.filter_map(|action| Some((action["at"].as_f64().unwrap(), action["set"].get("Attachment0")?.clone()))).collect()
+    };
+    let names = |sets: &[(f64, Json)]| sets.iter().map(|(_, named)| named.clone()).collect::<Vec<_>>();
+    let (takes, _, playback, _) = run_script_serialized(SCRIPT, 6, StreamOptions::default());
+    let taken = |beam: &str| takes.iter().flat_map(|take| sets(&take.playback, beam)).collect::<Vec<_>>();
+    assert_eq!(takes.iter().flat_map(|take| take.refs.iter().cloned()).collect::<Vec<_>>(), held);
+    let came = takes.iter().position(|take| !take.refs.is_empty()).unwrap();
+    assert!(came > 0 && takes[came].scene.is_some(), "with the take that brings it");
+    assert_eq!(taken("Base.Waits"), [(takes[1].time, Json::Null), (takes[came].time, "Late.There".into())]);
+    assert_eq!(names(&taken("Base.Drops")), [Json::Null, Json::Null]);
+    assert_eq!(names(&taken("Base.Turns")), [Json::Null, "Base.Here".into()]);
+    assert_eq!(names(&taken("Base.First")), ["Base.Here"]);
+    assert_eq!(names(&sets(&playback, "Base.Waits")), ["Late.There"]);
+    assert_eq!(names(&sets(&playback, "Base.Turns")), ["Late.There", "Base.Here"]);
+    assert_eq!(names(&sets(&playback, "Base.First")), ["Base.Here"]);
+    assert_eq!((taken("Base.Held"), sets(&playback, "Base.Held")), (Vec::new(), Vec::new()));
+    if super::typed_delta_enabled() {
+        let (typed, ..) = run_script_typed(SCRIPT, 6, StreamOptions::default());
+        let paths: Vec<String> = typed.iter().flat_map(|take| take.instances.iter().map(|instance| instance.path.to_string())).collect();
+        let refs: Vec<_> = typed.iter().flat_map(|take| &take.refs).map(|r| (paths[r.source_record as usize].clone(), r.property.to_string(), paths[r.target_record as usize].clone())).collect();
+        assert_eq!(refs, held);
+        for beam in ["Base.Waits", "Base.Drops", "Base.Turns", "Base.First", "Base.Held"] {
+            let actions = typed.iter().flat_map(|take| &take.actions);
+            let set: Vec<(f64, Json)> = actions
+                .filter_map(|action| match action {
+                    DeltaAction::SetRef { at, record_id, property, target_record } if paths[*record_id as usize] == beam && property == "Attachment0" => {
+                        Some((*at, target_record.map_or(Json::Null, |found| paths[found as usize].as_str().into())))
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(set, taken(beam), "{beam} in a typed take");
+        }
+    }
+}
+
+/// References to instances not in the scene yet are looked up by who names and by what is named: over a run, each is taken out once and
+/// each instance that comes in while some wait is looked at once, however often what they name was written over. One take that covers
+/// several frames sets them at the frame what they name came in.
+#[test]
+fn a_reference_written_before_its_target_came_is_looked_up_once() {
+    const BEAMS: usize = 2000;
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    let recorder = Recorder::install(&engine, 60.0);
+    recorder.stream();
+    let script = {
+        let mut state = engine.state.borrow_mut();
+        let class = engine.reflection.class_id("ModuleScript").unwrap();
+        crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
+    };
+    let source = format!(
+        r#"
+        local Holder, Ends, Beams, Attachments = Instance.new("Part"), Instance.new("Part"), {{}}, {{}}
+        Holder.Anchored, Ends.Anchored = true, true
+        for I = 1, {BEAMS} do
+            Beams[I], Attachments[I] = Instance.new("Beam"), Instance.new("Attachment")
+            Beams[I].Parent, Attachments[I].Parent = Holder, Ends
+        end
+        Holder.Parent = workspace
+        task.spawn(function()
+            task.wait()
+            for I, Beam in Beams do Beam.Attachment0 = Attachments[1] end
+            task.wait()
+            for I, Beam in Beams do Beam.Attachment0 = Attachments[I] end
+            task.wait()
+            Ends.Parent = workspace
+        end)"#
+    );
+    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+    let function = lua.load(source).set_name("=Harness").set_environment(env).into_function().expect("compile");
+    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
+    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
+        panic!("harness failed: {message}");
+    }
+    let steps = || super::stream::PENDING_STEPS.with(std::cell::Cell::get);
+    let before = steps();
+    let mut takes = Vec::new();
+    for frame in 0..=5 {
+        if frame > 0 {
+            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("frame");
+        }
+        recorder.sample(&engine, frame);
+        // (Ends comes at frame 3, and the last take covers 3 to 5)
+        if !(3..5).contains(&frame) {
+            takes.push(recorder.take().expect("a take"));
+        }
+    }
+    drop(lua);
+    engine.teardown();
+    // the new records: Ends and what is under it
+    assert_eq!(steps() - before, BEAMS + (1 + BEAMS));
+    assert!(takes.iter().all(|take| take.refs.is_empty()));
+    let last: Json = serde_json::from_slice(&takes.last().unwrap().playback).unwrap();
+    let sets: Vec<&Json> = last["actions"].as_array().unwrap().iter().filter(|action| action["set"].get("Attachment0").is_some_and(Json::is_string)).collect();
+    assert_eq!((sets.len(), last["frames"].as_array().unwrap().len()), (BEAMS, 3));
+    assert!(sets.iter().all(|set| set["at"] == last["frames"][0]), "at the frame Ends came in");
 }
 
 /// Finding 6: `skip_screen_gui = true` must not descend through `Walk::Skip` (`Configuration`, `LocalScript`)
