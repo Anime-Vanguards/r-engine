@@ -14509,7 +14509,7 @@ fn legacy_motors_turn_toward_their_desired_angle() {
         M.MaxVelocity, M.DesiredAngle = 0.1, 0 / 0
         task.wait()
         assert(math.abs(M.CurrentAngle) < 1e-6, `a NaN turns it down: {M.CurrentAngle}`)
-        -- a Position write of Part1 rewrites C1 keeping the turn
+        -- a Position write of Part1 rewrites C1 without the turn, which then turns the arm again
         M.MaxVelocity = 0
         Arm.Position += Vector3.new(0, 0, 4)
         Near(Arm.CFrame, Base.CFrame * M.C0 * CFrame.Angles(0, 0, M.CurrentAngle) * M.C1:Inverse(), "a Position write")

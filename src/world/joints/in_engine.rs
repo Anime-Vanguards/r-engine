@@ -274,7 +274,7 @@ pub struct Joints {
     /// their parts until the first step they take part in again applies it ([`step_transforms`], [`stepped_again`])
     #[doc(hidden)]
     pub waiting: FxHashMap<InstanceId, Affine3A>,
-    /// Motor6Ds whose Transform was ever written, by slot (`((generation as u64) << 1) | 1`): their CurrentAngle no longer turns them ([`legacy_angle`])
+    /// Motor6Ds a simulation step applied a written Transform to, by slot (`((generation as u64) << 1) | 1`): their CurrentAngle no longer turns them ([`legacy_angle`])
     #[doc(hidden)]
     pub transformed: Vec<u64>,
     /// Motors whose CurrentAngle may still turn toward their DesiredAngle ([`step_motors`])

@@ -1,0 +1,93 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 90 of 90 lines all 2 sessions print alike; recording automation/server/studio_transform_pending_writes/2026-12-26-210428-cc4ae4
+# captured: 2026-12-26
+none>none, arm Position: arm 0 0 4, c0 0 0 0, c1 0 0 -4 then arm 0 0 4, c0 0 0 0, c1 0 0 -4
+x5>none, arm Position: arm 10 0 4, c0 0 0 0, c1 -5 0 -4 then arm 10 0 4, c0 0 0 0, c1 -5 0 -4
+turn>none, arm Position: arm 2.259 0 3.301 | 0 1.2 0, c0 0 0 0, c1 2.259 0 -3.301 | 0 -0.6 0 then arm 2.259 0 3.301 | 0 1.2 0, c0 0 0 0, c1 2.259 0 -3.301 | 0 -0.6 0
+none>up3, arm Position: arm 0 0 4, c0 0 0 0, c1 0 0 -4 then arm 0 3 4, c0 0 0 0, c1 0 0 -4
+none>tilt, arm Position: arm 0 0 4, c0 0 0 0, c1 0 0 -4 then arm 0 -1.182 3.821 | 0.3 0 0, c0 0 0 0, c1 0 0 -4
+x5>up3, arm Position: arm 10 0 4, c0 0 0 0, c1 -5 0 -4 then arm 5 3 4, c0 0 0 0, c1 -5 0 -4
+x5>tilt, arm Position: arm 10 0 4, c0 0 0 0, c1 -5 0 -4 then arm 5 -1.182 3.821 | 0.3 0 0, c0 0 0 0, c1 -5 0 -4
+turn>up3, arm Position: arm 2.259 0 3.301 | 0 1.2 0, c0 0 0 0, c1 2.259 0 -3.301 | 0 -0.6 0 then arm 0 3 4 | 0 0.6 0, c0 0 0 0, c1 2.259 0 -3.301 | 0 -0.6 0
+turn>tilt, arm Position: arm 2.259 0 3.301 | 0 1.2 0, c0 0 0 0, c1 2.259 0 -3.301 | 0 -0.6 0 then arm 0 -1.182 3.821 | 0.3 0.6 0, c0 0 0 0, c1 2.259 0 -3.301 | 0 -0.6 0
+x5>up3, arm Position first: arm 10 0 4, c0 0 0 0, c1 -5 0 -4 then arm 5 3 4, c0 0 0 0, c1 -5 0 -4
+x5>up3, arm Position twice: arm 15 0 8, c0 0 0 0, c1 -10 0 -8 then arm 10 3 8, c0 0 0 0, c1 -10 0 -8
+x5>up3, arm Position, C0 z2: arm 10 0 6, c0 0 0 2, c1 -5 0 -4 then arm 5 3 6, c0 0 0 2, c1 -5 0 -4
+x5>up3, arm Position, arm Part0: arm -10 0 4, c0 5 0 -4, c1 0 0 0 then arm -5 -3 4, c0 5 0 -4, c1 0 0 0
+none>none, arm Orientation: arm 0 0 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 0 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+x5>none, arm Orientation: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+turn>none, arm Orientation: arm 0 0 0 | 0 0.6 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 0 0 | 0 0.6 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+none>up3, arm Orientation: arm 0 0 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 3 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+none>tilt, arm Orientation: arm 0 0 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 0 0 | 0.3 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+x5>up3, arm Orientation: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 5 3 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+x5>tilt, arm Orientation: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 5 0 0 | 0.3 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+turn>up3, arm Orientation: arm 0 0 0 | 0 0.6 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 3 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+turn>tilt, arm Orientation: arm 0 0 0 | 0 0.6 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 0 0 | 0.3 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+x5>up3, arm Orientation first: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 5 3 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+x5>up3, arm Orientation twice: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 5 3 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+x5>up3, arm Orientation, C0 z2: arm 10 0 2 | 0 0 0.524, c0 0 0 2, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 5 3 2 | 0 0 0.524, c0 0 0 2, c1 -4.33 2.5 0 | 0 0 -0.524
+x5>up3, arm Orientation, arm Part0: arm -10 0 0 | 0 0 0.524, c0 4.33 -2.5 0 | 0 0 -0.524, c1 0 0 0 then arm -5 -3 0 | 0 0 0.524, c0 4.33 -2.5 0 | 0 0 -0.524, c1 0 0 0
+none>none, arm Rotation: arm 0 0 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 0 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+x5>none, arm Rotation: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+turn>none, arm Rotation: arm 0 0 0 | 0 0.6 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 0 0 | 0 0.6 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+none>up3, arm Rotation: arm 0 0 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 3 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+none>tilt, arm Rotation: arm 0 0 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 0 0 | 0.3 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+x5>up3, arm Rotation: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 5 3 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+x5>tilt, arm Rotation: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 5 0 0 | 0.3 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+turn>up3, arm Rotation: arm 0 0 0 | 0 0.6 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 3 0 | 0 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+turn>tilt, arm Rotation: arm 0 0 0 | 0 0.6 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 0 0 | 0.3 0 0.524, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+x5>up3, arm Rotation first: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 5 3 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+x5>up3, arm Rotation twice: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 5 3 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+x5>up3, arm Rotation, C0 z2: arm 10 0 2 | 0 0 0.524, c0 0 0 2, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 5 3 2 | 0 0 0.524, c0 0 0 2, c1 -4.33 2.5 0 | 0 0 -0.524
+x5>up3, arm Rotation, arm Part0: arm -10 0 0 | 0 0 0.524, c0 4.33 -2.5 0 | 0 0 -0.524, c1 0 0 0 then arm -5 -3 0 | 0 0 0.524, c0 4.33 -2.5 0 | 0 0 -0.524, c1 0 0 0
+none>none, base Position: arm 0 0 -4, c0 0 0 -4, c1 0 0 0 then arm 0 0 -4, c0 0 0 -4, c1 0 0 0
+x5>none, base Position: arm 10 0 -4, c0 5 0 -4, c1 0 0 0 then arm 10 0 -4, c0 5 0 -4, c1 0 0 0
+turn>none, base Position: arm 0 0 -4 | 0 1.2 0, c0 0 0 -4 | 0 0.6 0, c1 0 0 0 then arm 0 0 -4 | 0 1.2 0, c0 0 0 -4 | 0 0.6 0, c1 0 0 0
+none>up3, base Position: arm 0 0 -4, c0 0 0 -4, c1 0 0 0 then arm 0 3 -4, c0 0 0 -4, c1 0 0 0
+none>tilt, base Position: arm 0 0 -4, c0 0 0 -4, c1 0 0 0 then arm 0 0 -4 | 0.3 0 0, c0 0 0 -4, c1 0 0 0
+x5>up3, base Position: arm 10 0 -4, c0 5 0 -4, c1 0 0 0 then arm 5 3 -4, c0 5 0 -4, c1 0 0 0
+x5>tilt, base Position: arm 10 0 -4, c0 5 0 -4, c1 0 0 0 then arm 5 0 -4 | 0.3 0 0, c0 5 0 -4, c1 0 0 0
+turn>up3, base Position: arm 0 0 -4 | 0 1.2 0, c0 0 0 -4 | 0 0.6 0, c1 0 0 0 then arm 0 3 -4 | 0 0.6 0, c0 0 0 -4 | 0 0.6 0, c1 0 0 0
+turn>tilt, base Position: arm 0 0 -4 | 0 1.2 0, c0 0 0 -4 | 0 0.6 0, c1 0 0 0 then arm 0 0 -4 | 0.359 0.57 -0.199, c0 0 0 -4 | 0 0.6 0, c1 0 0 0
+x5>up3, base Position first: arm 10 0 -4, c0 5 0 -4, c1 0 0 0 then arm 5 3 -4, c0 5 0 -4, c1 0 0 0
+x5>up3, base Position twice: arm 15 0 -8, c0 10 0 -8, c1 0 0 0 then arm 10 3 -8, c0 10 0 -8, c1 0 0 0
+x5>up3, base Position, C0 z2: arm 10 0 -2, c0 5 0 -2, c1 0 0 0 then arm 5 3 -2, c0 5 0 -2, c1 0 0 0
+x5>up3, base Position, arm Part0: arm -10 0 -4, c0 0 0 0, c1 -5 0 -4 then arm -5 -3 -4, c0 0 0 0, c1 -5 0 -4
+x5, arm Position, a hand below: arm 10 0 4, c0 0 0 0, c1 -5 0 -4, hand 15 -2 4 then arm 10 0 4, c0 0 0 0, c1 -5 0 -4, hand 15 -2 4
+x5, arm Position, free base: arm 10 0 4, c0 0 0 0, c1 -5 0 -4 then arm 10 0 4, c0 0 0 0, c1 -5 0 -4
+Motor turned, arm Position: arm 0 0 4 | 0 0 0.8, c0 0 0 0, c1 0 0 -4 | 0 0 -0.4 then arm 0 0 4 | 0 0 0.8, c0 0 0 0, c1 0 0 -4 | 0 0 -0.4
+Motor turned, arm Position, C0 x2: arm 2 0 4 | 0 0 0.8, c0 2 0 0, c1 0 0 -4 | 0 0 -0.4 then arm 2 0 4 | 0 0 0.8, c0 2 0 0, c1 0 0 -4 | 0 0 -0.4
+Motor turned, arm Position, arm Part0: arm 0 0 4 | 0 0 0.8, c0 0 0 -4 | 0 0 -0.4, c1 0 0 0 then arm 0 0 4 | 0 0 0.8, c0 0 0 -4 | 0 0 -0.4, c1 0 0 0
+x5, arm Orientation, a hand below: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524, hand 16 -1.732 0 | 0 0 0.524 then arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524, hand 16 -1.732 0 | 0 0 0.524
+x5, arm Orientation, free base: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+Motor turned, arm Orientation: arm 0 0 0 | 0 0 0.924, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 0 0 | 0 0 0.924, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+Motor turned, arm Orientation, C0 x2: arm 2 0 0 | 0 0 0.924, c0 2 0 0, c1 0 0 0 | 0 0 -0.524 then arm 2 0 0 | 0 0 0.924, c0 2 0 0, c1 0 0 0 | 0 0 -0.524
+Motor turned, arm Orientation, arm Part0: arm 0 0 0 | 0 0 0.924, c0 0 0 0 | 0 0 -0.524, c1 0 0 0 then arm 0 0 0 | 0 0 0.924, c0 0 0 0 | 0 0 -0.524, c1 0 0 0
+x5, arm Rotation, a hand below: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524, hand 16 -1.732 0 | 0 0 0.524 then arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524, hand 16 -1.732 0 | 0 0 0.524
+x5, arm Rotation, free base: arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524 then arm 10 0 0 | 0 0 0.524, c0 0 0 0, c1 -4.33 2.5 0 | 0 0 -0.524
+Motor turned, arm Rotation: arm 0 0 0 | 0 0 0.924, c0 0 0 0, c1 0 0 0 | 0 0 -0.524 then arm 0 0 0 | 0 0 0.924, c0 0 0 0, c1 0 0 0 | 0 0 -0.524
+Motor turned, arm Rotation, C0 x2: arm 2 0 0 | 0 0 0.924, c0 2 0 0, c1 0 0 0 | 0 0 -0.524 then arm 2 0 0 | 0 0 0.924, c0 2 0 0, c1 0 0 0 | 0 0 -0.524
+Motor turned, arm Rotation, arm Part0: arm 0 0 0 | 0 0 0.924, c0 0 0 0 | 0 0 -0.524, c1 0 0 0 then arm 0 0 0 | 0 0 0.924, c0 0 0 0 | 0 0 -0.524, c1 0 0 0
+x5, base Position, a hand below: arm 10 0 -4, c0 5 0 -4, c1 0 0 0, hand 10 -2 -4 then arm 10 0 -4, c0 5 0 -4, c1 0 0 0, hand 10 -2 -4
+x5, base Position, free base: arm 10 0 -4, c0 5 0 -4, c1 0 0 0 then arm 10 0 -4, c0 5 0 -4, c1 0 0 0
+Motor turned, base Position: arm 0 0 -4 | 0 0 0.8, c0 0 0 -4 | 0 0 0.4, c1 0 0 0 then arm 0 0 -4 | 0 0 0.8, c0 0 0 -4 | 0 0 0.4, c1 0 0 0
+Motor turned, base Position, C0 x2: arm 2 0 -4 | 0 0 0.8, c0 2 0 -4 | 0 0 0.4, c1 0 0 0 then arm 2 0 -4 | 0 0 0.8, c0 2 0 -4 | 0 0 0.4, c1 0 0 0
+Motor turned, base Position, arm Part0: arm 0 0 -4 | 0 0 0.8, c0 0 0 0, c1 0 0 -4 | 0 0 0.4 then arm 0 0 -4 | 0 0 0.8, c0 0 0 0, c1 0 0 -4 | 0 0 0.4
+angle, base moved: arm 0 0 0 | 0 0 0.4, c0 0 0 0, c1 0 0 0 then arm 0 0 0 | 0 0 0.4, c0 0 0 0, c1 0 0 0
+angle, written: arm 0 0 0 | 0 0 0.4, c0 0 0 0, c1 0 0 0 then arm 5 0 0, c0 0 0 0, c1 0 0 0
+angle, written, base moved: arm 0 0 0 | 0 0 0.4, c0 0 0 0, c1 0 0 0 then arm 5 0 0, c0 0 0 0, c1 0 0 0
+angle, written, C0: arm 0 3 0 | 0 0 0.4, c0 0 3 0, c1 0 0 0 then arm 5 3 0, c0 0 3 0, c1 0 0 0
+angle, written, rig out and back: arm 0 0 0 | 0 0 0.4, c0 0 0 0, c1 0 0 0 then arm 5 0 0, c0 0 0 0, c1 0 0 0
+angle, written, disabled and enabled: arm 0 0 0 | 0 0 0.4, c0 0 0 0, c1 0 0 0 then arm 5 0 0, c0 0 0 0, c1 0 0 0
+angle, written as it was, base moved: arm 0 0 0 | 0 0 0.4, c0 0 0 0, c1 0 0 0 then arm 0 0 0, c0 0 0 0, c1 0 0 0
+angle, written and back, base moved: arm 0 0 0 | 0 0 0.4, c0 0 0 0, c1 0 0 0 then arm 0 0 0, c0 0 0 0, c1 0 0 0
+angle, written, reset, base moved: arm 0 0 0 | 0 0 0.4, c0 0 0 0, c1 0 0 0 then arm 0 0 0, c0 0 0 0, c1 0 0 0
+applied, angle written, base moved: arm 5 0 0, c0 0 0 0, c1 0 0 0 then arm 5 0 0, c0 0 0 0, c1 0 0 0
+written, angle written, base moved: arm 5 0 0, c0 0 0 0, c1 0 0 0 then arm 5 0 0, c0 0 0 0, c1 0 0 0
+written, angle written: arm 5 0 0, c0 0 0 0, c1 0 0 0 then arm 5 0 0, c0 0 0 0, c1 0 0 0
+written, angle written as it was, base moved: arm 0 0 0, c0 0 0 0, c1 0 0 0 then arm 5 0 0, c0 0 0 0, c1 0 0 0
+x5>up3, angle written, base moved: arm 0 3 0, c0 0 0 0, c1 0 0 0 then arm 0 3 0, c0 0 0 0, c1 0 0 0
+angle, written, another angle written, base moved: arm 5 0 0, c0 0 0 0, c1 0 0 0 then arm 5 0 0, c0 0 0 0, c1 0 0 0
+angle, written, another angle written, C0: arm 5 3 0, c0 0 3 0, c1 0 0 0 then arm 5 3 0, c0 0 3 0, c1 0 0 0
+angle, written, arm Position: arm 0 0 4 | 0 0 0.8, c0 0 0 0, c1 0 0 -4 | 0 0 -0.4 then arm 5 0 4 | 0 0 0.4, c0 0 0 0, c1 0 0 -4 | 0 0 -0.4
+angle, written outside, back 3 steps later, base moved: arm 0 0 0 | 0 0 0.4, c0 0 0 0, c1 0 0 0 then arm 5 0 0, c0 0 0 0, c1 0 0 0

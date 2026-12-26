@@ -274,8 +274,19 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
         core::raw_set(state, reflection, hooks, part, name, frame::cframe_value(cframe));
         return;
     };
-    // (quiet while it writes the part and rewrites its joints: lowered when the guard drops, a panic's unwinding included)
+    // A part written where it already is stays: a joint's pose isn't added to its C0 or C1 again. The second of two equal Orientation or
+    // Rotation writes moves nothing (Studio 0.751, a client and a server: tools/parity/probes/studio_transform_pending_writes.luau).
+    // (near: the pose that placed the part leaves the last bits of its rotation another way than the write does)
+    let now = cframe_of(state, &setup, part);
+    if now.translation == cframe.translation && now.matrix3.abs_diff_eq(cframe.matrix3, 1e-5) {
+        ensure_scanned(state, reflection, &setup);
+        if edges(state, reflection, &setup, part).into_iter().any(|(joint, _)| posed(state, reflection, &setup, joint)) {
+            return;
+        }
+    }
+    // (an attached joint, or one posed by a Transform or an angle, places the part anew below)
     let mut held = false;
+    // (quiet while it writes the part and rewrites its joints: lowered when the guard drops, a panic's unwinding included)
     let (rewritten, inside, own) = {
         let mut quiet = Raised::new(state, |joints| &mut joints.quiet);
         let state = &mut *quiet;
@@ -286,7 +297,8 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
         let tree = if links.is_empty() { None } else { component(state, reflection, &setup, part).map(|found| assemblies_of(state, reflection, &setup, &found, part, None, false)) };
         let own = tree.as_ref().and_then(|tree| tree.of(part).map(|(assembly, index, _)| (index, assembly.nodes.len())));
         let (mut rewritten, mut inside) = (0usize, 0usize);
-        for (joint, other) in links {
+        let last = links.len().saturating_sub(1);
+        for (index, (joint, other)) in links.into_iter().enumerate() {
             state.joints.unread.take(other);
             match setup.kind(state.dom.at(joint).class) {
                 Kind::WeldConstraint => {
@@ -296,28 +308,22 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
                     let [Some(part0), Some(part1)] = parts_of(state, &setup, joint) else { continue };
                     let c0 = frame::affine_of(state.dom.raw_get(joint, setup.c0));
                     let c1 = frame::affine_of(state.dom.raw_get(joint, setup.c1));
-                    let class = state.dom.at(joint).class;
-                    let transform = match setup.motor6d {
-                        Some(motor) if reflection.class(class).is_a(motor) => motor_pose(state, &setup, joint),
-                        _ => Affine3A::IDENTITY,
-                    };
-                    // (a legacy motor's turn, the way it turns from the side nearer the root: legacy_angle, across; measured, a Position
-                    // write of a turned Motor's Part1 keeps it turned)
-                    let transform = match legacy_angle(state, reflection, &setup, joint) {
-                        Some(angle) => {
-                            let place = |at: InstanceId| tree.as_ref().and_then(|tree| tree.place.get(&at).copied());
-                            let part1_above = matches!((place(part0), place(part1)), (Some((a0, i0)), Some((a1, i1))) if a0 == a1 && i1 < i0);
-                            turn_z(if part1_above { -angle } else { angle }) * transform
-                        }
-                        None => transform,
-                    };
-                    // Part0 * C0 * Transform = Part1 * C1
+                    // Part0 * C0 = Part1 * C1, as if the joint had no Transform and no angle. Posed by one, it then places the part
+                    // anew: an arm 5 studs out whose Position is written stands 10 out (Studio 0.751, a client and a server:
+                    // tools/parity/probes/studio_transform_pending_writes.luau)
+                    let posed = posed(state, reflection, &setup, joint);
+                    held |= posed;
                     let (name, value) = if part0 == part {
-                        (setup.c0, inverse(cframe) * cframe_of(state, &setup, part1) * c1 * inverse(&transform))
+                        (setup.c0, inverse(cframe) * cframe_of(state, &setup, part1) * c1)
                     } else {
-                        (setup.c1, inverse(cframe) * cframe_of(state, &setup, part0) * c0 * transform)
+                        (setup.c1, inverse(cframe) * cframe_of(state, &setup, part0) * c0)
                     };
                     core::raw_set(state, reflection, hooks, joint, name, frame::cframe_value(&value));
+                    // (before the part's next joint is rewritten, which reads what hangs below it where that puts it, and the part where
+                    // it was written: a hand below that arm goes 5 studs farther than the arm; the same recording)
+                    if posed && index < last {
+                        settle_from_roots(state, reflection, hooks, &setup, &[part]);
+                    }
                 }
                 // (an attached joint rewrites no attachment: its assembly settles from the root below)
                 Kind::Attached => {
@@ -339,7 +345,8 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
         crate::boundary::add_cost(work);
     }
     // (an attached joint holds the part where it puts it from the root, or carries the rest with the root: Studio 0.747, a Position
-    // or Orientation write to the part below the root moved nothing, one to the root moved the assembly; [`attached_parts`])
+    // or Orientation write to the part below the root moved nothing, one to the root moved the assembly; [`attached_parts`]. A posed
+    // one places it by its C0, its pose and the C1 just written)
     if held {
         settle_from_roots(state, reflection, hooks, &setup, &[part]);
     }
@@ -493,5 +500,7 @@ pub fn write_transform(state: &mut State, reflection: &Reflection, hooks: &Hooks
     if core::raw_set_unsignalled(state, reflection, hooks, joint, name, value) {
         property_changed(state, reflection, hooks, joint, name, None);
         hold_transform(state, joint, was);
+    } else {
+        written_as_it_was(state, reflection, joint);
     }
 }

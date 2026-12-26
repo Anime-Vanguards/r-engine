@@ -360,6 +360,30 @@ fn transformed_class(reflection: &Reflection, setup: &Setup, class: ClassId) -> 
     setup.kind(class) == Kind::Attached || setup.motor6d.is_some_and(|motor| reflection.class(class).is_a(motor))
 }
 
+/// Whether a joint's applied Transform or its angle holds its parts elsewhere than its C0 and C1 alone do.
+#[doc(hidden)]
+pub fn posed(state: &State, reflection: &Reflection, setup: &Setup, joint: InstanceId) -> bool {
+    is_motor6d(state, reflection, setup, joint) && applied_transform(state, setup, joint) != Affine3A::IDENTITY
+        || legacy_angle(state, reflection, setup, joint).is_some()
+}
+
+fn is_motor6d(state: &State, reflection: &Reflection, setup: &Setup, joint: InstanceId) -> bool {
+    setup.motor6d.is_some_and(|motor| reflection.class(state.dom.at(joint).class).is_a(motor))
+}
+
+/// A joint's Transform was written the value it holds: a Motor6D's first write ends its angle with the next step all the same
+/// ([`legacy_angle`]).
+#[doc(hidden)]
+pub fn written_as_it_was(state: &mut State, reflection: &Reflection, joint: InstanceId) {
+    if state.joints.is_transformed(joint) {
+        return;
+    }
+    let Some(setup) = setup_of(state) else { return };
+    if is_motor6d(state, reflection, &setup, joint) {
+        transform_written(state, &setup, joint);
+    }
+}
+
 /// A Bone or an Attachment that attached joints' attachments hang from changed ([`track_carriers`]): a Bone's Transform or its or an
 /// Attachment's CFrame (`placed`: the joints place their parts with the simulation step), or its parent (the joints are re-pointed to
 /// the part the chain hangs from now, placing at once), as a change to the attachments themselves does ([`attachment_changed`]).
@@ -1468,6 +1492,11 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
         }
         if Some(name) == setup.current_angle {
             note_turning(state, reflection, &setup, id);
+            // (a Transform that waits for the step takes hold with the angle's write, which turns nothing then)
+            if let Some(place) = state.joints.pending_place(id) && is_motor6d(state, reflection, &setup, id) {
+                state.joints.applied[place] = None;
+                state.joints.mark_transformed(id);
+            }
         }
         // (a C0, C1 or CurrentAngle write places parts and links nothing new)
         let placing = name == setup.c0 || name == setup.c1 || Some(name) == setup.current_angle;
@@ -1559,9 +1588,6 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
         // (a Motor6D's or an AnimationConstraint's: its parts are no longer where it puts them until the simulation step)
         let class = state.dom.at(id).class;
         if transformed_class(reflection, &setup, class) {
-            if setup.kind(class) != Kind::Attached {
-                state.joints.mark_transformed(id);
-            }
             transform_written(state, &setup, id);
         } else if setup.hang(class) == Hang::Bone {
             // (a Bone an attached joint names, or one its attachments hang from: the joint places its parts where the animation puts
@@ -3297,7 +3323,17 @@ pub fn step_transforms(engine: &Engine) {
     // (a joint outside every world or disabled is passed over: it goes on placing its parts by what it had, there and when it is back)
     for place in 0..state.joints.pending.len() {
         let joint = state.joints.pending[place];
-        if let Some(applied) = state.joints.applied[place] && alive(&state, joint) && !takes_steps(&state, &setup, joint) {
+        if !alive(&state, joint) {
+            continue;
+        }
+        // (a Motor6D's first step with a written Transform ends its angle)
+        let angled = !state.joints.is_transformed(joint) && is_motor6d(&state, &engine.reflection, &setup, joint);
+        if takes_steps(&state, &setup, joint) {
+            if angled {
+                state.joints.mark_transformed(joint);
+            }
+        } else if state.joints.applied[place].is_some() || angled {
+            let applied = applied_transform(&state, &setup, joint);
             state.joints.waiting.insert(joint, applied);
         }
     }
