@@ -882,6 +882,88 @@ fn an_r15_bodys_meshes_keep_the_size_they_were_made_at() {
     assert!(lines.iter().any(|line| line.starts_with("print: loaded UpperTorso 2.00000 1.60000 1.00000 / ")), "{lines:?}");
 }
 
+/// Studio 0.751.0.7511605, Play server: writing a body colour or asset id creates the part description before any rig exists.
+#[test]
+fn humanoid_description_body_properties_follow_the_first_matching_child() {
+    let lines = run(
+        RunContext::Server,
+        r#"
+        local D = Instance.new("HumanoidDescription")
+        print("blank", #D:GetChildren(), D.Head, D.HeadColor)
+        D.HeadColor = Color3.new()
+        local First = D:FindFirstChildOfClass("BodyPartDescription")
+        print("black", #D:GetChildren(), First and First.BodyPart.Name)
+        D.Head = 17
+        D.HeadColor = Color3.new(0, 0, 1)
+        print("reuse", #D:GetChildren(), First and First.AssetId, First and First.Color)
+        local Other = Instance.new("BodyPartDescription")
+        Other.BodyPart, Other.AssetId, Other.Color = Enum.BodyPart.Head, 29, Color3.new(0, 1, 1)
+        Other.Parent = D
+        D.Head = 13
+        print("duplicate", D.Head, D.HeadColor, First and First.AssetId, Other.AssetId)
+        if First then First.Parent = nil end
+        print("next", D.Head, D.HeadColor)
+        Other.Color = Color3.new(1, 1, 0)
+        local Players = game:GetService("Players")
+        local Rig = Players:CreateHumanoidModelFromDescription(D, Enum.HumanoidRigType.R15)
+        Other.Parent = nil
+        print("detached", D.Head, D.HeadColor)
+        local Copy = Rig.Humanoid:GetAppliedDescription()
+        print("copy", Copy.Head, Copy.HeadColor, #Copy:GetChildren(), Rig.Head.Color)
+        D.LeftArm = 0
+        D.TorsoColor = Color3.new(1, 1, 1)
+        local R6 = Players:CreateHumanoidModelFromDescriptionAsync(D, Enum.HumanoidRigType.R6)
+        print("r6", #D:GetChildren(), #R6.Humanoid.HumanoidDescription:GetChildren(), R6.Torso.Color)
+        "#,
+        0.1,
+    );
+    for expected in [
+        "print: blank 0 0 0, 0, 0",
+        "print: black 1 Head",
+        "print: reuse 1 17 0, 0, 1",
+        "print: duplicate 13 0, 0, 1 13 29",
+        "print: next 29 0, 1, 1",
+        "print: detached 0 0, 0, 0",
+        "print: copy 29 1, 1, 0 1 1, 1, 0",
+        "print: r6 2 2 1, 1, 1",
+    ] {
+        assert!(has(&lines, expected), "{expected}: {lines:?}");
+    }
+    let missing: Vec<_> = lines.iter().filter(|line| line.contains("the description's assets:")).collect();
+    assert_eq!(missing.len(), 1, "{lines:?}");
+    assert!(missing[0].contains("assets: Head)"), "{missing:?}");
+}
+
+/// Studio 0.751.0.7511605, Deferred: a new part announces the colour before ChildAdded, a changed one after its own change.
+#[test]
+fn humanoid_description_body_properties_signal_with_their_part() {
+    let lines = run(
+        RunContext::Client,
+        r#"
+        local D = Instance.new("HumanoidDescription")
+        local Events = {}
+        local function Note(Name) table.insert(Events, Name) end
+        D.ChildAdded:Connect(function() Note("+") end)
+        D.ChildRemoved:Connect(function() Note("-") end)
+        D.Changed:Connect(Note)
+        D:GetPropertyChangedSignal("HeadColor"):Connect(function() Note("color") end)
+        D.HeadColor = Color3.new(1, 0, 0)
+        local Part = D:FindFirstChildOfClass("BodyPartDescription")
+        if Part then
+            Part.Changed:Connect(Note)
+            D.HeadColor = Color3.new(1, 0, 0)
+            D.HeadColor = Color3.new()
+            Part.AssetId = 17
+            Part.Parent = nil
+        end
+        task.wait()
+        print(table.concat(Events, " "))
+        "#,
+        0.1,
+    );
+    assert!(has(&lines, "print: HeadColor color + Color HeadColor color AssetId Head - Head HeadColor color Parent"), "{lines:?}");
+}
+
 /// Players:CreateHumanoidModelFromDescription(Async) makes the measured rigs (rigs.luau; tools/parity/probes/loopback/
 /// description_rigs.luau): R6 the default R6 rig (its Head the PrimaryPart, the standard Motor6Ds, Animate and Body Colors), R15
 /// the default R15 body with its AnimationConstraint joints, both named Player; InsertService:LoadAsset, LoadAssetVersion and

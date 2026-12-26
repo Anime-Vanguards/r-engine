@@ -61,6 +61,7 @@ pub struct DerivedViews {
     has_companion: Vec<bool>,
     /// An Attachment's CFrame change events ([`AttachmentEvents`])
     attachment: Option<Rc<AttachmentEvents>>,
+    pub(crate) description: Option<Rc<DescriptionParts>>,
 }
 
 impl Default for DerivedViews {
@@ -74,6 +75,7 @@ impl Default for DerivedViews {
             part_companions: FxHashMap::default(),
             has_companion: Vec::new(),
             attachment: None,
+            description: None,
         }
     }
 }
@@ -400,10 +402,112 @@ fn raw_set(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: Instan
     core::raw_set(state, reflection, hooks, id, name, value);
 }
 
+const BODY_LIMBS: [&str; 6] = ["Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg"];
+
+/// Studio 0.751.0.7511605, Play (docs/engine.md, HumanoidDescription): the six body ids and colours are views of the first
+/// matching BodyPartDescription. A script write creates it even for zero or black. A place file may carry the old fields alone.
+pub(crate) struct DescriptionParts {
+    parent: ClassId,
+    pub(crate) child: ClassId,
+    kind: NameId,
+    fields: [NameId; 2],
+    parts: Vec<(crate::reflection::EnumItemId, [NameId; 2])>,
+}
+
+impl DescriptionParts {
+    fn of(r: &Reflection) -> Option<Self> {
+        let mut parts = Vec::new();
+        for limb in BODY_LIMBS {
+            parts.push((r.enum_item("BodyPart", limb)?, [r.name_id(limb)?, r.name_id(&format!("{limb}Color"))?]));
+        }
+        Some(Self {
+            parent: r.class_id("HumanoidDescription")?, child: r.class_id("BodyPartDescription")?,
+            kind: r.name_id("BodyPart")?, fields: [r.name_id("AssetId")?, r.name_id("Color")?], parts,
+        })
+    }
+
+    fn find(&self, state: &State, id: InstanceId, kind: crate::reflection::EnumItemId) -> Option<InstanceId> {
+        state.dom.at(id).children.slice().iter().copied().find(|&x| {
+            state.dom.at(x).class == self.child && state.dom.raw_get(x, self.kind).and_then(Value::as_enum) == Some(kind)
+        })
+    }
+
+    pub(crate) fn asset<'a>(&self, state: &'a State, id: InstanceId, name: NameId) -> Option<&'a Value> {
+        let &(kind, _) = self.parts.iter().find(|(_, fields)| fields[0] == name)?;
+        state.dom.raw_get(self.find(state, id, kind)?, self.fields[0])
+    }
+
+    // The child fires before its parent's properties. Attachment reports non-default fields before ChildAdded;
+    // removal reports both properties after ChildRemoved, even if the value was zero or black.
+    pub(crate) fn notify(&self, state: &mut State, r: &Reflection, id: InstanceId, parent: InstanceId, field: Option<NameId>, removed: bool) {
+        if state.dom.at(parent).class != self.parent { return; }
+        let Some(kind) = state.dom.raw_get(id, self.kind).and_then(Value::as_enum) else { return };
+        let Some(&(_, names)) = self.parts.iter().find(|(item, _)| *item == kind) else { return };
+        for (name, source) in names.into_iter().zip(self.fields) {
+            // Once a child replaces a legacy value, removing it must not expose the saved value again.
+            if field.is_none() && state.dom.at(parent).stored(name).is_some()
+                && let Some(default) = state.dom.defaults.get(self.parent, name).cloned()
+            {
+                core::raw_set_silent(state, r, parent, name, default);
+            }
+            let changed = match field {
+                Some(prop) => prop == source || prop == self.kind,
+                None => removed || !state.dom.raw_get(id, source).zip(state.dom.defaults.get(self.child, source)).is_some_and(|(a, b)| a.same(b)),
+            };
+            if changed { core::fire_computed_changed(state, r, parent, name); }
+        }
+    }
+
+    fn install(self: &Rc<Self>, engine: &Rc<Engine>) {
+        let mut behaviors = engine.behaviors.borrow_mut();
+        for &(kind, names) in &self.parts {
+            for (name, source) in names.into_iter().zip(self.fields) {
+                let parts = self.clone();
+                behaviors.add_getter(self.parent, name, Rc::new(move |lua, engine, id| {
+                    let child = parts.find(&engine.state.borrow(), id, kind);
+                    let (object, property) = child.map_or((id, name), |x| (x, source));
+                    crate::lua::instance::read_property(lua, engine, object, property)
+                }));
+                let parts = self.clone();
+                let Some(info) = engine.reflection.class_property(self.parent, name).cloned() else { continue };
+                behaviors.add_setter(self.parent, name, Rc::new(move |lua, engine, id, value| {
+                    let value = convert::coerce(lua, engine, &info, &value)?;
+                    let mut state = engine.state.borrow_mut();
+                    let r = &engine.reflection;
+                    let hooks = engine.hooks.borrow();
+                    if let Some(child) = parts.find(&state, id, kind) {
+                        core::raw_set(&mut state, r, &hooks, child, source, value);
+                    } else {
+                        let child = core::create(&mut state, r, parts.child);
+                        core::raw_set_silent(&mut state, r, child, parts.kind, Value::EnumItem(kind));
+                        for (legacy, key) in names.into_iter().zip(parts.fields) {
+                            if let Some(old) = state.dom.at(id).stored(legacy).cloned() {
+                                core::raw_set_silent(&mut state, r, child, key, old);
+                            }
+                        }
+                        core::raw_set_silent(&mut state, r, child, source, value);
+                        core::set_parent(&mut state, r, &hooks, child, Some(id)).map_err(crate::lua::Flow::Error)?;
+                    }
+                    Ok(())
+                }));
+            }
+        }
+        let parts = self.clone();
+        let r = engine.reflection.clone();
+        engine.hooks.borrow_mut().add_non_motion_hook(&[self.kind, self.fields[0], self.fields[1]], Box::new(move |state, id, name| {
+            let child = state.dom.at(id);
+            if child.class == parts.child && let Some(parent) = child.parent {
+                parts.notify(state, &r, id, parent, Some(name), false);
+            }
+        }));
+    }
+}
+
 /// Derived.Install: registers every view and its getter / setter behaviours.
 pub fn install(engine: &Rc<Engine>) {
     let reflection = engine.reflection.clone();
-    let mut views = DerivedViews::default();
+    let mut views = DerivedViews { description: DescriptionParts::of(&reflection).map(Rc::new), ..DerivedViews::default() };
+    if let Some(parts) = &views.description { parts.install(engine); }
     let mut getters: Vec<(ClassId, NameId, GetterFn)> = Vec::new();
     let mut setters: Vec<(ClassId, NameId, SetterFn)> = Vec::new();
 
@@ -491,7 +595,7 @@ pub fn install(engine: &Rc<Engine>) {
     // tools/parity/probes/loopback/character_appearance_offline.luau; r-engine kept the two apart, so a brick colour stayed the class
     // default, Cool yellow for the head)
     // (a write "will also set" the Color3: the BrickColor's Color as BrickColor.Color reads it, n * (1 / 255))
-    for limb in ["Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg"] {
+    for limb in BODY_LIMBS {
         let source = name_of(&format!("{limb}Color3"));
         let read: ReadFn = Rc::new(nearest_brick_color);
         let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
