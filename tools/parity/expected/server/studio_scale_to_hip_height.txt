@@ -1,0 +1,26 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording scale-to-hip-height-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+loose 2.1924 5.4810 0.8770 0.8770 2.1924
+loose 1.0000 2.5000 0.4000 0.4000 1.0000
+loose 0.0000 0.0000 0.0000 0.0000 0.0000
+loose -1.0000 -2.5000 -0.4000 -0.4000 -1.0000
+workspace 2.1924 5.4810 0.8770 0.8770 2.1924
+workspace 1.0000 2.5000 0.4000 0.4000 1.0000
+workspace 0.0000 0.0000 0.0000 0.0000 0.0000
+workspace -1.0000 -2.5000 -0.4000 -0.4000 -1.0000
+nested 6.0000 in a folder 6.0000
+inner back to 1 3.0000 in a folder 6.0000
+written between 2.5000 3.0000
+signals 1
+rig with originals, scaled outside, at 2: UpperTorso 3.886,3.396,2.008 of 2,1.6,1, Head 2.318,2.364,2.321 of 1.196,1.203,1.198, HumanoidRootPart 4,4,2 of 2,2,1, Handle 2,1,2 of none, hip 4.385, values 2 2 2 2, scale 2
+rig with originals, scaled outside, placed: UpperTorso 3.886,3.396,2.008 of 2,1.6,1, Head 2.318,2.364,2.321 of 1.196,1.203,1.198, HumanoidRootPart 4,4,2 of 2,2,1, Handle 3.876,1.965,3.876 of 2,1,2, hip 4.385, values 2 2 2 2, scale 2
+rig with originals, scaled outside, back at 1: UpperTorso 1.943,1.698,1.004 of 2,1.6,1, Head 1.159,1.182,1.161 of 1.196,1.203,1.198, HumanoidRootPart 2,2,1 of 2,2,1, Handle 1.938,0.9826,1.938 of 2,1,2, hip 2.192, values 1 1 1 1, scale 1
+rig with originals, scaled inside, placed: UpperTorso 1.943,1.698,1.004 of 2,1.6,1, Head 1.159,1.182,1.161 of 1.196,1.203,1.198, HumanoidRootPart 2,2,1 of 2,2,1, Handle 0.9689,0.4913,0.9689 of 1,0.5,1, hip 2.192, values 1 1 1 1, scale 1
+rig with originals, scaled inside, at 2: UpperTorso 3.886,3.396,2.008 of 2,1.6,1, Head 2.318,2.364,2.321 of 1.196,1.203,1.198, HumanoidRootPart 4,4,2 of 2,2,1, Handle 1.938,0.9826,1.938 of 1,0.5,1, hip 4.385, values 2 2 2 2, scale 2
+rig with originals, scaled inside, back at 1: UpperTorso 1.943,1.698,1.004 of 2,1.6,1, Head 1.159,1.182,1.161 of 1.196,1.203,1.198, HumanoidRootPart 2,2,1 of 2,2,1, Handle 0.9689,0.4913,0.9689 of 1,0.5,1, hip 2.192, values 1 1 1 1, scale 1
+rig without originals, scaled outside, at 2: UpperTorso 3.886,3.396,2.008 of none, Head 2.318,2.364,2.321 of none, HumanoidRootPart 4,4,2 of none, Handle 2,1,2 of none, hip 4.385, values 2 2 2 2, scale 2
+rig without originals, scaled outside, placed: UpperTorso 7.552,7.208,4.032 of 3.886,3.396,2.008, Head 4.492,4.646,4.498 of 2.318,2.364,2.321, HumanoidRootPart 8,8,4 of 4,4,2, Handle 3.876,1.965,3.876 of 2,1,2, hip 9.619, values 2 2 2 2, scale 2
+rig without originals, scaled outside, back at 1: UpperTorso 3.776,3.604,2.016 of 3.886,3.396,2.008, Head 2.246,2.323,2.249 of 2.318,2.364,2.321, HumanoidRootPart 4,4,2 of 4,4,2, Handle 1.938,0.9826,1.938 of 2,1,2, hip 4.809, values 1 1 1 1, scale 1
+rig without originals, scaled inside, placed: UpperTorso 1.888,1.802,1.008 of 1.943,1.698,1.004, Head 1.123,1.161,1.125 of 1.159,1.182,1.161, HumanoidRootPart 2,2,1 of 2,2,1, Handle 0.9689,0.4913,0.9689 of 1,0.5,1, hip 2.405, values 1 1 1 1, scale 1
+rig without originals, scaled inside, at 2: UpperTorso 3.776,3.604,2.016 of 1.943,1.698,1.004, Head 2.246,2.323,2.249 of 1.159,1.182,1.161, HumanoidRootPart 4,4,2 of 2,2,1, Handle 1.938,0.9826,1.938 of 1,0.5,1, hip 4.809, values 2 2 2 2, scale 2
+rig without originals, scaled inside, back at 1: UpperTorso 1.888,1.802,1.008 of 1.943,1.698,1.004, Head 1.123,1.161,1.125 of 1.159,1.182,1.161, HumanoidRootPart 2,2,1 of 2,2,1, Handle 0.9689,0.4913,0.9689 of 1,0.5,1, hip 2.405, values 1 1 1 1, scale 1

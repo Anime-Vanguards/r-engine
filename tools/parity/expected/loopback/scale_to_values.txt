@@ -1,0 +1,26 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server (a Script in ServerScriptService) and client (a LocalScript in StarterPlayerScripts), run through a Studio MCP server that calls documented scripting APIs only; three sessions agree on every line, recording scale-to-values-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+server: originals, before, heard: nothing
+server: originals, before, values 1 1 1 1 0.3, UpperTorso 1.9432,1.698,1.004 of 2,1.6,1, Handle 0.96889,0.4913,0.96889, HipHeight 2.1924
+server: originals, ScaleTo(2), heard: BodyDepthScale.Changed 2, BodyDepthScale.Value, BodyHeightScale.Changed 2, BodyHeightScale.Value, BodyWidthScale.Changed 2, BodyWidthScale.Value, HeadScale.Changed 2, HeadScale.Value, HipHeight, UpperTorso.Size
+server: originals, ScaleTo(2), values 2 2 2 2 0.3, UpperTorso 3.8864,3.3961,2.008 of 2,1.6,1, Handle 1.9378,0.9826,1.9378, HipHeight 4.3848
+server: originals, ScaleTo(1), heard: BodyDepthScale.Changed 1, BodyDepthScale.Value, BodyHeightScale.Changed 1, BodyHeightScale.Value, BodyWidthScale.Changed 1, BodyWidthScale.Value, HeadScale.Changed 1, HeadScale.Value, HipHeight, UpperTorso.Size
+server: originals, ScaleTo(1), values 1 1 1 1 0.3, UpperTorso 1.9432,1.698,1.004 of 2,1.6,1, Handle 0.96889,0.4913,0.96889, HipHeight 2.1924
+server: no originals, before, heard: nothing
+server: no originals, before, values 1 1 1 1 0.3, UpperTorso 1.888,1.8021,1.008 of 1.9432,1.698,1.004, Handle 0.96889,0.4913,0.96889, HipHeight 2.4047
+server: no originals, ScaleTo(2), heard: BodyDepthScale.Changed 2, BodyDepthScale.Value, BodyHeightScale.Changed 2, BodyHeightScale.Value, BodyWidthScale.Changed 2, BodyWidthScale.Value, HeadScale.Changed 2, HeadScale.Value, HipHeight, UpperTorso.Size
+server: no originals, ScaleTo(2), values 2 2 2 2 0.3, UpperTorso 3.7761,3.6041,2.016 of 1.9432,1.698,1.004, Handle 1.9378,0.9826,1.9378, HipHeight 4.8093
+server: no originals, ScaleTo(1), heard: BodyDepthScale.Changed 1, BodyDepthScale.Value, BodyHeightScale.Changed 1, BodyHeightScale.Value, BodyWidthScale.Changed 1, BodyWidthScale.Value, HeadScale.Changed 1, HeadScale.Value, HipHeight, UpperTorso.Size
+server: no originals, ScaleTo(1), values 1 1 1 1 0.3, UpperTorso 1.888,1.8021,1.008 of 1.9432,1.698,1.004, Handle 0.96889,0.4913,0.96889, HipHeight 2.4047
+client: originals, before, heard: nothing
+client: originals, before, values 1 1 1 1 0.3, UpperTorso 1.9432,1.698,1.004 of 2,1.6,1, Handle 0.96889,0.4913,0.96889, HipHeight 2.1924
+client: originals, ScaleTo(2), heard: BodyDepthScale.Changed 2, BodyDepthScale.Value, BodyHeightScale.Changed 2, BodyHeightScale.Value, BodyWidthScale.Changed 2, BodyWidthScale.Value, HeadScale.Changed 2, HeadScale.Value, HipHeight, UpperTorso.Size
+client: originals, ScaleTo(2), values 2 2 2 2 0.3, UpperTorso 3.8864,3.3961,2.008 of 2,1.6,1, Handle 1.9378,0.9826,1.9378, HipHeight 4.3848
+client: originals, ScaleTo(1), heard: BodyDepthScale.Changed 1, BodyDepthScale.Value, BodyHeightScale.Changed 1, BodyHeightScale.Value, BodyWidthScale.Changed 1, BodyWidthScale.Value, HeadScale.Changed 1, HeadScale.Value, HipHeight, UpperTorso.Size
+client: originals, ScaleTo(1), values 1 1 1 1 0.3, UpperTorso 1.9432,1.698,1.004 of 2,1.6,1, Handle 0.96889,0.4913,0.96889, HipHeight 2.1924
+client: no originals, before, heard: nothing
+client: no originals, before, values 1 1 1 1 0.3, UpperTorso 1.888,1.8021,1.008 of 1.9432,1.698,1.004, Handle 0.96889,0.4913,0.96889, HipHeight 2.4047
+client: no originals, ScaleTo(2), heard: BodyDepthScale.Changed 2, BodyDepthScale.Value, BodyHeightScale.Changed 2, BodyHeightScale.Value, BodyWidthScale.Changed 2, BodyWidthScale.Value, HeadScale.Changed 2, HeadScale.Value, HipHeight, UpperTorso.Size
+client: no originals, ScaleTo(2), values 2 2 2 2 0.3, UpperTorso 3.7761,3.6041,2.016 of 1.9432,1.698,1.004, Handle 1.9378,0.9826,1.9378, HipHeight 4.8093
+client: no originals, ScaleTo(1), heard: BodyDepthScale.Changed 1, BodyDepthScale.Value, BodyHeightScale.Changed 1, BodyHeightScale.Value, BodyWidthScale.Changed 1, BodyWidthScale.Value, HeadScale.Changed 1, HeadScale.Value, HipHeight, UpperTorso.Size
+client: no originals, ScaleTo(1), values 1 1 1 1 0.3, UpperTorso 1.888,1.8021,1.008 of 1.9432,1.698,1.004, Handle 0.96889,0.4913,0.96889, HipHeight 2.4047

@@ -7,11 +7,15 @@ use super::*;
 pub struct Changes {
     pending: Vec<InstanceId>,
     slots: Vec<Option<(InstanceId, bool)>>,
+    /// Model:ScaleTo writes the scale values of a body it sizes itself: they ask for no resize ([`write_sized`])
+    #[doc(hidden)]
+    pub sized: bool,
 }
 
 impl Changes {
     #[doc(hidden)]
     pub fn add(&mut self, humanoid: InstanceId, initial: bool) {
+        if self.sized { return; }
         let i = humanoid.index as usize;
         if self.slots.len() <= i { self.slots.resize(i + 1, None); }
         if let Some((id, first)) = &mut self.slots[i] && *id == humanoid {
