@@ -1,12 +1,7 @@
-//! What the crate `world` has of `derived`, which itself is in `services`
+//! What the crate `world` has of `derived`, which itself is in `engine`
 
 use super::*;
-use crate::dom::in_base::InstanceId;
-use crate::in_engine::Hooks;
-use crate::in_engine::State;
-use crate::reflection::Reflection;
 use std::rc::Rc;
-use super::super::instance as core;
 
 #[doc(hidden)]
 pub fn raw_set(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, value: Value) {

@@ -1303,6 +1303,14 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
                 return Ok(values([LuaValue::Boolean(differs_from_default(&state, child, source))]));
             }
         }
+        let fields = engine.hooks.borrow().derived.accessories.clone();
+        if let Some(fields) = fields && fields.owns(class, name) {
+            materialize(engine, id);
+            let state = engine.state.borrow();
+            if state.dom.at(id).children.slice().iter().any(|&part| fields.field(&state, part) == Some(name)) {
+                return Ok(values([LuaValue::Boolean(true)]));
+            }
+        }
         let modified = !no_default(engine, id, name) && differs_from_default(&engine.state.borrow(), id, name);
         Ok(values([LuaValue::Boolean(modified)]))
     })));
@@ -1318,6 +1326,14 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             let write = engine.behaviors.borrow().find_setter(&engine.reflection, class, name).cloned().unwrap();
             write(lua, engine, id, convert::to_lua(lua, engine, &default)?)?;
             return Ok(none());
+        }
+        // Clearing a rigid accessory property removes its children just like assigning the empty string.
+        if engine.hooks.borrow().derived.accessories.as_ref().is_some_and(|fields| fields.owns(class, name)) {
+            let setter = engine.behaviors.borrow().find_setter(&engine.reflection, class, name).cloned();
+            if let Some(write) = setter {
+                write(lua, engine, id, LuaValue::String(lua.create_string("")?))?;
+                return Ok(none());
+            }
         }
         // (a constrained value's default is written as any value: within its limits)
         if name == K::Value as NameId && crate::reflection::is_constrained_value(&engine.reflection.class(class).name) {

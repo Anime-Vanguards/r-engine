@@ -1,14 +1,14 @@
 //! What the crate `anim` has of `world`, which itself is in `world`
 
 use super::*;
-use crate::derived::in_base::ReadFn;
-use crate::derived::in_base::ViewEvents;
-use crate::derived::in_engine::WriteFn;
 use crate::services::in_engine::GetterFn;
 use crate::services::in_engine::SetterFn;
 use glam::Affine3A;
 use glam::Vec3;
 use std::rc::Rc;
+use super::super::derived::ReadFn;
+use super::super::derived::ViewEvents;
+use super::super::derived::WriteFn;
 use super::super::derived;
 
 /// A Bone's read-only animated member: `read` of the CFrame `of` gives.

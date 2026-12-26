@@ -1,7 +1,6 @@
-//! What the crate `base` has of `derived`, which itself is in `services`
+//! What the crate `base` has of `derived`, which itself is in `engine`
 
 use super::*;
-use crate::reflection::Reflection;
 use rbx_dom_weak::types as dom;
 use rbx_dom_weak::types::Variant;
 use std::rc::Rc;

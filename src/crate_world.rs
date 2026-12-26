@@ -22,18 +22,20 @@ pub use r_engine_base::content_id;
 pub use r_engine_base::cost;
 pub use r_engine_base::data;
 pub mod derived {
-    pub use r_engine_base::derived::in_base;
-    pub use r_engine_engine::derived::in_engine;
+    pub use r_engine_engine::derived::*;
     #[doc(hidden)]
     pub mod in_world;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::ReadFn;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::ViewEvents;
+    #[allow(unused_imports)] pub(crate) use crate::derived::in_world::color_view;
+    #[allow(unused_imports)] pub(crate) use crate::derived::in_world::raw_set;
+    #[allow(unused_imports)] pub(crate) use crate::instance as core;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::brick_color3;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_variant_physics;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
     #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::derived::in_engine::DeriveWrapper;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::derived::in_engine::WriteFn;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Hooks;
+    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
 }
 pub mod dom {
     pub use r_engine_engine::dom::*;

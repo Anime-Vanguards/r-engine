@@ -294,6 +294,9 @@ fn reparent(
         if let Some(parts) = &hooks.derived.description && id_class == parts.child {
             parts.notify(state, reflection, id, old, None, true);
         }
+        if let Some(fields) = &hooks.derived.accessories && id_class == fields.child {
+            fields.notify(state, reflection, id, old);
+        }
     }
     if let Some(parent) = new_parent {
         // (Studio: every DescendantAdded of the subtree, then any before-child-added setup such as Players.PlayerAdded, then ChildAdded)
@@ -308,6 +311,9 @@ fn reparent(
         }
         if let Some(parts) = &hooks.derived.description && id_class == parts.child {
             parts.notify(state, reflection, id, parent, None, false);
+        }
+        if let Some(fields) = &hooks.derived.accessories && id_class == fields.child {
+            fields.notify(state, reflection, id, parent);
         }
         if !state.sched.child_waiters_empty() {
             crate::scheduler::child_named(state, parent, id);

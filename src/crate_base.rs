@@ -25,6 +25,7 @@ pub mod derived {
     pub mod in_base;
     #[allow(unused_imports)] pub(crate) use crate::reflection::ClassId;
     #[allow(unused_imports)] pub(crate) use crate::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use crate::reflection::Reflection;
     #[allow(unused_imports)] pub(crate) use crate::value::Value;
 }
 pub mod dom {

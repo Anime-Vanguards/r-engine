@@ -21,24 +21,7 @@ pub use r_engine_base::client_profile;
 pub use r_engine_base::content_id;
 pub use r_engine_base::cost;
 pub use r_engine_base::data;
-pub mod derived {
-    pub use r_engine_base::derived::in_base;
-    #[doc(hidden)]
-    pub mod in_engine;
-    #[allow(unused_imports)] pub(crate) use crate::derived::in_engine::DerivedViews;
-    #[allow(unused_imports)] pub(crate) use crate::derived::in_engine::changed_views;
-    #[allow(unused_imports)] pub(crate) use crate::derived::in_engine::material_variant_properties;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::AttachmentEvents;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::Companions;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::MATERIAL_PHYSICAL_PROPERTIES;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::ReadFn;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::VariantNames;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::ViewEvents;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_variant_physics;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
-}
+pub mod derived;
 pub mod dom;
 #[doc(hidden)]
 pub mod editable;

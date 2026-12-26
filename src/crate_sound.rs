@@ -22,8 +22,7 @@ pub use r_engine_base::content_id;
 pub use r_engine_base::cost;
 pub use r_engine_base::data;
 pub mod derived {
-    pub use r_engine_base::derived::in_base;
-    pub use r_engine_engine::derived::in_engine;
+    pub use r_engine_engine::derived::*;
     pub use r_engine_world::derived::in_world;
 }
 pub mod dom {

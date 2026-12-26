@@ -9,433 +9,400 @@
 //! only when its value changes, some before and some after the source's events, and some views
 //! (Transparency, TextWrap, Localize) fire none.
 
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc};
 
 use rbx_dom_weak::types::{self as dom, Variant};
+use rustc_hash::FxHashMap;
 
-use super::{
-    ClassId, Engine, NameId, lua::convert, reflection::ScriptType, services::{GetterFn, SetterFn},
-    value::{ContentValue, Str, Value},
-};
+use super::{ClassId, Hooks, InstanceId, NameId, Reflection, State, instance as core, value::Value};
 
 #[doc(hidden)]
 pub use r_engine_base::derived::in_base;
-#[doc(hidden)]
-pub use r_engine_engine::derived::in_engine;
-#[doc(hidden)]
-pub use r_engine_world::derived::in_world;
-#[doc(hidden)]
-pub use r_engine_anim::derived::in_anim;
-pub(crate) mod in_services;
-pub(crate) use in_base::VariantNames;
-use in_base::{color_byte, material_physical_properties, nearest_brick_color, part_brick_color};
+pub(crate) use in_base::{MATERIAL_PHYSICAL_PROPERTIES, VariantNames, material_variant_physics};
 pub use in_base::{AttachmentEvents, Companions, ReadFn, ViewEvents};
-pub(crate) use in_engine::{DescriptionParts, counting_variant, material_variant_properties, variant_material};
-use in_engine::{DeriveWrapper, derive_wrapper};
-pub use in_engine::{DerivedView, DerivedViews, WriteFn, changed_views};
-use in_world::{color_view, raw_set};
-use in_anim::{BODY_LIMBS, view_behaviours};
-pub use in_anim::add_view;
-use crate::derived::in_anim::DescriptionPartsInAnim as _;
-use crate::derived::in_services::DescriptionPartsInServices as _;
+pub type WriteFn = Rc<dyn Fn(&mut State, &Reflection, &Hooks, InstanceId, Value)>;
 
-/// Derived.Install: registers every view and its getter / setter behaviours.
-pub fn install(engine: &Rc<Engine>) {
-    let reflection = engine.reflection.clone();
-    let mut views = DerivedViews { description: DescriptionParts::of(&reflection).map(Rc::new), ..DerivedViews::default() };
-    if let Some(parts) = &views.description { parts.install(engine); }
-    let mut getters: Vec<(ClassId, NameId, GetterFn)> = Vec::new();
-    let mut setters: Vec<(ClassId, NameId, SetterFn)> = Vec::new();
+pub struct DerivedView {
+    pub name: NameId,
+    pub source: NameId,
+    pub events: ViewEvents,
+    pub read: ReadFn,
+    pub write: WriteFn,
+}
 
-    let mut derive = |views: &mut DerivedViews, class_name: &str, name_str: &str, source: &str, events: ViewEvents, read: ReadFn, write: WriteFn| {
-        let (Some(class), Some(name), Some(source)) = (reflection.class_id(class_name), reflection.name_id(name_str), reflection.name_id(source)) else {
-            return;
-        };
-        let extra = crate::cost::read_property_extra(name_str);
-        let (getter, setter) = view_behaviours(name, source, extra, read.clone(), write.clone());
-        getters.push((class, name, getter));
-        setters.push((class, name, setter));
-        views.add(class, DerivedView { name, source, events, read, write });
-    };
+/// The views one source change must consider, shared ([`DerivedViews::views_for`])
+#[doc(hidden)]
+pub type ViewList = Rc<[Rc<DerivedView>]>;
 
-    let name_of = |n: &str| reflection.name_id(n);
-    let unknown_font = reflection.enum_item("Font", "Unknown");
-    let mut font_sizes: Vec<(f64, u32)> = Vec::new();
-    if let Some(id) = reflection.enum_id("FontSize") {
-        for &item in &reflection.enums[id as usize].items {
-            let name = &reflection.enum_item_info(item).name;
-            let digits: String = name.chars().filter(|c| c.is_ascii_digit()).collect();
-            if let Ok(size) = digits.parse::<f64>() {
-                font_sizes.push((size, item));
-            }
+/// Views by the class that declares them, and a per-(class, source) cache of the views an
+/// instance's source change must consider (DerivedFor).
+pub struct DerivedViews {
+    #[doc(hidden)]
+    pub accessories: Option<Rc<AccessoryFields>>,
+    #[doc(hidden)]
+    pub by_class: FxHashMap<(ClassId, NameId), Vec<Rc<DerivedView>>>,
+    #[doc(hidden)]
+    pub cache: RefCell<FxHashMap<(ClassId, NameId), ViewList>>,
+    /// Flat NameId filter: true only for the ~35 property names that are a derived source on any class.
+    #[doc(hidden)]
+    pub has_source: Vec<bool>,
+    /// Shared empty slice returned without RefCell/hash lookup when `!has_source[source]`.
+    #[doc(hidden)]
+    pub empty: Rc<[Rc<DerivedView>]>,
+    /// BasePart, and the events a part fires beside a change of each source ([`Companions`])
+    #[doc(hidden)]
+    pub part: Option<ClassId>,
+    #[doc(hidden)]
+    pub part_companions: FxHashMap<NameId, Rc<Companions>>,
+    /// Flat NameId filter for the 7 BasePart companion sources.
+    #[doc(hidden)]
+    pub has_companion: Vec<bool>,
+    /// An Attachment's CFrame change events ([`AttachmentEvents`])
+    #[doc(hidden)]
+    pub attachment: Option<Rc<AttachmentEvents>>,
+    #[doc(hidden)]
+    pub description: Option<Rc<DescriptionParts>>,
+}
+
+impl Default for DerivedViews {
+    fn default() -> Self {
+        DerivedViews {
+            accessories: None,
+            by_class: FxHashMap::default(),
+            cache: RefCell::new(FxHashMap::default()),
+            has_source: Vec::new(),
+            empty: Rc::from([]),
+            part: None,
+            part_companions: FxHashMap::default(),
+            has_companion: Vec::new(),
+            attachment: None,
+            description: None,
         }
     }
-    crate::sort::by(&mut font_sizes, |a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-    let font_sizes = Rc::new(font_sizes);
+}
 
-    for class_name in ["TextLabel", "TextButton", "TextBox"] {
-        // Measured: setting Font fires FontFace then Font; Enum.Font.Unknown is ignored.
-        let e = engine.clone();
-        let read: ReadFn = Rc::new(move |face| match face {
-            Some(Value::Font(face)) => super::lua::types::font_to_enum(&e, face).map_or(Value::Nil, Value::EnumItem),
-            _ => unknown_font.map_or(Value::Nil, Value::EnumItem),
-        });
-        let e = engine.clone();
-        let font_face = name_of("FontFace");
-        let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-            let Some(item) = value.as_enum() else { return };
-            if Some(item) == unknown_font {
-                return;
-            }
-            let face = super::lua::types::font_from_enum(&e, item);
-            if let Some(font_face) = font_face {
-                raw_set(state, reflection, hooks, id, font_face, Value::Font(Rc::new(face)));
-            }
-        });
-        derive(&mut views, class_name, "Font", "FontFace", ViewEvents::After, read, write);
-
-        // Measured: FontSize reads as the smallest Enum.FontSize >= TextSize (Size96 at most).
-        let sizes = font_sizes.clone();
-        let read: ReadFn = Rc::new(move |size| {
-            let value = size.and_then(Value::as_number).unwrap_or(8.0);
-            sizes.iter().find(|(s, _)| *s >= value).or(sizes.last()).map_or(Value::Nil, |(_, item)| Value::EnumItem(*item))
-        });
-        let text_size = name_of("TextSize");
-        let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-            let Some(item) = value.as_enum() else { return };
-            let digits: String = reflection.enum_item_info(item).name.chars().filter(|c| c.is_ascii_digit()).collect();
-            if let (Ok(size), Some(text_size)) = (digits.parse::<f64>(), text_size) {
-                raw_set(state, reflection, hooks, id, text_size, Value::Number(size));
-            }
-        });
-        derive(&mut views, class_name, "FontSize", "TextSize", ViewEvents::After, read, write);
-
-        let identity: ReadFn = Rc::new(|value| value.cloned().unwrap_or(Value::Nil));
-        let wrapped = name_of("TextWrapped");
-        let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-            if let Some(wrapped) = wrapped {
-                raw_set(state, reflection, hooks, id, wrapped, value);
-            }
-        });
-        derive(&mut views, class_name, "TextWrap", "TextWrapped", ViewEvents::None, identity, write);
-        color_view(&mut derive_wrapper(&mut views, &mut derive), class_name, "TextColor", "TextColor3", &reflection, nearest_brick_color);
-    }
-    color_view(&mut derive_wrapper(&mut views, &mut derive), "GuiObject", "BackgroundColor", "BackgroundColor3", &reflection, nearest_brick_color);
-    color_view(&mut derive_wrapper(&mut views, &mut derive), "GuiObject", "BorderColor", "BorderColor3", &reflection, nearest_brick_color);
-    // A part's BrickColor is the nearest palette colour to its Color, and writing it sets Color (measured in a playing
-    // client, Studio 0.744: either write fires BrickColor's events and then Color's, tools/parity/probes/changed.luau and
-    // derived_changed.luau; r-engine kept the two apart, so a BrickColor write never reached the part's colour).
-    color_view(&mut derive_wrapper(&mut views, &mut derive), "BasePart", "BrickColor", "Color", &reflection, part_brick_color);
-    // A BodyColors' brick colours are views of its Color3s, as a GUI object's are (measured, a 0.747 server offline: the stand-in
-    // avatar's Body Colors, its Color3s set from the description, reads Bright yellow, Bright blue and Br. yellowish green,
-    // tools/parity/probes/loopback/character_appearance_offline.luau; r-engine kept the two apart, so a brick colour stayed the class
-    // default, Cool yellow for the head)
-    // (a write "will also set" the Color3: the BrickColor's Color as BrickColor.Color reads it, n * (1 / 255))
-    for limb in BODY_LIMBS {
-        let source = name_of(&format!("{limb}Color3"));
-        let read: ReadFn = Rc::new(nearest_brick_color);
-        let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-            if let (Value::Dom(variant), Some(source)) = (&value, source)
-                && let Variant::BrickColor(brick) = &**variant
-            {
-                let color = lune_roblox::datatypes::types::Color3::from(lune_roblox::datatypes::types::BrickColor::from(*brick));
-                raw_set(state, reflection, hooks, id, source, Value::Color3(dom::Color3::from(color)));
-            }
-        });
-        derive(&mut views, "BodyColors", &format!("{limb}Color"), &format!("{limb}Color3"), ViewEvents::Before, read, write);
+impl DerivedViews {
+    #[doc(hidden)]
+    pub fn add(&mut self, class: ClassId, view: DerivedView) {
+        let source = view.source as usize;
+        if self.has_source.len() <= source {
+            self.has_source.resize(source + 1, false);
+        }
+        self.has_source[source] = true;
+        self.by_class.entry((class, view.source)).or_default().push(Rc::new(view));
+        self.cache.borrow_mut().clear();
     }
 
-    // A Sound's Pitch is its PlaybackSpeed's deprecated name, which Roblox's RbxCharacterSounds writes (measured, a 0.747 client:
-    // tools/parity/probes/sound_pitch.luau): it reads PlaybackSpeed; a write of either name stores PlaybackSpeed, held to 0..20 as a
-    // float32 (a number's text counts, other text and nil change nothing), and fires PlaybackSpeed's events, then Pitch's (a Studio
-    // 0.751 play test's client and server, where 0.747's client fired Pitch's first).
-    let identity: ReadFn = Rc::new(|value| value.cloned().unwrap_or(Value::Nil));
-    let speed = name_of("PlaybackSpeed");
-    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        let number = match &value {
-            Value::Number(number) => *number,
-            Value::String(text) => match std::str::from_utf8(text.as_bytes()).ok().and_then(|text| text.trim().parse::<f64>().ok()) {
-                Some(number) => number,
-                None => return,
-            },
-            _ => return,
-        };
-        if let (Some(speed), false) = (speed, number.is_nan()) {
-            raw_set(state, reflection, hooks, id, speed, Value::Number(f64::from(number.clamp(0.0, 20.0) as f32)));
-        }
-    });
-    derive(&mut views, "Sound", "Pitch", "PlaybackSpeed", ViewEvents::After, identity, write);
-
-    // A Sparkles' Color is its SparkleColor seen through the default sparkle colour (144, 25, 255 in bytes): each of red and green
-    // read as the stored channel times 255 over 144 or 25, in single precision, and a write of Color stores each times 144 or 25 over
-    // 255; blue is the same in both, and only SparkleColor fires Changed (a Studio 0.751 server, our own automation tool's recording:
-    // tools/parity/probes/studio_sparkles_color.luau, 15 lines to the bit; studio_fx_links.luau). The reference page says Color
-    // "functions identically" to SparkleColor.
-    const SPARKLE: [f32; 2] = [144.0, 25.0];
-    let read: ReadFn = Rc::new(|value| match value {
-        Some(Value::Color3(c)) => Value::Color3(dom::Color3::new((c.r * 255.0) / SPARKLE[0], (c.g * 255.0) / SPARKLE[1], c.b)),
-        other => other.cloned().unwrap_or(Value::Nil),
-    });
-    let sparkle = name_of("SparkleColor");
-    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        if let (Value::Color3(c), Some(sparkle)) = (&value, sparkle) {
-            let stored = dom::Color3::new((c.r * SPARKLE[0]) / 255.0, (c.g * SPARKLE[1]) / 255.0, c.b);
-            raw_set(state, reflection, hooks, id, sparkle, Value::Color3(stored));
-        }
-    });
-    derive(&mut views, "Sparkles", "Color", "SparkleColor", ViewEvents::None, read, write);
-
-    // Measured: Transparency reads BackgroundTransparency; on text objects writing it also sets
-    // TextTransparency (events: TextTransparency, BackgroundTransparency; none for Transparency).
-    let identity: ReadFn = Rc::new(|value| value.cloned().unwrap_or(Value::Nil));
-    let text_transparency = name_of("TextTransparency");
-    let background = name_of("BackgroundTransparency");
-    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        let class = state.dom.at(id).class;
-        let text = ["TextLabel", "TextButton", "TextBox"].iter().any(|c| reflection.is_a(class, c));
-        if let (true, Some(name)) = (text, text_transparency) {
-            raw_set(state, reflection, hooks, id, name, value.clone());
-        }
-        if let Some(name) = background {
-            raw_set(state, reflection, hooks, id, name, value);
-        }
-    });
-    derive(&mut views, "GuiObject", "Transparency", "BackgroundTransparency", ViewEvents::None, identity, write);
-
-    // IgnoreGuiInset is true unless ScreenInsets is CoreUISafeInsets (events: IgnoreGuiInset, ScreenInsets). Documented
-    // (ScreenGui.IgnoreGuiInset): false sets ScreenInsets to CoreUISafeInsets; "If this property is changed to true and
-    // ScreenInsets is currently set to CoreUISafeInsets, ScreenInsets will be set to DeviceSafeInsets", so true leaves any
-    // other inset as it is.
-    let core_insets = reflection.enum_item("ScreenInsets", "CoreUISafeInsets");
-    let device_insets = reflection.enum_item("ScreenInsets", "DeviceSafeInsets");
-    let read: ReadFn = Rc::new(move |insets| Value::Bool(insets.and_then(Value::as_enum) != core_insets));
-    let screen_insets = name_of("ScreenInsets");
-    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        let Some(name) = screen_insets else {
-            return;
-        };
-        let on = !matches!(value, Value::Nil | Value::Bool(false));
-        let item = if !on {
-            core_insets
-        } else if state.dom.raw_get(id, name).and_then(Value::as_enum) == core_insets {
-            device_insets
-        } else {
-            None
-        };
-        if let Some(item) = item {
-            raw_set(state, reflection, hooks, id, name, Value::EnumItem(item));
-        }
-    });
-    derive(&mut views, "ScreenGui", "IgnoreGuiInset", "ScreenInsets", ViewEvents::Before, read, write);
-
-    let identity: ReadFn = Rc::new(|value| value.cloned().unwrap_or(Value::Nil));
-    let auto_localize = name_of("AutoLocalize");
-    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        if let Some(name) = auto_localize {
-            raw_set(state, reflection, hooks, id, name, value);
-        }
-    });
-    derive(&mut views, "GuiBase2d", "Localize", "AutoLocalize", ViewEvents::None, identity.clone(), write);
-
-    // TrussPart.Style is the lowercase `style` a file holds (Roblox's API dump: Style is scriptable and not saved, style saved and
-    // hidden from scripts). Two stores of their own lost a script's style in a recording's scene, and a file's to its scripts.
-    let truss_style = name_of("style");
-    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        if let Some(name) = truss_style {
-            raw_set(state, reflection, hooks, id, name, value);
-        }
-    });
-    derive(&mut views, "TrussPart", "Style", "style", ViewEvents::None, identity.clone(), write);
-
-    // TorsionSpringConstraint.LimitEnabled, deprecated for LimitsEnabled, is the same setting: a write of either reads back
-    // through the other (Studio 0.751's server: tools/parity/probes/studio_attachment_reads.luau)
-    let limits = name_of("LimitsEnabled");
-    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        if let Some(name) = limits {
-            raw_set(state, reflection, hooks, id, name, value);
-        }
-    });
-    derive(&mut views, "TorsionSpringConstraint", "LimitEnabled", "LimitsEnabled", ViewEvents::None, identity, write);
-
-    // Measured (Studio 2026-10-16): Model.WorldPivot is the stored WorldPivotData (what files and
-    // clones carry), identity while unset; Model:GetPivot reads the same store (lua/services.luau).
-    let read: ReadFn = Rc::new(|value| match value {
-        Some(Value::Dom(variant)) if matches!(**variant, Variant::CFrame(_)) => Value::Dom(variant.clone()),
-        Some(Value::Dom(variant)) => match &**variant {
-            Variant::OptionalCFrame(Some(cframe)) => Value::Dom(Rc::new(Variant::CFrame(*cframe))),
-            _ => Value::Dom(Rc::new(Variant::CFrame(dom::CFrame::new(dom::Vector3::new(0.0, 0.0, 0.0), dom::Matrix3::identity())))),
-        },
-        _ => Value::Dom(Rc::new(Variant::CFrame(dom::CFrame::new(dom::Vector3::new(0.0, 0.0, 0.0), dom::Matrix3::identity())))),
-    });
-    let world_pivot_data = name_of("WorldPivotData");
-    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        if let Some(name) = world_pivot_data {
-            raw_set(state, reflection, hooks, id, name, value);
-        }
-    });
-    derive(&mut views, "Model", "WorldPivot", "WorldPivotData", ViewEvents::None, read, write);
-
-    // Content views of string asset ids: every Content property with a string sibling
-    // (Reflection::content_sibling: Image, AnimationId, TextureID, Sound's SoundId). Measured: events
-    // ImageContent, Image; each readable and settable through the other (Animation, SpecialMesh,
-    // Sound, MeshPart, Sky, 2026-10-12). Which of the two a file holds does not matter here: Studio 0.740's
-    // dump marked the string as the serialized one, 0.747's marks the Content, and the pairs are the same.
-    let mut content_views: Vec<(String, String, String)> = Vec::new();
-    for class in &reflection.classes {
-        for (&property_name, &index) in &class.properties {
-            let property = reflection.property(index);
-            if property.owner != class.id || property.script_type != ScriptType::Content {
-                continue;
-            }
-            let Some(source) = reflection.content_sibling(class.id, property_name) else { continue };
-            // (Decal's colour map views, below)
-            if &*class.name == "Decal" && reflection.name(property_name) == "ColorMapContent" {
-                continue;
-            }
-            content_views.push((class.name.to_string(), reflection.name(property_name).to_string(), reflection.name(source).to_string()));
-        }
-    }
-    crate::sort::ord(&mut content_views);
-    let content_view = |source: Option<NameId>| -> (ReadFn, WriteFn) {
-        let read: ReadFn = Rc::new(|uri| match uri {
-            Some(Value::String(uri)) if !uri.is_empty() => Value::Content(Rc::new(ContentValue::Uri(uri.clone()))),
-            _ => Value::Content(Rc::new(ContentValue::None)),
-        });
-        let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-            let uri = match &value {
-                Value::Content(content) => content.uri().cloned().unwrap_or_default(),
-                _ => Str::default(),
-            };
-            if let Some(source) = source {
-                raw_set(state, reflection, hooks, id, source, Value::String(uri));
-            }
-        });
-        (read, write)
-    };
-    for (class_name, name, source_name) in content_views {
-        let (read, write) = content_view(name_of(&source_name));
-        derive(&mut views, &class_name, &name, &source_name, ViewEvents::Before, read, write);
-    }
-    // Decal's ColorMap and ColorMapContent are its Texture and TextureContent under other names: what one of the four is written
-    // the other three read, and a write of any (that changes it) fires TextureContent's events, Texture's, ColorMap's and then
-    // ColorMapContent's, each Changed with its property's signal; a write of what it holds fires none, and a clone holds the four
-    // as its template did (measured in Roblox 0.747, a client and a server: a Decal and a Texture, each of the four written a
-    // string or a Content; tools/parity/probes/decal_color_map.luau). r-engine kept ColorMap apart.
-    let texture = name_of("Texture");
-    let color_map: ReadFn = Rc::new(|value| value.cloned().filter(|value| !value.is_nil()).unwrap_or_else(|| Value::String(Str::default())));
-    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        if let Some(texture) = texture {
-            raw_set(state, reflection, hooks, id, texture, value);
-        }
-    });
-    derive(&mut views, "Decal", "ColorMap", "Texture", ViewEvents::After, color_map, write);
-    let (read, write) = content_view(texture);
-    derive(&mut views, "Decal", "ColorMapContent", "Texture", ViewEvents::After, read, write);
-
-    // BasePart.Color is stored in 1/255 steps (`uint8_t(int(channel * 255.0f)) / 255.0f`, measured in Studio 0.747:
-    // direct writes and TweenService blends both cut each channel down to whole 1/255 steps, tools/parity/probes/tween_color.luau).
-    if let (Some(base_part), Some(color)) = (reflection.class_id("BasePart"), reflection.name_id("Color"))
-        && let Some(info) = reflection.class_property(base_part, color).cloned()
-    {
-        setters.push((
-            base_part,
-            color,
-            Rc::new(move |lua, engine, id, value| {
-                let coerced = convert::coerce(lua, engine, &info, &value)?;
-                let quantized = match coerced {
-                    Value::Color3(c) => {
-                        let q = |channel: f32| f32::from(color_byte(channel)) / 255.0;
-                        Value::Color3(dom::Color3::new(q(c.r), q(c.g), q(c.b)))
-                    }
-                    other => other,
-                };
-                crate::lua::instance::set_property(engine, id, color, quantized);
-                Ok(())
-            }),
-        ));
+    /// Whether `source` is a derived-view source on any class (flat lookup, no `Rc` clone)
+    #[inline]
+    pub fn has_source(&self, source: NameId) -> bool {
+        self.has_source.get(source as usize).copied().unwrap_or(false)
     }
 
-    // BasePart.CurrentPhysicalProperties: the CustomPhysicalProperties set, else the Material's (PhysicalProperties.new(material),
-    // with its AcousticAbsorption), as a client reads it (measured, Studio 0.747, a client and a server: Plastic 0.7, 0.3, 0.5, 1, 1,
-    // 0.3, Wood, Neon, Ice, Concrete, Granite, Air, Water, a custom one and one cleared again: tools/parity/probes/
-    // instance_api_texts.luau, readonly_properties.luau). Its Changed fires beside Material's and CustomPhysicalProperties'
-    // (part companions).
-    if let (Some(base_part), Some(current), Some(material), Some(custom)) =
-        (reflection.class_id("BasePart"), name_of("CurrentPhysicalProperties"), name_of("Material"), name_of("CustomPhysicalProperties"))
-    {
-        let variant_names = VariantNames::of(&reflection);
-        let getter: GetterFn = Rc::new(move |lua, engine, id| {
-            let value = {
-                let state = engine.state.borrow();
-                match state.dom.raw_get(id, custom) {
-                    Some(value @ Value::Dom(variant)) if matches!(**variant, Variant::PhysicalProperties(dom::PhysicalProperties::Custom(_))) => value.clone(),
-                    // (a script's PhysicalProperties.new(...), kept as it was given: a copy of it)
-                    Some(value @ Value::Lua(_)) => value.clone(),
-                    // (else the MaterialVariant's: material_variant_properties)
-                    _ => match variant_names.and_then(|names| material_variant_properties(&state.dom, &names, id)) {
-                        Some(value) => value.clone(),
-                        None => {
-                            let item = state.dom.raw_get(id, material).and_then(Value::as_enum);
-                            let name = item.map_or("Plastic", |item| &*engine.reflection.enum_item_info(item).name);
-                            material_physical_properties(name)
-                        }
-                    },
+    /// Whether `source` is a BasePart companion source (flat lookup)
+    #[inline]
+    pub fn has_companion(&self, source: NameId) -> bool {
+        self.has_companion.get(source as usize).copied().unwrap_or(false)
+    }
+
+    /// DerivedFor: the views of `source` on `class` and its superclasses (own class first).
+    #[inline]
+    pub fn views_for(&self, reflection: &Reflection, class: ClassId, source: NameId) -> Rc<[Rc<DerivedView>]> {
+        if !self.has_source(source) {
+            return self.empty.clone();
+        }
+        self.views_for_slow(reflection, class, source)
+    }
+
+    #[inline(never)]
+    fn views_for_slow(&self, reflection: &Reflection, class: ClassId, source: NameId) -> Rc<[Rc<DerivedView>]> {
+        if let Some(found) = self.cache.borrow().get(&(class, source)) {
+            return found.clone();
+        }
+        let mut found = Vec::new();
+        let mut current = Some(class);
+        while let Some(id) = current {
+            if let Some(views) = self.by_class.get(&(id, source)) {
+                found.extend(views.iter().cloned());
+            }
+            current = reflection.class(id).superclass;
+        }
+        let found: Rc<[Rc<DerivedView>]> = if found.is_empty() { self.empty.clone() } else { found.into() };
+        self.cache.borrow_mut().insert((class, source), found.clone());
+        found
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.by_class.is_empty()
+    }
+
+    /// The events an instance of `class` fires beside a change of `source`, if it is a part with some.
+    #[inline]
+    pub fn companions_for(&self, reflection: &Reflection, class: ClassId, source: NameId) -> Option<Rc<Companions>> {
+        if !self.has_companion.get(source as usize).copied().unwrap_or(false)
+            || !self.part.is_some_and(|part| reflection.class(class).is_a(part))
+        {
+            return None;
+        }
+        self.part_companions.get(&source).cloned()
+    }
+
+    /// An Attachment's CFrame events, when `source` is its CFrame ([`AttachmentEvents`]).
+    #[inline]
+    pub fn attachment_events(&self, reflection: &Reflection, class: ClassId, source: NameId) -> Option<&AttachmentEvents> {
+        self.attachment.as_deref().filter(|events| events.cframe == source && reflection.class(class).is_a(events.class))
+    }
+
+    #[doc(hidden)]
+    pub fn add_attachment_events(&mut self, reflection: &Reflection) {
+        let id = |name: &str| reflection.name_id(name);
+        let names = |list: &[&str]| list.iter().filter_map(|name| id(name)).collect::<Vec<_>>();
+        let (Some(class), Some(cframe), Some(world_cframe)) = (reflection.class_id("Attachment"), id("CFrame"), id("WorldCFrame")) else { return };
+        self.attachment = Some(Rc::new(AttachmentEvents {
+            class,
+            cframe,
+            rotation: names(&["Axis", "WorldAxis", "SecondaryAxis", "WorldSecondaryAxis", "Orientation", "WorldOrientation"]),
+            axis: names(&["Axis", "WorldAxis"]),
+            secondary: names(&["SecondaryAxis", "WorldSecondaryAxis"]),
+            position: names(&["Position", "WorldPosition"]),
+            world_cframe,
+        }));
+    }
+
+    #[doc(hidden)]
+    pub fn add_part_companions(&mut self, reflection: &Reflection) {
+        let id = |name: &str| reflection.name_id(name);
+        let names = |list: &[&str]| list.iter().filter_map(|name| id(name)).collect::<Vec<_>>();
+        self.part = reflection.class_id("BasePart");
+        for (source, before, after) in [
+            ("CFrame", &[][..], &["Position", "AssemblyCenterOfMass", "Orientation", "Rotation"][..]),
+            ("Size", &[], &["AssemblyMass", "Mass"]),
+            ("Color", &["BrickColor"], &[]),
+            ("Material", &[], &["CurrentPhysicalProperties"]),
+            ("CustomPhysicalProperties", &["CurrentPhysicalProperties"], &["AssemblyMass", "AssemblyCenterOfMass"]),
+            ("Massless", &[], &["AssemblyMass"]),
+            ("Anchored", &[], &["AssemblyMass", "AssemblyCenterOfMass"]),
+        ] {
+            if let Some(source) = id(source) {
+                let idx = source as usize;
+                if self.has_companion.len() <= idx {
+                    self.has_companion.resize(idx + 1, false);
                 }
-            };
-            if let Value::Lua(held) = &value
-                && let Some(copy) = crate::lua::instance::copied_datatype(lua, held)?
-            {
-                return Ok(copy);
+                self.has_companion[idx] = true;
+                self.part_companions.insert(source, Rc::new(Companions { before: names(before), after: names(after) }));
             }
-            Ok(convert::to_lua(lua, engine, &value)?)
-        });
-        getters.push((base_part, current, getter));
-    }
-
-    // BasePart.ExtentsCFrame is the part's CFrame, and reading it reads the part's place (world/joints/unread.rs). ExtentsSize is its
-    // Size as physics takes it: a ball is as wide as its shortest side, a cylinder as round as the shorter of its Y and Z
-    // (tools/parity/probes/part_extents.luau). Neither has a Changed event of its own. Terrain's size is its own (services/mod.rs).
-    if let Some(base_part) = reflection.class_id("BasePart") {
-        if let (Some(extents), Some(cframe)) = (name_of("ExtentsCFrame"), name_of("CFrame")) {
-            getters.push((base_part, extents, Rc::new(move |lua, engine, id| crate::lua::instance::read_property(lua, engine, id, cframe))));
-        }
-        if let (Some(extents), Some(size), Some(shape)) = (name_of("ExtentsSize"), name_of("Size"), name_of("Shape")) {
-            let getter: GetterFn = Rc::new(move |lua, engine, id| {
-                let round = {
-                    let state = engine.state.borrow();
-                    let shape = state.dom.raw_get(id, shape).and_then(Value::as_enum).map(|item| &*engine.reflection.enum_item_info(item).name);
-                    match (shape, state.dom.raw_get(id, size)) {
-                        (Some(shape @ ("Ball" | "Cylinder")), Some(Value::Vector3(size))) => {
-                            let across = size.y.min(size.z);
-                            Some(if shape == "Ball" {
-                                let across = across.min(size.x);
-                                dom::Vector3::new(across, across, across)
-                            } else {
-                                dom::Vector3::new(size.x, across, across)
-                            })
-                        }
-                        _ => None,
-                    }
-                };
-                match round {
-                    Some(size) => Ok(convert::to_lua(lua, engine, &Value::Vector3(size))?),
-                    None => crate::lua::instance::read_property(lua, engine, id, size),
-                }
-            });
-            getters.push((base_part, extents, getter));
         }
     }
+}
 
-    let mut behaviors = engine.behaviors.borrow_mut();
-    for (class, name, getter) in getters {
-        behaviors.add_getter(class, name, getter);
+/// The CustomPhysicalProperties a part takes from its MaterialVariant: the variant is the one GetMaterialVariant finds (of
+/// the part's MaterialVariant name and its Material as BaseMaterial, anywhere under MaterialService), and it counts only
+/// when its CustomPhysicalProperties is set with explicit values. A part's own CustomPhysicalProperties comes first (the
+/// reference pages of MaterialVariant.CustomPhysicalProperties and BasePart.CurrentPhysicalProperties). Pending a new
+/// recording of tools/parity/probes/studio_material_variant_physics.luau: CurrentPhysicalProperties follows an edit to the
+/// variant at once. Of two matching variants the one made last counts ([`counting_variant`]). Its takes of 2026-12-18
+/// (automation/server/studio_material_variant_physics/20261218T165540Z-a93a and
+/// automation/client/studio_material_variant_physics/20261218T171416Z-9a0c) came from places that held two probes,
+/// quarantined on 2026-12-19. Unverified in Studio: how a part slides on its variant's friction. r-engine's simulation does
+/// not follow edits to a variant after a part takes it. Kill switch: [`material_variant_physics`].
+#[doc(hidden)]
+pub fn material_variant_properties<'a>(dom: &'a crate::dom::Dom, names: &VariantNames, part: InstanceId) -> Option<&'a Value> {
+    if !material_variant_physics() { return None; }
+    let wanted = dom.raw_get(part, names.variant)?.as_str()?;
+    if wanted.as_bytes().is_empty() { return None; }
+    let material = dom.raw_get(part, names.material).and_then(Value::as_enum).unwrap_or(names.plastic);
+    // (the DataModel is the part's topmost ancestor)
+    let mut game = part;
+    while let Some(parent) = dom.at(game).parent { game = parent; }
+    let service = dom.at(game).children.iter().copied().find(|&child| dom.at(child).class == names.service)?;
+    let found = counting_variant(dom, names, service, wanted.as_bytes(), material)?;
+    match dom.raw_get(found, names.custom)? {
+        value @ Value::Dom(variant) if matches!(**variant, Variant::PhysicalProperties(dom::PhysicalProperties::Custom(_))) => Some(value),
+        value @ Value::Lua(_) => Some(value),
+        _ => None,
     }
-    for (class, name, setter) in setters {
-        behaviors.add_setter(class, name, setter);
+}
+
+/// The MaterialVariant that counts for `name` and `material` under `service` (MaterialService:GetMaterialVariant's answer, what a part
+/// draws and takes the physical properties of): of those anywhere under it with that name and BaseMaterial, the one made last,
+/// wherever it is and whenever it came in or took the name (measured, Studio 0.752, client and server alike:
+/// tools/parity/probes/material_variant_twins.luau; a place's own are made in its file's order, and its clients' copies too:
+/// loopback/material_variant_twins_place.luau). A clone is made when it is cloned.
+#[doc(hidden)]
+pub fn counting_variant(dom: &crate::dom::Dom, names: &VariantNames, service: InstanceId, name: &[u8], material: crate::reflection::EnumItemId) -> Option<InstanceId> {
+    let matches = |id: InstanceId| dom.at(id).name.as_bytes() == name && variant_material(dom, names, id) == material;
+    dom.descendants_where(service, |obj| obj.class == names.variant_class).into_iter().filter(|&id| matches(id)).max_by_key(|&id| dom.at(id).serial)
+}
+
+/// A MaterialVariant's BaseMaterial (Plastic, its default, where it holds none)
+#[doc(hidden)]
+pub fn variant_material(dom: &crate::dom::Dom, names: &VariantNames, variant: InstanceId) -> crate::reflection::EnumItemId {
+    dom.raw_get(variant, names.base_material).and_then(Value::as_enum).unwrap_or(names.plastic)
+}
+
+/// Studio 0.751.0.7511605, Play (docs/engine.md, HumanoidDescription): the six body ids and colours are views of the first
+/// matching BodyPartDescription. A script write creates it even for zero or black. A place file may carry the old fields alone.
+#[doc(hidden)]
+pub struct DescriptionParts {
+    #[doc(hidden)]
+    pub parent: ClassId,
+    #[doc(hidden)]
+    pub child: ClassId,
+    #[doc(hidden)]
+    pub kind: NameId,
+    #[doc(hidden)]
+    pub fields: [NameId; 2],
+    #[doc(hidden)]
+    pub parts: Vec<(crate::reflection::EnumItemId, [NameId; 2])>,
+}
+
+impl DescriptionParts {
+    #[doc(hidden)]
+    pub fn field(&self, class: ClassId, name: NameId) -> Option<(crate::reflection::EnumItemId, NameId)> {
+        if class != self.parent { return None; }
+        self.parts.iter().find_map(|&(kind, names)| {
+            names.iter().position(|&n| n == name).map(|i| (kind, self.fields[i]))
+        })
     }
-    drop(behaviors);
-    views.add_part_companions(&reflection);
-    views.add_attachment_events(&reflection);
-    engine.hooks.borrow_mut().derived = views;
-    engine.clear_member_cache();
+
+    #[doc(hidden)]
+    pub fn find(&self, state: &State, id: InstanceId, kind: crate::reflection::EnumItemId) -> Option<InstanceId> {
+        state.dom.at(id).children.slice().iter().copied().find(|&x| {
+            state.dom.at(x).class == self.child && state.dom.raw_get(x, self.kind).and_then(Value::as_enum) == Some(kind)
+        })
+    }
+
+    #[doc(hidden)]
+    pub fn asset<'a>(&self, state: &'a State, id: InstanceId, name: NameId) -> Option<&'a Value> {
+        let &(kind, _) = self.parts.iter().find(|(_, fields)| fields[0] == name)?;
+        state.dom.raw_get(self.find(state, id, kind)?, self.fields[0])
+    }
+
+    // The child fires before its parent's properties. Attachment reports non-default fields before ChildAdded;
+    // removal reports both properties after ChildRemoved, even if the value was zero or black.
+    #[doc(hidden)]
+    pub fn notify(&self, state: &mut State, r: &Reflection, id: InstanceId, parent: InstanceId, field: Option<NameId>, removed: bool) {
+        if state.dom.at(parent).class != self.parent { return; }
+        let Some(kind) = state.dom.raw_get(id, self.kind).and_then(Value::as_enum) else { return };
+        let Some(&(_, names)) = self.parts.iter().find(|(item, _)| *item == kind) else { return };
+        for (name, source) in names.into_iter().zip(self.fields) {
+            // Once a child replaces a legacy value, removing it must not expose the saved value again.
+            if field.is_none() { state.dom.at_mut(parent).unstore(name); }
+            let changed = match field {
+                Some(prop) => prop == source || prop == self.kind,
+                None => removed || !state.dom.raw_get(id, source).zip(state.dom.defaults.get(self.child, source)).is_some_and(|(a, b)| a.same(b)),
+            };
+            if changed { core::fire_computed_changed(state, r, parent, name); }
+        }
+    }
+}
+
+/// A rigid property is a view of AccessoryDescription children. Keeping a second copy of the ids would make a
+/// non-archivable accessory survive Clone and Instance.fromExisting (Studio 0.751.0.7511605, docs/engine.md, #218).
+#[doc(hidden)]
+pub struct AccessoryFields {
+    #[doc(hidden)]
+    pub parent: ClassId,
+    #[doc(hidden)]
+    pub child: ClassId,
+    #[doc(hidden)]
+    pub kind: NameId,
+    #[doc(hidden)]
+    pub layered: NameId,
+    #[doc(hidden)]
+    pub fields: Vec<(crate::reflection::EnumItemId, NameId)>,
+}
+
+impl AccessoryFields {
+    #[doc(hidden)]
+    pub fn owns(&self, class: ClassId, name: NameId) -> bool {
+        class == self.parent && self.fields.iter().any(|&(_, field)| field == name)
+    }
+
+    #[doc(hidden)]
+    pub fn field(&self, state: &State, id: InstanceId) -> Option<NameId> {
+        if state.dom.at(id).class != self.child || state.dom.raw_get(id, self.layered).and_then(Value::as_bool) == Some(true) { return None; }
+        self.type_field(state, id)
+    }
+
+    fn type_field(&self, state: &State, id: InstanceId) -> Option<NameId> {
+        let kind = state.dom.raw_get(id, self.kind)?.as_enum()?;
+        self.fields.iter().find_map(|&(item, name)| (item == kind).then_some(name))
+    }
+
+    #[doc(hidden)]
+    pub fn notify(&self, state: &mut State, r: &Reflection, id: InstanceId, owner: InstanceId) {
+        if state.dom.at(owner).class != self.parent { return; }
+        // IsLayered and Order can change before AccessoryType. Studio still signals the old rigid type then.
+        if let Some(name) = self.type_field(state, id) {
+            // A child takes over from the older, saved string even when later removed.
+            state.dom.at_mut(owner).unstore(name);
+            core::fire_computed_changed(state, r, owner, name);
+        }
+    }
+}
+
+#[doc(hidden)]
+pub type DeriveFn<'a> = dyn FnMut(&mut DerivedViews, &str, &str, &str, ViewEvents, ReadFn, WriteFn) + 'a;
+
+#[doc(hidden)]
+pub struct DeriveWrapper<'a, 'b> {
+    #[doc(hidden)]
+    pub views: &'a mut DerivedViews,
+    #[doc(hidden)]
+    pub derive: &'a mut DeriveFn<'b>,
+}
+
+#[doc(hidden)]
+pub fn derive_wrapper<'a, 'b>(views: &'a mut DerivedViews, derive: &'a mut DeriveFn<'b>) -> DeriveWrapper<'a, 'b> {
+    DeriveWrapper { views, derive }
+}
+
+/// NotifyChanged's view pass: which views of `source` fire (those someone listens to whose value
+/// changed), split into those before and after the source's own events. A view a part's companion events list
+/// (`companions`) fires there instead, whatever its value.
+pub fn changed_views(
+    state: &State,
+    reflection: &Reflection,
+    hooks: &Hooks,
+    id: InstanceId,
+    source: NameId,
+    old: Option<&Value>,
+    companions: Option<&Companions>,
+) -> (Vec<NameId>, Vec<NameId>) {
+    if hooks.derived.is_empty() || !hooks.derived.has_source(source) {
+        return (Vec::new(), Vec::new());
+    }
+    let instance = state.dom.at(id);
+    let views = hooks.derived.views_for(reflection, instance.class, source);
+    if views.is_empty() {
+        return (Vec::new(), Vec::new());
+    }
+    let signals = instance.cold().signals.as_deref();
+    // Only signals with handlers can observe a view's event (firing one without handlers does
+    // nothing), so views nobody listens to are not read (a BrickColor view is a palette search)
+    let handled = |signal: Option<super::signal::SignalId>| signal.is_some_and(|signal| state.signals.has_handlers(signal));
+    let changed_signal = handled(signals.and_then(|s| s.event(super::K::Changed as NameId)));
+    let new = state.dom.raw_get(id, source);
+    let (mut before, mut after) = (Vec::new(), Vec::new());
+    for view in views.iter() {
+        if companions.is_some_and(|companions| companions.lists(view.name)) {
+            continue;
+        }
+        let listening = view.events != ViewEvents::None
+            && (changed_signal || handled(signals.and_then(|s| s.property(view.name))));
+        let mut fires = listening;
+        if listening && let Some(old) = old {
+            let (a, b) = ((view.read)(Some(old).filter(|v| !v.is_nil())), (view.read)(new));
+            fires = !a.same(&b);
+        }
+        if fires {
+            match view.events {
+                ViewEvents::Before => before.push(view.name),
+                ViewEvents::After => after.push(view.name),
+                ViewEvents::None => {}
+            }
+        }
+    }
+    (before, after)
 }
