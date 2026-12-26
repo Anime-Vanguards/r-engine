@@ -3506,15 +3506,15 @@ ContentSetter("Decal", "ColorMap", function(Self, Value) Unshow(Self, "Texture")
 R.ContentGetter("Decal", "ColorMap", function(Self, Value) return if ShownImage(Self, "Texture") then "" else Value end)
 -- A clone of an instance one of whose properties shows an EditableImage shows the image too, written or destroyed since, and reads ""
 -- for its string id (measured in Roblox 0.747: an ImageLabel, an ImageButton inside a Frame, a Decal, a MeshPart and a
--- SurfaceAppearance; image_clone.luau); its later writes reach the copy as the template's do
-R.OnImageClone(function(Original, Copy)
-	local Held = ImageData(Original).Shown
-	if next(Held) == nil then
-		return
+-- SurfaceAppearance; image_clone.luau); its later writes reach the copy as the template's do. A clone also has a CustomEvent's value,
+-- a HapticEffect's waveform (measured: kept_values.luau), a table of its own for each
+R.OnKeptClone(function(Original, Copy)
+	local From = R.Kept(Original)
+	for _, Name in { "Value", "Waveform" } do
+		local Value = From[Name] if Value ~= nil then R.Kept(Copy, true)[Name] = if type(Value) == "table" then table.clone(Value) else Value end
 	end
-	-- (a table of the copy's own: an image the copy shows no more stays the template's, and the
-	-- other way round)
-	local Shown = table.clone(Held)
+	if not From.Shown or next(From.Shown) == nil then return end
+	local Shown = table.clone(From.Shown)
 	ImageData(Copy).Shown = Shown
 	local Slot = R.ShowsImage(Copy)
 	for _, Image in Shown do

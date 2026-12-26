@@ -141,34 +141,6 @@
 			"why": "r-engine's physics differs: a client's block resting on a floor fires Touched, up to the grid's bound, and falls through the floor past it; r-engine's fires no Touched for it and has no bound"
 		}
 	],
-	"custom_event_receivers": [
-		{
-			"line": "clone: source nil",
-			"why": "a clone of a CustomEventReceiver has no Source; r-engine's keeps the template's; open as CUSTOM-EVENT-CLONES"
-		},
-		{
-			"line": "clone: given its event: value 0.25",
-			"why": "a clone of a CustomEventReceiver has no Source, so writing its event gives it the value; r-engine's has that Source already; open as CUSTOM-EVENT-CLONES"
-		}
-	],
-	"kept_values": [
-		{
-			"line": "event clone a receiver's clone: source nil",
-			"why": "a clone of a CustomEventReceiver has no Source; r-engine's keeps the template's; open as CUSTOM-EVENT-CLONES"
-		},
-		{
-			"line": "event clone an event's clone: value 0.5",
-			"why": "a clone keeps the values a script gave its template through a method; r-engine's has none of them; open as CUSTOM-EVENT-CLONES"
-		},
-		{
-			"line": "event clone a clone of both: own source false",
-			"why": "a clone of a CustomEventReceiver has no Source; r-engine's is attached to the clone of its event; open as CUSTOM-EVENT-CLONES"
-		},
-		{
-			"line": "haptic clone ",
-			"why": "a clone keeps the values a script gave its template through a method; r-engine's has none of them; open as CUSTOM-EVENT-CLONES"
-		}
-	],
 	"stand_ins": [
 		{
 			"line": "BadgeService.IsDisabled: raises badgeId is invalid or does not exist. later",

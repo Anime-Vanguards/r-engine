@@ -248,8 +248,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         })?,
     )?;
     // an instance one of whose properties shows an EditableImage (services.luau): its slot, by which R.ShowingAt answers it again
-    // while it lives (another that shows one and has the slot since, or nil), and the function the engine's Luau gives a clone
-    // of one: (template, copy), for each such instance a clone copies (image_cloned)
+    // while it lives (another that shows one and has the slot since, or nil)
     let e = engine.clone();
     r.set(
         "ShowsImage",
@@ -294,11 +293,13 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
+    // what the engine's Luau does for a clone of an instance it keeps something of: (template, copy), for each a clone copies
+    // (kept_cloned)
     let e = engine.clone();
     r.set(
-        "OnImageClone",
+        "OnKeptClone",
         super::lua_fn(lua, move |_, hook: LuaFunction| {
-            e.lua.borrow_mut().image_clone = Some(hook);
+            e.lua.borrow_mut().kept_clone = Some(hook);
             Ok(())
         })?,
     )?;

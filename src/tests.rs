@@ -5334,6 +5334,51 @@ fn an_event_and_its_receivers_let_go_when_one_leaves_the_game() {
     );
 }
 
+/// A clone has the values a script gave its template through a method, as its own: a CustomEvent's value and a HapticEffect's waveform; a
+/// HumanoidDescription's accessories are its children. A CustomEventReceiver's clone has no Source, cloned with its event or alone (measured,
+/// kept_values.luau).
+#[test]
+fn a_clone_has_what_a_script_gave_its_template() {
+    assert_script(
+        r#"
+        local Pair = Instance.new("Folder")
+        local Event = Instance.new("CustomEvent")
+        Event.Parent = Pair
+        local Receiver = Instance.new("CustomEventReceiver")
+        Receiver.Source = Event
+        Receiver.Parent = Pair
+        Event:SetValue(0.5)
+        local Lone = Receiver:Clone()
+        assert(Lone.Source == nil and Lone:GetCurrentValue() == 0, "a receiver's clone")
+        assert(#Event:GetAttachedReceivers() == 1 and Receiver.Source == Event, "the template's receivers")
+        local Copy = Event:Clone()
+        Lone.Source = Copy
+        assert(Lone:GetCurrentValue() == 0.5 and #Copy:GetAttachedReceivers() == 1, "an event's clone")
+        Copy:SetValue(0.25)
+        assert(Receiver:GetCurrentValue() == 0.5, "the template's value")
+        local Both = Pair:Clone()
+        assert(Both.CustomEventReceiver.Source == nil and #Both.CustomEvent:GetAttachedReceivers() == 0, "a clone of both")
+        local Haptic = Instance.new("HapticEffect")
+        Haptic.Type = Enum.HapticEffectType.Custom
+        Haptic:SetWaveformKeys({ FloatCurveKey.new(0, 0.25), FloatCurveKey.new(0.5, 1) })
+        local Other = Haptic:Clone()
+        assert(#Other:GetWaveformKeys() == 2 and Other:GetWaveformKeys()[2].Value == 1, "a waveform")
+        Other:SetWaveformKeys({ FloatCurveKey.new(0, 1) })
+        assert(#Haptic:GetWaveformKeys() == 2, "the template's waveform")
+        local Look = Instance.new("HumanoidDescription")
+        Look:SetAccessories({
+            { AccessoryType = Enum.AccessoryType.Jacket, AssetId = 7, Order = 2, IsLayered = true, Puffiness = 0.5 },
+            { AccessoryType = Enum.AccessoryType.Hat, AssetId = 8, IsLayered = false },
+        }, true)
+        local Same = Look:Clone()
+        local Worn = Same:GetAccessories(true)
+        assert(#Worn == 2 and Worn[1].AssetId == 7 and Worn[1].Order == 2 and Worn[1].Puffiness == 0.5 and Worn[2].AssetId == 8, "accessories")
+        Same:SetAccessories({}, true)
+        assert(#Look:GetAccessories(true) == 2, "the template's accessories")
+        "#,
+    );
+}
+
 /// What is kept for an instance goes with it, and an event forgets the receivers that were freed: their slots, which other instances
 /// have since, are no receivers of its.
 #[test]

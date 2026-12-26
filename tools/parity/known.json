@@ -237,34 +237,6 @@
 			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
 		}
 	],
-	"custom_event_receivers": [
-		{
-			"line": "clone: source nil",
-			"why": "a clone of a CustomEventReceiver has no Source; r-engine's keeps the template's; open as CUSTOM-EVENT-CLONES"
-		},
-		{
-			"line": "clone: given its event: value 0.25",
-			"why": "a clone of a CustomEventReceiver has no Source, so writing its event gives it the value; r-engine's has that Source already; open as CUSTOM-EVENT-CLONES"
-		}
-	],
-	"kept_values": [
-		{
-			"line": "event clone a receiver's clone: source nil",
-			"why": "a clone of a CustomEventReceiver has no Source; r-engine's keeps the template's; open as CUSTOM-EVENT-CLONES"
-		},
-		{
-			"line": "event clone an event's clone: value 0.5",
-			"why": "a clone keeps the values a script gave its template through a method; r-engine's has none of them; open as CUSTOM-EVENT-CLONES"
-		},
-		{
-			"line": "event clone a clone of both: own source false",
-			"why": "a clone of a CustomEventReceiver has no Source; r-engine's is attached to the clone of its event; open as CUSTOM-EVENT-CLONES"
-		},
-		{
-			"line": "haptic clone ",
-			"why": "a clone keeps the values a script gave its template through a method; r-engine's has none of them; open as CUSTOM-EVENT-CLONES"
-		}
-	],
 	"grid_limits": [
 		{
 			"line": "physics at x 100000000: fell through, Touched never",

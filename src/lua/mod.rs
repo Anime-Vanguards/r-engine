@@ -208,10 +208,8 @@ pub struct LuaRefs {
     pub libraries: FxHashMap<&'static str, LuaTable>,
     /// The slots the VM holds for scripts (refs.rs)
     pub gauge: Option<refs::Gauge>,
-    /// The instances one of whose properties showed an EditableImage, and what the engine's Luau does for a clone of one
-    /// (services.luau: the copy shows the image too; stubs.rs image_cloned)
+    /// The instances one of whose properties showed an EditableImage
     pub shows_image: rustc_hash::FxHashSet<crate::InstanceId>,
-    pub image_clone: Option<LuaFunction>,
     /// What services.luau keeps of EditableImages (their pixels), of the instances that show them (which images) and of the plain
     /// values scripts give instances, by slot (stubs.rs R.Kept), and the instances it keeps something of
     pub kept: Option<LuaTable>,
@@ -219,6 +217,8 @@ pub struct LuaRefs {
     /// What the engine's Luau does for a CustomEvent or a CustomEventReceiver that leaves the DataModel, once a receiver was
     /// attached (stubs.rs events_leave)
     pub event_leaves: Option<LuaFunction>,
+    /// What the engine's Luau does for a clone of one of them (services.luau; stubs.rs kept_cloned)
+    pub kept_clone: Option<LuaFunction>,
 }
 
 impl Engine {

@@ -592,8 +592,8 @@ pub mod lua {
         pub mod in_services;
         #[allow(unused_imports)] pub(crate) use crate::lua::stubs::in_services::auto_load;
         #[allow(unused_imports)] pub(crate) use crate::lua::stubs::in_services::events_leave;
-        #[allow(unused_imports)] pub(crate) use crate::lua::stubs::in_services::image_cloned;
         #[allow(unused_imports)] pub(crate) use crate::lua::stubs::in_services::leaving_events;
+        #[allow(unused_imports)] pub(crate) use crate::lua::stubs::in_services::kept_cloned;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::instance_value;
         pub use r_engine_sound::lua::stubs::in_sound;

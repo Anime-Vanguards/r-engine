@@ -13,7 +13,8 @@ pub const UNCOPIED: &[&str] = &["Path", "TextFilterResult"];
 /// false for each), but that alone doesn't tell them: a clone copies the channels of a FaceControls, which none holds either. Measured by
 /// writing the properties of every class Instance.new makes (Studio 0.751, a client and a server:
 /// tools/parity/probes/studio_clone_leaves_out.luau; WalkToPart and MoveDirection in 0.747, a ViewportFrame's in
-/// tools/parity/probes/loopback/camera_not_replicated.luau).
+/// tools/parity/probes/loopback/camera_not_replicated.luau). A CustomEventReceiver's Source is the one a place file does hold: a clone's
+/// reads nil, whether its event is cloned with it or not (tools/parity/probes/kept_values.luau).
 pub const UNSAVED: &[(&str, &[&str])] = &[
     ("AirController", &["LinearImpulse"]),
     ("AnimationPlayer", &["TimePosition"]),
@@ -22,6 +23,7 @@ pub const UNSAVED: &[(&str, &[&str])] = &[
     ("BillboardGui", &["DistanceStep"]),
     ("Bone", &["Transform"]),
     ("BubbleChatMessageProperties", &["BackgroundColor3", "BackgroundTransparency", "FontFace", "TailVisible", "TextColor3", "TextSize"]),
+    ("CustomEventReceiver", &["Source"]),
     ("Decal", &["LocalTransparencyModifier", "Shiny", "Specular"]),
     ("Dialog", &["InUse"]),
     ("Explosion", &["LocalTransparencyModifier"]),
