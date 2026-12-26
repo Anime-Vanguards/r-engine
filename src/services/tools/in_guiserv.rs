@@ -349,17 +349,16 @@ pub(crate) fn equip_tool(engine: &Engine, humanoid: InstanceId, tool: Option<Ins
         if state.collection.tools.client
             && state.dom.at(tool).parent.is_some_and(|at| at != holder && in_workspace(&state, at) && state.collection.departures.workspace().is_some())
         {
-            let own = Some(holder) == own_character(&state, &names);
-            if let Some(link) = state.collection.tools.link.as_ref().filter(|_| own) {
+            if Some(holder) != own_character(&state, &names) {
+                return;
+            }
+            if let Some(link) = state.collection.tools.link.as_ref() {
                 let ids = link.ids.borrow();
                 let asked = ids.to_server.get(tool).is_some() && ids.to_server.get(humanoid).is_some();
                 drop(ids);
                 if asked {
                     link.send(crate::loopback::Side::Client, Msg::Tool { tool, act: ToolAct::Equip { humanoid } });
                 }
-                return;
-            }
-            if !own {
                 return;
             }
         }

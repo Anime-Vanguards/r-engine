@@ -26,7 +26,7 @@ pub struct Tools {
     /// A server run (else a client's)
     #[doc(hidden)]
     pub server: bool,
-    /// A play client's run. An edit session is neither: its models' tools are gripped as a server's (Studio 0.751: client_npc_tools.luau, run in one)
+    /// A play client's run. An edit session is neither: its models' tools are gripped as a server's
     #[doc(hidden)]
     pub client: bool,
     /// A loopback client's link to its server: the grips of its own tools go there, and the server's arrive as copies

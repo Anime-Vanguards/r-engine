@@ -1367,7 +1367,7 @@ fn a_clients_own_models_hold_their_tools_unequipped() {
     for (label, holder) in [("made", "Player"), ("written", "Player"), ("optional", "Player"), ("lying", "Workspace")] {
         assert!(has(&client, &format!("print: {label} {holder} 0 nil")), "{client:?}");
     }
-    // (an edit session holds them as a server does: Studio 0.751)
+    // (an edit session holds them as a server does)
     let edit = run(RunContext::Edit, script, 0.5);
     for label in ["made", "written", "optional", "lying"] {
         assert!(has(&edit, &format!("print: {label} Player 1 true")), "{edit:?}");

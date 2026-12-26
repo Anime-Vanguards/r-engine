@@ -18,8 +18,9 @@
 //!   tools/parity/probes/loopback/npc_tool_handle.luau, and for a model a client's script made, R15 or R6, by EquipTool, a Parent
 //!   write or a clone, probes/client_npc_tools.luau). An edit session equips and grips as a server does. A tool whose RequiresHandle is
 //!   off is always equipped there, a Humanoid with nothing else beside it too, and gripped as any other when it has a Handle and the
-//!   model the arm. One that requires a handle needs a part named Handle and the arm the grip holds it by: for an R15 Humanoid the model's RightHand and the Humanoid's root part (HumanoidRootPart); for an R6 one its Right Arm and
-//!   its Torso holding a joint named Right Shoulder. Without them it stays in the model unequipped, and fires nothing either way.
+//!   model the arm. One that requires a handle needs a part named Handle and the arm the grip holds it by: for an R15 Humanoid the
+//!   model's RightHand and the Humanoid's root part (HumanoidRootPart); for an R6 one its Right Arm and its Torso holding a joint
+//!   named Right Shoulder. Without them it stays in the model unequipped, and fires nothing either way.
 //!   A handler connected to Equipped while the tool is equipped (Connect or Once) is called once at the next resumption point, with
 //!   the Mouse, on either side, the tool old or new, in a character or another model: one connected k frames after the equip is
 //!   called the frame it connects, and the handlers connected before are not called again; none is called so after the tool left,
