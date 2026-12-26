@@ -2045,7 +2045,5 @@ fn write_transform(state: &mut State, reflection: &Reflection, hooks: &crate::Ho
 
 #[inline]
 fn write_transform_value(state: &mut State, reflection: &Reflection, hooks: &crate::Hooks, names: &Names, joint: InstanceId, value: Value) {
-    if core::raw_set_unsignalled(state, reflection, hooks, joint, names.transform, value) {
-        crate::world::joints::property_changed(state, reflection, hooks, joint, names.transform, None);
-    }
+    crate::world::joints::in_world::write_transform(state, reflection, hooks, joint, names.transform, value);
 }

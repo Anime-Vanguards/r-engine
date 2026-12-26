@@ -1385,6 +1385,8 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         // (a value that was the default stays what it was: no Changed)
         let differed = differs_from_default(&state, id, name);
         let old = state.dom.raw_get(id, name).cloned();
+        // (a joint's parts stay where its Transform put them until the simulation step, as after a write)
+        let held = crate::world::joints::in_engine::held_by(&state, id, name);
         if state.dom.at_mut(id).unstore(name).is_some() && differed {
             if name == K::Name as NameId {
                 state.dom.refresh_name(&engine.reflection, id);
@@ -1403,6 +1405,9 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             core::notify_changed(&mut state, &engine.reflection, &hooks, id, name, old);
             // (it was for these events alone, which nobody may have listened to)
             state.secondary_refused = None;
+            if let Some(held) = held {
+                crate::world::joints::in_engine::hold_transform(&mut state, id, held);
+            }
         }
         Ok(none())
     })));

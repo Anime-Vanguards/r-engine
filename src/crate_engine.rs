@@ -902,7 +902,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::counted;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::inverse;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::keeping;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::motor_transform;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::through_quaternion;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::pair_key;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::pair_order;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::sides;

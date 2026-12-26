@@ -470,9 +470,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let coerced = crate::lua::convert::coerce(lua, engine, &info, &value)?;
             let hooks = engine.hooks.borrow();
             let mut state = engine.state.borrow_mut();
-            if core::raw_set_unsignalled(&mut state, &engine.reflection, &hooks, id, n.transform, coerced) {
-                crate::world::joints::property_changed(&mut state, &engine.reflection, &hooks, id, n.transform, None);
-            }
+            crate::world::joints::in_world::write_transform(&mut state, &engine.reflection, &hooks, id, n.transform, coerced);
             Ok(())
         }));
     }

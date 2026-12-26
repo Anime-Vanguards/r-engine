@@ -263,13 +263,17 @@ pub struct Joints {
     /// Motor6Ds and attached joints whose Transform (or attachments' CFrame, or IsKinematic) changed since the last simulation step
     #[doc(hidden)]
     pub pending: Vec<InstanceId>,
-    /// Per-slot epoch stamp deduplicating [`Joints::pending`] in O(1) instead of `pending.contains`
+    /// For each of `pending`, the Transform its joint had before the first write since then, by which its parts are placed until the
+    /// step applies the written one ([`write_transform`], [`applied_transform`])
     #[doc(hidden)]
-    pub pending_mark: Vec<u32>,
+    pub applied: Vec<Option<Affine3A>>,
+    /// Per-slot epoch stamp deduplicating [`Joints::pending`] in O(1) instead of `pending.contains`, with the joint's place there
+    pub pending_mark: Vec<[u32; 2]>,
     pending_epoch: u32,
-    /// An attached joint placing its parts at rest, its Transform taken as the identity ([`kinematic_changed`])
+    /// Joints the simulation step passed over with a written Transform, being outside every world or disabled, with the one that places
+    /// their parts until the first step they take part in again applies it ([`step_transforms`], [`stepped_again`])
     #[doc(hidden)]
-    pub resting: Option<InstanceId>,
+    pub waiting: FxHashMap<InstanceId, Affine3A>,
     /// Motor6Ds whose Transform was ever written, by slot (`((generation as u64) << 1) | 1`): their CurrentAngle no longer turns them ([`legacy_angle`])
     #[doc(hidden)]
     pub transformed: Vec<u64>,
@@ -362,21 +366,45 @@ impl Joints {
         }
         let slot = joint.index as usize;
         if self.pending_mark.len() <= slot {
-            self.pending_mark.resize(slot + 1, 0);
+            self.pending_mark.resize(slot + 1, [0; 2]);
         }
-        if self.pending_mark[slot] != self.pending_epoch {
-            self.pending_mark[slot] = self.pending_epoch;
+        if self.pending_mark[slot][0] != self.pending_epoch {
+            self.pending_mark[slot] = [self.pending_epoch, self.pending.len() as u32];
             self.pending.push(joint);
+            self.applied.push(None);
+        }
+    }
+
+    /// The place of a joint among those waiting for the simulation step ([`Joints::pending`])
+    #[inline]
+    #[doc(hidden)]
+    pub fn pending_place(&self, joint: InstanceId) -> Option<usize> {
+        if self.pending.is_empty() {
+            return None;
+        }
+        self.pending_mark.get(joint.index as usize).filter(|mark| mark[0] == self.pending_epoch).map(|mark| mark[1] as usize)
+    }
+
+    /// `joint`, waiting for the simulation step, places its parts by `transform` until then: from its first write on, or anew
+    #[inline]
+    #[doc(hidden)]
+    pub fn hold(&mut self, joint: InstanceId, transform: Affine3A, anew: bool) {
+        if let Some(place) = self.pending_place(joint) {
+            let applied = &mut self.applied[place];
+            if anew || applied.is_none() {
+                *applied = Some(transform);
+            }
         }
     }
 
     #[inline]
     #[doc(hidden)]
     pub fn clear_pending_marks(&mut self) {
+        self.applied.clear();
         self.pending_epoch = self.pending_epoch.wrapping_add(1);
         if self.pending_epoch == 0 {
             self.pending_epoch = 1;
-            self.pending_mark.fill(0);
+            self.pending_mark.fill([0; 2]);
         }
     }
 }
@@ -2502,11 +2530,7 @@ pub fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
             if swapped {
                 return c0 * inv_c1;
             }
-            let transform = if state.joints.resting == Some(edge.joint) {
-                Affine3A::IDENTITY
-            } else {
-                frame::affine_of(state.dom.raw_get(edge.joint, setup.transform))
-            };
+            let transform = applied_transform(state, setup, edge.joint);
             let forward = c0 * transform * inv_c1;
             if edge.forward { forward } else { inverse(&forward) }
         }
@@ -2533,7 +2557,7 @@ pub fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
             };
             match edge.kind {
                 EdgeKind::Motor6D => {
-                    let transform = motor_transform(state.dom.raw_get(edge.joint, setup.transform));
+                    let transform = motor_pose(state, setup, edge.joint);
                     if state.joints.is_transformed(edge.joint) {
                         let forward = c0 * transform * inv_c1;
                         return if edge.forward { forward } else { inverse(&forward) };
@@ -2631,4 +2655,78 @@ pub struct SurfaceJoint {
     pub turning: bool,
     #[doc(hidden)]
     pub others: bool,
+}
+
+/// [`held_transform`] where `name` is Transform and there are joints: ResetPropertyToDefault holds a joint's parts as a write does.
+#[doc(hidden)]
+pub fn held_by(state: &State, id: InstanceId, name: NameId) -> Option<Affine3A> {
+    setup_of(state).filter(|setup| setup.transform == name).map(|_| held_transform(state, id, name))
+}
+
+/// The Transform (`name`) a joint has or, passed over by the step, the one it places its parts by: what [`hold_transform`] keeps them
+/// placed by once another is stored.
+#[doc(hidden)]
+pub fn held_transform(state: &State, joint: InstanceId, name: NameId) -> Affine3A {
+    let waited = if state.joints.waiting.is_empty() { None } else { state.joints.waiting.get(&joint).copied() };
+    waited.unwrap_or_else(|| frame::affine_of(state.dom.raw_get(joint, name)))
+}
+
+#[doc(hidden)]
+pub fn hold_transform(state: &mut State, joint: InstanceId, was: Affine3A) {
+    if !state.joints.waiting.is_empty() {
+        state.joints.waiting.remove(&joint);
+    }
+    state.joints.hold(joint, was, false);
+}
+
+/// A joint came into a world or was enabled: one the step passed over with a written Transform joins the next step's batch.
+#[doc(hidden)]
+pub fn stepped_again(state: &mut State, setup: &Setup, joint: InstanceId) {
+    if !state.joints.waiting.is_empty() && takes_steps(state, setup, joint)
+        && let Some(applied) = state.joints.waiting.remove(&joint)
+    {
+        state.joints.push_pending(joint);
+        state.joints.hold(joint, applied, false);
+    }
+}
+
+/// Whether the simulation step applies a joint's Transform: not one outside every world, nor a disabled one.
+#[doc(hidden)]
+pub fn takes_steps(state: &State, setup: &Setup, joint: InstanceId) -> bool {
+    (!state.dom.keeps_homes() || state.dom.home(joint).is_some()) && state.dom.boolean(joint, setup.enabled) != Some(false)
+}
+
+/// The Transform a joint places its parts by now: the one the last simulation step applied, a written one only from the next step on
+/// ([`step_transforms`]). Studio 0.751, a play test's client and server, a Motor6D and a kinematic AnimationConstraint: a Transform
+/// written and then C0, C1, Part1, Attachment0 or Enabled written, the root moved, the joint, the model or another weld put in, all in
+/// the same frame, places the parts by the Transform from before the write, and so does ResetPropertyToDefault("Transform"). The step
+/// passes over a joint outside the world and a disabled one: with another Transform written there, however many frames ago, it goes on
+/// placing its parts by the last one applied when it comes back or is enabled (the identity if none was), until its next step
+/// (tools/parity/probes/studio_transform_pending.luau).
+#[inline]
+#[doc(hidden)]
+pub fn applied_transform(state: &State, setup: &Setup, joint: InstanceId) -> Affine3A {
+    let joints = &state.joints;
+    let applied = joints.pending_place(joint).and_then(|place| joints.applied[place]);
+    applied.or_else(|| if joints.waiting.is_empty() { None } else { joints.waiting.get(&joint).copied() })
+        .unwrap_or_else(|| frame::affine_of(state.dom.raw_get(joint, setup.transform)))
+}
+
+/// [`applied_transform`] of a Motor6D, as its joint turns by it ([`through_quaternion`]).
+#[inline]
+#[doc(hidden)]
+pub fn motor_pose(state: &State, setup: &Setup, joint: InstanceId) -> Affine3A {
+    through_quaternion(applied_transform(state, setup, joint))
+}
+
+/// `copy` was cloned: an AnimationConstraint keeps its Transform in the copy, whose parts stand at rest until the simulation step
+/// applies it (tools/parity/probes/studio_transform_pending.luau).
+#[doc(hidden)]
+pub fn copied(state: &mut State, copy: InstanceId) {
+    let Some(setup) = setup_of(state) else { return };
+    let instance = state.dom.at(copy);
+    if setup.kind(instance.class) == Kind::Attached && state.dom.raw_get(copy, setup.transform).is_some_and(|value| frame::affine_of(Some(value)) != Affine3A::IDENTITY) {
+        state.joints.push_pending(copy);
+        state.joints.hold(copy, Affine3A::IDENTITY, false);
+    }
 }
