@@ -1,0 +1,11 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 8 of 8 lines all 2 sessions print alike; recording automation/client/studio_humanoid_anchored_limbs/2026-12-26-214008-e3bfe0
+# captured: 2026-12-26
+R6 free: Running, torso on, limbs off, head on, root off | Running, torso on, limbs off, head on, root off (Running)
+R6 anchored since it was made: FallingDown, torso on, limbs on, head on, root off | FallingDown, torso on, limbs on, head on, root off (FallingDown)
+R6 anchored since it was made, tilted: FallingDown, torso on, limbs on, head on, root off | FallingDown, torso on, limbs on, head on, root off (FallingDown)
+R6 anchored once it stands: Running, torso on, limbs off, head on, root off | Running, torso on, limbs off, head on, root off (Running)
+R15 free: Running, torso on, limbs off, head on, root on | Running, torso on, limbs off, head on, root on (Running)
+R15 anchored since it was made: FallingDown, torso on, limbs on, head on, root on | FallingDown, torso on, limbs on, head on, root on (FallingDown)
+R15 anchored since it was made, tilted: FallingDown, torso on, limbs on, head on, root on | FallingDown, torso on, limbs on, head on, root on (FallingDown)
+R15 anchored once it stands: Running, torso on, limbs off, head on, root on | Running, torso on, limbs off, head on, root on (Running)

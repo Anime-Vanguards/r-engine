@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 10 of 10 lines all 2 sessions print alike; recording automation/server/studio_humanoid_swims_out/2026-12-26-210901-f8c40a
+# captured: 2026-12-26
+R6 forward at the surface: Swimming, flat, then GettingUp > Running > Freefall > Landed > Running, up as it stopped getting up over 0.9
+R6 forward below it: Swimming, flat, then GettingUp > Running > Freefall > Landed > Running, up as it stopped getting up over 0.9
+R6 still below it: Swimming, upright, then GettingUp > Running > Freefall > Landed > Running, up as it stopped getting up over 0.9
+R6 forward at the surface, the water back after 0.2 s: Swimming, flat, then GettingUp > Running > Freefall > Swimming, up as it stopped getting up over 0.9
+R6 forward below it, the water back after 0.2 s: Swimming, flat, then GettingUp > Running > Freefall > Swimming, up as it stopped getting up over 0.9
+R15 forward at the surface: Swimming, flat, then GettingUp > Running > Freefall > Landed > Running, up as it stopped getting up over 0.9
+R15 forward below it: Swimming, flat, then GettingUp > Running > Freefall > Landed > Running, up as it stopped getting up over 0.9
+R15 still below it: Swimming, upright, then GettingUp > Running > Freefall > Landed > Running, up as it stopped getting up over 0.9
+R15 forward at the surface, the water back after 0.2 s: Swimming, flat, then GettingUp > Running > Freefall > Swimming, up as it stopped getting up over 0.9
+R15 forward below it, the water back after 0.2 s: Swimming, flat, then GettingUp > Running > Freefall > Swimming, up as it stopped getting up over 0.9

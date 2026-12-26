@@ -1,0 +1,20 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 17 of 17 lines all 3 sessions print alike; recording automation/paired/studio_humanoid_jump_torso/2026-12-26-211259-130a23
+# captured: 2026-12-26
+server: server, changes, Running with the torso off: false
+server: server, changes, Jumping with the torso on: false
+server: server, changes, Freefall with the torso off: false
+server: server, changes, Landed with the torso off: false
+server: server, heartbeats, Running with the torso off: false
+server: server, heartbeats, Jumping with the torso on: false
+server: server, heartbeats, Freefall with the torso off: false
+server: server, heartbeats, Landed with the torso off: false
+client: client, changes, Running with the torso off: false
+client: client, changes, Jumping with the torso on: false
+client: client, changes, Freefall with the torso off: false
+client: client, changes, Landed with the torso off: false
+client: client, heartbeats, Running with the torso off: false
+client: client, heartbeats, Jumping with the torso on: false
+client: client, heartbeats, Freefall with the torso off: false
+client: client, heartbeats, Landed with the torso off: false
+client: client: it jumped true, fell true and landed true
