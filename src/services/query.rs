@@ -12,9 +12,10 @@
 //!
 #![cfg_attr(not(doctest), doc = include_str!("../../docs/examples/query.md"))]
 
-use std::{cell::RefCell, rc::Rc, sync::OnceLock};
+use std::{cell::{Cell, RefCell}, rc::Rc, sync::OnceLock};
 
 use mlua::prelude::*;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Behaviors, method, values};
 use crate::{Engine, InstanceId, lua::{Flow, instance::get, instance_value, raise_plain, typeof_value}, project};
@@ -32,7 +33,6 @@ pub use in_kinds::{Compound, Selector, Step};
 pub use in_world::{CLASS_LOOKUPS, ClassFilterInWorld, may_match};
 #[doc(hidden)]
 pub use in_gui::MAX_STEPS;
-use crate::services::query::in_world::ClassFilterInWorld as _;
 
 /// The most :not() and :has() lists a selector may nest (r-engine's own limit)
 #[doc(hidden)]
@@ -310,7 +310,7 @@ impl Query {
     /// same getters scripts do. Unlike the Luau call, this charges nothing to the work clock.
     pub fn descendants(&self, lua: &Lua, engine: &Rc<Engine>, root: InstanceId) -> Result<Vec<InstanceId>, QueryError> {
         project::materialize_deep(engine, root);
-        Ok(query_descendants(&Matcher { lua, engine }, root, &self.selectors)?.0)
+        Ok(query_descendants(lua, engine, root, &self.selectors)?.0)
     }
 
     /// Whether `id` is one of the instances [`Query::descendants`] of `root` answers (a descendant of `root` that a
@@ -320,7 +320,7 @@ impl Query {
         if self.has {
             project::materialize_deep(engine, id);
         }
-        Ok(Matcher { lua, engine }.matches_list(id, &self.selectors, Some(root))?)
+        Ok(Matcher { lua, engine, marks: None }.matches_list(id, &self.selectors, Some(root))?)
     }
 }
 
@@ -342,21 +342,150 @@ fn has_property_filter(list: &[Selector]) -> bool {
     })
 }
 
+/// Maximum `:has()` lists and total steps inside them eligible for sparse host marks per outer selector.
+const HAS_MARK_MAX_LISTS: usize = 32;
+const HAS_MARK_MAX_STEPS: usize = 32;
+
+/// Whether `selector` has at least one `:has()`, no property/attribute filters, and stays within the sparse-mark
+/// list and step bounds (including `:has()` inside `:not()`, nested `:has()`, multiple arms, and `:not()` steps
+/// within `:has()`, counting each nested step once).
+fn allows_has_marks(selector: &Selector) -> bool {
+    fn walk(list: &[Selector], in_has: bool, lists: &mut usize, steps: &mut usize) -> bool {
+        for selector in list {
+            if in_has {
+                *steps += selector.steps.len();
+                if *steps > HAS_MARK_MAX_STEPS {
+                    return false;
+                }
+            }
+            for step in &selector.steps {
+                if !step.compound.properties.is_empty() {
+                    return false;
+                }
+                for inner in &step.compound.not {
+                    if !walk(inner, in_has, lists, steps) {
+                        return false;
+                    }
+                }
+                for inner in &step.compound.has {
+                    *lists += 1;
+                    if *lists > HAS_MARK_MAX_LISTS || !walk(inner, true, lists, steps) {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+    let (mut lists, mut steps) = (0, 0);
+    walk(std::slice::from_ref(selector), false, &mut lists, &mut steps) && lists > 0
+}
+
+/// Initial direct `:has()` walk credit per outer selector (+3 per outer node while active; 0 = promoted).
+const HAS_WALK_CREDIT: usize = 128;
+/// Bounded cold BFS probe on first credit exhaustion to estimate a lower bound on `root`'s descendant count.
+const HAS_PROBE_NODES: usize = 512;
+const HAS_PROBE_FANOUT: usize = 32;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Match { Yes, No, Dead }
+
+/// What r-engine's own tests count and set in the walks (nothing, and nothing looks here, unless `testing::on()`).
+#[doc(hidden)]
+pub mod watched {
+    use super::{Cell, FxHashMap, FxHashSet, HasMarks, InstanceId};
+
+    // (visits, marks, lists, mode). Mode: 0 = adaptive credit, 1 = stock reference walk, 2 = forced sparse marks (credit = 0).
+    thread_local! { pub static TEST_COUNTS: Cell<(u64, usize, usize, u8)> = const { Cell::new((0, 0, 0, 0)) }; }
+    #[cold]
+    pub(super) fn count_visit() { TEST_COUNTS.with(|c| { let (v, m, l, k) = c.get(); c.set((v + 1, m, l, k)); }); }
+    #[cold]
+    pub(super) fn configure_marks(marks: HasMarks) -> Option<HasMarks> {
+        match TEST_COUNTS.with(|c| c.get().3) { 1 => None, 2 => { marks.credit.set(0); Some(marks) } _ => Some(marks) }
+    }
+    #[cold]
+    pub(super) fn record_marks(ls: &FxHashMap<usize, FxHashSet<InstanceId>>) {
+        TEST_COUNTS.with(|c| { let (v, m, l, k) = c.get(); c.set((v, m + ls.values().map(FxHashSet::len).sum::<usize>(), l + ls.len(), k)); });
+    }
+}
+
+/// Accumulator for sparse `:has(list)` host marks (`direct` isolates `>` marks from `>>` climbs on mixed arms;
+/// `watermarks[..slots]` tracks the highest DFS-prefix depth already exhausted per `>>` step across `list`).
+struct MarkSink {
+    marks: FxHashSet<InstanceId>,
+    direct: Option<FxHashSet<InstanceId>>,
+    watermarks: [u32; HAS_MARK_MAX_STEPS],
+    base: usize,
+}
+
+/// Sparse per-query `:has(list)` host marks within `root` (including `root`; ancestors above it fall back to walking).
+/// `credit` stores `remaining + 1` while direct walking (`1` = exhausted, `0` = promoted) so the hot path checks one cell.
+struct HasMarks {
+    root: InstanceId,
+    credit: Cell<usize>,
+    extended: Cell<bool>,
+    lists: RefCell<FxHashMap<usize, FxHashSet<InstanceId>>>,
+}
+
+impl HasMarks {
+    #[inline]
+    fn spend(&self, engine: &Engine) -> bool {
+        let left = self.credit.get();
+        if left > 1 { self.credit.set(left - 1); return true; }
+        self.extend(engine, left)
+    }
+
+    /// Cold one-time budget extension using a bounded BFS lower bound on `self.root`'s descendants (DOM child counts only).
+    #[cold]
+    fn extend(&self, engine: &Engine, left: usize) -> bool {
+        if left == 0 || self.extended.replace(true) { self.credit.set(0); return false; }
+        let state = engine.state.borrow();
+        let dom = &state.dom;
+        let (mut queue, mut head, mut count) = (Vec::with_capacity(HAS_PROBE_FANOUT), 0, 0usize);
+        queue.push(self.root);
+        while head < queue.len() {
+            let children = dom.at(queue[head]).children.slice();
+            head += 1;
+            let len = children.len();
+            count = count.saturating_add(len);
+            let take = len.min(HAS_PROBE_FANOUT).min(HAS_PROBE_NODES.saturating_sub(queue.len()));
+            match take {
+                0 => {}
+                t if t == len => queue.extend_from_slice(children),
+                1 => queue.push(children[len - 1]),
+                t => {
+                    for i in 0..t { queue.push(children[(i as u64 * (len - 1) as u64 / (t - 1) as u64) as usize]); }
+                }
+            }
+        }
+        // Consume 1 for this step while keeping the +1 sentinel above 0 (promoted).
+        self.credit.set(count);
+        count > 0
+    }
+}
+
 /// What `root:QueryDescendants` of `list` answers, `root`'s subtree made already: each selector of a list in turn, in tree
 /// order, an instance two of them match listed twice, with the first selector's walk count (`None` when `list` is empty).
-fn query_descendants(matcher: &Matcher, root: InstanceId, list: &[Selector]) -> LuaResult<(Vec<InstanceId>, Option<usize>)> {
+fn query_descendants(lua: &Lua, engine: &Rc<Engine>, root: InstanceId, list: &[Selector]) -> LuaResult<(Vec<InstanceId>, Option<usize>)> {
     let mut result = Vec::new();
     let mut visited = None;
     for selector in list {
-        let count = matcher.collect(root, std::slice::from_ref(selector), root, &mut result)?;
+        let slice = std::slice::from_ref(selector);
+        let marks = allows_has_marks(selector)
+            .then(|| HasMarks { root, credit: Cell::new(HAS_WALK_CREDIT + 1), extended: Cell::new(false), lists: RefCell::default() });
+        let marks = if crate::testing::on() { marks.and_then(watched::configure_marks) } else { marks };
+        let count = Matcher { lua, engine, marks: marks.as_ref() }.collect(root, slice, root, &mut result)?;
         visited.get_or_insert(count);
+        if crate::testing::on() && let Some(marks) = &marks { watched::record_marks(&marks.lists.borrow()); }
     }
     Ok((result, visited))
 }
 
+#[derive(Clone, Copy)]
 struct Matcher<'a> {
     lua: &'a Lua,
     engine: &'a Rc<Engine>,
+    marks: Option<&'a HasMarks>,
 }
 
 impl Matcher<'_> {
@@ -436,48 +565,94 @@ impl Matcher<'_> {
         self.engine.state.borrow().dom.at(id).parent
     }
 
-    fn match_from(&self, node: InstanceId, steps: &[Step], index: usize, scope: Option<InstanceId>) -> LuaResult<bool> {
+    #[cold]
+    fn record_mark(&self, sink: &mut MarkSink, parent: Option<InstanceId>, child_only: bool, scope: Option<InstanceId>) -> Match {
+        let Some(mut p) = parent else { return Match::No };
+        if child_only {
+            sink.direct.as_mut().unwrap_or(&mut sink.marks).insert(p);
+            return Match::No;
+        }
+        while sink.marks.insert(p) && Some(p) != scope {
+            if crate::testing::on() { watched::count_visit(); }
+            let Some(next) = self.parent(p) else { break };
+            p = next;
+        }
+        Match::Dead
+    }
+
+    /// Climbs `steps[..=index]` from `node` within `scope`. With `sink: Some`, records `:has()` hosts instead of
+    /// matching. Returns `Match::Dead` once no higher ancestor of `node` can add a new match or mark.
+    /// Only mark builds with ancestor combinators track depth. Other walks pass zero.
+    fn match_from(&self, node: InstanceId, steps: &[Step], index: usize, scope: Option<InstanceId>, mut sink: Option<&mut MarkSink>, depth: u32) -> LuaResult<Match> {
         let step = &steps[index];
         if !self.compound_matches(node, &step.compound)? {
-            return Ok(false);
+            return Ok(Match::No);
         }
-        let parent = self.parent(node);
         if index == 0 {
-            let Some(scope) = scope else { return Ok(true) };
+            if let Some(sink) = sink { return Ok(self.record_mark(sink, self.parent(node), step.child_only, scope)); }
+            let Some(scope) = scope else { return Ok(Match::Yes) };
             if step.child_only {
-                return Ok(parent == Some(scope));
+                return Ok(if self.parent(node) == Some(scope) { Match::Yes } else { Match::No });
             }
-            let mut current = parent;
+            // With marks, every `Some(scope)` call comes from `walk(scope)`, so `node` is already a strict descendant of `scope`.
+            if self.marks.is_some() {
+                return Ok(Match::Yes);
+            }
+            let mut current = self.parent(node);
             while let Some(c) = current {
                 if c == scope {
-                    return Ok(true);
+                    return Ok(Match::Yes);
                 }
                 current = self.parent(c);
             }
-            return Ok(false);
+            return Ok(Match::No);
         }
+        // Marks cover `root` and its descendants; drop them before climbing above `root` (e.g. `:not(A >> B)`).
+        let mut next = if self.marks.is_some_and(|m| node == m.root) { Self { marks: None, ..*self } } else { *self };
+        let mut parent_depth = depth.saturating_sub(1);
         if step.child_only {
-            return match parent {
-                Some(p) if Some(p) != scope => self.match_from(p, steps, index - 1, scope),
-                _ => Ok(false),
+            return match self.parent(node) {
+                Some(p) if Some(p) != scope => next.match_from(p, steps, index - 1, scope, sink, parent_depth),
+                _ => Ok(Match::No),
             };
         }
-        let mut current = parent;
+        // A climb exhausts the path up to the root, even when a recursive call finishes it early.
+        // Recursive calls use lower step indices, so none can read this slot before we return.
+        let mut covered = 0;
+        if let Some(s) = sink.as_deref_mut() {
+            let slot = &mut s.watermarks[s.base + index];
+            if parent_depth <= *slot { return Ok(Match::Dead); }
+            covered = *slot;
+            *slot = parent_depth;
+        }
+        let mut current = self.parent(node);
         while let Some(c) = current {
+            if crate::testing::on() { watched::count_visit(); }
             if Some(c) == scope {
                 break;
             }
-            if self.match_from(c, steps, index - 1, scope)? {
-                return Ok(true);
+            if sink.is_none() && let Some(marks) = self.marks && scope.is_some_and(|s| s != marks.root) && marks.credit.get() > 1 {
+                marks.credit.set(marks.credit.get() - 1);
             }
+            match next.match_from(c, steps, index - 1, scope, sink.as_deref_mut(), parent_depth)? {
+                Match::Yes => return Ok(Match::Yes),
+                Match::Dead => break,
+                Match::No => {}
+            }
+            if sink.is_some() {
+                parent_depth -= 1;
+                if parent_depth <= covered { break; }
+            }
+            if next.marks.is_some_and(|m| c == m.root) { next = Self { marks: None, ..next }; }
             current = self.parent(c);
         }
-        Ok(false)
+        // Without property filters (`marks.is_some()`), exhausting all ancestors of `node` exhausts every higher ancestor's too.
+        Ok(if self.marks.is_some() { Match::Dead } else { Match::No })
     }
 
     fn matches_list(&self, id: InstanceId, list: &[Selector], scope: Option<InstanceId>) -> LuaResult<bool> {
         for selector in list {
-            if !selector.steps.is_empty() && self.match_from(id, &selector.steps, selector.steps.len() - 1, scope)? {
+            if !selector.steps.is_empty() && self.match_from(id, &selector.steps, selector.steps.len() - 1, scope, None, 0)? == Match::Yes {
                 return Ok(true);
             }
         }
@@ -486,12 +661,69 @@ impl Matcher<'_> {
 
     /// Whether a descendant of `id` matches `list` within it (in tree order, the first match ending the walk)
     fn has_match(&self, id: InstanceId, list: &[Selector]) -> LuaResult<bool> {
-        let mut found = false;
+        if let Some(marks) = self.marks && marks.credit.get() == 0 { return self.has_marked(marks, id, list); }
+        let (mut found, mut aborted) = (false, false);
         self.walk(id, |child| {
+            if let Some(marks) = self.marks && !marks.spend(self.engine) { aborted = true; return Ok(false); }
             found = self.matches_list(child, list, Some(id))?;
             Ok(!found)
         })?;
+        if aborted && let Some(marks) = self.marks { return self.has_marked(marks, id, list); }
         Ok(found)
+    }
+
+    /// Looks up or builds sparse host marks for `:has(list)` across `marks.root` in one pass.
+    #[cold]
+    fn has_marked(&self, marks: &HasMarks, id: InstanceId, list: &[Selector]) -> LuaResult<bool> {
+        if self.engine.state.borrow().dom.at(id).children.is_empty() { return Ok(false); }
+        let key = list.as_ptr() as usize;
+        if let Some(marked) = marks.lists.borrow().get(&key) { return Ok(marked.contains(&id)); }
+        let mixed = list.iter().any(|s| s.steps.first().is_some_and(|st| st.child_only))
+            && list.iter().any(|s| s.steps.first().is_some_and(|st| !st.child_only));
+        let has_climb = list.iter().any(|s| s.steps.iter().skip(1).any(|st| !st.child_only));
+        let slots = if has_climb { list.iter().map(|s| s.steps.len()).sum() } else { 0 };
+        debug_assert!(slots <= HAS_MARK_MAX_STEPS);
+        let mut sink = MarkSink {
+            marks: FxHashSet::default(),
+            direct: mixed.then(FxHashSet::default),
+            watermarks: [0; HAS_MARK_MAX_STEPS],
+            base: 0,
+        };
+        let (mut cursor, mut depth) = (marks.root, 0u32);
+        self.walk(marks.root, |node| {
+            if slots > 0 {
+                // In preorder the next node's parent is the last common ancestor with the previous
+                // node. Keep only the exhausted prefix they share. Each edge is climbed at most once.
+                let state = self.engine.state.borrow();
+                let dom = &state.dom;
+                let p = dom.at(node).parent.expect("walk visits descendants");
+                if cursor != p {
+                    while cursor != p {
+                        if crate::testing::on() { watched::count_visit(); }
+                        cursor = dom.at(cursor).parent.expect("previous path contains parent");
+                        depth -= 1;
+                    }
+                    for w in &mut sink.watermarks[..slots] {
+                        *w = (*w).min(depth);
+                    }
+                }
+                cursor = node;
+                depth += 1;
+            }
+            let mut base = 0;
+            for selector in list {
+                if let Some(last) = selector.steps.len().checked_sub(1) {
+                    sink.base = base;
+                    self.match_from(node, &selector.steps, last, Some(marks.root), Some(&mut sink), depth)?;
+                    base += selector.steps.len();
+                }
+            }
+            Ok(true)
+        })?;
+        if let Some(direct) = sink.direct { sink.marks.extend(direct); }
+        let matched = sink.marks.contains(&id);
+        marks.lists.borrow_mut().insert(key, sink.marks);
+        Ok(matched)
     }
 
     /// The descendants of `node` that match `list` within `scope`, in tree order, added to `result`, returning how many were visited.
@@ -500,6 +732,9 @@ impl Matcher<'_> {
         let mut visited = 0;
         self.walk(node, |child| {
             visited += 1;
+            if let Some(marks) = self.marks && marks.credit.get() > 0 {
+                marks.credit.set(marks.credit.get().saturating_add(3));
+            }
             if self.matches_list(child, list, Some(scope))? {
                 result.push(child);
             }
@@ -513,6 +748,7 @@ impl Matcher<'_> {
     fn walk(&self, node: InstanceId, mut visit: impl FnMut(InstanceId) -> LuaResult<bool>) -> LuaResult<()> {
         let mut stack: Vec<InstanceId> = self.engine.state.borrow().dom.at(node).children.iter().rev().copied().collect();
         while let Some(child) = stack.pop() {
+            if crate::testing::on() { watched::count_visit(); }
             if !visit(child)? {
                 break;
             }
@@ -544,13 +780,13 @@ pub(super) fn tags_match(state: &crate::State, id: InstanceId, list: &[Selector]
 /// Whether `id` is one of the instances `scope:QueryDescendants` of `list` answers.
 #[doc(hidden)]
 pub fn matches(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, list: &[Selector], scope: InstanceId) -> LuaResult<bool> {
-    Matcher { lua, engine }.matches_list(id, list, Some(scope))
+    Matcher { lua, engine, marks: None }.matches_list(id, list, Some(scope))
 }
 
 /// What `scope:QueryDescendants` of `list` answers, each instance once (in the order it first comes), raising as it raises.
 pub(super) fn collect_once(lua: &Lua, engine: &Rc<Engine>, scope: InstanceId, list: &[Selector]) -> Result<Vec<InstanceId>, Flow> {
     project::materialize_deep(engine, scope);
-    let mut result = match query_descendants(&Matcher { lua, engine }, scope, list) {
+    let mut result = match query_descendants(lua, engine, scope, list) {
         Ok((result, _)) => result,
         Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => return raise_plain(message),
         Err(error) => return Err(error.into()),
@@ -605,7 +841,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     query
                 }
             };
-            match query_descendants(&Matcher { lua, engine }, id, &query.selectors) {
+            match query_descendants(lua, engine, id, &query.selectors) {
                 Ok((result, visited)) => Ok((result, visited.filter(|_| !query.has_properties))),
                 // (a comparison Studio does not support raises its own text, with no position)
                 Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => raise_plain(message),
