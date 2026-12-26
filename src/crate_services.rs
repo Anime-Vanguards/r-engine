@@ -1286,9 +1286,6 @@ pub mod world {
             pub mod activity {
                 pub use r_engine_engine::world::physics::humanoid::activity::*;
             }
-            pub mod auto_jump {
-                pub use r_engine_engine::world::physics::humanoid::auto_jump::in_engine;
-            }
             #[doc(hidden)]
             pub mod climb;
             #[doc(hidden)]

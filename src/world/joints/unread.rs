@@ -2,11 +2,11 @@
 //!
 //! Roblox places a part that a joint moves when something reads its place. Until then the part keeps the place it had: when its joint
 //! goes it stands there again, and when it becomes its assembly's root the others are placed from there. r-engine places the parts at
-//! once and keeps the place each one had ([`Unread`]), which [`put_back`] gives back to a part that stands alone or is a root now.
+//! once and keeps the place each one had ([`in_engine::Unread`]), which [`put_back`] gives back to a part that stands alone or is a root now.
 //!
 //! What reads a part's place: its CFrame, Position, Orientation, Rotation or ExtentsCFrame, GetPivot, GetClosestPointOnSurface, a world
 //! place of an attachment on it, a WeldConstraint that takes its offset, a write of its Size or to another Material, its model's pivot
-//! or box, a clone, its model's MoveTo, TranslateBy and a ScaleTo to another scale ([`property_read`], [`read`], [`read_within`]); and
+//! or box, a clone, its model's MoveTo, TranslateBy and a ScaleTo to another scale ([`property_read`], [`read`], [`in_engine::read_within`]); and
 //! every part at once: a spatial query, GetTouchingParts, the simulation step and, on a server, each resumption point but one inside
 //! another ([`all_read`], [`point_opens`]). A read or write of anything else, of another part's place too, reads none, and neither do a
 //! thread it spawns, the next handler or deferred thread of the same point, or a task.wait or task.delay that ends.
@@ -31,9 +31,8 @@ use crate::{Engine, value::Value};
 
 #[doc(hidden)]
 pub use r_engine_engine::world::joints::unread::in_engine;
-pub(crate) use in_engine::{Unread, read_within};
 
-/// A joint moves `part` from `before` ([`Unread::keep`]). A built assembly's root takes it along for good ([`super::carry`]). A client
+/// A joint moves `part` from `before` ([`in_engine::Unread::keep`]). A built assembly's root takes it along for good ([`super::carry`]). A client
 /// that has drawn the part places it at once.
 pub(super) fn note(state: &mut State, part: InstanceId, before: Affine3A) {
     if state.joints.unread.carrying > 0 {

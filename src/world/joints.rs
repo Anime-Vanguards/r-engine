@@ -133,7 +133,6 @@ pub mod listed {
 pub mod mechanism;
 #[doc(hidden)]
 pub mod unread;
-pub(super) use listed::{CONSTRAINT, Link, inner_links, tree_links};
 pub use mechanism::shown_root;
 
 #[doc(hidden)]
@@ -149,11 +148,10 @@ pub use in_kinds::Point;
 #[doc(hidden)]
 pub use in_kinds::{Indexed, PartJoints, SiblingOrder};
 pub(crate) use in_engine::{
-    grid_root, is_anchored, link_count, mass_centre, mass_changed, published_assembly, root_first, rotate_parts,
-    unsaved_angle, world_root,
+    grid_root, is_anchored, link_count, mass_centre, root_first,
 };
 use in_engine::{
-    Assemblies, Assembly, Component, KeptRoots, Setup, SurfaceJoint, TakenOut, across_edge, alive, anchored,
+    Assemblies, Assembly, Component, KeptRoots, Setup, TakenOut, across_edge, alive, anchored,
     assemblies_of, attached_parts, attachments, centre_from_joint_frames, cframe_of, component, derive_weld,
     drop_flipped, edges, ensure_scanned, hung, index_joint, is_part, is_rigid_constraint, joint_home, kinematic,
     link_in, linked_pair, list_logged, listed_now, members, note_turning, order_from, parts_of, reference,

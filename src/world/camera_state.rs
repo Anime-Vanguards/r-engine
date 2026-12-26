@@ -6,7 +6,7 @@
 
 use crate::loopback::{Side, bridge::{Bridge, Msg}};
 use crate::{Engine, InstanceId, Value};
-use rbx_dom_weak::types::{CFrame, Variant};
+use rbx_dom_weak::types::Variant;
 
 #[doc(hidden)]
 pub use r_engine_engine::world::camera_state::in_engine;

@@ -5,8 +5,6 @@
 use glam::{Affine3A, Vec3, Vec3A};
 use crate::world::query::Hit;
 
-#[doc(hidden)]
-pub use r_engine_engine::world::physics::humanoid::auto_jump::in_engine;
 pub(crate) mod in_motion;
 
 /// How much of the root's size looks ahead, so that what it already touches and the floor under it are not in its way.
@@ -14,7 +12,7 @@ const LOOK: f32 = 0.9;
 
 /// The walk and the jump of a character that stands and walks.
 #[derive(Clone, Copy)]
-pub(in crate::world) struct Leap {
+pub(crate) struct Leap {
     velocity: Vec3,
     launch: f32,
     gravity: f32,

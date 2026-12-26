@@ -90,7 +90,7 @@ pub use r_engine_world::world::gravity::in_world;
 pub use r_engine_anim::world::gravity::in_anim;
 #[doc(hidden)]
 pub use r_engine_services::world::gravity::in_services;
-pub(crate) use in_solver::{LocalMass, finite_inverse_inertia, gravity_delta};
+pub(crate) use in_solver::LocalMass;
 #[doc(hidden)]
 pub use in_solver::{Body, FlightDrift, Motion};
 pub(crate) use in_kinds::{
