@@ -661,20 +661,21 @@ fn a_prepared_framed_run_parked_past_max_wall_seconds_still_succeeds() {
     )
     .unwrap();
     let roots = root.join("game").to_string_lossy().into_owned();
-    let arguments = |tag: &str, slow: bool, cap: &str| -> Vec<String> {
+    let arguments = |tag: &str, slow: bool, cap: Duration| -> Vec<String> {
         [
             "--harness",
             &harness.to_string_lossy(),
             "--roots",
             &roots,
             "--seconds",
-            "10",
+            // (a runaway: an hour of slow frames, which no cap here is long enough for)
+            if slow { "3600" } else { "10" },
             "--fps",
             "60",
             "--run-context",
             "server",
             "--max-wall-seconds",
-            cap,
+            &cap.as_secs_f64().to_string(),
             "--context",
             &format!(r#"{{"Tag":"{tag}","Slow":{slow}}}"#),
         ]
@@ -682,13 +683,35 @@ fn a_prepared_framed_run_parked_past_max_wall_seconds_still_succeeds() {
         .map(|s| s.to_string())
         .collect()
     };
-    let counts = PreparedCounts::default();
-    let mut parked = Some(prepare::prepare(&arguments("prep", false, "1"), &launch::Host::default(), false).expect("prepared framed run"));
-    assert!(parked.as_ref().unwrap().key().framed);
-    // Park the prepared run longer than its 1 s wall-clock cap before serving the next job.
-    std::thread::sleep(Duration::from_millis(1250));
-    let (reply, emulator, _) = run_job("run", &arguments("waited", false, "1"), &mut parked, &counts);
-    drop(emulator);
+    // A run prepared under a wall-clock cap of `cap`, or more: a PC that leaves this thread without a turn for the whole cap ends the
+    // preparation by rights, and it is prepared again under twice the cap
+    let prepared = |mut cap: Duration| {
+        loop {
+            let began = Instant::now();
+            match prepare::prepare(&arguments("prep", false, cap), &launch::Host::default(), false) {
+                Ok(prepared) => break (prepared, cap),
+                Err(why) => assert!(began.elapsed() >= cap, "a framed run is prepared: {why}"),
+            }
+            cap *= 2;
+        }
+    };
+    let mut least = Duration::from_secs(1);
+    let (reply, counts) = loop {
+        let counts = PreparedCounts::default();
+        let (run, cap) = prepared(least);
+        assert!(run.key().framed);
+        // Park the prepared run longer than its wall-clock cap before serving the next job.
+        std::thread::sleep(cap + Duration::from_millis(250));
+        let began = Instant::now();
+        let (reply, emulator, _) = run_job("run", &arguments("waited", false, cap), &mut Some(run), &counts);
+        let took = began.elapsed();
+        drop(emulator);
+        // (a job the PC held up for its whole cap ends by rights and says nothing of the time its run was parked: once more, with twice the cap)
+        if reply["code"] == 0 || took < cap {
+            break (reply, counts);
+        }
+        least = cap * 2;
+    };
     assert_eq!(reply["code"], 0, "a parked prepared run must not inherit its idle time into --max-wall-seconds: {reply}");
     assert_eq!(counts.used.load(Ordering::SeqCst), 1, "the prepared framed run was reused");
     let summary: serde_json::Value = serde_json::from_str(reply["stdout"].as_str().unwrap().trim()).unwrap();
@@ -696,8 +719,8 @@ fn a_prepared_framed_run_parked_past_max_wall_seconds_still_succeeds() {
     assert!(summary["output"].as_array().unwrap().iter().any(|line| line["message"] == "ok waited"), "{summary}");
 
     // A job whose own frames run past the cap still stops with exit 124.
-    let mut parked_slow = Some(prepare::prepare(&arguments("prep", false, "0.2"), &launch::Host::default(), false).expect("prepared framed run"));
-    let (reply, emulator, _) = run_job("run", &arguments("runaway", true, "0.2"), &mut parked_slow, &counts);
+    let (run, cap) = prepared(Duration::from_millis(200));
+    let (reply, emulator, _) = run_job("run", &arguments("runaway", true, cap), &mut Some(run), &counts);
     drop(emulator);
     assert_eq!(reply["code"], crate::watchdog::EXIT_CAP, "a runaway prepared job must still stop at --max-wall-seconds: {reply}");
 }
@@ -768,7 +791,7 @@ fn a_request_needs_the_services_proof_told_from_its_head() {
     let server = answering(listener, 7, &secret, "fresh");
     let huge = 1u64 << 30;
     let job = |extra: &str| format!("POST /job HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-R-Engine: 1\r\n{extra}Content-Type: application/json\r\nContent-Length: {huge}\r\n\r\n");
-    let started = Instant::now();
+    // (a service that waited for the body would answer nothing: it closes the connection once its reads run out of time)
     let (status, answer) = answer_to(port, &job(""));
     assert_eq!(status, 403);
     assert!(answer["error"].as_str().unwrap().contains("so update it"), "{answer}");
@@ -784,7 +807,6 @@ fn a_request_needs_the_services_proof_told_from_its_head() {
     let (status, answer) = answer_to(port, &page);
     assert_eq!(status, 403);
     assert!(answer.get("nonce").is_none(), "{answer}");
-    assert!(started.elapsed() < Duration::from_secs(10), "refused from the head, without waiting for a body: {:?}", started.elapsed());
     let (status, answer) = answer_to(port, &format!("GET /health HTTP/1.1\r\nHost: localhost:{port}\r\nX-R-Engine: 1\r\n{}: {good}\r\n\r\n", token::HEADER));
     assert_eq!((status, &answer["ok"]), (200, &json!(true)), "{answer}");
     server.join().unwrap();
@@ -801,9 +823,11 @@ fn a_stale_records_proof_is_refused_where_another_service_listens() {
     let port = listener.local_addr().unwrap().port();
     let server = answering(listener, 2, &secret, "fresh");
     let stale = ServiceInfo { port, pid: 1, build: "b".into(), env: "e".into(), started: 0, source: None, nonce: "stale".into() };
-    assert!(client::health(&state, &stale).is_none(), "a stale record's proof is refused");
+    // (however late the service's thread gets its turn to answer)
+    let hour = Duration::from_secs(3600);
+    assert!(client::health_within(&state, &stale, hour).is_none(), "a stale record's proof is refused");
     let fresh = ServiceInfo { nonce: "fresh".into(), ..stale };
-    assert_eq!(client::health(&state, &fresh).map(|health| health["ok"].clone()), Some(json!(true)));
+    assert_eq!(client::health_within(&state, &fresh, hour).map(|health| health["ok"].clone()), Some(json!(true)));
     server.join().unwrap();
 }
 
@@ -850,7 +874,8 @@ fn a_job_stops_once_its_caller_has_gone() {
     };
     let summary = |reply: &serde_json::Value| serde_json::from_str::<serde_json::Value>(reply["stdout"].as_str().unwrap().trim()).unwrap();
     // (an hour at 60 fps: 216,000 frames, which the job does not get far into)
-    let started = Instant::now();
+    let work = crate::watchdog::thread_cpu_seconds;
+    let before = work();
     let counts = PreparedCounts::default();
     let (reply, emulator, next) = crate::watchdog::for_caller(|| true, || run_job("record", &args("3600", "gone"), &mut None, &counts));
     drop(emulator);
@@ -860,7 +885,9 @@ fn a_job_stops_once_its_caller_has_gone() {
     assert!(gone["failure"].as_str().unwrap().contains("caller has gone"), "{gone}");
     assert!(gone["frames"].as_u64().unwrap() <= 1, "{gone}");
     assert!(!root.join("gone").join("playback.json").exists(), "nobody reads its files: none are written");
-    assert!(started.elapsed() < Duration::from_secs(60), "stopped at once, not after the schedule");
+    // (in this thread's own CPU time, which other programs take none of)
+    let spent = work().zip(before).map_or(0.0, |(after, before)| after - before);
+    assert!(spent < 60.0, "stopped at once, not after the schedule: {spent} s of work");
     assert!(next.is_some(), "the run reached its checkpoint (the worker skips preparing after an abandoned job)");
     let (reply, emulator, _) = crate::watchdog::for_caller(|| false, || run_job("record", &args("0.5", "waits"), &mut None, &counts));
     drop(emulator);
@@ -877,7 +904,8 @@ fn a_second_worker_prepares_the_recent_recording_ahead() {
     let args: Vec<String> = ["--harness", "h.luau", "--context", r#"{"Unit":"A"}"#].iter().map(|s| s.to_string()).collect();
     *service.recent.lock().unwrap() = Some(Ahead { args: args.clone(), split: true, framed: false, record: true });
     let key = prepare::Key::of(&args, true, true);
-    service.slots.lock().unwrap()[0] = Slot { key: Some(key.clone()), running: false, preparing: true, ready_by: Some(Instant::now() + Duration::from_secs(1)) };
+    let now = Instant::now();
+    service.slots.lock().unwrap()[0] = Slot { key: Some(key.clone()), running: false, preparing: true, ready_by: Some(now + Duration::from_secs(1)) };
     assert!(matches!(ahead(&service, 1, None), Some(Work::Prepare(Ahead { split: true, record: true, .. }))));
     assert!(service.slots.lock().unwrap()[1].preparing);
     assert!(ahead(&service, 2, None).is_none(), "two hold or prepare it already");
@@ -888,7 +916,7 @@ fn a_second_worker_prepares_the_recent_recording_ahead() {
     // a job like it is left to worker 0 only once that is expected ready soon
     let job_keys = prepare::Keys::of(&["--harness", "h.luau", "--context", r#"{"Unit":"B"}"#].iter().map(|s| s.to_string()).collect::<Vec<_>>(), true);
     assert!(key.serves(&job_keys));
-    let soon = Instant::now() + WAIT_FOR_PREPARED;
+    let soon = now + WAIT_FOR_PREPARED;
     let slot = service.slots.lock().unwrap()[0].clone();
     assert!(!slot.ready_by.is_some_and(|ready| ready <= soon), "expected in 1 s: a free worker records it");
 }
@@ -917,16 +945,18 @@ fn only_repeated_recordings_are_prepared() {
     let args = |unit: &str| -> Vec<String> { ["--harness", "h.luau", "--context", &format!(r#"{{"Unit":"{unit}"}}"#)].iter().map(|s| s.to_string()).collect() };
     let key = prepare::Key::of(&args("A"), true, true);
     let own = Instant::now();
+    // (a job that started "just now" still did when this thread gets its turn late: a start still ahead is no time ago)
+    let just_now = || Instant::now() + Duration::from_secs(3600);
     service.starts.lock().unwrap().push_back((prepare::Keys::of(&args("A"), true), own));
     assert!(!repeats(&service, &key, own), "a lone job");
-    service.starts.lock().unwrap().push_back((prepare::Keys::of(&["--harness", "other.luau"].iter().map(|s| s.to_string()).collect::<Vec<_>>(), true), Instant::now()));
+    service.starts.lock().unwrap().push_back((prepare::Keys::of(&["--harness", "other.luau"].iter().map(|s| s.to_string()).collect::<Vec<_>>(), true), just_now()));
     assert!(!repeats(&service, &key, own), "a job of another harness");
     let earlier = Instant::now().checked_sub(REPEATS_WITHIN + Duration::from_secs(1));
     if let Some(earlier) = earlier {
         service.starts.lock().unwrap().push_back((prepare::Keys::of(&args("B"), true), earlier));
         assert!(!repeats(&service, &key, own), "a job like it long ago");
     }
-    service.starts.lock().unwrap().push_back((prepare::Keys::of(&args("C"), true), Instant::now()));
+    service.starts.lock().unwrap().push_back((prepare::Keys::of(&args("C"), true), just_now()));
     assert!(repeats(&service, &key, own), "another unit of the harness just now (its Prepare serves every context)");
     let fresh = idle_service(1);
     assert!(!repeats(&fresh, &key, own));

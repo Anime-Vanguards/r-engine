@@ -279,9 +279,14 @@ fn request(state_dir: &Path, info: &ServiceInfo, method: &str, path: &str, body:
     http::request(info.port, method, path, proof(state_dir, info).as_deref(), body, timeout)
 }
 
+fn health(state_dir: &Path, info: &ServiceInfo) -> Option<serde_json::Value> {
+    health_within(state_dir, info, Duration::from_secs(3))
+}
+
+/// The health of the service `info` records when it answers within `timeout`
 #[doc(hidden)]
-pub fn health(state_dir: &Path, info: &ServiceInfo) -> Option<serde_json::Value> {
-    let (status, body) = request(state_dir, info, "GET", "/health", b"", Duration::from_secs(3)).ok()?;
+pub fn health_within(state_dir: &Path, info: &ServiceInfo, timeout: Duration) -> Option<serde_json::Value> {
+    let (status, body) = request(state_dir, info, "GET", "/health", b"", timeout).ok()?;
     (status == 200).then(|| serde_json::from_slice(&body).ok()).flatten()
 }
 

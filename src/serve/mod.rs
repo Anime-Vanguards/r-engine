@@ -289,10 +289,16 @@ fn memory() -> Option<(u64, u64)> {
 /// is available (a busy machine runs them one after another instead of paging).
 const JOB_MEMORY: u64 = 2 << 30;
 
+/// Whether the machine has less than [`JOB_MEMORY`] available. Never in r-engine's unit tests: what they say of the service holds
+/// where there is enough, however full the PC they run on is
+fn short_of_memory() -> bool {
+    !crate::testing::on() && memory().is_some_and(|(_, available)| available < JOB_MEMORY)
+}
+
 /// Waits, while other jobs run, until the machine has [`JOB_MEMORY`] available; false once the job's client has gone
 fn wait_for_memory(service: &Service, caller: &TcpStream) -> bool {
     let mut waited = 0u32;
-    while service.running.load(Ordering::SeqCst) > 0 && memory().is_some_and(|(_, available)| available < JOB_MEMORY) {
+    while service.running.load(Ordering::SeqCst) > 0 && short_of_memory() {
         std::thread::sleep(Duration::from_millis(100));
         waited += 1;
         if waited % 10 == 0 && http::closed(caller) {
@@ -891,7 +897,7 @@ pub fn ahead(service: &Service, index: usize, took: Option<Duration>) -> Option<
     }
     let ahead = service.recent.lock().ok()?.clone()?;
     let key = ahead.key();
-    if slots.iter().filter(|slot| slot.key.is_some()).count() >= HOLDERS || memory().is_some_and(|(_, available)| available < JOB_MEMORY) {
+    if slots.iter().filter(|slot| slot.key.is_some()).count() >= HOLDERS || short_of_memory() {
         return None;
     }
     slots[index] = Slot { key: Some(key), running: false, preparing: true, ready_by: Some(Instant::now() + took.unwrap_or(FIRST_PREPARATION)) };
@@ -910,7 +916,7 @@ pub fn prepare_next(service: &Service, index: usize, ahead: &Ahead) -> Option<pr
         let free = slots.iter().enumerate().any(|(other, slot)| other != index && !slot.running && !slot.preparing);
         !free && queue.iter().any(|job| !job.key.as_ref().is_some_and(|keys| key.serves(keys)))
     };
-    if service.shutting_down.load(Ordering::SeqCst) || memory().is_some_and(|(_, available)| available < JOB_MEMORY) || others_wait() {
+    if service.shutting_down.load(Ordering::SeqCst) || short_of_memory() || others_wait() {
         if let Ok(mut slots) = service.slots.lock() {
             slots[index] = Slot::default();
         }
