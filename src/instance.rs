@@ -977,6 +977,19 @@ fn archivable(state: &State, id: InstanceId) -> bool {
     !matches!(state.dom.raw_get(id, K::Archivable as NameId), Some(Value::Bool(false)))
 }
 
+/// The instances of the tree of `root` by their number, a parent before its children and those in their order, without what
+/// `keeps` leaves out and what is below that.
+#[doc(hidden)]
+pub fn places(state: &State, root: InstanceId, keeps: impl Fn(InstanceId) -> bool) -> rustc_hash::FxHashMap<InstanceId, u32> {
+    let mut places = rustc_hash::FxHashMap::default();
+    let mut stack = vec![root];
+    while let Some(id) = stack.pop() {
+        places.insert(id, places.len() as u32);
+        stack.extend(state.dom.at(id).children.iter().rev().copied().filter(|&child| keeps(child)));
+    }
+    places
+}
+
 /// InstanceModule.Clone (after the caller materialized the subtree): copies properties (except
 /// Parent), attributes, tags, sources and markers; instance-valued properties pointing inside
 /// the copied tree are remapped to the copies. `None` when the root is not Archivable.
@@ -1181,9 +1194,12 @@ fn copy_one(
 /// An instance tree kept as data: what [`clone_instance`] would copy of it now, without making an instance (a clip
 /// as it was when registered: animation/source.rs). Descendants that are not Archivable are left out, as a clone
 /// leaves them out; a property that refers to an instance keeps referring to it; scripts' sources and callbacks are
-/// not kept.
+/// not kept. An attribute that holds an instance of the tree holds that instance of the made one, any other a handle of none (a
+/// Studio 0.751 play test, client and server: tools/parity/probes/registered_clip_ids.luau).
 pub struct KeptTree {
     nodes: Vec<KeptNode>,
+    /// The attributes that hold instances: (the node, its attribute, the node held), the last None for an instance outside
+    held: Vec<(u32, u32, Option<u32>)>,
     meshes: crate::dom::ThinVec<(u32, crate::meshes_collision::Binding)>,
 }
 
@@ -1208,6 +1224,7 @@ impl KeptTree {
             return None;
         }
         let mut nodes: Vec<KeptNode> = Vec::new();
+        let mut holding: Vec<(u32, u32, InstanceId)> = Vec::new();
         let mut meshes = crate::dom::ThinVec::default();
         let mut stack: Vec<(InstanceId, Option<u32>)> = vec![(root, None)];
         while let Some((id, parent)) = stack.pop() {
@@ -1216,13 +1233,25 @@ impl KeptTree {
             if let Some(parent) = parent {
                 nodes[parent as usize].children.push(index);
             }
+            let mut attributes = source.cold().attributes.copied();
+            // (a file's attributes hold no instance)
+            if let crate::dom::Attributes::Own(own) = &mut attributes
+                && own.iter().any(|(_, value)| value.as_instance().is_some())
+            {
+                for (at, (_, value)) in own.iter_mut().enumerate() {
+                    if let Some(target) = value.as_instance() {
+                        holding.push((index, at as u32, target));
+                        *value = Value::NoInstance;
+                    }
+                }
+            }
             nodes.push(KeptNode {
                 class: source.class,
                 name: source.name.clone(),
                 props: source.props().copied_without(K::Parent as NameId),
                 children: Vec::new(),
                 parent,
-                attributes: source.cold().attributes.copied(),
+                attributes,
                 tags: source.cold().tags.clone(),
                 flags: source.flags & (flags::SCRIPT_CREATED | flags::STUDIO_ONLY | flags::MATERIALIZED | flags::JSON_MODULE | flags::HOLDS_REFS),
                 studio_node: source.studio_node(),
@@ -1231,7 +1260,19 @@ impl KeptTree {
             if let Some(mesh) = crate::meshes_collision::cached(state, id) { meshes.push((index, mesh)); }
             stack.extend(source.children.iter().rev().filter(|&&child| archivable(state, child)).map(|&child| (child, Some(index))));
         }
-        Some(KeptTree { nodes, meshes })
+        // (the nodes were taken in the order this walk goes)
+        let held = if holding.is_empty() {
+            Vec::new()
+        } else {
+            let places = places(state, root, |child| archivable(state, child));
+            holding.into_iter().map(|(node, at, target)| (node, at, places.get(&target).copied())).collect()
+        };
+        Some(KeptTree { nodes, held, meshes })
+    }
+
+    /// Whether an attribute in it holds an instance: a clone of the clip then holds other ones than what [`KeptTree::make`] makes
+    pub fn holds_instances(&self) -> bool {
+        !self.held.is_empty()
     }
 
     pub fn nodes(&self) -> &[KeptNode] {
@@ -1260,6 +1301,14 @@ impl KeptTree {
                 state.dom.attach(copy, made[parent as usize]);
             }
             made.push(copy);
+        }
+        for &(node, at, target) in &self.held {
+            // (`bare`: the root has no attributes, and is none of the kept one's)
+            if let Some(target) = target.filter(|&target| !(bare && target == 0))
+                && !(bare && node == 0)
+            {
+                state.dom.at_mut(made[node as usize]).cold_mut().attributes.own_mut()[at as usize].1 = Value::Instance(made[target as usize]);
+            }
         }
         for (index, mesh) in &self.meshes { crate::meshes_collision::receive(state, made[*index as usize], mesh.clone()); }
         for (node, &copy) in self.nodes.iter().zip(&made).skip(bare as usize) {

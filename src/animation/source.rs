@@ -546,23 +546,45 @@ pub fn on_its_way(uri: &str) -> String {
 
 /// What stands for the content of `root` and its descendants: their classes, names, stored properties, attributes and
 /// tags, in order. Two instances built the same way have the same; a property that holds an instance counts as set,
-/// whichever instance it is.
+/// whichever instance it is, an attribute that does as that instance's number in this walk, or as a handle of none when it is
+/// outside. Text counts byte by byte: a curve's keys are text that is no UTF-8 (registered_clip_ids.luau).
 fn digest(state: &crate::State, reflection: &crate::Reflection, root: InstanceId) -> u128 {
     use std::{fmt::Write, hash::Hasher};
     let (mut first, mut second) = (std::collections::hash_map::DefaultHasher::new(), rustc_hash::FxHasher::default());
     let mut text = String::new();
+    // (numbered once, when the first attribute that holds an instance turns up)
+    let mut places = None;
+    let mut put = |text: &mut String, value: &crate::value::Value| {
+        let _ = match value {
+            crate::value::Value::String(bytes) => write!(text, "\"{}\";", bytes.as_bytes().escape_ascii()),
+            crate::value::Value::Instance(target) => match places.get_or_insert_with(|| crate::instance::places(state, root, |_| true)).get(target) {
+                Some(place) => write!(text, "instance {place};"),
+                None => write!(text, "{:?};", crate::value::Value::NoInstance),
+            },
+            value => write!(text, "{value:?};"),
+        };
+    };
     let mut stack = vec![(root, 0u32)];
     while let Some((id, depth)) = stack.pop() {
         let instance = state.dom.at(id);
         text.clear();
-        let _ = write!(text, "{depth}|{}|{:?}|", reflection.class(instance.class).name, instance.name);
+        let _ = write!(text, "{depth}|{}|\"{}\"|", reflection.class(instance.class).name, instance.name.as_bytes().escape_ascii());
         for entry in instance.props().iter() {
-            let _ = match entry.1.as_instance() {
-                Some(_) => write!(text, "{}=instance;", entry.0),
-                None => write!(text, "{}={:?};", entry.0, entry.1),
-            };
+            let _ = write!(text, "{}=", entry.0);
+            match entry.1.as_instance() {
+                Some(_) => text.push_str("instance;"),
+                None => put(&mut text, entry.1),
+            }
         }
-        let _ = write!(text, "|{:?}|{:?}", instance.cold().attributes, instance.cold().tags);
+        text.push('|');
+        for (name, value) in instance.cold().attributes.iter() {
+            let _ = write!(text, "{:?}=", name);
+            put(&mut text, value);
+        }
+        text.push('|');
+        for tag in instance.cold().tags.iter() {
+            let _ = write!(text, "\"{}\",", tag.as_bytes().escape_ascii());
+        }
         first.write(text.as_bytes());
         second.write(text.as_bytes());
         stack.extend(instance.children.iter().rev().map(|&child| (child, depth + 1)));
