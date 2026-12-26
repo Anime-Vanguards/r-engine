@@ -1686,18 +1686,30 @@ fn cached_clip_samples(clip: &Clip, time: f32, turn: bool) -> Rc<[(Quat, Vec3A)]
 /// One track's sample of a joint: (priority rank, weight, rotation, translation).
 pub type Layer = (u32, f32, Quat, Vec3A);
 
-/// The priorities' sum with no turn for the weight that is left. Studio rescales each priority's sum once, and the whole once more when
-/// anything was mixed into it, another priority or no turn; a Motor6D's turn is rescaled a last time as it is written
-/// ([`transform`]). studio_anim_weights (track, two, three, mix, over) and studio_anim_sequence_edges (constraint, half-weight) show
-/// each of these steps in their last digits. The sums begin with what is there, never with a zero
-/// turn: adding one would lose the sign of a -0, which a joint's Transform shows (studio_anim_rotations: s; studio_anim_limits: half).
-fn whole(sum: Option<Quat>, priorities: usize, remaining: f32) -> Quat {
-    let Some(mut sum) = sum else { return Quat::IDENTITY };
-    if remaining > 0.0 {
-        sum.w += remaining;
+/// The tracks' sum, with no turn for the weight they leave of 1 when it is less: the sum is rescaled once, and once more where no turn
+/// was mixed into it; a Motor6D's turn is rescaled a last time as it is written ([`transform`]). studio_anim_weights (track, two, three,
+/// mix, over), studio_anim_sequence_edges (constraint, half-weight) and anim_blend_turns show each of these steps in their last digits. The
+/// sums begin with what is there, never with a zero turn: adding one would lose the sign of a -0, which a joint's Transform shows
+/// (studio_anim_rotations: s; studio_anim_limits: half).
+fn whole(sum: Option<Quat>, weight: f32) -> Quat {
+    let Some(sum) = sum else { return Quat::IDENTITY };
+    let mut rotation = turns::unit(sum);
+    if weight < 1.0 {
+        rotation = aligned(rotation * weight);
+        rotation.w += 1.0 - weight;
+        rotation = turns::unit(rotation);
     }
-    let rotation = if priorities > 1 || remaining > 0.0 { turns::unit(sum) } else { sum };
     if rotation.length_squared() > 0.0 { rotation } else { Quat::IDENTITY }
+}
+
+/// Of a turn's two quaternions the one that no turn at all is nearer to
+fn aligned(turn: Quat) -> Quat {
+    if turn.w < 0.0 { -turn } else { turn }
+}
+
+/// Of a turn's two quaternions the one nearer to `sum`, which it is added to
+fn nearer(turn: Quat, sum: Quat) -> Quat {
+    if turns::dot(turn, sum) < 0.0 { -turn } else { turn }
 }
 
 /// A joint's Transform from its blended turn and place: a Motor6D's or a Bone's, or an AnimationConstraint's ([`turns::constraint`]). A
@@ -1712,26 +1724,15 @@ pub fn transform(rotation: Quat, translation: Vec3A, constraint: bool) -> Affine
     Affine3A { matrix3, translation }
 }
 
-fn add(sum: &mut Option<Quat>, turn: Quat) {
-    *sum = Some(sum.map_or(turn, |sum| sum + turn));
-}
-
 /// [`blend`] for a single posing track (bit-identical to `blend(&mut [(rank, weight, q, t)])`).
 #[inline]
 #[doc(hidden)]
 pub fn blend_single(weight: f32, q: Quat, t: Vec3A) -> (Quat, Vec3A) {
-    let align = |q: Quat| if q.w < 0.0 { -q } else { q };
-    let mut remaining = 1.0f32;
-    let mut rotation = None;
-    let mut translation = Vec3A::ZERO;
-    let total = 0.0f32 + weight.max(0.0);
-    if total > 0.0 {
-        let share = total.min(remaining);
-        add(&mut rotation, turns::unit(align(q) * total) * share);
-        translation += (Vec3A::ZERO + t * total) * (share / total);
-        remaining -= share;
+    let weight = 0.0f32 + weight.max(0.0);
+    if weight <= 0.0 {
+        return (Quat::IDENTITY, Vec3A::ZERO);
     }
-    (whole(rotation, 1, remaining), translation)
+    (whole(Some(aligned(q) * weight), weight), Vec3A::ZERO + (Vec3A::ZERO + t * weight) * (weight.min(1.0) / weight))
 }
 
 /// The blended offset of a joint: priorities from the highest down each take their summed weight, at most what is
@@ -1739,15 +1740,19 @@ pub fn blend_single(weight: f32, q: Quat, t: Vec3A) -> (Quat, Vec3A) {
 /// five tracks at four priorities, a KeyframeSequence's and a CurveAnimation's alike): two Action tracks of weight
 /// 0.25 at 8 and 2 studs under an Action2 track of weight 0.5 at 4 studs give 4.5, the lower level taking all of the
 /// half that is left, not half of it.
+///
+/// Every turn is added the short way round: a track's to the sum of its priority's tracks before it, a priority's sum to that of the
+/// higher ones, and no turn to them all. The sums are rescaled at the end alone, so tracks of one priority whose turns lie far apart
+/// weigh less against another's than their weights say (Roblox 0.751, client and server: the 148 mixes of
+/// tools/parity/probes/anim_blend_turns.luau to the last digit; anim_late_first_key_blend, under a higher track at half weight).
 pub fn blend(layers: &mut [Layer]) -> (Quat, Vec3A) {
     crate::sort::by(layers, |a, b| b.0.cmp(&a.0));
-    let align = |q: Quat| if q.w < 0.0 { -q } else { q };
-    let mut remaining = 1.0f32;
-    let mut rotation = None;
+    // (the weight of the priorities so far: what is left is 1 less this sum, as their turns' last digits show)
+    let mut taken = 0.0f32;
+    let mut rotation: Option<Quat> = None;
     let mut translation = Vec3A::ZERO;
-    let mut priorities = 0;
     let mut start = 0;
-    while start < layers.len() && remaining > 0.0 {
+    while start < layers.len() && taken < 1.0 {
         let rank = layers[start].0;
         let end = start + layers[start..].iter().take_while(|layer| layer.0 == rank).count();
         let group = &layers[start..end];
@@ -1756,29 +1761,35 @@ pub fn blend(layers: &mut [Layer]) -> (Quat, Vec3A) {
         if total <= 0.0 {
             continue;
         }
-        let mut level_rotation = None;
+        let mut level_rotation: Option<Quat> = None;
         let mut level_translation = Vec3A::ZERO;
         // (in float32 as measured: the weighted sum, over the level's weight, times its share: 8 studs at 0.4 with 2 at
         // 0.8 give 4, and with 2 at 0.2 give 3.60000014)
         for &(_, weight, q, t) in group {
             let weight = weight.max(0.0);
-            add(&mut level_rotation, align(q) * weight);
+            level_rotation = Some(match level_rotation {
+                None => aligned(q) * weight,
+                Some(sum) => sum + nearer(q, sum) * weight,
+            });
             level_translation += t * weight;
         }
-        let share = total.min(remaining);
-        if let Some(sum) = level_rotation {
-            add(&mut rotation, turns::unit(sum) * share);
-        }
-        priorities += 1;
-        translation += level_translation * (share / total);
-        remaining -= share;
+        let left = 1.0 - taken;
+        rotation = match (rotation, level_rotation) {
+            (Some(sum), Some(level)) => {
+                let level = if total > left { level * (left / total) } else { level };
+                Some(sum + nearer(level, sum))
+            }
+            (sum, level) => sum.or(level),
+        };
+        translation += level_translation * (total.min(left) / total);
+        taken += total;
     }
     // (a track that no share is left for is mixed in all the same, which only one that is no number shows: anim_late_first_key_blend,
     // under a higher track)
     if layers[start..].iter().any(|layer| !layer.3.is_finite()) {
         return clip::UNPOSED;
     }
-    (whole(rotation, priorities, remaining), translation)
+    (whole(rotation, taken), translation)
 }
 
 /// Writes `animator`'s blended pose into its rig's joints, and the rest pose into every other joint of the rig
