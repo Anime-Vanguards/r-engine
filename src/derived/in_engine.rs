@@ -28,6 +28,8 @@ type ViewList = Rc<[Rc<DerivedView>]>;
 /// instance's source change must consider (DerivedFor).
 pub struct DerivedViews {
     by_class: FxHashMap<(ClassId, NameId), Vec<Rc<DerivedView>>>,
+    /// The same views by their own names ([`DerivedViews::named`])
+    by_name: FxHashMap<(ClassId, NameId), Rc<DerivedView>>,
     cache: RefCell<FxHashMap<(ClassId, NameId), ViewList>>,
     /// Flat NameId filter: true only for the ~35 property names that are a derived source on any class.
     has_source: Vec<bool>,
@@ -46,6 +48,7 @@ impl Default for DerivedViews {
     fn default() -> Self {
         DerivedViews {
             by_class: FxHashMap::default(),
+            by_name: FxHashMap::default(),
             cache: RefCell::new(FxHashMap::default()),
             has_source: Vec::new(),
             empty: Rc::from([]),
@@ -65,7 +68,9 @@ impl DerivedViews {
             self.has_source.resize(source + 1, false);
         }
         self.has_source[source] = true;
-        self.by_class.entry((class, view.source)).or_default().push(Rc::new(view));
+        let view = Rc::new(view);
+        self.by_name.insert((class, view.name), view.clone());
+        self.by_class.entry((class, view.source)).or_default().push(view);
         self.cache.borrow_mut().clear();
     }
 
@@ -106,6 +111,18 @@ impl DerivedViews {
         let found: Rc<[Rc<DerivedView>]> = if found.is_empty() { self.empty.clone() } else { found.into() };
         self.cache.borrow_mut().insert((class, source), found.clone());
         found
+    }
+
+    /// The view named `name` on `class` or the nearest superclass that has one: a property's second name (BrickColor, ImageContent).
+    pub fn named(&self, reflection: &Reflection, class: ClassId, name: NameId) -> Option<Rc<DerivedView>> {
+        let mut current = Some(class);
+        while let Some(id) = current {
+            if let Some(view) = self.by_name.get(&(id, name)) {
+                return Some(view.clone());
+            }
+            current = reflection.class(id).superclass;
+        }
+        None
     }
 
     pub fn is_empty(&self) -> bool {

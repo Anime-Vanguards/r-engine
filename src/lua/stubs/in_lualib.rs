@@ -10,11 +10,23 @@ use super::super::raw;
 /// (services.luau Unshow)
 #[doc(hidden)]
 pub fn unshow_image(engine: &Engine, id: InstanceId, name: crate::NameId) -> LuaResult<()> {
-    let refs = engine.lua.borrow();
-    let Some(kept) = refs.kept.as_ref().filter(|_| refs.shows_image.contains(&id)) else { return Ok(()) };
-    let shown: LuaTable = kept.raw_get::<LuaTable>(id.index as i64 + 1)?.raw_get("Shown")?;
+    let Some(shown) = shown_images(engine, id)? else { return Ok(()) };
     shown.raw_set(engine.reflection.name(name), LuaValue::Nil)
 }
+
+/// Whether property `name` (the string one of two names) shows an EditableImage (services.luau ShownImage)
+pub(crate) fn shows_image(engine: &Engine, id: InstanceId, name: crate::NameId) -> LuaResult<bool> {
+    let Some(shown) = shown_images(engine, id)? else { return Ok(false) };
+    Ok(!shown.raw_get::<LuaValue>(engine.reflection.name(name))?.is_nil())
+}
+
+/// The EditableImages an instance's properties show, by property, if it was ever given one
+fn shown_images(engine: &Engine, id: InstanceId) -> LuaResult<Option<LuaTable>> {
+    let refs = engine.lua.borrow();
+    let Some(kept) = refs.kept.as_ref().filter(|_| refs.shows_image.contains(&id)) else { return Ok(None) };
+    Ok(Some(kept.raw_get::<LuaTable>(id.index as i64 + 1)?.raw_get("Shown")?))
+}
+
 pub(crate) static PROFILE: &str = include_str!("../profile.luau");
 /// How the profile's player answers prompts, and its avatar editor (after profile.luau)
 pub(crate) static PROMPTS: &str = include_str!("../prompts.luau");

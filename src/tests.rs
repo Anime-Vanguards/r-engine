@@ -20874,6 +20874,86 @@ fn service_answers_follow_a_clients_casts_and_rules() {
     );
 }
 
+/// IsPropertyModified and ResetPropertyToDefault by a property's second name go by what that name reads
+/// (tools/parity/probes/reset_other_name.luau).
+#[test]
+fn a_property_is_modified_and_reset_by_its_second_name_too() {
+    assert_script(
+        r#"
+        local function reset(ClassName, Name, Value, By, Modified)
+            local Target = Instance.new(ClassName)
+            local Default = Target[By]
+            Target[Name] = Value
+            assert(Target:IsPropertyModified(Name), `{ClassName}.{Name} is modified`)
+            assert(Target:IsPropertyModified(By) == Modified, `{ClassName}.{By} is modified`)
+            local Heard = {}
+            Target.Changed:Connect(function(Changed) table.insert(Heard, Changed) end)
+            Target:ResetPropertyToDefault(By)
+            assert(Target[By] == Default and not Target:IsPropertyModified(By), `{ClassName}.{By} is reset`)
+            task.wait()
+            return Target, table.concat(Heard, " ")
+        end
+        local URI = "rbxasset://textures/face.png"
+        local Label, Heard = reset("ImageLabel", "Image", URI, "ImageContent", true)
+        assert(Label.Image == "" and not Label:IsPropertyModified("Image") and Heard == "ImageContent Image", Heard)
+        local Sparks = reset("ParticleEmitter", "Texture", URI, "TextureContent", true)
+        assert(Sparks.Texture == Instance.new("ParticleEmitter").Texture, Sparks.Texture)
+        local Part = reset("Part", "Color", Color3.new(1, 0, 0), "BrickColor", true)
+        assert(Part.Color == Instance.new("Part").Color and not Part:IsPropertyModified("Color"))
+        reset("Part", "Color", Color3.fromRGB(164, 162, 165), "BrickColor", false)
+        reset("Frame", "BackgroundColor3", Color3.new(1, 0, 0), "BackgroundColor", true)
+        reset("Frame", "BackgroundTransparency", 0.5, "Transparency", true)
+        reset("Model", "WorldPivot", CFrame.new(1, 2, 3), "WorldPivot", true)
+        local Model = Instance.new("Model")
+        local Inside = Instance.new("Part", Model)
+        assert(not Model:IsPropertyModified("WorldPivot"), "its part is at the origin")
+        Inside.Position = Vector3.new(10, 4, 0)
+        assert(Model:IsPropertyModified("WorldPivot"), "never set, it reads the part's centre")
+        Model:ResetPropertyToDefault("WorldPivot")
+        assert(Model.WorldPivot == CFrame.identity and not Model:IsPropertyModified("WorldPivot") and Inside.Position.X == 10, "set to the identity")
+        local Moved = reset("Part", "CFrame", CFrame.new(1, 2, 3) * CFrame.Angles(0, 1, 0), "Position", true)
+        assert(Moved.CFrame.Rotation ~= CFrame.identity and Moved:IsPropertyModified("Orientation") and Moved:IsPropertyModified("CFrame"), "the turn stays")
+        for _, By in { "ImageContent", "Image" } do
+            local Shows = Instance.new("ImageLabel")
+            Shows.ImageContent = Content.fromObject(game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(4, 4) }))
+            assert(Shows:IsPropertyModified("ImageContent") and not Shows:IsPropertyModified("Image"), "an image is shown")
+            Shows:ResetPropertyToDefault(By)
+            assert(Shows.ImageContent.SourceType == Enum.ContentSourceType.None and Shows.Image == "", `by {By}`)
+            assert(not Shows:IsPropertyModified("ImageContent") and not Shows:IsPropertyModified("Image"), `by {By}`)
+        end
+        "#,
+    );
+}
+
+/// A read-only property's second name is refused as its first: PackageLink's PackageId and PackageContent of a file (a 0.751 client and
+/// server).
+#[test]
+fn a_read_only_property_is_not_reset_by_its_second_name() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Variant};
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let bundle = InstanceBuilder::new("Folder").with_child(InstanceBuilder::new("PackageLink").with_property("PackageId", Variant::ContentId("rbxassetid://1".into())));
+    dom.insert(dom.root_ref(), bundle);
+    let plan = std::sync::Arc::new(super::project::ModelPlan::new(&super::Reflection::shared().unwrap(), &dom, dom.root().children()));
+    let (lua, engine) = start();
+    let folder = storage_folder(&engine, "Package");
+    plan.instantiate_lazy_members(&mut engine.state.borrow_mut(), &engine.reflection, folder);
+    let output = run(&lua, &engine, r#"
+        local Link = game:GetService("ReplicatedStorage").Package.PackageLink
+        for _, Name in { "PackageId", "PackageContent" } do
+            print(select(2, pcall(Link.IsPropertyModified, Link, Name)))
+            print(select(2, pcall(Link.ResetPropertyToDefault, Link, Name)))
+        end
+        print(Link.PackageId, Link.PackageContent.Uri)
+    "#);
+    assert_eq!(output, [
+        "print: Invalid argument to IsPropertyModified(): PackageLink.PackageId is read-only",
+        "print: Invalid argument to ResetPropertyToDefault(): PackageLink.PackageId is read-only",
+        "print: Invalid argument to IsPropertyModified(): PackageLink.PackageContent is read-only",
+        "print: Invalid argument to ResetPropertyToDefault(): PackageLink.PackageContent is read-only",
+        "print: rbxassetid://1 rbxassetid://1",
+    ]);
+}
+
 /// IsPropertyModified is whether the own value differs from the class's default, as a 0.747 client and server answer it
 /// (tools/parity/probes/style_modified.luau): a written default is none, nor a value set back to it, and a clone's copy is as its
 /// original; ResetPropertyToDefault of a value that is the default fires no Changed (Text's counted: a change of Text fires

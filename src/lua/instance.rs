@@ -704,7 +704,10 @@ fn property_name_arg(engine: &Engine, id: InstanceId, args: &Args, method: &str)
     let read_only = !unnamed
         && match member {
             Some(Member::Refused { .. }) => restriction.is_some_and(|restriction| restriction.write.is_none()),
-            Some(Member::Property { property: Some(property), setter: false, write: WriteGate::Open, .. }) => engine.reflection.property(property).read_only,
+            // (a second name's setter refuses a read-only one itself, derived.rs: PackageLink.PackageContent)
+            Some(Member::Property { property: Some(property), setter, write: WriteGate::Open, .. }) => {
+                engine.reflection.property(property).read_only && (!setter || name.is_some_and(|name| second_name(engine, id, name).is_some()))
+            }
             _ => false,
         };
     let refused = |capability: &str| -> Result<NameId, Flow> {
@@ -1275,9 +1278,31 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         let actor = super::actors::actor_of(engine, id);
         optional_instance(lua, engine, actor)
     }));
-    behaviors.add_method(base, K::IsPropertyModified as NameId, strings(NAME, method(|_, engine, id, args| {
+    behaviors.add_method(base, K::IsPropertyModified as NameId, strings(NAME, method(|lua, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "IsPropertyModified")?);
-        let modified = !no_default(engine, id, name) && differs_from_default(&engine.state.borrow(), id, name);
+        if no_default(engine, id, name) {
+            return Ok(values([LuaValue::Boolean(false)]));
+        }
+        let view = second_name(engine, id, name);
+        // (while an EditableImage is shown the Content name reads it and the string one is blank, its default: reset_other_name.luau)
+        if super::stubs::shows_image(engine, id, view.as_ref().map_or(name, |view| view.source))? {
+            let class = engine.state.borrow().dom.at(id).class;
+            let content = engine.reflection.class_property(class, name).is_some_and(|property| property.script_type == crate::reflection::ScriptType::Content);
+            return Ok(values([LuaValue::Boolean(content)]));
+        }
+        let modified = match view {
+            Some(view) => {
+                let (class, default) = {
+                    let state = engine.state.borrow();
+                    let class = state.dom.at(id).class;
+                    (class, (view.read)(state.dom.defaults.get(class, view.source)))
+                };
+                // (as a script reads it: a Model's WorldPivot is its parts' centre while it was never set)
+                let read = get_member(lua, engine, id, class, name).unwrap_or(Ok(LuaValue::Nil))?;
+                !convert::from_lua(&read).same(&convert::from_lua(&convert::to_lua(lua, engine, &default)?))
+            }
+            None => differs_from_default(&engine.state.borrow(), id, name),
+        };
         Ok(values([LuaValue::Boolean(modified)]))
     })));
     behaviors.add_method(base, K::ResetPropertyToDefault as NameId, strings(NAME, method(|_, engine, id, args| {
@@ -1295,10 +1320,17 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             crate::services::write_constrained(engine, id, default);
             return Ok(none());
         }
+        let view = second_name(engine, id, name);
         // (measured: editable_image_kept.luau)
-        super::stubs::unshow_image(engine, id, name)?;
+        super::stubs::unshow_image(engine, id, view.as_ref().map_or(name, |view| view.source))?;
         let hooks = engine.hooks.borrow();
         let mut state = engine.state.borrow_mut();
+        // (what the second name reads by default is written through it, so a colour reset by its BrickColor is the palette's)
+        if let Some(view) = view {
+            let default = (view.read)(state.dom.defaults.get(class, view.source));
+            (view.write)(&mut state, &engine.reflection, &hooks, id, default);
+            return Ok(none());
+        }
         // (a value that was the default stays what it was: no Changed)
         let differed = differs_from_default(&state, id, name);
         if state.dom.at_mut(id).unstore(name).is_some() && differed {
@@ -1416,6 +1448,14 @@ fn signal_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, 
 /// The name an instance keeps property `name`'s value under (a constrained value's ConstrainedValue is its Value)
 fn stored_name(engine: &Engine, id: InstanceId, name: NameId) -> NameId {
     engine.member_name(engine.state.borrow().dom.at(id).class, name)
+}
+
+/// The derived view `name` is, if it is another property's second name (derived.rs: BrickColor, ImageContent, Position).
+/// IsPropertyModified by it is whether what it reads differs from what it reads by default, whatever its source holds, and
+/// ResetPropertyToDefault writes that default through it (measured in Roblox 0.751, a client and a server:
+/// tools/parity/probes/reset_other_name.luau).
+fn second_name(engine: &Engine, id: InstanceId, name: NameId) -> Option<Rc<crate::derived::DerivedView>> {
+    engine.hooks.borrow().derived.named(&engine.reflection, engine.state.borrow().dom.at(id).class, name)
 }
 
 /// Whether an instance's own value of `name` differs from its class's default: what IsPropertyModified answers. A written default, or

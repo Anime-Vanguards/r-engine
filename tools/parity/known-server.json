@@ -1378,5 +1378,103 @@
 			"line": "blob 0.00 0.00 -1.00 14 ",
 			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
 		}
+	],
+	"reset_other_name": [
+		{
+			"line": "TextLabel by TextColor: ff0000",
+			"why": "the class default of TextColor3 and BorderColor3 differs from Studio's in the last float32 bit, so which of the two is the palette's Black exactly is the other way round"
+		},
+		{
+			"line": "Frame by BorderColor: ff0000",
+			"why": "the class default of TextColor3 and BorderColor3 differs from Studio's in the last float32 bit, so which of the two is the palette's Black exactly is the other way round"
+		},
+		{
+			"line": "Frame by BackgroundColor: a4a2a5",
+			"why": "Studio fires a second name's Changed though what it reads stays the same, and r-engine only when it changes"
+		},
+		{
+			"line": "TextLabel by FontSize: 7 ",
+			"why": "Studio fires a second name's Changed though what it reads stays the same, and r-engine only when it changes"
+		},
+		{
+			"line": "BodyColors by HeadColor3: fcea8d",
+			"why": "the reset of a BodyColors color by its Color3 name fires the BrickColor name's Changed too, though Studio's 0.751 does not where the brick color stays the same"
+		},
+		{
+			"line": "Model by WorldPivot:",
+			"why": "Changed names WorldPivotData, the property a file holds, instead of WorldPivot, and a reset at the default fires nothing where Studio fires again"
+		},
+		{
+			"line": "TrussPart by Style:",
+			"why": "Changed names style, the property a file holds, instead of Style"
+		},
+		{
+			"line": "Attachment by CFrame: 1, 2, 3 true",
+			"why": "an Attachment's World names are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing; a turn that leaves the SecondaryAxis where it was fires its Changed too, and Studio's reset does not"
+		},
+		{
+			"line": "Attachment by Position: 1, 2, 3 true",
+			"why": "an Attachment's World names are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing"
+		},
+		{
+			"line": "Attachment by Orientation: 1, 2, 3 true",
+			"why": "an Attachment's World names are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing; a turn that leaves the SecondaryAxis where it was fires its Changed too, and Studio's reset does not"
+		},
+		{
+			"line": "Attachment by Axis: 1, 2, 3 true",
+			"why": "an Attachment's World names are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing"
+		},
+		{
+			"line": "Attachment by WorldCFrame: 1, 2, 3 true",
+			"why": "an Attachment's World names are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing; a turn that leaves the SecondaryAxis where it was fires its Changed too, and Studio's reset does not"
+		},
+		{
+			"line": "Attachment by WorldPosition: 1, 2, 3 true",
+			"why": "an Attachment's World names are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing"
+		},
+		{
+			"line": "Attachment by WorldOrientation: 1, 2, 3 true",
+			"why": "an Attachment's World names are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing"
+		},
+		{
+			"line": "Attachment by WorldAxis: 1, 2, 3 true",
+			"why": "an Attachment's World names are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing"
+		},
+		{
+			"line": "Camera by FieldOfView: 40 true",
+			"why": "a Camera's DiagonalFieldOfView and MaxAxisFieldOfView are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing"
+		},
+		{
+			"line": "Camera by DiagonalFieldOfView: 40 true",
+			"why": "a Camera's DiagonalFieldOfView and MaxAxisFieldOfView are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing"
+		},
+		{
+			"line": "Camera by MaxAxisFieldOfView: 40 true",
+			"why": "a Camera's DiagonalFieldOfView and MaxAxisFieldOfView are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing"
+		},
+		{
+			"line": "CharacterMesh by MeshId: 123 true",
+			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
+		},
+		{
+			"line": "CharacterMesh by MeshContent: 123 true",
+			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
+		},
+		{
+			"line": "CharacterMesh by BaseTextureId: 123 true",
+			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
+		},
+		{
+			"line": "CharacterMesh by BaseTextureContent: 123 true",
+			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
+		},
+		{
+			"line": "CharacterMesh by OverlayTextureId: 123 true",
+			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
+		},
+		{
+			"line": "CharacterMesh by OverlayTextureContent: 123 true",
+			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
+		}
 	]
 }

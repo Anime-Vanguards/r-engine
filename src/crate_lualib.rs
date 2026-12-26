@@ -349,7 +349,7 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use crate::lua::modules;
         #[allow(unused_imports)] pub(crate) use crate::lua::stubs::in_lualib::add_joined_profile;
         #[allow(unused_imports)] pub(crate) use crate::lua::stubs::in_lualib::set_missing;
-        #[allow(unused_imports)] pub(crate) use crate::lua::stubs::in_lualib::unshow_image;
+        #[allow(unused_imports)] pub(crate) use crate::lua::stubs::in_lualib::{shows_image, unshow_image};
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::instance_value;
         pub use r_engine_services::lua::stubs::in_services;
