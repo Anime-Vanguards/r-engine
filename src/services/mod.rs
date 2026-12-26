@@ -2438,8 +2438,15 @@ fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, opt
             }
         }
         if let Some(n) = name(reflection, "GetMouseLocation") {
-            // (where the mouse is comes from a GUI layer, which replaces this: a stand-in without one)
-            behaviors.add_method(input, n, stand_in("UserInputService", "GetMouseLocation", |lua| vector2(lua, -1000.0, -1000.0)));
+            // A GUI layer can replace this. The world pointer already uses viewport pixels, without subtracting the GUI inset.
+            let client = !options.server() && !options.edit_mode();
+            behaviors.add_method(input, n, method(move |lua, engine, _, _| {
+                if client && let Some((x, y)) = engine.state.borrow().interact.mouse {
+                    return Ok(values([vector2(lua, x.into(), y.into())?]));
+                }
+                engine.missing(lua, "UserInputService", "GetMouseLocation")?;
+                Ok(values([vector2(lua, -1000.0, -1000.0)?]))
+            }));
         }
         if let (Some(item), Some(settings_class), Some(n)) = (settings.saved_quality_level.clone(), class(reflection, "UserGameSettings"), name(reflection, "SavedQualityLevel")) {
             behaviors.add_getter(settings_class, n, getter(move |lua, engine, _| Ok(enum_item(lua, engine, "SavedQualitySetting", &item)?)));
