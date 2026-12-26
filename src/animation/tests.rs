@@ -2061,17 +2061,22 @@ fn registered_curves_that_differ_in_a_key_get_their_own_ids() {
     check(&format!("{RIG}{source}"), 1.0);
 }
 
-/// The instances a clip's attributes hold cost a registering little: 50,000 Folders that each hold the last one, and 20,000 attributes
-/// that hold the end of a chain 20,000 deep, take about as long as the same clips with numbers in place of them (source.rs digest
+/// The instances a clip's attributes hold cost a registering little: 50,000 Folders that each hold the last one, and 5,000 attributes
+/// that hold the end of a chain 5,000 deep (setting 20,000 on one instance takes seconds), take about as long as the same clips with numbers in place of them (source.rs digest
 /// numbers the clip once: looking each one up among its parent's children and writing out its path cost the square of the clip's size).
 #[test]
 fn a_clip_whose_attributes_hold_instances_is_registered_as_fast_as_any() {
     let (lua, engine) = start("play");
+    // The fastest round: the gates run this beside other builds, and one that waited for a core measures the machine. Each round
+    // does all of the work, since the id is looked up by the finished digest.
     let time = |build: &str, held: &str| {
         run(&lua, &engine, &format!("shared.Clip = Instance.new(\"KeyframeSequence\") local Clip, Held = shared.Clip, function(Target) return {held} end {build}"), 0.0);
-        let start = std::time::Instant::now();
-        run(&lua, &engine, "game:GetService(\"AnimationClipProvider\"):RegisterAnimationClip(shared.Clip)", 0.0);
-        start.elapsed().as_secs_f64()
+        let round = |_| {
+            let start = std::time::Instant::now();
+            run(&lua, &engine, "game:GetService(\"AnimationClipProvider\"):RegisterAnimationClip(shared.Clip)", 0.0);
+            start.elapsed().as_secs_f64()
+        };
+        (0..5).map(round).fold(f64::INFINITY, f64::min)
     };
     let wide = r#"
         for I = 1, 50000 do Instance.new("Folder").Parent = Clip end
@@ -2079,8 +2084,8 @@ fn a_clip_whose_attributes_hold_instances_is_registered_as_fast_as_any() {
         for _, Folder in All do Folder:SetAttribute("Target", Held(All[#All])) end"#;
     let deep = r#"
         local End = Clip
-        for I = 1, 20000 do local Next = Instance.new("Folder") Next.Parent = End End = Next end
-        for I = 1, 20000 do Clip:SetAttribute(`Target{I}`, Held(End)) end"#;
+        for I = 1, 5000 do local Next = Instance.new("Folder") Next.Parent = End End = Next end
+        for I = 1, 5000 do Clip:SetAttribute(`Target{I}`, Held(End)) end"#;
     let times = [("wide", wide), ("deep", deep)].map(|(name, build)| (name, time(build, "1"), time(build, "InstanceHandle.new(Target)")));
     for (name, numbers, instances) in times {
         assert!(instances < 5.0 * numbers + 0.2, "{name}: {instances:.4} s of host time, {numbers:.4} with numbers in place of the instances ({times:?})");
