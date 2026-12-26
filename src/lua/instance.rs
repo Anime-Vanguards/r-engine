@@ -2636,16 +2636,29 @@ fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     }));
     behaviors.add_method(base, K::IsPropertyModified as NameId, strings(NAME, method(|_, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "IsPropertyModified")?);
-        let modified = !no_default(engine, id, name) && differs_from_default(&engine.state.borrow(), id, name);
+        let state = engine.state.borrow();
+        let modified = !no_default(engine, id, name) && (differs_from_default(&state, id, name)
+            || engine.hooks.borrow().derived.accessories.as_ref().is_some_and(|fields| {
+                let owner = state.dom.at(id);
+                fields.owns(owner.class, name) && owner.children.slice().iter().any(|&part| fields.field(&state, part) == Some(name))
+            }));
         Ok(values([LuaValue::Boolean(modified)]))
     })));
-    behaviors.add_method(base, K::ResetPropertyToDefault as NameId, strings(NAME, method(|_, engine, id, args| {
+    behaviors.add_method(base, K::ResetPropertyToDefault as NameId, strings(NAME, method(|lua, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "ResetPropertyToDefault")?);
         if no_default(engine, id, name) {
             return raise("Variant cast failed");
         }
-        // (a constrained value's default is written as any value: within its limits)
         let class = engine.state.borrow().dom.at(id).class;
+        // Clearing a rigid accessory property removes its children just like assigning the empty string.
+        if engine.hooks.borrow().derived.accessories.as_ref().is_some_and(|fields| fields.owns(class, name)) {
+            let setter = engine.behaviors.borrow().find_setter(&engine.reflection, class, name).cloned();
+            if let Some(write) = setter {
+                write(lua, engine, id, LuaValue::String(lua.create_string("")?))?;
+                return Ok(none());
+            }
+        }
+        // (a constrained value's default is written as any value: within its limits)
         if name == K::Value as NameId && crate::reflection::is_constrained_value(&engine.reflection.class(class).name) {
             let default = match engine.state.borrow().dom.defaults.get(class, name) {
                 Some(Value::Number(number)) => *number,

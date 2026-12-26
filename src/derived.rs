@@ -48,6 +48,7 @@ type ViewList = Rc<[Rc<DerivedView>]>;
 /// Views by the class that declares them, and a per-(class, source) cache of the views an
 /// instance's source change must consider (DerivedFor).
 pub struct DerivedViews {
+    pub(crate) accessories: Option<Rc<AccessoryFields>>,
     by_class: FxHashMap<(ClassId, NameId), Vec<Rc<DerivedView>>>,
     cache: RefCell<FxHashMap<(ClassId, NameId), ViewList>>,
     /// Flat NameId filter: true only for the ~35 property names that are a derived source on any class.
@@ -66,6 +67,7 @@ pub struct DerivedViews {
 impl Default for DerivedViews {
     fn default() -> Self {
         DerivedViews {
+            accessories: None,
             by_class: FxHashMap::default(),
             cache: RefCell::new(FxHashMap::default()),
             has_source: Vec::new(),
@@ -762,8 +764,75 @@ pub fn install(engine: &Rc<Engine>) {
     drop(behaviors);
     views.add_part_companions(&reflection);
     views.add_attachment_events(&reflection);
+    views.accessories = AccessoryFields::install(engine);
     engine.hooks.borrow_mut().derived = views;
     engine.clear_member_cache();
+}
+
+/// A rigid property is a view of AccessoryDescription children. Keeping a second copy of the ids would make a
+/// non-archivable accessory survive Clone and Instance.fromExisting (Studio 0.751.0.7511605, docs/engine.md, #218).
+pub(crate) struct AccessoryFields {
+    parent: ClassId,
+    pub(crate) child: ClassId,
+    kind: NameId,
+    layered: NameId,
+    fields: Vec<(crate::reflection::EnumItemId, NameId)>,
+}
+
+impl AccessoryFields {
+    pub(crate) fn owns(&self, class: ClassId, name: NameId) -> bool {
+        class == self.parent && self.fields.iter().any(|&(_, field)| field == name)
+    }
+
+    pub(crate) fn field(&self, state: &State, id: InstanceId) -> Option<NameId> {
+        if state.dom.at(id).class != self.child || state.dom.raw_get(id, self.layered).and_then(Value::as_bool) == Some(true) { return None; }
+        let kind = state.dom.raw_get(id, self.kind)?.as_enum()?;
+        self.fields.iter().find_map(|&(item, name)| (item == kind).then_some(name))
+    }
+
+    pub(crate) fn notify(&self, state: &mut State, r: &Reflection, id: InstanceId, owner: InstanceId) {
+        if state.dom.at(owner).class != self.parent { return; }
+        if let Some(name) = self.field(state, id) {
+            // A child takes over from the older, saved string even when later removed.
+            state.dom.at_mut(owner).unstore(name);
+            core::fire_computed_changed(state, r, owner, name);
+        }
+    }
+
+    fn install(engine: &Rc<Engine>) -> Option<Rc<Self>> {
+        let r = engine.reflection.clone();
+        let fields = ["Hat", "Hair", "Face", "Neck", "Shoulder", "Front", "Back", "Waist"].iter().filter_map(|&name| {
+            let field = if name == "Shoulder" { "Shoulders" } else { name };
+            Some((r.enum_item("AccessoryType", name)?, r.name_id(&format!("{field}Accessory"))?))
+        }).collect();
+        let parts = Rc::new(Self {
+            parent: r.class_id("HumanoidDescription")?, child: r.class_id("AccessoryDescription")?,
+            kind: r.name_id("AccessoryType")?, layered: r.name_id("IsLayered")?, fields,
+        });
+        let asset = r.name_id("AssetId")?;
+        for &(_, name) in &parts.fields {
+            let entries = parts.clone();
+            engine.behaviors.borrow_mut().add_getter(parts.parent, name, Rc::new(move |lua, engine, id| {
+                let state = engine.state.borrow();
+                let mut ids = String::new();
+                for &part in state.dom.at(id).children.slice() {
+                    if entries.field(&state, part) != Some(name) { continue; }
+                    if !ids.is_empty() { ids.push(','); }
+                    ids.push_str(&state.dom.raw_get(part, asset).and_then(Value::as_number).unwrap_or(0.0).to_string());
+                }
+                drop(state);
+                if ids.is_empty() { return crate::lua::instance::read_property(lua, engine, id, name); }
+                Ok(mlua::Value::String(lua.create_string(ids)?))
+            }));
+        }
+        let watch: Vec<_> = ["AccessoryType", "IsLayered", "AssetId", "Position", "Rotation", "Scale"].iter().filter_map(|n| r.name_id(n)).collect();
+        let entries = parts.clone();
+        engine.hooks.borrow_mut().add_non_motion_hook(&watch, Box::new(move |state, id, _| {
+            let part = state.dom.at(id);
+            if part.class == entries.child && let Some(owner) = part.parent { entries.notify(state, &r, id, owner); }
+        }));
+        Some(parts)
+    }
 }
 
 /// A view's getter (reads its source and converts) and setter (coerces to the view's type, then
