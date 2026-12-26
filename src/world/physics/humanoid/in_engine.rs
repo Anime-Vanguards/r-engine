@@ -58,6 +58,9 @@ pub struct Rig {
     pub onset: bool,
     #[doc(hidden)]
     pub pair_speed: Option<f32>,
+    // The second half of a pushed rider's pair (motion's `pushed_change`), and the 240 Hz tick it is for
+    #[doc(hidden)]
+    pub pushed_pair: Option<(usize, motion::Pushed)>,
     #[doc(hidden)]
     pub turning: motion::Turning,
     #[doc(hidden)]

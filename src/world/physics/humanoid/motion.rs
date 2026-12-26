@@ -11,6 +11,18 @@ pub fn support_speed(error: f32, relative: f32, dt: f32) -> f32 {
 #[doc(hidden)]
 pub fn spring_acceleration(error: f32, relative: f32) -> f32 { 3000.0 * error - 110.0 * relative }
 
+/// What a Humanoid does in each of two ticks while a mover acts on its character (`pushed_change`).
+#[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
+pub struct Pushed {
+    /// Its velocity change and its BodyForces' together: a tick's own is this less what those give the tick
+    #[doc(hidden)]
+    pub change: glam::Vec3,
+    /// Whether either tick holds or pulls its height, rather than let it fall
+    #[doc(hidden)]
+    pub supports: bool,
+}
+
 /// rig-comparison and both corner walks: AutoRotate holds the signed error for a
 /// scheduler frame. On a level floor a 90-degree turn used 120 Hz and the
 /// 122–180-degree turns used 240 Hz for at least 60 fine ticks in the high-turn sweeps.

@@ -1535,6 +1535,207 @@ fn humanoid_samples_its_drive_before_receiving_a_scripted_impulse() {
     "#);
 }
 
+/// tools/parity/probes/studio_character_movers.luau has each of these with Studio's numbers.
+#[test]
+fn humanoid_under_a_mover_falls_stands_on_a_loose_platform_and_ignores_what_only_follows_it() {
+    check(RunContext::Server, r#"
+        local up = Vector3.yAxis
+        local function add(class, to, properties)
+            local mover = Instance.new(class)
+            mover.Attachment0 = Instance.new("Attachment", to)
+            for name, value in properties do mover[name] = value end
+            mover.Parent = to
+            return mover
+        end
+        -- walking, followed: bit for bit the walk alone unless the follower pulls back
+        local function walk(follow, reaction)
+            local rig = model:Clone()
+            rig:PivotTo(CFrame.new(0, 3, 30))
+            rig.Parent = workspace
+            if follow then
+                local ball = part(rig, "Ball", Vector3.one * 2, Vector3.new(5, 7, 30), false)
+                local goal = Instance.new("Attachment", rig.HumanoidRootPart)
+                goal.Position = Vector3.new(5, 4, 0)
+                add("AlignPosition", ball, { Attachment1 = goal, MaxForce = 5000, Responsiveness = 50, ReactionForceEnabled = reaction })
+            end
+            frames(20)
+            rig.Humanoid:Move(Vector3.new(0.6, 0, 0.8))
+            local out = {}
+            for _ = 1, 40 do
+                frames(1)
+                local p = rig.HumanoidRootPart.Position
+                table.insert(out, string.format("%.9g %.9g %.9g", p.X, p.Y, p.Z))
+            end
+            rig:Destroy()
+            return table.concat(out, "\n")
+        end
+        local alone = walk(false)
+        assert(walk(true, false) == alone, "a follower without a reaction changes the walk")
+        assert(walk(true, true) ~= alone, "a follower's reaction doesn't reach the walker")
+
+        -- on a platform that isn't anchored: lifted off it all the same
+        for _, times in { 0.5, 5, 500 } do
+            local plate = part(workspace, "Plate", Vector3.new(12, 1, 12), Vector3.new(30, 0.5, 0), true)
+            plate.CustomPhysicalProperties = PhysicalProperties.new(root.AssemblyMass * times / 144, 0.3, 0.5)
+            local rig = model:Clone()
+            rig:PivotTo(CFrame.new(30, 4, 0))
+            rig.Parent = workspace
+            frames(60)
+            local from = rig.HumanoidRootPart.Position.Y
+            local body = Instance.new("BodyVelocity")
+            body.MaxForce, body.Velocity, body.Parent = Vector3.one * 1e5, up * 20, rig.HumanoidRootPart
+            frames(24)
+            local speed, rise = rig.HumanoidRootPart.AssemblyLinearVelocity.Y, rig.HumanoidRootPart.Position.Y - from
+            assert(math.abs(speed - 20) < 0.01 and rise > 7, `{times} times its mass: {speed} {rise}`)
+            assert(plate.Position.Y < 0.51, `{times} times its mass: the platform rose to {plate.Position.Y}`)
+            rig:Destroy()
+            plate:Destroy()
+        end
+
+        -- on a loose platform that is awake: tick by tick, held a little lower, and a light one isn't pulled up
+        for _, times in { 2, 50 } do
+            local plate = part(workspace, "Plate", Vector3.new(12, 1, 12), Vector3.new(30, 0.5, 0), true)
+            plate.CustomPhysicalProperties = PhysicalProperties.new(root.AssemblyMass * times / 144, 0.3, 0.5)
+            local rig = model:Clone()
+            rig:PivotTo(CFrame.new(30, 4, 0))
+            rig.Parent = workspace
+            add("AngularVelocity", plate, { MaxTorque = 1e9, AngularVelocity = up * 0.2 })
+            frames(60)
+            local from, under = rig.HumanoidRootPart.Position.Y, plate.Position.Y
+            add("VectorForce", rig.HumanoidRootPart, { ApplyAtCenterOfMass = true, RelativeTo = Enum.ActuatorRelativeTo.World, Force = up * root.AssemblyMass * workspace.Gravity * 1.3 })
+            frames(30)
+            local rise, moved = rig.HumanoidRootPart.Position.Y - from, plate.Position.Y - under
+            assert(math.abs(rise - 0.085) < 0.005 and math.abs(moved) < 0.01, `{times} times its mass: {rise} {moved}`)
+            rig:Destroy()
+            plate:Destroy()
+        end
+
+        -- with nothing under it: Freefall, however fast it goes up and whatever the gravity
+        workspace.Gravity = 100
+        root.AssemblyLinearVelocity = up * 300
+        add("VectorForce", root, { ApplyAtCenterOfMass = true, RelativeTo = Enum.ActuatorRelativeTo.World, Force = Vector3.xAxis * 100 })
+        frames(15)
+        assert(h:GetState() == Enum.HumanoidStateType.Freefall, h:GetState().Name)
+        assert(math.abs(root.AssemblyLinearVelocity.Y - 275) < 0.5, tostring(root.AssemblyLinearVelocity))
+    "#);
+}
+
+/// A strong BodyForce carries a standing character off, against no more than its feet's grip, and in the air it counts like any force
+/// (tools/parity/probes/studio_character_movers.luau has both after 24 and 56 ticks). What is left of a pair doesn't go to the next push.
+#[test]
+fn humanoid_holds_against_a_body_force_with_its_grip_alone() {
+    let (engine, lua) = scene(RunContext::Server);
+    run(&lua, &engine, &format!(r#"{RIG}
+        floor.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.3, 0.5)
+        frames(20)
+        local height = root.Position.Y
+        local pushes = {{ BodyForce = Instance.new("BodyForce"), VectorForce = Instance.new("VectorForce") }}
+        pushes.VectorForce.Attachment0, pushes.VectorForce.ApplyAtCenterOfMass = Instance.new("Attachment", root), true
+        pushes.VectorForce.RelativeTo = Enum.ActuatorRelativeTo.World
+        shared.mass = root.AssemblyMass
+        shared.speed = function() return root.AssemblyLinearVelocity.X end
+        shared.push = function(kind, newtons)
+            pushes[kind].Force = Vector3.new(newtons, 0, 0)
+            pushes[kind].Parent = root
+        end
+        shared.stand = function(up)
+            pushes.BodyForce.Parent, pushes.VectorForce.Parent = nil, nil
+            root.CFrame, root.AssemblyLinearVelocity = CFrame.new(0, height + up, 0), Vector3.zero
+        end
+    "#));
+    let shared: mlua::Table = engine.lua.borrow().shared.as_ref().unwrap().get("shared").unwrap();
+    let [speed, push, stand] = ["speed", "push", "stand"].map(|name| shared.get::<mlua::Function>(name).unwrap());
+    let mass: f64 = shared.get("mass").unwrap();
+    // its speed after 24 and 56 ticks of a push, begun a third of a second after it was put there
+    let after = |up: f64, kind: &str, newtons: f64| {
+        stand.call::<()>(up).unwrap();
+        for _ in 0..80 { crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap(); }
+        push.call::<()>((kind, newtons)).unwrap();
+        [24, 32].map(|ticks| {
+            for _ in 0..ticks { crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap(); }
+            speed.call::<f64>(()).unwrap()
+        })
+    };
+    // (the floor's friction is 0.3, as in Studio's rig)
+    let grip = 0.3 * mass * 196.2 / 240.0;
+    for newtons in [20_000.0, 30_000.0] {
+        let [early, late] = after(0.0, "BodyForce", newtons);
+        let gained = (late - early) / 32.0;
+        let expected = newtons / mass / 240.0 - grip;
+        assert!((gained - expected).abs() < 0.001 * expected, "{newtons} N: {gained} a tick, expected {expected}");
+    }
+    let expected = [24.0, 56.0].map(|ticks| ticks * 3000.0 / mass / 240.0 - (ticks - 1.0) * 143.0 / 240.0);
+    for kind in ["BodyForce", "VectorForce"] {
+        let air = after(500.0, kind, 3000.0);
+        assert!(air.iter().zip(expected).all(|(air, expected)| (air - expected).abs() < 0.001 * expected), "{kind} in the air: {air:?}, expected {expected:?}");
+    }
+}
+
+/// The second half of a pair is for the very next tick: a character held still in between starts its next push afresh.
+#[test]
+fn humanoid_forgets_half_a_pair_it_was_kept_from() {
+    let (engine, lua) = scene(RunContext::Server);
+    run(&lua, &engine, &format!(r#"{RIG}
+        frames(20)
+        local push = Instance.new("VectorForce")
+        push.Attachment0, push.ApplyAtCenterOfMass, push.RelativeTo = Instance.new("Attachment", root), true, Enum.ActuatorRelativeTo.World
+        push.Force, push.Parent = Vector3.new(3000, 0, 0), root
+        shared.speed = function() return root.AssemblyLinearVelocity.X end
+        shared.anchor = function(still) root.Anchored, root.AssemblyLinearVelocity = still, Vector3.zero end
+    "#));
+    let shared: mlua::Table = engine.lua.borrow().shared.as_ref().unwrap().get("shared").unwrap();
+    let [speed, anchor] = ["speed", "anchor"].map(|name| shared.get::<mlua::Function>(name).unwrap());
+    let ticks = |count: usize| for _ in 0..count { crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap(); };
+    // (the second push has one tick more: the one its speed is read after)
+    let speeds = [80, 80].map(|pushed| {
+        ticks(pushed);
+        anchor.call::<()>(true).unwrap();
+        ticks(20);
+        anchor.call::<()>(false).unwrap();
+        ticks(1);
+        speed.call::<f64>(()).unwrap()
+    });
+    assert!(speeds[0] > 0.5 && (speeds[0] - speeds[1]).abs() < 1e-4, "{speeds:?}");
+}
+
+/// A BodyForce that goes, comes or turns round between the two ticks of a pair isn't felt before the next one: the speed goes over to
+/// the new one without a kick (Studio 0.751, a play test's client and server: 0.107 studs/s of 0.764 two ticks after it went, 0.015
+/// after four).
+#[test]
+fn humanoid_changes_over_smoothly_when_a_body_force_does() {
+    let (engine, lua) = scene(RunContext::Server);
+    run(&lua, &engine, &format!(r#"{RIG}
+        local hold = Instance.new("VectorForce")
+        hold.Attachment0, hold.ApplyAtCenterOfMass, hold.RelativeTo = Instance.new("Attachment", root), true, Enum.ActuatorRelativeTo.World
+        hold.Force, hold.Parent = Vector3.new(0, 100, 0), root
+        local push = Instance.new("BodyForce")
+        push.Force, push.Parent = Vector3.new(0, 0, 0), root
+        frames(75)
+        shared.speed = function() return root.AssemblyLinearVelocity.X * root.AssemblyMass / 3000 end
+        shared.push = function(times) push.Force = Vector3.new(3000 * times, 0, 0) end
+    "#));
+    let shared: mlua::Table = engine.lua.borrow().shared.as_ref().unwrap().get("shared").unwrap();
+    let (speed, push): (mlua::Function, mlua::Function) = (shared.get("speed").unwrap(), shared.get("push").unwrap());
+    let mut now = 0.0_f64;
+    let mut last = 0.0_f64;
+    for settle in [40, 41, 42, 43] {
+        for times in [1.0, 0.0, 1.0, -1.0, 0.0] {
+            push.call::<()>(times).unwrap();
+            let from = now;
+            for tick in 0..settle {
+                crate::scheduler::step(&lua, &engine, Some(1.0 / 240.0)).unwrap();
+                let next: f64 = speed.call(()).unwrap();
+                // never away from where it goes, and close to it after two pairs
+                assert!((next - now) * f64::signum(times - from) >= -2e-6, "{from} to {times}, tick {tick}: {now} then {next}");
+                if tick == 5 { last = next; }
+                now = next;
+            }
+            assert!((now - last).abs() < 0.03 * (now - from).abs() + 1e-5, "{from} to {times}: {last} after six ticks of {now}");
+            assert!((now.abs() > 1e-3) == (times != 0.0) && now * times >= 0.0, "{from} to {times}: {now}");
+        }
+    }
+}
+
 #[test]
 fn humanoid_transfers_a_tenth_of_its_planar_impulse_to_a_free_floor() {
     check(RunContext::Server, r#"

@@ -1,0 +1,75 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's client, run through a Studio MCP server that calls documented scripting APIs only; two play tests agree on every line, recording studio_character_movers-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+BodyVelocity up with 100000: Freefall rising 20.00
+BodyVelocity up with 20000: Freefall rising 20.00
+BodyVelocity up with 3000: Running height 0.10
+BodyVelocity up with 2700: Running height 0.09
+LinearVelocity up: Freefall rising 20.00
+LinearVelocity up slowly: Running rising 5.00
+AlignPosition up: Freefall up 5.00
+VectorForce of 1.1 weights up: Running height 0.08
+VectorForce of 1.3 weights up: Running height 0.10
+VectorForce of 1.4 weights up: Running height 0.12
+VectorForce of 1.7 weights up: Freefall
+VectorForce of 2 weights up: Freefall
+VectorForce of 3 weights up: Freefall
+BodyForce of 1.5 weights up: Running height 0.03
+BodyForce of 3 weights up: Running height 0.06
+BodyForce of 10 weights up: Running height 0.19
+BodyThrust of 10 weights up: Running height 0.19
+BodyForce sideways: Running speed 0.76
+BodyVelocity sideways with 100000: Running speed 50.00
+BodyVelocity sideways with 5000: Running speed 4.07
+BodyVelocity sideways with 2000: Running speed 1.63
+BodyVelocity sideways with 1000: Running speed 0.81
+VectorForce sideways: Running speed 2.44
+walking, held: Running speed 0.00
+walking, held weakly: Running speed 15.19
+walking, lifted: Freefall rising 20.00
+AlignOrientation, AutoRotate: Running turned 2.00 spin 0.00
+AlignOrientation walking, AutoRotate: Running turned 2.00 spin 0.00
+AngularVelocity, AutoRotate: Running spin 7.00
+AlignOrientation, no AutoRotate: Running turned 2.00 spin 0.00
+AlignOrientation walking, no AutoRotate: Running turned 2.00 spin 0.00
+AngularVelocity, no AutoRotate: Running spin 7.00
+AngularVelocity with 10000: Running spin 9.63
+AlignOrientation leaning: Running up vector 0.85
+RopeConstraint from above: Freefall up 3.00
+SpringConstraint from above: Freefall up 6.00
+VectorForce of 1.1 weights, height after ticks: 56 0.08
+VectorForce of 1.3 weights, height after ticks: 56 0.10
+VectorForce of 1.4 weights, height after ticks: 56 0.12
+VectorForce of 1.7 weights, height after ticks: 24 0.90, 32 1.50
+VectorForce of 3 weights, height after ticks: 8 0.50, 16 1.00
+BodyForce of 1.5 weights, height after ticks: 8 0.02, 24 0.03, 32 0.03, 56 0.03
+BodyForce of 3 weights, height after ticks: 8 0.04, 24 0.06, 32 0.06, 56 0.06
+BodyForce of 10 weights, height after ticks: 8 0.12, 24 0.19, 32 0.19, 56 0.19
+VectorForce sideways, held upright: Running speed 1.68
+BodyForce sideways, held upright: Running speed 0.00
+BodyForce of 3 weights up, turning: Running height 0.00
+BodyForce of 8000 sideways: Running speed 2.73
+BodyForce of 20000 sideways, speed after ticks: 8 32.70, 24 98.00
+VectorForce of 20000 sideways, speed after ticks: 8 38.50, 24 103.90
+BodyForce of 20000 sideways, held upright, speed after ticks: 8 32.70, 24 98.00
+BodyForce of 3000 sideways in the air, speed after ticks: 24 11.50, 56 26.05
+VectorForce of 3000 sideways in the air, speed after ticks: 24 11.50, 56 26.05
+BodyForce of 3000 sideways in the air, held upright, speed after ticks: 24 11.50, 56 26.05
+VectorForce of 1 weight down: Running height -0.08
+VectorForce of 10 weights down: Running height -0.65
+BodyForce of 10 weights down: Running height -0.19
+BodyVelocity down: Running height -2.00
+2 times its mass under it, pushed up, turning: Running height 0.08
+2 times its mass under it, pushed strongly up: Freefall rising 20.00
+50 times its mass under it, pushed up, turning: Running height 0.08
+50 times its mass under it, pushed strongly up: Freefall rising 20.00
+2000 times its mass under it, pushed up, turning: Running height 0.08
+2000 times its mass under it, pushed strongly up: Freefall rising 20.00
+walking, followed: Running speed 16.00
+walking, followed, with the reaction: Running speed 16.00
+300 studs/s up, pushed sideways: Freefall
+BodyForce sideways gone, another push stays: Running speed 0.00
+R15, BodyVelocity up: Freefall rising 20.00
+R15, VectorForce of 1.3 weights up: Running height 0.10
+R15, BodyForce of 10 weights up: Running height 0.19
+R15, VectorForce sideways: Running speed 2.44
+R15, AngularVelocity with 10000: Running spin 9.63
