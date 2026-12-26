@@ -804,7 +804,12 @@ function postJson(stateDir, port, endpoint, data) {
 				}
 			});
 		});
-		request.setTimeout(30_000, () => request.destroy(new Error("service request timed out")));
+		// (given up after 600 turns of 100 ms: a minute, and longer on a PC that holds this process up along with the service)
+		let turns = 0;
+		const watch = setInterval(() => {
+			if (++turns >= 600) request.destroy(new Error("service request timed out"));
+		}, 100);
+		request.on("close", () => clearInterval(watch));
 		request.on("error", reject);
 		request.end(body);
 	});
