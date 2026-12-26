@@ -1,0 +1,43 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; frame time 55.7 / 48.7 fps; recording automation/client/gui_starter_frame/20261225T045331Z-c9b3
+# captured: 2026-12-25
+cold Frame mount AbsolutePosition AbsoluteSize
+cold Frame add AbsolutePosition AbsoluteSize
+cold Frame position AbsolutePosition AbsoluteSize
+cold Frame size AbsolutePosition AbsoluteSize
+cold ScrollingFrame mount AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+cold ScrollingFrame add AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+cold ScrollingFrame position AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+cold ScrollingFrame size AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+cold ScrollingFrame canvas AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+cold ScrollingFrame both AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+cold resize Frame mount AbsoluteSize
+cold resize Frame add AbsoluteSize
+cold resize Frame position AbsoluteSize
+cold resize Frame size AbsoluteSize
+cold resize ScrollingFrame mount AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+cold resize ScrollingFrame add AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+cold resize ScrollingFrame position AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+cold resize ScrollingFrame size AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+cold resize ScrollingFrame canvas AbsoluteSize AbsoluteWindowSize
+cold resize ScrollingFrame both AbsoluteSize AbsoluteWindowSize
+warm Frame mount AbsolutePosition AbsoluteSize
+warm Frame add AbsolutePosition AbsoluteSize
+warm Frame position AbsolutePosition AbsoluteSize
+warm Frame size AbsolutePosition AbsoluteSize
+warm ScrollingFrame mount AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+warm ScrollingFrame add AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+warm ScrollingFrame position AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+warm ScrollingFrame size AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+warm ScrollingFrame canvas AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+warm ScrollingFrame both AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+warm resize Frame mount AbsoluteSize
+warm resize Frame add AbsoluteSize
+warm resize Frame position AbsoluteSize
+warm resize Frame size AbsoluteSize
+warm resize ScrollingFrame mount AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+warm resize ScrollingFrame add AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+warm resize ScrollingFrame position AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+warm resize ScrollingFrame size AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+warm resize ScrollingFrame canvas AbsoluteSize AbsoluteWindowSize
+warm resize ScrollingFrame both AbsoluteSize AbsoluteWindowSize

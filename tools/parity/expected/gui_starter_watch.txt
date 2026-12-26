@@ -1,0 +1,31 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; frame time 55.7 / 48.7 fps; recording automation/client/gui_starter_watch/20261225T045332Z-c9b3
+# captured: 2026-12-25
+mount before Changed AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount before AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount before AbsoluteSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount before AbsoluteRotation AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount before AbsoluteCanvasSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount before AbsoluteWindowSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount before Size AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after Changed AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after AbsoluteSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after AbsoluteRotation AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after AbsoluteCanvasSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after AbsoluteWindowSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+mount after Size AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize before Changed AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize before AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize before AbsoluteSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize before AbsoluteRotation AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize before AbsoluteCanvasSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize before AbsoluteWindowSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize before Size AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after Changed AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after AbsolutePosition AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after AbsoluteSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after AbsoluteRotation AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after AbsoluteCanvasSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after AbsoluteWindowSize AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
+resize after Size AbsoluteSize AbsoluteCanvasSize AbsoluteWindowSize
