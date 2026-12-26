@@ -13,10 +13,12 @@
 //!   removes the grip, a client keeps its own), and one that comes into it in the Workspace equips them, Equipped after their
 //!   AncestryChanged (an NPC made out of the DataModel with its tool, an equipped character back from nil: [`left_data_model`],
 //!   [`entered_data_model`]). A client equips so in its player's character; in another model only a tool with a handle that
-//!   arrives there new from its server: one its server moves in, one without a handle, and the client's own moves and models equip
-//!   none there (the server's grip arrives all the same). A tool whose RequiresHandle is off is always equipped there, a
-//!   Humanoid with nothing else beside it too. One that requires a handle needs a part named Handle and the arm the grip holds it
-//!   by: for an R15 Humanoid the model's RightHand and the Humanoid's root part (HumanoidRootPart); for an R6 one its Right Arm and
+//!   arrives there new from its server, whether or not it requires one, in a model that is there or with it: one its server moves in,
+//!   one without a handle, and the client's own moves and models equip none there (the server's grip arrives all the same; Studio 0.751,
+//!   tools/parity/probes/loopback/npc_tool_handle.luau, and for a model a client's script made, R15 or R6, by EquipTool, a Parent
+//!   write or a clone, probes/client_npc_tools.luau). An edit session equips and grips as a server does. A tool whose RequiresHandle is
+//!   off is always equipped there, a Humanoid with nothing else beside it too, and gripped as any other when it has a Handle and the
+//!   model the arm. One that requires a handle needs a part named Handle and the arm the grip holds it by: for an R15 Humanoid the model's RightHand and the Humanoid's root part (HumanoidRootPart); for an R6 one its Right Arm and
 //!   its Torso holding a joint named Right Shoulder. Without them it stays in the model unequipped, and fires nothing either way.
 //!   A handler connected to Equipped while the tool is equipped (Connect or Once) is called once at the next resumption point, with
 //!   the Mouse, on either side, the tool old or new, in a character or another model: one connected k frames after the equip is
@@ -35,8 +37,8 @@
 //!   as it crossed the network (+0 there), in the frame a remote event the client fires from Equipped arrives in (a Studio 0.751
 //!   play test, 24 equips of 24 over three sessions: recording parity-loopback/link_delay/2026-12-20-092434-08b253). r-engine's
 //!   loopback client sends its grip as it makes it ([`entered`], [`grip_arrived`]). A server with no client for the player makes the client's
-//!   form at once, and a client run with no server grips every tool itself, its own player's in its own form, any other as the
-//!   server's copy would read. Every other tool the server grips at once (one from the Workspace, ReplicatedStorage or
+//!   form at once, and a client run with no server grips every tool of its player's character itself, one from the Backpack in its
+//!   own form, any other as the server's copy would read. Every other tool the server grips at once (one from the Workspace, ReplicatedStorage or
 //!   ServerStorage, one made with no parent, a model that is no character), -0, and each client takes its copy (+0). The client's
 //!   grip reaches the server even when the tool left meanwhile (unequipped the frame after the equip), and stays there; a grip
 //!   holding the same handle in that arm takes its place (the client's next grip of that tool makes none), and an arm may hold
@@ -89,7 +91,7 @@ pub use r_engine_engine::services::tools::in_engine;
 pub use r_engine_sound::services::tools::in_sound;
 use in_kinds::{Held, Names};
 
-pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) {
+pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool, edit: bool) {
     let class = |name| reflection.class_id(name);
     let name = |name| reflection.name_id(name);
     let (Some(tool), Some(humanoid), Some(base_part), Some(joint), Some(attachment), Some(weld)) =
@@ -106,6 +108,7 @@ pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) 
     state.dom.count_of_class(tool);
     state.collection.tools.class = Some(tool);
     state.collection.tools.server = server;
+    state.collection.tools.client = !server && !edit;
     state.collection.tools.names = Some(Names {
         tool,
         humanoid,
@@ -273,7 +276,7 @@ pub(crate) fn left_data_model(state: &mut State, reflection: &Reflection, hooks:
     let (out, kept): (Vec<Held>, Vec<Held>) = std::mem::take(&mut state.collection.tools.held).into_iter().partition(|held| held.holder == id || state.dom.is_descendant_of(held.holder, id));
     state.collection.tools.held = kept;
     // (a destroyed model never comes back: its tools wait for nothing)
-    let returns = state.collection.tools.takes_entries() && state.dom.at(id).flags & crate::dom::flags::DESTROYED == 0;
+    let returns = state.collection.tools.keeps_waiting() && state.dom.at(id).flags & crate::dom::flags::DESTROYED == 0;
     let muted = Muted::raise(&state.sched.muted);
     for held in out {
         if state.collection.tools.server {
@@ -330,9 +333,11 @@ fn entered_data_model_with(state: &mut State, reflection: &Reflection, hooks: &H
             }
         }
     }
+    // (a model a loopback client's server sends brings its tools as new ones: npc_tool_handle.luau, "inside it")
+    let new = state.collection.tools.receiving();
     for (tool, holder) in found {
         if in_workspace(state, holder) && !state.collection.tools.held.iter().any(|held| held.tool == tool) {
-            entered(state, reflection, hooks, tool, Some(holder), holder, None);
+            entered(state, reflection, hooks, tool, (!new).then_some(holder), holder, None);
         }
     }
 }
@@ -480,29 +485,26 @@ pub fn entered(
     };
     if !in_workspace(state, parent) {
         // (one out of the DataModel is equipped when its model comes into the Workspace: [`entered_data_model`])
-        if state.collection.tools.takes_entries() && !in_data_model(state, parent) {
+        if state.collection.tools.keeps_waiting() && !in_data_model(state, parent) {
             state.collection.tools.waiting.push((id, parent));
         }
         return;
     }
-    let requires = state.dom.boolean(id, names.requires_handle) != Some(false);
-    // (a loopback client equips in its own character; in another model only a tool with a handle that arrives there new from its
-    // server, measured: one its server moves there, one without a handle, and its own moves equip none)
-    if let Some(link) = state.collection.tools.link.as_ref() {
+    let handle = named_child(state, reflection, id, b"Handle", names.base_part);
+    // (a client equips in its own character; in another model only a tool with a handle that arrives there new from its server, whether
+    // or not it requires one, measured: one its server moves there, one without a handle, and its own moves and models equip none)
+    if state.collection.tools.client {
         let character = known_character.unwrap_or_else(|| own_character(state, &names));
-        if Some(parent) != character && !(link.receiving.get() && old.is_none() && requires) {
+        if Some(parent) != character && !(state.collection.tools.receiving() && old.is_none() && handle.is_some()) {
             return;
         }
     }
-    let (handle, arm) = if requires {
-        let (Some(handle), Some(arm)) = (named_child(state, reflection, id, b"Handle", names.base_part), arm_of(state, reflection, &names, parent, humanoid)) else {
-            arrived_early(state, &names, id, parent);
-            return;
-        };
-        (Some(handle), Some(arm))
-    } else {
-        (None, None)
-    };
+    let arm = arm_of(state, reflection, &names, parent, humanoid);
+    let requires = state.dom.boolean(id, names.requires_handle) != Some(false);
+    if requires && (handle.is_none() || arm.is_none()) {
+        arrived_early(state, &names, id, parent);
+        return;
+    }
     let muted = Muted::raise(&state.sched.muted);
     let mouse = mouse(state, reflection, &names);
     if core::has_event_handlers(state, id, names.equipped) {

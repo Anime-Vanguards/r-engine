@@ -26,6 +26,9 @@ pub struct Tools {
     /// A server run (else a client's)
     #[doc(hidden)]
     pub server: bool,
+    /// A play client's run. An edit session is neither: its models' tools are gripped as a server's (Studio 0.751: client_npc_tools.luau, run in one)
+    #[doc(hidden)]
+    pub client: bool,
     /// A loopback client's link to its server: the grips of its own tools go there, and the server's arrive as copies
     #[doc(hidden)]
     pub link: Option<Rc<crate::loopback::Bridge>>,
@@ -68,12 +71,20 @@ impl Tools {
         self.link.as_ref().is_some_and(|link| link.receiving.get())
     }
 
-    /// Whether a subtree coming into the DataModel may bring tools to equip ([`entered_data_model`]): none on a loopback client,
-    /// whose copies' tools come in one by one
+    /// Whether a tool that waits in a model outside the DataModel is kept for the model's coming ([`entered_data_model`]): not on a
+    /// loopback client, whose copies come from its server
+    #[inline]
+    #[doc(hidden)]
+    pub fn keeps_waiting(&self) -> bool {
+        self.link.is_none()
+    }
+
+    /// Whether a subtree coming into the DataModel may bring tools to equip ([`entered_data_model`]): on a loopback client, one its
+    /// server sends
     #[inline]
     #[doc(hidden)]
     pub fn takes_entries(&self) -> bool {
-        self.link.is_none()
+        self.link.as_ref().is_none_or(|link| link.receiving.get())
     }
 
     /// The client's player whose move of `id` a loopback server is taking now ([`from_client`]): replicate.rs sends the move to

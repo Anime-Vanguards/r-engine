@@ -344,19 +344,24 @@ pub(crate) fn equip_tool(engine: &Engine, humanoid: InstanceId, tool: Option<Ins
         if state.dom.get(tool).is_none() || !is_tool(&state, &names, tool) {
             return;
         }
-        // (a loopback client's EquipTool of a tool in the Workspace for its own character: its server equips it (a dropped one), the
-        // client moves nothing itself; measured)
-        if let Some(link) = state.collection.tools.link.as_ref()
-            && Some(holder) == own_character(&state, &names)
+        // (a client's EquipTool of a tool in the Workspace moves nothing itself; measured. For its own character a loopback client's
+        // server equips it (a dropped one alone: [`from_client`]); a client run with no server moves it in itself, one another model holds too)
+        if state.collection.tools.client
             && state.dom.at(tool).parent.is_some_and(|at| at != holder && in_workspace(&state, at) && state.collection.departures.workspace().is_some())
         {
-            let ids = link.ids.borrow();
-            let asked = ids.to_server.get(tool).is_some() && ids.to_server.get(humanoid).is_some();
-            drop(ids);
-            if asked {
-                link.send(crate::loopback::Side::Client, Msg::Tool { tool, act: ToolAct::Equip { humanoid } });
+            let own = Some(holder) == own_character(&state, &names);
+            if let Some(link) = state.collection.tools.link.as_ref().filter(|_| own) {
+                let ids = link.ids.borrow();
+                let asked = ids.to_server.get(tool).is_some() && ids.to_server.get(humanoid).is_some();
+                drop(ids);
+                if asked {
+                    link.send(crate::loopback::Side::Client, Msg::Tool { tool, act: ToolAct::Equip { humanoid } });
+                }
+                return;
             }
-            return;
+            if !own {
+                return;
+            }
         }
         let (inline, count, extra, backpack) = collect_held_tools(&state, &names, holder);
         (holder, inline, count, extra, backpack)

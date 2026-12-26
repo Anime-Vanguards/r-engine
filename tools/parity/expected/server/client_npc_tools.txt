@@ -1,0 +1,30 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording client_npc_tools-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+R15 EquipTool | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R15 EquipTool unequipped | grip none | in nil | Unequipped
+R15 Parent | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R15 Parent unequipped | grip none | in nil | Unequipped
+R15 inside | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R15 inside unequipped | grip none | in nil | Unequipped
+R15 a clone | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R15 a clone unequipped | grip none | in nil | Unequipped
+R15 from the Workspace | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R15 from the Workspace unequipped | grip none | in nil | Unequipped
+R15 handle not required | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R15 handle not required unequipped | grip none | in nil | Unequipped
+R15 without a handle | grip none, later none | in Npc | Equipped Instance
+R15 without a handle unequipped | grip none | in nil | Unequipped
+R6 EquipTool | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R6 EquipTool unequipped | grip none | in nil | Unequipped
+R6 Parent | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R6 Parent unequipped | grip none | in nil | Unequipped
+R6 inside | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R6 inside unequipped | grip none | in nil | Unequipped
+R6 a clone | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R6 a clone unequipped | grip none | in nil | Unequipped
+R6 from the Workspace | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R6 from the Workspace unequipped | grip none | in nil | Unequipped
+R6 handle not required | grip Weld Handle, later Weld Handle | in Npc | Equipped Instance
+R6 handle not required unequipped | grip none | in nil | Unequipped
+R6 without a handle | grip none, later none | in Npc | Equipped Instance
+R6 without a handle unequipped | grip none | in nil | Unequipped
