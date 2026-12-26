@@ -813,6 +813,11 @@ local function Unless(Now, Next)
 	return if math.abs(Next - Now) < NEAR then Now else Next
 end
 
+-- `Next`, unless it is `Now` but for float noise
+local function Holding(Now, Next)
+	return if math.abs(Next - Now) <= 1e-5 then Now else Next
+end
+
 local function VerticalFactor(Kind, BodyType, Proportion)
 	return if Kind and BodyType ~= 0 then BodyFactor(Kind, BodyType, Proportion).Y else 1
 end
@@ -947,7 +952,7 @@ end
 -- and all 30 authored attachment positions. Later writes used these same originals.
 -- Returns whether it gave a part another size (an accessory a client holds unjoined is joined then, and not at a look that changes
 -- nothing: services/accessories.rs scaled).
-function Rigs.ChangeHeight(Humanoid, Initial)
+function Rigs.ChangeHeight(Humanoid)
 	if Humanoid.RigType ~= Enum.HumanoidRigType.R15 or not Humanoid.AutomaticScalingEnabled then return end
 	local Setting = Humanoid:FindFirstChild("BodyHeightScale")
 	local Model = Humanoid.Parent
@@ -965,10 +970,8 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 	if Width ~= 1 or Depth ~= 1 or Head ~= 1 then
 		return Rigs.Rescale(Model, Humanoid, Read("BodyTypeScale", DEFAULT_BODY_TYPE), Read("BodyProportionScale", 1), Width, Read("BodyHeightScale", 1), Depth, Head, true)
 	end
-	if not Setting or not Setting:IsA("NumberValue") then return end
-	-- A description's saved body is already at its authored scale when it joins the world.
-	if Initial and Root:FindFirstChild("OriginalSize") and Humanoid:FindFirstChildOfClass("HumanoidDescription") then return end
-	local Height = Setting.Value
+	-- (a rig with another scale and no height: as at a height of 1, its joints set to their attachments. rig_entry_offsets "only")
+	local Height = if Setting and Setting:IsA("NumberValue") then Setting.Value else 1
 	if Height ~= Height or math.abs(Height) == math.huge then return end
 	local function ShapeScale(Name)
 		local Setting = Humanoid:FindFirstChild(Name)
@@ -984,44 +987,28 @@ function Rigs.ChangeHeight(Humanoid, Initial)
 	for _, Part in Model:GetChildren() do
 		local Kind = KindOf(Part.Name)
 		if not Part:IsA("BasePart") or (Part ~= Root and Kind == nil) then continue end
-		local Size = Part.Size
-		-- (a body without its originals takes the whole size its BodyTypeScale and BodyProportionScale give it as they are saved, not its
-		-- height alone: studio_scale_to_hip_height "rig without originals", loopback/scale_to_values)
-		local Fresh = not Part:FindFirstChild("OriginalSize")
+		-- (the whole size and place, not the height alone: a size a script gave a part is gone on every axis, and a BodyTypeScale counts
+		-- on each. rig_entry_offsets "the root's size", "a type"; studio_scale_to_hip_height "rig without originals")
+		local Size, Fresh = Part.Size, not Part:FindFirstChild("OriginalSize")
 		local Original = KeepVector(Part, "OriginalSize", Size)
 		for _, A in Part:GetDescendants() do
 			if A:IsA("Attachment") and not A:FindFirstChild("OriginalPosition") then SaveVector(A, "OriginalPosition", PositionOf(A)) end
 		end
-		if Fresh and Kind then
-			local Whole = BodyFactor(Kind, BodyType, Proportion)
-			if Kind ~= "Head" then Whole = V(Whole.X, 1, Whole.Z) end
-			Size = Original * Whole
-			Part.Size, Sized = Size, true
-			for _, A in Part:GetChildren() do
-				if A:IsA("Attachment") then MoveTo(A, RawGet(A, "CFrame").Position * Whole, true) end
-			end
-		end
-		if Kind == "Head" then continue end
-		local Factor, Stretch = VerticalFactor(Kind, BodyType, Proportion), Correction and Correction[Part]
-		local Y = ScaledHeight(Original.Y, Factor, Height)
+		local Whole, Tall = if Kind and BodyType ~= 0 then BodyFactor(Kind, BodyType, Proportion) else Vector3.one, if Kind == "Head" then 1 else Height
+		local Stretch, Y = Correction and Correction[Part], ScaledHeight(Original.Y, Whole.Y, Tall)
 		-- (what a stretched part's size and pivots are multiplied by: its scaled size over its saved one, times the ratio)
 		local Grown = if Stretch then (V(0, Y, 0) / V(1, Original.Y, 1)) * V(0, Stretch, 0) else nil
 		if Stretch then Y = Unless(Y, (V(0, Original.Y, 0) * Grown).Y) end
-		if Size.Y ~= Y then Part.Size, Sized = V(Size.X, Y, Size.Z), true end
-		if Part ~= Root or Lower then
-			for _, A in Part:GetChildren() do
-				if not A:IsA("Attachment") or A == RootPivot then continue end
-				local P = RawGet(A, "CFrame").Position
-				local NewY
-				if Part == Root then
-					NewY = P.Y * (Part.Size.Y / Size.Y)
-				else
-					local Saved = KeepVector(A, "OriginalPosition", P).Y
-					NewY = ScaledHeight(Saved, Factor, Height)
-					if Grown then NewY = Unless(NewY, (V(0, Saved, 0) * Grown).Y) end
-				end
-				if P.Y ~= NewY then MoveTo(A, V(P.X, NewY, P.Z), true) end
-			end
+		local Next = V(Holding(Size.X, Original.X * Whole.X), Y, Holding(Size.Z, Original.Z * Whole.Z))
+		if Fresh or Size ~= Next then Part.Size, Sized = Next, true end
+		if Part == Root and not Lower then continue end
+		for _, A in Part:GetChildren() do
+			if not A:IsA("Attachment") or A == RootPivot then continue end
+			local P, Saved = RawGet(A, "CFrame").Position, KeepVector(A, "OriginalPosition", PositionOf(A))
+			local NewY = ScaledHeight(Saved.Y, Whole.Y, Tall)
+			if Grown then NewY = Unless(NewY, (V(0, Saved.Y, 0) * Grown).Y) end
+			local To = V(Holding(P.X, Saved.X * Whole.X), NewY, Holding(P.Z, Saved.Z * Whole.Z))
+			if P ~= To then MoveTo(A, To, true) end
 		end
 	end
 	if RootPivot then

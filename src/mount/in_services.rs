@@ -25,6 +25,9 @@ impl MountingInServices for Mounting {
         {
             project::mount_http(engine, http, engine.options.http_enabled);
         }
+        if self.rigs.take().is_some() {
+            crate::world::physics::humanoid::scale::in_services::rigs_mounted(engine);
+        }
         self.phase(engine, "studio hierarchy");
         if let Ok(path) = std::env::var("R_INTERFACE_ENGINE_DUMP") {
             let state = engine.state.borrow();

@@ -1,0 +1,26 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and client, each running both sides' lines through a Studio MCP server that calls documented scripting APIs only; Workspace.SignalBehavior Immediate; two sessions agree on every line, recording rig_resize_handlers-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+server: as it comes in, nothing | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+server: as it comes in, a height of 3 | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+server: as it comes in, a height of 1 | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+server: as it comes in, the scale out | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+server: as it comes in, scaling off | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+server: as it comes in, C0 | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+server: as its scale is written, nothing | in the handler: 4 1 2.25, C0 written | after: 4 1 3, C0 the attachment's
+server: as its scale is written, a height of 3 | in the handler: 4 1 2.25, C0 written | after: 6 1.5 3, C0 the attachment's
+server: as its scale is written, a height of 1 | in the handler: 4 1 2.25, C0 written | after: 2 0.5 3, C0 the attachment's
+server: as its scale is written, the scale out | in the handler: 4 1 2.25, C0 written | after: 2 0.5 3, C0 the attachment's
+server: as its scale is written, scaling off | in the handler: 4 1 2.25, C0 written | after: 4 1 3, C0 the attachment's
+server: as its scale is written, C0 | in the handler: 4 1 2.25, C0 written | after: 4 1 3, C0 the attachment's
+client: as it comes in, nothing | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+client: as it comes in, a height of 3 | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+client: as it comes in, a height of 1 | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+client: as it comes in, the scale out | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+client: as it comes in, scaling off | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+client: as it comes in, C0 | in the handler: 3 0.75 1.5, C0 written | after: 3 0.75 2.25, C0 the attachment's
+client: as its scale is written, nothing | in the handler: 4 1 2.25, C0 written | after: 4 1 3, C0 the attachment's
+client: as its scale is written, a height of 3 | in the handler: 4 1 2.25, C0 written | after: 6 1.5 3, C0 the attachment's
+client: as its scale is written, a height of 1 | in the handler: 4 1 2.25, C0 written | after: 2 0.5 3, C0 the attachment's
+client: as its scale is written, the scale out | in the handler: 4 1 2.25, C0 written | after: 2 0.5 3, C0 the attachment's
+client: as its scale is written, scaling off | in the handler: 4 1 2.25, C0 written | after: 4 1 3, C0 the attachment's
+client: as its scale is written, C0 | in the handler: 4 1 2.25, C0 written | after: 4 1 3, C0 the attachment's

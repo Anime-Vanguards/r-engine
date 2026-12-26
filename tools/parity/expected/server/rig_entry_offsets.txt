@@ -1,0 +1,83 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording rig_entry_offsets-2026-12-27 (captured by hand)
+# captured: 2026-12-27
+height 1, the model parented, C0 and C1 written before | at once: root 2, attachment, attachment | later: root 2, attachment, attachment
+height 1, its Humanoid parented, C0 and C1 written before | at once: root 2, attachment, attachment | later: root 2, attachment, attachment
+height 1, the model parented, C0 and C1 written after | at once: root 2, attachment, attachment | later: root 2, written after, written after
+height 1, its Humanoid parented, C0 and C1 written after | at once: root 2, attachment, attachment | later: root 2, written after, written after
+height 1.5, the model parented, C0 and C1 written before | at once: root 3, attachment, attachment | later: root 3, attachment, attachment
+height 1.5, its Humanoid parented, C0 and C1 written before | at once: root 3, attachment, attachment | later: root 3, attachment, attachment
+height 1.5, the model parented, C0 and C1 written after | at once: root 3, attachment, attachment | later: root 3, written after, written after
+height 1.5, its Humanoid parented, C0 and C1 written after | at once: root 3, attachment, attachment | later: root 3, written after, written after
+no scales, the model parented, C0 and C1 written before | at once: root 2, written before, written before | later: root 2, written before, written before
+no scales, its Humanoid parented, C0 and C1 written before | at once: root 2, written before, written before | later: root 2, written before, written before
+no scales, the model parented, C0 and C1 written after | at once: root 2, attachment, attachment | later: root 2, written after, written after
+no scales, its Humanoid parented, C0 and C1 written after | at once: root 2, attachment, attachment | later: root 2, written after, written after
+joints held by Part0, the model parented, C0 and C1 written before | at once: root 3, written before, written before | later: root 3, written before, written before
+joints held by Part0, its Humanoid parented, C0 and C1 written before | at once: root 3, written before, written before | later: root 3, written before, written before
+joints held by Part0, the model parented, C0 and C1 written after | at once: root 3, attachment, attachment | later: root 3, written after, written after
+joints held by Part0, its Humanoid parented, C0 and C1 written after | at once: root 3, attachment, attachment | later: root 3, written after, written after
+scaling off, the model parented, C0 and C1 written before | at once: root 2, written before, written before | later: root 2, written before, written before
+scaling off, its Humanoid parented, C0 and C1 written before | at once: root 2, written before, written before | later: root 2, written before, written before
+scaling off, the model parented, C0 and C1 written after | at once: root 2, attachment, attachment | later: root 2, written after, written after
+scaling off, its Humanoid parented, C0 and C1 written after | at once: root 2, attachment, attachment | later: root 2, written after, written after
+a description's R15, the model parented, C0 and C1 written before | at once: root 2, attachment, attachment | later: root 2, attachment, attachment
+a description's R15, its Humanoid parented, C0 and C1 written before | at once: root 2, attachment, attachment | later: root 2, attachment, attachment
+a description's R15, the model parented, C0 and C1 written after | at once: root 2, attachment, attachment | later: root 2, written after, written after
+a description's R15, its Humanoid parented, C0 and C1 written after | at once: root 2, attachment, attachment | later: root 2, written after, written after
+a description's R6, the model parented, C0 and C1 written before | at once: root 1, written before, written before | later: root 1, written before, written before
+a description's R6, its Humanoid parented, C0 and C1 written before | at once: root 1, written before, written before | later: root 1, written before, written before
+a description's R6, the model parented, C0 and C1 written after | at once: root 1, its own, its own | later: root 1, written after, written after
+a description's R6, its Humanoid parented, C0 and C1 written after | at once: root 1, its own, its own | later: root 1, written after, written after
+into a Folder of the Workspace | written before, written before
+out of the Workspace | written before, written before
+back in it | attachment, attachment
+only BodyHeightScale 1 | torso 1.500, attachment, attachment
+only BodyHeightScale 2 | torso 3.000, attachment, attachment
+only BodyWidthScale 1 | torso 1.500, attachment, attachment
+only BodyDepthScale 1 | torso 1.500, attachment, attachment
+only HeadScale 1 | torso 1.500, attachment, attachment
+only BodyTypeScale 0 | torso 1.500, attachment, attachment
+only BodyTypeScale 1 | torso 1.964, attachment, attachment
+only BodyProportionScale 0 | torso 1.500, attachment, attachment
+only BodyProportionScale 1 | torso 1.500, attachment, attachment
+only BodyHeightScale 2 IntValue | torso 1.500, written before, written before
+only BodyWidthScale 2 IntValue | torso 1.500, written before, written before
+only Other 2 | torso 1.500, written before, written before
+two rigs in a Folder, the first | torso 2.250, attachment, attachment
+two rigs in a Folder, the second | torso 3.000, attachment, attachment
+beside a rig whose RightFoot is a Folder, after it | torso 2.250, attachment, attachment
+beside a rig whose RightFoot is a Folder, before it | torso 2.250, attachment, attachment
+in a WorldModel that comes into the Workspace | torso 1.500, written before, written before
+later | torso 1.500, written before, written before
+out of it into the Workspace | torso 2.250, attachment, attachment
+back into the WorldModel | torso 2.250, written before, written before
+and out again | torso 2.250, attachment, attachment
+into a WorldModel in the Workspace | torso 1.500, written before, written before
+a Humanoid from one placed model to another | the one it left: torso 2.250, written before, written before | the other: torso 1.500, written before, written before
+later | the one it left: torso 2.250, written before, written before | the other: torso 1.500, written before, written before
+written after it came, anchored | torso 2.250, attachment, attachment | the next frames: torso 3.250, written after, written after; torso 3.250, written after, written after; torso 3.250, written after, written after; torso 3.250, written after, written after
+written after it came, loose | torso 2.250, attachment, attachment | the next frames: torso 3.250, written after, written after; torso 3.250, written after, written after; torso 3.250, written after, written after; torso 3.250, written after, written after
+a description's rig placed 0 frames on, nothing | written: root 2.000, torso 1.698, written before, written before, hip 2.192 | placed: root 2.000, torso 1.698, attachment, attachment, hip 2.192
+a description's rig placed 0 frames on, the root's size | written: root 3.000, torso 1.698, written before, written before, hip 2.192 | placed: root 2.000, torso 1.698, attachment, attachment, hip 2.192
+a description's rig placed 0 frames on, the torso's size | written: root 2.000, torso 3.000, written before, written before, hip 2.192 | placed: root 2.000, torso 1.698, attachment, attachment, hip 2.192
+a description's rig placed 0 frames on, a height | written: root 2.000, torso 1.698, written before, written before, hip 2.192 | placed: root 3.000, torso 2.547, attachment, attachment, hip 3.289
+a description's rig placed 0 frames on, a height, then the root's size | written: root 3.000, torso 1.698, written before, written before, hip 2.192 | placed: root 3.000, torso 2.547, attachment, attachment, hip 3.289
+a description's rig placed 1 frames on, nothing | written: root 2.000, torso 1.698, written before, written before, hip 2.192 | placed: root 2.000, torso 1.698, attachment, attachment, hip 2.192
+a description's rig placed 1 frames on, the root's size | written: root 3.000, torso 1.698, written before, written before, hip 2.192 | placed: root 2.000, torso 1.698, attachment, attachment, hip 2.192
+a description's rig placed 1 frames on, the torso's size | written: root 2.000, torso 3.000, written before, written before, hip 2.192 | placed: root 2.000, torso 1.698, attachment, attachment, hip 2.192
+a description's rig placed 1 frames on, a height | written: root 2.000, torso 1.698, written before, written before, hip 2.192 | placed: root 3.000, torso 2.547, attachment, attachment, hip 3.289
+a description's rig placed 1 frames on, a height, then the root's size | written: root 3.000, torso 1.698, written before, written before, hip 2.192 | placed: root 3.000, torso 2.547, attachment, attachment, hip 3.289
+anchored, its root in before its Humanoid | at the Humanoid: root 3.000, hip -1.000 | whole: root 3.000, lower 0.500, torso 1.500, written before, written before, hip -1.000 | later: root 3.000, lower 0.500, torso 1.500, written before, written before, hip -1.000
+anchored, nothing in before its Humanoid | at the Humanoid: root 2.000, hip 2.000 | whole: root 2.000, lower 0.500, torso 1.500, written before, written before, hip 2.000 | later: root 2.000, lower 0.500, torso 1.500, written before, written before, hip 2.000
+loose, its root in before its Humanoid | at the Humanoid: root 3.000, hip -1.000 | whole: root 3.000, lower 0.500, torso 1.500, written before, written before, hip -1.000 | later: root 3.000, lower 0.500, torso 1.500, written before, written before, hip -1.000
+loose, nothing in before its Humanoid | at the Humanoid: root 2.000, hip 2.000 | whole: root 2.000, lower 0.500, torso 1.500, written before, written before, hip 2.000 | later: root 2.000, lower 0.500, torso 1.500, written before, written before, hip 2.000
+a description's rig placed 0 frames on, nothing | written: root 2.000 2.000 1.000, torso 1.943 1.698 1.004 | placed: root 2.000 2.000 1.000, torso 1.943 1.698 1.004
+a description's rig placed 0 frames on, the root's size | written: root 3.000 3.000 3.000, torso 1.943 1.698 1.004 | placed: root 2.000 2.000 1.000, torso 1.943 1.698 1.004
+a description's rig placed 0 frames on, the torso's size | written: root 2.000 2.000 1.000, torso 3.000 3.000 3.000 | placed: root 2.000 2.000 1.000, torso 1.943 1.698 1.004
+a description's rig placed 0 frames on, a type | written: root 2.000 2.000 1.000, torso 1.943 1.698 1.004 | placed: root 2.000 2.000 1.000, torso 1.811 1.927 1.013
+a description's rig placed 0 frames on, a type, then both sizes | written: root 3.000 3.000 3.000, torso 3.000 3.000 3.000 | placed: root 2.000 2.000 1.000, torso 1.811 1.927 1.013
+a description's rig placed 1 frames on, nothing | written: root 2.000 2.000 1.000, torso 1.943 1.698 1.004 | placed: root 2.000 2.000 1.000, torso 1.943 1.698 1.004
+a description's rig placed 1 frames on, the root's size | written: root 3.000 3.000 3.000, torso 1.943 1.698 1.004 | placed: root 2.000 2.000 1.000, torso 1.943 1.698 1.004
+a description's rig placed 1 frames on, the torso's size | written: root 2.000 2.000 1.000, torso 3.000 3.000 3.000 | placed: root 2.000 2.000 1.000, torso 1.943 1.698 1.004
+a description's rig placed 1 frames on, a type | written: root 2.000 2.000 1.000, torso 1.943 1.698 1.004 | placed: root 2.000 2.000 1.000, torso 1.811 1.927 1.013
+a description's rig placed 1 frames on, a type, then both sizes | written: root 3.000 3.000 3.000, torso 3.000 3.000 3.000 | placed: root 2.000 2.000 1.000, torso 1.811 1.927 1.013

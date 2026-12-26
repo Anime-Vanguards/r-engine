@@ -650,5 +650,15 @@
 			"line": "AlignOrientation by PrimaryAxis: ",
 			"why": "an AlignOrientation's LookAtPosition, PrimaryAxis and SecondaryAxis are its CFrame seen another way only in a run with physics; without it each keeps a value of its own"
 		}
+	],
+	"rig_entry_offsets": [
+		{
+			"line": "joints held by Part0, the model parented, C0 and C1 written after ",
+			"why": "an attachment that keeps no OriginalPosition is scaled with its part, joint or not; Studio takes it as scaled already"
+		},
+		{
+			"line": "joints held by Part0, its Humanoid parented, C0 and C1 written after ",
+			"why": "an attachment that keeps no OriginalPosition is scaled with its part, joint or not; Studio takes it as scaled already"
+		}
 	]
 }

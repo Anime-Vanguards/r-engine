@@ -1320,6 +1320,11 @@ pub mod world {
             }
             pub mod scale {
                 pub use r_engine_kinds::world::physics::humanoid::scale::in_kinds;
+                #[doc(hidden)]
+                pub mod in_services;
+                #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+                #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+                #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
             }
             pub mod seat {
                 pub use r_engine_kinds::world::physics::humanoid::seat::in_kinds;
