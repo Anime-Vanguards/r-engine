@@ -21,7 +21,7 @@
 //!   gone; a bind of a bound name does both. UnbindAllActions calls none. Each Cancel comes inside the call, on a thread of its own,
 //!   with an InputObject of its own (parentless, UserInputType and KeyCode None, UserInputState Cancel, Position and Delta 0). What a
 //!   handler binds or unbinds meanwhile counts: the bind goes on with the bindings as they are then.
-//! - **A selection's start** ([`selection_started`], the host's): GuiService.SelectedObject going from nil to an object while
+//! - **A selection's start** ([`selection_started`]): GuiService.SelectedObject going from nil to an object while
 //!   GuiNavigationEnabled is true cancels the top binding of each of [`NAVIGATION_KEYS`], in that order, as a bind of them would.
 //! - **A handler** runs on a new thread each time, whose bottom it is, with the binding script's identity and globals, and may yield. Its
 //!   first value passes the input on only when it is Enum.ContextActionResult.Pass: anything else, nothing, a yield and an error sink
@@ -39,12 +39,12 @@
 //! - GetBoundActionInfo answers `{}` for a name that is not bound; a binding's table has inputTypes (when it has inputs), priorityLevel,
 //!   stackOrder, createTouchButton (when true), and title, image and description (when set to a text that is not empty). SetTitle,
 //!   SetImage, SetDescription, SetPosition and GetButton of a name that is not bound warn [`NOT_BOUND`]; UnbindAction does not.
-//! - LocalToolEquipped and LocalToolUnequipped ([`tool_moved`]): a Tool becoming, or ceasing to be, a child of the local player's
+//! - LocalToolEquipped and LocalToolUnequipped ([`tool_moved`](in_services::tool_moved)): a Tool becoming, or ceasing to be, a child of the local player's
 //!   character. GetCurrentLocalToolIcon is the TextureId of the character's first Tool.
 //! - **Activation** (E10: parity-backlog/probe/e10-activate, 0.747 clients, two sessions alike, and r-engine issue 74's activate.luau
 //!   in three): a MouseButton1 press that no handler sank fires the local player's tool's Activated after the handlers (none for a
 //!   ManualActivationOnly tool), its release Deactivated whatever the press did ([`deliver`]); a disabled or unequipped tool fires
-//!   nothing. The tool is the last that came into the character ([`tool_moved`]); once any tool left it, or Character was written
+//!   nothing. The tool is the last that came into the character ([`tool_moved`](in_services::tool_moved)); once any tool left it, or Character was written
 //!   a model (the same one too; nil keeps it), none is until one comes. BindActivate keeps a list of keys for each UserInputType: a
 //!   bind takes the list's last key out and adds its own (a bare one adds none), UnbindActivate takes the last out whichever key it
 //!   names, UnbindAllActions empties every list. MouseButton1 needs none (unbinding it changes nothing), MouseButton2 never
@@ -56,14 +56,12 @@
 use std::rc::Rc;
 
 use mlua::prelude::*;
-use rbx_dom_weak::types as dom;
 
 use super::{Behaviors, FIRST, MethodFn, QUIET_FIRST, StringParam, cast_strings, method, values};
 use crate::{
-    Engine, InstanceId, State, cost, instance as core,
+    Engine, InstanceId, State, cost,
     lua::{Args, Flow, Ret, enum_item_value, instance_value, none, raise, types::LEnumItem},
-    reflection::{EnumItemId, Reflection}, scheduler::{self, Ran, Report}, value::{Str, Value},
-    world::camera::cast_name,
+    reflection::{EnumItemId, Reflection}, scheduler, value::{Str, Value}, world::camera::cast_name,
 };
 
 #[doc(hidden)]
@@ -78,6 +76,8 @@ pub(crate) mod in_guiserv;
 use in_kinds::{Binding, Handler, Input, Names};
 pub use in_engine::{Actions, TouchButtons};
 pub(crate) use in_anim::{int_argument, round_int};
+use in_services::{cancel, charge, covered, run};
+pub use in_services::selection_started;
 use crate::services::context_actions::in_guiserv::NamesInGuiserv as _;
 
 /// What a setter or GetButton warns for a name that is not bound
@@ -107,30 +107,6 @@ pub fn set_touch_buttons(engine: &Engine, buttons: Rc<dyn TouchButtons>) {
     engine.state.borrow_mut().context_actions.touch = Some(buttons);
 }
 
-/// Whether a new binding to `new` covers one to `bound` (its handler gets a Cancel): the same item or the same string, or a KeyCode
-/// with its UserInputType (Keyboard, each gamepad) or its PlayerActions item, either way round. A mouse button's KeyCode and its
-/// UserInputType, a string and its key, and two gamepads do not cover one another.
-#[inline]
-fn covers(reflection: &Reflection, names: &Names, new: &Input, bound: &Input) -> bool {
-    if new == bound {
-        return true;
-    }
-    let (&Input::Item(new), &Input::Item(bound)) = (new, bound) else { return false };
-    let new_type = Some(reflection.enum_item_info(new).enum_type);
-    let bound_type = Some(reflection.enum_item_info(bound).enum_type);
-    if new_type == names.user_input_type && bound_type == names.key_code {
-        names.type_has_key(new, bound)
-    } else if new_type == names.key_code && bound_type == names.user_input_type {
-        names.type_has_key(bound, new)
-    } else if new_type == names.player_actions && bound_type == names.key_code {
-        names.action_has_key(new, bound)
-    } else if new_type == names.key_code && bound_type == names.player_actions {
-        names.action_has_key(bound, new)
-    } else {
-        false
-    }
-}
-
 /// Whether a binding to `bound` takes an input of the UserInputType `kind` and the KeyCode `key`: its type, its key (a keyboard's or a
 /// gamepad's: a mouse button's KeyCode takes nothing, nor does None), a key of its PlayerActions item, or a string of one byte that
 /// is the key's value ("k" is K, whatever the modifiers; "K" is no key, "\r" is Return)
@@ -150,92 +126,6 @@ fn takes(reflection: &Reflection, names: &Names, bound: &Input, kind: EnumItemId
         }
         Input::Text(text) => text.len() == 1 && i64::from(text.as_bytes()[0]) == (reflection.enum_item_info(key).value as i64) && keyed(),
     }
-}
-
-/// Whether `value` is Enum.ContextActionResult.Pass
-#[inline]
-fn passes(names: &Names, value: Option<&LuaValue>) -> bool {
-    match value {
-        Some(LuaValue::UserData(item)) => item.borrow::<LEnumItem>().is_ok_and(|item| Some(item.0) == names.result_pass),
-        _ => false,
-    }
-}
-
-/// Charges `seconds` of a call's work beyond its price (cost.rs method)
-fn charge(engine: &Engine, seconds: f64) {
-    engine.state.borrow().sched.charge(seconds);
-    crate::boundary::add_cost(seconds);
-}
-
-/// Runs `handler` for the action `name`, on a thread of its own: whether it passed the input on. `nested`: inside a script's call (a
-/// Cancel), else as a resumption of the scheduler's own.
-fn run(lua: &Lua, engine: &Rc<Engine>, names: &Names, (name, handler): (&Str, &Handler), state: EnumItemId, object: LuaValue, nested: bool) -> LuaResult<bool> {
-    let Some(function) = &handler.function else { return Ok(false) };
-    let thread = lua.create_thread(function.clone())?;
-    crate::scripts::adopt_if(lua, &thread, handler.binder.as_ref());
-    if !crate::scripts::may_resume(&engine.state.borrow(), &thread) {
-        return Ok(false);
-    }
-    crate::lua::globals::memory_category_from(lua, &thread, handler.binder.as_ref());
-    let args = (lua.create_string(name.as_bytes())?, enum_item_value(lua, engine, state)?, object).into_lua_multi(lua)?;
-    let ran = if nested { scheduler::resume_own(lua, engine, &thread, args, Report::Callback) } else { scheduler::resume_apart(lua, engine, &thread, args, Report::Callback) };
-    Ok(match ran {
-        Ran::Returned(values) => passes(names, values.front()),
-        Ran::Yielded => false,
-        Ran::Raised(problem) => {
-            let message = match &problem {
-                LuaValue::String(text) => text.to_string_lossy(),
-                _ => String::new(),
-            };
-            engine.output_error_with_script(format!("ContextActionService: Unexpected error while invoking callback: {message}"), None, None, false);
-            false
-        }
-    })
-}
-
-/// The Cancel a bind or an unbind hands a handler (the module's comment), inside a script's call (`nested`) or not
-fn cancel(lua: &Lua, engine: &Rc<Engine>, names: &Names, name: &Str, handler: &Handler, nested: bool) -> LuaResult<()> {
-    if handler.function.is_none() {
-        return Ok(());
-    }
-    let (Some(class), Some(state_item)) = (names.input_object, names.state_cancel) else { return Ok(()) };
-    let reflection = &engine.reflection;
-    let object = {
-        let mut dom = engine.state.borrow_mut();
-        dom.sched.charge(cost::ACTION_CANCELLED);
-        crate::boundary::add_cost(cost::ACTION_CANCELLED);
-        let object = core::create_named(&mut dom, reflection, class, "InputObject");
-        let zero = Value::Vector3(dom::Vector3::new(0.0, 0.0, 0.0));
-        let input_none = names.input_none.map_or(Value::Nil, Value::EnumItem);
-        let key_none = names.key_none.map_or(Value::Nil, Value::EnumItem);
-        for (property, value) in [
-            (names.prop_user_input_type, input_none),
-            (names.prop_user_input_state, Value::EnumItem(state_item)),
-            (names.prop_key_code, key_none),
-            (names.prop_position, zero.clone()),
-            (names.prop_delta, zero),
-        ] {
-            if let Some(property) = property {
-                core::raw_set_silent(&mut dom, reflection, object, property, value);
-            }
-        }
-        object
-    };
-    run(lua, engine, names, (name, handler), state_item, instance_value(lua, engine, object)?, nested)?;
-    Ok(())
-}
-
-/// The binding on top of those `input` covers, and how many bound inputs were compared to find it
-fn covered(engine: &Engine, names: &Names, input: &Input) -> (Option<(Str, Rc<Handler>)>, usize) {
-    let mut looked = 0;
-    let state = engine.state.borrow();
-    let found = state.context_actions.bound.iter().rev().find(|binding| {
-        binding.inputs.iter().any(|bound| {
-            looked += 1;
-            covers(&engine.reflection, names, input, bound)
-        })
-    });
-    (found.map(|binding| (binding.name.clone(), binding.handler.clone())), looked)
 }
 
 /// The binding on top of those `input` covers gets a Cancel
@@ -508,51 +398,6 @@ pub fn call(lua: &Lua, engine: &Rc<Engine>, name: &LuaString, state: &str, input
     let (Some(names), Some(handler), Some(state)) = (names, handler, engine.reflection.enum_item("UserInputState", state)) else { return Ok(false) };
     run(lua, engine, &names, (&name, &handler), state, input, true)?;
     Ok(true)
-}
-
-/// A host's GUI selection started: GuiService.SelectedObject went from nil to an object while GuiNavigationEnabled was true (a
-/// script's write, GuiService:Select, ButtonSelect's pick). As in a client, the top binding of each of [`NAVIGATION_KEYS`], in that
-/// order, gets a Cancel, as a bind of the key would send it: a binding of several of them, or of their UserInputType or PlayerActions
-/// item, gets one for each, and what a handler binds or unbinds meanwhile counts. Nothing else cancels them: a selection moved to
-/// another object, a clear, GuiNavigationEnabled switched on during a selection. A host calls it with no engine borrow held, after
-/// its write of SelectedObject (the handlers read the new selection) and before the write's events, inside the script's call or the
-/// input that selected.
-pub fn selection_started(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    let mut names: Option<Rc<Names>> = None;
-    let mut nested = false;
-    let mut idx = 0usize;
-    loop {
-        let hit = {
-            let state = engine.state.borrow();
-            let bound = &state.context_actions.bound;
-            if bound.is_empty() {
-                return Ok(());
-            }
-            let names_ref = match &names {
-                Some(held) => held,
-                None => {
-                    let Some(held) = state.context_actions.names.clone() else { return Ok(()) };
-                    state.sched.visit_resuming(&mut |_| nested = true);
-                    names.insert(held)
-                }
-            };
-            let nav = &names_ref.nav_keys;
-            let mut found = None;
-            while idx < nav.len() {
-                let input = Input::Item(nav[idx]);
-                idx += 1;
-                if let Some(binding) = bound.iter().rev().find(|b| b.inputs.iter().any(|held| covers(&engine.reflection, names_ref, &input, held))) {
-                    found = Some((binding.name.clone(), binding.handler.clone()));
-                    break;
-                }
-            }
-            found
-        };
-        match hit {
-            Some((name, handler)) => cancel(lua, engine, names.as_ref().unwrap(), &name, &handler, nested)?,
-            None => return Ok(()),
-        }
-    }
 }
 
 /// The local player's character

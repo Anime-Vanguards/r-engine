@@ -248,7 +248,6 @@ pub mod lua {
         pub use r_engine_kinds::lua::globals::in_kinds;
         pub use r_engine_script::lua::globals::in_script;
         pub use r_engine_services::lua::globals::in_services;
-        #[allow(unused_imports)] pub(crate) use r_engine_services::lua::globals::in_services::memory_category_from;
     }
     pub use r_engine_services::lua::in_services;
     pub mod instance {
@@ -539,8 +538,6 @@ pub mod record {
 pub use r_engine_base::reflection;
 pub mod scheduler {
     pub use r_engine_anim::scheduler::in_anim;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::Ran;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::Report;
     pub use r_engine_engine::scheduler::*;
     pub use r_engine_gui::scheduler::in_gui;
     pub use r_engine_gui::scheduler::in_gui::frame_idle;
