@@ -6411,3 +6411,40 @@ fn a_frames_clears_and_emits_are_recorded_in_the_scripts_order() {
     let (playback, ..) = record(CLEARS_AND_EMITS, 12);
     assert_clears_and_emits(&playback["actions"]);
 }
+
+/// Clears and emits on both sides of a frame's render: those up to its render-step bindings carry its time, those of the Heartbeat
+/// after it the next frame's, each group in the script's order.
+#[test]
+fn clears_and_emits_around_a_render_keep_their_order_and_their_frames() {
+    let (playback, ..) = record(
+        r#"
+        local RunService = game:GetService("RunService")
+        local Plate = Instance.new("Part")
+        Plate.Name = "Plate"
+        Plate.Anchored = true
+        Plate.Parent = workspace
+        local Emitter = Instance.new("ParticleEmitter")
+        Emitter.Rate = 0
+        Emitter.Parent = Plate
+        for _ = 1, 3 do
+            RunService.Heartbeat:Wait()
+        end
+        Emitter:Emit(1)
+        RunService:BindToRenderStep("Once", Enum.RenderPriority.Last.Value, function()
+            RunService:UnbindFromRenderStep("Once")
+            Emitter:Clear()
+            Emitter:Emit(2)
+        end)
+        RunService.Heartbeat:Wait()
+        Emitter:Clear()
+        Emitter:Emit(3)
+        "#,
+        10,
+    );
+    let calls = find(&playback["actions"], |a| a["target"] == "Plate.ParticleEmitter" && (a["emit"].is_number() || a["clear"] == json!(true)));
+    let counts: Vec<u64> = calls.iter().map(|a| a["emit"].as_u64().unwrap_or(0)).collect();
+    assert_eq!(counts, [1, 0, 2, 0, 3], "{}", playback["actions"]);
+    let times: Vec<f64> = calls.iter().map(|a| a["at"].as_f64().unwrap()).collect();
+    assert!(times[0] == times[1] && times[1] == times[2] && times[3] == times[4], "{times:?}");
+    assert!((times[3] - times[2] - 1.0 / 60.0).abs() < 1e-4, "{times:?}");
+}

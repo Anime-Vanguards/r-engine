@@ -316,7 +316,7 @@ fn a_frames_clears_and_emits_are_handed_over_in_the_scripts_order() {
     super::tests::assert_clears_and_emits(&Json::Array(calls.collect()));
 }
 
-/// The takes' hash tells an emitter's Clear() before its Emit() from one after it, and nothing else of the order of a take's actions.
+/// The takes' hash tells the order of an emitter's own Clear()s and Emit()s, and nothing else of the order of a take's actions.
 #[test]
 fn the_takes_hash_holds_the_order_of_an_emitters_clears_and_emits() {
     if !super::typed_delta_enabled() {
@@ -339,6 +339,8 @@ fn the_takes_hash_holds_the_order_of_an_emitters_clears_and_emits() {
     assert!(left.is_some());
     assert_ne!(left, hash(&[emit(1, 3), clear(1)]));
     assert_ne!(hash(&[emit(1, 3), clear(1), emit(1, 4)]), hash(&[emit(1, 4), clear(1), emit(1, 3)]));
+    assert_ne!(hash(&[emit(1, 3), emit(1, 4)]), hash(&[emit(1, 4), emit(1, 3)]), "each burst draws from its place in the list");
+    assert_eq!(hash(&[emit(1, 3), emit(2, 4)]), hash(&[emit(2, 4), emit(1, 3)]), "another emitter's");
     assert_eq!(hash(&[clear(1), emit(2, 3)]), hash(&[emit(2, 3), clear(1)]), "another emitter's");
     assert_eq!(hash(&[clear(1), emit(2, 5), emit(1, 3)]), hash(&[emit(2, 5), clear(1), emit(1, 3)]));
     drop(lua);
