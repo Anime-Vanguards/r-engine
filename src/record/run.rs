@@ -752,9 +752,9 @@ pub(crate) fn start(args: &RecordArgs, host: &Host, listings: bool) -> Result<(E
     crate::luau_profile::install(&emulator.lua);
     // Roblox's script execution timeout (watchdog.rs): a script that never yields errors instead of spinning for good
     let limit = crate::watchdog::script_timeout_seconds(args.script_timeout);
-    // (the thread's CPU time past HOST_BACKSTOP times the limit fires it too, and wall time past the run's cap)
+    // (the thread's CPU time past a multiple of the limit fires it too: watchdog.rs host_backstop; and wall time past the run's cap)
     let wall_cap = args.max_wall_seconds.filter(|&cap| cap > 0.0).unwrap_or(f64::INFINITY);
-    let timeout = crate::watchdog::ScriptTimeout::install_with(&emulator.lua, &emulator.engine, limit, crate::watchdog::stop_after(args.script_timeouts), crate::watchdog::HOST_BACKSTOP, wall_cap);
+    let timeout = crate::watchdog::ScriptTimeout::install_with(&emulator.lua, &emulator.engine, limit, crate::watchdog::stop_after(args.script_timeouts), crate::watchdog::host_backstop(), wall_cap);
     {
         let mut state = emulator.engine.state.borrow_mut();
         state.sched.timeout = timeout;
@@ -803,11 +803,11 @@ fn start_loopback(args: &RecordArgs, host: &Host, options: &crate::Options, spec
             link.record.set(Some(user));
         }
     }
-    // (the thread's CPU time past HOST_BACKSTOP times the limit fires it too, and wall time past the run's cap)
+    // (the thread's CPU time past a multiple of the limit fires it too: watchdog.rs host_backstop; and wall time past the run's cap)
     let wall_cap = args.max_wall_seconds.filter(|&cap| cap > 0.0).unwrap_or(f64::INFINITY);
     let others = client.engine.other_clients();
     for (lua, engine) in [(&server_lua, &server), (&*client.lua, &client.engine)].into_iter().chain(others.iter().map(|(lua, engine)| (lua, engine))) {
-        let timeout = crate::watchdog::ScriptTimeout::install_with(lua, engine, limit, crate::watchdog::stop_after(args.script_timeouts), crate::watchdog::HOST_BACKSTOP, wall_cap);
+        let timeout = crate::watchdog::ScriptTimeout::install_with(lua, engine, limit, crate::watchdog::stop_after(args.script_timeouts), crate::watchdog::host_backstop(), wall_cap);
         let mut state = engine.state.borrow_mut();
         state.sched.timeout = timeout;
         if let Some(cap) = args.max_output_bytes {

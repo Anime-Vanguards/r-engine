@@ -187,7 +187,8 @@ impl Drop for Probes {
 /// The built `r-engine` with `state` as its state folder. `stand_ins`: its jobs play the stand-in clips, not the real animation assets
 fn r_engine(state: &Path, stand_ins: bool) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_r-engine"));
-    command.env("R_INTERFACE_STATE_DIR", state).env_remove("R_ENGINE_FROZEN_CLOCK");
+    // (the work clock alone times the probes' scripts: run.mjs runEnvironment)
+    command.env("R_INTERFACE_STATE_DIR", state).env("R_ENGINE_HOST_BACKSTOP", "0").env_remove("R_ENGINE_FROZEN_CLOCK");
     // (public-asset-worker.mjs as the asset worker when none is set, so a cloud font family measures with its own face, as in
     // run.mjs `runEnvironment`: asset delivery's public route, no credentials. A run on the real animation assets keeps this
     // machine's own worker. With no Node or no network a face measures as SourceSans, which the known lists allow.)

@@ -497,6 +497,18 @@ fn time_a_thread_waits_does_not_fire_the_host_backstop() {
     timeout.detach();
 }
 
+/// `R_ENGINE_HOST_BACKSTOP`: 0 leaves the timeout to the work clock, a number is the multiple, anything else the default
+#[test]
+fn the_host_backstop_is_what_the_run_asked_for() {
+    use super::{HOST_BACKSTOP, host_backstop_of, host_over};
+    for (asked, backstop) in [(None, HOST_BACKSTOP), (Some(""), HOST_BACKSTOP), (Some("-1"), HOST_BACKSTOP), (Some("inf"), HOST_BACKSTOP), (Some("2.5"), 2.5), (Some(" 0 "), f64::INFINITY)] {
+        assert_eq!(host_backstop_of(asked), backstop, "{asked:?}");
+    }
+    // (none: only the run's wall-clock cap ends a resumption by host time)
+    let none = 0.3 * host_backstop_of(Some("0"));
+    assert!(!host_over(none, 60.0, 59.0, || Some(59.0)) && host_over(none, 60.0, 60.0, || Some(0.0)));
+}
+
 /// A run's wall-clock cap (`--max-wall-seconds`) fires the timeout on wall time, waiting included, so a single non-yielding
 /// frame cannot outlast it
 #[test]

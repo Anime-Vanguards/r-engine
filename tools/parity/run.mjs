@@ -462,8 +462,10 @@ export function aloneTimeoutMs(run, environment = process.env) {
 // aloneTimeoutMs: the run is then reported as failed, like one that crashed.
 // What r-engine runs with: public-asset-worker.mjs as its asset worker when none is set, so a cloud font family's faces download
 // by asset delivery's public route, with no credentials, and measure as themselves (src/text_measure_cloud.rs). An
-// R_ENGINE_ASSET_WORKER that is set, even to nothing, stays.
+// R_ENGINE_ASSET_WORKER that is set, even to nothing, stays. And with no CPU-time backstop (watchdog.rs host_backstop): the work clock
+// alone times the scripts of a probe with a script timeout, so a slow or shared host prints what any other does.
 export function runEnvironment(environment = process.env) {
+	environment = { ...environment, R_ENGINE_HOST_BACKSTOP: "0" };
 	if (environment.R_ENGINE_ASSET_WORKER !== undefined) return environment;
 	return { ...environment, R_ENGINE_ASSET_WORKER: process.execPath, R_ENGINE_ASSET_WORKER_ARGS: `'${path.join(HERE, "public-asset-worker.mjs")}'` };
 }

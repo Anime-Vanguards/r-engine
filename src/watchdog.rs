@@ -1003,6 +1003,24 @@ pub fn stop_after(flag: Option<u32>) -> u32 {
     flag.or_else(|| crate::env_track::var(crate::env_track::Key::R_ENGINE_MAX_SCRIPT_TIMEOUTS).and_then(|text| text.trim().parse().ok())).unwrap_or(DEFAULT_STOP_AFTER)
 }
 
+/// The CPU-time backstop of a run's script timeout, in multiples of the timeout: `R_ENGINE_HOST_BACKSTOP`, else [`HOST_BACKSTOP`]. With 0 the
+/// work clock alone times the scripts: what a run prints then never depends on its host, and its wall-clock cap still ends one
+/// that hangs. The parity runs set 0, as their expected lines are a client's: on a virtual machine a thread's CPU time takes in the
+/// stretches its host runs something else, and under the 0.3 s limit of the probe `timeout_points` 1.8 s of it can pass before a
+/// thread has done its 0.25 s of work.
+pub fn host_backstop() -> f64 {
+    host_backstop_of(crate::env_track::var(crate::env_track::Key::R_ENGINE_HOST_BACKSTOP).as_deref())
+}
+
+#[doc(hidden)]
+pub fn host_backstop_of(asked: Option<&str>) -> f64 {
+    match asked.and_then(|text| text.trim().parse::<f64>().ok()) {
+        Some(0.0) => f64::INFINITY,
+        Some(times) if times > 0.0 && times.is_finite() => times,
+        _ => HOST_BACKSTOP,
+    }
+}
+
 /// The default wall-clock cap of a run of `seconds` virtual seconds: 10 minutes for the mount and the harness's setup plus
 /// 20 host seconds a virtual second. The heaviest scenes measured run at 0.5-3 host seconds a virtual second.
 pub fn default_cap(seconds: f64) -> f64 {
