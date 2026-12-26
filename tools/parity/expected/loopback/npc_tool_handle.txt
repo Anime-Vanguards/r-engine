@@ -1,0 +1,38 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server (a Script in ServerScriptService) and client (a LocalScript in StarterPlayerScripts); script identity 2; one probe per play session, all 3 sessions print every line alike; recording npc_tool_handle-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+server: a handle, required, made in it | tool true | Equipped | Weld Handle
+server: a handle, required, inside it | tool true | Equipped | Weld Handle
+server: a handle, required, from ReplicatedStorage | tool true | Equipped | Weld Handle
+server: a handle, required, from the Workspace | tool true | Equipped | Weld Handle
+server: a handle, not required, made in it | tool true | Equipped | Weld Handle
+server: a handle, not required, inside it | tool true | Equipped | Weld Handle
+server: a handle, not required, from ReplicatedStorage | tool true | Equipped | Weld Handle
+server: a handle, not required, from the Workspace | tool true | Equipped | Weld Handle
+server: no handle, not required, made in it | tool true | Equipped | no grip
+server: no handle, not required, inside it | tool true | Equipped | no grip
+server: no handle, not required, from ReplicatedStorage | tool true | Equipped | no grip
+server: no handle, not required, from the Workspace | tool true | Equipped | no grip
+client: a handle, required, made in it | tool true | Equipped | Weld Handle
+client: a handle, required, made in it, activated | Activated
+client: a handle, required, inside it | tool true | Equipped | Weld Handle
+client: a handle, required, inside it, activated | Activated
+client: a handle, required, from ReplicatedStorage | tool true | nothing | Weld Handle
+client: a handle, required, from ReplicatedStorage, activated | nothing
+client: a handle, required, from the Workspace | tool true | nothing | Weld Handle
+client: a handle, required, from the Workspace, activated | nothing
+client: a handle, not required, made in it | tool true | Equipped | Weld Handle
+client: a handle, not required, made in it, activated | Activated
+client: a handle, not required, inside it | tool true | Equipped | Weld Handle
+client: a handle, not required, inside it, activated | Activated
+client: a handle, not required, from ReplicatedStorage | tool true | nothing | Weld Handle
+client: a handle, not required, from ReplicatedStorage, activated | nothing
+client: a handle, not required, from the Workspace | tool true | nothing | Weld Handle
+client: a handle, not required, from the Workspace, activated | nothing
+client: no handle, not required, made in it | tool true | nothing | no grip
+client: no handle, not required, made in it, activated | nothing
+client: no handle, not required, inside it | tool true | nothing | no grip
+client: no handle, not required, inside it, activated | nothing
+client: no handle, not required, from ReplicatedStorage | tool true | nothing | no grip
+client: no handle, not required, from ReplicatedStorage, activated | nothing
+client: no handle, not required, from the Workspace | tool true | nothing | no grip
+client: no handle, not required, from the Workspace, activated | nothing

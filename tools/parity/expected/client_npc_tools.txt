@@ -1,0 +1,30 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's client, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording client_npc_tools-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+R15 EquipTool | grip none, later none | in Npc | 
+R15 EquipTool unequipped | grip none | in nil | 
+R15 Parent | grip none, later none | in Npc | 
+R15 Parent unequipped | grip none | in nil | 
+R15 inside | grip none, later none | in Npc | 
+R15 inside unequipped | grip none | in nil | 
+R15 a clone | grip none, later none | in Npc | 
+R15 a clone unequipped | grip none | in nil | 
+R15 from the Workspace | grip none, later none | in Workspace | 
+R15 from the Workspace unequipped | grip none | in Workspace | 
+R15 handle not required | grip none, later none | in Npc | 
+R15 handle not required unequipped | grip none | in nil | 
+R15 without a handle | grip none, later none | in Npc | 
+R15 without a handle unequipped | grip none | in nil | 
+R6 EquipTool | grip none, later none | in Npc | 
+R6 EquipTool unequipped | grip none | in nil | 
+R6 Parent | grip none, later none | in Npc | 
+R6 Parent unequipped | grip none | in nil | 
+R6 inside | grip none, later none | in Npc | 
+R6 inside unequipped | grip none | in nil | 
+R6 a clone | grip none, later none | in Npc | 
+R6 a clone unequipped | grip none | in nil | 
+R6 from the Workspace | grip none, later none | in Workspace | 
+R6 from the Workspace unequipped | grip none | in Workspace | 
+R6 handle not required | grip none, later none | in Npc | 
+R6 handle not required unequipped | grip none | in nil | 
+R6 without a handle | grip none, later none | in Npc | 
+R6 without a handle unequipped | grip none | in nil | 

@@ -1198,6 +1198,45 @@ fn a_humanoid_equips_and_unequips_tools() {
     assert!(has(&lines, "print: order A Equipped Mouse, A Activated, A Unequipped, B Equipped Mouse, B Unequipped"), "{lines:?}");
 }
 
+/// Tools of a model a script made itself (services/tools.rs; measured: tools/parity/probes/client_npc_tools.luau): a server equips
+/// and grips them, one that requires no handle too; a client leaves them as they are, one in the Workspace where it lies.
+#[test]
+fn a_clients_own_models_hold_their_tools_unequipped() {
+    let script = r#"
+        local Rig = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+        Rig.Parent = workspace
+        local function Hold(Label, RequiresHandle, From)
+            local Tool, Heard = Instance.new("Tool"), 0
+            Tool.RequiresHandle = RequiresHandle
+            Instance.new("Part", Tool).Name = "Handle"
+            Tool.Equipped:Connect(function() Heard += 1 end)
+            Tool.Parent = From
+            if From ~= Rig then Rig.Humanoid:EquipTool(Tool) end
+            task.wait()
+            local Grip = Rig.RightHand:FindFirstChild("RightGrip")
+            print(Label, Tool.Parent, Heard, Grip and Grip.Part1 == Tool.Handle)
+            Tool:Destroy()
+        end
+        Hold("made", true, nil)
+        Hold("written", true, Rig)
+        Hold("optional", false, nil)
+        Hold("lying", true, workspace)
+        "#;
+    let server = run(RunContext::Server, script, 0.5);
+    for label in ["made", "written", "optional", "lying"] {
+        assert!(has(&server, &format!("print: {label} Player 1 true")), "{server:?}");
+    }
+    let client = run(RunContext::Client, script, 0.5);
+    for (label, holder) in [("made", "Player"), ("written", "Player"), ("optional", "Player"), ("lying", "Workspace")] {
+        assert!(has(&client, &format!("print: {label} {holder} 0 nil")), "{client:?}");
+    }
+    // (an edit session holds them as a server does: Studio 0.751)
+    let edit = run(RunContext::Edit, script, 0.5);
+    for label in ["made", "written", "optional", "lying"] {
+        assert!(has(&edit, &format!("print: {label} Player 1 true")), "{edit:?}");
+    }
+}
+
 #[test]
 fn a_live_server_is_not_studio_and_its_players_carry_join_data() {
     let options = Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, studio: false, ..Options::default() };
