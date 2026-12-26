@@ -3,41 +3,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { after, describe, test } from "node:test";
 import { realPath } from "../tools/release/common.mjs";
 import { keepBurst, pixelPng, removeTestFolder, servedRun, startManualService, stopServices } from "../tools/release/smoke.mjs";
-import { installREngine, removeStage } from "./install.mjs";
+import { installREngine, removeStage, spawnAsync } from "./install.mjs";
 
 const WINDOWS = process.platform === "win32";
 const CONCURRENCY = os.availableParallelism() >= 8 ? Math.min(6, Math.floor(os.availableParallelism() / 4)) : 1;
-
-function spawnAsync(executable, args, { cwd, env, timeout = 120_000 }) {
-	return new Promise((resolve) => {
-		const child = spawn(executable, args, { cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-		let stdout = "";
-		let stderr = "";
-		let timedOut = false;
-		const timer = setTimeout(() => {
-			timedOut = true;
-			child.kill();
-		}, timeout);
-		child.stdout.setEncoding("utf8");
-		child.stderr.setEncoding("utf8");
-		child.stdout.on("data", (chunk) => { stdout += chunk; });
-		child.stderr.on("data", (chunk) => { stderr += chunk; });
-		child.once("error", (error) => {
-			clearTimeout(timer);
-			resolve({ status: null, stdout, stderr, error });
-		});
-		child.once("close", (status) => {
-			clearTimeout(timer);
-			const error = timedOut ? new Error(`command timed out after ${timeout} ms: ${args.join(" ")}`) : null;
-			resolve({ status, stdout, stderr, error });
-		});
-	});
-}
 
 // Environment variables with these prefixes steer r-engine and its helpers, so the check starts without them
 const STEERING_VARIABLES = /^(R_ENGINE_|R_INTERFACE_|R_OBJECT_)/i;
@@ -120,19 +93,36 @@ function check(name, body) {
 
 // Every file and directory under `root` with its content hash, apart from the folders a command may write in. A command
 // that leaves this list unchanged wrote nothing else.
-function contentsOf(root, writable = []) {
+async function contentsOf(root, writable = []) {
 	const entries = [];
-	function visit(folder) {
-		for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+	async function visit(folder) {
+		for (const entry of await fs.promises.readdir(folder, { withFileTypes: true })) {
 			const file = path.join(folder, entry.name);
 			if (writable.includes(file)) continue;
-			const hash = entry.isDirectory() ? null : createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-			entries.push([path.relative(root, file), hash]);
-			if (entry.isDirectory()) visit(file);
+			entries.push([path.relative(root, file), entry.isDirectory() ? null : await contentHash(file)]);
+			if (entry.isDirectory()) await visit(file);
 		}
 	}
-	visit(root);
+	await visit(root);
 	return entries;
+}
+
+// A file's content hash. r-engine itself, 50 MB, is in every check's folder, a link to one file: its hash is taken once for as long as
+// that file keeps its size and the time it was written. Taken anew for each folder and each look, by a check that has 24 of them,
+// it held up every other check of this process, for minutes on a busy machine.
+const programHashes = new Map();
+async function contentHash(file) {
+	const { dev, ino, size, mtimeNs } = await fs.promises.stat(file, { bigint: true });
+	if (size < 1n << 20n) return createHash("sha256").update(await fs.promises.readFile(file)).digest("hex");
+	const program = `${dev} ${ino} ${size} ${mtimeNs}`;
+	if (!programHashes.has(program)) programHashes.set(program, hashInPieces(file));
+	return programHashes.get(program);
+}
+
+async function hashInPieces(file) {
+	const hash = createHash("sha256");
+	for await (const piece of fs.createReadStream(file, { highWaterMark: 1 << 20 })) hash.update(piece);
+	return hash.digest("hex");
 }
 
 // The records of the running services, one per line of `serve --status` (no line when none runs)
@@ -171,7 +161,7 @@ for (const manual of [false, true]) check(`relative XDG_CACHE_HOME keeps the per
 	env.XDG_CACHE_HOME = "relative";
 	const state = perUserCache(env);
 	fs.mkdirSync(path.dirname(state), { recursive: true });
-	const before = contentsOf(root, [state]);
+	const before = await contentsOf(root, [state]);
 	const job = ["--harness", "Harness.luau", "--seconds", "0.05", "--offline"];
 	const direct = JSON.parse(await rEngine(["run", ...job]));
 	assert.equal(direct.errors, 0);
@@ -206,7 +196,7 @@ for (const manual of [false, true]) check(`relative XDG_CACHE_HOME keeps the per
 		assert.deepEqual(warmServed.output, direct.output);
 		assert.equal(images(), imagesBeforeService + 3, "the warm run keeps the same state");
 		assert(fs.readdirSync(path.join(state, "record")).length > 0);
-		assert.deepEqual(contentsOf(root, [state]), before, "writes stay in the chosen per-user cache");
+		assert.deepEqual(await contentsOf(root, [state]), before, "writes stay in the chosen per-user cache");
 	} finally {
 		await stopAllServices(rEngine, started);
 	}
@@ -246,7 +236,7 @@ check("a failed job exits 1 through the service with its summary", async ({ proj
 for (const kind of ["work,cpu", "boundary", "environment"]) {
 	check(`unnamed ${kind} profiles stay in standalone state`, async ({ root, inputs, env, run }) => {
 		env.R_INTERFACE_STATE_DIR = path.join(root, "state");
-		const before = contentsOf(root, [env.R_INTERFACE_STATE_DIR]);
+		const before = await contentsOf(root, [env.R_INTERFACE_STATE_DIR]);
 		const args = ["run", "--repo", inputs, "--harness", "Harness.luau", "--seconds", "0.05", "--offline"];
 		if (kind === "environment") env.R_ENGINE_PROFILE = "work";
 		else args.push("--profile", kind);
@@ -257,7 +247,7 @@ for (const kind of ["work,cpu", "boundary", "environment"]) {
 		const output = path.join(env.R_INTERFACE_STATE_DIR, profile);
 		assert(fs.existsSync(output), `missing profile ${output}\n${result.stderr}`);
 		assert(result.stderr.includes(path.dirname(output)), result.stderr);
-		assert.deepEqual(contentsOf(root, [env.R_INTERFACE_STATE_DIR]), before);
+		assert.deepEqual(await contentsOf(root, [env.R_INTERFACE_STATE_DIR]), before);
 	});
 }
 
@@ -271,7 +261,7 @@ for (const fileInput of [false, true]) check(`profile diff and report keep unnam
 	const afterInput = fileInput ? "after/profile.json" : "after";
 	const namedOut = path.join(project, "comparison");
 	const stateOut = path.join(env.R_INTERFACE_STATE_DIR, "r-engine-profile");
-	const unchanged = contentsOf(root, [env.R_INTERFACE_STATE_DIR, namedOut]);
+	const unchanged = await contentsOf(root, [env.R_INTERFACE_STATE_DIR, namedOut]);
 
 	// a diff goes to the folder `--out` names, else to state, and the command says where
 	for (const out of [null, namedOut]) {
@@ -290,7 +280,7 @@ for (const fileInput of [false, true]) check(`profile diff and report keep unnam
 	assert(report.stdout.includes(page), report.stdout);
 
 	// nothing else was written, in the inputs' folders above all
-	assert.deepEqual(contentsOf(root, [env.R_INTERFACE_STATE_DIR, namedOut]), unchanged);
+	assert.deepEqual(await contentsOf(root, [env.R_INTERFACE_STATE_DIR, namedOut]), unchanged);
 });
 
 check("checkout profile diff and report keep their host defaults", async ({ root, project, run }) => {
@@ -386,7 +376,7 @@ check("profile try defaults to standalone state and honors an explicit output", 
 	env.R_INTERFACE_STATE_DIR = path.join(root, "state");
 	fs.writeFileSync(path.join(project, "Variants.luau"), VARIANTS);
 	const explicit = path.join(project, "comparison");
-	const before = contentsOf(root, [env.R_INTERFACE_STATE_DIR, explicit]);
+	const before = await contentsOf(root, [env.R_INTERFACE_STATE_DIR, explicit]);
 	const results = await Promise.all([null, explicit].map((out) => {
 		const args = ["profile", "try", "Variants.luau", "--repo", inputs, "--frames", "1", "--no-time", "--no-hw", "--no-check", "--offline"];
 		if (out) args.push("--out", out);
@@ -398,14 +388,14 @@ check("profile try defaults to standalone state and honors an explicit output", 
 		assert(fs.existsSync(path.join(comparison, "compare.json")), result.stdout);
 		assert(result.stdout.includes(comparison), result.stdout);
 	}
-	assert.deepEqual(contentsOf(root, [env.R_INTERFACE_STATE_DIR, explicit]), before);
+	assert.deepEqual(await contentsOf(root, [env.R_INTERFACE_STATE_DIR, explicit]), before);
 });
 
 check("explicit profiles and recording output aliases keep their paths", async ({ root, inputs, project, env, run }) => {
 	env.R_INTERFACE_STATE_DIR = path.join(root, "state");
 	const named = path.join(project, "named");
 	fs.mkdirSync(named);
-	const before = contentsOf(root, [env.R_INTERFACE_STATE_DIR, named]);
+	const before = await contentsOf(root, [env.R_INTERFACE_STATE_DIR, named]);
 	const args = ["--repo", inputs, "--harness", "Harness.luau", "--seconds", "0.05", "--offline"];
 	// --profile-out is a folder for the work profile and a file for the boundary report; a recording's profile goes in its
 	// own output folder, whichever flag names that folder
@@ -427,7 +417,7 @@ check("explicit profiles and recording output aliases keep their paths", async (
 		assert(fs.existsSync(path.join(recording, "scene.rbxm")));
 		assert(fs.existsSync(path.join(recording, "profile/profile.json")));
 	}
-	assert.deepEqual(contentsOf(root, [env.R_INTERFACE_STATE_DIR, named]), before);
+	assert.deepEqual(await contentsOf(root, [env.R_INTERFACE_STATE_DIR, named]), before);
 });
 
 check("a warm standalone service reads relative frame times from the client", async ({ inputs, project, rEngine }) => {
@@ -511,7 +501,7 @@ check("an input repo never substitutes for a missing per-user cache", async ({ r
 		const folder = checkFolder();
 		for (const name of Object.keys(folder.env)) if (/^(LOCALAPPDATA|XDG_CACHE_HOME|HOME|USERPROFILE)$/i.test(name)) delete folder.env[name];
 		prepare(folder.project);
-		const before = contentsOf(folder.root);
+		const before = await contentsOf(folder.root);
 		const command = one.command(folder);
 		let passed = false;
 		try {
@@ -519,7 +509,7 @@ check("an input repo never substitutes for a missing per-user cache", async ({ r
 			assert.ifError(result.error);
 			assert.notEqual(result.status, 0, command.join(" "));
 			one.error(result.stderr);
-			assert.deepEqual(contentsOf(folder.root), before, one.wrote(command));
+			assert.deepEqual(await contentsOf(folder.root), before, one.wrote(command));
 			assert(!fs.existsSync(path.join(folder.inputs, ".cache", "editable-images")));
 			passed = true;
 		} finally {

@@ -9,40 +9,13 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import { createHmac } from "node:crypto";
-import { spawn } from "node:child_process";
 import { after, describe, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { realPath } from "../tools/release/common.mjs";
 import { SERVICE_WAIT_MS, keepBurst, removeTestFolder, servedRun, startManualService, stopServices, waitForProcesses } from "../tools/release/smoke.mjs";
-import { installNode, installREngine, removeStage } from "./install.mjs";
+import { installNode, installREngine, removeStage, spawnAsync } from "./install.mjs";
 
 const CONCURRENCY = os.availableParallelism() >= 8 ? Math.min(6, Math.floor(os.availableParallelism() / 4)) : 1;
-
-function spawnAsync(executable, args, { cwd, env, timeout = 120_000 }) {
-	return new Promise((resolve) => {
-		const child = spawn(executable, args, { cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-		let stdout = "";
-		let stderr = "";
-		let timedOut = false;
-		const timer = setTimeout(() => {
-			timedOut = true;
-			child.kill();
-		}, timeout);
-		child.stdout.setEncoding("utf8");
-		child.stderr.setEncoding("utf8");
-		child.stdout.on("data", (chunk) => { stdout += chunk; });
-		child.stderr.on("data", (chunk) => { stderr += chunk; });
-		child.once("error", (error) => {
-			clearTimeout(timer);
-			resolve({ status: null, stdout, stderr, error });
-		});
-		child.once("close", (status) => {
-			clearTimeout(timer);
-			const error = timedOut ? new Error(`command timed out after ${timeout} ms: ${args.join(" ")}`) : null;
-			resolve({ status, stdout, stderr, error });
-		});
-	});
-}
 
 // Environment variables with these prefixes steer r-engine and its helpers, so a check starts without them
 const STEERING_VARIABLES = /^(R_ENGINE_|R_INTERFACE_|R_OBJECT_)/i;

@@ -6,6 +6,7 @@
 // tests/standalone.rs stages r-engine and node for all of its scripts and names the folder in R_ENGINE_TEST_STAGE; a script run
 // alone stages its own, a link where the source is on the temporary folder's volume, else one copy. The checks also set
 // R_ENGINE_SERVICE_LINK=1, so the services they start run from a link in their state dir instead of a copy of their own.
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -52,6 +53,36 @@ export function installREngine(dest) {
 // This node installed at `dest` (Windows: an executable runs under its own name, so the worker is node itself)
 export function installNode(dest) {
 	linkOrCopy(stagedFile("node.exe", process.execPath), dest);
+}
+
+// Runs `executable` and resolves with its status and output; a command still running after `timeout` ms is ended and gives an error
+export function spawnAsync(executable, args, { cwd, env, timeout = 120_000 }) {
+	return new Promise((resolve) => {
+		const child = spawn(executable, args, { cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+		let stdout = "";
+		let stderr = "";
+		let timedOut = false;
+		// (Node handles a limit that ran out before the exits that came in the meantime: after another check kept this process busy
+		// for long, a command that ended in time would count as too slow. By the setImmediate those exits are in.)
+		const timer = setTimeout(() => setImmediate(() => {
+			if (child.exitCode !== null || child.signalCode !== null) return;
+			timedOut = true;
+			child.kill();
+		}), timeout);
+		child.stdout.setEncoding("utf8");
+		child.stderr.setEncoding("utf8");
+		child.stdout.on("data", (chunk) => { stdout += chunk; });
+		child.stderr.on("data", (chunk) => { stderr += chunk; });
+		child.once("error", (error) => {
+			clearTimeout(timer);
+			resolve({ status: null, stdout, stderr, error });
+		});
+		child.once("close", (status) => {
+			clearTimeout(timer);
+			const error = timedOut ? new Error(`command timed out after ${timeout} ms: ${args.join(" ")}`) : null;
+			resolve({ status, stdout, stderr, error });
+		});
+	});
 }
 
 // Removes this process's own stage, if it made one (the caller's `after`)
