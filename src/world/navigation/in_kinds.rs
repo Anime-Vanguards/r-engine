@@ -1,7 +1,6 @@
 //! What the crate `kinds` has of `world::navigation`, which itself is in `sound`
 
 use glam::Vec3;
-use rustc_hash::FxHashMap;
 
 /// CreatePath's agentParameters
 #[derive(Clone, Debug)]
@@ -18,12 +17,12 @@ pub struct Agent {
     #[doc(hidden)]
     pub spacing: f32,
     #[doc(hidden)]
-    pub costs: FxHashMap<String, f32>,
+    pub costs: crate::value::TextMap<String, f32>,
 }
 
 impl Default for Agent {
     fn default() -> Self {
-        Agent { radius: 2.0, height: 5.0, can_jump: true, can_climb: false, spacing: 4.0, costs: FxHashMap::default() }
+        Agent { radius: 2.0, height: 5.0, can_jump: true, can_climb: false, spacing: 4.0, costs: Default::default() }
     }
 }
 

@@ -4,7 +4,6 @@ use super::*;
 use crate::sound_wave::Wave;
 use mlua::prelude::*;
 use rustc_hash::FxHashMap;
-use rustc_hash::FxHashSet;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -46,18 +45,18 @@ pub struct Sounds {
     pub writing: bool,
     /// Each SoundId's length or why it has none, read once an engine ([`length_of`])
     #[doc(hidden)]
-    pub lengths: FxHashMap<Str, Result<f64, String>>,
+    pub lengths: crate::value::TextMap<Str, Result<f64, String>>,
     /// The samples of each SoundId whose PlaybackLoudness was read, as far as it has played (None: they don't read), let go with the
     /// last Sound that has the id loaded ([`release`])
     #[doc(hidden)]
-    pub waves: FxHashMap<Str, Option<Rc<RefCell<Wave>>>>,
+    pub waves: crate::value::TextMap<Str, Option<Rc<RefCell<Wave>>>>,
     /// The ids whose failure was said
     #[doc(hidden)]
-    pub warned: FxHashSet<Str>,
+    pub warned: crate::value::TextSet<Str>,
     /// How many Sounds in the DataModel have each id loaded now: another Sound of one of these loads at once ([`refresh_load`]), of
     /// any other id at the next step (a 0.747 client reloads an id no Sound holds any more, a frame later too: S02 kit reload.luau)
     #[doc(hidden)]
-    pub held: FxHashMap<Str, u32>,
+    pub held: crate::value::TextMap<Str, u32>,
     /// The id each of those Sounds holds ([`hold`], [`release`]: a SoundId write has stored the new one when the hook runs)
     #[doc(hidden)]
     pub holding: FxHashMap<InstanceId, Str>,
@@ -108,10 +107,10 @@ impl Default for Sounds {
             kept: FxHashMap::default(),
             stepped: Vec::new(),
             writing: false,
-            lengths: FxHashMap::default(),
-            waves: FxHashMap::default(),
-            warned: FxHashSet::default(),
-            held: FxHashMap::default(),
+            lengths: Default::default(),
+            waves: Default::default(),
+            warned: Default::default(),
+            held: Default::default(),
             holding: FxHashMap::default(),
             swept: false,
             edit: false,

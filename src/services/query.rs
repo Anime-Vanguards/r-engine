@@ -12,7 +12,6 @@
 use std::rc::Rc;
 
 use mlua::prelude::*;
-use rustc_hash::FxHashMap;
 use std::cell::RefCell;
 
 use super::{Behaviors, method, values};
@@ -535,7 +534,7 @@ pub(super) fn compared(list: &[Selector]) -> (bool, Vec<String>, Vec<String>) {
 pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let Some(base) = reflection.class_id("Instance") else { return };
-    let cache: Rc<RefCell<FxHashMap<Vec<u8>, Rc<Query>>>> = Rc::default();
+    let cache: Rc<RefCell<crate::value::TextMap<Vec<u8>, Rc<Query>>>> = Rc::default();
     let query = {
         let cache = cache.clone();
         move |lua: &Lua, engine: &Rc<Engine>, id: InstanceId, text: &[u8]| -> Result<Vec<InstanceId>, Flow> {

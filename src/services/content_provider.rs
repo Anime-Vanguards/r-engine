@@ -81,7 +81,7 @@ type Held = (NameId, Option<NameId>, Kind);
 
 #[derive(Default)]
 struct Requests {
-    requests: RefCell<FxHashMap<String, Request>>,
+    requests: RefCell<crate::value::TextMap<String, Request>>,
     /// The [`PROPERTIES`] each class asked of has
     held: RefCell<FxHashMap<ClassId, Rc<[Held]>>>,
     /// The user's own Studio install, looked for once ([`content_file`])
@@ -98,7 +98,7 @@ fn extension(engine: &Engine) -> &Requests {
     engine.extension_or_insert_with(Requests::default)
 }
 
-fn requests(engine: &Engine) -> &RefCell<FxHashMap<String, Request>> {
+fn requests(engine: &Engine) -> &RefCell<crate::value::TextMap<String, Request>> {
     &extension(engine).requests
 }
 

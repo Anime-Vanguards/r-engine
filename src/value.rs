@@ -48,6 +48,12 @@ impl Str {
     }
 }
 
+/// A map by text that a script gives. It hashes with the standard library's keyed hash, so it is as fast with any texts (rustc-hash's
+/// maps are for ids and for text of our own). Its order differs from process to process: no answer may follow it.
+pub type TextMap<K, V> = std::collections::HashMap<K, V>;
+/// A set of text that a script gives ([`TextMap`])
+pub type TextSet<K> = std::collections::HashSet<K>;
+
 impl From<&str> for Str {
     fn from(value: &str) -> Self {
         Self::new(value.as_bytes())

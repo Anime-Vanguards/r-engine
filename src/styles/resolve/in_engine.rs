@@ -43,8 +43,8 @@ pub struct Cascade {
     /// A rule of it matches a `:State` selector (walk tracks DFS `NonInteractable` state only then)
     #[doc(hidden)]
     pub states: bool,
-    by_name: FxHashMap<Str, Vec<u32>>,
-    by_tag: FxHashMap<Str, Vec<u32>>,
+    by_name: crate::value::TextMap<Str, Vec<u32>>,
+    by_tag: crate::value::TextMap<Str, Vec<u32>>,
     by_class: FxHashMap<ClassId, Vec<u32>>,
     any: Vec<u32>,
     /// By class: the sorted union of `by_class` over the class and its superclasses, and `any`

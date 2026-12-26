@@ -1213,12 +1213,12 @@ pub struct Rig {
     /// `all`, in the model's order): a Pose moves every one of either kind its names fit (measured, a 0.747 playing client and server:
     /// two Motor6Ds joining a Root to two parts named Arm and two Bones named Arm under the Root all take Arm's pose;
     /// animation_clips.luau)
-    motors: FxHashMap<(Str, Str), Vec<u32>>,
-    bones: FxHashMap<(Str, Str), Vec<u32>>,
+    motors: crate::value::TextMap<(Str, Str), Vec<u32>>,
+    bones: crate::value::TextMap<(Str, Str), Vec<u32>>,
     /// The joints by the one name a CurveAnimation gives them (slot indexes in `all`, in the model's order): every Motor6D or
     /// AnimationConstraint by its Part1's name and every Bone by its own, wherever it is (measured, a 0.747 playing client and
     /// server: a Bone named Arm under the Arm part or under another Bone takes Arm's pose too; animation_clips.luau)
-    named: FxHashMap<Str, Vec<u32>>,
+    named: crate::value::TextMap<Str, Vec<u32>>,
     /// Every Motor6D, AnimationConstraint and Bone of the rig, in the model's order
     #[doc(hidden)]
     pub all: Vec<InstanceId>,
@@ -1322,9 +1322,9 @@ fn rig_of(state: &State, reflection: &Reflection, names: &Names, animator: Insta
     let scale = model_scale(state, reflection, names, model);
     let mut rig = Rig {
         id: NEXT_RIG_ID.fetch_add(1, Ordering::Relaxed),
-        motors: FxHashMap::default(),
-        bones: FxHashMap::default(),
-        named: FxHashMap::default(),
+        motors: Default::default(),
+        bones: Default::default(),
+        named: Default::default(),
         all: Vec::new(),
         is_constraint: Vec::new(),
         has_constraints: false,

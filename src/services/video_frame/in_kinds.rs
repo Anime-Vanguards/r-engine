@@ -9,7 +9,7 @@ pub struct Videos {
     #[doc(hidden)]
     pub loaded: FxHashMap<InstanceId, Loaded>,
     #[doc(hidden)]
-    pub files: FxHashMap<Str, Option<VideoInfo>>,
+    pub files: crate::value::TextMap<Str, Option<VideoInfo>>,
 }
 
 #[doc(hidden)]

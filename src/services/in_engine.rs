@@ -217,13 +217,13 @@ impl Behaviors {
 pub struct CollectionState {
     pub game: Option<InstanceId>,
     #[doc(hidden)]
-    pub tags: FxHashMap<Str, (SignalId, SignalId)>,
+    pub tags: crate::value::TextMap<Str, (SignalId, SignalId)>,
     /// Whether any instance was ever given a tag (parent changes skip the tag walk until then)
     pub tagged: bool,
     /// Every instance ever given each tag ([`note_tag`]; freed and untagged ones are skipped when
     /// read): GetTagged looks at these instead of the whole DataModel
     #[doc(hidden)]
-    pub holders: FxHashMap<Str, Vec<InstanceId>>,
+    pub holders: crate::value::TextMap<Str, Vec<InstanceId>>,
     /// Players leaving: what the leave reads, and the departed characters and Players waiting to be destroyed (players.rs)
     #[doc(hidden)]
     pub departures: players::Departures,

@@ -1,6 +1,44 @@
 use super::*;
 use crate::reflection::{K, NameId};
 
+/// A map by text compares about one key a text as it is filled and read, whatever the texts are.
+#[test]
+fn a_text_map_compares_about_one_key_a_text() {
+    use std::hash::BuildHasher;
+    thread_local!(static COMPARED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) });
+    #[derive(Clone, Eq)]
+    struct Counted(Str);
+    impl std::hash::Hash for Counted {
+        fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+            self.0.hash(state);
+        }
+    }
+    impl PartialEq for Counted {
+        fn eq(&self, other: &Counted) -> bool {
+            COMPARED.with(|count| count.set(count.get() + 1));
+            self.0 == other.0
+        }
+    }
+    let texts: Vec<Counted> = (0..4096u64)
+        .map(|number| {
+            let mut text = 0x243f_6a88_85a3_08d3u64.to_le_bytes().to_vec();
+            text.extend(number.to_le_bytes());
+            Counted(Str::new(&text))
+        })
+        .collect();
+    let plain = |text: &Counted| rustc_hash::FxBuildHasher.hash_one(text);
+    assert!(texts.iter().all(|text| plain(text) == plain(&texts[0])));
+    let mut map = TextMap::default();
+    for (number, text) in texts.iter().enumerate() {
+        assert_eq!(map.insert(text.clone(), number), None);
+    }
+    for (number, text) in texts.iter().enumerate() {
+        assert_eq!(map.get(text), Some(&number));
+    }
+    let compared = COMPARED.with(std::cell::Cell::get);
+    assert!(compared < 2 * 4096, "{compared} compares to fill and read a map of 4,096 texts");
+}
+
 #[test]
 fn decodes_dump_defaults() {
     let reflection = Reflection::shared().unwrap();
