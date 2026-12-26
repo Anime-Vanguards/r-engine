@@ -60,7 +60,8 @@ pub const WATER: u8 = 1;
 #[doc(hidden)]
 pub const MOST_CHUNKS: i64 = 1 << 18;
 
-/// One cell: a material (an index of [`MATERIALS`]) and its occupancy byte (0: empty, and Air)
+/// One cell: a material (an index of [`MATERIALS`]) and its occupancy byte, the 256ths it is filled to less one (0 is a cell
+/// filled to 1/256, or an empty one if the material is Air)
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Cell {
     pub material: u8,
