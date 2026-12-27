@@ -752,7 +752,10 @@ fn property_name_arg(engine: &Engine, id: InstanceId, args: &Args, method: &str)
     let read_only = !unnamed
         && match member {
             Some(Member::Refused { .. }) => restriction.is_some_and(|restriction| restriction.write.is_none()),
-            Some(Member::Property { property: Some(property), setter: false, write: WriteGate::Open, .. }) => engine.reflection.property(property).read_only,
+            // (a second name's setter refuses a read-only one itself, derived.rs: PackageLink.PackageContent)
+            Some(Member::Property { property: Some(property), setter, write: WriteGate::Open, .. }) => {
+                engine.reflection.property(property).read_only && (!setter || name.is_some_and(|name| view_of(engine, id, name).is_some()))
+            }
             _ => false,
         };
     let refused = |capability: &str| -> Result<NameId, Flow> {
@@ -1311,7 +1314,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         let actor = super::actors::actor_of(engine, id);
         optional_instance(lua, engine, actor)
     }));
-    behaviors.add_method(base, K::IsPropertyModified as NameId, strings(NAME, method(|_, engine, id, args| {
+    behaviors.add_method(base, K::IsPropertyModified as NameId, strings(NAME, method(|lua, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "IsPropertyModified")?);
         let class = engine.state.borrow().dom.at(id).class;
         let parts = engine.hooks.borrow().derived.description.clone();
@@ -1330,9 +1333,23 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
                 return Ok(values([LuaValue::Boolean(true)]));
             }
         }
-        let modified = match view_of(engine, id, name) {
-            Some(view) => view.differs_from_default(&engine.state.borrow(), id),
-            None => !no_default(engine, id, name) && differs_from_default(&engine.state.borrow(), id, name),
+        if no_default(engine, id, name) {
+            return Ok(values([LuaValue::Boolean(false)]));
+        }
+        let view = view_of(engine, id, name);
+        // (while an EditableImage is shown the Content name reads it and the string one is blank, its default: reset_other_name.luau)
+        if super::stubs::shows_image(engine, id, view.as_ref().map_or(name, |view| view.source))? {
+            let content = engine.reflection.class_property(class, name).is_some_and(|property| property.script_type == crate::reflection::ScriptType::Content);
+            return Ok(values([LuaValue::Boolean(content)]));
+        }
+        let modified = match view {
+            Some(view) => {
+                let default = view.default(&engine.state.borrow(), class);
+                // (as a script reads it: a Model's WorldPivot is its parts' centre while it was never set)
+                let read = get_member(lua, engine, id, class, name).unwrap_or(Ok(LuaValue::Nil))?;
+                !convert::from_lua(&read).same(&convert::from_lua(&convert::to_lua(lua, engine, &default)?))
+            }
+            None => differs_from_default(&engine.state.borrow(), id, name),
         };
         Ok(values([LuaValue::Boolean(modified)]))
     })));

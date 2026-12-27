@@ -35,12 +35,6 @@ impl DerivedView {
     pub fn default(&self, state: &State, class: ClassId) -> Value {
         (self.read)(state.dom.defaults.get(class, self.source))
     }
-
-    /// Whether it reads another value than on a new instance: what IsPropertyModified answers for it (a Frame's BorderColor can
-    /// be the default brick colour while its BorderColor3 is a float step off its own default)
-    pub fn differs_from_default(&self, state: &State, id: InstanceId) -> bool {
-        !(self.read)(state.dom.raw_get(id, self.source)).same(&self.default(state, state.dom.at(id).class))
-    }
 }
 
 /// The views one source change must consider, shared ([`DerivedViews::views_for`])

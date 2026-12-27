@@ -1,0 +1,152 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two takes agree, recording reset_other_name-2026-12-27 (captured by hand)
+# captured: 2026-12-27
+Animation by AnimationId: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; AnimationContent .AnimationContent AnimationId .AnimationId 
+Animation by AnimationContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; AnimationContent .AnimationContent AnimationId .AnimationId 
+Beam by Texture: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent Texture .Texture 
+Beam by TextureContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent Texture .Texture 
+ClickDetector by CursorIcon: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; CursorIconContent .CursorIconContent CursorIcon .CursorIcon 
+ClickDetector by CursorIconContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; CursorIconContent .CursorIconContent CursorIcon .CursorIcon 
+Decal by Texture: rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false, '' false, nil false; TextureContent .TextureContent Texture .Texture ColorMap .ColorMap ColorMapContent .ColorMapContent 
+Decal by TextureContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false, '' false, nil false; TextureContent .TextureContent Texture .Texture ColorMap .ColorMap ColorMapContent .ColorMapContent 
+Decal by ColorMap: rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false, '' false, nil false; TextureContent .TextureContent Texture .Texture ColorMap .ColorMap ColorMapContent .ColorMapContent 
+Decal by ColorMapContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false, '' false, nil false; TextureContent .TextureContent Texture .Texture ColorMap .ColorMap ColorMapContent .ColorMapContent 
+DragDetector by ActivatedCursorIcon: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; ActivatedCursorIconContent .ActivatedCursorIconContent ActivatedCursorIcon .ActivatedCursorIcon 
+DragDetector by ActivatedCursorIconContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; ActivatedCursorIconContent .ActivatedCursorIconContent ActivatedCursorIcon .ActivatedCursorIcon 
+DragDetector by CursorIcon: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; CursorIconContent .CursorIconContent CursorIcon .CursorIcon 
+DragDetector by CursorIconContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; CursorIconContent .CursorIconContent CursorIcon .CursorIcon 
+ImageButton by HoverImage: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; HoverImageContent .HoverImageContent HoverImage .HoverImage 
+ImageButton by HoverImageContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; HoverImageContent .HoverImageContent HoverImage .HoverImage 
+ImageButton by Image: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; ImageContent .ImageContent Image .Image 
+ImageButton by ImageContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; ImageContent .ImageContent Image .Image 
+ImageButton by PressedImage: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; PressedImageContent .PressedImageContent PressedImage .PressedImage 
+ImageButton by PressedImageContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; PressedImageContent .PressedImageContent PressedImage .PressedImage 
+ImageHandleAdornment by Image: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/SurfacesDefault.png false, rbxasset://textures/SurfacesDefault.png false; ImageContent .ImageContent Image .Image 
+ImageHandleAdornment by ImageContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/SurfacesDefault.png false, rbxasset://textures/SurfacesDefault.png false; ImageContent .ImageContent Image .Image 
+ImageLabel by Image: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; ImageContent .ImageContent Image .Image 
+ImageLabel by ImageContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; ImageContent .ImageContent Image .Image 
+MeshPart by TextureID: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent TextureID .TextureID 
+MeshPart by TextureContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent TextureID .TextureID 
+ParticleEmitter by Texture: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/particles/sparkles_main.dds false, rbxasset://textures/particles/sparkles_main.dds false; TextureContent .TextureContent Texture .Texture 
+ParticleEmitter by TextureContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/particles/sparkles_main.dds false, rbxasset://textures/particles/sparkles_main.dds false; TextureContent .TextureContent Texture .Texture 
+ScrollingFrame by BottomImage: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/ui/Scroll/scroll-bottom.png false, rbxasset://textures/ui/Scroll/scroll-bottom.png false; BottomImageContent .BottomImageContent BottomImage .BottomImage 
+ScrollingFrame by BottomImageContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/ui/Scroll/scroll-bottom.png false, rbxasset://textures/ui/Scroll/scroll-bottom.png false; BottomImageContent .BottomImageContent BottomImage .BottomImage 
+ScrollingFrame by MidImage: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/ui/Scroll/scroll-middle.png false, rbxasset://textures/ui/Scroll/scroll-middle.png false; MidImageContent .MidImageContent MidImage .MidImage 
+ScrollingFrame by MidImageContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/ui/Scroll/scroll-middle.png false, rbxasset://textures/ui/Scroll/scroll-middle.png false; MidImageContent .MidImageContent MidImage .MidImage 
+ScrollingFrame by TopImage: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/ui/Scroll/scroll-top.png false, rbxasset://textures/ui/Scroll/scroll-top.png false; TopImageContent .TopImageContent TopImage .TopImage 
+ScrollingFrame by TopImageContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/ui/Scroll/scroll-top.png false, rbxasset://textures/ui/Scroll/scroll-top.png false; TopImageContent .TopImageContent TopImage .TopImage 
+ShirtGraphic by Graphic: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent Graphic .Graphic 
+ShirtGraphic by TextureContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent Graphic .Graphic 
+Sky by MoonTextureId: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://sky/moon.jpg false, rbxasset://sky/moon.jpg false; MoonTextureContent .MoonTextureContent MoonTextureId .MoonTextureId 
+Sky by MoonTextureContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://sky/moon.jpg false, rbxasset://sky/moon.jpg false; MoonTextureContent .MoonTextureContent MoonTextureId .MoonTextureId 
+Sky by SkyboxBk: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/sky/sky512_bk.tex false, rbxasset://textures/sky/sky512_bk.tex false; SkyboxBackContent .SkyboxBackContent SkyboxBk .SkyboxBk 
+Sky by SkyboxBackContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/sky/sky512_bk.tex false, rbxasset://textures/sky/sky512_bk.tex false; SkyboxBackContent .SkyboxBackContent SkyboxBk .SkyboxBk 
+Sky by SkyboxUp: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/sky/sky512_up.tex false, rbxasset://textures/sky/sky512_up.tex false; SkyboxUpContent .SkyboxUpContent SkyboxUp .SkyboxUp 
+Sky by SkyboxUpContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://textures/sky/sky512_up.tex false, rbxasset://textures/sky/sky512_up.tex false; SkyboxUpContent .SkyboxUpContent SkyboxUp .SkyboxUp 
+Sky by SunTextureId: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://sky/sun.jpg false, rbxasset://sky/sun.jpg false; SunTextureContent .SunTextureContent SunTextureId .SunTextureId 
+Sky by SunTextureContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> rbxasset://sky/sun.jpg false, rbxasset://sky/sun.jpg false; SunTextureContent .SunTextureContent SunTextureId .SunTextureId 
+SpecialMesh by MeshId: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; MeshContent .MeshContent MeshId .MeshId 
+SpecialMesh by MeshContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; MeshContent .MeshContent MeshId .MeshId 
+SpecialMesh by TextureId: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent TextureId .TextureId 
+SpecialMesh by TextureContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent TextureId .TextureId 
+Texture by Texture: rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false, '' false, nil false; TextureContent .TextureContent Texture .Texture ColorMap .ColorMap ColorMapContent .ColorMapContent 
+Texture by TextureContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false, '' false, nil false; TextureContent .TextureContent Texture .Texture ColorMap .ColorMap ColorMapContent .ColorMapContent 
+Texture by ColorMap: rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false, '' false, nil false; TextureContent .TextureContent Texture .Texture ColorMap .ColorMap ColorMapContent .ColorMapContent 
+Texture by ColorMapContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false, '' false, nil false; TextureContent .TextureContent Texture .Texture ColorMap .ColorMap ColorMapContent .ColorMapContent 
+Tool by TextureId: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent TextureId .TextureId 
+Tool by TextureContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent TextureId .TextureId 
+Trail by Texture: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent Texture .Texture 
+Trail by TextureContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; TextureContent .TextureContent Texture .Texture 
+UIDragDetector by ActivatedCursorIcon: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; ActivatedCursorIconContent .ActivatedCursorIconContent ActivatedCursorIcon .ActivatedCursorIcon 
+UIDragDetector by ActivatedCursorIconContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; ActivatedCursorIconContent .ActivatedCursorIconContent ActivatedCursorIcon .ActivatedCursorIcon 
+UIDragDetector by CursorIcon: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; CursorIconContent .CursorIconContent CursorIcon .CursorIcon 
+UIDragDetector by CursorIconContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; CursorIconContent .CursorIconContent CursorIcon .CursorIcon 
+VideoFrame by Video: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; VideoContent .VideoContent Video .Video 
+VideoFrame by VideoContent: rbxasset://textures/face.png true, rbxasset://textures/face.png true -> '' false, nil false; VideoContent .VideoContent Video .Video 
+Part by Color: ff0000 true, Really red true -> a3a2a5 false, Medium stone grey false; BrickColor .BrickColor Color .Color 
+Part by BrickColor: ff0000 true, Really red true -> a3a2a5 false, Medium stone grey false; BrickColor .BrickColor Color .Color 
+TextLabel by TextColor3: ff0000 true, Really red true -> 1b2a35 false, Black false; TextColor .TextColor TextColor3 .TextColor3 
+TextLabel by TextColor: ff0000 true, Really red true -> 1b2a35 false, Black false; TextColor .TextColor TextColor3 .TextColor3 
+Frame by BackgroundColor3: ff0000 true, Really red true -> a3a2a5 false, Medium stone grey false; BackgroundColor .BackgroundColor BackgroundColor3 .BackgroundColor3 
+Frame by BackgroundColor: ff0000 true, Really red true -> a3a2a5 false, Medium stone grey false; BackgroundColor .BackgroundColor BackgroundColor3 .BackgroundColor3 
+Frame by BorderColor3: ff0000 true, Really red true -> 1b2a35 false, Black false; BorderColor .BorderColor BorderColor3 .BorderColor3 
+Frame by BorderColor: ff0000 true, Really red true -> 1b2a35 true, Black false; BorderColor .BorderColor BorderColor3 .BorderColor3 
+Frame by BackgroundTransparency: 0.5 true, 0.5 true -> 0 false, 0 false; BackgroundTransparency .BackgroundTransparency 
+Frame by Transparency: 0.5 true, 0.5 true -> 0 false, 0 false; BackgroundTransparency .BackgroundTransparency 
+Frame by AutoLocalize: false true, false true -> true false, true false; AutoLocalize .AutoLocalize 
+Frame by Localize: false true, false true -> true false, true false; AutoLocalize .AutoLocalize 
+TextLabel by FontFace: rbxasset://fonts/families/Arial.json Regular true, Enum.Font.Arial true -> rbxasset://fonts/families/LegacyArial.json Regular false, Enum.Font.Legacy false; FontFace .FontFace Font .Font 
+TextLabel by Font: rbxasset://fonts/families/Arial.json Regular true, Enum.Font.Arial true -> rbxasset://fonts/families/LegacyArial.json Regular false, Enum.Font.Legacy false; FontFace .FontFace Font .Font 
+TextLabel by TextSize: 30 true, Enum.FontSize.Size32 true -> 8 false, Enum.FontSize.Size8 false; TextSize .TextSize FontSize .FontSize 
+TextLabel by FontSize: 30 true, Enum.FontSize.Size32 true -> 8 false, Enum.FontSize.Size8 false; TextSize .TextSize FontSize .FontSize 
+TextLabel by TextWrapped: true true, true true -> false false, false false; TextWrapped .TextWrapped 
+TextLabel by TextWrap: true true, true true -> false false, false false; TextWrapped .TextWrapped 
+BodyColors by HeadColor3: ff0000 true, Really red true -> fdea8d false, Cool yellow false; HeadColor .HeadColor HeadColor3 .HeadColor3 
+BodyColors by HeadColor: ff0000 true, Really red true -> fdea8d false, Cool yellow false; HeadColor .HeadColor HeadColor3 .HeadColor3 
+Sound by PlaybackSpeed: 2 true, 2 true -> 1 false, 1 false; PlaybackSpeed .PlaybackSpeed Pitch .Pitch 
+Sound by Pitch: 2 true, 2 true -> 1 false, 1 false; PlaybackSpeed .PlaybackSpeed Pitch .Pitch 
+Sparkles by SparkleColor: ff0000 true, ff0000 true -> 9019ff false, ffffff false; SparkleColor .SparkleColor 
+Sparkles by Color: ff0000 true, ff0000 true -> 9019ff true, ffffff false; SparkleColor .SparkleColor 
+ScreenGui by ScreenInsets: Enum.ScreenInsets.None true, true true -> Enum.ScreenInsets.CoreUISafeInsets false, false false; IgnoreGuiInset .IgnoreGuiInset ScreenInsets .ScreenInsets 
+ScreenGui by IgnoreGuiInset: Enum.ScreenInsets.None true, true true -> Enum.ScreenInsets.CoreUISafeInsets false, false false; IgnoreGuiInset .IgnoreGuiInset ScreenInsets .ScreenInsets 
+ScreenGui by ScreenInsets: Enum.ScreenInsets.TopbarSafeInsets true, true true -> Enum.ScreenInsets.CoreUISafeInsets false, false false; IgnoreGuiInset .IgnoreGuiInset ScreenInsets .ScreenInsets 
+ScreenGui by IgnoreGuiInset: Enum.ScreenInsets.TopbarSafeInsets true, true true -> Enum.ScreenInsets.CoreUISafeInsets false, false false; IgnoreGuiInset .IgnoreGuiInset ScreenInsets .ScreenInsets 
+Part by Color: a4a2a5 true, Medium stone grey false -> a3a2a5 false, Medium stone grey false; BrickColor .BrickColor Color .Color 
+Part by BrickColor: a4a2a5 true, Medium stone grey false -> a3a2a5 false, Medium stone grey false; BrickColor .BrickColor Color .Color 
+Frame by BackgroundColor3: a4a2a5 true, Medium stone grey false -> a3a2a5 false, Medium stone grey false; BackgroundColor .BackgroundColor BackgroundColor3 .BackgroundColor3 
+Frame by BackgroundColor: a4a2a5 true, Medium stone grey false -> a3a2a5 false, Medium stone grey false; BackgroundColor .BackgroundColor BackgroundColor3 .BackgroundColor3 
+BodyColors by HeadColor3: fcea8d true, Cool yellow false -> fdea8d false, Cool yellow false; HeadColor3 .HeadColor3 
+BodyColors by HeadColor: fcea8d true, Cool yellow false -> fdea8d false, Cool yellow false; HeadColor3 .HeadColor3 
+TextLabel by TextSize: 7 true, Enum.FontSize.Size8 false -> 8 false, Enum.FontSize.Size8 false; TextSize .TextSize FontSize .FontSize 
+TextLabel by FontSize: 7 true, Enum.FontSize.Size8 false -> 8 false, Enum.FontSize.Size8 false; TextSize .TextSize FontSize .FontSize 
+Model by WorldPivot: 1, 2, 3 true -> 0, 0, 0 false; WorldPivot .WorldPivot again: 2
+TrussPart by Style: Enum.Style.NoSupports true -> Enum.Style.AlternatingSupports false; Style .Style 
+Part by CFrame: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 90, 0 true -> 0, 0, 0 false, 0, 0, 0 false, 0, 0, 0 false, 0, 0, 0 false; CFrame .CFrame Position .Position AssemblyCenterOfMass Orientation .Orientation Rotation .Rotation 
+Part by Position: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 90, 0 true -> 0, 0, 0 true, 0, 0, 0 false, 0, 90, 0 true, 0, 90, 0 true; CFrame .CFrame Position .Position AssemblyCenterOfMass Orientation .Orientation Rotation .Rotation 
+Part by Orientation: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 90, 0 true -> 1, 2, 3 true, 1, 2, 3 true, 0, 0, 0 false, 0, 0, 0 false; CFrame .CFrame Position .Position AssemblyCenterOfMass Orientation .Orientation Rotation .Rotation 
+Part by Rotation: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 90, 0 true -> 1, 2, 3 true, 1, 2, 3 true, 0, 0, 0 false, 0, 0, 0 false; CFrame .CFrame Position .Position AssemblyCenterOfMass Orientation .Orientation Rotation .Rotation 
+Attachment by CFrame: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true, 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true -> 0, 0, 0 false, 0, 0, 0 false, 0, 0, 0 false, 1, 0, 0 false, 0, 0, 0 false, 0, 0, 0 false, 0, 0, 0 false, 1, 0, 0 false; Axis WorldAxis Orientation WorldOrientation Position WorldPosition CFrame .CFrame WorldCFrame 
+Attachment by Position: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true, 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true -> 0, 0, 0 true, 0, 0, 0 false, 0, 90, 0 true, 0, 0, -1 true, 0, 0, 0 true, 0, 0, 0 false, 0, 90, 0 true, 0, 0, -1 true; Position WorldPosition CFrame .CFrame WorldCFrame 
+Attachment by Orientation: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true, 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true -> 1, 2, 3 true, 1, 2, 3 true, 0, 0, 0 false, 1, 0, 0 false, 1, 2, 3 true, 1, 2, 3 true, 0, 0, 0 false, 1, 0, 0 false; Axis WorldAxis Orientation WorldOrientation CFrame .CFrame WorldCFrame 
+Attachment by Axis: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true, 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true -> 1, 2, 3 true, 1, 2, 3 true, 0, 0, 0 false, 1, 0, 0 false, 1, 2, 3 true, 1, 2, 3 true, 0, 0, 0 false, 1, 0, 0 false; Axis WorldAxis SecondaryAxis WorldSecondaryAxis Orientation WorldOrientation CFrame .CFrame WorldCFrame 
+Attachment by WorldCFrame: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true, 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true -> 0, 0, 0 false, 0, 0, 0 false, 0, 0, 0 false, 1, 0, 0 false, 0, 0, 0 false, 0, 0, 0 false, 0, 0, 0 false, 1, 0, 0 false; Axis WorldAxis Orientation WorldOrientation Position WorldPosition CFrame .CFrame WorldCFrame 
+Attachment by WorldPosition: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true, 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true -> 0, 0, 0 true, 0, 0, 0 false, 0, 90, 0 true, 0, 0, -1 true, 0, 0, 0 true, 0, 0, 0 false, 0, 90, 0 true, 0, 0, -1 true; Position WorldPosition CFrame .CFrame WorldCFrame 
+Attachment by WorldOrientation: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true, 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true -> 1, 2, 3 true, 1, 2, 3 true, 0, 0, 0 false, 1, 0, 0 false, 1, 2, 3 true, 1, 2, 3 true, 0, 0, 0 false, 1, 0, 0 false; Axis WorldAxis SecondaryAxis WorldSecondaryAxis Orientation WorldOrientation CFrame .CFrame WorldCFrame 
+Attachment by WorldAxis: 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true, 1, 2, 3 true, 1, 2, 3 true, 0, 90, 0 true, 0, 0, -1 true -> 1, 2, 3 true, 1, 2, 3 true, 0, 0, 0 false, 1, 0, 0 false, 1, 2, 3 true, 1, 2, 3 true, 0, 0, 0 false, 1, 0, 0 false; Axis WorldAxis SecondaryAxis WorldSecondaryAxis Orientation WorldOrientation CFrame .CFrame WorldCFrame 
+TextLabel by BackgroundTransparency: 0.5 true, 0.5 true, 0 false -> 0 false, 0 false, 0 false; BackgroundTransparency .BackgroundTransparency 
+TextLabel by Transparency: 0.5 true, 0.5 true, 0 false -> 0 false, 0 false, 0 false; BackgroundTransparency .BackgroundTransparency 
+TextLabel by TextTransparency: 0.5 true, 0.5 true, 0 false -> 0.5 true, 0.5 true, 0 false;  
+TextLabel by TextTransparency: 0.5 true, 0 false, 0 false -> 0 false, 0 false, 0 false; TextTransparency .TextTransparency 
+TextLabel by Transparency: 0.5 true, 0 false, 0 false -> 0 false, 0 false, 0 false; TextTransparency .TextTransparency 
+TextLabel by BackgroundTransparency: 0.5 true, 0 false, 0 false -> 0.5 true, 0 false, 0 false;  
+Tool by Grip: 1, 2, 3 true, 1, 2, 3 true, 0, 0, -1 false, 1, 0, 0 false, 0, 1, 0 false -> 0, 0, 0 false, 0, 0, 0 false, 0, 0, -1 false, 1, 0, 0 false, 0, 1, 0 false; Grip .Grip 
+Tool by GripPos: 1, 2, 3 true, 1, 2, 3 true, 0, 0, -1 false, 1, 0, 0 false, 0, 1, 0 false -> 0, 0, 0 false, 0, 0, 0 false, 0, 0, -1 false, 1, 0, 0 false, 0, 1, 0 false; Grip .Grip 
+Tool by GripForward: 1, 2, 3 true, 1, 2, 3 true, 0, 0, -1 false, 1, 0, 0 false, 0, 1, 0 false -> 1, 2, 3 true, 1, 2, 3 true, 0, 0, -1 false, 1, 0, 0 false, 0, 1, 0 false;  
+Tool by GripRight: 1, 2, 3 true, 1, 2, 3 true, 0, 0, -1 false, 1, 0, 0 false, 0, 1, 0 false -> 1, 2, 3 true, 1, 2, 3 true, 0, 0, -1 false, 1, 0, 0 false, 0, 1, 0 false;  
+Tool by GripUp: 1, 2, 3 true, 1, 2, 3 true, 0, 0, -1 false, 1, 0, 0 false, 0, 1, 0 false -> 1, 2, 3 true, 1, 2, 3 true, 0, 0, -1 false, 1, 0, 0 false, 0, 1, 0 false;  
+Camera by FieldOfView: 40 true, 29.6789589 true, 40 true -> 70 false, 88.8765335 false, 70 false; FieldOfView .FieldOfView DiagonalFieldOfView .DiagonalFieldOfView MaxAxisFieldOfView .MaxAxisFieldOfView 
+Camera by DiagonalFieldOfView: 40 true, 29.6789589 true, 40 true -> 70 false, 88.8765335 false, 70 false; DiagonalFieldOfView .DiagonalFieldOfView FieldOfView .FieldOfView MaxAxisFieldOfView .MaxAxisFieldOfView 
+Camera by MaxAxisFieldOfView: 40 true, 29.6789589 true, 40 true -> 70 false, 88.8765335 false, 70 false; MaxAxisFieldOfView .MaxAxisFieldOfView FieldOfView .FieldOfView DiagonalFieldOfView .DiagonalFieldOfView 
+CharacterMesh by MeshId: 123 true, rbxassetid://123 true -> 0 false, nil false; MeshContent .MeshContent MeshId .MeshId 
+CharacterMesh by MeshContent: 123 true, rbxassetid://123 true -> 0 false, nil false; MeshContent .MeshContent MeshId .MeshId 
+CharacterMesh by BaseTextureId: 123 true, rbxassetid://123 true -> 0 false, nil false; BaseTextureContent .BaseTextureContent BaseTextureId .BaseTextureId 
+CharacterMesh by BaseTextureContent: 123 true, rbxassetid://123 true -> 0 false, nil false; BaseTextureContent .BaseTextureContent BaseTextureId .BaseTextureId 
+CharacterMesh by OverlayTextureId: 123 true, rbxassetid://123 true -> 0 false, nil false; OverlayTextureContent .OverlayTextureContent OverlayTextureId .OverlayTextureId 
+CharacterMesh by OverlayTextureContent: 123 true, rbxassetid://123 true -> 0 false, nil false; OverlayTextureContent .OverlayTextureContent OverlayTextureId .OverlayTextureId 
+ImageLabel.ImageContent shows an image, by ImageContent: object true, '' false -> nil false, '' false; ImageContent Image
+ImageLabel.ImageContent shows an image, by Image: object true, '' false -> nil false, '' false; ImageContent Image
+Decal.TextureContent shows an image, by TextureContent: object true, '' false -> nil false, '' false; TextureContent Texture ColorMap ColorMapContent
+Decal.TextureContent shows an image, by Texture: object true, '' false -> nil false, '' false; TextureContent Texture ColorMap ColorMapContent
+Decal.ColorMapContent shows an image, by ColorMapContent: object true, '' false -> nil false, '' false; TextureContent Texture ColorMap ColorMapContent
+Decal.ColorMapContent shows an image, by Texture: object true, '' false -> nil false, '' false; TextureContent Texture ColorMap ColorMapContent
+MeshPart.TextureContent shows an image, by TextureContent: object true, '' false -> nil false, '' false; TextureContent TextureID
+MeshPart.TextureContent shows an image, by TextureID: object true, '' false -> nil false, '' false; TextureContent TextureID
+Beam.TextureContent shows an image, by TextureContent: object true, '' false -> nil false, '' false; TextureContent Texture
+Beam.TextureContent shows an image, by Texture: object true, '' false -> nil false, '' false; TextureContent Texture
+Model with a part, no pivot: 10, 4, 0 true -> 0, 0, 0 false, part at 10, 4, 0
+Model with a PrimaryPart, no pivot: 10, 4, 0 true -> 0, 0, 0 false, part at 10, 4, 0
+Model with a part, pivot 1, 2, 3: 1, 2, 3 true -> 0, 0, 0 false, part at 10, 4, 0
+Model with a PrimaryPart, pivot 1, 2, 3: 1, 2, 3 true -> 0, 0, 0 false, part at 10, 4, 0
+Model with a part, pivot 0, 0, 0: 0, 0, 0 false -> 0, 0, 0 false, part at 10, 4, 0
+Model with a PrimaryPart, pivot 0, 0, 0: 0, 0, 0 false -> 0, 0, 0 false, part at 10, 4, 0
+Model with a part, pivot 10, 4, 0: 10, 4, 0 true -> 0, 0, 0 false, part at 10, 4, 0
+Model with a PrimaryPart, pivot 10, 4, 0: 10, 4, 0 true -> 0, 0, 0 false, part at 10, 4, 0
