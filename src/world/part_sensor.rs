@@ -91,13 +91,18 @@ fn work_out(engine: &Engine, names: &Names, sensor: InstanceId, from: Inputs) {
 /// The outputs as a script reads them. Studio 0.751 (recording physics-probes/eng-phys/sensor_reads/2026-12-17-094229-780965, three
 /// sessions) works them out again only after SearchDistance or SensorMode took another value, the sensor's part moved, or UpdateType
 /// went back to OnRead: a floor made, moved or destroyed under a sensor that has been read is not noticed, whatever frames pass.
-/// That another parent, size or CollisionGroup of its part counts as well is r-engine's own.
+/// That another parent, size or CollisionGroup of its part counts as well is r-engine's own. A sensor that never had a part has
+/// nothing to work out: what a script wrote to it stays (0.751, tools/parity/probes/studio_property_corners.luau).
 #[doc(hidden)]
 pub fn on_read(engine: &Engine, names: &Names, sensor: InstanceId) {
     let manual = engine.state.borrow().dom.raw_get(sensor, names.update).and_then(Value::as_enum) == Some(names.manual);
     if manual { return; }
     let now = inputs(engine, names, sensor);
-    if names.worked.borrow().get(&sensor) == Some(&now) { return; }
+    match names.worked.borrow().get(&sensor) {
+        Some(before) if *before == now => return,
+        None if now.part.is_none() => return,
+        _ => {}
+    }
     work_out(engine, names, sensor, now);
 }
 
