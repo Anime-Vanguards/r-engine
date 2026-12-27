@@ -9600,6 +9600,43 @@ fn a_character_meshs_two_names_change_together_the_content_first() {
     );
 }
 
+/// The Terrain drops a write of its CFrame, Position, Orientation, Rotation and Size (services/starting.rs), and so a reset by each: a
+/// Terrain that a place holds somewhere else stays there. A BrickColor makes it the default colour, by a reset too.
+#[test]
+fn a_reset_does_not_move_the_terrain() {
+    let (lua, engine) = start();
+    // (the first look at the Workspace makes it)
+    run(&lua, &engine, "assert(workspace.Terrain)");
+    let terrain = {
+        let state = engine.state.borrow();
+        state.dom.find_child(engine.world().workspace, b"Terrain").expect("the Terrain")
+    };
+    let placed = {
+        use rbx_dom_weak::types::{CFrame, Matrix3, Variant, Vector3};
+        // (a quarter turn about Y)
+        let turn = Matrix3::new(Vector3::new(0.0, 0.0, 1.0), Vector3::new(0.0, 1.0, 0.0), Vector3::new(-1.0, 0.0, 0.0));
+        super::value::Value::Dom(Rc::new(Variant::CFrame(CFrame::new(Vector3::new(8.0, 4.0, 0.0), turn))))
+    };
+    crate::instance::raw_set(&mut engine.state.borrow_mut(), &engine.reflection, &engine.hooks.borrow(), terrain, engine.reflection.name_id("CFrame").unwrap(), placed);
+    run(&lua, &engine, r#"
+        local Terrain, Heard = workspace.Terrain, {}
+        local Placed, Size = Terrain.CFrame, Terrain.Size
+        assert(Placed.X == 8 and Terrain:IsPropertyModified("CFrame") and Terrain:IsPropertyModified("Position"), tostring(Placed))
+        Terrain.Changed:Connect(function(Name) table.insert(Heard, Name) end)
+        for _, Name in { "CFrame", "Position", "Orientation", "Rotation", "Size" } do
+            Terrain:ResetPropertyToDefault(Name)
+            assert(Terrain.CFrame == Placed and Terrain.Size == Size, `{Name}: {Terrain.CFrame}`)
+        end
+        task.wait()
+        assert(#Heard == 0, table.concat(Heard, " "))
+        Terrain.Color = Color3.new(0, 0, 1)
+        Terrain:ResetPropertyToDefault("BrickColor")
+        assert(Terrain.Color:ToHex() == "a3a2a5" and not Terrain:IsPropertyModified("Color"), Terrain.Color:ToHex())
+        task.wait()
+        assert(table.concat(Heard, " ") == "BrickColor Color BrickColor Color", table.concat(Heard, " "))
+    "#);
+}
+
 /// A SurfaceAppearance's maps keep their EditableImage under the Content name (services.luau SURFACE_MAPS): a reset by it drops the
 /// image. A game script lacks the capability, so the reset is asked of the engine.
 #[test]

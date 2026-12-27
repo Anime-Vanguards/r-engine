@@ -191,6 +191,12 @@ impl Behaviors {
         find(&self.setters, reflection, class, name).map(|(_, f)| f)
     }
 
+    /// The setter registered for `class` itself, none of a class above it
+    #[doc(hidden)]
+    pub fn own_setter(&self, class: ClassId, name: NameId) -> Option<&SetterFn> {
+        self.setters.get(&(class, name))
+    }
+
     /// Every (class, name) a method behaviour is registered for (tests: the reflection's list of behaviour-only members).
     #[doc(hidden)]
     pub fn method_keys(&self) -> Vec<(ClassId, NameId)> {

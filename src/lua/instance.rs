@@ -1506,6 +1506,20 @@ pub fn reset_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: Name
         crate::services::write_constrained(engine, id, default);
         return Ok(());
     }
+    // a reset of the Terrain is a write too where it has a rule of its own: it keeps nothing of a CFrame, Position or Size, and any
+    // BrickColor makes it the default colour (services/starting.rs), so a place's Terrain stays where it is
+    if &*engine.reflection.class(class).name == "Terrain" {
+        let setter = engine.behaviors.borrow().own_setter(class, name).cloned();
+        let view = view_of(engine, id, name);
+        let default = {
+            let state = engine.state.borrow();
+            view.map(|view| view.default(&state, class)).or_else(|| state.dom.defaults.get(class, name).cloned())
+        };
+        if let (Some(write), Some(default)) = (setter, default) {
+            write(lua, engine, id, convert::to_lua(lua, engine, &default)?)?;
+            return Ok(());
+        }
+    }
     // a view (ImageContent of Image, BrickColor of Color, Position of CFrame) is written what it reads on a new instance, as
     // any value is written to it: of a CFrame it changes its own part, and a BorderColor reset leaves BorderColor3 the brick
     // colour's floats, a step off its own default (measured in Studio 0.751, a client and a server:
