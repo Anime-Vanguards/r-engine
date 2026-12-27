@@ -82,8 +82,11 @@ pub fn build_id() -> String {
     format!("{}-{}-{}", env!("CARGO_PKG_VERSION"), meta.map(|meta| meta.len()).unwrap_or(0), modified)
 }
 
+/// Lets the asset worker that a service starts use a Roblox account for private assets (`1`). The engine only passes it on.
+const ACCOUNT_SETTING: &str = "ROBLOX_ASSET_DELIVERY_USE_COOKIE";
+
 /// The environment variables a run can read, hashed: a job runs in a service started with the same.
-/// (The engine's R_INTERFACE_* / R_ENGINE_*, r-object's R_OBJECT_* and LOCALAPPDATA.)
+/// (The engine's R_INTERFACE_* / R_ENGINE_*, r-object's R_OBJECT_* and its account setting, LOCALAPPDATA.)
 /// Only an unkeyed 64-bit hash of their values reaches disk (the service record's name), never the values.
 pub fn env_digest() -> String {
     use std::hash::{Hash, Hasher};
@@ -98,7 +101,7 @@ pub fn env_digest() -> String {
         .filter_map(|(name, value)| Some((name.into_string().ok()?, value.to_string_lossy().into_owned())))
         .filter(|(name, _)| {
             let upper = name.to_ascii_uppercase();
-            ["R_INTERFACE_", "R_ENGINE_", "R_OBJECT_"].iter().any(|prefix| upper.starts_with(prefix)) || upper == "LOCALAPPDATA"
+            ["R_INTERFACE_", "R_ENGINE_", "R_OBJECT_"].iter().any(|prefix| upper.starts_with(prefix)) || upper == "LOCALAPPDATA" || upper == ACCOUNT_SETTING
         })
         .map(|(name, value)| (name.to_ascii_uppercase(), value))
         // (the default client profile's files as the service reads them, from the client's folder: launch::path_variables)

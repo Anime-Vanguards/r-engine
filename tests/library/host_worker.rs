@@ -27,10 +27,13 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", li
 });
 "#;
 
+/// Lets the asset worker use a Roblox account: a service started without it must not answer a caller who set it.
+const ACCOUNT_SETTING: &str = "ROBLOX_ASSET_DELIVERY_USE_COOKIE";
+
 /// Whether the environment variable `name` (upper case) is one a service is keyed by.
 fn keys_the_service(name: &str) -> bool {
     let prefixes = ["R_ENGINE_", "R_INTERFACE_", "R_OBJECT_"];
-    prefixes.iter().any(|prefix| name.starts_with(prefix)) || name == "LOCALAPPDATA"
+    prefixes.iter().any(|prefix| name.starts_with(prefix)) || name == "LOCALAPPDATA" || name == ACCOUNT_SETTING
 }
 
 /// Whether the environment variable `name` (any case) steers r-engine, so the child starts without it.
@@ -116,6 +119,7 @@ fn a_library_host_keeps_relative_worker_paths() {
                     }
                     command.current_dir(&directory).args(["--exact", &child_test(), "--nocapture"])
                         .env(CHILD_MARKER, "1")
+                        .env(ACCOUNT_SETTING, "1")
                         .env("NODE_OPTIONS", format!("--require={}", serde_json::to_string(mock).unwrap()));
                     command.env("R_ENGINE_ASSET_WORKER", worker);
                     if let Some(repo) = repo { command.env(CHILD_REPO, repo); }
