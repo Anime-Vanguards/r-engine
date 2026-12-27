@@ -292,6 +292,7 @@ enum ActionRef {
     RecordCall { record: u32, entry: u32 },
     RecordRefChange { record: u32, entry: u32, target: Option<u32> },
     RecordParent { record: u32, entry: u32 },
+    Restart { record: u32, frame: u32 },
     Stage { entry: u32 },
     PlayerRef { slot: u32, which: u8, entry: u32 },
     CoreGuiItem { entry: u32, item: u32 },
@@ -414,6 +415,7 @@ pub(super) struct Stream {
     cursors: Vec<Cursor>,
     lighting: Cursor,
     clouds: Cursor,
+    restarts: usize,
     stage: usize,
     /// Per kept player, how many of each reference's entries were handed over
     players: Vec<[usize; 2]>,
@@ -570,7 +572,7 @@ impl Recorder {
             ActionLog::Lazy(log) => log.len(),
             ActionLog::Eager(log) => log.len(),
         });
-        inner.records.iter().chain(inner.lighting.as_ref()).chain(inner.clouds.as_ref()).map(lists).sum::<usize>() + inner.camera.len() + inner.listener.len() + actions
+        inner.records.iter().chain(inner.lighting.as_ref()).chain(inner.clouds.as_ref()).map(lists).sum::<usize>() + inner.restarts.len() + inner.camera.len() + inner.listener.len() + actions
     }
 }
 
@@ -595,6 +597,8 @@ fn forget_handed(inner: &mut Inner, stream: &mut Stream) {
     if let Some(record) = inner.clouds.as_mut() {
         forget_record(record, &mut stream.clouds, shed);
     }
+    inner.restarts.drain(..stream.restarts);
+    stream.restarts = 0;
     let camera = stream.camera.min(inner.camera.len());
     if camera > 1 {
         inner.camera.drain(..camera - 1);
@@ -925,6 +929,9 @@ fn take_typed(inner: &Inner, stream: &mut Stream, touched: Vec<usize>) -> LiveDe
 
 /// Appends new action references to `out` in exact [`Streamed`] order and advances cursors.
 fn collect_action_refs(inner: &Inner, stream: &mut Stream, grown: &[usize], out: &mut Vec<ActionRef>, player_first_refs: &mut Vec<DeltaRef>) {
+    // (first, as in the written recording: super::playback)
+    out.extend(inner.restarts[stream.restarts..].iter().map(|&(frame, record)| ActionRef::Restart { record, frame }));
+    stream.restarts = inner.restarts.len();
     for &index in grown {
         // a reference written to an instance not in the scene yet goes out as none, and as another `set` with the take that brings it;
         // one written over is no longer waited for
@@ -1085,6 +1092,7 @@ fn decode_action_ref(inner: &Inner, action: ActionRef) -> DeltaAction {
             let (frame, parent, path) = &rec.parents[entry as usize];
             DeltaAction::Parent { at: time_of(inner, *frame), record_id: record, parent_record: parent.map(|p| p as u32), parent_path: path.clone() }
         }
+        ActionRef::Restart { record, frame } => DeltaAction::Clear { at: time_of(inner, frame), record_id: record, class: ustr(&inner.records[record as usize].class_name) },
         ActionRef::Stage { entry } => {
             let (frame, class, shown) = &inner.stage[entry as usize];
             DeltaAction::Stage { at: time_of(inner, *frame), class: ustr(class), shown: *shown }
@@ -1177,6 +1185,10 @@ fn serialize_action_ref(inner: &Inner, action: ActionRef) -> Box<[u8]> {
             let rec = &inner.records[record as usize];
             let (frame, _, path) = &rec.parents[entry as usize];
             serialize_element(&ParentAction { at: time_of(inner, *frame), parent: path, target: &rec.path })
+        }
+        ActionRef::Restart { record, frame } => {
+            let rec = &inner.records[record as usize];
+            serialize_element(&ClearAction { at: time_of(inner, frame), class: &rec.class_name, clear: true, target: &rec.path })
         }
         ActionRef::Stage { entry } => {
             let (frame, class, shown) = &inner.stage[entry as usize];

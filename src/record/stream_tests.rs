@@ -1587,6 +1587,10 @@ game:GetService("RunService").Heartbeat:Connect(function()
         b.Color = Color3.new((frame % 3) / 3, 0.5, 0.2)
         emitter:Emit(3)
     end
+    if frame % 5 == 0 then
+        a0.Parent = nil
+        a0.Parent = a
+    end
     if frame % 25 == 0 then
         emitter.Enabled = not emitter.Enabled
     end
@@ -1686,6 +1690,127 @@ fn a_recorder_that_keeps_no_history_hands_over_the_same_takes_and_holds_a_frames
     assert!(kept_held[frames as usize] > kept_held[100] + 600, "kept: {} after 100 frames, {} after {frames}", kept_held[100], kept_held[frames as usize]);
     let most = *forgot_held[50..].iter().max().unwrap();
     assert!(most <= forgot_held[50] + 16, "keeping none: {} after 50 frames, at most {most} after", forgot_held[50]);
+}
+
+/// The Emit() and Clear() calls of a take, in its order: (the moment, "clear" or "emit <count>", the class, the target's path).
+type Calls = Vec<(f64, String, String, String)>;
+
+/// The [`Calls`] in a playback's actions
+fn calls_in(playback: &[u8]) -> Calls {
+    let playback: Json = serde_json::from_slice(playback).unwrap();
+    let text = |value: &Json| value.as_str().unwrap().to_string();
+    let call = |action: &Json| if action["clear"] == Json::Bool(true) { Some("clear".to_string()) } else { action["emit"].as_u64().map(|count| format!("emit {count}")) };
+    playback["actions"].as_array().unwrap().iter().filter_map(|action| Some((action["at"].as_f64().unwrap(), call(action)?, text(&action["class"]), text(&action["target"])))).collect()
+}
+
+/// An emitter, a trail and a beam taken out of the world and back within a frame, in frames 3 to 5, and others that appear in frame
+/// 7 and are taken out and back in frame 8, with a take every other frame: the takes hand over a clear for each at that frame's
+/// moment, ahead of the emits, typed and serialized alike and as the written recording has them.
+#[test]
+fn what_comes_back_within_a_frame_is_cleared_in_its_take() {
+    if !super::typed_delta_enabled() {
+        return;
+    }
+    const BACK: &str = r#"
+        local function New(Name)
+            local Part = Instance.new("Part")
+            Part.Name = Name
+            Part.Anchored = true
+            for _, Class in { "ParticleEmitter", "Trail", "Beam" } do
+                Instance.new(Class).Parent = Part
+            end
+            Part.Parent = workspace
+            return Part
+        end
+        local function Out(Part)
+            Part.ParticleEmitter:Emit(3)
+            Part.Parent = nil
+            Part.Parent = workspace
+        end
+        local Early, Late = New("Early"), nil
+        local Frame = 0
+        game:GetService("RunService").Heartbeat:Connect(function()
+            Frame += 1
+            if Frame >= 3 and Frame <= 5 then
+                Out(Early)
+            elseif Frame == 7 then
+                Late = New("Late")
+                Late.ParticleEmitter:Emit(2)
+            elseif Frame == 8 then
+                Out(Late)
+            end
+        end)
+    "#;
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    let [typed, serialized] = [Recorder::install(&engine, 60.0), Recorder::install(&engine, 60.0)];
+    typed.stream();
+    serialized.stream();
+    let script = {
+        let mut state = engine.state.borrow_mut();
+        let class = engine.reflection.class_id("ModuleScript").unwrap();
+        crate::instance::create_named(&mut state, &engine.reflection, class, "Harness")
+    };
+    let env = engine_lua::modules::environment(&lua, &engine, script).expect("environment");
+    let function = lua.load(BACK).set_name("=Harness").set_environment(env).into_function().expect("compile");
+    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
+    if let CallOutcome::Failed(message, _) = call.outcome().unwrap() {
+        panic!("harness failed: {message}");
+    }
+    let mut paths: std::collections::HashMap<u32, String> = std::collections::HashMap::new();
+    let mut takes: Vec<Calls> = Vec::new();
+    for frame in 0..=8 {
+        if frame > 0 {
+            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("frame");
+        }
+        typed.sample(&engine, frame);
+        serialized.sample(&engine, frame);
+        if frame % 2 == 1 {
+            continue;
+        }
+        let take = typed.take_typed().expect("a typed take");
+        // (the late ones appear in the take that holds their clears)
+        assert_eq!(take.instances.iter().any(|instance| instance.path == "Late.Beam"), frame == 8);
+        paths.extend(take.instances.iter().map(|instance| (instance.record_id, instance.path.clone())));
+        let calls: Calls = take
+            .actions
+            .iter()
+            .filter_map(|action| match action {
+                DeltaAction::Clear { at, record_id, class } => Some((*at, "clear".to_string(), class.to_string(), paths[record_id].clone())),
+                DeltaAction::Emit { at, record_id, class, emit, .. } => Some((*at, format!("emit {emit}"), class.to_string(), paths[record_id].clone())),
+                _ => None,
+            })
+            .collect();
+        let take = serialized.take().expect("a take");
+        assert_eq!(calls, calls_in(&take.playback), "frame {frame}: typed and serialized");
+        takes.push(calls);
+    }
+    let of = |frame: u32, part: &str, emit: u32| -> [(u32, String); 4] {
+        let clear = |class: &str| (frame, format!("clear {part}.{class}"));
+        [clear("ParticleEmitter"), clear("Trail"), clear("Beam"), (frame, format!("emit {emit} {part}.ParticleEmitter"))]
+    };
+    let (third, fourth, fifth, eighth) = (of(3, "Early", 3), of(4, "Early", 3), of(5, "Early", 3), of(8, "Late", 3));
+    let expected: [Vec<(u32, String)>; 5] = [
+        vec![],
+        vec![],
+        [&third[..3], &fourth[..3], &third[3..], &fourth[3..]].concat(),
+        fifth.to_vec(),
+        [&eighth[..3], &[(7, "emit 2 Late.ParticleEmitter".to_string())], &eighth[3..]].concat(),
+    ];
+    let named: Vec<Vec<(u32, String)>> = takes.iter().map(|calls| calls.iter().map(|(at, call, _, target)| ((at * 60.0).round() as u32, format!("{call} {target}"))).collect()).collect();
+    assert_eq!(named, expected);
+    // (a streamed recording is written in its takes' order)
+    let handed = takes.concat();
+    for (recorder, name) in [(&typed, "typed"), (&serialized, "serialized")] {
+        let out = std::env::temp_dir().join(format!("r-engine-back-{name}-{}", std::process::id()));
+        recorder.write(&engine, &out, Map::new()).expect("write");
+        let written = calls_in(&std::fs::read(out.join("playback.json")).unwrap());
+        let _ = std::fs::remove_dir_all(&out);
+        assert_eq!(handed, written, "{name}");
+    }
+    drop(lua);
+    engine.teardown();
 }
 
 /// A change in a ScreenGui makes the recorder look for world GUIs (a SurfaceGui in it can be drawn in the world) in what changed,
