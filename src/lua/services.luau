@@ -401,9 +401,9 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 		if Old == Scale then return Transform end
 		local Position = Transform.Position
 		local X, Y, Z = nil, nil, nil
-		if Thing then X, Y, Z = R.AtScaleOne(Self, Thing, Slot, Old, Position) end
+		if Thing then X, Y, Z = R.AtScaleOne(Self, Thing, Slot, Position) end
 		local First = if X then vector.create(X, Y, Z) else Position * Inverse
-		if Thing then R.KeepAtScaleOne(Self, Thing, Slot, Scale, First * Scale, First.X, First.Y, First.Z) end
+		if Thing then R.KeepAtScaleOne(Self, Thing, Slot, First * Scale, First.X, First.Y, First.Z) end
 		return Transform.Rotation + First * Scale
 	end
 	-- (a part's place from the pivot, kept while it stands where the model put it from this pivot; at the scale it has already it is written where it is)
@@ -412,14 +412,23 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 		local At = RawGet(Part, "CFrame")
 		if Old == Scale then return At end
 		local From = Pivot:ToObjectSpace(At)
-		local X, Y, Z = R.AtScaleOne(Self, Part, SCALED_PLACE, Old, At.Position)
+		local X, Y, Z = R.AtScaleOne(Self, Part, SCALED_PLACE, At.Position)
 		local First = if X and Pivot * (vector.create(X, Y, Z) * Old) == At.Position then vector.create(X, Y, Z) else From.Position * Inverse
 		Firsts[Part] = First
 		return Pivot * (From.Rotation + First * Scale)
 	end
+	-- (a joint one of whose parts is outside the model keeps its offsets; a part it doesn't have is no part outside, and what the model gave it before
+	-- still counts once both are in: Roblox 0.751, a client and a server alike: weld_scaled_joints.luau)
+	local function Scales(Joint)
+		for _, Name in { "Part0", "Part1" } do
+			local Part = RawGet(Joint, Name)
+			if Part and not Part:IsDescendantOf(Self) then return false end
+		end
+		return true
+	end
 	local Descendants = Self:GetDescendants() for _, Inner in Descendants do if Inner:IsA("Model") then StorePivot(Inner, Pivot * Scaled(Pivot:ToObjectSpace(GetPivotInner(Inner)))) end end
 	Together("roots", function() R.ScaleMembers(Self, Self, Old, Scale) -- (a Tool's Grip, a ProceduralModel's Size; the models in it say their pivots first, at a scale it has already too: weld_model_moves_after.luau)
-		for _, Joint in Descendants do if Joint:IsA("JointInstance") then Joint.C0 = Scaled(Joint.C0, Joint, SCALED_PLACE) Joint.C1 = Scaled(Joint.C1, Joint, SCALED_OFFSET) end end
+		for _, Joint in Descendants do if Joint:IsA("JointInstance") and Scales(Joint) then Joint.C0 = Scaled(Joint.C0, Joint, SCALED_PLACE) Joint.C1 = Scaled(Joint.C1, Joint, SCALED_OFFSET) end end
 		for _, Part in Descendants do if Part:IsA("BasePart") then Part.CFrame = Placed(Part) end end R.MoveRoots() -- (the joints say theirs, then the parts, before any says its Size: weld_model_moves.luau)
 		for _, Descendant in Descendants do
 			Looked += 1
@@ -427,11 +436,11 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 			if Descendant:IsA("BasePart") then
 				Parts += 1
 				local Size = Descendant.Size
-				local X, Y, Z = R.AtScaleOne(Self, Descendant, 0, Old, Size)
+				local X, Y, Z = R.AtScaleOne(Self, Descendant, 0, Size)
 				local First = if X then vector.create(X, Y, Z) elseif Old == Scale then nil else Size * Inverse
 				if First then
 					Descendant.Size = First * Scale
-					R.KeepAtScaleOne(Self, Descendant, 0, Scale, Descendant.Size, First.X, First.Y, First.Z)
+					R.KeepAtScaleOne(Self, Descendant, 0, Descendant.Size, First.X, First.Y, First.Z)
 				end
 				Descendant.PivotOffset = Scaled(Descendant.PivotOffset, Descendant, SCALED_OFFSET)
 			elseif Descendant:IsA("Model") then
@@ -445,7 +454,7 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 			elseif Descendant:IsA("WeldConstraint") then
 				-- its parts' relative CFrame, once it took one (State bit 2; world/joints.rs). It says nothing of it
 				-- (Roblox 0.751, a client and a server: weld_model_moves.luau)
-				if bit32.band(RawGet(Descendant, "State") or 0, 2) ~= 0 then
+				if bit32.band(RawGet(Descendant, "State") or 0, 2) ~= 0 and Scales(Descendant) then
 					RawSet(Descendant, "CFrame0", Scaled(RawGet(Descendant, "CFrame0"), Descendant, SCALED_PLACE), "unsignalled")
 				end
 			elseif Descendant:IsA("DataModelMesh") then
@@ -459,7 +468,7 @@ Method("Model", "ScaleTo", Priced(function(Self, Scale)
 		end
 	end)
 	RawSet(Self, "Scale", Scale, "unsignalled") if Ratio ~= 1 then R.ReadPlaces(Self) end
-	for Part, First in Firsts do R.KeepAtScaleOne(Self, Part, SCALED_PLACE, Scale, RawGet(Part, "CFrame").Position, First.X, First.Y, First.Z) end -- (once its joints have placed it)
+	for Part, First in Firsts do R.KeepAtScaleOne(Self, Part, SCALED_PLACE, RawGet(Part, "CFrame").Position, First.X, First.Y, First.Z) end -- (once its joints have placed it)
 	-- (Studio looks at every descendant either way; a rescale costs more for the parts, attachments and joints it rewrites, a placed model's parts most)
 	local Cost_ = Looked * Cost.ScaleScanned
 	if Ratio ~= 1 then
@@ -5824,7 +5833,7 @@ R.ScaleMembers = function(Model, Self, Old, Scale)
 		end
 		local Kind = typeof(Value)
 		-- (a number in a vector: its products are floats)
-		local X, Y, Z = R.AtScaleOne(Model, Self, Index, Old, Value)
+		local X, Y, Z = R.AtScaleOne(Model, Self, Index, Value)
 		local First = if X then (if Kind == "Vector2" then Vector2.new(X, Y) else vector.create(X, Y, Z)) else Powered(if Kind == "number" then vector.create(Value, 0, 0) elseif Kind == "CFrame" then Value.Position else Value, Power, Inverse, Single)
 		local New = Powered(First, Power, Scale, Single)
 		if Kind == "number" then
@@ -5841,7 +5850,7 @@ R.ScaleMembers = function(Model, Self, Old, Scale)
 		else
 			Self[Name] = New
 		end
-		R.KeepAtScaleOne(Model, Self, Index, Scale, RawGet(Self, Name), First.X, First.Y, if Kind == "Vector2" then 0 else First.Z)
+		R.KeepAtScaleOne(Model, Self, Index, RawGet(Self, Name), First.X, First.Y, if Kind == "Vector2" then 0 else First.Z)
 	end
 end
 return true

@@ -21,8 +21,7 @@ struct AtOne {
     slot: u32,
     /// The value at scale 1 (a number in the first)
     value: [f64; 3],
-    /// The scale the model gave it last, and what the property read then
-    scale: f64,
+    /// What the property read once the model had scaled it last
     read: Value,
 }
 
@@ -40,9 +39,9 @@ struct KeptValues {
 }
 
 impl KeptValues {
-    fn get(&self, by: InstanceId, id: InstanceId, slot: u32, scale: f64, read: &Value) -> Option<[f64; 3]> {
+    fn get(&self, by: InstanceId, id: InstanceId, slot: u32, read: &Value) -> Option<[f64; 3]> {
         let kept = self.instances.get(&id).filter(|kept| kept.by == by)?;
-        kept.values.iter().find(|value| value.slot == slot && value.scale == scale && value.read.same(read)).map(|value| value.value)
+        kept.values.iter().find(|value| value.slot == slot && value.read.same(read)).map(|value| value.value)
     }
 
     fn keep(&mut self, by: InstanceId, id: InstanceId, value: AtOne) {
@@ -95,8 +94,9 @@ impl KeptValues {
     }
 }
 
-/// `R.AtScaleOne(model, instance, slot, scale, value)`: what the property was at scale 1, as three numbers, where it still reads
-/// what `model` gave it at `scale`; nothing otherwise. `R.KeepAtScaleOne(model, instance, slot, scale, value, x, y, z)` keeps it.
+/// `R.AtScaleOne(model, instance, slot, value)`: what the property was at scale 1, as three numbers, where it still reads what
+/// `model` gave it last, at whichever scale (a joint is left out while a part of it is outside the model: weld_scaled_joints.luau);
+/// nothing otherwise. `R.KeepAtScaleOne(model, instance, slot, value, x, y, z)` keeps it.
 #[doc(hidden)]
 pub fn install(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaResult<()> {
     let kept = Rc::new(RefCell::new(KeptValues::default()));
@@ -110,9 +110,9 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaResult<()
     let values = kept.clone();
     stubs.raw_set(
         "AtScaleOne",
-        lua_fn(lua, move |_, (model, instance, slot, scale, read): (LuaValue, LuaValue, u32, f64, LuaValue)| {
+        lua_fn(lua, move |_, (model, instance, slot, read): (LuaValue, LuaValue, u32, LuaValue)| {
             let (by, id) = (instance_of(&model)?, instance_of(&instance)?);
-            Ok(match values.borrow().get(by, id, slot, scale, &convert::from_lua(&read)) {
+            Ok(match values.borrow().get(by, id, slot, &convert::from_lua(&read)) {
                 Some([x, y, z]) => (Some(x), Some(y), Some(z)),
                 None => (None, None, None),
             })
@@ -120,9 +120,9 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaResult<()
     )?;
     stubs.raw_set(
         "KeepAtScaleOne",
-        lua_fn(lua, move |_, (model, instance, slot, scale, read, x, y, z): (LuaValue, LuaValue, u32, f64, LuaValue, f64, f64, f64)| {
+        lua_fn(lua, move |_, (model, instance, slot, read, x, y, z): (LuaValue, LuaValue, u32, LuaValue, f64, f64, f64)| {
             let (by, id) = (instance_of(&model)?, instance_of(&instance)?);
-            let value = AtOne { slot, value: [x, y, z], scale, read: convert::from_lua(&read) };
+            let value = AtOne { slot, value: [x, y, z], read: convert::from_lua(&read) };
             kept.borrow_mut().keep(by, id, value);
             Ok(())
         })?,

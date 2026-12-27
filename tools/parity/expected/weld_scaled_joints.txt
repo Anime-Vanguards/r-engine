@@ -1,0 +1,74 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 72 of 72 lines all 2 sessions print alike; recording automation/client/weld_scaled_joints/2026-12-27-171330-1a8f16
+# captured: 2026-12-27
+Weld, both in: C0 6.0 C1 -4.0 B 10.0 from A
+Weld, B outside: C0 3.0 C1 -2.0 B 5.0 from A
+Weld, A outside: C0 3.0 C1 -2.0 B 5.0 from A
+Weld, both outside: C0 3.0 C1 -2.0 B 5.0 from A
+Weld, both in, joint outside: C0 3.0 C1 -2.0 B 5.0 from A
+Weld, B and joint outside: C0 3.0 C1 -2.0 B 5.0 from A
+Motor6D, both in: C0 6.0 C1 -4.0 B 10.0 from A
+Motor6D, B outside: C0 3.0 C1 -2.0 B 5.0 from A
+Motor6D, A outside: C0 3.0 C1 -2.0 B 5.0 from A
+Motor6D, both outside: C0 3.0 C1 -2.0 B 5.0 from A
+Motor6D, both in, joint outside: C0 3.0 C1 -2.0 B 5.0 from A
+Motor6D, B and joint outside: C0 3.0 C1 -2.0 B 5.0 from A
+Snap, both in: C0 6.0 C1 -4.0 B 10.0 from A
+Snap, B outside: C0 3.0 C1 -2.0 B 5.0 from A
+Snap, A outside: C0 3.0 C1 -2.0 B 5.0 from A
+Snap, both outside: C0 3.0 C1 -2.0 B 5.0 from A
+Snap, both in, joint outside: C0 3.0 C1 -2.0 B 5.0 from A
+Snap, B and joint outside: C0 3.0 C1 -2.0 B 5.0 from A
+ManualWeld, both in: C0 6.0 C1 -4.0 B 10.0 from A
+ManualWeld, B outside: C0 3.0 C1 -2.0 B 5.0 from A
+ManualWeld, A outside: C0 3.0 C1 -2.0 B 5.0 from A
+ManualWeld, both outside: C0 3.0 C1 -2.0 B 5.0 from A
+ManualWeld, both in, joint outside: C0 3.0 C1 -2.0 B 5.0 from A
+ManualWeld, B and joint outside: C0 3.0 C1 -2.0 B 5.0 from A
+Motor, both in: C0 6.0 C1 -4.0 B 10.0 from A
+Motor, B outside: C0 3.0 C1 -2.0 B 5.0 from A
+Motor, A outside: C0 3.0 C1 -2.0 B 5.0 from A
+Motor, both outside: C0 3.0 C1 -2.0 B 5.0 from A
+Motor, both in, joint outside: C0 3.0 C1 -2.0 B 5.0 from A
+Motor, B and joint outside: C0 3.0 C1 -2.0 B 5.0 from A
+WeldConstraint, both in: B 10.0 from A
+WeldConstraint, B outside: B 5.0 from A
+WeldConstraint, A outside: B 5.0 from A
+WeldConstraint, both outside: B 5.0 from A
+WeldConstraint, both in, joint outside: B 5.0 from A
+WeldConstraint, B and joint outside: B 5.0 from A
+no Part1: C0 6.0 C1 -4.0
+no Part0: C0 6.0 C1 -4.0
+no parts: C0 6.0 C1 -4.0
+switched off, both in: C0 6.0 C1 -4.0
+switched off, B outside: C0 3.0 C1 -2.0
+B with no parent: C0 3.0 C1 -2.0
+to itself: C0 6.0 C1 -4.0
+B in a model in it: C0 6.0 C1 -4.0
+B below A: C0 6.0 C1 -4.0
+joint under B in it: C0 6.0 C1 -4.0
+in Storage, both in: C0 6.0 C1 -4.0
+in Storage, B outside: C0 3.0 C1 -2.0
+both anchored, both in: C0 6.0 C1 -4.0
+both anchored, B outside: C0 3.0 C1 -2.0
+an inner model of A, scaled: 3 -2
+then the outer one of both: 6 -4
+B outside to 2, in to 4: 6 -4
+then to 1: 1.5 -1
+B in to 2, outside to 4: 6 -4
+then in, to 1: 3 -2
+RopeConstraint, both in: Length 12, attachments 2 -2
+RopeConstraint, B outside: Length 12, attachments 2 -1
+RopeConstraint, A outside: Length 12, attachments 1 -2
+RopeConstraint, both outside: Length 12, attachments 1 -1
+SpringConstraint, both in: FreeLength 12, attachments 2 -2
+SpringConstraint, B outside: FreeLength 12, attachments 2 -1
+SpringConstraint, A outside: FreeLength 12, attachments 1 -2
+SpringConstraint, both outside: FreeLength 12, attachments 1 -1
+RodConstraint, both in: Length 12, attachments 2 -2
+RodConstraint, B outside: Length 12, attachments 2 -1
+RodConstraint, A outside: Length 12, attachments 1 -2
+RodConstraint, both outside: Length 12, attachments 1 -1
+PrismaticConstraint, both in: UpperLimit 12, attachments 2 -2
+PrismaticConstraint, B outside: UpperLimit 12, attachments 2 -1
+PrismaticConstraint, A outside: UpperLimit 12, attachments 1 -2
+PrismaticConstraint, both outside: UpperLimit 12, attachments 1 -1

@@ -13,8 +13,7 @@
 //!
 //! A client places a part that it has drawn at once, whatever moves it, so what is above holds there for the parts that came into the
 //! Workspace since the last frame it drew ([`note`], [`moved`]), and for every part of a client that shows no frames, as one in an
-//! automated test (client_profile.rs `Device::draws`). Roblox leaves one such part unread that r-engine places: a part outside the model
-//! that a ScaleTo moves (known.json, weld_places_models_drawn). What its server tells it in one go is an exception: the parts that its joints
+//! automated test (client_profile.rs `Device::draws`). What its server tells it in one go is an exception: the parts that its joints
 //! move stay unread until all of it has been taken ([`receiving`]), so a joint that comes and goes in it leaves a part where it stood.
 //! (Measured on a client that shows none.) The server's own part may stand elsewhere by then, something having read its place: the
 //! server says where, a frame later and with no Changed ([`in_engine::Loose`]).

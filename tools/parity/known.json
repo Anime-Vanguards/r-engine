@@ -1793,16 +1793,6 @@
 			"why": "Roblox's own camera script runs at that priority and places the parts; r-engine runs none of Roblox's scripts in a probe"
 		}
 	],
-	"weld_places_models_drawn": [
-		{
-			"line": "built, a model of A, ScaleTo, off: A 0.0 B 3.0",
-			"why": "A model's ScaleTo leaves a part outside it, whose joint in it was scaled, where it was when that joint goes right after, on a client that has drawn the part too; r-engine places it at the scaled offset"
-		},
-		{
-			"line": "new, a model of A, ScaleTo, off: A 0.0 B 3.0",
-			"why": "A model's ScaleTo leaves a part outside it, whose joint in it was scaled, where it was when that joint goes right after, on a client that has drawn the part too; r-engine places it at the scaled offset"
-		}
-	],
 	"weld_writes_shapes": [
 		{
 			"line": "two welds: A.Position stands 0 4 | 0 6 | 0 12  joints 0 -2 / 0 0 | 0 2 / 0 0 | 0 6 / 0 0",
