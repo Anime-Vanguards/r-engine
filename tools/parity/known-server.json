@@ -745,10 +745,6 @@
 	],
 	"reset_other_name": [
 		{
-			"line": "Model by WorldPivot:",
-			"why": "a reset at the default fires nothing here, and Studio fires WorldPivot's Changed again"
-		},
-		{
 			"line": "Attachment by CFrame: 1, 2, 3 true",
 			"why": "an Attachment's World names are no second names here: IsPropertyModified by one answers false and ResetPropertyToDefault does nothing"
 		},

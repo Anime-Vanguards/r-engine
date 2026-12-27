@@ -9382,6 +9382,26 @@ fn a_truss_style_fires_as_style() {
     "#));
 }
 
+/// Every write of a Model's WorldPivot fires, also one of the pivot it has, and so does a reset at the default (Studio 0.751, a client
+/// and a server alike: second_name_events.luau, reset_other_name.luau)
+#[test]
+fn every_write_of_a_world_pivot_fires() {
+    assert_script(&format!("{HEARD_BY_BOTH_NAMES}{}", r#"
+        for _, Pivot in { CFrame.identity, CFrame.new(1, 2, 3) } do
+            local Said = Heard("Model", "WorldPivot", Pivot, "Name")
+            assert(Said == "WorldPivot .WorldPivot, again WorldPivot .WorldPivot", Said)
+        end
+        local Model, Names = Instance.new("Model"), {}
+        Model.WorldPivot = CFrame.new(1, 2, 3)
+        task.wait()
+        Model.Changed:Connect(function(Name) table.insert(Names, Name) end)
+        Model:ResetPropertyToDefault("WorldPivot")
+        Model:ResetPropertyToDefault("WorldPivot")
+        task.wait()
+        assert(table.concat(Names, " ") == "WorldPivot WorldPivot", table.concat(Names, " "))
+    "#));
+}
+
 /// Two properties that are one value under two names: IsPropertyModified answers for both, and a reset of either writes what a new
 /// instance reads under that name (Studio 0.751, a client and a server alike: tools/parity/probes/reset_views.luau)
 #[test]

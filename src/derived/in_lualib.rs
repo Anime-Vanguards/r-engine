@@ -240,15 +240,18 @@ pub fn install(engine: &Rc<Engine>) {
         },
         _ => Value::Dom(Rc::new(Variant::CFrame(dom::CFrame::new(dom::Vector3::new(0.0, 0.0, 0.0), dom::Matrix3::identity())))),
     });
-    let world_pivot_data = name_of("WorldPivotData");
+    // (its events are WorldPivot's, and every write fires them, also one of the value it has: Studio 0.751, a client and a server,
+    // tools/parity/probes/reset_views.luau, second_name_events.luau)
+    let pivot = name_of("WorldPivotData").zip(name_of("WorldPivot"));
     let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
-        if let Some(name) = world_pivot_data {
-            raw_set(state, reflection, hooks, id, name, value);
+        if let Some((stored, shown)) = pivot
+            && !core::raw_set(state, reflection, hooks, id, stored, value)
+        {
+            core::fire_computed_changed(state, reflection, id, shown);
         }
     });
     derive(&mut views, "Model", "WorldPivot", "WorldPivotData", ViewEvents::None, read, write);
-    // (its events are WorldPivot's: Studio 0.751, a client and a server, tools/parity/probes/reset_views.luau)
-    views.renamed.extend(world_pivot_data.zip(name_of("WorldPivot")));
+    views.renamed.extend(pivot);
 
     // Content views of string asset ids: every Content property with a string sibling
     // (Reflection::content_sibling: Image, AnimationId, TextureID, Sound's SoundId). Measured: events
