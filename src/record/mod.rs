@@ -317,7 +317,7 @@ const SWITCHABLE: &[&str] = &["ParticleEmitter", "Trail", "Beam", "PointLight", 
 /// What `Clear()` and a hide empty.
 const CLEARABLE: &[&str] = &["ParticleEmitter", "Trail"];
 /// What starts over when it leaves the Workspace, for however short ([`Inner::went_out`]): its particles, its strip, its scroll.
-const RESTARTED: [&str; 3] = ["ParticleEmitter", "Trail", "Beam"];
+const RESTARTED: [&str; 6] = ["ParticleEmitter", "Trail", "Beam", "Fire", "Smoke", "Sparkles"];
 /// What a child of Lighting adds to the look.
 const LIGHTING_CHILDREN: &[&str] = &["Sky", "Atmosphere", "ColorCorrectionEffect", "BloomEffect", "BlurEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect"];
 /// Modifiers leave the world with their parent. Even a disabled Highlight can affect how a part draws,
@@ -1136,7 +1136,7 @@ pub struct Inner {
     roll_off_version: u64,
     /// The Workspace and the classes of [`RESTARTED`], and whether a record of one was ever made
     workspace: Option<InstanceId>,
-    restarted: [Option<ClassId>; 3],
+    restarted: [Option<ClassId>; RESTARTED.len()],
     has_restarted: bool,
     /// The records of [`RESTARTED`] in the world at the last sample that left the Workspace since, each once, and the walk's stack,
     /// kept for its buffer
@@ -2013,7 +2013,7 @@ impl Inner {
         record
     }
 
-    /// Notes the emitters, trails and beams ([`RESTARTED`]) of the last sample's world that a move takes out of the Workspace: in
+    /// Notes the effects ([`RESTARTED`]) of the last sample's world that a move takes out of the Workspace: in
     /// Studio one that leaves loses its particles, its strip or its scroll, even when it is back before the frame is drawn, and one
     /// moved within the Workspace, or whose attachments alone leave, keeps them (docs/engine.md "Recorder"). The next sample clears
     /// those that are in the world again. A walk of what leaves: a part with no children, and what a destroyed model held, end at

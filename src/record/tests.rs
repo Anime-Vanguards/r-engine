@@ -6548,6 +6548,34 @@ fn an_effect_out_of_the_world_and_back_within_a_frame_is_cleared() {
     assert_eq!(later, ["Gone.P.E", "Gone.P.T", "Held.P.T", "Late.P.E"], "{actions:?}");
 }
 
+/// A Fire, a Smoke and a Sparkles start over as an emitter does when they, or their part, are out of the world and back within a frame,
+/// and keep their particles when moved straight to another part (Roblox 0.751, pictures of two takes).
+#[test]
+fn a_fire_a_smoke_and_a_sparkles_back_within_a_frame_are_cleared() {
+    let (actions, marked) = out_and_back(
+        r#"
+        local function Legacy(Name, Change)
+            local Held = {}
+            Cell(Name, function() for _, E in Held do Change(E) end end)
+            for _, Class in { "Fire", "Smoke", "Sparkles" } do
+                local Part, E = Instance.new("Part"), Instance.new(Class)
+                Part.Name, E.Name = Class, "E"
+                E.Parent = Part
+                Part.Parent = workspace[Name]
+                table.insert(Held, E)
+            end
+        end
+        Legacy("Itself", function(E) Out(E) end)
+        Legacy("Part", function(E) Out(E.Parent) end)
+        Legacy("Straight", function(E) E.Parent = workspace.Straight.Q end)
+        "#,
+    );
+    let mut cleared: Vec<(&str, &Json, bool)> = actions.iter().filter(|(.., action)| action["clear"] == json!(true)).map(|(target, at, action)| (target.as_str(), &action["class"], *at == marked)).collect();
+    cleared.sort_unstable_by_key(|(target, ..)| *target);
+    let expected = ["Itself", "Part"].map(|cell| ["Fire", "Smoke", "Sparkles"].map(|class| (format!("{cell}.{class}.E"), json!(class)))).concat();
+    assert_eq!(cleared, expected.iter().map(|(target, class)| (target.as_str(), class, true)).collect::<Vec<_>>(), "{actions:?}");
+}
+
 /// An emitter that a ViewportFrame of the PlayerGui shows is in the scene and never was in the Workspace: moved there it has left
 /// nothing, whatever else left in that frame. One of the Workspace that goes into such a frame has left.
 #[test]
