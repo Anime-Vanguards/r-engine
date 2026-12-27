@@ -219,7 +219,6 @@ return {
     let words: Vec<String> = ["--harness", &file.to_string_lossy(), "--rojo", &root.join("default.project.json").to_string_lossy(), "--run-context", "loopback", "--seconds", "1"].iter().map(|s| s.to_string()).collect();
     let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
     let lines = lines(&summary);
-    let _ = std::fs::remove_dir_all(&root);
     assert!(has(&lines, "client print: copies: Folder Lib, LocalScript Main"), "{lines:#?}");
     assert!(has(&lines, "client print: module: Players.Player.PlayerScripts.Lib.Value"), "{lines:#?}");
     assert!(has(&lines, "client print: later: 2"), "{lines:#?}");
@@ -6558,7 +6557,6 @@ return {
         crate::scheduler::step(&client.lua, &client.engine, Some(1.0 / 60.0)).unwrap();
     }
     assert_eq!(filled(), (0, 0));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The server's Terrain on its client, with both on one thread and with the server on its own (a split pair's join, its messages in

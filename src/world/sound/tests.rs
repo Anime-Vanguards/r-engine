@@ -1187,7 +1187,7 @@ Say("looped", Id, Count)
 /// A sound of Studio's own that no table names loads with its file's length where a Studio install holds it, and fails without one
 #[test]
 fn a_content_sound_loads_from_the_users_studio_install() {
-    let root = std::env::temp_dir().join(format!("r-engine-sound-install-{}", std::process::id()));
+    let root = crate::test_temp::Temp::new("sound-install");
     let sounds = root.join("content").join("sounds");
     std::fs::create_dir_all(&sounds).unwrap();
     std::fs::copy(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/sounds/odd_22k_mono.ogg"), sounds.join("ours.ogg")).unwrap();
@@ -1201,7 +1201,6 @@ Say("length", S.TimeLength, S.IsLoaded)
     let without = with(None);
     assert_in_order(&without, &["length 0 false"]);
     assert!(without.iter().any(|line| line.starts_with("Failed to load sound rbxasset://sounds/ours.ogg")), "{without:#?}");
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// PlaybackLoudness of a sound decoded as it plays: the same readings from a second Sound of the id once the first is gone (its samples

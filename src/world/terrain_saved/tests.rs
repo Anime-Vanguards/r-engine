@@ -101,7 +101,7 @@ fn a_file_that_fills_too_much_is_refused_before_it_is_expanded() {
 /// The cells a binary and an XML place saved are the Terrain's when scripts start; broken ones are none, and warned of.
 #[test]
 fn a_places_cells_are_the_terrains() {
-    let dir = std::env::temp_dir().join(format!("r-engine-terrain-saved-{}", std::process::id()));
+    let dir = crate::test_temp::Temp::new("terrain-saved");
     std::fs::create_dir_all(dir.join(".cache")).unwrap();
     for (file, bytes, wanted) in [("place.rbxl", saved(), "45 Rock 101"), ("place.rbxlx", saved(), "45 Rock 101"), ("broken.rbxl", saved()[..20].to_vec(), "0 Air 0"), ("large.rbxl", full(MOST / 8 + 1, 1), "0 Air 0")] {
         let mut tree = WeakDom::new(InstanceBuilder::new("DataModel"));
@@ -139,5 +139,4 @@ fn a_places_cells_are_the_terrains() {
         assert_eq!(output.last().map(String::as_str), Some(wanted), "{file}");
         assert_eq!(output.iter().filter(|line| line.contains("SmoothGrid")).count(), usize::from(wanted == "0 Air 0"), "{file}: {output:?}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
