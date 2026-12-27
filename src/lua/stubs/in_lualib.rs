@@ -41,7 +41,7 @@ pub const RIGS: &str = "r-engine.rigs";
 pub fn resize_humanoid(lua: &Lua, engine: &Engine, h: InstanceId, initial: bool) -> LuaResult<()> {
     let stubs: LuaTable = lua.named_registry_value(STUBS)?;
     let rigs: LuaTable = stubs.raw_get::<LuaFunction>("Rigs")?.call(())?;
-    let sized: Option<bool> = rigs.raw_get::<LuaFunction>("ChangeHeight")?.call((instance_value(lua, engine, h)?, initial))?;
+    let sized: Option<bool> = rigs.raw_get::<LuaFunction>("ChangeHeight")?.call(instance_value(lua, engine, h)?)?;
     if !initial && sized == Some(true) {
         crate::services::accessories::scaled(engine, h);
     }

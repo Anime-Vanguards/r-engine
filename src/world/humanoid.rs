@@ -370,11 +370,17 @@ pub fn as_stored(engine: &Engine, id: InstanceId, name: NameId, value: Value) ->
 }
 
 /// A node of a tree that came into the Workspace from outside it (gravity.rs, which walks it): a Humanoid starts over, stepped from
-/// the next step on, its Jump false.
+/// the next step on, its Jump false. One in a WorldModel of that tree is in that one's world, and nothing to the Workspace's.
+/// `within`: it was in the Workspace already.
 #[inline]
-pub(super) fn entered(state: &mut State, reflection: &Reflection, node: InstanceId, with_model: bool) {
-    if Some(state.dom.at(node).class) != state.humanoids.class {
+pub(super) fn entered(state: &mut State, reflection: &Reflection, node: InstanceId, with_model: bool, within: bool) {
+    if Some(state.dom.at(node).class) != state.humanoids.class
+        || !state.humanoids.names.as_ref().is_some_and(|names| in_workspace(state, reflection, names, node))
+    {
         return;
+    }
+    if !within {
+        super::physics::humanoid::scale::entered(state, node);
     }
     let jump = state.humanoids.names.as_ref().map(|names| names.jump);
     if let Some(jump) = jump
@@ -385,7 +391,6 @@ pub(super) fn entered(state: &mut State, reflection: &Reflection, node: Instance
         core::fire_computed_changed(state, reflection, node, jump);
     }
     start_over(state, node, with_model);
-    super::physics::humanoid::scale::entered(state, node);
 }
 
 /// The end of a physics frame: Jump goes back to false on each swimmer it pushed.
@@ -398,6 +403,11 @@ pub(super) fn swimmers_pushed(state: &mut State, reflection: &Reflection) {
         state.dom.exchange(id, jump, Value::Bool(false));
         core::fire_computed_changed(state, reflection, id, jump);
     }
+}
+
+/// Whether Humanoid `id` is in the Workspace's own world: not in a WorldModel's, wherever that is.
+pub(super) fn in_its_world(engine: &Engine, state: &State, id: InstanceId) -> bool {
+    state.humanoids.names.as_ref().is_some_and(|names| in_workspace(state, &engine.reflection, names, id))
 }
 
 /// A Humanoid in the Workspace starts over, stepped from the next step on.
@@ -483,7 +493,7 @@ pub(crate) fn idle(state: &State) -> bool {
 pub(crate) fn step(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
     if engine.options.physics {
         super::ownership::update(engine);
-        super::physics::humanoid::scale::apply(lua, engine)?;
+        super::physics::humanoid::scale::apply(lua, engine);
         if engine.options.server() { super::physics::humanoid::seat::advance(engine); }
     }
     let (names, mut placed) = {

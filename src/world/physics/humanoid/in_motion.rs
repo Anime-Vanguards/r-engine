@@ -56,7 +56,6 @@ impl ControllersInMotion for Controllers {
                 if previous != drive { rows::wake(state, input.root); }
             }
             None => {
-                scale::placed(state, input.id);
                 // In all four awake-state-machine takes, detaching or disabling
                 // a Humanoid preserved its last FloorMaterial until it sensed again.
                 let floor = state.dom.raw_get(input.id, self.names.floor).and_then(Value::as_enum).filter(|m| *m != self.names.air);

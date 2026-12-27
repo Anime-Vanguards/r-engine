@@ -719,9 +719,13 @@ pub fn set_parent(engine: &Engine, id: InstanceId, parent: Option<InstanceId>) -
             crate::boundary::add_cost(seconds);
         }
     }
+    let entered = state.humanoids.scales.entered;
     drop(state);
     drop(hooks);
     super::super::stubs::events_leave(engine, leaving);
+    if entered {
+        crate::world::physics::humanoid::scale::in_services::resize_entered(engine);
+    }
     Ok(())
 }
 

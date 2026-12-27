@@ -826,6 +826,7 @@ pub mod world {
             }
             pub mod scale {
                 pub use r_engine_kinds::world::physics::humanoid::scale::in_kinds;
+                pub use r_engine_services::world::physics::humanoid::scale::in_services;
             }
             pub mod seat {
                 pub use r_engine_kinds::world::physics::humanoid::seat::in_kinds;

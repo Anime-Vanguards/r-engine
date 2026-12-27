@@ -1,6 +1,7 @@
 //! What the crate `engine` has of `world::humanoid`, which itself is in `motion`
 
 use super::*;
+use crate::in_engine::Engine;
 use crate::reflection::EnumId;
 use crate::reflection::EnumItemId;
 use rustc_hash::FxHashMap;
@@ -99,6 +100,9 @@ pub struct Humanoids {
     pub seats: Option<super::super::physics::humanoid::seat::Seats>,
     #[doc(hidden)]
     pub scales: super::super::physics::humanoid::scale::Changes,
+    /// Resizes the rigs `scales` holds, once resizes are on: handed in by the crate that can (physics/humanoid/scale.rs `install`)
+    #[doc(hidden)]
+    pub resize: Option<fn(&Engine)>,
     /// The Humanoids whose death broke their joints, while they stay dead in the Workspace ([`corpses`])
     #[doc(hidden)]
     pub corpses: Vec<Corpse>,
@@ -127,6 +131,27 @@ pub struct Humanoids {
     /// The roots of the walks under way, and their Humanoids
     #[doc(hidden)]
     pub walking: Vec<(InstanceId, InstanceId)>,
+}
+
+/// The project mounts until this is dropped, however its mount ends: what comes into the Workspace meanwhile is a tree half made.
+#[doc(hidden)]
+pub struct RigsMounting(Rc<Engine>);
+
+impl RigsMounting {
+    #[doc(hidden)]
+    pub fn new(engine: &Rc<Engine>) -> RigsMounting {
+        engine.state.borrow_mut().humanoids.scales.mounting = true;
+        RigsMounting(engine.clone())
+    }
+}
+
+impl Drop for RigsMounting {
+    fn drop(&mut self) {
+        // (a panic may unwind through here with the state borrowed)
+        if let Ok(mut state) = self.0.state.try_borrow_mut() {
+            state.humanoids.scales.mounting = false;
+        }
+    }
 }
 
 impl Humanoids {

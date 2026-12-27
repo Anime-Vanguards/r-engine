@@ -13,6 +13,9 @@ pub struct Mounting {
     pub phase_start: Instant,
     #[doc(hidden)]
     pub timings: bool,
+    /// Its rigs wait for the end of the mount, or for one that fails and drops this
+    #[doc(hidden)]
+    pub rigs: Option<crate::world::humanoid::in_engine::RigsMounting>,
 }
 
 impl Mounting {

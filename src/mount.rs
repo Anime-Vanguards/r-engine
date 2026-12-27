@@ -51,13 +51,14 @@ pub(crate) fn begin_project_with_prescan(
     started: Instant,
     prescan: Option<project::Prescan>,
 ) -> Result<Mounting, String> {
-    let mut mounting = Mounting { started, phase_start: started, timings: std::env::var("R_INTERFACE_ENGINE_TIMINGS").as_deref() == Ok("1") };
+    let mut mounting = Mounting { started, phase_start: started, timings: std::env::var("R_INTERFACE_ENGINE_TIMINGS").as_deref() == Ok("1"), rigs: None };
     mounting.phase(engine, "engine (reflection)");
     let place_roots = spec.place_roots();
     // (the roots and Rojo $paths listed on other threads during Engine.Start)
     let mut prescan = prescan.unwrap_or_else(|| project::Prescan::start_for(&spec.roots, &place_roots, &engine.reflection));
     let mut next_scan = spec.rojo.as_ref().map_or(0, |tree| prescan.start_rojo(&tree.mounts, &engine.reflection));
     engine_lua::start(lua, engine).map_err(lua_error)?;
+    mounting.rigs = Some(crate::world::humanoid::in_engine::RigsMounting::new(engine));
     // Scheduler.MainThread (Engine.Start runs on the main thread)
     engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
     // In a bare Edit place a Parent handler runs inside the assignment (Studio 0.751). A setting loaded
