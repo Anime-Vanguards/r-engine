@@ -147,7 +147,10 @@ pub fn world_member(engine: &Rc<Engine>, member: &str, read: fn(&Affine3A) -> Va
             }
             return Ok(());
         }
-        set_cframe(engine, id, &(parent.inverse() * next));
+        // (a WorldPosition write moves the attachment and leaves its rotation to the bit, so it fires Position, WorldPosition, CFrame and
+        // WorldCFrame alone in a turned part too: Studio 0.751, a client and a server, second_name_events.luau)
+        let held = frame::affine_of(engine.state.borrow().dom.raw_get(id, cframe_name(engine)));
+        set_cframe(engine, id, &frame::with_translation(&held, frame::translation(&(parent.inverse() * next))));
         Ok(())
     });
     behaviors.add_setter(class, name, setter);

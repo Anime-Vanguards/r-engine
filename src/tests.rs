@@ -21891,6 +21891,32 @@ fn an_attachments_turn_names_the_axes_a_client_names() {
     );
 }
 
+/// A WorldPosition write in a turned part moves the attachment alone (Studio 0.751, a client and a server alike: second_name_events.luau
+/// "Attachment in a turned part by WorldPosition")
+#[test]
+fn a_world_position_write_leaves_an_attachments_rotation_alone() {
+    assert_script(
+        r#"
+        local Part = Instance.new("Part")
+        Part.CFrame = CFrame.new(10, 4, 0) * CFrame.Angles(0, math.rad(30), 0)
+        for Index, Turn in { CFrame.Angles(0, math.pi / 2, 0), CFrame.Angles(0.3, 0.7, -1.1) } do
+            local Point, Heard = Instance.new("Attachment", Part), {}
+            Point.CFrame = CFrame.new(1, 2, 3) * Turn
+            local Before = { select(4, Point.CFrame:GetComponents()) }
+            task.wait()
+            Point.Changed:Connect(function(Changed) table.insert(Heard, Changed) end)
+            Point.WorldPosition = Vector3.zero
+            task.wait()
+            assert(table.concat(Heard, " ") == "Position WorldPosition CFrame WorldCFrame", `{Index}: {table.concat(Heard, " ")}`)
+            assert((Point.Position - Vector3.new(-8.660, -4, -5)).Magnitude < 1e-3, `{Index}: {Point.Position}`)
+            for Place, Component in { select(4, Point.CFrame:GetComponents()) } do
+                assert(Component == Before[Place], `{Index}: component {Place}`)
+            end
+        end
+        "#,
+    );
+}
+
 /// A joint's C0 is orthonormalized once an entry of RᵀR - I passes 5e-7, where a part's CFrame keeps its rotation up to 1e-5
 /// (measured, Studio 0.747: tools/parity/probes/joint_c0_tolerance.luau, cframe_writes.luau).
 #[test]
