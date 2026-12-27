@@ -768,7 +768,8 @@ impl RecursiveNames {
 struct RecursiveDebt {
     generation: u32,
     searches: u32,
-    compared: u64,
+    /// The instances whose children its searches searched ([`Dom::note_recursive_search`])
+    taken: u64,
     next_try: u64,
     /// When rejected for size (`renames == None`) or distinct-name cap (`renames == Some(parented_renames)`),
     /// re-scans wait until `shape_mark(root) >= epoch` or (for distinct-name cap) `parented_renames` changes.
@@ -777,7 +778,7 @@ struct RecursiveDebt {
 
 impl RecursiveDebt {
     fn fresh(generation: u32) -> Self {
-        Self { generation, searches: 0, compared: 0, next_try: (RECURSIVE_INDEX_MIN_NODES as u64) * 2, rejected: None }
+        Self { generation, searches: 0, taken: 0, next_try: (RECURSIVE_INDEX_MIN_NODES as u64) * 2, rejected: None }
     }
 }
 
@@ -2274,14 +2275,14 @@ impl Dom {
         Some(answer)
     }
 
-    /// Records a plain recursive search of `root` that compared `compared` descendant names and lazily
+    /// Records a plain recursive search of `root` that searched the children of `taken` instances and lazily
     /// builds a bounded first-match index once `root` has been searched repeatedly (`>= 2` searches and
-    /// `compared >= 2 * subtree_size`) and its entire subtree passes `is_ready`.
+    /// `taken >= 2 * subtree_size` in all) and its entire subtree passes `is_ready`.
     #[doc(hidden)]
     pub fn note_recursive_search(
         &self,
         root: InstanceId,
-        compared: usize,
+        taken: usize,
         stamp: RecursiveStamp,
         mut is_ready: impl FnMut(&Dom, InstanceId) -> bool,
     ) {
@@ -2314,11 +2315,11 @@ impl Dom {
         }
         debt.searches = debt.searches.saturating_add(1);
         // Cap at `u64::MAX - 1` so a saturated `next_try == u64::MAX` stays permanently unreachable.
-        debt.compared = debt.compared.saturating_add(compared as u64).min(u64::MAX - 1);
-        if debt.searches < 2 || debt.compared < debt.next_try {
+        debt.taken = debt.taken.saturating_add(taken as u64).min(u64::MAX - 1);
+        if debt.searches < 2 || debt.taken < debt.next_try {
             return;
         }
-        let budget = (debt.compared / 2).min(max_nodes as u64) as usize;
+        let budget = (debt.taken / 2).min(max_nodes as u64) as usize;
         if crate::testing::on() {
             RECURSIVE_BUILD_ATTEMPTS.with(|count| count.set(count.get() + 1));
         }
@@ -2357,7 +2358,7 @@ impl Dom {
                 None
             };
             if let Some(debt) = names.debt.get_mut(&root.index) {
-                debt.next_try = debt.compared.saturating_mul(2);
+                debt.next_try = debt.taken.saturating_mul(2);
                 debt.rejected = rejected;
             }
             names.trim_scratch();
@@ -2384,7 +2385,7 @@ impl Dom {
                         if distinct > max_total_entries {
                             names.trim_scratch();
                             if let Some(debt) = names.debt.get_mut(&root.index) {
-                                debt.next_try = debt.compared.saturating_mul(2);
+                                debt.next_try = debt.taken.saturating_mul(2);
                                 debt.rejected = Some((shape_epoch, Some(self.parented_renames)));
                             }
                             return;

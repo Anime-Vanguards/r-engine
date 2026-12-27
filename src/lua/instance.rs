@@ -39,7 +39,7 @@ use in_services::{
     behavior_method, charge_work, checked, copy, finite, get_member, key_text, lua_method,
     make_starting, part_stored, pays_siblings, permitted, reveal_arguments, stand_in_signature,
 };
-pub use in_services::{class_name, clone, destroy, destroy_leaving, find_first_child, find_first_child_counting, fire_immediate, fire_immediate_costing, full_name, get, materialize, not_a_member_message, pivot_cold, reveal_bundle, set_parent, write_source};
+pub use in_services::{class_name, clone, destroy, destroy_leaving, find_first_child, find_first_child_counting, find_first_child_plain, fire_immediate, fire_immediate_costing, full_name, get, materialize, not_a_member_message, pivot_cold, reveal_bundle, set_parent, write_source};
 #[doc(hidden)]
 pub use in_services::write_plan;
 pub use in_guiserv::defer_thread;

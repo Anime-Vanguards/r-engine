@@ -1108,79 +1108,82 @@ pub fn find_first_child_counting(engine: &Engine, id: InstanceId, name: Option<&
             };
         }
     }
-    let before = *looked;
-    let found = find_first_child_plain(engine, id, name, recursive, looked, hidden);
-    if recursive && hidden.is_none() {
+    let mut taken = 0;
+    let found = find_first_child_walk(engine, id, name, recursive, looked, &mut taken, hidden);
+    // (a find among `id`'s own children took `id` alone: that parent's index of names answers it, dom.rs `find_child_counting`)
+    if recursive && hidden.is_none() && taken > 1 {
         let state = engine.state.borrow();
-        // Direct-child hits on `id` never descended into its subtree and are already accelerated by
-        // `Dom::find_child_counting` (`ChildNames`), so avoid charging recursive subtree build debt.
-        let direct_hit = found.is_some_and(|child| state.dom.get(child).and_then(|instance| instance.parent) == Some(id));
-        if !direct_hit {
-            let stamp = recursive_stamp(&state);
-            let has_studio = stamp.studio != 0;
-            let has_lazy = !state.project.lazy.is_empty();
-            #[cfg(feature = "bundles")]
-            let bundles_busy = !state.project.model_assets.idle();
-            #[cfg(not(feature = "bundles"))]
-            let bundles_busy = false;
-            state.dom.note_recursive_search(id, *looked - before, stamp, |_, node| {
-                node_ready_for_recursive(&state, node, has_studio, has_lazy, bundles_busy)
-            });
-        }
+        let stamp = recursive_stamp(&state);
+        let has_studio = stamp.studio != 0;
+        let has_lazy = !state.project.lazy.is_empty();
+        #[cfg(feature = "bundles")]
+        let bundles_busy = !state.project.model_assets.idle();
+        #[cfg(not(feature = "bundles"))]
+        let bundles_busy = false;
+        state.dom.note_recursive_search(id, taken, stamp, |_, node| {
+            node_ready_for_recursive(&state, node, has_studio, has_lazy, bundles_busy)
+        });
     }
     found
 }
 
-/// One node step on the slow path when a node may have unmade lazy children, pending bundles,
-/// unmaterialized Studio snapshot children, or waiting starting children.
-fn find_first_child_step_unready(engine: &Engine, id: InstanceId, name: Option<&[u8]>, looked: &mut usize, stack: &mut Vec<InstanceId>) -> Option<InstanceId> {
+/// The first child of `id` named `name` that `hidden` does not list, adding to `looked` the names a search compares to find it
+fn child_named(engine: &Engine, id: InstanceId, name: Option<&[u8]>, looked: &mut usize, hidden: Option<&[InstanceId]>) -> Option<InstanceId> {
+    let state = engine.state.borrow();
+    // (the first child of the name and the names a search compares to find it, from the parent's index of them when
+    // it is wide and searched often: dom.rs `find_child_counting`. No name: a value that is no string, which no
+    // child's name equals.)
+    let (found, compared) = match name {
+        Some(name) => state.dom.find_child_counting(id, name),
+        None => (None, state.dom.at(id).children.len()),
+    };
+    *looked += compared;
+    match (found, hidden, name) {
+        (Some(child), Some(hidden), Some(name)) if hidden.contains(&child) => {
+            state.dom.at(id).children.iter().copied().find(|child| !hidden.contains(child) && state.dom.at(*child).name.as_bytes() == name)
+        }
+        _ => found,
+    }
+}
+
+/// One instance of a recursive find that may first have to make what is below it (a lazy import's children, waiting bundles, a
+/// Studio snapshot's children, starting children), or that skips the `hidden` ones: the child found, else its children onto `stack`
+fn find_first_child_step(engine: &Engine, id: InstanceId, name: Option<&[u8]>, looked: &mut usize, stack: &mut Vec<InstanceId>, hidden: Option<&[InstanceId]>) -> Option<InstanceId> {
+    // (a lazily imported instance whose children are not made: searched in its plan)
     let unmade = project::find_unmade(&mut engine.state.borrow_mut(), &engine.reflection, id, |child, _| Some(child) == name);
     if let Some(found) = unmade {
         return found.map(|child| reached(engine, child));
     }
     materialize(engine, id);
-    let found = {
-        let state = engine.state.borrow();
-        let (found, compared) = match name {
-            Some(name) => state.dom.find_child_counting(id, name),
-            None => (None, state.dom.at(id).children.len()),
-        };
-        *looked += compared;
-        if found.is_none() {
-            stack.extend(state.dom.at(id).children.iter().rev().copied());
-        }
-        found
-    };
-    found.map(|child| reached(engine, child))
+    if let Some(child) = child_named(engine, id, name, looked, hidden) {
+        return Some(reached(engine, child));
+    }
+    let state = engine.state.borrow();
+    let children = state.dom.at(id).children.iter().rev().copied();
+    match hidden {
+        Some(hidden) => stack.extend(children.filter(|child| !hidden.contains(child))),
+        None => stack.extend(children),
+    }
+    None
 }
 
-/// Plain tree walk for [`find_first_child_counting`], preserving exact visitation order,
-/// materialization, lazy-import lookup, hidden-child filtering, and `looked` counts.
+/// [`find_first_child_counting`] without the index of a subtree's names: what a test compares an indexed find with
 #[doc(hidden)]
 pub fn find_first_child_plain(engine: &Engine, id: InstanceId, name: Option<&[u8]>, recursive: bool, looked: &mut usize, hidden: Option<&[InstanceId]>) -> Option<InstanceId> {
+    find_first_child_walk(engine, id, name, recursive, looked, &mut 0, hidden)
+}
+
+/// The walk of [`find_first_child_counting`]. `taken`: how many instances it searched the children of, its real work (a wide
+/// parent's index of names finds a child there at once, however many names `looked` counts for it).
+fn find_first_child_walk(
+    engine: &Engine, id: InstanceId, name: Option<&[u8]>, recursive: bool, looked: &mut usize, taken: &mut usize, hidden: Option<&[InstanceId]>,
+) -> Option<InstanceId> {
     if !recursive {
         materialize(engine, id);
-        let found = {
-            let state = engine.state.borrow();
-            let (found, compared) = match name {
-                Some(name) => state.dom.find_child_counting(id, name),
-                None => (None, state.dom.at(id).children.len()),
-            };
-            *looked += compared;
-            match (found, hidden, name) {
-                (Some(child), Some(hidden), Some(name)) if hidden.contains(&child) => {
-                    state.dom.at(id).children.iter().copied().find(|child| !hidden.contains(child) && state.dom.at(*child).name.as_bytes() == name)
-                }
-                _ => found,
-            }
+        return match child_named(engine, id, name, looked, hidden) {
+            Some(child) => Some(reached(engine, child)),
+            None => made_on_request(engine, id, name?),
         };
-        if let Some(child) = found {
-            return Some(reached(engine, child));
-        }
-        if let Some(name) = name && let Some(made) = made_on_request(engine, id, name) {
-            return Some(made);
-        }
-        return None;
     }
     thread_local! {
         static FIND_STACK: std::cell::Cell<Vec<InstanceId>> = const { std::cell::Cell::new(Vec::new()) };
@@ -1201,7 +1204,9 @@ pub fn find_first_child_plain(engine: &Engine, id: InstanceId, name: Option<&[u8
     let stack = &mut guard.0;
     stack.push(id);
     while let Some(id) = stack.pop() {
+        let mut current = id;
         if hidden.is_none() {
+            // (instances with nothing to make first are searched with the engine's state borrowed once)
             let state = engine.state.borrow();
             let has_studio = state.project.has_studio();
             let has_lazy = !state.project.lazy.is_empty();
@@ -1209,18 +1214,12 @@ pub fn find_first_child_plain(engine: &Engine, id: InstanceId, name: Option<&[u8
             let bundles_busy = !state.project.model_assets.idle();
             #[cfg(not(feature = "bundles"))]
             let bundles_busy = false;
-            let mut current = id;
-            loop {
-                if !node_ready_for_recursive(&state, current, has_studio, has_lazy, bundles_busy) {
-                    drop(state);
-                    if let Some(found) = find_first_child_step_unready(engine, current, name, looked, stack) {
-                        return Some(found);
-                    }
-                    break;
-                }
+            while node_ready_for_recursive(&state, current, has_studio, has_lazy, bundles_busy) {
+                *taken += 1;
+                let children = &state.dom.at(current).children;
                 let (found, compared) = match name {
                     Some(name) => state.dom.find_child_counting(current, name),
-                    None => (None, state.dom.at(current).children.len()),
+                    None => (None, children.len()),
                 };
                 *looked += compared;
                 if let Some(child) = found {
@@ -1228,42 +1227,13 @@ pub fn find_first_child_plain(engine: &Engine, id: InstanceId, name: Option<&[u8
                     drop(state);
                     return Some(if needs_reached { reached(engine, child) } else { child });
                 }
-                stack.extend(state.dom.at(current).children.iter().rev().copied());
+                stack.extend(children.iter().rev().copied());
                 current = stack.pop()?;
             }
-            continue;
         }
-        // (a lazily imported instance whose children are not made: searched in its plan)
-        let unmade = project::find_unmade(&mut engine.state.borrow_mut(), &engine.reflection, id, |child, _| Some(child) == name);
-        if let Some(found) = unmade {
-            match found {
-                Some(child) => return Some(reached(engine, child)),
-                None => continue,
-            }
-        }
-        materialize(engine, id);
-        let found = {
-            let state = engine.state.borrow();
-            let (found, compared) = match name {
-                Some(name) => state.dom.find_child_counting(id, name),
-                None => (None, state.dom.at(id).children.len()),
-            };
-            *looked += compared;
-            match (found, hidden, name) {
-                (Some(child), Some(hidden), Some(name)) if hidden.contains(&child) => {
-                    state.dom.at(id).children.iter().copied().find(|child| !hidden.contains(child) && state.dom.at(*child).name.as_bytes() == name)
-                }
-                _ => found,
-            }
-        };
-        if let Some(child) = found {
-            return Some(reached(engine, child));
-        }
-        let state = engine.state.borrow();
-        let children = state.dom.at(id).children.iter().rev();
-        match hidden {
-            Some(hidden) => stack.extend(children.filter(|child| !hidden.contains(child))),
-            None => stack.extend(children),
+        *taken += 1;
+        if let Some(found) = find_first_child_step(engine, current, name, looked, stack, hidden) {
+            return Some(found);
         }
     }
     None

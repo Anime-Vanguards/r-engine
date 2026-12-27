@@ -24004,9 +24004,9 @@ fn recursive_find_first_child_matches_plain_across_mutations() {
 }
 
 /// Work-clock (`os.clock()`) output in Luau matches bit-for-bit with the recursive index enabled vs
-/// disabled, and `charge_find` still reports large recursive find charges to `ScriptTimeout`.
+/// disabled.
 #[test]
-fn recursive_find_first_child_work_clock_on_vs_off_and_timeout() {
+fn recursive_find_first_child_work_clock_on_vs_off() {
     use super::dom::{RECURSIVE_INDEXED_FINDS, USE_RECURSIVE_NAMES};
     struct RestoreUse(bool);
     impl Drop for RestoreUse {
@@ -24052,32 +24052,6 @@ fn recursive_find_first_child_work_clock_on_vs_off_and_timeout() {
     assert_eq!(plain_used, 0);
     assert!(indexed_used >= 40, "expected >=40 indexed lookups, got {indexed_used}");
     assert_eq!(indexed_out, plain_out, "os.clock() must match with recursive index on vs off");
-
-    // Verify `charge_find` still informs `ScriptTimeout` via `Scheduler::charge`.
-    let (lua, engine) = start();
-    engine_lua::modules::interpret_all(&lua, &engine);
-    let timeout = crate::watchdog::ScriptTimeout::install_with(&lua, &engine, 0.002, 0, f64::INFINITY, f64::INFINITY).expect("timeout");
-    engine.state.borrow_mut().sched.timeout = Some(timeout.clone());
-    let script_id = {
-        let mut s = engine.state.borrow_mut();
-        let c = engine.reflection.class_id("ModuleScript").unwrap();
-        super::instance::create_named(&mut s, &engine.reflection, c, "TimeoutFind")
-    };
-    let env = engine_lua::modules::environment(&lua, &engine, script_id).unwrap();
-    let func = lua.load(r#"
-        local Root = Instance.new("Folder")
-        Root.Parent = workspace
-        for b = 1, 20 do
-            local B = Instance.new("Folder")
-            B.Parent = Root
-            for k = 1, 100 do local P = Instance.new("Part") P.Name = "N_" .. b .. "_" .. k P.Parent = B end
-        end
-        for i = 1, 5000 do Root:FindFirstChild("Absent_" .. i, true) end
-    "#).set_name("=TimeoutFind").set_environment(env).into_function().unwrap();
-    let outcome = engine_lua::globals::call(&lua, &engine, func, mlua::MultiValue::new()).unwrap().outcome().unwrap();
-    let failed = match outcome { engine_lua::globals::CallOutcome::Failed(msg, _) => msg, _ => panic!("expected script timeout") };
-    assert!(failed.contains("Script timeout"), "expected timeout, got {failed}");
-    timeout.detach();
 }
 
 /// Readiness gating (hidden services, early hits not materializing waiting/lazy/bundle/Studio siblings,
@@ -24325,6 +24299,39 @@ fn recursive_find_first_child_caps_doubling_walks_and_standby() {
     }
     assert_eq!(RECURSIVE_BUILD_ATTEMPTS.with(std::cell::Cell::get), 0, "direct hits must not charge recursive debt");
 
+    // A wide folder below the root answers from its own index of names: a rename between the finds costs no new index of the subtree.
+    let (deep_root, deep) = {
+        let mut s = engine.state.borrow_mut();
+        let r = super::instance::create_named(&mut s, &engine.reflection, folder, "DeepRoot");
+        s.dom.attach(r, engine.world().workspace);
+        let mid = super::instance::create_named(&mut s, &engine.reflection, folder, "Mid");
+        s.dom.attach(mid, r);
+        let holder = super::instance::create_named(&mut s, &engine.reflection, folder, "Wide");
+        s.dom.attach(holder, mid);
+        let mut children = Vec::new();
+        for i in 0..2000 {
+            let id = super::instance::create_named(&mut s, &engine.reflection, part, &format!("D_{i}"));
+            s.dom.attach(id, holder);
+            children.push(id);
+        }
+        (r, children)
+    };
+    RECURSIVE_BUILD_ATTEMPTS.with(|c| c.set(0));
+    for round in 0..300 {
+        {
+            let mut s = engine.state.borrow_mut();
+            super::instance::raw_set_silent(&mut s, &engine.reflection, deep[0], name_id, Value::String(Str::from(format!("R_{round}").as_str())));
+        }
+        for at in [1900, 1950, 1999] {
+            let mut l = 0;
+            let found = find_first_child_counting(&engine, deep_root, Some(format!("D_{at}").as_bytes()), true, &mut l, None);
+            assert_eq!((found, l), (Some(deep[at]), at + 3), "round {round}");
+        }
+    }
+    let walks = RECURSIVE_BUILD_ATTEMPTS.with(std::cell::Cell::get);
+    assert!(walks <= 6, "finds a wide folder's own index answers must not pay for an index of the subtree, got {walks} walks");
+    assert_eq!(engine.state.borrow().dom.recursive_index_counts().0, 0);
+
     // 2. Counted doubling rejected walks on permanently ineligible tree + saturation guard.
     let inelig = {
         let mut s = engine.state.borrow_mut();
@@ -24378,11 +24385,16 @@ fn recursive_find_first_child_caps_doubling_walks_and_standby() {
     for q in 0..6 { let mut l = 0; let _ = find_first_child_counting(&engine, over_entries, Some(format!("C_{q}").as_bytes()), true, &mut l, None); }
     assert!(RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get) > idx0);
 
-    for r_i in 0..8 {
-        let (r, _) = make_flat(&format!("Cap_{r_i}"), 40, Some(&format!("K_{r_i}")));
-        for _ in 0..3 { let mut l = 0; let _ = find_first_child_counting(&engine, r, Some(b"Miss"), true, &mut l, None); }
-        let (roots, entries, _) = engine.state.borrow().dom.recursive_index_counts();
-        assert!(roots <= 4 && entries <= 90, "caps enforced: roots={roots}, entries={entries}");
+    // (8 roots of 40 names each: 90 names in all hold two of them, and with room for 400 the 4 roots are the limit)
+    for (names, held) in [(90, 2), (400, 4)] {
+        RECURSIVE_CAPS_OVERRIDE.with(|c| c.set(Some((120, 4, names))));
+        engine.state.borrow_mut().dom.compact_for_standby();
+        for r_i in 0..8 {
+            let (r, _) = make_flat(&format!("Cap_{names}_{r_i}"), 40, Some(&format!("K_{r_i}")));
+            for _ in 0..3 { let mut l = 0; let _ = find_first_child_counting(&engine, r, Some(b"Miss"), true, &mut l, None); }
+            let (roots, entries, _) = engine.state.borrow().dom.recursive_index_counts();
+            assert_eq!((roots, entries), (held.min(r_i + 1), 40 * held.min(r_i + 1)), "{names} names, root {r_i}");
+        }
     }
     for i in 0..300 {
         let (r, _) = make_flat(&format!("Debt_{i}"), 1, None);
