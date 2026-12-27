@@ -315,7 +315,7 @@ fn flag(state: &State, id: InstanceId, name: NameId) -> bool {
     state.dom.boolean(id, name).unwrap_or(true)
 }
 
-/// A binding's ReleasedThreshold, its PressedThreshold at most (services/mod.rs)
+/// A binding's ReleasedThreshold, its PressedThreshold at most (services/in_guiserv.rs's getter)
 fn released_below(state: &State, names: &Names, binding: InstanceId) -> f32 {
     let (pressed, released) = (number(state, binding, names.pressed_threshold, 0.5), number(state, binding, names.released_threshold, 0.2));
     if pressed < released { pressed } else { released }
