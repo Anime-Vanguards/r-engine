@@ -6,8 +6,9 @@
 //!
 //! A view's getter reads the source and converts; its setter coerces, converts back and stores the
 //! source (through RawSet, so the source's own events fire). Measured: a view's change events fire
-//! only when its value changes, some before and some after the source's events, and some views
-//! (Transparency, TextWrap, Localize) fire none.
+//! only when its value changes, some before and some after the source's events, some views
+//! (Transparency, TextWrap, Localize) fire none, and a GUI object's brick colours and FontSize fire at
+//! every change of their source, also one that leaves what they read.
 
 use std::{cell::RefCell, rc::Rc};
 
@@ -418,7 +419,7 @@ pub fn derive_wrapper<'a, 'b>(views: &'a mut DerivedViews, derive: &'a mut Deriv
 }
 
 /// NotifyChanged's view pass: which views of `source` fire (those someone listens to whose value
-/// changed), split into those before and after the source's own events. A view a part's companion events list
+/// changed, or that fire whatever they read), split into those before and after the source's own events. A view a part's companion events list
 /// (`companions`) fires there instead, whatever its value.
 pub fn changed_views(
     state: &State,
@@ -451,14 +452,15 @@ pub fn changed_views(
         let listening = view.events != ViewEvents::None
             && (changed_signal || handled(signals.and_then(|s| s.property(view.name))));
         let mut fires = listening;
-        if listening && let Some(old) = old {
+        let every = matches!(view.events, ViewEvents::EveryBefore | ViewEvents::EveryAfter);
+        if listening && !every && let Some(old) = old {
             let (a, b) = ((view.read)(Some(old).filter(|v| !v.is_nil())), (view.read)(new));
             fires = !a.same(&b);
         }
         if fires {
             match view.events {
-                ViewEvents::Before => before.push(view.name),
-                ViewEvents::After => after.push(view.name),
+                ViewEvents::Before | ViewEvents::EveryBefore => before.push(view.name),
+                ViewEvents::After | ViewEvents::EveryAfter => after.push(view.name),
                 ViewEvents::None => {}
             }
         }

@@ -7,9 +7,14 @@ use std::rc::Rc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewEvents {
-    /// The view's events fire before the source's
+    /// The view's events fire before the source's, where what it reads changed
     Before,
     After,
+    /// At every change of the source, before its events: BackgroundColor, BorderColor and TextColor of their Color3s (Studio 0.751,
+    /// a client and a server: tools/parity/probes/second_name_events.luau; a BodyColors' brick colours are [`ViewEvents::Before`])
+    EveryBefore,
+    /// The same after them: FontSize of TextSize
+    EveryAfter,
     None,
 }
 

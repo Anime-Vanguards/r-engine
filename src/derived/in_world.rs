@@ -31,5 +31,5 @@ pub fn color_view(wrapper: &mut DeriveWrapper, class_name: &str, name: &str, sou
             raw_set(state, reflection, hooks, id, source, Value::Color3(color));
         }
     });
-    (wrapper.derive)(wrapper.views, class_name, name, source, ViewEvents::Before, read, write);
+    (wrapper.derive)(wrapper.views, class_name, name, source, ViewEvents::EveryBefore, read, write);
 }

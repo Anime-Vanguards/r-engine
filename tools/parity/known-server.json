@@ -745,22 +745,6 @@
 	],
 	"reset_other_name": [
 		{
-			"line": "Frame by BackgroundColor3: a4a2a5",
-			"why": "a second name whose value stays the same fires its Changed in Studio, and here only when it changes"
-		},
-		{
-			"line": "Frame by BackgroundColor: a4a2a5",
-			"why": "a second name whose value stays the same fires its Changed in Studio, and here only when it changes"
-		},
-		{
-			"line": "TextLabel by TextSize: 7 ",
-			"why": "a second name whose value stays the same fires its Changed in Studio, and here only when it changes"
-		},
-		{
-			"line": "TextLabel by FontSize: 7 ",
-			"why": "a second name whose value stays the same fires its Changed in Studio, and here only when it changes"
-		},
-		{
 			"line": "Model by WorldPivot:",
 			"why": "a reset at the default fires nothing here, and Studio fires WorldPivot's Changed again"
 		},

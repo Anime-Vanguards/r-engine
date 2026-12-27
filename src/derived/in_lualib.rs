@@ -82,7 +82,7 @@ pub fn install(engine: &Rc<Engine>) {
                 raw_set(state, reflection, hooks, id, text_size, Value::Number(size));
             }
         });
-        derive(&mut views, class_name, "FontSize", "TextSize", ViewEvents::After, read, write);
+        derive(&mut views, class_name, "FontSize", "TextSize", ViewEvents::EveryAfter, read, write);
 
         let identity: ReadFn = Rc::new(|value| value.cloned().unwrap_or(Value::Nil));
         let wrapped = name_of("TextWrapped");

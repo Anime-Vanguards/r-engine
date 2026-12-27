@@ -9324,6 +9324,54 @@ fn a_pivot_and_a_sounds_asset_fire_in_a_clients_order() {
     }
 }
 
+/// The names an object's Changed gave and the properties whose own signals fired (with a dot), after a write of one property: what
+/// tools/parity/probes/second_name_events.luau prints. Then the same for a second write of the same value.
+const HEARD_BY_BOTH_NAMES: &str = r#"
+    local function Heard(Class, Property, Value, Other, First)
+        local Object, Names = Instance.new(Class), {}
+        if First ~= nil then
+            Object[Other] = First
+            task.wait()
+        end
+        Object.Changed:Connect(function(Name) table.insert(Names, Name) end)
+        for _, Name in { Property, Other } do
+            Object:GetPropertyChangedSignal(Name):Connect(function() table.insert(Names, `.{Name}`) end)
+        end
+        local Said = {}
+        for Index = 1, 2 do
+            Object[Property] = Value
+            task.wait()
+            Said[Index] = if #Names == 0 then "none" else table.concat(Names, " ")
+            table.clear(Names)
+        end
+        return `{Said[1]}, again {Said[2]}`
+    end
+"#;
+
+/// A GUI object's brick colour and FontSize fire at every change of the Color3 or the TextSize they are read of, also where they read
+/// what they did; a BodyColors' brick colour and Font only where that changed (Studio 0.751, a client and a server alike)
+#[test]
+fn a_brick_colour_and_a_font_size_fire_though_they_read_the_same() {
+    assert_script(&format!("{HEARD_BY_BOTH_NAMES}{}", r#"
+        local Near, Black = Color3.fromRGB(164, 162, 165), Color3.fromRGB(28, 42, 53)
+        for _, Case in {
+            { "Frame", "BackgroundColor3", Near, "BackgroundColor", nil, "BackgroundColor .BackgroundColor BackgroundColor3 .BackgroundColor3" },
+            { "Frame", "BackgroundColor", BrickColor.new("Medium stone grey"), "BackgroundColor3", Near, "BackgroundColor .BackgroundColor BackgroundColor3 .BackgroundColor3" },
+            { "Frame", "BorderColor3", Black, "BorderColor", nil, "BorderColor .BorderColor BorderColor3 .BorderColor3" },
+            { "TextLabel", "TextColor3", Black, "TextColor", nil, "TextColor .TextColor TextColor3 .TextColor3" },
+            { "TextLabel", "TextSize", 7, "FontSize", nil, "TextSize .TextSize FontSize .FontSize" },
+            { "TextLabel", "FontSize", Enum.FontSize.Size8, "TextSize", 7, "TextSize .TextSize FontSize .FontSize" },
+            { "Part", "Color", Near, "BrickColor", nil, "BrickColor .BrickColor Color .Color" },
+            { "BodyColors", "HeadColor3", Color3.fromRGB(252, 234, 141), "HeadColor", nil, "HeadColor3 .HeadColor3" },
+            { "BodyColors", "HeadColor3", Color3.new(1, 0, 0), "HeadColor", nil, "HeadColor .HeadColor HeadColor3 .HeadColor3" },
+        } do
+            local Class, Property, Value, Other, First, Expected = table.unpack(Case, 1, 6)
+            local Said = Heard(Class, Property, Value, Other, First)
+            assert(Said == `{Expected}, again none`, `{Class}.{Property}: {Said}`)
+        end
+    "#));
+}
+
 /// Two properties that are one value under two names: IsPropertyModified answers for both, and a reset of either writes what a new
 /// instance reads under that name (Studio 0.751, a client and a server alike: tools/parity/probes/reset_views.luau)
 #[test]
