@@ -503,27 +503,25 @@ fn mount_directory_buf(engine: &Engine, node: &ScanNode, instance: InstanceId, m
                 continue;
             }
         }
-        if has_dirs && may_be_directory(entry) {
-            if let Some(child_node) = node.dirs.get(entry) {
-                let rel_len = relative.len();
-                if rel_len > 0 {
-                    relative.push('/');
-                }
-                relative.push_str(entry);
-                let child = match nested_project(engine, child_node) {
-                    // Named by the project's `name`, else by its directory (Rojo's src/project.rs, Project::set_file_name)
-                    Some(valid) => {
-                        let name = valid.json.get("name").and_then(serde_json::Value::as_str).unwrap_or(entry);
-                        mount_nested_project(engine, child_node, &valid, instance, name, mount, relative, child_index.as_mut())
-                    }
-                    None => mount_plain_directory_as(engine, child_node, instance, entry, mount, relative, child_index.as_mut()),
-                };
-                relative.truncate(rel_len);
-                if let Some(made) = made.as_mut() {
-                    made.push((index as u32, child));
-                }
-                continue;
+        if has_dirs && may_be_directory(entry) && let Some(child_node) = node.dirs.get(entry) {
+            let rel_len = relative.len();
+            if rel_len > 0 {
+                relative.push('/');
             }
+            relative.push_str(entry);
+            let child = match nested_project(engine, child_node) {
+                // Named by the project's `name`, else by its directory (Rojo's src/project.rs, Project::set_file_name)
+                Some(valid) => {
+                    let name = valid.json.get("name").and_then(serde_json::Value::as_str).unwrap_or(entry);
+                    mount_nested_project(engine, child_node, &valid, instance, name, mount, relative, child_index.as_mut())
+                }
+                None => mount_plain_directory_as(engine, child_node, instance, entry, mount, relative, child_index.as_mut()),
+            };
+            relative.truncate(rel_len);
+            if let Some(made) = made.as_mut() {
+                made.push((index as u32, child));
+            }
+            continue;
         }
         // (Rojo's JSON rule leaves out `*.meta.json`, in that case alone: `x.Meta.json` is a JSON module "x.Meta"; a directory's
         // own default.project.json made it that project, or, one r-engine could not follow, is no entry of its plain mount)

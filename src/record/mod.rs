@@ -1021,6 +1021,11 @@ impl Records {
         self.blocks.last().map_or(0, |last| (self.blocks.len() - 1) * Self::BLOCK + last.len())
     }
 
+    #[doc(hidden)]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     fn push(&mut self, record: Record) {
         match self.blocks.last_mut() {
             Some(last) if last.len() < Self::BLOCK => last.push(record),

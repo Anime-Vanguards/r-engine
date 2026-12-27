@@ -35,10 +35,8 @@ use crate::{Engine, InstanceId, State, lua::{Flow, instance_value, raise_plain},
 pub use r_engine_engine::services::collections::in_engine;
 #[doc(hidden)]
 pub use r_engine_world::services::collections::in_world;
-pub(crate) use in_engine::Collections;
 #[doc(hidden)]
 pub use in_engine::{Collection, visit_instance_refs};
-pub(crate) use in_world::property_changed;
 use in_world::{CHANGED, CHECK, CHECK_SUBTREE, below, defer};
 const FIRST_ADDED: f64 = 2.0;
 const DESTROYED: f64 = 3.0;

@@ -433,7 +433,7 @@ fn compile_nfa(steps: Vec<Step>) -> Compiled {
     }
     let mut eps = vec![0u64; end + 1];
     let mut stack = Vec::new();
-    for start in 0..=end {
+    for (start, reached) in eps.iter_mut().enumerate() {
         let mut mask = 0u64;
         let mut visited = 0u64;
         stack.clear();
@@ -454,7 +454,7 @@ fn compile_nfa(steps: Vec<Step>) -> Compiled {
                 _ => mask |= bit,
             }
         }
-        eps[start] = mask;
+        *reached = mask;
     }
     let start = eps[0];
     let end_bit = 1u64 << end;

@@ -38,11 +38,9 @@ pub use r_engine_kinds::lua::raw::in_kinds;
 pub use in_base::INSTANCE_TAG;
 pub(crate) use in_luacore::BridgeSlot;
 use in_luacore::{
-    ATOM_REFLECTION, CHILDREN_KEY, EMPTY_MEMBER, ENTRY_CALLS, ENTRY_HANDLER, ENTRY_VALUE, Gc,
-    KEPT_RECHECK_FRAMES, LEN_OFFSET, MEMBER_IC_SIZE, Member, Moved, NAMECALLED, Out, PROBE_TAG, REGISTRY, Read,
-    Refs, TAG_OFFSET, UTAG_PROXY, ValueCache, Write, arg_bytes, base_method, guard, lua_clonetable,
-    lua_settypeofnames, member_ic_key, member_ic_slot, param_text, push_bytes, record_call, recursive_flag,
-    registry_function, registry_table, replaced_continue, replaced_value, user_atom, write_refused_price,
+    CHILDREN_KEY, EMPTY_MEMBER, ENTRY_CALLS, ENTRY_HANDLER, ENTRY_VALUE, Gc, KEPT_RECHECK_FRAMES, LEN_OFFSET, Member,
+    Moved, Out, REGISTRY, Refs, TAG_OFFSET, UTAG_PROXY, ValueCache, guard, lua_settypeofnames, member_ic_key,
+    member_ic_slot, push_bytes, replaced_continue, replaced_value, write_refused_price,
 };
 #[doc(hidden)]
 pub use in_luacore::{Base, Call};

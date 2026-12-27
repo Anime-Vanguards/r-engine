@@ -408,7 +408,7 @@ fn listed_kind(attributes: u32, reparse_tag: u32) -> EntryKind {
 
 #[cfg(windows)]
 fn decode_utf16le_name(raw: &[u8]) -> Option<String> {
-    if raw.len() % 2 != 0 {
+    if !raw.len().is_multiple_of(2) {
         return None;
     }
     let len = raw.len() / 2;
@@ -445,7 +445,7 @@ fn list_by_handle(path: &Path) -> Option<Vec<Listed>> {
     const BACKUP_SEMANTICS: u32 = 0x0200_0000;
     thread_local! {
         // Reused per-thread 64 KiB 8-byte-aligned buffer so directory scans avoid per-directory 64 KiB alloc+zeroing
-        static DIR_BLOCK: std::cell::RefCell<Vec<u64>> = std::cell::RefCell::new(Vec::new());
+        static DIR_BLOCK: std::cell::RefCell<Vec<u64>> = const { std::cell::RefCell::new(Vec::new()) };
     }
     let directory = std::fs::OpenOptions::new().access_mode(FILE_LIST_DIRECTORY | SYNCHRONIZE).share_mode(0b111).custom_flags(BACKUP_SEMANTICS).open(path).ok()?;
     let handle = directory.as_raw_handle() as windows::Handle;

@@ -29,8 +29,8 @@ use crate::{
 pub use r_engine_kinds::services::tween::in_kinds;
 #[doc(hidden)]
 pub use r_engine_anim::services::tween::in_anim;
-pub(crate) use in_kinds::{BlendSpec, EaseDirection, EaseStyle, Shared, blend_fast, blend_spec, ease_fast};
-use in_kinds::{NumberKind, StartVal, States, TweenPhase, lerp_value, number_kind};
+pub(crate) use in_kinds::{EaseDirection, EaseStyle, Shared, blend_fast, blend_spec};
+use in_kinds::{StartVal, States, TweenPhase, number_kind};
 pub use in_kinds::ease;
 #[doc(hidden)]
 pub use in_kinds::{FastWrite, Kind, Property, TargetTweens, TweenData, Tweens, lerp_offset, round_half_away};

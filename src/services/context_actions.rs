@@ -75,7 +75,7 @@ pub use r_engine_services::services::context_actions::in_services;
 pub(crate) mod in_guiserv;
 use in_kinds::{Binding, Handler, Input, Names};
 pub use in_engine::{Actions, TouchButtons};
-pub(crate) use in_anim::{int_argument, round_int};
+pub(crate) use in_anim::int_argument;
 use in_services::{cancel, charge, covered, run};
 pub use in_services::selection_started;
 use crate::services::context_actions::in_guiserv::NamesInGuiserv as _;

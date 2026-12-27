@@ -537,7 +537,7 @@ fn rojo_prescan_rechecks_a_directory_renamed_before_mount() {
     prescan.start_rojo(std::slice::from_ref(&spec), &engine.reflection);
     let node = listing(prescan.rojo.remove(&path).unwrap()).unwrap();
     std::fs::rename(dir.join("before"), dir.join("after")).unwrap();
-    let expected = mount_at(engine, &spec).err().expect("missing directory");
+    let expected = mount_at(engine, &spec).expect_err("missing directory");
     let actual = mount_at_with_node(engine, &spec, Some(node)).err();
     std::fs::remove_dir_all(dir).unwrap();
     assert_eq!(actual.as_deref(), Some(expected.as_str()));
@@ -598,7 +598,7 @@ fn rojo_prescan_waits_for_a_service_file_or_metadata_error_before_listing_later_
         let next = prescan.start_rojo(&[first.clone(), later.clone()], &engine.reflection);
         assert!(!prescan.rojo.contains_key(&format!("{path}/later")), "scheduled Workspace after {source}");
         assert_eq!(next, 1);
-        let error = prescan.mount_at(engine, &first).err().expect("mount should fail");
+        let error = prescan.mount_at(engine, &first).expect_err("mount should fail");
         assert!(error.starts_with(&format!("{target}={path}/{source}: ")), "{error}");
         if source == "bad.txt" {
             assert!(error.contains("only a model file"), "{error}");

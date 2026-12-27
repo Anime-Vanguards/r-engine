@@ -12,7 +12,7 @@ fn ignored_fields_still_obey_the_model_and_metadata_depth_limit() {
     let model = |value: &str| format!(r#"{{"className":"Folder","ignored":{value}}}"#);
     let meta = |value: &str| format!(r#"{{"ignored":{value}}}"#);
     assert!(decode(model("[0]").as_bytes(), "Top").unwrap().is_some());
-    let error = decode(model(&nested).as_bytes(), "Top").err().expect("accepted an over-limit model");
+    let error = decode(model(&nested).as_bytes(), "Top").expect_err("accepted an over-limit model");
     assert!(error.contains("nests more than 1000 levels"), "{error}");
     for directory in [false, true] {
         Meta::read(meta("[0]").as_bytes(), directory).unwrap();
