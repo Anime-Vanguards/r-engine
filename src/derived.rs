@@ -52,6 +52,11 @@ pub struct DerivedViews {
     /// The same views by the class that declares them and their own name ([`DerivedViews::named`])
     #[doc(hidden)]
     pub by_name: FxHashMap<(ClassId, NameId), Rc<DerivedView>>,
+    /// What a new instance reads under a name the engine computes and scripts can write, by the class that declares it (an
+    /// Attachment's World names, a Camera's DiagonalFieldOfView and MaxAxisFieldOfView): IsPropertyModified compares with it, and
+    /// ResetPropertyToDefault writes it ([`DerivedViews::computed_default`])
+    #[doc(hidden)]
+    pub computed: FxHashMap<(ClassId, NameId), Value>,
     #[doc(hidden)]
     pub cache: RefCell<FxHashMap<(ClassId, NameId), ViewList>>,
     /// Flat NameId filter: true only for the ~35 property names that are a derived source on any class.
@@ -84,6 +89,7 @@ impl Default for DerivedViews {
             accessories: None,
             by_class: FxHashMap::default(),
             by_name: FxHashMap::default(),
+            computed: FxHashMap::default(),
             renamed: Vec::new(),
             cache: RefCell::new(FxHashMap::default()),
             has_source: Vec::new(),
@@ -95,6 +101,18 @@ impl Default for DerivedViews {
             description: None,
         }
     }
+}
+
+/// What `map` has of `name` for `class` or the nearest class above it
+fn declared<'a, T>(map: &'a FxHashMap<(ClassId, NameId), T>, reflection: &Reflection, class: ClassId, name: NameId) -> Option<&'a T> {
+    let mut current = Some(class);
+    while let Some(id) = current {
+        if let Some(found) = map.get(&(id, name)) {
+            return Some(found);
+        }
+        current = reflection.class(id).superclass;
+    }
+    None
 }
 
 impl DerivedViews {
@@ -113,14 +131,12 @@ impl DerivedViews {
 
     /// The view property `name` of `class` is (its own class's first), if it is one
     pub fn named(&self, reflection: &Reflection, class: ClassId, name: NameId) -> Option<Rc<DerivedView>> {
-        let mut current = Some(class);
-        while let Some(id) = current {
-            if let Some(view) = self.by_name.get(&(id, name)) {
-                return Some(view.clone());
-            }
-            current = reflection.class(id).superclass;
-        }
-        None
+        declared(&self.by_name, reflection, class, name).cloned()
+    }
+
+    /// What a new `class` reads under `name`, where the engine computes it ([`DerivedViews::computed`])
+    pub fn computed_default(&self, reflection: &Reflection, class: ClassId, name: NameId) -> Option<Value> {
+        declared(&self.computed, reflection, class, name).cloned()
     }
 
     /// Whether `source` is a derived-view source on any class (flat lookup, no `Rc` clone)

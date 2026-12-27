@@ -25,6 +25,9 @@
 //! - Changed fires for the member written, then FieldOfView, then the third (a FieldOfView write: FieldOfView,
 //!   DiagonalFieldOfView, MaxAxisFieldOfView), each Changed before its property signal; a write that leaves the radians as
 //!   they were fires nothing. FieldOfViewMode changes none of this in a client.
+//! - IsPropertyModified by a view compares what it reads with what a new camera reads, 88.8765335 and 70, and a reset by it writes
+//!   that (Studio 0.751, a client and a server whose cameras are 1 x 1: tools/parity/probes/reset_other_name.luau). Not measured: a
+//!   camera with a wide viewport, which reads another DiagonalFieldOfView at 70 degrees and so answers true here.
 
 use std::f32::consts::PI;
 use std::rc::Rc;
@@ -112,6 +115,10 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, camera: ClassId) 
         let radians = radians(&engine.state.borrow(), fov, id);
         Ok(LuaValue::Number(f64::from(max_axis(radians, viewport(engine, id)))))
     }));
+    let new = 70.0 * PI / 180.0;
+    for (name, reads) in [(names.diagonal, diagonal(new, (1.0, 1.0))), (names.max_axis, max_axis(new, (1.0, 1.0)))] {
+        engine.hooks.borrow_mut().derived.computed.insert((camera, name), Value::Number(f64::from(reads)));
+    }
     let for_diagonal = names.clone();
     behaviors.add_setter(camera, diagonal_name, Rc::new(move |lua, engine, id, value| {
         let degrees = written(lua, &value)?;

@@ -9501,6 +9501,71 @@ fn a_property_is_modified_and_reset_by_its_second_name_too() {
     );
 }
 
+/// A name the engine computes: an Attachment's World names go by the place in the world, a Camera's two other fields of view by a new
+/// camera's (Studio 0.751, a client and a server alike: tools/parity/probes/second_name_events.luau, reset_other_name.luau)
+#[test]
+fn a_computed_name_is_modified_and_reset_by_what_a_new_instance_reads() {
+    assert_script(
+        r#"
+        local Names = { "CFrame", "Position", "Orientation", "Rotation", "Axis", "SecondaryAxis", "WorldCFrame", "WorldPosition", "WorldOrientation", "WorldAxis", "WorldSecondaryAxis" }
+        local function Marks(Point)
+            local Line = {}
+            for _, Name in Names do
+                table.insert(Line, if Point:IsPropertyModified(Name) then "T" else "f")
+            end
+            return table.concat(Line)
+        end
+        local function Near(Point, Position, Look)
+            return (Point.CFrame.Position - Position).Magnitude < 1e-3 and (Point.CFrame.LookVector - Look).Magnitude < 1e-3
+        end
+        local Part = Instance.new("Part")
+        Part.CFrame = CFrame.new(10, 4, 0) * CFrame.Angles(0, math.rad(30), 0)
+        local Untouched = Instance.new("Attachment", Part)
+        assert(Marks(Untouched) == "ffffffTTTTf", Marks(Untouched))
+        assert(Marks(Instance.new("Attachment")) == "fffffffffff", "in no part")
+        local Held, Turned = Vector3.new(1, 2, 3), Vector3.new(-1, 0, 0)
+        for Name, Expected in {
+            WorldCFrame = { "TTTTTffffff", Vector3.new(-8.660, -4, -5), Vector3.new(0.5, 0, -0.866), "Axis WorldAxis Orientation WorldOrientation Position WorldPosition CFrame WorldCFrame" },
+            WorldPosition = { "TTTTTfTfTTf", Vector3.new(-8.660, -4, -5), Turned, "Position WorldPosition CFrame WorldCFrame" },
+            WorldOrientation = { "TTTTTfTTfff", Held, Vector3.new(0.5, 0, -0.866), "Axis WorldAxis SecondaryAxis WorldSecondaryAxis Orientation WorldOrientation CFrame WorldCFrame" },
+            WorldAxis = { "TTTTTfTTfff", Held, Vector3.new(0.5, 0, -0.866), "Axis WorldAxis SecondaryAxis WorldSecondaryAxis Orientation WorldOrientation CFrame WorldCFrame" },
+            WorldSecondaryAxis = { "TTTTTfTTTTf", Held, Turned, "" },
+        } do
+            local Point, Heard = Instance.new("Attachment", Part), {}
+            Point.CFrame = CFrame.new(Held) * CFrame.Angles(0, math.pi / 2, 0)
+            assert(Marks(Point) == "TTTTTfTTTTf", Marks(Point))
+            task.wait()
+            Point.Changed:Connect(function(Changed) table.insert(Heard, Changed) end)
+            Point:ResetPropertyToDefault(Name)
+            assert(Marks(Point) == Expected[1], `{Name}: {Marks(Point)}`)
+            assert(Near(Point, Expected[2], Expected[3]), `{Name}: {Point.CFrame}`)
+            task.wait()
+            assert(table.concat(Heard, " ") == Expected[4], `{Name}: {table.concat(Heard, " ")}`)
+        end
+        local Ok, Message = pcall(Untouched.ResetPropertyToDefault, Untouched, "WorldRotation")
+        assert(not Ok and string.find(Message, "Attachment.WorldRotation is read-only", 1, true), Message)
+
+        local Fields = { "FieldOfView", "DiagonalFieldOfView", "MaxAxisFieldOfView" }
+        for _, By in Fields do
+            local Camera = Instance.new("Camera")
+            for _, Name in Fields do
+                assert(not Camera:IsPropertyModified(Name), `a new camera's {Name}`)
+            end
+            Camera.FieldOfView = 40
+            for _, Name in Fields do
+                assert(Camera:IsPropertyModified(Name), `{Name} of 40 degrees`)
+            end
+            Camera:ResetPropertyToDefault(By)
+            local Reads = string.format("%.9g %.9g %.9g", Camera.FieldOfView, Camera.DiagonalFieldOfView, Camera.MaxAxisFieldOfView)
+            assert(Reads == "70 88.8765335 70", `by {By}: {Reads}`)
+            for _, Name in Fields do
+                assert(not Camera:IsPropertyModified(Name), `{Name} after {By}`)
+            end
+        end
+        "#,
+    );
+}
+
 /// A SurfaceAppearance's maps keep their EditableImage under the Content name (services.luau SURFACE_MAPS): a reset by it drops the
 /// image. A game script lacks the capability, so the reset is asked of the engine.
 #[test]

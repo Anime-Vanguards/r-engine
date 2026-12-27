@@ -1460,9 +1460,12 @@ pub fn property_modified(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: N
         let content = engine.reflection.class_property(class, name).is_some_and(|property| property.script_type == crate::reflection::ScriptType::Content);
         return Ok(content);
     }
-    let modified = match view {
-        Some(view) => {
-            let default = view.default(&engine.state.borrow(), class);
+    let default = match view {
+        Some(view) => Some(view.default(&engine.state.borrow(), class)),
+        None => engine.hooks.borrow().derived.computed_default(&engine.reflection, class, name),
+    };
+    let modified = match default {
+        Some(default) => {
             // (as a script reads it: a Model's WorldPivot is its parts' centre while it was never set)
             let read = get_member(lua, engine, id, class, name).unwrap_or(Ok(LuaValue::Nil))?;
             !convert::from_lua(&read).same(&convert::from_lua(&convert::to_lua(lua, engine, &default)?))
@@ -1513,6 +1516,15 @@ pub fn reset_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: Name
         let mut state = engine.state.borrow_mut();
         let default = view.default(&state, class);
         (view.write)(&mut state, &engine.reflection, &hooks, id, default);
+        return Ok(());
+    }
+    // a name the engine computes (an Attachment's WorldPosition, a Camera's DiagonalFieldOfView) is written what a new instance reads
+    let computed = engine.hooks.borrow().derived.computed_default(&engine.reflection, class, name);
+    if let Some(default) = computed {
+        let setter = engine.behaviors.borrow().find_setter(&engine.reflection, class, name).cloned();
+        if let Some(write) = setter {
+            write(lua, engine, id, convert::to_lua(lua, engine, &default)?)?;
+        }
         return Ok(());
     }
     // (measured: editable_image_kept.luau)

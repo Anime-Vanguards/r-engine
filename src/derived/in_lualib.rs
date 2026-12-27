@@ -418,7 +418,11 @@ pub fn install(engine: &Rc<Engine>) {
     views.add_part_companions(&reflection);
     views.add_attachment_events(&reflection);
     views.accessories = AccessoryFields::install(engine);
-    engine.hooks.borrow_mut().derived = views;
+    let mut hooks = engine.hooks.borrow_mut();
+    // (the services came first: camera_fov.rs)
+    views.computed.extend(std::mem::take(&mut hooks.derived.computed));
+    hooks.derived = views;
+    drop(hooks);
     engine.clear_member_cache();
 }
 

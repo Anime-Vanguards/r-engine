@@ -96,6 +96,9 @@ pub fn world_member(engine: &Rc<Engine>, member: &str, read: fn(&Affine3A) -> Va
     behaviors.add_getter(class, name, getter);
     let Some(write) = write else { return };
     let Some(info) = engine.reflection.class_property(class, name).cloned() else { return };
+    // (IsPropertyModified by it compares the place in the world with a new attachment's, so one in a part off the origin is modified
+    // untouched, and a reset puts it there: Studio 0.751, a client and a server, tools/parity/probes/second_name_events.luau)
+    engine.hooks.borrow_mut().derived.computed.insert((class, name), read(&Affine3A::IDENTITY));
     let (whole, turns) = (member == "WorldCFrame", member == "WorldOrientation");
     let local_axis: Option<Turn> = match member {
         "WorldAxis" => Some(frame::with_axis),
