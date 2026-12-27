@@ -331,12 +331,6 @@
 			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
 		}
 	],
-	"studio_character_movers_more": [
-		{
-			"line": "jump with a BodyForce of 0 weights up, height after ticks: ",
-			"why": "a character that stood still for 2 s and has no mover leaves the floor one tick of gravity faster in Studio: 53.8 studs/s at the end of the jump's first tick, on a client and a server; with a BodyForce of 0.8 to 3 weights 53, as r-engine launches every jump. Not one of the movers' rules; what else tells the two apart is not measured (recording 2026-12-26)"
-		}
-	],
 	"reset_views": [
 		{
 			"line": "TorsionSpringConstraint LimitEnabled/LimitsEnabled, LimitEnabled written, LimitEnabled reset: modified true true, ok, reads false false as new, modified false false, events C:MaxAngle C:LimitsEnabled S:LimitsEnabled",
@@ -365,6 +359,32 @@
 		{
 			"line": "Frame BackgroundTransparency in the DataModel dearer than out of it by two quiet writes true",
 			"why": "a cost comparison: whether a write in the DataModel takes longer than out of it is measured in real time, so it follows the machine and Studio's own work, not a rule (LEDGER-r-engine C7, the work clock)"
+		}
+	],
+	"studio_jump_rest": [
+		{
+			"line": "R6, after a jump: ",
+			"why": "after a drop a client's root rests a float step or two off its height, and its support moves it at a constant tiny speed the position rounds away. With 0.000006 or 0.00166 studs/s of it the tick after a jump has gravity, with 0.0001 to 0.0008 it hasn't, the same in every one of about 400 jumps, for no reason found (perhaps float rounding, a guess). r-engine's root stands still there, and has no gravity in that tick (recordings of 2026-12-27)"
+		},
+		{
+			"line": "R15, after a jump: ",
+			"why": "after a drop a client's root rests a float step or two off its height, and its support moves it at a constant tiny speed the position rounds away. With 0.000006 or 0.00166 studs/s of it the tick after a jump has gravity, with 0.0001 to 0.0008 it hasn't, the same in every one of about 400 jumps, for no reason found (perhaps float rounding, a guess). r-engine's root stands still there, and has no gravity in that tick (recordings of 2026-12-27)"
+		},
+		{
+			"line": "on a stair of 1, -0.2 from its edge: ",
+			"why": "after a drop a client's root rests a float step or two off its height, and its support moves it at a constant tiny speed the position rounds away. With 0.000006 or 0.00166 studs/s of it the tick after a jump has gravity, with 0.0001 to 0.0008 it hasn't, the same in every one of about 400 jumps, for no reason found (perhaps float rounding, a guess). r-engine's root stands still there, and has no gravity in that tick (recordings of 2026-12-27)"
+		},
+		{
+			"line": "on a stair of 1, -0.6 from its edge: ",
+			"why": "after a drop a client's root rests a float step or two off its height, and its support moves it at a constant tiny speed the position rounds away. With 0.000006 or 0.00166 studs/s of it the tick after a jump has gravity, with 0.0001 to 0.0008 it hasn't, the same in every one of about 400 jumps, for no reason found (perhaps float rounding, a guess). r-engine's root stands still there, and has no gravity in that tick (recordings of 2026-12-27)"
+		},
+		{
+			"line": "on a loose platform: ",
+			"why": "after a drop a client's root rests a float step or two off its height, and its support moves it at a constant tiny speed the position rounds away. With 0.000006 or 0.00166 studs/s of it the tick after a jump has gravity, with 0.0001 to 0.0008 it hasn't, the same in every one of about 400 jumps, for no reason found (perhaps float rounding, a guess). r-engine's root stands still there, and has no gravity in that tick (recordings of 2026-12-27)"
+		},
+		{
+			"line": "-1.4e-05 studs/s up written as it jumps: ",
+			"why": "a root moving down at 0.000014 studs/s in the tick of the jump still has no gravity in the tick after it in Studio, one moving at 0.01 has it; r-engine's limit is 0.000005 both ways, as roots a few ticks after a write of about that speed had gravity. No order found in what tells them apart (perhaps float rounding, a guess; recordings of 2026-12-27)"
 		}
 	],
 	"studio_physics_constraint_motion": [

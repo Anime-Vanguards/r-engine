@@ -3339,6 +3339,40 @@ fn humanoid_jumps_away_under_a_body_force_that_doesnt_lift_it() {
     "#);
 }
 
+/// The tick after a launch has no gravity, unless the root moves up or down or a mover lifts it: two ticks of its fall in the
+/// first frame, not three. (tools/parity/probes/studio_jump_rest.luau)
+#[test]
+fn humanoid_launch_from_rest_has_a_tick_without_gravity() {
+    for context in [RunContext::Server, RunContext::Client] {
+        check(context, r#"
+            local pull = workspace.Gravity / 240
+            local function jumps(case, expected)
+                local from, moving = root.Position.Y, root.AssemblyLinearVelocity.Y
+                h.Jump = true
+                frames(1)
+                local extra = 6 - ((root.Position.Y - from) * 240 - 4 * root.AssemblyLinearVelocity.Y) / pull
+                assert(math.abs(extra - expected) < 0.05, `{case}: {extra} ticks without gravity, from {moving} studs/s`)
+                frames(90)
+            end
+            h:Move(Vector3.xAxis)
+            frames(10)
+            jumps("walking", 1)
+            h:Move(Vector3.zero)
+            frames(60)
+            jumps("standing, after a landing", 1)
+            frames(60)
+            root.AssemblyLinearVelocity = Vector3.new(0, 0.01, 0)
+            frames(2)
+            jumps("rising", 0)
+            local push = Instance.new("BodyForce")
+            push.Force, push.Parent = Vector3.yAxis * root.AssemblyMass * workspace.Gravity * 0.8, root
+            pull *= 0.2
+            frames(30)
+            jumps("a mover", 0)
+        "#);
+    }
+}
+
 /// A BodyThrust whose Location is not a number pushes nobody, so the Humanoid holds against nothing.
 #[test]
 fn humanoid_ignores_a_push_the_solver_leaves_out() {

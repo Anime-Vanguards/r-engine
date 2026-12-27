@@ -61,6 +61,9 @@ pub struct Rig {
     // The second half of a pushed rider's pair (motion's `pushed_change`), and the 240 Hz tick it is for
     #[doc(hidden)]
     pub pushed_pair: Option<(usize, motion::Pushed)>,
+    /// The 240 Hz tick after a launch in which gravity doesn't act on the rider
+    #[doc(hidden)]
+    pub weightless: Option<usize>,
     #[doc(hidden)]
     pub turning: motion::Turning,
     #[doc(hidden)]

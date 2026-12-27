@@ -1,0 +1,44 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 41 of 42 lines all 2 sessions print alike; recording automation/client/studio_jump_rest/2026-12-27-120350-2dd668
+# captured: 2026-12-27
+41 cases, 4 jumps each: how many ticks after the launch have no gravity
+R6, JumpPower: 1 1 1 1
+R6, JumpHeight: 1 1 1 1
+R15, JumpPower: 1 1 1 1
+R15, JumpHeight: 1 1 1 1
+R6, walking: 1 1 1 1
+R15, walking: 1 1 1 1
+R6, after a walk: 1 1 1 1
+R15, after a walk: 1 1 1 1
+R6, after a jump: 0 0 0 1
+R15, after a jump: 0 0 0 1
+on a slope of 10: 1 1 1 1
+on a slope of 25: 1 1 1 1
+on a slope of 40: 1 1 1 1
+across a slope of 25: 1 1 1 1
+on a stair of 1, 0.6 from its edge: 1 1 1 1
+on a stair of 1, 0.2 from its edge: 1 1 1 1
+on a stair of 1, -0.2 from its edge: 0 0 0 1
+on a stair of 1, -0.6 from its edge: 0 0 0 1
+at the end of a floor, 0.2 from it: 1 1 1 1
+at the end of a floor, 0.3 past it: 1 1 1 1
+on a conveyor: 1 1 1 1
+on a floor its CFrame moves sideways: 1 1 1 1
+on a loose platform: 0 0 0 1
+BodyForce of 0 weights: 1 1 1 1
+0 studs/s up written as it jumps: 1 1 1 1
+1e-06 studs/s up written as it jumps: 1 1 1 1
+4e-06 studs/s up written as it jumps: 1 1 1 1
+8e-06 studs/s up written as it jumps: 0 0 0 0
+1.4e-05 studs/s up written as it jumps: 0 0 0 0
+3e-05 studs/s up written as it jumps: 0 0 0 0
+8e-05 studs/s up written as it jumps: 0 0 0 0
+0.0003 studs/s up written as it jumps: 0 0 0 0
+0.0009 studs/s up written as it jumps: 0 0 0 0
+0.002 studs/s up written as it jumps: 0 0 0 0
+0.01 studs/s up written as it jumps: 0 0 0 0
+0.1 studs/s up written as it jumps: 0 0 0 0
+1 studs/s up written as it jumps: 0 0 0 0
+-1e-06 studs/s up written as it jumps: 1 1 1 1
+-1.4e-05 studs/s up written as it jumps: 1 1 1 1
+-0.01 studs/s up written as it jumps: 0 0 0 0

@@ -25,7 +25,7 @@ pub mod motion {
     #[allow(unused_imports)]
     pub(crate) use crate::world::physics::humanoid::motion::in_motion::{traction, turn_decay, lowering_speed, pulls_down, upright_speed, PAIRED_SAG};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_services::world::physics::humanoid::motion::in_services::{SUPPORT_SLOP, REST_SPEED};
+    pub(crate) use r_engine_services::world::physics::humanoid::motion::in_services::{SUPPORT_SLOP, REST_SPEED, LAUNCH_REST};
 }
 pub(in crate::world) mod ragdoll;
 #[doc(hidden)]
@@ -98,6 +98,8 @@ struct Acted {
     body_force: Vec3,
     /// Whether a constraint is solved on it: not the legacy movers, and not a force of its own size, as a VectorForce's
     solved: bool,
+    /// Whether anything but a force of 0 is among them
+    pushed: bool,
 }
 
 struct Motors {
@@ -189,6 +191,7 @@ impl rows::Source for Motors {
                 let acted = &mut self.acted[body].1;
                 if body_force { acted.body_force += end.linear * row.max_impulse; }
                 acted.solved |= solved;
+                acted.pushed |= !force || row.max_impulse != 0.0;
             }
         }
         let trial = translation.enabled && translation.prepare(step, activity, slots, rigs);
@@ -498,7 +501,18 @@ impl rows::Source for Motors {
                 } else {
                     rows.push(single_linear(body, Vec3::Y, drive.launch + r.floor_velocity.y + (v.y - drive_v.y), [0.0, f32::INFINITY]));
                     r.launch_pending = false;
+                    // Gravity doesn't act in the tick after a launch from rest, whatever the character stood on: all of 704 jumps from level
+                    // floors, R6 and R15, standing, walking or stepping, with JumpPower and JumpHeight, and all from slopes, a stair, the end
+                    // of a floor and a moving one. A root 4e-6 studs/s up still has it, one 8e-6 up doesn't, and one a mover lifts mostly
+                    // doesn't. After a landing Studio's root creeps at a speed of its height's float step, and some of those speeds have it
+                    // (1e-4 to 8e-4) and some don't (6e-6, 1.7e-3), for no reason found: here none does while the character walks on.
+                    // (Studio 0.751, a play test's client and server: tools/parity/probes/studio_jump_rest.luau)
+                    let still = retained && v.y.abs() < motion::LAUNCH_REST && incoming.is_none() && !acted.pushed;
+                    r.weightless = still.then(|| step.fine_tick() + 1);
                 }
+            } else if r.weightless.take() == Some(step.fine_tick()) {
+                let weight = mass * drive.gravity * step.dt;
+                rows.push(single_linear(body, Vec3::Y, v.y, [weight, weight]));
             }
             let walk_normal = traction.map_or(Vec3::Y, |s| r.walk_plane.map_or(s.normal, |p| p.normal));
             let desired = motion::walk_velocity(drive.walk, drive.speed, walk_normal, drive.slope_cos);
