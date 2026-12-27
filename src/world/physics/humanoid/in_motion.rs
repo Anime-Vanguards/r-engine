@@ -22,7 +22,7 @@ impl ControllersInMotion for Controllers {
         let strafes = input.is_r15 && crate::services::service_in(engine, state, "Players").and_then(|players| state.dom.boolean(players, n.strafing)) == Some(true);
         let drive = Drive { root: input.root, state: input.state, can_support: input.can_support, walk: input.walk, speed: number(n.walk_speed, 16.0),
             size: root_size, clearance: motion::clearance(root_size.y, number(n.hip, 0.0), legs),
-            rotates: state.dom.boolean(input.id, n.auto_rotate) != Some(false) && !strafes, slope_cos: number(n.slope, 89.0).clamp(0.0, 89.0).to_radians().cos(),
+            rotates: state.dom.boolean(input.id, n.auto_rotate) != Some(false) && !strafes, slope_cos: number(n.slope, 89.0).clamp(0.0, 89.9).to_radians().cos(),
             launch: motion::launch_speed(input.power_mode, input.jump, gravity), is_r15: input.is_r15, gravity };
         let idx = self.index(input.id);
         let group = super::super::group_index(state, input.root, n.group).map_or(0, |g| 1 << g);
