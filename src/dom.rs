@@ -631,6 +631,8 @@ pub struct Dom {
     /// Live instance count by `ClassId` for tracked classes (0 for untracked ones): O(1) reads for
     /// `count_of_class` and `tracked_count` without touching the hash map
     tracked_counts: Vec<u32>,
+    /// A tracked class whose new instances are noted, and those made since ([`Dom::note_made`])
+    noted: Option<(ClassId, Vec<InstanceId>)>,
     /// What changed under the subtree the spatial index keeps, while it keeps one (world/broadphase.rs)
     pub watch: Option<Watch>,
     /// Each instance's home, by slot, once [`Dom::keep_homes`] named the home classes: its nearest ancestor of one of them (the
@@ -916,6 +918,28 @@ impl Dom {
         {
             self.tracked_counts[class as usize] = set.len() as u32;
         }
+        if let Some((_, made)) = self.noted.as_mut().filter(|(noted, _)| *noted == class) {
+            made.push(InstanceId { index, generation: self.slots[index as usize].generation });
+        }
+    }
+
+    /// Notes each instance of `class` made from now on, until [`Dom::take_made`]; false when some class is noted already
+    #[doc(hidden)]
+    pub fn note_made(&mut self, class: ClassId) -> bool {
+        if self.noted.is_some() {
+            return false;
+        }
+        self.count_of_class(class);
+        self.noted = Some((class, Vec::new()));
+        true
+    }
+
+    /// Ends [`Dom::note_made`]: what was made since and is still there, in the order it was made
+    #[doc(hidden)]
+    pub fn take_made(&mut self) -> Vec<InstanceId> {
+        let mut made = self.noted.take().map(|(_, made)| made).unwrap_or_default();
+        made.retain(|&id| self.get(id).is_some());
+        made
     }
 
     #[inline(never)]

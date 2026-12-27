@@ -389,6 +389,10 @@ fn reparent(
     // (an accessory coming into a character in the Workspace, or leaving one, and a character coming into the Workspace with its
     // accessories: their joints, services/accessories.rs)
     super::super::services::accessories::moved(state, reflection, hooks, id, [old_parent, new_parent], [&old_chain, &new_chain]);
+    // (a BodyColors writes the body parts of the character it comes into: services/body_colors.rs)
+    if state.collection.body_colors.is_some_and(|names| names.is(id_class)) {
+        super::super::services::body_colors::moved(state, reflection, hooks, id, old_parent, new_parent);
+    }
     if workspace_crossing == Some(true) { super::super::world::physics::events::withdraw_tree(state, reflection, id, true); }
     if !state.joints.grid_links.is_empty() || state.spatial.has_pending() {
         super::super::world::broadphase::settle(state, reflection);

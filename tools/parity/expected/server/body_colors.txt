@@ -1,0 +1,160 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording body_colors-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+R6 added to a placed character | Head red, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 TorsoColor3 blue | Head red, Torso blue, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 LeftArmColor Bright yellow | Head red, Torso blue, Left Arm 245,205,48, Right Leg red, HumanoidRootPart green, Extra green
+R6 parts green, the TorsoColor3 it has | Head green, Torso green, Left Arm green, Right Leg green, HumanoidRootPart green, Extra green
+R6 HeadColor3 blue | Head blue, Torso blue, Left Arm 245,205,48, Right Leg red, HumanoidRootPart green, Extra green
+R6 parts green, renamed, the model out and in | Head green, Torso green, Left Arm green, Right Leg green, HumanoidRootPart green, Extra green
+R6 its clone | Head blue, Torso blue, Left Arm 245,205,48, Right Leg red, HumanoidRootPart green, Extra green
+R6 its clone placed | Head blue, Torso blue, Left Arm 245,205,48, Right Leg red, HumanoidRootPart green, Extra green
+R6 a clone written green | Head green, Torso green, Left Arm green, Right Leg green, HumanoidRootPart green, Extra green
+R6 a clone written green, then placed | Head green, Torso green, Left Arm green, Right Leg green, HumanoidRootPart green, Extra green
+R6 its parts' Color events | 0
+R6 its TorsoColor3 red | Head blue, Torso red, Left Arm 245,205,48, Right Leg red, HumanoidRootPart green, Extra green
+R6 a limb that comes later | Head green, Torso green, Right Leg green, HumanoidRootPart green, Extra green, Left Arm green
+R6 TorsoColor3 red without the Humanoid | Head green, Torso green, Right Leg green, HumanoidRootPart green, Extra green, Left Arm green
+R6 a Humanoid that comes | Head green, Torso green, Right Leg green, HumanoidRootPart green, Extra green, Left Arm green
+R6 added in nil | Head red, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 HeadColor3 blue in nil | Head blue, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 added in ReplicatedStorage | Head red, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 HeadColor3 blue in ReplicatedStorage | Head blue, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 no Humanoid | Head green, Torso green, Left Arm green, Right Leg green, HumanoidRootPart green, Extra green
+R6 in a Folder | Head green, Torso green, Left Arm green, Right Leg green, HumanoidRootPart green, Extra green
+R6 one Model down | Head green
+R6 a second BodyColors | Head blue, Torso blue, Left Arm blue, Right Leg blue, HumanoidRootPart green, Extra green
+R6 the first's TorsoColor3 green | Head red, Torso green, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 names | Head red, Torso red, Left Arm red, Right Arm red, Left Leg red, Right Leg red, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftLowerArm green, LeftHand green, RightUpperArm green, RightLowerArm green, RightHand green, LeftUpperLeg green, LeftLowerLeg green, LeftFoot green, RightUpperLeg green, RightLowerLeg green, RightFoot green, HumanoidRootPart green, Handle green, Head green, Torso green, UpperTorso green
+R6 parts green, the other RigType | Head green, Torso green, Left Arm green, Right Arm green, Left Leg green, Right Leg green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftLowerArm green, LeftHand green, RightUpperArm green, RightLowerArm green, RightHand green, LeftUpperLeg green, LeftLowerLeg green, LeftFoot green, RightUpperLeg green, RightLowerLeg green, RightFoot green, HumanoidRootPart green, Handle green, Head green, Torso green, UpperTorso green
+R6 then HeadColor3 blue | Head blue, Torso green, Left Arm green, Right Arm green, Left Leg green, Right Leg green, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftLowerArm red, LeftHand red, RightUpperArm red, RightLowerArm red, RightHand red, LeftUpperLeg red, LeftLowerLeg red, LeftFoot red, RightUpperLeg red, RightLowerLeg red, RightFoot red, HumanoidRootPart green, Handle green, Head green, Torso green, UpperTorso green
+R6 a Folder named Head first | Head green, Left Arm red
+R6 out of a model in nil | Head red, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 destroyed | Head red, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 moved to another | Head red, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 the other | Head red, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 out after the Humanoid | Head green, Torso green, Left Arm green, Right Leg green, HumanoidRootPart green, Extra green
+R6 the model destroyed | Head green, Torso green
+R6 head arm humanoid colours | built Head red, Left Arm red | parts green, cloned Head red, Left Arm red
+R6 head arm colours humanoid | built Head green, Left Arm green | parts green, cloned Head green, Left Arm green
+R6 head humanoid colours arm | built Head red, Left Arm green | parts green, cloned Head red, Left Arm green
+R6 colours humanoid head arm | built Head green, Left Arm green | parts green, cloned Head green, Left Arm green
+R6 humanoid head colours arm | built Head red, Left Arm green | parts green, cloned Head red, Left Arm green
+R6 a description's rig | green green
+R6 its TorsoColor3 blue | green blue
+R6 its description applied | green green
+R6 events of TorsoColor3 | colours TorsoColor, colours TorsoColor3, torso BrickColor, torso Color
+R6 events of TorsoColor | colours TorsoColor, colours TorsoColor3, torso BrickColor, torso Color | 13,105,172
+R6 events of Color, then TorsoColor3 | head BrickColor, head Color, colours TorsoColor, colours TorsoColor3, head BrickColor, head Color, torso BrickColor, torso Color
+R6 parts written, the Head first | Head, Left Leg, Right Leg, Torso, Left Arm, Right Arm
+R6 parts written, the Head last | Head, Left Leg, Right Leg, Torso, Left Arm, Right Arm
+R6 one step: Color, BodyColors in | Head red, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 2
+R6 one step: BodyColors in, Color | Head red, Torso blue, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 2
+R6 one step: BodyColors in, Color, its other colour | Head yellow, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 3
+R6 one step: BodyColors in, Color, the colour it has | Head red, Torso blue, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 2
+R6 one step: BodyColors in, its colour, Color | Head red, Torso blue, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 3
+R6 one step: Color, BodyColors in, its colour | Head red, Torso yellow, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 3
+R6 one step: BodyColors in, Color, its colour | Head red, Torso yellow, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 3
+R6 one step: Color, its colour, BodyColors in | Head red, Torso yellow, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 2
+R6 one step, then placed: Color, BodyColors in | Head red, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 2
+R6 one step, then placed: BodyColors in, Color | Head red, Torso blue, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 2
+R6 one step, then placed: BodyColors in, Color, its other colour | Head yellow, Torso red, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 3
+R6 one step, then placed: BodyColors in, Color, the colour it has | Head red, Torso blue, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 2
+R6 one step, then placed: BodyColors in, its colour, Color | Head red, Torso blue, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 3
+R6 one step, then placed: Color, BodyColors in, its colour | Head red, Torso yellow, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 3
+R6 one step, then placed: BodyColors in, Color, its colour | Head red, Torso yellow, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 3
+R6 one step, then placed: Color, its colour, BodyColors in | Head red, Torso yellow, Left Arm red, Right Leg red, HumanoidRootPart green, Extra green
+R6 its Torso's Color events | 2
+R15 added to a placed character | Head red, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 TorsoColor3 blue | Head red, UpperTorso blue, LowerTorso blue, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 LeftArmColor Bright yellow | Head red, UpperTorso blue, LowerTorso blue, LeftUpperArm 245,205,48, LeftHand 245,205,48, RightFoot red, HumanoidRootPart green, Extra green
+R15 parts green, the TorsoColor3 it has | Head green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green
+R15 HeadColor3 blue | Head blue, UpperTorso blue, LowerTorso blue, LeftUpperArm 245,205,48, LeftHand 245,205,48, RightFoot red, HumanoidRootPart green, Extra green
+R15 parts green, renamed, the model out and in | Head green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green
+R15 its clone | Head blue, UpperTorso blue, LowerTorso blue, LeftUpperArm 245,205,48, LeftHand 245,205,48, RightFoot red, HumanoidRootPart green, Extra green
+R15 its clone placed | Head blue, UpperTorso blue, LowerTorso blue, LeftUpperArm 245,205,48, LeftHand 245,205,48, RightFoot red, HumanoidRootPart green, Extra green
+R15 a clone written green | Head green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green
+R15 a clone written green, then placed | Head green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green
+R15 its parts' Color events | 0
+R15 its TorsoColor3 red | Head blue, UpperTorso red, LowerTorso red, LeftUpperArm 245,205,48, LeftHand 245,205,48, RightFoot red, HumanoidRootPart green, Extra green
+R15 a limb that comes later | Head green, UpperTorso green, LowerTorso green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green, LeftUpperArm green
+R15 TorsoColor3 red without the Humanoid | Head green, UpperTorso green, LowerTorso green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green, LeftUpperArm green
+R15 a Humanoid that comes | Head green, UpperTorso green, LowerTorso green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green, LeftUpperArm green
+R15 added in nil | Head red, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 HeadColor3 blue in nil | Head blue, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 added in ReplicatedStorage | Head red, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 HeadColor3 blue in ReplicatedStorage | Head blue, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 no Humanoid | Head green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green
+R15 in a Folder | Head green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green
+R15 one Model down | Head green
+R15 a second BodyColors | Head blue, UpperTorso blue, LowerTorso blue, LeftUpperArm blue, LeftHand blue, RightFoot blue, HumanoidRootPart green, Extra green
+R15 the first's TorsoColor3 green | Head red, UpperTorso green, LowerTorso green, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 names | Head red, Torso green, Left Arm green, Right Arm green, Left Leg green, Right Leg green, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftLowerArm red, LeftHand red, RightUpperArm red, RightLowerArm red, RightHand red, LeftUpperLeg red, LeftLowerLeg red, LeftFoot red, RightUpperLeg red, RightLowerLeg red, RightFoot red, HumanoidRootPart green, Handle green, Head green, Torso green, UpperTorso green
+R15 parts green, the other RigType | Head green, Torso green, Left Arm green, Right Arm green, Left Leg green, Right Leg green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftLowerArm green, LeftHand green, RightUpperArm green, RightLowerArm green, RightHand green, LeftUpperLeg green, LeftLowerLeg green, LeftFoot green, RightUpperLeg green, RightLowerLeg green, RightFoot green, HumanoidRootPart green, Handle green, Head green, Torso green, UpperTorso green
+R15 then HeadColor3 blue | Head blue, Torso red, Left Arm red, Right Arm red, Left Leg red, Right Leg red, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftLowerArm green, LeftHand green, RightUpperArm green, RightLowerArm green, RightHand green, LeftUpperLeg green, LeftLowerLeg green, LeftFoot green, RightUpperLeg green, RightLowerLeg green, RightFoot green, HumanoidRootPart green, Handle green, Head green, Torso green, UpperTorso green
+R15 a Folder named Head first | Head green, LeftUpperArm red
+R15 out of a model in nil | Head green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green
+R15 destroyed | Head green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green
+R15 moved to another | Head green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green
+R15 the other | Head red, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 out after the Humanoid | Head green, UpperTorso green, LowerTorso green, LeftUpperArm green, LeftHand green, RightFoot green, HumanoidRootPart green, Extra green
+R15 the model destroyed | Head green, UpperTorso green
+R15 head arm humanoid colours | built Head red, LeftUpperArm red | parts green, cloned Head red, LeftUpperArm red
+R15 head arm colours humanoid | built Head green, LeftUpperArm green | parts green, cloned Head green, LeftUpperArm green
+R15 head humanoid colours arm | built Head red, LeftUpperArm green | parts green, cloned Head red, LeftUpperArm green
+R15 colours humanoid head arm | built Head green, LeftUpperArm green | parts green, cloned Head green, LeftUpperArm green
+R15 humanoid head colours arm | built Head red, LeftUpperArm green | parts green, cloned Head red, LeftUpperArm green
+R15 a description's rig | green green
+R15 its TorsoColor3 blue | green blue
+R15 its description applied | green green
+R15 events of TorsoColor3 | colours TorsoColor, colours TorsoColor3, torso BrickColor, torso Color
+R15 events of TorsoColor | colours TorsoColor, colours TorsoColor3, torso BrickColor, torso Color | 13,105,172
+R15 events of Color, then TorsoColor3 | head BrickColor, head Color, colours TorsoColor, colours TorsoColor3, torso BrickColor, torso Color, head BrickColor, head Color
+R15 parts written, the Head first | LowerTorso, UpperTorso, Head, RightUpperArm, RightLowerArm, RightHand, LeftUpperArm, LeftLowerArm, LeftHand, RightUpperLeg, RightLowerLeg, RightFoot, LeftUpperLeg, LeftLowerLeg, LeftFoot
+R15 parts written, the Head last | LowerTorso, UpperTorso, Head, RightUpperArm, RightLowerArm, RightHand, LeftUpperArm, LeftLowerArm, LeftHand, RightUpperLeg, RightLowerLeg, RightFoot, LeftUpperLeg, LeftLowerLeg, LeftFoot
+R15 one step: Color, BodyColors in | Head red, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 2
+R15 one step: BodyColors in, Color | Head red, UpperTorso blue, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 2
+R15 one step: BodyColors in, Color, its other colour | Head yellow, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 3
+R15 one step: BodyColors in, Color, the colour it has | Head red, UpperTorso blue, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 2
+R15 one step: BodyColors in, its colour, Color | Head red, UpperTorso blue, LowerTorso yellow, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 3
+R15 one step: Color, BodyColors in, its colour | Head red, UpperTorso yellow, LowerTorso yellow, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 3
+R15 one step: BodyColors in, Color, its colour | Head red, UpperTorso yellow, LowerTorso yellow, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 3
+R15 one step: Color, its colour, BodyColors in | Head red, UpperTorso yellow, LowerTorso yellow, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 2
+R15 one step, then placed: Color, BodyColors in | Head red, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 2
+R15 one step, then placed: BodyColors in, Color | Head red, UpperTorso blue, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 2
+R15 one step, then placed: BodyColors in, Color, its other colour | Head yellow, UpperTorso red, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 3
+R15 one step, then placed: BodyColors in, Color, the colour it has | Head red, UpperTorso blue, LowerTorso red, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 2
+R15 one step, then placed: BodyColors in, its colour, Color | Head red, UpperTorso blue, LowerTorso yellow, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 3
+R15 one step, then placed: Color, BodyColors in, its colour | Head red, UpperTorso yellow, LowerTorso yellow, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 3
+R15 one step, then placed: BodyColors in, Color, its colour | Head red, UpperTorso yellow, LowerTorso yellow, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 3
+R15 one step, then placed: Color, its colour, BodyColors in | Head red, UpperTorso yellow, LowerTorso yellow, LeftUpperArm red, LeftHand red, RightFoot red, HumanoidRootPart green, Extra green
+R15 its UpperTorso's Color events | 2

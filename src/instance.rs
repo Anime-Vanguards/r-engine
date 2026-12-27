@@ -992,6 +992,7 @@ pub fn clone_instance_mapped(state: &mut State, reflection: &Reflection, root: I
     let mut flags_seen = CopySeen::default();
     let result = copy_tree(state, reflection, root, &mut map, &mut flags_seen)?;
     copied(state, &map, &flags_seen);
+    super::services::body_colors::in_engine::cloned(state, reflection, &flags_seen.body_colors);
     Some((result, map))
 }
 
@@ -1170,6 +1171,9 @@ fn copy_one(
     // (a playing Sound's copy takes its TimePosition as read now: world/sound.rs copied)
     if class == state.sounds.sound_class() {
         crate::world::sound::copied(state, original, copy);
+    }
+    if state.collection.body_colors.is_some_and(|names| names.is(class)) {
+        seen.body_colors.push(copy);
     }
     state.dom.refresh_name(reflection, copy);
     map.push((original, copy));

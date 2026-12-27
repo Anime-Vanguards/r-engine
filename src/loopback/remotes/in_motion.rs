@@ -165,7 +165,8 @@ pub fn run_callback(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bri
         let callback = callback.clone();
         move || engine.state.borrow().dom.get(remote).and_then(|instance| instance.callback(name)).is_some_and(|value| matches!(value, LuaValue::Function(held) if *held == callback))
     };
-    bindable::run_own(lua, engine, instance_value(lua, engine, remote)?, callback, finished, arguments, false, &current)
+    let remote = instance_value(lua, engine, remote)?;
+    bridge.script(|| bindable::run_own(lua, engine, remote, callback, finished, arguments, false, &current))
 }
 
 /// A callback's outcome goes back to its caller (results as arguments go, an error as its text; a server's to the client `to`)

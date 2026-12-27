@@ -476,6 +476,12 @@ struct PlayerTrack {
 /// without it holds version 1's plays and stops.
 const SOUND_VERSION: u32 = 2;
 
+/// The playback's format (playback.json `playbackVersion`, and each take of a streamed recording): it goes up by one with a change that
+/// makes a renderer draw what a recording holds in another way, and docs/cli.md says what each number means. A playback without it is
+/// version 1. Version 2: a character's body parts hold in their Color what a BodyColors wrote to them (services/body_colors.rs), so a
+/// renderer draws that Color and reads no BodyColors.
+pub const PLAYBACK_VERSION: u32 = 2;
+
 /// Sentinel index for optional side-table entries on [`SoundRow`] (`playback_region`, `loop_region`, `place`).
 #[doc(hidden)]
 pub const NO_INDEX: u32 = u32::MAX;
@@ -1884,7 +1890,7 @@ struct Playback {
 fn write_playback(path: &Path, playback: &Playback) -> Result<(), String> {
     // (`play`: a recording of a running game, which r-object draws as one: a SurfaceAppearance map that
     // cannot load is left out rather than hiding the part)
-    let mut top = json!({ "actions": [], "tweens": [], "motion": [], "play": true });
+    let mut top = json!({ "actions": [], "tweens": [], "motion": [], "play": true, "playbackVersion": PLAYBACK_VERSION });
     if let Some(frames) = &playback.frames {
         top["frames"] = frames.clone();
     }

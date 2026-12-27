@@ -706,7 +706,7 @@ end
         [
             "group true Studio 5 Owner 0.3",
             "avatar true HumanoidDescription 1, 0, 0 1.0499999523162842 0.3",
-            "load 11 1, 0, 0 0, 0, 1 0.639216, 0.635294, 0.647059",
+            "load 11 1, 0, 0 0, 0, 1 0, 0, 0",
             "config true ConfigSnapshot 0.3",
             "config values Object 5 true nil None false",
         ],

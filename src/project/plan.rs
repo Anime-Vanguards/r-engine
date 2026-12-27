@@ -14,7 +14,7 @@ use std::{rc::Rc, sync::Arc};
 
 use rbx_dom_weak::{
     WeakDom,
-    types::{Ref, Variant},
+    types::{self as dom, Ref, Variant},
 };
 use rustc_hash::FxHashMap;
 
@@ -39,7 +39,8 @@ use store::Array;
 use super::dom_enum_value;
 use crate::{
     ClassId, Engine, InstanceId, K, NameId, Reflection, State, dom::{Props, flags}, instance as core,
-    reflection::{EnumItemId, Limits}, services, value::{self, Str, Value},
+    derived::in_base::part_color, reflection::{EnumItemId, KClass, Limits}, services::{self, body_colors::in_project as body_colors},
+    value::{self, Str, Value},
 };
 
 #[doc(hidden)]
@@ -92,6 +93,43 @@ pub struct ModelPlan {
     cross_member: bool,
 }
 
+/// What a character's BodyColors writes to its body parts as Studio loads the file: each such part's node and its Color
+/// (services/body_colors.rs: the parts and the Humanoid before the BodyColors among the Model's children).
+fn limb_colors(reflection: &Reflection, model: &WeakDom, nodes: &[PlanNode], order: &[Ref]) -> FxHashMap<u32, dom::Color3> {
+    let mut colors = FxHashMap::default();
+    let Some(class) = reflection.class_id("BodyColors") else { return colors };
+    // (each Model's last one, which writes every part an earlier one does, and the Model's children before it)
+    let mut models: FxHashMap<u32, (u32, Vec<u32>)> = FxHashMap::default();
+    for (index, node) in nodes.iter().enumerate().filter(|(_, node)| node.class == class) {
+        if let Some(parent) = node.parent().filter(|&parent| reflection.is_k(nodes[parent as usize].class, KClass::Model)) {
+            models.entry(parent).or_default().0 = index as u32;
+        }
+    }
+    if models.is_empty() {
+        return colors;
+    }
+    for (index, node) in nodes.iter().enumerate() {
+        if let Some((last, before)) = node.parent().and_then(|parent| models.get_mut(&parent))
+            && (index as u32) < *last
+        {
+            before.push(index as u32);
+        }
+    }
+    let source = |index: u32| model.get_by_ref(order[index as usize]).expect("model instance");
+    for (last, before) in models.values() {
+        let Some(&humanoid) = before.iter().find(|&&child| reflection.is_k(nodes[child as usize].class, KClass::Humanoid)) else { continue };
+        let r15 = matches!(source(humanoid).properties.get(&rbx_dom_weak::ustr("RigType")), Some(Variant::Enum(item)) if item.to_u32() == 1);
+        for (part, color) in body_colors::limbs(before.iter().map(|&child| (child, source(child).name.as_bytes())), r15) {
+            if reflection.is_k(nodes[part as usize].class, KClass::BasePart)
+                && let Some(color) = body_colors::stored(source(*last), color)
+            {
+                colors.insert(part, part_color(color));
+            }
+        }
+    }
+    colors
+}
+
 impl ModelPlan {
     /// ConvertLune's conversion of `roots` of a decoded model (and their descendants).
     pub fn new(reflection: &Reflection, model: &WeakDom, roots: &[Ref]) -> ModelPlan {
@@ -122,6 +160,8 @@ impl ModelPlan {
             order.push(referent);
             stack.extend(source.children().iter().rev().map(|&child| (child, index)));
         }
+        let limb_colors = limb_colors(reflection, model, &nodes, &order);
+        let body_colors_class = reflection.class_id("BodyColors");
         let mut values: Distinct<PlanVal> = Distinct::default();
         let mut shared: Distinct<FlatVariant> = Distinct::default();
         let mut others: Distinct<FlatVariant> = Distinct::default();
@@ -203,6 +243,20 @@ impl ModelPlan {
                         None => own.push((sibling.id, value)),
                     }
                 }
+            }
+            // (a BodyColors of an older file, with brick colours alone: its Color3s are theirs)
+            if Some(class) == body_colors_class {
+                for (color, name) in body_colors::COLORS.into_iter().enumerate() {
+                    if !own.iter().any(|(held, _)| *held == name as NameId)
+                        && let Some(color) = body_colors::held(source, color)
+                    {
+                        own.push((name as NameId, Converted::Value(PlanVal::Color3(color))));
+                    }
+                }
+            }
+            if let Some(&color) = limb_colors.get(&(index as u32)) {
+                own.retain(|(name, _)| *name != K::Color as NameId);
+                own.push((K::Color as NameId, Converted::Value(PlanVal::Color3(color))));
             }
             // (sorted by name, as storing them one by one leaves them)
             crate::sort::by_key(&mut own, |(name, _)| *name);

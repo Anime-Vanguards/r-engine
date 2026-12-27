@@ -333,10 +333,10 @@ pub fn deliver_event(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, br
         values.push(wire::delivered(lua, engine, arg, &map)?);
     }
     if endpoint.remotes.text_channel.get() == Some(class) {
-        return service_arrived(lua, engine, "ChatArrived", remote, &values);
+        return bridge.script(|| service_arrived(lua, engine, "ChatArrived", remote, &values));
     }
     if endpoint.remotes.prompts.get() == Some(class) {
-        return service_arrived(lua, engine, "PromptArrived", remote, &values);
+        return bridge.script(|| service_arrived(lua, engine, "PromptArrived", remote, &values));
     }
     dispatch_event(engine, endpoint, remote, values)
 }
@@ -355,10 +355,10 @@ pub(super) fn deliver_event_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<En
         values.push(wire::delivered_ref(lua, engine, arg, &map)?);
     }
     if endpoint.remotes.text_channel.get() == Some(class) {
-        return service_arrived(lua, engine, "ChatArrived", remote, &values);
+        return bridge.script(|| service_arrived(lua, engine, "ChatArrived", remote, &values));
     }
     if endpoint.remotes.prompts.get() == Some(class) {
-        return service_arrived(lua, engine, "PromptArrived", remote, &values);
+        return bridge.script(|| service_arrived(lua, engine, "PromptArrived", remote, &values));
     }
     dispatch_event(engine, endpoint, remote, values)
 }
@@ -506,7 +506,7 @@ pub(super) fn deliver_return_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<E
             answer.push_back(LuaValue::String(lua.create_string(message)?));
         }
     }
-    crate::scheduler::resume(lua, engine, &thread, answer);
+    bridge.script(|| crate::scheduler::resume(lua, engine, &thread, answer));
     Ok(())
 }
 

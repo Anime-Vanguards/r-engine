@@ -367,6 +367,9 @@ pub mod services {
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
     }
+    pub mod body_colors {
+        pub use r_engine_project::services::body_colors::in_project;
+    }
     pub mod clock {
         #[doc(hidden)]
         pub mod in_kinds;

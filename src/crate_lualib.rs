@@ -50,7 +50,7 @@ pub mod derived {
     pub use r_engine_anim::derived::in_anim::add_view;
     #[allow(unused_imports)] pub(crate) use r_engine_anim::derived::in_anim::view_behaviours;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::VariantNames;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::color_byte;
+    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::part_color;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_physical_properties;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::nearest_brick_color;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::part_brick_color;

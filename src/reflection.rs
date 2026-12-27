@@ -126,6 +126,8 @@ known_names!(
     Health, MaxHealth, WalkToPoint,
     // A text object's ContentText (gui/rich_text.rs)
     ContentText,
+    // BodyColors, in this order (services/body_colors.rs COLORS)
+    HeadColor3, TorsoColor3, LeftArmColor3, RightArmColor3, LeftLegColor3, RightLegColor3,
 );
 
 /// A property's script-visible type as `Coerce` distinguishes it.

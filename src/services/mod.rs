@@ -35,6 +35,8 @@ pub mod audio {
     #[allow(unused_imports)]
     pub(crate) use crate::services::audio::in_services::touched;
 }
+#[doc(hidden)]
+pub use r_engine_world::services::body_colors;
 pub mod clock;
 pub mod encoding;
 #[doc(hidden)]
@@ -1179,6 +1181,7 @@ pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             players::install(&mut engine.state.borrow_mut(), reflection, server);
             tools::install(&mut engine.state.borrow_mut(), reflection, server, options.edit_mode());
             accessories::install(&mut engine.state.borrow_mut(), reflection, server);
+            body_colors::install(&mut engine.state.borrow_mut(), reflection);
             let mut hooks = engine.hooks.borrow_mut();
             // Joining player setup (containers, team auto-assignment + Team.PlayerAdded, Players.PlayerAdded) runs before
             // Players.ChildAdded (measured in Studio 0.747, tools/parity/probes/loopback/team_join.luau).

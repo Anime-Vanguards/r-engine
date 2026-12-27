@@ -6630,3 +6630,131 @@ return {
         assert_eq!(clients(), servers(), "server on its own thread: {threaded}");
     }
 }
+
+/// A server's BodyColors reaches its client as the parts' Colors it wrote: the client writes no part for what its server sends (a limb
+/// only the client has keeps its colour, parts written after the BodyColors arrive as written), and writes its own parts for its own
+/// write (Studio 0.751, a play test's server and client, two takes, R6 and R15).
+#[test]
+fn a_client_takes_the_parts_colors_from_its_server_and_runs_only_its_own_body_colors_writes() {
+    let summary = run_pair(
+        "body-colors",
+        r##"
+local RED, GREEN, BLUE = Color3.fromRGB(230, 20, 20), Color3.fromRGB(20, 200, 20), Color3.fromRGB(20, 20, 230)
+return {
+	Server = function()
+		local Rigs = Instance.new("Folder")
+		Rigs.Name = "Rigs"
+		for _, Name in { "Written", "Painted", "Added", "Before", "After", "Again", "Own", "Answered", "Called" } do
+			local Model = Instance.new("Model")
+			Model.Name = Name
+			for _, Limb in { "Head", "Torso" } do
+				local Part = Instance.new("Part")
+				Part.Name, Part.Anchored, Part.Color, Part.Parent = Limb, true, GREEN, Model
+			end
+			Instance.new("Humanoid").Parent = Model
+			if table.find({ "Written", "Painted", "Own", "Answered", "Called" }, Name) then
+				local Body = Instance.new("BodyColors")
+				Body.HeadColor3, Body.TorsoColor3 = GREEN, GREEN
+				Body.Parent = Model
+			end
+			Model.Parent = Rigs
+		end
+		Rigs.Parent = workspace
+		local Remote = Instance.new("RemoteFunction")
+		Remote.OnServerInvoke = function()
+			return true
+		end
+		Remote.Parent = game:GetService("ReplicatedStorage")
+		local Player = game:GetService("Players").PlayerAdded:Wait()
+		task.wait(0.3)
+		Rigs.Written:FindFirstChildOfClass("BodyColors").HeadColor3 = RED
+		Rigs.Painted:FindFirstChildOfClass("BodyColors").HeadColor3 = RED
+		Rigs.Painted.Head.Color = BLUE
+		local Body = Instance.new("BodyColors")
+		Body.HeadColor3, Body.LeftArmColor3 = RED, RED
+		Body.Parent = Rigs.Added
+		-- in one step: the Color before the BodyColors comes in, after it, and after it with another of its colours changed at the end
+		for _, Name in { "Before", "After", "Again" } do
+			local Model, Its = Rigs[Name], Instance.new("BodyColors")
+			Its.HeadColor3, Its.TorsoColor3 = RED, RED
+			if Name == "Before" then
+				Model.Torso.Color = BLUE
+			end
+			Its.Parent = Model
+			if Name ~= "Before" then
+				Model.Torso.Color = BLUE
+			end
+			if Name == "Again" then
+				Its.HeadColor3 = GREEN
+			end
+		end
+		workspace:SetAttribute("Sent", true)
+		task.wait(0.4)
+		Remote:InvokeClient(Player)
+		task.wait(0.1)
+		print("own", Rigs.Own.Head.Color == GREEN, Rigs.Answered.Head.Color == GREEN, Rigs.Called.Head.Color == GREEN)
+	end,
+	Client = function()
+		local Rigs = workspace:WaitForChild("Rigs")
+		for _, Model in Rigs:GetChildren() do
+			local Limb = Instance.new("Part")
+			Limb.Name, Limb.Anchored, Limb.Color, Limb.Parent = "Left Arm", true, GREEN, Model
+		end
+		while not workspace:GetAttribute("Sent") do
+			task.wait()
+		end
+		task.wait(0.1)
+		local function See(Name)
+			local Model = Rigs[Name]
+			local Named = { [RED] = "red", [GREEN] = "green", [BLUE] = "blue" }
+			local List = {}
+			for _, Limb in { "Head", "Torso", "Left Arm" } do
+				local Found = "other"
+				for Color, Word in Named do
+					if Model[Limb].Color == Color then
+						Found = Word
+					end
+				end
+				table.insert(List, Found)
+			end
+			print(string.lower(Name), table.concat(List, " "))
+		end
+		See("Written")
+		See("Painted")
+		See("Added")
+		See("Before")
+		See("After")
+		See("Again")
+		local Body = Rigs.Own:FindFirstChildOfClass("BodyColors")
+		Body.HeadColor3 = RED
+		See("Own")
+		-- where a script runs while the client takes what its server sent: a call's answer, and a callback
+		local Remote = game:GetService("ReplicatedStorage"):WaitForChild("RemoteFunction")
+		Remote.OnClientInvoke = function()
+			local Its = Rigs.Called:FindFirstChildOfClass("BodyColors")
+			Its.HeadColor3 = RED
+			See("Called")
+			Its.Parent = nil
+			Its.TorsoColor3 = BLUE
+			Its.Parent = Rigs.Called
+			See("Called")
+		end
+		Remote:InvokeServer()
+		Rigs.Answered:FindFirstChildOfClass("BodyColors").HeadColor3 = RED
+		See("Answered")
+		task.wait(0.7)
+		print("@done")
+	end,
+}
+"##,
+        None,
+        &[],
+    );
+    let lines = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{lines:?}");
+    for wanted in ["client print: written red green green", "client print: painted blue green green", "client print: before red red green", "client print: after red blue green", "client print: again green red green", "client print: own red green other", "client print: answered red green other", "client print: called red green other", "client print: called red blue other", "server print: own true true true"] {
+        assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+    }
+    // (the server's Torso takes the new BodyColors' class default; the client's own arm stays)
+    assert!(has(&lines, "client print: added red other green"), "{lines:?}");
+}

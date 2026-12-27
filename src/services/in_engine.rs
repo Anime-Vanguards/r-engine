@@ -233,6 +233,9 @@ pub struct CollectionState {
     /// Accessories joined to their characters (accessories.rs)
     #[doc(hidden)]
     pub accessories: accessories::Accessories,
+    /// The names BodyColors' writes of a character's parts read (body_colors.rs)
+    #[doc(hidden)]
+    pub body_colors: Option<body_colors::in_engine::Names>,
     /// CollectionService's class and its TagAdded and TagRemoved events ([`tag_event`])
     #[doc(hidden)]
     pub service_events: Option<(ClassId, NameId, NameId)>,

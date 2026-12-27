@@ -153,6 +153,7 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
 
 #[doc(hidden)]
 pub fn mount_at_with_node(engine: &Engine, spec: &Mount, pre_node: Option<std::sync::Arc<ScanNode>>) -> Result<MountCounts, String> {
+    let _body_colors = services::body_colors::mounting(engine);
     let mut mount = MountCounts { emit_legacy_scripts: spec.emit_legacy_scripts, ..MountCounts::default() };
     let reflection = &engine.reflection;
     let service_name = &spec.segments[0];
@@ -328,6 +329,7 @@ pub fn mount_layout_root(engine: &Engine, root: &str) -> MountCounts {
 }
 
 fn mount_scanned_layout_root(engine: &Engine, scanned: Vec<(String, std::sync::Arc<ScanNode>)>) -> MountCounts {
+    let _body_colors = services::body_colors::mounting(engine);
     let approx: usize = scanned.iter().map(|(_, node)| node.approx_instances).sum();
     engine.state.borrow_mut().dom.reserve(approx);
     let mut mount = MountCounts::default();
@@ -532,6 +534,7 @@ pub fn mount_subtree(engine: &Engine, root: &str, relative: &str) -> MountCounts
 }
 
 fn mount_scanned_subtree(engine: &Engine, relative: &str, node: std::sync::Arc<ScanNode>) -> MountCounts {
+    let _body_colors = services::body_colors::mounting(engine);
     let mut mount = MountCounts::default();
     let segments: Vec<&str> = relative.split('/').collect();
     let reflection = &engine.reflection;
@@ -563,6 +566,7 @@ fn mount_scanned_subtree(engine: &Engine, relative: &str, node: std::sync::Arc<S
 /// [`apply_meta`]): `<Place>/Players/init.meta.json` holds the place's Players' properties (CharacterAutoLoads, RespawnTime), as
 /// a place file carries its services' values. Returns how many roots were mounted.
 pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
+    let _body_colors = services::body_colors::mounting(engine);
     // a standalone run has no checkout of its own: it reads place content only from a repo named with `--repo`
     let names_input_repo = !engine.options.repo.as_os_str().is_empty();
     if crate::is_standalone(&engine.options.repo) && !names_input_repo {

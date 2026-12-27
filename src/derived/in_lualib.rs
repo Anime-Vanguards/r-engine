@@ -112,8 +112,7 @@ pub fn install(engine: &Rc<Engine>) {
             if let (Value::Dom(variant), Some(source)) = (&value, source)
                 && let Variant::BrickColor(brick) = &**variant
             {
-                let color = lune_roblox::datatypes::types::Color3::from(lune_roblox::datatypes::types::BrickColor::from(*brick));
-                raw_set(state, reflection, hooks, id, source, Value::Color3(dom::Color3::from(color)));
+                raw_set(state, reflection, hooks, id, source, Value::Color3(crate::services::body_colors::in_project::brick_color(*brick)));
             }
         });
         derive(&mut views, "BodyColors", &format!("{limb}Color"), &format!("{limb}Color3"), ViewEvents::Before, read, write);
@@ -317,10 +316,7 @@ pub fn install(engine: &Rc<Engine>) {
             Rc::new(move |lua, engine, id, value| {
                 let coerced = convert::coerce(lua, engine, &info, &value)?;
                 let quantized = match coerced {
-                    Value::Color3(c) => {
-                        let q = |channel: f32| f32::from(color_byte(channel)) / 255.0;
-                        Value::Color3(dom::Color3::new(q(c.r), q(c.g), q(c.b)))
-                    }
+                    Value::Color3(c) => Value::Color3(part_color(c)),
                     other => other,
                 };
                 crate::lua::instance::set_property(engine, id, color, quantized);
