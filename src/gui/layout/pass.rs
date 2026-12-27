@@ -1338,15 +1338,17 @@ impl<'a> Pass<'a> {
     /// Descendants count (DescendantExtent): returns the far edges in local px from `record`'s
     /// content origin of what `id` holds (see the Luau for the measured rules).
     /// `leaf_axes`: the axes (automatic ones) on which a container's childless descendants size against its Size.
-    fn descendant_extent(&mut self, id: InstanceId, record: &Record, zero_x: bool, zero_y: bool, leaf_axes: (bool, bool)) -> (f64, f64) {
+    /// `lists`: see [`Self::extent_visit`].
+    fn descendant_extent(&mut self, id: InstanceId, record: &Record, zero_x: bool, zero_y: bool, leaf_axes: (bool, bool), lists: Option<(u8, bool)>) -> (f64, f64) {
         let origin = (record.content.x, record.content.y, record.scale);
-        let (max_x, max_y) = self.extent_visit(id, id, record, None, zero_x, zero_y, origin, leaf_axes);
+        let (max_x, max_y) = self.extent_visit(id, id, record, None, zero_x, zero_y, origin, leaf_axes, lists);
         (if zero_x { max_x } else { 0.0 }, if zero_y { max_y } else { 0.0 })
     }
 
     /// DescendantExtent's Visit: the far edges of what `parent` holds (its own far padding included
     /// below the top). Below the top, `leaves` is the record the parent's childless children size
-    /// against; the children that hold children size against `parent_record`.
+    /// against; the children that hold children size against `parent_record`. `lists`: below an automatic flex item, the
+    /// list's main axis and whether the scaled containers with a UIListLayout of their own count there.
     #[allow(clippy::too_many_arguments)]
     fn extent_visit(
         &mut self,
@@ -1358,6 +1360,7 @@ impl<'a> Pass<'a> {
         axis_y: bool,
         origin: (f64, f64, f64),
         leaf_axes: (bool, bool),
+        lists: Option<(u8, bool)>,
     ) -> (f64, f64) {
         let (origin_x, origin_y, scale) = origin;
         let top = parent == top_id;
@@ -1437,6 +1440,12 @@ impl<'a> Pass<'a> {
                         inner.content.y = f32r(child_record.y + offset_top * inner.scale);
                     }
                 }
+                // (a container whose list has flex never counts there: 0, not the 16 px of its icon)
+                let left_out = lists.and_then(|(axis, counted)| {
+                    let part = if axis == E::X { child_size[0] } else { child_size[2] };
+                    let list = pass.layout_object(child).filter(|l| part != 0.0 && l.class(pass.state) == pass.l.ids.c.UIListLayout)?;
+                    (!counted || pass.list_has_flex(child, list)).then_some(axis)
+                });
                 let child_scale = inner.scale;
                 let leaf_record = (plain && (leaf_x || leaf_y)).then(|| {
                     let resolve = |scale_part: f64, offset: f64, content: f64| lmax(f32r(f32r(scale_part * (content / child_scale)) + offset), 0.0) * child_scale;
@@ -1453,11 +1462,11 @@ impl<'a> Pass<'a> {
                     }
                     leaf
                 });
-                let (held_x, held_y) = pass.extent_visit(top_id, child, &inner, leaf_record.as_ref(), child_x, child_y, origin, leaf_axes);
-                if child_x {
+                let (held_x, held_y) = pass.extent_visit(top_id, child, &inner, leaf_record.as_ref(), child_x, child_y, origin, leaf_axes, lists);
+                if child_x && left_out != Some(E::X) {
                     edge_x = lmax(edge_x, held_x);
                 }
-                if child_y {
+                if child_y && left_out != Some(E::Y) {
                     edge_y = lmax(edge_y, held_y);
                 }
             };
@@ -1900,8 +1909,8 @@ impl<'a> Pass<'a> {
             }
             if flow.is_none() {
                 // Descendants below the children (plain containers): sized against the available size.
-                let deep_w = if matches!(intrinsic, Some((E::X, _))) || !auto_x { inner_width } else if inner_available < INF { inner_available } else { 0.0 };
-                let deep_h = if matches!(intrinsic, Some((E::Y, _))) || !auto_y { inner_height } else if inner_available_h < INF { inner_available_h } else { 0.0 };
+                let deep_w = if !auto_x { inner_width } else if inner_available < INF { inner_available } else { 0.0 };
+                let deep_h = if !auto_y { inner_height } else if inner_available_h < INF { inner_available_h } else { 0.0 };
                 let mut deep = probe(deep_w, deep_h, None, None);
                 if auto_x || aspect_x {
                     deep.cold_mut().size_w = Some(deep.content.w);
@@ -1915,7 +1924,7 @@ impl<'a> Pass<'a> {
                 }
                 // (the leaf rule also on the axis a UIAspectRatioConstraint measures: a 0.8 item holding a (1, 0) frame
                 // in a 240 px frame counts 0.8 x 0.8 x 240, fixtures/layout-autosize-aspect5.luau)
-                let (deep_x, deep_y) = self.descendant_extent(id, &deep, auto_x || aspect_x, auto_y || aspect_y, (auto_x || aspect_x, auto_y || aspect_y));
+                let (deep_x, deep_y) = self.descendant_extent(id, &deep, auto_x || aspect_x, auto_y || aspect_y, (auto_x || aspect_x, auto_y || aspect_y), intrinsic.map(|(axis, _)| (axis, false)));
                 if aspect_x {
                     natural_x = lmax(natural_x, deep_x);
                 }
@@ -2080,7 +2089,64 @@ impl<'a> Pass<'a> {
             } else {
                 intrinsic
             };
-            let (extent_x, extent_y) = self.layout_children_with_basis(id, &second, true, None, second_basis);
+            // Measured (Studio 0.751, pin_flex, pin_more, pin_place): a plain automatic flex item is measured twice on the
+            // list's main axis: in the room it has, without the containers that list their children, then with them in
+            // the box that gave. Positions count at 0 and where its children end up extends it no further. In 400 px a
+            // (1, 0) box around a full-width label measures 400, a (1, 20) one 440 and then 480, one that lists a
+            // full-width label and a 16 px icon 16, and 166 in a 150 px item.
+            let flexed = if flow.is_none() { intrinsic.map(|(axis, _)| axis) } else { None };
+            let (mut extent_x, mut extent_y);
+            // (the size its children then size against: 480 there, so that the box is 500)
+            let mut held_box = None;
+            if let Some(axis) = flexed {
+                let content = second.content;
+                let cold = second.cold_mut();
+                let room = if axis == E::X {
+                    cold.size_w.get_or_insert(content.w);
+                    (cold.sizing_w, cold.local_sizing_w) = (Some(0.0), Some(0.0));
+                    inner_available
+                } else {
+                    cold.size_h.get_or_insert(content.h);
+                    (cold.sizing_h, cold.local_sizing_h) = (Some(0.0), Some(0.0));
+                    inner_available_h
+                };
+                let mut edge: f64 = 0.0;
+                let mut collect = |pass: &mut Pass, child: InstanceId, child_record: &Record| {
+                    if !pass.visible(child) {
+                        return;
+                    }
+                    let (_, child_auto_x, child_auto_y) = pass.automatic_axes(child);
+                    if !(if axis == E::X { child_auto_x } else { child_auto_y }) {
+                        return;
+                    }
+                    let far = (if axis == E::X { child_record.x + child_record.w - content.x } else { child_record.y + child_record.h - content.y }) / scale;
+                    // (a plain one's scaled Size fills no more than the room: 400, not 430, 30 px in)
+                    let size = pass.udim2(child, pass.l.ids.n.Size);
+                    let fills = size[if axis == E::X { 0 } else { 2 }] != 0.0 && pass.layout_object(child).is_none();
+                    edge = lmax(edge, if fills { lmin(far, room) } else { far });
+                };
+                (extent_x, extent_y) = self.layout_children_with_basis(id, &second, true, Some(&mut collect), second_basis);
+                let mut deep = probe(content.w / scale, content.h / scale, None, None);
+                let cold = deep.cold_mut();
+                if axis == E::X {
+                    (cold.size_w, cold.item_w, cold.sizing_w) = (Some(content.w), Some(content.w), Some(0.0));
+                } else {
+                    (cold.size_h, cold.item_h, cold.sizing_h) = (Some(content.h), Some(content.h), Some(0.0));
+                }
+                let (on_x, on_y) = (axis == E::X, axis != E::X);
+                let (deep_x, deep_y) = self.descendant_extent(id, &deep, on_x, on_y, (on_x, on_y), Some((axis, true)));
+                if on_x {
+                    let held = lmax(box_w, deep_x + pad_left + pad_right);
+                    extent_x = lmax(edge, held);
+                    held_box = Some((axis, held));
+                } else {
+                    let held = lmax(box_h, deep_y + pad_top + pad_bottom);
+                    extent_y = lmax(edge, held);
+                    held_box = Some((axis, held));
+                }
+            } else {
+                (extent_x, extent_y) = self.layout_children_with_basis(id, &second, true, None, second_basis);
+            }
             // Measured (layout-probe-autocenter; fixtures/layout-autosize-constraint.luau): where children end
             // up extends the frame without its padding, past a MaxSize too (a 40 px child of a frame capped at
             // 30 makes it 40).
@@ -2095,8 +2161,15 @@ impl<'a> Pass<'a> {
                     grow = Some((x, y));
                 }
             }
-            base_w = box_w;
-            base_h = box_h;
+            // (a flex item that lists plain rows gives them its final size on its list's cross axis too)
+            if list && let Some((axis, _)) = intrinsic {
+                let horizontal = self.code(styled::resolve(self.state, flow.unwrap()), self.l.ids.n.FillDirection) == E::HORIZONTAL;
+                if horizontal != (axis == E::X) {
+                    held_box = Some((axis, if axis == E::X { width } else { height }));
+                }
+            }
+            base_w = if let Some((E::X, held)) = held_box { held } else { box_w };
+            base_h = if let Some((E::Y, held)) = held_box { held } else { box_h };
             held_w = if auto_x && asked_w > width { Some(asked_w) } else { None };
             held_h = if auto_y && asked_h > height { Some(asked_h) } else { None };
         }
@@ -2356,13 +2429,18 @@ impl<'a> Pass<'a> {
             || self.code(list, n.ItemLineAlignment) != E::AUTOMATIC
     }
 
+    /// Whether a UIListLayout distributes its space, by its own properties or by a UIFlexItem in `holder`'s items.
+    fn list_has_flex(&self, holder: InstanceId, list: Part) -> bool {
+        self.list_uses_flex(list) || self.state.dom.at(holder).children.iter().any(|&item| self.first_part_of(item, self.l.ids.c.UIFlexItem).is_some())
+    }
+
     /// The cross-axis contribution of a list item whose Size scales with its automatic parent.
     fn list_item_extent(&mut self, parent: InstanceId, record: &Record, child: InstanceId, entry: &Resolved, x: bool) -> f64 {
         // A non-automatic flex container contributes its offsets alone (nested-list-basis:
         // 0 for a full-width row, 20 with side padding, even with FlexMode.None on the item).
         if !entry.is_automatic && let Some(list) = self.layout_object(child)
             && list.class(self.state) == self.l.ids.c.UIListLayout
-            && (self.list_uses_flex(list) || self.state.dom.at(child).children.iter().any(|&item| self.first_part_of(item, self.l.ids.c.UIFlexItem).is_some()))
+            && self.list_has_flex(child, list)
         {
             let (left, right, top, bottom) = self.padding_offsets(child);
             let size = self.udim2(child, self.l.ids.n.Size);
@@ -2372,9 +2450,41 @@ impl<'a> Pass<'a> {
             Some((entry.base_w, entry.base_h)), entry.own_scale, entry.is_automatic, entry.visible);
         probe.cold_mut().measuring = Some((x, !x));
         probe.cold_mut().align_start = Some((x, !x));
+        // A plain row's free children count as an automatic frame's do: their scaled sizes against the room the row
+        // has, their scaled positions against 0. In 600 px, beside a 100 px bar, a row with a 54 px box at its right
+        // edge leaves the list 100 wide, and one with a full-width box makes it 600 (Studio 0.751, pin_edges).
+        let size = self.udim2(child, self.l.ids.n.Size);
+        let plain = self.layout_object(child).is_none();
+        let mut leaves = None;
+        if plain {
+            let content = probe.content;
+            let cold = probe.cold_mut();
+            if x {
+                (cold.size_w, cold.item_w) = (Some(content.w), Some(content.w));
+                (cold.sizing_w, cold.local_sizing_w) = (Some(0.0), Some(0.0));
+            } else {
+                (cold.size_h, cold.item_h) = (Some(content.h), Some(content.h));
+                (cold.sizing_h, cold.local_sizing_h) = (Some(0.0), Some(0.0));
+            }
+            // The childless ones size against the row's own Size resolved in its box, as below an automatic frame: a
+            // (0.5, 0) row holding a full-width box counts 150 of 600 (pin_more, pin_tie).
+            let mut leaf = probe.clone();
+            let cold = leaf.cold_mut();
+            let resolve = |part: f64, offset: f64, content: f64| Some(lmax(f32r(f32r(part * (content / probe.scale)) + offset), 0.0) * probe.scale);
+            if x {
+                cold.size_w = resolve(size[0], size[1], content.w);
+                cold.item_w = cold.size_w;
+            } else {
+                cold.size_h = resolve(size[2], size[3], content.h);
+                cold.item_h = cold.size_h;
+            }
+            leaves = Some(leaf);
+        }
         let origin = (probe.x, probe.y, probe.scale);
-        let (w, h) = self.extent_visit(parent, child, &probe, None, x, !x, origin, (false, false));
-        if x { w } else { h }
+        let (w, h) = self.extent_visit(parent, child, &probe, leaves.as_ref(), x, !x, origin, (plain && x, plain && !x), None);
+        // (with nothing past its own offset a plain row counts that: a (1, 130) row around a box at its right edge)
+        let offset = if plain { size[if x { 1 } else { 3 }] } else { 0.0 };
+        lmax(if x { w } else { h }, offset)
     }
 
     /// Flex grow / shrink ratios of a list item (UIFlexItem, or the layout's main-axis Fill).
@@ -3187,11 +3297,15 @@ impl<'a> Pass<'a> {
                 let size = self.udim2(child, self.l.ids.n.Size);
                 let x = measure_width && size[0] != 0.0 && automatic != E::X && automatic != E::XY;
                 let y = measure_height && size[2] != 0.0 && automatic != E::Y && automatic != E::XY;
+                // (in an automatic flex item a plain row counts by its box too: a (1, 0) box around a 70 px label
+                // is 400 of 400 px, pin_tie)
+                let boxed = |axis: u8| intrinsic.is_some_and(|(main, _)| main == axis) && self.layout_object(child).is_none();
+                let (own_w, own_h) = (if boxed(E::X) { entry.w } else { 0.0 }, if boxed(E::Y) { entry.h } else { 0.0 });
                 if x {
-                    entry.w = self.list_item_extent(id, record, child, &entry, true);
+                    entry.w = lmax(self.list_item_extent(id, record, child, &entry, true), own_w);
                     entry.base_w = entry.w;
                 } else if y {
-                    entry.h = self.list_item_extent(id, record, child, &entry, false);
+                    entry.h = lmax(self.list_item_extent(id, record, child, &entry, false), own_h);
                     entry.base_h = entry.h;
                 }
             }

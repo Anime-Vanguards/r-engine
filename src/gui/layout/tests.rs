@@ -2842,6 +2842,61 @@ fn automatic_list_flex_bases() {
     );
 }
 
+/// The boxes a recorded script prints, against Roblox's (`expected`: a line per case, printed once along each axis).
+fn same_boxes(script: &str, expected: &str, times: usize) {
+    let expected: Vec<(&str, &str)> = expected.lines().map(|line| line.split_once(if line.contains(": ") { ": " } else { " " }).unwrap()).collect();
+    let printed = run(&format!("return function(Target)\nlocal Gui = Target\n{script}\nend"), 1.0, 0.1);
+    let mut wrong = Vec::new();
+    let mut seen = 0;
+    for line in &printed {
+        let line = line.split_once(": ").unwrap().1;
+        let (name, boxes) = line.split_once(if line.contains(": ") { ": " } else { " " }).unwrap_or((line, ""));
+        let Some((_, want)) = expected.iter().find(|(case, _)| *case == name) else { continue };
+        seen += 1;
+        if boxes != *want {
+            wrong.push(format!("{name}\n  Roblox {want}\n  here   {boxes}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{} of {} differ:\n{}", wrong.len(), expected.len() * times, wrong.join("\n"));
+    assert_eq!(seen, expected.len() * times, "{printed:?}");
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/pin_auto_layout/2026-12-27-091446-7e5a25. Two real
+/// screens: a shop's timer, whose full-width row holds a box at each end, and a row of two growing cards.
+#[test]
+fn a_timer_row_and_a_growing_row_of_real_screens() {
+    same_boxes(include_str!("recorded/auto_screens.luau"), include_str!("recorded/auto_screens.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/pin_edges/2026-12-27-092424-5b70dd. A full-width row
+/// of an automatic list counts its free children with their scaled sizes against the room and their scaled positions at 0.
+#[test]
+fn a_full_width_row_counts_its_free_children() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_rows.luau"));
+    same_boxes(script, include_str!("recorded/auto_rows.txt"), 2);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/pin_flex/2026-12-27-092424-f6b33d. What an automatic
+/// flex item measures before the list shares its space.
+#[test]
+fn an_automatic_flex_item_measures_what_its_boxes_hold() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_flex.luau"));
+    same_boxes(script, include_str!("recorded/auto_flex.txt"), 2);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/pin_more/2026-12-27-101737-581737 (rows with an offset, lists below a
+/// flex item) and pin_place/2026-12-27-101511-71f449 (positions below a flex item) and
+/// pin_tie/2026-12-27-102002-118d2b (half-width rows, rows listed in a flex item).
+#[test]
+fn rows_with_offsets_and_lists_and_positions_below_a_flex_item() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_more.luau"));
+    same_boxes(script, include_str!("recorded/auto_more.txt"), 2);
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_place.luau"));
+    same_boxes(script, include_str!("recorded/auto_place.txt"), 2);
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_tie.luau"));
+    same_boxes(script, include_str!("recorded/auto_tie.txt"), 2);
+}
+
 /// An invisible item with a UIFlexItem is 0 x 0, as any in a list with flex (Studio 0.751, recording
 /// ui-layout/visible-in-layouts/2026-12-17, FlexGrowHidden.C1)
 #[test]
