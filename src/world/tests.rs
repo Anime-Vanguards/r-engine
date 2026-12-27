@@ -15573,11 +15573,14 @@ fn a_query_follows_its_params_margin_gradient_and_brute_force() {
     "#);
 }
 
+/// What [`run_cycle_reparent`] saw: four places, whether the joint was derived, and the joint index's check on entering and at the end.
+type CycleReparent = ([(f32, f32); 4], bool, Result<(), String>, Result<(), String>);
+
 /// Runs a settled-component cycle-reparent case in batch (`Inc.Parent = workspace`, sending the cycle through `join_started` ->
 /// `Joints::join`) or as a one-link reference (`X`, `WCL`, `cyc` parented individually). The cycle closes a 1-hop edge from the
 /// anchored root across a 2-hop chain (`A -> C` across `A -> B -> C`, or `D -> F` across `D -> E -> F` in the 2-component case),
 /// so BFS picks it unambiguously with no overconstrained edge-order dependence (Studio 0.747, assembly_roots.luau).
-fn run_cycle_reparent(weld_dy: Option<f32>, two_comp: bool, batch: bool, swap: bool) -> ([(f32, f32); 4], bool, Result<(), String>, Result<(), String>) {
+fn run_cycle_reparent(weld_dy: Option<f32>, two_comp: bool, batch: bool, swap: bool) -> CycleReparent {
     let (lua, engine) = start_play();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     let (r, ws) = (engine.reflection.clone(), engine.world().workspace);
