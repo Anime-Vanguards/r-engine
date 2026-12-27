@@ -117,6 +117,9 @@ pub struct Member {
     /// What a call of it costs Studio (crate::cost), charged to the work clock
     #[doc(hidden)]
     pub cost: f32,
+    /// What it reads beyond the instance's first touch when that is touched alone in the frame (cost.rs COLD_PLACE, method_alone)
+    #[doc(hidden)]
+    pub alone: f32,
     /// The name its value is kept under: the key's own, or for a deprecated lower-case property the property it
     /// stands for (`brickColor` -> BrickColor, Engine::member_name)
     #[doc(hidden)]
@@ -293,6 +296,7 @@ pub const EMPTY_MEMBER: Member = Member {
     index_fn: 0,
     call_fn: 0,
     cost: 0.0,
+    alone: 0.0,
     name: 0,
     placed: false,
     write_plan: linstance::EMPTY_WRITE_PLAN,

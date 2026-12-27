@@ -3118,7 +3118,7 @@ local CounterKeys = { "allocated", "ccalls", "tmcalls", "hostcalls", "objects", 
 	"numtostr", "sortcompares", "sortcalls", "createitems", "cloneitems", "concatitems", "splitparts", "formats", "formatspecs", "newstrings",
 	"slowimports", "coldtables", "coldclosures", "coldprotos", "coldcode", "scanned", "moved", "strbytes", "strscanned", "matchsteps",
 	"bufbytes", "allocbytes", "libobjects", "casebytes", "utf8bytes", "utf8chars", "strchars", "bytevalues", "buffers", "matchclasses",
-	"hashrehashed", "largeblocks", "buffreshbytes", "bufbigcopybytes", "coldcfuncs", "coldhostfuncs", "rareprotos", "jsonbytes", "jsonvalues" }
+	"hashrehashed", "largeblocks", "buffreshbytes", "bufbigcopybytes", "vmcalls", "coldcfuncs", "coldhostfuncs", "rarecfuncs", "rarehostfuncs", "rareprotos", "coldlines", "coldmoved", "jsonbytes", "jsonvalues" }
 local function counted(Fn, ...)
 	local A = Counters()
 	Fn(...)

@@ -558,6 +558,23 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
         } \
     } while (0)
 
+// whether p is a helper chunk of the host's binding (mlua's "=__mlua..."), whose calls the host prices where they serve a script
+#define luaE_bindingproto(p) ((p)->source && (p)->source->len >= 7 && memcmp(getstr((p)->source), "=__mlua", 7) == 0)
+
+// a call of `f` the VM makes itself for a script's instruction (lua.h LUA_WORK_VMCALLS): counted for a script's Luau function (a C
+// function's call and the host's own Luau are counted where they run; a userdata's member read goes through the binding's helper,
+// which is no call a client makes)
+#define luaE_workvmcall(L, f) \
+    do \
+    { \
+        if (ttisfunction(f) && !clvalue(f)->isC && (clvalue(f)->l.p->flags & LUAU_PROTO_WORK_EXEMPT) == 0 && \
+            !luaE_bindingproto(clvalue(f)->l.p) && luaE_scriptwork(L)) \
+        { \
+            (L)->global->work.hostops[LUA_WORK_VMCALLS]++; \
+            luaE_workmarkhostop((L)->global, LUA_WORK_VMCALLS); \
+        } \
+    } while (0)
+
 // counts `n` units of a library or engine function's work in the work counters' hostops slot `slot` (lua.h LUA_WORK_SCANNED and the
 // rest) when a script's work asked for it
 #define luaE_worklib(L, slot, n) \

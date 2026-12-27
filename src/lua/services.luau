@@ -245,23 +245,39 @@ local function StoredPivot(Self)
 	return RawGet(Self, "WorldPivotData", true)
 end
 -- Moves many parts as one step: the assemblies they belong to settle once it is done (world/joints.rs),
--- instead of each write carrying its whole assembly along.
+-- instead of each write carrying its whole assembly along. How many of the parts moved with the assembly of another it moved.
 local function Together(Body)
 	R.BeginMoves()
 	local Ok, Error = pcall(Body)
-	R.EndMoves()
+	local Carried = R.EndMoves()
 	if not Ok then
 		error(Error, 0)
 	end
+	return Carried
+end
+-- What a PivotTo's moved parts cost (cost.rs PIVOT_PART, PIVOT_CARRIED, PIVOT_LOOSE, and PIVOT_AGAIN_MOVED for a frame's first move of
+-- them): Moved of them, Carried of which followed their assembly.
+local function PivotMoved(Self, Moved, Carried)
+	Carried = math.min(Carried, Moved)
+	if not Self:IsDescendantOf(workspace) then
+		return Moved * Cost.PivotLoose
+	end
+	return (Moved - Carried) * Cost.PivotPart + Carried * Cost.PivotCarried + R.PivotAgain(Moved - Carried, Carried)
 end
 -- Every part under Self moves by Delta, and every nested model's stored pivot with it (measured: a nested model's stored
--- pivot moves with its ancestor). The parts it moved, and how many other descendants it looked at.
+-- pivot moves with its ancestor). The parts it moved, how many other descendants it looked at, and the parts it left where they were.
 local function MoveDescendants(Self, Delta, Target, Pivot) -- (a Model's PivotTo: each part to Target * Pivot:ToObjectSpace(it), measured to the bit)
-	local Parts, Descendants = 0, Self:GetDescendants()
+	local Parts, Kept, Descendants = 0, 0, Self:GetDescendants()
 	for _, Descendant in Descendants do
 		if Descendant:IsA("BasePart") then
-			Parts += 1
-			Descendant.CFrame = if Target then R.PivotPlace(Self, Descendant, Target, Pivot, RawGet(Descendant, "CFrame")) else Delta * Descendant.CFrame
+			local Current = RawGet(Descendant, "CFrame")
+			local To = if Target then R.PivotPlace(Self, Descendant, Target, Pivot, Current) else Delta * Current
+			if To == Current then
+				Kept += 1
+			else
+				Parts += 1
+			end
+			Descendant.CFrame = To
 		elseif Descendant:IsA("Model") then
 			local Inner = StoredPivot(Descendant)
 			if Inner then
@@ -269,7 +285,7 @@ local function MoveDescendants(Self, Delta, Target, Pivot) -- (a Model's PivotTo
 			end
 		end
 	end
-	return Parts, #Descendants - Parts
+	return Parts, #Descendants - Parts - Kept, Kept
 end
 -- Measured (Studio 0.746, 2026-11-07): after PivotTo the pivot is the target exactly, every call. Composing
 -- Delta = Target * Pivot:Inverse() onto the old one instead let its float error compound: the inverse is the transpose, so a
@@ -281,23 +297,25 @@ Method("PVInstance", "PivotTo", Priced(function(Self, Target) if typeof(Target) 
 		-- Models, as one rigid move (an effect that moves its FX parts so: r-engine left a nested Slash 1,915 studs behind)
 		-- (its CFrame is read here, as a write of it reads it, and a model's PivotTo does not: world/joints/unread.rs)
 		local Delta = Target * (Self.CFrame * RawGet(Self, "PivotOffset")):Inverse()
-		local Below = 0
-		Together(function()
-			Self.CFrame = Target * RawGet(Self, "PivotOffset"):Inverse()
-			Below = MoveDescendants(Self, Delta)
+		local Below, Kept, Own, Old = 0, 0, Target * RawGet(Self, "PivotOffset"):Inverse(), RawGet(Self, "CFrame")
+		local Carried = Together(function()
+			Self.CFrame = Own
+			local _
+			Below, _, Kept = MoveDescendants(Self, Delta)
 		end)
-		Charge(Cost.PivotSingle + Below * if Self:IsDescendantOf(workspace) then Cost.PivotPart else Cost.PivotLoose)
+		-- (put where it is, a part costs what one of a model's does: cost.rs PIVOT_KEPT)
+		Charge((if Own == Old then Cost.PivotKept else Cost.PivotSingle) + Kept * Cost.PivotKept + PivotMoved(Self, Below, Carried))
 	elseif Self:IsA("Camera") then
 		Self.CFrame = Target -- (measured, custom_event_receivers.luau: its Focus and a part below it stay where they are)
 		Charge(Cost.PivotSingle)
 	else
 		local Pivot = GetPivotInner(Self) R.PivotBegin(Self, Pivot)
 		local Stored = StoredPivot(Self)
-		local Moved, Others = 0, 0
-		Together(function()
-			Moved, Others = MoveDescendants(Self, nil, Target, Pivot)
+		local Moved, Others, Kept = 0, 0, 0
+		local Carried = Together(function()
+			Moved, Others, Kept = MoveDescendants(Self, nil, Target, Pivot)
 		end)
-		Charge(Cost.PivotBase + Moved * (if Self:IsDescendantOf(workspace) then Cost.PivotPart else Cost.PivotLoose) + Others * Cost.PivotDescendant) R.PivotDone(Self, Target) -- (each descendant that is no part: cost.rs PIVOT_DESCENDANT)
+		Charge(Cost.PivotBase + PivotMoved(Self, Moved, Carried) + Kept * Cost.PivotKept + Others * Cost.PivotDescendant) R.PivotDone(Self, Target) -- (each descendant that is no part: cost.rs PIVOT_DESCENDANT)
 		-- (a model whose pivot is its own stores the target; one whose PrimaryPart sets it carries its stored pivot along)
 		if not (Self:IsA("Model") and RawGet(Self, "PrimaryPart")) then
 			StorePivot(Self, Target)
@@ -2134,12 +2152,12 @@ PrimaryPartCFrame = Priced(function(Self, Count, Target)
 	end
 	local Delta = Target * Primary.CFrame:Inverse()
 	local Stored = StoredPivot(Self)
-	local Moved, Others = 0, 0
+	local Moved, Others, Kept = 0, 0, 0
 	Together(function()
-		Moved, Others = MoveDescendants(Self, Delta)
+		Moved, Others, Kept = MoveDescendants(Self, Delta)
 		Primary.CFrame = Target
 	end)
-	Charge(Cost.PivotBase + Moved * (if Self:IsDescendantOf(workspace) then Cost.PivotPart else Cost.PivotLoose) + Others * Cost.PivotDescendant)
+	Charge(Cost.PivotBase + Moved * (if Self:IsDescendantOf(workspace) then Cost.PivotPart else Cost.PivotLoose) + Kept * Cost.PivotKept + Others * Cost.PivotDescendant)
 	if Stored then
 		StorePivot(Self, Delta * Stored)
 	end

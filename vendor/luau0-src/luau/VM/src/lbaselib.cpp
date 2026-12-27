@@ -89,6 +89,8 @@ static int luaB_error(lua_State* L)
 static int luaB_getmetatable(lua_State* L)
 {
     luaL_checkany(L, 1);
+    if (ttistable(L->base))
+        luaC_touchmeta(L, hvalue(L->base));
     if (!lua_getmetatable(L, 1))
     {
         lua_pushnil(L);
@@ -102,6 +104,7 @@ static int luaB_setmetatable(lua_State* L)
 {
     int t = lua_type(L, 2);
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touchmeta(L, hvalue(L->base));
     luaL_argexpected(L, t == LUA_TNIL || t == LUA_TTABLE, 2, "nil or table");
     if (luaL_getmetafield(L, 1, "__metatable"))
         luaL_error(L, "cannot change a protected metatable");
@@ -294,8 +297,10 @@ static int luaB_rawequal(lua_State* L)
 static int luaB_rawget(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touch(L, hvalue(L->base));
     luaL_checkany(L, 2);
     lua_settop(L, 2);
+    luaC_lookup(L, hvalue(L->base), L->base + 1);
     lua_rawget(L, 1);
     return 1;
 }
@@ -303,9 +308,12 @@ static int luaB_rawget(lua_State* L)
 static int luaB_rawset(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touch(L, hvalue(L->base));
     luaL_checkany(L, 2);
     luaL_checkany(L, 3);
     lua_settop(L, 3);
+    if (!hvalue(L->base)->readonly)
+        luaC_lookup(L, hvalue(L->base), L->base + 1);
     lua_rawset(L, 1);
     return 1;
 }
@@ -314,6 +322,8 @@ static int luaB_rawlen(lua_State* L)
 {
     int tt = lua_type(L, 1);
     luaL_argcheck(L, tt == LUA_TTABLE || tt == LUA_TSTRING, 1, "table or string expected");
+    if (tt == LUA_TTABLE)
+        luaC_touch(L, hvalue(L->base));
     int len = lua_objlen(L, 1);
     lua_pushinteger(L, len);
     return 1;
@@ -344,6 +354,7 @@ static int luaB_typeof(lua_State* L)
 int luaB_next(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touch(L, hvalue(L->base));
     lua_settop(L, 2); // create a 2nd argument if there isn't one
     if (lua_next(L, 1))
         return 2;
@@ -367,6 +378,7 @@ int luaB_inext(lua_State* L)
 {
     int i = luaL_checkinteger(L, 2);
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touch(L, hvalue(L->base));
     i++; // next value
     lua_pushinteger(L, i);
     lua_rawgeti(L, 1, i);

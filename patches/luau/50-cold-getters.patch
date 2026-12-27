@@ -1,0 +1,143 @@
+# Topic: a value's property is a function of the engine's, cold at a frame's first read
+#
+# What it does: 13 counts a script's first call in a frame of an engine function the host serves (LUA_WORK_COLDHOSTFUNCS) and left out the
+# getters the host's binding calls from its helper chunks ("=__mlua..."), so a CFrame's Position or LookVector never ran cold. A getter
+# called for a script's read of a userdata's member is now counted there too, once a frame each; never as rare, and a read by the host's
+# own Luau neither counts it nor marks it. The binding may compile its index helper or interpret it. Both paths count the first use
+# without turning on the work clock for the helper's instructions.
+#
+# Why upstream lacks it: it has no cold touches (13).
+
+diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
+index f40f46f..6e5c896 100644
+--- a/luau/VM/include/lua.h
++++ b/luau/VM/include/lua.h
+@@ -454,7 +454,7 @@ LUA_API void lua_coldframe(lua_State* L);
+ // Luau (work exempt), made before the frame, is counted in these slots of the work counters' hostops, which no opcode reaches (the
+ // counters keep their size: the state's size counts in totalbytes)
+ #define LUA_WORK_COLDCFUNCS 255
+-#define LUA_WORK_COLDHOSTFUNCS 254
++#define LUA_WORK_COLDHOSTFUNCS 254 // a value's property too, whose getter the host's binding calls for a script's read
+ // and of those functions a script's work ran first in a frame (coldprotos), the ones whose code did not run in the frame before
+ #define LUA_WORK_RAREPROTOS 253
+ // work that grows with a library or engine function's input, counted for a script in more slots of hostops no opcode reaches:
+diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
+index 9de1ac5..2009a70 100644
+--- a/luau/VM/src/lgc.cpp
++++ b/luau/VM/src/lgc.cpp
+@@ -2335,11 +2335,16 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
+     global_State* g = L->global;
+     if (!g->coldon || testbit(cl->marked, COLDBIT))
+         return;
++    // a getter the binding's helper chunk calls for a read of a value's property (a CFrame's Position): the engine's code for it runs
++    // cold at a script's first read in the frame, as a method's does. Read by the host's own Luau, it stays cold for the script's.
++    bool getter = !host && caller && luaE_bindingproto(caller) && self && L->top == self + 1 && ttisuserdata(self);
++    if (getter && !luaE_scriptframe(L, L->ci - 2))
++        return;
+     l_setbit(cl->marked, COLDBIT);
+     coldpush(L, obj2gco(cl));
+     // a C function the host's own code calls (a method its __namecall dispatches to, the binding's calls while it serves a
+-    // script's read, a getter its helper chunks call) runs inside an engine path the host prices where the script called it
+-    if (!host && (!caller || (caller->source && strncmp(getstr(caller->source), "=__mlua", 7) == 0)))
++    // script's read) runs inside an engine path the host prices where the script called it
++    if (!host && !getter && (!caller || luaE_bindingproto(caller)))
+         return;
+     // (a method call dispatched by its object's __namecall: the host prices a member's first use itself)
+     if (!host && self && ttisuserdata(self))
+@@ -2351,12 +2356,13 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
+     // (an engine function the host serves, a datatype's constructor or an object's method, is priced as the host's own Luau that
+     // stood for it, and booked as the C function it is: lua_setenginecfunction)
+     bool served = !host && cl->isC && luaE_cfunctionkind(cl) == LUAE_SERVEDCFUNCTION;
+-    int slot = host || served ? LUA_WORK_COLDHOSTFUNCS : LUA_WORK_COLDCFUNCS;
++    int slot = host || served || getter ? LUA_WORK_COLDHOSTFUNCS : LUA_WORK_COLDCFUNCS;
+     g->work.hostops[slot]++;
+     luaE_workmarkhostop(g, slot);
+-    // (the host's own Luau is priced as code no frame before ran: its calls are the host's to price, not a script's habit)
+-    bool rare = true;
+-    if (cl->isC)
++    // (the host's own Luau is priced as code no frame before ran: its calls are the host's to price, not a script's habit; a getter was
++    // measured read every frame only)
++    bool rare = !getter;
++    if (cl->isC && !getter)
+     {
+         ColdState* c = coldstates[g->coldslot];
+         uint32_t& last = c->calllast[cl];
+diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
+--- a/luau/VM/src/lgc.h
++++ b/luau/VM/src/lgc.h
+@@ -5,6 +5,7 @@
+ #include "ldo.h"
+ #include "lobject.h"
+ #include "lstate.h"
++#include <string.h>
+
+ /*
+ ** Default settings for GC tunables (settable via lua_gc)
+@@ -163,6 +164,16 @@
+ // `self` is the call's first argument, when it has one (a userdata's __namecall that dispatches a method call is not a library call)
+ // `caller` is the calling function's (NULL: unknown): a call from the binding's own helper chunks (mlua's, "=__mlua...") is the binding's
+ LUAI_FUNC void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, const Proto* caller);
++
++// A binding helper can run in either VM. Its own instructions stay exempt. luaC_coldcall
++// checks that a script made the read before it marks the getter warm.
++inline void luaC_coldgetter(lua_State* L, Closure* ccl, const Proto* caller)
++{
++    if (LUAU_UNLIKELY(L->global->coldon && !testbit(ccl->marked, COLDBIT)) && !L->global->workoff &&
++        caller && luaE_bindingproto(caller) && L->top == L->base + 1 && ttisuserdata(L->base))
++        luaC_coldcall(L, ccl, 0, L->base, caller);
++}
++
+ // a new table, closure or function: touched in the frame that made it
+ LUAI_FUNC void luaC_coldmade(lua_State* L, GCObject* o);
+ // whether a collected object's page waits for the next frame to go back to the allocator (true: the page is kept, lmem.cpp freepage)
+diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
+--- a/luau/VM/src/lvmexecute.cpp
++++ b/luau/VM/src/lvmexecute.cpp
+@@ -1515,6 +1515,8 @@
+                         luaE_workccall(L, ccl);
+                         luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, cl->l.p);
+                     }
++                    else
++                        luaC_coldgetter(L, ccl, cl->l.p);
+                     int n = func(L);
+
+                     // yield
+@@ -1662,6 +1664,8 @@
+                         luaE_workccall(L, ccl);
+                         luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, cl->l.p);
+                     }
++                    else
++                        luaC_coldgetter(L, ccl, cl->l.p);
+                     int n = func(L);
+
+                     // yield
+@@ -4645,6 +4649,8 @@
+             luaE_workccall(L, ccl);
+             luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, isLua(L->ci - 1) ? clvalue((L->ci - 1)->func)->l.p : NULL);
+         }
++        else if (isLua(L->ci - 1))
++            luaC_coldgetter(L, ccl, clvalue((L->ci - 1)->func)->l.p);
+         int n = func(L);
+
+         // yield
+diff --git a/luau/CodeGen/src/CodeGenUtils.cpp b/luau/CodeGen/src/CodeGenUtils.cpp
+--- a/luau/CodeGen/src/CodeGenUtils.cpp
++++ b/luau/CodeGen/src/CodeGenUtils.cpp
+@@ -392,6 +392,8 @@ Closure* callProlog(lua_State* L, TValue* ra, StkId argtop, int nresults)
+         luaE_workccall(L, ccl);
+         luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, caller);
+     }
++    else
++        luaC_coldgetter(L, ccl, caller);
+
+     return ccl;
+ }
+@@ -729,6 +731,8 @@
+             luaE_workccall(L, ccl);
+             luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, caller);
+         }
++        else
++            luaC_coldgetter(L, ccl, caller);
+         int n = func(L);
+
+         // yield

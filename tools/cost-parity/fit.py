@@ -73,10 +73,10 @@ SIZES = {
     "jsonencodebyte": 0.0, "jsonencodevalue": 55.5, "jsondecodebyte": 8.15, "jsondecodevalue": 1.50,
 }
 # a frame's cold first touches (src/cost.rs LUAU_COLD_TABLE and below): every round of a row runs in a frame of its own
-COLD = {"coldtable": 200.0, "coldclosure": 30.0, "coldproto": 5.0, "coldcode": 0.85, "coldcfunc": 2500.0, "coldhostfunc": 900.0,
-        "rareproto": 700.0}
+COLD = {"coldtable": 200.0, "coldclosure": 30.0, "coldproto": 240.0, "coldcode": 3.0, "coldcfunc": 330.0, "coldhostfunc": 440.0,
+        "rarecfunc": 450.0, "rarehostfunc": 460.0, "rareproto": 700.0, "coldline": 110.0, "coldmoved": 2.3}
 LUAU = {"object": 5.99, "stored": 0.079, "rehash": 0.0, "ccall": 5.77, "hostcall": 12.0, "magnitude": 9.0, "unit": 10.0,
-        "vectormethod": 0.0, "slowimport": 7.9, **LIBRARY, **SIZES, **COLD}
+        "vectormethod": 0.0, "slowimport": 7.9, "vmcall": 12.0, **LIBRARY, **SIZES, **COLD}
 
 
 def counts(work, key="ops"):
@@ -140,13 +140,18 @@ def features(work, n):
         "jsonencodevalue": 0.0,
         "jsondecodebyte": 0.0,
         "jsondecodevalue": 0.0,
+        "vmcall": work.get("vmcalls", 0) / n,
         "coldtable": work.get("coldtables", 0) / n,
         "coldclosure": work.get("coldclosures", 0) / n,
         "coldproto": work.get("coldprotos", 0) / n,
         "coldcode": work.get("coldcode", 0) / n,
         "coldcfunc": work.get("coldcfuncs", 0) / n,
         "coldhostfunc": work.get("coldhostfuncs", 0) / n,
+        "rarecfunc": work.get("rarecfuncs", 0) / n,
+        "rarehostfunc": work.get("rarehostfuncs", 0) / n,
         "rareproto": work.get("rareprotos", 0) / n,
+        "coldline": work.get("coldlines", 0) / n,
+        "coldmoved": work.get("coldmoved", 0) / n,
     }
 
 

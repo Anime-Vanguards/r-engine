@@ -84,8 +84,8 @@ pub enum Pricing {
     Measured(&'static str),
     /// Uncharged: the same work measured on another kind (the table key's case)
     Borrowed(&'static str),
-    /// Uncharged: an `__index` function's call, less what the work clock charges the calibration's function's own
-    /// instructions (`return 1`: a LOADN and a RETURN), which it charges where they run
+    /// Uncharged: an `__index` function's call, less what the work clock charges it: the call (cost::LUAU_VM_CALL) and the
+    /// calibration's function's own instructions (`return 1`: a LOADN and a RETURN), all in the function's row
     CallOnly(&'static str),
     /// Charged by the work clock at the instruction, and why
     Charged(&'static str),
@@ -185,7 +185,7 @@ fn price_of(kind: usize, pricing: Pricing, scale: f64) -> Option<Price> {
     let base = crate::cost::INTERPRETED_OPS[BASE_OPS[kind]];
     let price = match pricing {
         Pricing::Measured(name) | Pricing::Borrowed(name) => Price::of(measured(name)?, base, 0.0),
-        Pricing::CallOnly(name) => Price::of(measured(name)?, base, crate::cost::INTERPRETED_OPS[OP_LOADN] + crate::cost::INTERPRETED_OPS[OP_RETURN]),
+        Pricing::CallOnly(name) => Price::of(measured(name)?, base, crate::cost::LUAU_VM_CALL + crate::cost::INTERPRETED_OPS[OP_LOADN] + crate::cost::INTERPRETED_OPS[OP_RETURN]),
         Pricing::Charged(_) | Pricing::Unpriced(_) => return None,
     };
     Some(price.scaled(scale))
@@ -249,7 +249,7 @@ fn price_json(price: Option<Price>, pricing: Pricing) -> Json {
     let (charged, source, about) = match pricing {
         Pricing::Measured(name) => (false, "measured", format!("calibrated: {name}")),
         Pricing::Borrowed(name) => (false, "borrowed", format!("the same work measured on a table key: {name}")),
-        Pricing::CallOnly(name) => (false, "measured", format!("calibrated: {name}, less what the work clock charges the __index function's own instructions where they run")),
+        Pricing::CallOnly(name) => (false, "measured", format!("calibrated: {name}, less what the work clock charges the call and the __index function's own instructions, in its row")),
         Pricing::Charged(why) => (true, "the work clock's", why.to_string()),
         Pricing::Unpriced(why) => (false, "unpriced", why.to_string()),
     };

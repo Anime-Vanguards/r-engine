@@ -294,6 +294,8 @@ void luaF_freeproto(lua_State* L, Proto* f, lua_Page* page)
 
 void luaF_freeclosure(lua_State* L, Closure* c, lua_Page* page)
 {
+    if (c->isC)
+        luaC_coldfreedcall(L, c);
     int size = c->isC ? sizeCclosure(c->nupvalues) : sizeLclosure(c->nupvalues);
     luaM_freegco(L, c, size, c->memcat, page);
 }

@@ -694,6 +694,11 @@ static LuaNode* mainposition(const LuaTable* t, const TValue* key)
     }
 }
 
+int luaH_mainindex(const LuaTable* t, const TValue* key)
+{
+    return cast_int(mainposition(t, key) - gnode(t, 0));
+}
+
 static const int LUA_TGCO = -1; // Marker for template dispatch into a generic GCObject* version of a function (not for LUA_TSTRING!)
 
 // For static mainposition dispatch on a known tag (or GCO)

@@ -1,0 +1,253 @@
+# Topic: a large table made before the frame is more than one cache line
+#
+# What it does: 13 and 46 count a table's first touch in a frame once, whatever the frame then reaches of it. For a table with a hash
+# part of 32 slots or more, or an array part of 32 or more, what the frame reaches is now kept beside the marks (ColdState::parts, off
+# the VM's heap, cleared with them): each further line of the hash part that a lookup by a key that is not a string starts at is counted
+# once a frame in hostops slot 226 (LUA_WORK_COLDLINES), and the elements the frame's first table.insert or table.remove at a position
+# moves in slot 225 (LUA_WORK_COLDMOVED; LUA_WORK_FIRSTSLOT 227 -> 225). luaV_gettable and luaV_settable call luaC_lookup, as do
+# rawget and rawset in both the builtin and the library. A table the frame made counts nothing.
+#
+# Why upstream lacks it: it has no cold touches (13).
+
+diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
+index 7b45d6e..f40f46f 100644
+--- a/luau/VM/include/lua.h
++++ b/luau/VM/include/lua.h
+@@ -484,8 +484,10 @@ LUA_API void lua_coldframe(lua_State* L);
+ #define LUA_WORK_VMCALLS 229 // calls of a script's Luau functions the VM made itself, with no CALL instruction: a metamethod, __iter, and a generalized loop's iterator function at each step
+ #define LUA_WORK_RARECFUNCS 228 // of LUA_WORK_COLDCFUNCS, the functions no script called in the frame before either
+ #define LUA_WORK_RAREHOSTFUNCS 227 // of LUA_WORK_COLDHOSTFUNCS, the same (every one that is the host's own Luau)
++#define LUA_WORK_COLDLINES 226 // of a large hash part (32 slots or more) of a table made before the frame, the cache lines a script's lookups by keys other than strings reached first in the frame, beyond the table's first (coldtables)
++#define LUA_WORK_COLDMOVED 225 // of LUA_WORK_MOVED, the elements of the frame's first table.insert or table.remove that moved 32 or more in a table made before it
+ // the first of these slots: a profile books each slot from here up at every step, as it books the scalar counters
+-#define LUA_WORK_FIRSTSLOT 227
++#define LUA_WORK_FIRSTSLOT 225
+ // marks `f` as one of the host's own C functions (process-wide): an object a host function makes for a script is part of the
+ // operation the host prices itself, so the library counts above (LUA_WORK_LIBOBJECTS, ALLOCBYTES, GCOBJECTS) leave it out
+ LUA_API void lua_sethostcfunction(lua_CFunction f);
+diff --git a/luau/VM/src/lbaselib.cpp b/luau/VM/src/lbaselib.cpp
+--- a/luau/VM/src/lbaselib.cpp
++++ b/luau/VM/src/lbaselib.cpp
+@@ -300,6 +300,7 @@
+     luaC_touch(L, hvalue(L->base));
+     luaL_checkany(L, 2);
+     lua_settop(L, 2);
++    luaC_lookup(L, hvalue(L->base), L->base + 1);
+     lua_rawget(L, 1);
+     return 1;
+ }
+@@ -311,6 +312,8 @@
+     luaL_checkany(L, 2);
+     luaL_checkany(L, 3);
+     lua_settop(L, 3);
++    if (!hvalue(L->base)->readonly)
++        luaC_lookup(L, hvalue(L->base), L->base + 1);
+     lua_rawset(L, 1);
+     return 1;
+ }
+diff --git a/luau/VM/src/lbuiltins.cpp b/luau/VM/src/lbuiltins.cpp
+--- a/luau/VM/src/lbuiltins.cpp
++++ b/luau/VM/src/lbuiltins.cpp
+@@ -1024,6 +1024,7 @@
+     if (nparams >= 2 && nresults <= 1 && ttistable(arg0))
+     {
+         luaC_touch(L, hvalue(arg0));
++        luaC_lookup(L, hvalue(arg0), args);
+         setobj2s(L, res, luaH_get(hvalue(arg0), args));
+         return 1;
+     }
+@@ -1048,6 +1049,7 @@
+         if (t->readonly)
+             return -1;
+ 
++        luaC_lookup(L, t, key);
+         setobj2s(L, res, arg0);
+         setobj2t(L, luaH_set(L, t, args), args + 1);
+         luaC_barriert(L, t, args + 1);
+diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
+index 8aa2e2f..9de1ac5 100644
+--- a/luau/VM/src/lgc.cpp
++++ b/luau/VM/src/lgc.cpp
+@@ -1722,6 +1722,14 @@ struct NativeColdBlocks
+     uint32_t count = 0;
+ };
+ 
++// what a frame reached of a large table made before it (luaC_coldline, luaC_coldmove)
++struct ColdParts
++{
++    // the hash part's cache lines, one bit each (a part of more than 64 lines shares them)
++    uint64_t lines = 0;
++    bool moved = false;
++};
++
+ struct ColdState
+ {
+     GCObject** touched = nullptr;
+@@ -1742,6 +1750,9 @@ struct ColdState
+     std::unordered_map<const void*, uint32_t>* protolast = nullptr;
+     // the last frame a script called each C function in (LUA_WORK_RARECFUNCS); an entry goes with its closure (luaC_coldfreedcall)
+     std::unordered_map<const Closure*, uint32_t> calllast;
++    // the large tables a script's work touched first in this frame (LUA_WORK_COLDLINES, LUA_WORK_COLDMOVED); one collected within the
++    // frame leaves its entry until the next
++    std::unordered_map<const LuaTable*, ColdParts> parts;
+     std::unordered_map<Proto*, ColdCode>* overflow = nullptr;
+     std::vector<Proto*> activeOverflow;
+ };
+@@ -2203,6 +2214,9 @@ void luaC_coldtouch(lua_State* L, GCObject* o)
+     case LUA_TTABLE:
+         g->work.coldtables++;
+         luaE_workmarkbit(g, LUA_WBIT_COLDTABLES);
++        // (coldpush stops the tracking when it runs out of memory)
++        if (g->coldon && (gco2h(o)->lsizenode >= LUAC_COLDLSIZENODE || gco2h(o)->sizearray >= LUAC_COLDSIZEARRAY))
++            coldstates[g->coldslot]->parts[gco2h(o)] = ColdParts();
+         if (luaP_state)
+         {
+             luaP_coldtouch(L, o);
+@@ -2222,6 +2236,45 @@ void luaC_coldtouch(lua_State* L, GCObject* o)
+     }
+ }
+ 
++void luaC_coldline(lua_State* L, LuaTable* h, const TValue* key)
++{
++    global_State* g = L->global;
++    if (ttisnil(key) || !luaE_scriptwork(L))
++        return;
++    // (an index the array part holds is not looked up in the hash part)
++    if (ttisnumber(key) && nvalue(key) >= 1 && nvalue(key) <= double(h->sizearray) && double(int(nvalue(key))) == nvalue(key))
++        return;
++    ColdState* c = coldstates[g->coldslot];
++    auto part = c->parts.find(h);
++    if (part == c->parts.end())
++        return;
++    const int perline = 64 / int(sizeof(LuaNode));
++    uint64_t line = uint64_t(1) << ((luaH_mainindex(h, key) / perline) & 63);
++    if (part->second.lines & line)
++        return;
++    // (the first is the table's own first touch)
++    if (part->second.lines)
++    {
++        g->work.hostops[LUA_WORK_COLDLINES]++;
++        luaE_workmarkhostop(g, LUA_WORK_COLDLINES);
++    }
++    part->second.lines |= line;
++}
++
++void luaC_coldmove(lua_State* L, LuaTable* h, int n)
++{
++    global_State* g = L->global;
++    if (!g->coldon || n < LUAC_COLDSIZEARRAY || !luaE_worklib_active(L))
++        return;
++    ColdState* c = coldstates[g->coldslot];
++    auto part = c->parts.find(h);
++    if (part == c->parts.end() || part->second.moved)
++        return;
++    part->second.moved = true;
++    g->work.hostops[LUA_WORK_COLDMOVED] += uint64_t(n);
++    luaE_workmarkhostop(g, LUA_WORK_COLDMOVED);
++}
++
+ void luaC_coldfreed(lua_State* L, Proto* p)
+ {
+     if ((p->execflags & PEF_WORK_CLOCKED) != 0)
+@@ -2463,6 +2516,7 @@ static void coldclear(lua_State* L, ColdState* c)
+     for (size_t i = 0; i < c->touchedcount; ++i)
+         c->touched[i]->gch.marked &= cast_byte(~bitmask(COLDBIT));
+     c->touchedcount = 0;
++    c->parts.clear();
+     for (size_t i = 0; i < c->pagecount; ++i)
+         luaM_releasepage(L, c->pages[i]);
+     c->pagecount = 0;
+diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
+index 5066a2c..e117adc 100644
+--- a/luau/VM/src/lgc.h
++++ b/luau/VM/src/lgc.h
+@@ -180,6 +180,20 @@ LUAI_FUNC void luaC_coldfree(lua_State* L);
+             luaC_touch(L, touched->metatable); \
+     } while (0)
+ 
++// a table made before the frame is more than one cache line: what a frame reaches of a large one beyond its first touch is counted once
++// a frame. Smaller parts are not (the first touch's price holds them).
++#define LUAC_COLDLSIZENODE 5 // log2 of the slots of the smallest hash part counted (LUA_WORK_COLDLINES)
++#define LUAC_COLDSIZEARRAY 32 // the smallest array part, and the fewest elements moved at once, counted (LUA_WORK_COLDMOVED)
++LUAI_FUNC void luaC_coldline(lua_State* L, LuaTable* h, const TValue* key);
++LUAI_FUNC void luaC_coldmove(lua_State* L, LuaTable* h, int n);
++// a lookup of `key` in `h`, touched already (luaC_touch)
++#define luaC_lookup(L, h, key) \
++    do \
++    { \
++        if (LUAU_UNLIKELY((h)->lsizenode >= LUAC_COLDLSIZENODE) && (L)->global->coldon && !ttisstring(key)) \
++            luaC_coldline(L, h, key); \
++    } while (0)
++
+ // Each executed instruction disarms its cold opcode marker until the next frame. The
+ // marker belongs to the prototype, so every activation and coroutine shares that fact.
+ LUAI_FUNC void luaC_coldprepare(lua_State* L, Proto* p);
+diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
+index 15fed38..a7ad7c8 100644
+--- a/luau/VM/src/ltable.cpp
++++ b/luau/VM/src/ltable.cpp
+@@ -694,6 +694,11 @@ static LuaNode* mainposition(const LuaTable* t, const TValue* key)
+     }
+ }
+ 
++int luaH_mainindex(const LuaTable* t, const TValue* key)
++{
++    return cast_int(mainposition(t, key) - gnode(t, 0));
++}
++
+ static const int LUA_TGCO = -1; // Marker for template dispatch into a generic GCObject* version of a function (not for LUA_TSTRING!)
+ 
+ // For static mainposition dispatch on a known tag (or GCO)
+diff --git a/luau/VM/src/ltable.h b/luau/VM/src/ltable.h
+index 5336177..d13665e 100644
+--- a/luau/VM/src/ltable.h
++++ b/luau/VM/src/ltable.h
+@@ -21,6 +21,8 @@ LUAI_FUNC TValue* luaH_setstr(lua_State* L, LuaTable* t, TString* key);
+ LUAI_FUNC const TValue* luaH_getp(LuaTable* t, void* key, int tag);
+ LUAI_FUNC TValue* luaH_setp(lua_State* L, LuaTable* t, void* key, int tag);
+ LUAI_FUNC const TValue* luaH_get(LuaTable* t, const TValue* key);
++// the index in the hash part a lookup of `key` (not nil) starts at
++LUAI_FUNC int luaH_mainindex(const LuaTable* t, const TValue* key);
+ LUAI_FUNC TValue* luaH_set(lua_State* L, LuaTable* t, const TValue* key);
+ LUAI_FUNC TValue* luaH_newkey(lua_State* L, LuaTable* t, const TValue* key);
+ LUAI_FUNC LuaTable* luaH_new(lua_State* L, int narray, int lnhash);
+diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
+index 67671e5..ee26815 100644
+--- a/luau/VM/src/ltablib.cpp
++++ b/luau/VM/src/ltablib.cpp
+@@ -242,6 +242,7 @@ static int tinsert(lua_State* L)
+         if (1 <= pos && pos <= n)
+         {
+             luaE_worklib(L, LUA_WORK_MOVED, n - pos + 1);
++            luaC_coldmove(L, hvalue(L->base), n - pos + 1);
+             moveelements(L, 1, 1, pos, n, pos + 1, /* sparsemove */ false);
+         }
+         break;
+@@ -267,6 +268,7 @@ static int tremove(lua_State* L)
+     lua_rawgeti(L, 1, pos);      // result = t[pos]
+ 
+     luaE_worklib(L, LUA_WORK_MOVED, n - pos);
++    luaC_coldmove(L, hvalue(L->base), n - pos);
+     moveelements(L, 1, 1, pos + 1, n, pos, /* sparsemove */ false);
+ 
+     lua_pushnil(L);
+diff --git a/luau/VM/src/lvmutils.cpp b/luau/VM/src/lvmutils.cpp
+index 46df1b6..38c1d8b 100644
+--- a/luau/VM/src/lvmutils.cpp
++++ b/luau/VM/src/lvmutils.cpp
+@@ -239,6 +239,7 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
+         { // `t' is a table?
+             LuaTable* h = hvalue(t);
+             luaC_touch(L, h);
++            luaC_lookup(L, h, key);
+ 
+             const TValue* res = luaH_get(h, key); // do a primitive get
+ 
+@@ -330,6 +331,7 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
+         { // `t' is a table?
+             LuaTable* h = hvalue(t);
+             luaC_touch(L, h);
++            luaC_lookup(L, h, key);
+ 
+             const TValue* oldval = luaH_get(h, key);
+             if (ttisnil(oldval) && h->metatable)

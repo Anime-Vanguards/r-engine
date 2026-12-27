@@ -126,6 +126,7 @@ static StkId callTMres(lua_State* L, StkId res, const TValue* f, const TValue* p
     setobj2s(L, top, f);      // push function
     setobj2s(L, top + 1, p1); // 1st argument
     setobj2s(L, top + 2, p2); // 2nd argument
+    luaE_workvmcall(L, top);
 
     // fast-path for Luau to Luau calls
     if (L->isactive && isLua(L->ci) && ttisfunction(top) && !clvalue(top)->isC)
@@ -163,6 +164,7 @@ static LUAU_NOINLINE void callTM(lua_State* L, const TValue* f, const TValue* p1
     setobj2s(L, top + 1, p1); // 1st argument
     setobj2s(L, top + 2, p2); // 2nd argument
     setobj2s(L, top + 3, p3); // 3th argument
+    luaE_workvmcall(L, top);
 
     // fast-path for Luau to Luau calls
     if (L->isactive && isLua(L->ci) && ttisfunction(top) && !clvalue(top)->isC)
@@ -237,6 +239,7 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
         { // `t' is a table?
             LuaTable* h = hvalue(t);
             luaC_touch(L, h);
+            luaC_lookup(L, h, key);
 
             const TValue* res = luaH_get(h, key); // do a primitive get
 
@@ -248,6 +251,9 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
                 setobj2s(L, val, res);
                 return;
             }
+
+            if (h->metatable)
+                luaC_touch(L, h->metatable);
 
             if ((tm = fasttm(L, h->metatable, TM_INDEX)) == NULL)
             {
@@ -325,8 +331,11 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
         { // `t' is a table?
             LuaTable* h = hvalue(t);
             luaC_touch(L, h);
+            luaC_lookup(L, h, key);
 
             const TValue* oldval = luaH_get(h, key);
+            if (ttisnil(oldval) && h->metatable)
+                luaC_touch(L, h->metatable);
 
             // should we assign the key? (if key is valid or __newindex is not set)
             if (!ttisnil(oldval) || (tm = fasttm(L, h->metatable, TM_NEWINDEX)) == NULL)
@@ -391,6 +400,10 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
 
 static int call_binTM(lua_State* L, const TValue* p1, const TValue* p2, StkId res, TMS event)
 {
+    if (ttistable(p1))
+        luaC_touchmeta(L, hvalue(p1));
+    if (ttistable(p2))
+        luaC_touchmeta(L, hvalue(p2));
     const TValue* tm = luaT_gettmbyobj(L, p1, event); // try first operand
     if (ttisnil(tm))
         tm = luaT_gettmbyobj(L, p2, event); // try second operand
@@ -418,6 +431,10 @@ static const TValue* get_compTM(lua_State* L, LuaTable* mt1, LuaTable* mt2, TMS 
 
 static int call_orderTM(lua_State* L, const TValue* p1, const TValue* p2, TMS event, bool error = false)
 {
+    if (ttistable(p1))
+        luaC_touchmeta(L, hvalue(p1));
+    if (ttistable(p2))
+        luaC_touchmeta(L, hvalue(p2));
     const TValue* tm1 = luaT_gettmbyobj(L, p1, event);
     const TValue* tm2;
     if (ttisnil(tm1))
@@ -770,6 +787,7 @@ void luaV_dolen(lua_State* L, StkId ra, const TValue* rb)
     case LUA_TTABLE:
     {
         LuaTable* h = hvalue(rb);
+        luaC_touchmeta(L, h);
         if ((tm = fasttm(L, h->metatable, TM_LEN)) == NULL)
         {
             setnvalue(ra, cast_num(luaH_getn(h)));
@@ -879,6 +897,8 @@ LUAU_NOINLINE void luaV_callTM(lua_State* L, int nparams, int res)
 
 LUAU_NOINLINE void luaV_tryfuncTM(lua_State* L, StkId func)
 {
+    if (ttistable(func))
+        luaC_touchmeta(L, hvalue(func));
     const TValue* tm = luaT_gettmbyobj(L, func, TM_CALL);
     if (!ttisfunction(tm))
         luaG_typeerror(L, func, "call");

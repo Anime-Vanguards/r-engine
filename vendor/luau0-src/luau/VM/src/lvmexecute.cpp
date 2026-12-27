@@ -1058,6 +1058,9 @@ reentry:
                     }
                     else if (fastnotm(h->metatable, TM_NEWINDEX) && !h->readonly)
                     {
+                        if (h->metatable)
+                            VM_COLD_TOUCH(L, h->metatable);
+
                         VM_PROTECT_PC(); // set may fail
 
                         TValue* res = luaH_setstr(L, h, tsvalue(kv));
@@ -1306,6 +1309,9 @@ reentry:
                              (mtn = &hvalue(mt)->node[LUAU_INSN_C(insn) & hvalue(mt)->nodemask8]) && ttisstring(gkey(mtn)) &&
                              tsvalue(gkey(mtn)) == tsvalue(kv) && !ttisnil(gval(mtn)))
                     {
+                        VM_COLD_TOUCH(L, h->metatable);
+                        VM_COLD_TOUCH(L, hvalue(mt));
+
                         // note: order of copies allows rb to alias ra+1 or ra
                         setobj2s(L, ra + 1, rb);
                         setobj2s(L, ra, gval(mtn));
@@ -1509,6 +1515,8 @@ reentry:
                         luaE_workccall(L, ccl);
                         luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, cl->l.p);
                     }
+                    else
+                        luaC_coldgetter(L, ccl, cl->l.p);
                     int n = func(L);
 
                     // yield
@@ -1656,6 +1664,8 @@ reentry:
                         luaE_workccall(L, ccl);
                         luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, cl->l.p);
                     }
+                    else
+                        luaC_coldgetter(L, ccl, cl->l.p);
                     int n = func(L);
 
                     // yield
@@ -2756,7 +2766,8 @@ reentry:
                 if (LUAU_LIKELY(ttistable(rb)))
                 {
                     LuaTable* h = hvalue(rb);
-                    VM_COLD_TOUCH(L, h);
+                    if (CountWork)
+                        luaC_touchmeta(L, h);
 
                     if (fastnotm(h->metatable, TM_LEN))
                     {
@@ -2929,6 +2940,9 @@ reentry:
                     // during FORGLOOP
                     if (!ttisfunction(ra))
                     {
+                        if (CountWork && ttistable(ra))
+                            luaC_touchmeta(L, hvalue(ra));
+
                         LuaTable* mt = ttistable(ra) ? hvalue(ra)->metatable : ttisuserdata(ra) ? uvalue(ra)->metatable : cast_to(LuaTable*, NULL);
                         const TValue* fn = fasttm(L, mt, TM_ITER);
 
@@ -2951,6 +2965,8 @@ reentry:
                             L->top = ra + 2; // func + self arg
                             LUAU_ASSERT(L->top <= L->stack_last);
 
+                            if (CountWork)
+                                luaE_workvmcall(L, ra);
                             VM_PROTECT(luaD_call(L, ra, 3));
                             L->top = L->ci->top;
 
@@ -2995,6 +3011,9 @@ reentry:
                     }
                     else
                     {
+                        if (CountWork && ttistable(ra))
+                            luaC_touchmeta(L, hvalue(ra));
+
                         LuaTable* mt = ttistable(ra) ? hvalue(ra)->metatable : ttisuserdata(ra) ? uvalue(ra)->metatable : cast_to(LuaTable*, NULL);
 
                         if (const TValue* fn = fasttm(L, mt, TM_ITER))
@@ -3005,6 +3024,8 @@ reentry:
                             L->top = ra + 2; // func + self arg
                             LUAU_ASSERT(L->top <= L->stack_last);
 
+                            if (CountWork)
+                                luaE_workvmcall(L, ra);
                             VM_PROTECT(luaD_call(L, ra, 3));
                             L->top = L->ci->top;
 
@@ -3137,6 +3158,9 @@ reentry:
 
                     L->top = ra + 3 + 3; // func + 2 args (state and index)
                     LUAU_ASSERT(L->top <= L->stack_last);
+
+                    if (CountWork)
+                        luaE_workvmcall(L, ra + 3);
 
                     bool yielded;
                     VM_PROTECT(yielded = luaD_performcally(L, ra + 3, uint8_t(aux)));
@@ -4625,6 +4649,8 @@ int luau_precall(lua_State* L, StkId func, int nresults)
             luaE_workccall(L, ccl);
             luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, isLua(L->ci - 1) ? clvalue((L->ci - 1)->func)->l.p : NULL);
         }
+        else if (isLua(L->ci - 1))
+            luaC_coldgetter(L, ccl, clvalue((L->ci - 1)->func)->l.p);
         int n = func(L);
 
         // yield

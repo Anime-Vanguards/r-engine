@@ -564,8 +564,10 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         ("Thread", crate::cost::THREAD),
         ("PivotSingle", crate::cost::PIVOT_SINGLE),
         ("PivotPart", crate::cost::PIVOT_PART),
+        ("PivotCarried", crate::cost::PIVOT_CARRIED),
         ("PivotBase", crate::cost::PIVOT_BASE),
         ("PivotLoose", crate::cost::PIVOT_LOOSE),
+        ("PivotKept", crate::cost::PIVOT_KEPT),
         ("PivotDescendant", crate::cost::PIVOT_DESCENDANT),
         ("ScaleScanned", crate::cost::SCALE_SCANNED),
         ("ScalePartPlaced", crate::cost::SCALE_PART_PLACED),
@@ -643,8 +645,18 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, move |_, ()| {
             let hooks = e.hooks.borrow();
             let mut state = e.state.borrow_mut();
-            crate::world::joints::end_batch(&mut state, &e.reflection, &hooks);
-            Ok(())
+            // (how many of the parts it moved an assembly carried: cost.rs PIVOT_CARRIED)
+            Ok(crate::world::joints::end_batch(&mut state, &e.reflection, &hooks))
+        })?,
+    )?;
+    // What a PivotTo's moved parts add when the frame before touched them too, in seconds (cost.rs Touched::pivot_again)
+    let e = engine.clone();
+    r.set(
+        "PivotAgain",
+        super::lua_fn(lua, move |_, (moved, carried): (f64, f64)| {
+            let state = e.state.borrow();
+            let seconds = state.sched.touched.borrow_mut().pivot_again(moved, carried);
+            Ok(seconds)
         })?,
     )?;
     scale_to::install(lua, engine, &r)?;

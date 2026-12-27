@@ -787,6 +787,7 @@ enum class IrCmd : uint8_t
 
     // Check COLDBIT on a table pointer and call luaC_coldtouch if cold
     // A: pointer (LuaTable)
+    // B: int (optional: 1 for that table's metatable, when it has one, instead of the table)
     TOUCH_COLD_TABLE,
 
     // Handle GC write barrier (forward)

@@ -8489,6 +8489,7 @@ const MOVE_HELPERS: &str = r#"
     local function Each(Call)
         local N = 100
         Call()
+        Call()
         local Start = os.clock()
         for _ = 1, N do
             Call()
@@ -8641,6 +8642,7 @@ fn taking_out_a_child_pays_for_the_places_a_clients_search_passes() {
         end
         -- (the frame's first of each pays its cold price)
         for _, How in {{ "nil", "move", "destroy" }} do
+            Took(Lone(), How)
             Took(Lone(), How)
         end
         -- what taking Child out costs beyond taking a lone child out the same way (os.clock's last bit is 1.8e-12 s)
@@ -9027,8 +9029,8 @@ fn instance_keys_are_visited_in_the_same_order_whatever_their_slots() {
     assert_eq!(outputs[0], outputs[1], "the scene's instances took other slots and were visited in another order");
 }
 
-/// The first touch of an instance in a frame costs more than the next ones: 45 ns for a static instance (the parity bench,
-/// tools/cost-parity: a part of 100 read once each a frame 74.6 ns against 29.4 hot), where a Studio playtest's animated rigs read
+/// The first touch of an instance in a frame costs more than the next ones: 120 ns for one made with the last (client 0.751, among a
+/// frame's other work; 45 in the parity bench, whose loop has the frame to itself), where a Studio playtest's animated rigs read
 /// about 280 more (a bridge_ops probe, 28 R15 rigs: Part.CFrame touching five parts a rig once 322 ns, eight times each 80; a
 /// Motor6D.Transform write 344 / 92). A loop on one instance never pays it; a bridge over many instances pays it on each, every frame.
 #[test]
@@ -9073,7 +9075,7 @@ fn the_work_clock_charges_the_first_touch_of_an_instance_in_a_frame() {
         -- (the Part:FindFirstChildOfClass above touched every Part and the Motors are cold)
         local Cold = Per(function() for _, Motor in Motors do local _ = Motor.C0 end end)
         local Hot = Per(function() for _, Motor in Motors do local _ = Motor.C0 end end)
-        Within("first read of a Motor6D.C0", Cold, 70, 150)
+        Within("first read of a Motor6D.C0", Cold, 145, 225)
         Within("second read of it", Hot, 25, 80)
         local Write = Per(function() for _, Motor in Motors do Motor.Transform = CFrame.identity end end)
         Within("a write to an instance read this frame", Write, 40, 110)
@@ -9095,7 +9097,7 @@ fn the_work_clock_charges_the_first_touch_of_an_instance_in_a_frame() {
             Motor.Transform = CFrame.identity
         end
         local Cold = (os.clock() - start) / #Motors * 1e9
-        assert(Cold >= 80 and Cold <= 160, string.format("a Motor6D.Transform write to a cold Motor6D: %.0f ns, the bench's 60 + 45", Cold))
+        assert(Cold >= 155 and Cold <= 235, string.format("a Motor6D.Transform write to a cold Motor6D: %.0f ns, the bench's 60 + 120", Cold))
         -- an instance made in this frame is hot: its writes cost the hot price
         local Made = {}
         for Index = 1, #Motors do
@@ -10158,7 +10160,8 @@ fn the_work_clock_charges_a_scripts_luau() {
     // nothing, where it was 12). The cframes loop read 44.9 until the CFrame library held its 12 members as keys, as a client's does
     // (Studio 0.750): looking `new` up in it charges 0.9 ns more a call than in the one member the lazy library had resolved, and
     // the lazy library read 45.8 too once its members table held all 12)
-    assert!(output.contains(&"print: loop 9.6 tables 32.1 cframes 45.8".to_string()), "{output:?}");
+    // The timer read is now 26 ns instead of 13, taking the loop across the 9.65 us rounding boundary.
+    assert!(output.contains(&"print: loop 9.7 tables 32.1 cframes 45.8".to_string()), "{output:?}");
 }
 
 /// What a library or engine call does by the size of its input is work the clock charges (patches/luau/15-input-size-work.patch,
@@ -11623,12 +11626,44 @@ fn a_frames_first_touch_of_a_table_or_function_costs_what_a_client_pays_once_a_f
     for line in &one {
         let values: Vec<f64> = line.split_once(": ").unwrap().1.split(' ').map(|v| v.parse().unwrap()).collect();
         let (cold, hot, made) = (values[0], values[1], values[2]);
-        // 200 records, the list and the walk's closure and function cold: 200 ns a record and about 1.3 ns of the rest (and, the frame
+        // 200 records, the list and the walk's closure and function cold: 200 ns a record and about 2.5 ns of the rest (and, the frame
         // the walk first runs, its code not run the frame before: cost.rs LUAU_RARE_PROTO, 3.5 ns a record)
         let extra = cold - hot;
-        assert!((200.0..206.0).contains(&extra), "a cold record {extra:.1} ns over the hot walk, a client 140-210");
+        assert!((200.0..208.0).contains(&extra), "a cold record {extra:.1} ns over the hot walk, a client 140-210");
         assert!((made - hot).abs() < 3.0, "a table made in the frame is hot: {made:.1} against {hot:.1} ns");
     }
+}
+
+/// A function a frame runs once costs what a client pays for finding it out of its caches (cost.rs LUAU_COLD_PROTO, client 0.751: 0.31
+/// to 0.34 us for a function of three instructions in a module of its own, called every frame), beside its closure and its code: 100
+/// functions of their own code, each called twice in a frame.
+#[test]
+fn a_function_run_once_a_frame_costs_finding_it_cold() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let functions: String = (1..=100).map(|index| format!("function(X) return X + {index} end,\n")).collect();
+    run(&lua, &engine, &format!("_G.Functions = {{\n{functions}}}"));
+    let source = r#"
+        local Functions = _G.Functions
+        local function Per()
+            local Start = os.clock()
+            for _, Function in Functions do
+                Function(1)
+            end
+            return (os.clock() - Start) / 100 * 1e9
+        end
+        print(string.format("%.4f", Per() - Per()))
+    "#;
+    let mut extra = 0.0_f64;
+    // (the second frame's functions ran the frame before: no LUAU_RARE_PROTO)
+    for _ in 0..2 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        extra = run(&lua, &engine, source).last().unwrap().split_once(": ").unwrap().1.parse().unwrap();
+    }
+    let want = crate::cost::LUAU_COLD_PROTO + crate::cost::LUAU_COLD_CLOSURE;
+    // (each function's two or three instructions cold, and a hundredth of the list's and the loop's first touch)
+    assert!((want..want + 12.0).contains(&extra), "a function's first run in a frame {extra:.1} ns over its second, not {want:.1} and its code");
 }
 
 /// Counting cold touches marks a bit of each object's header and keeps its lists off the VM's heap: what a script reads of memory
@@ -11682,7 +11717,8 @@ fn counting_cold_touches_leaves_what_a_script_reads_of_memory_as_it_was() {
 
 /// A member's first use in a frame (cost.rs FIRST_READ, FIRST_WRITE, FIRST_CALL): the engine's code for a property or method runs
 /// cold after the frame's render and physics steps, so the first write, read or call of it in a frame costs a client more than the
-/// next one on another instance; in the next frame the first one pays again.
+/// next one on another instance; in the next frame the first one pays again. A write of the value the member holds pays less
+/// (FIRST_WRITE_KEPT) and leaves the rest to the frame's first change; a rect the layout made pays more (FIRST_LAYOUT_READ).
 #[test]
 fn a_members_first_use_in_a_frame_costs_the_engines_code_running_cold() {
     let (lua, engine) = start();
@@ -11699,8 +11735,9 @@ fn a_members_first_use_in_a_frame_costs_the_engines_code_running_cold() {
     );
     let source = r#"
         local A, B = _G.A, _G.B
-        -- (both instances touched first, so neither use below pays an instance's first touch)
+        -- (both instances touched first, so neither use below pays an instance's first touch, and the frame's first GUI change made)
         local _, _ = A.Name, B.Name
+        A.Active = not A.Active
         local function Two(Use)
             local T0 = os.clock()
             Use(A)
@@ -11712,7 +11749,13 @@ fn a_members_first_use_in_a_frame_costs_the_engines_code_running_cold() {
         local Write = Two(function(F) F.BackgroundTransparency = F.BackgroundTransparency + 0.25 end)
         local Read = Two(function(F) local _ = F.Size end)
         local Call = Two(function(F) local _ = F:GetAttribute("Missing") end)
-        print(string.format("%.4f %.4f %.4f", Write, Read, Call))
+        local Kept = Two(function(F) F.ZIndex = 1 end)
+        local Turn = (_G.Turn or 1) + 1
+        _G.Turn = Turn
+        local Change = Two(function(F) F.ZIndex = Turn end)
+        A.ZIndex, B.ZIndex = 1, 1
+        local Rect = Two(function(F) local _ = F.AbsoluteSize end)
+        print(string.format("%.4f %.4f %.4f %.4f %.4f %.4f", Write, Read, Call, Kept, Change, Rect))
     "#;
     // (a first frame for what is done once: a member's lookup, its value's first conversion)
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
@@ -11726,6 +11769,88 @@ fn a_members_first_use_in_a_frame_costs_the_engines_code_running_cold() {
         assert!((values[0] - 1.9).abs() < 0.05, "a property's first write in a frame {:.2} us over the second, a client 1.1-1.65 (+ its read)", values[0]);
         assert!((values[1] - 0.5).abs() < 0.05, "a property's first read in a frame {:.2} us over the second, a client 0.3-1.5", values[1]);
         assert!((values[2] - 0.8).abs() < 0.05, "a method's first call in a frame {:.2} us over the second, a client 0.6-0.95", values[2]);
+        assert!((values[3] - 0.55).abs() < 0.05, "a frame's first write of the value a property holds {:.2} us over the second, a client 0.55", values[3]);
+        assert!((values[4] - 0.85).abs() < 0.05, "the first change after it {:.2} us over the second, the rest of 1.4", values[4]);
+        assert!((values[5] - 1.35).abs() < 0.05, "a frame's first read of a rect {:.2} us over the second, a client 1.2-1.45", values[5]);
+    }
+}
+
+/// A frame's first change of a GUI object under a layer collector runs the engine's code for one cold (cost.rs Path::GuiChange), whichever
+/// property it is; a write that changes nothing and a GUI object no screen holds do not.
+#[test]
+fn a_frames_first_change_of_a_gui_object_costs_its_code_running_cold() {
+    let (lua, engine) = start();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Gui = Instance.new("ScreenGui")
+        Gui.Parent = game:GetService("StarterGui")
+        _G.A, _G.B, _G.Loose = Instance.new("Frame"), Instance.new("Frame"), Instance.new("Frame")
+        _G.A.Parent, _G.B.Parent = Gui, Gui
+        "#,
+    );
+    let source = r#"
+        local A, B, Loose = _G.A, _G.B, _G.Loose
+        local _, _, _ = A.Name, B.Name, Loose.Name
+        local Turn = (_G.Turn or 0) + 1
+        _G.Turn = Turn
+        -- (neither is the frame's first change of what a screen shows)
+        Loose.Rotation = Turn
+        A.Active = A.Active
+        local function Two(Use)
+            local T0 = os.clock()
+            Use(A)
+            local T1 = os.clock()
+            Use(B)
+            return ((T1 - T0) - (os.clock() - T1)) * 1e6
+        end
+        local First = Two(function(One) One.LayoutOrder = Turn end)
+        local Later = Two(function(One) One.ZIndex = Turn end)
+        print(string.format("%.3f %.3f", First, Later))
+    "#;
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, source);
+    for _ in 0..2 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let output = run(&lua, &engine, source);
+        let values: Vec<f64> = output.last().unwrap().split_once(": ").unwrap().1.split(' ').map(|v| v.parse().unwrap()).collect();
+        let more = values[0] - values[1];
+        assert!((more - 2.4).abs() < 0.1, "a frame's first GUI change {more:.2} us more than the next property's");
+    }
+}
+
+/// The few methods whose first call in a frame runs much more code than others' (cost.rs first_call_extra).
+#[test]
+fn a_method_with_more_code_costs_more_at_its_first_call_in_a_frame() {
+    let (lua, engine) = start();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, "_G.A, _G.B = Instance.new('Folder'), Instance.new('Folder')");
+    let source = r#"
+        local Tags = game:GetService("CollectionService")
+        local A, B = _G.A, _G.B
+        -- (every instance touched first)
+        local _, _, _ = Tags.Name, A.Name, B.Name
+        local function Two(Use)
+            local T0 = os.clock()
+            Use(A)
+            local T1 = os.clock()
+            Use(B)
+            return ((T1 - T0) - (os.clock() - T1)) * 1e6
+        end
+        local Tagged = Two(function() local _ = Tags:GetTagged("None") end)
+        local Changed = Two(function(One) local _ = One:GetPropertyChangedSignal("Name") end)
+        print(string.format("%.3f %.3f", Tagged, Changed))
+    "#;
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, source);
+    for _ in 0..2 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let output = run(&lua, &engine, source);
+        let values: Vec<f64> = output.last().unwrap().split_once(": ").unwrap().1.split(' ').map(|v| v.parse().unwrap()).collect();
+        assert!((values[0] - 2.05).abs() < 0.1, "a frame's first GetTagged {:.2} us over the second, a client 2.05", values[0]);
+        assert!((values[1] - 3.0).abs() < 0.1, "a frame's first GetPropertyChangedSignal {:.2} us over the second, a client 3.0", values[1]);
     }
 }
 
@@ -11793,8 +11918,88 @@ fn an_effects_engine_paths_cost_their_code_running_cold_at_a_frames_first_use() 
         assert!((values[1] - 26.0).abs() < 0.1, "a frame's first part into the Workspace {:.2} us over the second, a client 26", values[1]);
         assert!((values[2] - (0.8 + 10.0 + 36.0 + 11.0 + 11.0)).abs() < 0.1, "a frame's first destroy of the same {:.2} us over the second, a client 62", values[2]);
         assert!((values[3] - 16.8).abs() < 0.1, "a frame's first PivotTo {:.2} us over the second, a client 17-23", values[3]);
-        assert!((values[4] - 28.8).abs() < 0.1, "a frame's first BulkMoveTo {:.2} us over the second, a client 25-30", values[4]);
+        // (the Workspace's own first touch in the frame, alone, among it: COLD_TOUCH_ALONE)
+        assert!((values[4] - 28.965).abs() < 0.1, "a frame's first BulkMoveTo {:.2} us over the second, a client 25-30", values[4]);
         assert!((values[5] - 5.2).abs() < 0.1, "a frame's first Emit {:.2} us over the second, a client 5.2", values[5]);
+    }
+}
+
+/// A frame's first Raycast runs the engine's code for it cold (cost.rs Path::Ray): dearer than the next one, in every frame.
+#[test]
+fn a_frames_first_raycast_costs_its_code_running_cold() {
+    let (lua, engine) = start();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local P = Instance.new("Part")
+        P.Anchored, P.Size, P.Position = true, Vector3.new(20, 1, 20), Vector3.new(0, 10, 0)
+        P.Parent = workspace
+        "#,
+    );
+    let source = r#"
+        local From, Down = Vector3.new(1, 20, 1), Vector3.new(0, -50, 0)
+        local function Ray()
+            local T0 = os.clock()
+            local Hit = workspace:Raycast(From, Down)
+            local Took = os.clock() - T0
+            assert(Hit)
+            return Took * 1e6
+        end
+        local First = Ray()
+        print(string.format("%.3f", First - Ray()))
+    "#;
+    // (a first frame takes the part into the engine's grid)
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, source);
+    for _ in 0..2 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let output = run(&lua, &engine, source);
+        let first: f64 = output.last().unwrap().split_once(": ").unwrap().1.parse().unwrap();
+        // (the path's 6.5, the method's first call 0.8, and what the first call's own Luau finds cold)
+        assert!((7.2..9.0).contains(&first), "a frame's first Raycast {first:.2} us over the second, a client 7.5-9.0");
+    }
+}
+
+/// PreloadAsync pays for every instance it looks at and every image and mesh they hold (cost.rs PRELOAD_LOOKED and after), and a
+/// frame's first call for its code running cold (Path::Preload).
+#[test]
+fn a_preload_pays_for_what_it_looks_at() {
+    let (lua, engine) = start();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local function Holding(Count)
+            local Root = Instance.new("Folder")
+            for _ = 1, Count do
+                Instance.new("Folder", Root)
+            end
+            return Root
+        end
+        _G.Few, _G.Many = Holding(0), Holding(1000)
+        "#,
+    );
+    let source = r#"
+        local Provider = game:GetService("ContentProvider")
+        local function Took(Item)
+            local List = { Item }
+            local T0 = os.clock()
+            Provider:PreloadAsync(List)
+            return (os.clock() - T0) * 1e6
+        end
+        local First = Took(_G.Few)
+        local Few, Many = Took(_G.Few), Took(_G.Many)
+        print(string.format("%.3f %.3f", First - Few, Many - Few))
+    "#;
+    for _ in 0..2 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let output = run(&lua, &engine, source);
+        let values: Vec<f64> = output.last().unwrap().split_once(": ").unwrap().1.split(' ').map(|v| v.parse().unwrap()).collect();
+        assert!((6.0..16.0).contains(&values[0]), "a frame's first PreloadAsync {:.2} us over the second, a client 11", values[0]);
+        assert!((values[1] - 66.0).abs() < 1.0, "PreloadAsync of 1,000 Folders more {:.2} us, a client 66", values[1]);
     }
 }
 
@@ -11815,7 +12020,7 @@ fn an_instance_in_the_workspace_since_an_earlier_frame_costs_more_to_destroy() {
             P.Parent = workspace
             return P
         end
-        Fresh():Destroy()
+        for _ = 1, 2 do Fresh():Destroy() end
         local Young = Fresh()
         local T0 = os.clock()
         _G.Old:Destroy()
@@ -11826,12 +12031,13 @@ fn an_instance_in_the_workspace_since_an_earlier_frame_costs_more_to_destroy() {
         "#,
     );
     let extra: f64 = output.last().unwrap().split_once(": ").unwrap().1.parse().unwrap();
-    // (the old part's touch is a first touch of the frame too: cost.rs COLD_TOUCH)
-    assert!((extra - 4.445).abs() < 0.02, "a part a frame old {extra:.3} us dearer to destroy than one parented now, a client 4.4");
+    // (the old part's touch is a first touch of the frame too, made with the last or alone: cost.rs COLD_TOUCH, COLD_TOUCH_ALONE)
+    assert!((extra - 4.54).abs() < 0.04, "a part a frame old {extra:.3} us dearer to destroy than one parented now, a client 4.4");
 }
 
-/// A lone instance's first touch in a frame (cost.rs COLD_TOUCH_ALONE): parts made one after another and touched in that order pay
-/// the plain first touch; parts made among other instances pay the lone price, unless they were touched the frame before.
+/// A lone instance's first touch in a frame (cost.rs COLD_TOUCH_ALONE): parts made one after another, or a few instances apart as an
+/// effect's are in its clones, and touched in that order pay the plain first touch; parts made among other instances pay the lone
+/// price, and a read of their size a second miss (COLD_PLACE). Touched in the frame before, they pay the same.
 #[test]
 fn a_lone_instances_first_touch_costs_more_than_one_made_with_the_last() {
     let (lua, engine) = start();
@@ -11840,50 +12046,124 @@ fn a_lone_instances_first_touch_costs_more_than_one_made_with_the_last() {
         &lua,
         &engine,
         r#"
-        _G.Together, _G.Lone = {}, {}
-        for I = 1, 21 do
-            _G.Together[I] = Instance.new("Part")
-        end
-        for I = 1, 21 do
-            _G.Lone[I] = Instance.new("Part")
-            for _ = 1, 3 do
-                Instance.new("Folder")
+        local function Made(Apart)
+            local List = {}
+            for I = 1, 21 do
+                List[I] = Instance.new("Part")
+                for _ = 2, Apart do
+                    Instance.new("Folder")
+                end
             end
+            return List
         end
-        _G.Other = Instance.new("Folder")
+        _G.Together, _G.Near, _G.Lone = Made(1), Made(4), Made(9)
+        _G.Reads = {
+            function(One) return One:GetAttribute("Missing") end,
+            function(One) return One.Size end,
+        }
+        _G.Other = Instance.new("Part")
         "#,
     );
     let source = r#"
+        local Read = _G.Reads[READ]
         local function Pass(List)
+            Read(List[1])
             local T0 = os.clock()
             for I = 2, #List do
-                local _ = List[I]:GetAttribute("Missing")
+                Read(List[I])
             end
             return (os.clock() - T0) / (#List - 1) * 1e6
         end
         local _ = _G.Other:GetAttribute("Missing")
-        local _ = _G.Together[1]:GetAttribute("Missing")
-        local Together = Pass(_G.Together)
-        local _ = _G.Lone[1]:GetAttribute("Missing")
-        local Lone = Pass(_G.Lone)
-        print(string.format("%.4f", Lone - Together))
+        Pass({ _G.Other, _G.Together[1] })
+        local Together, Near, Lone = Pass(_G.Together), Pass(_G.Near), Pass(_G.Lone)
+        print(string.format("%.4f %.4f", Near - Together, Lone - Together))
     "#;
     for _ in 0..2 {
         crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     }
-    let output = run(&lua, &engine, source);
-    let lone: f64 = output.last().unwrap().split_once(": ").unwrap().1.parse().unwrap();
-    assert!((lone - 0.275).abs() < 0.005, "a lone part's first touch {lone:.3} us over one made with the last, a client 0.29");
+    // (each in two frames on end: the second time the parts were touched the frame before)
+    for (read, more) in [("1", 0.045), ("1", 0.045), ("2", 0.185), ("2", 0.185)] {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let output = run(&lua, &engine, &source.replace("READ", read));
+        let values: Vec<f64> = output.last().unwrap().split_once(": ").unwrap().1.split(' ').map(|v| v.parse().unwrap()).collect();
+        assert!(values[0].abs() < 0.005, "read {read}: a part made 4 instances after the last {:.3} us over one made right after it", values[0]);
+        assert!((values[1] - more).abs() < 0.005, "read {read}: a lone part's first touch {:.3} us over one made with the last, not {more}", values[1]);
+    }
+}
+
+/// What a call reads beyond an instance touched alone in the frame (cost.rs ATTRIBUTE_ALONE and after) costs a miss more than on one
+/// made with the last: its attribute, its children, its pivot. An attribute or a child it does not have, and its class, cost none.
+#[test]
+fn a_lone_instances_attributes_and_children_are_misses_of_their_own() {
+    let (lua, engine) = start();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    let output = run(&lua, &engine, source);
-    let again: f64 = output.last().unwrap().split_once(": ").unwrap().1.parse().unwrap();
-    assert!(again.abs() < 0.005, "touched the frame before, a lone part pays the plain first touch: {again:.3} us more");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local function Made(Apart, Children)
+            local List = {}
+            for I = 1, 21 do
+                local One = Instance.new("Model")
+                List[I] = One
+                for J = 2, Apart do
+                    local Child = Instance.new("Folder")
+                    Child.Name = "Child" .. J
+                    Child.Parent = if J <= Children + 1 then One else nil
+                end
+                One:SetAttribute("Held", 5)
+            end
+            return List
+        end
+        _G.Near, _G.Lone, _G.Bare = Made(4, 3), Made(9, 3), Made(9, 0)
+        "#,
+    );
+    let uses = [
+        ("One:GetAttribute('Held')", 0.41, true),
+        ("One:GetAttribute('Missing')", 0.0, true),
+        ("One:FindFirstChild('Child3')", 0.33, false),
+        ("One:FindFirstChildOfClass('Folder')", 0.33, false),
+        ("One.Child3", 0.35, false),
+        ("One:GetChildren()", 0.28 + 3.0 * 0.06, false),
+        ("One:GetPivot()", 0.45, true),
+        ("One:IsA('Model')", 0.0, true),
+    ];
+    let pass = |list: &str, call: &str| -> f64 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let source = format!(
+            r#"
+            local List = _G.{list}
+            local function Use(One) return {call} end
+            Use(List[1])
+            local T0 = os.clock()
+            for I = 2, #List do
+                Use(List[I])
+            end
+            print(string.format("%.4f", (os.clock() - T0) / (#List - 1) * 1e6))
+            "#
+        );
+        run(&lua, &engine, &source).last().unwrap().split_once(": ").unwrap().1.parse().unwrap()
+    };
+    let touch = (crate::cost::COLD_TOUCH_ALONE - crate::cost::COLD_TOUCH) * 1e6;
+    for (call, more, bare) in uses {
+        let extra = pass("Lone", call) - pass("Near", call) - touch;
+        assert!((extra - more).abs() < 0.01, "{call} of a lone instance {extra:.3} us more, not {more:.3}");
+        // (what needs no child costs one without children the same)
+        if bare {
+            let extra = pass("Bare", call) - pass("Near", call) - touch;
+            assert!((extra - more).abs() < 0.01, "{call} of a lone instance without children {extra:.3} us more, not {more:.3}");
+        }
+    }
+    let extra = pass("Bare", "One:FindFirstChild('Child3')") - pass("Near", "One:FindFirstChild('Child3')") - touch;
+    assert!(extra < 0.01, "FindFirstChild of a lone instance without children {extra:.3} us more");
 }
 
 /// A move of a part no code touched in this frame or the one before reads it cold (cost.rs BULK_COLD_PART); a part a script moves every
-/// frame pays none.
+/// frame pays less (BULK_AGAIN_MOVED, client 0.751: 0.51 us at the bench's speed), and least one it leaves where it is (BULK_AGAIN_KEPT,
+/// 0.24, and BULK_KEPT for its move).
 #[test]
-fn a_part_moved_every_frame_pays_no_cold_move() {
+fn a_part_moved_every_frame_pays_less_for_its_cold_move() {
     let (lua, engine) = start();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     run(
@@ -11898,15 +12178,20 @@ fn a_part_moved_every_frame_pays_no_cold_move() {
                 P.Parent = workspace
                 Parts[I], Places[I] = P, CFrame.new(I * 4, 20, 0)
             end
-            return { Parts, Places }
+            local Up = {}
+            for I, Place in Places do
+                Up[I] = Place + Vector3.yAxis
+            end
+            return { Parts, Places, Up }
         end
-        _G.Moved, _G.Other = Group(), Group()
+        _G.Moved, _G.Other, _G.To = Group(), Group(), 2
         "#,
     );
     let source = r#"
         workspace:BulkMoveTo(_G.Other[1], _G.Other[2])
+        local Parts, Places = _G.Moved[1], _G.Moved[_G.To]
         local T0 = os.clock()
-        workspace:BulkMoveTo(_G.Moved[1], _G.Moved[2])
+        workspace:BulkMoveTo(Parts, Places)
         print(string.format("%.3f", (os.clock() - T0) * 1e6))
     "#;
     for _ in 0..2 {
@@ -11915,20 +12200,147 @@ fn a_part_moved_every_frame_pays_no_cold_move() {
     let output = run(&lua, &engine, source);
     let cold: f64 = output.last().unwrap().split_once(": ").unwrap().1.parse().unwrap();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, "_G.To = 3");
     let output = run(&lua, &engine, source);
     let warm: f64 = output.last().unwrap().split_once(": ").unwrap().1.parse().unwrap();
-    assert!((cold - warm - 8.0 * 1.25).abs() < 0.01, "8 parts untouched for two frames {:.3} us dearer to move than the same moved the frame before", cold - warm);
+    assert!((cold - warm - (8.0 * (1.25 - 0.51) - 1.5)).abs() < 0.01, "8 parts untouched for two frames {:.3} us dearer to move than the same moved the frame before", cold - warm);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let output = run(&lua, &engine, source);
+    let kept: f64 = output.last().unwrap().split_once(": ").unwrap().1.parse().unwrap();
+    let want = 8.0 * (2.58 + 0.51 - 0.085 - 0.24);
+    assert!((warm - kept - want).abs() < 0.3, "8 parts left where they are {:.3} us cheaper than moved, not {want:.3}", warm - kept);
+}
+
+/// A table something other than a script's own read or write reaches for it is a frame's first touch as well (cost.rs LUAU_COLD_TABLE,
+/// patches/luau/46-cold-library-tables.patch): the one a library function walks, the metatable an instruction finds a metamethod in, the
+/// __index table a `:` call finds its method in. Each is counted once a frame, however often it is reached.
+#[test]
+fn a_table_a_library_function_or_a_metamethod_reaches_is_cold_once_a_frame() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        _G.List, _G.Other = { 3, 1, 2 }, { 5, 6 }
+        local Methods = { Get = function(self) return 1 end }
+        _G.Object = setmetatable({}, { __index = Methods })
+        _G.Meta = { __len = function() return 7 end, __add = function() return 8 end, __call = function() return 9 end,
+            __index = function() return 10 end, __newindex = function() end, __iter = function() return function() return nil end end }
+        _G.Value = setmetatable({}, _G.Meta)
+        "#,
+    );
+    let measure = |body: &str| {
+        // (each script waits for the next frame, which the test steps itself, counting the tables its body reaches there)
+        let call = start_script(&lua, &engine, &format!("task.wait()\nlocal List, Other, Object, Value = _G.List, _G.Other, _G.Object, _G.Value\n{body}"));
+        let before = vm_counts(&engine).coldtables;
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        assert!(matches!(call.outcome().unwrap(), CallOutcome::Finished(_)), "{body}: ran in the frame counted");
+        vm_counts(&engine).coldtables - before
+    };
+    // (the base is a script that reads one table, after a first script, whose first calls make the library's wrappers)
+    measure("");
+    let none = measure("local _ = Other[1]") - 1;
+    let mut wrong = Vec::new();
+    for (body, tables) in [
+        ("local _ = List[1]", 1),
+        ("local _ = List[1] + Other[1]", 2),
+        ("local _ = #List", 1),
+        ("local _ = next(List)", 1),
+        ("local _ = rawget(List, 1)", 1),
+        ("rawset(List, 1, 3)", 1),
+        ("local _ = rawlen(List)", 1),
+        ("table.insert(List, 4) table.remove(List)", 1),
+        ("local _ = table.find(List, 2)", 1),
+        ("local _ = table.unpack(List)", 1),
+        ("local _ = table.concat(List)", 1),
+        ("local _ = table.clone(List)", 1),
+        ("table.sort(List)", 1),
+        ("table.move(Other, 1, 2, 1, List)", 2),
+        ("for _ in List do end", 1),
+        ("for _ in ipairs(List) do end", 1),
+        ("for _ in pairs(List) do end", 1),
+        // (the object, its metatable, the methods)
+        ("local _ = Object:Get()", 3),
+        ("local _ = Object.Get", 3),
+        ("local _ = getmetatable(Object)", 2),
+        ("local _ = #Value", 2),
+        ("local _ = Value + 1", 2),
+        ("local _ = Value()", 2),
+        ("local _ = Value.Missing", 2),
+        ("Value.New = 1", 2),
+        ("for _ in Value do end", 2),
+    ] {
+        let (once, twice) = (measure(body) - none, measure(&format!("{body} {body}")) - none);
+        if (once, twice) != (tables, tables) {
+            wrong.push(format!("{body}: {once} cold tables, {twice} run twice, not {tables}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{none} with none, {}", wrong.join("; "));
+}
+
+/// A metamethod, an `__iter` and a loop's iterator function are calls the VM makes with no CALL instruction (cost.rs LUAU_VM_CALL,
+/// patches/luau/47-vm-calls.patch): each call of a script's function is counted and priced, and a C function called so stays a C call.
+#[test]
+fn a_metamethod_and_a_loops_iterator_function_are_calls() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let setup = r#"
+        local Meta = { __len = function() return 7 end, __add = function() return 8 end, __call = function() return 9 end,
+            __eq = function() return true end, __lt = function() return true end, __concat = function() return "" end,
+            __index = function() return 10 end, __newindex = function() end, __unm = function() return 0 end }
+        local Value, Same = setmetatable({}, Meta), setmetatable({}, Meta)
+        local Kept = setmetatable({}, { __index = Meta, __iter = function(self) return next, {} end })
+        local function Count(N)
+            local I = 0
+            return function() I += 1 return if I <= N then I else nil end
+        end
+    "#;
+    let measure = |body: &str| {
+        let before = vm_counts(&engine).hostops[crate::cost::VM_CALLS_SLOT];
+        run(&lua, &engine, &format!("{setup}\n{body}"));
+        vm_counts(&engine).hostops[crate::cost::VM_CALLS_SLOT] - before
+    };
+    let none = measure("");
+    for (body, calls) in [
+        ("local _ = #Value", 1),
+        ("local _ = Value + 1", 1),
+        ("local _ = -Value", 1),
+        ("local _ = Value == Same", 1),
+        ("local _ = Value < Same", 1),
+        ("local _ = Value .. 'x'", 1),
+        ("local _ = Value.Missing", 1),
+        ("Value.New = 1", 1),
+        // (three values and the nil that ends the loop)
+        ("for _ in Count(3) do end", 4),
+        // (`next` steps as the VM's own, or as a C call)
+        ("for _ in Kept do end", 1),
+        // (a CALL's own work; a table's field)
+        ("local _ = Value()", 0),
+        ("local _ = Kept.__len", 0),
+        ("for _ in { 1, 2 } do end", 0),
+    ] {
+        assert_eq!(measure(body) - none, calls, "{body}");
+    }
+    let mut counters: crate::cost::VmCounters = unsafe { std::mem::zeroed() };
+    counters.hostops[crate::cost::VM_CALLS_SLOT] = 1000;
+    assert_eq!(crate::cost::luau(&counters), 1e-9 * (1000.0 * crate::cost::LUAU_VM_CALL));
 }
 
 /// A script's first call in a frame of a C function and of a datatype's operation (cost.rs LUAU_COLD_CFUNC, LUAU_COLD_HOSTFUNC), and a
-/// function's first run in a frame when its code did not run the frame before (LUAU_RARE_PROTO): the code runs cold.
+/// function's first run in a frame when its code did not run the frame before (LUAU_RARE_PROTO): the code runs cold, and dearer for a
+/// function no script called in the frame before (LUAU_RARE_CFUNC, LUAU_RARE_HOSTFUNC).
 #[test]
 fn a_frames_first_calls_of_library_and_datatype_functions_cost_their_code_running_cold() {
     let (lua, engine) = start();
     engine_lua::modules::interpret_all(&lua, &engine);
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-    // (the prelude makes a library function's wrapper at a script's first use of it, and what a frame makes reads warm in it)
+    // (the prelude makes a library function's wrapper at a script's first use of it, and what a frame makes reads warm in it; a frame
+    // that calls neither comes after it)
     run(&lua, &engine, "_G.Rare = function(X) return X + 1 end local _ = CFrame.new(0, 0, 0)");
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     let source = r#"
         local function Two(First, Second)
             local T0 = os.clock()
@@ -11946,16 +12358,357 @@ fn a_frames_first_calls_of_library_and_datatype_functions_cost_their_code_runnin
         print(string.format("%.4f %.4f %.4f", C, Host, Rare))
     "#;
     let mut rare = Vec::new();
-    for _ in 0..2 {
+    // (the first frame's calls are of functions the frame before called none of; the second's of functions the first called)
+    for (c, host) in [(0.33 + 0.45, 0.44 + 0.46), (0.33, 0.44)] {
         crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
         let output = run(&lua, &engine, source);
         let values: Vec<f64> = output.last().unwrap().split_once(": ").unwrap().1.split(' ').map(|v| v.parse().unwrap()).collect();
-        assert!((values[0] - 2.5).abs() < 0.02, "a frame's first math.noise {:.3} us over the second, a client 0.9-4.0 for a C function", values[0]);
-        assert!((values[1] - 0.9).abs() < 0.02, "a frame's first CFrame.new {:.3} us over the second, a client 0.55-2.5 for a datatype's", values[1]);
+        assert!((values[0] - c).abs() < 0.02, "a frame's first math.noise {:.3} us over the second, {c:.2} of a C function", values[0]);
+        assert!((values[1] - host).abs() < 0.02, "a frame's first CFrame.new {:.3} us over the second, {host:.2} of a datatype's", values[1]);
         rare.push(values[2]);
     }
     // (the first frame's call found the function's code not run the frame before; the second's found it run)
     assert!((rare[0] - rare[1] - 0.7).abs() < 0.01, "a function run first in a frame, not the frame before, {:.3} us dearer", rare[0] - rare[1]);
+}
+
+/// A library function is rare in a frame when no script called it in the frame before, whichever script calls it
+/// (patches/luau/48-rare-library-calls.patch): called frame after frame it is so once, and again after a frame without it.
+#[test]
+fn a_library_function_is_rare_after_a_frame_without_a_call_of_it() {
+    use crate::cost::{COLD_CFUNCS_SLOT, COLD_HOSTFUNCS_SLOT, RARE_CFUNCS_SLOT, RARE_HOSTFUNCS_SLOT};
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    // (the prelude makes a library function's wrapper at a script's first use of it, and what a frame makes reads warm in it)
+    run(&lua, &engine, "local _ = math.noise, CFrame.new");
+    let mut counted = Vec::new();
+    for called in [true, true, true, false, true, true] {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let before = vm_counts(&engine);
+        if called {
+            // (twice from one script and once from another)
+            run(&lua, &engine, "local _ = math.noise(0.5) + math.noise(1.5) local _ = CFrame.new(1, 2, 3)");
+            run(&lua, &engine, "local _ = math.noise(2.5) local _ = CFrame.new(3, 2, 1)");
+        }
+        let after = vm_counts(&engine);
+        counted.push([COLD_CFUNCS_SLOT, RARE_CFUNCS_SLOT, COLD_HOSTFUNCS_SLOT, RARE_HOSTFUNCS_SLOT].map(|slot| after.hostops[slot] - before.hostops[slot]));
+    }
+    assert_eq!(counted, [[1, 1, 1, 1], [1, 0, 1, 0], [1, 0, 1, 0], [0, 0, 0, 0], [1, 1, 1, 1], [1, 0, 1, 0]], "first calls and the rare of them, C functions and a datatype's, by frame");
+}
+
+/// A script using rawget or rawset reaches the same hash lines as an indexed read. The builtin and the call through
+/// a function value share the marks with ordinary reads and writes in the frame (patches/luau/49-cold-table-lines.patch).
+#[test]
+fn raw_and_indexed_lookups_count_the_same_cold_hash_lines() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    let step = || crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    step();
+    run(&lua, &engine, "local Set = {} for I = 1, 50 do Set[-I] = true end _G.Set, _G.Get, _G.Put = Set, rawget, rawset");
+    let counted = |body: &str| {
+        let before = vm_counts(&engine).hostops[crate::cost::COLD_LINES_SLOT];
+        run(&lua, &engine, &format!("local Set = _G.Set for I = 1, 50 do {body} end"));
+        vm_counts(&engine).hostops[crate::cost::COLD_LINES_SLOT] - before
+    };
+    let read = "assert(Set[-I])";
+    step();
+    let lines = counted(read);
+    assert!(lines > 0, "the set spans several lines");
+    for body in ["assert(rawget(Set, -I) == true)", "rawset(Set, -I, true)", "assert(_G.Get(Set, -I) == true)", "_G.Put(Set, -I, true)"] {
+        step();
+        assert_eq!(counted(body), lines, "{body}");
+        assert_eq!(counted(read), 0, "ordinary reads after {body}");
+    }
+    run(&lua, &engine, "table.freeze(_G.Set)");
+    step();
+    assert_eq!(counted("assert(not pcall(_G.Put, Set, -I, true))"), 0, "a frozen table rejects a raw write before the lookup");
+    assert_eq!(counted(read), lines, "no line visited by the rejected writes");
+}
+
+/// What a frame reaches of a large table made before it beyond the table's first touch (patches/luau/49-cold-table-lines.patch): each
+/// further line of its hash part once, and the elements of its first shifting table.insert or table.remove; a new table's and a
+/// smaller one's not at all.
+#[test]
+fn a_large_cold_tables_further_lines_and_moved_elements_count_once_a_frame() {
+    use crate::cost::{COLD_LINES_SLOT, COLD_MOVED_SLOT};
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Keys, Set, Few = {}, {}, {}
+        for I = 1, 50 do
+            Keys[I] = {}
+            Set[Keys[I]] = true
+        end
+        for I = 1, 6 do
+            Few[Keys[I]] = true
+        end
+        _G.Keys, _G.Set, _G.Few, _G.List = Keys, Set, Few, table.create(50, 0)
+        "#,
+    );
+    let counted = |source: &str| {
+        let before = vm_counts(&engine);
+        run(&lua, &engine, source);
+        let after = vm_counts(&engine);
+        [COLD_LINES_SLOT, COLD_MOVED_SLOT].map(|slot| after.hostops[slot] - before.hostops[slot])
+    };
+    let all = "local Keys, Set = _G.Keys, _G.Set for I = 1, 50 do local _ = Set[Keys[I]] end";
+    let shift = "local List = _G.List table.insert(List, 1, List[50]) table.remove(List, 51)";
+    for _ in 0..2 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        assert_eq!(counted("local _ = _G.Set[_G.Keys[7]]"), [0, 0], "a set's first lookup is the table's first touch");
+        assert_eq!(counted("local _ = _G.Set[_G.Keys[7]]"), [0, 0], "the same line again");
+        let [lines, moved] = counted(all);
+        // (50 keys over 64 slots, two slots a line: about 25 of its 32 lines, one of them paid)
+        assert!((12..=31).contains(&lines) && moved == 0, "{lines} further lines of a set of 50, {moved} moved");
+        assert_eq!(counted(all), [0, 0], "every line reached already");
+        assert_eq!(counted("for I = 1, 6 do local _ = _G.Few[_G.Keys[I]] end"), [0, 0], "a set of six");
+        assert_eq!(counted(shift), [0, 50], "a list of 50 shifted by one");
+        assert_eq!(counted(shift), [0, 0], "and again");
+        assert_eq!(counted("local List = table.create(50, 0) table.insert(List, 1, 1)"), [0, 0], "a list the frame made");
+    }
+}
+
+/// Large tables kept from earlier frames as client 0.751 read them, in us a table, the frame's first pass over a second (cost.rs
+/// LUAU_COLD_LINE, LUAU_COLD_MOVED): a set of 50 looked up once 0.25 and four times 0.58, a list of 50 shifted by one 0.31.
+#[test]
+fn a_large_cold_table_costs_more_the_more_of_it_a_frame_reaches() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Keys = {}
+        for I = 1, 200 do
+            Keys[I] = { I }
+        end
+        local function Sets(Count)
+            local Made = {}
+            for I = 1, Count do
+                local Set = {}
+                for K = 1, 50 do
+                    Set[Keys[(I * 3 + K) % 200 + 1]] = I
+                end
+                Made[I] = Set
+            end
+            return Made
+        end
+        local function Lists(Count)
+            local Made = {}
+            for I = 1, Count do
+                -- (shifted once, so that it has grown to the 51 it holds between the two calls below)
+                Made[I] = table.create(50, I)
+                table.insert(Made[I], 1, I)
+                table.remove(Made[I], 51)
+            end
+            return Made
+        end
+        -- (a table of its own first, so that no pass below pays the code's or a library function's first run)
+        _G.Keys, _G.One, _G.Four, _G.Shifted = Keys, { Sets(1), Sets(40) }, { Sets(1), Sets(40) }, { Lists(1), Lists(40) }
+        "#,
+    );
+    let source = r#"
+        local Keys = _G.Keys
+        local function One(Made)
+            local Sum = 0
+            for I, Set in Made do
+                Sum += Set[Keys[(I * 3 + 7) % 200 + 1]]
+            end
+            return Sum
+        end
+        local function Four(Made)
+            local Sum = 0
+            for I, Set in Made do
+                local At = I * 3
+                Sum += Set[Keys[(At + 7) % 200 + 1]] + Set[Keys[(At + 19) % 200 + 1]] + Set[Keys[(At + 31) % 200 + 1]] + Set[Keys[(At + 44) % 200 + 1]]
+            end
+            return Sum
+        end
+        local function Shift(Made)
+            for _, List in Made do
+                table.insert(List, 1, List[50])
+                table.remove(List, 51)
+            end
+        end
+        local function Cold(Use, Made)
+            Use(Made[1])
+            local T0 = os.clock()
+            Use(Made[2])
+            local T1 = os.clock()
+            Use(Made[2])
+            return ((T1 - T0) - (os.clock() - T1)) / 40 * 1e6
+        end
+        print(string.format("%.4f %.4f %.4f", Cold(One, _G.One), Cold(Four, _G.Four), Cold(Shift, _G.Shifted)))
+    "#;
+    for _ in 0..2 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let output = run(&lua, &engine, source);
+        let values: Vec<f64> = output.last().unwrap().split_once(": ").unwrap().1.split(' ').map(|v| v.parse().unwrap()).collect();
+        for (name, value, client) in [("one lookup", values[0], 0.25), ("four lookups", values[1], 0.58), ("shifted", values[2], 0.31)] {
+            assert!((value / client - 1.0).abs() < 0.25, "a cold table of 50, {name}: {value:.3} us, a client {client}");
+        }
+    }
+}
+
+/// os.clock reads the system's timer (cost.rs OS_CLOCK): a loop that reads it once a step takes a client 25.0 to 27.8 ns a step.
+#[test]
+fn reading_os_clock_costs_what_a_clients_does() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local N = 20000
+        local T0 = os.clock()
+        local Last = 0
+        for _ = 1, N do
+            Last = os.clock()
+        end
+        print(string.format("%.3f", (Last - T0) / N * 1e9))
+        "#,
+    );
+    let step = printed_number(&output);
+    assert!((23.0..29.0).contains(&step), "{step} ns a step, a client 25.0-27.8");
+}
+
+/// The first two uses of a member in a frame cost more than a hot one (cost.rs AGAIN): the second use less the third.
+#[test]
+fn a_members_second_use_in_a_frame_costs_more_than_its_third() {
+    let (lua, engine) = start();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Gui = Instance.new("ScreenGui")
+        Gui.Parent = game:GetService("StarterGui")
+        _G.Frames = {}
+        for I = 1, 3 do
+            _G.Frames[I] = Instance.new("Frame")
+            _G.Frames[I].Parent = Gui
+        end
+        "#,
+    );
+    let source = r#"
+        local Frames = _G.Frames
+        local Turn = (_G.Turn or 1) + 1
+        _G.Turn = Turn
+        -- (every instance touched first)
+        for _, One in Frames do
+            local _ = One.Name
+        end
+        local function Second(Use)
+            Use(Frames[1])
+            local T0 = os.clock()
+            Use(Frames[2])
+            local T1 = os.clock()
+            Use(Frames[3])
+            return ((T1 - T0) - (os.clock() - T1)) * 1e6
+        end
+        local Read = Second(function(One) local _ = One.Size end)
+        local Kept = Second(function(One) One.LayoutOrder = 0 end)
+        local Changed = Second(function(One) One.ZIndex = Turn end)
+        local Called = Second(function(One) local _ = One:GetAttribute("Missing") end)
+        local Rect = Second(function(One) local _ = One.AbsolutePosition end)
+        local Tags = game:GetService("CollectionService")
+        local Tagged = Second(function() local _ = Tags:GetTagged("None") end)
+        print(string.format("%.4f %.4f %.4f %.4f %.4f %.4f", Read, Kept, Changed, Called, Rect, Tagged))
+    "#;
+    for _ in 0..3 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let output = run(&lua, &engine, source);
+        let values: Vec<f64> = output.last().unwrap().split_once(": ").unwrap().1.split(' ').map(|v| v.parse().unwrap()).collect();
+        for (name, value, client) in [
+            ("read", values[0], 0.06), ("write of the value held", values[1], 0.07), ("write", values[2], 0.195),
+            ("call", values[3], 0.165), ("layout read", values[4], 0.06), ("GetTagged", values[5], 0.165),
+        ] {
+            assert!((value - client).abs() < 0.01, "a member's second {name} in a frame {value:.3} us over the third, a client {client}");
+        }
+    }
+}
+
+/// The binding calls a setter with both the object and its new value. Only a read calls a getter.
+#[test]
+fn a_binding_setter_is_not_a_cold_getter() {
+    struct Writable {
+        count: i32,
+        reads: std::cell::Cell<u32>,
+    }
+    impl LuaUserData for Writable {
+        fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
+            fields.add_field_method_get("Count", |_, v| {
+                v.reads.set(v.reads.get() + 1);
+                Ok(v.count)
+            });
+            fields.add_field_method_set("Count", |_, v, n: i32| {
+                v.count = n;
+                Ok(())
+            });
+        }
+    }
+
+    // The first value of this type installs the binding's index and newindex helpers.
+    for interpret_first in [false, true] {
+        let (lua, engine) = start();
+        if interpret_first {
+            engine_lua::modules::interpret_all(&lua, &engine);
+        }
+        let shared = engine.lua.borrow().shared.clone().expect("shared globals");
+        let value = lua.create_userdata(Writable { count: 0, reads: std::cell::Cell::new(0) }).unwrap();
+        shared.raw_set("Counter", value.clone()).unwrap();
+        if !interpret_first {
+            engine_lua::modules::interpret_all(&lua, &engine);
+        }
+        let calls = || vm_counts(&engine).hostops[crate::cost::COLD_HOSTFUNCS_SLOT];
+        let reads = || value.borrow::<Writable>().unwrap().reads.get();
+        for frame in 0..2 {
+            crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+            let before = calls();
+            run(&lua, &engine, "Counter.Count = 3");
+            assert_eq!(reads(), 2 * frame);
+            assert_eq!(calls(), before, "setter, interpreted helper {interpret_first}");
+            // A global field chain can resolve as an import while loading the chunk. Read a loop variable at run time.
+            run(&lua, &engine, "for _, item in {Counter, Counter} do assert(item.Count == 3) end");
+            assert_eq!(reads(), 2 * (frame + 1));
+            assert_eq!(calls(), before + 1, "getter, interpreted helper {interpret_first}");
+        }
+    }
+}
+
+/// A datatype's property is a function of the engine's: a script's first read of each in a frame is the first call of one (cost.rs
+/// LUAU_COLD_HOSTFUNC, patches/luau/50-cold-getters.patch), never a rare one, and a read of the engine's own Luau takes nothing from it.
+#[test]
+fn a_frames_first_read_of_a_datatypes_property_costs_its_code_running_cold() {
+    use crate::cost::{COLD_HOSTFUNCS_SLOT, RARE_HOSTFUNCS_SLOT};
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, "_G.One, _G.Two = CFrame.new(1, 2, 3), CFrame.new(3, 2, 1)");
+    let shared = engine.lua.borrow().shared.clone().expect("shared globals");
+    let helper = lua.load("return _G.One.Position").set_environment(shared).into_function().unwrap();
+    let helper = crate::cost::engine_luau(&lua, helper).unwrap();
+    let counted = |source: &str| {
+        let before = vm_counts(&engine);
+        run(&lua, &engine, source);
+        let after = vm_counts(&engine);
+        [COLD_HOSTFUNCS_SLOT, RARE_HOSTFUNCS_SLOT].map(|slot| after.hostops[slot] - before.hostops[slot])
+    };
+    for _ in 0..2 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        assert_eq!(counted("local _ = _G.One"), [0, 0], "nothing read");
+        let before = vm_counts(&engine).hostops[COLD_HOSTFUNCS_SLOT];
+        helper.call::<LuaValue>(()).unwrap();
+        assert_eq!(vm_counts(&engine).hostops[COLD_HOSTFUNCS_SLOT], before, "the host's read is its own");
+        assert_eq!(counted("local _, _, _ = _G.One.Position, _G.Two.Position, _G.One.LookVector"), [2, 0], "two properties, one read twice");
+        assert_eq!(counted("local _, _ = _G.Two.LookVector, _G.Two.Position"), [0, 0], "both read before in the frame");
+    }
 }
 
 /// Vector3 members and methods on the work clock (the op_cost probe's `datatype` rows in a lobby playtest's client, the
@@ -19131,6 +19884,8 @@ fn camera_writes_cost_what_a_client_spends() {
         local A, B = CFrame.new(1, 2, 3), CFrame.new(4, 5, 6)
         local function Cost(Write)
             Write(B)
+            Write(A)
+            Write(B)
             local Start = os.clock()
             Write(A)
             return os.clock() - Start
@@ -19195,7 +19950,11 @@ fn a_collision_group_change_costs_what_a_server_spends_on_the_workspaces_parts()
         local function Within(Label, Value, Low, High)
             assert(Value >= Low and Value <= High, `{Label} (us): {Value}`)
         end
+        -- Compare the same two warm calls at every part count. The first ten also pay each
+        -- method's first call and two extra charges for its first two uses.
+        local First = Each(Toggle)
         local Alone = Each(Toggle)
+        Within("first uses across ten registers and unregisters", (First - Alone) * 10, 2.26, 2.65)
         Within("a register and an unregister with no parts", Alone, 0.1, 0.4)
         local Folder = Instance.new("Folder")
         for _ = 1, 5000 do
@@ -20111,7 +20870,7 @@ fn a_world_models_walk_up_to_the_data_model_costs_what_its_ancestors_do() {
             World:IsCollisionGroupRegistered("Default")
             return (os.clock() - Start) * 1e6
         end
-        First((Chain(1)))
+        for _ = 1, 2 do First((Chain(1))) end
         local Shallow, Deep = First((Chain(1))), First((Chain(1001)))
         Within("the warning's full name", Deep - Shallow, {named:e} - 0.01, {named:e} + 0.01)
         "#
@@ -22704,6 +23463,7 @@ fn getclass_costs_what_a_client_spends_finding_and_answering() {
         local Empty = {{ Security = SecurityCapabilities.new() }}
         local function Per(F)
             F()
+            F()
             local Start = os.clock()
             for _ = 1, 20 do F() end
             local Middle = os.clock()
@@ -22970,7 +23730,8 @@ fn which_is_a_resolves_class_id_once() {
     ].map(|src| lua.load(src).eval::<LuaFunction>().unwrap());
     // Warm member dispatch caches (`:` and `.`) so counts reflect only query class_id lookups.
     for f in [&child_colon, &child_dot] { let _ = f.call::<LuaValue>((wide_v.clone(), "BasePart", false)).unwrap(); }
-    for f in [&anc_colon, &anc_dot] { let _ = f.call::<LuaValue>((deep_v.clone(), "Model")).unwrap(); }
+    // (Three rounds: a frame's second use of a member still pays cost.rs AGAIN.)
+    for f in [&anc_colon, &anc_dot].repeat(3) { let _ = f.call::<LuaValue>((deep_v.clone(), "Model")).unwrap(); }
 
     let check_child = |f: &LuaFunction, r: &LuaValue, c: &[u8], rec: bool, want: Option<super::InstanceId>, lookups: u64, label: &str| {
         let arg = lua.create_string(c).unwrap();

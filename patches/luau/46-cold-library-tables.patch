@@ -1,0 +1,507 @@
+# Topic: a table a library function, a metatable or a method call reaches for a script is a frame's first touch
+#
+# What it does: 13 counted the tables a script's own instructions read and wrote. The ones reached for it stayed free however cold they
+# were: the table a library function walks or writes (next, rawget, table.insert, unpack, concat, clone, sort and the rest, and their fast
+# versions), the metatable an instruction looks a metamethod up in, the __index table a `:` call finds its method in, the metatable a
+# loop reads __iter from, the operand of `#`. luaC_touch now marks and counts each of them, the interpreter and the code generator alike
+# (TOUCH_COLD_TABLE takes a second operand: the table's metatable instead of the table).
+#
+# Why upstream lacks it: it has no cold touches (13).
+
+diff --git a/luau/CodeGen/include/Luau/IrData.h b/luau/CodeGen/include/Luau/IrData.h
+index 3201682..e6d186d 100644
+--- a/luau/CodeGen/include/Luau/IrData.h
++++ b/luau/CodeGen/include/Luau/IrData.h
+@@ -787,6 +787,7 @@ enum class IrCmd : uint8_t
+ 
+     // Check COLDBIT on a table pointer and call luaC_coldtouch if cold
+     // A: pointer (LuaTable)
++    // B: int (optional: 1 for that table's metatable, when it has one, instead of the table)
+     TOUCH_COLD_TABLE,
+ 
+     // Handle GC write barrier (forward)
+diff --git a/luau/CodeGen/src/CodeGenUtils.cpp b/luau/CodeGen/src/CodeGenUtils.cpp
+index 91703c9..a9a1545 100644
+--- a/luau/CodeGen/src/CodeGenUtils.cpp
++++ b/luau/CodeGen/src/CodeGenUtils.cpp
+@@ -1300,6 +1300,9 @@ const Instruction* executeSETTABLEKS(lua_State* L, const Instruction* pc, StkId
+ 
+         if (fastnotm(h->metatable, TM_NEWINDEX) && !h->readonly)
+         {
++            if (h->metatable && (cl->l.p->execflags & PEF_WORK_CLOCKED) != 0 && !L->global->workoff)
++                luaC_touch(L, h->metatable);
++
+             VM_PROTECT_PC(); // set may fail
+ 
+             TValue* res = luaH_setstr(L, h, tsvalue(kv));
+@@ -1506,6 +1509,9 @@ const Instruction* executeFORGPREP(lua_State* L, const Instruction* pc, StkId ba
+     }
+     else
+     {
++        if (ttistable(ra) && (cl->l.p->execflags & PEF_WORK_CLOCKED) != 0 && !L->global->workoff)
++            luaC_touchmeta(L, hvalue(ra));
++
+         LuaTable* mt = ttistable(ra) ? hvalue(ra)->metatable : ttisuserdata(ra) ? uvalue(ra)->metatable : cast_to(LuaTable*, NULL);
+ 
+         if (const TValue* fn = fasttm(L, mt, TM_ITER))
+diff --git a/luau/CodeGen/src/IrLoweringX64.cpp b/luau/CodeGen/src/IrLoweringX64.cpp
+index 3360f33..23c0660 100644
+--- a/luau/CodeGen/src/IrLoweringX64.cpp
++++ b/luau/CodeGen/src/IrLoweringX64.cpp
+@@ -2727,6 +2727,17 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
+     {
+         Label warm;
+         RegisterX64 tbl = regOp(OP_A(inst));
++        ScopedRegX64 metatable{regs};
++
++        if (HAS_OP_B(inst))
++        {
++            metatable.alloc(SizeX64::qword);
++            build.mov(metatable.reg, qword[tbl + offsetof(LuaTable, metatable)]);
++            build.test(metatable.reg, metatable.reg);
++            build.jcc(ConditionX64::Zero, warm);
++            tbl = metatable.reg;
++        }
++
+         build.test(byte[tbl + offsetof(GCheader, marked)], bitmask(COLDBIT));
+         build.jcc(ConditionX64::NotZero, warm);
+ 
+@@ -2742,7 +2753,10 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
+ 
+             IrCallWrapperX64 callWrap(regs, build, index);
+             callWrap.addArgument(SizeX64::qword, rState);
+-            callWrap.addArgument(SizeX64::qword, tbl, OP_A(inst));
++            if (HAS_OP_B(inst))
++                callWrap.addArgument(SizeX64::qword, metatable);
++            else
++                callWrap.addArgument(SizeX64::qword, tbl, OP_A(inst));
+             callWrap.call(qword[rNativeContext + offsetof(NativeContext, luaC_coldtouch)]);
+         }
+ 
+diff --git a/luau/CodeGen/src/IrTranslateBuiltins.cpp b/luau/CodeGen/src/IrTranslateBuiltins.cpp
+index 9359d09..9990e64 100644
+--- a/luau/CodeGen/src/IrTranslateBuiltins.cpp
++++ b/luau/CodeGen/src/IrTranslateBuiltins.cpp
+@@ -886,6 +886,8 @@ static BuiltinImplResult translateBuiltinTableInsert(IrBuilder& build, int npara
+     build.loadAndCheckTag(build.vmReg(arg), LUA_TTABLE, build.vmExit(pcpos));
+ 
+     IrOp table = build.inst(IrCmd::LOAD_POINTER, build.vmReg(arg));
++    if (build.function.workClocked)
++        build.inst(IrCmd::TOUCH_COLD_TABLE, table);
+     build.inst(IrCmd::CHECK_READONLY, table, build.vmExit(pcpos));
+ 
+     IrOp pos = build.inst(IrCmd::ADD_INT, build.inst(IrCmd::TABLE_LEN, table), build.constInt(1));
+diff --git a/luau/CodeGen/src/IrTranslation.cpp b/luau/CodeGen/src/IrTranslation.cpp
+index 1d8c621..162346f 100644
+--- a/luau/CodeGen/src/IrTranslation.cpp
++++ b/luau/CodeGen/src/IrTranslation.cpp
+@@ -2603,6 +2603,14 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
+     build.loadAndCheckTag(indexPtr, LUA_TTABLE, fallback);
+     IrOp index = build.inst(IrCmd::LOAD_POINTER, indexPtr);
+ 
++    if (build.function.workClocked)
++    {
++        // (loaded again, as below: the call inside 'FASTGETTM' clobbered 'table')
++        IrOp object = build.inst(IrCmd::LOAD_POINTER, build.vmReg(rb));
++        build.inst(IrCmd::TOUCH_COLD_TABLE, object, build.constInt(1));
++        build.inst(IrCmd::TOUCH_COLD_TABLE, index);
++    }
++
+     IrOp addrIndexNodeEl = build.inst(IrCmd::GET_SLOT_NODE_ADDR, index, build.constUint(pcpos), build.vmConst(aux));
+     build.inst(IrCmd::CHECK_SLOT_MATCH, addrIndexNodeEl, build.vmConst(aux), fallback);
+ 
+diff --git a/luau/VM/src/lbaselib.cpp b/luau/VM/src/lbaselib.cpp
+index a211e5b..eb3490c 100644
+--- a/luau/VM/src/lbaselib.cpp
++++ b/luau/VM/src/lbaselib.cpp
+@@ -89,6 +89,8 @@ static int luaB_error(lua_State* L)
+ static int luaB_getmetatable(lua_State* L)
+ {
+     luaL_checkany(L, 1);
++    if (ttistable(L->base))
++        luaC_touchmeta(L, hvalue(L->base));
+     if (!lua_getmetatable(L, 1))
+     {
+         lua_pushnil(L);
+@@ -102,6 +104,7 @@ static int luaB_setmetatable(lua_State* L)
+ {
+     int t = lua_type(L, 2);
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touchmeta(L, hvalue(L->base));
+     luaL_argexpected(L, t == LUA_TNIL || t == LUA_TTABLE, 2, "nil or table");
+     if (luaL_getmetafield(L, 1, "__metatable"))
+         luaL_error(L, "cannot change a protected metatable");
+@@ -294,6 +297,7 @@ static int luaB_rawequal(lua_State* L)
+ static int luaB_rawget(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touch(L, hvalue(L->base));
+     luaL_checkany(L, 2);
+     lua_settop(L, 2);
+     lua_rawget(L, 1);
+@@ -303,6 +307,7 @@ static int luaB_rawget(lua_State* L)
+ static int luaB_rawset(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touch(L, hvalue(L->base));
+     luaL_checkany(L, 2);
+     luaL_checkany(L, 3);
+     lua_settop(L, 3);
+@@ -314,6 +319,8 @@ static int luaB_rawlen(lua_State* L)
+ {
+     int tt = lua_type(L, 1);
+     luaL_argcheck(L, tt == LUA_TTABLE || tt == LUA_TSTRING, 1, "table or string expected");
++    if (tt == LUA_TTABLE)
++        luaC_touch(L, hvalue(L->base));
+     int len = lua_objlen(L, 1);
+     lua_pushinteger(L, len);
+     return 1;
+@@ -344,6 +351,7 @@ static int luaB_typeof(lua_State* L)
+ int luaB_next(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touch(L, hvalue(L->base));
+     lua_settop(L, 2); // create a 2nd argument if there isn't one
+     if (lua_next(L, 1))
+         return 2;
+@@ -367,6 +375,7 @@ int luaB_inext(lua_State* L)
+ {
+     int i = luaL_checkinteger(L, 2);
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touch(L, hvalue(L->base));
+     i++; // next value
+     lua_pushinteger(L, i);
+     lua_rawgeti(L, 1, i);
+diff --git a/luau/VM/src/lbuiltins.cpp b/luau/VM/src/lbuiltins.cpp
+index 4b3bfb2..9fc25a1 100644
+--- a/luau/VM/src/lbuiltins.cpp
++++ b/luau/VM/src/lbuiltins.cpp
+@@ -1023,6 +1023,7 @@ static int luauF_rawget(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
+ {
+     if (nparams >= 2 && nresults <= 1 && ttistable(arg0))
+     {
++        luaC_touch(L, hvalue(arg0));
+         setobj2s(L, res, luaH_get(hvalue(arg0), args));
+         return 1;
+     }
+@@ -1043,6 +1044,7 @@ static int luauF_rawset(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
+             return -1;
+ 
+         LuaTable* t = hvalue(arg0);
++        luaC_touch(L, t);
+         if (t->readonly)
+             return -1;
+ 
+@@ -1060,6 +1062,7 @@ static int luauF_tinsert(lua_State* L, StkId res, TValue* arg0, int nresults, St
+     if (nparams == 2 && nresults <= 0 && ttistable(arg0))
+     {
+         LuaTable* t = hvalue(arg0);
++        luaC_touch(L, t);
+         if (t->readonly)
+             return -1;
+ 
+@@ -1077,6 +1080,7 @@ static int luauF_tunpack(lua_State* L, StkId res, TValue* arg0, int nresults, St
+     if (nparams >= 1 && nresults < 0 && ttistable(arg0))
+     {
+         LuaTable* t = hvalue(arg0);
++        luaC_touch(L, t);
+         int n = -1;
+ 
+         if (nparams == 1)
+@@ -1213,6 +1217,7 @@ static int luauF_rawlen(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
+         if (ttistable(arg0))
+         {
+             LuaTable* h = hvalue(arg0);
++            luaC_touch(L, h);
+             setnvalue(res, double(luaH_getn(h)));
+             return 1;
+         }
+@@ -1258,7 +1263,10 @@ static int luauF_getmetatable(lua_State* L, StkId res, TValue* arg0, int nresult
+     {
+         LuaTable* mt = NULL;
+         if (ttistable(arg0))
++        {
++            luaC_touchmeta(L, hvalue(arg0));
+             mt = hvalue(arg0)->metatable;
++        }
+         else if (ttisuserdata(arg0))
+             mt = uvalue(arg0)->metatable;
+         else
+@@ -1292,6 +1300,7 @@ static int luauF_setmetatable(lua_State* L, StkId res, TValue* arg0, int nresult
+     if (nparams >= 2 && nresults <= 1 && ttistable(arg0) && ttistable(args))
+     {
+         LuaTable* t = hvalue(arg0);
++        luaC_touch(L, t);
+         if (t->readonly || t->metatable != NULL)
+             return -1; // note: overwriting non-null metatable is very rare but it requires __metatable check
+ 
+@@ -1996,6 +2005,7 @@ static int luauF_tableclear(lua_State* L, StkId res, TValue* arg0, int nresults,
+     if (nparams >= 1 && nresults <= 0 && ttistable(arg0))
+     {
+         LuaTable* t = hvalue(arg0);
++        luaC_touch(L, t);
+ 
+         if (t->readonly)
+             return -1;
+diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
+index 60ed5c8..7f711a7 100644
+--- a/luau/VM/src/lgc.h
++++ b/luau/VM/src/lgc.h
+@@ -170,6 +170,16 @@ LUAI_FUNC bool luaC_colddefer(lua_State* L, struct lua_Page* page);
+ LUAI_FUNC void luaC_coldfree(lua_State* L);
+ #define luaC_touch(L, o) (LUAU_LIKELY(testbit(obj2gco(o)->gch.marked, COLDBIT)) ? (void)0 : luaC_coldtouch(L, obj2gco(o)))
+ 
++// ... of a table and of its metatable: what looking up a metamethod reads
++#define luaC_touchmeta(L, h) \
++    do \
++    { \
++        LuaTable* touched = (h); \
++        luaC_touch(L, touched); \
++        if (touched->metatable) \
++            luaC_touch(L, touched->metatable); \
++    } while (0)
++
+ // Each executed instruction disarms its cold opcode marker until the next frame. The
+ // marker belongs to the prototype, so every activation and coroutine shares that fact.
+ LUAI_FUNC void luaC_coldprepare(lua_State* L, Proto* p);
+diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
+index de5598b..67671e5 100644
+--- a/luau/VM/src/ltablib.cpp
++++ b/luau/VM/src/ltablib.cpp
+@@ -18,6 +18,7 @@ static int foreachi(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
+     luaL_checktype(L, 2, LUA_TFUNCTION);
++    luaC_touch(L, hvalue(L->base));
+     int i;
+     int n = lua_objlen(L, 1);
+     for (i = 1; i <= n; i++)
+@@ -37,6 +38,7 @@ static int foreach (lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
+     luaL_checktype(L, 2, LUA_TFUNCTION);
++    luaC_touch(L, hvalue(L->base));
+     lua_pushnil(L); // first key
+     while (lua_next(L, 1))
+     {
+@@ -57,6 +59,7 @@ static int maxn(lua_State* L)
+     luaL_checktype(L, 1, LUA_TTABLE);
+ 
+     LuaTable* t = hvalue(L->base);
++    luaC_touch(L, t);
+ 
+     for (int i = 0; i < t->sizearray; i++)
+     {
+@@ -84,6 +87,7 @@ static int maxn(lua_State* L)
+ static int getn(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touch(L, hvalue(L->base));
+     lua_pushinteger(L, lua_objlen(L, 1));
+     return 1;
+ }
+@@ -220,6 +224,7 @@ static void moveelements(lua_State* L, int srct, int dstt, int f, int e, int t,
+ static int tinsert(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touch(L, hvalue(L->base));
+     int n = lua_objlen(L, 1);
+     int pos; // where to insert new element
+     switch (lua_gettop(L))
+@@ -253,6 +258,7 @@ static int tinsert(lua_State* L)
+ static int tremove(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touch(L, hvalue(L->base));
+     int n = lua_objlen(L, 1);
+     int pos = luaL_optinteger(L, 2, n);
+ 
+@@ -290,6 +296,8 @@ static int tmove(lua_State* L)
+         luaL_argcheck(L, t <= INT_MAX - n + 1, 4, "destination wrap around");
+ 
+         LuaTable* dst = hvalue(L->base + (tt - 1));
++        luaC_touch(L, hvalue(L->base));
++        luaC_touch(L, dst);
+ 
+         if (dst->readonly) // also checked in moveelements, but this blocks resizes of r/o tables
+             luaG_readonlyerror(L);
+@@ -329,6 +337,7 @@ static int tconcat(lua_State* L)
+     size_t lsep;
+     const char* sep = luaL_optlstring(L, 2, "", &lsep);
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touch(L, hvalue(L->base));
+     int i = luaL_optinteger(L, 3, 1);
+     int last = luaL_opt(L, luaL_checkinteger, 4, lua_objlen(L, 1));
+ 
+@@ -378,6 +387,7 @@ static int tunpack(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
+     LuaTable* t = hvalue(L->base);
++    luaC_touch(L, t);
+ 
+     int i = luaL_optinteger(L, 2, 1);
+     int e = luaL_opt(L, luaL_checkinteger, 3, lua_objlen(L, 1));
+@@ -574,6 +584,7 @@ static int tsort(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
+     LuaTable* t = hvalue(L->base);
++    luaC_touch(L, t);
+     int n = luaH_getn(t);
+     if (t->readonly)
+         luaG_readonlyerror(L);
+@@ -657,6 +668,7 @@ static int tfind(lua_State* L)
+         luaL_argerror(L, 3, "index out of range");
+ 
+     LuaTable* t = hvalue(L->base);
++    luaC_touch(L, t);
+ 
+     if (init > t->sizearray && t->node == &luaH_dummynode)
+     {
+@@ -736,6 +748,7 @@ static int tclear(lua_State* L)
+     luaL_checktype(L, 1, LUA_TTABLE);
+ 
+     LuaTable* tt = hvalue(L->base);
++    luaC_touch(L, tt);
+     if (tt->readonly)
+         luaG_readonlyerror(L);
+ 
+@@ -747,6 +760,7 @@ static int tclear(lua_State* L)
+ static int tfreeze(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touch(L, hvalue(L->base));
+     luaL_argcheck(L, !lua_getreadonly(L, 1), 1, "table is already frozen");
+     luaL_argcheck(L, !luaL_getmetafield(L, 1, "__metatable"), 1, "table has a protected metatable");
+ 
+@@ -759,6 +773,7 @@ static int tfreeze(lua_State* L)
+ static int tisfrozen(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touch(L, hvalue(L->base));
+ 
+     lua_pushboolean(L, lua_getreadonly(L, 1));
+     return 1;
+@@ -767,6 +782,7 @@ static int tisfrozen(lua_State* L)
+ static int tclone(lua_State* L)
+ {
+     luaL_checktype(L, 1, LUA_TTABLE);
++    luaC_touch(L, hvalue(L->base));
+     luaL_argcheck(L, !luaL_getmetafield(L, 1, "__metatable"), 1, "table has a protected metatable");
+ 
+     LuaTable* source = hvalue(L->base);
+diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
+index ab0971e..8aee6bf 100644
+--- a/luau/VM/src/lvmexecute.cpp
++++ b/luau/VM/src/lvmexecute.cpp
+@@ -1058,6 +1058,9 @@ reentry:
+                     }
+                     else if (fastnotm(h->metatable, TM_NEWINDEX) && !h->readonly)
+                     {
++                        if (h->metatable)
++                            VM_COLD_TOUCH(L, h->metatable);
++
+                         VM_PROTECT_PC(); // set may fail
+ 
+                         TValue* res = luaH_setstr(L, h, tsvalue(kv));
+@@ -1306,6 +1309,9 @@ reentry:
+                              (mtn = &hvalue(mt)->node[LUAU_INSN_C(insn) & hvalue(mt)->nodemask8]) && ttisstring(gkey(mtn)) &&
+                              tsvalue(gkey(mtn)) == tsvalue(kv) && !ttisnil(gval(mtn)))
+                     {
++                        VM_COLD_TOUCH(L, h->metatable);
++                        VM_COLD_TOUCH(L, hvalue(mt));
++
+                         // note: order of copies allows rb to alias ra+1 or ra
+                         setobj2s(L, ra + 1, rb);
+                         setobj2s(L, ra, gval(mtn));
+@@ -2756,7 +2762,8 @@ reentry:
+                 if (LUAU_LIKELY(ttistable(rb)))
+                 {
+                     LuaTable* h = hvalue(rb);
+-                    VM_COLD_TOUCH(L, h);
++                    if (CountWork)
++                        luaC_touchmeta(L, h);
+ 
+                     if (fastnotm(h->metatable, TM_LEN))
+                     {
+@@ -2929,6 +2936,9 @@ reentry:
+                     // during FORGLOOP
+                     if (!ttisfunction(ra))
+                     {
++                        if (CountWork && ttistable(ra))
++                            luaC_touchmeta(L, hvalue(ra));
++
+                         LuaTable* mt = ttistable(ra) ? hvalue(ra)->metatable : ttisuserdata(ra) ? uvalue(ra)->metatable : cast_to(LuaTable*, NULL);
+                         const TValue* fn = fasttm(L, mt, TM_ITER);
+ 
+@@ -2995,6 +3005,9 @@ reentry:
+                     }
+                     else
+                     {
++                        if (CountWork && ttistable(ra))
++                            luaC_touchmeta(L, hvalue(ra));
++
+                         LuaTable* mt = ttistable(ra) ? hvalue(ra)->metatable : ttisuserdata(ra) ? uvalue(ra)->metatable : cast_to(LuaTable*, NULL);
+ 
+                         if (const TValue* fn = fasttm(L, mt, TM_ITER))
+diff --git a/luau/VM/src/lvmutils.cpp b/luau/VM/src/lvmutils.cpp
+index 71d7c02..f7bcac0 100644
+--- a/luau/VM/src/lvmutils.cpp
++++ b/luau/VM/src/lvmutils.cpp
+@@ -249,6 +249,9 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
+                 return;
+             }
+ 
++            if (h->metatable)
++                luaC_touch(L, h->metatable);
++
+             if ((tm = fasttm(L, h->metatable, TM_INDEX)) == NULL)
+             {
+                 setnilvalue(val);
+@@ -327,6 +330,8 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
+             luaC_touch(L, h);
+ 
+             const TValue* oldval = luaH_get(h, key);
++            if (ttisnil(oldval) && h->metatable)
++                luaC_touch(L, h->metatable);
+ 
+             // should we assign the key? (if key is valid or __newindex is not set)
+             if (!ttisnil(oldval) || (tm = fasttm(L, h->metatable, TM_NEWINDEX)) == NULL)
+@@ -391,6 +396,10 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
+ 
+ static int call_binTM(lua_State* L, const TValue* p1, const TValue* p2, StkId res, TMS event)
+ {
++    if (ttistable(p1))
++        luaC_touchmeta(L, hvalue(p1));
++    if (ttistable(p2))
++        luaC_touchmeta(L, hvalue(p2));
+     const TValue* tm = luaT_gettmbyobj(L, p1, event); // try first operand
+     if (ttisnil(tm))
+         tm = luaT_gettmbyobj(L, p2, event); // try second operand
+@@ -418,6 +427,10 @@ static const TValue* get_compTM(lua_State* L, LuaTable* mt1, LuaTable* mt2, TMS
+ 
+ static int call_orderTM(lua_State* L, const TValue* p1, const TValue* p2, TMS event, bool error = false)
+ {
++    if (ttistable(p1))
++        luaC_touchmeta(L, hvalue(p1));
++    if (ttistable(p2))
++        luaC_touchmeta(L, hvalue(p2));
+     const TValue* tm1 = luaT_gettmbyobj(L, p1, event);
+     const TValue* tm2;
+     if (ttisnil(tm1))
+@@ -770,6 +783,7 @@ void luaV_dolen(lua_State* L, StkId ra, const TValue* rb)
+     case LUA_TTABLE:
+     {
+         LuaTable* h = hvalue(rb);
++        luaC_touchmeta(L, h);
+         if ((tm = fasttm(L, h->metatable, TM_LEN)) == NULL)
+         {
+             setnvalue(ra, cast_num(luaH_getn(h)));
+@@ -879,6 +893,8 @@ LUAU_NOINLINE void luaV_callTM(lua_State* L, int nparams, int res)
+ 
+ LUAU_NOINLINE void luaV_tryfuncTM(lua_State* L, StkId func)
+ {
++    if (ttistable(func))
++        luaC_touchmeta(L, hvalue(func));
+     const TValue* tm = luaT_gettmbyobj(L, func, TM_CALL);
+     if (!ttisfunction(tm))
+         luaG_typeerror(L, func, "call");

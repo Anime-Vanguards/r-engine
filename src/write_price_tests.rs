@@ -23,6 +23,7 @@ use super::{
 const LIB: &str = r#"
 local function Each(Call)
 	Call()
+	Call()
 	local Start = os.clock()
 	for _ = 1, 50 do
 		Call()

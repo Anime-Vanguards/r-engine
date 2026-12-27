@@ -923,28 +923,44 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
 }
 
 /// What a PivotTo of `id` adds for the engine's code and the instances it carries being cold (cost.rs Path::Pivot, PIVOT_COLD_PART,
-/// PIVOT_COLD_ATTACHED): nothing out of the Workspace. Called right after the call's own touch of `id`, which says whether it was cold.
+/// PIVOT_COLD_ATTACHED; PIVOT_AGAIN_CALL and PIVOT_AGAIN_PART for what the frame before touched too, whose moved parts pay more once they
+/// have moved: Touched::pivot_again): nothing out of the Workspace. Called right after the call's own touch of `id`, which says whether it was cold.
 pub fn pivot_cold(engine: &Engine, id: InstanceId) -> f64 {
     let state = engine.state.borrow();
     let mut touched = state.sched.touched.borrow_mut();
     // (the part it moves, whose write in the engine's Luau pays the WorldModels above it as a script's: changed_levels)
     touched.pivot_root = Some(id);
+    touched.pivot_parts = 0;
     let root_cold = touched.take_last_cold();
     if !touched.workspace.is_some_and(|workspace| state.dom.is_descendant_of_home(id, workspace)) {
         return 0.0;
     }
     touched.count(|ops| ops.pivots += 1);
     let mut seconds = touched.first_path(crate::cost::Path::Pivot);
-    // (the call touched the root: cold then, and not moved the frame before either)
-    if root_cold && !touched.last_cold_was_recent() {
+    // (the call touched the root: cold then, moved the frame before or not)
+    if root_cold {
         let class = state.dom.at(id).class;
-        let extra = touched.moved_cold(class, crate::cost::PIVOT_COLD_PART, crate::cost::PIVOT_COLD_ATTACHED);
+        // (PIVOT_COLD_PART holds the call's own share, measured by calls on whole copies)
+        let extra = if touched.last_cold_was_recent() {
+            let part = touched.kind(class) == crate::cost::ColdKind::Part;
+            touched.pivot_parts += u32::from(part);
+            crate::cost::PIVOT_AGAIN_CALL + touched.moved_cold(class, crate::cost::PIVOT_AGAIN_PART, 0.0)
+        } else {
+            touched.moved_cold(class, crate::cost::PIVOT_COLD_PART, crate::cost::PIVOT_COLD_ATTACHED)
+        };
         seconds += touched.cold(extra, crate::cost::ColdKey::Instance(id.index, class));
     }
     for node in state.dom.descendants(id) {
-        if touched.mark_moved(node.index) {
+        let last = touched.mark_moved(node.index);
+        if last != crate::cost::LastTouch::ThisFrame {
             let class = state.dom.at(node).class;
-            let extra = touched.moved_cold(class, crate::cost::PIVOT_COLD_PART, crate::cost::PIVOT_COLD_ATTACHED);
+            let extra = if last == crate::cost::LastTouch::FrameBefore {
+                let part = touched.kind(class) == crate::cost::ColdKind::Part;
+                touched.pivot_parts += u32::from(part);
+                touched.moved_cold(class, crate::cost::PIVOT_AGAIN_PART, 0.0)
+            } else {
+                touched.moved_cold(class, crate::cost::PIVOT_COLD_PART, crate::cost::PIVOT_COLD_ATTACHED)
+            };
             seconds += touched.cold(extra, crate::cost::ColdKey::Instance(node.index, class));
         }
     }

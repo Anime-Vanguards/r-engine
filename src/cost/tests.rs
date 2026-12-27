@@ -1,6 +1,38 @@
 use super::*;
 
 #[test]
+fn a_members_extra_charge_runs_once_per_frame_with_or_without_a_profile() {
+    for profile in [false, true] {
+        let mut touched = Touched::new(Default::default());
+        let totals = std::rc::Rc::new(WorkKinds::default());
+        if profile {
+            touched.profile_work(Some(totals.clone()));
+        }
+        let mut expected = 0.0_f64;
+        for frame in 1..=3 {
+            touched.begin_frame(frame);
+            for (kind, base) in [(MemberUse::Read, FIRST_READ), (MemberUse::Call, FIRST_CALL)] {
+                let again = AGAIN[kind as usize];
+                for name in [7, 139] {
+                    let first = touched.first_use_with(kind, name, || 1e-6);
+                    let second = touched.first_use_with(kind, name, || panic!("extra on the second use"));
+                    let third = touched.first_use_with(kind, name, || panic!("extra on a hot use"));
+                    assert_eq!(first.to_bits(), (base + again + 1e-6).to_bits());
+                    assert_eq!(second.to_bits(), again.to_bits());
+                    assert_eq!(third.to_bits(), 0.0_f64.to_bits());
+                    if profile {
+                        expected += first;
+                        expected += second;
+                    }
+                }
+            }
+            let booked = totals.totals()[kind::COLD.trailing_zeros() as usize];
+            assert_eq!(booked.to_bits(), expected.to_bits());
+        }
+    }
+}
+
+#[test]
 fn class_prices_table_matches_scalar_functions_bit_for_bit() {
     let reflection = Reflection::shared().unwrap();
     let table = ClassPrices::build(&reflection);

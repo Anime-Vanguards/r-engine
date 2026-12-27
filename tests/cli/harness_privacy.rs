@@ -1030,7 +1030,7 @@ end");
     assert_eq!(done.status.code(), Some(0), "{summary}");
     let lines = messages_of(&summary);
     let expected = [
-        "getfenv(-1) pcall ccalls=401 newstrings=38 strbytes=24400 allocbytes=86 objects=0 libobjects=1 concatitems=0 formats=0 coldcfuncs=0 ServerScriptService.Counters:27: invalid argument #1 to 'getfenv' (level must be non-negative)",
+        "getfenv(-1) pcall ccalls=401 newstrings=43 strbytes=24400 allocbytes=86 objects=0 libobjects=1 concatitems=0 formats=0 coldcfuncs=0 ServerScriptService.Counters:27: invalid argument #1 to 'getfenv' (level must be non-negative)",
         "getfenv(-1) direct ccalls=401 newstrings=2 strbytes=37600 allocbytes=177 objects=0 libobjects=2 concatitems=0 formats=0 coldcfuncs=0 ServerScriptService.Counters:19: invalid argument #1 to 'getfenv' (level must be non-negative)",
         "getfenv(50) pcall ccalls=401 newstrings=1 strbytes=19200 allocbytes=73 objects=0 libobjects=1 concatitems=0 formats=0 coldcfuncs=0 ServerScriptService.Counters:27: invalid argument #1 to 'getfenv' (invalid level)",
         "getfenv(50) direct ccalls=401 newstrings=1 strbytes=32400 allocbytes=106 objects=0 libobjects=1 concatitems=0 formats=0 coldcfuncs=0 ServerScriptService.Counters:19: invalid argument #1 to 'getfenv' (invalid level)",

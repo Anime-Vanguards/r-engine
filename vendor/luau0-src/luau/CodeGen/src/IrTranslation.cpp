@@ -2603,6 +2603,14 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
     build.loadAndCheckTag(indexPtr, LUA_TTABLE, fallback);
     IrOp index = build.inst(IrCmd::LOAD_POINTER, indexPtr);
 
+    if (build.function.workClocked)
+    {
+        // (loaded again, as below: the call inside 'FASTGETTM' clobbered 'table')
+        IrOp object = build.inst(IrCmd::LOAD_POINTER, build.vmReg(rb));
+        build.inst(IrCmd::TOUCH_COLD_TABLE, object, build.constInt(1));
+        build.inst(IrCmd::TOUCH_COLD_TABLE, index);
+    }
+
     IrOp addrIndexNodeEl = build.inst(IrCmd::GET_SLOT_NODE_ADDR, index, build.constUint(pcpos), build.vmConst(aux));
     build.inst(IrCmd::CHECK_SLOT_MATCH, addrIndexNodeEl, build.vmConst(aux), fallback);
 

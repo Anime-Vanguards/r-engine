@@ -1023,6 +1023,8 @@ static int luauF_rawget(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
 {
     if (nparams >= 2 && nresults <= 1 && ttistable(arg0))
     {
+        luaC_touch(L, hvalue(arg0));
+        luaC_lookup(L, hvalue(arg0), args);
         setobj2s(L, res, luaH_get(hvalue(arg0), args));
         return 1;
     }
@@ -1043,9 +1045,11 @@ static int luauF_rawset(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
             return -1;
 
         LuaTable* t = hvalue(arg0);
+        luaC_touch(L, t);
         if (t->readonly)
             return -1;
 
+        luaC_lookup(L, t, key);
         setobj2s(L, res, arg0);
         setobj2t(L, luaH_set(L, t, args), args + 1);
         luaC_barriert(L, t, args + 1);
@@ -1060,6 +1064,7 @@ static int luauF_tinsert(lua_State* L, StkId res, TValue* arg0, int nresults, St
     if (nparams == 2 && nresults <= 0 && ttistable(arg0))
     {
         LuaTable* t = hvalue(arg0);
+        luaC_touch(L, t);
         if (t->readonly)
             return -1;
 
@@ -1077,6 +1082,7 @@ static int luauF_tunpack(lua_State* L, StkId res, TValue* arg0, int nresults, St
     if (nparams >= 1 && nresults < 0 && ttistable(arg0))
     {
         LuaTable* t = hvalue(arg0);
+        luaC_touch(L, t);
         int n = -1;
 
         if (nparams == 1)
@@ -1213,6 +1219,7 @@ static int luauF_rawlen(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
         if (ttistable(arg0))
         {
             LuaTable* h = hvalue(arg0);
+            luaC_touch(L, h);
             setnvalue(res, double(luaH_getn(h)));
             return 1;
         }
@@ -1258,7 +1265,10 @@ static int luauF_getmetatable(lua_State* L, StkId res, TValue* arg0, int nresult
     {
         LuaTable* mt = NULL;
         if (ttistable(arg0))
+        {
+            luaC_touchmeta(L, hvalue(arg0));
             mt = hvalue(arg0)->metatable;
+        }
         else if (ttisuserdata(arg0))
             mt = uvalue(arg0)->metatable;
         else
@@ -1292,6 +1302,7 @@ static int luauF_setmetatable(lua_State* L, StkId res, TValue* arg0, int nresult
     if (nparams >= 2 && nresults <= 1 && ttistable(arg0) && ttistable(args))
     {
         LuaTable* t = hvalue(arg0);
+        luaC_touch(L, t);
         if (t->readonly || t->metatable != NULL)
             return -1; // note: overwriting non-null metatable is very rare but it requires __metatable check
 
@@ -1996,6 +2007,7 @@ static int luauF_tableclear(lua_State* L, StkId res, TValue* arg0, int nresults,
     if (nparams >= 1 && nresults <= 0 && ttistable(arg0))
     {
         LuaTable* t = hvalue(arg0);
+        luaC_touch(L, t);
 
         if (t->readonly)
             return -1;

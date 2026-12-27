@@ -768,6 +768,7 @@ fn sound_writes_cost_what_a_client_and_a_server_spend_once() {
     let body = r#"
 local function Each(Call)
 	Call()
+	Call()
 	local Start = os.clock()
 	for _ = 1, 50 do
 		Call()

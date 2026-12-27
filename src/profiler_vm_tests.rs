@@ -808,9 +808,9 @@ fn the_work_clocks_charges_and_the_uncharged_prices_never_overlap() {
             }
             "looked-up import" => {
                 // (each lookup at cost::LUAU_SLOW_IMPORT; once a frame the environment's first touch, split out as the table the
-                // instruction reaches, and that of the shared globals its __index leads to, the lookup's own)
+                // instruction reaches, and those of its metatable and of the shared globals its __index leads to, the lookup's own)
                 let (cold, slow) = (crate::cost::LUAU_COLD_TABLE, crate::cost::LUAU_SLOW_IMPORT);
-                assert!((moved * 1e6 - (outcomes * slow + 2.0 * runs * cold)).abs() < 1.0, "each at cost::LUAU_SLOW_IMPORT, two first touches a frame: {} ns", moved * 1e6);
+                assert!((moved * 1e6 - (outcomes * slow + 3.0 * runs * cold)).abs() < 1.0, "each at cost::LUAU_SLOW_IMPORT, three first touches a frame: {} ns", moved * 1e6);
                 assert!(((w.first_touch - h.first_touch) * 1e6 - runs * cold).abs() < 1.0, "the environment's first touch split out: {} ns", (w.first_touch - h.first_touch) * 1e6);
             }
             "__index function" => {
@@ -818,6 +818,7 @@ fn the_work_clocks_charges_and_the_uncharged_prices_never_overlap() {
                 // The callee owns its first-use charges along with its dispatched code.
                 assert!(ns(body, runs) >= crate::cost::LUAU_RARE_PROTO, "the callee's row holds its first run in each frame: {} ns a run", ns(body, runs));
                 assert!(charged.abs() < 1e-9, "the read's site does not own the callee's code: {charged} ms");
+                assert!(ns(body, outcomes) > crate::cost::LUAU_VM_CALL, "each call the read made is in the callee's row: {} ns a call", ns(body, outcomes));
                 let price = crate::profiler::prices::outcome(3, vm::METAFUNCTION, 1.0).unwrap();
                 let full = price.ns + crate::cost::INTERPRETED_OPS[crate::profiler::prices::OP_LOADN] + crate::cost::INTERPRETED_OPS[crate::profiler::prices::OP_RETURN];
                 assert!(price.ns < full && (price.within_noise && w.noisy as f64 == outcomes || (w.extra - outcomes * price.ns / 1e6).abs() < 1e-6), "the call's price leaves the body out: {} ms", w.extra);

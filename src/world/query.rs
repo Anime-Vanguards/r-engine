@@ -1510,8 +1510,10 @@ fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3,
 /// exact ties in the walk's order (measured: a level-0 part before a level-1 one with the same top, a cell's anchored parts before
 /// its unanchored ones, each list in its order; the order across cells is inferred), and what its path meets up to its hit
 /// ([`cast_counts`], [`charge_cast`]) plus what a client's walk spends on the way ([`charge_ray_walk`]). It takes in `world`'s
-/// parts ([`take_in_of`]).
+/// parts ([`take_in_of`]). A frame's first runs the engine's code for it cold (cost.rs Path::Ray).
 fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
+    let first = engine.state.borrow().sched.touched.borrow_mut().first_path(crate::cost::Path::Ray);
+    charge_query(engine, first);
     let reach = cut(direction);
     let index = take_in_of(engine, world)?;
     let ground = on_terrain(engine, world, filter, origin, reach);

@@ -101,37 +101,58 @@ pub fn install(engine: &Rc<Engine>) {
                 _ => (crate::cost::BULK_MOVED_ALL_EVENTS, crate::cost::part_changes("CFrame", false)),
             };
             // (the frame's first BulkMoveTo runs the engine's code for it cold, and a part the frame had not touched is read cold with
-            // the emitters it carries: cost.rs Path::BulkMove, BULK_COLD_PART, BULK_COLD_EMITTER)
+            // the emitters it carries, one the frame before touched too for less: cost.rs Path::BulkMove, BULK_COLD_PART, BULK_AGAIN_CALL)
             let mut cold = engine.state.borrow().sched.touched.borrow_mut().first_path(crate::cost::Path::BulkMove);
             // (its moves carry their assemblies but pay nothing for the joints between assemblies: cost.rs JOINT_ACROSS; lowered when
             // the guard drops, a panic in a move included)
             let moving = joints::bulk_moving(&engine.state);
+            let mut again = false;
+            let cframe = cframe_name(engine);
             for (id, target) in moves {
+                // (a part stores the rotation as a client does: frame::stored_rotation, measured through BulkMoveTo too)
+                let target = frame::stored_transform(&target);
+                // (a part given the CFrame it has costs a client the look alone: cost.rs BULK_KEPT)
+                let kept = frame::affine_of(engine.state.borrow().dom.raw_get(id, cframe)) == target;
                 {
                     let state = engine.state.borrow();
                     let mut touched = state.sched.touched.borrow_mut();
                     touched.count(|ops| ops.bulk_moved += 1);
-                    if touched.mark_moved(id.index) {
-                        let mut extra = crate::cost::BULK_COLD_PART;
-                        for node in state.dom.descendants(id) {
-                            if touched.is_emitter(state.dom.at(node).class) {
-                                extra += crate::cost::BULK_COLD_EMITTER;
+                    let last = touched.mark_moved(id.index);
+                    if last != crate::cost::LastTouch::ThisFrame {
+                        let mut extra = if last == crate::cost::LastTouch::Earlier {
+                            crate::cost::BULK_COLD_PART
+                        } else if kept {
+                            crate::cost::BULK_AGAIN_KEPT
+                        } else {
+                            crate::cost::BULK_AGAIN_MOVED
+                        };
+                        // (the call's own share, once; BULK_COLD_PART holds it, measured by calls on 8 parts)
+                        if last == crate::cost::LastTouch::FrameBefore {
+                            if !again {
+                                again = true;
+                                extra += crate::cost::BULK_AGAIN_CALL;
+                            }
+                        } else {
+                            for node in state.dom.descendants(id) {
+                                if touched.is_emitter(state.dom.at(node).class) {
+                                    extra += crate::cost::BULK_COLD_EMITTER;
+                                }
                             }
                         }
                         cold += touched.cold(extra, crate::cost::ColdKey::Instance(id.index, state.dom.at(id).class));
                     }
                 }
-                // (a part stores the rotation as a client does: frame::stored_rotation, measured through BulkMoveTo too)
                 let version = engine.state.borrow().dom.at(id).version;
-                set_cframe(engine, id, &frame::stored_transform(&target));
+                set_cframe(engine, id, &target);
                 let state = engine.state.borrow();
                 let part = state.dom.at(id);
                 let siblings = if part.version == version { 0 } else { crate::lua::instance::mesh_siblings(engine, &state, part.class, id) };
-                let each = each + crate::cost::mesh_siblings(siblings, changes);
-                state.sched.charge(each);
+                let own = if kept { crate::cost::BULK_KEPT } else { each };
+                let price = own + crate::cost::mesh_siblings(siblings, changes);
+                state.sched.charge(price);
                 drop(state);
                 // (booked to the call, so a boundary profile shows what BulkMoveTo's parts cost)
-                crate::boundary::add_cost(each);
+                crate::boundary::add_cost(price);
             }
             drop(moving);
             if cold > 0.0 {

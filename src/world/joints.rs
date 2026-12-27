@@ -3089,20 +3089,21 @@ pub fn begin_batch(state: &mut State) {
 /// The batch ends: each assembly it touched settles from its root, if the batch wrote it, else
 /// from its root moved as the first of its parts the batch wrote moved. The call (whose engine Luau
 /// prices itself) is charged each part carried and each joint between an assembly it wrote and
-/// another (cost.rs assembly_moved).
-pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
+/// another (cost.rs assembly_moved). Returns how many of the parts it wrote are in the assembly of
+/// another it wrote (a PivotTo's price: cost.rs PIVOT_CARRIED).
+pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) -> usize {
     let joints = &mut state.joints;
     joints.batch = joints.batch.saturating_sub(1);
     if joints.batch > 0 {
-        return;
+        return 0;
     }
     let written = std::mem::take(&mut joints.batch_parts);
     let seeds = std::mem::take(&mut joints.batch_seeds);
-    let Some(setup) = setup_of(state) else { return };
+    let Some(setup) = setup_of(state) else { return 0 };
     ensure_scanned(state, reflection, &setup);
     let order: FxHashMap<InstanceId, usize> = written.iter().enumerate().map(|(index, &(part, _))| (part, index)).collect();
     let mut visited: FxHashSet<InstanceId> = FxHashSet::default();
-    let (mut carried, mut between) = (0usize, 0usize);
+    let (mut carried, mut between, mut joined) = (0usize, 0usize, 0usize);
     for seed in written.iter().map(|&(part, _)| part).chain(seeds.iter().copied()) {
         if visited.contains(&seed) || !state.joints.by_part.contains_key(&seed) || !is_part(state, reflection, &setup, seed) {
             continue;
@@ -3126,6 +3127,7 @@ pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
             if assembly.nodes.len() < 2 {
                 continue;
             }
+            joined += assembly.nodes.iter().filter(|node| order.contains_key(&node.part)).count().saturating_sub(1);
             let anchor = match first {
                 Some(_) if order.contains_key(&assembly.nodes[0].part) => Anchor::Root,
                 Some((rank, index)) => Anchor::Moved(index, written[rank].1),
@@ -3154,6 +3156,7 @@ pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
         state.sched.charge_priced(work);
     }
     super::broadphase::finish_touch_placement(state);
+    joined
 }
 
 /// What a list of UnjoinFromOutsiders or JoinToOutsiders lists ([`listed_parts`]): its parts in the order the list first reaches

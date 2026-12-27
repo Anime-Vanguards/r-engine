@@ -934,7 +934,12 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     os.raw_set(
         "clock",
         named(lua, "clock", Library, super::create_boxed_unit(lua, Box::new(move |lua| {
-            let clock = e.state.borrow_mut().sched.clock();
+            let clock = {
+                let mut state = e.state.borrow_mut();
+                let clock = state.sched.clock();
+                state.sched.charge(crate::cost::OS_CLOCK);
+                clock
+            };
             // (a profile counts the reads by line and the clock's advance between them: a loop that checks a budget reads it once an
             // iteration)
             if crate::profiler::attribution::on() {
@@ -1019,8 +1024,13 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
                     ("bufbigcopybytes", counters.hostops[crate::cost::BUFBIGCOPY_SLOT]),
                     ("largebuffers", counters.hostops[crate::cost::LARGEBUFFER_SLOT]),
                     ("bufdramcopybytes", counters.hostops[crate::cost::BUFDRAMCOPY_SLOT]),
+                    ("vmcalls", counters.hostops[crate::cost::VM_CALLS_SLOT]),
                     ("coldcfuncs", counters.hostops[crate::cost::COLD_CFUNCS_SLOT]),
                     ("coldhostfuncs", counters.hostops[crate::cost::COLD_HOSTFUNCS_SLOT]),
+                    ("rarecfuncs", counters.hostops[crate::cost::RARE_CFUNCS_SLOT]),
+                    ("rarehostfuncs", counters.hostops[crate::cost::RARE_HOSTFUNCS_SLOT]),
+                    ("coldlines", counters.hostops[crate::cost::COLD_LINES_SLOT]),
+                    ("coldmoved", counters.hostops[crate::cost::COLD_MOVED_SLOT]),
                     ("rareprotos", counters.hostops[crate::cost::RARE_PROTOS_SLOT]),
                 ] {
                     result.raw_set(key, value as f64)?;

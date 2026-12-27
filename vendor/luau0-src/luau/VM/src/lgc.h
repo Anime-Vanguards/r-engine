@@ -5,6 +5,7 @@
 #include "ldo.h"
 #include "lobject.h"
 #include "lstate.h"
+#include <string.h>
 
 /*
 ** Default settings for GC tunables (settable via lua_gc)
@@ -163,6 +164,16 @@ LUAI_FUNC void luaC_coldtouch(lua_State* L, GCObject* o);
 // `self` is the call's first argument, when it has one (a userdata's __namecall that dispatches a method call is not a library call)
 // `caller` is the calling function's (NULL: unknown): a call from the binding's own helper chunks (mlua's, "=__mlua...") is the binding's
 LUAI_FUNC void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, const Proto* caller);
+
+// A binding helper can run in either VM. Its own instructions stay exempt. luaC_coldcall
+// checks that a script made the read before it marks the getter warm.
+inline void luaC_coldgetter(lua_State* L, Closure* ccl, const Proto* caller)
+{
+    if (LUAU_UNLIKELY(L->global->coldon && !testbit(ccl->marked, COLDBIT)) && !L->global->workoff &&
+        caller && luaE_bindingproto(caller) && L->top == L->base + 1 && ttisuserdata(L->base))
+        luaC_coldcall(L, ccl, 0, L->base, caller);
+}
+
 // a new table, closure or function: touched in the frame that made it
 LUAI_FUNC void luaC_coldmade(lua_State* L, GCObject* o);
 // whether a collected object's page waits for the next frame to go back to the allocator (true: the page is kept, lmem.cpp freepage)
@@ -170,11 +181,37 @@ LUAI_FUNC bool luaC_colddefer(lua_State* L, struct lua_Page* page);
 LUAI_FUNC void luaC_coldfree(lua_State* L);
 #define luaC_touch(L, o) (LUAU_LIKELY(testbit(obj2gco(o)->gch.marked, COLDBIT)) ? (void)0 : luaC_coldtouch(L, obj2gco(o)))
 
+// ... of a table and of its metatable: what looking up a metamethod reads
+#define luaC_touchmeta(L, h) \
+    do \
+    { \
+        LuaTable* touched = (h); \
+        luaC_touch(L, touched); \
+        if (touched->metatable) \
+            luaC_touch(L, touched->metatable); \
+    } while (0)
+
+// a table made before the frame is more than one cache line: what a frame reaches of a large one beyond its first touch is counted once
+// a frame. Smaller parts are not (the first touch's price holds them).
+#define LUAC_COLDLSIZENODE 5 // log2 of the slots of the smallest hash part counted (LUA_WORK_COLDLINES)
+#define LUAC_COLDSIZEARRAY 32 // the smallest array part, and the fewest elements moved at once, counted (LUA_WORK_COLDMOVED)
+LUAI_FUNC void luaC_coldline(lua_State* L, LuaTable* h, const TValue* key);
+LUAI_FUNC void luaC_coldmove(lua_State* L, LuaTable* h, int n);
+// a lookup of `key` in `h`, touched already (luaC_touch)
+#define luaC_lookup(L, h, key) \
+    do \
+    { \
+        if (LUAU_UNLIKELY((h)->lsizenode >= LUAC_COLDLSIZENODE) && (L)->global->coldon && !ttisstring(key)) \
+            luaC_coldline(L, h, key); \
+    } while (0)
+
 // Each executed instruction disarms its cold opcode marker until the next frame. The
 // marker belongs to the prototype, so every activation and coroutine shares that fact.
 LUAI_FUNC void luaC_coldprepare(lua_State* L, Proto* p);
 LUAI_FUNC void luaC_coldinstruction(lua_State* L, Closure* cl, const Instruction* pc);
 LUAI_FUNC void luaC_coldfreed(lua_State* L, Proto* p);
+// a C closure is freed: the frame a script last called it in goes with it (luaC_coldcall)
+LUAI_FUNC void luaC_coldfreedcall(lua_State* L, Closure* cl);
 
 // Per-block cold-code tracking for work-clocked native code (shares instruction cold bits with interpreter).
 LUAI_FUNC void luaC_registercoldblocks(lua_State* L, Proto* p, uint8_t* blocks, uint32_t count);

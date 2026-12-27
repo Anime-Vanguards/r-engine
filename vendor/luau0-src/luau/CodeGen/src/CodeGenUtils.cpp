@@ -152,6 +152,8 @@ int forgLoopNonTableFallback(lua_State* L, int insnA, int aux)
     L->top = ra + 3 + 3; // func + 2 args (state and index)
     LUAU_ASSERT(L->top <= L->stack_last);
 
+    luaE_workvmcall(L, ra + 3);
+
     if (luaD_performcally(L, ra + 3, uint8_t(aux)))
         return -1; // yield/break, caller must exit native execution
 
@@ -390,6 +392,8 @@ Closure* callProlog(lua_State* L, TValue* ra, StkId argtop, int nresults)
         luaE_workccall(L, ccl);
         luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, caller);
     }
+    else
+        luaC_coldgetter(L, ccl, caller);
 
     return ccl;
 }
@@ -727,6 +731,8 @@ Closure* callFallback(lua_State* L, StkId ra, StkId argtop, int nresults)
             luaE_workccall(L, ccl);
             luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, caller);
         }
+        else
+            luaC_coldgetter(L, ccl, caller);
         int n = func(L);
 
         // yield
@@ -1300,6 +1306,9 @@ const Instruction* executeSETTABLEKS(lua_State* L, const Instruction* pc, StkId 
 
         if (fastnotm(h->metatable, TM_NEWINDEX) && !h->readonly)
         {
+            if (h->metatable && (cl->l.p->execflags & PEF_WORK_CLOCKED) != 0 && !L->global->workoff)
+                luaC_touch(L, h->metatable);
+
             VM_PROTECT_PC(); // set may fail
 
             TValue* res = luaH_setstr(L, h, tsvalue(kv));
@@ -1506,6 +1515,9 @@ const Instruction* executeFORGPREP(lua_State* L, const Instruction* pc, StkId ba
     }
     else
     {
+        if (ttistable(ra) && (cl->l.p->execflags & PEF_WORK_CLOCKED) != 0 && !L->global->workoff)
+            luaC_touchmeta(L, hvalue(ra));
+
         LuaTable* mt = ttistable(ra) ? hvalue(ra)->metatable : ttisuserdata(ra) ? uvalue(ra)->metatable : cast_to(LuaTable*, NULL);
 
         if (const TValue* fn = fasttm(L, mt, TM_ITER))
@@ -1516,6 +1528,7 @@ const Instruction* executeFORGPREP(lua_State* L, const Instruction* pc, StkId ba
             L->top = ra + 2; // func + self arg
             LUAU_ASSERT(L->top <= L->stack_last);
 
+            luaE_workvmcall(L, ra);
             VM_PROTECT(luaD_call(L, ra, 3));
             L->top = L->ci->top;
 

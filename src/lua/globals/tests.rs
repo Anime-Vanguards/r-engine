@@ -255,6 +255,74 @@ fn exact_native_lerps_round_the_product_as_the_interpreter_does() {
     }
 }
 
+    /// What the VM reaches and calls for a script's instructions and library calls (patches/luau/46-cold-library-tables.patch,
+    /// 47-vm-calls.patch), frame after frame: metamethods, `:` calls, loops over an object, a closure and a list, and the library's fast
+    /// versions. (Compiled code counts the same: part 5 of the test below.)
+    #[test]
+    fn what_the_vm_reaches_for_a_script_is_counted_once_a_frame_and_its_calls_each() {
+        let frames = {
+        let lua = mlua::Lua::new();
+        lua.sandbox(true).unwrap();
+        crate::cost::set_work_counting(&lua, true);
+        crate::cost::cold_tracking(&lua, true);
+        #[cfg(feature = "jit")]
+        lua.enable_jit(false);
+        let frame = lua
+            .load(
+                r##"
+                local Meta = {
+                    __len = function() return 7 end, __add = function() return 8 end, __eq = function() return true end,
+                    __lt = function() return true end, __concat = function() return "9" end, __call = function() return 9 end,
+                    __index = function() return 10 end, __newindex = function() end,
+                    __iter = function() local I = 0 return function() I += 1 return if I < 4 then I else nil end end,
+                }
+                local Value, Same = setmetatable({}, Meta), setmetatable({}, Meta)
+                local Object = setmetatable({}, { __index = { Get = function(self) return 1 end } })
+                local List, Other, Kept = { 3, 1, 2 }, { 5, 6 }, {}
+                return function(N)
+                    local Sum = #Value + (Value + 1) + Value() + Value.Missing + #(Value .. "x") + Object:Get() + #List
+                    Value.New = N
+                    if Value == Same and Value < Same then Sum += 1 end
+                    for I in Value do Sum += I end
+                    for _, V in List do Sum += V end
+                    for _, V in ipairs(Other) do Sum += V end
+                    for _, V in pairs(Kept) do Sum += V end
+                    table.insert(List, N)
+                    Sum += table.remove(List) + rawget(Other, 1) + rawlen(Other) + select("#", table.unpack(Other))
+                    rawset(Kept, 1, N)
+                    table.clear(Kept)
+                    Sum += #table.clone(Other) + (if next(Other) then 1 else 0) + (if getmetatable(Object) then 1 else 0)
+                    return Sum
+                end
+                "##,
+            )
+            .eval::<mlua::Function>()
+            .unwrap();
+        let mut frames = Vec::new();
+        for number in 0..4 {
+            crate::cost::cold_frame(&lua);
+            for _ in 0..2 {
+                frame.call::<f64>(number).unwrap();
+            }
+            // SAFETY: the counters live as long as the VM
+            unsafe {
+                lua.exec_raw::<()>((), |state| {
+                    let c = &*crate::cost::lua_workcounters(state);
+                    frames.push((c.coldtables, c.hostops[crate::cost::VM_CALLS_SLOT]));
+                })
+                .unwrap();
+            }
+        }
+        frames
+        };
+        for pair in frames.windows(2) {
+        // (a frame's cold tables: the three objects, their two metatables, the methods, the two lists and the kept one)
+        assert_eq!(pair[1].0 - pair[0].0, 9, "each table once a frame");
+        // (each of a frame's two runs: __len, __add, __index, __concat, __newindex, __eq, __lt, __iter and its iterator's 4 steps)
+        assert_eq!(pair[1].1 - pair[0].1, 2 * 12, "the calls the VM made");
+        }
+    }
+
 #[cfg(feature = "jit")]
 #[test]
 fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
@@ -353,6 +421,42 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
                 float_acc += calls.float_round_trip(special)
             end
 
+            -- 5) What the VM reaches and calls for a script's instructions and library calls (patches/luau/46-cold-library-tables.patch,
+            -- 47-vm-calls.patch): metamethods, `:` calls, loops over an object, a closure and lists, the library's fast versions
+            local meta = {
+                __len = function() return 7 end, __add = function() return 8 end, __eq = function() return true end,
+                __lt = function() return true end, __concat = function() return "9" end, __call = function() return 9 end,
+                __index = function() return 10 end, __newindex = function() end,
+                __iter = function()
+                    local step = 0
+                    return function()
+                        step += 1
+                        return if step < 4 then step else nil
+                    end
+                end,
+            }
+            local value, same_value = setmetatable({}, meta), setmetatable({}, meta)
+            local object = setmetatable({}, { __index = { Get = function(self) return 1 end } })
+            local list, other, kept = { 3, 1, 2 }, { 5, 6 }, {}
+            function calls.reached(n)
+                local sum = #value + (value + 1) + value() + value.missing + #(value .. "x") + object:Get() + #list
+                value.new = n
+                if value == same_value and value < same_value then sum += 1 end
+                for step in value do sum += step end
+                for _, v in list do sum += v end
+                for _, v in ipairs(other) do sum += v end
+                for _, v in pairs(kept) do sum += v end
+                table.insert(list, n)
+                sum += table.remove(list) + rawget(other, 1) + rawlen(other) + #{ table.unpack(other) }
+                rawset(kept, 1, n)
+                table.clear(kept)
+                sum += #table.clone(other) + (if next(other) then 1 else 0) + (if getmetatable(object) then 1 else 0)
+                return sum
+            end
+            for i = 1, 40 do
+                acc += calls.reached(i)
+            end
+
             return acc + osr_acc + state.sum + typed_acc + #folder.Name, hot_step, typed_read, typed_write, float_round_trip,
                 float_acc
         "#;
@@ -423,7 +527,7 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
                     snap = Some((
                         c.ops.to_vec(),
                         c.nativeops.to_vec(),
-                        c.hostops[230..256].to_vec(),
+                        c.hostops[crate::cost::FIRST_SPECIAL_SLOT..].to_vec(),
                         c.ccalls,
                         c.tmcalls,
                         c.hostcalls,
@@ -482,7 +586,7 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
                         luau_cost_bits: (crate::cost::luau(c) - before.15).to_bits(),
                         ops: c.ops.iter().zip(&before.0).map(|(a, b)| a - b).collect(),
                         nativeops: c.nativeops.iter().zip(&before.1).map(|(a, b)| a - b).collect(),
-                        lib_hostops: c.hostops[230..256].iter().zip(&before.2).map(|(a, b)| a - b).collect(),
+                        lib_hostops: c.hostops[crate::cost::FIRST_SPECIAL_SLOT..].iter().zip(&before.2).map(|(a, b)| a - b).collect(),
                         ccalls: c.ccalls - before.3,
                         tmcalls: c.tmcalls - before.4,
                         hostcalls: c.hostcalls - before.5,
@@ -507,6 +611,8 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
     let (interp, interp_native) = run_mode(Vm::Interpreter);
     assert!(interp.ops.iter().sum::<u64>() > 3_000, "expected substantial script instruction count");
     assert!(interp.coldcode > 20, "expected cold code tracking to be active");
+    let vm_calls = interp.lib_hostops[crate::cost::VM_CALLS_SLOT - crate::cost::FIRST_SPECIAL_SLOT];
+    assert_eq!(vm_calls, 40 * 12, "part 5's metamethod and iterator calls, and none of the datatypes' member reads above it");
     assert_eq!(interp_native, [false; 5], "an interpreting VM compiles nothing");
     assert_eq!(interp.round_trip_bits, 72f64.to_bits(), "a client's first run keeps the float32 subnormal in the round trip: 24 calls of 1 + 2");
     for vm in [Vm::Modules, Vm::AllButScripts] {

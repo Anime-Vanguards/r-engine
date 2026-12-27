@@ -61,6 +61,7 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
     let uris = {
         let state = engine.state.borrow();
         let mut uris = Vec::new();
+        let (mut looked, mut images, mut meshes) = (0usize, 0usize, 0usize);
         for item in items {
             let item = match item {
                 PreloadItem::Instance(id) => *id,
@@ -73,17 +74,31 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
             let mut others = Vec::new();
             if state.dom.get(item).is_some() {
                 for id in std::iter::once(item).chain(state.dom.descendants(item)) {
+                    looked += 1;
                     if state.dom.at(id).class == names.animation_class {
                         held.push(Asset::Animation(animation_uri(&state, &names, id)));
                     } else if let Some(uri) = crate::world::sound::preload_uri(&state, id) {
                         held.push(Asset::Sound(uri));
                     } else {
                         content_provider::held(engine, &state, id, &mut others);
+                        images += others.iter().filter(|(uri, kind)| !uri.is_empty() && *kind == content_provider::Kind::Image).count();
+                        meshes += others.iter().filter(|(uri, kind)| !uri.is_empty() && *kind == content_provider::Kind::Mesh).count();
                         held.extend(others.drain(..).map(|(uri, kind)| Asset::Held(uri, kind)));
                     }
                 }
             }
             uris.push((!held.is_empty()).then_some(held));
+        }
+        // (the call's own work, once: a call that waits asks again each frame; cost.rs PRELOAD_CALL and after)
+        if again {
+            let first = state.sched.touched.borrow_mut().first_path(crate::cost::Path::Preload);
+            let seconds = first
+                + crate::cost::PRELOAD_CALL
+                + looked as f64 * crate::cost::PRELOAD_LOOKED
+                + images as f64 * crate::cost::PRELOAD_IMAGE
+                + meshes as f64 * crate::cost::PRELOAD_MESH;
+            state.sched.charge(seconds);
+            crate::boundary::add_cost(seconds);
         }
         uris
     };

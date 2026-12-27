@@ -18,6 +18,7 @@ static int foreachi(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
     luaL_checktype(L, 2, LUA_TFUNCTION);
+    luaC_touch(L, hvalue(L->base));
     int i;
     int n = lua_objlen(L, 1);
     for (i = 1; i <= n; i++)
@@ -37,6 +38,7 @@ static int foreach (lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
     luaL_checktype(L, 2, LUA_TFUNCTION);
+    luaC_touch(L, hvalue(L->base));
     lua_pushnil(L); // first key
     while (lua_next(L, 1))
     {
@@ -57,6 +59,7 @@ static int maxn(lua_State* L)
     luaL_checktype(L, 1, LUA_TTABLE);
 
     LuaTable* t = hvalue(L->base);
+    luaC_touch(L, t);
 
     for (int i = 0; i < t->sizearray; i++)
     {
@@ -84,6 +87,7 @@ static int maxn(lua_State* L)
 static int getn(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touch(L, hvalue(L->base));
     lua_pushinteger(L, lua_objlen(L, 1));
     return 1;
 }
@@ -220,6 +224,7 @@ static void moveelements(lua_State* L, int srct, int dstt, int f, int e, int t, 
 static int tinsert(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touch(L, hvalue(L->base));
     int n = lua_objlen(L, 1);
     int pos; // where to insert new element
     switch (lua_gettop(L))
@@ -237,6 +242,7 @@ static int tinsert(lua_State* L)
         if (1 <= pos && pos <= n)
         {
             luaE_worklib(L, LUA_WORK_MOVED, n - pos + 1);
+            luaC_coldmove(L, hvalue(L->base), n - pos + 1);
             moveelements(L, 1, 1, pos, n, pos + 1, /* sparsemove */ false);
         }
         break;
@@ -253,6 +259,7 @@ static int tinsert(lua_State* L)
 static int tremove(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touch(L, hvalue(L->base));
     int n = lua_objlen(L, 1);
     int pos = luaL_optinteger(L, 2, n);
 
@@ -261,6 +268,7 @@ static int tremove(lua_State* L)
     lua_rawgeti(L, 1, pos);      // result = t[pos]
 
     luaE_worklib(L, LUA_WORK_MOVED, n - pos);
+    luaC_coldmove(L, hvalue(L->base), n - pos);
     moveelements(L, 1, 1, pos + 1, n, pos, /* sparsemove */ false);
 
     lua_pushnil(L);
@@ -290,6 +298,8 @@ static int tmove(lua_State* L)
         luaL_argcheck(L, t <= INT_MAX - n + 1, 4, "destination wrap around");
 
         LuaTable* dst = hvalue(L->base + (tt - 1));
+        luaC_touch(L, hvalue(L->base));
+        luaC_touch(L, dst);
 
         if (dst->readonly) // also checked in moveelements, but this blocks resizes of r/o tables
             luaG_readonlyerror(L);
@@ -329,6 +339,7 @@ static int tconcat(lua_State* L)
     size_t lsep;
     const char* sep = luaL_optlstring(L, 2, "", &lsep);
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touch(L, hvalue(L->base));
     int i = luaL_optinteger(L, 3, 1);
     int last = luaL_opt(L, luaL_checkinteger, 4, lua_objlen(L, 1));
 
@@ -378,6 +389,7 @@ static int tunpack(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
     LuaTable* t = hvalue(L->base);
+    luaC_touch(L, t);
 
     int i = luaL_optinteger(L, 2, 1);
     int e = luaL_opt(L, luaL_checkinteger, 3, lua_objlen(L, 1));
@@ -574,6 +586,7 @@ static int tsort(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
     LuaTable* t = hvalue(L->base);
+    luaC_touch(L, t);
     int n = luaH_getn(t);
     if (t->readonly)
         luaG_readonlyerror(L);
@@ -657,6 +670,7 @@ static int tfind(lua_State* L)
         luaL_argerror(L, 3, "index out of range");
 
     LuaTable* t = hvalue(L->base);
+    luaC_touch(L, t);
 
     if (init > t->sizearray && t->node == &luaH_dummynode)
     {
@@ -736,6 +750,7 @@ static int tclear(lua_State* L)
     luaL_checktype(L, 1, LUA_TTABLE);
 
     LuaTable* tt = hvalue(L->base);
+    luaC_touch(L, tt);
     if (tt->readonly)
         luaG_readonlyerror(L);
 
@@ -747,6 +762,7 @@ static int tclear(lua_State* L)
 static int tfreeze(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touch(L, hvalue(L->base));
     luaL_argcheck(L, !lua_getreadonly(L, 1), 1, "table is already frozen");
     luaL_argcheck(L, !luaL_getmetafield(L, 1, "__metatable"), 1, "table has a protected metatable");
 
@@ -759,6 +775,7 @@ static int tfreeze(lua_State* L)
 static int tisfrozen(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touch(L, hvalue(L->base));
 
     lua_pushboolean(L, lua_getreadonly(L, 1));
     return 1;
@@ -767,6 +784,7 @@ static int tisfrozen(lua_State* L)
 static int tclone(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
+    luaC_touch(L, hvalue(L->base));
     luaL_argcheck(L, !luaL_getmetafield(L, 1, "__metatable"), 1, "table has a protected metatable");
 
     LuaTable* source = hvalue(L->base);

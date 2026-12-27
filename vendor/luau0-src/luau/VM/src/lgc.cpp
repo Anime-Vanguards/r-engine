@@ -1722,6 +1722,14 @@ struct NativeColdBlocks
     uint32_t count = 0;
 };
 
+// what a frame reached of a large table made before it (luaC_coldline, luaC_coldmove)
+struct ColdParts
+{
+    // the hash part's cache lines, one bit each (a part of more than 64 lines shares them)
+    uint64_t lines = 0;
+    bool moved = false;
+};
+
 struct ColdState
 {
     GCObject** touched = nullptr;
@@ -1740,6 +1748,11 @@ struct ColdState
     std::vector<uint16_t> activeSlots;
     // rare fallbacks: protos touched before coldprepare (lazy stubs / toggle-off), or >65534 live armed protos
     std::unordered_map<const void*, uint32_t>* protolast = nullptr;
+    // the last frame a script called each C function in (LUA_WORK_RARECFUNCS); an entry goes with its closure (luaC_coldfreedcall)
+    std::unordered_map<const Closure*, uint32_t> calllast;
+    // the large tables a script's work touched first in this frame (LUA_WORK_COLDLINES, LUA_WORK_COLDMOVED); one collected within the
+    // frame leaves its entry until the next
+    std::unordered_map<const LuaTable*, ColdParts> parts;
     std::unordered_map<Proto*, ColdCode>* overflow = nullptr;
     std::vector<Proto*> activeOverflow;
 };
@@ -2201,6 +2214,9 @@ void luaC_coldtouch(lua_State* L, GCObject* o)
     case LUA_TTABLE:
         g->work.coldtables++;
         luaE_workmarkbit(g, LUA_WBIT_COLDTABLES);
+        // (coldpush stops the tracking when it runs out of memory)
+        if (g->coldon && (gco2h(o)->lsizenode >= LUAC_COLDLSIZENODE || gco2h(o)->sizearray >= LUAC_COLDSIZEARRAY))
+            coldstates[g->coldslot]->parts[gco2h(o)] = ColdParts();
         if (luaP_state)
         {
             luaP_coldtouch(L, o);
@@ -2218,6 +2234,45 @@ void luaC_coldtouch(lua_State* L, GCObject* o)
         luaC_coldprepare(L, gco2p(o));
         break;
     }
+}
+
+void luaC_coldline(lua_State* L, LuaTable* h, const TValue* key)
+{
+    global_State* g = L->global;
+    if (ttisnil(key) || !luaE_scriptwork(L))
+        return;
+    // (an index the array part holds is not looked up in the hash part)
+    if (ttisnumber(key) && nvalue(key) >= 1 && nvalue(key) <= double(h->sizearray) && double(int(nvalue(key))) == nvalue(key))
+        return;
+    ColdState* c = coldstates[g->coldslot];
+    auto part = c->parts.find(h);
+    if (part == c->parts.end())
+        return;
+    const int perline = 64 / int(sizeof(LuaNode));
+    uint64_t line = uint64_t(1) << ((luaH_mainindex(h, key) / perline) & 63);
+    if (part->second.lines & line)
+        return;
+    // (the first is the table's own first touch)
+    if (part->second.lines)
+    {
+        g->work.hostops[LUA_WORK_COLDLINES]++;
+        luaE_workmarkhostop(g, LUA_WORK_COLDLINES);
+    }
+    part->second.lines |= line;
+}
+
+void luaC_coldmove(lua_State* L, LuaTable* h, int n)
+{
+    global_State* g = L->global;
+    if (!g->coldon || n < LUAC_COLDSIZEARRAY || !luaE_worklib_active(L))
+        return;
+    ColdState* c = coldstates[g->coldslot];
+    auto part = c->parts.find(h);
+    if (part == c->parts.end() || part->second.moved)
+        return;
+    part->second.moved = true;
+    g->work.hostops[LUA_WORK_COLDMOVED] += uint64_t(n);
+    luaE_workmarkhostop(g, LUA_WORK_COLDMOVED);
 }
 
 void luaC_coldfreed(lua_State* L, Proto* p)
@@ -2266,16 +2321,30 @@ void luaC_coldfreed(lua_State* L, Proto* p)
     p->coldslot = 0;
 }
 
+void luaC_coldfreedcall(lua_State* L, Closure* cl)
+{
+    if (!L->global->coldslot)
+        return;
+    ColdState* c = coldstates[L->global->coldslot];
+    if (!c->calllast.empty())
+        c->calllast.erase(cl);
+}
+
 void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, const Proto* caller)
 {
     global_State* g = L->global;
     if (!g->coldon || testbit(cl->marked, COLDBIT))
         return;
+    // a getter the binding's helper chunk calls for a read of a value's property (a CFrame's Position): the engine's code for it runs
+    // cold at a script's first read in the frame, as a method's does. Read by the host's own Luau, it stays cold for the script's.
+    bool getter = !host && caller && luaE_bindingproto(caller) && self && L->top == self + 1 && ttisuserdata(self);
+    if (getter && !luaE_scriptframe(L, L->ci - 2))
+        return;
     l_setbit(cl->marked, COLDBIT);
     coldpush(L, obj2gco(cl));
     // a C function the host's own code calls (a method its __namecall dispatches to, the binding's calls while it serves a
-    // script's read, a getter its helper chunks call) runs inside an engine path the host prices where the script called it
-    if (!host && (!caller || (caller->source && strncmp(getstr(caller->source), "=__mlua", 7) == 0)))
+    // script's read) runs inside an engine path the host prices where the script called it
+    if (!host && !getter && (!caller || luaE_bindingproto(caller)))
         return;
     // (a method call dispatched by its object's __namecall: the host prices a member's first use itself)
     if (!host && self && ttisuserdata(self))
@@ -2287,11 +2356,28 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
     // (an engine function the host serves, a datatype's constructor or an object's method, is priced as the host's own Luau that
     // stood for it, and booked as the C function it is: lua_setenginecfunction)
     bool served = !host && cl->isC && luaE_cfunctionkind(cl) == LUAE_SERVEDCFUNCTION;
-    int slot = host || served ? LUA_WORK_COLDHOSTFUNCS : LUA_WORK_COLDCFUNCS;
+    int slot = host || served || getter ? LUA_WORK_COLDHOSTFUNCS : LUA_WORK_COLDCFUNCS;
     g->work.hostops[slot]++;
     luaE_workmarkhostop(g, slot);
+    // (the host's own Luau is priced as code no frame before ran: its calls are the host's to price, not a script's habit; a getter was
+    // measured read every frame only)
+    bool rare = !getter;
+    if (cl->isC && !getter)
+    {
+        ColdState* c = coldstates[g->coldslot];
+        uint32_t& last = c->calllast[cl];
+        rare = last == 0 || last + 1 < c->frame;
+        last = c->frame;
+    }
+    int rareslot = slot == LUA_WORK_COLDHOSTFUNCS ? LUA_WORK_RAREHOSTFUNCS : LUA_WORK_RARECFUNCS;
+    if (rare)
+    {
+        g->work.hostops[rareslot]++;
+        luaE_workmarkhostop(g, rareslot);
+    }
     if (luaP_state)
-        luaP_cold(L, obj2gco(cl), host ? LUA_COLD_HOSTFUNCTION : LUA_COLD_CFUNCTION, int(offsetof(lua_WorkCounters, hostops) / sizeof(uint64_t)) + slot);
+        luaP_cold(L, obj2gco(cl), host ? LUA_COLD_HOSTFUNCTION : LUA_COLD_CFUNCTION, int(offsetof(lua_WorkCounters, hostops) / sizeof(uint64_t)) + slot,
+            rare ? int(offsetof(lua_WorkCounters, hostops) / sizeof(uint64_t)) + rareslot : -1);
 }
 
 void luaC_coldmade(lua_State* L, GCObject* o)
@@ -2436,6 +2522,7 @@ static void coldclear(lua_State* L, ColdState* c)
     for (size_t i = 0; i < c->touchedcount; ++i)
         c->touched[i]->gch.marked &= cast_byte(~bitmask(COLDBIT));
     c->touchedcount = 0;
+    c->parts.clear();
     for (size_t i = 0; i < c->pagecount; ++i)
         luaM_releasepage(L, c->pages[i]);
     c->pagecount = 0;

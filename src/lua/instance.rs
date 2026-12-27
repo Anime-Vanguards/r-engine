@@ -278,13 +278,13 @@ pub fn install_test_source_access(lua: &Lua, engine: &Rc<Engine>) {
 
 /// What a script's write adds to its price for the cache the engine's write path runs in (crate::cost): the first touch of the
 /// instance in the frame (a read's miss), and for a changed write the property's share of a dirtied instance on top of it. A write
-/// that changed nothing pays only the first touch. The property's first write in the frame runs the engine's code for it cold
-/// (cost.rs FIRST_WRITE), changed or not.
+/// that changed nothing pays only the first touch. The property's first write in the frame runs the engine's code for it cold, less of
+/// it when nothing changes (cost.rs FIRST_WRITE, FIRST_WRITE_KEPT).
 #[doc(hidden)]
 pub fn write_touch(state: &State, id: InstanceId, name: NameId, property: &str, changed: bool) -> f64 {
     let (class, serial) = (state.dom.at(id).class, state.dom.at(id).serial);
     let mut touched = state.sched.touched.borrow_mut();
-    let first = touched.first_use(crate::cost::MemberUse::Write, name);
+    let first = touched.first_write(name, changed);
     let touch = touched.touch(id.index, class, serial);
     if changed && touch > 0.0 {
         let extra = crate::cost::cold_write_extra(touched.kind(class), property);
@@ -429,7 +429,7 @@ pub fn finish_script_write(
     };
     let replicated = if changed && flags & wf::SERVER_REPLICATED != 0 { replicated_price(engine, state, id, plan, place) } else { 0.0 };
     let mut touched = state.sched.touched.borrow_mut();
-    let first = touched.first_use(crate::cost::MemberUse::Write, name);
+    let first = touched.first_write(name, changed);
     let touch = touched.touch(id.index, class, serial);
     let touch_total = if changed && touch > 0.0 {
         let extra = crate::cost::cold_write_extra(touched.kind(class), engine.reflection.name(name));
@@ -479,6 +479,12 @@ pub fn finish_script_write(
             touched.count(|ops| ops.toggles += 1);
             paid += touched.first_path(crate::cost::Path::Toggle)
                 + if cold { touched.cold(crate::cost::TOGGLE_COLD, crate::cost::ColdKey::Instance(id.index, class)) } else { 0.0 };
+        } else if touched.path_cold(crate::cost::Path::GuiChange)
+            && touched.kind(class) == crate::cost::ColdKind::Gui
+            && write_place(engine, state, id, wf::UNDER_LAYER) >= 2
+        {
+            // (the frame's first change of what a screen shows: cost.rs Path::GuiChange)
+            paid += touched.first_path(crate::cost::Path::GuiChange);
         }
     }
     drop(touched);

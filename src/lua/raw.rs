@@ -843,6 +843,17 @@ pub fn read_extra(api: &Api, seconds: f64) {
     }
 }
 
+/// What a call that walks the children of `id` pays when its touch found `id` cold and alone (cost.rs FIND_ALONE and after): `first`,
+/// and `each` for a child, nothing with none. Charged and booked to the call.
+#[doc(hidden)]
+pub fn charge_children_alone(api: &Api, engine: &Engine, id: InstanceId, class: ClassId, first: f64, each: f64) {
+    let children = engine.state.borrow().dom.at(id).children.len();
+    if children > 0 {
+        let seconds = api.touched.borrow_mut().alone_more(first + children as f64 * each, id.index, class);
+        read_extra(api, seconds);
+    }
+}
+
 #[doc(hidden)]
 pub unsafe fn index_slow(state: *mut ffi::lua_State) -> c_int {
     unsafe {

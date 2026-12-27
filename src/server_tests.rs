@@ -1738,7 +1738,9 @@ fn a_leaving_players_character_costs_what_its_removal_does() {
         work(&engine) - before
     };
     let (with, without) = (kicked(true), kicked(false));
-    assert!((with - without).abs() < 1e-12, "a kick's leave and destroys: {with} with the character, {without} without");
+    // (what a script touches after the character's own leave may lie apart from the instance touched before it, or beside it)
+    let apart = crate::cost::COLD_TOUCH_ALONE - crate::cost::COLD_TOUCH;
+    assert!(body_alone > 2.0 * apart && (with - without).abs() < apart + 1e-12, "a kick's leave and destroys: {with} with the character, {without} without");
 }
 
 /// Kick leaves the player where it is for about a second, as a 0.747 server whose client ran in a process of its own (and a

@@ -53,7 +53,7 @@ LUAI_FUNC void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes
 LUAI_FUNC void luaP_coldcode(lua_State* L, Proto* p, int pc);
 // a script's work paid a cold charge for an object in work counters' slot `slot` (a table first touched in the frame, a C function's
 // or host function's first call): the profile keeps who paid, and whether anything else touches it in the frame
-LUAI_FUNC void luaP_cold(lua_State* L, GCObject* o, int kind, int slot);
+LUAI_FUNC void luaP_cold(lua_State* L, GCObject* o, int kind, int slot, int rareslot = -1);
 // a frame began for the cold touches (lua_coldframe): the frame's charges are settled
 LUAI_FUNC void luaP_coldframe(lua_State* L);
 // a table was made (luaH_new, luaH_clone): the instruction that made it, for a cold charge's object

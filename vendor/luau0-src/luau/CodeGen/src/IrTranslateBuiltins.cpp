@@ -886,6 +886,8 @@ static BuiltinImplResult translateBuiltinTableInsert(IrBuilder& build, int npara
     build.loadAndCheckTag(build.vmReg(arg), LUA_TTABLE, build.vmExit(pcpos));
 
     IrOp table = build.inst(IrCmd::LOAD_POINTER, build.vmReg(arg));
+    if (build.function.workClocked)
+        build.inst(IrCmd::TOUCH_COLD_TABLE, table);
     build.inst(IrCmd::CHECK_READONLY, table, build.vmExit(pcpos));
 
     IrOp pos = build.inst(IrCmd::ADD_INT, build.inst(IrCmd::TABLE_LEN, table), build.constInt(1));

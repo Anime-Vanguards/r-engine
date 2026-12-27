@@ -2727,6 +2727,17 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
     {
         Label warm;
         RegisterX64 tbl = regOp(OP_A(inst));
+        ScopedRegX64 metatable{regs};
+
+        if (HAS_OP_B(inst))
+        {
+            metatable.alloc(SizeX64::qword);
+            build.mov(metatable.reg, qword[tbl + offsetof(LuaTable, metatable)]);
+            build.test(metatable.reg, metatable.reg);
+            build.jcc(ConditionX64::Zero, warm);
+            tbl = metatable.reg;
+        }
+
         build.test(byte[tbl + offsetof(GCheader, marked)], bitmask(COLDBIT));
         build.jcc(ConditionX64::NotZero, warm);
 
@@ -2742,7 +2753,10 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
 
             IrCallWrapperX64 callWrap(regs, build, index);
             callWrap.addArgument(SizeX64::qword, rState);
-            callWrap.addArgument(SizeX64::qword, tbl, OP_A(inst));
+            if (HAS_OP_B(inst))
+                callWrap.addArgument(SizeX64::qword, metatable);
+            else
+                callWrap.addArgument(SizeX64::qword, tbl, OP_A(inst));
             callWrap.call(qword[rNativeContext + offsetof(NativeContext, luaC_coldtouch)]);
         }
 

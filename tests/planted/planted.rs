@@ -90,16 +90,17 @@ end
 return M"#;
     let fixed_source = source.replace("math.abs(tostring(x))", "math.abs(x)");
     // The refitted clock charges C calls at 5.77 ns, library allocations and only executed cold instructions.
-    let expected_site_ms = 0.146741700000;
+    let expected_site_ms = 0.144583500000;
     // tostring's fast call gives way to the C function at a call where a collector step is due (the heap is at its
     // threshold), and the frame's first such call pays that C function's cold first call. The collector sets its
     // threshold from the heap's size, so which of the 60 frames have such a call follows from the heap's size when the
     // run starts, and anything the engine adds to a VM's heap moves the count (56 and 59 of 60 have been recorded).
-    // The figures are therefore those of a run with no such call, and what each one adds: 2497.05 ns, the difference
-    // measured between runs of 56 and 59 (the cold first call's 2500 ns and the C call, less the fast call's own).
-    let saving_without_debt_ms = 0.411801320630;
-    let upper_without_debt_ms = 0.468370677296;
-    let debt_decline_ms = 2497.05e-6 / 60.0;
+    // The figures are therefore those of a run with no such call, and what each one adds: 783.5 ns, the difference measured
+    // between a run of one and a run of none (the cold first call's 330 ns and the C call, less the fast call's own, and
+    // 450 ns for a function no script called in the frame before, which a call in the next frame does not pay).
+    let saving_without_debt_ms = 0.409645270630;
+    let upper_without_debt_ms = 0.466465060629;
+    let (debt_decline_ms, rare_ms) = (333.5e-6 / 60.0, r_engine::cost::LUAU_RARE_CFUNC * 1e-6 / 60.0);
 
     let temp = Temp::new("planted-numeric-argument");
     let handler = harness("Probe", "sink=M.Step(-3)");
@@ -123,11 +124,15 @@ return M"#;
     let declined = debt_declines(&before);
     assert!((0.0..=60.0).contains(&declined), "{declined} declines for a due collector step");
     assert_eq!(debt_declines(&after), 0.0);
-    let expected_saving_ms = saving_without_debt_ms + declined * debt_decline_ms;
-    let expected_upper_ms = upper_without_debt_ms + declined * debt_decline_ms;
 
     let saved_ms = code_per_frame(&before) - code_per_frame(&after);
+    // (the profile does not tell how many of them came after a frame without one: a whole number, the first at least)
+    let rare = ((saved_ms - saving_without_debt_ms - declined * debt_decline_ms) / rare_ms).round();
+    assert!(rare <= declined && (rare >= 1.0) == (declined >= 1.0), "{rare} of {declined} declines after a frame without one");
+    let expected_saving_ms = saving_without_debt_ms + declined * debt_decline_ms + rare * rare_ms;
+    let expected_upper_ms = upper_without_debt_ms + declined * debt_decline_ms + rare * rare_ms;
     let upper_ms = abs_issue.upper_ms.expect("an advised edit has a whole-code bound");
+    println!("numeric argument: site {:.12}, A/B {saved_ms:.12}, upper {upper_ms:.12} ms/frame, {declined} declines", abs_issue.ms.unwrap());
     assert_same_ms(abs_issue.ms.unwrap(), expected_site_ms, "site part");
     assert_same_ms(saved_ms, expected_saving_ms, "measured saving");
     assert_same_ms(upper_ms, expected_upper_ms, "upper bound");
@@ -136,7 +141,6 @@ return M"#;
     assert!(abs_issue.cost_text().contains("recorded work"));
     assert!(!abs_issue.advice.contains("nothing elsewhere"));
     assert_accounted(&before, &found);
-    println!("numeric argument: site {expected_site_ms:.12}, A/B {saved_ms:.12}, upper {upper_ms:.12} ms/frame");
 }
 
 #[test]
@@ -205,8 +209,8 @@ return M"#;
     // The refit changes the sort's comparison price and Build's table.create/growth charges. table.create is a C call here (upstream
     // Luau keeps its fast call behind a flag that is off), so every frame pays the C call and the frame's first call of a C function
     // (cost.rs LUAU_COLD_CFUNC).
-    let expected_subtotal_ms = 0.177079670000;
-    let expected_saving_ms = 0.244118384668;
+    let expected_subtotal_ms = 0.174917170000;
+    let expected_saving_ms = 0.240058868001;
 
     let temp = Temp::new("planted-sort-arguments");
     let handler = harness("Probe", "sink=M.Step()");
@@ -249,8 +253,8 @@ end
 return M"#;
     let fixed_source = source.replace("getfenv()", "");
     // Both C calls use the refitted price; fallback cold instructions are charged where they execute.
-    let expected_subtotal_ms = 0.247499216667;
-    let expected_saving_ms = 0.489434118340;
+    let expected_subtotal_ms = 0.245343166667;
+    let expected_saving_ms = 0.485316535006;
 
     let temp = Temp::new("planted-environment-calls");
     let handler = harness("Probe", "sink=M.Step(-3)");
@@ -268,15 +272,15 @@ return M"#;
     let upper_bound_ms = builtin.upper_ms.unwrap();
     let all_code_ms = code_per_frame(&before);
     let saved_ms = all_code_ms - code_per_frame(&after);
-    assert!((subtotal_ms - expected_subtotal_ms).abs() < SAME_MS);
-    assert!((saved_ms - expected_saving_ms).abs() < SAME_MS);
+    println!("environment calls: subtotal {subtotal_ms:.12}, upper {upper_bound_ms:.12}, A/B {saved_ms:.12} ms/frame");
+    assert_same_ms(subtotal_ms, expected_subtotal_ms, "environment subtotal");
+    assert_same_ms(saved_ms, expected_saving_ms, "environment saving");
     assert!(saved_ms <= upper_bound_ms + SAME_MS, "saving {saved_ms} exceeds bound {upper_bound_ms}");
     assert!((upper_bound_ms - all_code_ms).abs() < SAME_MS);
     let cost = builtin.cost_text();
     assert!(cost.contains("recorded work"));
     assert!(cost.contains("environment calls"));
     assert_accounted(&before, &found);
-    println!("environment calls: subtotal {subtotal_ms:.12}, upper {upper_bound_ms:.12}, A/B {saved_ms:.12} ms/frame");
 }
 
 /// A module whose `Step` reads one part's Position 2000 times: one distinct read and 1999 repeats in the same call
@@ -303,12 +307,13 @@ fn boundary_member<'a>(boundary: &'a serde_json::Value, member: &str) -> &'a ser
     members.iter().find(|row| row["member"] == member).unwrap()
 }
 
-/// A repeated Position read keeps the keyed instruction and getter's C call beside the engine's read price.
+/// A repeated Position read keeps the keyed instruction and getter's C call beside the engine's read price; a frame's first
+/// repeat is its second use of the member, which costs more (cost.rs AGAIN).
 fn repeat_read_ms(reads: f64) -> f64 {
     use r_engine::cost;
     let keyed_read_ns = cost::INTERPRETED_OPS[15];
     let read_ns = cost::READ * 1e9 + cost::LUAU_CCALL + keyed_read_ns;
-    reads * read_ns / 1e6
+    (reads * read_ns + cost::AGAIN[0] * 1e9) / 1e6
 }
 
 /// Checks a one-second run of `FRAME_READS` against the frames and rates it must report. The run has 60 rendered
@@ -335,7 +340,7 @@ fn assert_boundary_frame_rates(out: &std::path::Path, app: &App) {
 
     let (found, _) = issues(app);
     let read = of(&found, "repeat reads")[0];
-    assert!((read.ms.unwrap() - expected_repeat_ms).abs() < SAME_MS);
+    assert_same_ms(read.ms.unwrap(), expected_repeat_ms, "repeat reads");
     assert!(read.title.contains("1999 a frame"));
     assert_accounted(app, &found);
     println!("boundary frame rates: {physical_frames} frames, {reads_per_frame} reads, {distinct_per_frame} distinct, {repeats_per_frame} repeats/frame");
@@ -415,15 +420,15 @@ return M"#
     let subtotal_ms = read.ms.unwrap();
     let upper_bound_ms = read.upper_ms.unwrap();
     let saved_ms = code_per_frame(&before) - code_per_frame(&after);
-    assert!((subtotal_ms - expected_subtotal_ms).abs() < SAME_MS);
-    assert!((saved_ms - expected_saving_ms).abs() < SAME_MS);
+    println!("repeat upvalue: subtotal {subtotal_ms:.12}, A/B {saved_ms:.12}, source bound 0..{upper_bound_ms:.12} ms/frame");
+    assert_same_ms(subtotal_ms, expected_subtotal_ms, "repeat subtotal");
+    assert_same_ms(saved_ms, expected_saving_ms, "repeat saving");
     // The edit saves more than the subtotal and no more than the bound
     assert!(saved_ms <= upper_bound_ms);
     let cost = read.cost_text();
     assert!(cost.contains("recorded work"));
     assert!(cost.contains("including caller instructions"));
     assert_accounted(&before, &found);
-    println!("repeat upvalue: subtotal {subtotal_ms:.12}, A/B {saved_ms:.12}, source bound 0..{upper_bound_ms:.12} ms/frame");
 }
 
 /// A module whose `Step` calls `string.sub(<text>, 2)` where the text lives in a different place each time

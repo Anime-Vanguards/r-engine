@@ -454,7 +454,7 @@ LUA_API void lua_coldframe(lua_State* L);
 // Luau (work exempt), made before the frame, is counted in these slots of the work counters' hostops, which no opcode reaches (the
 // counters keep their size: the state's size counts in totalbytes)
 #define LUA_WORK_COLDCFUNCS 255
-#define LUA_WORK_COLDHOSTFUNCS 254
+#define LUA_WORK_COLDHOSTFUNCS 254 // a value's property too, whose getter the host's binding calls for a script's read
 // and of those functions a script's work ran first in a frame (coldprotos), the ones whose code did not run in the frame before
 #define LUA_WORK_RAREPROTOS 253
 // work that grows with a library or engine function's input, counted for a script in more slots of hostops no opcode reaches:
@@ -481,8 +481,13 @@ LUA_API void lua_coldframe(lua_State* L);
 #define LUA_WORK_LARGEBUFFER 232 // new buffers of at least 64 KB: OS/allocator segment commit overhead beyond per-byte zeroing
 #define LUA_WORK_BUFDRAMCOPY 231 // bytes one buffer.copy, buffer.fill or buffer.writestring moved, of a call that moved over 1 MB (DRAM bandwidth tier)
 #define LUA_WORK_SCRIPTERRORS 230 // errors thrown while a script's Luau is the innermost Luau frame (luaD_throw): its own error(), assert or failed instruction, a library's, a datatype's or an engine call's error
+#define LUA_WORK_VMCALLS 229 // calls of a script's Luau functions the VM made itself, with no CALL instruction: a metamethod, __iter, and a generalized loop's iterator function at each step
+#define LUA_WORK_RARECFUNCS 228 // of LUA_WORK_COLDCFUNCS, the functions no script called in the frame before either
+#define LUA_WORK_RAREHOSTFUNCS 227 // of LUA_WORK_COLDHOSTFUNCS, the same (every one that is the host's own Luau)
+#define LUA_WORK_COLDLINES 226 // of a large hash part (32 slots or more) of a table made before the frame, the cache lines a script's lookups by keys other than strings reached first in the frame, beyond the table's first (coldtables)
+#define LUA_WORK_COLDMOVED 225 // of LUA_WORK_MOVED, the elements of the frame's first table.insert or table.remove that moved 32 or more in a table made before it
 // the first of these slots: a profile books each slot from here up at every step, as it books the scalar counters
-#define LUA_WORK_FIRSTSLOT 230
+#define LUA_WORK_FIRSTSLOT 225
 // marks `f` as one of the host's own C functions (process-wide): an object a host function makes for a script is part of the
 // operation the host prices itself, so the library counts above (LUA_WORK_LIBOBJECTS, ALLOCBYTES, GCOBJECTS) leave it out
 LUA_API void lua_sethostcfunction(lua_CFunction f);

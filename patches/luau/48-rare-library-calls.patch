@@ -1,0 +1,140 @@
+# Topic: a frame's first call of a C function is counted apart when no script called it the frame before
+#
+# What it does: 13 counts a script's first call in a frame of a C function (LUA_WORK_COLDCFUNCS) and of an engine function the host serves
+# (LUA_WORK_COLDHOSTFUNCS). Of those, the functions no script called in the frame before are counted again in hostops slots 228
+# (LUA_WORK_RARECFUNCS) and 227 (LUA_WORK_RAREHOSTFUNCS; LUA_WORK_FIRSTSLOT 229 -> 227), as LUA_WORK_RAREPROTOS counts a script's own
+# functions. The last frame of each closure lies in a map off the VM's heap and goes with the closure (luaC_coldfreedcall). The host's own
+# Luau counts as rare each time. A profile's cold record of the call holds both charges.
+#
+# Why upstream lacks it: it has no cold touches (13).
+
+diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
+index cf58313..7b45d6e 100644
+--- a/luau/VM/include/lua.h
++++ b/luau/VM/include/lua.h
+@@ -482,8 +482,10 @@ LUA_API void lua_coldframe(lua_State* L);
+ #define LUA_WORK_BUFDRAMCOPY 231 // bytes one buffer.copy, buffer.fill or buffer.writestring moved, of a call that moved over 1 MB (DRAM bandwidth tier)
+ #define LUA_WORK_SCRIPTERRORS 230 // errors thrown while a script's Luau is the innermost Luau frame (luaD_throw): its own error(), assert or failed instruction, a library's, a datatype's or an engine call's error
+ #define LUA_WORK_VMCALLS 229 // calls of a script's Luau functions the VM made itself, with no CALL instruction: a metamethod, __iter, and a generalized loop's iterator function at each step
++#define LUA_WORK_RARECFUNCS 228 // of LUA_WORK_COLDCFUNCS, the functions no script called in the frame before either
++#define LUA_WORK_RAREHOSTFUNCS 227 // of LUA_WORK_COLDHOSTFUNCS, the same (every one that is the host's own Luau)
+ // the first of these slots: a profile books each slot from here up at every step, as it books the scalar counters
+-#define LUA_WORK_FIRSTSLOT 229
++#define LUA_WORK_FIRSTSLOT 227
+ // marks `f` as one of the host's own C functions (process-wide): an object a host function makes for a script is part of the
+ // operation the host prices itself, so the library counts above (LUA_WORK_LIBOBJECTS, ALLOCBYTES, GCOBJECTS) leave it out
+ LUA_API void lua_sethostcfunction(lua_CFunction f);
+diff --git a/luau/VM/src/lfunc.cpp b/luau/VM/src/lfunc.cpp
+index 7fd35cc..919d3a0 100644
+--- a/luau/VM/src/lfunc.cpp
++++ b/luau/VM/src/lfunc.cpp
+@@ -294,6 +294,8 @@ void luaF_freeproto(lua_State* L, Proto* f, lua_Page* page)
+ 
+ void luaF_freeclosure(lua_State* L, Closure* c, lua_Page* page)
+ {
++    if (c->isC)
++        luaC_coldfreedcall(L, c);
+     int size = c->isC ? sizeCclosure(c->nupvalues) : sizeLclosure(c->nupvalues);
+     luaM_freegco(L, c, size, c->memcat, page);
+ }
+diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
+index 824a525..8aa2e2f 100644
+--- a/luau/VM/src/lgc.cpp
++++ b/luau/VM/src/lgc.cpp
+@@ -1740,6 +1740,8 @@ struct ColdState
+     std::vector<uint16_t> activeSlots;
+     // rare fallbacks: protos touched before coldprepare (lazy stubs / toggle-off), or >65534 live armed protos
+     std::unordered_map<const void*, uint32_t>* protolast = nullptr;
++    // the last frame a script called each C function in (LUA_WORK_RARECFUNCS); an entry goes with its closure (luaC_coldfreedcall)
++    std::unordered_map<const Closure*, uint32_t> calllast;
+     std::unordered_map<Proto*, ColdCode>* overflow = nullptr;
+     std::vector<Proto*> activeOverflow;
+ };
+@@ -2266,6 +2268,15 @@ void luaC_coldfreed(lua_State* L, Proto* p)
+     p->coldslot = 0;
+ }
+ 
++void luaC_coldfreedcall(lua_State* L, Closure* cl)
++{
++    if (!L->global->coldslot)
++        return;
++    ColdState* c = coldstates[L->global->coldslot];
++    if (!c->calllast.empty())
++        c->calllast.erase(cl);
++}
++
+ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, const Proto* caller)
+ {
+     global_State* g = L->global;
+@@ -2290,8 +2301,24 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
+     int slot = host || served ? LUA_WORK_COLDHOSTFUNCS : LUA_WORK_COLDCFUNCS;
+     g->work.hostops[slot]++;
+     luaE_workmarkhostop(g, slot);
++    // (the host's own Luau is priced as code no frame before ran: its calls are the host's to price, not a script's habit)
++    bool rare = true;
++    if (cl->isC)
++    {
++        ColdState* c = coldstates[g->coldslot];
++        uint32_t& last = c->calllast[cl];
++        rare = last == 0 || last + 1 < c->frame;
++        last = c->frame;
++    }
++    int rareslot = slot == LUA_WORK_COLDHOSTFUNCS ? LUA_WORK_RAREHOSTFUNCS : LUA_WORK_RARECFUNCS;
++    if (rare)
++    {
++        g->work.hostops[rareslot]++;
++        luaE_workmarkhostop(g, rareslot);
++    }
+     if (luaP_state)
+-        luaP_cold(L, obj2gco(cl), host ? LUA_COLD_HOSTFUNCTION : LUA_COLD_CFUNCTION, int(offsetof(lua_WorkCounters, hostops) / sizeof(uint64_t)) + slot);
++        luaP_cold(L, obj2gco(cl), host ? LUA_COLD_HOSTFUNCTION : LUA_COLD_CFUNCTION, int(offsetof(lua_WorkCounters, hostops) / sizeof(uint64_t)) + slot,
++            rare ? int(offsetof(lua_WorkCounters, hostops) / sizeof(uint64_t)) + rareslot : -1);
+ }
+ 
+ void luaC_coldmade(lua_State* L, GCObject* o)
+diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
+index 7f711a7..5066a2c 100644
+--- a/luau/VM/src/lgc.h
++++ b/luau/VM/src/lgc.h
+@@ -185,6 +185,8 @@ LUAI_FUNC void luaC_coldfree(lua_State* L);
+ LUAI_FUNC void luaC_coldprepare(lua_State* L, Proto* p);
+ LUAI_FUNC void luaC_coldinstruction(lua_State* L, Closure* cl, const Instruction* pc);
+ LUAI_FUNC void luaC_coldfreed(lua_State* L, Proto* p);
++// a C closure is freed: the frame a script last called it in goes with it (luaC_coldcall)
++LUAI_FUNC void luaC_coldfreedcall(lua_State* L, Closure* cl);
+ 
+ // Per-block cold-code tracking for work-clocked native code (shares instruction cold bits with interpreter).
+ LUAI_FUNC void luaC_registercoldblocks(lua_State* L, Proto* p, uint8_t* blocks, uint32_t count);
+diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
+index 1c25f89..23b60d0 100644
+--- a/luau/VM/src/lprofile.cpp
++++ b/luau/VM/src/lprofile.cpp
+@@ -2713,12 +2713,14 @@ void luaP_coldcode(lua_State* L, Proto* p, int pc)
+         site->charged += price;
+ }
+ 
+-void luaP_cold(lua_State* L, GCObject* o, int kind, int slot)
++void luaP_cold(lua_State* L, GCObject* o, int kind, int slot, int rareslot)
+ {
+     lua_ProfileState* s = stateof(L);
+     if (!s || !s->stepping || !s->pricing || s->target < 0 || slot < 0 || size_t(slot) >= s->prices.size())
+         return;
+     ColdRecord record = {kind, s->target, s->targetpc, s->targetnode, s->prices[slot], false, -1, -1};
++    if (rareslot >= 0 && size_t(rareslot) < s->prices.size())
++        record.cost += s->prices[rareslot];
+     if (kind == LUA_COLD_TABLE)
+     {
+         auto site = s->tablesites.find(o);
+diff --git a/luau/VM/src/lprofile.h b/luau/VM/src/lprofile.h
+index e3fb236..f8021ae 100644
+--- a/luau/VM/src/lprofile.h
++++ b/luau/VM/src/lprofile.h
+@@ -53,7 +53,7 @@ LUAI_FUNC void luaP_rehash(lua_State* L, LuaTable* t, int oldarray, int oldnodes
+ LUAI_FUNC void luaP_coldcode(lua_State* L, Proto* p, int pc);
+ // a script's work paid a cold charge for an object in work counters' slot `slot` (a table first touched in the frame, a C function's
+ // or host function's first call): the profile keeps who paid, and whether anything else touches it in the frame
+-LUAI_FUNC void luaP_cold(lua_State* L, GCObject* o, int kind, int slot);
++LUAI_FUNC void luaP_cold(lua_State* L, GCObject* o, int kind, int slot, int rareslot = -1);
+ // a frame began for the cold touches (lua_coldframe): the frame's charges are settled
+ LUAI_FUNC void luaP_coldframe(lua_State* L);
+ // a table was made (luaH_new, luaH_clone): the instruction that made it, for a cold charge's object

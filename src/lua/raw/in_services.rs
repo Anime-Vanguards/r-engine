@@ -20,10 +20,11 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
     let base_class = reflection.class_id("Instance").expect("Instance class");
     // (a deprecated lower-case property is the property it stands for: its value, setter and Changed)
     let name = engine.member_name(class, key);
-    let mut member = Member { read: Read::Slow, write: Write::Slow, call: Call::NotMethod, index_fn: 0, call_fn: 0, cost: crate::cost::method(reflection.name(name)) as f32, name, placed: false, write_plan: linstance::EMPTY_WRITE_PLAN, parallel_refused: false, parallel_write: false, parallel_read: false };
+    let mut member = Member { read: Read::Slow, write: Write::Slow, call: Call::NotMethod, index_fn: 0, call_fn: 0, cost: crate::cost::method(reflection.name(name)) as f32, alone: 0.0, name, placed: false, write_plan: linstance::EMPTY_WRITE_PLAN, parallel_refused: false, parallel_write: false, parallel_read: false };
     match engine.resolve_member(class, name) {
         Resolved::Property { property, getter, setter, write } => {
             member.placed = crate::world::gravity::placed_member(engine, class, name);
+            member.alone = crate::cost::read_alone(reflection, class, reflection.name(name)) as f32;
             member.parallel_write = !super::super::thread_safety::is_safe(engine, class, name);
             member.parallel_read = super::super::thread_safety::is_unreadable(engine, class, name);
             let behaviors = engine.behaviors.borrow();
@@ -92,6 +93,7 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
         Resolved::Method { implemented } => {
             member.read = Read::Method;
             member.call = Call::Function;
+            member.alone = crate::cost::method_alone(reflection.name(name)) as f32;
             if implemented {
                 let owner = engine.behaviors.borrow().find_method(reflection, class, name).map(|(owner, _)| owner);
                 if owner == Some(base_class) {
@@ -402,7 +404,19 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
             Some(name) if !matches!(read.read, Read::Child) => name,
             _ => crate::cost::CHILD_LOOKUP,
         };
-        let first = api.touched.borrow_mut().first_use(crate::cost::MemberUse::Read, used);
+        let first = {
+            let mut touched = api.touched.borrow_mut();
+            let first = touched.first_use_with(crate::cost::MemberUse::Read, used, || {
+                if used == crate::cost::CHILD_LOOKUP { 0.0 } else { crate::cost::first_read_extra(engine.reflection.name(used)) }
+            });
+            // (a lone part's place, or a child of a lone instance, is a second miss: cost.rs COLD_PLACE, CHILD_ALONE)
+            let alone = match read.read {
+                Read::Method => 0.0,
+                Read::Child if child.is_some() => crate::cost::CHILD_ALONE,
+                _ => f64::from(read.alone),
+            };
+            if alone > 0.0 { first + touched.alone_more(alone, id.index, class) } else { first }
+        };
         if first > 0.0 {
             api.charge(first);
         }
@@ -702,8 +716,15 @@ pub fn charge_method(api: &Api, engine: &Engine, id: InstanceId, class: ClassId,
         let mut touched = api.touched.borrow_mut();
         // (where the method's own price came from: cost.rs method_kinds)
         touched.book_kinds_with(member.cost as f64, || crate::cost::method_kinds(engine.reflection.name(name)));
-        let first = if first_call { touched.first_use(crate::cost::MemberUse::Call, name) } else { 0.0 };
-        member.cost as f64 + touched.touch(id.index, class, serial) + first + extra
+        let first = if first_call {
+            touched.first_use_with(crate::cost::MemberUse::Call, name, || crate::cost::first_call_extra(engine.reflection.name(name)))
+        } else {
+            0.0
+        };
+        let touch = touched.touch(id.index, class, serial);
+        // (GetPivot and GetExtentsSize read more than the instance: cost.rs method_alone)
+        let alone = if member.alone > 0.0 { touched.alone_more(f64::from(member.alone), id.index, class) } else { 0.0 };
+        member.cost as f64 + touch + alone + first + extra
     };
     // (PivotTo: the frame's first one, and the parts it carries and what hangs on them that the frame had not touched: cost.rs
     // Path::Pivot, priced here so the engine's Luau body is unchanged)

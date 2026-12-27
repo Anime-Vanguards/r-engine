@@ -2171,9 +2171,10 @@ fn a_lone_writers_cold_charges_are_all_its_own() {
     let parts = json["cold"]["objects"].as_array().unwrap().iter().find(|o| o["kind"] == "instance" && o["name"] == "Part").unwrap_or_else(|| panic!("{}", json["cold"]));
     let charges = parts["frames"].as_u64().unwrap();
     assert!(charges == 500 && parts["shared_frames"].as_u64() == Some(0), "{parts}");
-    // (parts made together in one loop: the plain first touch, and a part's Transparency dirtying on top)
+    // (parts made together in one loop: the plain first touch, and a part's Transparency dirtying on top; each frame's first of the 50
+    // comes after the last one's, so it is touched alone)
     let each = parts["cost_ms"].as_f64().unwrap() * 1e-3 / charges as f64;
-    let expected = crate::cost::COLD_TOUCH + crate::cost::cold_write_extra(crate::cost::ColdKind::Part, "Transparency");
+    let expected = crate::cost::COLD_TOUCH + (crate::cost::COLD_TOUCH_ALONE - crate::cost::COLD_TOUCH) / 50.0 + crate::cost::cold_write_extra(crate::cost::ColdKind::Part, "Transparency");
     assert!((each - expected).abs() < 1e-12, "{each} s a charge against {expected}");
 }
 

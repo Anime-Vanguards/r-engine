@@ -1,0 +1,138 @@
+# Topic: the calls of a script's functions the VM makes itself are counted
+#
+# What it does: a CALL and a RETURN are counted as the instructions they are, but a metamethod, an __iter and a loop's own iterator
+# function at each step are called by the VM with no CALL instruction, so only their RETURN was. hostops slot 229 (LUA_WORK_VMCALLS,
+# LUA_WORK_FIRSTSLOT 230 -> 229) counts each such call of a script's Luau function, in the interpreter and the code generator's helpers.
+# A C function called so is counted as a C call where it was before, and the host binding's own helpers (mlua's "=__mlua..." chunks, a
+# userdata's __index) are not counted: the host prices what they serve. A profile books each to the function called, as its first run is.
+#
+# Why upstream lacks it: it has no work counters (02).
+
+diff --git a/luau/CodeGen/src/CodeGenUtils.cpp b/luau/CodeGen/src/CodeGenUtils.cpp
+index a9a1545..6309ab9 100644
+--- a/luau/CodeGen/src/CodeGenUtils.cpp
++++ b/luau/CodeGen/src/CodeGenUtils.cpp
+@@ -152,6 +152,8 @@ int forgLoopNonTableFallback(lua_State* L, int insnA, int aux)
+     L->top = ra + 3 + 3; // func + 2 args (state and index)
+     LUAU_ASSERT(L->top <= L->stack_last);
+ 
++    luaE_workvmcall(L, ra + 3);
++
+     if (luaD_performcally(L, ra + 3, uint8_t(aux)))
+         return -1; // yield/break, caller must exit native execution
+ 
+@@ -1522,6 +1524,7 @@ const Instruction* executeFORGPREP(lua_State* L, const Instruction* pc, StkId ba
+             L->top = ra + 2; // func + self arg
+             LUAU_ASSERT(L->top <= L->stack_last);
+ 
++            luaE_workvmcall(L, ra);
+             VM_PROTECT(luaD_call(L, ra, 3));
+             L->top = L->ci->top;
+ 
+diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
+index d98e694..cf58313 100644
+--- a/luau/VM/include/lua.h
++++ b/luau/VM/include/lua.h
+@@ -481,8 +481,9 @@ LUA_API void lua_coldframe(lua_State* L);
+ #define LUA_WORK_LARGEBUFFER 232 // new buffers of at least 64 KB: OS/allocator segment commit overhead beyond per-byte zeroing
+ #define LUA_WORK_BUFDRAMCOPY 231 // bytes one buffer.copy, buffer.fill or buffer.writestring moved, of a call that moved over 1 MB (DRAM bandwidth tier)
+ #define LUA_WORK_SCRIPTERRORS 230 // errors thrown while a script's Luau is the innermost Luau frame (luaD_throw): its own error(), assert or failed instruction, a library's, a datatype's or an engine call's error
++#define LUA_WORK_VMCALLS 229 // calls of a script's Luau functions the VM made itself, with no CALL instruction: a metamethod, __iter, and a generalized loop's iterator function at each step
+ // the first of these slots: a profile books each slot from here up at every step, as it books the scalar counters
+-#define LUA_WORK_FIRSTSLOT 230
++#define LUA_WORK_FIRSTSLOT 229
+ // marks `f` as one of the host's own C functions (process-wide): an object a host function makes for a script is part of the
+ // operation the host prices itself, so the library counts above (LUA_WORK_LIBOBJECTS, ALLOCBYTES, GCOBJECTS) leave it out
+ LUA_API void lua_sethostcfunction(lua_CFunction f);
+diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
+--- a/luau/VM/src/lprofile.cpp
++++ b/luau/VM/src/lprofile.cpp
+@@ -2810,7 +2810,7 @@ void lua_profilesplit(lua_State* L, const signed char* kinds, int nkinds, const
+             s->lasthostkinds[k] = hostkinds[k];
+     // the callee's slots and the cold code's leave the per-step booking
+     s->calleeslots = {int(offsetof(lua_WorkCounters, coldclosures) / sizeof(uint64_t)), int(offsetof(lua_WorkCounters, coldprotos) / sizeof(uint64_t)),
+-        kHostOpsSlot + LUA_WORK_RAREPROTOS};
++        kHostOpsSlot + LUA_WORK_RAREPROTOS, kHostOpsSlot + LUA_WORK_VMCALLS};
+     s->coldcodeslot = int(offsetof(lua_WorkCounters, coldcode) / sizeof(uint64_t));
+     std::vector<int> scalars;
+     for (int slot : s->scalars)
+diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
+index e254de1..705b013 100644
+--- a/luau/VM/src/lstate.h
++++ b/luau/VM/src/lstate.h
+@@ -558,6 +558,23 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
+         } \
+     } while (0)
+ 
++// whether p is a helper chunk of the host's binding (mlua's "=__mlua..."), whose calls the host prices where they serve a script
++#define luaE_bindingproto(p) ((p)->source && (p)->source->len >= 7 && memcmp(getstr((p)->source), "=__mlua", 7) == 0)
++
++// a call of `f` the VM makes itself for a script's instruction (lua.h LUA_WORK_VMCALLS): counted for a script's Luau function (a C
++// function's call and the host's own Luau are counted where they run; a userdata's member read goes through the binding's helper,
++// which is no call a client makes)
++#define luaE_workvmcall(L, f) \
++    do \
++    { \
++        if (ttisfunction(f) && !clvalue(f)->isC && (clvalue(f)->l.p->flags & LUAU_PROTO_WORK_EXEMPT) == 0 && \
++            !luaE_bindingproto(clvalue(f)->l.p) && luaE_scriptwork(L)) \
++        { \
++            (L)->global->work.hostops[LUA_WORK_VMCALLS]++; \
++            luaE_workmarkhostop((L)->global, LUA_WORK_VMCALLS); \
++        } \
++    } while (0)
++
+ // counts `n` units of a library or engine function's work in the work counters' hostops slot `slot` (lua.h LUA_WORK_SCANNED and the
+ // rest) when a script's work asked for it
+ #define luaE_worklib(L, slot, n) \
+diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
+index 8aee6bf..f4c1968 100644
+--- a/luau/VM/src/lvmexecute.cpp
++++ b/luau/VM/src/lvmexecute.cpp
+@@ -2961,6 +2961,8 @@ reentry:
+                             L->top = ra + 2; // func + self arg
+                             LUAU_ASSERT(L->top <= L->stack_last);
+ 
++                            if (CountWork)
++                                luaE_workvmcall(L, ra);
+                             VM_PROTECT(luaD_call(L, ra, 3));
+                             L->top = L->ci->top;
+ 
+@@ -3018,6 +3020,8 @@ reentry:
+                             L->top = ra + 2; // func + self arg
+                             LUAU_ASSERT(L->top <= L->stack_last);
+ 
++                            if (CountWork)
++                                luaE_workvmcall(L, ra);
+                             VM_PROTECT(luaD_call(L, ra, 3));
+                             L->top = L->ci->top;
+ 
+@@ -3151,6 +3155,9 @@ reentry:
+                     L->top = ra + 3 + 3; // func + 2 args (state and index)
+                     LUAU_ASSERT(L->top <= L->stack_last);
+ 
++                    if (CountWork)
++                        luaE_workvmcall(L, ra + 3);
++
+                     bool yielded;
+                     VM_PROTECT(yielded = luaD_performcally(L, ra + 3, uint8_t(aux)));
+ 
+diff --git a/luau/VM/src/lvmutils.cpp b/luau/VM/src/lvmutils.cpp
+index f7bcac0..46df1b6 100644
+--- a/luau/VM/src/lvmutils.cpp
++++ b/luau/VM/src/lvmutils.cpp
+@@ -126,6 +126,7 @@ static StkId callTMres(lua_State* L, StkId res, const TValue* f, const TValue* p
+     setobj2s(L, top, f);      // push function
+     setobj2s(L, top + 1, p1); // 1st argument
+     setobj2s(L, top + 2, p2); // 2nd argument
++    luaE_workvmcall(L, top);
+ 
+     // fast-path for Luau to Luau calls
+     if (L->isactive && isLua(L->ci) && ttisfunction(top) && !clvalue(top)->isC)
+@@ -163,6 +164,7 @@ static LUAU_NOINLINE void callTM(lua_State* L, const TValue* f, const TValue* p1
+     setobj2s(L, top + 1, p1); // 1st argument
+     setobj2s(L, top + 2, p2); // 2nd argument
+     setobj2s(L, top + 3, p3); // 3th argument
++    luaE_workvmcall(L, top);
+ 
+     // fast-path for Luau to Luau calls
+     if (L->isactive && isLua(L->ci) && ttisfunction(top) && !clvalue(top)->isC)

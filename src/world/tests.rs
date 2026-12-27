@@ -2096,6 +2096,7 @@ fn unjoin_from_outsiders_takes_out_the_joints_to_unlisted_parts() {
                 Instance.new("Folder").Parent = Folders
             end
             workspace:UnjoinFromOutsiders({})
+            workspace:UnjoinFromOutsiders({})
             local Start = os.clock()
             workspace:UnjoinFromOutsiders({})
             local Nothing = os.clock() - Start
@@ -5072,8 +5073,10 @@ fn link_changes_pay_for_their_assembly_once_a_frame() {
             Lone.Parent = game:GetService("ReplicatedStorage")
             local function Touch()
                 local _ = Weld.Enabled, Leaf.Anchored, Hub.Anchored
-                Spare.Enabled = not Spare.Enabled
-                Lone.Anchored = not Lone.Anchored
+                for _ = 1, 2 do
+                    Spare.Enabled = not Spare.Enabled
+                    Lone.Anchored = not Lone.Anchored
+                end
             end
             task.wait()
             Touch()
@@ -5845,6 +5848,8 @@ fn a_link_change_costs_the_assembly_a_client_keeps() {
                 task.wait()
                 task.wait()
                 Sac.Enabled = true
+                -- (the weld's first touch in the frame, dearer for one made long after the last touched: taken here)
+                local _ = W.Enabled
                 local Start = os.clock()
                 W.Enabled = false
                 Spent = os.clock() - Start
@@ -6097,6 +6102,8 @@ fn a_parallel_weld_re_pointed_costs_what_disabling_it_costs() {
             task.wait()
             task.wait()
             Sac.Enabled = true
+            -- (the weld's first touch in the frame, dearer for one made long after the last touched: taken here)
+            local _ = X.Enabled
             local Nil, Back = Time(function() X.Part1 = nil end), Time(function() X.Part1 = Leaf end)
             Sac.Enabled = false
             return Nil, Back
@@ -6183,19 +6190,19 @@ fn a_frames_first_rejoin_and_second_split_cost_more() {
         for Round = 1, 2 do
             task.wait()
             local _ = A[1].Enabled, A[2].Enabled, B[1].Enabled
-            Spare.Enabled = not Spare.Enabled
+            for _ = 1, 2 do Spare.Enabled = not Spare.Enabled end
             local Off1 = Spend(function() A[1].Enabled = false end)
             local Off2 = Spend(function() A[2].Enabled = false end)
             local On1 = Spend(function() A[1].Enabled = true end)
             local On2 = Spend(function() A[2].Enabled = true end)
             task.wait()
             local _ = A[1].Enabled, B[1].Enabled
-            Spare.Enabled = not Spare.Enabled
+            for _ = 1, 2 do Spare.Enabled = not Spare.Enabled end
             local First = Spend(function() A[1].Enabled = false end)
             A[1].Enabled = true
             task.wait()
             local _ = A[1].Enabled, B[1].Enabled
-            Spare.Enabled = not Spare.Enabled
+            for _ = 1, 2 do Spare.Enabled = not Spare.Enabled end
             B[1].Enabled = false
             local Second = Spend(function() A[1].Enabled = false end)
             local Rejoin = Spend(function() A[1].Enabled = true end)
@@ -7065,6 +7072,139 @@ fn pivot_to_pays_for_the_descendants_it_looks_at() {
     run(&lua, &engine, &format!("assert(math.abs(shared.Extra - {want:e}) < 1e-9, `PivotTo cost {{shared.Extra}} s more with 1,000 descendants, not {want:e}`)"));
 }
 
+/// A part that a move leaves where it is costs the look alone (cost.rs PIVOT_KEPT and BULK_KEPT, client 0.751: PivotTo to the pivot
+/// a model of 60 parts already has 7.9 us a call against 117 a stud away, BulkMoveTo 9.2 against 110): 99 parts more, put
+/// where they are and a stud up, by PivotTo and by BulkMoveTo.
+#[test]
+fn a_part_a_move_leaves_where_it_is_costs_the_look_alone() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Fast = Enum.BulkMoveMode.FireCFrameChanged
+        local function Work(Count)
+            local M, Parts, Home, Up = Instance.new("Model"), {}, {}, {}
+            for Index = 1, Count do
+                local P = Instance.new("Part")
+                P.Anchored, P.CFrame, P.Parent = true, CFrame.new(Index * 8, 50, 0), M
+                Parts[Index], Home[Index], Up[Index] = P, P.CFrame, P.CFrame + Vector3.yAxis
+            end
+            M.PrimaryPart = Parts[1]
+            M.Parent = workspace
+            local At = M:GetPivot()
+            -- (each call once before it is timed: the frame's first is priced cold)
+            local function Cost(Call)
+                local Start = os.clock()
+                Call()
+                return os.clock() - Start
+            end
+            local function Pivot(To)
+                return function() M:PivotTo(To) end
+            end
+            local function Bulk(To)
+                return function() workspace:BulkMoveTo(Parts, To, Fast) end
+            end
+            Pivot(At + Vector3.yAxis)()
+            Pivot(At)()
+            Bulk(Up)()
+            Bulk(Home)()
+            Pivot(At)()
+            local Found = { PivotKept = Cost(Pivot(At)), PivotMoved = Cost(Pivot(At + Vector3.yAxis)) }
+            Bulk(Home)()
+            Found.BulkKept, Found.BulkMoved = Cost(Bulk(Home)), Cost(Bulk(Up))
+            return Found
+        end
+        local Many, One = Work(100), Work(1)
+        shared.Extra = {}
+        for Name, Seconds in Many do
+            shared.Extra[Name] = Seconds - One[Name]
+        end
+        "#,
+    );
+    for (name, each) in [
+        ("PivotKept", crate::cost::PIVOT_KEPT),
+        ("PivotMoved", crate::cost::PIVOT_PART),
+        ("BulkKept", crate::cost::BULK_KEPT),
+        ("BulkMoved", crate::cost::BULK_MOVED),
+    ] {
+        let want = 99.0 * each;
+        // (a part that moves pays a little beyond its own price for what follows the move)
+        let slack = if name.ends_with("Moved") { 0.05 * want } else { 1e-9 };
+        run(&lua, &engine, &format!("assert(math.abs(shared.Extra.{name} - {want:e}) < {slack:e}, `{name}: {{shared.Extra.{name}}} s more for 99 parts, not {want:e}`)"));
+    }
+}
+
+/// A PivotTo's part that follows its assembly's root costs less than one that moves by itself (cost.rs PIVOT_CARRIED, client 0.751:
+/// 19 parts welded to the first of their model 7.2 us, 19 anchored ones 30), and the frame's first PivotTo of parts the frame before
+/// moved too pays each moved part more (PIVOT_AGAIN_MOVED, PIVOT_AGAIN_CARRIED).
+#[test]
+fn a_part_a_pivot_carries_with_its_assembly_costs_less_than_one_moved_alone() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        shared.Turn, shared.Models = 0, {}
+        for _, Welded in { false, true } do
+            for _, Count in { 1, 41 } do
+                local M, Root = Instance.new("Model"), nil
+                for Index = 1, Count do
+                    local P = Instance.new("Part")
+                    P.Anchored, P.CFrame, P.Parent = Index == 1 or not Welded, CFrame.new(Index * 8, 50, #shared.Models * 20), M
+                    if Index == 1 then
+                        Root = P
+                    elseif Welded then
+                        local W = Instance.new("Weld")
+                        W.Part0, W.Part1, W.C0, W.Parent = Root, P, CFrame.new(Index * 8 - 8, 0, 0), P
+                    end
+                end
+                M.PrimaryPart = Root
+                M.Parent = workspace
+                table.insert(shared.Models, M)
+            end
+        end
+        shared.Move = function()
+            shared.Turn += 1
+            local To = CFrame.new(0, if shared.Turn % 2 == 0 then 1 else -1, 0)
+            -- (a move of another model first: the frame's first PivotTo runs its code cold)
+            shared.Models[1]:PivotTo(shared.Models[1]:GetPivot())
+            local First, Second = {}, {}
+            for Index, M in shared.Models do
+                local Here = M:GetPivot()
+                local T0 = os.clock()
+                M:PivotTo(Here * To)
+                local T1 = os.clock()
+                M:PivotTo(Here)
+                local T2 = os.clock()
+                M:PivotTo(Here * To)
+                First[Index], Second[Index] = T1 - T0, T2 - T1
+            end
+            -- (40 parts more: a part moved by itself, hot and cold, and one carried)
+            shared.Alone, shared.Carried = (Second[2] - Second[1]) / 40, (Second[4] - Second[3]) / 40
+            shared.AloneFirst, shared.CarriedFirst = (First[2] - Second[2]) / 41, (First[4] - Second[4]) / 41
+        end
+        "#,
+    );
+    for _ in 0..3 {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, "shared.Move()");
+    }
+    use crate::cost::{PIVOT_AGAIN_CARRIED, PIVOT_AGAIN_MOVED, PIVOT_AGAIN_PART, PIVOT_CARRIED, PIVOT_PART};
+    // (GetPivot touched each model, so its first PivotTo pays for its parts alone)
+    for (name, want) in [
+        ("Alone", PIVOT_PART),
+        ("Carried", PIVOT_CARRIED),
+        ("AloneFirst", PIVOT_AGAIN_PART + PIVOT_AGAIN_MOVED),
+        ("CarriedFirst", PIVOT_AGAIN_PART + PIVOT_AGAIN_CARRIED),
+    ] {
+        // (a moved part pays a little beyond its own price for what follows the move, and a weld the look at it)
+        run(&lua, &engine, &format!("assert(math.abs(shared.{name} - {want:e}) < 0.05e-6 + 0.05 * {want:e}, `{name}: {{shared.{name}}} s a part, not {want:e}`)"));
+    }
+}
+
 /// Kept components answer as fresh walks do: 1,000 random changes to a scene of 30 parts and 45 rigid joints (moves between the
 /// Workspace, a Folder, a Model, a WorldModel in it and one in storage, storage, JointsService and nil; joints re-pointed, enabled,
 /// disabled, made and destroyed, parts cloned and destroyed; Anchored, Size, Massless, RootPriority, Name, Material and C0 writes;
@@ -7417,7 +7557,7 @@ fn a_part_below_worldmodels_pays_for_them_in_one_lookup() {
         }
         -- (after one change, so that the frame's first change of each kind, which runs the engine's code for it cold, is not timed)
         local function Cost(Scene, Op)
-            Op[3](Scene, 1)
+            for I = -1, 1 do Op[3](Scene, I) end
             local Start = os.clock()
             for I = 2, 11 do
                 Op[3](Scene, I)
@@ -7499,7 +7639,7 @@ fn a_parts_setter_write_that_changes_nothing_pays_nothing_more() {
         }
         -- what 10 writes of each kind cost the work clock, after one untimed (the frame's first of a kind runs its code cold)
         local function Cost(Scene, Write)
-            Write(Scene, 1)
+            for I = -1, 1 do Write(Scene, I) end
             local Start = os.clock()
             for I = 2, 11 do
                 Write(Scene, I)
@@ -7948,6 +8088,7 @@ fn list_reads_cost_what_a_client_spends_reading_them() {
         local None, Bad, Single, NoPoints = {}, { 5 }, { Part }, {}
         -- (each call once before it is timed: a frame's first call of an engine function is priced cold)
         local function Cost(Call)
+            pcall(Call)
             pcall(Call)
             local Start = os.clock()
             pcall(Call)
@@ -13072,6 +13213,7 @@ fn a_query_pays_for_the_parts_it_takes_into_the_spatial_index() {
         local Alone = {}
         for Name, Call in Calls do
             Call()
+            Call()
             Alone[Name] = Spent(Call)
         end
         local function Enter(K) for J = 1, K do Pool[J].Parent = workspace end end
@@ -13304,6 +13446,7 @@ fn filter_walks_cost_what_a_client_spends_on_them() {
         local From, Down = Vector3.new(100, 1010, 0), Vector3.new(0, -20, 0)
         local function Cost(Call)
             Call()
+            Call()
             local Start = os.clock()
             Call()
             return os.clock() - Start
@@ -13424,6 +13567,8 @@ fn a_cast_that_hits_the_ground_pays_for_its_way_there() {
             ["Shapecast of a ball"] = function(At, Params) return workspace:Shapecast(Ball, Down, Params, CFrame.new(At)) end,
         }
         local function Cost(Cast, At, Params)
+            -- (twice: a frame's second use of a member still pays cost.rs AGAIN)
+            Cast(At, Params)
             Cast(At, Params)
             local Start = os.clock()
             local Hit = Cast(At, Params)
@@ -13520,6 +13665,7 @@ fn params_lists_cost_what_a_client_spends_reading_them_at_every_query() {
         end
         local Box, Size, V, Down = CFrame.new(0, 2000, 0), Vector3.one, Vector3.new(0, 2000, 0), Vector3.new(0, -10, 0)
         local function Cost(Call)
+            Call()
             Call()
             local Start = os.clock()
             Call()
@@ -13648,6 +13794,7 @@ fn queries_that_raise_cost_what_a_client_spends_on_the_error() {
         local Frame, Size, Empty, Bad, Ray0 = CFrame.new(50, 5000, 50), Vector3.one, {}, { 5 }, Ray.new(Vector3.new(50, 5000, 50), Vector3.new(0, -10, 0))
         local function Cost(Call)
             pcall(Call)
+            pcall(Call)
             local Start = os.clock()
             pcall(Call)
             return os.clock() - Start
@@ -13703,6 +13850,7 @@ fn engine_errors_cost_what_a_client_spends_on_the_error() {
         -- (the raising and the passing call alike but for the value that raises: an upvalue each)
         local Missing, Name, Unknown, Known, NoService, Service, Five, Text, Position = nil, "x", "NotAMember", "Anchored", "NotAService", "Workspace", 5, "x", UDim2.new()
         local function Cost(Call)
+            pcall(Call)
             pcall(Call)
             local Start = os.clock()
             pcall(Call)
@@ -13774,6 +13922,7 @@ fn script_errors_refused_writes_and_failed_conversions_cost_what_a_client_spends
         local Missing, Text, Number, Zero, Fn, V, Size = nil, "x", 5, 0, function() end, Vector3.new(1, 2, 3), Part.Size
         local function Cost(Call)
             pcall(Call)
+            pcall(Call)
             local Start = os.clock()
             pcall(Call)
             return os.clock() - Start
@@ -13844,6 +13993,7 @@ fn capability_refusals_cost_what_a_client_spends() {
         local Decal = Instance.new("Decal")
         local None = Content.none
         local function Cost(Call)
+            pcall(Call)
             pcall(Call)
             local Start = os.clock()
             pcall(Call)
@@ -13926,6 +14076,7 @@ fn casts_ask_their_filter_about_parts_close_to_their_path() {
         end
         local Ray = function() return workspace:Raycast(O, D, Params) end
         local Block = function() return workspace:Blockcast(CFrame.new(O + Vector3.new(0, 0, -1)), Vector3.new(2, 2, 2), D, Params) end
+        for _ = 1, 2 do Ray() Block() end
         local One = Scene(function(S) Part(S, 0) end, Ray)
         local Unlisted = Scene(function(S) Part(S, 0) end, function() return workspace:Raycast(O, D, RaycastParams.new()) end)
         shared.Margin = {
@@ -13983,6 +14134,7 @@ fn find_part_on_ray_and_queries_reaching_everywhere_cost_what_a_client_spends() 
         local Hundred = table.create(100, Far)
         local Empty = {}
         local function Cost(Call)
+            Call()
             Call()
             local Start = os.clock()
             Call()
@@ -14875,8 +15027,8 @@ fn a_parts_changes_and_moves_pay_for_the_levels_above_it() {
             assert(math.abs(Got - Want) < 0.002e-6 + 1e-3 * Want, `{{Name}}: {{Got}} s more, not {{Want}}`)
         end
         local Base, Loose, None = Nest("Folder", 0, workspace), Nest("Folder", 0, RS), Nest("Folder", 0, nil)
-        -- (the frame's first geometry write runs cold: taken here)
-        Base.CFrame = CFrame.new(1, 0, 0)
+        -- (the frame's first geometry write runs cold, and so does its first Transparency write that changes one: taken here)
+        for I = 1, 2 do Base.CFrame, Base.Transparency, Base.Position = CFrame.new(I, 0, 0), I / 4, Vector3.new(I, 0, 0) end
         Is("100 Folders, a Transparency write", Transparency(Nest("Folder", 100, workspace)) - Transparency(Base), {f100:e})
         Is("100 Folders, a CFrame write", CFrameWrite(Nest("Folder", 100, workspace)) - CFrameWrite(Base), {f100_cf:e})
         Is("100 Folders in ReplicatedStorage", Transparency(Nest("Folder", 100, RS)) - Transparency(Loose), {f100_rs:e})
@@ -15001,6 +15153,7 @@ fn encoding_calls_cost_what_a_client_spends_on_what_they_handle() {
         local SmallText, LargeText = "abc", string.rep("a", 100000)
         local Zstd = Enum.CompressionAlgorithm.Zstd
         local function Cost(Call)
+            Call()
             Call()
             local Start = os.clock()
             Call()
@@ -15228,8 +15381,9 @@ fn later_changes_of_an_assembly_changed_in_the_frame_cost_more() {
         local Sac = Instance.new("Weld")
         Sac.Part0, Sac.Part1, Sac.C0, Sac.Enabled = SacA, SacB, CFrame.new(2, 0, 0), false
         Sac.Parent = SacB
-        -- (a lone part's Anchored written first in the frame: the member's first write in a frame costs more, cost.rs FIRST_WRITE)
-        local Spare = Part(false, 200)
+        -- (a lone part's Anchored written first in the frame, then one in no world: the member's first two writes in a frame cost
+        -- more, cost.rs FIRST_WRITE, AGAIN_CHANGED)
+        local Spare, Loose = Part(false, 200), Instance.new("Part")
         local function Spend(F)
             local Start = os.clock()
             F()
@@ -15246,6 +15400,7 @@ fn later_changes_of_an_assembly_changed_in_the_frame_cost_more() {
             for I = 1, 6 do local _ = W[I].Enabled, W[I].Part1.Anchored end
             Sac.Enabled = true
             Spare.Anchored = not Spare.Anchored
+            Loose.Anchored = not Loose.Anchored
             local Off1 = Spend(function() W[1].Enabled = false end)
             local Off2 = Spend(function() W[2].Enabled = false end)
             local Off3 = Spend(function() W[3].Enabled = false end)
@@ -15436,7 +15591,7 @@ fn a_moving_assemblys_first_placed_read_in_a_frame_walks_its_path() {
         end
         local Leaf, StillLeaf = Moving[100], Still[100]
         -- (the parts and members touched first, so their first-touch prices fall outside the spans)
-        local _ = Leaf.Size, StillLeaf.Size, Still[1].Velocity, Still[1].Position, Still[1].CFrame, Leaf.AssemblyLinearVelocity
+        for _ = 1, 2 do local _ = Leaf.Size, StillLeaf.Size, Still[1].Velocity, Still[1].Position, Still[1].CFrame, Leaf.AssemblyLinearVelocity end
         local First = Spend(function() local _ = Leaf.Velocity end)
         local Second = Spend(function() local _ = Leaf.Velocity end)
         Is("the first read walks 99 parts", First - Second, {walk:e})
@@ -15447,7 +15602,7 @@ fn a_moving_assemblys_first_placed_read_in_a_frame_walks_its_path() {
         local Again = Spend(function() local _ = Leaf.Position end)
         Is("a write's walk", Again - Spend(function() local _ = Leaf.Position end), {write:e})
         task.wait()
-        local _ = Leaf.Size, Moving[50].Size, Still[1].CFrame
+        for _ = 1, 2 do local _ = Leaf.Size, Moving[50].Size, Still[1].CFrame end
         local Mid = Spend(function() local _ = Moving[50].CFrame end)
         local Rest = Spend(function() local _ = Leaf.CFrame end)
         local After = Spend(function() local _ = Leaf.CFrame end)

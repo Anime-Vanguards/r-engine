@@ -2713,12 +2713,14 @@ void luaP_coldcode(lua_State* L, Proto* p, int pc)
         site->charged += price;
 }
 
-void luaP_cold(lua_State* L, GCObject* o, int kind, int slot)
+void luaP_cold(lua_State* L, GCObject* o, int kind, int slot, int rareslot)
 {
     lua_ProfileState* s = stateof(L);
     if (!s || !s->stepping || !s->pricing || s->target < 0 || slot < 0 || size_t(slot) >= s->prices.size())
         return;
     ColdRecord record = {kind, s->target, s->targetpc, s->targetnode, s->prices[slot], false, -1, -1};
+    if (rareslot >= 0 && size_t(rareslot) < s->prices.size())
+        record.cost += s->prices[rareslot];
     if (kind == LUA_COLD_TABLE)
     {
         auto site = s->tablesites.find(o);
@@ -2810,7 +2812,7 @@ void lua_profilesplit(lua_State* L, const signed char* kinds, int nkinds, const 
             s->lasthostkinds[k] = hostkinds[k];
     // the callee's slots and the cold code's leave the per-step booking
     s->calleeslots = {int(offsetof(lua_WorkCounters, coldclosures) / sizeof(uint64_t)), int(offsetof(lua_WorkCounters, coldprotos) / sizeof(uint64_t)),
-        kHostOpsSlot + LUA_WORK_RAREPROTOS};
+        kHostOpsSlot + LUA_WORK_RAREPROTOS, kHostOpsSlot + LUA_WORK_VMCALLS};
     s->coldcodeslot = int(offsetof(lua_WorkCounters, coldcode) / sizeof(uint64_t));
     std::vector<int> scalars;
     for (int slot : s->scalars)
