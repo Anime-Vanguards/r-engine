@@ -1786,27 +1786,39 @@ fn what_comes_back_within_a_frame_is_cleared_in_its_take() {
         assert_eq!(calls, calls_in(&take.playback), "frame {frame}: typed and serialized");
         takes.push(calls);
     }
-    let of = |frame: u32, part: &str, emit: u32| -> [(u32, String); 4] {
-        let clear = |class: &str| (frame, format!("clear {part}.{class}"));
-        [clear("ParticleEmitter"), clear("Trail"), clear("Beam"), (frame, format!("emit {emit} {part}.ParticleEmitter"))]
-    };
-    let (third, fourth, fifth, eighth) = (of(3, "Early", 3), of(4, "Early", 3), of(5, "Early", 3), of(8, "Late", 3));
+    let clear = |at: u32, target: &str| (at, format!("clear {target}"));
+    let emit = |at: u32, count: u32, target: &str| (at, format!("emit {count} {target}"));
+    // (each effect's own calls, frame by frame)
     let expected: [Vec<(u32, String)>; 5] = [
         vec![],
         vec![],
-        [&third[..3], &fourth[..3], &third[3..], &fourth[3..]].concat(),
-        fifth.to_vec(),
-        [&eighth[..3], &[(7, "emit 2 Late.ParticleEmitter".to_string())], &eighth[3..]].concat(),
+        vec![
+            clear(3, "Early.ParticleEmitter"),
+            emit(3, 3, "Early.ParticleEmitter"),
+            clear(4, "Early.ParticleEmitter"),
+            emit(4, 3, "Early.ParticleEmitter"),
+            clear(3, "Early.Trail"),
+            clear(4, "Early.Trail"),
+            clear(3, "Early.Beam"),
+            clear(4, "Early.Beam"),
+        ],
+        vec![clear(5, "Early.ParticleEmitter"), emit(5, 3, "Early.ParticleEmitter"), clear(5, "Early.Trail"), clear(5, "Early.Beam")],
+        vec![
+            emit(7, 2, "Late.ParticleEmitter"),
+            clear(8, "Late.ParticleEmitter"),
+            emit(8, 3, "Late.ParticleEmitter"),
+            clear(8, "Late.Trail"),
+            clear(8, "Late.Beam"),
+        ],
     ];
     let named: Vec<Vec<(u32, String)>> = takes.iter().map(|calls| calls.iter().map(|(at, call, _, target)| ((at * 60.0).round() as u32, format!("{call} {target}"))).collect()).collect();
     assert_eq!(named, expected);
     // (a streamed recording is written in its takes' order)
     let handed = takes.concat();
     for (recorder, name) in [(&typed, "typed"), (&serialized, "serialized")] {
-        let out = std::env::temp_dir().join(format!("r-engine-back-{name}-{}", std::process::id()));
+        let out = crate::test_temp::Temp::new("back-test");
         recorder.write(&engine, &out, Map::new()).expect("write");
         let written = calls_in(&std::fs::read(out.join("playback.json")).unwrap());
-        let _ = std::fs::remove_dir_all(&out);
         assert_eq!(handed, written, "{name}");
     }
     drop(lua);

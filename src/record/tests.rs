@@ -6518,6 +6518,10 @@ fn an_effect_out_of_the_world_and_back_within_a_frame_is_cleared() {
         end)
         Cell("Gone", function(C) Out(C.E) C.F:Destroy() end)
         Cell("Straight", function(C) C.E.Parent, C.T.Parent, C.B.Parent = C.Q, C.Q, C.Q end)
+        Cell("Camera", function(C) Out(C.E, workspace.CurrentCamera) Out(C.T, workspace.CurrentCamera) Out(C.B, workspace.CurrentCamera) end)
+        local World = Instance.new("WorldModel")
+        World.Parent = workspace
+        Cell("World", function(C) Out(C.P, World) end)
         Cell("Ends", function(C) Out(C.A) Out(C.Z) end)
         Cell("Joining", function(C)
             local New = Instance.new("Part")
@@ -6601,7 +6605,7 @@ fn what_leaves_often_in_a_frame_is_noted_once() {
     };
     let counts = || {
         let inner = recorder.inner.borrow();
-        (inner.left.len(), inner.restarts.len())
+        (inner.left.len(), inner.clears())
     };
     recorder.sample(&engine, 0);
     for _ in 0..50 {

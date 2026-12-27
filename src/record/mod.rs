@@ -1138,12 +1138,10 @@ pub struct Inner {
     workspace: Option<InstanceId>,
     restarted: [Option<ClassId>; 3],
     has_restarted: bool,
-    /// The records of [`RESTARTED`] in the world at the last sample that left the Workspace since, each once, what the samples made
-    /// of those in the world again, (frame, record), and the walk's stack, kept for its buffer
+    /// The records of [`RESTARTED`] in the world at the last sample that left the Workspace since, each once, and the walk's stack,
+    /// kept for its buffer
     #[doc(hidden)]
     pub left: Vec<usize>,
-    #[doc(hidden)]
-    pub restarts: Vec<(u32, u32)>,
     below: Vec<InstanceId>,
     /// The open voices, by Sound, and the last voice number given
     voices: FxHashMap<InstanceId, Voice>,
@@ -2018,7 +2016,7 @@ impl Inner {
     /// Notes the emitters, trails and beams ([`RESTARTED`]) of the last sample's world that a move takes out of the Workspace: in
     /// Studio one that leaves loses its particles, its strip or its scroll, even when it is back before the frame is drawn, and one
     /// moved within the Workspace, or whose attachments alone leave, keeps them (docs/engine.md "Recorder"). The next sample clears
-    /// those that are in the world again. A walk of what leaves: a part with nothing in it, and what a destroyed model held, end at
+    /// those that are in the world again. A walk of what leaves: a part with no children, and what a destroyed model held, end at
     /// the first checks.
     fn went_out(&mut self, state: &State, id: InstanceId, old: Option<InstanceId>, new: Option<InstanceId>) {
         let (moved, Some(workspace)) = (state.dom.at(id), self.workspace) else { return };
@@ -2043,6 +2041,12 @@ impl Inner {
             below.extend(instance.children.iter().copied());
         }
         self.below = below;
+    }
+
+    /// How many clears that stand in their own frame the records hold: a script's, and those of [`Inner::left`] (tests)
+    #[doc(hidden)]
+    pub fn clears(&self) -> usize {
+        self.records.iter().flat_map(|record| &record.calls).filter(|(_, call)| matches!(call, Call::Clear { left: false })).count()
     }
 
     #[inline]
@@ -5779,7 +5783,7 @@ fn sample_changes(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lightin
         for index in left.drain(..) {
             inner.records[index].left = false;
             if inner.present[index] {
-                inner.restarts.push((frame, index as u32));
+                inner.touch(index).calls.push((frame, Call::Clear { left: false }));
             }
         }
         inner.left = left;
@@ -7148,11 +7152,6 @@ fn playback(inner: &Inner) -> Playback {
     let mut motion: Vec<Box<[u8]>> = Vec::new();
     // (Lighting's and the Terrain's Clouds' values before the run's first write are the stage's: r-object's `{"initial": true}`)
     let stage = json!({ "initial": true });
-    // (first: equal times keep the order they were made in, and what an effect emitted in the frame it came back in stays)
-    for &(frame, index) in &inner.restarts {
-        let (record, at) = (&inner.records[index as usize], time_of(inner, frame));
-        actions.push((at, serialize_element(&ClearAction { at, class: &record.class_name, clear: true, target: &record.path })));
-    }
     let records = inner.records.iter().map(|record| (record, false)).chain(inner.lighting.iter().chain(inner.clouds.iter()).map(|record| (record, true)));
     for (record, staged) in records {
         let target = record.path.as_str();
