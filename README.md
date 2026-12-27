@@ -1,5 +1,10 @@
 # r-engine — Emulated Roblox Engine in Rust
 
+> [!IMPORTANT]
+> **Want to discuss R3 (r-object, r-engine and r-interface) or talk to the maintainers?**
+> 1. Join the [Roblox OSS Community server on Discord](https://discord.gg/W9MGtuwdcG).
+> 2. Write in the [r-object * r-engine * r-interface project thread](https://discord.com/channels/385151591524597761/1568358295247388672).
+
 `r-engine` runs Roblox Luau code outside Roblox Studio and the Roblox client. It emulates Roblox instances (using Studio reflection properties, defaults, and events), Roblox datatypes, deferred signals, a virtual-time `RunService` scheduler, standard services (`TweenService`, `Players`, `CollectionService`, `HttpService`, ...), `require` over Rojo project layouts, 3D world queries (CFrames, raycasts, shape casts, particle emits, sounds), and a 3D recorder whose output [r-object](https://github.com/Anime-Vanguards/r-object) renders to video.
 
 All Luau executes inside an embedded, patched Luau VM (`mlua`) compiled directly into the Rust crate.
