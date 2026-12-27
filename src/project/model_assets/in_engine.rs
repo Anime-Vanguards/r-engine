@@ -57,6 +57,9 @@ pub struct ModelAssets {
     /// r-interface.json `modelAssets.policy` as the mount read it (a loopback client asks it too: [`share_aliases`])
     #[doc(hidden)]
     pub policy_setting: Option<String>,
+    /// Bumped whenever pending or remote bundles are registered (read by `Dom`'s recursive find index)
+    #[doc(hidden)]
+    pub registered: u32,
 }
 
 #[doc(hidden)]
@@ -229,12 +232,20 @@ impl ModelAssets {
         self.pending.is_empty() && self.remote.is_empty()
     }
 
+    /// Bumped whenever pending or remote bundles are registered
+    #[inline]
+    #[doc(hidden)]
+    pub fn registered(&self) -> u32 {
+        self.registered
+    }
+
     /// Notes which bundles wait (`keys`; none: no more) on a loopback client's server at the instance the client's `id` is a copy of
     #[doc(hidden)]
     pub fn set_remote(&mut self, id: InstanceId, keys: Option<Vec<String>>) {
         match keys.filter(|keys| !keys.is_empty()) {
             Some(keys) => {
                 self.remote.insert(id, keys);
+                self.registered = self.registered.wrapping_add(1);
             }
             None => {
                 if !self.remote.is_empty() {

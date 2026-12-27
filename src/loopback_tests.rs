@@ -6737,3 +6737,45 @@ return {
         assert_eq!(clients(), servers(), "server on its own thread: {threaded}");
     }
 }
+
+/// Setting `BUNDLE_ROOT` on an already-parented copy via `fill_joined(..., fresh = false)` must raise
+/// `Dom::unready_flags` so any recursive `FindFirstChild` index built over an ancestor is invalidated.
+#[test]
+fn fill_joined_bundle_root_invalidates_recursive_index() {
+    let engine = crate::Engine::new(crate::Options::default()).expect("engine");
+    let lua = mlua::Lua::new();
+    crate::lua::start(&lua, &engine).expect("start");
+    let folder = engine.reflection.class_id("Folder").unwrap();
+    let (root, child) = {
+        let mut state = engine.state.borrow_mut();
+        let r = crate::instance::create_named(&mut state, &engine.reflection, folder, "JoinRoot");
+        state.dom.attach(r, engine.world().workspace);
+        let c = crate::instance::create_named(&mut state, &engine.reflection, folder, "Target");
+        state.dom.attach(c, r);
+        for i in 0..40 {
+            let p = crate::instance::create_named(&mut state, &engine.reflection, folder, &format!("J_{i}"));
+            state.dom.attach(p, c);
+        }
+        (r, c)
+    };
+    for key in [&b"Warm1"[..], &b"Warm2"[..]] {
+        let mut l = 0;
+        let _ = crate::lua::instance::find_first_child_counting(&engine, root, Some(key), true, &mut l, None);
+    }
+    assert_eq!(engine.state.borrow().dom.recursive_index_counts().0, 1);
+    let node = crate::loopback::bridge::Node {
+        id: child, class: folder, parent: None, props: Vec::new(), plan_props: None, attributes: Vec::new(),
+        plan_attributes: None, tags: Vec::new(), source: None, mesh: None, solid: None, json: false,
+        studio: crate::dom::StudioNode::None, studio_flags: crate::dom::flags::BUNDLE_ROOT, waits: Vec::new(),
+    };
+    {
+        let mut state = engine.state.borrow_mut();
+        let (mut refs, mut attr_refs) = (Vec::new(), Vec::new());
+        crate::loopback::replicate::fill_joined(&mut state, &engine.reflection, child, node, false, (&mut refs, &mut attr_refs));
+    }
+    let before = crate::dom::RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get);
+    let mut l = 0;
+    let _ = crate::lua::instance::find_first_child_counting(&engine, root, Some(b"J_0"), true, &mut l, None);
+    assert_eq!(crate::dom::RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get), before, "fill_joined BUNDLE_ROOT must drop built index");
+    assert_eq!(engine.state.borrow().dom.recursive_index_counts().0, 0);
+}

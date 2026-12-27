@@ -48,7 +48,8 @@ pub fn mount(engine: &Engine, roots: &[String], chosen: &ModelAssetsOverride) {
         Decoding::start(files, reflection)
     });
     let policy = config["policy"].as_str().map(str::to_string);
-    engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(source), shape, project: project.into(), pending, decoding, preparing: None, recent, scene, imported: Vec::new(), root: Some(parent), aliases, remote: FxHashMap::default(), tags: None, policy: policy.clone(), policy_setting: policy };
+    let registered = engine.state.borrow().project.model_assets.registered.wrapping_add(1);
+    engine.state.borrow_mut().project.model_assets = ModelAssets { source: Some(source), shape, project: project.into(), pending, decoding, preparing: None, recent, scene, imported: Vec::new(), root: Some(parent), aliases, remote: FxHashMap::default(), tags: None, policy: policy.clone(), policy_setting: policy, registered };
     // (an instance freed takes the bundles waiting at it along: nothing imports them, or reads their tags, any more)
     engine.hooks.borrow_mut().instance_freed.push(Box::new(|state, id| {
         let assets = &mut state.project.model_assets;

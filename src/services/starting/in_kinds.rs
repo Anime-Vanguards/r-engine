@@ -31,6 +31,8 @@ pub struct Starting {
     waiting: Vec<InstanceId>,
     /// The highest slot in `waiting`: a look at the children of anything above it is one compare
     highest: u32,
+    /// Bumped whenever an instance is added to `waiting` (read by `Dom`'s recursive find index)
+    noted: u32,
     #[doc(hidden)]
     pub connections: Vec<Connection>,
     /// The players that left since the last network step: their connections end at it ([`end_connections`])
@@ -84,6 +86,12 @@ impl Starting {
         id.index <= self.highest && self.waiting.contains(&id)
     }
 
+    /// Bumped whenever [`Starting::note`] adds a new waiting holder
+    #[inline]
+    pub fn noted(&self) -> u32 {
+        self.noted
+    }
+
     /// `id`, of class `class`, was made by the engine: its starting children are made when something looks for them
     pub fn note(&mut self, id: InstanceId, class: &str) {
         let holds = match class {
@@ -96,6 +104,7 @@ impl Starting {
         if holds {
             self.waiting.push(id);
             self.highest = self.highest.max(id.index);
+            self.noted = self.noted.wrapping_add(1);
         }
     }
 

@@ -253,6 +253,9 @@ pub fn copy_values(
     if solid.is_some() {
         target.set_unmodeled(solid);
     }
+    if studio_flags & flags::BUNDLE_ROOT != 0 {
+        client.dom.note_unready();
+    }
     // (a paired copy's values changed in place: the spatial queries' broadphase reads it again, world/broadphase.rs)
     if !fresh {
         client.dom.note_written(to);
@@ -535,6 +538,9 @@ pub fn fill_copy(state: &mut State, reflection: &Reflection, copy: InstanceId, n
     target.set_studio_node(node.studio);
     target.flags |= node.studio_flags;
     crate::derived::copied_file_mesh(state, reflection, copy, &[K::MeshId, K::TextureId]);
+    if node.studio_flags & flags::BUNDLE_ROOT != 0 {
+        state.dom.note_unready();
+    }
 }
 
 /// Makes the levels a lazy import left for later in the subtrees `made` (what an import made): they would be made without the

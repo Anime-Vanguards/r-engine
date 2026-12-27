@@ -822,7 +822,8 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
 
 /// A copy's values from its node, as [`copy_values`] gives them from the server's instance (`fresh`: a copy made now, else one the
 /// client had, whose values are written over one by one)
-fn fill_joined(state: &mut State, reflection: &Reflection, to: InstanceId, node: Node, fresh: bool, (refs, attribute_refs): RefLists<'_>) {
+#[doc(hidden)]
+pub fn fill_joined(state: &mut State, reflection: &Reflection, to: InstanceId, node: Node, fresh: bool, (refs, attribute_refs): RefLists<'_>) {
     let Node { props, plan_props, attributes, plan_attributes, tags, source, mesh, solid, json, studio, studio_flags, .. } = node;
     let shared = if fresh { plan_props } else { None };
     let mut own: Vec<(NameId, Value)> = Vec::new();
@@ -876,6 +877,9 @@ fn fill_joined(state: &mut State, reflection: &Reflection, to: InstanceId, node:
     }
     if solid.is_some() {
         target.set_unmodeled(solid);
+    }
+    if studio_flags & flags::BUNDLE_ROOT != 0 {
+        state.dom.note_unready();
     }
     if !fresh {
         state.dom.note_written(to);
@@ -2139,6 +2143,9 @@ fn fill_copy_ref(state: &mut State, reflection: &Reflection, copy: InstanceId, n
     target.set_studio_node(node.studio);
     target.flags |= node.studio_flags;
     crate::derived::copied_file_mesh(state, reflection, copy, &[K::MeshId, K::TextureId]);
+    if node.studio_flags & flags::BUNDLE_ROOT != 0 {
+        state.dom.note_unready();
+    }
 }
 
 /// `root` and its replicated descendants as the client makes them (marked sent), in GetDescendants' order, as an instance

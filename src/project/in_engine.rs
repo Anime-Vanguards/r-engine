@@ -48,6 +48,9 @@ pub struct ProjectState {
     pub imports: Vec<LazyImport>,
     /// The lazily imported instances whose plan children are not made yet: (import, node)
     pub lazy: FxHashMap<InstanceId, (u32, u32)>,
+    /// Bumped whenever an instance is inserted into `lazy` (read by `Dom`'s recursive find index)
+    #[doc(hidden)]
+    pub lazy_registered: u32,
     /// Instances made of lazy imports so far
     pub lazy_made: u32,
     /// While a lazy import makes everything below instances it made in a world (plan.rs make_level)
@@ -286,6 +289,13 @@ impl ProjectState {
     /// Whether the run has a place's hierarchy snapshot
     pub fn has_studio(&self) -> bool {
         self.studio.is_some()
+    }
+
+    /// Identity of the mounted Studio hierarchy snapshot (`0` when none), read by `Dom`'s recursive find index
+    #[inline]
+    #[doc(hidden)]
+    pub fn studio_stamp(&self) -> usize {
+        self.studio.as_ref().map_or(0, |studio| std::sync::Arc::as_ptr(&studio.index) as usize)
     }
 }
 
