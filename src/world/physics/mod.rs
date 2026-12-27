@@ -559,6 +559,36 @@ impl Physics {
         }
     }
 
+    /// `part`'s CFrame was written.
+    #[doc(hidden)]
+    pub fn place_written(&mut self, dom: &crate::dom::Dom, part: InstanceId) {
+        self.bodies.endpoints.mark(part);
+        self.bodies.endpoints.mark_root(part);
+        let Some(body) = self.bodies.find(part) else { return };
+        self.events.property_written(part, true);
+        self.bodies.meta[body].resized_asleep = false;
+        if self.bodies.meta[body].valid && super::frame::affine_of(dom.raw_get(part, self.names.shape.cframe)).is_finite() {
+            self.note_pose(body);
+        } else {
+            self.pending.add(part);
+        }
+    }
+
+    /// Whether `part` is of an anchored assembly here: one that a motor's C0 or C1 moves stays where it stood for the simulation too
+    /// until something reads it (world/joints/unread.rs).
+    #[doc(hidden)]
+    pub fn holds_late(&self, part: InstanceId) -> bool {
+        self.bodies.find(part).is_some_and(|body| self.bodies.meta[body].anchored)
+    }
+
+    /// Something has read `part`, which a motor's C0 or C1 had moved.
+    #[doc(hidden)]
+    pub fn late_read(&mut self, dom: &crate::dom::Dom, part: InstanceId) {
+        if self.holds_late(part) {
+            self.place_written(dom, part);
+        }
+    }
+
     #[doc(hidden)]
     pub fn untracked_visual(&self, dom: &crate::dom::Dom, part: InstanceId) -> bool {
         self.bodies.find(part).is_none() && !self.names.participation.enabled(dom, part)

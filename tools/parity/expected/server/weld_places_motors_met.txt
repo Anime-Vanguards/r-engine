@@ -1,0 +1,11 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 9 of 9 lines all 2 sessions print alike; recording automation/server/weld_places_motors_met/2026-12-27-175351-fed5b8
+# captured: 2026-12-27
+Weld, over the new place: the ball rests on it, B 23.0
+Weld, over the old place: the ball falls past, B 23.0
+Weld, over the neither place: B 23.0
+Motor, over the new place: the ball falls past, B 3.0
+Motor, over the old place: the ball falls past, B 23.0
+Motor, over the neither place: B 3.0
+Motor6D, over the new place: the ball falls past, B 3.0
+Motor6D, over the old place: the ball falls past, B 23.0
+Motor6D, over the neither place: B 3.0

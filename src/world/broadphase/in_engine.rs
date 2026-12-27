@@ -75,12 +75,17 @@ impl Spatial {
 #[doc(hidden)]
 pub fn unit_place(state: &State, names: &Names, world: u32, unit: u32) -> Place {
     let index = state.spatial.index(world);
+    assembly_place(state, names, index.units[unit as usize].parts().map(|entry| index.parts[entry as usize]))
+}
+
+/// [`unit_place`] of the assembly that `parts` are
+#[doc(hidden)]
+pub fn assembly_place(state: &State, names: &Names, parts: impl Iterator<Item = InstanceId>) -> Place {
     let dom = &state.dom;
     let (mut bounds, mut anchored, mut off) = (None::<(Vec3, Vec3)>, false, true);
-    for entry in index.units[unit as usize].parts() {
-        let part = index.parts[entry as usize];
+    for part in parts {
         let instance = dom.at(part);
-        let transform = frame::affine_of(dom.raw_get_of(instance, names.cframe));
+        let transform = state.joints.unread.stood(part).unwrap_or_else(|| frame::affine_of(dom.raw_get_of(instance, names.cframe)));
         let size = match dom.raw_get_of(instance, K::Size as NameId) {
             Some(Value::Vector3(v)) => Vec3::new(v.x, v.y, v.z),
             _ => Vec3::ONE,
@@ -315,6 +320,10 @@ impl Spatial {
 pub fn stored(state: &mut State, reflection: &crate::Reflection, id: InstanceId, name: NameId) {
     let Some(&kind) = state.spatial.watched.get(name as usize) else { return };
     if kind == 0 {
+        return;
+    }
+    // (a part that a motor's C0 or C1 moves stays filed where it was until something reads it: world/joints/unread.rs)
+    if kind == WATCH_GEOMETRY && state.joints.unread.moves_late() {
         return;
     }
     let Some((world, entry)) = state.spatial.holder(id) else { return };

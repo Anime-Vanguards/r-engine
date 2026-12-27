@@ -856,6 +856,7 @@ pub mod world {
             pub mod in_engine;
             #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
             #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::assemblies_of;
+            #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::assembly_parts;
             #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::component;
             #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::setup_of;
             #[allow(unused_imports)] pub(crate) use crate::world::joints::unread::in_engine::Loose;

@@ -21,6 +21,9 @@ use std::rc::Rc;
 use std::time::Instant;
 use super::super::gravity::Input;
 use super::super::gravity::Motion;
+use super::super::broadphase::in_engine::assembly_place;
+use super::super::broadphase::in_kinds::Place;
+use super::super::grid;
 
 // A motion write needs a fresh first observation. Other changes can
 // invalidate the connections and geometry used throughout a frame.
@@ -116,7 +119,13 @@ pub(crate) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::super::part_
     let group_name = r.name_id("CollisionGroup");
     hooks.add_property_hook_for(&properties, Box::new(move |state, id, key| {
         let Some(scene) = &mut state.physics else { return };
-        if key == anchored || key == scene.names.shape.cframe {
+        if key == scene.names.shape.cframe {
+            if !(state.joints.unread.moves_late() && scene.holds_late(id)) {
+                scene.place_written(&state.dom, id);
+            }
+            return;
+        }
+        if key == anchored {
             scene.bodies.endpoints.mark(id);
             scene.bodies.endpoints.mark_root(id);
         }
@@ -137,13 +146,11 @@ pub(crate) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::super::part_
         if Some(key) == group_name {
             scene.events.group_changed(id);
         } else {
-            scene.events.property_written(id, key == scene.names.shape.cframe || Some(key) == size);
+            scene.events.property_written(id, Some(key) == size);
         }
         let resized_asleep = Some(key) == size && scene.sleep.sleeping(body);
         scene.bodies.meta[body].resized_asleep = resized_asleep;
-        if key == scene.names.shape.cframe && scene.bodies.meta[body].valid && super::super::frame::affine_of(state.dom.raw_get(id, key)).is_finite() {
-            scene.note_pose(body);
-        } else if Some(key) != name || scene.bodies.meta[body].parts.len() > 1 {
+        if Some(key) != name || scene.bodies.meta[body].parts.len() > 1 {
             scene.pending.add(id);
         }
     }));
@@ -386,9 +393,43 @@ pub fn step(engine: &Engine, delta: f64) -> bool {
     signals_pending
 }
 
+/// A loose part that comes, over this step, to a cell of the grid that an anchored assembly was filed in reads the parts of it that a
+/// motor's C0 or C1 moved, as a query's walk does: from this step on they are where the motor put them (world/joints/unread.rs,
+/// tools/parity/probes/weld_places_motors_met.luau). One in its first step has no body yet and reads none.
+fn meet_late(scene: &mut Physics, state: &mut State, reflection: &crate::Reflection, delta: f64) {
+    let Some(names) = state.spatial.names else { return };
+    let mut held: Vec<body::BodyId> = state.joints.unread.late_parts().filter(|&part| scene.holds_late(part)).filter_map(|part| scene.bodies.find(part)).collect();
+    if held.is_empty() { return; }
+    held.sort_unstable();
+    held.dedup();
+    let bodies = &scene.bodies;
+    let coming: Vec<(InstanceId, broad::Bounds)> = bodies.awake.iter().filter(|&&id| bodies.meta[id].valid && !bodies.meta[id].anchored).filter_map(|&id| {
+        let now = bodies.shapes[bodies.meta[id].shapes.clone()].iter().map(broad::Bounds::of_collider).reduce(broad::Bounds::join)?;
+        let by = bodies.velocity.linear[id] * delta as f32;
+        Some((bodies.meta[id].world, now.join(broad::Bounds { lo: now.lo + by, hi: now.hi + by })))
+    }).collect();
+    for body in held {
+        let (root, world) = (scene.bodies.meta[body].root, scene.bodies.meta[body].world);
+        let parts = joints::assembly_parts(state, reflection, root);
+        let Place::Filed(filing) = assembly_place(state, &names, parts.iter().copied()) else { continue };
+        let met = coming.iter().any(|&(of, bounds)| {
+            let (lo, hi) = grid::cells(bounds.lo, bounds.hi, filing.level);
+            of == world && (0..3).all(|axis| lo[axis] <= filing.hi[axis] && filing.lo[axis] <= hi[axis])
+        });
+        for &part in parts.iter().filter(|_| met) {
+            if state.joints.unread.is_late(part) {
+                state.joints.unread.take(part);
+                scene.late_read(&state.dom, part);
+            }
+        }
+    }
+    joints::unread::in_engine::file_read(state, reflection);
+}
+
 fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
     if !delta.is_finite() || delta <= 0.0 { return (true, false); }
     let mut state = engine.state.borrow_mut();
+    joints::unread::in_engine::file_read(&mut state, &engine.reflection);
     let links = state.joints.physics_links.as_ref().is_some_and(|ends| !ends.is_empty());
     let Some(scene) = &state.physics else { return (true, false) };
     let pairs = humanoid::translation::whole_pairs(&state, scene.clock.next);
@@ -402,6 +443,7 @@ fn simulate(engine: &Engine, delta: f64) -> (bool, bool) {
     // Property hooks from the single write-back see no scene to dirty or wake.
     let mut scene = state.physics.take().expect("installed physics state");
     if topology { scene.collect_topology(engine, &mut state); }
+    if state.joints.unread.any_late() { meet_late(&mut scene, &mut state, &engine.reflection, delta); }
     let skipped = !ground && !scene.has_work();
     if !skipped {
         // Sources::notify consumes the rest/wake notices before the first

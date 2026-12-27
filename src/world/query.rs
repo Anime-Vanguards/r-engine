@@ -91,9 +91,15 @@ fn list_reads(lists: [usize; 3]) -> f64 {
 /// The shape `part` collides as (unit-scale frame; the size is in the shape), using pre-resolved reflection ids.
 #[doc(hidden)]
 pub fn solid_with(state: &State, reflection: &Reflection, names: &ShapeNames, part: InstanceId) -> Solid {
+    let transform = frame::affine_of(state.dom.raw_get_of(state.dom.at(part), names.cframe));
+    solid_at(state, reflection, names, part, &transform)
+}
+
+/// [`solid_with`], `part` standing at `transform`
+#[doc(hidden)]
+pub fn solid_at(state: &State, reflection: &Reflection, names: &ShapeNames, part: InstanceId, transform: &Affine3A) -> Solid {
     let instance = state.dom.at(part);
-    let transform = frame::affine_of(state.dom.raw_get_of(instance, names.cframe));
-    let frame = unit_frame(&transform);
+    let frame = unit_frame(transform);
     let size = match state.dom.raw_get_of(instance, K::Size as NameId) {
         Some(Value::Vector3(v)) => Vec3::new(v.x, v.y, v.z),
         _ => Vec3::ONE,
@@ -233,6 +239,20 @@ pub fn placed_parts(engine: &Engine, out: &mut Vec<InstanceId>) {
     broadphase::placed_parts(engine, out);
 }
 
+/// `world`'s index files the parts that a walk of it has just read where they stand now ([`super::joints::unread::walked_by`]).
+fn file_again(engine: &Engine, world: u32) {
+    let root = engine.state.borrow().spatial.index(world).root;
+    broadphase::open(engine, root);
+}
+
+/// The parts that a motor moved and a walk over `lo`..`hi` comes to are read, before a walk that stops where it likes (world/region.rs).
+#[doc(hidden)]
+pub fn read_near(engine: &Engine, world: u32, lo: Vec3, hi: Vec3, first: u8) {
+    if engine.state.borrow().joints.unread.any_late() {
+        walk_box(engine, world, lo, hi, first, |_, _| ());
+    }
+}
+
 /// The parts of `world`'s box walk over `lo`..`hi` (the query's world box, clamped: [`clamped`]) in its order, a cell's `first`
 /// list first, to `then` with what the walk did.
 #[doc(hidden)]
@@ -240,7 +260,12 @@ pub fn walk_box<R>(engine: &Engine, world: u32, lo: Vec3, hi: Vec3, first: u8, t
     let cache = query_cache(engine);
     let mut near = cache.near.take();
     near.clear();
-    let walked = broadphase::walk_box(&mut engine.state.borrow_mut(), world, lo, hi, first, &mut near);
+    let mut walked = broadphase::walk_box(&mut engine.state.borrow_mut(), world, lo, hi, first, &mut near);
+    if super::joints::unread::walked_by(engine, near.iter().map(|&(part, _)| part)) {
+        file_again(engine, world);
+        near.clear();
+        walked = broadphase::walk_box(&mut engine.state.borrow_mut(), world, lo, hi, first, &mut near);
+    }
     let result = then(&near, walked);
     near.clear();
     *cache.near.borrow_mut() = near;
@@ -269,6 +294,12 @@ pub fn walk_ray<R>(engine: &Engine, world: u32, origin: Vec3, direction: Vec3, t
     near.clear();
     passed.clear();
     broadphase::walk_ray(&mut engine.state.borrow_mut(), world, origin, direction, &mut near, &mut passed);
+    if super::joints::unread::walked_by(engine, near.iter().map(|&(part, ..)| part)) {
+        file_again(engine, world);
+        near.clear();
+        passed.clear();
+        broadphase::walk_ray(&mut engine.state.borrow_mut(), world, origin, direction, &mut near, &mut passed);
+    }
     let result = then(&near, &passed);
     near.clear();
     *cache.rays.borrow_mut() = (near, passed);

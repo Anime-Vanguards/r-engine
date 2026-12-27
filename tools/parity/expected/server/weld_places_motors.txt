@@ -1,0 +1,181 @@
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 179 of 180 lines all 2 sessions print alike; recording automation/server/weld_places_motors/2026-12-27-174826-48a5a9
+# captured: 2026-12-27
+Weld, A free: C0, off: A 0.0 B 3.0
+Weld, A free: C1, off: A 0.0 B 3.0
+Weld, A free: C0 twice, off: A 0.0 B 3.0
+Weld, A free: C0, then A read, off: A 0.0 B 3.0
+Weld, A free: C0, then B read, off: A 0.0 B 4.0
+Weld, A free: C0, then a query, off: A 0.0 B 4.0
+Weld, A free: C0, then a frame, off: A 0.0 B 4.0
+Weld, A free: C0, then ten frames, off: A 0.0 B 4.0
+Weld, A free: C0, then rays, off: A 0.0 B 10.0, a ray meets B at 10 and nothing at 3
+Weld, A free: C0, then boxes, off: A 0.0 B 10.0, a box meets 1 at 10 and 0 at 3
+Weld, A free: C0 of a moving one, then ten frames, off: A 0.0 B 4.0
+Weld, A free: C0, then a weld on B, off: A 0.0 B 3.0
+Weld, A free: C0, then B's Size, off: A 0.0 B 4.0
+Weld, A free: C0, then B's Color, off: A 0.0 B 3.0
+Weld, A free: C0, then A's CFrame, off: A 100.0 B 104.0
+Weld, A free: A's CFrame, then C0, off: A 100.0 B 103.0
+Weld, A free: A's CFrame, off: A 100.0 B 103.0
+Weld, A free: B's CFrame, off: A 100.0 B 103.0
+Weld, A free: B's Position, off: A 0.0 B 103.0
+Weld, A free: C0, then a ray at 4.5, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A free: C0, then a ray at 7.5, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A free: C0, then a ray at 8.5, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A free: C0, then a ray at 12.5, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A free: C0, then a ray at 17, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A free: C0, then a ray at 33, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A free: C0 with a C on B, off: A 0.0 B 3.0, C 6.0
+Weld, A free: C0 with a C on B, then B read, off: A 0.0 B 4.0, C 6.0
+Weld, A free: C0 with a C on B, then C read, off: A 0.0 B 4.0, C 7.0
+Weld, A anchored: C0, off: A 0.0 B 3.0
+Weld, A anchored: C1, off: A 0.0 B 3.0
+Weld, A anchored: C0 twice, off: A 0.0 B 3.0
+Weld, A anchored: C0, then A read, off: A 0.0 B 3.0
+Weld, A anchored: C0, then B read, off: A 0.0 B 4.0
+Weld, A anchored: C0, then a query, off: A 0.0 B 4.0
+Weld, A anchored: C0, then a frame, off: A 0.0 B 4.0
+Weld, A anchored: C0, then ten frames, off: A 0.0 B 4.0
+Weld, A anchored: C0, then rays, off: A 0.0 B 10.0, a ray meets B at 10 and nothing at 3
+Weld, A anchored: C0, then boxes, off: A 0.0 B 10.0, a box meets 1 at 10 and 0 at 3
+Weld, A anchored: C0 of a moving one, then ten frames, off: A 0.0 B 4.0
+Weld, A anchored: C0, then a weld on B, off: A 0.0 B 3.0
+Weld, A anchored: C0, then B's Size, off: A 0.0 B 4.0
+Weld, A anchored: C0, then B's Color, off: A 0.0 B 3.0
+Weld, A anchored: C0, then A's CFrame, off: A 100.0 B 104.0
+Weld, A anchored: A's CFrame, then C0, off: A 100.0 B 103.0
+Weld, A anchored: A's CFrame, off: A 100.0 B 103.0
+Weld, A anchored: B's CFrame, off: A 100.0 B 103.0
+Weld, A anchored: B's Position, off: A 0.0 B 103.0
+Weld, A anchored: C0, then a ray at 4.5, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A anchored: C0, then a ray at 7.5, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A anchored: C0, then a ray at 8.5, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A anchored: C0, then a ray at 12.5, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A anchored: C0, then a ray at 17, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A anchored: C0, then a ray at 33, off: A 0.0 B 10.0, the ray meets nothing
+Weld, A anchored: C0 with a C on B, off: A 0.0 B 3.0, C 6.0
+Weld, A anchored: C0 with a C on B, then B read, off: A 0.0 B 4.0, C 6.0
+Weld, A anchored: C0 with a C on B, then C read, off: A 0.0 B 4.0, C 7.0
+Motor, A free: C0, off: A 0.0 B 3.0
+Motor, A free: C1, off: A 0.0 B 3.0
+Motor, A free: C0 twice, off: A 0.0 B 3.0
+Motor, A free: C0, then A read, off: A 0.0 B 3.0
+Motor, A free: C0, then B read, off: A 0.0 B 4.0
+Motor, A free: C0, then a query, off: A 0.0 B 3.0
+Motor, A free: C0, then a frame, off: A 0.0 B 3.0
+Motor, A free: C0, then ten frames, off: A 0.0 B 3.0
+Motor, A free: C0, then rays, off: A 0.0 B 10.0, a ray meets nothing at 10 and nothing at 3
+Motor, A free: C0, then boxes, off: A 0.0 B 10.0, a box meets 0 at 10 and 0 at 3
+Motor, A free: C0, then a weld on B, off: A 0.0 B 3.0
+Motor, A free: C0, then B's Size, off: A 0.0 B 4.0
+Motor, A free: C0, then B's Color, off: A 0.0 B 3.0
+Motor, A free: C0, then A's CFrame, off: A 100.0 B 104.0
+Motor, A free: A's CFrame, then C0, off: A 100.0 B 103.0
+Motor, A free: A's CFrame, off: A 100.0 B 103.0
+Motor, A free: B's CFrame, off: A 100.0 B 103.0
+Motor, A free: B's Position, off: A 0.0 B 103.0
+Motor, A free: C0, then a ray at 4.5, off: A 0.0 B 10.0, the ray meets nothing
+Motor, A free: C0, then a ray at 7.5, off: A 0.0 B 10.0, the ray meets nothing
+Motor, A free: C0, then a ray at 8.5, off: A 0.0 B 3.0, the ray meets nothing
+Motor, A free: C0, then a ray at 12.5, off: A 0.0 B 3.0, the ray meets nothing
+Motor, A free: C0, then a ray at 17, off: A 0.0 B 3.0, the ray meets nothing
+Motor, A free: C0, then a ray at 33, off: A 0.0 B 3.0, the ray meets nothing
+Motor, A free: C0 with a C on B, off: A 0.0 B 3.0, C 6.0
+Motor, A free: C0 with a C on B, then B read, off: A 0.0 B 4.0, C 6.0
+Motor, A free: C0 with a C on B, then C read, off: A 0.0 B 4.0, C 7.0
+Motor, A anchored: C0, off: A 0.0 B 3.0
+Motor, A anchored: C1, off: A 0.0 B 3.0
+Motor, A anchored: C0 twice, off: A 0.0 B 3.0
+Motor, A anchored: C0, then A read, off: A 0.0 B 3.0
+Motor, A anchored: C0, then B read, off: A 0.0 B 4.0
+Motor, A anchored: C0, then a query, off: A 0.0 B 3.0
+Motor, A anchored: C0, then a frame, off: A 0.0 B 3.0
+Motor, A anchored: C0, then ten frames, off: A 0.0 B 3.0
+Motor, A anchored: C0, then rays, off: A 0.0 B 10.0, a ray meets nothing at 10 and nothing at 3
+Motor, A anchored: C0, then boxes, off: A 0.0 B 10.0, a box meets 0 at 10 and 0 at 3
+Motor, A anchored: C0 of a moving one, then ten frames, off: A 0.0 B 3.0
+Motor, A anchored: C0, then a weld on B, off: A 0.0 B 3.0
+Motor, A anchored: C0, then B's Size, off: A 0.0 B 4.0
+Motor, A anchored: C0, then B's Color, off: A 0.0 B 3.0
+Motor, A anchored: C0, then A's CFrame, off: A 100.0 B 104.0
+Motor, A anchored: A's CFrame, then C0, off: A 100.0 B 103.0
+Motor, A anchored: A's CFrame, off: A 100.0 B 103.0
+Motor, A anchored: B's CFrame, off: A 100.0 B 103.0
+Motor, A anchored: B's Position, off: A 0.0 B 103.0
+Motor, A anchored: C0, then a ray at 4.5, off: A 0.0 B 10.0, the ray meets nothing
+Motor, A anchored: C0, then a ray at 7.5, off: A 0.0 B 10.0, the ray meets nothing
+Motor, A anchored: C0, then a ray at 8.5, off: A 0.0 B 3.0, the ray meets nothing
+Motor, A anchored: C0, then a ray at 12.5, off: A 0.0 B 3.0, the ray meets nothing
+Motor, A anchored: C0, then a ray at 17, off: A 0.0 B 3.0, the ray meets nothing
+Motor, A anchored: C0, then a ray at 33, off: A 0.0 B 3.0, the ray meets nothing
+Motor, A anchored: C0 with a C on B, off: A 0.0 B 3.0, C 6.0
+Motor, A anchored: C0 with a C on B, then B read, off: A 0.0 B 4.0, C 6.0
+Motor, A anchored: C0 with a C on B, then C read, off: A 0.0 B 4.0, C 7.0
+Motor6D, A free: C0, off: A 0.0 B 3.0
+Motor6D, A free: C1, off: A 0.0 B 3.0
+Motor6D, A free: C0 twice, off: A 0.0 B 3.0
+Motor6D, A free: Transform, off: A 0.0 B 3.0
+Motor6D, A free: C0, then A read, off: A 0.0 B 3.0
+Motor6D, A free: C0, then B read, off: A 0.0 B 4.0
+Motor6D, A free: C0, then a query, off: A 0.0 B 3.0
+Motor6D, A free: C0, then a frame, off: A 0.0 B 3.0
+Motor6D, A free: C0, then ten frames, off: A 0.0 B 3.0
+Motor6D, A free: C0, then rays, off: A 0.0 B 10.0, a ray meets nothing at 10 and nothing at 3
+Motor6D, A free: C0, then boxes, off: A 0.0 B 10.0, a box meets 0 at 10 and 0 at 3
+Motor6D, A free: C0 of a moving one, then ten frames, off: A 0.0 B 4.0
+Motor6D, A free: C0, then a weld on B, off: A 0.0 B 3.0
+Motor6D, A free: C0, then B's Size, off: A 0.0 B 4.0
+Motor6D, A free: C0, then B's Color, off: A 0.0 B 3.0
+Motor6D, A free: Transform, then ten frames, off: A 0.0 B 4.0
+Motor6D, A free: Transform, then B read, off: A 0.0 B 3.0
+Motor6D, A free: C0, then A's CFrame, off: A 100.0 B 104.0
+Motor6D, A free: A's CFrame, then C0, off: A 100.0 B 103.0
+Motor6D, A free: A's CFrame, off: A 100.0 B 103.0
+Motor6D, A free: B's CFrame, off: A 100.0 B 103.0
+Motor6D, A free: B's Position, off: A 0.0 B 103.0
+Motor6D, A free: C0, then a ray at 4.5, off: A 0.0 B 10.0, the ray meets nothing
+Motor6D, A free: C0, then a ray at 7.5, off: A 0.0 B 10.0, the ray meets nothing
+Motor6D, A free: C0, then a ray at 8.5, off: A 0.0 B 3.0, the ray meets nothing
+Motor6D, A free: C0, then a ray at 12.5, off: A 0.0 B 3.0, the ray meets nothing
+Motor6D, A free: C0, then a ray at 17, off: A 0.0 B 3.0, the ray meets nothing
+Motor6D, A free: C0, then a ray at 33, off: A 0.0 B 3.0, the ray meets nothing
+Motor6D, A free: C0 with a C on B, off: A 0.0 B 3.0, C 6.0
+Motor6D, A free: C0 with a C on B, then B read, off: A 0.0 B 4.0, C 6.0
+Motor6D, A free: C0 with a C on B, then C read, off: A 0.0 B 4.0, C 7.0
+Motor6D, A anchored: C0, off: A 0.0 B 3.0
+Motor6D, A anchored: C1, off: A 0.0 B 3.0
+Motor6D, A anchored: C0 twice, off: A 0.0 B 3.0
+Motor6D, A anchored: Transform, off: A 0.0 B 3.0
+Motor6D, A anchored: C0, then A read, off: A 0.0 B 3.0
+Motor6D, A anchored: C0, then B read, off: A 0.0 B 4.0
+Motor6D, A anchored: C0, then a query, off: A 0.0 B 3.0
+Motor6D, A anchored: C0, then a frame, off: A 0.0 B 3.0
+Motor6D, A anchored: C0, then ten frames, off: A 0.0 B 3.0
+Motor6D, A anchored: C0, then rays, off: A 0.0 B 10.0, a ray meets nothing at 10 and nothing at 3
+Motor6D, A anchored: C0, then boxes, off: A 0.0 B 10.0, a box meets 0 at 10 and 0 at 3
+Motor6D, A anchored: C0 of a moving one, then ten frames, off: A 0.0 B 3.0
+Motor6D, A anchored: C0, then a weld on B, off: A 0.0 B 3.0
+Motor6D, A anchored: C0, then B's Size, off: A 0.0 B 4.0
+Motor6D, A anchored: C0, then B's Color, off: A 0.0 B 3.0
+Motor6D, A anchored: Transform, then ten frames, off: A 0.0 B 4.0
+Motor6D, A anchored: Transform, then B read, off: A 0.0 B 3.0
+Motor6D, A anchored: C0, then A's CFrame, off: A 100.0 B 104.0
+Motor6D, A anchored: A's CFrame, then C0, off: A 100.0 B 103.0
+Motor6D, A anchored: A's CFrame, off: A 100.0 B 103.0
+Motor6D, A anchored: B's CFrame, off: A 100.0 B 103.0
+Motor6D, A anchored: B's Position, off: A 0.0 B 103.0
+Motor6D, A anchored: C0, then a ray at 4.5, off: A 0.0 B 10.0, the ray meets nothing
+Motor6D, A anchored: C0, then a ray at 7.5, off: A 0.0 B 10.0, the ray meets nothing
+Motor6D, A anchored: C0, then a ray at 8.5, off: A 0.0 B 3.0, the ray meets nothing
+Motor6D, A anchored: C0, then a ray at 12.5, off: A 0.0 B 3.0, the ray meets nothing
+Motor6D, A anchored: C0, then a ray at 17, off: A 0.0 B 3.0, the ray meets nothing
+Motor6D, A anchored: C0, then a ray at 33, off: A 0.0 B 3.0, the ray meets nothing
+Motor6D, A anchored: C0 with a C on B, off: A 0.0 B 3.0, C 6.0
+Motor6D, A anchored: C0 with a C on B, then B read, off: A 0.0 B 4.0, C 6.0
+Motor6D, A anchored: C0 with a C on B, then C read, off: A 0.0 B 4.0, C 7.0
+WeldConstraint, A free: A's CFrame, off: A 100.0 B 103.0
+WeldConstraint, A free: B's CFrame, off: A 100.0 B 103.0
+WeldConstraint, A free: B's Position, off: A 0.0 B 103.0
+WeldConstraint, A anchored: A's CFrame, off: A 100.0 B 103.0
+WeldConstraint, A anchored: B's CFrame, off: A 100.0 B 103.0
+WeldConstraint, A anchored: B's Position, off: A 0.0 B 103.0

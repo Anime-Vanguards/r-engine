@@ -257,6 +257,12 @@ fn publish_motion<const INVALID_ROTATION: bool>(state: &mut State, reflection: &
     if INVALID_ROTATION { linear = Vec3::NAN; omega = Vec3::NAN; }
     // (a step that moves the assembly leaves its parts for a client to work out again at their next placed read: placed_read)
     let moves = INVALID_ROTATION || moved != Vec3::ZERO || turn != Quat::IDENTITY;
+    // (and places those that a motor's C0 or C1 moved: world/joints/unread.rs)
+    if moves && state.joints.unread.any_late() {
+        for &moved in component {
+            state.joints.unread.take(moved);
+        }
+    }
     state.gravity.stepping = true;
     state.quiet_write = true;
     // simulate owns the scene through writeback. Without its installed

@@ -1322,6 +1322,9 @@ fn settle_with_skip(
             }
             unread::note(&mut placing, node.part, current);
         }
+        if stepped {
+            placing.joints.unread.take(node.part);
+        }
         if skip_place_memo {
             placing.joints.placing_skip_part = None;
         }
@@ -1421,8 +1424,18 @@ fn settle_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup
     }
     // (the simulation step places every part)
     if !tolerant {
-        state.joints.unread.clear();
+        unread::in_engine::place_all(state, reflection);
     }
+}
+
+/// Whether the assembly of the first of `parts` is as it was built (unread.rs)
+fn as_built(state: &mut State, reflection: &Reflection, parts: &[InstanceId]) -> bool {
+    if !state.joints.unread.any_changed {
+        return true;
+    }
+    let Some(&part) = parts.first() else { return false };
+    let assembly = assembly_parts(state, reflection, part);
+    state.joints.unread.is_built(assembly.iter().copied())
 }
 
 #[doc(hidden)]
@@ -1544,6 +1557,12 @@ pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: In
             return;
         }
         let seeds: Vec<InstanceId> = parts_of(state, &setup, id).into_iter().flatten().collect();
+        // (a Motor's or Motor6D's places no part itself: unread.rs)
+        if (name == setup.c0 || name == setup.c1) && setup.motor.is_some_and(|motor| reflection.class(state.dom.at(id).class).is_a(motor)) {
+            state.joints.unread.motor_built = as_built(state, reflection, &seeds);
+            settle_from_roots(&mut Raised::new(state, |joints| &mut joints.unread.by_motor), reflection, hooks, &setup, &seeds);
+            return;
+        }
         // (an Enabled write that links nothing new places nothing in settled components, whose parts are where their joints put them)
         if name == setup.enabled && !seeds.is_empty() && seeds.iter().all(|seed| state.joints.components.get(seed).is_some_and(|found| found.settled.get() && found.derived.get())) {
             return;

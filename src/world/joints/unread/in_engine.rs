@@ -3,6 +3,16 @@
 use super::*;
 use super::super::Affine3A;
 
+/// A part that a joint moved and nothing has read since
+#[derive(Clone, Copy)]
+struct Moved {
+    part: InstanceId,
+    /// Where it stood before the first of those moves
+    before: Affine3A,
+    /// Moved by a motor's C0 or C1 in a built assembly ([`Unread::moves_late`]): only what reads the part itself places it
+    late: bool,
+}
+
 /// The parts joints moved that nothing has read since, each with where it stood before the first of those moves
 #[derive(Default)]
 #[doc(hidden)]
@@ -16,7 +26,17 @@ pub struct Unread {
     /// By slot, what a Parent write found ([`moved`]): that `frame`, and one more when the client had drawn the instance by then
     #[doc(hidden)]
     pub marks: Vec<u32>,
-    places: Vec<(InstanceId, Affine3A)>,
+    places: Vec<Moved>,
+    /// How many of `places` are late
+    late: usize,
+    /// Late ones that something has read since, for the spatial index to file where they stand now ([`file_read`])
+    filed_late: Vec<InstanceId>,
+    /// Above zero while a motor's C0 or C1 write moves its parts: none is placed at once, whatever the client has drawn
+    #[doc(hidden)]
+    pub by_motor: u32,
+    /// Whether that motor's assembly is as it was built
+    #[doc(hidden)]
+    pub motor_built: bool,
     /// By a part's slot, where its entry was put in `places`: the part's only while that entry names it, so clearing takes no walk
     at: Vec<u32>,
     /// While a client takes what its server sent: the parts it has drawn that a joint moved since that began ([`receiving`])
@@ -67,7 +87,48 @@ impl Unread {
 
     fn entry(&self, part: InstanceId) -> Option<usize> {
         let at = *self.at.get(part.index as usize)? as usize;
-        self.places.get(at).is_some_and(|&(held, _)| held == part).then_some(at)
+        self.places.get(at).is_some_and(|held| held.part == part).then_some(at)
+    }
+
+    /// Whether what moves now is late: a motor's C0 or C1 moves it, in an assembly that is as it was built
+    #[inline]
+    #[doc(hidden)]
+    pub fn moves_late(&self) -> bool {
+        self.by_motor > 0 && self.motor_built
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn any_late(&self) -> bool {
+        self.late > 0
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn is_late(&self, part: InstanceId) -> bool {
+        self.late > 0 && self.entry(part).is_some_and(|at| self.places[at].late)
+    }
+
+    #[doc(hidden)]
+    pub fn late_parts(&self) -> impl Iterator<Item = InstanceId> + '_ {
+        self.places.iter().filter(|moved| moved.late).map(|moved| moved.part)
+    }
+
+    /// Where the spatial index has `part`, if it is late: where it stood before
+    #[inline]
+    #[doc(hidden)]
+    pub fn stood(&self, part: InstanceId) -> Option<Affine3A> {
+        if self.late == 0 {
+            return None;
+        }
+        self.entry(part).map(|at| self.places[at]).filter(|moved| moved.late).map(|moved| moved.before)
+    }
+
+    /// Whether [`Unread::clear`] has nothing to do
+    #[inline]
+    #[doc(hidden)]
+    pub fn is_clear(&self) -> bool {
+        self.places.len() == self.late && !self.any_changed
     }
 
     /// What a Parent write of `id` in this frame found
@@ -82,6 +143,7 @@ impl Unread {
     #[inline]
     #[doc(hidden)]
     pub fn freed(&mut self, id: InstanceId) {
+        self.remove(id);
         if let Some(mark) = self.marks.get_mut(id.index as usize) {
             *mark = u32::MAX;
         }
@@ -90,7 +152,12 @@ impl Unread {
     /// A joint moves `part` from `before`: kept unless an earlier move's is.
     #[doc(hidden)]
     pub fn keep(&mut self, part: InstanceId, before: Affine3A) {
-        if self.entry(part).is_some() {
+        let late = self.moves_late();
+        if let Some(at) = self.entry(part) {
+            if late && !self.places[at].late {
+                self.places[at].late = true;
+                self.late += 1;
+            }
             return;
         }
         let slot = part.index as usize;
@@ -98,23 +165,40 @@ impl Unread {
             self.at.resize(slot + 1, u32::MAX);
         }
         self.at[slot] = self.places.len() as u32;
-        self.places.push((part, before));
+        self.places.push(Moved { part, before, late });
+        self.late += usize::from(late);
     }
 
     /// Forgets where `part` stood, and gives it.
     #[doc(hidden)]
     pub fn take(&mut self, part: InstanceId) -> Option<Affine3A> {
-        let at = self.entry(part)?;
-        let (_, before) = self.places.swap_remove(at);
-        if let Some(&(moved, _)) = self.places.get(at) {
-            self.at[moved.index as usize] = at as u32;
+        let taken = self.remove(part)?;
+        if taken.late {
+            self.filed_late.push(part);
         }
-        Some(before)
+        Some(taken.before)
     }
 
-    #[doc(hidden)]
-    pub fn clear(&mut self) {
-        self.places.clear();
+    fn remove(&mut self, part: InstanceId) -> Option<Moved> {
+        let at = self.entry(part)?;
+        let taken = self.places.swap_remove(at);
+        if let Some(moved) = self.places.get(at) {
+            self.at[moved.part.index as usize] = at as u32;
+        }
+        self.late -= usize::from(taken.late);
+        Some(taken)
+    }
+
+    /// Every part is placed but the late ones ([`place_all`]).
+    fn clear(&mut self) {
+        if self.late == 0 {
+            self.places.clear();
+        } else if self.places.len() > self.late {
+            self.places.retain(|moved| moved.late);
+            for (at, moved) in self.places.iter().enumerate() {
+                self.at[moved.part.index as usize] = at as u32;
+            }
+        }
         if self.any_changed {
             self.any_changed = false;
             self.builds = self.builds.wrapping_add(1);
@@ -139,6 +223,44 @@ impl Unread {
         let now = self.builds.wrapping_add(1);
         !self.any_changed || !parts.any(|part| self.changed.get(part.index as usize) == Some(&now))
     }
+}
+
+/// Every part is placed, and every assembly built, but for the late parts of those that no change has taken apart since.
+#[doc(hidden)]
+pub fn place_all(state: &mut State, reflection: &Reflection) {
+    let unread = &state.joints.unread;
+    if unread.late > 0 && unread.any_changed {
+        let late: Vec<InstanceId> = unread.late_parts().collect();
+        for part in late {
+            let assembly = assembly_parts(state, reflection, part);
+            if !state.joints.unread.is_built(assembly.iter().copied()) {
+                state.joints.unread.take(part);
+            }
+        }
+    }
+    state.joints.unread.clear();
+}
+
+/// The late parts that something has read since are filed in the spatial index where they stand now, and those of anchored assemblies
+/// placed there for the simulation: until then both hold them where they stood ([`crate::world::broadphase::stored`],
+/// [`crate::world::physics::Physics::late_read`]).
+#[doc(hidden)]
+pub fn file_read(state: &mut State, reflection: &Reflection) {
+    if state.joints.unread.filed_late.is_empty() {
+        return;
+    }
+    let Some(cframe) = state.joints.setup.as_ref().map(|setup| setup.cframe) else { return };
+    let mut read = std::mem::take(&mut state.joints.unread.filed_late);
+    for part in read.drain(..) {
+        if state.dom.get(part).is_some() && !state.joints.unread.is_late(part) {
+            state.dom.bump_version_of(part, cframe);
+            crate::world::broadphase::stored(state, reflection, part, cframe);
+            if let Some(scene) = &mut state.physics {
+                scene.late_read(&state.dom, part);
+            }
+        }
+    }
+    state.joints.unread.filed_late = read;
 }
 
 /// `part`'s place is read, and with it that of each part its joints hang it from, up to its assembly's root, and of no other

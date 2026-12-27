@@ -141,8 +141,10 @@ fn count_anchored(state: &mut State, names: &Names, world: u32, unit: u32) {
 
 /// A part's entry, read from the dom now
 fn entry_of(state: &State, engine: &Engine, names: &Names, part: InstanceId) -> Entry {
-    let solid = super::query::solid_with(state, &engine.reflection, &names.shapes, part);
     let instance = state.dom.at(part);
+    // (a part that a motor's C0 or C1 moved is where it was until something reads it: world/joints/unread.rs)
+    let transform = state.joints.unread.stood(part).unwrap_or_else(|| super::frame::affine_of(state.dom.raw_get_of(instance, names.cframe)));
+    let solid = super::query::solid_at(state, &engine.reflection, &names.shapes, part, &transform);
     let not_false = |name: Option<NameId>| name.and_then(|n| state.dom.raw_get_of(instance, n)).and_then(Value::as_bool) != Some(false);
     let can_collide = not_false(names.can_collide);
     Entry { solid, can_query: can_collide || not_false(names.can_query), can_collide }
@@ -1151,6 +1153,7 @@ fn open_inner(engine: &Engine, root: InstanceId, for_query: bool) -> (Option<u32
     let Some(names) = engine.state.borrow().spatial.names else { return (None, 0.0) };
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
+    super::joints::unread::in_engine::file_read(state, &engine.reflection);
     settle(state, &engine.reflection);
     if state.dom.get(root).is_none() {
         return (None, 0.0);

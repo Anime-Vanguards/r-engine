@@ -315,6 +315,7 @@ impl World {
         if !(lo.is_finite() && hi.is_finite()) {
             return (lo, hi);
         }
+        query::read_near(engine, world, lo, hi, grid::UNANCHORED);
         broadphase::visit_box(&mut engine.state.borrow_mut(), world, lo, hi, grid::UNANCHORED, |part, entry| visit(Candidate::of(part, entry)));
         (lo, hi)
     }

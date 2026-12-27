@@ -25,9 +25,20 @@
 //! there when their joints go. In one that changed they are unread as after any joint's move: once its joint goes, a part stands where
 //! the joint held it before the root moved. A model's PivotTo reads none of them, the roots neither.
 //!
+//! A C0 or C1 write of a Motor or Motor6D in a built assembly is never placed at once, on a client that has drawn the parts either, and
+//! neither does what places every part (a query, a frame, a server's resumption) place what it moves. What does is a read of the part
+//! itself (as above), a move of its assembly, a Transform the step applies, a step that moves the assembly, and a spatial query whose walk
+//! comes to a cell of the grid (world/grid.rs) that the assembly was filed in. In an assembly taken apart, before the write or after it,
+//! what places every part places these too, and still the write itself never does. Until then the spatial index holds the part where it stood:
+//! a query of the place the motor gave it finds nothing, and one of the place it had finds it gone, having read it. In an anchored assembly
+//! the simulation holds it there too, so a loose part falls through it at both places: one that comes to a cell the assembly was filed in
+//! reads it (world/physics/in_motion.rs meet_late). In a loose one, not measured, it takes the part where the motor puts it.
+//!
 //! Measured in Roblox 0.751, a client and a server: tools/parity/probes/weld_places_late.luau, weld_places_late_after.luau,
 //! weld_places_late_moves.luau, weld_places_drawn.luau, weld_places_settled.luau, weld_places_changed.luau, weld_places_models.luau and,
-//! on a client that shows its frames, weld_places_changed_drawn.luau and weld_places_models_drawn.luau; a server with its client:
+//! on a client that shows its frames, weld_places_changed_drawn.luau and weld_places_models_drawn.luau; motors: weld_places_motors.luau,
+//! weld_places_motors_apart.luau, weld_places_motors_met.luau and, on a client that shows its frames, weld_places_motors_drawn.luau and
+//! weld_places_motors_apart_drawn.luau; a server with its client:
 //! loopback/weld_places_same_frame.luau, weld_places_heard.luau, weld_places_told.luau and weld_places_carried.luau.
 
 use super::{Affine3A, Component, Hooks, InstanceId, NameId, Reflection, Setup, State, anchored, assemblies_of, component, place, root_part, settle, setup_of};
@@ -44,8 +55,12 @@ pub(super) fn note(state: &mut State, part: InstanceId, before: Affine3A) {
     if unread.carrying > 0 {
         return;
     }
-    if unread.drawing && marked(state, part).unwrap_or(unread.frame > 0) {
-        let Some(arriving) = &mut state.joints.unread.arriving else { return };
+    if unread.by_motor == 0 && unread.drawing && marked(state, part).unwrap_or(unread.frame > 0) {
+        let Some(arriving) = &mut state.joints.unread.arriving else {
+            // (placed, with what a motor's C0 or C1 moved it by before)
+            state.joints.unread.take(part);
+            return;
+        };
         arriving.push(part);
     }
     state.joints.unread.keep(part, before);
@@ -102,7 +117,7 @@ pub fn frame_drawn(engine: &Engine) {
     if !state.joints.unread.drawing {
         return;
     }
-    state.joints.unread.clear();
+    in_engine::place_all(&mut state, &engine.reflection);
     state.joints.unread.frame = state.joints.unread.frame.wrapping_add(2);
 }
 
@@ -178,13 +193,28 @@ pub(crate) fn point_opens(engine: &Engine) {
 #[inline]
 #[doc(hidden)]
 pub fn all_read(engine: &Engine) {
-    let nothing = {
-        let unread = &engine.state.borrow().joints.unread;
-        unread.is_empty() && !unread.any_changed
-    };
+    let nothing = engine.state.borrow().joints.unread.is_clear();
     if !nothing {
-        engine.state.borrow_mut().joints.unread.clear();
+        in_engine::place_all(&mut engine.state.borrow_mut(), &engine.reflection);
     }
+}
+
+/// A query's walk came to the cells that `walked` were filed in: those of them that a motor's C0 or C1 moved are read. Whether one was,
+/// which the walk then finds where it stands now, or not at all.
+#[doc(hidden)]
+pub fn walked_by(engine: &Engine, walked: impl IntoIterator<Item = InstanceId>) -> bool {
+    if !engine.state.borrow().joints.unread.any_late() {
+        return false;
+    }
+    let unread = &mut engine.state.borrow_mut().joints.unread;
+    let mut any = false;
+    for part in walked {
+        if unread.is_late(part) {
+            unread.take(part);
+            any = true;
+        }
+    }
+    any
 }
 
 /// After a write that may have joined or split the assemblies of the parts in [`super::Joints::regrouped`]: one of them that stands alone

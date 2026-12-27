@@ -1,0 +1,79 @@
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 77 of 78 lines all 2 sessions print alike; recording automation/client/weld_places_motors_apart_drawn/2026-12-27-192435-dc86a8
+# captured: 2026-12-27
+Weld: a part joined to A, C0, off: A 0.0 B 4.0
+Weld: a part joined to A, C0, A read: A 0.0 B 4.0
+Weld: a part joined to A, C0, B read: A 0.0 B 4.0
+Weld: a part joined to A, C0, a query: A 0.0 B 4.0
+Weld: a part joined to A, C0, a frame: A 0.0 B 4.0
+Weld: a part joined to A, C0, ten frames: A 0.0 B 4.0
+Weld: a part joined to A, C0, A's CFrame: A 100.0 B 104.0
+Weld: A's Size written, C0, off: A 0.0 B 4.0
+Weld: A's Size written, C0, A read: A 0.0 B 4.0
+Weld: A's Size written, C0, B read: A 0.0 B 4.0
+Weld: A's Size written, C0, a query: A 0.0 B 4.0
+Weld: A's Size written, C0, a frame: A 0.0 B 4.0
+Weld: A's Size written, C0, ten frames: A 0.0 B 4.0
+Weld: A's Size written, C0, A's CFrame: A 100.0 B 104.0
+Weld: B's Size written, C0, off: A 0.0 B 4.0
+Weld: B's Size written, C0, A read: A 0.0 B 4.0
+Weld: B's Size written, C0, B read: A 0.0 B 4.0
+Weld: B's Size written, C0, a query: A 0.0 B 4.0
+Weld: B's Size written, C0, a frame: A 0.0 B 4.0
+Weld: B's Size written, C0, ten frames: A 0.0 B 4.0
+Weld: B's Size written, C0, A's CFrame: A 100.0 B 104.0
+Weld: C0, a part joined to A, a query: A 0.0 B 4.0
+Weld: C0, a part joined to A, a frame: A 0.0 B 4.0
+Weld: C0, a part joined to A, ten frames: A 0.0 B 4.0
+Weld: a part joined to A, C0, a query, C0, off: A 0.0 B 5.0
+Weld: a part joined to A, C0, a frame, C0, off: A 0.0 B 5.0
+Motor: a part joined to A, C0, off: A 0.0 B 3.0
+Motor: a part joined to A, C0, A read: A 0.0 B 3.0
+Motor: a part joined to A, C0, B read: A 0.0 B 4.0
+Motor: a part joined to A, C0, a query: A 0.0 B 4.0
+Motor: a part joined to A, C0, a frame: A 0.0 B 4.0
+Motor: a part joined to A, C0, ten frames: A 0.0 B 4.0
+Motor: a part joined to A, C0, A's CFrame: A 100.0 B 104.0
+Motor: A's Size written, C0, off: A 0.0 B 3.0
+Motor: A's Size written, C0, A read: A 0.0 B 3.0
+Motor: A's Size written, C0, B read: A 0.0 B 4.0
+Motor: A's Size written, C0, a query: A 0.0 B 4.0
+Motor: A's Size written, C0, a frame: A 0.0 B 4.0
+Motor: A's Size written, C0, ten frames: A 0.0 B 4.0
+Motor: A's Size written, C0, A's CFrame: A 100.0 B 104.0
+Motor: B's Size written, C0, off: A 0.0 B 3.0
+Motor: B's Size written, C0, A read: A 0.0 B 3.0
+Motor: B's Size written, C0, B read: A 0.0 B 4.0
+Motor: B's Size written, C0, a query: A 0.0 B 4.0
+Motor: B's Size written, C0, a frame: A 0.0 B 4.0
+Motor: B's Size written, C0, ten frames: A 0.0 B 4.0
+Motor: B's Size written, C0, A's CFrame: A 100.0 B 104.0
+Motor: C0, a part joined to A, a query: A 0.0 B 4.0
+Motor: C0, a part joined to A, a frame: A 0.0 B 4.0
+Motor: C0, a part joined to A, ten frames: A 0.0 B 4.0
+Motor: a part joined to A, C0, a query, C0, off: A 0.0 B 4.0
+Motor: a part joined to A, C0, a frame, C0, off: A 0.0 B 4.0
+Motor6D: a part joined to A, C0, off: A 0.0 B 3.0
+Motor6D: a part joined to A, C0, A read: A 0.0 B 3.0
+Motor6D: a part joined to A, C0, B read: A 0.0 B 4.0
+Motor6D: a part joined to A, C0, a query: A 0.0 B 4.0
+Motor6D: a part joined to A, C0, ten frames: A 0.0 B 4.0
+Motor6D: a part joined to A, C0, A's CFrame: A 100.0 B 104.0
+Motor6D: A's Size written, C0, off: A 0.0 B 3.0
+Motor6D: A's Size written, C0, A read: A 0.0 B 3.0
+Motor6D: A's Size written, C0, B read: A 0.0 B 4.0
+Motor6D: A's Size written, C0, a query: A 0.0 B 4.0
+Motor6D: A's Size written, C0, a frame: A 0.0 B 4.0
+Motor6D: A's Size written, C0, ten frames: A 0.0 B 4.0
+Motor6D: A's Size written, C0, A's CFrame: A 100.0 B 104.0
+Motor6D: B's Size written, C0, off: A 0.0 B 3.0
+Motor6D: B's Size written, C0, A read: A 0.0 B 3.0
+Motor6D: B's Size written, C0, B read: A 0.0 B 4.0
+Motor6D: B's Size written, C0, a query: A 0.0 B 4.0
+Motor6D: B's Size written, C0, a frame: A 0.0 B 4.0
+Motor6D: B's Size written, C0, ten frames: A 0.0 B 4.0
+Motor6D: B's Size written, C0, A's CFrame: A 100.0 B 104.0
+Motor6D: C0, a part joined to A, a query: A 0.0 B 4.0
+Motor6D: C0, a part joined to A, a frame: A 0.0 B 4.0
+Motor6D: C0, a part joined to A, ten frames: A 0.0 B 4.0
+Motor6D: a part joined to A, C0, a query, C0, off: A 0.0 B 4.0
+Motor6D: a part joined to A, C0, a frame, C0, off: A 0.0 B 4.0

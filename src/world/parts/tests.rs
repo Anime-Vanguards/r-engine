@@ -893,6 +893,106 @@ fn a_drawn_part_is_placed_whatever_moves_it() {
     }
 }
 
+/// A motor's C0 write in a built assembly moves its part once something reads that part, comes to a grid cell the assembly was filed in,
+/// or moves the assembly: whatever the client draws, and on a server (Roblox 0.751: tools/parity/probes/weld_places_motors.luau and
+/// weld_places_motors_drawn.luau).
+#[test]
+fn a_motors_offset_waits_for_a_read() {
+    for (draws, server) in [(true, false), (false, false), (false, true)] {
+        let profile = crate::client_profile::ClientProfile::parse(&format!(r#"{{"device":{{"draws":{draws}}}}}"#)).expect("a profile");
+        let run_context = if server { crate::RunContext::Server } else { crate::RunContext::Client };
+        let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context, local_player: !server, profile, ..Options::default() }).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        run(&lua, &engine, &format!("{HELPERS}\nlocal Draws, Side = {draws}, 'server {server}, drawn {draws}'\n{}", r#"
+        local function Seen(Name, Anchored)
+            local Made = Part(Name, Anchored)
+            Made.CanCollide, Made.CanQuery = true, true
+            return Made
+        end
+        local function Ray(Z)
+            local Hit = workspace:Raycast(Vector3.new(0, 60, Z), Vector3.yAxis * -20)
+            return if Hit then Hit.Instance.Name else "nothing"
+        end
+        local function Fall(Z)
+            local Ball = Seen("Ball", false)
+            Ball.Position, Ball.AssemblyLinearVelocity = Vector3.new(0, 56, Z), Vector3.yAxis * -20
+            for _ = 1, 45 do task.wait() end
+            local Y = Ball.Position.Y
+            Ball:Destroy()
+            return if Y < 47 then "falls past" else "meets it"
+        end
+        local function Write(Set) Set.J.C0 += Vector3.zAxis * 7 end
+        local function Off(Set) Set.J.Enabled = false end
+        local function Join(Set)
+            local D, Weld = Seen("D", false), Instance.new("Weld")
+            D.Position = Vector3.new(0, 50, -4)
+            Weld.Part0, Weld.Part1, Weld.C0, Weld.Parent = Set.A, D, CFrame.new(0, 0, -4), Set.A
+            Set.D = D
+        end
+        for _, Kind in { "Motor", "Motor6D" } do
+            for Name, Case in {
+                ["written"] = { function() end, 3 },
+                ["A read"] = { function(Set) return Set.A.Position end, 3 },
+                ["B read"] = { function(Set) return Set.B.Position end, 10 },
+                ["ten frames"] = { function() for _ = 1, 10 do task.wait() end end, 3 },
+                ["a ray at the new place"] = { function() Is(Ray(10), "nothing", "the new place") end, 3 },
+                ["a ray in the old cell"] = { function() Is(Ray(7.5), "nothing", "beside the old place") end, 10 },
+                ["a ray at both"] = { function() Is(Ray(3), "nothing", "the old place") Is(Ray(10), "B", "the new place, read") end, 10 },
+                ["B read, a ray at both"] = { function(Set)
+                    local _ = Set.B.Position
+                    Is(Ray(10), "B", "the new place, B read")
+                    Is(Ray(3), "nothing", "the old place, B read")
+                end, 10 },
+                ["boxes at both"] = { function()
+                    Is(#workspace:GetPartBoundsInBox(CFrame.new(0, 50, 10), Vector3.one), 0, "a box at the new place")
+                    Is(#workspace:GetPartBoundsInBox(CFrame.new(0, 50, 3.5), Vector3.one * 0.5), 0, "a box at the old place")
+                    Is(#workspace:GetPartBoundsInBox(CFrame.new(0, 50, 10), Vector3.one), 1, "a box at the new place, read")
+                end, 10 },
+                ["a ball over the new place"] = { function() Is(Fall(10), "falls past", "a ball over the new place") end, 3 },
+                ["a ball over the old place"] = { function() Is(Fall(3), "falls past", "a ball over the old place") end, 10 },
+                ["B read, a ball over the new place"] = { function(Set)
+                    local _ = Set.B.Position
+                    Is(Fall(10), "meets it", "a ball over the new place, B read")
+                end, 10 },
+                ["A moved"] = { function(Set)
+                    Set.A.CFrame += Vector3.zAxis * 100
+                    Is(Ray(110), "B", "the place it was carried to")
+                end, 110 },
+                ["D joined"] = { function() end, 3, Join },
+                ["D joined, a query elsewhere"] = { function() Ray(400) end, 10, Join },
+                ["D joined after, a query elsewhere"] = { function(Set) Join(Set) Ray(400) end, 10 },
+                ["D joined, ten frames"] = { function() for _ = 1, 10 do task.wait() end end, 10, Join },
+                ["D joined, A moved"] = { function(Set) Set.A.CFrame += Vector3.zAxis * 100 end, if Draws then 110 else 3, Join },
+                ["the assembly gone"] = { function(Set)
+                    Set.B:Destroy()
+                    local Next = Seen("Next", true)
+                    Next.Size, Next.Position = Vector3.one * 2, Vector3.new(0, 50, 10)
+                    Is(Ray(10), "Next", "a part made after it")
+                    Next:Destroy()
+                end },
+            } do
+                local Set = { A = Seen("A", true), B = Seen("B", false), J = Instance.new(Kind) }
+                Set.A.Size, Set.B.Size = Vector3.one * 4, Vector3.one * 2
+                Set.A.Position, Set.B.Position = Vector3.new(0, 50, 0), Vector3.new(0, 50, 3)
+                Set.J.Part0, Set.J.Part1, Set.J.C0, Set.J.Parent = Set.A, Set.B, CFrame.new(0, 0, 3), Set.A
+                for _ = 1, 4 do task.wait() end
+                if Case[3] then Case[3](Set) end
+                Write(Set)
+                Case[1](Set)
+                if Case[2] then
+                    Off(Set)
+                    Is(Set.B.Position.Z, Case[2], `B, {Kind}, {Name}, {Side}`)
+                end
+                Set.A:Destroy()
+                Set.B:Destroy()
+                if Set.D then Set.D:Destroy() end
+            end
+        end
+        "#));
+    }
+}
+
 /// A Motor holds the DesiredAngle it has over a write near it, a Motor6D one nearer still; a write that is taken fires CurrentAngle's
 /// events too, SetDesiredAngle those alone; a clone starts at 0 (Studio 0.751: tools/parity/probes/motor_goal_writes.luau,
 /// motor_goal_signals.luau).
