@@ -8,6 +8,15 @@ use crate::reflection::{K, KNOWN_NAMES};
 #[doc(hidden)]
 pub const COLORS: [K; 6] = [K::HeadColor3, K::TorsoColor3, K::LeftArmColor3, K::RightArmColor3, K::LeftLegColor3, K::RightLegColor3];
 
+// (services/body_colors.rs property_changed tells a colour's name by its distance from the first)
+const _: () = {
+    let mut color = 1;
+    while color < COLORS.len() {
+        assert!(COLORS[color] as usize == COLORS[0] as usize + color, "the BodyColors colours are neighbours in reflection.rs known_names!, in this order");
+        color += 1;
+    }
+};
+
 /// The body parts of a rig in the order Studio writes them, whatever the children's: each one's name and its colour of [`COLORS`].
 const R6: &[(&[u8], usize)] = &[(b"Head", 0), (b"Left Leg", 4), (b"Right Leg", 5), (b"Torso", 1), (b"Left Arm", 2), (b"Right Arm", 3)];
 const R15: &[(&[u8], usize)] = &[

@@ -4410,8 +4410,8 @@ Method("Player", "ClearCharacterAppearance", function(Self)
 		return
 	end
 	for _, Item in Character:GetChildren() do
-		if Item:IsA("Accessory") or Item:IsA("Shirt") or Item:IsA("Pants") or Item:IsA("CharacterMesh") or Item:IsA("BodyColors") then
-			-- (taken out, not destroyed: loopback/character_appearance_cleared.luau)
+		if Item:IsA("Accessory") or Item:IsA("Shirt") or Item:IsA("Pants") or Item:IsA("CharacterMesh") or Item:IsA("BodyColors") or Item:IsA("ShirtGraphic") then
+			-- (taken out, not destroyed, and a ShirtGraphic with them: loopback/studio_clear_appearance_items.luau)
 			Item.Parent = nil
 		end
 	end

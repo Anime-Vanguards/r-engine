@@ -7053,3 +7053,52 @@ return {
     // (the server's Torso takes the new BodyColors' class default; the client's own arm stays)
     assert!(has(&lines, "client print: added red other green"), "{lines:?}");
 }
+
+/// A tool its client equips right after a RemoteFunction answers it (its thread runs while the client takes its server's messages) is
+/// its own equip: the server has it in the character too
+#[test]
+fn a_tool_equipped_as_a_call_answers_reaches_the_server() {
+    let summary = run_pair(
+        "equip-after-invoke",
+        r##"
+return {
+	Server = function(Context)
+		local Player = Context.Player
+		local Remote = Instance.new("RemoteFunction")
+		Remote.OnServerInvoke = function()
+			return true
+		end
+		Remote.Parent = game:GetService("ReplicatedStorage")
+		while not (Player.Character and Player.Character:FindFirstChild("RightHand") and Player:FindFirstChildOfClass("Backpack")) do
+			task.wait()
+		end
+		task.wait(0.1)
+		local Tool = Instance.new("Tool")
+		Tool.Name, Tool.RequiresHandle = "Held", false
+		Tool.Parent = Player:FindFirstChildOfClass("Backpack")
+		while Tool.Parent ~= Player.Character do
+			task.wait()
+		end
+		print("equipped")
+	end,
+	Client = function()
+		local Player = game:GetService("Players").LocalPlayer
+		local Humanoid = (Player.Character or Player.CharacterAdded:Wait()):WaitForChild("Humanoid")
+		local Tool = Player:WaitForChild("Backpack"):WaitForChild("Held")
+		local Remote = game:GetService("ReplicatedStorage"):WaitForChild("RemoteFunction")
+		print("answered", Remote:InvokeServer())
+		Humanoid:EquipTool(Tool)
+		print("held", Tool.Parent == Player.Character)
+		task.wait(0.5)
+		print("@done")
+	end,
+}
+"##,
+        None,
+        &["--seconds", "4"],
+    );
+    let lines = lines(&summary);
+    for wanted in ["client print: answered true", "client print: held true", "server print: equipped"] {
+        assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+    }
+}

@@ -10,7 +10,7 @@ use std::rc::Rc;
 pub fn shown_brick_color(value: &Value) -> Option<dom::Color3> {
     let Value::Dom(variant) = value else { return None };
     let Variant::BrickColor(brick) = &**variant else { return None };
-    Some(lune_roblox::datatypes::types::Color3::from(lune_roblox::datatypes::types::BrickColor::from(*brick)).into())
+    Some(crate::services::body_colors::in_project::brick_color(*brick))
 }
 
 #[doc(hidden)]

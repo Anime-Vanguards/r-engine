@@ -1,0 +1,27 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 24 of 24 lines all 3 sessions print alike; recording automation/paired/studio_clear_appearance_items/2026-12-27-120304-61041b
+# captured: 2026-12-27
+server: Accessory, clear 1: out, Destroying 0 times, 1 children, back in true
+server: Shirt, clear 1: out, Destroying 0 times, 1 children, back in true
+server: Pants, clear 1: out, Destroying 0 times, 1 children, back in true
+server: CharacterMesh, clear 1: out, Destroying 0 times, 1 children, back in true
+server: BodyColors, clear 1: out, Destroying 0 times, 1 children, back in true
+server: ShirtGraphic, clear 1: out, Destroying 0 times, 1 children, back in true
+server: Accessory, clear 2: out, Destroying 0 times, 1 children, back in true
+server: Shirt, clear 2: out, Destroying 0 times, 1 children, back in true
+server: Pants, clear 2: out, Destroying 0 times, 1 children, back in true
+server: CharacterMesh, clear 2: out, Destroying 0 times, 1 children, back in true
+server: BodyColors, clear 2: out, Destroying 0 times, 1 children, back in true
+server: ShirtGraphic, clear 2: out, Destroying 0 times, 1 children, back in true
+client: Accessory, clear 1: out, Destroying 0 times, 1 children, back in true
+client: Shirt, clear 1: out, Destroying 0 times, 1 children, back in true
+client: Pants, clear 1: out, Destroying 0 times, 1 children, back in true
+client: CharacterMesh, clear 1: out, Destroying 0 times, 1 children, back in true
+client: BodyColors, clear 1: out, Destroying 0 times, 1 children, back in true
+client: ShirtGraphic, clear 1: out, Destroying 0 times, 1 children, back in true
+client: Accessory, clear 2: out, Destroying 0 times, 1 children, back in true
+client: Shirt, clear 2: out, Destroying 0 times, 1 children, back in true
+client: Pants, clear 2: out, Destroying 0 times, 1 children, back in true
+client: CharacterMesh, clear 2: out, Destroying 0 times, 1 children, back in true
+client: BodyColors, clear 2: out, Destroying 0 times, 1 children, back in true
+client: ShirtGraphic, clear 2: out, Destroying 0 times, 1 children, back in true

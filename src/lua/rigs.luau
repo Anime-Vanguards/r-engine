@@ -1235,7 +1235,7 @@ end
 -- does (Scale above), then the values, the description's copy and Body Colors (Rigs.Dress). Measured, a 0.747 server with the web
 -- unreachable (tools/parity/probes/loopback/character_appearance_offline.luau, two takes alike): the stand-in's parts at the blank
 -- description's scales (BodyTypeScale 0.3: the Head 1.1589776, 1.1820126, 1.1606383, HipHeight 2.1924231) in the classic colours,
--- for a join, LoadCharacter and LoadCharacterAsync alike. A black colour is a description's unset one and leaves its parts, as there.
+-- for a join, LoadCharacter and LoadCharacterAsync alike. The Body Colors writes its six colours to the parts as it comes in, black too.
 local DressValues = Rigs.Dress
 function Rigs.Dress(Model, Humanoid, Description, R6)
 	if not R6 and Humanoid then

@@ -164,6 +164,7 @@ fn shape(dom: &rbx_dom_weak::WeakDom) -> Vec<String> {
 #[test]
 fn the_takes_applied_in_order_are_the_written_recording() {
     let (taken, written, scene) = takes(16);
+    assert_eq!(written["playbackVersion"], super::PLAYBACK_VERSION);
     // the scene: each take's new instances grafted where it says, its references set by path
     let mut dom = rbx_dom_weak::WeakDom::new(rbx_dom_weak::InstanceBuilder::new("DataModel"));
     let mut refs = Vec::new();
@@ -190,6 +191,7 @@ fn the_takes_applied_in_order_are_the_written_recording() {
     let mut motion: Vec<(String, Vec<Json>)> = Vec::new();
     for take in &taken {
         let entries: Json = serde_json::from_slice(&take.playback).unwrap();
+        assert_eq!(entries["playbackVersion"], written["playbackVersion"]);
         actions.extend(entries["actions"].as_array().unwrap().iter().cloned());
         frames.extend(entries["frames"].as_array().unwrap().iter().cloned());
         for entry in entries["motion"].as_array().unwrap() {
