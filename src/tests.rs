@@ -17115,9 +17115,7 @@ fn a_viewport_light_direction_of_no_length_is_the_default() {
 fn a_viewport_light_direction_of_no_length_in_a_file_is_the_default() {
     use super::project::{Mount, mount_at};
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Vector3};
-    let dir = std::env::temp_dir().join(format!("r-engine-light-direction-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("light-direction-test");
     let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
     let mut lights = InstanceBuilder::new("Folder").with_name("Lights");
     for (name, length) in [("Zero", 0.0), ("Tiny", 0.001), ("Short", 0.003), ("Kept", 0.0032)] {
@@ -17136,7 +17134,6 @@ fn a_viewport_light_direction_of_no_length_in_a_file_is_the_default() {
         end
     "#);
     drop(lua);
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(output, ["print: Zero -1.0000 -1 -1", "print: Tiny -1.0000 -1 -1", "print: Short -1.0000 -1 -1", "print: Kept 0.0032 0 0"]);
 }
 

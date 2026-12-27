@@ -521,7 +521,6 @@ fn rojo_prescan_stops_before_a_rejected_service_and_later_mounts() {
     prescan.mount_at(engine, &mounts[0]).unwrap();
     let error = prescan.mount_at(engine, &mounts[1]).err().unwrap();
     assert_eq!(error, "Folder/Rejected: Folder is not a service (paths start with one, e.g. ReplicatedStorage/Folder/Rejected)");
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -539,7 +538,6 @@ fn rojo_prescan_rechecks_a_directory_renamed_before_mount() {
     std::fs::rename(dir.join("before"), dir.join("after")).unwrap();
     let expected = mount_at(engine, &spec).expect_err("missing directory");
     let actual = mount_at_with_node(engine, &spec, Some(node)).err();
-    std::fs::remove_dir_all(dir).unwrap();
     assert_eq!(actual.as_deref(), Some(expected.as_str()));
 }
 
@@ -578,7 +576,6 @@ fn rojo_prescan_bounds_pending_listings_and_mounts_every_batch_in_order() {
     for (&child, name) in children.iter().zip(expected) {
         assert_eq!(state.dom.at(child).name.as_bytes(), name.as_bytes());
     }
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -622,7 +619,6 @@ fn rojo_prescan_waits_for_a_service_file_or_metadata_error_before_listing_later_
     for mount in &mounts[next..] {
         prescan.mount_at(engine, mount).unwrap();
     }
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 /// Rojo `$path` prescanning produces the exact same DataModel (instances, order, serials, attributes, ignored specs)
@@ -690,7 +686,6 @@ fn rojo_prescan_and_template_meta_preserve_exact_parity_and_warnings() {
         )
         .unwrap();
     assert!(tpl_call.is_finished().unwrap(), "template verify failed");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// In a non-frozen process that keeps state between runs (`r-engine serve`), editing `.meta.json` or `init.meta.json`
@@ -766,6 +761,5 @@ fn kept_remount_sees_same_length_restored_mtime_meta_edit() {
         crate::lua::globals::CallOutcome::Pending => Some("script yielded unexpectedly".to_string()),
         crate::lua::globals::CallOutcome::Failed(message, _) => Some(message),
     };
-    let _ = std::fs::remove_dir_all(&dir);
     assert!(failure.is_none(), "remount missed same-length restored-mtime meta edit: {}", failure.unwrap_or_default());
 }

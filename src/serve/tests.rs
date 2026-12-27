@@ -341,7 +341,7 @@ fn one_hour() -> crate::scheduler::HourPin {
 #[test]
 fn a_prepared_run_is_stale_once_the_hour_turns() {
     modules::reuse_compiled_modules();
-    let root = std::env::temp_dir().join(format!("r-engine-serve-hour-{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    let root = crate::test_temp::Temp::new("serve-hour");
     std::fs::create_dir_all(root.join("empty")).unwrap();
     let harness = root.join("Hour.luau");
     std::fs::write(&harness, "return function(Context) Context.Checkpoint() print(os.time() // 3600) end").unwrap();
@@ -362,7 +362,6 @@ fn a_prepared_run_is_stale_once_the_hour_turns() {
         let summary: serde_json::Value = serde_json::from_str(reply["stdout"].as_str().unwrap().trim()).unwrap();
         assert_eq!(summary["output"][0]["message"], format!("{}", hour / 3_600_000.0 + later), "{summary}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// A harness with Prepare: its Prepare gets a Context without the command's fields, Seconds and Fps,
