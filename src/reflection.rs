@@ -289,6 +289,9 @@ impl Refuses {
 
     #[inline]
     pub fn passes_over(self, number: f64) -> bool {
+        // (as the float32 it would be stored as: a BaseMoveSpeed of 1e300 is refused like an infinity,
+        // tools/parity/probes/studio_property_limits_rest.luau)
+        let number = number as f32;
         match self {
             Refuses::Nothing => false,
             Refuses::NotANumber => number.is_nan(),

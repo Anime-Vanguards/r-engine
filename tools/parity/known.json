@@ -1079,6 +1079,16 @@
 			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
 		}
 	],
+	"studio_property_limits_rest": [
+		{
+			"line": "AudioGate.Threshold ",
+			"why": "a NumberRange with not-a-number in it is stored; Studio leaves what the property held"
+		},
+		{
+			"line": "WrapLayer.Puffiness ",
+			"why": "not-a-number is stored; Studio reads 1"
+		}
+	],
 	"joined_part_digits": [
 		{
 			"line": "Weld 1 turned first a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
