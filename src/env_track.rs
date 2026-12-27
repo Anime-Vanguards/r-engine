@@ -403,6 +403,18 @@ pub fn var_named(name: &str) -> Option<String> {
     var_os_named(name).and_then(|value| value.into_string().ok())
 }
 
+/// Sets the thread's job's own values in the environment of `process`, which is to run what the job runs (nothing without a job)
+pub fn give_job_values(process: &mut std::process::Command) {
+    let Some(job) = current() else { return };
+    for (key, own) in ALL.iter().zip(&job.overrides) {
+        match own {
+            Some(Some(value)) => process.env(key.name(), value),
+            Some(None) => process.env_remove(key.name()),
+            None => continue,
+        };
+    }
+}
+
 fn note_unknown() {
     match HERE.try_with(|here| here.job.borrow().as_ref().map(|job| job.unknown.store(true, Ordering::Relaxed)).is_some()) {
         Ok(true) => {}

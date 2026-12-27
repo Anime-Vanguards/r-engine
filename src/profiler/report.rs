@@ -3753,7 +3753,9 @@ fn write_timeline_section(input: &Input, scope: &[u32], cpu_by_frame: &FxHashMap
 fn write_cpu_section<'a>(input: &Input<'a>, pass: Option<&Json>, summary: &mut String, report: &mut ProfileReport<'a>) {
     if let Some(pass) = pass.filter(|pass| pass["cpu"].is_object()) {
         let mut cpu = pass["cpu"].as_object().cloned().unwrap_or_default();
-        cpu.insert("pass".into(), Json::String(format!("a run of its own ({}): the kinds asked with cpu slow the run, so its figures here would not be the run's", input.config.cpu_pass.as_ref().map(|folder| folder.display().to_string()).unwrap_or_default())));
+        // (a batch's job has a pass whatever its kinds: the process is every job's)
+        let why = if input.config.beside_other_runs { "other runs go on in this one's process" } else { "the kinds asked with cpu slow the run" };
+        cpu.insert("pass".into(), Json::String(format!("a run of its own ({}): {why}, so its figures here would not be the run's", input.config.cpu_pass.as_ref().map(|folder| folder.display().to_string()).unwrap_or_default())));
         let _ = writeln!(summary, "\n{}", pass["cpu"]["text"].as_str().unwrap_or("cpu: (the pass wrote no summary)").trim_end());
         let _ = writeln!(summary, "  (taken in a pass of its own: {})", input.config.cpu_pass.as_ref().map(|folder| folder.display().to_string()).unwrap_or_default());
         let theirs = &pass["run"];

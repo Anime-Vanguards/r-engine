@@ -56,7 +56,7 @@ impl Sink {
 fn stream(lines: &[String], workers: usize) -> (i32, BTreeMap<String, (serde_json::Value, String)>, usize) {
     let text = lines.iter().map(|line| format!("{line}\n")).collect::<String>();
     let sink = Sink::default();
-    let code = serve(move || std::io::Cursor::new(text.into_bytes()), Box::new(sink.clone()), workers, &Host::default(), false);
+    let code = serve(move || std::io::Cursor::new(text.into_bytes()), Box::new(sink.clone()), workers, &Host::default(), false, crate::record::run::in_top::profiled_job);
     let written = sink.lines();
     let count = written.len();
     let by_id = written.into_iter().map(|line| {
@@ -150,7 +150,7 @@ fn a_result_is_written_before_the_input_ends() {
     let sink = Sink::default();
     let served = {
         let sink = sink.clone();
-        std::thread::spawn(move || serve(move || std::io::BufReader::new(Fed(receive, Default::default())), Box::new(sink), 1, &Host::default(), false))
+        std::thread::spawn(move || serve(move || std::io::BufReader::new(Fed(receive, Default::default())), Box::new(sink), 1, &Host::default(), false, crate::record::run::in_top::profiled_job))
     };
     send.send(format!("{}\n", job(&dir, "first", PRINTS, 0.05, serde_json::json!({}))).into_bytes()).unwrap();
     let deadline = Instant::now() + std::time::Duration::from_secs(120);
@@ -276,7 +276,7 @@ fn stream_job_overhead() {
         let parsed: Job = serde_json::from_str(&line).unwrap();
         let started = Instant::now();
         crate::timing::begin(started);
-        let (text, _) = run_job(parsed, &Host::default());
+        let (text, _) = run_job(parsed, &Host::default(), crate::record::run::in_top::profiled_job);
         walls.push(started.elapsed().as_secs_f64() * 1000.0);
         if let Some((phases, _)) = crate::timing::finish_tree() {
             tree = phases;
@@ -329,7 +329,7 @@ fn env_read_cost() {
         let parsed: Job = serde_json::from_str(&job(&dir, name, harness, seconds, serde_json::json!({}))).unwrap();
         let before = env_track::reads_here();
         let started = Instant::now();
-        let (text, _) = run_job(parsed, &Host::default());
+        let (text, _) = run_job(parsed, &Host::default(), crate::record::run::in_top::profiled_job);
         let wall = started.elapsed().as_secs_f64();
         let reads = env_track::reads_here() - before;
         assert!(text.contains("\"code\":0"), "{text}");

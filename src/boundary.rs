@@ -1132,25 +1132,31 @@ impl Recorder {
 /// Ends profiling: the report as text, and as JSON in the configured file (its folder made when missing). None when
 /// this thread was not profiling.
 pub fn finish() -> Option<String> {
+    let (text, written) = finish_written()?;
+    match written {
+        Err(error) => eprintln!("{error}"),
+        // a standalone run's default file is in state, a folder the user never named, so say where it went
+        Ok(out) if crate::is_standalone_binary() => eprintln!("boundary profile: {}", out.display()),
+        Ok(_) => {}
+    }
+    Some(text)
+}
+
+/// [`finish`], saying nothing: the report's text, and the file written or why it was not
+#[doc(hidden)]
+pub fn finish_written() -> Option<(String, Result<PathBuf, String>)> {
     if ACTIVE.with(|active| active.replace(false)) {
         ON.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
     }
     let recorder = RECORDER.with(|recorder| recorder.borrow_mut().take())?;
     let (report, text) = recorder.report();
-    match serde_json::to_string_pretty(&report) {
-        Ok(json) => {
-            // (the profiling suite's boundary.json goes in the profile's folder, which the suite makes only after this, as
-            // it writes the rest: a new folder lost the file)
-            let folder = recorder.config.out.parent().filter(|folder| !folder.as_os_str().is_empty());
-            let written = folder.map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&recorder.config.out, json));
-            match written {
-                Err(error) => eprintln!("Writing boundary profile {}: {error}", recorder.config.out.display()),
-                // a standalone run's default file is in state, a folder the user never named, so say where it went
-                Ok(()) if crate::is_standalone_binary() => eprintln!("boundary profile: {}", recorder.config.out.display()),
-                Ok(()) => {}
-            }
-        }
-        Err(error) => eprintln!("Encoding boundary profile: {error}"),
-    }
-    Some(text)
+    let out = recorder.config.out;
+    let written = serde_json::to_string_pretty(&report).map_err(|error| format!("Encoding boundary profile: {error}")).and_then(|json| {
+        // (the profiling suite's boundary.json goes in the profile's folder, which the suite makes only after this, as
+        // it writes the rest: a new folder lost the file)
+        let folder = out.parent().filter(|folder| !folder.as_os_str().is_empty());
+        let written = folder.map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&out, json));
+        written.map_err(|error| format!("Writing boundary profile {}: {error}", out.display()))
+    });
+    Some((text, written.map(|()| out)))
 }

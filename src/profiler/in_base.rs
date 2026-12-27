@@ -119,11 +119,14 @@ pub struct Config {
     /// The folder of the `cpu` pass this run's CPU figures, host time a frame and cycles come from (ran before it, as a process of
     /// its own, when `cpu` was asked with a kind that slows the run)
     pub cpu_pass: Option<PathBuf>,
+    /// Other runs go on in this process beside the one profiled (a batch's job): `caches` counts the run's own thread alone, since
+    /// what another thread did may be another run's
+    pub beside_other_runs: bool,
 }
 
 impl Config {
     pub fn new(kinds: Kinds, out: PathBuf) -> Config {
-        Config { kinds, out, top: 25, phases: None, alloc_step: 1, snapshots_at_marks: true, print: true, counters: hw::protocol::DEFAULT_COUNTERS.iter().map(|name| name.to_string()).collect(), cpu_pass: None }
+        Config { kinds, out, top: 25, phases: None, alloc_step: 1, snapshots_at_marks: true, print: true, counters: hw::protocol::DEFAULT_COUNTERS.iter().map(|name| name.to_string()).collect(), cpu_pass: None, beside_other_runs: false }
     }
 
     /// The suite's options of a command line, None when it asks for no profile of the suite: `--profile` alone (the
@@ -199,7 +202,10 @@ pub fn cpu_pass(args: &[String], command: &str, folder: &std::path::Path) -> Res
     std::fs::create_dir_all(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
     let log = std::fs::File::create(folder.join("stderr.txt")).map_err(|error| error.to_string())?;
     let exe = std::env::current_exe().map_err(|error| error.to_string())?;
-    let status = std::process::Command::new(exe)
+    let mut process = std::process::Command::new(exe);
+    // (a batch's job may have switches of its own)
+    crate::env_track::give_job_values(&mut process);
+    let status = process
         .args(&child)
         .env_remove("R_ENGINE_PROFILE")
         .env_remove("R_ENGINE_PROFILE_OUT")

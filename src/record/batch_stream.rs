@@ -1,4 +1,4 @@
-//! `r-engine run --batch-stream`: the jobs of `--batch` ([`super::run::batch_cli`]) as a stream. One process runs a caller's jobs
+//! `r-engine run --batch-stream`: the jobs of `--batch` ([`super::run::batch_cli_with`]) as a stream. One process runs a caller's jobs
 //! for as long as it gives them: each comes as one line of JSON on standard input and starts as soon as a worker is free, and its
 //! result goes out as one line on standard output the moment it ends (no job waits for another, no result is kept). At the end
 //! of the input the jobs taken finish and the process exits 0.
@@ -8,8 +8,8 @@
 //!   text, or null for unset: [`crate::env_track`]), which no other job sees. `maxThreads` (1 when absent) is how many physics
 //!   threads the job may use, taken from the process's `--threads` while other jobs leave them free (world/physics/parallel.rs).
 //! - **A result:** `{"id", "code", "wallSeconds", "wallMs", "cpuMs", "traceSha256", "envReadsComplete", "envReads",
-//!   "dependencies"?, "error"?, "summary"?}`. `id`, `code`, `wallSeconds`, `dependencies`, `error` and `summary` (its bytes) are
-//!   a `--batch` result's; `summary` comes last. `cpuMs` is the CPU time of the job's thread (its physics helpers' not
+//!   "dependencies"?, "profile"?, "error"?, "summary"?}`. `id`, `code`, `wallSeconds`, `dependencies`, `profile`, `error` and
+//!   `summary` (its bytes) are a `--batch` result's; `summary` comes last. `cpuMs` is the CPU time of the job's thread (its physics helpers' not
 //!   counted), `traceSha256` the SHA-256 of the summary without the members that name a file or time the host ([`trace_sha256`]),
 //!   `envReads` the switches the job read and `envReadsComplete` whether that list holds every one ([`crate::env_track::Job::reads`]).
 //!   A line that is no job gets a result of code 2 (its `id` when it has one).
@@ -31,6 +31,7 @@ use std::time::Instant;
 use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
 
+use super::batch_profile::{self, JobDone, JobProfile, JobRun, Profiled};
 use crate::launch::Host;
 use crate::lua::modules;
 
@@ -70,6 +71,8 @@ struct Line<'a> {
     env_reads: Vec<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     dependencies: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    profile: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
 }
@@ -117,7 +120,7 @@ fn line(fields: &Line, summary: Option<&str>) -> String {
 /// The line of a job that failed before or without a run
 fn failed(id: Option<&str>, code: i32, started: Instant, error: String) -> String {
     let wall = started.elapsed().as_secs_f64();
-    line(&Line { id, code, wall_seconds: wall, wall_ms: wall * 1000.0, cpu_ms: None, trace_sha256: None, env_reads_complete: false, env_reads: Vec::new(), dependencies: None, error: Some(error) }, None)
+    line(&Line { id, code, wall_seconds: wall, wall_ms: wall * 1000.0, cpu_ms: None, trace_sha256: None, env_reads_complete: false, env_reads: Vec::new(), dependencies: None, profile: None, error: Some(error) }, None)
 }
 
 struct Queue {
@@ -147,7 +150,7 @@ fn write_line(shared: &Shared, text: &str) {
 }
 
 /// `r-engine run --batch-stream [--workers <n>] [--threads <n>] [--no-parent-watch]` (the module's doc)
-pub fn cli(args: &[String], host: &Host) -> i32 {
+pub fn cli(args: &[String], host: &Host, profiled: Profiled) -> i32 {
     let value = |key: &str| args.iter().position(|arg| arg == key).and_then(|index| args.get(index + 1));
     let count = |key: &str| -> Result<Option<usize>, String> {
         value(key).map(|text| text.trim().parse::<usize>().ok().filter(|&n| n >= 1).ok_or_else(|| format!("{key}: a whole number, 1 or more, not {text}"))).transpose()
@@ -196,12 +199,12 @@ pub fn cli(args: &[String], host: &Host) -> i32 {
     }
     let _store_flush = StoreFlush(!old_path);
     crate::world::physics::set_job_tokens(threads);
-    serve(|| std::io::stdin().lock(), Box::new(std::io::stdout()), workers, host, old_path)
+    serve(|| std::io::stdin().lock(), Box::new(std::io::stdout()), workers, host, old_path, profiled)
 }
 
 /// The stream of the jobs `input` gives, their lines written to `out` by `workers` workers (the module's doc); its exit code
 #[doc(hidden)]
-pub fn serve<I: BufRead>(input: impl FnOnce() -> I + Send + 'static, out: Box<dyn Write + Send>, workers: usize, host: &Host, old_path: bool) -> i32 {
+pub fn serve<I: BufRead>(input: impl FnOnce() -> I + Send + 'static, out: Box<dyn Write + Send>, workers: usize, host: &Host, old_path: bool, profiled: Profiled) -> i32 {
     // (every job's wall clock starts at the hour the stream did, unless R_INTERFACE_EPOCH or a frozen clock sets one: scheduler.rs pin_hour)
     let hour = crate::scheduler::wall_hour_millis();
     let shared = Arc::new(Shared { queue: Mutex::new(Queue { jobs: VecDeque::new(), closed: false }), ready: Condvar::new(), out: Mutex::new(out) });
@@ -239,7 +242,7 @@ pub fn serve<I: BufRead>(input: impl FnOnce() -> I + Send + 'static, out: Box<dy
                 let mut exit = Exit { index, panicked: true, exits };
                 let host = Host { name, repo, ..Host::default() };
                 let _hour = crate::scheduler::pin_hour(hour);
-                exit.panicked = work(&shared, &host, old_path);
+                exit.panicked = work(&shared, &host, old_path, profiled);
             })
             .map(drop)
     };
@@ -302,9 +305,9 @@ fn read_jobs(shared: &Shared, input: impl BufRead) {
 }
 
 /// A worker: takes jobs until the input ended and none is left (false), or until a job panicked (true: its thread ends)
-fn work(shared: &Shared, host: &Host, old_path: bool) -> bool {
+fn work(shared: &Shared, host: &Host, old_path: bool, profiled: Profiled) -> bool {
     while let Some(job) = next_job(shared) {
-        let (text, panicked) = if old_path { (run_as_batch(&job), false) } else { run_job(job, host) };
+        let (text, panicked) = if old_path { (run_as_batch(&job), false) } else { run_job(job, host, profiled) };
         write_line(shared, &text);
         if panicked {
             return true;
@@ -339,7 +342,7 @@ fn next_job(shared: &Shared) -> Option<Job> {
 
 /// A job run here: its line, and whether it panicked
 #[doc(hidden)]
-pub fn run_job(mut job: Job, host: &Host) -> (String, bool) {
+pub fn run_job(mut job: Job, host: &Host, profiled: Profiled) -> (String, bool) {
     let started = Instant::now();
     let cpu_started = crate::watchdog::thread_cpu_seconds();
     let env = match crate::env_track::Job::new(job.env_overrides.iter().map(|(name, value)| (name.as_str(), value.as_deref()))) {
@@ -354,7 +357,9 @@ pub fn run_job(mut job: Job, host: &Host) -> (String, bool) {
             if crate::testing::on() && job.id.starts_with("test-panic") {
                 panic!("a test's panic");
             }
-            super::run::batch_job(&job.args, harness, job.dependencies, host, started)
+            // (its profile's place is its own while it runs: a later job may write there again, as a later run would)
+            let profile = JobProfile::of(&job.id, &job.args, harness.is_some())?;
+            batch_profile::run(profile, JobRun { id: &job.id, args: &job.args, harness_text: harness, dependencies: job.dependencies, host, started }, profiled)
         }))
     };
     let reads = env.reads();
@@ -365,15 +370,16 @@ pub fn run_job(mut job: Job, host: &Host) -> (String, bool) {
         let message = panic.downcast_ref::<&str>().map(|text| text.to_string()).or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_else(|| "a panic".into());
         Err(format!("the job panicked (a bug): {message}"))
     });
-    let mut fields = Line { id: Some(&job.id), code: 1, wall_seconds: wall, wall_ms: wall * 1000.0, cpu_ms, trace_sha256: None, env_reads_complete: reads.complete, env_reads: reads.names, dependencies: None, error: None };
+    let mut fields = Line { id: Some(&job.id), code: 1, wall_seconds: wall, wall_ms: wall * 1000.0, cpu_ms, trace_sha256: None, env_reads_complete: reads.complete, env_reads: reads.names, dependencies: None, profile: None, error: None };
     let text = match outcome {
-        Ok((done, dependencies)) => {
+        Ok(JobDone { done, dependencies, profile }) => {
             eprintln!("{}", done.line);
             match serde_json::to_string(&done.summary) {
                 Ok(summary) => {
                     fields.code = done.code;
                     fields.trace_sha256 = trace_sha256(&summary);
                     fields.dependencies = dependencies;
+                    fields.profile = profile.map(|profile| profile.to_string_lossy().into_owned());
                     line(&fields, Some(&summary))
                 }
                 Err(error) => {
@@ -405,12 +411,18 @@ fn run_as_batch(job: &Job) -> String {
         summary: Option<Box<RawValue>>,
         error: Option<String>,
         dependencies: Option<Vec<String>>,
+        profile: Option<String>,
     }
     let started = Instant::now();
     // (the overrides a job here may have, as a job of the stream may: the same refusals)
     if let Err(error) = crate::env_track::Job::new(job.env_overrides.iter().map(|(name, value)| (name.as_str(), value.as_deref()))) {
         return failed(Some(&job.id), 2, started, error);
     }
+    // (each child knows its own job alone: the jobs that would write to one place are told apart here)
+    let _profile = match JobProfile::of(&job.id, &job.args, job.harness.is_some()) {
+        Ok(profile) => profile,
+        Err(error) => return failed(Some(&job.id), 1, started, error),
+    };
     let ran = (|| -> Result<BatchResult, String> {
         let exe = std::env::current_exe().map_err(|error| format!("r-engine's own path: {error}"))?;
         let mut command = std::process::Command::new(exe);
@@ -452,6 +464,7 @@ fn run_as_batch(job: &Job) -> String {
                 env_reads_complete: false,
                 env_reads: Vec::new(),
                 dependencies: result.dependencies,
+                profile: result.profile,
                 error: result.error,
             };
             line(&fields, summary)

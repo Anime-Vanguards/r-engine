@@ -210,3 +210,23 @@ fn sessions_beginning_together_keep_their_own_counts() {
     }
     assert!(wrong.is_empty(), "{} of {} sessions read hits not their own (round, own, read): {:?}", wrong.len(), 2 * ROUNDS, &wrong[..wrong.len().min(8)]);
 }
+
+/// A session beside other runs (a batch's job) keeps other threads' counts out, though no other session is active; the next
+/// session of the process takes them in again
+#[test]
+fn a_session_beside_other_runs_counts_its_own_thread_alone() {
+    let _exclusive = TEST_SESSION_LOCK.write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let session = |alone: bool| {
+        begin();
+        if alone {
+            own_thread_only();
+        }
+        hit(Cache::Bytecode);
+        std::thread::spawn(|| (0..51).for_each(|_| hit(Cache::Bytecode))).join().unwrap();
+        let shown = counts_of(&snapshot(), Cache::Bytecode).hits;
+        (shown, counts_of(&finish().0, Cache::Bytecode).hits)
+    };
+    assert_eq!(session(true), (1, 1));
+    let (shown, kept) = session(false);
+    assert!(shown >= 52 && kept >= 52, "{shown} {kept}");
+}

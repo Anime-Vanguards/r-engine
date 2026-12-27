@@ -73,6 +73,8 @@
 pub mod encode;
 pub mod prepare;
 pub mod run;
+#[doc(hidden)]
+pub mod batch_profile;
 #[cfg(feature = "cli")]
 pub mod batch_stream;
 #[doc(hidden)]

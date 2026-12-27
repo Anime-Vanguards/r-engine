@@ -328,3 +328,189 @@ fn a_timeout_host_time_fires_in_one_pass_only_is_told() {
     assert!(json["cpu"]["pass_differs"].as_str().is_some_and(|text| text.contains("script timeouts")), "{}", json["cpu"]);
     assert!(stderr.contains("the cpu pass went another way"), "{stderr}");
 }
+
+/// `jobs` (each its id, its arguments and its other members) run as a batch, or as a stream's lines: their results by id, and
+/// standard error
+fn batch(root: &Path, stream: bool, jobs: &[(&str, &[&str], Json)]) -> (std::collections::BTreeMap<String, Json>, String) {
+    use std::io::Write;
+    let jobs: Vec<Json> = jobs.iter().map(|(id, args, more)| {
+        let mut job = serde_json::json!({ "id": id, "args": args });
+        job.as_object_mut().unwrap().extend(more.as_object().cloned().unwrap_or_default());
+        job
+    }).collect();
+    let workers = jobs.len();
+    let input = if stream { jobs.iter().map(|job| format!("{job}\n")).collect() } else { serde_json::json!({ "workers": workers, "jobs": jobs }).to_string() };
+    let mut command = r_engine(root);
+    command.arg("run");
+    if stream {
+        command.args(["--batch-stream", "--workers", &workers.to_string()]);
+    } else {
+        command.args(["--batch", "-"]);
+    }
+    let mut child = command.env("R_INTERFACE_STATE_DIR", root.join("state")).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap();
+    child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    let done = child.wait_with_output().unwrap();
+    let (out, err) = (String::from_utf8(done.stdout).unwrap(), String::from_utf8(done.stderr).unwrap());
+    assert!(done.status.success(), "{out}{err}");
+    let results: Vec<Json> = if stream {
+        out.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
+    } else {
+        serde_json::from_str::<Json>(&out).unwrap()["results"].as_array().unwrap().clone()
+    };
+    assert_eq!(results.len(), workers, "{out}{err}");
+    (results.into_iter().map(|result| (result["id"].as_str().unwrap().to_string(), result)).collect(), err)
+}
+
+/// A harness whose frames each run `name`, a loop of `steps`
+fn works(name: &str, steps: u32) -> String {
+    format!("local M = {{}}\nfunction M.{name}()\n\tlocal x = 0\n\tfor i = 1, {steps} do\n\t\tx += i % 7\n\tend\n\treturn x\nend\nreturn function(Context)\n\tgame:GetService(\"RunService\").Heartbeat:Connect(function()\n\t\tM.{name}()\n\tend)\nend\n")
+}
+
+fn read_profile(folder: &Path) -> Json {
+    serde_json::from_str(&std::fs::read_to_string(folder.join("profile.json")).unwrap_or_else(|error| panic!("{}: {error}", folder.display()))).unwrap()
+}
+
+/// Two profiled jobs that run at once beside a third each write the profile `r-engine run` writes of the same arguments: their own
+/// functions, with the instructions a run alone counts, and nothing of the other's. The job without a profile has a result
+/// without one.
+#[test]
+fn a_batchs_jobs_write_the_profiles_of_their_own_work() {
+    let root = scratch("batch-own");
+    std::fs::write(root.join("Left.luau"), works("leftWork", 60000)).unwrap();
+    std::fs::write(root.join("Right.luau"), works("rightWork", 40000)).unwrap();
+    let alone = |harness: &str, out: &str| {
+        let done = r_engine(&root).args(["run", "--harness", harness, "--seconds", "0.5", "--profile", "work,caches", "--profile-out", out]).output().unwrap();
+        assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
+        read_profile(&root.join(out))
+    };
+    let (left_alone, right_alone) = (alone("Left.luau", "left-alone"), alone("Right.luau", "right-alone"));
+    for stream in [false, true] {
+        let (left_out, right_out) = (format!("left-{stream}"), format!("right-{stream}"));
+        let (results, stderr) = batch(&root, stream, &[
+            ("left", &["--harness", "Left.luau", "--seconds", "0.5", "--profile", "work,caches", "--profile-out", &left_out], Json::Null),
+            ("right", &["--harness", "Right.luau", "--seconds", "0.5", "--profile=work,caches", &format!("--profile-out={right_out}")], Json::Null),
+            ("plain", &["--harness", "Left.luau", "--seconds", "0.5"], Json::Null),
+        ]);
+        for (id, out, own, other, lone) in [("left", &left_out, "leftWork", "rightWork", &left_alone), ("right", &right_out, "rightWork", "leftWork", &right_alone)] {
+            assert_eq!(results[id]["code"], 0, "{stderr}");
+            assert_eq!(results[id]["profile"], out.as_str());
+            let profile = read_profile(&root.join(out));
+            assert_eq!(kinds(&profile), kinds(lone));
+            assert!(instructions(&profile, own) > 100_000, "{id}'s own work");
+            assert_eq!(instructions(&profile, own), instructions(lone, own), "{id}: the instructions of the run alone");
+            assert_eq!(instructions(&profile, other), 0, "{id} holds the other job's work");
+            for key in ["frames", "status", "seconds"] {
+                assert_eq!(profile["run"][key], lone["run"][key], "{id}: {key}");
+            }
+            assert!(root.join(out).join("report.html").is_file() && root.join(out).join("summary.txt").is_file());
+            assert!(stderr.contains(&format!("run ({id}): profile in {out}")), "{stderr}");
+        }
+        let plain = results["plain"].as_object().unwrap();
+        assert_eq!(plain["code"], 0, "{stderr}");
+        assert!(!plain.contains_key("profile") && !stderr.contains("(plain)"), "{stderr}");
+        if !stream {
+            assert_eq!(plain.keys().map(String::as_str).collect::<Vec<_>>(), ["code", "id", "summary", "wallSeconds"]);
+        }
+    }
+}
+
+/// Without `--profile-out` each job has a folder of its own, by its id; two jobs that name one folder do not share it: the
+/// second is an error, whichever worker is first
+#[test]
+fn a_batchs_jobs_never_share_a_profiles_folder() {
+    let root = scratch("batch-folders");
+    std::fs::write(root.join("Left.luau"), works("leftWork", 2000)).unwrap();
+    std::fs::write(root.join("Right.luau"), works("rightWork", 2000)).unwrap();
+    let left: &[&str] = &["--harness", "Left.luau", "--seconds", "0.1", "--profile", "work"];
+    let right: &[&str] = &["--harness", "Right.luau", "--seconds", "0.1", "--profile", "work"];
+    for stream in [false, true] {
+        let (results, stderr) = batch(&root, stream, &[("a/left", left, Json::Null), ("b/right", right, Json::Null)]);
+        let folder = |id: &str| root.join(results[id]["profile"].as_str().unwrap_or_else(|| panic!("{id}: {}\n{stderr}", results[id])));
+        assert_ne!(folder("a/left"), folder("b/right"));
+        assert!(folder("a/left").ends_with("r-engine-profile/a_left"), "{}", folder("a/left").display());
+        assert!(instructions(&read_profile(&folder("a/left")), "leftWork") > 0);
+        assert!(instructions(&read_profile(&folder("b/right")), "rightWork") > 0);
+        std::fs::remove_dir_all(folder("a/left")).unwrap();
+    }
+    let (left, right) = ([left, &["--profile-out", "one"]].concat(), [right, &["--profile-out", "./one"]].concat());
+    let (results, _) = batch(&root, false, &[("left", &left, Json::Null), ("right", &right, Json::Null)]);
+    assert_eq!(results["left"]["code"], 0);
+    assert!(instructions(&read_profile(&root.join("one")), "leftWork") > 0);
+    assert_eq!(results["right"]["code"], 1);
+    assert!(results["right"]["error"].as_str().is_some_and(|error| error.contains("--profile-out") && error.contains("another job")), "{}", results["right"]);
+}
+
+/// What a batch's job cannot have is that job's error, naming the option and why; the other jobs run
+#[test]
+fn a_batchs_job_says_which_option_it_cannot_have() {
+    let root = scratch("batch-refused");
+    std::fs::write(root.join("Left.luau"), works("leftWork", 2000)).unwrap();
+    let base = ["--harness", "Left.luau", "--seconds", "0.1"];
+    let with = |more: &[&'static str]| [&base, more].concat();
+    let refused = [
+        ("hw", with(&["--profile", "work,hw", "--profile-out", "hw"]), Json::Null, ["--profile hw", "every thread of the process"]),
+        ("text", with(&["--profile", "all", "--profile-out", "text"]), serde_json::json!({ "harness": works("textWork", 10) }), ["--profile cpu", "harness is text"]),
+        ("unknown", with(&["--profile", "wrok", "--profile-out", "unknown"]), Json::Null, ["wrok", "work"]),
+        ("batch", with(&["--batch", "jobs.json"]), Json::Null, ["--batch", "one run"]),
+        ("help", with(&["--help"]), Json::Null, ["--help", "one run"]),
+    ];
+    let mut jobs: Vec<(&str, &[&str], Json)> = refused.iter().map(|(id, args, more, _)| (*id, args.as_slice(), more.clone())).collect();
+    jobs.push(("good", &base, Json::Null));
+    for stream in [false, true] {
+        let (results, stderr) = batch(&root, stream, &jobs);
+        for (id, _, _, said) in &refused {
+            let error = results[*id]["error"].as_str().unwrap_or_else(|| panic!("{id}: {}", results[*id]));
+            assert!(results[*id]["code"] == 1 && said.iter().all(|word| error.contains(word)), "{id}: {error}");
+            assert!(results[*id].get("summary").is_none() && !root.join(id).exists(), "{id} ran");
+        }
+        assert_eq!(results["good"]["code"], 0, "{stderr}");
+    }
+}
+
+/// The CPU's figures are the process's, which a batch's jobs share: a job's come from a run of it in a process of its own, for
+/// `cpu` alone too
+#[test]
+fn a_batchs_jobs_cpu_figures_come_from_a_process_of_their_own() {
+    let root = scratch("batch-cpu");
+    std::fs::write(root.join("Busy.luau"), BUSY).unwrap();
+    for stream in [false, true] {
+        let (all, alone) = (format!("all-{stream}"), format!("alone-{stream}"));
+        let (results, stderr) = batch(&root, stream, &[
+            ("all", &["--harness", "Busy.luau", "--seconds", "0.2", "--profile", "all", "--profile-out", &all], Json::Null),
+            ("alone", &["--harness", "Busy.luau", "--seconds", "0.2", "--profile", "cpu", "--profile-out", &alone], Json::Null),
+        ]);
+        for (id, out) in [("all", &all), ("alone", &alone)] {
+            assert_eq!(results[id]["code"], 0, "{stderr}");
+            let (job, pass) = (read_profile(&root.join(out)), read_profile(&root.join(out).join("cpu-pass")));
+            assert_eq!(kinds(&pass), ["cpu"]);
+            assert_eq!(pass["run"]["frames"], job["run"]["frames"]);
+            let mut cpu = job["cpu"].clone();
+            let why = cpu.as_object_mut().unwrap().remove("pass");
+            assert!(why.as_ref().and_then(Json::as_str).is_some_and(|why| why.contains("other runs go on")), "{why:?}");
+            assert_eq!(cpu, pass["cpu"], "{id}: the CPU's figures are the pass's");
+        }
+    }
+}
+
+/// The two older forms: `--profile boundary` writes its file, `--profile` alone prints the job's phases under its id
+#[test]
+fn a_batchs_jobs_keep_the_boundary_report_and_the_phases() {
+    let root = scratch("batch-forms");
+    std::fs::write(root.join("Busy.luau"), BUSY).unwrap();
+    for stream in [false, true] {
+        let file = format!("crossings-{stream}.json");
+        let (results, stderr) = batch(&root, stream, &[
+            ("crossings", &["--harness", "Busy.luau", "--seconds", "0.1", "--profile", "boundary", "--profile-out", &file], Json::Null),
+            ("default", &["--harness", "Busy.luau", "--seconds", "0.1", "--profile", "boundary"], Json::Null),
+            ("phases", &["--harness", "Busy.luau", "--seconds", "0.1", "--profile"], Json::Null),
+        ]);
+        assert!(results.values().all(|result| result["code"] == 0), "{stderr}");
+        assert_eq!(results["crossings"]["profile"], file.as_str());
+        for id in ["crossings", "default"] {
+            let report: Json = serde_json::from_str(&std::fs::read_to_string(root.join(results[id]["profile"].as_str().unwrap())).unwrap()).unwrap();
+            assert!(report.is_object(), "{report}");
+        }
+        assert!(stderr.contains("run (phases): phases: where the command's"), "{stderr}");
+        assert!(results["phases"].get("profile").is_none());
+    }
+}

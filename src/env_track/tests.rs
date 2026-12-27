@@ -193,3 +193,15 @@ fn every_switch_read_is_tracked() {
         problems.join("\n")
     );
 }
+
+/// A process a job starts to run it again gets the job's own values, and the process's for the rest
+#[test]
+fn a_process_a_job_starts_has_the_jobs_values() {
+    let given = |process: &std::process::Command| process.get_envs().map(|(name, value)| (name.to_string_lossy().into_owned(), value.map(|value| value.to_string_lossy().into_owned()))).collect::<Vec<_>>();
+    let mut process = std::process::Command::new("r-engine");
+    give_job_values(&mut process);
+    assert!(given(&process).is_empty());
+    let _job = enter(Some(Job::new([("R_ENGINE_AERO", Some("0")), ("R_ENGINE_TURN_MAP", None)]).unwrap()));
+    give_job_values(&mut process);
+    assert_eq!(given(&process), [("R_ENGINE_AERO".to_string(), Some("0".to_string())), ("R_ENGINE_TURN_MAP".to_string(), None)]);
+}

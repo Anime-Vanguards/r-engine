@@ -39,7 +39,7 @@ use std::{
 use mlua::prelude::*;
 use serde_json::{Map, Value as Json, json};
 
-use super::Recorder;
+use super::{Recorder, batch_profile};
 use crate::{
     Emulator, Engine, K, NameId, instance as core,
     launch::{self, Host},
@@ -220,7 +220,10 @@ pub fn on_run_stack<F: FnOnce() -> i32 + Send>(command: F) -> i32 {
 /// `--batch -` reads the jobs from standard input, and a job's `harness` is its harness's text, given with the job
 /// instead of in the file its `--harness` names (which then only names it: [`RecordArgs::harness_text`]): a caller
 /// that makes its harnesses up, as tools/parity/run.mjs does, writes no file for a run.
-pub fn batch_cli(args: &[String], host: &Host) -> i32 {
+///
+/// `profiled` runs the jobs that ask for a profile ([`batch_profile`]): run/in_top.rs `batch_cli` gives it.
+#[doc(hidden)]
+pub fn batch_cli_with(args: &[String], host: &Host, profiled: batch_profile::Profiled) -> i32 {
     use std::collections::VecDeque;
     use std::sync::{Arc, Mutex};
 
@@ -242,7 +245,7 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
     let args = launch::split_equals(args);
     #[cfg(feature = "cli")]
     if args.iter().any(|arg| arg == "--batch-stream") {
-        return super::batch_stream::cli(&args, host);
+        return super::batch_stream::cli(&args, host, profiled);
     }
     if let Err(error) = crate::require_standalone_state(&host.repo) {
         eprintln!("{} run --batch: {error}", host.name);
@@ -311,12 +314,16 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
         spec.workers.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |count| count.get())).clamp(1, total)
     };
 
+    // (every job's profile is looked at before any job runs: which of two jobs that name one place gets the error is then the
+    // jobs' order, not the workers')
+    let profiles: Vec<_> = spec.jobs.iter().map(|job| batch_profile::JobProfile::of(&job.id, &job.args, job.harness.is_some())).collect();
+
     // (every job's wall clock starts at the hour the batch did, unless R_INTERFACE_EPOCH or a frozen clock sets one: a job that starts
     // later, after a host's wait say, reads the same hour. Pinned on the batch's own worker threads: scheduler.rs pin_hour)
     let batch_started = std::time::Instant::now();
     let batch_hour = crate::scheduler::wall_hour_millis();
     let ids: Vec<String> = spec.jobs.iter().map(|job| job.id.clone()).collect();
-    let queue = Arc::new(Mutex::new(spec.jobs.into_iter().enumerate().collect::<VecDeque<_>>()));
+    let queue = Arc::new(Mutex::new(spec.jobs.into_iter().zip(profiles).enumerate().collect::<VecDeque<_>>()));
     let results: Arc<Mutex<Vec<Option<Json>>>> = Arc::new(Mutex::new(vec![None; total]));
     let mut handles = Vec::with_capacity(workers);
     // (a failed assertion of the VM's writes the results so far before the process stops: vm_assert.rs)
@@ -336,13 +343,16 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
                 BATCH_STARTED.set(Some(batch_started));
                 loop {
                     let next = queue.lock().ok().and_then(|mut q| q.pop_front());
-                    let Some((index, mut job)) = next else { break };
+                    let Some((index, (mut job, profile))) = next else { break };
                     let started = std::time::Instant::now();
                     // (the job a failed assertion of the VM's names: vm_assert.rs)
                     let _job_id = crate::vm_assert::Job::enter(&job.id);
                     // (a panic in a job is that job's failure: the batch's other results are printed all the same, and this worker
                     // takes no more jobs, its thread's state being the panicked job's)
-                    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| batch_job(&job.args, job.harness.take(), job.dependencies, &host, started)));
+                    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        let run = batch_profile::JobRun { id: &job.id, args: &job.args, harness_text: job.harness.take(), dependencies: job.dependencies, host: &host, started };
+                        batch_profile::run(profile?, run, profiled)
+                    }));
                     let panicked = outcome.is_err();
                     let outcome = outcome.unwrap_or_else(|panic| {
                         let message = panic.downcast_ref::<&str>().map(|text| text.to_string()).or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_else(|| "a panic".into());
@@ -350,7 +360,7 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
                     });
                     let wall = started.elapsed().as_secs_f64();
                     let entry = match outcome {
-                        Ok((done, deps)) => {
+                        Ok(batch_profile::JobDone { done, dependencies: deps, profile }) => {
                             eprintln!("{}", done.line);
                             let mut obj = json!({
                                 "id": job.id,
@@ -360,6 +370,9 @@ pub fn batch_cli(args: &[String], host: &Host) -> i32 {
                             });
                             if let Some(deps) = deps {
                                 obj["dependencies"] = json!(deps);
+                            }
+                            if let Some(profile) = profile {
+                                obj["profile"] = json!(profile.to_string_lossy());
                             }
                             obj
                         }

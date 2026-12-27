@@ -1,7 +1,7 @@
 //! r-engine's own caches, counted while a profile asks for them (`--profile caches`): hits, misses and evictions of each
 //! cache the engine keeps between script calls. Off, a count site pays one relaxed load. The counts are the process's
 //! (a profile runs in its own process): work the engine does on other threads (bundles decoded ahead, modules compiled
-//! ahead) counts too. A host counts its own caches (r-interface's layout) through [`named`].
+//! ahead) counts too, but for a batch's job, whose process runs other jobs ([`own_thread_only`]). A host counts its own caches (r-interface's layout) through [`named`].
 //!
 //! The caches measure how fast r-engine runs, not what the game costs (the summary lists them under "emulator"); three of them
 //! say something a client does too, and [`facts`] gives those as the game's: the instances its scripts touched (a userdata
@@ -22,8 +22,8 @@ use std::{
 struct Sessions {
     /// Active sessions across all threads
     active: usize,
-    /// Set when a session began while another was active, until one begins with none: each session then keeps only its
-    /// own thread's counts, so parallel sessions do not mix background-thread counts into one another
+    /// Set when a session began while another was active or beside other runs ([`own_thread_only`]), until one begins with
+    /// none: each session then keeps only its own thread's counts, so parallel sessions do not mix background-thread counts into one another
     concurrent: bool,
 }
 
@@ -357,6 +357,13 @@ pub fn begin() {
         sessions.active += 1;
         ACTIVE_SESSIONS.store(sessions.active, Ordering::Release);
     }
+}
+
+/// The session this thread just began keeps its own thread's counts alone, also when no other session is active: the process's
+/// other threads work for other runs (a batch's jobs, of which one alone may be profiled)
+#[doc(hidden)]
+pub fn own_thread_only() {
+    sessions().concurrent = true;
 }
 
 /// Stops counting caches on this thread and returns this session's snapshot and facts.

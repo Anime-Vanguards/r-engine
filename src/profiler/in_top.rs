@@ -42,6 +42,9 @@ impl Session {
         let caches_guard = (crate::testing::on() && config.kinds.has(Kinds::CACHES)).then(TestCachesGuard::acquire);
         if config.kinds.has(Kinds::CACHES) {
             caches::begin();
+            if config.beside_other_runs {
+                caches::own_thread_only();
+            }
         }
         let cpu = cpu::Counters::begin(config.kinds.has(Kinds::CPU));
         let mut warnings = Vec::new();

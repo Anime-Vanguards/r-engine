@@ -420,6 +420,7 @@ pub mod record {
         pub mod in_top;
         #[allow(unused_imports)] pub(crate) use crate::launch;
         #[allow(unused_imports)] pub(crate) use crate::project;
+        pub use crate::record::run::in_top::batch_cli;
         pub use crate::record::run::in_top::cli;
         pub use crate::record::run::in_top::cli_in_process;
         #[allow(unused_imports)] pub(crate) use r_engine_motion::launch::Host;

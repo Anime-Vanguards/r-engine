@@ -562,6 +562,7 @@ pub mod record {
     pub mod run {
         pub use r_engine_record::record::run::*;
         #[doc(hidden)] pub use r_engine_top::record::run::in_top;
+        pub use r_engine_top::record::run::in_top::batch_cli;
         pub use r_engine_top::record::run::in_top::cli;
         pub use r_engine_top::record::run::in_top::cli_in_process;
     }

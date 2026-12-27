@@ -1,6 +1,91 @@
 //! What the crate `top` has of `record::run`, which itself is in `record`
 
 use super::*;
+use crate::record::batch_profile::{Form, JobDone, JobProfile, JobRun};
+
+/// Why a run with a host has no `cpu` pass
+const CPU_PASS_SKIPPED: &str = "skipped: the run talks to its host (R_ENGINE_HOST_CALL), and a pass would run it again; the CPU figures are this run's, which the other kinds slow";
+
+/// How a profiled run ended, for its profile: `done`, or `None` when it failed
+fn ended(run: &mut crate::profiler::Run, done: Option<&Done>) {
+    let Some(done) = done else {
+        run.status = "failed".into();
+        return;
+    };
+    run.status = done.summary["status"].as_str().unwrap_or("?").to_string();
+    run.frames = done.summary["frames"].as_u64().unwrap_or(0);
+    run.script_timeouts = done.summary["script_timeouts"].as_u64().unwrap_or(0);
+    run.host_backstop_timeouts = done.summary["host_backstop_timeouts"].as_u64().unwrap_or(0);
+    if let Some(frames) = done.summary["frames"].as_u64().filter(|_| run.fps > 0.0) {
+        run.seconds = run.seconds.min(frames.saturating_sub(1) as f64 / run.fps).max(0.0);
+    }
+}
+
+/// `r-engine run --batch` and `--batch-stream` ([`batch_cli_with`]), their jobs' profiles written by [`profiled_job`]
+pub fn batch_cli(args: &[String], host: &Host) -> i32 {
+    batch_cli_with(args, host, profiled_job)
+}
+
+/// A batch's job with its profile (record/batch_profile.rs), on the thread that runs the job: the profilers [`run_cli`] starts
+/// for a run, around the job as every batch runs one. A profile that cannot be written is the job's error.
+#[doc(hidden)]
+pub fn profiled_job(profile: JobProfile, job: JobRun) -> Result<JobDone, String> {
+    use crate::profiler::Kinds;
+    let JobRun { id, args, harness_text, dependencies, host, started } = job;
+    let args = launch::split_equals(args);
+    // (what is wrong with its options is said before its pass runs)
+    let options = parse(&args, false)?;
+    let run = || batch_job(&args, harness_text, dependencies, host, started);
+    let written = |out: &std::path::Path| eprintln!("{} run ({id}): profile in {}", host.name, out.display());
+    let result = match profile.form {
+        Form::Suite(mut config) => {
+            let mut skipped = None;
+            if config.kinds.has(Kinds::CPU) {
+                if !crate::hostcall::configured() {
+                    let folder = config.out.join("cpu-pass");
+                    crate::profiler::cpu_pass(&args, "run", &folder).map_err(|error| format!("--profile cpu: its run in a process of its own: {error}"))?;
+                    config.cpu_pass = Some(folder);
+                } else if config.kinds.slows_the_run() {
+                    // (jobs with a host run one at a time: the process's figures are the job's)
+                    eprintln!("{} run ({id}): the cpu pass: {CPU_PASS_SKIPPED}", host.name);
+                    skipped = Some(CPU_PASS_SKIPPED);
+                }
+            }
+            let mut ran = crate::profiler::Run { command: "run".into(), harness: Some(options.harness), seconds: options.seconds, fps: options.fps, ..Default::default() };
+            let session = crate::profiler::Session::begin(config);
+            if let Some(why) = skipped {
+                session.note_cpu_pass_skipped(why);
+            }
+            let result = run();
+            ended(&mut ran, result.as_ref().ok().map(|(done, _)| done));
+            let finished = session.finish(ran);
+            // (a job that failed keeps its own error)
+            result.and_then(|done| finished.map(|_| done).map_err(|error| format!("--profile: {error}")))
+        }
+        Form::Boundary(config) => {
+            crate::boundary::begin(config);
+            let result = run();
+            let finished = crate::boundary::finish_written();
+            result.and_then(|done| match finished {
+                Some((_, Err(error))) => Err(format!("--profile boundary: {error}")),
+                _ => Ok(done),
+            })
+        }
+        Form::Phases => {
+            crate::timing::begin(std::time::Instant::now());
+            let result = run();
+            if let Some(phases) = crate::timing::finish() {
+                eprintln!("{} run ({id}): {phases}", host.name);
+            }
+            result
+        }
+    };
+    let (done, dependencies) = result?;
+    if let Some(out) = &profile.out {
+        written(out);
+    }
+    Ok(JobDone { done, dependencies, profile: profile.out })
+}
 
 /// Shared entry point for [`cli`] and [`cli_in_process`].
 fn run_cli(args: &[String], host: &Host, record: bool, options: CliOptions) -> i32 {
@@ -32,9 +117,8 @@ fn run_cli(args: &[String], host: &Host, record: bool, options: CliOptions) -> i
     let suite = suite.map(|mut config| {
         // (a run with a host, Context.HostCall's, talks to it once: a pass that ran it again would talk to it twice)
         if options.cpu_pass && config.kinds.has(crate::profiler::Kinds::CPU) && config.kinds.slows_the_run() && crate::hostcall::configured() {
-            let why = "skipped: the run talks to its host (R_ENGINE_HOST_CALL), and a pass would run it again; the CPU figures are this run's, which the other kinds slow";
-            eprintln!("{} {command}: the cpu pass: {why}", host.name);
-            cpu_pass_skipped = Some(why);
+            eprintln!("{} {command}: the cpu pass: {CPU_PASS_SKIPPED}", host.name);
+            cpu_pass_skipped = Some(CPU_PASS_SKIPPED);
         } else if options.cpu_pass && config.kinds.has(crate::profiler::Kinds::CPU) && config.kinds.slows_the_run() {
             let folder = config.out.join("cpu-pass");
             match crate::profiler::cpu_pass(&args, command, &folder) {
@@ -77,17 +161,7 @@ fn run_cli(args: &[String], host: &Host, record: bool, options: CliOptions) -> i
     });
     drop(luau_profile);
     if let Some(session) = session {
-        if let Ok(done) = &result {
-            profiled_run.status = done.summary["status"].as_str().unwrap_or("?").to_string();
-            profiled_run.frames = done.summary["frames"].as_u64().unwrap_or(0);
-            profiled_run.script_timeouts = done.summary["script_timeouts"].as_u64().unwrap_or(0);
-            profiled_run.host_backstop_timeouts = done.summary["host_backstop_timeouts"].as_u64().unwrap_or(0);
-            if let Some(frames) = done.summary["frames"].as_u64().filter(|_| profiled_run.fps > 0.0) {
-                profiled_run.seconds = profiled_run.seconds.min(frames.saturating_sub(1) as f64 / profiled_run.fps).max(0.0);
-            }
-        } else {
-            profiled_run.status = "failed".into();
-        }
+        ended(&mut profiled_run, result.as_ref().ok());
         match session.finish(profiled_run) {
             Ok(summary) => {
                 if options.print {
