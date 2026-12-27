@@ -62,8 +62,9 @@ fn batch_jobs_keep_their_own_client_profiles() {
     assert!(report["results"][3]["summary"].get("clientProfile").is_none());
 }
 
-/// The jobs of one batch keep their own harness identity: a game script's 2, the command bar's 4 and a plugin's 5 each get the
-/// services of their own (ScriptEditorService at 4 and 5; StudioService held from the start at 5 alone)
+/// The jobs of one batch keep their own harness identity: a game script's 2 gets neither of Studio's services, the command bar's 4 and
+/// a plugin's 5 both (StudioService is held from the start at each, as in the client of a Studio 0.751 play test, which these jobs are:
+/// tools/parity/expected/plugin_services.txt)
 #[test]
 fn batch_jobs_keep_their_own_harness_identity() {
     let root = scratch("identity");
@@ -81,5 +82,5 @@ fn batch_jobs_keep_their_own_harness_identity() {
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let line = |index: usize| report["results"][index]["summary"]["output"][0]["message"].as_str().unwrap_or_default().to_string();
-    assert_eq!([line(0), line(1), line(2), line(3)], ["nil nil", "nil Instance", "Instance Instance", "nil nil"], "{report}");
+    assert_eq!([line(0), line(1), line(2), line(3)], ["nil nil", "Instance Instance", "Instance Instance", "nil nil"], "{report}");
 }
