@@ -149,6 +149,7 @@ pub mod trace {
     #[allow(unused_imports)] pub(crate) use crate::dom::in_base::InstanceId;
     #[allow(unused_imports)] pub(crate) use crate::reflection::NameId;
 }
+pub mod packed;
 pub mod value;
 pub mod video_info;
 pub mod vm_assert;

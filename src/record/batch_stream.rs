@@ -320,7 +320,8 @@ fn work(shared: &Shared, host: &Host, old_path: bool, profiled: Profiled) -> boo
 /// jobs freed back to the system first: it keeps them committed for its next job (main.rs `RUN_PURGE_DELAY`), and when none comes,
 /// nothing else returns them.
 fn next_job(shared: &Shared) -> Option<Job> {
-    let mut returned = false;
+    // (between jobs too, as `--batch` does: the pages of its largest job would stay with each worker while jobs come)
+    let mut returned = crate::packed::hand_back();
     let mut queue = lock(&shared.queue);
     loop {
         if let Some(job) = queue.jobs.pop_front() {

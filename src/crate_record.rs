@@ -643,6 +643,7 @@ pub mod trace {
 }
 pub use r_engine_base::value;
 pub use r_engine_base::video_info;
+pub use r_engine_base::packed;
 pub use r_engine_base::vm_assert;
 pub mod watchdog {
     pub use r_engine_base::watchdog::*;

@@ -26,7 +26,7 @@ fn an_assertion_says_what_failed_where_and_writes_the_finished_jobs_before_it_st
         return;
     }
     // (the child: a batch whose first job finished and whose second runs a script that reaches the assertion)
-    let results: Results = Arc::new(Mutex::new(vec![Some(json!({ "id": "done", "code": 0, "summary": "kept" })), None]));
+    let results: Results = Arc::new(Mutex::new(vec![Some(crate::packed::Packed::of(&json!({ "id": "done", "code": 0, "summary": "kept" }).to_string())), None]));
     let _batch = batch_results(&results, &["done".to_string(), "assert-job".to_string()]);
     let _job = Job::enter("assert-job");
     let engine = crate::Engine::new(crate::Options::default()).expect("engine");

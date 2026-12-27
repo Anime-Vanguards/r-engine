@@ -1356,6 +1356,7 @@ dependencies = [
  "sha2",
  "symphonia",
  "toml",
+ "zstd",
 ]
 
 [[package]]

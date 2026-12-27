@@ -228,18 +228,42 @@ pub fn batch_cli_with(args: &[String], host: &Host, profiled: batch_profile::Pro
     use std::sync::{Arc, Mutex};
 
     #[derive(serde::Deserialize)]
-    struct BatchSpec {
+    struct BatchSpec<'a> {
         workers: Option<usize>,
-        jobs: Vec<BatchJob>,
+        #[serde(borrow)]
+        jobs: Vec<GivenJob<'a>>,
     }
     #[derive(serde::Deserialize)]
-    struct BatchJob {
+    struct GivenJob<'a> {
         id: String,
         args: Vec<String>,
         #[serde(default)]
         dependencies: bool,
-        #[serde(default)]
-        harness: Option<String>,
+        /// (its text where it stands in the input: each is decoded and packed in turn, below)
+        #[serde(default, borrow)]
+        harness: Option<&'a serde_json::value::RawValue>,
+    }
+    struct BatchJob {
+        id: String,
+        args: Vec<String>,
+        dependencies: bool,
+        harness: Option<crate::packed::Packed>,
+    }
+    /// One result as the batch prints it, its members in the order of a JSON value's (sorted)
+    #[derive(serde::Serialize)]
+    struct Entry<'a> {
+        code: i32,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        dependencies: Option<&'a [String]>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        error: Option<&'a str>,
+        id: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        profile: Option<std::borrow::Cow<'a, str>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        summary: Option<&'a Json>,
+        #[serde(rename = "wallSeconds")]
+        wall_seconds: f64,
     }
 
     let args = launch::split_equals(args);
@@ -271,13 +295,25 @@ pub fn batch_cli_with(args: &[String], host: &Host, profiled: batch_profile::Pro
             return 2;
         }
     };
-    let spec: BatchSpec = match serde_json::from_str(&text) {
+    let spec = serde_json::from_str::<BatchSpec>(&text).and_then(|spec| {
+        let mut packer = crate::packed::Packer::default();
+        let jobs = spec.jobs.into_iter().map(|GivenJob { id, args, dependencies, harness }| {
+            let harness = harness.map(|text| serde_json::from_str::<Option<std::borrow::Cow<str>>>(text.get())).transpose()?.flatten();
+            Ok(BatchJob { id, args, dependencies, harness: harness.map(|text| packer.pack(&text)) })
+        });
+        Ok((spec.workers, jobs.collect::<Result<Vec<_>, serde_json::Error>>()?))
+    });
+    let (given_workers, jobs) = match spec {
         Ok(spec) => spec,
         Err(error) => {
             eprintln!("{} run --batch: {spec_path}: {error}", host.name);
             return 2;
         }
     };
+    drop(text);
+    // (what a job, or the input, needed goes back to the system once it is done: kept for the next one, the pages of a batch's
+    // largest job stood until its end, 230 MB for one probe of a parity set)
+    crate::packed::hand_back();
 
     // (a host's jobs each have a wall-clock cap, R_ENGINE_MAX_WALL_SECONDS's when no flag gives one: what is wrong with it is the batch's
     // configuration, which fails the whole batch, exit 2, before any job runs, an empty one too, whatever flags its jobs give)
@@ -301,7 +337,7 @@ pub fn batch_cli_with(args: &[String], host: &Host, profiled: batch_profile::Pro
         }
     }
     let _store_flush = BatchStoreFlushGuard;
-    let total = spec.jobs.len();
+    let total = jobs.len();
     if total == 0 {
         println!("{{\"results\":[]}}");
         return 0;
@@ -311,20 +347,20 @@ pub fn batch_cli_with(args: &[String], host: &Host, profiled: batch_profile::Pro
     let workers = if crate::hostcall::configured() {
         1
     } else {
-        spec.workers.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |count| count.get())).clamp(1, total)
+        given_workers.unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |count| count.get())).clamp(1, total)
     };
 
     // (every job's profile is looked at before any job runs: which of two jobs that name one place gets the error is then the
     // jobs' order, not the workers')
-    let profiles: Vec<_> = spec.jobs.iter().map(|job| batch_profile::JobProfile::of(&job.id, &job.args, job.harness.is_some())).collect();
+    let profiles: Vec<_> = jobs.iter().map(|job| batch_profile::JobProfile::of(&job.id, &job.args, job.harness.is_some())).collect();
 
     // (every job's wall clock starts at the hour the batch did, unless R_INTERFACE_EPOCH or a frozen clock sets one: a job that starts
     // later, after a host's wait say, reads the same hour. Pinned on the batch's own worker threads: scheduler.rs pin_hour)
     let batch_started = std::time::Instant::now();
     let batch_hour = crate::scheduler::wall_hour_millis();
-    let ids: Vec<String> = spec.jobs.iter().map(|job| job.id.clone()).collect();
-    let queue = Arc::new(Mutex::new(spec.jobs.into_iter().zip(profiles).enumerate().collect::<VecDeque<_>>()));
-    let results: Arc<Mutex<Vec<Option<Json>>>> = Arc::new(Mutex::new(vec![None; total]));
+    let ids: Vec<String> = jobs.iter().map(|job| job.id.clone()).collect();
+    let queue = Arc::new(Mutex::new(jobs.into_iter().zip(profiles).enumerate().collect::<VecDeque<_>>()));
+    let results: crate::vm_assert::Results = Arc::new(Mutex::new(vec![None; total]));
     let mut handles = Vec::with_capacity(workers);
     // (a failed assertion of the VM's writes the results so far before the process stops: vm_assert.rs)
     let assert_results = crate::vm_assert::batch_results(&results, &ids);
@@ -350,7 +386,8 @@ pub fn batch_cli_with(args: &[String], host: &Host, profiled: batch_profile::Pro
                     // (a panic in a job is that job's failure: the batch's other results are printed all the same, and this worker
                     // takes no more jobs, its thread's state being the panicked job's)
                     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        let run = batch_profile::JobRun { id: &job.id, args: &job.args, harness_text: job.harness.take(), dependencies: job.dependencies, host: &host, started };
+                        let harness_text = job.harness.take().map(|text| text.text());
+                        let run = batch_profile::JobRun { id: &job.id, args: &job.args, harness_text, dependencies: job.dependencies, host: &host, started };
                         batch_profile::run(profile?, run, profiled)
                     }));
                     let panicked = outcome.is_err();
@@ -359,36 +396,30 @@ pub fn batch_cli_with(args: &[String], host: &Host, profiled: batch_profile::Pro
                         Err(format!("the job panicked (a bug): {message}"))
                     });
                     let wall = started.elapsed().as_secs_f64();
-                    let entry = match outcome {
+                    let entry = match &outcome {
                         Ok(batch_profile::JobDone { done, dependencies: deps, profile }) => {
                             eprintln!("{}", done.line);
-                            let mut obj = json!({
-                                "id": job.id,
-                                "code": done.code,
-                                "wallSeconds": wall,
-                                "summary": done.summary,
-                            });
-                            if let Some(deps) = deps {
-                                obj["dependencies"] = json!(deps);
+                            Entry {
+                                code: done.code,
+                                dependencies: deps.as_deref(),
+                                error: None,
+                                id: &job.id,
+                                profile: profile.as_ref().map(|profile| profile.to_string_lossy()),
+                                summary: Some(&done.summary),
+                                wall_seconds: wall,
                             }
-                            if let Some(profile) = profile {
-                                obj["profile"] = json!(profile.to_string_lossy());
-                            }
-                            obj
                         }
                         Err(error) => {
                             eprintln!("{} run ({}): {error}", host.name, job.id);
-                            json!({
-                                "id": job.id,
-                                "code": 1,
-                                "wallSeconds": wall,
-                                "error": error,
-                            })
+                            Entry { code: 1, dependencies: None, error: Some(error), id: &job.id, profile: None, summary: None, wall_seconds: wall }
                         }
                     };
+                    let entry = serde_json::to_string(&entry).ok().map(|text| crate::packed::Packed::of(&text));
+                    drop(outcome);
                     if let Ok(mut out) = results.lock() {
-                        out[index] = Some(entry);
+                        out[index] = entry;
                     }
+                    crate::packed::hand_back();
                     if panicked {
                         break;
                     }
@@ -412,14 +443,8 @@ pub fn batch_cli_with(args: &[String], host: &Host, profiled: batch_profile::Pro
     }
     drop(assert_results);
     // (a job no worker ran, the workers having stopped at a panic, says so: every job has its result)
-    let final_results: Vec<Json> = results
-        .lock()
-        .map(|mut slots| {
-            slots.drain(..).zip(&ids).map(|(slot, id)| slot.unwrap_or_else(|| json!({ "id": id, "code": 1, "error": "not run: a worker stopped at an earlier job's panic" }))).collect()
-        })
-        .unwrap_or_default();
-    let payload = serde_json::to_string(&json!({ "results": final_results })).unwrap_or_default();
-    println!("{payload}");
+    let slots = results.lock().map(|mut slots| std::mem::take(&mut *slots)).unwrap_or_default();
+    crate::vm_assert::print_results(slots.into_iter().zip(&ids), |id| json!({ "id": id, "code": 1, "error": "not run: a worker stopped at an earlier job's panic" })).expect("failed printing to stdout");
     0
 }
 

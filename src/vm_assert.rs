@@ -13,6 +13,8 @@ use std::sync::{Arc, Mutex, Once};
 
 use serde_json::{Value as Json, json};
 
+use crate::packed::Packed;
+
 unsafe extern "C" {
     fn r_engine_vm_assert_install();
 }
@@ -65,9 +67,9 @@ impl Drop for Resumed {
     }
 }
 
-/// A `--batch`'s results by job (None: not finished) and its jobs' ids, in order
+/// A `--batch`'s results by job, each the JSON text it prints (None: not finished), and its jobs' ids, in order
 #[doc(hidden)]
-pub type Results = Arc<Mutex<Vec<Option<Json>>>>;
+pub type Results = Arc<Mutex<Vec<Option<Packed>>>>;
 
 static BATCH: Mutex<Option<(Results, Vec<String>)>> = Mutex::new(None);
 
@@ -149,15 +151,23 @@ fn write_batch_results(assertion: &str) {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     let Some(slots) = slots else { return };
-    let entries: Vec<Json> = slots
-        .into_iter()
-        .zip(ids)
-        .map(|(slot, id)| slot.unwrap_or_else(|| json!({ "id": id, "code": 1, "error": format!("not finished: the process stopped at a Luau assertion ({assertion})") })))
-        .collect();
-    let payload = serde_json::to_string(&json!({ "results": entries })).unwrap_or_default();
-    let mut stdout = std::io::stdout().lock();
-    let _ = writeln!(stdout, "{payload}");
-    let _ = stdout.flush();
+    let _ = print_results(slots.into_iter().zip(ids), |id| json!({ "id": id, "code": 1, "error": format!("not finished: the process stopped at a Luau assertion ({assertion})") }));
+}
+
+/// Prints a batch's results, `{"results":[...]}` on one line, one unpacked at a time: `missing`'s for a job that has none.
+#[doc(hidden)]
+pub fn print_results<'a>(results: impl Iterator<Item = (Option<Packed>, &'a String)>, missing: impl Fn(&str) -> Json) -> std::io::Result<()> {
+    let mut stdout = std::io::BufWriter::with_capacity(64 << 10, std::io::stdout().lock());
+    stdout.write_all(b"{\"results\":[")?;
+    for (index, (slot, id)) in results.enumerate() {
+        if index > 0 {
+            stdout.write_all(b",")?;
+        }
+        let entry = slot.map_or_else(|| missing(id).to_string(), |packed| packed.text());
+        stdout.write_all(entry.as_bytes())?;
+    }
+    stdout.write_all(b"]}\n")?;
+    stdout.flush()
 }
 
 /// `<chunk>:<line>` of the innermost script frame on `state` (as lua/mod.rs script_of_thread finds it: no C function, no engine

@@ -696,6 +696,10 @@ pub mod video_info {
     pub use r_engine::video_info::*;
     pub(crate) mod tests;
 }
+pub mod packed {
+    pub use r_engine::packed::*;
+    pub(crate) mod tests;
+}
 pub mod vm_assert {
     pub use ::serde_json::Value as Json;
     pub use ::std::sync::Arc;

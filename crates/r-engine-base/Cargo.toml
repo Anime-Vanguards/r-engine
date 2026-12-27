@@ -38,6 +38,7 @@ rbx_reflection_database = { workspace = true }
 rustc-hash = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+zstd = { workspace = true }
 sha2 = { workspace = true, optional = true }
 mimalloc = { workspace = true, optional = true }
 dhat = { workspace = true, optional = true }
