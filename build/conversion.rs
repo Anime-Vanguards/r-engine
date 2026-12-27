@@ -13,6 +13,7 @@ pub const INPUTS: &[(&str, &str)] = &[
     ("src/value.rs", "base"),
     ("src/project.rs", "project"),
     ("src/project", ""),
+    ("src/services/body_colors.rs", "world"),
     ("src/world/frame.rs", "world"),
     ("vendor/lune-roblox/src/datatypes/types/mod.rs", ""),
 ];

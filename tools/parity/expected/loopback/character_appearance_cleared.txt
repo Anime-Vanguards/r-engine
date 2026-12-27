@@ -1,0 +1,30 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server (a Script in ServerScriptService, running before the player joins) and client (a LocalScript in StarterPlayerScripts); script identity 2; Workspace.SignalBehavior Deferred; one probe per play session, all 28 of 28 lines 3 sessions print alike; recording parity-loopback/character_appearance_cleared/2026-12-27 (captured by hand)
+# captured: 2026-12-27
+server: R6 dressed: Head red, Torso red, Left Arm red, Humanoid, Shirt, BodyColors
+server: R6 painted: Head red, Torso green, Left Arm red, Humanoid, Shirt, BodyColors
+server: R6 cleared: Head red, Torso red, Left Arm red, Humanoid
+server: R6 later: Head red, Torso red, Left Arm red, Humanoid; events: Torso red
+server: R6 body colors: parent nil, again true: Head red, Torso red, Left Arm red, Humanoid, BodyColors
+server: R15 dressed: Head red, UpperTorso red, LeftHand red, Humanoid, Shirt, BodyColors
+server: R15 painted: Head red, UpperTorso green, LeftHand red, Humanoid, Shirt, BodyColors
+server: R15 cleared: Head red, UpperTorso green, LeftHand red, Humanoid
+server: R15 later: Head red, UpperTorso green, LeftHand red, Humanoid; events: 
+server: R15 body colors: parent nil, again true: Head red, UpperTorso red, LeftHand red, Humanoid, BodyColors
+server: callback answered client
+server: sent stays: Head red, Torso green, Left Arm red
+client: R6 dressed: Head red, Torso red, Left Arm red, Humanoid, Shirt, BodyColors
+client: R6 painted: Head red, Torso green, Left Arm red, Humanoid, Shirt, BodyColors
+client: R6 cleared: Head red, Torso red, Left Arm red, Humanoid
+client: R6 later: Head red, Torso red, Left Arm red, Humanoid; events: Torso red
+client: R6 body colors: parent nil, again true: Head red, Torso red, Left Arm red, Humanoid, BodyColors
+client: R15 dressed: Head red, UpperTorso red, LeftHand red, Humanoid, Shirt, BodyColors
+client: R15 painted: Head red, UpperTorso green, LeftHand red, Humanoid, Shirt, BodyColors
+client: R15 cleared: Head red, UpperTorso green, LeftHand red, Humanoid
+client: R15 later: Head red, UpperTorso green, LeftHand red, Humanoid; events: 
+client: R15 body colors: parent nil, again true: Head red, UpperTorso red, LeftHand red, Humanoid, BodyColors
+client: sent: Head red, Torso green, Left Arm red
+client: invoked answer
+client: after the answer: Head blue, Torso red, Left Arm red
+client: later: Head blue, Torso red, Left Arm red
+client: in the callback: Head red, Torso red, Left Arm red
+client: at the end: Head red, Torso red, Left Arm red

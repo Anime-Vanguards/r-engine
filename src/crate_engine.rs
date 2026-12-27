@@ -441,6 +441,11 @@ pub mod services {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::audio::in_kinds::Player;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::audio::in_kinds::Wiring;
     }
+    pub mod body_colors {
+        #[doc(hidden)]
+        pub mod in_engine;
+        pub use r_engine_project::services::body_colors::in_project;
+    }
     pub mod clock {
         pub use r_engine_kinds::services::clock::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::clock::in_kinds::mounted;

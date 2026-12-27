@@ -311,10 +311,7 @@ pub fn install(engine: &Rc<Engine>) {
             Rc::new(move |lua, engine, id, value| {
                 let coerced = convert::coerce(lua, engine, &info, &value)?;
                 let quantized = match coerced {
-                    Value::Color3(c) => {
-                        let q = |channel: f32| f32::from(color_byte(channel)) / 255.0;
-                        Value::Color3(dom::Color3::new(q(c.r), q(c.g), q(c.b)))
-                    }
+                    Value::Color3(c) => Value::Color3(part_color(c)),
                     other => other,
                 };
                 crate::lua::instance::set_property(engine, id, color, quantized);

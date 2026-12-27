@@ -871,6 +871,63 @@ fn a_rojo_target_on_a_property_that_is_no_ref_is_reported_in_rojos_words() {
     assert!(lines.iter().any(|line| line == "print: kit true "), "{lines:?}");
 }
 
+/// A character a project writes out as nodes, or as files of their own in a folder, loads as the one built from them does: its BodyColors
+/// writes the parts before it, when the Humanoid is before it too. A harness's Context.Mount does so for what it mounted alone, also into
+/// a service where other characters are. A file with brick colours only gives the BodyColors their Color3s, so a clone and a later write
+/// keep them (tools/parity/probes/body_colors.luau; the brick colours: Studio 0.751, SerializationService).
+#[test]
+fn a_rojo_projects_body_colors_write_the_parts_before_them() {
+    let root = scratch("body-colors");
+    let old = r#"<roblox version="4"><Item class="Model" referent="A"><Properties><string name="Name">Old</string></Properties>
+        <Item class="Part" referent="B"><Properties><string name="Name">Head</string></Properties></Item>
+        <Item class="Humanoid" referent="C"><Properties><string name="Name">Humanoid</string></Properties></Item>
+        <Item class="BodyColors" referent="D"><Properties><string name="Name">Body Colors</string><int name="HeadColor">23</int></Properties></Item></Item></roblox>"#;
+    write(
+        &root,
+        &[
+            (
+                "place/default.project.json",
+                r#"{"name": "M", "tree": {"$className": "DataModel", "ReplicatedStorage": {
+                    "Last": {"$className": "Model", "Head": {"$className": "Part", "$properties": {"Color": [0, 0, 1]}}, "Humanoid": {"$className": "Humanoid"}, "ZColors": {"$className": "BodyColors", "$properties": {"HeadColor3": [1, 0, 0]}}},
+                    "First": {"$className": "Model", "BodyColors": {"$className": "BodyColors", "$properties": {"HeadColor3": [1, 0, 0]}}, "Head": {"$className": "Part", "$properties": {"Color": [0, 0, 1]}}, "Humanoid": {"$className": "Humanoid"}},
+                    "Files": {"$path": "../rig"}, "Old": {"$path": "../Old.rbxmx"}
+                }}}"#,
+            ),
+            ("rig/init.meta.json", r#"{"className": "Model"}"#),
+            ("rig/Head.model.json", r#"{"ClassName": "Part", "Properties": {"Color": [0, 0, 1]}}"#),
+            ("rig/Humanoid.model.json", r#"{"ClassName": "Humanoid"}"#),
+            ("rig/ZColors.model.json", r#"{"ClassName": "BodyColors", "Properties": {"HeadColor3": [1, 0, 0]}}"#),
+            ("Old.rbxmx", old),
+            ("more/Another/init.meta.json", r#"{"className": "Model"}"#),
+            ("more/Another/Head.model.json", r#"{"ClassName": "Part", "Properties": {"Color": [0, 0, 1]}}"#),
+            ("more/Another/Humanoid.model.json", r#"{"ClassName": "Humanoid"}"#),
+            ("more/Another/ZColors.model.json", r#"{"ClassName": "BodyColors", "Properties": {"HeadColor3": [1, 0, 0]}}"#),
+            (
+                "Harness.luau",
+                "return function(Context)
+                    local Store = game:GetService('ReplicatedStorage')
+                    local function See(Model) local C = Model.Head.Color return `{math.round(C.R * 255)},{math.round(C.G * 255)},{math.round(C.B * 255)}` end
+                    print('mounted', See(Store.Last), See(Store.First), See(Store.Files), See(Store.Old))
+                    Store.Last.Head.Color = Color3.new(0, 1, 0)
+                    print('later', See(Context.Mount('ReplicatedStorage/Later', Context.Rig)), See(Store.Last))
+                    Store.Later.Head.Color = Color3.new(0, 1, 0)
+                    Context.Mount('ReplicatedStorage', Context.More)
+                    print('more', See(Store.Another), See(Store.Last), See(Store.Later))
+                    Store.Old['Body Colors'].TorsoColor3 = Color3.new(1, 1, 1)
+                    print('old', See(Store.Old), See(Store.Old:Clone()))
+                end",
+            ),
+        ],
+    );
+    let harness = root.join("Harness.luau").to_string_lossy().into_owned();
+    let project = root.join("place/default.project.json").to_string_lossy().into_owned();
+    let context = serde_json::json!({ "Rig": root.join("rig").to_string_lossy(), "More": root.join("more").to_string_lossy() }).to_string();
+    let (_, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--mode", "edit", "--seconds", "0.05", "--context", &context]);
+    let _ = std::fs::remove_dir_all(&root);
+    let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
+    assert_eq!(printed, ["mounted 255,0,0 0,0,255 255,0,0 13,105,172", "later 255,0,0 0,255,0", "more 255,0,0 0,255,0 0,255,0", "old 13,105,172 13,105,172"], "{lines:?}");
+}
+
 /// A property rbx-dom's database migrates to one it never writes (Decal.ColorMap, to ColorMapContent) is left out of the place,
 /// as `rojo build` 7.6.1's rbx_binary 2.0.0 leaves it out (rbx_binary 3 panics writing it): a project node's and a
 /// `.model.json`'s instance is made with its other values and no warning, as before the move to rbx_binary 3.

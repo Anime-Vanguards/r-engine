@@ -254,4 +254,7 @@ pub struct CopySeen {
     pub own_attrs: bool,
     #[doc(hidden)]
     pub tags: bool,
+    /// The copies of BodyColors
+    #[doc(hidden)]
+    pub body_colors: Vec<InstanceId>,
 }

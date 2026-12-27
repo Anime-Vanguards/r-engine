@@ -310,8 +310,8 @@ pub struct Bridge {
     /// server's instance, what the import made there as it was then; the copy takes it when its tree arrives (lazy.rs
     /// bundle_imported, replicate.rs apply)
     pub deferred: RefCell<rustc_hash::FxHashMap<InstanceId, Deferred>>,
-    /// The client is taking its server's messages (its receive point, loopback/mod.rs receive): a move it makes then is the
-    /// server's, never its own (services/tools.rs)
+    /// The client is taking its server's messages (its receive point, loopback/mod.rs receive): a move or a write it makes then is
+    /// the server's, never its own (services/tools.rs, services/body_colors.rs). Down while a script runs there ([`Bridge::script`])
     pub receiving: Cell<bool>,
     /// A pair that steps ahead: the client looks into a bundle of its server's (lazy.rs import_on_server), and what the import
     /// made, as it was then, goes to its copy at once ([`Bridge::imported`])
@@ -340,6 +340,16 @@ pub struct Deferred {
 }
 
 impl Bridge {
+    /// Runs a script's code at the receive point (a call's answer, a remote's callback): what it writes is the side's own, so
+    /// [`Bridge::receiving`] is down meanwhile
+    #[doc(hidden)]
+    pub fn script<T>(&self, run: impl FnOnce() -> T) -> T {
+        let receiving = self.receiving.replace(false);
+        let result = run();
+        self.receiving.set(receiving);
+        result
+    }
+
     pub fn new(latency: u32) -> Bridge {
         let ahead = client_latency(latency.max(1)) > latency.max(1);
         Bridge {

@@ -122,6 +122,10 @@ pub mod scheduler {
     pub use r_engine_base::scheduler::in_base;
 }
 pub mod services {
+    pub mod body_colors {
+        #[doc(hidden)]
+        pub mod in_project;
+    }
     pub mod reflection_data {
         pub use r_engine_base::services::reflection_data::in_base;
     }

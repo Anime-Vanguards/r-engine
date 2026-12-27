@@ -62,6 +62,7 @@ pub fn notify_changed_hooks(state: &mut State, reflection: &Reflection, hooks: &
         crate::gui::rich_text::text_changed(state, reflection, id);
     }
     hooks.run_property_changed(state, id, name);
+    super::super::services::body_colors::property_changed(state, reflection, hooks, id, name);
     if name == K::Name as NameId
         && !state.sched.child_waiters_empty()
         && let Some(parent) = state.dom.at(id).parent

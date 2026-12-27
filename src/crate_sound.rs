@@ -428,6 +428,7 @@ pub mod services {
         pub use r_engine_engine::services::audio::in_engine;
         pub use r_engine_kinds::services::audio::in_kinds;
     }
+    pub use r_engine_world::services::body_colors;
     pub mod clock {
         pub use r_engine_kinds::services::clock::in_kinds;
     }

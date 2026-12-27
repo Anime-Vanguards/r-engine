@@ -2158,6 +2158,39 @@ fn drawn_properties_written_later_are_recorded() {
     }
 }
 
+/// A limb's Color that a BodyColors and a script write in one step is recorded as the later write left it, whichever that is
+#[test]
+fn a_limb_written_twice_in_one_step_records_its_last_color() {
+    let (playback, _, _, _) = record(
+        r#"
+        local RED, GREEN = Color3.new(1, 0, 0), Color3.new(0, 1, 0)
+        for _, Name in { "Body", "Limb" } do
+            local Rig = Instance.new("Model")
+            Rig.Name = Name
+            local Head = Instance.new("Part")
+            Head.Name, Head.Anchored, Head.Parent = "Head", true, Rig
+            Instance.new("Humanoid", Rig)
+            local Colors = Instance.new("BodyColors", Rig)
+            Rig.Parent = workspace
+            task.delay(0.1, function()
+                if Name == "Body" then
+                    Head.Color = GREEN
+                    Colors.HeadColor3 = RED
+                else
+                    Colors.HeadColor3 = RED
+                    Head.Color = GREEN
+                end
+            end)
+        end
+        "#,
+        12,
+    );
+    for (rig, last) in [("Body", json!([1.0, 0.0, 0.0])), ("Limb", json!([0.0, 1.0, 0.0]))] {
+        let sets: Vec<_> = find(&playback["actions"], |action| action["target"] == format!("{rig}.Head") && !action["set"]["Color"].is_null()).iter().map(|action| action["set"]["Color"].clone()).collect();
+        assert_eq!(sets, [last], "{rig}: {playback}");
+    }
+}
+
 /// A pivot is no set: PivotTo writes the pivot of a model and of those nested in it on every call, and the tracks of the
 /// attachments under a model already hold it (a renderer that set it too would move them twice).
 #[test]
@@ -4385,6 +4418,7 @@ fn playback_json_is_compact_and_lossless() {
 
     let parsed: Json = serde_json::from_slice(&raw).expect("valid JSON");
     assert_eq!(parsed["play"], Json::Bool(true));
+    assert_eq!(parsed["playbackVersion"], 2);
     assert!(!parsed["actions"].as_array().unwrap().is_empty());
     assert!(!parsed["tweens"].as_array().unwrap().is_empty());
     assert!(!parsed["motion"].as_array().unwrap().is_empty());

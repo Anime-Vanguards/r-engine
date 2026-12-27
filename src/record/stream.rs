@@ -77,8 +77,8 @@ pub struct Streamed {
     /// the instance it names), each to be set as that instance's value in the file. One written during the run is none of these: it
     /// comes as a `set` of `playback`, to none while what it names is not in the scene, and to that with the take that brings it
     pub refs: Vec<(String, String, String)>,
-    /// The playback's new entries as playback.json holds them: `{"actions": [...], "motion": [...], "frames": [...]}`, a
-    /// motion entry per target that moved (or was pinned) with its new keys only, and the moments of the frames sampled
+    /// The playback's new entries as playback.json holds them: `{"playbackVersion": 2, "actions": [...], "motion": [...], "frames": [...]}`
+    /// ([`super::PLAYBACK_VERSION`]), a motion entry per target that moved (or was pinned) with its new keys only, and the moments of the frames sampled
     /// since the last take
     pub playback: Vec<u8>,
     /// The camera's new keys as camera.json holds them (a JSON array, empty when the camera kept still)
@@ -260,7 +260,8 @@ pub struct DeltaCameraKey {
     pub fov: f64,
 }
 
-/// Typed delta handed over by [`Recorder::take_typed`] without `.rbxm` or JSON byte serialization.
+/// Typed delta handed over by [`Recorder::take_typed`] without `.rbxm` or JSON byte serialization, in the format of
+/// [`super::PLAYBACK_VERSION`].
 #[derive(Debug, Default)]
 pub struct LiveDeltaFrame {
     pub frame: u32,
@@ -1197,10 +1198,11 @@ fn serialize_action_ref(inner: &Inner, action: ActionRef) -> Box<[u8]> {
     }
 }
 
-/// `{"actions":[...],"motion":[...],"frames":[...]}` of the elements' bytes and the frames' moments.
+/// `{"playbackVersion":2,"actions":[...],"motion":[...],"frames":[...]}` of the elements' bytes and the frames' moments.
 fn playback_bytes(actions: &[Box<[u8]>], motion: &[Box<[u8]>], frames: &[f64]) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(32 + actions.iter().chain(motion).map(|element| element.len() + 1).sum::<usize>());
-    for (key, elements) in [(&b"{\"actions\":["[..], actions), (&b"],\"motion\":["[..], motion)] {
+    let mut bytes = Vec::with_capacity(64 + actions.iter().chain(motion).map(|element| element.len() + 1).sum::<usize>());
+    bytes.extend_from_slice(format!("{{\"playbackVersion\":{}", super::PLAYBACK_VERSION).as_bytes());
+    for (key, elements) in [(&b",\"actions\":["[..], actions), (&b"],\"motion\":["[..], motion)] {
         bytes.extend_from_slice(key);
         for (index, element) in elements.iter().enumerate() {
             if index > 0 {

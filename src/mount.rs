@@ -67,6 +67,8 @@ pub(crate) fn begin_project_with_prescan(
     }
     mounting.phase(engine, "start");
 
+    // (the BodyColors of everything mounted from here on write their characters' parts once it is all there)
+    let body_colors = services::body_colors::mounting(engine);
     // Snapshots (Studio exports: <dir>/<Service>.rbxm, .rbxmx, or a Roblox archive .rbx)
     let game = engine.world().game;
     let service_of = |path: &str| -> Option<String> {
@@ -161,6 +163,7 @@ pub(crate) fn begin_project_with_prescan(
     }
     // (Rojo's Ref attributes, once everything a project builds is there)
     project::resolve_rojo_refs(engine);
+    drop(body_colors);
     crate::world::terrain_saved::load(engine);
     project::mount_stand_in_packages(engine, &place_roots);
     join_local_player(engine);

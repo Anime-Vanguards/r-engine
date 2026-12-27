@@ -169,6 +169,13 @@ pub fn color_byte(channel: f32) -> u8 {
     if whole.abs() < 2_147_483_648.0 { whole as i32 as u8 } else { 0 }
 }
 
+/// A colour as a part's Color keeps it, in whole 1/255 steps ([`color_byte`])
+#[doc(hidden)]
+pub fn part_color(color: dom::Color3) -> dom::Color3 {
+    let step = |channel: f32| f32::from(color_byte(channel)) / 255.0;
+    dom::Color3::new(step(color.r), step(color.g), step(color.b))
+}
+
 /// A part's BrickColor read from its Color, as a client answers it: each channel as the byte a client stores for it
 /// ([`color_byte`]), then the brick colour with the least sum of absolute byte differences, over every brick colour in number order and
 /// the lowest number on a tie. Fitted with no miss over 988 palette midpoints and seven odd colours written to a part's

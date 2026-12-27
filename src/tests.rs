@@ -23906,3 +23906,195 @@ fn recursive_find_first_child_caps_doubling_walks_and_standby() {
     assert!(total_looked > 20_000_000);
     assert!(idx_used >= 3995, "expected >=3995 indexed searches, got {idx_used}");
 }
+
+/// A BodyColors writes a character's body parts inside its own write or as it comes into the model, and a script's write of a part's
+/// Color stays after it; a clone takes the BodyColors' colours only when it comes after the Humanoid (tools/parity/probes/body_colors.luau).
+#[test]
+fn body_colors_write_a_characters_parts_and_later_part_writes_stay() {
+    assert_script(r#"
+        local RED, GREEN, BLUE = Color3.fromRGB(230, 20, 20), Color3.fromRGB(20, 200, 20), Color3.fromRGB(20, 20, 230)
+        local BRIGHT = Color3.fromRGB(13, 105, 172) -- ("Bright blue")
+        for _, Kind in { "R6", "R15" } do
+            local Arm = if Kind == "R6" then "Left Arm" else "LeftHand"
+            local function Make(First)
+                local Model, Body, Person = Instance.new("Model"), Instance.new("BodyColors"), Instance.new("Humanoid")
+                Person.RigType = Enum.HumanoidRigType[Kind]
+                for _, Name in { "Head", Arm, "HumanoidRootPart" } do
+                    local Part = Instance.new("Part")
+                    Part.Name, Part.Color, Part.Parent = Name, GREEN, Model
+                end
+                Body.HeadColor3, Body.LeftArmColor3 = RED, RED
+                for _, Child in First and { Body, Person } or { Person, Body } do
+                    Child.Parent = Model
+                end
+                return Model, Body
+            end
+            local Model, Body = Make(false)
+            local Head, Hand = Model.Head, Model[Arm]
+            assert(Head.Color == RED and Hand.Color == RED and Model.HumanoidRootPart.Color == GREEN, Kind .. " added")
+            Head.Color = GREEN
+            Body.HeadColor3 = RED
+            assert(Head.Color == GREEN, Kind .. " the colour it has")
+            Body.LeftArmColor = BrickColor.new("Bright blue")
+            assert(Head.Color == RED and Hand.Color == BRIGHT, Kind .. " a brick colour")
+            Hand.Color = GREEN
+            assert(Hand.Color == GREEN, Kind .. " a part's own write")
+            assert(Model:Clone()[Arm].Color == BRIGHT, Kind .. " a clone")
+            local Shade = Model:Clone()
+            Shade.Head.Color, Shade[Arm].Color = GREEN, GREEN
+            Shade.Parent = workspace
+            assert(Shade.Head.Color == GREEN and Shade[Arm].Color == GREEN, Kind .. " a clone written before it is placed")
+            Body:Destroy()
+            assert((Hand.Color == GREEN) == (Kind == "R15"), Kind .. " removed")
+            Model, Body = Make(true)
+            assert(Model.Head.Color == GREEN, Kind .. " before the Humanoid")
+            Body.HeadColor3 = BLUE
+            assert(Model.Head.Color == BLUE, Kind .. " written before the Humanoid")
+            Model.Head.Color = GREEN
+            assert(Model:Clone().Head.Color == GREEN, Kind .. " a clone, BodyColors first")
+        end
+    "#);
+}
+
+/// A model file whose parts disagree with its BodyColors: the BodyColors' colours, cut to whole bytes as a part keeps them, when it comes
+/// after the Humanoid and the part, else the parts' own (Studio 0.751: place files, imported models and SerializationService's alike,
+/// R6 and R15, in an edit session and a play test). Of two BodyColors the last one's stay, as it reads on after the first.
+#[test]
+fn a_model_files_body_colors_write_the_parts_before_it() {
+    use rbx_dom_weak::{InstanceBuilder, types::{Color3, Color3uint8, Enum}};
+    let dir = std::env::temp_dir().join(format!("r-engine-body-colors-files-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (rig, arm) in [(0, "Left Arm"), (1, "LeftHand")] {
+        // (the arm of one rig's name after the BodyColors, then before it: only the file's own rig has that limb)
+        let orders = [
+            ("Last", &["Head", "Humanoid", "BodyColors", "Arm"][..]),
+            ("First", &["BodyColors", "Humanoid", "Head", "Arm"]),
+            ("Two", &["Head", "Humanoid", "Earlier", "BodyColors", "Arm"]),
+            ("Arms", &["Head", "Humanoid", "Left Arm", "LeftHand", "BodyColors"]),
+        ];
+        for (file, order) in orders {
+            let mut dom = rbx_dom_weak::WeakDom::new(InstanceBuilder::new("DataModel"));
+            let root = dom.root_ref();
+            let model = dom.insert(root, InstanceBuilder::new("Model").with_name("Rig"));
+            for &class in order {
+                let child = match class {
+                    "Humanoid" => InstanceBuilder::new("Humanoid").with_property("RigType", Enum::from_u32(rig)),
+                    "Earlier" => InstanceBuilder::new("BodyColors").with_property("HeadColor3", Color3::new(0.0, 0.0, 1.0)),
+                    "BodyColors" => InstanceBuilder::new("BodyColors").with_property("HeadColor3", Color3::new(0.9, 0.5, 0.078431)).with_property("LeftArmColor3", Color3::new(0.9, 0.5, 0.078431)),
+                    name => InstanceBuilder::new("Part").with_name(if name == "Arm" { arm } else { name }).with_property("Color", Color3uint8::new(20, 200, 20)),
+                };
+                dom.insert(model, child);
+            }
+            let mut bytes = Vec::new();
+            rbx_binary::to_writer(&mut bytes, &dom, &[model]).unwrap();
+            std::fs::write(dir.join(format!("{file}{rig}.rbxm")), bytes).unwrap();
+        }
+    }
+    let (lua, engine) = start();
+    super::project::mount_at(&engine, &super::project::Mount::parse(&format!("ReplicatedStorage/Rigs={}", dir.to_string_lossy()), false).unwrap()).unwrap();
+    let output = run(&lua, &engine, r#"
+        local function See(Part)
+            local Color = Part.Color
+            return `{math.round(Color.R * 255)},{math.round(Color.G * 255)},{math.round(Color.B * 255)}`
+        end
+        local Rigs = game:GetService("ReplicatedStorage").Rigs
+        for Rig = 0, 1 do
+            local Arm = if Rig == 0 then "Left Arm" else "LeftHand"
+            for _, File in { "Last", "First", "Two" } do
+                local Model = Rigs[File .. Rig]
+                print(File, See(Model.Head), See(Model[Arm]), See(Model:Clone().Head))
+            end
+            local Model = Rigs["Arms" .. Rig]
+            print("Arms", Model.Humanoid.RigType.Name, See(Model["Left Arm"]), See(Model.LeftHand))
+        end
+    "#);
+    drop(lua);
+    engine.teardown();
+    let _ = std::fs::remove_dir_all(&dir);
+    let (last, first) = ("print: Last 229,127,19 20,200,20 229,127,19", "print: First 20,200,20 20,200,20 20,200,20");
+    let two = "print: Two 229,127,19 20,200,20 229,127,19";
+    let (r6, r15) = ("print: Arms R6 229,127,19 20,200,20", "print: Arms R15 20,200,20 229,127,19");
+    assert_eq!(output, [last, first, two, r6, last, first, two, r15]);
+}
+
+/// A character of files of its own (a part, a Humanoid, a BodyColors) is written at the end of the mount that made it, whichever of the
+/// mounts a host calls; one mounted before, painted since, stays.
+#[test]
+fn each_mount_writes_the_body_colors_it_made() {
+    let dir = std::env::temp_dir().join(format!("r-engine-body-colors-mounts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for rig in ["at/One", "layout/ReplicatedStorage/Two", "subtree/ReplicatedStorage/Three"] {
+        let rig = dir.join(rig);
+        std::fs::create_dir_all(&rig).unwrap();
+        std::fs::write(rig.join("init.meta.json"), r#"{"className": "Model"}"#).unwrap();
+        std::fs::write(rig.join("Head.model.json"), r#"{"ClassName": "Part", "Properties": {"Color": [0, 0, 1]}}"#).unwrap();
+        std::fs::write(rig.join("Humanoid.model.json"), r#"{"ClassName": "Humanoid"}"#).unwrap();
+        std::fs::write(rig.join("ZColors.model.json"), r#"{"ClassName": "BodyColors", "Properties": {"HeadColor3": [1, 0, 0]}}"#).unwrap();
+    }
+    let path = |name: &str| dir.join(name).to_string_lossy().replace('\\', "/");
+    let (lua, engine) = start();
+    let see = r#"
+        for _, Name in { "One", "Two", "Three" } do
+            local Model = game:GetService("ReplicatedStorage"):FindFirstChild(Name)
+            if Model then
+                print(Name, Model.Head.Color == Color3.new(1, 0, 0))
+                Model.Head.Color = Color3.new(0, 1, 0)
+            end
+        end
+    "#;
+    super::project::mount_at(&engine, &super::project::Mount::parse(&format!("ReplicatedStorage={}", path("at")), false).unwrap()).unwrap();
+    let at = run(&lua, &engine, see);
+    super::project::mount_layout_root(&engine, &path("layout"));
+    let layout = run(&lua, &engine, see);
+    super::project::mount_subtree(&engine, &path("subtree"), "ReplicatedStorage");
+    let subtree = run(&lua, &engine, see);
+    drop(lua);
+    engine.teardown();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(at, ["print: One true"]);
+    // (each with the lines before it)
+    assert_eq!(layout[1..], ["print: One false", "print: Two true"]);
+    assert_eq!(subtree[3..], ["print: One false", "print: Two false", "print: Three true"]);
+}
+
+/// An older file's BodyColors, with brick colours alone, holds the Color3s Studio gives it (n * (1 / 255) in float32), those a write of the
+/// brick colour gives: writing the brick colour it holds changes nothing, and another Color3 of the same brick is written over (Studio
+/// 0.751, SerializationService in an edit session).
+#[test]
+fn a_loaded_brick_colour_written_again_repaints_nothing() {
+    let file = std::env::temp_dir().join(format!("r-engine-body-colors-brick-{}.rbxmx", std::process::id()));
+    std::fs::write(&file, r#"<roblox version="4"><Item class="Model" referent="A"><Properties><string name="Name">Rig</string></Properties>
+        <Item class="Humanoid" referent="B"><Properties><string name="Name">Humanoid</string></Properties></Item>
+        <Item class="Part" referent="C"><Properties><string name="Name">Head</string></Properties></Item>
+        <Item class="BodyColors" referent="D"><Properties><int name="HeadColor">24</int><int name="TorsoColor">23</int></Properties></Item></Item></roblox>"#).unwrap();
+    let (lua, engine) = start();
+    super::project::mount_at(&engine, &super::project::Mount::parse(&format!("ReplicatedStorage/Rig={}", file.to_string_lossy()), false).unwrap()).unwrap();
+    let output = run(&lua, &engine, r#"
+        local Rig = game:GetService("ReplicatedStorage").Rig
+        local Body, Head, GREEN = Rig:FindFirstChildOfClass("BodyColors"), Rig.Head, Color3.fromRGB(20, 200, 20)
+        local function Exact(Color)
+            return string.format("%.17g %.17g %.17g", Color.R, Color.G, Color.B)
+        end
+        print(Exact(Body.HeadColor3))
+        print(Exact(Body.TorsoColor3))
+        print(Exact(Head.Color))
+        Head.Color = GREEN
+        Body.HeadColor = Body.HeadColor
+        print(Head.Color == GREEN)
+        Body.HeadColor3 = Color3.new(Body.HeadColor3.R + 0.004, Body.HeadColor3.G, Body.HeadColor3.B)
+        Head.Color = GREEN
+        Body.HeadColor = Body.HeadColor
+        print(Head.Color == GREEN, Exact(Body.HeadColor3))
+    "#);
+    drop(lua);
+    engine.teardown();
+    let _ = std::fs::remove_file(&file);
+    assert_eq!(output, [
+        "print: 0.96078437566757202 0.80392163991928101 0.18823531270027161",
+        "print: 0.050980396568775177 0.41176474094390869 0.67450982332229614",
+        "print: 0.96078431606292725 0.80392158031463623 0.18823529779911041",
+        "print: true",
+        "print: false 0.96078437566757202 0.80392163991928101 0.18823531270027161",
+    ]);
+}

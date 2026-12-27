@@ -128,6 +128,8 @@ known_names!(
     ContentText,
     // A SpecialMesh's shape and the ids that make it a FileMesh (derived::file_mesh)
     MeshType, MeshId, TextureId,
+    // BodyColors, in this order (services/body_colors.rs COLORS)
+    HeadColor3, TorsoColor3, LeftArmColor3, RightArmColor3, LeftLegColor3, RightLegColor3,
 );
 
 /// A property's script-visible type as `Coerce` distinguishes it.

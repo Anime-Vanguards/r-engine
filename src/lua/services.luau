@@ -4411,7 +4411,8 @@ Method("Player", "ClearCharacterAppearance", function(Self)
 	end
 	for _, Item in Character:GetChildren() do
 		if Item:IsA("Accessory") or Item:IsA("Shirt") or Item:IsA("Pants") or Item:IsA("CharacterMesh") or Item:IsA("BodyColors") then
-			Item:Destroy()
+			-- (taken out, not destroyed: loopback/character_appearance_cleared.luau)
+			Item.Parent = nil
 		end
 	end
 	local Torso = Character:FindFirstChild("Torso") or Character:FindFirstChild("UpperTorso")
