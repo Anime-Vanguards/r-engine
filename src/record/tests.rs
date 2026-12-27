@@ -717,6 +717,42 @@ fn camera_post_effects_play_in_the_lighting() {
     assert_eq!(find(&playback["actions"], |a| a["target"] == "~Lighting.ImpactBloom" && a["set"]["Enabled"] == true).len(), 1);
 }
 
+/// A Highlight in the camera is over nothing until it names an Adornee (a game marks whose turn it is with one): it is in the recorded world only while it
+/// does. At the scene's root it would be over every part.
+#[test]
+fn a_highlight_in_the_camera_is_there_only_with_an_adornee() {
+    let (playback, _, scene, _) = record(
+        r#"
+        local Unit = Instance.new("Model")
+        Unit.Name = "Unit"
+        Unit.Parent = workspace
+        local Part = Instance.new("Part")
+        Part.Anchored = true
+        Part.Parent = Unit
+        local Marker = Instance.new("Highlight")
+        Marker.Name = "Marker"
+        Marker.Enabled = false
+        Marker.Parent = workspace.CurrentCamera
+        local Never = Marker:Clone()
+        Never.Name = "Never"
+        Never.Parent = workspace.CurrentCamera
+        task.delay(0.1, function()
+            Marker.Adornee = Unit
+            task.delay(0.1, function()
+                Marker.Adornee = nil
+            end)
+        end)
+        "#,
+        20,
+    );
+    instance(&scene, &["Marker"]);
+    assert!(scene.root().children().iter().all(|&id| scene.get_by_ref(id).unwrap().name != "Never"), "over nothing the whole run");
+    let moves = find(&playback["actions"], |a| a["target"] == "Marker" && a["parent"].is_string());
+    let times: Vec<f64> = moves.iter().map(|a| a["at"].as_f64().unwrap()).collect();
+    assert_eq!(moves.iter().map(|a| a["parent"].as_str().unwrap().is_empty()).collect::<Vec<_>>(), [true, false, true], "{moves:?}");
+    assert!(times[0] == 0.0 && (times[1] - 0.1).abs() < 0.02 && (times[2] - 0.2).abs() < 0.03, "{moves:?}");
+}
+
 /// The camera track's keys: (time, position, field of view).
 fn camera_keys(track: &Json) -> Vec<(f64, [f64; 3], f64)> {
     track

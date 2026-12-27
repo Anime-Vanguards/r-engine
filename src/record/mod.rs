@@ -7,7 +7,7 @@
 //!
 //! - Everything that is ever in the Workspace gets one copy in the scene, as it was when it
 //!   appeared (a Camera's children too, as roots: Roblox draws what a client parents to a camera in
-//!   the Workspace, a game's client-only world folders among it); before that frame and after it leaves it is
+//!   the Workspace, a game's client-only world folders among it, but no Highlight without an Adornee); before that frame and after it leaves it is
 //!   hidden (a part's or decal's Transparency 1, a Glass part out of the world, an emitter's /
 //!   trail's / beam's / light's Enabled off and its particles cleared, a GUI's Enabled or a GUI
 //!   object's Visible off), and shown again if it comes back.
@@ -3331,6 +3331,17 @@ fn is_world_camera(state: &State, engine: &Engine, id: InstanceId) -> bool {
     false
 }
 
+/// Whether what is parented to a Camera in the world draws from there. Of its post effects only the CurrentCamera's (`current`) do. A Highlight does with an
+/// Adornee alone: without one it is over its parent, and a Camera holds nothing a Highlight reaches (Roblox reaches a part or what is in a Model,
+/// `recorded_highlight_owner_tests` in r-object), where one at the scene's root is over all of the scene.
+fn draws_in_camera(state: &State, engine: &Engine, child: InstanceId, current: bool) -> bool {
+    let class = state.dom.at(child).class;
+    if is_a(engine, class, "PostEffect") {
+        return current;
+    }
+    !is_a(engine, class, "Highlight") || engine.reflection.name_id("Adornee").and_then(|name| state.dom.raw_get(child, name)).and_then(Value::as_instance).is_some()
+}
+
 /// A Camera in a ViewportFrame (in it, or in a Folder, Model or WorldModel of it): not recorded itself, but what is parented to it
 /// draws in the frame, recorded under the camera's parent ([`placed_parent`]), as a part placed in the frame is. An item icon
 /// clones its model into the frame's CurrentCamera. Measured 2026-12-18 on a rendered Roblox Studio 0.751 client run with our own
@@ -4811,9 +4822,8 @@ fn walk_world(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting: O
         let walk = walk_of(inner, engine, class);
         if walk == Walk::Skip {
             if is_world_camera(state, engine, id) {
-                // (a post effect of a camera that is not the CurrentCamera draws nothing)
                 let current = Some(id) == inner.drawn_camera;
-                stack.extend(state.dom.children_of(id).iter().rev().copied().filter(|&child| current || !is_a(engine, state.dom.at(child).class, "PostEffect")).map(|child| Visit::Enter(child, Above::Placed)));
+                stack.extend(state.dom.children_of(id).iter().rev().copied().filter(|&child| draws_in_camera(state, engine, child, current)).map(|child| Visit::Enter(child, Above::Placed)));
                 taint(&mut open);
             } else if is_drawn_terrain(state, engine, id) || is_frame_camera(state, engine, id) {
                 stack.extend(state.dom.children_of(id).iter().rev().map(|&child| Visit::Enter(child, Above::Placed)));
@@ -5422,7 +5432,7 @@ fn walked_whole(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lighting:
         if walk == Walk::Skip {
             if is_world_camera(state, engine, id) {
                 let current = Some(id) == inner.drawn_camera;
-                stack.extend(state.dom.children_of(id).iter().rev().copied().filter(|&child| current || !is_a(engine, state.dom.at(child).class, "PostEffect")));
+                stack.extend(state.dom.children_of(id).iter().rev().copied().filter(|&child| draws_in_camera(state, engine, child, current)));
             } else if is_drawn_terrain(state, engine, id) || is_frame_camera(state, engine, id) {
                 stack.extend(state.dom.children_of(id).iter().rev().copied());
             }
