@@ -218,17 +218,11 @@ impl Collections {
     }
 }
 
-#[doc(hidden)]
-pub fn note_handle_visit() { HANDLE_VISITS.with(|count| count.set(count.get() + 1)); }
-
 /// The instances a collection's queued jobs name (lua::raw::collect keeps them alive)
 #[doc(hidden)]
 pub fn visit_instance_refs(state: &State, visit: &mut dyn FnMut(InstanceId)) {
     let handles = &state.collection.handles;
     for collection in &handles.list {
-        if crate::testing::on() {
-            note_handle_visit();
-        }
         if !collection.destroyed {
             visit(collection.root);
             collection.members.iter().flatten().for_each(|&id| visit(id));
@@ -237,9 +231,6 @@ pub fn visit_instance_refs(state: &State, visit: &mut dyn FnMut(InstanceId)) {
     }
     if !handles.pending_removed.is_empty() {
         for pending in handles.pending_removed.values() {
-            if crate::testing::on() {
-                note_handle_visit();
-            }
             pending.gone.iter().for_each(|&id| visit(id));
         }
     }

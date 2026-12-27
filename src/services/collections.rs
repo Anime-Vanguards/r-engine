@@ -35,18 +35,14 @@ use crate::{Engine, InstanceId, State, lua::{Flow, instance_value, raise_plain},
 pub use r_engine_engine::services::collections::in_engine;
 #[doc(hidden)]
 pub use r_engine_world::services::collections::in_world;
-pub(crate) use in_engine::{Collection, Collections};
-use in_engine::note_handle_visit;
+pub(crate) use in_engine::Collections;
 #[doc(hidden)]
-pub use in_engine::visit_instance_refs;
+pub use in_engine::{Collection, visit_instance_refs};
 pub(crate) use in_world::property_changed;
 use in_world::{CHANGED, CHECK, CHECK_SUBTREE, below, defer};
 const FIRST_ADDED: f64 = 2.0;
 const DESTROYED: f64 = 3.0;
 const ROOT_DESTROYED: f64 = 5.0;
-
-
-thread_local! { pub static HANDLE_VISITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
 
 /// `id` gained or lost a tag (after CollectionService's signals for it)
 pub(crate) fn tag_changed(state: &mut State, id: InstanceId) {
@@ -55,9 +51,6 @@ pub(crate) fn tag_changed(state: &mut State, id: InstanceId) {
     }
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
-        if crate::testing::on() {
-            note_handle_visit();
-        }
         if !collection.destroyed && !collection.disabled && below(state, id, collection.root) {
             let matching = query::tags_match(state, id, &collection.selectors);
             let again = matching && (collection.untagged.contains(&id) || !collection.held.contains_key(&id));
@@ -83,9 +76,6 @@ pub fn attribute_changed(state: &mut State, id: InstanceId, name: &[u8]) {
     }
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
-        if crate::testing::on() {
-            note_handle_visit();
-        }
         if !collection.destroyed && !collection.disabled && collection.attributes.iter().any(|attribute| attribute == name) && below(state, id, collection.root) {
             defer(state, CHECK, collection.id, id, None);
         }
@@ -99,9 +89,6 @@ pub(crate) fn destroyed(state: &mut State, id: InstanceId) {
     }
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
-        if crate::testing::on() {
-            note_handle_visit();
-        }
         if !collection.destroyed && collection.root == id {
             defer(state, ROOT_DESTROYED, collection.id, id, None);
         }
@@ -381,12 +368,7 @@ fn collections_of(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId) -> Resul
             .handles
             .list
             .iter()
-            .filter(|collection| {
-                if crate::testing::on() {
-                    note_handle_visit();
-                }
-                !collection.destroyed && collection.held.contains_key(&instance)
-            })
+            .filter(|collection| !collection.destroyed && collection.held.contains_key(&instance))
             .map(|collection| (collection.id, collection.selectors.clone(), collection.root))
             .collect()
     };

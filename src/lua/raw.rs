@@ -94,6 +94,10 @@ pub fn instance_id(value: &LuaValue) -> Option<InstanceId> {
 
 /// A hole left by collection or detachment can make Luau grow a sparse table by just one
 /// slot on every insert. Pre-size each page so every write stays in its array part.
+///
+/// Wrapper pages are made only by [`Api::create_instance_page`] (weak before the first value, full size) and anchor pages only by
+/// [`create_anchor_page`] (strong, cleared by [`collect`], never dropped). Never hold a borrow of `Api::instance_pages` over a Luau
+/// call that can allocate: it can raise, and it can run destructors.
 const SLOT_PAGE_SHIFT: u32 = 10;
 const SLOT_PAGE_SIZE: c_int = 1 << SLOT_PAGE_SHIFT;
 const SLOT_PAGE_MASK: u32 = (SLOT_PAGE_SIZE as u32) - 1;

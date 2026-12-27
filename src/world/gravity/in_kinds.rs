@@ -303,7 +303,7 @@ impl Gravity {
     }
 
     /// Drops entries no longer in `listed` from `loose`, keeping order. Called from `instance_freed` once dead entries reach half
-    /// of `loose` (including when `listed` empties, keeping `loose.is_empty() == listed.is_empty()`) and before each step walks it.
+    /// of `loose` (including when `listed` empties, keeping `loose.is_empty() == listed.is_empty()`) and after a step that dropped some.
     #[doc(hidden)]
     pub fn compact_loose(&mut self) {
         if self.listed.is_empty() {

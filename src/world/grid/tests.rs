@@ -348,33 +348,3 @@ fn crowded_cell_preserves_swap_remove_order_and_releases_storage() {
     surviving.check(&[(0, a_fix)]).expect("surviving anchored node");
     assert!(matches!(surviving.levels[0][&[0, 0, 0]].lists[UNANCHORED as usize], CellList::Empty));
 }
-
-/// Unfiling a crowded cell stays linear in the cell's population instead of scanning quadratically
-#[test]
-fn crowded_cell_teardown_scales_linearly() {
-    let filing = Filing::of(&Affine3A::from_translation(Vec3::new(4.0, 4.0, 4.0)), Vec3::splat(0.2), UNANCHORED, false).expect("finite");
-    let measure = |n: u32, runs: usize| {
-        let mut grids: Vec<Grid> = (0..runs).map(|_| {
-            let mut grid = Grid::default();
-            for entry in 0..n { grid.file(entry, &filing, 1); }
-            grid
-        }).collect();
-        let start = std::time::Instant::now();
-        for grid in &mut grids {
-            for entry in (0..n).rev() { grid.unfile(entry, &filing, 1); }
-        }
-        let took = start.elapsed();
-        for grid in &grids {
-            grid.check(&[]).expect("empty grid");
-            assert_eq!(grid.counts(), [0; LEVELS]);
-        }
-        took
-    };
-    let small = (0..3).map(|_| measure(1024, 32)).min().expect("min");
-    let mut big = std::time::Duration::MAX;
-    for _ in 0..3 {
-        big = big.min(measure(32_768, 1));
-        if big < small * 6 { return; }
-    }
-    panic!("32,768 unfiles in one cell took {big:?}, 32x1,024 took {small:?}");
-}

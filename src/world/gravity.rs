@@ -460,7 +460,6 @@ pub fn step(engine: &Engine, delta: f64) {
     let dt = delta as f32;
     let mut candidates = std::mem::take(&mut state.gravity.step_candidates);
     candidates.clear();
-    state.gravity.compact_loose();
     candidates.extend_from_slice(&state.gravity.loose);
     let mut visited = std::mem::take(&mut state.gravity.step_visited);
     state.gravity.step_epoch = state.gravity.step_epoch.wrapping_add(1);

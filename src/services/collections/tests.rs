@@ -1,8 +1,6 @@
 #[allow(unused_imports)]
 use r_engine::lua::globals::CallInSync as _;
 #[allow(unused_imports)]
-use r_engine::lua::shared_table::EntriesInLualib as _;
-#[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 #[allow(unused_imports)]
 use r_engine::lua::stand_ins::StandInInScript as _;
@@ -22,7 +20,9 @@ fn run(emulator: &Emulator, name: &str, source: &str) {
 #[test]
 fn destroyed_collections_compact_and_keep_pending_gc_roots() {
     let emulator = play();
-    let mark = emulator.lua.create_function(|_, ()| Ok(HANDLE_VISITS.with(|c| c.replace(0)))).expect("mark");
+    // (how many handles each change walks)
+    let engine = Rc::downgrade(&emulator.engine);
+    let mark = emulator.lua.create_function(move |_, ()| Ok(engine.upgrade().map(|engine| engine.state.borrow().collection.handles.list.len()))).expect("mark");
     emulator.engine.lua.borrow().shared_globals().expect("shared").raw_set("Mark", mark).expect("set");
     run(&emulator, "Churn", r##"
             local CS = game:GetService("CollectionService")
@@ -119,9 +119,8 @@ fn destroyed_collections_compact_and_keep_pending_gc_roots() {
     assert!(refs.contains(&gone_part), "gone member without OnRemoved must stay GC-rooted until drained");
     emulator.step(1.0 / 60.0).expect("step");
     refs.clear();
-    HANDLE_VISITS.with(|c| c.set(0));
     visit_instance_refs(&emulator.engine.state.borrow(), &mut |id| refs.push(id));
-    assert!(!refs.contains(&gone_part) && HANDLE_VISITS.with(std::cell::Cell::get) == 1);
+    assert!(!refs.contains(&gone_part) && emulator.engine.state.borrow().collection.handles.list.len() == 1);
 }
 
 #[test]

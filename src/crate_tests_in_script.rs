@@ -316,6 +316,7 @@ pub mod services {
         pub(crate) mod tests;
     }
     pub mod collections {
+        pub use ::std::rc::Rc;
         pub use r_engine::Engine;
         pub use r_engine::services::collections::*;
         mod tests;

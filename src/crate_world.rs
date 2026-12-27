@@ -437,7 +437,6 @@ pub mod services {
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::services::collections::in_engine::note_handle_visit;
     }
     pub mod context_actions {
         pub use r_engine_engine::services::context_actions::in_engine;

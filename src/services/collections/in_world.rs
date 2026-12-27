@@ -56,9 +56,6 @@ pub fn property_changed(state: &mut State, reflection: &crate::reflection::Refle
     }
     for index in 0..state.collection.handles.list.len() {
         let collection = &state.collection.handles.list[index];
-        if crate::testing::on() {
-            note_handle_visit();
-        }
         if collection.destroyed || collection.disabled {
             continue;
         }
