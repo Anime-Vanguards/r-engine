@@ -9566,6 +9566,40 @@ fn a_computed_name_is_modified_and_reset_by_what_a_new_instance_reads() {
     );
 }
 
+/// A CharacterMesh's number and Content of one asset: a write or a reset of either sets both, the Content's Changed first (Studio 0.751,
+/// a client and a server alike: tools/parity/probes/second_name_events.luau, reset_other_name.luau)
+#[test]
+fn a_character_meshs_two_names_change_together_the_content_first() {
+    assert_script(
+        r#"
+        local Donor = Instance.new("CharacterMesh")
+        Donor.MeshId, Donor.BaseTextureId, Donor.OverlayTextureId = 123, 123, 123
+        for _, Base in { "Mesh", "BaseTexture", "OverlayTexture" } do
+            local Id, ContentName = `{Base}Id`, `{Base}Content`
+            local Both = `{ContentName} .{ContentName} {Id} .{Id}`
+            for _, Name in { Id, ContentName } do
+                local Mesh, Heard = Instance.new("CharacterMesh"), {}
+                Mesh.Changed:Connect(function(Changed) table.insert(Heard, Changed) end)
+                for _, Signal in { Id, ContentName } do
+                    Mesh:GetPropertyChangedSignal(Signal):Connect(function() table.insert(Heard, `.{Signal}`) end)
+                end
+                Mesh[Name] = Donor[Name]
+                task.wait()
+                assert(table.concat(Heard, " ") == Both, `{Name} written: {table.concat(Heard, " ")}`)
+                assert(Mesh[Id] == 123 and Mesh[ContentName].Uri == "rbxassetid://123", `{Name} written`)
+                assert(Mesh:IsPropertyModified(Id) and Mesh:IsPropertyModified(ContentName), `{Name} written: modified`)
+                table.clear(Heard)
+                Mesh:ResetPropertyToDefault(Name)
+                task.wait()
+                assert(table.concat(Heard, " ") == Both, `{Name} reset: {table.concat(Heard, " ")}`)
+                assert(Mesh[Id] == 0 and Mesh[ContentName] == Content.none, `{Name} reset`)
+                assert(not Mesh:IsPropertyModified(Id) and not Mesh:IsPropertyModified(ContentName), `{Name} reset: modified`)
+            end
+        end
+        "#,
+    );
+}
+
 /// A SurfaceAppearance's maps keep their EditableImage under the Content name (services.luau SURFACE_MAPS): a reset by it drops the
 /// image. A game script lacks the capability, so the reset is asked of the engine.
 #[test]

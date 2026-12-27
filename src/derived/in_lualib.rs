@@ -418,6 +418,15 @@ pub fn install(engine: &Rc<Engine>) {
     views.add_part_companions(&reflection);
     views.add_attachment_events(&reflection);
     views.accessories = AccessoryFields::install(engine);
+    // A CharacterMesh keeps an asset's number and its Content, and a write of either sets both (services/documented.rs character_mesh),
+    // so a reset by either is a write of what a new one reads (Studio 0.751, a client and a server:
+    // tools/parity/probes/reset_other_name.luau)
+    if let Some(class) = reflection.class_id("CharacterMesh") {
+        for base in ["Mesh", "BaseTexture", "OverlayTexture"] {
+            let reads = [("Id", Value::Number(0.0)), ("Content", Value::Content(Rc::new(ContentValue::None)))];
+            views.computed.extend(reads.into_iter().filter_map(|(end, value)| Some(((class, name_of(&format!("{base}{end}"))?), value))));
+        }
+    }
     let mut hooks = engine.hooks.borrow_mut();
     // (the services came first: camera_fov.rs)
     views.computed.extend(std::mem::take(&mut hooks.derived.computed));

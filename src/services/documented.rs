@@ -162,8 +162,10 @@ fn character_mesh(behaviors: &mut Behaviors, reflection: &Reflection) {
                 Some(asset) if asset > 0.0 => crate::value::ContentValue::Uri(format!("rbxassetid://{asset:.0}").as_str().into()),
                 _ => crate::value::ContentValue::None,
             };
-            set_property(engine, id, number, cast);
+            // (the Content fires first whichever is written: Studio 0.751, a client and a server,
+            // tools/parity/probes/second_name_events.luau)
             set_property(engine, id, content, Value::Content(Rc::new(uri)));
+            set_property(engine, id, number, cast);
             Ok(())
         }));
     }

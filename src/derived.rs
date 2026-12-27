@@ -53,8 +53,9 @@ pub struct DerivedViews {
     #[doc(hidden)]
     pub by_name: FxHashMap<(ClassId, NameId), Rc<DerivedView>>,
     /// What a new instance reads under a name the engine computes and scripts can write, by the class that declares it (an
-    /// Attachment's World names, a Camera's DiagonalFieldOfView and MaxAxisFieldOfView): IsPropertyModified compares with it, and
-    /// ResetPropertyToDefault writes it ([`DerivedViews::computed_default`])
+    /// Attachment's World names, a Camera's DiagonalFieldOfView and MaxAxisFieldOfView), or keeps beside another that a write of it
+    /// sets too (a CharacterMesh's MeshId and MeshContent): IsPropertyModified compares with it, and ResetPropertyToDefault writes it
+    /// ([`DerivedViews::computed_default`])
     #[doc(hidden)]
     pub computed: FxHashMap<(ClassId, NameId), Value>,
     #[doc(hidden)]

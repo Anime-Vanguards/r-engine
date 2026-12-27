@@ -1518,7 +1518,8 @@ pub fn reset_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: Name
         (view.write)(&mut state, &engine.reflection, &hooks, id, default);
         return Ok(());
     }
-    // a name the engine computes (an Attachment's WorldPosition, a Camera's DiagonalFieldOfView) is written what a new instance reads
+    // a name the engine computes (an Attachment's WorldPosition, a Camera's DiagonalFieldOfView) or keeps two of (a CharacterMesh's
+    // MeshId) is written what a new instance reads
     let computed = engine.hooks.borrow().derived.computed_default(&engine.reflection, class, name);
     if let Some(default) = computed {
         let setter = engine.behaviors.borrow().find_setter(&engine.reflection, class, name).cloned();

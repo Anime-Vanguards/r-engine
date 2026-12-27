@@ -743,30 +743,18 @@
 			"why": "another foot at twice the height raises Studio's HipHeight a little; at scale 1 it does not, and one recording does not tell the rule. HipHeight stays as it was here, and the call reports itself"
 		}
 	],
-	"reset_other_name": [
+	"second_name_events": [
 		{
-			"line": "CharacterMesh by MeshId: 123 true",
-			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
+			"line": "AlignOrientation by CFrame: ",
+			"why": "an AlignOrientation's LookAtPosition, PrimaryAxis and SecondaryAxis are its CFrame seen another way only in a run with physics; without it each keeps a value of its own"
 		},
 		{
-			"line": "CharacterMesh by MeshContent: 123 true",
-			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
+			"line": "AlignOrientation by LookAtPosition: ",
+			"why": "an AlignOrientation's LookAtPosition, PrimaryAxis and SecondaryAxis are its CFrame seen another way only in a run with physics; without it each keeps a value of its own"
 		},
 		{
-			"line": "CharacterMesh by BaseTextureId: 123 true",
-			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
-		},
-		{
-			"line": "CharacterMesh by BaseTextureContent: 123 true",
-			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
-		},
-		{
-			"line": "CharacterMesh by OverlayTextureId: 123 true",
-			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
-		},
-		{
-			"line": "CharacterMesh by OverlayTextureContent: 123 true",
-			"why": "a CharacterMesh keeps an asset's number and its Content apart here, and a reset clears only the one it names"
+			"line": "AlignOrientation by PrimaryAxis: ",
+			"why": "an AlignOrientation's LookAtPosition, PrimaryAxis and SecondaryAxis are its CFrame seen another way only in a run with physics; without it each keeps a value of its own"
 		}
 	]
 }

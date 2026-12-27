@@ -1,0 +1,95 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/second_name_events/20261227T081103Z-efae
+# captured: 2026-12-27
+Frame.BackgroundColor3 = a4a2a5: BackgroundColor reads Medium stone grey then Medium stone grey, events BackgroundColor .BackgroundColor BackgroundColor3 .BackgroundColor3, written again none
+Frame.BackgroundColor3 = ff0000: BackgroundColor reads Medium stone grey then Really red, events BackgroundColor .BackgroundColor BackgroundColor3 .BackgroundColor3, written again none
+Frame.BackgroundColor = Medium stone grey after BackgroundColor3 = a4a2a5: BackgroundColor3 reads a4a2a5 then a3a2a5, events BackgroundColor .BackgroundColor BackgroundColor3 .BackgroundColor3, written again none
+TextButton.BackgroundColor3 = a4a2a5: BackgroundColor reads Medium stone grey then Medium stone grey, events BackgroundColor .BackgroundColor BackgroundColor3 .BackgroundColor3, written again none
+Frame.BorderColor3 = 1c2a35: BorderColor reads Black then Black, events BorderColor .BorderColor BorderColor3 .BorderColor3, written again none
+Frame.BorderColor = Black after BorderColor3 = 1c2a35: BorderColor3 reads 1c2a35 then 1b2a35, events BorderColor .BorderColor BorderColor3 .BorderColor3, written again none
+TextLabel.TextColor3 = 1c2a35: TextColor reads Black then Black, events TextColor .TextColor TextColor3 .TextColor3, written again none
+TextLabel.TextColor = Black after TextColor3 = 1c2a35: TextColor3 reads 1c2a35 then 1b2a35, events TextColor .TextColor TextColor3 .TextColor3, written again none
+TextLabel.TextSize = 7: FontSize reads Enum.FontSize.Size8 then Enum.FontSize.Size8, events TextSize .TextSize FontSize .FontSize, written again none
+TextLabel.TextSize = 8: FontSize reads Enum.FontSize.Size8 then Enum.FontSize.Size8, events none, written again none
+TextLabel.TextSize = 30: FontSize reads Enum.FontSize.Size8 then Enum.FontSize.Size32, events TextSize .TextSize FontSize .FontSize, written again none
+TextLabel.FontSize = Enum.FontSize.Size8 after TextSize = 7: TextSize reads 7 then 8, events TextSize .TextSize FontSize .FontSize, written again none
+TextLabel.FontFace = Arial.json/Light: Font reads Enum.Font.Legacy then Enum.Font.Unknown, events FontFace .FontFace Font .Font, written again none
+TextLabel.FontFace = Arial.json/Medium: Font reads Enum.Font.Legacy then Enum.Font.Unknown, events FontFace .FontFace Font .Font, written again none
+Part.Color = a4a2a5: BrickColor reads Medium stone grey then Medium stone grey, events BrickColor .BrickColor Color .Color, written again none
+Part.Color = ff0000: BrickColor reads Medium stone grey then Really red, events BrickColor .BrickColor Color .Color, written again none
+Part.BrickColor = Medium stone grey after Color = a4a2a5: Color reads a4a2a5 then a3a2a5, events BrickColor .BrickColor Color .Color, written again none
+Sparkles.SparkleColor = ff0000: Color reads ffffff then ff0000, events SparkleColor .SparkleColor, written again none
+ScreenGui.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets: IgnoreGuiInset reads false then true, events IgnoreGuiInset .IgnoreGuiInset ScreenInsets .ScreenInsets, written again none
+ScreenGui.ScreenInsets = Enum.ScreenInsets.None: IgnoreGuiInset reads false then true, events IgnoreGuiInset .IgnoreGuiInset ScreenInsets .ScreenInsets, written again none
+ScreenGui.IgnoreGuiInset = false after ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets: ScreenInsets reads Enum.ScreenInsets.TopbarSafeInsets then Enum.ScreenInsets.CoreUISafeInsets, events IgnoreGuiInset .IgnoreGuiInset ScreenInsets .ScreenInsets, written again none
+Model.WorldPivot = at 0.000 0.000 0.000 looking 0.000 0.000 -1.000: Name reads Model then Model, events WorldPivot .WorldPivot, written again WorldPivot .WorldPivot
+Model.WorldPivot = at 1.000 2.000 3.000 looking 0.000 0.000 -1.000: Name reads Model then Model, events WorldPivot .WorldPivot, written again WorldPivot .WorldPivot
+TrussPart.Style = Enum.Style.NoSupports: Name reads Truss then Truss, events Style .Style, written again none
+CharacterMesh.MeshId = 123: MeshContent reads no Content then asset 123, events MeshContent .MeshContent MeshId .MeshId, written again none
+CharacterMesh.MeshContent = asset 124: MeshId reads 0 then 124, events MeshContent .MeshContent MeshId .MeshId, written again none
+CharacterMesh.OverlayTextureId = 123: OverlayTextureContent reads no Content then asset 123, events OverlayTextureContent .OverlayTextureContent OverlayTextureId .OverlayTextureId, written again none
+Camera.DiagonalFieldOfView = 40: FieldOfView reads 70 then 46.205917358398438, events DiagonalFieldOfView .DiagonalFieldOfView FieldOfView .FieldOfView MaxAxisFieldOfView, written again none
+BodyColors.HeadColor3 = fcea8d: HeadColor reads Cool yellow then Cool yellow, events HeadColor3 .HeadColor3, written again none
+BodyColors.HeadColor3 = ff0000: HeadColor reads Cool yellow then Really red, events HeadColor .HeadColor HeadColor3 .HeadColor3, written again none
+BodyColors.LeftArmColor3 = fcea8d: LeftArmColor reads Cool yellow then Cool yellow, events LeftArmColor3 .LeftArmColor3, written again none
+BodyColors.LeftArmColor3 = ff0000: LeftArmColor reads Cool yellow then Really red, events LeftArmColor .LeftArmColor LeftArmColor3 .LeftArmColor3, written again none
+BodyColors.LeftLegColor3 = fcea8d: LeftLegColor reads Bright blue then Cool yellow, events LeftLegColor .LeftLegColor LeftLegColor3 .LeftLegColor3, written again none
+BodyColors.LeftLegColor3 = ff0000: LeftLegColor reads Bright blue then Really red, events LeftLegColor .LeftLegColor LeftLegColor3 .LeftLegColor3, written again none
+BodyColors.RightArmColor3 = fcea8d: RightArmColor reads Cool yellow then Cool yellow, events RightArmColor3 .RightArmColor3, written again none
+BodyColors.RightArmColor3 = ff0000: RightArmColor reads Cool yellow then Really red, events RightArmColor .RightArmColor RightArmColor3 .RightArmColor3, written again none
+BodyColors.RightLegColor3 = fcea8d: RightLegColor reads Bright blue then Cool yellow, events RightLegColor .RightLegColor RightLegColor3 .RightLegColor3, written again none
+BodyColors.RightLegColor3 = ff0000: RightLegColor reads Bright blue then Really red, events RightLegColor .RightLegColor RightLegColor3 .RightLegColor3, written again none
+BodyColors.TorsoColor3 = fcea8d: TorsoColor reads Dark green then Cool yellow, events TorsoColor .TorsoColor TorsoColor3 .TorsoColor3, written again none
+BodyColors.TorsoColor3 = ff0000: TorsoColor reads Dark green then Really red, events TorsoColor .TorsoColor TorsoColor3 .TorsoColor3, written again none
+BodyColors.HeadColor = Cool yellow after HeadColor3 = fcea8d: HeadColor3 reads fcea8d then fdea8d, events HeadColor3 .HeadColor3, written again none
+modified (T), not (f) or refused (!), a letter for each of CFrame Position Orientation Rotation Axis SecondaryAxis WorldCFrame WorldPosition WorldOrientation WorldRotation WorldAxis WorldSecondaryAxis
+Attachment in a turned part, never written: ffffffTTT!Tf
+Attachment in a turned part by CFrame: TTTTTfTTT!Tf -> ok ffffffTTT!Tf, at 0.000 0.000 0.000 looking 0.000 0.000 -1.000, in the world at 10.000 4.000 0.000 looking -0.500 0.000 -0.866, events Axis WorldAxis Orientation WorldOrientation Position WorldPosition CFrame WorldCFrame
+Attachment in a turned part by Position: TTTTTfTTT!Tf -> ok TfTTTfTTT!Tf, at 0.000 0.000 0.000 looking -1.000 0.000 0.000, in the world at 10.000 4.000 0.000 looking -0.866 0.000 0.500, events Position WorldPosition CFrame WorldCFrame
+Attachment in a turned part by Orientation: TTTTTfTTT!Tf -> ok TTffffTTT!Tf, at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, in the world at 12.366 6.000 2.098 looking -0.500 0.000 -0.866, events Axis WorldAxis Orientation WorldOrientation CFrame WorldCFrame
+Attachment in a turned part by Rotation: TTTTTfTTT!Tf -> ok TTffffTTT!Tf, at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, in the world at 12.366 6.000 2.098 looking -0.500 0.000 -0.866, events Axis WorldAxis Orientation WorldOrientation CFrame WorldCFrame
+Attachment in a turned part by Axis: TTTTTfTTT!Tf -> ok TTffffTTT!Tf, at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, in the world at 12.366 6.000 2.098 looking -0.500 0.000 -0.866, events Axis WorldAxis SecondaryAxis WorldSecondaryAxis Orientation WorldOrientation CFrame WorldCFrame
+Attachment in a turned part by SecondaryAxis: TTTTTfTTT!Tf -> ok TTTTTfTTT!Tf, at 1.000 2.000 3.000 looking -1.000 0.000 0.000, in the world at 12.366 6.000 2.098 looking -0.866 0.000 0.500, events none
+Attachment in a turned part by WorldCFrame: TTTTTfTTT!Tf -> ok TTTTTffff!ff, at -8.660 -4.000 -5.000 looking 0.500 0.000 -0.866, in the world at 0.000 0.000 0.000 looking 0.000 0.000 -1.000, events Axis WorldAxis Orientation WorldOrientation Position WorldPosition CFrame WorldCFrame
+Attachment in a turned part by WorldPosition: TTTTTfTTT!Tf -> ok TTTTTfTfT!Tf, at -8.660 -4.000 -5.000 looking -1.000 0.000 0.000, in the world at 0.000 0.000 0.000 looking -0.866 0.000 0.500, events Position WorldPosition CFrame WorldCFrame
+Attachment in a turned part by WorldOrientation: TTTTTfTTT!Tf -> ok TTTTTfTTf!ff, at 1.000 2.000 3.000 looking 0.500 0.000 -0.866, in the world at 12.366 6.000 2.098 looking 0.000 0.000 -1.000, events Axis WorldAxis SecondaryAxis WorldSecondaryAxis Orientation WorldOrientation CFrame WorldCFrame
+Attachment in a turned part by WorldRotation: TTTTTfTTT!Tf -> error Invalid argument to ResetPropertyToDefault(): Attachment.WorldRotation is read-only TTTTTfTTT!Tf, at 1.000 2.000 3.000 looking -1.000 0.000 0.000, in the world at 12.366 6.000 2.098 looking -0.866 0.000 0.500, events none
+Attachment in a turned part by WorldAxis: TTTTTfTTT!Tf -> ok TTTTTfTTf!ff, at 1.000 2.000 3.000 looking 0.500 0.000 -0.866, in the world at 12.366 6.000 2.098 looking 0.000 0.000 -1.000, events Axis WorldAxis SecondaryAxis WorldSecondaryAxis Orientation WorldOrientation CFrame WorldCFrame
+Attachment in a turned part by WorldSecondaryAxis: TTTTTfTTT!Tf -> ok TTTTTfTTT!Tf, at 1.000 2.000 3.000 looking -1.000 0.000 0.000, in the world at 12.366 6.000 2.098 looking -0.866 0.000 0.500, events none
+Attachment in no part, never written: fffffffff!ff
+Attachment in no part by CFrame: TTTTTfTTT!Tf -> ok fffffffff!ff, at 0.000 0.000 0.000 looking 0.000 0.000 -1.000, in the world at 0.000 0.000 0.000 looking 0.000 0.000 -1.000, events Axis WorldAxis Orientation WorldOrientation Position WorldPosition CFrame WorldCFrame
+Attachment in no part by Position: TTTTTfTTT!Tf -> ok TfTTTfTfT!Tf, at 0.000 0.000 0.000 looking -1.000 0.000 0.000, in the world at 0.000 0.000 0.000 looking -1.000 0.000 0.000, events Position WorldPosition CFrame WorldCFrame
+Attachment in no part by Orientation: TTTTTfTTT!Tf -> ok TTffffTTf!ff, at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, in the world at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, events Axis WorldAxis Orientation WorldOrientation CFrame WorldCFrame
+Attachment in no part by Rotation: TTTTTfTTT!Tf -> ok TTffffTTf!ff, at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, in the world at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, events Axis WorldAxis Orientation WorldOrientation CFrame WorldCFrame
+Attachment in no part by Axis: TTTTTfTTT!Tf -> ok TTffffTTf!ff, at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, in the world at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, events Axis WorldAxis SecondaryAxis WorldSecondaryAxis Orientation WorldOrientation CFrame WorldCFrame
+Attachment in no part by SecondaryAxis: TTTTTfTTT!Tf -> ok TTTTTfTTT!Tf, at 1.000 2.000 3.000 looking -1.000 0.000 0.000, in the world at 1.000 2.000 3.000 looking -1.000 0.000 0.000, events none
+Attachment in no part by WorldCFrame: TTTTTfTTT!Tf -> ok fffffffff!ff, at 0.000 0.000 0.000 looking 0.000 0.000 -1.000, in the world at 0.000 0.000 0.000 looking 0.000 0.000 -1.000, events Axis WorldAxis Orientation WorldOrientation Position WorldPosition CFrame WorldCFrame
+Attachment in no part by WorldPosition: TTTTTfTTT!Tf -> ok TfTTTfTfT!Tf, at 0.000 0.000 0.000 looking -1.000 0.000 0.000, in the world at 0.000 0.000 0.000 looking -1.000 0.000 0.000, events Position WorldPosition CFrame WorldCFrame
+Attachment in no part by WorldOrientation: TTTTTfTTT!Tf -> ok TTffffTTf!ff, at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, in the world at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, events Axis WorldAxis SecondaryAxis WorldSecondaryAxis Orientation WorldOrientation CFrame WorldCFrame
+Attachment in no part by WorldRotation: TTTTTfTTT!Tf -> error Invalid argument to ResetPropertyToDefault(): Attachment.WorldRotation is read-only TTTTTfTTT!Tf, at 1.000 2.000 3.000 looking -1.000 0.000 0.000, in the world at 1.000 2.000 3.000 looking -1.000 0.000 0.000, events none
+Attachment in no part by WorldAxis: TTTTTfTTT!Tf -> ok TTffffTTf!ff, at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, in the world at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, events Axis WorldAxis SecondaryAxis WorldSecondaryAxis Orientation WorldOrientation CFrame WorldCFrame
+Attachment in no part by WorldSecondaryAxis: TTTTTfTTT!Tf -> ok TTTTTfTTT!Tf, at 1.000 2.000 3.000 looking -1.000 0.000 0.000, in the world at 1.000 2.000 3.000 looking -1.000 0.000 0.000, events none
+AlignOrientation by CFrame: true true -> ok false false, at 0.000 0.000 0.000 looking 0.000 0.000 -1.000, at 0.000 0.000 0.000 looking 0.000 0.000 -1.000, events PrimaryAxis SecondaryAxis CFrame LookAtPosition
+AlignOrientation by LookAtPosition: true true -> ok true false, at 0.000 0.000 0.000 looking -1.000 0.000 0.000, 0.000 0.000 0.000, events LookAtPosition CFrame
+AlignOrientation by PrimaryAxis: true true -> ok true false, at 1.000 2.000 3.000 looking 0.000 0.000 -1.000, 1.000 0.000 0.000, events PrimaryAxis SecondaryAxis CFrame
+AlignOrientation by SecondaryAxis: true false -> ok true false, at 1.000 2.000 3.000 looking -1.000 0.000 0.000, 0.000 1.000 0.000, events none
+Lighting by ClockTime: true true -> ok false false, 14, 14:00:00, events TimeOfDay ClockTime
+Lighting by TimeOfDay: true true -> ok false false, 14, 14:00:00, events TimeOfDay ClockTime
+Terrain.Position: 0.000 0.000 0.000 false; written 0.000 0.000 0.000 false, events none; by Position ok 0.000 0.000 0.000 false, events none
+Terrain.Orientation: 0.000 0.000 0.000 false; written 0.000 0.000 0.000 false, events none; by Orientation ok 0.000 0.000 0.000 false, events none
+Terrain.Rotation: 0.000 0.000 0.000 false; written 0.000 0.000 0.000 false, events none; by Rotation ok 0.000 0.000 0.000 false, events none
+Terrain.CFrame: at 0.000 0.000 0.000 looking 0.000 0.000 -1.000 false; written at 0.000 0.000 0.000 looking 0.000 0.000 -1.000 false, events none; by CFrame ok at 0.000 0.000 0.000 looking 0.000 0.000 -1.000 false, events none
+Terrain.Color: a3a2a5 false; written 0000ff true, events BrickColor Color; by BrickColor ok a3a2a5 false, events BrickColor Color; written 0000ff true, events BrickColor Color; by Color ok a3a2a5 false, events BrickColor Color
+Terrain.BrickColor: Medium stone grey false; written Medium stone grey false, events none; by BrickColor ok Medium stone grey false, events none
+Terrain.Transparency: 0 false; written 0 false, events none; by Transparency ok 0 false, events none
+Terrain.Reflectance: 0 false; written 0 false, events none; by Reflectance ok 0 false, events none
+Terrain.Material: Enum.Material.Plastic false; written Enum.Material.Plastic false, events none; by Material ok Enum.Material.Plastic false, events none
+Terrain.CanCollide: true false; written true false, events none; by CanCollide ok true false, events none
+Terrain.Anchored: true false; written true false, events none; by Anchored ok true false, events none
+Terrain.Locked: true false; written true false, events none; by Locked ok true false, events none
+Terrain.Archivable: true false; written true false, events none; by Archivable ok true false, events none
+Terrain.Name: Terrain false; written Terrain false, events none; by Name ok Terrain false, events none
+Terrain.CanQuery: true false; written false true, events CanQuery; by CanQuery ok true false, events CanQuery
+Terrain.CanTouch: true false; written false true, events CanTouch; by CanTouch ok true false, events CanTouch
+Terrain.CastShadow: true false; written false true, events CastShadow; by CastShadow ok true false, events CastShadow
+Terrain.Size: 2044.000 252.000 2044.000 false; written 2044.000 252.000 2044.000 false, events none; by Size ok 2044.000 252.000 2044.000 false, events none
