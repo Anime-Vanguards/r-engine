@@ -94,6 +94,12 @@ an allowed source, named in its header:
   and its expected file says so on a `# docs conflict:` line: what the page says, what Studio did and the recording. A later Studio
   that follows the page then shows up as a difference.
 
+For a recorded Physics case, use the `studio_physics_` prefix so the page tests look for a Studio capture. Run
+`node tools/parity/run.mjs studio_physics_align_orientation_small_turns studio_physics_align_orientation_sleep studio_physics_constraint_motion --diff`
+to check turn direction, braking and sleep. Add `--server` for the server recording. The sleep probe checks exact
+zero spin separately from the angle after six seconds. The free 2-stud cube at responsiveness 100 and the one on
+the floor at 50 each finished at 0.0° or 0.1° across sessions, so only their stop results are compared.
+
 A probe names the documented members it tests on `-- members:` lines (comma-separated, as `tools/parity-page/members.json`
 writes them: `Vector3.new`, `Instance:Clone`, `Vector3 + Vector3`, `task.wait`, `print`). The page's documented members groups
 count each member there (`members.mjs` writes the list from Roblox's creator-docs reference), matching only when a probe that

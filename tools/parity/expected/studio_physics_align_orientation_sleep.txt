@@ -1,0 +1,17 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's client (LocalScript), the 15 of 17 lines that agree across 3 sessions, recording parity/studio_physics_align_orientation_sleep/2026-12-28-1759/client.json
+# captured: 2026-12-28
+free 2 R100 stopped true
+free 2 R150 stopped true
+free 2 R150 0.0 degrees
+free 2 R200 stopped true
+free 2 R200 0.0 degrees
+free 10 R50 stopped true
+free 10 R50 0.1 degrees
+free 10 R200 stopped true
+free 10 R200 0.0 degrees
+pair 2 R50 stopped true
+pair 2 R50 0.1 degrees
+reaction stopped true
+floor 2 R50 stopped true
+floor 2 R200 stopped true
+floor 2 R200 0.0 degrees

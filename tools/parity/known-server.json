@@ -211,12 +211,6 @@
 			"why": "Zekton: only on a machine with no Roblox Studio install. No font file of the family is under an open licence, so r-engine reads the install's own at run time and without one measures it as SourceSans Pro Regular and reports it missing (docs/engine.md)"
 		}
 	],
-	"studio_physics_constraint_motion": [
-		{
-			"line": "PrimaryAxis then SecondaryAxis: the block ends 0.1 degrees from the frame of those axes, turning at 0",
-			"why": "Studio 0.751's AlignOrientation ends 0.1 degrees from the frame of the two axes; r-engine reaches it. Open: ALIGN-AXES-CFRAME"
-		}
-	],
 	"text_filter": [
 		{
 			"line": "text whole string: ok \"0\"",

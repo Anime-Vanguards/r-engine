@@ -167,13 +167,26 @@ impl Sleep {
             let spin = w.length() * corner;
             m.rest.awake += dt;
             m.rest.spin += (spin - m.rest.spin) * share;
+            // A 60 Hz body can go three 240 Hz frames without a contact or drive sample.
+            // Keep its quiet time but wait for the next solve before sleeping its island.
+            if m.settling_turn && m.pair_epoch == bodies.pair_epoch && m.through == 0 && !m.held && dv == 0.0 && dw == 0.0 {
+                if m.rest.quiet > 0.0 { m.rest.quiet += dt; }
+                let root = islands.root(id);
+                islands.quiet[root] = false;
+                continue;
+            }
             // (what touches a floor or hangs in a joint waits the whole time once either speed is low: with a hinge, a ball socket and on a
             // floor without friction a new spin of 0.43 to 0.48 sleeps after 32 frames too, and one of 0.5 only once it has slowed: Studio
             // 0.751, automation/client/zz_rim_held. One slowed from a fast spin waits 0.4 to 1.1 s for its average there, not followed)
             let spin = if free { m.rest.spin } else { m.rest.spin.min(spin) };
             let balanced = !m.recheck || (bodies.pos[id] - m.start).length_squared() <= (LINEAR * dt).powi(2);
+            // Studio 0.751, studio_physics_align_orientation_sleep: both reaction partners and
+            // the supported cubes stop. A reversal can rock a cube on its floor, changing the
+            // centre speed along with the rim speed. Allow only that small contact response.
+            let turn = m.constrained && m.settling_turn;
+            let rocking = turn && m.contact && dv <= dw + ACCELERATION * dt;
             let rest = balanced && !m.held && (m.contact || m.constrained || free_rest) && v.length_squared() < LINEAR * LINEAR
-                && spin < RIM && dv < ACCELERATION * dt && dw < ACCELERATION * dt;
+                && spin < RIM && (dv < ACCELERATION * dt || rocking) && (dw < ACCELERATION * dt || turn);
             m.rest.quiet = if rest { m.rest.quiet + dt } else { 0.0 };
             let root = islands.root(id);
             islands.quiet[root] &= if free { m.rest.awake >= FREE_QUIET_TIME && m.rest.quiet >= FREE_SPELL }
