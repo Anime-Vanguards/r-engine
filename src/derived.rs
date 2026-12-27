@@ -57,8 +57,9 @@ pub struct DerivedViews {
     /// Flat NameId filter: true only for the ~35 property names that are a derived source on any class.
     #[doc(hidden)]
     pub has_source: Vec<bool>,
-    /// Model's WorldPivotData, which scripts can't name, and the WorldPivot its events are fired as
-    pub renamed: Option<(NameId, NameId)>,
+    /// Stored names scripts can't reach and the names their events are fired as: Model's WorldPivotData (WorldPivot) and TrussPart's
+    /// style (Style)
+    pub renamed: Vec<(NameId, NameId)>,
     /// Shared empty slice returned without RefCell/hash lookup when `!has_source[source]`.
     #[doc(hidden)]
     pub empty: Rc<[Rc<DerivedView>]>,
@@ -83,7 +84,7 @@ impl Default for DerivedViews {
             accessories: None,
             by_class: FxHashMap::default(),
             by_name: FxHashMap::default(),
-            renamed: None,
+            renamed: Vec::new(),
             cache: RefCell::new(FxHashMap::default()),
             has_source: Vec::new(),
             empty: Rc::from([]),

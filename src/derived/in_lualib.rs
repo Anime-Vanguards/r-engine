@@ -217,6 +217,8 @@ pub fn install(engine: &Rc<Engine>) {
         }
     });
     derive(&mut views, "TrussPart", "Style", "style", ViewEvents::None, identity.clone(), write);
+    // (its events are Style's: Studio 0.751, a client and a server, tools/parity/probes/second_name_events.luau)
+    views.renamed.extend(truss_style.zip(name_of("Style")));
 
     // TorsionSpringConstraint.LimitEnabled, deprecated for LimitsEnabled, is the same setting: a write of either reads back
     // through the other (Studio 0.751's server: tools/parity/probes/studio_attachment_reads.luau)
@@ -246,7 +248,7 @@ pub fn install(engine: &Rc<Engine>) {
     });
     derive(&mut views, "Model", "WorldPivot", "WorldPivotData", ViewEvents::None, read, write);
     // (its events are WorldPivot's: Studio 0.751, a client and a server, tools/parity/probes/reset_views.luau)
-    views.renamed = world_pivot_data.zip(name_of("WorldPivot"));
+    views.renamed.extend(world_pivot_data.zip(name_of("WorldPivot")));
 
     // Content views of string asset ids: every Content property with a string sibling
     // (Reflection::content_sibling: Image, AnimationId, TextureID, Sound's SoundId). Measured: events

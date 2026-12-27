@@ -9372,6 +9372,16 @@ fn a_brick_colour_and_a_font_size_fire_though_they_read_the_same() {
     "#));
 }
 
+/// A TrussPart's Style fires under its own name, not that of the property a file keeps it in, `style` (Studio 0.751, a client and a
+/// server alike)
+#[test]
+fn a_truss_style_fires_as_style() {
+    assert_script(&format!("{HEARD_BY_BOTH_NAMES}{}", r#"
+        local Said = Heard("TrussPart", "Style", Enum.Style.NoSupports, "Name")
+        assert(Said == "Style .Style, again none", Said)
+    "#));
+}
+
 /// Two properties that are one value under two names: IsPropertyModified answers for both, and a reset of either writes what a new
 /// instance reads under that name (Studio 0.751, a client and a server alike: tools/parity/probes/reset_views.luau)
 #[test]
