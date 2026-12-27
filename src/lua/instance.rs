@@ -1316,116 +1316,11 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     }));
     behaviors.add_method(base, K::IsPropertyModified as NameId, strings(NAME, method(|lua, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "IsPropertyModified")?);
-        let class = engine.state.borrow().dom.at(id).class;
-        let parts = engine.hooks.borrow().derived.description.clone();
-        if let Some(parts) = parts && let Some((kind, source)) = parts.field(class, name) {
-            materialize(engine, id);
-            let state = engine.state.borrow();
-            if let Some(child) = parts.find(&state, id, kind) {
-                return Ok(values([LuaValue::Boolean(differs_from_default(&state, child, source))]));
-            }
-        }
-        let fields = engine.hooks.borrow().derived.accessories.clone();
-        if let Some(fields) = fields && fields.owns(class, name) {
-            materialize(engine, id);
-            let state = engine.state.borrow();
-            if state.dom.at(id).children.slice().iter().any(|&part| fields.field(&state, part) == Some(name)) {
-                return Ok(values([LuaValue::Boolean(true)]));
-            }
-        }
-        if no_default(engine, id, name) {
-            return Ok(values([LuaValue::Boolean(false)]));
-        }
-        let view = view_of(engine, id, name);
-        // (while an EditableImage is shown the Content name reads it and the string one is blank, its default: reset_other_name.luau)
-        if super::stubs::shows_image(engine, id, view.as_ref().map_or(name, |view| view.source))? {
-            let content = engine.reflection.class_property(class, name).is_some_and(|property| property.script_type == crate::reflection::ScriptType::Content);
-            return Ok(values([LuaValue::Boolean(content)]));
-        }
-        let modified = match view {
-            Some(view) => {
-                let default = view.default(&engine.state.borrow(), class);
-                // (as a script reads it: a Model's WorldPivot is its parts' centre while it was never set)
-                let read = get_member(lua, engine, id, class, name).unwrap_or(Ok(LuaValue::Nil))?;
-                !convert::from_lua(&read).same(&convert::from_lua(&convert::to_lua(lua, engine, &default)?))
-            }
-            None => differs_from_default(&engine.state.borrow(), id, name),
-        };
-        Ok(values([LuaValue::Boolean(modified)]))
+        Ok(values([LuaValue::Boolean(property_modified(lua, engine, id, name)?)]))
     })));
     behaviors.add_method(base, K::ResetPropertyToDefault as NameId, strings(NAME, method(|lua, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "ResetPropertyToDefault")?);
-        if no_default(engine, id, name) {
-            return raise("Variant cast failed");
-        }
-        let class = engine.state.borrow().dom.at(id).class;
-        // Reset is a write even on a new description. Keep the other field on the same child.
-        if engine.hooks.borrow().derived.description.as_ref().and_then(|parts| parts.field(class, name)).is_some() {
-            let default = engine.state.borrow().dom.defaults.get(class, name).cloned().unwrap();
-            let write = engine.behaviors.borrow().find_setter(&engine.reflection, class, name).cloned().unwrap();
-            write(lua, engine, id, convert::to_lua(lua, engine, &default)?)?;
-            return Ok(none());
-        }
-        // Clearing a rigid accessory property removes its children just like assigning the empty string.
-        if engine.hooks.borrow().derived.accessories.as_ref().is_some_and(|fields| fields.owns(class, name)) {
-            let setter = engine.behaviors.borrow().find_setter(&engine.reflection, class, name).cloned();
-            if let Some(write) = setter {
-                write(lua, engine, id, LuaValue::String(lua.create_string("")?))?;
-                return Ok(none());
-            }
-        }
-        // (a constrained value's default is written as any value: within its limits)
-        if name == K::Value as NameId && crate::reflection::is_constrained_value(&engine.reflection.class(class).name) {
-            let default = match engine.state.borrow().dom.defaults.get(class, name) {
-                Some(Value::Number(number)) => *number,
-                _ => 0.0,
-            };
-            crate::services::write_constrained(engine, id, default);
-            return Ok(none());
-        }
-        // a view (ImageContent of Image, BrickColor of Color, Position of CFrame) is written what it reads on a new instance, as
-        // any value is written to it: of a CFrame it changes its own part, and a BorderColor reset leaves BorderColor3 the brick
-        // colour's floats, a step off its own default (measured in Studio 0.751, a client and a server:
-        // tools/parity/probes/reset_views.luau, 26 pairs, and reset_view_parts.luau, 8 that are a part of a CFrame)
-        if let Some(view) = view_of(engine, id, name) {
-            super::stubs::unshow_image(engine, id, view.source)?;
-            let hooks = engine.hooks.borrow();
-            let mut state = engine.state.borrow_mut();
-            let default = view.default(&state, class);
-            (view.write)(&mut state, &engine.reflection, &hooks, id, default);
-            return Ok(none());
-        }
-        // (measured: editable_image_kept.luau)
-        super::stubs::unshow_image(engine, id, name)?;
-        let hooks = engine.hooks.borrow();
-        let mut state = engine.state.borrow_mut();
-        // (a value that was the default stays what it was: no Changed)
-        let differed = differs_from_default(&state, id, name);
-        let old = state.dom.raw_get(id, name).cloned();
-        // (a joint's parts stay where its Transform put them until the simulation step, as after a write)
-        let held = crate::world::joints::in_engine::held_by(&state, id, name);
-        if state.dom.at_mut(id).unstore(name).is_some() && differed {
-            if name == K::Name as NameId {
-                state.dom.refresh_name(&engine.reflection, id);
-            }
-            state.dom.bump_version(id);
-            // (an Attachment's CFrame fires the events of what changed, as a write does, but none for SecondaryAxis even where that
-            // turned: reset_view_parts.luau)
-            if name == crate::world::cframe_name(engine)
-                && engine.reflection.class(class).flags & crate::reflection::class_flags::ATTACHMENT != 0
-                && let Some(Value::Dom(now)) = state.dom.raw_get(id, name)
-                && let rbx_dom_weak::types::Variant::CFrame(now) = &**now
-            {
-                let now = *now;
-                state.secondary_refused = Some((id, now));
-            }
-            core::notify_changed(&mut state, &engine.reflection, &hooks, id, name, old);
-            // (it was for these events alone, which nobody may have listened to)
-            state.secondary_refused = None;
-            if let Some(held) = held {
-                crate::world::joints::in_engine::hold_transform(&mut state, id, held);
-            }
-        }
+        reset_property(lua, engine, id, name)?;
         Ok(none())
     })));
     behaviors.add_method(base, K::GetDebugId as NameId, method(|lua, engine, id, _| {
@@ -1534,6 +1429,130 @@ fn signal_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, 
 /// The name an instance keeps property `name`'s value under (a constrained value's ConstrainedValue is its Value)
 fn stored_name(engine: &Engine, id: InstanceId, name: NameId) -> NameId {
     engine.member_name(engine.state.borrow().dom.at(id).class, name)
+}
+
+/// What IsPropertyModified answers for property `name` ([`stored_name`]'s) of an instance
+#[doc(hidden)]
+pub fn property_modified(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId) -> Result<bool, Flow> {
+    let class = engine.state.borrow().dom.at(id).class;
+    let parts = engine.hooks.borrow().derived.description.clone();
+    if let Some(parts) = parts && let Some((kind, source)) = parts.field(class, name) {
+        materialize(engine, id);
+        let state = engine.state.borrow();
+        if let Some(child) = parts.find(&state, id, kind) {
+            return Ok(differs_from_default(&state, child, source));
+        }
+    }
+    let fields = engine.hooks.borrow().derived.accessories.clone();
+    if let Some(fields) = fields && fields.owns(class, name) {
+        materialize(engine, id);
+        let state = engine.state.borrow();
+        if state.dom.at(id).children.slice().iter().any(|&part| fields.field(&state, part) == Some(name)) {
+            return Ok(true);
+        }
+    }
+    if no_default(engine, id, name) {
+        return Ok(false);
+    }
+    let view = view_of(engine, id, name);
+    // (while an EditableImage is shown the Content name reads it and the string one is blank, its default: reset_other_name.luau)
+    if super::stubs::shows_image(engine, id, &shown_names(view.as_deref(), name))? {
+        let content = engine.reflection.class_property(class, name).is_some_and(|property| property.script_type == crate::reflection::ScriptType::Content);
+        return Ok(content);
+    }
+    let modified = match view {
+        Some(view) => {
+            let default = view.default(&engine.state.borrow(), class);
+            // (as a script reads it: a Model's WorldPivot is its parts' centre while it was never set)
+            let read = get_member(lua, engine, id, class, name).unwrap_or(Ok(LuaValue::Nil))?;
+            !convert::from_lua(&read).same(&convert::from_lua(&convert::to_lua(lua, engine, &default)?))
+        }
+        None => differs_from_default(&engine.state.borrow(), id, name),
+    };
+    Ok(modified)
+}
+
+/// ResetPropertyToDefault of property `name` ([`stored_name`]'s) of an instance
+#[doc(hidden)]
+pub fn reset_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId) -> Result<(), Flow> {
+    if no_default(engine, id, name) {
+        return raise("Variant cast failed");
+    }
+    let class = engine.state.borrow().dom.at(id).class;
+    // Reset is a write even on a new description. Keep the other field on the same child.
+    if engine.hooks.borrow().derived.description.as_ref().and_then(|parts| parts.field(class, name)).is_some() {
+        let default = engine.state.borrow().dom.defaults.get(class, name).cloned().unwrap();
+        let write = engine.behaviors.borrow().find_setter(&engine.reflection, class, name).cloned().unwrap();
+        write(lua, engine, id, convert::to_lua(lua, engine, &default)?)?;
+        return Ok(());
+    }
+    // Clearing a rigid accessory property removes its children just like assigning the empty string.
+    if engine.hooks.borrow().derived.accessories.as_ref().is_some_and(|fields| fields.owns(class, name)) {
+        let setter = engine.behaviors.borrow().find_setter(&engine.reflection, class, name).cloned();
+        if let Some(write) = setter {
+            write(lua, engine, id, LuaValue::String(lua.create_string("")?))?;
+            return Ok(());
+        }
+    }
+    // (a constrained value's default is written as any value: within its limits)
+    if name == K::Value as NameId && crate::reflection::is_constrained_value(&engine.reflection.class(class).name) {
+        let default = match engine.state.borrow().dom.defaults.get(class, name) {
+            Some(Value::Number(number)) => *number,
+            _ => 0.0,
+        };
+        crate::services::write_constrained(engine, id, default);
+        return Ok(());
+    }
+    // a view (ImageContent of Image, BrickColor of Color, Position of CFrame) is written what it reads on a new instance, as
+    // any value is written to it: of a CFrame it changes its own part, and a BorderColor reset leaves BorderColor3 the brick
+    // colour's floats, a step off its own default (measured in Studio 0.751, a client and a server:
+    // tools/parity/probes/reset_views.luau, 26 pairs, and reset_view_parts.luau, 8 that are a part of a CFrame)
+    if let Some(view) = view_of(engine, id, name) {
+        super::stubs::unshow_image(engine, id, &shown_names(Some(&view), name))?;
+        let hooks = engine.hooks.borrow();
+        let mut state = engine.state.borrow_mut();
+        let default = view.default(&state, class);
+        (view.write)(&mut state, &engine.reflection, &hooks, id, default);
+        return Ok(());
+    }
+    // (measured: editable_image_kept.luau)
+    super::stubs::unshow_image(engine, id, &[name])?;
+    let hooks = engine.hooks.borrow();
+    let mut state = engine.state.borrow_mut();
+    // (a value that was the default stays what it was: no Changed)
+    let differed = differs_from_default(&state, id, name);
+    let old = state.dom.raw_get(id, name).cloned();
+    // (a joint's parts stay where its Transform put them until the simulation step, as after a write)
+    let held = crate::world::joints::in_engine::held_by(&state, id, name);
+    if state.dom.at_mut(id).unstore(name).is_some() && differed {
+        if name == K::Name as NameId {
+            state.dom.refresh_name(&engine.reflection, id);
+        }
+        state.dom.bump_version(id);
+        // (an Attachment's CFrame fires the events of what changed, as a write does, but none for SecondaryAxis even where that
+        // turned: reset_view_parts.luau)
+        if name == crate::world::cframe_name(engine)
+            && engine.reflection.class(class).flags & crate::reflection::class_flags::ATTACHMENT != 0
+            && let Some(Value::Dom(now)) = state.dom.raw_get(id, name)
+            && let rbx_dom_weak::types::Variant::CFrame(now) = &**now
+        {
+            let now = *now;
+            state.secondary_refused = Some((id, now));
+        }
+        core::notify_changed(&mut state, &engine.reflection, &hooks, id, name, old);
+        // (it was for these events alone, which nobody may have listened to)
+        state.secondary_refused = None;
+        if let Some(held) = held {
+            crate::world::joints::in_engine::hold_transform(&mut state, id, held);
+        }
+    }
+    Ok(())
+}
+
+/// The names an EditableImage that property `name` shows can be kept under (services.luau `Shown`): the string's one of two, or a map's
+/// Content name (SurfaceAppearance.ColorMapContent)
+fn shown_names(view: Option<&crate::derived::DerivedView>, name: NameId) -> [NameId; 2] {
+    [name, view.map_or(name, |view| view.source)]
 }
 
 /// The view of another property that property `name` of an instance is, if it is one (derived.rs)

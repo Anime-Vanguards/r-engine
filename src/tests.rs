@@ -9423,6 +9423,34 @@ fn a_property_is_modified_and_reset_by_its_second_name_too() {
     );
 }
 
+/// A SurfaceAppearance's maps keep their EditableImage under the Content name (services.luau SURFACE_MAPS): a reset by it drops the
+/// image. A game script lacks the capability, so the reset is asked of the engine.
+#[test]
+fn a_reset_of_a_surface_map_drops_the_image_it_shows() {
+    let (lua, engine) = start();
+    run(&lua, &engine, r#"
+        local AssetService = game:GetService("AssetService")
+        local Image = AssetService:CreateEditableImage({ Size = Vector2.new(4, 4) })
+        local Surface = AssetService:CreateSurfaceAppearanceAsync({ ColorMap = Content.fromObject(Image), NormalMap = Content.fromObject(Image) })
+        Surface.Name = "Surface"
+        Surface.Parent = workspace
+        assert(Surface.ColorMapContent.Object == Image and Surface.NormalMapContent.Object == Image, "both are shown")
+    "#);
+    let surface = {
+        let state = engine.state.borrow();
+        state.dom.find_child(engine.world().workspace, b"Surface").expect("the surface")
+    };
+    let map = engine.reflection.name_id("ColorMapContent").unwrap();
+    let modified = || super::lua::instance::property_modified(&lua, &engine, surface, map).unwrap_or_else(|_| panic!("asked"));
+    assert!(modified(), "an image is shown");
+    super::lua::instance::reset_property(&lua, &engine, surface, map).unwrap_or_else(|_| panic!("reset"));
+    assert!(!modified(), "it is shown no more");
+    run(&lua, &engine, r#"
+        assert(workspace.Surface.ColorMapContent.SourceType == Enum.ContentSourceType.None, "no image")
+        assert(workspace.Surface.NormalMapContent.SourceType == Enum.ContentSourceType.Object, "the other map keeps its own")
+    "#);
+}
+
 /// A read-only property's second name is refused as its first is: PackageLink's PackageId and PackageContent, of a file. No recording is
 /// behind the second name's refusal: it follows from the first's (tools/parity/probes/capability_property_names.luau).
 #[test]

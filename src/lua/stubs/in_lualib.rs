@@ -6,18 +6,23 @@ use mlua::prelude::*;
 use std::rc::Rc;
 use super::super::raw;
 
-/// Property `name` of an instance went back to its default without its setter: an EditableImage it showed is shown no more
-/// (services.luau Unshow)
+/// A property of an instance went back to its default without its setter: an EditableImage it showed, kept under one of `names`, is
+/// shown no more (services.luau Unshow)
 #[doc(hidden)]
-pub fn unshow_image(engine: &Engine, id: InstanceId, name: crate::NameId) -> LuaResult<()> {
+pub fn unshow_image(engine: &Engine, id: InstanceId, names: &[crate::NameId]) -> LuaResult<()> {
     let Some(shown) = shown_images(engine, id)? else { return Ok(()) };
-    shown.raw_set(engine.reflection.name(name), LuaValue::Nil)
+    names.iter().try_for_each(|&name| shown.raw_set(engine.reflection.name(name), LuaValue::Nil))
 }
 
-/// Whether property `name` (the string one of two names) shows an EditableImage (services.luau ShownImage)
-pub(crate) fn shows_image(engine: &Engine, id: InstanceId, name: crate::NameId) -> LuaResult<bool> {
+/// Whether an instance shows an EditableImage kept under one of `names` (services.luau ShownImage)
+pub(crate) fn shows_image(engine: &Engine, id: InstanceId, names: &[crate::NameId]) -> LuaResult<bool> {
     let Some(shown) = shown_images(engine, id)? else { return Ok(false) };
-    Ok(!shown.raw_get::<LuaValue>(engine.reflection.name(name))?.is_nil())
+    for &name in names {
+        if !shown.raw_get::<LuaValue>(engine.reflection.name(name))?.is_nil() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The EditableImages an instance's properties show, by property, if it was ever given one
