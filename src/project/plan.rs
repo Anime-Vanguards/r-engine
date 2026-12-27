@@ -39,7 +39,7 @@ use store::Array;
 use super::dom_enum_value;
 use crate::{
     ClassId, Engine, InstanceId, K, NameId, Reflection, State, dom::{Props, flags}, instance as core,
-    reflection::EnumItemId, services, value::{self, Str, Value},
+    reflection::{EnumItemId, Limits}, services, value::{self, Str, Value},
 };
 
 #[doc(hidden)]
@@ -159,6 +159,14 @@ impl ModelPlan {
                 let converted = match variant {
                     Variant::Ref(target) => indices.get(target).map(|&target| Converted::Instance(target)),
                     Variant::Enum(item) => memo.enum_value(reflection, source.class, name, item.to_u32()).map(|item| Converted::Value(PlanVal::EnumItem(item))),
+                    // (a ViewportFrame.LightDirection of next to no length is its default from a file too: Studio 0.751, a place that
+                    // stores 0, 0.001 and 0.003, on its server and its client)
+                    Variant::Vector3(v)
+                        if Limits::Direction.direction([v.x, v.y, v.z]) == [-1.0; 3]
+                            && reflection.class_property(class, name_id).is_some_and(|info| info.limits == Limits::Direction) =>
+                    {
+                        Some(Converted::Value(PlanVal::Vector3(rbx_dom_weak::types::Vector3::new(-1.0, -1.0, -1.0))))
+                    }
                     other => plan_val(reflection, &mut text, &mut floats, &mut others, &mut key, other).map(Converted::Value),
                 };
                 if let Some(converted) = converted {

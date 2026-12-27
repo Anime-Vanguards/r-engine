@@ -16686,6 +16686,37 @@ fn a_viewport_light_direction_of_no_length_is_the_default() {
     );
 }
 
+/// A file's ViewportFrame.LightDirection too short to point anywhere is the default as well (Studio 0.751, a place that stores
+/// each of these, its server and its client).
+#[test]
+fn a_viewport_light_direction_of_no_length_in_a_file_is_the_default() {
+    use super::project::{Mount, mount_at};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Vector3};
+    let dir = std::env::temp_dir().join(format!("r-engine-light-direction-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let mut lights = InstanceBuilder::new("Folder").with_name("Lights");
+    for (name, length) in [("Zero", 0.0), ("Tiny", 0.001), ("Short", 0.003), ("Kept", 0.0032)] {
+        lights.add_child(InstanceBuilder::new("ViewportFrame").with_name(name).with_property("LightDirection", Vector3::new(length, 0.0, 0.0)));
+    }
+    let top = dom.insert(dom.root_ref(), lights);
+    let mut bytes = Vec::new();
+    rbx_binary::to_writer(&mut bytes, &dom, &[top]).unwrap();
+    std::fs::write(dir.join("Lights.rbxm"), bytes).unwrap();
+    let (lua, engine) = start();
+    mount_at(&engine, &Mount::parse(&format!("ReplicatedStorage/Lights={}", dir.join("Lights.rbxm").to_string_lossy()), false).unwrap()).unwrap();
+    let output = run(&lua, &engine, r#"
+        local Lights = game:GetService("ReplicatedStorage").Lights
+        for _, Name in { "Zero", "Tiny", "Short", "Kept" } do
+            print(Name, string.format("%.4f %g %g", Lights[Name].LightDirection.X, Lights[Name].LightDirection.Y, Lights[Name].LightDirection.Z))
+        end
+    "#);
+    drop(lua);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(output, ["print: Zero -1.0000 -1 -1", "print: Tiny -1.0000 -1 -1", "print: Short -1.0000 -1 -1", "print: Kept 0.0032 0 0"]);
+}
+
 /// What Studio 0.747 does with the properties its dump adds beyond storing them: a Camera's projection properties drop
 /// every write, and some numbers hold a range (ParticleEmitter.TimeScale, ParticleEmitter2D's, UIBlur.Transparency,
 /// InputBinding.Deadzone). Every other new property of a creatable class read and wrote back as stored there (131 of them,
