@@ -855,7 +855,7 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
             };
             track.written = None;
             // (a track whose asset is on the way holds: TimePosition as set, weight 0. Stopped with a fade it is listed until the fade that
-            // starts when the asset is here is over; stopped with none it ends at this step: Studio 0.751, a play test's client and server)
+            // starts when the asset is here is over; stopped with none it ends at this step: tools/parity/probes/studio_track_waits.luau)
             let waiting = track.pending.is_some();
             let mut finished = !alive || waiting && !track.playing && track.fade_left <= 0.0;
             // (measured: a track whose weight is no number, after a delta below 0 on a finished fade, is stepped no

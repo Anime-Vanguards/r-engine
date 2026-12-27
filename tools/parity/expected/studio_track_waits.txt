@@ -1,0 +1,21 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 18 of 24 lines all 2 sessions print alike; recording automation/client/studio_track_waits/2026-12-27-002656-3d66de
+# captured: 2026-12-27
+no fade, loaded: listed false, IsPlaying false, has a length false
+no fade, stopped: listed true, IsPlaying false, has a length false
+no fade, Changed IsPlaying: listed true, IsPlaying false, has a length false
+no fade, Stopped: listed true, IsPlaying false, has a length false
+no fade, Changed IsPlaying: listed true, IsPlaying false, has a length false
+no fade, Ended: listed false, IsPlaying false, has a length false
+no fade, arrived or 20 s: listed false, IsPlaying false, has a length true
+no fade, 0.5 s after: listed false, IsPlaying false, has a length true
+fade, loaded: listed false, IsPlaying false, has a length false
+fade, stopped: listed true, IsPlaying false, has a length false
+fade, Changed IsPlaying: listed true, IsPlaying false, has a length false
+fade, Stopped: listed true, IsPlaying false, has a length false
+fade, Changed IsPlaying: listed true, IsPlaying false, has a length false
+fade, four frames later: listed true, IsPlaying false, has a length false
+neither played: nil
+Q played, then P: Q
+Q played again: Q
+a moment later: Q
