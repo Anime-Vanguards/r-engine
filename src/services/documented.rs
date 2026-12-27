@@ -36,7 +36,6 @@ const STRING_VALUE_LIMIT: usize = 200_000;
 pub fn install(behaviors: &mut Behaviors, reflection: &Reflection) {
     enabled(behaviors, reflection);
     zoom_distances(behaviors, reflection);
-    tool_grip(behaviors, reflection);
     appearance_id(behaviors, reflection);
     camera_subject(behaviors, reflection);
     sequence_length(behaviors, reflection);
@@ -166,40 +165,6 @@ fn character_mesh(behaviors: &mut Behaviors, reflection: &Reflection) {
             // tools/parity/probes/second_name_events.luau)
             set_property(engine, id, content, Value::Content(Rc::new(uri)));
             set_property(engine, id, number, cast);
-            Ok(())
-        }));
-    }
-}
-
-/// Tool.GripPos, GripRight, GripUp and GripForward: "All of these properties are stored in a single CFrame in the Tool.Grip property"
-/// (Tool.yaml). GripRight is the matrix's R00, R10 and R20, GripUp its R01, R11 and R21. GripForward is its R02, R12 and R22 by that
-/// page's words, but r-engine's older default for an identity Grip is (0, 0, -1), so until Studio is recorded it stays those three
-/// negated (tools/parity/probes/docs_tool_conflict.luau holds the page's sign).
-fn tool_grip(behaviors: &mut Behaviors, reflection: &Reflection) {
-    let (Some(class), Some(grip)) = (reflection.class_id("Tool"), reflection.name_id("Grip")) else { return };
-    for (part, member) in ["GripPos", "GripRight", "GripUp", "GripForward"].into_iter().enumerate() {
-        let Some(name) = reflection.name_id(member) else { continue };
-        behaviors.add_getter(class, name, Rc::new(move |lua, engine, id| {
-            let frame = crate::world::frame::affine_of(engine.state.borrow().dom.raw_get(id, grip));
-            let vector = match part {
-                0 => glam::Vec3::from(frame.translation),
-                1 => glam::Vec3::from(frame.matrix3.x_axis),
-                2 => glam::Vec3::from(frame.matrix3.y_axis),
-                _ => -glam::Vec3::from(frame.matrix3.z_axis),
-            };
-            Ok(crate::lua::convert::to_lua(lua, engine, &Value::Vector3(dom::Vector3::new(vector.x, vector.y, vector.z)))?)
-        }));
-        behaviors.add_setter(class, name, Rc::new(move |lua, engine, id, value| {
-            let Value::Vector3(vector) = cast_write(lua, engine, id, name, &value)? else { return Ok(()) };
-            let mut frame = crate::world::frame::affine_of(engine.state.borrow().dom.raw_get(id, grip));
-            let vector = glam::Vec3A::new(vector.x, vector.y, vector.z);
-            match part {
-                0 => frame.translation = vector,
-                1 => frame.matrix3.x_axis = vector,
-                2 => frame.matrix3.y_axis = vector,
-                _ => frame.matrix3.z_axis = -vector,
-            }
-            set_property(engine, id, grip, crate::world::frame::cframe_value(&frame));
             Ok(())
         }));
     }

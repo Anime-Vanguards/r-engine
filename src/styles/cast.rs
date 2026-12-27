@@ -156,7 +156,8 @@ fn number_value(info: &PropertyInfo, number: f64) -> Option<f64> {
     if info.limits == Limits::Positive && !(number > 0.0) {
         return None;
     }
-    Some(info.limits.keep(number))
+    // (a write of less than 0 raises where a rule's is 0)
+    Some(if info.limits == Limits::NotNegative { number.max(0.0) } else { info.limits.keep(number) })
 }
 
 /// The outcome of a cast: the value, a reason it failed (warned), or a value the property refuses without a word

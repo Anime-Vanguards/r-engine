@@ -651,12 +651,12 @@ pub fn read_rotation(t: &Affine3A) -> Value {
 /// A part's Orientation and Rotation: to the thousandth of a degree (frame::part_degrees)
 #[doc(hidden)]
 pub fn read_part_orientation(t: &Affine3A) -> Value {
-    frame::vector_value(frame::part_degrees(frame::orientation(&t.matrix3.into())))
+    frame::vector_value(frame::part_degrees("YXZ", &t.matrix3.into()))
 }
 
 #[doc(hidden)]
 pub fn read_part_rotation(t: &Affine3A) -> Value {
-    frame::vector_value(frame::part_degrees(frame::rotation_xyz(&t.matrix3.into())))
+    frame::vector_value(frame::part_degrees("XYZ", &t.matrix3.into()))
 }
 
 #[doc(hidden)]

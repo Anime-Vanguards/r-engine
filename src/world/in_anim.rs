@@ -30,13 +30,12 @@ pub fn bone_member(engine: &Rc<Engine>, member: &str, of: fn(&State, &Engine, In
 /// -R02, -R12, -R22 (Studio 0.751.630, its recording of docs_input_play_1, an identity and a turned Grip; the page leaves the sign
 /// out). A change fires Grip's events alone (tools/parity/probes/loopback/character_client_tools.luau, "property writes").
 #[doc(hidden)]
-pub fn grip_view(engine: &Rc<Engine>, view: &str, read: fn(&Affine3A) -> Vec3, write: fn(&mut Affine3A, Vec3)) {
+pub fn grip_view(engine: &Rc<Engine>, view: &str, read: fn(&Affine3A) -> Vec3, write: fn(&Affine3A, Vec3) -> Affine3A) {
     let Some(grip) = name(engine, "Grip") else { return };
     let read: ReadFn = Rc::new(move |value| frame::vector_value(read(&frame::affine_of(value))));
     let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
         let Some(value) = frame::vector_of(&value) else { return };
-        let mut next = frame::affine_of(state.dom.raw_get(id, grip));
-        write(&mut next, value);
+        let next = write(&frame::affine_of(state.dom.raw_get(id, grip)), value);
         core::raw_set(state, reflection, hooks, id, grip, frame::cframe_value(&next));
     });
     derived::add_view(engine, "Tool", view, "Grip", ViewEvents::None, read, write);
@@ -51,8 +50,13 @@ pub fn cframe_view(engine: &Rc<Engine>, class_name: &str, view: &str, read: fn(&
     let read: ReadFn = Rc::new(move |value| read(&frame::affine_of(value)));
     let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
         let current = frame::affine_of(state.dom.raw_get(id, cframe));
-        let Some(next) = write(&current, &value) else { return };
+        let Some(mut next) = write(&current, &value) else { return };
         if alone {
+            // (a Position, Orientation or Rotation of a number that is not finite leaves the part as a CFrame of one does, unturned at
+            // 0, -1e6, 0: lua/instance.rs cframe_as_stored; Studio 0.751, tools/parity/probes/studio_property_corners.luau)
+            if !next.is_finite() {
+                next = Affine3A::from_translation(Vec3::new(0.0, -1_000_000.0, 0.0));
+            }
             joints::move_alone(state, reflection, hooks, id, cframe, &next);
         } else {
             // (an earlier whole turn's mark, where nobody listened then: this write names every axis)

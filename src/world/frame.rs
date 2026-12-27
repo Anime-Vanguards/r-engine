@@ -53,19 +53,27 @@ fn rows_of(matrix: &Mat3) -> [[f32; 3]; 3] {
 
 /// `CFrame:ToOrientation()` in degrees (Ry * Rx * Rz): the datatype's own decomposition (lune_roblox's float32::to_euler,
 /// G3D's branches, locked when the middle term is within seven float steps of 1 or -1), each angle turned to degrees. A
-/// client's Attachment.Orientation and its world forms read it so; a part's are [`part_degrees`] of it (measured on a 0.747
-/// playing client and a server, two sessions: tools/parity/probes/euler_lock.luau).
+/// client's Attachment.Orientation and its world forms read it so; a part's are [`part_degrees`] (measured on a 0.747
+/// playing client and a server, two sessions: tools/parity/probes/euler_lock.luau). The turn to degrees is times 180, then over
+/// float32 pi (Studio 0.751, tools/parity/probes/studio_property_corners.luau: times 180 / pi reads 20.0000019 for 20).
 pub fn orientation(matrix: &Mat3) -> Vec3 {
     let (x, y, z) = lune_roblox::datatypes::types::float32::to_euler("YXZ", &rows_of(matrix));
-    Vec3::new(x.to_degrees(), y.to_degrees(), z.to_degrees())
+    Vec3::new(degrees(x), degrees(y), degrees(z))
+}
+
+/// Radians in degrees, as [`orientation`] turns them
+fn degrees(radians: f32) -> f32 {
+    radians * 180.0 / std::f32::consts::PI
 }
 
 /// A BasePart's Orientation and Rotation as a client reads them: each angle to the nearest thousandth of a degree, a half
 /// rounded up (-0.0004 reads 0, -0.00051 reads -0.001; measured, tools/parity/probes/euler_lock.luau `read`); an
-/// Attachment's are not rounded.
-pub fn part_degrees(degrees: Vec3) -> Vec3 {
-    let round = |angle: f32| (((angle as f64) * 1000.0 + 0.5).floor() / 1000.0) as f32;
-    Vec3::new(round(degrees.x), round(degrees.y), round(degrees.z))
+/// Attachment's are not rounded. `order` is "YXZ" for the Orientation, "XYZ" for the Rotation. The turn to degrees is not
+/// [`orientation`]'s: a written 123.4565 reads 123.457 there, which times 180 over pi is just short of.
+pub fn part_degrees(order: &str, matrix: &Mat3) -> Vec3 {
+    let (x, y, z) = lune_roblox::datatypes::types::float32::to_euler(order, &rows_of(matrix));
+    let round = |radians: f32| (((radians.to_degrees() as f64) * 1000.0 + 0.5).floor() / 1000.0) as f32;
+    Vec3::new(round(x), round(y), round(z))
 }
 
 /// The rotation a part's or an attachment's Orientation write makes of its degrees (Ry * Rx * Rz; a Rotation write's is
@@ -97,7 +105,7 @@ fn sines(degrees: Vec3) -> (f32, f32, f32, f32, f32, f32) {
 /// `CFrame:ToEulerAnglesXYZ()` in degrees (Rx * Ry * Rz), as [`orientation`] decomposes
 pub fn rotation_xyz(matrix: &Mat3) -> Vec3 {
     let (x, y, z) = lune_roblox::datatypes::types::float32::to_euler("XYZ", &rows_of(matrix));
-    Vec3::new(x.to_degrees(), y.to_degrees(), z.to_degrees())
+    Vec3::new(degrees(x), degrees(y), degrees(z))
 }
 
 /// The rotation a Rotation write makes of degrees (Rx * Ry * Rz), measured with [`from_orientation`].
@@ -142,7 +150,8 @@ fn axes_frame(x: Vec3, y: Vec3, position: Vec3) -> Affine3A {
 /// does not; not-a-number is written), and so does one equal to the Axis it has (-0 for 0 too: the client keeps a value a write
 /// equals, dom.rs exchange); else X is the axis made unit ([`unit_twice`]), the old SecondaryAxis less its part along X makes Y,
 /// and Z = X x Y; where X x the old SecondaryAxis is shorter than 1e-4, Y is the old back vector x X instead, its zeros all +0
-/// (measured: 1,024 written axes along the old SecondaryAxis, every sign of their zeros). The position stays.
+/// (measured: 1,024 written axes along the old SecondaryAxis, every sign of their zeros). The position stays. (One 1e-6 off the old
+/// SecondaryAxis shows the whole of it: the old SecondaryAxis turned with the Axis, [`square_to`].)
 pub fn with_axis(transform: &Affine3A, axis: Vec3) -> Affine3A {
     axis_taken(transform, axis).unwrap_or(*transform)
 }
@@ -155,27 +164,35 @@ fn axis_taken(transform: &Affine3A, axis: Vec3) -> Option<Affine3A> {
     let x = unit_twice(axis);
     let old_y = Vec3::from(transform.matrix3.y_axis);
     let position = translation(transform);
+    let y = square_to(x, Vec3::from(transform.matrix3.x_axis), old_y);
+    Some(Affine3A::from_mat3_translation(Mat3::from_cols(x, y, x.cross(y)), position))
+}
+
+/// The second axis that goes with a new first one `x` of a frame whose axes were `old_x` and `old_y`: `old_y` less its part along `x`,
+/// made one long, or where the two are within 1e-4 of one line, `old_y` as the turn that takes `old_x` to `x` leaves it (Studio 0.751, a
+/// LinearVelocity's tangents and a DragDetector's axes, tools/parity/probes/studio_property_corners.luau)
+fn square_to(x: Vec3, old_x: Vec3, old_y: Vec3) -> Vec3 {
     if x.cross(old_y).length() < AXIS_MIN {
+        let about = old_x.cross(x);
         // (+ 0.0 makes a -0 +0 and leaves every other value as it is)
-        let y = unit_twice(Vec3::from(transform.matrix3.z_axis).cross(x) + Vec3::ZERO);
-        return Some(Affine3A::from_mat3_translation(Mat3::from_cols(x, y, x.cross(y)), position));
+        return unit_twice(old_x.cross(old_y).cross(x) + about * about.dot(old_y) + Vec3::ZERO);
     }
-    Some(axes_frame(x, old_y, position))
+    unit_twice(old_y - x.dot(old_y) * x)
 }
 
 /// An AlignOrientation's goal with its PrimaryAxis written: X is the axis made unit, whatever SecondaryAxis was before (one
 /// written first is lost), and the world's up or back gives the rest, whichever X leans less to (back on a tie): Y is up less its
-/// part along X, or Y is back x X, and Z = X x Y. Studio 0.752, tools/parity/probes/align_orientation_frame.luau, 27 directions
+/// part along X (worked out as X x up made one long, x X), or Y is back x X, and Z = X x Y; each is made one long once (Studio 0.751,
+/// tools/parity/probes/studio_property_corners.luau: 1, 1, 0 is 0.70710677, an Attachment's 0.70710683). Studio 0.752, tools/parity/probes/align_orientation_frame.luau, 27 directions
 /// from the start frame: 1, 1, 1 and -1, 0, 0 take back, 1, 1, 1.2 and -1, 0, 0.001 take up. A zero axis leaves the goal as it
 /// was, and so does one whose unit vector is the axis it has, to the bit (1, 1e-7, 0 over 1, 0, 0 is taken); one 0.00005 long is
 /// taken (Studio 0.751, align_axes/2026-12-17-094229-70dbd9).
 pub fn with_primary_axis(transform: &Affine3A, axis: Vec3) -> Affine3A {
-    if axis == Vec3::ZERO || !axis.is_finite() { return *transform; }
-    let x = unit_twice(axis);
+    if axis.dot(axis) < f32::MIN_POSITIVE || !axis.is_finite() { return *transform; }
+    let x = unit(axis);
     if x == Vec3::from(transform.matrix3.x_axis) { return *transform; }
     let position = translation(transform);
-    if x.z.abs() > x.y.abs() { return axes_frame(x, Vec3::Y, position); }
-    let y = unit_twice(Vec3::Z.cross(x) + Vec3::ZERO);
+    let y = if x.z.abs() > x.y.abs() { unit(x.cross(Vec3::Y)).cross(x) } else { unit(Vec3::Z.cross(x)) };
     Affine3A::from_mat3_translation(Mat3::from_cols(x, y, x.cross(y)), position)
 }
 
@@ -186,7 +203,7 @@ pub fn with_primary_axis(transform: &Affine3A, axis: Vec3) -> Affine3A {
 pub fn with_goal_secondary_axis(transform: &Affine3A, secondary: Vec3) -> Affine3A {
     let (x, held) = (Vec3::from(transform.matrix3.x_axis), Vec3::from(transform.matrix3.y_axis));
     if !secondary.is_finite() || secondary == held || x.cross(secondary).length() < AXIS_MIN { return *transform; }
-    let y = unit_twice(secondary - x.dot(secondary) * x);
+    let y = unit(secondary - x.dot(secondary) * x);
     Affine3A::from_mat3_translation(Mat3::from_cols(x, y, held.cross(y)), translation(transform))
 }
 
@@ -262,6 +279,63 @@ pub fn object_space(parent: &Affine3A, world: &Affine3A) -> Affine3A {
     let local_p = float32::mat_vec(&t, [wp.x, wp.y, wp.z]);
     let rotation = float32::mat_mul(&t, &wr);
     Affine3A::from_mat3_translation(mat3_of_rows(rotation), Vec3::new(local_p[0] + inverse_p[0], local_p[1] + inverse_p[1], local_p[2] + inverse_p[2]))
+}
+
+/// A Tool's Grip with its GripForward written, as Studio keeps one (0.751, a client and a server alike, to the bit:
+/// tools/parity/probes/studio_property_corners.luau): the way is made one long ([`pointed`]), the axis square to it and to the GripUp
+/// it had makes the right, and the two make the up. One along that GripUp makes the same mirrored frame whatever was written: GripRight
+/// 0, -1, 0, GripUp 1, 0, 0 and GripForward 0, 0, 1.
+pub fn with_grip_forward(grip: &Affine3A, forward: Vec3) -> Affine3A {
+    let back = -pointed(forward);
+    grip_of(grip, Vec3::from(grip.matrix3.y_axis).cross(back), |right| (right, unit(back.cross(right)), back))
+}
+
+/// [`with_grip_forward`] for GripRight, which is held against the GripUp it had
+pub fn with_grip_right(grip: &Affine3A, right: Vec3) -> Affine3A {
+    let right = pointed(right);
+    grip_of(grip, right.cross(Vec3::from(grip.matrix3.y_axis)), |back| (right, unit(back.cross(right)), back))
+}
+
+/// [`with_grip_forward`] for GripUp, which is held against the GripRight it had
+pub fn with_grip_up(grip: &Affine3A, up: Vec3) -> Affine3A {
+    let up = pointed(up);
+    grip_of(grip, Vec3::from(grip.matrix3.x_axis).cross(up), |back| (unit(up.cross(back)), up, back))
+}
+
+/// A direction made one long; one whose square is next to nothing (1e-18 long is, 1e-10 is not), or not a number, is 1, 0, 0
+fn pointed(v: Vec3) -> Vec3 {
+    if v.dot(v) > 1e-30 { unit(v) } else { Vec3::X }
+}
+
+/// The Grip of `made` (right, up and back) of the axis square to the written and the held one, where the two lean apart (1e-5 of a
+/// stud does, 1e-6 does not)
+fn grip_of(grip: &Affine3A, across: Vec3, made: impl Fn(Vec3) -> (Vec3, Vec3, Vec3)) -> Affine3A {
+    let (right, up, back) = if across.length() < 1e-5 {
+        (Vec3::new(0.0, -1.0, 0.0), Vec3::X, Vec3::new(0.0, 0.0, -1.0))
+    } else if across.is_finite() {
+        made(unit(across))
+    } else {
+        // (an infinity leaves not one of them a number)
+        (Vec3::NAN, Vec3::NAN, Vec3::NAN)
+    };
+    Affine3A::from_mat3_translation(Mat3::from_cols(right, up, back), translation(grip))
+}
+
+/// A LinearVelocity's PrimaryTangentAxis and SecondaryTangentAxis with the first one written: it is made one long, and the second is
+/// turned square to it as an Attachment's is ([`square_to`]); one that squares to nothing and not-a-number leave both, an infinity makes
+/// both not a number (Studio 0.751, tools/parity/probes/studio_property_corners.luau, but for some last digits).
+pub fn with_tangent([first, second]: [Vec3; 2], written: Vec3) -> [Vec3; 2] {
+    if written.dot(written) < f32::MIN_POSITIVE || written.is_nan() {
+        return [first, second];
+    }
+    let x = unit(written);
+    if x.is_nan() { [Vec3::NAN; 2] } else { [x, square_to(x, first, second)] }
+}
+
+/// [`with_tangent`] for the second one: along the first, or not finite, it leaves what it was.
+pub fn with_second_tangent([first, second]: [Vec3; 2], written: Vec3) -> [Vec3; 2] {
+    if !written.is_finite() || first.cross(written).length() < AXIS_MIN { return [first, second]; }
+    [first, unit_twice(written - first.dot(written) * first)]
 }
 
 pub fn with_translation(transform: &Affine3A, position: Vec3) -> Affine3A {

@@ -405,6 +405,12 @@ pub fn clamp_canvas_position(engine: &Engine, id: InstanceId, value: Value) -> V
     if may_lay_out(engine, id) {
         ensure_laid_out(engine, id);
     }
+    // (not-a-number is 0: Studio 0.751, tools/parity/probes/studio_property_corners.luau)
+    let number = |axis: f32| if axis.is_nan() { 0.0 } else { axis };
+    let value = match value {
+        Value::Vector2(position) => Value::Vector2(rbx_dom_weak::types::Vector2::new(number(position.x), number(position.y))),
+        value => value,
+    };
     let Value::Vector2(position) = &value else { return value };
     let clamped = with_pass(engine, |pass| pass.clamp_canvas(id, position.x as f64, position.y as f64)).flatten();
     match clamped {

@@ -611,9 +611,6 @@ pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
     let mut flags = 0u16;
     if is_part {
         flags |= wf::IS_PART;
-        if engine.options.physics && matches!(property, "AssemblyLinearVelocity" | "AssemblyAngularVelocity") {
-            flags |= wf::ASSEMBLY_VELOCITY;
-        }
     }
     if is_camera {
         flags |= wf::IS_CAMERA;

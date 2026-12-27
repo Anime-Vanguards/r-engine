@@ -8,6 +8,7 @@ pub(crate) fn install(engine: &Rc<Engine>) {
     let Some(movers) = registry::install(engine) else { return };
     install_reads(engine, &movers);
     install_orientation(engine);
+    install_tangents(engine);
     if let Some(owner) = engine.reflection.class_id("RocketPropulsion") {
         let mut behaviors = engine.behaviors.borrow_mut();
         for (name, on) in [("Fire", true), ("fire", true), ("Abort", false)] {
@@ -55,6 +56,28 @@ fn install_reads(engine: &Engine, movers: &Movers) {
                 Ok(crate::lua::values([lua::convert::to_lua(lua, engine, &frame::vector_value(glam::Vec3::ZERO))?]))
             }));
         }
+    }
+}
+
+/// A LinearVelocity's two tangent axes: a write of the first turns the second square to it (frame::with_tangent)
+fn install_tangents(engine: &Rc<Engine>) {
+    use crate::{instance, lua, world::frame};
+    let r = &engine.reflection;
+    let (Some(class), Some(first), Some(second)) = (r.class_id("LinearVelocity"), r.name_id("PrimaryTangentAxis"), r.name_id("SecondaryTangentAxis")) else { return };
+    for name in [first, second] {
+        engine.behaviors.borrow_mut().add_setter(class, name, Rc::new(move |lua_state, engine, id, value| {
+            let r = &engine.reflection;
+            let property = r.class_property(class, name).expect("a tangent axis");
+            let Some(written) = frame::vector_of(&lua::convert::coerce(lua_state, engine, property, &value)?) else { return Ok(()) };
+            let mut state = engine.state.borrow_mut();
+            let hooks = engine.hooks.borrow();
+            let held = [(first, glam::Vec3::X), (second, glam::Vec3::Y)].map(|(name, unset)| state.dom.raw_get(id, name).and_then(frame::vector_of).unwrap_or(unset));
+            let next = if name == first { frame::with_tangent(held, written) } else { frame::with_second_tangent(held, written) };
+            for (name, value) in [first, second].into_iter().zip(next) {
+                instance::raw_set(&mut state, r, &hooks, id, name, frame::vector_value(value));
+            }
+            Ok(())
+        }));
     }
 }
 

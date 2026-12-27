@@ -5060,45 +5060,78 @@ end
 -- DragDetector.Orientation, Axis and SecondaryAxis are one rotation, as an Attachment's: "Changing this value automatically updates
 -- Axis and vice versa", SecondaryAxis "relates to orientation using the same paradigm as Attachments". Axis is its X axis and
 -- SecondaryAxis its Y axis (Studio 0.751.630, the recording docs_input_play_1; the Orientation entry calls the Axis "this reoriented
--- Y axis"). An axis is kept as a unit vector, and a write of one turns the other square to it.
+-- Y axis"). The three are written as an Attachment's (world/frame.rs with_axis, square_to, attachment_store: Studio 0.751,
+-- tools/parity/probes/studio_property_corners.luau): an axis is kept one long, a written Axis turns the SecondaryAxis square to it, a
+-- written SecondaryAxis is made square to the Axis, and one too short or along the other leaves both.
 do
-	local function Turned(Self, Frame, Skip)
-		local X, Y, Z = Frame:ToEulerAnglesYXZ()
-		for Name, Value in { Orientation = Vector3.new(math.deg(X), math.deg(Y), math.deg(Z)), Axis = Frame.XVector, SecondaryAxis = Frame.YVector } do
-			if Name ~= Skip and not (RawGet(Self, Name) or Vector3.zero):FuzzyEq(Value, 1e-6) then
+	local Short, Pi = Vector3.new(1e-4).X, Vector3.new(math.pi).X
+	-- (a number in the single precision each step keeps)
+	local function Single(Number)
+		return Vector3.new(Number).X
+	end
+	local function Unit(Vector)
+		local Square = Vector:Dot(Vector)
+		return if Square > 0 then Vector * Single(1 / Single(math.sqrt(Square))) else Vector
+	end
+	local function Twice(Vector)
+		return Unit(Unit(Vector))
+	end
+	local function WithAxis(X, Y, Value)
+		if Value.Magnitude < Short or Value == X then
+			return X, Y
+		end
+		local New = Twice(Value)
+		if New:Cross(Y).Magnitude < Short then
+			local About = X:Cross(New)
+			return New, Twice(X:Cross(Y):Cross(New) + About * About:Dot(Y) + Vector3.zero)
+		end
+		return New, Twice(Y - New * New:Dot(Y))
+	end
+	local function WithSecondary(X, Y, Value)
+		if X:Cross(Value).Magnitude < Short or Value == Y then
+			return X, Y
+		end
+		return X, Twice(Value - X * X:Dot(Value))
+	end
+	local function FrameOf(Angles)
+		local function Radians(Angle)
+			return Single(Single(Angle * Pi) / 180)
+		end
+		return CFrame.fromEulerAnglesYXZ(Radians(Angles.X), Radians(Angles.Y), Radians(Angles.Z)) :: any
+	end
+	-- (stores the frame of the two axes, all but the property written, whose value it gives back)
+	local function Store(Self, X, Y, Written)
+		local function Degrees(Angle)
+			return Single(Single(Angle * 180) / Pi)
+		end
+		local A, B, C = CFrame.fromMatrix(Vector3.zero, X, Y, X:Cross(Y)):ToEulerAnglesYXZ()
+		local Now = { Orientation = Vector3.new(Degrees(A), Degrees(B), Degrees(C)), Axis = X, SecondaryAxis = Y }
+		for Name, Value in Now do
+			if Name ~= Written and RawGet(Self, Name) ~= Value then
 				RawSet(Self, Name, Value)
 			end
 		end
+		return (Now :: any)[Written]
 	end
-	-- (a place file keeps the Orientation alone: an axis that no longer fits it is read from it)
+	-- (a place file keeps the Orientation alone: an axis that no longer fits it is read from it; two axes near one line are up to
+	-- 1e-4 out of square, which no Orientation says)
 	for Name, Vector in { Axis = "XVector", SecondaryAxis = "YVector" } do
 		Getter("DragDetector", Name, function(Self)
-			local Kept, Angles = RawGet(Self, Name), Self.Orientation
-			local Fits = (CFrame.fromEulerAnglesYXZ(math.rad(Angles.X), math.rad(Angles.Y), math.rad(Angles.Z)) :: any)[Vector]
-			return if Kept and Kept:FuzzyEq(Fits, 1e-4) then Kept else Fits
+			local Kept, Fits = RawGet(Self, Name), FrameOf(Self.Orientation)[Vector]
+			return if Kept and (Kept.X + Kept.Y + Kept.Z ~= Kept.X + Kept.Y + Kept.Z or Kept:FuzzyEq(Fits, 3e-4)) then Kept else Fits
+		end)
+	end
+	for Name, With in { Axis = WithAxis, SecondaryAxis = WithSecondary } do
+		ContentSetter("DragDetector", Name, function(Self, Value)
+			local X, Y = With(Self.Axis, Self.SecondaryAxis, Value)
+			return Store(Self, X, Y, Name)
 		end)
 	end
 	ContentSetter("DragDetector", "Orientation", function(Self, Value)
-		Turned(Self, CFrame.fromEulerAnglesYXZ(math.rad(Value.X), math.rad(Value.Y), math.rad(Value.Z)), "Orientation")
-		return Value
-	end)
-	local function Square(Axis, Other)
-		local Rest = Other - Axis * Axis:Dot(Other)
-		if Rest.Magnitude < 1e-4 then
-			local Any = if math.abs(Axis.X) < 0.9 then Vector3.xAxis else Vector3.zAxis
-			Rest = Any - Axis * Axis:Dot(Any)
-		end
-		return Rest.Unit
-	end
-	ContentSetter("DragDetector", "Axis", function(Self, Value)
-		local Axis = if Value.Magnitude > 0 then Value.Unit else Vector3.yAxis
-		Turned(Self, CFrame.fromMatrix(Vector3.zero, Axis, Square(Axis, Self.SecondaryAxis)), "Axis")
-		return Axis
-	end)
-	ContentSetter("DragDetector", "SecondaryAxis", function(Self, Value)
-		local Second = if Value.Magnitude > 0 then Value.Unit else Vector3.xAxis
-		Turned(Self, CFrame.fromMatrix(Vector3.zero, Square(Second, Self.Axis), Second), "SecondaryAxis")
-		return Second
+		local Frame = FrameOf(Value)
+		local X, Y = WithAxis(Self.Axis, Self.SecondaryAxis, Frame.XVector)
+		X, Y = WithSecondary(X, Y, Frame.YVector)
+		return Store(Self, X, Y, "Orientation")
 	end)
 end
 
@@ -5151,11 +5184,6 @@ for _, ClassName in { "Decal", "MaterialVariant", "SurfaceAppearance", "TerrainD
 	ContentSetter(ClassName, "EmissiveTint", function(_, Value)
 		return if typeof(Value) ~= "Color3" then Value
 			else Color3.new(math.clamp(Value.R, 0, 1), math.clamp(Value.G, 0, 1), math.clamp(Value.B, 0, 1))
-	end)
-end
-for _, Property in { "StudsPerTileU", "StudsPerTileV" } do
-	ContentSetter("Texture", Property, function(Self, Value)
-		return if type(Value) == "number" and Value <= 0 then RawGet(Self, Property) else Value
 	end)
 end
 
@@ -5456,12 +5484,9 @@ do
 	end)
 end
 
--- MaterialVariant.StudsPerTile keeps what it held when written 0 or less, as a Texture's StudsPerTileU and V do; and a client's
+-- A client's
 -- AssetService:PromptImportAnimationClipFromVideoAsync raises that its feature is not enabled (Studio 0.751's engine, a client:
 -- studio_content_services). A server's call is not recorded and is answered as before. Here at the end, so no line above moves.
-ContentSetter("MaterialVariant", "StudsPerTile", function(Self, Value)
-	return if type(Value) == "number" and Value <= 0 then RawGet(Self, "StudsPerTile") else Value
-end)
 do
 	local ImportBefore = R.Unemulated("AssetService", "PromptImportAnimationClipFromVideoAsync")
 	Method("AssetService", "PromptImportAnimationClipFromVideoAsync", function(...)

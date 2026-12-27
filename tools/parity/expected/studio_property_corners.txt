@@ -1,0 +1,183 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 180 of 180 lines all 2 sessions print alike; recording automation/client/studio_property_corners/2026-12-27-184403-994cae
+# captured: 2026-12-27
+Accoutrement.AttachmentForward held 0 1 0 | 0 0 1 same | 0 1 0 same | 0.267261237 0.534522474 0.801783681 same | -0.801783681 0.534522474 0.267261237 same | 1 0 0 same | 0.577350259 0.577350259 0.577350259 same | 1 0 0 same | 1 0 0 same | 1 0 0 same | 1 0 0 same | nan 0 0 same | 0 nan 0 same
+Accoutrement.AttachmentRight held 0 1 0 | 0 0 1 same | 0 1 0 same | 0.267261237 0.534522474 0.801783681 same | -0.801783681 0.534522474 0.267261237 same | 1 0 0 same | 0.577350259 0.577350259 0.577350259 same | 1 0 0 same | 1 0 0 same | 1 0 0 same | 1 0 0 same | nan 0 0 same | 0 nan 0 same
+Accoutrement.AttachmentUp held 0 1 0 | 0 0 1 same | 0 1 0 same | 0.267261237 0.534522474 0.801783681 same | -0.801783681 0.534522474 0.267261237 same | 1 0 0 same | 0.577350259 0.577350259 0.577350259 same | 1 0 0 same | 1 0 0 same | 1 0 0 same | 1 0 0 same | nan 0 0 same | 0 nan 0 same
+Tool.GripForward held -0 -0 1 | 0 0 1 same | -0 -0 1 ; 0 1 0 | 0.267261237 0.534522474 0.801783681 same | -0.801783681 0.534522474 0.267261237 same | 1 0 0 ; -0 -0 1 | 0.577350259 0.577350259 0.577350259 same | 1 0 0 ; -0 -0 1 | 1 0 0 ; -0 -0 1 | 1 0 0 ; -0 -0 1 | 1 0 0 ; -0 -0 1 | nan nan nan same | nan nan nan same
+Tool.GripRight held 0 -1 0 | 0 0 1 same | 0 -1 0 ; 0 1 0 | 0.267261237 0.534522474 0.801783681 same | -0.801783681 0.534522474 0.267261237 same | 1 0 0 ; 0 -1 0 | 0.577350259 0.577350259 0.577350259 same | 1 0 0 ; 0 -1 0 | 1 0 0 ; 0 -1 0 | 1 0 0 ; 0 -1 0 | 1 0 0 ; 0 -1 0 | nan nan nan same | nan nan nan same
+Tool.GripUp held 0 1 0 | 0 0 1 same | 0 1 0 same | 0.267261237 0.534522474 0.801783681 same | -0.801783681 0.534522474 0.267261237 same | 1 0 0 same | 0.577350259 0.577350259 0.577350259 same | 1 0 0 same | 1 0 0 same | 1 0 0 same | 1 0 0 same | nan nan nan same | nan nan nan same
+LinearVelocity.LineDirection held 0.600000024 0 0.800000012 | 0 0 1 same | 0 1 0 same | 0.267261267 0.534522533 0.8017838 same | -0.8017838 0.534522533 0.267261267 same | 1 0 0 ; 0.600000024 0 0.800000012 | 0.577350318 0.577350318 0.577350318 same | 1 0 0 same | 1 0 0 same | 1 0 0 ; 0.600000024 0 0.800000012 | 1 0 0 ; 0.600000024 0 0.800000012 | 1 0 0 ; 0.600000024 0 0.800000012 | 1 0 0 ; 0.600000024 0 0.800000012
+LinearVelocity.PrimaryTangentAxis held 0.600000024 0 0.800000012 | 0 0 1 same | 0 1 0 same | 0.267261237 0.534522474 0.801783681 same | -0.8017838 0.534522533 0.267261267 same | 1 0 0 ; 0.600000024 0 0.800000012 | 0.577350259 0.577350259 0.577350259 same | 1 0 0 same | 1 0 0 same | 1 0 0 ; 0.600000024 0 0.800000012 | 1 0 0 ; 0.600000024 0 0.800000012 | nan nan nan same | nan nan nan same
+LinearVelocity.SecondaryTangentAxis held 0 0 1 | 0 0 1 same | 0 1 0 same | 0 0.554700196 0.832050264 same | 0 0.894427299 0.44721365 same | 0 1 0 ; 0 0 1 | 0 0.707106829 0.707106829 same | 0 1 0 ; 0 0 1 | 0 1 0 ; 0 0 1 | 0 1 0 ; 0 0 1 | 0 1 0 ; 0 0 1 | 0 1 0 ; 0 0 1 | 0 1 0 ; 0 0 1
+UIDragDetector.DragAxis held 0 1 | 0 1 same | 0.600000024 0.800000012 same | 1 0 same | 1 0 same | 1 0 same | nan nan same | nan 0 same
+ControllerManager.MovingDirection held 0.600000024 0 0.800000012 | 0 0 1 same | 0 1 0 same | 0.267261237 0.534522474 0.801783681 same | -0.300000012 0.200000003 0.100000001 same | 0 0 0 same | 0.00100000005 0.00100000005 0.00100000005 same | 9.99999975e-06 0 0 same | 1 0 0 same | 0 0 0 ; 0.600000024 0 0.800000012 | 0 0 0 ; 0.600000024 0 0.800000012 | 0 0 0 ; 0.600000024 0 0.800000012 | 0 0 0 ; 0.600000024 0 0.800000012
+ControllerManager.FacingDirection held 0.600000024 0 0.800000012 | 0 0 1 same | 0 1 0 same | 0.267261237 0.534522474 0.801783681 same | -0.801783681 0.534522474 0.267261237 same | 0 0 1 ; 0.600000024 0 0.800000012 | 0 0 1 ; 0.600000024 0 0.800000012 | 0 0 1 ; 0.600000024 0 0.800000012 | 1 0 0 same | 0 0 1 ; 0.600000024 0 0.800000012 | 0 0 1 ; 0.600000024 0 0.800000012 | 0 0 1 ; 0.600000024 0 0.800000012 | 0 0 1 ; 0.600000024 0 0.800000012
+ControllerManager.UpDirection held 0.600000024 0 0.800000012 | 0 0 1 same | 0 1 0 same | 0.267261237 0.534522474 0.801783681 same | -0.801783681 0.534522474 0.267261237 same | 0 1 0 ; 0.600000024 0 0.800000012 | 0 1 0 ; 0.600000024 0 0.800000012 | 0 1 0 ; 0.600000024 0 0.800000012 | 1 0 0 same | 0 1 0 ; 0.600000024 0 0.800000012 | 0 1 0 ; 0.600000024 0 0.800000012 | 0 1 0 ; 0.600000024 0 0.800000012 | 0 1 0 ; 0.600000024 0 0.800000012
+DragDetector.Axis held 0.600000024 0 0.800000012 | 0 0 1 same | 0 1 0 same | 0.267261267 0.534522533 0.8017838 same | -0.8017838 0.534522533 0.267261267 same | 0 1 0 ; 0.600000024 0 0.800000012 | 0.577350318 0.577350318 0.577350318 same | 0 1 0 ; 0.600000024 0 0.800000012 | 1 0 0 same | nan 1 0 same | nan nan nan same | nan 0 0 same | 0 nan 0 same
+DragDetector.SecondaryAxis held 0.600000024 0 0.800000012 | 0 0 1 same | 1 0 0 ; 0.600000024 0 0.800000012 | 0.316227794 0 0.948683381 same | -0.948683321 0 0.316227764 same | 1 0 0 ; 0.600000024 0 0.800000012 | 0.707106829 0 0.707106829 same | 1 0 0 ; 0.600000024 0 0.800000012 | 1 0 0 same | nan nan nan same | nan nan nan same | nan nan nan same | nan nan nan same
+DragDetector.WorldAxis held 0.600000024 0 0.800000012 | 0 0 1 same | 0 1 0 same | 0.267261267 0.534522533 0.8017838 same | -0.8017838 0.534522533 0.267261267 same | 0 1 0 ; 0.600000024 0 0.800000012 | 0.577350318 0.577350318 0.577350318 same | 0 1 0 ; 0.600000024 0 0.800000012 | 1 0 0 same | nan nan nan same | nan nan nan same | nan nan nan same | nan nan nan same
+DragDetector.WorldSecondaryAxis held 0.600000024 0 0.800000012 | 0 0 1 same | 1 0 0 ; 0.600000024 0 0.800000012 | 0.316227794 0 0.948683381 same | -0.948683321 0 0.316227764 same | 1 0 0 ; 0.600000024 0 0.800000012 | 0.707106829 0 0.707106829 same | 1 0 0 ; 0.600000024 0 0.800000012 | 1 0 0 same | nan nan nan same | nan nan nan same | nan nan nan same | nan nan nan same
+DragDetector.Orientation held 10.000001 20 30 | 33.2999992 -71.8999939 145.199997 same | 89.9051208 10.0000019 20 same | 90 -9.99999809 0 same | -20 20 20 same | -45.0000038 40 169.999969 same | 0.00100000005 0 0 same
+DragDetector.Orientation held 10.000001 20 30 | -90 nan 0 same | -90 nan 0 same | -90 nan 0 same | -90 nan 0 same | -90 nan 0 same
+ControllerPartSensor.HitNormal held 0.600000024 0 0.800000012 | 0 0 1 same | 0 1 0 same | 0.267261237 0.534522474 0.801783681 same | -0.801783681 0.534522474 0.267261237 same | 0 1 0 ; 0.600000024 0 0.800000012 | 0.577350259 0.577350259 0.577350259 same | 1 0 0 same | 1 0 0 same | 0 1 0 ; 0.600000024 0 0.800000012 | 0 1 0 ; 0.600000024 0 0.800000012 | 0 1 0 ; 0.600000024 0 0.800000012 | 0 1 0 ; 0.600000024 0 0.800000012
+Attachment.Orientation held 10.000001 20 30 | 33.2999992 -71.8999939 145.199997 same | 89.9051208 10.0000019 20 same | 90 -9.99999809 0 same | -20 20 20 same | -45.0000038 40 169.999969 same | 0.00100000005 0 0 same
+Attachment.Rotation held 10 20 30 | 33.2999992 -71.9000092 145.199997 same | 89.9000015 10.000001 20 same | 90 10 20.0000019 same | 20 -20 20.0000019 same | -45.0000038 40.0000038 169.999969 same | 0.00100000005 0 0 same
+Attachment.WorldOrientation held 10.000001 20 30 | 33.2999992 -71.8999939 145.199997 same | 89.9051208 10.0000019 20 same | 90 -9.99999809 0 same | -20 20 20 same | -45.0000038 40 169.999969 same | 0.00100000005 0 0 same
+Attachment.Orientation held 10.000001 20 30 | -90 nan 0 same | -90 nan 0 same | -90 nan 0 same | -90 nan 0 same | -90 nan 0 same
+Attachment.Rotation held 10 20 30 | nan 90 0 same | nan 90 0 same | nan 90 0 same | nan 90 0 same | nan 90 0 same
+Attachment.WorldOrientation held 10.000001 20 30 | -90 nan 0 same | -90 nan 0 same | -90 nan 0 same | -90 nan 0 same | -90 nan 0 same
+AlignOrientation.PrimaryAxis held 0.600000024 0 0.800000012 | 0 0 1 same | 0 1 0 same | 0.267261237 0.534522474 0.801783681 same | -0.801783681 0.534522474 0.267261237 same | 1 0 0 ; 0.600000024 0 0.800000012 | 0.577350259 0.577350259 0.577350259 same | 1 0 0 same | 1 0 0 same | 1 0 0 ; 0.600000024 0 0.800000012 | 1 0 0 ; 0.600000024 0 0.800000012 | 1 0 0 ; 0.600000024 0 0.800000012 | 1 0 0 ; 0.600000024 0 0.800000012
+AlignOrientation.SecondaryAxis held 0 0 1 | 0 0 1 same | 0 1 0 same | 0 0.554700196 0.832050323 same | 0 0.894427121 0.44721356 same | 0 1 0 ; 0 0 1 | 0 0.707106769 0.707106769 same | 0 1 0 ; 0 0 1 | 0 1 0 ; 0 0 1 | 0 1 0 ; 0 0 1 | 0 1 0 ; 0 0 1 | 0 1 0 ; 0 0 1 | 0 1 0 ; 0 0 1
+Part.Velocity held 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 1e+09 5 6 same
+Part.RotVelocity held 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 1e+09 5 6 same
+Dialog.TriggerOffset held 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 1e+09 5 6 same
+AirController.LinearImpulse held 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 0 0 0 ; 1 2 3 | 1e+09 5 6 same
+Part.Position held 1 2 3 | 0 -1000000 0 same | 0 -1000000 0 same | 0 -1000000 0 same | 0 -1000000 0 same | 0 -1000000 0 same | 1e+09 5 6 same
+Part.Orientation held 10 20 30 | 0 0 0 same | 0 0 0 same | 0 0 0 same | 0 0 0 same | 0 0 0 same
+Part.Rotation held 10 20 30 | 0 0 0 same | 0 0 0 same | 0 0 0 same | 0 0 0 same | 0 0 0 same
+Part.Size held 1 2 3 | 4 1.20000005 2 ; 1 2 3 | 4 1.20000005 2 ; 1 2 3 | 4 1.20000005 2 ; 1 2 3 | 4 1.20000005 2 ; 1 2 3 | 4 1.20000005 2 ; 1 2 3 | 2048 5 6 same
+SpecialMesh.Scale held 1 2 3 | 0 5 6 same | 0 0 0 same | 0 5 6 same | 5 0 6 same | 0 0 0 same | 1e+09 5 6 same
+BlockMesh.Scale held 1 2 3 | 0 5 6 same | 0 0 0 same | 0 5 6 same | 5 0 6 same | 0 0 0 same | 1e+09 5 6 same
+AudioEqualizer.MidRange held 300 5000 | 200 200 same | 400 4000 ; 300 5000 | 400 4000 ; 300 5000 | 400 4000 ; 300 5000 | 200 20000 same
+AudioGate.Threshold held -20 -10 | 2 3 same | -36 -24 ; -20 -10 | -36 -24 ; -20 -10 | -36 -24 ; -20 -10 | -80 30 same
+AudioPlayer.LoopRegion held 1 4 | 2 3 same | 0 60000 ; 1 4 | 0 60000 ; 1 4 | 0 60000 ; 1 4 | -inf inf same
+AudioPlayer.PlaybackRegion held 1 4 | 2 3 same | 0 60000 ; 1 4 | 0 60000 ; 1 4 | 0 60000 ; 1 4 | -inf inf same
+Sound.LoopRegion held 1 4 | 2 3 same | 0 60000 ; 1 4 | 0 60000 ; 1 4 | 0 60000 ; 1 4 | -inf inf same
+Sound.PlaybackRegion held 1 4 | 2 3 same | 0 60000 ; 1 4 | 0 60000 ; 1 4 | 0 60000 ; 1 4 | -inf inf same
+Texture.StudsPerTileU held 3 | 2 ; 3 | 2 ; 3 | 2 ; 3 | 0.00100000005 same | 0.5 same | 1 same | 7 same | 1e+09 same | inf same | 2 ; 3 | 2 ; 3
+Texture.StudsPerTileV held 3 | 2 ; 3 | 2 ; 3 | 2 ; 3 | 0.00100000005 same | 0.5 same | 1 same | 7 same | 1e+09 same | inf same | 2 ; 3 | 2 ; 3
+ScrollingFrame.CanvasPosition held 0 0 | 0 0 same | 0 0 same | 0 0 same | 0 0 same | 0 0 same
+WrapLayer.Puffiness held 0.25 | -1 same | -1 same | 0 same | 0.00100000005 same | 0.5 same | 1 same | 1 same | 1 same | 1 same | -1 same | 1 ; nan
+UIAspectRatioConstraint.AspectRatio held 3 | UIAspectRatioConstraint.AspectRatio set to a non-positive value. Value must be a positive. same | UIAspectRatioConstraint.AspectRatio set to a non-positive value. Value must be a positive. same | UIAspectRatioConstraint.AspectRatio set to a non-positive value. Value must be a positive. same | 0.00100000005 same | 0.5 same | 1 same | 7 same | 1e+09 same | inf same | UIAspectRatioConstraint.AspectRatio set to a non-positive value. Value must be a positive. same | nan same
+Decal.Shiny held 3 | 20 ; 3 | 20 ; 3 | 20 ; 3 | 0.00100000005 same | 0.5 same | 1 same | 7 same | 1e+09 same | inf same | 20 ; 3 | nan same
+Decal.Specular held 3 | 0 ; 3 | 0 ; 3 | 0 same | 0.00100000005 same | 0.5 same | 1 same | 7 same | 1e+09 same | inf same | 0 ; 3 | nan same
+TerrainDetail.StudsPerTile held 3 | 10 ; 3 | 10 ; 3 | 10 ; 3 | 0.00100000005 same | 0.5 same | 1 same | 7 same | 1e+09 same | inf same | 10 ; 3 | nan same
+FloorWire.StudsBetweenTextures held 3 | 4 ; 3 | 4 ; 3 | 4 ; 3 | 0.00100000005 same | 0.5 same | 1 same | 7 same | 1e+09 same | inf same | 4 ; 3 | 4 ; 3
+BoxHandleAdornment.ZIndex held 2 | -5 same | -1 same | 0 same | 1 same | 3 same | 7 same | 9 same | 10 same | -1 ; 2 | -1 ; 2 | -1 ; 2 | -1 ; 2
+Pose.MaskWeight held 0 | 0 same | 0 same | 0 same | 0 same | 0 same | 0 same | 0 same | 0 same | 0 same | 0 same | 0 same
+Humanoid.TargetPoint held 1 2 3 | nan 5 6 same | nan nan nan same | inf 5 6 same | 5 -inf 6 same | inf inf inf same | 1e+09 5 6 same
+UIGridLayout.FillDirectionMaxCells held 3 | UIGridLayout.FillDirectionMaxCells must be set to a non-negative number same | UIGridLayout.FillDirectionMaxCells must be set to a non-negative number same | 0 same | 0 same | 0 same | 1 same | 7 same | 1e+09 same | UIGridLayout.FillDirectionMaxCells must be set to a non-negative number same | UIGridLayout.FillDirectionMaxCells must be set to a non-negative number same | UIGridLayout.FillDirectionMaxCells must be set to a non-negative number same
+UIPageLayout.TweenTime held 3 | 0.00999999978 same | 0.00999999978 same | 0.00999999978 same | 0.00999999978 same | 0.5 same | 1 same | 7 same | 1e+09 same | inf same | 0.00999999978 same | 0.00999999978 same
+row LinearVelocity PrimaryTangentAxis: 0.707106829 0.707106829 0 , -0.707106829 0.707106709 0 | SecondaryTangentAxis: 0.707106829 0.707106829 0 , -0.707106829 0.707106709 0 | PrimaryTangentAxis: 0 0 1 , -0.707106829 0.707106709 0 | SecondaryTangentAxis: 0 0 1 , 1 0 0 | SecondaryTangentAxis: 0 0 1 , 1 0 0
+row LinearVelocity SecondaryTangentAxis: 1 0 0 , 0 0.554700196 0.832050264 | PrimaryTangentAxis: 0 1 0 , 0 0 1 | PrimaryTangentAxis: 0.267261237 0.534522474 0.801783681 , -0.358568549 -0.717137098 0.597614408 | SecondaryTangentAxis: 0.267261237 0.534522474 0.801783681 , -0.358568549 -0.717137098 0.597614408
+row DragDetector Axis: 0.707106829 0.707106829 0 , 0.707106709 -0.707106829 0 | SecondaryAxis: 0.707106829 0.707106829 0 , -0.707106829 0.707106709 0 | Axis: 0 0 1 , -0.707106829 0.707106709 0 | SecondaryAxis: 0 0 1 , 1 0 0 | SecondaryAxis: 0 0 1 , 1 0 0
+row DragDetector SecondaryAxis: 0 1 0 , 0.316227794 0 0.948683381 | Axis: 0 1 0 , 0.316227794 0 0.948683381 | Axis: 0.267261267 0.534522533 0.8017838 , 0.1690308 -0.845154464 0.507092297 | SecondaryAxis: 0.267261267 0.534522533 0.8017838 , 0.1690308 -0.845154464 0.507092297
+row DragDetector WorldAxis: 0.707106829 0.707106829 0 , 0.707106709 -0.707106829 0 | WorldSecondaryAxis: 0.707106829 0.707106829 0 , -0.707106829 0.707106709 0 | WorldAxis: 0 0 1 , -0.707106829 0.707106709 0 | WorldSecondaryAxis: 0 0 1 , 1 0 0 | WorldSecondaryAxis: 0 0 1 , 1 0 0
+row DragDetector WorldSecondaryAxis: 0 1 0 , 0.316227794 0 0.948683381 | WorldAxis: 0 1 0 , 0.316227794 0 0.948683381 | WorldAxis: 0.267261267 0.534522533 0.8017838 , 0.1690308 -0.845154464 0.507092297 | WorldSecondaryAxis: 0.267261267 0.534522533 0.8017838 , 0.1690308 -0.845154464 0.507092297
+row AlignOrientation PrimaryAxis: 0.707106769 0.707106769 0 , -0.707106829 0.707106829 0 | SecondaryAxis: 0.707106769 0.707106769 0 , -0.707106709 0.707106769 0 | PrimaryAxis: 0 0 1 , 0 1 -0 | SecondaryAxis: 0 0 1 , 1 0 0 | SecondaryAxis: 0 0 1 , 1 0 0
+row AlignOrientation SecondaryAxis: 1 0 0 , 0 0.554700196 0.832050323 | PrimaryAxis: 0 1 0 , -1 0 0 | PrimaryAxis: 0.267261237 0.534522474 0.801783681 , -0.16903086 0.845154285 -0.507092595 | SecondaryAxis: 0.267261237 0.534522474 0.801783681 , -0.16903086 0.845154285 -0.507092595
+row DragDetector Orientation: 10.000001 20 30 , 0.843493223 0.492403865 -0.214610159 , -0.41841203 0.852868497 0.312324584 | Axis: 26.1322842 -90 0 , 0 0 1 , -0.440445095 0.897779524 0 | SecondaryAxis: -45.0000038 -90 0 , 0 0 1 , 0.707106829 0.707106829 0
+row Tool GripForward: 0.707106769 0.707106769 0 , 0 0 0.99999994 , -0.707106769 0.707106769 0 , 0 0 0 | GripUp: -0 -0 1 , 0 -1 0 , 1 0 0 , 0 0 0 | GripRight: -0 -0 1 , 0 1 0 , 1 -0 0 , 0 0 0
+row Tool GripPos: -0 -0 -1 , 1 0 0 , 0 1 0 , nan 1 2 | GripPos: -0 -0 -1 , 1 0 0 , 0 1 0 , 1 inf 2 | GripPos: -0 -0 -1 , 1 0 0 , 0 1 0 , 4 5 6
+row Part Position: 1 2 3 , 0 0 0 | Orientation: 1 2 3 , 10 20 30 | Position: 0 -1000000 0 , 0 0 0 | Orientation: 0 -1000000 0 , 0 0 0 | Position: 4 5 6 , 0 0 0 | Orientation: 4 5 6 , 40 50 60 | Position: 0 -1000000 0 , 0 0 0
+row Attachment Orientation: 33.2999992 -71.8999939 145.199997 , 12.9162998 -37.6222878 122.710518 | WorldOrientation: 61.8229179 -109.680679 152.501343 , 33.2999992 -71.8999939 145.199997 | WorldOrientation: -21.7598305 -34.6078224 50.9294434 , -20.0000076 19.9999962 20
+shortest Accoutrement.AttachmentForward 1e-30 1 0 0 | 1e-22 1 0 0 | 1e-18 1 0 0 | 1e-10 0 0 1 | 0.000001 0 0 1 | 0.00003 0 0 1 | 0.0001 0 0 1 | 0.0003 0 0 1 | 0.0009 0 0 0.99999994 | 0.0011 0 0 1 | 0.003 0 0 1 | 0.009 0 0 1 | 0.011 0 0 0.99999994 | 0.03 0 0 1 | 0.09 0 0 1 | 0.11 0 0 1 | 0.3 0 0 1 | 0.9 0 0 1 | 0.999 0 0 1 | 1.001 0 0 1
+shortest Tool.GripForward 1e-30 1 0 0 | 1e-22 1 0 0 | 1e-18 1 0 0 | 1e-10 0 0 1 | 0.000001 0 0 1 | 0.00003 0 0 1 | 0.0001 0 0 1 | 0.0003 0 0 1 | 0.0009 0 0 0.99999994 | 0.0011 0 0 1 | 0.003 0 0 1 | 0.009 0 0 1 | 0.011 0 0 0.99999994 | 0.03 0 0 1 | 0.09 0 0 1 | 0.11 0 0 1 | 0.3 0 0 1 | 0.9 0 0 1 | 0.999 0 0 1 | 1.001 0 0 1
+shortest LinearVelocity.LineDirection 1e-30 0.600000024 0 0.800000012 | 1e-22 0.600000024 0 0.800000012 | 1e-18 0 0 1 | 1e-10 0 0 1 | 0.000001 0 0 1 | 0.00003 0 0 1 | 0.0001 0 0 1 | 0.0003 0 0 1 | 0.0009 0 0 1 | 0.0011 0 0 1 | 0.003 0 0 1 | 0.009 0 0 1 | 0.011 0 0 1 | 0.03 0 0 1 | 0.09 0 0 1 | 0.11 0 0 1 | 0.3 0 0 1 | 0.9 0 0 1 | 0.999 0 0 1 | 1.001 0 0 1
+shortest LinearVelocity.PrimaryTangentAxis 1e-30 0.600000024 0 0.800000012 | 1e-22 0.600000024 0 0.800000012 | 1e-18 0 0 1 | 1e-10 0 0 1 | 0.000001 0 0 1 | 0.00003 0 0 1 | 0.0001 0 0 1 | 0.0003 0 0 1 | 0.0009 0 0 1 | 0.0011 0 0 1 | 0.003 0 0 1 | 0.009 0 0 1 | 0.011 0 0 1 | 0.03 0 0 1 | 0.09 0 0 1 | 0.11 0 0 1 | 0.3 0 0 1 | 0.9 0 0 1 | 0.999 0 0 1 | 1.001 0 0 1
+shortest AlignOrientation.PrimaryAxis 1e-30 0.600000024 0 0.800000012 | 1e-22 0.600000024 0 0.800000012 | 1e-18 0 0 1 | 1e-10 0 0 1 | 0.000001 0 0 1 | 0.00003 0 0 1 | 0.0001 0 0 1 | 0.0003 0 0 1 | 0.0009 0 0 0.99999994 | 0.0011 0 0 1 | 0.003 0 0 1 | 0.009 0 0 1 | 0.011 0 0 0.99999994 | 0.03 0 0 1 | 0.09 0 0 1 | 0.11 0 0 1 | 0.3 0 0 1 | 0.9 0 0 1 | 0.999 0 0 1 | 1.001 0 0 1
+shortest ControllerManager.FacingDirection 1e-30 0.600000024 0 0.800000012 | 1e-22 0.600000024 0 0.800000012 | 1e-18 0.600000024 0 0.800000012 | 1e-10 0.600000024 0 0.800000012 | 0.000001 0.600000024 0 0.800000012 | 0.00003 0.600000024 0 0.800000012 | 0.0001 0.600000024 0 0.800000012 | 0.0003 0.600000024 0 0.800000012 | 0.0009 0.600000024 0 0.800000012 | 0.0011 0.600000024 0 0.800000012 | 0.003 0.600000024 0 0.800000012 | 0.009 0 0 1 | 0.011 0 0 0.99999994 | 0.03 0 0 1 | 0.09 0 0 1 | 0.11 0 0 1 | 0.3 0 0 1 | 0.9 0 0 1 | 0.999 0 0 1 | 1.001 0 0 1
+shortest ControllerManager.UpDirection 1e-30 0.600000024 0 0.800000012 | 1e-22 0.600000024 0 0.800000012 | 1e-18 0.600000024 0 0.800000012 | 1e-10 0.600000024 0 0.800000012 | 0.000001 0.600000024 0 0.800000012 | 0.00003 0.600000024 0 0.800000012 | 0.0001 0.600000024 0 0.800000012 | 0.0003 0.600000024 0 0.800000012 | 0.0009 0.600000024 0 0.800000012 | 0.0011 0.600000024 0 0.800000012 | 0.003 0.600000024 0 0.800000012 | 0.009 0 0 1 | 0.011 0 0 0.99999994 | 0.03 0 0 1 | 0.09 0 0 1 | 0.11 0 0 1 | 0.3 0 0 1 | 0.9 0 0 1 | 0.999 0 0 1 | 1.001 0 0 1
+shortest ControllerPartSensor.HitNormal 1e-30 0.600000024 0 0.800000012 | 1e-22 0.600000024 0 0.800000012 | 1e-18 0 0 1 | 1e-10 0 0 1 | 0.000001 0 0 1 | 0.00003 0 0 1 | 0.0001 0 0 1 | 0.0003 0 0 1 | 0.0009 0 0 0.99999994 | 0.0011 0 0 1 | 0.003 0 0 1 | 0.009 0 0 1 | 0.011 0 0 0.99999994 | 0.03 0 0 1 | 0.09 0 0 1 | 0.11 0 0 1 | 0.3 0 0 1 | 0.9 0 0 1 | 0.999 0 0 1 | 1.001 0 0 1
+shortest DragDetector.Axis 1e-30 0.600000024 0 0.800000012 | 1e-22 0.600000024 0 0.800000012 | 1e-18 0.600000024 0 0.800000012 | 1e-10 0.600000024 0 0.800000012 | 0.000001 0.600000024 0 0.800000012 | 0.00003 0.600000024 0 0.800000012 | 0.0001 0 0 1 | 0.0003 0 0 1 | 0.0009 0 0 1 | 0.0011 0 0 1 | 0.003 0 0 1 | 0.009 0 0 1 | 0.011 0 0 1 | 0.03 0 0 1 | 0.09 0 0 1 | 0.11 0 0 1 | 0.3 0 0 1 | 0.9 0 0 1 | 0.999 0 0 1 | 1.001 0 0 1
+shortest DragDetector.WorldAxis 1e-30 0.600000024 0 0.800000012 | 1e-22 0.600000024 0 0.800000012 | 1e-18 0.600000024 0 0.800000012 | 1e-10 0.600000024 0 0.800000012 | 0.000001 0.600000024 0 0.800000012 | 0.00003 0.600000024 0 0.800000012 | 0.0001 0 0 1 | 0.0003 0 0 1 | 0.0009 0 0 1 | 0.0011 0 0 1 | 0.003 0 0 1 | 0.009 0 0 1 | 0.011 0 0 1 | 0.03 0 0 1 | 0.09 0 0 1 | 0.11 0 0 1 | 0.3 0 0 1 | 0.9 0 0 1 | 0.999 0 0 1 | 1.001 0 0 1
+shortest UIDragDetector.DragAxis 1e-30 1 0 | 1e-22 1 0 | 1e-18 1 0 | 1e-10 1 0 | 0.000001 1 0 | 0.00003 1 0 | 0.0001 1 0 | 0.0003 1 0 | 0.0009 1 0 | 0.0011 1 0 | 0.003 1 0 | 0.009 0 1 | 0.011 0 1 | 0.03 0 1 | 0.09 0 1 | 0.11 0 1 | 0.3 0 1 | 0.9 0 1 | 0.999 0 1 | 1.001 0 1
+digits Accoutrement.AttachmentForward 0.707106769 0.707106769 0 | 0.801783681 -0.267261237 0.534522474 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619613 0.530668616 0.833907843 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133855 0.0367359184 -0.293887347
+digits Tool.GripForward 0.707106769 0.707106769 0 | 0.801783681 -0.267261237 0.534522474 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619613 0.530668616 0.833907843 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133855 0.0367359184 -0.293887347
+digits Tool.GripRight 0.707106769 0.707106769 0 | 0.801783681 -0.267261237 0.534522474 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619613 0.530668616 0.833907843 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133855 0.0367359184 -0.293887347
+digits Tool.GripUp 0.707106769 0.707106769 0 | 0.801783681 -0.267261237 0.534522474 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619613 0.530668616 0.833907843 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133855 0.0367359184 -0.293887347
+digits LinearVelocity.LineDirection 0.707106829 0.707106829 0 | 0.8017838 -0.267261267 0.534522533 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619628 0.530668676 0.833907962 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133975 0.0367359221 -0.293887377
+digits LinearVelocity.PrimaryTangentAxis 0.707106829 0.707106829 0 | 0.801783681 -0.267261237 0.534522474 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619613 0.530668616 0.833907843 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133855 0.0367359184 -0.293887347
+digits AlignOrientation.PrimaryAxis 0.707106769 0.707106769 0 | 0.801783681 -0.267261237 0.534522474 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619613 0.530668616 0.833907843 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133855 0.0367359184 -0.293887347
+digits ControllerManager.MovingDirection 0.707106769 0.707106769 0 | 0.801783681 -0.267261237 0.534522474 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619613 0.530668616 0.833907843 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133855 0.0367359184 -0.293887347
+digits ControllerManager.FacingDirection 0.707106769 0.707106769 0 | 0.801783681 -0.267261237 0.534522474 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619613 0.530668616 0.833907843 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133855 0.0367359184 -0.293887347
+digits ControllerManager.UpDirection 0.707106769 0.707106769 0 | 0.801783681 -0.267261237 0.534522474 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619613 0.530668616 0.833907843 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133855 0.0367359184 -0.293887347
+digits ControllerPartSensor.HitNormal 0.707106769 0.707106769 0 | 0.801783681 -0.267261237 0.534522474 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619613 0.530668616 0.833907843 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133855 0.0367359184 -0.293887347
+digits DragDetector.Axis 0.707106829 0.707106829 0 | 0.8017838 -0.267261267 0.534522533 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619628 0.530668676 0.833907962 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133975 0.0367359221 -0.293887377
+digits DragDetector.WorldAxis 0.707106829 0.707106829 0 | 0.8017838 -0.267261267 0.534522533 | 0.579324186 0.744845331 -0.331042379 | 0.962250471 0.192450091 0.192450091 | -0.151619628 0.530668676 0.833907962 | 0.725240648 -0.644658387 0.241746902 | 0.999958694 0.00909053348 0 | 0.955133975 0.0367359221 -0.293887377
+digits UIDragDetector.DragAxis 0.707106769 0.707106769 | 0.948683262 -0.316227764 | 0.613940597 0.789352179 | 0.980580688 0.196116135 | -0.274721116 0.96152389 | 0.747409284 -0.664363801 | 0.999958694 0.00909053348 | 0.999261141 0.0384331197
+row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | PrimaryTangentAxis: -1 -0 -0 , 0 1 0
+row LinearVelocity PrimaryTangentAxis: 0 1 0 , -1 0 0 | PrimaryTangentAxis: -0 -1 -0 , -1 0 0
+row LinearVelocity PrimaryTangentAxis: 0 0 1 , -1 0 0 | PrimaryTangentAxis: -0 -0 -1 , -1 0 0
+row LinearVelocity PrimaryTangentAxis: 0 -1 0 , -1 0 0 | PrimaryTangentAxis: -0 1 -0 , -1 0 0
+row LinearVelocity PrimaryTangentAxis: 0.267261237 0.534522474 0.801783681 , -0.96362406 0.148249984 0.222374976 | PrimaryTangentAxis: -0.267261237 -0.534522474 -0.801783681 , -0.96362412 0.148249879 0.222374812
+row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 1 0
+row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 0 1 | PrimaryTangentAxis: 0 9.99999997e-07 1 , -1 -9.99999997e-07 9.99999996e-13
+row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 1 0
+row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 0 1 | PrimaryTangentAxis: 0 9.99999975e-05 1 , 0 -1 0
+row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 1 0
+row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 0 1 | PrimaryTangentAxis: 0 0.000999999582 0.999999523 , 0 -0.999999642 0.00095367484
+row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 1 0
+row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 0 1 | PrimaryTangentAxis: 0 0.00999950059 0.999950051 , 0 -0.999950111 0.00999023765
+row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 1 0
+row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 0 1 | PrimaryTangentAxis: 0 0.0995037332 0.995037258 , 0 -0.995037377 0.099502489
+row DragDetector Axis: 1 0 0 , 0 -1 0 | Axis: -1 -0 -0 , 0 -1 0
+row DragDetector Axis: 0 1 0 , 1 0 0 | Axis: -0 -1 -0 , 1 0 0
+row DragDetector Axis: 0 0 1 , 0 -1 0 | Axis: -0 -0 -1 , 0 -1 0
+row DragDetector Axis: 0 -1 0 , 1 0 0 | Axis: -0 1 -0 , 1 0 0
+row DragDetector Axis: 0.267261267 0.534522533 0.8017838 , 0.1690308 -0.845154464 0.507092297 | Axis: -0.267261267 -0.534522533 -0.8017838 , 0.16903089 -0.845154285 0.507092535
+row DragDetector Axis: 1 0 0 , 0 -1 0 | SecondaryAxis: 1 0 0 , 0 -1 0
+row DragDetector Axis: 1 0 0 , 0 -1 0 | SecondaryAxis: 1 0 0 , 0 0 1 | Axis: 0 9.99999997e-07 1 , -1 -9.99999997e-07 9.99999996e-13
+row DragDetector Axis: 1 0 0 , 0 -1 0 | SecondaryAxis: 1 0 0 , 0 1 0
+row DragDetector Axis: 1 0 0 , 0 -1 0 | SecondaryAxis: 1 0 0 , 0 0 1 | Axis: 0 9.99999975e-05 1 , 0 -1 0
+row DragDetector Axis: 1 0 0 , 0 -1 0 | SecondaryAxis: 1 0 0 , 0 1 0
+row DragDetector Axis: 1 0 0 , 0 -1 0 | SecondaryAxis: 1 0 0 , 0 0 1 | Axis: 0 0.000999999582 0.999999523 , 0 -0.999999642 0.00095367484
+row DragDetector Axis: 1 0 0 , 0 -1 0 | SecondaryAxis: 1 0 0 , 0 1 0
+row DragDetector Axis: 1 0 0 , 0 -1 0 | SecondaryAxis: 1 0 0 , 0 0 1 | Axis: 0 0.00999950059 0.999950051 , 0 -0.999950111 0.00999023765
+row DragDetector Axis: 1 0 0 , 0 -1 0 | SecondaryAxis: 1 0 0 , 0 1 0
+row DragDetector Axis: 1 0 0 , 0 -1 0 | SecondaryAxis: 1 0 0 , 0 0 1 | Axis: 0 0.0995037332 0.995037258 , 0 -0.995037377 0.099502489
+row AlignOrientation PrimaryAxis: 1 0 0 , 0 1 0 | PrimaryAxis: -1 -0 -0 , 0 -1 0
+row AlignOrientation PrimaryAxis: 0 1 0 , -1 0 0 | PrimaryAxis: -0 -1 -0 , 1 0 0
+row AlignOrientation PrimaryAxis: 0 0 1 , 0 1 -0 | PrimaryAxis: -0 -0 -1 , 0 1 0
+row AlignOrientation PrimaryAxis: 0 -1 0 , 1 0 -0 | PrimaryAxis: -0 1 -0 , -1 0 0
+row AlignOrientation PrimaryAxis: 0.267261237 0.534522474 0.801783681 , -0.16903086 0.845154285 -0.507092595 | PrimaryAxis: -0.267261237 -0.534522474 -0.801783681 , -0.16903086 0.845154285 -0.507092595
+row AlignOrientation PrimaryAxis: 1 0 0 , 0 1 0 | SecondaryAxis: 1 0 0 , 0 1 0
+row AlignOrientation PrimaryAxis: 1 0 0 , 0 1 0 | SecondaryAxis: 1 0 0 , 0 0 1 | PrimaryAxis: 0 9.99999997e-07 1 , 0 1 -9.99999997e-07
+row AlignOrientation PrimaryAxis: 1 0 0 , 0 1 0 | SecondaryAxis: 1 0 0 , 0 1 0
+row AlignOrientation PrimaryAxis: 1 0 0 , 0 1 0 | SecondaryAxis: 1 0 0 , 0 0 1 | PrimaryAxis: 0 9.99999975e-05 1 , 0 1 -9.99999975e-05
+row AlignOrientation PrimaryAxis: 1 0 0 , 0 1 0 | SecondaryAxis: 1 0 0 , 0 1 0
+row AlignOrientation PrimaryAxis: 1 0 0 , 0 1 0 | SecondaryAxis: 1 0 0 , 0 0 1 | PrimaryAxis: 0 0.000999999582 0.999999523 , 0 0.999999523 -0.000999999582
+row AlignOrientation PrimaryAxis: 1 0 0 , 0 1 0 | SecondaryAxis: 1 0 0 , 0 1 0
+row AlignOrientation PrimaryAxis: 1 0 0 , 0 1 0 | SecondaryAxis: 1 0 0 , 0 0 1 | PrimaryAxis: 0 0.00999950059 0.999950051 , 0 0.999950051 -0.00999950059
+row AlignOrientation PrimaryAxis: 1 0 0 , 0 1 0 | SecondaryAxis: 1 0 0 , 0 1 0
+row AlignOrientation PrimaryAxis: 1 0 0 , 0 1 0 | SecondaryAxis: 1 0 0 , 0 0 1 | PrimaryAxis: 0 0.0995037183 0.995037138 , 0 0.995037138 -0.0995037183
+row Tool GripForward: -0 -0 1 , 0 -1 0 , 1 0 0
+row Tool GripRight: -0 -0 1 , 0 -1 0 , 1 0 0
+row Tool GripUp: -0 -0 1 , 0 -1 0 , 1 0 0
+row Tool GripForward: -0 -0 1 , 0 -1 0 , 1 0 0
+row Tool GripRight: -0 -0 1 , 0 -1 0 , 1 0 0
+row Tool GripUp: -0 -0 1 , 0 -1 0 , 1 0 0
+row Tool GripForward: 0 1 9.99999975e-06 , -1 0 0 , 0 9.99999975e-06 -1
+row Tool GripRight: -0 -0 -1 , 9.99999975e-06 1 0 , -1 9.99999975e-06 0
+row Tool GripUp: -0 1 -0 , 9.99999975e-06 0 -1 , 1 0 9.99999975e-06
+row Tool GripForward: 0 1 9.99999975e-05 , -1 0 0 , 0 9.99999975e-05 -1
+row Tool GripRight: -0 -0 -1 , 9.99999975e-05 1 0 , -1 9.99999975e-05 0
+row Tool GripUp: -0 1 -0 , 9.99999975e-05 0 -1 , 1 0 9.99999975e-05
+row Tool GripForward: 0 0.999999523 0.000999999582 , -1 0 0 , 0 0.000999999582 -0.999999523
+row Tool GripRight: -0 -0 -1 , 0.000999999582 0.999999523 0 , -0.999999523 0.000999999582 0
+row Tool GripUp: -0 1 -0 , 0.000999999582 0 -0.999999523 , 0.999999523 0 0.000999999582
+row Tool GripForward: 0 0.999950051 0.00999950059 , -1 0 0 , 0 0.00999950059 -0.999950051
+row Tool GripRight: -0 -0 -1 , 0.00999950059 0.999950051 0 , -0.999950051 0.00999950059 0
+row Tool GripUp: -0 1 -0 , 0.00999950059 0 -0.999950051 , 0.999950051 0 0.00999950059
+row Tool GripForward: 0 0.995037138 0.0995037183 , -0.99999994 0 0 , 0 0.0995037258 -0.995037198
+row Tool GripRight: -0 -0 -0.99999994 , 0.0995037183 0.995037138 0 , -0.995037198 0.0995037258 0
+row Tool GripUp: -0 0.99999994 -0 , 0.0995037258 0 -0.995037198 , 0.995037138 0 0.0995037183
+row Tool GripForward: 0.267261237 0.534522474 0.801783681 , -0.948683381 0 0.316227794 , -0.16903086 0.845154285 -0.507092595 | GripRight: 0.408248305 -0.408248305 -0.816496551 , 0.801783681 -0.267261237 0.534522474 , 0.436435819 0.872871637 -0.218217909 | GripUp: 0.486664295 0.811107099 -0.324442863 , 0.655610085 -0.0936585814 0.749268651 , -0.577350259 0.577350259 0.577350259 | GripForward: 0 0 -1 , 0.707106769 0.707106769 0 , -0.707106829 0.707106829 0 | GripUp: -0 -0 -0.99999994 , 1 0 0 , 0 1 0
+row Part Position: 1 2 3 , 0 0 0 | Orientation: 1 2 3 , 10 20 30 | Orientation: 0 -1000000 0 , 0 0 0 | Position: 1 2 3 , 0 0 0 | Rotation: 1 2 3 , 9.39099979 20.2840004 33.4510002 | Rotation: 0 -1000000 0 , 0 0 0
+row Part Orientation: 0 0 0 , 10 20 30 | CFrame: 0 -1000000 0 , 0 0 0 | CFrame: 4 5 6 , 0 0 0 | CFrame: 0 -1000000 0 , 0 0 0 | CFrame: 4 5 6 , 0 0 0 | CFrame: 0 -1000000 0 , 0 0 0
+TargetPoint 0 0 0 towards 1 0 0 0.3 kept | 0.55 kept | 0.58 kept | 0.6 kept | 0.7 kept | 0.75 kept | 0.9 kept | 0.99 kept | 1 kept | 1.01 1.00999999 0 0 | 1.2 1.20000005 0 0 | 1.5 1.5 0 0 | 2 2 0 0 | 3 3 0 0
+TargetPoint 0 0 0 towards 0 -1 0 0.3 kept | 0.55 kept | 0.58 kept | 0.6 kept | 0.7 kept | 0.75 kept | 0.9 kept | 0.99 kept | 1 kept | 1.01 0 -1.00999999 0 | 1.2 0 -1.20000005 0 | 1.5 0 -1.5 0 | 2 0 -2 0 | 3 0 -3 0
+TargetPoint 0 0 0 towards 1 1 1 0.3 kept | 0.55 0.550000012 0.550000012 0.550000012 | 0.58 0.579999983 0.579999983 0.579999983 | 0.6 0.600000024 0.600000024 0.600000024 | 0.7 0.699999988 0.699999988 0.699999988 | 0.75 0.75 0.75 0.75 | 0.9 0.899999976 0.899999976 0.899999976 | 0.99 0.99000001 0.99000001 0.99000001 | 1 1 1 1 | 1.01 1.00999999 1.00999999 1.00999999 | 1.2 1.20000005 1.20000005 1.20000005 | 1.5 1.5 1.5 1.5 | 2 2 2 2 | 3 3 3 3
+TargetPoint 100 50 -20 towards 1 0 0 0.3 kept | 0.55 kept | 0.58 kept | 0.6 kept | 0.7 kept | 0.75 kept | 0.9 kept | 0.99 kept | 1 kept | 1.01 101.010002 50 -20 | 1.2 101.199997 50 -20 | 1.5 101.5 50 -20 | 2 102 50 -20 | 3 103 50 -20
+TargetPoint 100 50 -20 towards 0 -1 0 0.3 kept | 0.55 kept | 0.58 kept | 0.6 kept | 0.7 kept | 0.75 kept | 0.9 kept | 0.99 kept | 1 kept | 1.01 100 48.9900017 -20 | 1.2 100 48.7999992 -20 | 1.5 100 48.5 -20 | 2 100 48 -20 | 3 100 47 -20
+TargetPoint 100 50 -20 towards 1 1 1 0.3 kept | 0.55 100.550003 50.5499992 -19.4500008 | 0.58 100.580002 50.5800018 -19.4200001 | 0.6 100.599998 50.5999985 -19.3999996 | 0.7 100.699997 50.7000008 -19.2999992 | 0.75 100.75 50.75 -19.25 | 0.9 100.900002 50.9000015 -19.1000004 | 0.99 100.989998 50.9900017 -19.0100002 | 1 101 51 -19 | 1.01 101.010002 51.0099983 -18.9899998 | 1.2 101.199997 51.2000008 -18.7999992 | 1.5 101.5 51.5 -18.5 | 2 102 52 -18 | 3 103 53 -17
+TextBox.CursorPosition 0 1 same | -1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same
+TextBox.SelectionStart 0 1 same | -1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same | 1 same
+TextBox.CursorPosition 5 1 same | -1 same | 1 same | 1 same | 1 same | 3 same | 6 same | 6 same | 6 same | 6 same | 1 same | 1 same | 1 same
+TextBox.SelectionStart 5 1 same | -1 same | 1 same | 1 same | 1 same | 3 same | 6 same | 6 same | 6 same | 6 same | 1 same | 1 same | 1 same
+TextBox.CursorPosition 6 1 same | -1 same | 1 same | 1 same | 1 same | 2 same | 6 same | 7 same | 7 same | 7 same | 1 same | 1 same | 1 same
+TextBox.SelectionStart 6 1 same | -1 same | 1 same | 1 same | 1 same | 2 same | 6 same | 7 same | 7 same | 7 same | 1 same | 1 same | 1 same
+TextBox.CursorPosition 9 1 same | -1 same | 1 same | 1 same | 1 same | 3 same | 6 same | 7 same | 10 same | 10 same | 1 same | 1 same | 1 same
+TextBox.SelectionStart 9 1 same | -1 same | 1 same | 1 same | 1 same | 3 same | 6 same | 7 same | 10 same | 10 same | 1 same | 1 same | 1 same
+row TextBox Text: 1 , -1 | CursorPosition: 6 , -1 | SelectionStart: 6 , 2 | Text: 3 , 2 | Text: 3 , 2 | CursorPosition: 9 , 2 | SelectionStart: 9 , 12 | Text: 1 , 1

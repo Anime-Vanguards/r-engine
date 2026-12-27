@@ -52,6 +52,9 @@ fn write(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, own
                 };
                 let lerped = lerp_value(p.kind, p.number, from, goal, eased);
                 match coerce_fast(engine, target, p.name, p.kind, &fast, lerped) {
+                    Ok(coerced) if engine.reflection.property(fast.prop_id).passes_over(&coerced) => {
+                        crate::lua::instance::write_passed_over(engine, target, p.name, &fast.plan);
+                    }
                     Ok(coerced) => {
                         script_set_property_planned(engine, target, p.name, coerced, &fast.plan);
                     }

@@ -160,6 +160,10 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                 return raise(format!("Unable to assign property {}. Property is read only", key_text(key)));
             }
             let coerced = convert::coerce(lua, engine, &info, value)?;
+            if info.passes_over(&coerced) {
+                write_passed_over(engine, id, name, &write_plan(engine, class, name));
+                return Ok(());
+            }
             script_set_property(engine, id, name, coerced);
             Ok(())
         }
@@ -204,11 +208,6 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
     let mut sound = None;
     if flags & wf::CFRAME != 0 {
         value = cframe_as_stored(engine, id, name, value, flags & wf::IS_PART != 0);
-    }
-    // A non-finite velocity write keeps all three components of the previous one (Studio 0.751:
-    // tools/parity/probes/studio_invalid_writes.luau).
-    if flags & wf::ASSEMBLY_VELOCITY != 0 && crate::world::frame::vector_of(&value).is_some_and(|v| !v.is_finite()) {
-        return false;
     }
     if flags & wf::SIZE_PART != 0 {
         value = size_as_stored(engine, id, name, value);

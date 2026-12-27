@@ -1095,10 +1095,52 @@
 			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
 		}
 	],
+	"studio_property_corners": [
+		{
+			"line": "LinearVelocity.PrimaryTangentAxis held ",
+			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
+		},
+		{
+			"line": "LinearVelocity.SecondaryTangentAxis held ",
+			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
+		},
+		{
+			"line": "row LinearVelocity PrimaryTangentAxis: 0.707106829 ",
+			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
+		},
+		{
+			"line": "row LinearVelocity SecondaryTangentAxis: ",
+			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
+		},
+		{
+			"line": "row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 0 1 | PrimaryTangentAxis: 0 0.0995037332 ",
+			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
+		},
+		{
+			"line": "shortest LinearVelocity.PrimaryTangentAxis ",
+			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
+		},
+		{
+			"line": "digits LinearVelocity.PrimaryTangentAxis ",
+			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
+		},
+		{
+			"line": "shortest UIDragDetector.DragAxis ",
+			"why": "the last digit of one length: 0.011 up reads 0.99999994 for 1"
+		},
+		{
+			"line": "row Attachment Orientation: ",
+			"why": "the last digits of a frame written through a turned parent's"
+		},
+		{
+			"line": "WrapLayer.Puffiness ",
+			"why": "not-a-number written to a new one is stored; Studio's reads 1, and one that was written before stores it too"
+		}
+	],
 	"studio_property_limits_rest": [
 		{
 			"line": "AudioGate.Threshold ",
-			"why": "a NumberRange with not-a-number in it is stored; Studio leaves what the property held"
+			"why": "a number written to it raises, as to every other NumberRange property; Studio takes it as the range of that number alone"
 		},
 		{
 			"line": "WrapLayer.Puffiness ",

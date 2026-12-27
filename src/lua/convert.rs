@@ -128,14 +128,16 @@ fn part_size_owner(engine: &Engine, info: &PropertyInfo) -> bool {
     engine.reflection.class_id("BasePart").is_some_and(|base| engine.reflection.class(info.owner).is_a(base))
 }
 
-/// The Vector3 a Vector3 property stores (BasePart.Size holds each axis from 0.001 to 2048, a not-a-number axis left for
-/// lua/instance.rs size_as_stored, which keeps the part's Size: measured, Studio 0.747, tools/parity/probes/datatype_edges.luau;
+/// The Vector3 a Vector3 property stores (BasePart.Size holds each axis from 0.001 to 2048, one that is no finite number left as
+/// not-a-number for lua/instance.rs size_as_stored, which keeps the part's Size: measured, Studio 0.747 and 0.751,
+/// tools/parity/probes/datatype_edges.luau, studio_property_corners.luau;
 /// ViewportFrame.LightDirection one that points somewhere: Limits::direction).
 #[inline]
 #[doc(hidden)]
 pub fn vector3_for(engine: &Engine, info: &PropertyInfo, x: f32, y: f32, z: f32) -> Value {
     if info.name == crate::K::Size as crate::NameId && part_size_owner(engine, info) {
-        return Value::Vector3(dom::Vector3::new(x.clamp(0.001, 2048.0), y.clamp(0.001, 2048.0), z.clamp(0.001, 2048.0)));
+        let hold = |axis: f32| if axis.is_finite() { axis.clamp(0.001, 2048.0) } else { f32::NAN };
+        return Value::Vector3(dom::Vector3::new(hold(x), hold(y), hold(z)));
     }
     // (AlignPosition.MaxAxesForce: 0 at least on each axis, tools/parity/probes/studio_property_limits.luau)
     let keep = |axis: f32| if info.limits == Limits::None { axis } else { info.limits.keep(axis as f64) as f32 };
@@ -221,16 +223,28 @@ pub fn number_for(engine: &Engine, info: &PropertyInfo, number: f64) -> f64 {
     info.limits.keep(number)
 }
 
-/// A write refused for the property's [`Limits`]: UIAspectRatioConstraint.AspectRatio's number that is not more than 0
+/// Whether a write of `number` raises for the property's [`Limits`]: UIAspectRatioConstraint.AspectRatio's of 0 or less (not-a-number
+/// is stored), UIGridLayout.FillDirectionMaxCells's of less than 0 (as the int it is: an infinity and not-a-number too)
+#[inline]
+pub fn raises_for(info: &PropertyInfo, number: f64) -> bool {
+    match info.limits {
+        Limits::Positive => number <= 0.0,
+        Limits::NotNegative => number < 0.0,
+        _ => false,
+    }
+}
+
+/// The error of a write refused for the property's [`Limits`] ([`raises_for`])
 #[inline]
 pub fn refused_number(engine: &Engine, info: &PropertyInfo, number: f64) -> Option<Flow> {
-    (info.limits == Limits::Positive && !(number > 0.0)).then(|| {
+    raises_for(info, number).then(|| {
         let reflection = &engine.reflection;
-        Flow::Error(ScriptError::plain(format!(
-            "{}.{} set to a non-positive value. Value must be a positive.",
-            reflection.class(info.owner).name,
-            reflection.name(info.name)
-        )))
+        let why = if info.limits == Limits::Positive {
+            "set to a non-positive value. Value must be a positive."
+        } else {
+            "must be set to a non-negative number"
+        };
+        Flow::Error(ScriptError::plain(format!("{}.{} {why}", reflection.class(info.owner).name, reflection.name(info.name))))
     })
 }
 

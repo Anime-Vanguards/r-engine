@@ -75,11 +75,16 @@ pub fn int64_for(number: f64) -> f64 {
     }
 }
 
-/// A Vector2 property's value for an assigned one, each axis kept within the property's [`Limits`] (AnchorPoint's 0 to 1)
+/// A Vector2 property's value for an assigned one, each axis kept within the property's [`Limits`] (AnchorPoint's 0 to 1), or made one
+/// long (UIDragDetector.DragAxis)
 #[inline]
 pub fn vector2_for(info: &PropertyInfo, value: dom::Vector2) -> dom::Vector2 {
     match info.limits {
         Limits::None => value,
+        Limits::PointedFrom(_) => {
+            let [x, y, _] = info.limits.direction([value.x, value.y, 0.0]);
+            dom::Vector2::new(x, y)
+        }
         limits => dom::Vector2::new(limits.keep(value.x as f64) as f32, limits.keep(value.y as f64) as f32),
     }
 }

@@ -262,15 +262,29 @@ pub enum Refuses {
     NotANumber,
     /// Not-a-number and both infinities
     NotFinite,
+    /// Less than 0 (not-a-number is stored)
+    Negative,
+    /// 0 or less (not-a-number is stored)
+    NotPositive,
+    /// 0 or less, and not-a-number
+    NotAboveZero,
+    MoreThan(f32),
 }
 
 impl Refuses {
     /// What number property `name` refuses as class `owner` declares it. Measured with [`Limits::of`]'s table, on an instance that held
     /// another value (Studio 0.751, a play test's client and its server alike: every number property of these classes, but for the
-    /// TimePosition of a VideoPlayer and a VideoFrame and Camera.HeadScale, which keep not-a-number). A Vector2, Vector3 or NumberRange
-    /// property's are not modelled.
+    /// TimePosition of a VideoPlayer and a VideoFrame and Camera.HeadScale, which keep not-a-number). A Vector3's and a NumberRange's
+    /// are for any axis or end (tools/parity/probes/studio_property_corners.luau).
     fn of(owner: &str, name: &str) -> Self {
         match (owner, name) {
+            ("BasePart", "AssemblyAngularVelocity" | "AssemblyLinearVelocity" | "RotVelocity" | "Velocity")
+            | ("ControllerPartSensor", "HitNormal")
+            | ("Dialog", "TriggerOffset")
+            | ("LinearVelocity", "LineDirection") => Refuses::NotFinite,
+            ("Decal", "Shiny") | ("MaterialVariant" | "TerrainDetail", "StudsPerTile") => Refuses::NotPositive,
+            ("Decal", "Specular") => Refuses::Negative,
+            ("FloorWire", "StudsBetweenTextures") | ("Texture", "StudsPerTileU" | "StudsPerTileV") => Refuses::NotAboveZero,
             ("AirController" | "ClimbController" | "GroundController" | "SwimController", name) if name.ends_with("Torque") || name.ends_with("Force") => Refuses::NotANumber,
             ("GroundController", "AccelerationLean" | "Friction") => Refuses::NotANumber,
             ("AirController" | "AnimationPlayer" | "ClimbController" | "ControllerBase" | "ControllerManager" | "GroundController" | "SwimController", _)
@@ -295,6 +309,10 @@ impl Refuses {
             Refuses::Nothing => false,
             Refuses::NotANumber => number.is_nan(),
             Refuses::NotFinite => !number.is_finite(),
+            Refuses::Negative => number < 0.0,
+            Refuses::NotPositive => number <= 0.0,
+            Refuses::NotAboveZero => number.is_nan() || number <= 0.0,
+            Refuses::MoreThan(most) => number > most,
         }
     }
 }
@@ -312,8 +330,22 @@ pub enum Limits {
     /// More than 0, or refused: a write raises "UIAspectRatioConstraint.AspectRatio set to a non-positive value. Value must be a
     /// positive." and the property keeps what it holds; a style's is not applied
     Positive,
+    /// 0 or more, or refused: a write raises "UIGridLayout.FillDirectionMaxCells must be set to a non-negative number"
+    NotNegative,
     /// A Vector3 that points somewhere: one of next to no length is (-1, -1, -1) ([`Limits::direction`])
     Direction,
+    /// A direction, kept one long; a write of one whose square is less than this is passed over ([`PropertyInfo::passes_over`])
+    Unit(f32),
+    /// As Unit(f32::MIN_POSITIVE), made one long twice over, which moves its last digits ((1, 1, 0) is 0.70710683 twice)
+    UnitTwice,
+    /// A direction, kept one long; one whose square is next to nothing, or not a number, is (1, 0, 0)
+    Pointed,
+    /// As Pointed, but one whose square is less than this is (1, 0), and not-a-number stays
+    PointedFrom(f32),
+    /// A Vector3 kept one long at most
+    Short,
+    /// A Vector3 whose axes are 0 where they are not finite
+    Finite,
 }
 
 impl Limits {
@@ -339,8 +371,18 @@ impl Limits {
             // kept as it was until a Studio recording says)
             ("UITextSizeConstraint", "MaxTextSize" | "MinTextSize") => Limits::Range(1.0, 100.0),
             // (documented, not measured: "must be non-negative", "clamped to a minimum of 0.01")
-            ("UIGridLayout", "FillDirectionMaxCells") => Limits::Range(0.0, f64::INFINITY),
-            ("UIPageLayout", "TweenTime") => Limits::Range(0.01, f64::INFINITY),
+            ("UIGridLayout", "FillDirectionMaxCells") => Limits::NotNegative,
+            ("UIPageLayout", "TweenTime") => Limits::Held(0.01_f32 as f64, f64::INFINITY),
+            // (what these make of a direction or a number they don't store as given, Studio 0.751, a play test's client and its server
+            // alike: tools/parity/probes/studio_property_corners.luau)
+            ("Accoutrement", "AttachmentForward" | "AttachmentRight" | "AttachmentUp") => Limits::Pointed,
+            ("ControllerManager", "FacingDirection" | "UpDirection") => Limits::Unit(1e-5),
+            ("ControllerManager", "MovingDirection") => Limits::Short,
+            ("ControllerPartSensor", "HitNormal") => Limits::Unit(f32::MIN_POSITIVE),
+            ("DataModelMesh", "Scale") => Limits::Finite,
+            ("LinearVelocity", "LineDirection") => Limits::UnitTwice,
+            ("Pose", "MaskWeight") => Limits::Held(0.0, 0.0),
+            ("UIDragDetector", "DragAxis") => Limits::PointedFrom(1e-5),
             ("UIScale", "Scale") => Limits::Range(1e-7_f32 as f64, 1000.0),
             // (UIGradient.Scale is not kept here, though its page says "clamped to a minimum of 0.001": Studio 0.751.630 reads 0,
             // -2 and 0.0005 back as written, ui-world/defaults 2026-12-18-030430-9cf5cc; a gradient is drawn at 0.001 at least)
@@ -523,22 +565,59 @@ impl Limits {
         match self {
             Limits::Range(low, high) => number.clamp(low, high),
             Limits::Held(low, high) => number.max(low).min(high),
+            Limits::Finite if !number.is_finite() => 0.0,
             _ => number,
         }
     }
 
-    /// The Vector3 a [`Limits::Direction`] property keeps of a written or styled one. ViewportFrame.LightDirection keeps one of any
+    /// The Vector3 a property of these limits keeps of a written or styled one (a Vector2's third axis is 0). ViewportFrame.LightDirection keeps one of any
     /// length down to 0.0031622937 studs, infinities and not-a-number too, and is its default for a shorter one (Studio 0.751, a play
     /// test's client and its server alike, the least one kept along six ways: tools/parity/probes/light_direction.luau). The sum is in
     /// float32: a float64's would keep one the client drops.
     #[inline]
     pub fn direction(self, [x, y, z]: [f32; 3]) -> [f32; 3] {
+        let given = [x, y, z];
         let square = x * x + y * y + z * z;
-        if self == Limits::Direction && square <= 1e-5 * (square + 1.0) && square.is_finite() { [-1.0; 3] } else { [x, y, z] }
+        let unit = |v: [f32; 3]| {
+            let inverse = 1.0 / (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            v.map(|axis| axis * inverse)
+        };
+        match self {
+            Limits::Direction if square <= 1e-5 * (square + 1.0) && square.is_finite() => [-1.0; 3],
+            Limits::Unit(least) if square >= least => unit(given),
+            Limits::UnitTwice if square >= f32::MIN_POSITIVE => unit(unit(given)),
+            // (1e-18 long is too short, 1e-10 is not)
+            Limits::Pointed => if square > 1e-30 { unit(given) } else { [1.0, 0.0, 0.0] },
+            Limits::PointedFrom(least) => if square < least { [1.0, 0.0, 0.0] } else { unit(given) },
+            Limits::Short if square > 1.0 => unit(given),
+            _ => given,
+        }
     }
 }
 
 impl PropertyInfo {
+    /// Whether a script's write of `value`, as the property would store it, changes nothing without a word: a number, axis or end it
+    /// refuses ([`Refuses`]), or a direction too short to make one long ([`Limits::Unit`]).
+    #[inline]
+    pub fn passes_over(&self, value: &crate::value::Value) -> bool {
+        use crate::value::Value;
+        let any = |numbers: &[f32]| self.refuses != Refuses::Nothing && numbers.iter().any(|&number| self.refuses.passes_over(number as f64));
+        match value {
+            Value::Number(number) => self.refuses.passes_over(*number),
+            Value::Vector3(v) => {
+                let square = v.x * v.x + v.y * v.y + v.z * v.z;
+                any(&[v.x, v.y, v.z])
+                    || match self.limits {
+                        Limits::Unit(least) => square < least,
+                        Limits::UnitTwice => square < f32::MIN_POSITIVE,
+                        _ => false,
+                    }
+            }
+            Value::NumberRange(range) => any(&[range.min, range.max]),
+            _ => false,
+        }
+    }
+
     /// The type a client names when it refuses a value for the property ("Unable to assign property Attachment0. Attachment
     /// expected, got table"): the engine's own type, an Instance-typed property's class. Measured in Roblox 0.747, two
     /// sessions of a client and two of a server: every property a game script reaches whose write can be refused for its type,
@@ -1973,7 +2052,12 @@ impl Reflection {
     ) -> u32 {
         let owner_name = &self.classes[owner as usize].name;
         let limits = Limits::of(owner_name, name);
-        let refuses = if matches!(engine_type_name, "float" | "double") { Refuses::of(owner_name, name) } else { Refuses::Nothing };
+        let refuses = match engine_type_name {
+            "float" | "double" | "NumberRange" | "Vector3" => Refuses::of(owner_name, name),
+            // (up to 10 is taken, and any below 0)
+            "int" if (&**owner_name, name) == ("HandleAdornment", "ZIndex") => Refuses::MoreThan(10.0),
+            _ => Refuses::Nothing,
+        };
         let name = self.intern(name);
         let index = self.properties.len() as u32;
         self.properties.push(PropertyInfo {

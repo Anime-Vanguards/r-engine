@@ -7,6 +7,9 @@
 //! focus fires Focused and UserInputService.TextBoxFocused, empties Text where ClearTextOnFocus and TextEditable are on, and puts the
 //! caret after the text; a box that loses it to another fires FocusLost(false) alone; ReleaseFocus(submitted) fires
 //! FocusLost(submitted) and TextBoxFocusReleased, and CursorPosition and SelectionStart read -1.
+//!
+//! A write of either is kept between 1 and one past the Text's last byte, at the start of the character it falls in; -1 stays as it
+//! is, and a shorter Text pulls both in ([`placed`]).
 
 use std::rc::Rc;
 
@@ -97,9 +100,61 @@ fn release(engine: &Engine, names: &Names, id: InstanceId, submitted: bool) {
     set_property(engine, id, names.selection, Value::Number(-1.0));
 }
 
+/// Where a CursorPosition or SelectionStart of `number` is in `text` (Studio 0.751, a client and a server alike,
+/// tools/parity/probes/studio_property_corners.luau: in "h\u{e9}llo" 3 reads 2 and 50 reads 7; -5, 0, not-a-number and an infinity read 1)
+fn placed(text: &[u8], number: f64) -> f64 {
+    if number == -1.0 {
+        return number;
+    }
+    let mut at = number.clamp(1.0, text.len() as f64 + 1.0) as usize;
+    while at > 1 && text.get(at - 1).is_some_and(|byte| byte & 0xC0 == 0x80) {
+        at -= 1;
+    }
+    at as f64
+}
+
+fn placed_in(state: &State, names: &Names, id: InstanceId, number: f64) -> f64 {
+    match state.dom.raw_get(id, names.text) {
+        Some(Value::String(text)) => placed(text.as_bytes(), number),
+        _ => placed(&[], number),
+    }
+}
+
+/// The caret's two properties: what a write of one makes of it, and a Text's change
+fn install_caret(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Rc<Names>) {
+    let Some(class) = engine.reflection.class_id("TextBox") else { return };
+    for name in [names.cursor, names.selection] {
+        let names = names.clone();
+        behaviors.add_setter(class, name, Rc::new(move |lua, engine, id, value| {
+            let Some(info) = engine.reflection.class_property(class, name).cloned() else { return Ok(()) };
+            let value = match crate::lua::convert::coerce(lua, engine, &info, &value)? {
+                Value::Number(number) => Value::Number(placed_in(&engine.state.borrow(), &names, id, number)),
+                value => value,
+            };
+            set_property(engine, id, name, value);
+            Ok(())
+        }));
+    }
+    let (names, weak) = (names.clone(), Rc::downgrade(engine));
+    engine.hooks.borrow_mut().add_non_motion_hook(&[names.text], Box::new(move |state, id, name| {
+        if name != names.text || state.dom.at(id).class != class {
+            return;
+        }
+        for name in [names.cursor, names.selection] {
+            let Some(held) = state.dom.raw_get(id, name).and_then(Value::as_number) else { continue };
+            let at = placed_in(state, &names, id, held);
+            if at != held && let Some(engine) = weak.upgrade() {
+                core::raw_set(state, &engine.reflection, &engine.hooks.borrow(), id, name, Value::Number(at));
+            }
+        }
+    }));
+}
+
 #[doc(hidden)]
-pub fn install(behaviors: &mut Behaviors, reflection: &Reflection) {
+pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
+    let reflection = &engine.reflection;
     let Some(names) = Names::new(reflection).map(Rc::new) else { return };
+    install_caret(engine, behaviors, &names);
     let (taking, releasing) = (names.clone(), names);
     let methods: [(&str, &str, MethodFn); 4] = [
         ("TextBox", "CaptureFocus", Rc::new(move |_, engine, id, _| {

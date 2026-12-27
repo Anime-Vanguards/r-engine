@@ -1588,6 +1588,12 @@ pub(super) fn install(engine: &Rc<Engine>) {
             let class = engine.state.borrow().dom.at(id).class;
             let Some(info) = engine.reflection.class_property(class, name).cloned() else { return Ok(()) };
             let value = convert::coerce(lua, engine, &info, &value)?;
+            // (a point a stud or less from the one it holds, its three axes' distances added up, changes nothing: Studio 0.751,
+            // tools/parity/probes/studio_property_corners.luau; 0.3 along each axis does nothing, 0.55 is taken)
+            let held = engine.state.borrow().dom.raw_get(id, name).and_then(frame::vector_of);
+            if let (Some(held), Some(point)) = (held, frame::vector_of(&value)) && (point - held).abs().element_sum() <= 1.0 {
+                return Ok(());
+            }
             let hooks = engine.hooks.borrow();
             core::raw_set_unsignalled(&mut engine.state.borrow_mut(), &engine.reflection, &hooks, id, name, value);
             Ok(())

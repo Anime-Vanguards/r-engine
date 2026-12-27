@@ -7,7 +7,7 @@
 //! in at is measured in Studio ([`approach`]), and so is how a root under its GroundOffset is raised ([`RISE`]).
 use std::{cell::RefCell, rc::Rc};
 use glam::{Mat3, Vec3};
-use crate::{ClassId, Engine, InstanceId, NameId, State, Value, lua::convert};
+use crate::{ClassId, Engine, InstanceId, NameId, State, Value};
 use crate::world::{frame, part_sensor, world_cframe, world_root_of};
 use super::contact::Material;
 use super::rows::{self, BodyId, Connection, Jacobian, Row, Source, Step};
@@ -283,30 +283,6 @@ impl Source for Controllers {
     }
 
     fn supports(&self) -> &[(BodyId, BodyId)] { &self.links }
-}
-
-/// "Any Vector3 assigned is automatically unitized", and for UpDirection "a zero, NaN, or infinite value is ignored".
-fn unit_setter(engine: &Engine, manager: ClassId, name: NameId, ignores: bool) {
-    engine.behaviors.borrow_mut().add_setter(manager, name, Rc::new(move |lua, engine, id, value| {
-        let Some(info) = engine.reflection.class_property(manager, name).cloned() else { return Ok(()) };
-        let value = convert::coerce(lua, engine, &info, &value)?;
-        let unit = frame::vector_of(&value).and_then(Vec3::try_normalize);
-        let value = match unit {
-            Some(unit) => frame::vector_value(unit),
-            None if ignores => return Ok(()),
-            None => value,
-        };
-        crate::lua::instance::set_property(engine, id, name, value);
-        Ok(())
-    }));
-}
-
-pub(in crate::world) fn install_directions(engine: &Engine) {
-    let r = &engine.reflection;
-    let Some(manager) = r.class_id("ControllerManager") else { return };
-    for (name, ignores) in [("FacingDirection", false), ("UpDirection", true)] {
-        if let Some(name) = r.name_id(name) { unit_setter(engine, manager, name, ignores); }
-    }
 }
 
 pub(super) fn install(engine: &Rc<Engine>, sensor: Rc<part_sensor::Names>) {

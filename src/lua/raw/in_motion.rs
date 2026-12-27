@@ -290,7 +290,7 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
                         let given = ffi::lua_tonumberx(state, 3, std::ptr::null_mut());
                         let number = super::super::convert::number_for(engine, info, given);
                         // (a number the property refuses raises on the general path: convert.rs refused_number)
-                        if info.limits == crate::reflection::Limits::Positive && !(number > 0.0) {
+                        if super::super::convert::raises_for(info, number) {
                             return Out::Slow;
                         }
                         if info.refuses.passes_over(given) {
@@ -322,6 +322,10 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
                     // Datatypes, strings for numbers / enums, ...: Coerce on the value as mlua
                     // sees it (its errors are left to the fallback)
                     _ => match bridged_coerce(state, api, engine, info, 3) {
+                        Some(value) if info.passes_over(&value) => {
+                            linstance::write_passed_over(engine, id, member.name, &member.write_plan);
+                            return Out::Ret(0);
+                        }
                         Some(value) => value,
                         None => return Out::Slow,
                     },

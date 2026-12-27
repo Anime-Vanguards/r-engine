@@ -332,8 +332,9 @@ pub fn cframe_as_stored(engine: &Engine, id: InstanceId, name: NameId, value: Va
 }
 
 /// A part's Size as a script's write leaves it: each axis held from 0.001 to 2048 (convert.rs vector3_for), and a write with an axis
-/// that is not a number changes nothing (measured, Studio 0.747, a client and a server: tools/parity/probes/datatype_edges.luau
-/// `size`: (nan, inf, -inf) leaves 2048, 2048, 2047.9 as it was); a TrussPart's as [`truss_size`] keeps it.
+/// that is not a finite number changes nothing (measured, Studio 0.747, a client and a server: tools/parity/probes/datatype_edges.luau
+/// `size`: (nan, inf, -inf) leaves 2048, 2048, 2047.9 as it was; Studio 0.751 leaves 1, 2, 3 for (inf, 5, 6) too,
+/// studio_property_corners.luau); a TrussPart's as [`truss_size`] keeps it.
 #[doc(hidden)]
 pub fn size_as_stored(engine: &Engine, id: InstanceId, name: NameId, value: Value) -> Value {
     let Value::Vector3(size) = &value else { return value };
@@ -379,7 +380,7 @@ pub mod write_flags {
     pub use crate::lua::instance::write_flags::in_lualib::PRE_STORE;
 }
 
-/// A script's write of a number the property refuses (reflection.rs Refuses): it changes nothing and costs a quiet write.
+/// A script's write of a value the property passes over (reflection.rs passes_over): it changes nothing and costs a quiet write.
 #[doc(hidden)]
 pub fn write_passed_over(engine: &Engine, id: InstanceId, name: NameId, plan: &WritePlan) {
     finish_script_write(engine, &engine.state.borrow(), id, name, false, None, None, plan);

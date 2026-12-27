@@ -27,10 +27,10 @@ pub fn install(engine: &Rc<Engine>) {
     world_member(engine, "WorldAxis", read_axis, Some(write_axis));
     world_member(engine, "WorldSecondaryAxis", read_secondary_axis, Some(write_secondary_axis));
     bone_member(engine, "TransformedCFrame", transformed_cframe);
-    grip_view(engine, "GripPos", frame::translation, |grip, at| *grip = frame::with_translation(grip, at));
-    grip_view(engine, "GripRight", |grip| Vec3::from(grip.matrix3.x_axis), |grip, axis| grip.matrix3.x_axis = axis.into());
-    grip_view(engine, "GripUp", |grip| Vec3::from(grip.matrix3.y_axis), |grip, axis| grip.matrix3.y_axis = axis.into());
-    grip_view(engine, "GripForward", |grip| -Vec3::from(grip.matrix3.z_axis), |grip, axis| grip.matrix3.z_axis = (-axis).into());
+    grip_view(engine, "GripPos", frame::translation, frame::with_translation);
+    grip_view(engine, "GripRight", |grip| Vec3::from(grip.matrix3.x_axis), frame::with_grip_right);
+    grip_view(engine, "GripUp", |grip| Vec3::from(grip.matrix3.y_axis), frame::with_grip_up);
+    grip_view(engine, "GripForward", |grip| -Vec3::from(grip.matrix3.z_axis), frame::with_grip_forward);
     bone_member(engine, "TransformedWorldCFrame", transformed_world_cframe);
 
     let reflection = engine.reflection.clone();
@@ -214,7 +214,6 @@ pub fn install(engine: &Rc<Engine>) {
     joints::install(engine);
     gravity::install(engine);
     let sensor = part_sensor::install(engine);
-    physics::controllers::install_directions(engine);
     if engine.options.physics && !engine.options.edit_mode() {
         let before = engine.hooks.borrow().named_property_hook_count();
         physics::install(engine, sensor);

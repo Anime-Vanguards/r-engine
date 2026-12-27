@@ -47,7 +47,7 @@ pub fn install(engine: &Rc<Engine>) {
     pathfinding::install(engine, &mut behaviors);
     // TextService's and Chat's text filter, which filters nothing offline
     text_filter::install(engine, &mut behaviors);
-    text_focus::install(&mut behaviors, &reflection);
+    text_focus::install(engine, &mut behaviors);
     // ScriptEditorService's calls for a script no editor has open (Studio's own code: --identity 4 and 5, edit runs)
     script_editor::install(engine, &mut behaviors);
     context_actions::install(engine, &mut behaviors);
