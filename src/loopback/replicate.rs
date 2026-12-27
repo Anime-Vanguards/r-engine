@@ -880,6 +880,7 @@ fn fill_joined(state: &mut State, reflection: &Reflection, to: InstanceId, node:
     if !fresh {
         state.dom.note_written(to);
     }
+    crate::derived::copied_file_mesh(state, reflection, to, &[K::MeshId, K::TextureId]);
     state.dom.refresh_name(reflection, to);
     if let Some(mesh) = mesh {
         crate::meshes_collision::receive(state, to, mesh);
@@ -2097,7 +2098,7 @@ fn re_enter(server: &Engine, state: &mut State, reflection: &Reflection, filter:
 }
 
 /// [`fill_copy`] from a shared `&Node` (avoids cloning `node.props` and empty attributes/tags per client of a session)
-fn fill_copy_ref(state: &mut State, copy: InstanceId, node: &Node, (refs, attribute_refs): RefLists<'_>) {
+fn fill_copy_ref(state: &mut State, reflection: &Reflection, copy: InstanceId, node: &Node, (refs, attribute_refs): RefLists<'_>) {
     if let Some(mesh) = &node.mesh { crate::meshes_collision::receive(state, copy, mesh.clone()); }
     let next_props = if let Some((table, idx)) = &node.plan_props {
         crate::dom::Props::Plan(table.clone(), *idx)
@@ -2137,6 +2138,7 @@ fn fill_copy_ref(state: &mut State, copy: InstanceId, node: &Node, (refs, attrib
     }
     target.set_studio_node(node.studio);
     target.flags |= node.studio_flags;
+    crate::derived::copied_file_mesh(state, reflection, copy, &[K::MeshId, K::TextureId]);
 }
 
 /// `root` and its replicated descendants as the client makes them (marked sent), in GetDescendants' order, as an instance
@@ -2234,7 +2236,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
                     let copy = core::create(&mut state, reflection, node.class);
                     // (the server's values in name order, as Clone gives a copy its vector; instance values once every copy is
                     // made)
-                    fill_copy(&mut state, copy, node, (&mut refs, &mut attribute_refs));
+                    fill_copy(&mut state, reflection, copy, node, (&mut refs, &mut attribute_refs));
                     state.dom.refresh_name(reflection, copy);
                     if let Some(index) = node.parent {
                         state.dom.attach(copy, made[index as usize]);
@@ -2568,7 +2570,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
                 let mut ids = bridge.ids.borrow_mut();
                 for node in nodes {
                     let copy = core::create(&mut state, reflection, node.class);
-                    fill_copy_ref(&mut state, copy, node, (&mut refs, &mut attribute_refs));
+                    fill_copy_ref(&mut state, reflection, copy, node, (&mut refs, &mut attribute_refs));
                     state.dom.refresh_name(reflection, copy);
                     if let Some(index) = node.parent {
                         state.dom.attach(copy, made[index as usize]);

@@ -1161,6 +1161,7 @@ fn copy_one(
     if class == state.sounds.sound_class() {
         crate::world::sound::copied(state, original, copy);
     }
+    super::derived::copied_file_mesh(state, reflection, copy, &[K::MeshId, K::TextureId]);
     crate::world::joints::in_engine::copied(state, copy);
     state.dom.refresh_name(reflection, copy);
     map.push((original, copy));

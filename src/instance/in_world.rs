@@ -42,6 +42,10 @@ pub fn notify_changed(
     } else if name == state.styles.gui_state {
         crate::styles::gui_state_changing(state, id, old.as_ref());
     }
+    // (a SpecialMesh given a mesh or a texture is a FileMesh, its MeshType's events first: derived::file_mesh)
+    if let Some(file_mesh) = crate::derived::file_mesh(reflection, state.dom.at(id).class, name) {
+        raw_set(state, reflection, hooks, id, K::MeshType as NameId, file_mesh);
+    }
     let mark = state.sched.deferred_mark();
     notify_changed_events(state, reflection, hooks, id, name, old.as_ref());
     notify_changed_hooks(state, reflection, hooks, id, name, old, mark);

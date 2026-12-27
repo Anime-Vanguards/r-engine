@@ -257,6 +257,7 @@ pub fn copy_values(
     if !fresh {
         client.dom.note_written(to);
     }
+    crate::derived::copied_file_mesh(client, reflection, to, &[K::MeshId, K::TextureId]);
     client.dom.refresh_name(reflection, to);
     if let Some(mesh) = crate::meshes_collision::binding(server, from) {
         crate::meshes_collision::receive(client, to, mesh);
@@ -416,14 +417,14 @@ pub fn take_deferred(client: &Engine, bridge: &Bridge, copy: InstanceId, deferre
         if placeholder {
             state.dom.set_class(reflection, copy, root.class);
             let kept = root.studio_flags;
-            fill_copy(&mut state, copy, &mut root, (&mut refs, &mut attribute_refs));
+            fill_copy(&mut state, reflection, copy, &mut root, (&mut refs, &mut attribute_refs));
             state.dom.at_mut(copy).flags &= !((flags::STUDIO_ONLY | flags::BUNDLE_ROOT) & !kept);
             state.dom.refresh_name(reflection, copy);
             state.dom.note_written(copy);
         }
         for node in nodes.iter_mut() {
             let made_copy = core::create(&mut state, reflection, node.class);
-            fill_copy(&mut state, made_copy, node, (&mut refs, &mut attribute_refs));
+            fill_copy(&mut state, reflection, made_copy, node, (&mut refs, &mut attribute_refs));
             state.dom.refresh_name(reflection, made_copy);
             state.dom.attach(made_copy, node.parent.map_or(copy, |index| made[index as usize]));
             ids.pair(node.id, made_copy);
@@ -489,7 +490,7 @@ pub fn take_import(client: &Engine, endpoint: &Endpoint, id: InstanceId, mut imp
 /// A client copy takes a node's values (instance values noted in `refs`, set once every copy is made): its properties as one
 /// vector in the server's name order, its attributes, tags, source and flags
 #[doc(hidden)]
-pub fn fill_copy(state: &mut State, copy: InstanceId, node: &mut Node, (refs, attribute_refs): RefLists<'_>) {
+pub fn fill_copy(state: &mut State, reflection: &Reflection, copy: InstanceId, node: &mut Node, (refs, attribute_refs): RefLists<'_>) {
     if let Some(mesh) = node.mesh.take() { crate::meshes_collision::receive(state, copy, mesh); }
     let next_props = if let Some((table, idx)) = node.plan_props.take() {
         crate::dom::Props::Plan(table, idx)
@@ -533,6 +534,7 @@ pub fn fill_copy(state: &mut State, copy: InstanceId, node: &mut Node, (refs, at
     }
     target.set_studio_node(node.studio);
     target.flags |= node.studio_flags;
+    crate::derived::copied_file_mesh(state, reflection, copy, &[K::MeshId, K::TextureId]);
 }
 
 /// Makes the levels a lazy import left for later in the subtrees `made` (what an import made): they would be made without the
