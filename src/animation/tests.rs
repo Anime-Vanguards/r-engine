@@ -641,12 +641,13 @@ fn fades_stops_and_ends() {
         assert(near(Track.WeightCurrent, 1) and near(angle(Shoulder.Transform), 1, 0.01))
         Track:Stop(0.2)
         assert(not Track.IsPlaying and Track.WeightTarget == 0, "Stop: IsPlaying false at once")
-        assert(#Animator:GetPlayingAnimationTracks() == 0)
+        assert(#Animator:GetPlayingAnimationTracks() == 1, "a fading track is still listed")
         task.wait(0.1)
         assert(Events[1] == "Stopped false" and Events[2] == nil, table.concat(Events, ","))
         assert(near(angle(Shoulder.Transform), 0.5, 0.1), "fading out " .. angle(Shoulder.Transform))
         task.wait(0.2)
         assert(Events[2] == "Ended 0", table.concat(Events, ","))
+        assert(#Animator:GetPlayingAnimationTracks() == 0)
         assert(near(angle(Shoulder.Transform), 0), "back at rest")
         -- a track that is not looped ends by itself, holding its last pose while it fades
         local Once = Animator:LoadAnimation(Sequence({ {0, 0}, {0.3, 1} }))
@@ -1163,6 +1164,18 @@ fn an_asset_arrives_after_its_first_fetch() {
         Held.TimePosition = 0.4
         local Waited = task.wait(0.2)
         assert(Track.IsPlaying and Track.TimePosition == 0 and Track.WeightCurrent == 0, "it waits")
+        -- stopped on its way: with no fade it leaves the list at the next steps, with one not before its asset is here
+        local Other = Animator:LoadAnimation(Animation("rbxassetid://4444"))
+        local Ends = 0
+        Other.Ended:Connect(function() Ends += 1 end)
+        Other:Play(0)
+        Other:Stop(0.1)
+        Waited += task.wait(0.15)
+        assert(#Animator:GetPlayingAnimationTracks() == 3 and Ends == 0, "a fade waits for the asset")
+        Other:Play(0)
+        Other:Stop(0)
+        Waited += task.wait(0.03)
+        assert(#Animator:GetPlayingAnimationTracks() == 2 and Ends == 1 and Other.Length == 0, "no fade to wait for")
         assert(near(Held.TimePosition, 0.4, 1e-6) and angle(Shoulder.Transform) == 0, "no pose before it arrives")
         repeat Waited += task.wait() until Track.Length > 0
         assert(near(Waited, 0.45, 0.04), "the first fetch " .. Waited)

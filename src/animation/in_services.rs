@@ -289,6 +289,8 @@ pub(crate) fn load_engine_track(engine: &Rc<Engine>, animator: InstanceId, anima
     Some(track)
 }
 
+/// GetPlayingAnimationTracks: the tracks the Animator steps, in the order they joined, so a stopped one is listed until the step after its
+/// fade drops it (tools/parity/probes/studio_track_list.luau).
 fn playing_tracks(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: InstanceId) -> Result<LuaMultiValue, Flow> {
     let table = lua.create_table()?;
     if let Some(animator) = animator_of(engine, names, owner, false)? {
@@ -296,7 +298,7 @@ fn playing_tracks(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names
             .borrow()
             .tracks
             .iter()
-            .filter(|(_, track)| track.animator == animator && track.playing)
+            .filter(|(_, track)| track.animator == animator && track.active)
             .map(|(&id, track)| (track.order, id))
             .collect();
         crate::sort::ord(&mut found);
@@ -852,9 +854,10 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
                 (looped, priority_rank(priority), set_time)
             };
             track.written = None;
-            // (a track whose asset is on the way holds: TimePosition as set, weight 0)
+            // (a track whose asset is on the way holds: TimePosition as set, weight 0. Stopped with a fade it is listed until the fade that
+            // starts when the asset is here is over; stopped with none it ends at this step: Studio 0.751, a play test's client and server)
             let waiting = track.pending.is_some();
-            let mut finished = !alive;
+            let mut finished = !alive || waiting && !track.playing && track.fade_left <= 0.0;
             // (measured: a track whose weight is no number, after a delta below 0 on a finished fade, is stepped no
             // more: its time, weight and IsPlaying stay)
             if alive && !waiting && track.weight.is_finite() {
@@ -915,8 +918,8 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
                 }
             }
             let new_playing = playing && !finished;
-            if !cache_valid || new_playing != prev_playing {
-                set(&mut state, reflection, id, names.is_playing, Value::Bool(new_playing));
+            if (!cache_valid || new_playing != prev_playing) && !scratch.fired.iter().any(|fire| matches!(fire, Fire::Stopped)) {
+                set_heard(&mut state, reflection, id, names.is_playing, Value::Bool(new_playing));
             }
             if !scratch.fired.is_empty() {
                 let markers = &animations.tracks[&id].markers;
@@ -932,6 +935,7 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
                         Fire::Stopped => {
                             set(&mut state, reflection, id, names.weight_target, Value::Number(0.0));
                             core::fire_event(&mut state, id, names.stopped, Vec::new());
+                            set_heard(&mut state, reflection, id, names.is_playing, Value::Bool(new_playing));
                         }
                         Fire::Ended => core::fire_event(&mut state, id, names.ended, Vec::new()),
                     }

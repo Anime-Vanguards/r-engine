@@ -1,0 +1,37 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two play tests agree on every line, recording studio_track_list-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+loaded none
+played B A C B A C
+B played again B A C
+B stopped at once B A C
+a moment later A C
+B played A C B
+A fading A C B false
+A half faded A C B
+A back A C B
+all faded none
+in Stopped D false
+in Ended none
+D over none
+Play IsPlaying, signal IsPlaying, AnimationPlayed
+Play again AnimationPlayed
+AdjustSpeed nothing
+AdjustWeight nothing
+TimePosition nothing
+Looped Looped, signal Looped
+Priority nothing
+Stop Stopped, IsPlaying, signal IsPlaying
+Looped back Looped, signal Looped
+Play to the end IsPlaying, signal IsPlaying, AnimationPlayed, Stopped, IsPlaying, signal IsPlaying
+with a joint, Stop(0), Destroy: F | 0.1 s later none | 0.7 s later none false stands
+with a joint, Stop(0.3), Destroy: F | 0.1 s later F | 0.7 s later none false moved
+with a joint, Stop(0.3), Destroy as it fades: F | 0.1 s later F | 0.7 s later none false moved
+with a joint, Destroy: F | 0.1 s later F | 0.7 s later F true moved
+with a joint, Destroy, Stop(0.3): F | 0.1 s later F | 0.7 s later none false moved
+with a joint, Stop(0.3): F | 0.1 s later F | 0.7 s later none false moved
+without a joint, Stop(0), Destroy: F | 0.1 s later none | 0.7 s later none false stands
+without a joint, Stop(0.3), Destroy: F | 0.1 s later F | 0.7 s later F false stands
+without a joint, Stop(0.3), Destroy as it fades: F F | 0.1 s later F F | 0.7 s later F F false stands
+without a joint, Destroy: F F F | 0.1 s later F F F | 0.7 s later F F F true stands
+without a joint, Destroy, Stop(0.3): F F F | 0.1 s later F F F | 0.7 s later F F F false stands
+without a joint, Stop(0.3): F F F F | 0.1 s later F F F F | 0.7 s later F F F F false stands

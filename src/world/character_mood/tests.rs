@@ -42,6 +42,10 @@ local function Make()
 	local C = Instance.new("Model")
 	C.Name = "Me"
 	New("Part", "Head", C).Anchored = true
+	New("Part", "UpperTorso", C)
+	-- (a stopped track is listed until its fade is over, and a rig without a joint fades nothing: studio_track_list.luau)
+	local Neck = New("Motor6D", "Neck", C.Head)
+	Neck.Part0, Neck.Part1 = C.UpperTorso, C.Head
 	New("FaceControls", "FaceControls", C.Head)
 	New("Animation", "Mood", New("StringValue", "mood", New("Folder", "Animate", C)), "rbxassetid://14366558676")
 	New("Animator", "Animator", New("Humanoid", "Humanoid", C))
@@ -99,7 +103,8 @@ fn the_own_character_plays_its_mood_until_it_goes() {
 	Frames(5)
 	local T = C.Humanoid.Animator:GetPlayingAnimationTracks()[1]
 	print(T.Priority.Name, T.Looped, T.Speed, T.WeightTarget, T.Length, T.Animation.Parent.Name)
-	Frames(10)
+	-- (a stopped track fades once its clip is here)
+	Frames(30)
 	print(Playing(C), Playing(Npc))
 	Mark()
 	Me.Character = Npc
@@ -107,6 +112,8 @@ fn the_own_character_plays_its_mood_until_it_goes() {
 	print("old " .. Playing(C) .. ", new " .. Playing(Npc))
 	Me.Character = nil
 	Frames(2)
+	print("fading " .. Playing(Npc))
+	Frames(8)
 	print("none " .. Playing(Npc))
 "#,
     );
@@ -122,6 +129,7 @@ fn the_own_character_plays_its_mood_until_it_goes() {
             "stopped Mood +0",
             "destroyed Mood",
             "old 0, new 1 Mood",
+            "fading 1 Mood",
             "none 0",
         ]
     );
@@ -183,7 +191,9 @@ fn a_changed_mood_plays_anew() {
         r#"
 	local C = Make()
 	Me.Character = C
-	Frames(10)
+	-- (a stopped track fades once its clip is here, so both clips are)
+	C.Humanoid.Animator:LoadAnimation(New("Animation", "Early", nil, IDLE))
+	Frames(40)
 	Watch(C)
 	local function Step(What, Change)
 		print(What)
@@ -267,7 +277,8 @@ fn moods_enabled_ends_the_moods_for_good() {
 	local C = Make()
 	New("BoolValue", "MoodsEnabled", C)
 	Me.Character = C
-	Frames(10)
+	-- (a stopped track fades once its clip is here)
+	Frames(40)
 	print("elsewhere " .. Playing(C))
 	local Off = New("Folder", "MoodsEnabled", C.Animate)
 	Frames(2)
