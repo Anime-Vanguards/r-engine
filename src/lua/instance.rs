@@ -386,6 +386,12 @@ pub mod write_flags {
     pub use crate::lua::instance::write_flags::in_lualib::PRE_STORE;
 }
 
+/// A script's write of a number the property refuses (reflection.rs Refuses): it changes nothing and costs a quiet write.
+#[doc(hidden)]
+pub fn write_passed_over(engine: &Engine, id: InstanceId, name: NameId, plan: &WritePlan) {
+    finish_script_write(engine, &engine.state.borrow(), id, name, false, None, None, plan);
+}
+
 #[inline]
 #[allow(clippy::too_many_arguments)]
 #[doc(hidden)]

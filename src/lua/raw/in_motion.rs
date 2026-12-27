@@ -287,10 +287,15 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
                 let info = engine.reflection.property(property);
                 let value = match (info.script_type, kind) {
                     (ScriptType::Number, ffi::LUA_TNUMBER) => {
-                        let number = super::super::convert::number_for(engine, info, ffi::lua_tonumberx(state, 3, std::ptr::null_mut()));
+                        let given = ffi::lua_tonumberx(state, 3, std::ptr::null_mut());
+                        let number = super::super::convert::number_for(engine, info, given);
                         // (a number the property refuses raises on the general path: convert.rs refused_number)
                         if info.limits == crate::reflection::Limits::Positive && !(number > 0.0) {
                             return Out::Slow;
+                        }
+                        if info.refuses.passes_over(given) {
+                            linstance::write_passed_over(engine, id, member.name, &member.write_plan);
+                            return Out::Ret(0);
                         }
                         Value::Number(number)
                     }
@@ -327,6 +332,10 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
             Write::Volume(property) => {
                 let value = if kind == ffi::LUA_TNUMBER {
                     let mut number = ffi::lua_tonumberx(state, 3, std::ptr::null_mut()) as f32 as f64;
+                    if engine.reflection.property(property).refuses.passes_over(number) {
+                        linstance::write_passed_over(engine, id, member.name, &member.write_plan);
+                        return Out::Ret(0);
+                    }
                     linstance::volume_for(engine, id, member.name, &mut number);
                     Value::Number(number)
                 } else {

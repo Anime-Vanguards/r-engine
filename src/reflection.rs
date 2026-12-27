@@ -247,8 +247,51 @@ pub struct PropertyInfo {
     /// `Read`, `Write` and `ReadParallel`, with their capabilities ([`Permits`]); none for a property the dump does not list
     pub permits: Permits,
     pub origin: MemberOrigin,
-    /// The range a number (a Vector2: each axis; a NumberRange: each end) written to it or given it by a style is kept in ([`Limits::of`])
+    /// The range a number (a Vector2 or Vector3: each axis; a NumberRange: each end) written to it or given it by a style is kept in ([`Limits::of`])
     pub limits: Limits,
+    /// The numbers a script's write of is passed over ([`Refuses::of`])
+    pub refuses: Refuses,
+}
+
+/// The numbers a property takes no write of: it keeps what it held, no Changed fires and nothing is raised.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Refuses {
+    Nothing,
+    NotANumber,
+    /// Not-a-number and both infinities
+    NotFinite,
+}
+
+impl Refuses {
+    /// What number property `name` refuses as class `owner` declares it. Measured with [`Limits::of`]'s table, on an instance that held
+    /// another value (Studio 0.751, a play test's client and its server alike: every number property of these classes, but for the
+    /// TimePosition of a VideoPlayer and a VideoFrame and Camera.HeadScale, which keep not-a-number). A Vector2, Vector3 or NumberRange
+    /// property's are not modelled.
+    fn of(owner: &str, name: &str) -> Self {
+        match (owner, name) {
+            ("AirController" | "ClimbController" | "GroundController" | "SwimController", name) if name.ends_with("Torque") || name.ends_with("Force") => Refuses::NotANumber,
+            ("GroundController", "AccelerationLean" | "Friction") => Refuses::NotANumber,
+            ("AirController" | "AnimationPlayer" | "ClimbController" | "ControllerBase" | "ControllerManager" | "GroundController" | "SwimController", _)
+            | ("ControllerPartSensor", "SearchDistance")
+            | ("WireframeHandleAdornment", "Thickness") => Refuses::NotFinite,
+            ("VideoFrame" | "VideoPlayer", "TimePosition") => Refuses::Nothing,
+            ("Sound" | "SoundGroup" | "TextGenerator" | "VideoFrame" | "VideoPlayer", _)
+            | ("Camera", "DiagonalFieldOfView" | "FieldOfView" | "MaxAxisFieldOfView")
+            | ("Humanoid", "HipHeight")
+            | ("WrapLayer", "TargetShaping") => Refuses::NotANumber,
+            (owner, _) if owner.starts_with("Audio") || owner.ends_with("SoundEffect") => Refuses::NotANumber,
+            _ => Refuses::Nothing,
+        }
+    }
+
+    #[inline]
+    pub fn passes_over(self, number: f64) -> bool {
+        match self {
+            Refuses::Nothing => false,
+            Refuses::NotANumber => number.is_nan(),
+            Refuses::NotFinite => !number.is_finite(),
+        }
+    }
 }
 
 /// The range a property keeps a number in, a written one and a styled one alike (lua/convert.rs number_for, styles/cast.rs). Measured
@@ -259,6 +302,8 @@ pub struct PropertyInfo {
 pub enum Limits {
     None,
     Range(f64, f64),
+    /// As Range, but not-a-number is kept as the lower end (Humanoid.WalkSpeed = 0 / 0 reads 0)
+    Held(f64, f64),
     /// More than 0, or refused: a write raises "UIAspectRatioConstraint.AspectRatio set to a non-positive value. Value must be a
     /// positive." and the property keeps what it holds; a style's is not applied
     Positive,
@@ -296,17 +341,17 @@ impl Limits {
             // -2 and 0.0005 back as written, ui-world/defaults 2026-12-18-030430-9cf5cc; a gradient is drawn at 0.001 at least)
             ("UIAspectRatioConstraint", "AspectRatio") => Limits::Positive,
             ("ViewportFrame", "LightDirection") => Limits::Direction,
-            // (documented: "constrained to values between 0° and 89°", "clamped to the range [0, 64]", "a maximum value of 10 and a
+            // (its page: "constrained to values between 0° and 89°"; Studio 0.751 keeps 89.9, tools/parity/probes/studio_property_limits.luau)
+            ("Humanoid", "MaxSlopeAngle") => Limits::Range(0.0, 89.9_f32 as f64),
+            // (documented: "clamped to the range [0, 64]", "a maximum value of 10 and a
             // minimum value of 0". StarterPlayer.CharacterJumpPower's "minimum of 0, and maximum of 1000" is not kept: a Studio 0.751
             // play test's client, and our own automation tool's server, read 2000 and -5 back as written,
             // tools/parity/probes/studio_players_defaults.luau)
-            ("Humanoid", "MaxSlopeAngle") => Limits::Range(0.0, 89.0),
             ("ProximityPromptService", "MaxIndicatorsVisible") => Limits::Range(0.0, 64.0),
             ("UserInputService", "MouseDeltaSensitivity") => Limits::Range(0.0, 10.0),
             // (documented, not measured, each on its class's reference page: "limited to the range of -25 to 25", "clamped between 0
-            // and 1", "clamped to the range [0, 60]"; a light's on Lighting.ExtendLightRangeTo120's, "always 120 studs", which names
-            // no lower end)
-            ("PointLight" | "SpotLight" | "SurfaceLight", "Range") => Limits::Range(f64::NEG_INFINITY, 120.0),
+            // and 1"; a light's on Lighting.ExtendLightRangeTo120's, "always 120 studs", its lower end measured with the table below)
+            ("PointLight" | "SpotLight" | "SurfaceLight", "Range") => Limits::Range(0.0, 120.0),
             ("Beam" | "Trail", "LightInfluence") => Limits::Range(0.0, 1.0),
             ("Fire", "Heat") => Limits::Range(-25.0, 25.0),
             // ("It must be in the range of 2 to 30", "[0, 1]", "[-25, 25]", "[0.1, 100]"). The pages give each TimeScale of Fire, Smoke,
@@ -316,7 +361,7 @@ impl Limits {
             ("Smoke", "Opacity") => Limits::Range(0.0, 1.0),
             ("Smoke", "RiseVelocity") => Limits::Range(-25.0, 25.0),
             ("Smoke", "Size") => Limits::Range(0.1_f32 as f64, 100.0),
-            ("Atmosphere", "StartDistance") => Limits::Range(0.0, f64::INFINITY),
+            ("Atmosphere", "StartDistance") => Limits::Held(0.0, f64::INFINITY),
             ("Lighting", "AmbientOcclusionIntensity") => Limits::Range(0.0, 1.0),
             // (measured: a Studio 0.751 play test's client and our own automation tool's server keep a write past an end at it,
             // tools/parity/probes/studio_fx_ranges.luau; Clouds.Cover's page: "Valid range is from 0 to 1", Trail's and Beam's
@@ -330,8 +375,7 @@ impl Limits {
             ("Trail", "Lifetime") => Limits::Range(0.01_f32 as f64, 20.0),
             ("Trail" | "Beam", "Brightness") => Limits::Range(0.0, 10000.0),
             ("Trail" | "Beam", "LightEmission") => Limits::Range(0.0, 1.0),
-            ("Beam", "Segments") => Limits::Range(1.0, f64::INFINITY),
-            ("ParticleEmitter", "FlipbookSizeX") => Limits::Range(1.0, f64::INFINITY),
+            ("Beam", "Segments") => Limits::Range(1.0, 1000.0),
             ("Light", "Brightness") => Limits::Range(0.0, f64::INFINITY),
             ("SpotLight" | "SurfaceLight", "Angle") => Limits::Range(0.0, 180.0),
             ("Sky", "SunAngularSize") => Limits::Range(0.0, 60.0),
@@ -349,15 +393,131 @@ impl Limits {
             ("AudioFader", "Volume") => Limits::Range(0.0, 10.0),
             ("AudioEqualizer", "HighGain" | "LowGain" | "MidGain") => Limits::Range(-80.0, 10.0),
             ("AudioEqualizer", "MidRange") => Limits::Range(200.0, 20000.0),
+            // (measured, Studio 0.751, a play test's client and its server alike: every number, Vector2, Vector3, NumberRange and
+            // NumberSequence property a game script can write, 957 of them on 184 classes, each written 18 numbers from -1e9 to 1e9, the
+            // infinities and not-a-number, on a new instance and on one that held another value; these are the ones that keep a range and are not
+            // above. The ones a game's scripts write are in tools/parity/probes/studio_property_limits.luau. The ones that leave a write
+            // of not-a-number or of an infinity: [`Refuses::of`])
+            ("AlignOrientation", "MaxAngularVelocity" | "MaxTorque")
+            | ("AlignPosition", "MaxAxesForce" | "MaxForce" | "MaxVelocity")
+            | ("AngularVelocity", "MaxTorque")
+            | ("AnimationConstraint", "AngularDamping" | "AngularStrength" | "LinearDamping" | "LinearStrength" | "MaxForce" | "MaxTorque")
+            | ("BallSocketConstraint", "MaxFrictionTorque" | "Radius")
+            | ("Beam", "Width0" | "Width1")
+            | ("BillboardGui", "DistanceLowerLimit" | "DistanceStep")
+            | ("ControllerPartSensor", "LadderSearchHeight" | "LadderSearchOffset")
+            | ("CylindricalConstraint", "AngularSpeed" | "MotorMaxTorque" | "ServoMaxTorque")
+            | ("DragDetector", "MaxForce" | "MaxTorque")
+            | ("HingeConstraint", "AngularSpeed" | "MotorMaxTorque" | "Radius" | "ServoMaxTorque")
+            | ("Humanoid", "HealthDisplayDistance" | "JumpHeight" | "NameDisplayDistance" | "WalkSpeed")
+            | ("LineForce", "MaxForce")
+            | ("RodConstraint", "Thickness")
+            | ("RopeConstraint", "Length" | "Thickness" | "WinchForce" | "WinchSpeed" | "WinchTarget")
+            | ("SlidingBallConstraint", "MotorMaxAcceleration" | "MotorMaxForce" | "ServoMaxForce" | "Size" | "Speed")
+            | ("SpringConstraint", "Damping" | "MaxForce" | "MinLength" | "Radius" | "Stiffness" | "Thickness")
+            | ("TorsionSpringConstraint", "Damping" | "MaxTorque" | "Radius" | "Stiffness")
+            | ("Trail", "MaxLength" | "MinLength")
+            | ("UIDragDetector", "SelectionModeRotateSpeed")
+            | ("UniversalConstraint", "Radius") => Limits::Held(0.0, f64::INFINITY),
+            ("Beam" | "Trail", "TextureLength")
+            | ("HapticEffect", "Radius")
+            | ("SpringConstraint", "FreeLength" | "MaxLength") => Limits::Held(0.1_f32 as f64, f64::INFINITY),
+            ("SkateboardPlatform", "Steer" | "Throttle") => Limits::Held(-1.0, 1.0),
+            ("ParticleEmitter", "FlipbookSizeX" | "FlipbookSizeY") => Limits::Held(1.0, 64.0),
+            ("BasePart", "CollisionGroupId") => Limits::Held(-1.0, 31.0),
+            ("RodConstraint", "Length") => Limits::Held(0.2_f32 as f64, f64::INFINITY),
+            ("PyramidHandleAdornment", "Sides") => Limits::Held(3.0, 32.0),
+            ("Atmosphere", "Density" | "Offset")
+            | ("BasePart", "Elasticity")
+            | ("Beam" | "Decal" | "Explosion" | "Fire" | "ParticleEmitter" | "Smoke" | "Sparkles" | "Trail", "LocalTransparencyModifier")
+            | ("Clouds", "Density")
+            | ("ColorCorrectionEffect", "ColorLutIntensity")
+            | ("DepthOfFieldEffect", "FarIntensity" | "NearIntensity")
+            | ("DragDetector", "TrackballRadialPullFactor" | "TrackballRollFactor")
+            | ("FaceControls", _)
+            | ("InputActionLabel", "ImageTransparency" | "TextTransparency")
+            | ("InputBinding", "PressedThreshold" | "ReleasedThreshold")
+            | ("VideoDisplay", "VideoTransparency") => Limits::Range(0.0, 1.0),
+            ("AirController", "BalanceMaxTorque" | "BalanceSpeed" | "MoveMaxForce" | "TurnMaxTorque" | "TurnSpeedFactor")
+            | ("ClimbController", "AccelerationTime" | "BalanceMaxTorque" | "BalanceSpeed" | "MoveMaxForce")
+            | ("ControllerBase", "MoveSpeedFactor")
+            | ("ControllerManager", "BaseMoveSpeed" | "BaseTurnSpeed")
+            | ("GroundController", "AccelerationTime" | "BalanceMaxTorque" | "BalanceSpeed" | "DecelerationTime" | "GroundOffset" | "StandForce" | "StandSpeed" | "TurnSpeedFactor")
+            | ("SwimController", "AccelerationTime" | "PitchMaxTorque" | "PitchSpeedFactor" | "RollMaxTorque" | "RollSpeedFactor")
+            | ("WireframeHandleAdornment", "Thickness") => Limits::Range(0.0, f64::INFINITY),
+            ("AudioChorus", "Depth" | "Mix")
+            | ("AudioDistortion", "Level")
+            | ("AudioEcho", "Feedback")
+            | ("AudioFlanger", "Mix")
+            | ("AudioTremolo", "Depth" | "Duty" | "Shape" | "Square")
+            | ("GroundController", "AccelerationLean")
+            | ("VideoPlayer", "PlaybackSpeed")
+            | ("WrapLayer", "TargetShaping") => Limits::Range(0.0, 1.0),
+            ("Sound", "EmitterSize" | "MaxDistance" | "MinDistance" | "RollOffMaxDistance" | "RollOffMinDistance")
+            | ("VideoFrame", "RollOffMaxDistance" | "RollOffMinDistance") => Limits::Range(0.0, f32::MAX as f64),
+            ("AudioEcho", "DryLevel" | "WetLevel") => Limits::Range(-80.0, 10.0),
+            ("AudioDeviceInput" | "AudioTextToSpeech" | "AudioWindSynthesizer" | "VideoPlayer", "Volume") => Limits::Range(0.0, 3.0),
+            ("AudioChorus" | "AudioFlanger", "Rate")
+            | ("AudioTextToSpeech", "PlaybackSpeed")
+            | ("AudioTremolo", "Frequency") => Limits::Range(0.0, 20.0),
+            ("BillboardGui" | "ParticleEmitter" | "SurfaceGui", "Brightness") => Limits::Range(0.0, 10000.0),
+            ("MaterialVariant" | "SurfaceAppearance" | "TerrainDetail", "EmissiveStrength") => Limits::Range(0.0, f64::INFINITY),
+            ("AudioEcho", "DelayTime")
+            | ("AudioGate", "Attack" | "Release") => Limits::Range(0.001_f32 as f64, 5.0),
+            ("CylindricalConstraint" | "HingeConstraint", "AngularResponsiveness")
+            | ("RopeConstraint", "WinchResponsiveness") => Limits::Range(5.0, 200.0),
+            ("DragDetector", "MaxDragAngle" | "MinDragAngle") => Limits::Range(-180.0, 180.0),
+            ("AudioCompressor", "MakeupGain")
+            | ("AudioFilter", "Gain") => Limits::Range(-30.0, 30.0),
+            ("AudioTremolo", "Skew")
+            | ("WrapLayer", "Puffiness") => Limits::Range(-1.0, 1.0),
+            ("VideoFrame", "Volume") => Limits::Range(0.0, 10.0),
+            ("Atmosphere", "Glare" | "Haze") => Limits::Range(0.0, 10.0),
+            ("CylinderHandleAdornment", "Angle")
+            | ("Decal", "Rotation") => Limits::Range(0.0, 360.0),
+            ("CylindricalConstraint", "MotorMaxAngularAcceleration")
+            | ("HingeConstraint", "MotorMaxAcceleration") => Limits::Range(0.0, 500000.0),
+            ("AudioPitchShifter", "Pitch")
+            | ("AudioTextToSpeech", "Speed") => Limits::Range(0.5, 2.0),
+            ("ControllerPartSensor", "SearchDistance") => Limits::Range(f64::NEG_INFINITY, 15000.0),
+            ("Humanoid", "HipHeight") => Limits::Range(-2048.0, 2048.0),
+            ("DepthOfFieldEffect", "InFocusRadius") => Limits::Range(-500.0, 500.0),
+            ("AudioGate", "Threshold") => Limits::Range(-80.0, 30.0),
+            ("AudioCompressor", "Threshold") => Limits::Range(-60.0, 0.0),
+            ("AudioLimiter", "MaxLevel") => Limits::Range(-12.0, 0.0),
+            ("AudioTextToSpeech", "Pitch") => Limits::Range(-12.0, 12.0),
+            ("GroundController", "Friction") => Limits::Range(0.0, 2.0),
+            ("BasePart", "Friction") => Limits::Range(0.0, 2.0),
+            ("TorsionSpringConstraint", "Coils") => Limits::Range(0.0, 8.0),
+            ("Sky", "MoonAngularSize") => Limits::Range(0.0, 60.0),
+            ("GroundController", "FrictionWeight") => Limits::Range(0.0, 100.0),
+            ("Path2D", "Thickness") => Limits::Range(0.0, 100.0),
+            ("UIStroke", "ZIndex") => Limits::Range(0.0, f64::INFINITY),
+            ("DepthOfFieldEffect", "FocusDistance") => Limits::Range(0.0, 500.0),
+            ("Humanoid", "JumpPower") => Limits::Range(0.0, 1000.0),
+            ("AudioEcho", "RampTime") => Limits::Range(0.0, 60000.0),
+            ("SurfaceGui", "MaxDistance") => Limits::Range(0.0, 1e38_f32 as f64),
+            ("AudioCompressor", "Attack") => Limits::Range(0.0001_f32 as f64, 0.5),
+            ("AudioLimiter", "Release") => Limits::Range(0.001_f32 as f64, 1.0),
+            ("AudioFlanger", "Depth") => Limits::Range(0.01_f32 as f64, 1.0),
+            ("AudioCompressor", "Release") => Limits::Range(0.01_f32 as f64, 5.0),
+            ("AudioFilter", "Q") => Limits::Range(0.1_f32 as f64, 10.0),
+            ("TextGenerator", "Temperature") => Limits::Range(0.4_f32 as f64, 1.0),
+            ("TextGenerator", "TopP") => Limits::Range(0.5, 1.0),
+            ("InputBinding", "ResponseCurve") => Limits::Range(1.0, 10.0),
+            ("AudioCompressor", "Ratio") => Limits::Range(1.0, 50.0),
+            ("InputActionLabel", "TextSize") => Limits::Range(1.0, 200.0),
+            ("AudioFilter", "Frequency") => Limits::Range(20.0, 22000.0),
             _ => Limits::None,
         }
     }
 
-    /// `number` kept within the range (not-a-number stays)
+    /// `number` kept within the range (not-a-number stays, or is the lower end: [`Limits::Held`])
     #[inline]
     pub fn keep(self, number: f64) -> f64 {
         match self {
             Limits::Range(low, high) => number.clamp(low, high),
+            Limits::Held(low, high) => number.max(low).min(high),
             _ => number,
         }
     }
@@ -1826,11 +1986,14 @@ impl Reflection {
         owner: ClassId,
         origin: MemberOrigin,
     ) -> u32 {
-        let limits = Limits::of(&self.classes[owner as usize].name, name);
+        let owner_name = &self.classes[owner as usize].name;
+        let limits = Limits::of(owner_name, name);
+        let refuses = if matches!(engine_type_name, "float" | "double") { Refuses::of(owner_name, name) } else { Refuses::Nothing };
         let name = self.intern(name);
         let index = self.properties.len() as u32;
         self.properties.push(PropertyInfo {
             limits,
+            refuses,
             name,
             script_type: ScriptType::parse(script_type),
             script_type_name: script_type.into(),

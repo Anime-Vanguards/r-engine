@@ -25,7 +25,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::{
     ClassId, Engine, Extension, InstanceId, NameId, Reflection, State,
     instance as core,
-    lua::{Args, Flow, convert, instance::set_property, none, raise, typeof_value, values},
+    lua::{Args, Flow, convert, none, raise, typeof_value, values},
     services::{Behaviors, getter, method},
     value::{Str, Value},
 };
@@ -919,15 +919,6 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let segment = &curve.segments[index];
             let value = if tangent { vector(segment.tangent(local)) } else { Value::UDim2(curve.report(segment.position(local))) };
             Ok(values([convert::to_lua(lua, engine, &value)?]))
-        }));
-    }
-
-    // Thickness holds 0 to 100
-    if let Some(info) = reflection.class_property(class, thickness).cloned() {
-        behaviors.add_setter(class, thickness, Rc::new(move |lua, engine, path, value| {
-            let Value::Number(number) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
-            set_property(engine, path, thickness, Value::Number(if number.is_nan() { 0.0 } else { number.clamp(0.0, 100.0) }));
-            Ok(())
         }));
     }
 

@@ -76,7 +76,12 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
         Member::Property { property, setter, write, .. } => {
             // (an Instance's cast comes before the property's own setter and its being read only)
             if let Some(property) = property {
-                convert::cast_instance(engine, engine.reflection.property(property), class, value)?;
+                let info = engine.reflection.property(property);
+                convert::cast_instance(engine, info, class, value)?;
+                if let LuaValue::Number(number) = value && info.refuses.passes_over(*number) && (!info.read_only || write == WriteGate::Granted) {
+                    write_passed_over(engine, id, name, &write_plan(engine, class, name));
+                    return Ok(());
+                }
             }
             if setter {
                 let setter = engine.behaviors.borrow().find_setter(&engine.reflection, class, name).cloned();
