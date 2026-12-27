@@ -314,6 +314,8 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
 const SWITCHABLE: &[&str] = &["ParticleEmitter", "Trail", "Beam", "PointLight", "SpotLight", "SurfaceLight", "Fire", "Smoke", "Sparkles"];
 /// What `Clear()` and a hide empty.
 const CLEARABLE: &[&str] = &["ParticleEmitter", "Trail"];
+/// What starts over when it leaves the Workspace, for however short ([`Inner::went_out`]): its particles, its strip, its scroll.
+const RESTARTED: [&str; 3] = ["ParticleEmitter", "Trail", "Beam"];
 /// What a child of Lighting adds to the look.
 const LIGHTING_CHILDREN: &[&str] = &["Sky", "Atmosphere", "ColorCorrectionEffect", "BloomEffect", "BlurEffect", "SunRaysEffect", "DepthOfFieldEffect", "ColorGradingEffect"];
 /// Modifiers leave the world with their parent. Even a disabled Highlight can affect how a part draws,
@@ -457,6 +459,8 @@ pub struct Record {
     holder: Option<&'static str>,
     /// Changed since the last take ([`Inner::touch`])
     touched: bool,
+    /// Left the Workspace since the last sample ([`Inner::left`])
+    left: bool,
     /// Already registered in [`Inner::sampled`] (O(1) guard avoiding HashSet lookups)
     is_sampled: bool,
 }
@@ -1115,6 +1119,17 @@ pub struct Inner {
     sound_roll_off_map: FxHashMap<RollOffKey, u32>,
     /// Bumped whenever any Sound's `RollOffMode`, `RollOffMinDistance`, or `RollOffMaxDistance` changes
     roll_off_version: u64,
+    /// The Workspace and the classes of [`RESTARTED`], and whether a record of one was ever made
+    workspace: Option<InstanceId>,
+    restarted: [Option<ClassId>; 3],
+    has_restarted: bool,
+    /// The records of [`RESTARTED`] in the world at the last sample that left the Workspace since, each once, what the samples made
+    /// of those in the world again, (frame, record), and the walk's stack, kept for its buffer
+    #[doc(hidden)]
+    pub left: Vec<usize>,
+    #[doc(hidden)]
+    pub restarts: Vec<(u32, u32)>,
+    below: Vec<InstanceId>,
     /// The open voices, by Sound, and the last voice number given
     voices: FxHashMap<InstanceId, Voice>,
     /// The open voices of AudioPlayers heard through the audio graph, in the order they opened ([`graph_frame`]), and their rows'
@@ -1410,6 +1425,8 @@ impl Recorder {
         state.volume = engine.reflection.name_id("Volume");
         state.spot_names = SpotNames::of(&engine.reflection);
         state.game = Some(engine.world().game);
+        state.workspace = Some(engine.world().workspace);
+        state.restarted = RESTARTED.map(|class| engine.reflection.class_id(class));
         state.frame_ids = FrameIds {
             cframe: Some(world::cframe_name(engine)),
             transform: engine.reflection.name_id("Transform"),
@@ -1458,6 +1475,9 @@ impl Recorder {
             // (a Sound with an open voice moved: the next sample places it again)
             if !inner.voices.is_empty() && inner.voices.contains_key(&id) {
                 inner.reparented.push(id);
+            }
+            if inner.has_restarted {
+                inner.went_out(state, id, old, new);
             }
             let Some(lighting) = inner.lighting_id else { return };
             let into = new == Some(lighting);
@@ -1978,6 +1998,36 @@ impl Inner {
             self.touched.push(index);
         }
         record
+    }
+
+    /// Notes the emitters, trails and beams ([`RESTARTED`]) of the last sample's world that a move takes out of the Workspace: in
+    /// Studio one that leaves loses its particles, its strip or its scroll, even when it is back before the frame is drawn, and one
+    /// moved within the Workspace, or whose attachments alone leave, keeps them (docs/engine.md "Recorder"). The next sample clears
+    /// those that are in the world again. A walk of what leaves: a part with nothing in it, and what a destroyed model held, end at
+    /// the first checks.
+    fn went_out(&mut self, state: &State, id: InstanceId, old: Option<InstanceId>, new: Option<InstanceId>) {
+        let (moved, Some(workspace)) = (state.dom.at(id), self.workspace) else { return };
+        if moved.children.is_empty() && !self.restarted.contains(&Some(moved.class)) {
+            return;
+        }
+        let inside = |parent: Option<InstanceId>| parent.is_some_and(|parent| parent == workspace || state.dom.is_descendant_of_home(parent, workspace));
+        if !inside(old) || inside(new) {
+            return;
+        }
+        let mut below = std::mem::take(&mut self.below);
+        below.push(id);
+        while let Some(id) = below.pop() {
+            let instance = state.dom.at(id);
+            if self.restarted.contains(&Some(instance.class))
+                && let Some(&index) = self.by_id.get(&id)
+                && self.present.get(index).copied().unwrap_or(false)
+                && !std::mem::replace(&mut self.records[index].left, true)
+            {
+                self.left.push(index);
+            }
+            below.extend(instance.children.iter().copied());
+        }
+        self.below = below;
     }
 
     #[inline]
@@ -4254,6 +4304,7 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
         attachment: is_attachment,
         holder,
         touched: false,
+        left: false,
         is_sampled: false,
     };
     if rest.is_some_and(|r| !finite_affine(&r)) {
@@ -4378,6 +4429,7 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
     if plan.is_explosion && frame > 0 {
         record.calls.push((frame, Call::Emit(1.0, None)));
     }
+    inner.has_restarted |= inner.restarted.contains(&Some(class));
     let index = inner.records.len();
     if lighting || LIGHTING_CHILDREN.iter().any(|name| is_a(engine, class, name)) {
         inner.light_records.push(index);
@@ -5704,6 +5756,20 @@ fn sample_changes(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lightin
         }
     }
 
+    // What left the Workspace since the last sample and is in the world again: cleared in this frame, before anything it emitted
+    // since then (docs/engine.md "Recorder")
+    if !inner.left.is_empty() {
+        let mut left = std::mem::take(&mut inner.left);
+        crate::sort::ord(&mut left);
+        for index in left.drain(..) {
+            inner.records[index].left = false;
+            if inner.present[index] {
+                inner.restarts.push((frame, index as u32));
+            }
+        }
+        inner.left = left;
+    }
+
     // Emits and clears of what is in the world
     for (id, call) in std::mem::take(&mut inner.calls) {
         // (an infinite count would be written as a number past what r-object takes)
@@ -6031,6 +6097,7 @@ fn pseudo_appear(inner: &mut Inner, state: &State, engine: &Engine, owner: Insta
         attachment: false,
         holder: None,
         touched: false,
+        left: false,
         is_sampled: false,
     };
     if frame > 0 {
@@ -6085,6 +6152,7 @@ fn stage_record(id: InstanceId, class: ClassId, class_name: &str, path: &str) ->
         attachment: false,
         holder: None,
         touched: false,
+        left: false,
         is_sampled: false,
     }
 }
@@ -7065,6 +7133,11 @@ fn playback(inner: &Inner) -> Playback {
     let mut motion: Vec<Box<[u8]>> = Vec::new();
     // (Lighting's and the Terrain's Clouds' values before the run's first write are the stage's: r-object's `{"initial": true}`)
     let stage = json!({ "initial": true });
+    // (first: equal times keep the order they were made in, and what an effect emitted in the frame it came back in stays)
+    for &(frame, index) in &inner.restarts {
+        let (record, at) = (&inner.records[index as usize], time_of(inner, frame));
+        actions.push((at, serialize_element(&ClearAction { at, class: &record.class_name, clear: true, target: &record.path })));
+    }
     let records = inner.records.iter().map(|record| (record, false)).chain(inner.lighting.iter().chain(inner.clouds.iter()).map(|record| (record, true)));
     for (record, staged) in records {
         let target = record.path.as_str();

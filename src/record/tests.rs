@@ -6316,6 +6316,238 @@ fn a_mesh_parts_solid_modelling_result_records_its_uvs() {
     assert!(flat(2.0).count() >= 2 && flat(2.0).all(|(t, tag)| t.iter().zip(tag.uv.unwrap()).all(|(p, uv)| (uv[0] - (0.25 + (p.x + 2.0) / 8.0)).abs() < 1e-4)));
 }
 
+/// A cell each of a part "P" holding an emitter "E" and, between two attachments, a trail "T" and a beam "B", with a part "Q" of its
+/// own beside it, and what a script does to it after a third of a second; the part "Mark" emits in that frame.
+const OUT_AND_BACK: &str = r#"
+local Emitted = Instance.new("ParticleEmitter")
+local Mark = Instance.new("Part")
+Mark.Name = "Mark"
+Emitted.Name = "E"
+Emitted.Parent = Mark
+Mark.Parent = workspace
+local Storage = game:GetService("ReplicatedStorage")
+local Changes, Nexts = {}, {}
+local function Out(Thing, To)
+    local From = Thing.Parent
+    Thing.Parent = To
+    Thing.Parent = From
+end
+local function Cell(Name, Change, Next)
+    local Cell = { F = Instance.new("Folder") }
+    Cell.F.Name = Name
+    local function New(Class, Key, Parent)
+        local New = Instance.new(Class)
+        New.Name = Key
+        New.Parent = Parent
+        Cell[Key] = New
+        return New
+    end
+    local P = New("Part", "P", Cell.F)
+    P.Anchored = true
+    New("Part", "Q", Cell.F).Anchored = true
+    local A, Z = New("Attachment", "A", P), New("Attachment", "Z", P)
+    New("ParticleEmitter", "E", P)
+    for _, Ribbon in { New("Trail", "T", P), New("Beam", "B", P) } do
+        Ribbon.Attachment0, Ribbon.Attachment1 = A, Z
+    end
+    Cell.F.Parent = workspace
+    table.insert(Changes, function() Change(Cell) end)
+    if Next then table.insert(Nexts, function() Next(Cell) end) end
+end
+CELLS
+task.delay(0.3, function()
+    for _, Change in Changes do Change() end
+    Emitted:Emit(1)
+    task.wait()
+    for _, Next in Nexts do Next() end
+end)
+"#;
+
+/// The actions on the effects of `cells` ([`OUT_AND_BACK`]) in the playback's order, each as (target, at, the rest of it), and the
+/// moment of the frame the cells are changed in.
+fn out_and_back(cells: &str) -> (Vec<(String, f64, Json)>, f64) {
+    let (playback, ..) = record(&OUT_AND_BACK.replace("CELLS", cells), 24);
+    let mut actions: Vec<(String, f64, Json)> = Vec::new();
+    for action in playback["actions"].as_array().unwrap() {
+        let mut rest = action.as_object().unwrap().clone();
+        let target = rest.remove("target").unwrap().as_str().unwrap().to_string();
+        let at = rest.remove("at").unwrap().as_f64().unwrap();
+        if target == "Mark.E" || [".E", ".T", ".B"].iter().any(|effect| target.ends_with(effect)) {
+            actions.push((target, at, Json::Object(rest)));
+        }
+    }
+    let marked = actions.iter().find(|(target, ..)| target == "Mark.E").expect("the mark's Emit").1;
+    (actions, marked)
+}
+
+/// An emitter, a trail or a beam that leaves the Workspace and is back in it before the frame is sampled is cleared in that frame,
+/// however it left; one moved within the Workspace, or whose attachments alone leave, is not (Studio 0.751: docs/engine.md
+/// "Recorder").
+#[test]
+fn an_effect_out_of_the_world_and_back_within_a_frame_is_cleared() {
+    let (actions, marked) = out_and_back(
+        r#"
+        Cell("Itself", function(C) Out(C.E) Out(C.T) Out(C.B) end)
+        Cell("Part", function(C) Out(C.P) end)
+        Cell("Above", function(C) Out(C.F, Storage) end)
+        Cell("Twice", function(C) Out(C.P) Out(C.E, Storage) Out(C.F) end)
+        Cell("Other", function(C) for _, Key in { "E", "T", "B" } do C[Key].Parent = nil C[Key].Parent = C.Q end end)
+        Cell("Held", function(C)
+            C.P.Parent = nil
+            C.E.Parent = C.Q
+        end)
+        Cell("Switched", function(C) C.E.Enabled = false Out(C.E) end)
+        Cell("Late", function(C)
+            C.P.Parent = nil
+            C.F.Parent = nil
+            C.T.Parent = workspace.Straight.Q
+        end)
+        Cell("Gone", function(C) Out(C.E) C.F:Destroy() end)
+        Cell("Straight", function(C) C.E.Parent, C.T.Parent, C.B.Parent = C.Q, C.Q, C.Q end)
+        Cell("Ends", function(C) Out(C.A) Out(C.Z) end)
+        Cell("Joining", function(C)
+            local New = Instance.new("Part")
+            New.Parent = C.F
+            C.E.Parent, C.T.Parent, C.B.Parent = New, New, New
+        end)
+        Cell("Made", function(C)
+            local New = Instance.new("ParticleEmitter")
+            New.Name = "E"
+            New.Parent = C.Q
+            Out(New)
+        end)
+        "#,
+    );
+    let mut cleared: Vec<&str> = actions.iter().filter(|(_, at, action)| *at == marked && action["clear"] == json!(true)).map(|(target, ..)| target.as_str()).collect();
+    cleared.sort_unstable();
+    let all = ["Above", "Itself", "Other", "Part", "Twice"].map(|cell| ["B", "E", "T"].map(|effect| format!("{cell}.P.{effect}"))).concat();
+    let mut expected: Vec<&str> = all.iter().map(String::as_str).chain(["Held.P.E", "Late.P.T", "Switched.P.E"]).collect();
+    expected.sort_unstable();
+    assert_eq!(cleared, expected, "{actions:?}");
+    // (what left and stayed out is cleared just after the frame, as ever; nothing else is cleared)
+    let mut later: Vec<&str> = actions.iter().filter(|(_, at, action)| *at != marked && action["clear"] == json!(true)).map(|(target, ..)| target.as_str()).collect();
+    later.sort_unstable();
+    assert_eq!(later, ["Gone.P.E", "Gone.P.T", "Held.P.T", "Late.P.E"], "{actions:?}");
+}
+
+/// An emitter that a ViewportFrame of the PlayerGui shows is in the scene and never was in the Workspace: moved there it has left
+/// nothing, whatever else left in that frame. One of the Workspace that goes into such a frame has left.
+#[test]
+fn an_emitter_moved_in_from_a_viewport_frame_is_not_cleared() {
+    let (actions, marked) = out_and_back(
+        r#"
+        local Icons = Instance.new("ScreenGui")
+        Icons.Name = "Icons"
+        Icons.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local function Shown(Name)
+            local Frame, Part = Instance.new("ViewportFrame"), Instance.new("Part")
+            Frame.Name, Part.Name = Name, "P"
+            Part.Parent = Frame
+            Frame.Parent = Icons
+            return Part
+        end
+        local In, Under = Shown("In"), Shown("Under")
+        local Emitter = Instance.new("ParticleEmitter")
+        Emitter.Name = "E"
+        Emitter.Parent = In
+        Cell("First", function(C) Out(C.P) end)
+        Cell("Into", function(C) Emitter.Parent = C.Q end)
+        Cell("From", function(C) C.E.Parent = Under end)
+        "#,
+    );
+    let mut cleared: Vec<&str> = actions.iter().filter(|(.., action)| action["clear"] == json!(true)).map(|(target, ..)| target.as_str()).collect();
+    cleared.sort_unstable();
+    assert_eq!(cleared, ["First.P.B", "First.P.E", "First.P.T", "From.P.E"], "{actions:?}");
+    let parents: Vec<&Json> = actions.iter().filter(|(target, at, _)| *at == marked && (target.ends_with("In.P.E") || target == "From.P.E")).map(|(.., action)| &action["parent"]).filter(|parent| !parent.is_null()).collect();
+    assert_eq!(parents.len(), 2, "{actions:?}");
+}
+
+/// What a script takes out and back over and over in one frame is noted once, and what leaves with a destroyed model and stays out
+/// gets no clear of its own.
+#[test]
+fn what_leaves_often_in_a_frame_is_noted_once() {
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    let recorder = Recorder::install(&engine, 60.0);
+    let workspace = engine.world().workspace;
+    let model = {
+        let mut state = engine.state.borrow_mut();
+        let mut new = |class: &str, parent: crate::dom::InstanceId| {
+            let id = crate::instance::create_named(&mut state, &engine.reflection, engine.reflection.class_id(class).unwrap(), class);
+            state.dom.attach(id, parent);
+            id
+        };
+        let model = new("Model", workspace);
+        let part = new("Part", model);
+        for class in ["ParticleEmitter", "Trail", "Beam"] {
+            new(class, part);
+        }
+        model
+    };
+    let counts = || {
+        let inner = recorder.inner.borrow();
+        (inner.left.len(), inner.restarts.len())
+    };
+    recorder.sample(&engine, 0);
+    for _ in 0..50 {
+        for parent in [None, Some(workspace)] {
+            assert!(crate::lua::instance::set_parent(&engine, model, parent).is_ok());
+        }
+    }
+    assert_eq!(counts(), (3, 0));
+    recorder.sample(&engine, 1);
+    assert_eq!(counts(), (0, 3));
+    assert!(crate::lua::instance::destroy(&lua, &engine, model).is_ok());
+    assert_eq!(counts(), (3, 3));
+    recorder.sample(&engine, 2);
+    assert_eq!(counts(), (0, 3));
+    drop(lua);
+    engine.teardown();
+}
+
+/// The clear comes before what the emitter emitted in that frame: an Emit() that waits goes off, called before the emitter left,
+/// while it was out or once it was back.
+#[test]
+fn an_emitter_back_within_a_frame_keeps_the_frames_emits() {
+    let (actions, marked) = out_and_back(
+        r#"
+        Cell("Before", function(C) C.E:Emit(3) Out(C.E) end)
+        Cell("During", function(C) C.P.Parent = nil C.E:Emit(3) C.P.Parent = C.F end)
+        Cell("After", function(C) Out(C.P) C.E:Emit(3) end)
+        "#,
+    );
+    for cell in ["Before", "During", "After"] {
+        let of: Vec<(bool, &Json, &Json)> = actions.iter().filter(|(target, ..)| *target == format!("{cell}.P.E")).map(|(_, at, action)| (*at == marked, &action["clear"], &action["emit"])).collect();
+        assert_eq!(of, [(true, &json!(true), &Json::Null), (true, &Json::Null, &json!(3))], "{cell}: {actions:?}");
+    }
+}
+
+/// Over two frames nothing changes: out in one and back in the next is hidden, cleared just after its frame and shown again, and
+/// straight into another part is a new parent alone.
+#[test]
+fn an_effect_moved_over_two_frames_is_recorded_as_before() {
+    let (actions, marked) = out_and_back(
+        r#"
+        Cell("Out", function(C) C.E.Parent = nil end, function(C) C.E.Parent = C.P end)
+        Cell("Over", function(C) C.E.Parent = C.Q end, function(C) C.E.Parent = C.P end)
+        "#,
+    );
+    let of = |cell: &str| -> Vec<(i64, Json)> { actions.iter().filter(|(target, ..)| *target == format!("{cell}.P.E")).map(|(_, at, action)| (((at - marked) * 1e5).round() as i64, action.clone())).collect() };
+    let (out, over) = (of("Out"), of("Over"));
+    let next = out.last().unwrap().0;
+    assert!((1666..=1668).contains(&next), "{actions:?}");
+    assert_eq!(
+        out,
+        [
+            (0, json!({ "class": "ParticleEmitter", "enabled": false })),
+            (1, json!({ "class": "ParticleEmitter", "clear": true })),
+            (next, json!({ "class": "ParticleEmitter", "enabled": true })),
+        ]
+    );
+    assert_eq!(over, [(0, json!({ "parent": "Over.Q" })), (next, json!({ "parent": "Over.P" }))]);
+}
+
 /// An emitter that leaves the world is cleared just after that frame (a renderer's Clear() keeps the particles born in its own
 /// frame, which would outlive the emitter); a script's Clear() keeps its frame.
 #[test]
