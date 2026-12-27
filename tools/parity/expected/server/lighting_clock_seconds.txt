@@ -1,0 +1,81 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 78 of 78 lines all 2 sessions print alike; recording automation/server/lighting_clock_seconds/2026-12-27-065730-a820bd
+# captured: 2026-12-27
+hundredths 0: 13 26 52 53
+hundredths 1: 4 5 6
+hundredths 2: 8 9 10 11 12
+hundredths 3: 
+hundredths 4: 16 18 20 22 24 41 43 45 47 49
+hundredths 5: 
+hundredths 6: 
+hundredths 7: 
+hundredths 8: 7 11 15 19 23 32 36 40 44 48 57 61 65 69 73 82 86 90 94 98
+hundredths 9: 7
+hundredths 10: 
+hundredths 11: 
+hundredths 12: 
+hundredths 13: 
+hundredths 14: 
+hundredths 15: 
+hundredths 16: 5 13 14 21 22 30 38 39 46 47 55 63 64 71 72 80 88 89 96 97
+hundredths 17: 5 13 14 21 22 30 38 39 46 47 55 63 64 71 72 80 88 89 96 97
+hundredths 18: 5 13 14
+hundredths 19: 
+hundredths 20: 
+hundredths 21: 
+hundredths 22: 
+hundredths 23: 
+seconds 0: 107 13706932 61 117 122 127 227 234
+seconds 1: 104 6346416 2 8 14 20 26 32
+seconds 2: 211 6127868 4 5 16 17 28 29
+seconds 3: 0 0 
+seconds 4: 421 5624056 8 10 19 21 23 32
+seconds 5: 0 0 
+seconds 6: 0 0 
+seconds 7: 0 0 
+seconds 8: 768 11955303 5 9 16 20 27 31
+seconds 9: 77 1288020 5 9 16 20 27 31
+seconds 10: 0 0 
+seconds 11: 0 0 
+seconds 12: 0 0 
+seconds 13: 0 0 
+seconds 14: 0 0 
+seconds 15: 0 0 
+seconds 16: 768 5510852 7 10 18 21 29 32
+seconds 17: 768 5510852 7 10 18 21 29 32
+seconds 18: 155 13739046 7 10 18 21 29 32
+seconds 19: 0 0 
+seconds 20: 0 0 
+seconds 21: 0 0 
+seconds 22: 0 0 
+seconds 23: 0 0 
+text 0: 0
+text 1: 0
+text 2: 0
+text 3: 0
+text 4: 0
+text 5: 0
+text 6: 0
+text 7: 0
+text 8: 0
+text 9: 0
+text 10: 0
+text 11: 0
+text 12: 0
+text 13: 0
+text 14: 0
+text 15: 0
+text 16: 0
+text 17: 0
+text 18: 0
+text 19: 0
+text 20: 0
+text 21: 0
+text 22: 0
+text 23: 0
+neither the second nor the one before: 0
+ClockTime other than the second / 3600: 0 of 89400
+13.468: 13:28:04 13.467778205871582
+16.153: 16:09:10 16.152778625488281
+23.9999: 23:59:59 23.999721527099609
+12.000416: 12:00:01 12.000277519226074
