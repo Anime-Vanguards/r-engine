@@ -255,20 +255,12 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
             Ok(())
         }));
     }
-    // InputBinding.PressedThreshold "must be greater than or equal to ReleasedThreshold or else it will be clamped to" it, and
-    // ReleasedThreshold "must be less than or equal to PressedThreshold or else it will be clamped to" it (their pages)
-    for (member, other, at_least) in [("PressedThreshold", "ReleasedThreshold", true), ("ReleasedThreshold", "PressedThreshold", false)] {
-        let (Some(binding), Some(name), Some(other)) = (class(&reflection, "InputBinding"), n(member), n(other)) else { continue };
-        behaviors.add_setter(binding, name, Rc::new(move |lua, engine, id, value| {
-            let Some(info) = engine.reflection.class_property(binding, name).cloned() else { return Ok(()) };
-            let limit = engine.state.borrow().dom.number(id, other);
-            let value = match (convert::coerce(lua, engine, &info, &value)?, limit) {
-                (Value::Number(number), Some(limit)) => Value::Number(if at_least { number.max(limit) } else { number.min(limit) }),
-                (value, _) => value,
-            };
-            set_property(engine, id, name, value);
-            Ok(())
-        }));
+    // InputBinding.ReleasedThreshold reads its PressedThreshold at most: what was written is kept, and read again once a higher
+    // PressedThreshold allows it (Studio 0.751, a play test's client and server: with 0.5 and 0.2, a PressedThreshold of 0.1 reads 0.1
+    // and 0.1, then one of 0.8 reads 0.8 and 0.2, a ReleasedThreshold of 0.9 then 0.8, and only the threshold written fires Changed;
+    // tools/parity/probes/studio_property_limits.luau. The page says it is "clamped to" the other)
+    if let (Some(binding), Some(released)) = (class(&reflection, "InputBinding"), n("ReleasedThreshold")) {
+        behaviors.add_getter(binding, released, getter(|_, engine, id| Ok(LuaValue::Number(input_actions::released_threshold(engine, id)))));
     }
     // A VehicleSeat's Throttle and Steer, "-1", "0" or "1", go with their floats: the float rounded, a half away from 0, and a
     // write to either is kept within -1 to 1 (Studio 0.751, recording physics-probes/eng-phys/vehicle_seat_floats/2026-12-17-073552-d782b1).

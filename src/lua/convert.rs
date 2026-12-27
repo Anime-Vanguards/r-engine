@@ -136,7 +136,9 @@ pub fn vector3_for(engine: &Engine, info: &PropertyInfo, x: f32, y: f32, z: f32)
     if info.name == crate::K::Size as crate::NameId && part_size_owner(engine, info) {
         return Value::Vector3(dom::Vector3::new(x.clamp(0.001, 2048.0), y.clamp(0.001, 2048.0), z.clamp(0.001, 2048.0)));
     }
-    let [x, y, z] = info.limits.direction([x, y, z]);
+    // (AlignPosition.MaxAxesForce: 0 at least on each axis, tools/parity/probes/studio_property_limits.luau)
+    let keep = |axis: f32| if info.limits == Limits::None { axis } else { info.limits.keep(axis as f64) as f32 };
+    let [x, y, z] = info.limits.direction([keep(x), keep(y), keep(z)]);
     Value::Vector3(dom::Vector3::new(x, y, z))
 }
 

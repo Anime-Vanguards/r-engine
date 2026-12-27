@@ -315,6 +315,16 @@ fn flag(state: &State, id: InstanceId, name: NameId) -> bool {
     state.dom.boolean(id, name).unwrap_or(true)
 }
 
+/// A binding's ReleasedThreshold, its PressedThreshold at most (services/mod.rs)
+fn released_below(state: &State, names: &Names, binding: InstanceId) -> f32 {
+    let (pressed, released) = (number(state, binding, names.pressed_threshold, 0.5), number(state, binding, names.released_threshold, 0.2));
+    if pressed < released { pressed } else { released }
+}
+
+pub(super) fn released_threshold(engine: &Engine, binding: InstanceId) -> f64 {
+    names(engine).map_or(0.2_f32, |names| released_below(&engine.state.borrow(), &names, binding)).into()
+}
+
 fn number(state: &State, id: InstanceId, name: NameId, default: f32) -> f32 {
     state.dom.number(id, name).map_or(default, |n| n as f32)
 }
@@ -939,7 +949,7 @@ fn stick_way(state: &mut State, input: &InputActions, names: &Names, way: EnumIt
     let eased: Vec<(InstanceId, InstanceId)> = input.holds.borrow().iter().filter(|hold| hold.keys.contains(&way)).map(|hold| (hold.action, hold.binding)).collect();
     for (action, binding) in eased {
         let alive = state.dom.get(action).is_some() && state.dom.get(binding).is_some();
-        if alive && kind_of(state, names, action) == Kind::Bool && amount < number(state, binding, names.released_threshold, 0.2) {
+        if alive && kind_of(state, names, action) == Kind::Bool && amount < released_below(state, names, binding) {
             let_go(state, input, names, action, binding);
         }
     }

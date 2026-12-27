@@ -652,6 +652,7 @@ impl Members {
                     permits: Permits::default(),
                     origin: MemberOrigin::Engine,
                     limits: super::Limits::None,
+                    refuses: super::Refuses::Nothing,
                 });
             }
             own[PROPERTIES].1 = members.properties.len() as u32;

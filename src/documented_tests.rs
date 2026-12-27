@@ -828,7 +828,8 @@ fn number_properties_keep_to_their_documented_range() {
             Object[Name] = Low - 1000
             assert(Object[Name] == Low, Name)
         end
-        Clamps(Instance.new("Humanoid"), "MaxSlopeAngle", 0, 89)
+        -- ("between 0° and 89°"; Studio keeps up to 89.9: tools/parity/probes/studio_property_limits.luau)
+        Clamps(Instance.new("Humanoid"), "MaxSlopeAngle", 0, 89.9000015258789)
         Clamps(game:GetService("ProximityPromptService"), "MaxIndicatorsVisible", 0, 64)
         Clamps(game:GetService("UserInputService"), "MouseDeltaSensitivity", 0, 10)
         -- (StarterPlayer.CharacterJumpPower keeps any number, the reference's 0 to 1000 aside: a Studio 0.751 play test's client
@@ -838,6 +839,15 @@ fn number_properties_keep_to_their_documented_range() {
         assert(Starter.CharacterJumpPower == 2000)
         Starter.CharacterJumpPower = -5
         assert(Starter.CharacterJumpPower == -5)
+        -- (a Sound passes over not-a-number, but one it only shows is read only whatever is written)
+        local Sound = Instance.new("Sound")
+        Sound.PlaybackSpeed = 1.5
+        Sound.PlaybackSpeed = 0 / 0
+        assert(Sound.PlaybackSpeed == 1.5)
+        for _, Name in { "TimeLength", "PlaybackLoudness" } do
+            local Ok, Problem = pcall(function() Sound[Name] = 0 / 0 end)
+            assert(not Ok and Problem == `Unable to assign property {Name}. Property is read only`, Problem)
+        end
         "##,
         0.1,
     );
