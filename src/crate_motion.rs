@@ -1218,6 +1218,7 @@ pub mod world {
     pub use crate::world::in_motion::install;
     #[allow(unused_imports)] pub(crate) use r_engine_anim::world::in_anim::bone_member;
     #[allow(unused_imports)] pub(crate) use r_engine_anim::world::in_anim::cframe_view;
+    #[allow(unused_imports)] pub(crate) use r_engine_anim::world::in_anim::turned_view;
     #[allow(unused_imports)] pub(crate) use r_engine_anim::world::in_anim::grip_view;
     #[allow(unused_imports)] pub(crate) use r_engine_anim::world::in_anim::world_member;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;

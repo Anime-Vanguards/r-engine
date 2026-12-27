@@ -48,13 +48,18 @@ impl Companions {
 /// alike: Changed alone (no property signal) for Axis, WorldAxis, SecondaryAxis, WorldSecondaryAxis, Orientation and WorldOrientation
 /// when the rotation changed, then for Position and WorldPosition when the position changed, then CFrame's Changed and its signal,
 /// then WorldCFrame's Changed. Rotation and WorldRotation fire nothing, and a move of the parent part fires nothing here.
+/// Which of the axes a turn names depends on the property written (Studio 0.751, a client and a server:
+/// attachment_turn_events.luau, 75 turns by nine properties): Axis and WorldAxis name both pairs; a whole turn (CFrame, Orientation,
+/// Rotation, WorldCFrame, or a reset by one of these) is an Axis write and a SecondaryAxis write with one set of events, which name
+/// the second pair only where the second write still turned something; WorldOrientation is a WorldAxis write and then a
+/// WorldSecondaryAxis write, each with its own events.
 pub struct AttachmentEvents {
     pub class: ClassId,
     pub cframe: NameId,
     pub rotation: Vec<NameId>,
     /// Axis and WorldAxis, fired only when the first column changed (lua instance.rs notify_changed_events)
     pub axis: Vec<NameId>,
-    /// SecondaryAxis and WorldSecondaryAxis, left out where the write refused its Y column (State::secondary_refused)
+    /// SecondaryAxis and WorldSecondaryAxis, left out where the write took no Y column of its own (State::secondary_refused)
     pub secondary: Vec<NameId>,
     pub position: Vec<NameId>,
     pub world_cframe: NameId,

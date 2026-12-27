@@ -16,8 +16,8 @@ pub fn install(engine: &Rc<Engine>) {
     cframe_view(engine, "BasePart", "Rotation", read_part_rotation, write_rotation, true);
     // Attachments: the same of their own CFrame, plus the axes
     cframe_view(engine, "Attachment", "Position", read_position, write_position, false);
-    cframe_view(engine, "Attachment", "Orientation", read_orientation, write_attachment_orientation, false);
-    cframe_view(engine, "Attachment", "Rotation", read_rotation, write_attachment_rotation, false);
+    turned_view(engine, "Orientation", read_orientation, write_orientation);
+    turned_view(engine, "Rotation", read_rotation, write_rotation);
     cframe_view(engine, "Attachment", "Axis", read_axis, write_axis, false);
     cframe_view(engine, "Attachment", "SecondaryAxis", read_secondary_axis, write_secondary_axis, false);
     world_member(engine, "WorldCFrame", read_cframe, Some(write_cframe));

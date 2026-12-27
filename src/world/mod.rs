@@ -608,7 +608,19 @@ pub fn transformed_world_cframe(state: &State, engine: &Engine, id: InstanceId) 
 pub fn set_cframe(engine: &Engine, id: InstanceId, transform: &Affine3A) {
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
+    // (no whole turn of an attachment: `store_turned`)
+    state.secondary_refused = None;
     core::raw_set(&mut state, &engine.reflection, &hooks, id, cframe_name(engine), frame::cframe_value(transform));
+}
+
+/// Stores what frame::attachment_store gives for a whole turn of an attachment: where its SecondaryAxis step left the frame as it was,
+/// the events leave that axis out
+#[doc(hidden)]
+pub fn store_turned(state: &mut State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, id: InstanceId, cframe: NameId, (stored, kept): (Affine3A, bool)) {
+    state.secondary_refused = kept.then(|| (id, frame::from_affine(&stored)));
+    core::raw_set(state, reflection, hooks, id, cframe, frame::cframe_value(&stored));
+    // (it was for these events alone, which nobody may have listened to)
+    state.secondary_refused = None;
 }
 
 #[doc(hidden)]
@@ -650,17 +662,6 @@ pub fn read_part_rotation(t: &Affine3A) -> Value {
 #[doc(hidden)]
 pub fn write_rotation(t: &Affine3A, value: &Value) -> Option<Affine3A> {
     Some(Affine3A::from_mat3_translation(frame::from_rotation_xyz(frame::vector_of(value)?), frame::translation(t)))
-}
-
-/// An Attachment's Orientation and Rotation: the rotation stored as its CFrame write stores one (frame::attachment_stored)
-#[doc(hidden)]
-pub fn write_attachment_orientation(t: &Affine3A, value: &Value) -> Option<Affine3A> {
-    Some(frame::attachment_stored(t, &write_orientation(t, value)?))
-}
-
-#[doc(hidden)]
-pub fn write_attachment_rotation(t: &Affine3A, value: &Value) -> Option<Affine3A> {
-    Some(frame::attachment_stored(t, &write_rotation(t, value)?))
 }
 
 #[doc(hidden)]

@@ -245,8 +245,9 @@ pub fn attachment_stored(held: &Affine3A, written: &Affine3A) -> Affine3A {
     attachment_store(held, written, None).0
 }
 
-/// [`attachment_stored`], and whether the SecondaryAxis step refused the written Y column (a write that fires no SecondaryAxis or
-/// WorldSecondaryAxis Changed: Studio 0.751, tools/parity/probes/cframe_stores.luau `events y-zero`, `events y-is-x`). With
+/// [`attachment_stored`], and whether the SecondaryAxis step left the frame as it was, its Y column refused or the one the Axis step
+/// gave it already (a write that fires no SecondaryAxis or WorldSecondaryAxis Changed: Studio 0.751, a client and a server,
+/// tools/parity/probes/cframe_stores.luau `events y-zero`, `events y-is-x`, attachment_turn_events.luau). With
 /// `world`, the WorldCFrame as written (`written` its parent's inverse times it): where the Axis took the X column, the Y column's
 /// refusal is checked between the world columns as written, which the float steps into the parent's space do not move (Studio
 /// 0.751 takes a world Y column leaning exactly 1e-4 off X through a turned parent, where the local columns' cross reads 9.99896e-5:
@@ -266,7 +267,7 @@ pub fn attachment_store(held: &Affine3A, written: &Affine3A, world: Option<&Affi
     }
     // (then as secondary_checked: the SecondaryAxis it has leaves the frame)
     if secondary == Vec3::from(turned.matrix3.y_axis) {
-        return (turned, false);
+        return (turned, true);
     }
     (axes_frame(Vec3::from(turned.matrix3.x_axis), secondary, translation(&turned)), false)
 }

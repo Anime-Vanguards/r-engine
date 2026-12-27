@@ -1529,15 +1529,11 @@ pub fn reset_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: Name
             state.dom.refresh_name(&engine.reflection, id);
         }
         state.dom.bump_version(id);
-        // (an Attachment's CFrame fires the events of what changed, as a write does, but none for SecondaryAxis even where that
-        // turned: reset_view_parts.luau)
-        if name == crate::world::cframe_name(engine)
-            && engine.reflection.class(class).flags & crate::reflection::class_flags::ATTACHMENT != 0
-            && let Some(Value::Dom(now)) = state.dom.raw_get(id, name)
-            && let rbx_dom_weak::types::Variant::CFrame(now) = &**now
-        {
-            let now = *now;
-            state.secondary_refused = Some((id, now));
+        // (an Attachment's CFrame fires the events a write of the default fires: reset_view_parts.luau, attachment_turn_events.luau)
+        if name == crate::world::cframe_name(engine) && engine.reflection.class(class).flags & crate::reflection::class_flags::ATTACHMENT != 0 {
+            let [held, now] = [old.as_ref(), state.dom.raw_get(id, name)].map(crate::world::frame::affine_of);
+            let kept = crate::world::frame::attachment_store(&held, &now, None).1;
+            state.secondary_refused = kept.then(|| (id, crate::world::frame::from_affine(&now)));
         }
         core::notify_changed(&mut state, &engine.reflection, &hooks, id, name, old);
         // (it was for these events alone, which nobody may have listened to)

@@ -21831,6 +21831,66 @@ fn an_attachment_write_is_orthonormal_and_fires_a_clients_events() {
     );
 }
 
+/// Which axes an attachment's turn names in Changed, by the property written: a whole turn leaves SecondaryAxis and WorldSecondaryAxis
+/// out where the new Axis alone gave the Y column, Axis and WorldAxis never do, and a WorldOrientation is two turns (Studio 0.751, a
+/// client and a server alike: five of the 75 rows of tools/parity/probes/attachment_turn_events.luau, and a reset by the CFrame)
+#[test]
+fn an_attachments_turn_names_the_axes_a_client_names() {
+    assert_script(
+        r#"
+        local Letters = {
+            Axis = "A", WorldAxis = "a", SecondaryAxis = "S", WorldSecondaryAxis = "s", Orientation = "O", WorldOrientation = "o",
+            Position = "P", WorldPosition = "p", CFrame = "C", WorldCFrame = "c",
+        }
+        local function Degrees(Turn)
+            local X, Y, Z = Turn:ToOrientation()
+            return Vector3.new(math.deg(X), math.deg(Y), math.deg(Z))
+        end
+        local None, X, Y, Z = CFrame.identity, CFrame.Angles(0.5, 0, 0), CFrame.Angles(0, 0.7, 0), CFrame.Angles(0, 0, 0.9)
+        -- (CFrame, Orientation, Rotation and WorldCFrame alike; WorldOrientation; Axis and WorldAxis)
+        for Index, Row in {
+            { None, X, "SsOoCc", "SsOoCc", "none" },
+            { None, Y, "AaOoCc", "AaSsOoCc", "AaSsOoCc" },
+            { None, Z, "AaSsOoCc", "AaSsOoCcSsOoCc", "AaSsOoCc" },
+            { Z, None, "AaOoCc", "AaSsOoCc", "AaSsOoCc" },
+            { Y, Y, "none", "none", "none" },
+        } do
+            local From, To, Whole, World, Axis = table.unpack(Row)
+            for _, Case in {
+                { "CFrame", To, Whole }, { "Orientation", Degrees(To), Whole }, { "Rotation", Degrees(To), Whole }, { "WorldCFrame", To, Whole },
+                { "WorldOrientation", Degrees(To), World }, { "Axis", To.XVector, Axis }, { "WorldAxis", To.XVector, Axis },
+                { "a reset", nil, if To == None then Whole else nil },
+            } do
+                local Name, Value, Expected = table.unpack(Case, 1, 3)
+                if Expected == nil then
+                    continue
+                end
+                local Point, Heard = Instance.new("Attachment"), {}
+                Point.CFrame = From
+                task.wait()
+                Point.Changed:Connect(function(Changed) table.insert(Heard, Letters[Changed] or Changed) end)
+                if Name == "a reset" then
+                    Point:ResetPropertyToDefault("CFrame")
+                else
+                    Point[Name] = Value
+                end
+                task.wait()
+                local Said = if #Heard == 0 then "none" else table.concat(Heard)
+                assert(Said == Expected, `row {Index} by {Name}: {Said} for {Expected}`)
+            end
+        end
+        -- (a whole turn that nobody heard leaves nothing behind for the next Axis write)
+        local Point, Heard = Instance.new("Attachment"), {}
+        Point.CFrame = Y
+        Point.Axis = Vector3.xAxis
+        Point.Changed:Connect(function(Changed) table.insert(Heard, Letters[Changed] or Changed) end)
+        Point.Axis = Y.XVector
+        task.wait()
+        assert(table.concat(Heard) == "AaSsOoCc", table.concat(Heard))
+        "#,
+    );
+}
+
 /// A joint's C0 is orthonormalized once an entry of RᵀR - I passes 5e-7, where a part's CFrame keeps its rotation up to 1e-5
 /// (measured, Studio 0.747: tools/parity/probes/joint_c0_tolerance.luau, cframe_writes.luau).
 #[test]

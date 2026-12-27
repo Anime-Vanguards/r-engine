@@ -11,6 +11,9 @@ use super::super::derived::ViewEvents;
 use super::super::derived::WriteFn;
 use super::super::derived;
 
+/// A CFrame with one of its axes turned to a vector (frame::with_axis, frame::with_secondary_axis)
+type Turn = fn(&Affine3A, Vec3) -> Affine3A;
+
 /// A Bone's read-only animated member: `read` of the CFrame `of` gives.
 #[doc(hidden)]
 pub fn bone_member(engine: &Rc<Engine>, member: &str, of: fn(&State, &Engine, InstanceId) -> Affine3A) {
@@ -52,10 +55,26 @@ pub fn cframe_view(engine: &Rc<Engine>, class_name: &str, view: &str, read: fn(&
         if alone {
             joints::move_alone(state, reflection, hooks, id, cframe, &next);
         } else {
+            // (an earlier whole turn's mark, where nobody listened then: this write names every axis)
+            state.secondary_refused = None;
             core::raw_set(state, reflection, hooks, id, cframe, frame::cframe_value(&next));
         }
     });
     derived::add_view(engine, class_name, view, "CFrame", ViewEvents::After, read, write);
+}
+
+/// An Attachment's Orientation or Rotation: the frame `write` gives, stored as a CFrame write stores it (frame::attachment_store)
+#[doc(hidden)]
+pub fn turned_view(engine: &Rc<Engine>, view: &str, read: fn(&Affine3A) -> Value, write: fn(&Affine3A, &Value) -> Option<Affine3A>) {
+    let cframe = cframe_name(engine);
+    let read: ReadFn = Rc::new(move |value| read(&frame::affine_of(value)));
+    let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
+        let held = frame::affine_of(state.dom.raw_get(id, cframe));
+        if let Some(written) = write(&held, &value) {
+            store_turned(state, reflection, hooks, id, cframe, frame::attachment_store(&held, &written, None));
+        }
+    });
+    derived::add_view(engine, "Attachment", view, "CFrame", ViewEvents::After, read, write);
 }
 
 /// An attachment's world-space member: `read` of its world CFrame; `write` (when settable) the
@@ -77,8 +96,8 @@ pub fn world_member(engine: &Rc<Engine>, member: &str, read: fn(&Affine3A) -> Va
     behaviors.add_getter(class, name, getter);
     let Some(write) = write else { return };
     let Some(info) = engine.reflection.class_property(class, name).cloned() else { return };
-    let whole = member == "WorldCFrame";
-    let local_axis: Option<fn(&Affine3A, Vec3) -> Affine3A> = match member {
+    let (whole, turns) = (member == "WorldCFrame", member == "WorldOrientation");
+    let local_axis: Option<Turn> = match member {
         "WorldAxis" => Some(frame::with_axis),
         "WorldSecondaryAxis" => Some(frame::with_secondary_axis),
         _ => None,
@@ -105,12 +124,27 @@ pub fn world_member(engine: &Rc<Engine>, member: &str, read: fn(&Affine3A) -> Va
         // (a WorldCFrame write stores its parent's inverse times it, in a client's float order, as a CFrame write stores it:
         // frame::attachment_stored, frame::object_space)
         if whole {
-            let held = frame::affine_of(engine.state.borrow().dom.raw_get(id, cframe_name(engine)));
-            set_cframe(engine, id, &frame::attachment_store(&held, &frame::object_space(&parent, &next), Some(&next)).0);
+            let cframe = cframe_name(engine);
+            let held = frame::affine_of(engine.state.borrow().dom.raw_get(id, cframe));
+            let stored = frame::attachment_store(&held, &frame::object_space(&parent, &next), Some(&next));
+            store_turned(&mut engine.state.borrow_mut(), &engine.reflection, &engine.hooks.borrow(), id, cframe, stored);
             return Ok(());
         }
         // (a write the attachment refuses leaves it as it was, without the float steps of going through its parent)
         if next == world {
+            return Ok(());
+        }
+        // (a WorldOrientation write is a WorldAxis write, then a WorldSecondaryAxis write, each firing its events where it turned the
+        // attachment: attachment_turn_events.luau)
+        if turns {
+            let steps: [(Turn, glam::Vec3A); 2] = [(frame::with_axis, next.matrix3.x_axis), (frame::with_secondary_axis, next.matrix3.y_axis)];
+            for (step, column) in steps {
+                let held = frame::affine_of(engine.state.borrow().dom.raw_get(id, cframe_name(engine)));
+                let turned = step(&held, frame::vector_to_object(&parent, Vec3::from(column)));
+                if turned != held {
+                    set_cframe(engine, id, &turned);
+                }
+            }
             return Ok(());
         }
         set_cframe(engine, id, &(parent.inverse() * next));

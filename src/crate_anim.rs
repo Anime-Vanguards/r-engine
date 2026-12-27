@@ -1002,6 +1002,7 @@ pub mod world {
     #[allow(unused_imports)] pub(crate) use crate::lua::convert;
     #[allow(unused_imports)] pub(crate) use crate::world::in_anim::bone_member;
     #[allow(unused_imports)] pub(crate) use crate::world::in_anim::cframe_view;
+    #[allow(unused_imports)] pub(crate) use crate::world::in_anim::turned_view;
     #[allow(unused_imports)] pub(crate) use crate::world::in_anim::grip_view;
     #[allow(unused_imports)] pub(crate) use crate::world::in_anim::world_member;
     #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;

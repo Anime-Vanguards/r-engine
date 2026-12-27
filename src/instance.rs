@@ -517,8 +517,9 @@ pub fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: 
             }
             _ => (true, true, true),
         };
-        // (a CFrame write whose Y column was refused fires no SecondaryAxis or WorldSecondaryAxis Changed, although its Axis step
-        // turned the second column: Studio 0.751, tools/parity/probes/cframe_stores.luau `events y-zero`, `events y-is-x`)
+        // (a whole turn whose Y column was refused, or was the one its Axis step gave, fires no SecondaryAxis or WorldSecondaryAxis
+        // Changed, although that step turned the second column: Studio 0.751, tools/parity/probes/cframe_stores.luau `events y-zero`,
+        // `events y-is-x`, attachment_turn_events.luau)
         let kept_secondary = match (state.secondary_refused.take(), cframe_of(state.dom.raw_get(id, name))) {
             (Some((refused, stored)), Some(now)) => refused == id && stored == now,
             _ => false,
