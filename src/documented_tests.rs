@@ -105,7 +105,17 @@ fn run_on(engine: std::rc::Rc<Engine>, source: &str, seconds: f64, hands: bool) 
             input_actions::deliver_motion(&at, code(&at, &what), [x, y]);
             Ok(())
         });
-        for (name, function) in [("Moved", moved), ("Point", point), ("Button", button), ("Key", key), ("Mouse", mouse), ("Press", press), ("Push", push), ("At", at_point), ("PressPrompt", press_prompt), ("DrawPrompts", draw_prompts)] {
+        let at = engine.clone();
+        let device = lua.create_function(move |_, (name, down): (String, bool)| {
+            input_actions::deliver(&at, code(&at, &name), down);
+            Ok(())
+        });
+        let at = engine.clone();
+        let wheel = lua.create_function(move |_, notches: f64| {
+            input_actions::deliver_wheel(&at, notches);
+            Ok(())
+        });
+        for (name, function) in [("Device", device), ("Wheel", wheel), ("Moved", moved), ("Point", point), ("Button", button), ("Key", key), ("Mouse", mouse), ("Press", press), ("Push", push), ("At", at_point), ("PressPrompt", press_prompt), ("DrawPrompts", draw_prompts)] {
             env.raw_set(name, function.unwrap()).unwrap();
         }
     }
@@ -1318,6 +1328,24 @@ fn a_ui_modifier_gates_its_binding() {
         -- r-engine's own reading: the modifier's release ends what it held, as a key modifier's does
         Press(Button, false)
         assert(Action:GetState() == Vector2.zero)
+        -- a key modifier let go before the stick comes back ends it too
+        Binding.UIModifier, Binding.PrimaryModifier = nil, Enum.KeyCode.ButtonL1
+        Device("ButtonL1", true)
+        Push("Thumbstick1", 1, 0)
+        assert(Action:GetState() == Vector2.xAxis)
+        Device("ButtonL1", false)
+        assert(Action:GetState() == Vector2.zero, tostring(Action:GetState()))
+        Push("Thumbstick1", 0, 0)
+        assert(Action:GetState() == Vector2.zero)
+        -- and the wheel turns nothing while its button is up
+        local Turn, Notch = Instance.new("InputAction", Context), Instance.new("InputBinding")
+        Notch.KeyCode, Notch.UIModifier, Notch.Parent = Enum.KeyCode.MouseWheel, Button, Turn
+        Turn.Type = Enum.InputActionType.Direction1D
+        Wheel(1)
+        assert(Turn:GetState() == 0, tostring(Turn:GetState()))
+        Press(Button, true)
+        Wheel(1)
+        assert(Turn:GetState() == 60, tostring(Turn:GetState()))
         "##;
     assert_eq!(run_with_hands(client(), source, 1.0, true), NOTHING);
 }

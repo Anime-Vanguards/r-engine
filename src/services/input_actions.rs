@@ -643,50 +643,19 @@ pub fn deliver_wheel(engine: &Engine, notches: f64) {
         return;
     }
     input.wheel_frame.set(Some(state.sched.frame));
-    let groups = reachable(&state, input, &names);
-    let mut level: Option<f32> = None;
-    let mut sunk = false;
-    for (context, actions) in groups {
-        let priority = context.map_or(1000.0, |c| number(&state, c, names.priority, 1000.0));
-        if level != Some(priority) {
-            if sunk {
-                break;
-            }
-            level = Some(priority);
+    walk(&mut state, input, &names, |state, action, kind, binding| {
+        if kind != Kind::Direction1D || key(state, binding, names.key_code) != Some(wheel) || !modifiers_down(state, input, &names, binding) {
+            return false;
         }
-        if context.is_some_and(|c| !flag(&state, c, names.enabled)) {
-            continue;
+        let value = 60.0 * number(state, binding, names.scale, 1.0) * notches as f32;
+        {
+            let mut held = input.wheel.borrow_mut();
+            held.retain(|&(_, b)| b != binding);
+            held.push((action, binding));
         }
-        let sinks = context.is_some_and(|c| state.dom.boolean(c, names.sink).unwrap_or(false));
-        for action in actions {
-            if !flag(&state, action, names.enabled) || kind_of(&state, &names, action) != Kind::Direction1D {
-                continue;
-            }
-            let bindings: Vec<InstanceId> = state.dom.children_of(action).iter().copied().filter(|&b| class_of(&state, b) == Some(names.binding)).collect();
-            for binding in bindings {
-                if key(&state, binding, names.kind) == Some(names.scriptable) || key(&state, binding, names.key_code) != Some(wheel) {
-                    continue;
-                }
-                let modifiers_down = names.modifiers.iter().all(|&m| match key(&state, binding, m) {
-                    Some(modifier) if modifier != names.no_key => input.down.borrow().contains(&modifier),
-                    _ => true,
-                });
-                if !modifiers_down {
-                    continue;
-                }
-                let value = 60.0 * number(&state, binding, names.scale, 1.0) * notches as f32;
-                {
-                    let mut held = input.wheel.borrow_mut();
-                    held.retain(|&(_, b)| b != binding);
-                    held.push((action, binding));
-                }
-                set_state(&mut state, input, &names, action, Kind::Direction1D, ActionState::Number(value));
-                if sinks {
-                    sunk = true;
-                }
-            }
-        }
-    }
+        set_state(state, input, &names, action, kind, ActionState::Number(value));
+        true
+    });
 }
 
 /// The wheel's actions back to 60 x Scale x 0 at the first frame the wheel did not turn in ([`deliver_wheel`]).
@@ -1159,13 +1128,7 @@ fn release(state: &mut State, input: &InputActions, names: &Names, released: Enu
             Some(code) => {
                 let modifier = names.modifiers.iter().any(|&m| key(state, binding, m) == Some(released));
                 if code == released || modifier {
-                    input.holds.borrow_mut().retain(|hold| hold.binding != binding);
-                    let value = match kind {
-                        Kind::Bool => ActionState::Bool(false),
-                        Kind::Direction1D => ActionState::Number(0.0),
-                        _ => continue,
-                    };
-                    set_state(state, input, names, action, kind, value);
+                    let_go(state, input, names, action, binding);
                 }
             }
             None => {
