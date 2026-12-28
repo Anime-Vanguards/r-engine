@@ -4,20 +4,15 @@
 #[allow(unused_imports)]
 use r_engine::lua::shared_table::TrieInLualib as _;
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     process::Command,
-    sync::atomic::{AtomicU64, Ordering},
 };
 
 use serde_json::Value as Json;
 
-static SCRATCH_SEQ: AtomicU64 = AtomicU64::new(0);
-
 /// A new folder in the temp folder, with an empty folder `empty` in it
-pub fn scratch(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let seq = SCRATCH_SEQ.fetch_add(1, Ordering::Relaxed);
-    let root = std::env::temp_dir().join(format!("r-engine-cli-{name}-{}-{nanos}-{seq}", std::process::id()));
+pub fn scratch(name: &str) -> crate::test_temp::Temp {
+    let root = crate::test_temp::Temp::new(&format!("cli-{name}"));
     std::fs::create_dir_all(root.join("empty")).unwrap();
     root
 }

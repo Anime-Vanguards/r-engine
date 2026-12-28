@@ -275,10 +275,7 @@ fn a_studio_installs_own_files_measure_its_families() {
 #[test]
 fn a_font_file_an_install_lacks_measures_as_without_an_install() {
     use super::installed::{Source, face};
-    // (a folder this test made itself: one that is there already fails it, so only its own is removed)
-    let made = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let root = std::env::temp_dir().join(format!("r-engine-font-install-{}-{made:x}", std::process::id()));
-    std::fs::create_dir(&root).unwrap();
+    let root = crate::test_temp::Temp::new("font-install");
     let families = root.join("content/fonts/families");
     std::fs::create_dir_all(&families).unwrap();
     std::fs::write(root.join("content/fonts/Guru-Regular.otf"), "no font").unwrap();
@@ -303,7 +300,6 @@ fn a_font_file_an_install_lacks_measures_as_without_an_install() {
             assert_eq!(face.sized.ok(), Some(Sized { table: fonts().source_sans, size: 1.0 }), "{name}");
         }
     });
-    std::fs::remove_dir_all(&root).unwrap();
 }
 
 /// A family file is found as a client reads the path on Windows (Studio 0.747): any case, `\` and `//` as `/`, `..` and the

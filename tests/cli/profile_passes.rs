@@ -52,7 +52,6 @@ fn rigid_physics_loopback_reports_each_engines_own_frames() {
     let untimed = run(false);
     assert!(untimed.get("physicsTiming").is_none() && untimed.get("physicsTimingBySide").is_none());
     std::fs::remove_file(root.join("Timing.luau")).unwrap();
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 fn check_saved_summary(root: &Path, summary: &str) {

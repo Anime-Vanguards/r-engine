@@ -101,12 +101,10 @@ fn lune_testing_project_and_clock() {
 
 /// Runs `source` with `args` from a temporary folder of its own (`name`: tests run side by side) and checks what it prints
 fn check_script(name: &str, source: &str, args: Vec<String>, printed: &str) {
-    let dir = std::env::temp_dir().join(format!("r-engine-lune-{name}-{}", std::process::id()));
-    let _ = fs::create_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new(&format!("lune-{name}"));
     let script = dir.join("script.luau");
     fs::write(&script, source).unwrap();
     let out = run_one(&script.to_string_lossy(), args, true, false, None);
-    let _ = fs::remove_dir_all(&dir);
     assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
     assert_eq!(out.output.trim(), printed);
 }
@@ -367,8 +365,7 @@ print(back.Name, back.Transparency, (pcall(function() return back.ColorMap end))
 /// The codes and the order of what prints are Lune 0.10.2's, its release run on the same scripts
 #[test]
 fn lune_an_error_nothing_caught_exits_1() {
-    let dir = std::env::temp_dir().join(format!("r-engine-lune-uncaught-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("lune-uncaught");
     let cases: &[(&str, i32, &[&str])] = &[
         ("error('boom')", 1, &["boom"]),
         ("task.wait(0.01) error('boom')", 1, &["boom"]),
@@ -402,7 +399,6 @@ fn lune_an_error_nothing_caught_exits_1() {
             rest = &rest[at + text.len()..];
         }
     }
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]

@@ -28,7 +28,7 @@ pub fn cache_tones(dir: &Path, tones: &[(&str, u64)]) {
     }
 }
 
-/// Runs `source`, written to `file` in `dir`, with an empty project and `extra` words after: the summary. `dir` is removed.
+/// Runs `source`, written to `file` in `dir`, with an empty project and `extra` words after: the summary.
 pub fn run_harness(dir: &Path, file: &str, source: &str, extra: &[&str]) -> Json {
     let empty = dir.join("empty");
     std::fs::create_dir_all(&empty).unwrap();
@@ -36,13 +36,11 @@ pub fn run_harness(dir: &Path, file: &str, source: &str, extra: &[&str]) -> Json
     std::fs::write(&harness, source).unwrap();
     let mut words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &empty.to_string_lossy()].iter().map(|text| text.to_string()).collect();
     words.extend(extra.iter().map(|text| text.to_string()));
-    let summary = run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap();
-    let _ = std::fs::remove_dir_all(dir);
-    summary
+    run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap()
 }
 
 /// Records `source`, written to `file` in `dir`, for `seconds` with the project `roots`, offline, `extra` words after: events.json's
-/// text and the summary. `dir` is removed.
+/// text and the summary.
 pub fn record_harness(dir: &Path, file: &str, source: &str, roots: &Path, seconds: f64, extra: &[&str]) -> (String, Json) {
     let harness = dir.join(file);
     std::fs::write(&harness, source).unwrap();
@@ -57,7 +55,6 @@ pub fn record_harness(dir: &Path, file: &str, source: &str, roots: &Path, second
     words.extend(extra.iter().map(|text| text.to_string()));
     let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
     let events = std::fs::read_to_string(out.join("events.json")).unwrap();
-    let _ = std::fs::remove_dir_all(dir);
     assert_eq!(summary["status"], "ok", "{summary}");
     (events, summary)
 }

@@ -23655,8 +23655,7 @@ fn recursive_find_first_child_readiness_and_post_build_stamps() {
 
     // 5. Built index THEN Studio snapshot loaded (`use_studio_hierarchy`) + cached `STUDIO_ONLY` reached.
     {
-        let dir = std::env::temp_dir().join(format!("r-engine-rec-studio-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = crate::test_temp::Temp::new("rec-studio");
         let root_dir = dir.join("game");
         std::fs::create_dir_all(root_dir.join("src")).unwrap();
         std::fs::create_dir_all(dir.join(super::project::SNAPSHOTS_DIR)).unwrap();
@@ -23697,7 +23696,6 @@ fn recursive_find_first_child_readiness_and_post_build_stamps() {
         VERIFY_RECURSIVE_NAMES.with(|v| v.set(prev));
         assert!(ghost.is_some() && RECURSIVE_INDEXED_FINDS.with(std::cell::Cell::get) == idx0 + 1);
         assert!(engine.state.borrow().project.studio_only_used.iter().any(|s| s.contains("GhostPart")));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

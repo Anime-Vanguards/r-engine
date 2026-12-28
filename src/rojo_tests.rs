@@ -1156,7 +1156,6 @@ fn a_model_files_special_mesh_with_a_texture_is_a_file_mesh() {
     let harness = root.join("Harness.luau").to_string_lossy().into_owned();
     let project = game.join("default.project.json").to_string_lossy().into_owned();
     let (summary, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--seconds", "0.1"]);
-    let _ = std::fs::remove_dir_all(&root);
     assert_eq!(summary["status"], "ok", "{lines:?}");
     assert!(lines.iter().any(|line| line == "print: Sphere FileMesh FileMesh Sphere FileMesh"), "{lines:?}");
 }
