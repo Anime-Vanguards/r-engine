@@ -196,10 +196,10 @@ index 017b75d..d04dbb1 100644
  
      char* copy = static_cast<char*>(malloc(result.size()));
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 0fd83eb..5e4cb39 100644
+index 3189f82..d41f11b 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -403,6 +403,18 @@ LUA_API void lua_workmute(lua_State* L, int on);
+@@ -401,6 +401,18 @@ LUA_API void lua_workmute(lua_State* L, int on);
  // that must collect at the same points in every run gives it a clock of the work done instead. NULL restores the wall clock.
  LUA_API void lua_setgcclock(lua_State* L, double (*clock)(void* ud), void* ud);
  
@@ -219,7 +219,7 @@ index 0fd83eb..5e4cb39 100644
  // function a frame's script work touches first finds it out of the CPU's caches. On, the VM marks each table, Luau closure and
  // function its instructions touch, in the object's header (a bit no other use has; nothing a script reads changes), and counts the
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index 3398f47..f572e50 100644
+index 3ebca94..294a9bb 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
 @@ -2,6 +2,8 @@
@@ -231,7 +231,7 @@ index 3398f47..f572e50 100644
  #include <atomic>
  #include <mutex>
  #include <type_traits>
-@@ -1545,6 +1547,13 @@ void lua_setgcclock(lua_State* L, double (*clock)(void* ud), void* ud)
+@@ -1539,6 +1541,13 @@ void lua_setgcclock(lua_State* L, double (*clock)(void* ud), void* ud)
      L->global->gcclockud = ud;
  }
  
@@ -246,7 +246,7 @@ index 3398f47..f572e50 100644
  {
      const TValue* names = index2addr(L, idx);
 diff --git a/luau/VM/src/ldo.cpp b/luau/VM/src/ldo.cpp
-index 28da392..1773038 100644
+index 5c15c72..69323bf 100644
 --- a/luau/VM/src/ldo.cpp
 +++ b/luau/VM/src/ldo.cpp
 @@ -10,6 +10,23 @@
@@ -321,7 +321,7 @@ index 28da392..1773038 100644
  
              luau_execute(L);
  
-@@ -869,6 +899,7 @@ int lua_resume(lua_State* L, lua_State* from, int nargs)
+@@ -865,6 +895,7 @@ int lua_resume(lua_State* L, lua_State* from, int nargs)
          L->global->cb.preresume(L);
  
      int oldnCcalls = L->nCcalls;
@@ -329,7 +329,7 @@ index 28da392..1773038 100644
  
      int status = luaD_rawrunprotected(L, resume, L->top - nargs);
  
-@@ -899,6 +930,7 @@ int lua_resumeerror(lua_State* L, lua_State* from)
+@@ -893,6 +924,7 @@ int lua_resumeerror(lua_State* L, lua_State* from)
          L->global->cb.preresume(L);
  
      int oldnCcalls = L->nCcalls;
@@ -411,10 +411,10 @@ index e7fc01e..89a9938 100644
  // clang-format on
  
 diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
-index 56cef55..a9116cc 100644
+index 9f3bad5..cae5dc2 100644
 --- a/luau/VM/src/lvmexecute.cpp
 +++ b/luau/VM/src/lvmexecute.cpp
-@@ -4125,6 +4125,7 @@ void luaP_executeprofiled(lua_State* L)
+@@ -4117,6 +4117,7 @@ void luaP_executeprofiled(lua_State* L)
  #else
  void luau_execute(lua_State* L)
  {
@@ -423,10 +423,10 @@ index 56cef55..a9116cc 100644
      // (luaP_Execute). Under a profile the entry picks one of three copies: the stepping one for a thread the profile
      // steps, the call-sampling one (compiled apart: lvmexecute_profiled.cpp) while a call hook is set, else the plain one
 diff --git a/luau/VM/src/lvmutils.cpp b/luau/VM/src/lvmutils.cpp
-index a3e6804..5c6caa5 100644
+index a6f04ee..393a357 100644
 --- a/luau/VM/src/lvmutils.cpp
 +++ b/luau/VM/src/lvmutils.cpp
-@@ -98,6 +98,8 @@ static LUAU_FORCEINLINE void callTMluau(lua_State* L, StkId top, Closure* ccl, i
+@@ -97,6 +97,8 @@ static LUAU_FORCEINLINE void callTMluau(lua_State* L, StkId top, Closure* ccl, i
      if (LUAU_UNLIKELY(L->global->profilecalls))
          luaP_callenter(L);
  

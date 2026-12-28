@@ -9,10 +9,10 @@
 # messages never read a name for a newproxy value (UTAG_PROXY), whose metatable a script may set.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index fd05437..6024f78 100644
+index c3e5711..368010d 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -403,6 +403,13 @@ LUA_API void lua_workmute(lua_State* L, int on);
+@@ -401,6 +401,13 @@ LUA_API void lua_workmute(lua_State* L, int on);
  // that must collect at the same points in every run gives it a clock of the work done instead. NULL restores the wall clock.
  LUA_API void lua_setgcclock(lua_State* L, double (*clock)(void* ud), void* ud);
  
@@ -27,10 +27,10 @@ index fd05437..6024f78 100644
  ** all allocated bytes are attributed to the memory category of the running thread (0..LUA_MEMORY_CATEGORIES-1)
  */
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index 2eb8b74..b79b881 100644
+index 8668a03..2b4834d 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
-@@ -1440,6 +1440,14 @@ void lua_setgcclock(lua_State* L, double (*clock)(void* ud), void* ud)
+@@ -1434,6 +1434,14 @@ void lua_setgcclock(lua_State* L, double (*clock)(void* ud), void* ud)
      L->global->gcclockud = ud;
  }
  

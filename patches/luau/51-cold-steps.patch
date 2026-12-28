@@ -8,10 +8,10 @@
 # Why upstream lacks it: it has no cold touches (13).
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 6e5c896..ed913aa 100644
+index 72e0bca..0a5c8eb 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -448,8 +448,11 @@ LUA_API int lua_setfloatmode(lua_State* L, int mode);
+@@ -446,8 +446,11 @@ LUA_API int lua_setfloatmode(lua_State* L, int mode);
  // function its instructions touch, in the object's header (a bit no other use has; nothing a script reads changes), and counts the
  // first touch in a frame of one made before the frame; lua_coldframe begins a frame (every object is cold again). Off (the default),
  // a touch only sets the mark once. Pages of collected objects are returned to the allocator at the next frame while it is on.
@@ -24,10 +24,10 @@ index 6e5c896..ed913aa 100644
  // Luau (work exempt), made before the frame, is counted in these slots of the work counters' hostops, which no opcode reaches (the
  // counters keep their size: the state's size counts in totalbytes)
 diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
-index 8133015..274e341 100644
+index 94c7c0a..e16dcca 100644
 --- a/luau/VM/src/lgc.cpp
 +++ b/luau/VM/src/lgc.cpp
-@@ -2647,6 +2647,15 @@ LUA_API void lua_coldframe(lua_State* L)
+@@ -2603,6 +2603,15 @@ LUA_API void lua_coldframe(lua_State* L)
      }
  }
  

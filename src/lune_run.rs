@@ -29,6 +29,8 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use serde::Deserialize;
 use serde_json::{Map as JsonMap, Value as Json, json};
 
+mod query;
+
 use lune_roblox::{
     datatypes::types as rbx_types,
     document::{Document, DocumentFormat, DocumentKind},
@@ -1242,6 +1244,7 @@ fn engine_item_value(enum_name: &str, item_name: &str) -> Option<u32> {
 
 fn build_roblox_module(lua: &Lua) -> LuaResult<LuaTable> {
     rbx_types::EnumItem::set_host_names(engine_item_value);
+    InstanceRegistry::set_host_query(query::descendants);
     let base = lune_roblox::module(lua.clone())?;
     let module = lua.create_table()?;
     for pair in base.pairs::<LuaValue, LuaValue>() {

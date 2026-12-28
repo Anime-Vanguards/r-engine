@@ -53,70 +53,10 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
         if let Some(override_fn) = InstanceRegistry::find_method(lua, this, "QueryDescendants") {
             return override_fn.call::<LuaValue>((this.into_cached_lua(lua)?, selector));
         }
-        let clauses: Vec<(Option<&str>, Option<&str>, Vec<&str>)> = selector
-            .split(',')
-            .filter_map(|raw| {
-                let trimmed = raw.trim();
-                if trimmed.is_empty() {
-                    return None;
-                }
-                let mut class_name: Option<&str> = None;
-                let mut id_name: Option<&str> = None;
-                let mut tags: Vec<&str> = Vec::new();
-                let bytes = trimmed.as_bytes();
-                let mut i = 0;
-                while i < bytes.len() {
-                    if bytes[i] == b'.' {
-                        let start = i + 1;
-                        i = start;
-                        while i < bytes.len() && bytes[i] != b'.' && bytes[i] != b'#' {
-                            i += 1;
-                        }
-                        if i > start {
-                            tags.push(&trimmed[start..i]);
-                        }
-                    } else if bytes[i] == b'#' {
-                        let start = i + 1;
-                        i = start;
-                        while i < bytes.len() && bytes[i] != b'.' && bytes[i] != b'#' {
-                            i += 1;
-                        }
-                        if i > start {
-                            id_name = Some(&trimmed[start..i]);
-                        }
-                    } else {
-                        let start = i;
-                        while i < bytes.len() && bytes[i] != b'.' && bytes[i] != b'#' {
-                            i += 1;
-                        }
-                        if i > start {
-                            class_name = Some(&trimmed[start..i]);
-                        }
-                    }
-                }
-                Some((class_name, id_name, tags))
-            })
-            .collect();
-        let mut matched = Vec::new();
-        for desc in this.get_descendants() {
-            let hit = clauses.iter().any(|(class_name, id_name, tags)| {
-                if let Some(cls) = class_name
-                    && !class_is_a(desc.class_name, cls).unwrap_or(false)
-                {
-                    return false;
-                }
-                if let Some(name) = id_name
-                    && desc.get_name() != *name
-                {
-                    return false;
-                }
-                tags.iter().all(|tag| desc.has_tag(*tag))
-            });
-            if hit {
-                matched.push(desc);
-            }
-        }
-        Ok(LuaValue::Table(Instance::vec_into_cached_lua(matched, lua)?))
+        let query = InstanceRegistry::host_query().ok_or_else(|| {
+            LuaError::RuntimeError("QueryDescendants has no host that reads its selectors".to_string())
+        })?;
+        Ok(LuaValue::Table(Instance::vec_into_cached_lua(query(lua, this, &selector)?, lua)?))
     });
     m.add_method("GetFullName", |lua, this, ()| {
         ensure_not_destroyed(this)?;

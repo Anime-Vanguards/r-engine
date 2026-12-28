@@ -10,10 +10,10 @@
 # Why upstream lacks it: upstream hashes by address, and a game never depends on the collector's pace being the same in two builds.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 2a4eb3e..b6047ce 100644
+index b1f41d2..2fc919f 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -787,6 +787,13 @@ LUA_API int lua_gcstate(lua_State* L);
+@@ -785,6 +785,13 @@ LUA_API int lua_gcstate(lua_State* L);
  */
  
  LUA_API void lua_setmemcat(lua_State* L, int category);

@@ -218,6 +218,8 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
         if (luaP_state)
             luaP_unwound(L, &status);
         // Luau will never throw this, but this can catch exceptions that escape from C++ implementations of external functions
+        // (errorjmp still names luaD_rawrunprotected_fast's frame, which is gone: an error raised below is thrown, not jumped to it)
+        L->global->errorjmp = nullptr;
         try
         {
             // there's no exception object on stack; let's push the error on stack so that error handling below can proceed

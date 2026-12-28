@@ -10,10 +10,10 @@
 # Why upstream lacks it: it has no cold touches (13).
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 7b45d6e..f40f46f 100644
+index 3e16875..4073182 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -484,8 +484,10 @@ LUA_API void lua_coldframe(lua_State* L);
+@@ -482,8 +482,10 @@ LUA_API void lua_coldframe(lua_State* L);
  #define LUA_WORK_VMCALLS 229 // calls of a script's Luau functions the VM made itself, with no CALL instruction: a metamethod, __iter, and a generalized loop's iterator function at each step
  #define LUA_WORK_RARECFUNCS 228 // of LUA_WORK_COLDCFUNCS, the functions no script called in the frame before either
  #define LUA_WORK_RAREHOSTFUNCS 227 // of LUA_WORK_COLDHOSTFUNCS, the same (every one that is the host's own Luau)
@@ -26,9 +26,10 @@ index 7b45d6e..f40f46f 100644
  // operation the host prices itself, so the library counts above (LUA_WORK_LIBOBJECTS, ALLOCBYTES, GCOBJECTS) leave it out
  LUA_API void lua_sethostcfunction(lua_CFunction f);
 diff --git a/luau/VM/src/lbaselib.cpp b/luau/VM/src/lbaselib.cpp
+index eb3490c..809a769 100644
 --- a/luau/VM/src/lbaselib.cpp
 +++ b/luau/VM/src/lbaselib.cpp
-@@ -300,6 +300,7 @@
+@@ -300,6 +300,7 @@ static int luaB_rawget(lua_State* L)
      luaC_touch(L, hvalue(L->base));
      luaL_checkany(L, 2);
      lua_settop(L, 2);
@@ -36,7 +37,7 @@ diff --git a/luau/VM/src/lbaselib.cpp b/luau/VM/src/lbaselib.cpp
      lua_rawget(L, 1);
      return 1;
  }
-@@ -311,6 +312,8 @@
+@@ -311,6 +312,8 @@ static int luaB_rawset(lua_State* L)
      luaL_checkany(L, 2);
      luaL_checkany(L, 3);
      lua_settop(L, 3);
@@ -46,9 +47,10 @@ diff --git a/luau/VM/src/lbaselib.cpp b/luau/VM/src/lbaselib.cpp
      return 1;
  }
 diff --git a/luau/VM/src/lbuiltins.cpp b/luau/VM/src/lbuiltins.cpp
+index 9fc25a1..551cde3 100644
 --- a/luau/VM/src/lbuiltins.cpp
 +++ b/luau/VM/src/lbuiltins.cpp
-@@ -1024,6 +1024,7 @@
+@@ -1024,6 +1024,7 @@ static int luauF_rawget(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
      if (nparams >= 2 && nresults <= 1 && ttistable(arg0))
      {
          luaC_touch(L, hvalue(arg0));
@@ -56,7 +58,7 @@ diff --git a/luau/VM/src/lbuiltins.cpp b/luau/VM/src/lbuiltins.cpp
          setobj2s(L, res, luaH_get(hvalue(arg0), args));
          return 1;
      }
-@@ -1048,6 +1049,7 @@
+@@ -1048,6 +1049,7 @@ static int luauF_rawset(lua_State* L, StkId res, TValue* arg0, int nresults, Stk
          if (t->readonly)
              return -1;
  
@@ -65,7 +67,7 @@ diff --git a/luau/VM/src/lbuiltins.cpp b/luau/VM/src/lbuiltins.cpp
          setobj2t(L, luaH_set(L, t, args), args + 1);
          luaC_barriert(L, t, args + 1);
 diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
-index 8aa2e2f..9de1ac5 100644
+index a4852a6..9d77d0e 100644
 --- a/luau/VM/src/lgc.cpp
 +++ b/luau/VM/src/lgc.cpp
 @@ -1722,6 +1722,14 @@ struct NativeColdBlocks
@@ -93,7 +95,7 @@ index 8aa2e2f..9de1ac5 100644
      std::unordered_map<Proto*, ColdCode>* overflow = nullptr;
      std::vector<Proto*> activeOverflow;
  };
-@@ -2203,6 +2214,9 @@ void luaC_coldtouch(lua_State* L, GCObject* o)
+@@ -2169,6 +2180,9 @@ void luaC_coldtouch(lua_State* L, GCObject* o)
      case LUA_TTABLE:
          g->work.coldtables++;
          luaE_workmarkbit(g, LUA_WBIT_COLDTABLES);
@@ -103,7 +105,7 @@ index 8aa2e2f..9de1ac5 100644
          if (luaP_state)
          {
              luaP_coldtouch(L, o);
-@@ -2222,6 +2236,45 @@ void luaC_coldtouch(lua_State* L, GCObject* o)
+@@ -2188,6 +2202,45 @@ void luaC_coldtouch(lua_State* L, GCObject* o)
      }
  }
  
@@ -149,7 +151,7 @@ index 8aa2e2f..9de1ac5 100644
  void luaC_coldfreed(lua_State* L, Proto* p)
  {
      if ((p->execflags & PEF_WORK_CLOCKED) != 0)
-@@ -2463,6 +2516,7 @@ static void coldclear(lua_State* L, ColdState* c)
+@@ -2424,6 +2477,7 @@ static void coldclear(lua_State* L, ColdState* c)
      for (size_t i = 0; i < c->touchedcount; ++i)
          c->touched[i]->gch.marked &= cast_byte(~bitmask(COLDBIT));
      c->touchedcount = 0;
@@ -158,7 +160,7 @@ index 8aa2e2f..9de1ac5 100644
          luaM_releasepage(L, c->pages[i]);
      c->pagecount = 0;
 diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
-index 5066a2c..e117adc 100644
+index 3f636fe..3aacf09 100644
 --- a/luau/VM/src/lgc.h
 +++ b/luau/VM/src/lgc.h
 @@ -180,6 +180,20 @@ LUAI_FUNC void luaC_coldfree(lua_State* L);
@@ -212,7 +214,7 @@ index 5336177..d13665e 100644
  LUAI_FUNC TValue* luaH_newkey(lua_State* L, LuaTable* t, const TValue* key);
  LUAI_FUNC LuaTable* luaH_new(lua_State* L, int narray, int lnhash);
 diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
-index 67671e5..ee26815 100644
+index 02e1ba5..5691baa 100644
 --- a/luau/VM/src/ltablib.cpp
 +++ b/luau/VM/src/ltablib.cpp
 @@ -242,6 +242,7 @@ static int tinsert(lua_State* L)
@@ -232,10 +234,10 @@ index 67671e5..ee26815 100644
  
      lua_pushnil(L);
 diff --git a/luau/VM/src/lvmutils.cpp b/luau/VM/src/lvmutils.cpp
-index 46df1b6..38c1d8b 100644
+index 78fac5f..031728f 100644
 --- a/luau/VM/src/lvmutils.cpp
 +++ b/luau/VM/src/lvmutils.cpp
-@@ -239,6 +239,7 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
+@@ -238,6 +238,7 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
          { // `t' is a table?
              LuaTable* h = hvalue(t);
              luaC_touch(L, h);
@@ -243,7 +245,7 @@ index 46df1b6..38c1d8b 100644
  
              const TValue* res = luaH_get(h, key); // do a primitive get
  
-@@ -330,6 +331,7 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
+@@ -329,6 +330,7 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
          { // `t' is a table?
              LuaTable* h = hvalue(t);
              luaC_touch(L, h);

@@ -9,10 +9,10 @@
 # Why upstream lacks it: it has no cold touches (13).
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 8d910f5..f78728e 100644
+index 6c4e2ac..46912b9 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -487,10 +487,11 @@ LUA_API void lua_coldstep(lua_State* L);
+@@ -485,10 +485,11 @@ LUA_API void lua_coldstep(lua_State* L);
  #define LUA_WORK_VMCALLS 229 // calls of a script's Luau functions the VM made itself, with no CALL instruction: a metamethod, __iter, and a generalized loop's iterator function at each step
  #define LUA_WORK_RARECFUNCS 228 // of LUA_WORK_COLDCFUNCS, the functions no script called in the frame before either
  #define LUA_WORK_RAREHOSTFUNCS 227 // of LUA_WORK_COLDHOSTFUNCS, the same (every one that is the host's own Luau)
@@ -28,7 +28,7 @@ index 8d910f5..f78728e 100644
  // data was new to the frame they ran in, up to the running frame, and what had run and what there was for it when that one began
  #define LUA_WORK_DATA 223
 diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
-index 274e341..8a2ec1e 100644
+index e16dcca..718b458 100644
 --- a/luau/VM/src/lgc.cpp
 +++ b/luau/VM/src/lgc.cpp
 @@ -1722,7 +1722,7 @@ struct NativeColdBlocks
@@ -51,7 +51,7 @@ index 274e341..8a2ec1e 100644
      std::unordered_map<const LuaTable*, ColdParts> parts;
      std::unordered_map<Proto*, ColdCode>* overflow = nullptr;
      std::vector<Proto*> activeOverflow;
-@@ -2255,8 +2255,9 @@ void luaC_coldline(lua_State* L, LuaTable* h, const TValue* key)
+@@ -2221,8 +2221,9 @@ void luaC_coldline(lua_State* L, LuaTable* h, const TValue* key)
      // (the first is the table's own first touch)
      if (part->second.lines)
      {
@@ -64,7 +64,7 @@ index 274e341..8a2ec1e 100644
      part->second.lines |= line;
  }
 diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
-index dcf94d1..268c663 100644
+index 5b85440..83594df 100644
 --- a/luau/VM/src/lgc.h
 +++ b/luau/VM/src/lgc.h
 @@ -191,10 +191,11 @@ LUAI_FUNC void luaC_coldfree(lua_State* L);

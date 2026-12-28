@@ -13,8 +13,8 @@ use crate::exports::LuaExportsTable;
 
 use super::{super::*, Vector3, VectorArg, charge_host_nanos, float32 as f32m, native_vector};
 use crate::datatypes::script_error::{
-    argument_missing, cast_name, invalid_argument, invalid_method_arg, is_namecall, luau_arg_named, luau_number,
-    luau_self, missing_argument, raise_script, reflected_arg, reflected_float_arg, script_error, type_name,
+    argument_missing, cast_name, invalid_argument, invalid_method_arg, luau_arg_named, luau_number,
+    luau_self, missing_argument, reflected_arg, reflected_float_arg, script_error, type_name,
     unable_to_cast, userdata_of, MethodMembers,
 };
 
@@ -142,171 +142,6 @@ fn fuzzy_eq_rotation(a: &CFrame, b: &CFrame, eps: f32) -> bool {
         }
     }
     sum.sqrt() / std::f32::consts::SQRT_2 <= eps
-}
-
-/// The script-facing `FuzzyEq`: a C function, so that its errors are the client's plain strings raised from the calling line
-/// (an mlua callback raises its error as a userdata with a traceback). Its upvalue is [`fuzzy_eq_checked`], which checks the
-/// arguments as the client does and answers `(0, result)` or `(n, nil)`: argument `n` is not what it should be (1-3), or the
-/// eps is out of range (4).
-struct FuzzyEqMethod;
-
-impl IntoLua for FuzzyEqMethod {
-    fn into_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
-        let checked = lua.create_function(fuzzy_eq_checked)?;
-        let method = unsafe {
-            lua.exec_raw::<LuaFunction>(checked, |state| {
-                mlua::ffi::lua_pushcclosurek(state, fuzzy_eq_c, c"FuzzyEq".as_ptr(), 1, None);
-            })?
-        };
-        Ok(LuaValue::Function(method))
-    }
-}
-
-fn fuzzy_eq_checked(lua: &Lua, args: LuaMultiValue) -> LuaResult<(i64, LuaValue)> {
-    let cframe = |value: Option<&LuaValue>| match value {
-        Some(LuaValue::UserData(ud)) => ud.borrow::<CFrame>().ok().map(|cf| *cf),
-        _ => None,
-    };
-    let Some(this) = cframe(args.front()) else { return Ok((1, LuaValue::Nil)) };
-    let Some(other) = cframe(args.get(1)) else { return Ok((2, LuaValue::Nil)) };
-    let eps = match args.get(2) {
-        None => 1e-5f32,
-        Some(value) => match lua.coerce_number(value.clone())? {
-            Some(number) => number as f32,
-            None => return Ok((3, LuaValue::Nil)),
-        },
-    };
-    // (Roblox's message for an eps whose size, as a float, is over 0.1; NaN passes it)
-    if eps.abs() > 0.1 {
-        return Ok((4, LuaValue::Nil));
-    }
-    let close = if fuzzy_eq_position(&this, &other, eps) {
-        charge_host_nanos(lua, price::FUZZY_EQ);
-        fuzzy_eq_rotation(&this, &other, eps)
-    } else {
-        charge_host_nanos(lua, price::FUZZY_EQ_MOVED);
-        false
-    };
-    Ok((0, LuaValue::Boolean(close)))
-}
-
-/// A script's `typeof` of the argument at `index`, for an error message: a userdata's `__type` (not a newproxy's), Vector3
-/// for a vector, else the basic type's name.
-unsafe fn fuzzy_eq_type_name(state: *mut mlua::ffi::lua_State, index: std::ffi::c_int) -> String {
-    use mlua::ffi;
-    unsafe {
-        let kind = ffi::lua_type(state, index);
-        if kind == ffi::LUA_TVECTOR {
-            return "Vector3".to_string();
-        }
-        if kind == ffi::LUA_TUSERDATA
-            && ffi::lua_userdatatag(state, index) != ffi::LUA_UTAG_LIMIT + 1
-            && ffi::luaL_getmetafield(state, index, c"__type".as_ptr()) != 0
-        {
-            let name = if ffi::lua_type(state, -1) == ffi::LUA_TSTRING {
-                let mut length = 0;
-                let text = ffi::lua_tolstring(state, -1, &mut length);
-                Some(String::from_utf8_lossy(std::slice::from_raw_parts(text.cast::<u8>(), length)).into_owned())
-            } else {
-                None
-            };
-            ffi::lua_pop(state, 1);
-            if let Some(name) = name {
-                return name;
-            }
-        }
-        std::ffi::CStr::from_ptr(ffi::lua_typename(state, kind)).to_string_lossy().into_owned()
-    }
-}
-
-unsafe extern "C-unwind" fn fuzzy_eq_c(state: *mut mlua::ffi::lua_State) -> std::ffi::c_int {
-    use mlua::ffi;
-    unsafe {
-        let count = ffi::lua_gettop(state);
-        if count < 2 {
-            let message = format!("Invalid number of arguments: {count}, CFrame.FuzzyEq expects 2 or 3.");
-            ffi::lua_pushlstring(state, message.as_ptr().cast(), message.len());
-            drop(message);
-            ffi::lua_error(state);
-        }
-        let given = count.min(3);
-        ffi::lua_pushvalue(state, ffi::lua_upvalueindex(1));
-        for index in 1..=given {
-            ffi::lua_pushvalue(state, index);
-        }
-        ffi::lua_call(state, given, 2);
-        let status = ffi::lua_tointeger(state, -2);
-        if status == 0 {
-            return 1;
-        }
-        let to = if is_namecall() { "" } else { " to 'FuzzyEq'" };
-        let message = match status {
-            1 => format!("invalid argument #1 to 'FuzzyEq' (CFrame expected, got {})", fuzzy_eq_type_name(state, 1)),
-            2 => format!("invalid argument #2{to} (CFrame expected, got {})", fuzzy_eq_type_name(state, 2)),
-            3 => format!("invalid argument #3{to} (number expected, got {})", fuzzy_eq_type_name(state, 3)),
-            _ => String::from("The eps value provided to FuzzyEq should be a small positive value <= 0.1"),
-        };
-        raise_script(state, message, status != 4)
-    }
-}
-
-/// The script-facing `AngleBetween` (types::float32 `angle_between`): a C function, as [`FuzzyEqMethod`] is, so that its
-/// errors are the client's plain strings (measured in a playing client, 0.747: tools/parity/probes/cframe_angle_between.luau).
-/// Any count but two raises `Invalid number of arguments. CFrame:AngleBetween expected 2, got <n>.` without a position; a
-/// non-CFrame raises from the calling line, argument #1 naming the method (only a `.` call can pass one) and argument #2
-/// without the name, as a `:` call's does (a client names it in a `.` call too, which a method found through `__index`
-/// cannot tell apart). Its upvalue checks the two values and answers `(0, angle)` or `(n, nil)` for a bad argument `n`.
-struct AngleBetweenMethod;
-
-impl IntoLua for AngleBetweenMethod {
-    fn into_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
-        let checked = lua.create_function(angle_between_checked)?;
-        let method = unsafe {
-            lua.exec_raw::<LuaFunction>(checked, |state| {
-                mlua::ffi::lua_pushcclosurek(state, angle_between_c, c"AngleBetween".as_ptr(), 1, None);
-            })?
-        };
-        Ok(LuaValue::Function(method))
-    }
-}
-
-fn angle_between_checked(lua: &Lua, (this, other): (LuaValue, LuaValue)) -> LuaResult<(i64, LuaValue)> {
-    let cframe = |value: &LuaValue| match value {
-        LuaValue::UserData(ud) => ud.borrow::<CFrame>().ok().map(|cf| *cf),
-        _ => None,
-    };
-    let Some(this) = cframe(&this) else { return Ok((1, LuaValue::Nil)) };
-    let Some(other) = cframe(&other) else { return Ok((2, LuaValue::Nil)) };
-    charge_host_nanos(lua, price::ANGLE_BETWEEN);
-    Ok((0, LuaValue::Number(f32m::angle_between(&this.rot(), &other.rot()))))
-}
-
-unsafe extern "C-unwind" fn angle_between_c(state: *mut mlua::ffi::lua_State) -> std::ffi::c_int {
-    use mlua::ffi;
-    unsafe {
-        let count = ffi::lua_gettop(state);
-        if count != 2 {
-            let message = format!("Invalid number of arguments. CFrame:AngleBetween expected 2, got {count}.");
-            ffi::lua_pushlstring(state, message.as_ptr().cast(), message.len());
-            drop(message);
-            ffi::lua_error(state);
-        }
-        ffi::lua_pushvalue(state, ffi::lua_upvalueindex(1));
-        ffi::lua_pushvalue(state, 1);
-        ffi::lua_pushvalue(state, 2);
-        ffi::lua_call(state, 2, 2);
-        let status = ffi::lua_tointeger(state, -2);
-        if status == 0 {
-            return 1;
-        }
-        let message = if status == 1 {
-            format!("invalid argument #1 to 'AngleBetween' (CFrame expected, got {})", fuzzy_eq_type_name(state, 1))
-        } else {
-            let to = if is_namecall() { "" } else { " to 'AngleBetween'" };
-            format!("invalid argument #2{to} (CFrame expected, got {})", fuzzy_eq_type_name(state, 2))
-        };
-        raise_script(state, message, true)
-    }
 }
 
 /// A method under each of its names, made for each name by `$factory(name)` (it checks its own arguments, as a client
@@ -651,13 +486,43 @@ impl LuaUserData for CFrame {
                 Ok(native_vector(-this.orientation().z_axis))
             });
         }
-        // (a C function in the methods table: see FuzzyEqMethod)
-        fields.add_field("FuzzyEq", FuzzyEqMethod);
-        fields.add_field("AngleBetween", AngleBetweenMethod);
     }
 
     #[allow(clippy::too_many_lines)]
     fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
+        // (an eps whose size, as a float, is over 0.1 is Roblox's message, without a position; NaN passes it)
+        methods.add_function("FuzzyEq", |lua, args: LuaMultiValue| {
+            if args.len() < 2 {
+                return Err(script_error(format!("Invalid number of arguments: {}, CFrame.FuzzyEq expects 2 or 3.", args.len()), false));
+            }
+            let this = luau_self::<CFrame>(&args, "FuzzyEq", "CFrame")?;
+            let other = luau_arg_named::<CFrame>(&args, 2, "FuzzyEq", "CFrame")?;
+            let eps = match args.get(2) {
+                None => 1e-5f32,
+                Some(value) => luau_number(lua, value).ok_or_else(|| invalid_method_arg(3, "FuzzyEq", "number", value))? as f32,
+            };
+            if eps.abs() > 0.1 {
+                return Err(script_error("The eps value provided to FuzzyEq should be a small positive value <= 0.1", false));
+            }
+            if fuzzy_eq_position(&this, &other, eps) {
+                charge_host_nanos(lua, price::FUZZY_EQ);
+                Ok(fuzzy_eq_rotation(&this, &other, eps))
+            } else {
+                charge_host_nanos(lua, price::FUZZY_EQ_MOVED);
+                Ok(false)
+            }
+        });
+        // (types::float32 `angle_between`; its errors measured in a playing client, 0.747: r-engine's
+        // tools/parity/probes/cframe_angle_between.luau. A count other than two is refused without a position)
+        methods.add_function("AngleBetween", |lua, args: LuaMultiValue| {
+            if args.len() != 2 {
+                return Err(script_error(format!("Invalid number of arguments. CFrame:AngleBetween expected 2, got {}.", args.len()), false));
+            }
+            let this = luau_self::<CFrame>(&args, "AngleBetween", "CFrame")?;
+            let other = luau_arg_named::<CFrame>(&args, 2, "AngleBetween", "CFrame")?;
+            charge_host_nanos(lua, price::ANGLE_BETWEEN);
+            Ok(f32m::angle_between(&this.rot(), &other.rot()))
+        });
         // Methods, and the deprecated lowercase names Roblox still answers, with a playing client's argument errors (Studio
         // 0.747, r-engine's tools/parity/probes/datatype_errors.luau): Inverse and Lerp go through its reflection ("Argument 1
         // missing or nil", "Unable to cast double to CoordinateFrame"), Lerp checking self, then the alpha, then the goal;

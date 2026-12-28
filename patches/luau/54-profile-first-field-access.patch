@@ -9,10 +9,10 @@
 # Why upstream lacks it: it has no stepping profile (16, 17).
 
 diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
-index d049cf9..a1666d8 100644
+index 5fb82d0..b353618 100644
 --- a/luau/VM/src/lprofile.cpp
 +++ b/luau/VM/src/lprofile.cpp
-@@ -2508,6 +2508,10 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
+@@ -2467,6 +2467,10 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
          case LOP_SETTABLEN:
          case LOP_NAMECALL:
          case LOP_LENGTH:

@@ -10,10 +10,10 @@
 # (src/cost.rs SCRIPT_ERROR); a live Luau VM runs on the real clock and needs no counter.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 6561f21..6a35c30 100644
+index ae32bf8..9fdd283 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -458,8 +458,9 @@ LUA_API void lua_coldframe(lua_State* L);
+@@ -456,8 +456,9 @@ LUA_API void lua_coldframe(lua_State* L);
  #define LUA_WORK_BUFBIGCOPY 233 // bytes one buffer.copy, buffer.fill or buffer.writestring moved, of a call that moved over 64 KB (past a core's nearest caches)
  #define LUA_WORK_LARGEBUFFER 232 // new buffers of at least 64 KB: OS/allocator segment commit overhead beyond per-byte zeroing
  #define LUA_WORK_BUFDRAMCOPY 231 // bytes one buffer.copy, buffer.fill or buffer.writestring moved, of a call that moved over 1 MB (DRAM bandwidth tier)
@@ -25,10 +25,10 @@ index 6561f21..6a35c30 100644
  // operation the host prices itself, so the library counts above (LUA_WORK_LIBOBJECTS, ALLOCBYTES, GCOBJECTS) leave it out
  LUA_API void lua_sethostcfunction(lua_CFunction f);
 diff --git a/luau/VM/src/ldo.cpp b/luau/VM/src/ldo.cpp
-index 710f18e..4c7fc96 100644
+index 1cd038a..c31316c 100644
 --- a/luau/VM/src/ldo.cpp
 +++ b/luau/VM/src/ldo.cpp
-@@ -96,6 +96,7 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
+@@ -89,6 +89,7 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
  
  l_noret luaD_throw(lua_State* L, int errcode)
  {
@@ -36,7 +36,7 @@ index 710f18e..4c7fc96 100644
      if (lua_jmpbuf* jb = L->global->errorjmp)
      {
          jb->status = errcode;
-@@ -245,6 +246,7 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
+@@ -240,6 +241,7 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
  
  l_noret luaD_throw(lua_State* L, int errcode)
  {
@@ -45,10 +45,10 @@ index 710f18e..4c7fc96 100644
      {
          jb->status = errcode;
 diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
-index 241c835..6c12fcb 100644
+index 9065d92..d2a5aca 100644
 --- a/luau/VM/src/lstate.h
 +++ b/luau/VM/src/lstate.h
-@@ -562,6 +562,18 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
+@@ -560,6 +560,18 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
              luaE_workmarkhostop((L)->global, (slot)); \
          } \
      } while (0)

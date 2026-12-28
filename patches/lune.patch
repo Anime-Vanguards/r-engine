@@ -1116,10 +1116,10 @@ index 8cec57a..b3d3e93 100644
      (363, "Flint", (105, 102, 92)),
      (364, "Dark taupe", (90, 76, 66)),
 diff --git a/crates/lune-roblox/src/datatypes/types/cframe.rs b/crates/lune-roblox/src/datatypes/types/cframe.rs
-index 5c5511e..1eba834 100644
+index 5c5511e..bccb145 100644
 --- a/crates/lune-roblox/src/datatypes/types/cframe.rs
 +++ b/crates/lune-roblox/src/datatypes/types/cframe.rs
-@@ -3,26 +3,356 @@
+@@ -3,26 +3,191 @@
  use core::fmt;
  use std::ops;
  
@@ -1136,8 +1136,8 @@ index 5c5511e..1eba834 100644
 -use super::{super::*, Vector3};
 +use super::{super::*, Vector3, VectorArg, charge_host_nanos, float32 as f32m, native_vector};
 +use crate::datatypes::script_error::{
-+    argument_missing, cast_name, invalid_argument, invalid_method_arg, is_namecall, luau_arg_named, luau_number,
-+    luau_self, missing_argument, raise_script, reflected_arg, reflected_float_arg, script_error, type_name,
++    argument_missing, cast_name, invalid_argument, invalid_method_arg, luau_arg_named, luau_number,
++    luau_self, missing_argument, reflected_arg, reflected_float_arg, script_error, type_name,
 +    unable_to_cast, userdata_of, MethodMembers,
 +};
  
@@ -1269,171 +1269,6 @@ index 5c5511e..1eba834 100644
 +    sum.sqrt() / std::f32::consts::SQRT_2 <= eps
 +}
 +
-+/// The script-facing `FuzzyEq`: a C function, so that its errors are the client's plain strings raised from the calling line
-+/// (an mlua callback raises its error as a userdata with a traceback). Its upvalue is [`fuzzy_eq_checked`], which checks the
-+/// arguments as the client does and answers `(0, result)` or `(n, nil)`: argument `n` is not what it should be (1-3), or the
-+/// eps is out of range (4).
-+struct FuzzyEqMethod;
-+
-+impl IntoLua for FuzzyEqMethod {
-+    fn into_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
-+        let checked = lua.create_function(fuzzy_eq_checked)?;
-+        let method = unsafe {
-+            lua.exec_raw::<LuaFunction>(checked, |state| {
-+                mlua::ffi::lua_pushcclosurek(state, fuzzy_eq_c, c"FuzzyEq".as_ptr(), 1, None);
-+            })?
-+        };
-+        Ok(LuaValue::Function(method))
-+    }
-+}
-+
-+fn fuzzy_eq_checked(lua: &Lua, args: LuaMultiValue) -> LuaResult<(i64, LuaValue)> {
-+    let cframe = |value: Option<&LuaValue>| match value {
-+        Some(LuaValue::UserData(ud)) => ud.borrow::<CFrame>().ok().map(|cf| *cf),
-+        _ => None,
-+    };
-+    let Some(this) = cframe(args.front()) else { return Ok((1, LuaValue::Nil)) };
-+    let Some(other) = cframe(args.get(1)) else { return Ok((2, LuaValue::Nil)) };
-+    let eps = match args.get(2) {
-+        None => 1e-5f32,
-+        Some(value) => match lua.coerce_number(value.clone())? {
-+            Some(number) => number as f32,
-+            None => return Ok((3, LuaValue::Nil)),
-+        },
-+    };
-+    // (Roblox's message for an eps whose size, as a float, is over 0.1; NaN passes it)
-+    if eps.abs() > 0.1 {
-+        return Ok((4, LuaValue::Nil));
-+    }
-+    let close = if fuzzy_eq_position(&this, &other, eps) {
-+        charge_host_nanos(lua, price::FUZZY_EQ);
-+        fuzzy_eq_rotation(&this, &other, eps)
-+    } else {
-+        charge_host_nanos(lua, price::FUZZY_EQ_MOVED);
-+        false
-+    };
-+    Ok((0, LuaValue::Boolean(close)))
-+}
-+
-+/// A script's `typeof` of the argument at `index`, for an error message: a userdata's `__type` (not a newproxy's), Vector3
-+/// for a vector, else the basic type's name.
-+unsafe fn fuzzy_eq_type_name(state: *mut mlua::ffi::lua_State, index: std::ffi::c_int) -> String {
-+    use mlua::ffi;
-+    unsafe {
-+        let kind = ffi::lua_type(state, index);
-+        if kind == ffi::LUA_TVECTOR {
-+            return "Vector3".to_string();
-+        }
-+        if kind == ffi::LUA_TUSERDATA
-+            && ffi::lua_userdatatag(state, index) != ffi::LUA_UTAG_LIMIT + 1
-+            && ffi::luaL_getmetafield(state, index, c"__type".as_ptr()) != 0
-+        {
-+            let name = if ffi::lua_type(state, -1) == ffi::LUA_TSTRING {
-+                let mut length = 0;
-+                let text = ffi::lua_tolstring(state, -1, &mut length);
-+                Some(String::from_utf8_lossy(std::slice::from_raw_parts(text.cast::<u8>(), length)).into_owned())
-+            } else {
-+                None
-+            };
-+            ffi::lua_pop(state, 1);
-+            if let Some(name) = name {
-+                return name;
-+            }
-+        }
-+        std::ffi::CStr::from_ptr(ffi::lua_typename(state, kind)).to_string_lossy().into_owned()
-+    }
-+}
-+
-+unsafe extern "C-unwind" fn fuzzy_eq_c(state: *mut mlua::ffi::lua_State) -> std::ffi::c_int {
-+    use mlua::ffi;
-+    unsafe {
-+        let count = ffi::lua_gettop(state);
-+        if count < 2 {
-+            let message = format!("Invalid number of arguments: {count}, CFrame.FuzzyEq expects 2 or 3.");
-+            ffi::lua_pushlstring(state, message.as_ptr().cast(), message.len());
-+            drop(message);
-+            ffi::lua_error(state);
-+        }
-+        let given = count.min(3);
-+        ffi::lua_pushvalue(state, ffi::lua_upvalueindex(1));
-+        for index in 1..=given {
-+            ffi::lua_pushvalue(state, index);
-+        }
-+        ffi::lua_call(state, given, 2);
-+        let status = ffi::lua_tointeger(state, -2);
-+        if status == 0 {
-+            return 1;
-+        }
-+        let to = if is_namecall() { "" } else { " to 'FuzzyEq'" };
-+        let message = match status {
-+            1 => format!("invalid argument #1 to 'FuzzyEq' (CFrame expected, got {})", fuzzy_eq_type_name(state, 1)),
-+            2 => format!("invalid argument #2{to} (CFrame expected, got {})", fuzzy_eq_type_name(state, 2)),
-+            3 => format!("invalid argument #3{to} (number expected, got {})", fuzzy_eq_type_name(state, 3)),
-+            _ => String::from("The eps value provided to FuzzyEq should be a small positive value <= 0.1"),
-+        };
-+        raise_script(state, message, status != 4)
-+    }
-+}
-+
-+/// The script-facing `AngleBetween` (types::float32 `angle_between`): a C function, as [`FuzzyEqMethod`] is, so that its
-+/// errors are the client's plain strings (measured in a playing client, 0.747: tools/parity/probes/cframe_angle_between.luau).
-+/// Any count but two raises `Invalid number of arguments. CFrame:AngleBetween expected 2, got <n>.` without a position; a
-+/// non-CFrame raises from the calling line, argument #1 naming the method (only a `.` call can pass one) and argument #2
-+/// without the name, as a `:` call's does (a client names it in a `.` call too, which a method found through `__index`
-+/// cannot tell apart). Its upvalue checks the two values and answers `(0, angle)` or `(n, nil)` for a bad argument `n`.
-+struct AngleBetweenMethod;
-+
-+impl IntoLua for AngleBetweenMethod {
-+    fn into_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
-+        let checked = lua.create_function(angle_between_checked)?;
-+        let method = unsafe {
-+            lua.exec_raw::<LuaFunction>(checked, |state| {
-+                mlua::ffi::lua_pushcclosurek(state, angle_between_c, c"AngleBetween".as_ptr(), 1, None);
-+            })?
-+        };
-+        Ok(LuaValue::Function(method))
-+    }
-+}
-+
-+fn angle_between_checked(lua: &Lua, (this, other): (LuaValue, LuaValue)) -> LuaResult<(i64, LuaValue)> {
-+    let cframe = |value: &LuaValue| match value {
-+        LuaValue::UserData(ud) => ud.borrow::<CFrame>().ok().map(|cf| *cf),
-+        _ => None,
-+    };
-+    let Some(this) = cframe(&this) else { return Ok((1, LuaValue::Nil)) };
-+    let Some(other) = cframe(&other) else { return Ok((2, LuaValue::Nil)) };
-+    charge_host_nanos(lua, price::ANGLE_BETWEEN);
-+    Ok((0, LuaValue::Number(f32m::angle_between(&this.rot(), &other.rot()))))
-+}
-+
-+unsafe extern "C-unwind" fn angle_between_c(state: *mut mlua::ffi::lua_State) -> std::ffi::c_int {
-+    use mlua::ffi;
-+    unsafe {
-+        let count = ffi::lua_gettop(state);
-+        if count != 2 {
-+            let message = format!("Invalid number of arguments. CFrame:AngleBetween expected 2, got {count}.");
-+            ffi::lua_pushlstring(state, message.as_ptr().cast(), message.len());
-+            drop(message);
-+            ffi::lua_error(state);
-+        }
-+        ffi::lua_pushvalue(state, ffi::lua_upvalueindex(1));
-+        ffi::lua_pushvalue(state, 1);
-+        ffi::lua_pushvalue(state, 2);
-+        ffi::lua_call(state, 2, 2);
-+        let status = ffi::lua_tointeger(state, -2);
-+        if status == 0 {
-+            return 1;
-+        }
-+        let message = if status == 1 {
-+            format!("invalid argument #1 to 'AngleBetween' (CFrame expected, got {})", fuzzy_eq_type_name(state, 1))
-+        } else {
-+            let to = if is_namecall() { "" } else { " to 'AngleBetween'" };
-+            format!("invalid argument #2{to} (CFrame expected, got {})", fuzzy_eq_type_name(state, 2))
-+        };
-+        raise_script(state, message, true)
-+    }
-+}
-+
 +/// A method under each of its names, made for each name by `$factory(name)` (it checks its own arguments, as a client
 +/// does, and charges its price once they pass)
 +macro_rules! aliased_named {
@@ -1481,7 +1316,7 @@ index 5c5511e..1eba834 100644
  impl CFrame {
      pub const IDENTITY: Self = Self(Mat4::IDENTITY);
  
-@@ -38,8 +368,47 @@ impl CFrame {
+@@ -38,8 +203,47 @@ impl CFrame {
          )
      }
  
@@ -1530,7 +1365,7 @@ index 5c5511e..1eba834 100644
      }
  }
  
-@@ -48,126 +417,168 @@ impl LuaExportsTable for CFrame {
+@@ -48,126 +252,168 @@ impl LuaExportsTable for CFrame {
  
      #[allow(clippy::too_many_lines)]
      fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
@@ -1753,11 +1588,7 @@ index 5c5511e..1eba834 100644
 +                read_numbers(&args, &mut n);
 +                Ok(CFrame::from_parts([n[0], n[1], n[2]], f32m::rot_from_quat([n[3], n[4], n[5], n[6]])))
 +            }
- 
--            _ => Err(LuaError::RuntimeError(format!(
--                "Invalid number of arguments: expected 0, 1, 3, 7, or 12, got {}",
--                args.len()
--            ))),
++
 +            12 => {
 +                read_numbers(&args, &mut n);
 +                Ok(CFrame(Mat4::from_cols_array_2d(&[
@@ -1767,7 +1598,11 @@ index 5c5511e..1eba834 100644
 +                    [n[0], n[1], n[2], 1.0],
 +                ])))
 +            }
-+
+ 
+-            _ => Err(LuaError::RuntimeError(format!(
+-                "Invalid number of arguments: expected 0, 1, 3, 7, or 12, got {}",
+-                args.len()
+-            ))),
 +            count => Err(script_error(format!("Invalid number of arguments: {count}"), false)),
 +            }
          };
@@ -1788,7 +1623,7 @@ index 5c5511e..1eba834 100644
              .with_function("lookAt", cframe_look_at)?
              .with_function("new", cframe_new)?
              .build_readonly()
-@@ -176,8 +587,22 @@ impl LuaExportsTable for CFrame {
+@@ -176,8 +422,22 @@ impl LuaExportsTable for CFrame {
  
  impl LuaUserData for CFrame {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
@@ -1813,7 +1648,7 @@ index 5c5511e..1eba834 100644
              Ok(CFrame(Mat4::from_cols(
                  this.0.x_axis,
                  this.0.y_axis,
-@@ -185,111 +610,185 @@ impl LuaUserData for CFrame {
+@@ -185,111 +445,215 @@ impl LuaUserData for CFrame {
                  Vec3::ZERO.extend(1.0),
              )))
          });
@@ -1870,9 +1705,6 @@ index 5c5511e..1eba834 100644
 +                Ok(native_vector(-this.orientation().z_axis))
 +            });
 +        }
-+        // (a C function in the methods table: see FuzzyEqMethod)
-+        fields.add_field("FuzzyEq", FuzzyEqMethod);
-+        fields.add_field("AngleBetween", AngleBetweenMethod);
      }
  
      #[allow(clippy::too_many_lines)]
@@ -1903,6 +1735,39 @@ index 5c5511e..1eba834 100644
 -                rotation.normalize(),
 -                translation,
 -            )))
++        // (an eps whose size, as a float, is over 0.1 is Roblox's message, without a position; NaN passes it)
++        methods.add_function("FuzzyEq", |lua, args: LuaMultiValue| {
++            if args.len() < 2 {
++                return Err(script_error(format!("Invalid number of arguments: {}, CFrame.FuzzyEq expects 2 or 3.", args.len()), false));
++            }
++            let this = luau_self::<CFrame>(&args, "FuzzyEq", "CFrame")?;
++            let other = luau_arg_named::<CFrame>(&args, 2, "FuzzyEq", "CFrame")?;
++            let eps = match args.get(2) {
++                None => 1e-5f32,
++                Some(value) => luau_number(lua, value).ok_or_else(|| invalid_method_arg(3, "FuzzyEq", "number", value))? as f32,
++            };
++            if eps.abs() > 0.1 {
++                return Err(script_error("The eps value provided to FuzzyEq should be a small positive value <= 0.1", false));
++            }
++            if fuzzy_eq_position(&this, &other, eps) {
++                charge_host_nanos(lua, price::FUZZY_EQ);
++                Ok(fuzzy_eq_rotation(&this, &other, eps))
++            } else {
++                charge_host_nanos(lua, price::FUZZY_EQ_MOVED);
++                Ok(false)
++            }
++        });
++        // (types::float32 `angle_between`; its errors measured in a playing client, 0.747: r-engine's
++        // tools/parity/probes/cframe_angle_between.luau. A count other than two is refused without a position)
++        methods.add_function("AngleBetween", |lua, args: LuaMultiValue| {
++            if args.len() != 2 {
++                return Err(script_error(format!("Invalid number of arguments. CFrame:AngleBetween expected 2, got {}.", args.len()), false));
++            }
++            let this = luau_self::<CFrame>(&args, "AngleBetween", "CFrame")?;
++            let other = luau_arg_named::<CFrame>(&args, 2, "AngleBetween", "CFrame")?;
++            charge_host_nanos(lua, price::ANGLE_BETWEEN);
++            Ok(f32m::angle_between(&this.rot(), &other.rot()))
++        });
 +        // Methods, and the deprecated lowercase names Roblox still answers, with a playing client's argument errors (Studio
 +        // 0.747, r-engine's tools/parity/probes/datatype_errors.luau): Inverse and Lerp go through its reflection ("Argument 1
 +        // missing or nil", "Unable to cast double to CoordinateFrame"), Lerp checking self, then the alpha, then the goal;
@@ -2097,7 +1962,7 @@ index 5c5511e..1eba834 100644
              let pos = this.position();
              let transposed = this.orientation().transpose();
              Ok((
-@@ -299,78 +798,157 @@ impl LuaUserData for CFrame {
+@@ -299,78 +663,157 @@ impl LuaUserData for CFrame {
                  transposed.z_axis.x, transposed.z_axis.y,   transposed.z_axis.z,
              ))
          });
@@ -2124,17 +1989,17 @@ index 5c5511e..1eba834 100644
 +            let this = luau_self::<CFrame>(&args, name, "CFrame")?;
 +            charge_host_nanos(lua, price::EULER);
 +            Ok(f32m::to_euler("YXZ", &this.rot()))
-+        });
+         });
+-        methods.add_method("ToAxisAngle", |_, this, ()| {
+-            let (axis, angle) = Quat::from_mat4(&this.0).to_axis_angle();
+-            Ok((Vector3(axis), angle))
 +        // ToEulerAngles(order = Enum.RotationOrder.XYZ): the three angles in x, y, z order for the rotation order named
 +        aliased_named!(methods, ["ToEulerAngles", "toEulerAngles"], |name| move |lua: &Lua, args: LuaMultiValue| {
 +            let this = luau_self::<CFrame>(&args, name, "CFrame")?;
 +            let order = rotation_order(args.get(1))?;
 +            charge_host_nanos(lua, price::EULER);
 +            Ok(f32m::to_euler(order, &this.rot()))
-         });
--        methods.add_method("ToAxisAngle", |_, this, ()| {
--            let (axis, angle) = Quat::from_mat4(&this.0).to_axis_angle();
--            Ok((Vector3(axis), angle))
++        });
 +        aliased_named!(methods, ["ToAxisAngle", "toAxisAngle"], |name| move |lua: &Lua, args: LuaMultiValue| {
 +            let this = luau_self::<CFrame>(&args, name, "CFrame")?;
 +            charge_host_nanos(lua, price::AXIS_ANGLE);
@@ -2214,9 +2079,9 @@ index 5c5511e..1eba834 100644
 +    match args.get(index - 1) {
 +        None => Err(missing_argument(index, Some(name), "Vector3")),
 +        Some(value) => VectorArg::from_lua(value.clone(), lua).map(|v| v.0).map_err(|_| invalid_argument(index, Some(name), "Vector3", value)),
-+    }
-+}
-+
+     }
+ }
+ 
 +/// An optional Vector3 argument: none when not passed, else checked as [`vector_arg`] (nil passed is no Vector3).
 +pub(super) fn optional_vector_arg(lua: &Lua, args: &LuaMultiValue, index: usize, name: &str) -> LuaResult<Option<Vec3>> {
 +    if index > args.len() { Ok(None) } else { vector_arg(lua, args, index, name).map(Some) }
@@ -2238,9 +2103,9 @@ index 5c5511e..1eba834 100644
 +        Some(value) => VectorArg::from_lua(value.clone(), lua)
 +            .map(|v| v.0)
 +            .map_err(|_| invalid_method_arg(2, name, "Vector3", value)),
-     }
- }
- 
++    }
++}
++
 +/// The points after self of a space method (PointToWorldSpace and the others).
 +fn points_of(lua: &Lua, args: &LuaMultiValue, name: &str) -> LuaResult<Vec<Vec3>> {
 +    args.iter()
@@ -2299,7 +2164,7 @@ index 5c5511e..1eba834 100644
      }
  }
  
-@@ -424,23 +1002,10 @@ impl From<CFrame> for DomCFrame {
+@@ -424,23 +867,10 @@ impl From<CFrame> for DomCFrame {
      }
  }
  
@@ -5337,7 +5202,7 @@ index 83b0c8a..cab8ceb 100644
 +    database
 +});
 diff --git a/crates/lune-roblox/src/instance/base.rs b/crates/lune-roblox/src/instance/base.rs
-index c8090fa..62f0a42 100644
+index c8090fa..653a280 100644
 --- a/crates/lune-roblox/src/instance/base.rs
 +++ b/crates/lune-roblox/src/instance/base.rs
 @@ -30,7 +30,7 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
@@ -5349,7 +5214,7 @@ index c8090fa..62f0a42 100644
      });
      m.add_method_mut("Destroy", |_, this, ()| {
          this.destroy();
-@@ -42,11 +42,81 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
+@@ -42,11 +42,21 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
      });
      m.add_method("GetChildren", |lua, this, ()| {
          ensure_not_destroyed(this)?;
@@ -5366,74 +5231,14 @@ index c8090fa..62f0a42 100644
 +        if let Some(override_fn) = InstanceRegistry::find_method(lua, this, "QueryDescendants") {
 +            return override_fn.call::<LuaValue>((this.into_cached_lua(lua)?, selector));
 +        }
-+        let clauses: Vec<(Option<&str>, Option<&str>, Vec<&str>)> = selector
-+            .split(',')
-+            .filter_map(|raw| {
-+                let trimmed = raw.trim();
-+                if trimmed.is_empty() {
-+                    return None;
-+                }
-+                let mut class_name: Option<&str> = None;
-+                let mut id_name: Option<&str> = None;
-+                let mut tags: Vec<&str> = Vec::new();
-+                let bytes = trimmed.as_bytes();
-+                let mut i = 0;
-+                while i < bytes.len() {
-+                    if bytes[i] == b'.' {
-+                        let start = i + 1;
-+                        i = start;
-+                        while i < bytes.len() && bytes[i] != b'.' && bytes[i] != b'#' {
-+                            i += 1;
-+                        }
-+                        if i > start {
-+                            tags.push(&trimmed[start..i]);
-+                        }
-+                    } else if bytes[i] == b'#' {
-+                        let start = i + 1;
-+                        i = start;
-+                        while i < bytes.len() && bytes[i] != b'.' && bytes[i] != b'#' {
-+                            i += 1;
-+                        }
-+                        if i > start {
-+                            id_name = Some(&trimmed[start..i]);
-+                        }
-+                    } else {
-+                        let start = i;
-+                        while i < bytes.len() && bytes[i] != b'.' && bytes[i] != b'#' {
-+                            i += 1;
-+                        }
-+                        if i > start {
-+                            class_name = Some(&trimmed[start..i]);
-+                        }
-+                    }
-+                }
-+                Some((class_name, id_name, tags))
-+            })
-+            .collect();
-+        let mut matched = Vec::new();
-+        for desc in this.get_descendants() {
-+            let hit = clauses.iter().any(|(class_name, id_name, tags)| {
-+                if let Some(cls) = class_name
-+                    && !class_is_a(desc.class_name, cls).unwrap_or(false)
-+                {
-+                    return false;
-+                }
-+                if let Some(name) = id_name
-+                    && desc.get_name() != *name
-+                {
-+                    return false;
-+                }
-+                tags.iter().all(|tag| desc.has_tag(*tag))
-+            });
-+            if hit {
-+                matched.push(desc);
-+            }
-+        }
-+        Ok(LuaValue::Table(Instance::vec_into_cached_lua(matched, lua)?))
++        let query = InstanceRegistry::host_query().ok_or_else(|| {
++            LuaError::RuntimeError("QueryDescendants has no host that reads its selectors".to_string())
++        })?;
++        Ok(LuaValue::Table(Instance::vec_into_cached_lua(query(lua, this, &selector)?, lua)?))
      });
      m.add_method("GetFullName", |lua, this, ()| {
          ensure_not_destroyed(this)?;
-@@ -57,22 +127,23 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
+@@ -57,22 +67,23 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
      });
      m.add_method("FindFirstAncestor", |lua, this, name: String| {
          ensure_not_destroyed(this)?;
@@ -5462,7 +5267,7 @@ index c8090fa..62f0a42 100644
          },
      );
      m.add_method(
-@@ -80,11 +151,12 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
+@@ -80,11 +91,12 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
          |lua, this, (name, recursive): (String, Option<bool>)| {
              ensure_not_destroyed(this)?;
              let predicate = |child: &DomInstance| child.name == name;
@@ -5479,7 +5284,7 @@ index c8090fa..62f0a42 100644
          },
      );
      m.add_method(
-@@ -92,11 +164,12 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
+@@ -92,11 +104,12 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
          |lua, this, (class_name, recursive): (String, Option<bool>)| {
              ensure_not_destroyed(this)?;
              let predicate = |child: &DomInstance| child.class == class_name;
@@ -5496,7 +5301,7 @@ index c8090fa..62f0a42 100644
          },
      );
      m.add_method(
-@@ -105,11 +178,12 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
+@@ -105,11 +118,12 @@ pub fn add_methods<M: LuaUserDataMethods<Instance>>(m: &mut M) {
              ensure_not_destroyed(this)?;
              let predicate =
                  |child: &DomInstance| class_is_a(child.class, &class_name).unwrap_or(false);
@@ -5513,7 +5318,7 @@ index c8090fa..62f0a42 100644
          },
      );
      m.add_method("IsA", |_, this, class_name: String| {
-@@ -215,7 +289,7 @@ fn instance_property_get(lua: &Lua, this: &Instance, prop_name: String) -> LuaRe
+@@ -215,7 +229,7 @@ fn instance_property_get(lua: &Lua, this: &Instance, prop_name: String) -> LuaRe
      match prop_name.as_str() {
          "ClassName" => return this.get_class_name().into_lua(lua),
          "Parent" => {
@@ -5522,7 +5327,7 @@ index c8090fa..62f0a42 100644
          }
          _ => {}
      }
-@@ -269,9 +343,9 @@ fn instance_property_get(lua: &Lua, this: &Instance, prop_name: String) -> LuaRe
+@@ -269,9 +283,9 @@ fn instance_property_get(lua: &Lua, this: &Instance, prop_name: String) -> LuaRe
              )))
          }
      } else if let Some(inst) = this.find_child(|inst| inst.name == prop_name) {
@@ -5534,7 +5339,7 @@ index c8090fa..62f0a42 100644
      } else if let Some(method) = InstanceRegistry::find_method(lua, this, &prop_name) {
          Ok(LuaValue::Function(method))
      } else {
-@@ -350,7 +424,7 @@ fn instance_property_set(
+@@ -350,7 +364,7 @@ fn instance_property_set(
              )))
          }
      } else if let Some(setter) = InstanceRegistry::find_property_setter(lua, this, &prop_name) {
@@ -6486,6 +6291,49 @@ index 4cb7d02..080938a 100644
              } else {
                  Err(LuaError::RuntimeError(format!(
                      "Failed to create Instance - '{class_name}' is not a valid class name",
+diff --git a/crates/lune-roblox/src/instance/registry.rs b/crates/lune-roblox/src/instance/registry.rs
+index 96747cd..3dca115 100644
+--- a/crates/lune-roblox/src/instance/registry.rs
++++ b/crates/lune-roblox/src/instance/registry.rs
+@@ -1,7 +1,7 @@
+ use std::{
+     borrow::Borrow,
+     collections::HashMap,
+-    sync::{Arc, Mutex},
++    sync::{Arc, Mutex, OnceLock},
+ };
+ 
+ use mlua::{AppDataRef, prelude::*};
+@@ -9,6 +9,13 @@ use thiserror::Error;
+ 
+ use super::Instance;
+ 
++/// What the host answers `Instance:QueryDescendants` with: the instances under the given one that a selector matches, or
++/// the error a malformed selector raises.
++pub type HostQuery = fn(&Lua, &Instance, &str) -> LuaResult<Vec<Instance>>;
++
++/// Set once by the host ([`InstanceRegistry::set_host_query`])
++static HOST_QUERY: OnceLock<HostQuery> = OnceLock::new();
++
+ type InstanceRegistryMap = HashMap<String, HashMap<String, LuaRegistryKey>>;
+ 
+ #[derive(Debug, Clone, Error)]
+@@ -35,6 +42,15 @@ pub struct InstanceRegistry {
+ }
+ 
+ impl InstanceRegistry {
++    /// Lets the host's engine read `QueryDescendants`' selectors, so that there is one grammar. The first call wins.
++    pub fn set_host_query(query: HostQuery) {
++        let _ = HOST_QUERY.set(query);
++    }
++
++    pub(crate) fn host_query() -> Option<HostQuery> {
++        HOST_QUERY.get().copied()
++    }
++
+     // NOTE: We lazily create the instance registry instead
+     // of always creating it together with the roblox builtin
+     // since it is less commonly used and it simplifies some app
 diff --git a/crates/lune-roblox/src/instance/terrain.rs b/crates/lune-roblox/src/instance/terrain.rs
 index c53d9c8..3372c85 100644
 --- a/crates/lune-roblox/src/instance/terrain.rs

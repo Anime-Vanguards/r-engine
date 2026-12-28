@@ -6,6 +6,7 @@
 # Why upstream lacks it: matching the counting interpreter's bits is part of the emulator's work clock.
 
 diff --git a/luau/CodeGen/include/Luau/AssemblyBuilderA64.h b/luau/CodeGen/include/Luau/AssemblyBuilderA64.h
+index 4904593..b0c5e20 100644
 --- a/luau/CodeGen/include/Luau/AssemblyBuilderA64.h
 +++ b/luau/CodeGen/include/Luau/AssemblyBuilderA64.h
 @@ -240,6 +240,7 @@ public:
@@ -17,9 +18,10 @@ diff --git a/luau/CodeGen/include/Luau/AssemblyBuilderA64.h b/luau/CodeGen/inclu
      // Maximum immediate argument to functions like add/sub/cmp
      static constexpr size_t kMaxImmediate = (1 << 12) - 1;
 diff --git a/luau/CodeGen/src/CodeGenContext.cpp b/luau/CodeGen/src/CodeGenContext.cpp
+index b651555..c31c5e4 100644
 --- a/luau/CodeGen/src/CodeGenContext.cpp
 +++ b/luau/CodeGen/src/CodeGenContext.cpp
-@@ -1429,14 +1429,16 @@
+@@ -1429,14 +1429,16 @@ template<typename AssemblyBuilder>
  
      double startTime = lua_clock();
  
@@ -39,9 +41,10 @@ diff --git a/luau/CodeGen/src/CodeGenContext.cpp b/luau/CodeGen/src/CodeGenConte
      X64::AssemblyBuilderX64 build(/* logger= */ nullptr, features);
  #endif
 diff --git a/luau/CodeGen/src/IrLoweringA64.cpp b/luau/CodeGen/src/IrLoweringA64.cpp
+index f45aae7..e1d36a7 100644
 --- a/luau/CodeGen/src/IrLoweringA64.cpp
 +++ b/luau/CodeGen/src/IrLoweringA64.cpp
-@@ -846,7 +846,7 @@
+@@ -846,7 +846,7 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
          RegisterA64 tempB = tempDouble(OP_B(inst));
          RegisterA64 tempC = tempDouble(OP_C(inst));
  
@@ -50,7 +53,7 @@ diff --git a/luau/CodeGen/src/IrLoweringA64.cpp b/luau/CodeGen/src/IrLoweringA64
          {
              inst.regA64 = regs.allocReuse(KindA64::d, index, {OP_C(inst)});
              if (inst.regA64 != tempC)
-@@ -1122,7 +1122,7 @@
+@@ -1122,7 +1122,7 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
          RegisterA64 tempB = regOp(OP_B(inst));
          RegisterA64 tempC = regOp(OP_C(inst));
  

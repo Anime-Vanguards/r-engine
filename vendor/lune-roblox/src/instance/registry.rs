@@ -1,13 +1,20 @@
 use std::{
     borrow::Borrow,
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 use mlua::{AppDataRef, prelude::*};
 use thiserror::Error;
 
 use super::Instance;
+
+/// What the host answers `Instance:QueryDescendants` with: the instances under the given one that a selector matches, or
+/// the error a malformed selector raises.
+pub type HostQuery = fn(&Lua, &Instance, &str) -> LuaResult<Vec<Instance>>;
+
+/// Set once by the host ([`InstanceRegistry::set_host_query`])
+static HOST_QUERY: OnceLock<HostQuery> = OnceLock::new();
 
 type InstanceRegistryMap = HashMap<String, HashMap<String, LuaRegistryKey>>;
 
@@ -35,6 +42,15 @@ pub struct InstanceRegistry {
 }
 
 impl InstanceRegistry {
+    /// Lets the host's engine read `QueryDescendants`' selectors, so that there is one grammar. The first call wins.
+    pub fn set_host_query(query: HostQuery) {
+        let _ = HOST_QUERY.set(query);
+    }
+
+    pub(crate) fn host_query() -> Option<HostQuery> {
+        HOST_QUERY.get().copied()
+    }
+
     // NOTE: We lazily create the instance registry instead
     // of always creating it together with the roblox builtin
     // since it is less commonly used and it simplifies some app

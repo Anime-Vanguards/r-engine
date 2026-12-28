@@ -17,7 +17,7 @@
 # script's run left waiting when the script stops, as a client does.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 6a35c30..1cb379f 100644
+index 9fdd283..83b947f 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
 @@ -283,6 +283,12 @@ LUA_API int lua_status(lua_State* L);
@@ -34,7 +34,7 @@ index 6a35c30..1cb379f 100644
  LUA_API int lua_hasfinalizers(lua_State* L);
  LUA_API void lua_pushfinalizerfunction(lua_State* L, lua_State* co, int toclose);
 diff --git a/luau/VM/src/lapi.cpp b/luau/VM/src/lapi.cpp
-index 4ec18dd..9d5ff4a 100644
+index daeda7e..9a915e8 100644
 --- a/luau/VM/src/lapi.cpp
 +++ b/luau/VM/src/lapi.cpp
 @@ -1420,6 +1420,50 @@ void lua_setthreaddata(lua_State* L, void* data)
@@ -119,7 +119,7 @@ index 9034104..d8b746f 100644
      }
      else if (lua_iscfunction(L, -2) || lua_setfenv(L, -2) == 0)
 diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
-index ee7a59f..2e5cdf0 100644
+index e1879b6..eb7b387 100644
 --- a/luau/VM/src/lgc.cpp
 +++ b/luau/VM/src/lgc.cpp
 @@ -466,6 +466,8 @@ static void traverseclosure(global_State* g, Closure* cl)
@@ -145,7 +145,7 @@ index fc083a0..7a1339b 100644
      LUAU_ASSERT(iswhite(obj2gco(L1)));
      return L1;
 diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
-index 6c12fcb..abb237e 100644
+index d2a5aca..02a752f 100644
 --- a/luau/VM/src/lstate.h
 +++ b/luau/VM/src/lstate.h
 @@ -367,6 +367,11 @@ struct lua_State

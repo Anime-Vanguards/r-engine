@@ -8,11 +8,33 @@
 #
 # Why upstream lacks it: it has no cold touches (13).
 
+diff --git a/luau/CodeGen/src/CodeGenUtils.cpp b/luau/CodeGen/src/CodeGenUtils.cpp
+index 6309ab9..0bc4765 100644
+--- a/luau/CodeGen/src/CodeGenUtils.cpp
++++ b/luau/CodeGen/src/CodeGenUtils.cpp
+@@ -392,6 +392,8 @@ Closure* callProlog(lua_State* L, TValue* ra, StkId argtop, int nresults)
+         luaE_workccall(L, ccl);
+         luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, caller);
+     }
++    else
++        luaC_coldgetter(L, ccl, caller);
+ 
+     return ccl;
+ }
+@@ -729,6 +731,8 @@ Closure* callFallback(lua_State* L, StkId ra, StkId argtop, int nresults)
+             luaE_workccall(L, ccl);
+             luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, caller);
+         }
++        else
++            luaC_coldgetter(L, ccl, caller);
+         int n = func(L);
+ 
+         // yield
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index f40f46f..6e5c896 100644
+index 4073182..72e0bca 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -454,7 +454,7 @@ LUA_API void lua_coldframe(lua_State* L);
+@@ -452,7 +452,7 @@ LUA_API void lua_coldframe(lua_State* L);
  // Luau (work exempt), made before the frame, is counted in these slots of the work counters' hostops, which no opcode reaches (the
  // counters keep their size: the state's size counts in totalbytes)
  #define LUA_WORK_COLDCFUNCS 255
@@ -22,10 +44,10 @@ index f40f46f..6e5c896 100644
  #define LUA_WORK_RAREPROTOS 253
  // work that grows with a library or engine function's input, counted for a script in more slots of hostops no opcode reaches:
 diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
-index 9de1ac5..2009a70 100644
+index 9d77d0e..94c7c0a 100644
 --- a/luau/VM/src/lgc.cpp
 +++ b/luau/VM/src/lgc.cpp
-@@ -2335,11 +2335,16 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
+@@ -2296,11 +2296,16 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
      global_State* g = L->global;
      if (!g->coldon || testbit(cl->marked, COLDBIT))
          return;
@@ -44,7 +66,7 @@ index 9de1ac5..2009a70 100644
          return;
      // (a method call dispatched by its object's __namecall: the host prices a member's first use itself)
      if (!host && self && ttisuserdata(self))
-@@ -2351,12 +2356,13 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
+@@ -2312,12 +2317,13 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
      // (an engine function the host serves, a datatype's constructor or an object's method, is priced as the host's own Luau that
      // stood for it, and booked as the C function it is: lua_setenginecfunction)
      bool served = !host && cl->isC && luaE_cfunctionkind(cl) == LUAE_SERVEDCFUNCTION;
@@ -63,6 +85,7 @@ index 9de1ac5..2009a70 100644
          ColdState* c = coldstates[g->coldslot];
          uint32_t& last = c->calllast[cl];
 diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
+index 3aacf09..5b85440 100644
 --- a/luau/VM/src/lgc.h
 +++ b/luau/VM/src/lgc.h
 @@ -5,6 +5,7 @@
@@ -70,10 +93,10 @@ diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
  #include "lobject.h"
  #include "lstate.h"
 +#include <string.h>
-
+ 
  /*
  ** Default settings for GC tunables (settable via lua_gc)
-@@ -163,6 +164,16 @@
+@@ -163,6 +164,16 @@ LUAI_FUNC void luaC_coldtouch(lua_State* L, GCObject* o);
  // `self` is the call's first argument, when it has one (a userdata's __namecall that dispatches a method call is not a library call)
  // `caller` is the calling function's (NULL: unknown): a call from the binding's own helper chunks (mlua's, "=__mlua...") is the binding's
  LUAI_FUNC void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, const Proto* caller);
@@ -91,53 +114,33 @@ diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
  LUAI_FUNC void luaC_coldmade(lua_State* L, GCObject* o);
  // whether a collected object's page waits for the next frame to go back to the allocator (true: the page is kept, lmem.cpp freepage)
 diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
+index 055e399..d0af471 100644
 --- a/luau/VM/src/lvmexecute.cpp
 +++ b/luau/VM/src/lvmexecute.cpp
-@@ -1515,6 +1515,8 @@
+@@ -1502,6 +1502,8 @@ reentry:
                          luaE_workccall(L, ccl);
                          luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, cl->l.p);
                      }
 +                    else
 +                        luaC_coldgetter(L, ccl, cl->l.p);
                      int n = func(L);
-
+ 
                      // yield
-@@ -1662,6 +1664,8 @@
+@@ -1646,6 +1648,8 @@ reentry:
                          luaE_workccall(L, ccl);
                          luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, cl->l.p);
                      }
 +                    else
 +                        luaC_coldgetter(L, ccl, cl->l.p);
                      int n = func(L);
-
+ 
                      // yield
-@@ -4645,6 +4649,8 @@
+@@ -4624,6 +4628,8 @@ int luau_precall(lua_State* L, StkId func, int nresults)
              luaE_workccall(L, ccl);
              luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, isLua(L->ci - 1) ? clvalue((L->ci - 1)->func)->l.p : NULL);
          }
 +        else if (isLua(L->ci - 1))
 +            luaC_coldgetter(L, ccl, clvalue((L->ci - 1)->func)->l.p);
          int n = func(L);
-
-         // yield
-diff --git a/luau/CodeGen/src/CodeGenUtils.cpp b/luau/CodeGen/src/CodeGenUtils.cpp
---- a/luau/CodeGen/src/CodeGenUtils.cpp
-+++ b/luau/CodeGen/src/CodeGenUtils.cpp
-@@ -392,6 +392,8 @@ Closure* callProlog(lua_State* L, TValue* ra, StkId argtop, int nresults)
-         luaE_workccall(L, ccl);
-         luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, caller);
-     }
-+    else
-+        luaC_coldgetter(L, ccl, caller);
-
-     return ccl;
- }
-@@ -729,6 +731,8 @@
-             luaE_workccall(L, ccl);
-             luaC_coldcall(L, ccl, 0, L->base < L->top ? L->base : NULL, caller);
-         }
-+        else
-+            luaC_coldgetter(L, ccl, caller);
-         int n = func(L);
-
+ 
          // yield

@@ -84,7 +84,7 @@ index 4dc7652..dbdcc6f 100644
  
      adjustresults(L, nresults);
 diff --git a/luau/VM/src/ldo.cpp b/luau/VM/src/ldo.cpp
-index 69323bf..d0f7c15 100644
+index 69323bf..1cd038a 100644
 --- a/luau/VM/src/ldo.cpp
 +++ b/luau/VM/src/ldo.cpp
 @@ -27,8 +27,8 @@ static void luaD_floatunwound(lua_State* L, int depth)
@@ -173,7 +173,16 @@ index 69323bf..d0f7c15 100644
      }
      catch (lua_exception& e)
      {
-@@ -198,6 +238,12 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
+@@ -177,6 +217,8 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
+         if (luaP_state)
+             luaP_unwound(L, &status);
+         // Luau will never throw this, but this can catch exceptions that escape from C++ implementations of external functions
++        // (errorjmp still names luaD_rawrunprotected_fast's frame, which is gone: an error raised below is thrown, not jumped to it)
++        L->global->errorjmp = nullptr;
+         try
+         {
+             // there's no exception object on stack; let's push the error on stack so that error handling below can proceed
+@@ -198,6 +240,12 @@ int luaD_rawrunprotected(lua_State* L, Pfunc f, void* ud)
  
  l_noret luaD_throw(lua_State* L, int errcode)
  {

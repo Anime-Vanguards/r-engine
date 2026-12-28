@@ -9,7 +9,7 @@
 # Why upstream lacks it: it has no cold touches (13).
 
 diff --git a/luau/CodeGen/include/Luau/IrData.h b/luau/CodeGen/include/Luau/IrData.h
-index 3201682..e6d186d 100644
+index cb3efdf..639f71b 100644
 --- a/luau/CodeGen/include/Luau/IrData.h
 +++ b/luau/CodeGen/include/Luau/IrData.h
 @@ -787,6 +787,7 @@ enum class IrCmd : uint8_t
@@ -45,7 +45,7 @@ index 91703c9..a9a1545 100644
  
          if (const TValue* fn = fasttm(L, mt, TM_ITER))
 diff --git a/luau/CodeGen/src/IrLoweringX64.cpp b/luau/CodeGen/src/IrLoweringX64.cpp
-index 3360f33..23c0660 100644
+index 3dc4ac8..d0ca7cd 100644
 --- a/luau/CodeGen/src/IrLoweringX64.cpp
 +++ b/luau/CodeGen/src/IrLoweringX64.cpp
 @@ -2727,6 +2727,17 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
@@ -92,7 +92,7 @@ index 9359d09..9990e64 100644
  
      IrOp pos = build.inst(IrCmd::ADD_INT, build.inst(IrCmd::TABLE_LEN, table), build.constInt(1));
 diff --git a/luau/CodeGen/src/IrTranslation.cpp b/luau/CodeGen/src/IrTranslation.cpp
-index 1d8c621..162346f 100644
+index 715fe2c..10ce258 100644
 --- a/luau/CodeGen/src/IrTranslation.cpp
 +++ b/luau/CodeGen/src/IrTranslation.cpp
 @@ -2603,6 +2603,14 @@ bool translateInstNamecall(IrBuilder& build, const Instruction* pc, int pcpos)
@@ -244,7 +244,7 @@ index 4b3bfb2..9fc25a1 100644
          if (t->readonly)
              return -1;
 diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
-index 60ed5c8..7f711a7 100644
+index bf90dd2..25cddd7 100644
 --- a/luau/VM/src/lgc.h
 +++ b/luau/VM/src/lgc.h
 @@ -170,6 +170,16 @@ LUAI_FUNC bool luaC_colddefer(lua_State* L, struct lua_Page* page);
@@ -265,7 +265,7 @@ index 60ed5c8..7f711a7 100644
  // marker belongs to the prototype, so every activation and coroutine shares that fact.
  LUAI_FUNC void luaC_coldprepare(lua_State* L, Proto* p);
 diff --git a/luau/VM/src/ltablib.cpp b/luau/VM/src/ltablib.cpp
-index de5598b..67671e5 100644
+index 24e9291..02e1ba5 100644
 --- a/luau/VM/src/ltablib.cpp
 +++ b/luau/VM/src/ltablib.cpp
 @@ -18,6 +18,7 @@ static int foreachi(lua_State* L)
@@ -349,7 +349,7 @@ index de5598b..67671e5 100644
      int n = luaH_getn(t);
      if (t->readonly)
          luaG_readonlyerror(L);
-@@ -657,6 +668,7 @@ static int tfind(lua_State* L)
+@@ -650,6 +661,7 @@ static int tfind(lua_State* L)
          luaL_argerror(L, 3, "index out of range");
  
      LuaTable* t = hvalue(L->base);
@@ -357,7 +357,7 @@ index de5598b..67671e5 100644
  
      if (init > t->sizearray && t->node == &luaH_dummynode)
      {
-@@ -736,6 +748,7 @@ static int tclear(lua_State* L)
+@@ -729,6 +741,7 @@ static int tclear(lua_State* L)
      luaL_checktype(L, 1, LUA_TTABLE);
  
      LuaTable* tt = hvalue(L->base);
@@ -365,7 +365,7 @@ index de5598b..67671e5 100644
      if (tt->readonly)
          luaG_readonlyerror(L);
  
-@@ -747,6 +760,7 @@ static int tclear(lua_State* L)
+@@ -740,6 +753,7 @@ static int tclear(lua_State* L)
  static int tfreeze(lua_State* L)
  {
      luaL_checktype(L, 1, LUA_TTABLE);
@@ -373,7 +373,7 @@ index de5598b..67671e5 100644
      luaL_argcheck(L, !lua_getreadonly(L, 1), 1, "table is already frozen");
      luaL_argcheck(L, !luaL_getmetafield(L, 1, "__metatable"), 1, "table has a protected metatable");
  
-@@ -759,6 +773,7 @@ static int tfreeze(lua_State* L)
+@@ -752,6 +766,7 @@ static int tfreeze(lua_State* L)
  static int tisfrozen(lua_State* L)
  {
      luaL_checktype(L, 1, LUA_TTABLE);
@@ -381,7 +381,7 @@ index de5598b..67671e5 100644
  
      lua_pushboolean(L, lua_getreadonly(L, 1));
      return 1;
-@@ -767,6 +782,7 @@ static int tisfrozen(lua_State* L)
+@@ -760,6 +775,7 @@ static int tisfrozen(lua_State* L)
  static int tclone(lua_State* L)
  {
      luaL_checktype(L, 1, LUA_TTABLE);
@@ -390,10 +390,10 @@ index de5598b..67671e5 100644
  
      LuaTable* source = hvalue(L->base);
 diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
-index ab0971e..8aee6bf 100644
+index b07fdb3..57743e1 100644
 --- a/luau/VM/src/lvmexecute.cpp
 +++ b/luau/VM/src/lvmexecute.cpp
-@@ -1058,6 +1058,9 @@ reentry:
+@@ -1046,6 +1046,9 @@ reentry:
                      }
                      else if (fastnotm(h->metatable, TM_NEWINDEX) && !h->readonly)
                      {
@@ -403,7 +403,7 @@ index ab0971e..8aee6bf 100644
                          VM_PROTECT_PC(); // set may fail
  
                          TValue* res = luaH_setstr(L, h, tsvalue(kv));
-@@ -1306,6 +1309,9 @@ reentry:
+@@ -1294,6 +1297,9 @@ reentry:
                               (mtn = &hvalue(mt)->node[LUAU_INSN_C(insn) & hvalue(mt)->nodemask8]) && ttisstring(gkey(mtn)) &&
                               tsvalue(gkey(mtn)) == tsvalue(kv) && !ttisnil(gval(mtn)))
                      {
@@ -413,7 +413,7 @@ index ab0971e..8aee6bf 100644
                          // note: order of copies allows rb to alias ra+1 or ra
                          setobj2s(L, ra + 1, rb);
                          setobj2s(L, ra, gval(mtn));
-@@ -2756,7 +2762,8 @@ reentry:
+@@ -2738,7 +2744,8 @@ reentry:
                  if (LUAU_LIKELY(ttistable(rb)))
                  {
                      LuaTable* h = hvalue(rb);
@@ -423,7 +423,7 @@ index ab0971e..8aee6bf 100644
  
                      if (fastnotm(h->metatable, TM_LEN))
                      {
-@@ -2929,6 +2936,9 @@ reentry:
+@@ -2911,6 +2918,9 @@ reentry:
                      // during FORGLOOP
                      if (!ttisfunction(ra))
                      {
@@ -433,7 +433,7 @@ index ab0971e..8aee6bf 100644
                          LuaTable* mt = ttistable(ra) ? hvalue(ra)->metatable : ttisuserdata(ra) ? uvalue(ra)->metatable : cast_to(LuaTable*, NULL);
                          const TValue* fn = fasttm(L, mt, TM_ITER);
  
-@@ -2995,6 +3005,9 @@ reentry:
+@@ -2977,6 +2987,9 @@ reentry:
                      }
                      else
                      {
@@ -444,10 +444,10 @@ index ab0971e..8aee6bf 100644
  
                          if (const TValue* fn = fasttm(L, mt, TM_ITER))
 diff --git a/luau/VM/src/lvmutils.cpp b/luau/VM/src/lvmutils.cpp
-index 71d7c02..f7bcac0 100644
+index cdf9918..ffd47ae 100644
 --- a/luau/VM/src/lvmutils.cpp
 +++ b/luau/VM/src/lvmutils.cpp
-@@ -249,6 +249,9 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
+@@ -248,6 +248,9 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
                  return;
              }
  
@@ -457,7 +457,7 @@ index 71d7c02..f7bcac0 100644
              if ((tm = fasttm(L, h->metatable, TM_INDEX)) == NULL)
              {
                  setnilvalue(val);
-@@ -327,6 +330,8 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
+@@ -326,6 +329,8 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
              luaC_touch(L, h);
  
              const TValue* oldval = luaH_get(h, key);
@@ -466,7 +466,7 @@ index 71d7c02..f7bcac0 100644
  
              // should we assign the key? (if key is valid or __newindex is not set)
              if (!ttisnil(oldval) || (tm = fasttm(L, h->metatable, TM_NEWINDEX)) == NULL)
-@@ -391,6 +396,10 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
+@@ -390,6 +395,10 @@ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
  
  static int call_binTM(lua_State* L, const TValue* p1, const TValue* p2, StkId res, TMS event)
  {
@@ -477,7 +477,7 @@ index 71d7c02..f7bcac0 100644
      const TValue* tm = luaT_gettmbyobj(L, p1, event); // try first operand
      if (ttisnil(tm))
          tm = luaT_gettmbyobj(L, p2, event); // try second operand
-@@ -418,6 +427,10 @@ static const TValue* get_compTM(lua_State* L, LuaTable* mt1, LuaTable* mt2, TMS
+@@ -417,6 +426,10 @@ static const TValue* get_compTM(lua_State* L, LuaTable* mt1, LuaTable* mt2, TMS
  
  static int call_orderTM(lua_State* L, const TValue* p1, const TValue* p2, TMS event, bool error = false)
  {
@@ -488,7 +488,7 @@ index 71d7c02..f7bcac0 100644
      const TValue* tm1 = luaT_gettmbyobj(L, p1, event);
      const TValue* tm2;
      if (ttisnil(tm1))
-@@ -770,6 +783,7 @@ void luaV_dolen(lua_State* L, StkId ra, const TValue* rb)
+@@ -769,6 +782,7 @@ void luaV_dolen(lua_State* L, StkId ra, const TValue* rb)
      case LUA_TTABLE:
      {
          LuaTable* h = hvalue(rb);
@@ -496,7 +496,7 @@ index 71d7c02..f7bcac0 100644
          if ((tm = fasttm(L, h->metatable, TM_LEN)) == NULL)
          {
              setnvalue(ra, cast_num(luaH_getn(h)));
-@@ -879,6 +893,8 @@ LUAU_NOINLINE void luaV_callTM(lua_State* L, int nparams, int res)
+@@ -878,6 +892,8 @@ LUAU_NOINLINE void luaV_callTM(lua_State* L, int nparams, int res)
  
  LUAU_NOINLINE void luaV_tryfuncTM(lua_State* L, StkId func)
  {

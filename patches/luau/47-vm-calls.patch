@@ -30,10 +30,10 @@ index a9a1545..6309ab9 100644
              L->top = L->ci->top;
  
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index d98e694..cf58313 100644
+index 669c8bc..4be4e6e 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -481,8 +481,9 @@ LUA_API void lua_coldframe(lua_State* L);
+@@ -479,8 +479,9 @@ LUA_API void lua_coldframe(lua_State* L);
  #define LUA_WORK_LARGEBUFFER 232 // new buffers of at least 64 KB: OS/allocator segment commit overhead beyond per-byte zeroing
  #define LUA_WORK_BUFDRAMCOPY 231 // bytes one buffer.copy, buffer.fill or buffer.writestring moved, of a call that moved over 1 MB (DRAM bandwidth tier)
  #define LUA_WORK_SCRIPTERRORS 230 // errors thrown while a script's Luau is the innermost Luau frame (luaD_throw): its own error(), assert or failed instruction, a library's, a datatype's or an engine call's error
@@ -45,9 +45,10 @@ index d98e694..cf58313 100644
  // operation the host prices itself, so the library counts above (LUA_WORK_LIBOBJECTS, ALLOCBYTES, GCOBJECTS) leave it out
  LUA_API void lua_sethostcfunction(lua_CFunction f);
 diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
+index aae9be9..18f1596 100644
 --- a/luau/VM/src/lprofile.cpp
 +++ b/luau/VM/src/lprofile.cpp
-@@ -2810,7 +2810,7 @@ void lua_profilesplit(lua_State* L, const signed char* kinds, int nkinds, const
+@@ -2769,7 +2769,7 @@ void lua_profilesplit(lua_State* L, const signed char* kinds, int nkinds, const
              s->lasthostkinds[k] = hostkinds[k];
      // the callee's slots and the cold code's leave the per-step booking
      s->calleeslots = {int(offsetof(lua_WorkCounters, coldclosures) / sizeof(uint64_t)), int(offsetof(lua_WorkCounters, coldprotos) / sizeof(uint64_t)),
@@ -57,10 +58,10 @@ diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
      std::vector<int> scalars;
      for (int slot : s->scalars)
 diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
-index e254de1..705b013 100644
+index fe3e1f9..e6607d5 100644
 --- a/luau/VM/src/lstate.h
 +++ b/luau/VM/src/lstate.h
-@@ -558,6 +558,23 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
+@@ -556,6 +556,23 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
          } \
      } while (0)
  
@@ -85,10 +86,10 @@ index e254de1..705b013 100644
  // rest) when a script's work asked for it
  #define luaE_worklib(L, slot, n) \
 diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
-index 8aee6bf..f4c1968 100644
+index 57743e1..055e399 100644
 --- a/luau/VM/src/lvmexecute.cpp
 +++ b/luau/VM/src/lvmexecute.cpp
-@@ -2961,6 +2961,8 @@ reentry:
+@@ -2943,6 +2943,8 @@ reentry:
                              L->top = ra + 2; // func + self arg
                              LUAU_ASSERT(L->top <= L->stack_last);
  
@@ -97,7 +98,7 @@ index 8aee6bf..f4c1968 100644
                              VM_PROTECT(luaD_call(L, ra, 3));
                              L->top = L->ci->top;
  
-@@ -3018,6 +3020,8 @@ reentry:
+@@ -3000,6 +3002,8 @@ reentry:
                              L->top = ra + 2; // func + self arg
                              LUAU_ASSERT(L->top <= L->stack_last);
  
@@ -106,7 +107,7 @@ index 8aee6bf..f4c1968 100644
                              VM_PROTECT(luaD_call(L, ra, 3));
                              L->top = L->ci->top;
  
-@@ -3151,6 +3155,9 @@ reentry:
+@@ -3133,6 +3137,9 @@ reentry:
                      L->top = ra + 3 + 3; // func + 2 args (state and index)
                      LUAU_ASSERT(L->top <= L->stack_last);
  
@@ -117,10 +118,10 @@ index 8aee6bf..f4c1968 100644
                      VM_PROTECT(yielded = luaD_performcally(L, ra + 3, uint8_t(aux)));
  
 diff --git a/luau/VM/src/lvmutils.cpp b/luau/VM/src/lvmutils.cpp
-index f7bcac0..46df1b6 100644
+index ffd47ae..78fac5f 100644
 --- a/luau/VM/src/lvmutils.cpp
 +++ b/luau/VM/src/lvmutils.cpp
-@@ -126,6 +126,7 @@ static StkId callTMres(lua_State* L, StkId res, const TValue* f, const TValue* p
+@@ -125,6 +125,7 @@ static StkId callTMres(lua_State* L, StkId res, const TValue* f, const TValue* p
      setobj2s(L, top, f);      // push function
      setobj2s(L, top + 1, p1); // 1st argument
      setobj2s(L, top + 2, p2); // 2nd argument
@@ -128,7 +129,7 @@ index f7bcac0..46df1b6 100644
  
      // fast-path for Luau to Luau calls
      if (L->isactive && isLua(L->ci) && ttisfunction(top) && !clvalue(top)->isC)
-@@ -163,6 +164,7 @@ static LUAU_NOINLINE void callTM(lua_State* L, const TValue* f, const TValue* p1
+@@ -162,6 +163,7 @@ static LUAU_NOINLINE void callTM(lua_State* L, const TValue* f, const TValue* p1
      setobj2s(L, top + 1, p1); // 1st argument
      setobj2s(L, top + 2, p2); // 2nd argument
      setobj2s(L, top + 3, p3); // 3th argument

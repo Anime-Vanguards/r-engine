@@ -9,10 +9,10 @@
 # Why upstream lacks it: it has no stepping profile (16, 17).
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index ed913aa..8d910f5 100644
+index 0a5c8eb..6c4e2ac 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -491,6 +491,11 @@ LUA_API void lua_coldstep(lua_State* L);
+@@ -489,6 +489,11 @@ LUA_API void lua_coldstep(lua_State* L);
  #define LUA_WORK_COLDMOVED 225 // of LUA_WORK_MOVED, the elements of the frame's first table.insert or table.remove that moved 32 or more in a table made before it
  // the first of these slots: a profile books each slot from here up at every step, as it books the scalar counters
  #define LUA_WORK_FIRSTSLOT 225
@@ -24,7 +24,7 @@ index ed913aa..8d910f5 100644
  // marks `f` as one of the host's own C functions (process-wide): an object a host function makes for a script is part of the
  // operation the host prices itself, so the library counts above (LUA_WORK_LIBOBJECTS, ALLOCBYTES, GCOBJECTS) leave it out
  LUA_API void lua_sethostcfunction(lua_CFunction f);
-@@ -694,6 +699,11 @@ LUA_API unsigned long long lua_profileresumes(lua_State* L);
+@@ -692,6 +697,11 @@ LUA_API unsigned long long lua_profileresumes(lua_State* L);
  
  // starts a profile of L's VM on this thread (0: one runs already). Without `stepping` it only names functions for lua_profilestack
  LUA_API int lua_profilestart(lua_State* L, int stepping, const double* prices, int nprices, const double* hostwork, const double* hostdrained);
@@ -37,10 +37,10 @@ index ed913aa..8d910f5 100644
  LUA_API void lua_profilestop(lua_State* L);
  LUA_API int lua_profilefunctions(lua_State* L, void (*each)(void* ud, int id, const lua_ProfileFunction* f), void* ud);
 diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
-index 53a834e..d049cf9 100644
+index 9680f2b..5fb82d0 100644
 --- a/luau/VM/src/lprofile.cpp
 +++ b/luau/VM/src/lprofile.cpp
-@@ -596,6 +596,12 @@ struct lua_ProfileState
+@@ -588,6 +588,12 @@ struct lua_ProfileState
      // Library table storage the fast path would also charge as instruction storage.
      uint64_t callstored = 0;
      lua_WorkCounters last;
@@ -53,7 +53,7 @@ index 53a834e..d049cf9 100644
      // the instruction dispatched last, and the counts its dispatch is in: ops for a script's function, nativeops for one a code
      // generator would compile (LUAU_PROTO_WORK_NATIVE), hostops for a host's own
      int lastop = -1;
-@@ -1373,6 +1379,30 @@ static void rebuildMasks(lua_ProfileState* s)
+@@ -1352,6 +1358,30 @@ static void rebuildMasks(lua_ProfileState* s)
      }
  }
  
@@ -84,7 +84,7 @@ index 53a834e..d049cf9 100644
  static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t dirty, double host, double hostdelta)
  {
      const uint64_t* now = reinterpret_cast<const uint64_t*>(&s->g->work);
-@@ -1407,6 +1437,8 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
+@@ -1386,6 +1416,8 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
                      dispatch += moved;
                      if (s->splitting)
                          addmask(dispatchkinds, s->kinds[slot], moved);
@@ -93,7 +93,7 @@ index 53a834e..d049cf9 100644
                      last[slot] = now[slot];
                  }
              }
-@@ -1421,6 +1453,8 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
+@@ -1400,6 +1432,8 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
              dispatch += moved;
              if (s->splitting)
                  addmask(dispatchkinds, s->kinds[slot], moved);
@@ -102,7 +102,7 @@ index 53a834e..d049cf9 100644
              last[slot] = now[slot];
          }
      }
-@@ -1546,6 +1580,8 @@ static LUAU_FORCEINLINE void book(lua_ProfileState* s, lua_State* L)
+@@ -1509,6 +1543,8 @@ static LUAU_FORCEINLINE void book(lua_ProfileState* s, lua_State* L)
              if (LUAU_LIKELY(cur != prev))
              {
                  last[slot] = cur;
@@ -111,7 +111,7 @@ index 53a834e..d049cf9 100644
                  double moved = s->prices[slot] * double(int64_t(cur - prev));
                  if (LUAU_LIKELY(moved != 0.0))
                  {
-@@ -1611,10 +1647,14 @@ static LUAU_FORCEINLINE void book(lua_ProfileState* s, lua_State* L)
+@@ -1574,10 +1610,14 @@ static LUAU_FORCEINLINE void book(lua_ProfileState* s, lua_State* L)
              }
              if (LUAU_UNLIKELY(s->owntouch != 0))
                  s->owntouch = 0;
@@ -126,7 +126,7 @@ index 53a834e..d049cf9 100644
  }
  
  // books what the slots of a call's callee moved (a closure's and a function's first touch in a frame, its code's first run in a while)
-@@ -2939,6 +2979,8 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
+@@ -2898,6 +2938,8 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
          rebuildMasks(s);
      }
      s->last = L->global->work;
@@ -135,7 +135,7 @@ index 53a834e..d049cf9 100644
      L->global->workdirty = 0;
      ProfNode root = {-1, -1, -1, 0, 0, 0.0, {}, 0.0};
      s->nodes.push_back(root);
-@@ -2948,6 +2990,20 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
+@@ -2907,6 +2949,20 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
      return 1;
  }
  

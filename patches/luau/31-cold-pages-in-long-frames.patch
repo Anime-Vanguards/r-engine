@@ -13,7 +13,7 @@
 # their memory flat.
 
 diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
-index 2e5cdf0..a9a4cc5 100644
+index eb7b387..605920e 100644
 --- a/luau/VM/src/lgc.cpp
 +++ b/luau/VM/src/lgc.cpp
 @@ -4,6 +4,7 @@
@@ -77,7 +77,7 @@ index 2e5cdf0..a9a4cc5 100644
      // counted for a script's work: its instruction (or a C function it called) touched the table, or the function it runs is a script's
      if (!luaE_scriptwork(L))
          return;
-@@ -2015,7 +2033,7 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
+@@ -2010,7 +2028,7 @@ void luaC_coldcall(lua_State* L, Closure* cl, int host, const TValue* self, cons
      if (!g->coldon || testbit(cl->marked, COLDBIT))
          return;
      l_setbit(cl->marked, COLDBIT);
@@ -86,7 +86,7 @@ index 2e5cdf0..a9a4cc5 100644
      // a C function the host's own code calls (a method its __namecall dispatches to, the binding's calls while it serves a
      // script's read, a getter its helper chunks call) runs inside an engine path the host prices where the script called it
      if (!host && (!caller || (caller->source && strncmp(getstr(caller->source), "=__mlua", 7) == 0)))
-@@ -2042,7 +2060,18 @@ void luaC_coldmade(lua_State* L, GCObject* o)
+@@ -2037,7 +2055,18 @@ void luaC_coldmade(lua_State* L, GCObject* o)
      l_setbit(o->gch.marked, COLDBIT);
      global_State* g = L->global;
      if (g->coldon)
@@ -106,7 +106,7 @@ index 2e5cdf0..a9a4cc5 100644
  }
  
  bool luaC_colddefer(lua_State* L, lua_Page* page)
-@@ -2052,11 +2081,74 @@ bool luaC_colddefer(lua_State* L, lua_Page* page)
+@@ -2047,11 +2076,74 @@ bool luaC_colddefer(lua_State* L, lua_Page* page)
          return false;
      ColdState* c = coldstates[g->coldslot];
      if (c->pagecount == c->pagecapacity && !coldgrow((void**)&c->pages, &c->pagecapacity, sizeof(lua_Page*)))
@@ -182,7 +182,7 @@ index 2e5cdf0..a9a4cc5 100644
  // clears the marks of the objects marked since the last frame and returns the pages freed since then to the allocator
  static void coldclear(lua_State* L, ColdState* c)
  {
-@@ -2094,6 +2186,7 @@ static void coldclear(lua_State* L, ColdState* c)
+@@ -2089,6 +2181,7 @@ static void coldclear(lua_State* L, ColdState* c)
      for (size_t i = 0; i < c->pagecount; ++i)
          luaM_releasepage(L, c->pages[i]);
      c->pagecount = 0;

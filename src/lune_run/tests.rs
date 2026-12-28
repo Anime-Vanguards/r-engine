@@ -404,6 +404,59 @@ assert(folder:FindFirstChild("Hero") == child, "Instance equality")
 -- Built-in QueryDescendants and implementMethod override
 local found = folder:QueryDescendants("Part")
 assert(#found == 1 and found[1] == child, "default QueryDescendants")
+
+-- its selectors are the engine's (services/query.rs)
+local model = roblox.Instance.new("Model")
+model.Name = "Rig"
+model.Parent = folder
+local arm = roblox.Instance.new("Part")
+arm.Name = "Arm"
+arm.Transparency = 0.5
+arm.Anchored = true
+arm:SetAttribute("Side", "Left")
+arm:AddTag("Limb")
+arm.Parent = model
+local weld = roblox.Instance.new("Weld")
+weld.Parent = arm
+local function query(selector)
+    local names = {}
+    for _, instance in folder:QueryDescendants(selector) do
+        table.insert(names, instance.Name)
+    end
+    return table.concat(names, " ")
+end
+for selector, expected in {
+    ["Model > Part"] = "Arm",
+    ["> Part"] = "Hero",
+    [">> Part"] = "Hero Arm",
+    ["Model >> Weld"] = "Weld",
+    ["Model > Weld"] = "",
+    ["Part .Limb"] = "Arm",
+    ["Part:not(.Limb)"] = "Hero",
+    ["Part:has(> Weld)"] = "Arm",
+    ["Model:has(Weld)"] = "Rig",
+    ["[Name = Arm]"] = "Arm",
+    ["[Transparency = 0.5]"] = "Arm",
+    ["Part[Anchored = true]"] = "Arm",
+    ["[$Side = Left]"] = "Arm",
+    ["[$Side]"] = "Arm",
+    ["Weld, #Hero, Weld"] = "Weld Hero Weld",
+    [""] = "",
+} do
+    assert(query(selector) == expected, `{selector}: {query(selector)}`)
+end
+arm.Material = roblox.Enum.Material.Neon
+arm.Size = roblox.Vector3.new(1, 2, 3)
+assert(query("Part[Material = Neon]") == "Arm" and query("[Material = Enum.Material.Neon]") == "Arm", "enum filter")
+for selector, expected in {
+    ["Part >"] = "",
+    ["Part)"] = "Unexpected trailing character: ')'",
+    ["Part#Arm[Size = 1]"] = "Property Size of type Vector3 is not supported for comparison",
+} do
+    local ok, message = pcall(query, selector)
+    assert(not ok and string.find(tostring(message), expected, 1, true), `{selector}: {message}`)
+end
+model:Destroy()
 roblox.implementMethod("Instance", "QueryDescendants", function()
     return { "override" }
 end)

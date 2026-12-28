@@ -575,6 +575,7 @@ pub mod services {
         pub use r_engine_motion::services::players::in_motion;
     }
     pub mod query {
+        pub use r_engine_services::services::query::*;
         pub use r_engine_kinds::services::query::in_kinds;
     }
     pub mod reflection_data {

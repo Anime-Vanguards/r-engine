@@ -1814,6 +1814,16 @@ Ok, Message = pcall(function() return CFrame.identity * RaycastParams.new() end)
 assert(not Ok and string.find(Message, "invalid argument #2 %(Vector3 expected, got RaycastParams%)$"), tostring(Message))
 Ok, Message = pcall(function() return Vector2.one:Dot(Faces.new()) end)
 assert(not Ok and Message == "Unable to cast Faces to Vector2", tostring(Message))
+for _, Value in { RaycastParams.new(), OverlapParams.new(), Axes.new() } do
+	for _, Method in { "FuzzyEq", "AngleBetween" } do
+		Ok, Message = pcall(function() return CFrame.identity[Method](CFrame.identity, Value) end)
+		assert(not Ok and string.find(Message, `:%d+: invalid argument #2 to '{Method}' %(CFrame expected, got {typeof(Value)}%)$`), tostring(Message))
+	end
+	Ok, Message = pcall(function() return CFrame.identity:FuzzyEq(Value) end)
+	assert(not Ok and string.find(Message, `:%d+: invalid argument #2 %(CFrame expected, got {typeof(Value)}%)$`), tostring(Message))
+	Ok, Message = pcall(function() return CFrame.identity:AngleBetween(Value) end)
+	assert(not Ok and string.find(Message, `:%d+: invalid argument #2 %(CFrame expected, got {typeof(Value)}%)$`), tostring(Message))
+end
 "#,
     );
 }

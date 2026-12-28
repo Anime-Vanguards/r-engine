@@ -10,10 +10,10 @@
 # live Luau VM runs on the real clock and needs no counters.
 
 diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
-index 4d19a22..6561f21 100644
+index fd4c079..ae32bf8 100644
 --- a/luau/VM/include/lua.h
 +++ b/luau/VM/include/lua.h
-@@ -456,8 +456,10 @@ LUA_API void lua_coldframe(lua_State* L);
+@@ -454,8 +454,10 @@ LUA_API void lua_coldframe(lua_State* L);
  #define LUA_WORK_LARGEBLOCKS 235 // allocations of a script's work too large for Luau's own pages (over 1,024 bytes: lmem.cpp kMaxSmallSizeUsed), each one the host's allocator makes
  #define LUA_WORK_BUFFRESH 234 // bytes of a new buffer too large for Luau's own pages (over 1,024 bytes): fresh memory its zeroing touches first
  #define LUA_WORK_BUFBIGCOPY 233 // bytes one buffer.copy, buffer.fill or buffer.writestring moved, of a call that moved over 64 KB (past a core's nearest caches)
