@@ -898,6 +898,13 @@ enum Slot {
     Ready(PathBuf, Box<Converted>),
 }
 
+/// What `convert` gives, a panic in it as the file's failure: the import that waits for the file ([`Decoding::take`]) always gets an
+/// answer
+#[doc(hidden)]
+pub fn never_unwinding(convert: impl FnOnce() -> Converted) -> Converted {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(convert)).unwrap_or_else(|_| Err("the file is damaged: reading it failed".into()))
+}
+
 impl Decoding {
     /// Decodes and converts `files` (key, model file) in their order on up to 8 threads; None when
     /// there are none.
@@ -934,7 +941,7 @@ impl Decoding {
                     _ => continue,
                 }
             };
-            let result = convert_file(reflection, &path);
+            let result = never_unwinding(|| convert_file(reflection, &path));
             let Ok(mut state) = self.state.lock() else { return };
             state.slots.insert(key, Slot::Ready(path, Box::new(result)));
             self.ready.notify_all();

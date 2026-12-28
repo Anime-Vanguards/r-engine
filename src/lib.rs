@@ -488,6 +488,7 @@ pub mod project {
         #[doc(hidden)] pub use r_engine_engine::project::model_assets::in_engine::loaded_key;
         #[doc(hidden)] pub use r_engine_engine::project::model_assets::in_engine::loaded_plan;
         #[doc(hidden)] pub use r_engine_engine::project::model_assets::in_engine::place_all;
+        #[doc(hidden)] pub use r_engine_engine::project::model_assets::in_engine::never_unwinding;
         pub use r_engine_engine::project::model_assets::in_engine::prepare_ahead;
         #[doc(hidden)] pub use r_engine_engine::project::model_assets::in_engine::read_plan;
         pub use r_engine_engine::project::model_assets::in_engine::remember;

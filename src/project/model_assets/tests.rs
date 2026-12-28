@@ -1064,6 +1064,25 @@ fn bundles_decode_ahead() {
     }
     assert!(decoding.take("Models/Other").is_none());
     assert!(Decoding::start(Vec::new(), reflection).is_none());
+    // a reader that panics leaves an answer behind, so the import waiting for the file goes on
+    assert!(never_unwinding(|| panic!("a reader's own check")).is_err_and(|why| why.contains("damaged")));
+}
+
+/// A catalog reply without a list of bundles is a failure (an empty list is a catalog); a manifest with a byte that is no UTF-8 keeps its
+/// aliases, as it keeps its entries
+#[test]
+fn a_catalog_reply_has_its_bundles_and_a_manifest_is_read_past_a_bad_byte() {
+    assert_eq!(catalog_bundles(&json!({ "bundles": [] })), Ok(Vec::new()));
+    assert_eq!(catalog_bundles(&json!({ "bundles": ["Models/Units"] })), Ok(vec!["Models/Units".to_string()]));
+    for reply in [json!({}), json!({ "bundles": "Models/Units" }), json!([])] {
+        assert!(catalog_bundles(&reply).is_err(), "{reply}");
+    }
+    let project = scratch("manifest-bytes");
+    let file = project.join(MANIFEST);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, b"return { -- caf\xe9\n\t[\"Models/Pony\"] = { AliasOf = \"Models/Horse\" },\n\t[\"Models/Horse\"] = { AssetId = 1, Version = 1 },\n}\n").unwrap();
+    assert_eq!(aliases_in(&project)["Models/Pony"], "Models/Horse");
+    assert_eq!(Manifest::read(&project).unwrap().entries.len(), 1);
 }
 
 /// `R_ENGINE_CONVERSION_DIGEST` included from `OUT_DIR/conversion_digest.rs` matches `build/digest.rs`'s

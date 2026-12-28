@@ -806,7 +806,7 @@ impl AssetWorker {
             Err(error) => Err(format!("{WORKER_ERROR}: {error}")),
         };
         match reply {
-            Ok(reply) if reply["error"].is_string() => Err(reply["error"].as_str().unwrap_or_default().to_string()),
+            Ok(reply) if !reply["error"].is_null() => Err(reply["error"].as_str().map_or_else(|| reply["error"].to_string(), str::to_string)),
             Ok(reply) => Ok(reply),
             Err(error) => {
                 self.worker = None;
@@ -828,6 +828,24 @@ impl AssetWorker {
     }
 }
 
+/// The bundles a worker's `catalog` reply names. One without a list of them is a failure, never an empty catalog, which would be kept
+/// until the manifest changes.
+#[doc(hidden)]
+pub fn catalog_bundles(reply: &serde_json::Value) -> Result<Vec<String>, String> {
+    let bundles = reply["bundles"].as_array().ok_or("the asset worker's catalog reply has no list of bundles")?;
+    Ok(bundles.iter().filter_map(|key| key.as_str().map(str::to_string)).collect())
+}
+
+/// The text of the project's asset manifest, read past bytes that are no UTF-8
+fn manifest_text(project: &Path) -> Result<String, String> {
+    let path = project.join(MANIFEST);
+    let lossy = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    match crate::boot_pack::lookup_raw(&path.to_string_lossy()) {
+        Some(raw) => Ok(lossy(raw.as_slice())),
+        None => std::fs::read(&path).map(|bytes| lossy(&bytes)).map_err(|error| format!("{}: {error}", path.display())),
+    }
+}
+
 impl BundleSource for AssetWorker {
     /// The catalog of the manifest as it is: kept beside the bundle files
     /// (`catalog-<digest of the project folder>.json`, with the manifest's digest), so the worker starts only when the
@@ -844,7 +862,7 @@ impl BundleSource for AssetWorker {
         // The cache file above is keyed by the project as the caller spelled it; only the request to the worker changes
         let project = self.worker_path(project)?;
         let reply = self.request(json!({ "command": "catalog", "project": project, "manifest": project.join(MANIFEST) }))?;
-        let bundles: Vec<String> = reply["bundles"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect();
+        let bundles = catalog_bundles(&reply)?;
         write_atomic(&file, json!({ "manifest": manifest, "bundles": bundles }).to_string().as_bytes());
         Ok(bundles)
     }
@@ -1027,13 +1045,8 @@ pub fn loaded_before(folder: &Path) -> Vec<PathBuf> {
 impl Manifest {
     #[doc(hidden)]
     pub fn read(project: &Path) -> Result<Manifest, String> {
-        let path = project.join(MANIFEST);
-        crate::files::note(&path);
-        let bytes = match crate::boot_pack::lookup_raw(&path.to_string_lossy()) {
-            Some(raw) => raw.as_slice().to_vec(),
-            None => std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?,
-        };
-        let text = String::from_utf8_lossy(&bytes);
+        crate::files::note(&project.join(MANIFEST));
+        let text = manifest_text(project)?;
         let mut entries = FxHashMap::default();
         // ["Visuals/Hazards"] = { AssetId = 1, Version = 2, AssetVersionId = 3, Hash = "...", ... },
         for line in text.lines() {
@@ -1063,12 +1076,9 @@ impl Manifest {
 
     /// The tables of the manifest's lines (`["key"] = { ... },`), none when it cannot be read
     fn lines(project: &Path) -> impl Iterator<Item = String> {
-        let path = project.join(MANIFEST);
-        let text = match crate::boot_pack::lookup_raw(&path.to_string_lossy()) {
-            Some(raw) => String::from_utf8_lossy(raw.as_slice()).into_owned(),
-            None => std::fs::read(&path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default(),
-        };
-        text.lines()
+        manifest_text(project)
+            .unwrap_or_default()
+            .lines()
             .filter_map(|line| line.trim().strip_prefix("[\"").and_then(|rest| rest.split_once("\"] = ")).map(|(_, table)| table.to_string()))
             .collect::<Vec<_>>()
             .into_iter()
@@ -1136,14 +1146,7 @@ fn string_field(table: &str, name: &str) -> Option<String> {
 /// and a loop stops where it closes.
 #[doc(hidden)]
 pub fn aliases_in(project: &Path) -> FxHashMap<String, String> {
-    let manifest_path = project.join(MANIFEST);
-    let text = match crate::boot_pack::lookup_raw(&manifest_path.to_string_lossy()) {
-        Some(raw) => String::from_utf8_lossy(raw.as_slice()).into_owned(),
-        None => match std::fs::read_to_string(&manifest_path) {
-            Ok(text) => text,
-            Err(_) => return FxHashMap::default(),
-        },
-    };
+    let text = manifest_text(project).unwrap_or_default();
     let direct: FxHashMap<String, String> = text
         .lines()
         .filter_map(|line| {
