@@ -98,10 +98,28 @@ pub(in crate::world) fn apply(lua: &Lua, engine: &Engine) {
             state.dom.get(h).is_some() && crate::world::humanoid::in_its_world(engine, &state, h)
         };
         if !in_world { continue; }
-        if initial { engine.state.borrow_mut().humanoids.scales.entering.push(h); }
+        let _entering = initial.then(|| Entering::new(engine, h));
         if let Err(error) = crate::lua::stubs::resize_humanoid(lua, engine, h, initial) {
             engine.warn(format!("resizing a character: {error}"));
         }
-        if initial { engine.state.borrow_mut().humanoids.scales.entering.pop(); }
+    }
+}
+
+/// A rig is being resized as it comes into the Workspace (`Changes::entering`) until this drops, a panic's unwinding included.
+struct Entering<'a>(&'a Engine);
+
+impl<'a> Entering<'a> {
+    fn new(engine: &'a Engine, h: InstanceId) -> Self {
+        engine.state.borrow_mut().humanoids.scales.entering.push(h);
+        Entering(engine)
+    }
+}
+
+impl Drop for Entering<'_> {
+    fn drop(&mut self) {
+        // (a panic may unwind through here with the state borrowed)
+        if let Ok(mut state) = self.0.state.try_borrow_mut() {
+            state.humanoids.scales.entering.pop();
+        }
     }
 }

@@ -151,6 +151,16 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
     mount_at_with_node(engine, spec, None)
 }
 
+/// [`mount_at`] once the project is mounted (Context.Mount): its reference attributes are resolved, and the rigs it brought into the
+/// Workspace sized, as the end of the project's own mount does for its.
+pub fn mount_later(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
+    let before = crate::world::physics::humanoid::scale::in_services::rigs_before(engine);
+    let counts = mount_at(engine, spec)?;
+    resolve_rojo_refs(engine);
+    crate::world::physics::humanoid::scale::in_services::rigs_made(engine, before);
+    Ok(counts)
+}
+
 #[doc(hidden)]
 pub fn mount_at_with_node(engine: &Engine, spec: &Mount, pre_node: Option<std::sync::Arc<ScanNode>>) -> Result<MountCounts, String> {
     let _body_colors = services::body_colors::mounting(engine);

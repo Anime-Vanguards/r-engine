@@ -147,9 +147,13 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
 }
 
 /// Runs the handlers the events fired since the script's last call queued to run at once (SignalBehavior Immediate), in order,
-/// before the call that fired them returns: what one of them fires runs inside it, before the next.
+/// before the call that fired them returns: what one of them fires runs inside it, before the next. They are charged for what they
+/// do, also inside a call of the engine's that isn't (a character that comes in, a rig resized as it does).
 pub(crate) fn run_at_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    let jobs = std::mem::take(&mut engine.state.borrow_mut().sched.at_once);
+    let (jobs, _unmuted) = {
+        let sched = &mut engine.state.borrow_mut().sched;
+        (std::mem::take(&mut sched.at_once), super::in_base::Unmuted::new(&sched.muted))
+    };
     for queued in jobs {
         let previous = std::mem::replace(&mut engine.state.borrow_mut().sched.event_depth, queued.job.event_depth);
         let result = run_job(lua, engine, queued);

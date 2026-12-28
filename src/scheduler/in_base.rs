@@ -800,6 +800,22 @@ impl Muted {
     }
 }
 
+/// The charges on again inside what a [`Muted`] holds, for a script's own code that runs there (a handler of SignalBehavior Immediate):
+/// as they were once this drops, a panic's unwinding included.
+pub struct Unmuted(Rc<std::cell::Cell<u32>>, u32);
+
+impl Unmuted {
+    pub fn new(muted: &Rc<std::cell::Cell<u32>>) -> Self {
+        Unmuted(muted.clone(), muted.replace(0))
+    }
+}
+
+impl Drop for Unmuted {
+    fn drop(&mut self) {
+        self.0.set(self.1);
+    }
+}
+
 impl Drop for Muted {
     fn drop(&mut self) {
         self.0.set(self.0.get().saturating_sub(1));

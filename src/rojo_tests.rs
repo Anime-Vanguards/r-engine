@@ -843,6 +843,42 @@ fn a_folders_own_project_keeps_a_node_whose_optional_path_is_missing() {
 
 /// A `Rojo_Target_<Property>` attribute naming a property that is no Ref is reported in rbx_binary's words, as `rojo build` 7.6.1
 /// refuses the build ("Property type mismatch: ... but it was of type Ref on instance ..."), and sets nothing; a harness's
+/// Context.Mount sizes the rigs it brings into the Workspace, as the project's own mount does for the place's, and leaves the others there
+/// the joints and sizes a script gave them
+#[test]
+fn a_later_mount_sizes_the_rigs_it_brings() {
+    let root = scratch("later-rigs");
+    let rig = r#"{"className": "Model", "children": [
+        {"name": "HumanoidRootPart", "className": "Part", "properties": {"Size": [2, 2, 1], "Anchored": true}},
+        {"name": "Humanoid", "className": "Humanoid", "properties": {"RigType": "R15"}, "children": [{"name": "BodyHeightScale", "className": "NumberValue", "properties": {"Value": 1.5}}]}
+    ]}"#;
+    write(
+        &root,
+        &[
+            ("place/Workspace/First.model.json", rig),
+            ("Second.model.json", rig),
+            (
+                "Harness.luau",
+                "return function(Context)
+                    print('first', workspace.First.HumanoidRootPart.Size)
+                    workspace.First.HumanoidRootPart.Size = Vector3.new(2, 7, 1)
+                    print('at once', Context.Mount('Workspace/Second', Context.Rig).HumanoidRootPart.Size, workspace.First.HumanoidRootPart.Size)
+                    task.wait(0.1)
+                    print('later', Context.Mount('Workspace/Third', Context.Rig).HumanoidRootPart.Size, workspace.First.HumanoidRootPart.Size)
+                    print('outside', Context.Mount('ReplicatedStorage/Fourth', Context.Rig).HumanoidRootPart.Size)
+                end",
+            ),
+        ],
+    );
+    let harness = root.join("Harness.luau").to_string_lossy().into_owned();
+    let place = root.join("place").to_string_lossy().into_owned();
+    let context = serde_json::json!({ "Rig": root.join("Second.model.json").to_string_lossy() }).to_string();
+    let (_, lines) = run_words(&["--harness", &harness, "--roots", &place, "--mode", "play", "--run-context", "server", "--physics", "on", "--seconds", "0.3", "--context", &context]);
+    let _ = std::fs::remove_dir_all(&root);
+    let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
+    assert_eq!(printed, ["first 2, 3, 1", "at once 2, 3, 1 2, 7, 1", "later 2, 3, 1 2, 7, 1", "outside 2, 2, 1"], "{lines:?}");
+}
+
 /// Context.Mount of a project folder resolves the Ref attributes of what it mounted too
 #[test]
 fn a_rojo_target_on_a_property_that_is_no_ref_is_reported_in_rojos_words() {

@@ -17,8 +17,9 @@ pub struct Changes {
     #[doc(hidden)]
     pub mounting: bool,
     /// The rigs being resized as they came into the Workspace, each after the first brought in by a handler of the one before: what a
-    /// handler does to their scales meanwhile resizes nothing (Studio 0.751 with SignalBehavior Immediate, client and server, one rig and
-    /// a Size handler that writes a scale, puts one in or takes one out)
+    /// handler does to their scales meanwhile resizes nothing (measured for one rig and a Size handler that writes a scale or takes one
+    /// out, Studio 0.751 with SignalBehavior Immediate, client and server: loopback/rig_resize_handlers.luau. A scale put in, and a second
+    /// rig, are taken to do the same)
     #[doc(hidden)]
     pub entering: Vec<InstanceId>,
     /// NumberValue, once resizes are on (scale.rs `install`)

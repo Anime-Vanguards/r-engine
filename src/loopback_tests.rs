@@ -4673,6 +4673,45 @@ return {
     drop(emulator);
 }
 
+/// A rig in a bundle that waits in the Workspace is resized as the bundle is imported, as the place's own rigs are before the first script,
+/// and the client's copy comes sized; one that waits outside the Workspace is not
+#[cfg(feature = "bundles")]
+#[test]
+fn a_rig_in_a_bundle_waiting_in_the_workspace_is_sized_as_it_is_imported() {
+    use rbx_dom_weak::types::{Enum, Variant, Vector3};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let (dir, root, mut files) = bundle_project("bundles-rigs");
+    let rig = dir.join("rig.rbxm");
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let model = dom.insert(dom.root_ref(), InstanceBuilder::new("Model").with_name("Rig"));
+    dom.insert(model, InstanceBuilder::new("Part").with_name("HumanoidRootPart").with_property("Size", Vector3::new(2.0, 2.0, 1.0)).with_property("Anchored", true));
+    let humanoid = dom.insert(model, InstanceBuilder::new("Humanoid").with_name("Humanoid").with_property("RigType", Variant::Enum(Enum::from_u32(1))));
+    dom.insert(humanoid, InstanceBuilder::new("NumberValue").with_name("BodyHeightScale").with_property("Value", 1.5f64));
+    let mut bytes = Vec::new();
+    rbx_binary::to_writer(&mut bytes, &dom, dom.root().children()).unwrap();
+    std::fs::write(&rig, bytes).unwrap();
+    files.push(("Models/Rig".to_string(), rig));
+    let host = bundle_host(files, &Default::default());
+    for (mount, size) in [("Workspace.Library", "2, 3, 1"), ("ReplicatedStorage.Library", "2, 2, 1")] {
+        let harness = format!("return {{
+            Server = function()
+                game:GetService('Players').PlayerAdded:Wait()
+                task.wait(0.1)
+                print('server', game.{mount}.Models.Rig.HumanoidRootPart.Size)
+            end,
+            Client = function()
+                task.wait(0.5)
+                print('client', game.{mount}.Models.Rig.HumanoidRootPart.Size)
+            end,
+        }}");
+        let (lines, emulator) = run_on(&dir, &root, &host, &harness, true, &["--assets-at", mount, "--physics", "on"]);
+        for side in ["server", "client"] {
+            assert!(lines.iter().any(|line| line.ends_with(&format!("print: {side} {size}"))), "{mount}, {side}: {lines:?}");
+        }
+        drop(emulator);
+    }
+}
+
 /// CollectionService lists what waiting bundles hold as the game has them in place: GetTagged imports first the waiting bundles
 /// whose instances carry the tag (and none other), GetAllTags those carrying any tag, on either side; a placeholder passed to
 /// an engine method (AddTag) is the bundle's instance first

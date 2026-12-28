@@ -143,6 +143,7 @@ fn import(engine: &Engine, id: InstanceId, own_only: bool) {
         assets.imported.extend(keys.iter().cloned());
         (keys, source, assets.project.clone(), assets.decoding.clone(), assets.shape)
     };
+    let rigs = crate::world::physics::humanoid::scale::in_services::rigs_before(engine);
     // (a loopback server: the children `id` had, so its client's copy takes what the import made and took out, and nothing else)
     let before: Option<Vec<InstanceId>> = engine.loopback.borrow().is_some().then(|| engine.state.borrow().dom.at(id).children.to_vec());
     for key in keys {
@@ -167,6 +168,8 @@ fn import(engine: &Engine, id: InstanceId, own_only: bool) {
         }
     }
     engine.state.borrow_mut().project.model_assets.source = Some(source);
+    // (in the game these stood in the place from its start, which resizes the rigs it holds)
+    crate::world::physics::humanoid::scale::in_services::rigs_made(engine, rigs);
     // (a loopback server's instance its client holds a copy of: the copy takes what the import made)
     if let Some(before) = before {
         crate::loopback::lazy::bundle_imported(engine, id, &before);

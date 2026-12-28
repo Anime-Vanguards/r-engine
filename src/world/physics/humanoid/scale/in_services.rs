@@ -17,13 +17,42 @@ pub fn scaled(state: &State, h: InstanceId) -> bool {
 }
 
 /// Resizes the rigs a Parent write brought into the Workspace (`Changes::entered`), before it returns (lua/instance/in_services.rs set_parent).
+/// The engine's own work: no script pays for it, but its handlers for theirs (scheduler/in_services.rs run_at_once).
 pub(crate) fn resize_entered(engine: &Engine) {
-    let resize = {
-        let humanoids = &mut engine.state.borrow_mut().humanoids;
-        humanoids.scales.entered = false;
-        humanoids.resize
+    let (resize, _muted) = {
+        let state = &mut *engine.state.borrow_mut();
+        state.humanoids.scales.entered = false;
+        (state.humanoids.resize, crate::scheduler::Muted::raise(&state.sched.muted))
     };
     if let Some(resize) = resize { resize(engine); }
+}
+
+/// The Humanoids there are before something is made in place with no Parent write (a mount after the start, a model bundle that waited),
+/// for [`rigs_made`]. None where no rig is resized, and while the project mounts, whose end looks at every rig ([`rigs_mounted`]).
+pub(crate) fn rigs_before(engine: &Engine) -> Option<rustc_hash::FxHashSet<InstanceId>> {
+    let state = &mut *engine.state.borrow_mut();
+    if state.humanoids.resize.is_none() || state.humanoids.scales.mounting { return None; }
+    let class = state.humanoids.class?;
+    Some(state.dom.instances_of_class(class).into_iter().collect())
+}
+
+/// Resizes the rigs made in the Workspace since `before`, as the place's own are, and no other: a script may have set those's joints.
+pub(crate) fn rigs_made(engine: &Engine, before: Option<rustc_hash::FxHashSet<InstanceId>>) {
+    let Some(before) = before else { return };
+    let resize = {
+        let state = &mut *engine.state.borrow_mut();
+        let (Some(resize), Some(names)) = (state.humanoids.resize, state.humanoids.names.clone()) else { return };
+        let mut any = false;
+        for h in state.dom.instances_of_class(names.humanoid) {
+            if !before.contains(&h) && scaled(state, h) && in_workspace(state, &engine.reflection, &names, h) {
+                state.humanoids.scales.add(h, true);
+                any = true;
+            }
+        }
+        if !any { return; }
+        resize
+    };
+    resize(engine);
 }
 
 /// The project is mounted: the rigs its place holds are resized before the first script runs, as Studio does (0.751, a play test's

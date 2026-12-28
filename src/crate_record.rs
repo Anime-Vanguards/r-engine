@@ -517,6 +517,7 @@ pub mod project {
     pub use r_engine_services::project::in_services::materialize_deep;
     pub use r_engine_services::project::in_services::mount_at;
     pub use r_engine_services::project::in_services::mount_at_with_node;
+    pub use r_engine_services::project::in_services::mount_later;
     pub use r_engine_services::project::in_services::mount_layout_root;
     pub use r_engine_services::project::in_services::mount_place_content;
     pub use r_engine_services::project::in_services::mount_subtree;
