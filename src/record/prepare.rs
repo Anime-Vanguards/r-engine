@@ -163,7 +163,7 @@ pub fn prepare_with(args: &[String], host: &Host, record: bool, host_call: bool)
 
 fn start(args: &RecordArgs, host: &Host, record: bool) -> Result<(Emulator, Option<Recorder>, Begun, History), String> {
     let (emulator, history) = run::start(args, host, true)?;
-    let recorder = record.then(|| Recorder::install(&emulator.engine, args.fps));
+    let recorder = record.then(|| run::install_recorder(&emulator, args));
     let mut begun = run::begin_run(&emulator.lua, &emulator.engine, args, true)?;
     if !begun.parked() && !record {
         run::advance_to_frame_checkpoint(&emulator.lua, &emulator.engine, args, &mut begun)?;
@@ -230,6 +230,6 @@ impl Prepared {
             None => run::run_done(&emulator, &parsed, host, ran, started),
         });
         run::finished(&emulator, &history);
-        Ok(done.map(|done| (done, emulator)))
+        Ok(done.map(|done| (run::timing_checked(&parsed, host, recorder.is_some(), done), emulator)))
     }
 }

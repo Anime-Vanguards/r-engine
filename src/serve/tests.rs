@@ -328,6 +328,55 @@ fn a_prepared_run_serves_only_its_identity() {
     assert_eq!(used(&counts), 2);
 }
 
+/// A recording's summary is the same whether its run was prepared ahead or not, and so is the summary.json beside it: the timing
+/// check it asked for, and the script timeouts it had
+#[test]
+fn a_prepared_recording_has_its_timing_check_and_its_timeouts() {
+    let root = crate::test_temp::Temp::new("serve-timing-check");
+    let harness = root.join("Check.luau");
+    std::fs::write(
+        &harness,
+        "return function(Context)
+    Context.Checkpoint()
+    local Part = Instance.new('Part')
+    Part.Parent = workspace
+    task.spawn(function() while true do end end)
+end",
+    )
+    .unwrap();
+    let arguments = |out: &str| -> Vec<String> {
+        ["--harness", &harness.to_string_lossy(), "--out", &root.join(out).to_string_lossy(), "--roots", &root.join("none").to_string_lossy(), "--seconds", "0.1", "--script-timeout", "0.02", "--timing-check"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect()
+    };
+    let _hour = one_hour();
+    let counts = PreparedCounts::default();
+    let record = |out: &str, parked: &mut Option<prepare::Prepared>| {
+        let (reply, emulator, _) = run_job("record", &arguments(out), parked, &counts);
+        drop(emulator);
+        // (1: a script timed out)
+        assert_eq!(reply["code"], 1, "{reply}");
+        let printed: serde_json::Value = serde_json::from_str(reply["stdout"].as_str().unwrap().trim()).unwrap();
+        let file: serde_json::Value = serde_json::from_slice(&std::fs::read(root.join(out).join("summary.json")).unwrap()).unwrap();
+        assert_eq!(file["script_timeouts"], 1, "{out}: {file}");
+        assert_eq!(printed["script_timeouts"], 1, "{out}: {printed}");
+        assert_eq!(file["host_backstop_timeouts"], printed["host_backstop_timeouts"], "{out}");
+        assert_eq!(file["timing"], printed["timing"], "{out}");
+        assert!(root.join(out).join("timing.json").exists(), "{out}");
+        assert!(reply["stderr"].as_str().unwrap().contains("timing"), "{reply}");
+        // (what the two clients' clocks changed: how much work the script did before it timed out is another in each run)
+        let probes = printed["timing"]["probes"].as_array().unwrap().clone();
+        (printed["timing"]["moved"].clone(), probes.iter().map(|probe| (probe["client"].clone(), probe["factor"].clone(), probe["differing"].clone())).collect::<Vec<_>>())
+    };
+    let alone = record("alone", &mut None);
+    assert_eq!(alone.1.len(), 2, "{alone:?}");
+    let ahead = prepare::prepare(&arguments("ahead"), &launch::Host::default(), true).unwrap();
+    let served = record("served", &mut Some(ahead));
+    assert_eq!(counts.used.load(Ordering::SeqCst), 1, "the prepared run served the job");
+    assert_eq!(served, alone);
+}
+
 /// Keeps this test's thread in the hour the test began in. A prepared run is stale once the wall clock's hour turns, so a test
 /// that prepares a run and has a job take it otherwise fails when the hour turns between the two.
 fn one_hour() -> crate::scheduler::HourPin {

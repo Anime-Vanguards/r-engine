@@ -702,23 +702,31 @@ pub fn execute_with(args: &RecordArgs, host: &Host, record: bool, spool: bool) -
             state.output.spool();
         }
     }
-    let mut done = if record { record_in(&emulator, args, host)? } else { run_in(&emulator, args, host)? };
-    // (the script timeouts the run had, and those host time fired alone: a profile's two passes are compared by them)
-    if let Some(timeout) = emulator.engine.state.borrow().sched.timeout.as_ref().filter(|timeout| timeout.timeouts() > 0) {
-        done.summary["script_timeouts"] = json!(timeout.timeouts());
-        done.summary["host_backstop_timeouts"] = json!(timeout.host_timeouts());
-    }
+    let done = if record { record_in(&emulator, args, host)? } else { run_in(&emulator, args, host)? };
     finished(&emulator, &history);
     // (a profile reads the VM while it still runs)
     crate::profiler::collect(&emulator.lua);
-    // (a recording with a host, Context.HostCall's, talks to it once: the check's probes would record it again, each talking to
-    // the host as the recording did, so they are skipped, said in the summary's `timing` and the status line)
-    let done = if record && args.timing_check && args.clock_probe.is_none() && !crate::hostcall::configured() {
+    Ok((timing_checked(args, host, record, done), emulator))
+}
+
+/// `done`, with the timing check it asked for (`--timing-check`), whether its run started here or was prepared ahead
+/// (record/prepare.rs). A recording with a host, Context.HostCall's, talks to it once: the check's probes would record it again,
+/// each talking to the host as the recording did, so they are skipped, said in the summary's `timing` and the status line
+/// ([`record_done`]).
+pub(crate) fn timing_checked(args: &RecordArgs, host: &Host, record: bool, done: Done) -> Done {
+    if record && args.timing_check && args.clock_probe.is_none() && !crate::hostcall::configured() {
         check_timing(args, host, done)
     } else {
         done
-    };
-    Ok((done, emulator))
+    }
+}
+
+/// The script timeouts a run had, and those host time fired alone, as its summary names them (a profile's two passes are compared
+/// by them); nothing where it had none
+fn timeout_counts(engine: &Engine) -> Vec<(&'static str, Json)> {
+    let state = engine.state.borrow();
+    let timeout = state.sched.timeout.as_ref().filter(|timeout| timeout.timeouts() > 0);
+    timeout.map_or(Vec::new(), |timeout| vec![("script_timeouts", json!(timeout.timeouts())), ("host_backstop_timeouts", json!(timeout.host_timeouts()))])
 }
 
 /// What a run ends with: the profile's bundle counts, and the history saved.
@@ -873,14 +881,20 @@ pub fn record(args: &RecordArgs, host: &Host) -> Result<Json, String> {
 }
 
 fn record_in(emulator: &Emulator, args: &RecordArgs, host: &Host) -> Result<Done, String> {
+    let recorder = install_recorder(emulator, args);
+    let ran = run(&emulator.lua, &emulator.engine, args, Some(&recorder))?;
+    record_done(emulator, args, host, &recorder, ran, emulator.project.started)
+}
+
+/// The recorder of a recording of `args`, before its first frame
+pub(crate) fn install_recorder(emulator: &Emulator, args: &RecordArgs) -> Recorder {
     let recorder = Recorder::install(&crate::loopback::recorded(&emulator.engine), args.fps);
     recorder.set_frame_times(args);
     // (a timing check compares the work each frame did between the recording and its probes)
     if args.timing_check || args.clock_probe.is_some() {
         recorder.track_work();
     }
-    let ran = run(&emulator.lua, &emulator.engine, args, Some(&recorder))?;
-    record_done(emulator, args, host, &recorder, ran, emulator.project.started)
+    recorder
 }
 
 /// A recording's files and summary once its frames ran; its status line counts from `started`.
@@ -915,6 +929,7 @@ pub(crate) fn record_done(emulator: &Emulator, args: &RecordArgs, host: &Host, r
         let line = format!("{}: record {}; {} frames; not written: {}", host.name, ran.status, ran.frames + 1, crate::watchdog::CALLER_GONE);
         return Ok(Done { summary: Json::Object(extra), line, checkpoint: ran.checkpoint, split: ran.split, framed: ran.framed, code: ran.code, unpreparable: ran.unchecked.clone(), output: None });
     }
+    extra.extend(timeout_counts(engine).into_iter().map(|(key, count)| (key.to_string(), count)));
     let unemulated = unemulated(engine);
     let used = unemulated_count(&unemulated);
     if let Some(list) = unemulated {
@@ -999,6 +1014,9 @@ pub(crate) fn run_done(emulator: &Emulator, args: &RecordArgs, host: &Host, ran:
     }
     if let Some(failure) = ran.failure {
         summary["failure"] = json!(failure);
+    }
+    for (key, count) in timeout_counts(engine) {
+        summary[key] = count;
     }
     // (the client profile the run started with, where a profile layer gave one: client_profile.rs)
     if !engine.options.profile.sources.is_empty() {
