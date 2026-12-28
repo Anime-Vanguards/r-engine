@@ -35,7 +35,7 @@ use mlua::{ffi, prelude::*};
 use rustc_hash::FxHashMap;
 use serde_json::{Value as Json, json};
 
-use crate::{Engine, signal::ConnectionId};
+use crate::{Engine, signal::{ConnectionId, Signals}};
 
 #[doc(hidden)]
 pub use r_engine_base::census::in_base;
@@ -52,6 +52,8 @@ thread_local! {
 struct Log {
     /// The engine and VM followed (a service worker runs one engine after another on its thread)
     engine: *const Engine,
+    /// That engine's signals: another engine on this thread (a loopback pair's other side) has slots of the same numbers
+    signals: *const Signals,
     main: *mut ffi::lua_State,
     depth: usize,
     /// Interned sites and function lines: 0 "(engine)", 1 "(before census)"
@@ -130,15 +132,15 @@ pub fn connected(lua: &Lua, connection: ConnectionId, callback: &LuaFunction) {
     });
 }
 
-/// A connection slot was let go (signal.rs): a later connection there is a new one.
+/// A connection slot of `signals` was let go (signal.rs): a later connection there is a new one.
 #[inline]
-pub fn released(slot: u32) {
+pub fn released(signals: &Signals, slot: u32) {
     if ACTIVE.with(Cell::get) {
         LOG.with(|log| {
-            if let Ok(mut log) = log.try_borrow_mut() {
-                if let Some(log) = log.as_mut() {
-                    log.connections.remove(&slot);
-                }
+            if let Ok(mut log) = log.try_borrow_mut()
+                && let Some(log) = log.as_mut().filter(|log| std::ptr::eq(log.signals, signals))
+            {
+                log.connections.remove(&slot);
             }
         });
     }
@@ -177,12 +179,13 @@ pub fn handler_ran(site: (u32, u32), thread: &LuaThread) {
 /// Installs the census for this engine's VM and returns `Take`.
 pub fn install(lua: &Lua, engine: &Rc<Engine>, depth: usize) -> LuaResult<LuaFunction> {
     let main = unsafe { ffi::lua_mainthread(lua.state()) };
-    let since = {
+    let (since, signals) = {
         let state = engine.state.borrow();
-        (state.sched.now, state.sched.frame)
+        ((state.sched.now, state.sched.frame), std::ptr::from_ref(&state.signals))
     };
     let mut log = Log {
         engine: Rc::as_ptr(engine),
+        signals,
         main,
         depth: depth.max(1),
         names: Vec::new(),

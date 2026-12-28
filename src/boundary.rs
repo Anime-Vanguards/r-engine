@@ -231,6 +231,24 @@ struct Member {
     member: String,
 }
 
+/// What the recorder keeps of one engine: its instances have slots of their own, its VM counters of its own, and it renders its own
+/// frames
+struct Side {
+    /// the VM's main thread
+    vm: usize,
+    /// the frame it rendered last; 0 before its first
+    frame: u64,
+    /// reads this frame: (function, instance, member) -> the value's mark then (the instance's version and the writes the
+    /// profiler saw to it) and the call that read it; (instance, member) -> the function that read it last and the mark then
+    read_by_function: FxHashMap<(u32, u32, u32), (Mark, Activation)>,
+    read_by_any: FxHashMap<(u32, u32), (u32, Mark)>,
+    /// writes the profiler saw to an instance this frame (a script's)
+    writes: FxHashMap<u32, u32>,
+    /// the VM's host-call counters at the last safepoint, and the call site that safepoint was at
+    host: Option<(u64, i64)>,
+    previous: Option<u32>,
+}
+
 struct Recorder {
     config: Config,
     scripts: Vec<String>,
@@ -244,25 +262,18 @@ struct Recorder {
     member_texts: FxHashMap<(u8, String, String), u32>,
     phases: Vec<Phase>,
     current: usize,
-    /// the render steps so far; the one in progress is not counted until it renders
+    /// the frames so far, one for all the engines that render in it; the one in progress is not counted until one renders
     frame: u64,
     /// the scheduler step in progress, if any (see [`Frame`])
     open_step: Option<OpenStep>,
-    /// reads this frame: (function, instance, member) -> the value's mark then (the instance's version and the writes the
-    /// profiler saw to it) and the call that read it; (instance, member) -> the function that read it last and the mark then
-    read_by_function: FxHashMap<(u32, u32, u32), (Mark, Activation)>,
-    read_by_any: FxHashMap<(u32, u32), (u32, Mark)>,
-    /// writes the profiler saw to an instance this frame (a script's)
-    writes: FxHashMap<u32, u32>,
+    /// what is kept for each engine on this thread, a loopback pair's two among them ([`Side`])
+    sides: Vec<Side>,
     /// calls ended at each (thread, depth): a RETURN at a depth ends the call there (the next frame at that depth is another)
     returns: FxHashMap<(usize, i32), u64>,
     /// the last crossing, which a follow-up charge of the same call (a whole-call price) adds its cost to
     last: Option<(u32, u32)>,
     last_saved: (bool, bool),
     accesses: Vec<Access>,
-    /// the VM's host-call counters at the last safepoint, and the call site that safepoint was at
-    host: Option<(u64, i64)>,
-    previous: Option<u32>,
     datatype: Option<u32>,
 }
 
@@ -284,15 +295,11 @@ pub fn begin(config: Config) {
             current: 0,
             frame: 0,
             open_step: None,
-            read_by_function: FxHashMap::default(),
-            read_by_any: FxHashMap::default(),
-            writes: FxHashMap::default(),
+            sides: Vec::new(),
             returns: FxHashMap::default(),
             last: None,
             last_saved: (false, false),
             accesses: Vec::new(),
-            host: None,
-            previous: None,
             datatype: None,
         })
     });
@@ -301,24 +308,34 @@ pub fn begin(config: Config) {
     }
 }
 
-/// A frame begins (`delta` virtual seconds long): the repeat table starts over and the phase's clock advances.
-pub fn begin_frame(delta: f64) {
+/// The engine whose VM `state` is of begins a frame (`delta` virtual seconds long): its repeat table starts over and the phase's clock
+/// advances, once a frame: a loopback pair's two sides render the same one.
+pub fn begin_frame(state: *mut ffi::lua_State, delta: f64) {
     with(|recorder| {
-        recorder.frame += 1;
-        let phase = &mut recorder.phases[recorder.current];
-        phase.seconds += delta;
-        phase.ran_in_frame(recorder.frame);
-        recorder.read_by_function.clear();
-        recorder.read_by_any.clear();
-        recorder.writes.clear();
+        let side = recorder.side(state);
+        let side = &mut recorder.sides[side];
+        // (an engine's first frame is the one the others are in)
+        side.frame = if side.frame == 0 { recorder.frame.max(1) } else { side.frame + 1 };
+        side.read_by_function.clear();
+        side.read_by_any.clear();
+        side.writes.clear();
         recorder.accesses.clear();
+        if side.frame > recorder.frame {
+            recorder.frame = side.frame;
+            let phase = &mut recorder.phases[recorder.current];
+            phase.seconds += delta;
+            phase.ran_in_frame(recorder.frame);
+        }
+        if let Some(step) = recorder.open_step.as_mut() {
+            step.rendered = true;
+        }
     });
 }
 
 /// A scheduler step that has begun and not yet ended.
 struct OpenStep {
-    /// the render count when the step began; the step has rendered once the count is higher
-    frame_at_start: u64,
+    /// whether the step has rendered
+    rendered: bool,
     /// the phases that were current at some moment of the step: the one it began in, and each one marked since
     phases: FxHashSet<usize>,
 }
@@ -329,7 +346,6 @@ struct OpenStep {
 /// A step runs the Heartbeat handlers and then renders, and a handler can mark a new phase on the way. Both the phase
 /// the step began in and the phase marked later have then run in the frame the step renders, so both get it. A step
 /// that does not render (a recorded replay's tail, which only resumes timers) is no frame, so its phases get none.
-/// The render count only moves when the step renders, which is how the guard tells the two apart when the step ends.
 #[doc(hidden)]
 pub struct Frame {
     /// whether this guard opened the step; false for a step started inside another, which the outer guard accounts for
@@ -348,7 +364,7 @@ impl Frame {
             }
             let mut phases = FxHashSet::default();
             phases.insert(recorder.current);
-            recorder.open_step = Some(OpenStep { frame_at_start: recorder.frame, phases });
+            recorder.open_step = Some(OpenStep { rendered: false, phases });
             opened_step = true;
         });
         Self { opened_step }
@@ -363,8 +379,7 @@ impl Drop for Frame {
         }
         with(|recorder| {
             let Some(step) = recorder.open_step.take() else { return };
-            let rendered = recorder.frame > step.frame_at_start;
-            if !rendered {
+            if !step.rendered {
                 return;
             }
             for phase in step.phases {
@@ -523,14 +538,15 @@ pub fn record(kind: Kind, class: u32, member: u32, instance: u32, version: Optio
             }
         };
         recorder.count(kind, site, member, cost, changed);
+        let side = recorder.side(state);
         if kind == Kind::Set && instance != NO_INSTANCE {
-            *recorder.writes.entry(instance).or_default() += 1;
+            *recorder.sides[side].writes.entry(instance).or_default() += 1;
         }
         if kind == Kind::Get
             && instance != NO_INSTANCE
             && let Some(version) = version
         {
-            recorder.repeat(site, member, instance, version, activation, cost);
+            recorder.repeat(side, site, member, instance, version, activation, cost);
         }
     });
 }
@@ -578,26 +594,37 @@ pub unsafe fn safepoint(state: *mut ffi::lua_State) {
         recorder.note_return(state);
         let counters = unsafe { &*crate::cost::lua_workcounters(state) };
         let now = (counters.hostcalls, counters.hostnanos);
-        let before = recorder.host.replace(now);
-        if let (Some((calls, nanos)), Some(site)) = (before, recorder.previous) {
-            if now.0 != calls || now.1 != nanos {
-                let cost = ((now.0 - calls) as f64 * crate::cost::LUAU_HOSTCALL + (now.1 - nanos) as f64) * 1e-9;
-                let member = match recorder.datatype {
-                    Some(member) => member,
-                    None => {
-                        let member = recorder.text_member(Kind::Datatype, "VM", "host call (datatype op or engine function)");
-                        recorder.datatype = Some(member);
-                        member
-                    }
-                };
-                recorder.count_n(Kind::Datatype, site, member, now.0 - calls, cost, true);
-            }
+        let side = recorder.side(state);
+        let before = recorder.sides[side].host.replace(now);
+        if let (Some((calls, nanos)), Some(site)) = (before, recorder.sides[side].previous)
+            && (now.0 != calls || now.1 != nanos)
+        {
+            let cost = ((now.0 - calls) as f64 * crate::cost::LUAU_HOSTCALL + (now.1 - nanos) as f64) * 1e-9;
+            let member = match recorder.datatype {
+                Some(member) => member,
+                None => {
+                    let member = recorder.text_member(Kind::Datatype, "VM", "host call (datatype op or engine function)");
+                    recorder.datatype = Some(member);
+                    member
+                }
+            };
+            recorder.count_n(Kind::Datatype, site, member, now.0 - calls, cost, true);
         }
-        recorder.previous = recorder.site(state);
+        recorder.sides[side].previous = recorder.site(state);
     });
 }
 
 impl Recorder {
+    /// The place in `sides` of the engine whose VM `state` is a thread of
+    fn side(&mut self, state: *mut ffi::lua_State) -> usize {
+        let vm = unsafe { ffi::lua_mainthread(state) } as usize;
+        self.sides.iter().position(|side| side.vm == vm).unwrap_or_else(|| {
+            let (read_by_function, read_by_any, writes) = Default::default();
+            self.sides.push(Side { vm, frame: 0, read_by_function, read_by_any, writes, host: None, previous: None });
+            self.sides.len() - 1
+        })
+    }
+
     /// An interrupt at a RETURN ends the call at its depth: a read there after it is another call's
     fn note_return(&mut self, state: *mut ffi::lua_State) {
         if unsafe { crate::profiler::vm::current_op(state) } == Some(OP_RETURN) {
@@ -647,14 +674,16 @@ impl Recorder {
     /// A read of `member` of `instance` at `site`: a repeat when its value is the one an earlier read in the frame saw (the
     /// instance's version and the writes to it unchanged since), by the same call of the reading function, by a later call of
     /// it, or by another function
-    fn repeat(&mut self, site: u32, member: u32, instance: u32, version: u32, activation: Activation, cost: f64) {
+    #[allow(clippy::too_many_arguments)]
+    fn repeat(&mut self, side: usize, site: u32, member: u32, instance: u32, version: u32, activation: Activation, cost: f64) {
         let function = self.sites[site as usize].function;
-        let mark = Mark { version, writes: self.writes.get(&instance).copied().unwrap_or(0) };
+        let side = &mut self.sides[side];
+        let mark = Mark { version, writes: side.writes.get(&instance).copied().unwrap_or(0) };
         let phase = &mut self.phases[self.current];
         let extra = phase.members.entry(member).or_default();
         extra.reads += 1;
-        let by_function = self.read_by_function.insert((function, instance, member), (mark, activation));
-        let by_any = self.read_by_any.insert((instance, member), (function, mark));
+        let by_function = side.read_by_function.insert((function, instance, member), (mark, activation));
+        let by_any = side.read_by_any.insert((instance, member), (function, mark));
         if by_any.is_none() {
             extra.distinct += 1;
         }

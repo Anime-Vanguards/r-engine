@@ -274,7 +274,7 @@ impl Signals {
             let _ = threads.raw_set(-(index as i64 + 1), mlua::Value::Nil);
         }
         self.free_connections.push(index);
-        crate::census::released(index);
+        crate::census::released(self, index);
     }
 
     /// Registers a thread blocked in :Wait() (resumed once by the next fire).

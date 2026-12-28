@@ -614,7 +614,7 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         let client = !engine.options.server() && !state.sched.edit_mode;
         let place = state.sched.know_place(instances, client);
         state.sched.touched.borrow_mut().begin_frame(frame);
-        crate::boundary::begin_frame(delta);
+        crate::boundary::begin_frame(lua.state(), delta);
         state.sched.begin_phase();
         profile::count("renderSteps", 1);
         // (the real time since the last render step where a frame ran over: RenderStepped's, PreRender's and the bindings' dt and the

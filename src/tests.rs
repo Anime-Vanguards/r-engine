@@ -15410,6 +15410,57 @@ fn the_boundary_profiler_counts_crossings_per_call_site() {
     assert!(crate::boundary::finish().is_none());
 }
 
+/// A census follows its own engine: another engine on the thread (a loopback pair's other side) that lets go of connections in the
+/// same slots takes none of its rows.
+#[test]
+fn a_census_keeps_to_its_engine() {
+    let (lua, engine) = start();
+    let (other_lua, other) = start();
+    let take = crate::census::install(&lua, &engine, 1).expect("census");
+    let script = "for I = 1, 3 do\n\
+        workspace.ChildAdded:Connect(function() end)\n\
+        end";
+    let env = test_script::environment(&lua, &engine);
+    let function = lua.load(script).set_name("=Shared/Stage").set_environment(env).into_function().expect("compile");
+    function.call::<()>(()).expect("run");
+    run(&other_lua, &other, "local Made = {}\nfor I = 1, 500 do Made[I] = workspace.ChildAdded:Connect(function() end) end\nfor _, Connection in Made do Connection:Disconnect() end");
+    let census: serde_json::Value = serde_json::from_str(&take.call::<String>(false).expect("take")).expect("json");
+    let rows = census["connections"].as_array().expect("connections");
+    assert!(rows.iter().any(|row| row[0] == "Shared/Stage:2" && row[4] == 3), "{rows:?}");
+}
+
+/// Two engines on one thread, as a loopback pair's: a frame they both render is one frame, and neither an instance of the other's in the
+/// same slot nor the other VM's counters count for a read or a host call of this one's.
+#[test]
+fn the_boundary_profiler_keeps_a_pairs_engines_apart() {
+    let temp = crate::test_temp::Temp::new("boundary-pair");
+    let path = temp.join("data.json");
+    let sides = [start(), start()];
+    for (lua, engine) in &sides {
+        engine_lua::modules::interpret_all(lua, engine);
+    }
+    crate::boundary::begin(crate::boundary::Config { out: path.clone(), top: 5, phase: Some("all".into()) });
+    for (lua, _) in &sides {
+        crate::luau_profile::install(lua);
+    }
+    let read = "local Part = Instance.new(\"Part\")\nlocal function Read()\n    return Part.Transparency\nend\nlocal _ = Read()\n";
+    for _ in 0..3 {
+        for (lua, engine) in &sides {
+            scheduler::step(lua, engine, Some(1.0 / 60.0)).expect("step");
+        }
+        for (lua, engine) in &sides {
+            run(lua, engine, read);
+        }
+    }
+    let text = crate::boundary::finish().expect("report");
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("report file")).expect("json");
+    assert_eq!(report["frames"].as_u64(), Some(3), "{text}");
+    assert!((report["emulated_seconds"].as_f64().unwrap() - 3.0 / 60.0).abs() < 1e-6, "{text}");
+    let members = report["by_member"].as_array().unwrap();
+    let read = members.iter().find(|row| row["member"] == "BasePart.Transparency" && row["kind"] == "get").unwrap();
+    assert_eq!((read["reads_per_frame"].as_f64(), read["distinct_per_frame"].as_f64()), (Some(2.0), Some(2.0)), "{text}");
+}
+
 /// The profiler reports the phases asked for added together (`--profile-phase a,b`, or `all`), and a phase in which no virtual time
 /// passed (a boot that runs inside one frame) is reported per run, not per second; unnamed, it reports `steady` when the harness
 /// named one. The harness names phases through Context.ProfilePhase, which is luau_profile::set_phase.
