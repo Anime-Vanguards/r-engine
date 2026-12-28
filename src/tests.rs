@@ -18191,6 +18191,33 @@ fn wireframe_adornments_keep_what_their_methods_draw() {
     assert!(engine.state.borrow().wireframes.of(wire).is_none(), "Clear leaves nothing");
 }
 
+/// A WireframeHandleAdornment's lines last as long as it does: the ones a script drew and destroyed without a Clear are given back
+#[test]
+fn a_destroyed_wireframes_lines_go_with_it() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        for I = 1, 20 do
+            local Wire = Instance.new("WireframeHandleAdornment")
+            Wire.Name = "Wire" .. I
+            Wire.Parent = workspace
+            Wire:AddLine(Vector3.zero, Vector3.xAxis)
+            if I > 1 then
+                Wire:Destroy()
+            end
+        end
+        "#,
+    );
+    assert_eq!(engine.state.borrow().wireframes.iter().count(), 20);
+    crate::scheduler::flush_deferred(&lua, &engine).expect("finish the destroys");
+    lua.gc_collect().expect("collect the handles");
+    lua.gc_collect().expect("collect the handles");
+    crate::lua::raw::collect(&lua, &engine).expect("free the instances");
+    assert_eq!(engine.state.borrow().wireframes.iter().count(), 1);
+}
+
 /// EditableImage's Draw methods draw with every ImageCombineType and ImageAlphaType, as Studio 0.751 does
 /// (tools/parity/probes/api_747.luau, client and server; 0.747 refused seven combine types and both locks): the seven combine
 /// each channel, alpha too, as the reference's ImageCombineType page describes, replacing the target's by the source's alpha,

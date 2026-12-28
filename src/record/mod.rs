@@ -5998,6 +5998,7 @@ const WIRE_LINES: NameId = NameId::MAX;
 const WIRE_LINES_NAME: &str = "WireframeLines";
 
 fn sample_wireframes(inner: &mut Inner, state: &State) {
+    inner.wired.retain(|&id| state.dom.get(id).is_some());
     let mut ids: Vec<InstanceId> = state.wireframes.iter().map(|(id, _)| id).chain(inner.wired.iter().copied()).collect();
     ids.sort_unstable_by_key(|id| (id.index, id.generation));
     ids.dedup();

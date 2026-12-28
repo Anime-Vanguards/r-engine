@@ -172,6 +172,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
+    // (an adornment's lines go with its instance: a game that draws new ones each frame would keep them all)
+    engine.hooks.borrow_mut().instance_freed.push(Box::new(|state, id| state.wireframes.clear(id)));
     // WireframeHandleAdornment:AddLine, AddLines and AddPath (`joined`: "pairs", "path" or "loop"; the points as x, y, z each), AddText
     // and Clear: world/wireframe.rs
     let e = engine.clone();
