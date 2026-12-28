@@ -921,3 +921,59 @@ fn two_concurrent_loaders_both_recover_from_corrupt_stored_engine_bytecode() {
     forget_engine_bytecode(SOURCE);
     drop((bc_a, bc_b, recovered_a, recovered_b, disk));
 }
+
+/// A JSON module a service keeps between runs is matched by its file's whole stamp, as a script's source is: an edit of the same
+/// length whose modification time is put back is parsed again
+#[test]
+fn a_services_kept_json_is_checked_by_the_files_whole_stamp() {
+    reuse_compiled_modules();
+    let directory = crate::test_temp::Temp::new("live-json");
+    let file = directory.join("Live.json");
+    let path = file.to_string_lossy().into_owned();
+    let set_modified = |time: std::time::SystemTime| std::fs::File::options().write(true).open(&file).unwrap().set_modified(time).unwrap();
+    // (each run has an engine of its own)
+    let read = || parse_bjson(&Engine::new(crate::Options::default()).unwrap(), &path).unwrap().to_vec();
+    std::fs::write(&file, br#"{"a":"one"}"#).unwrap();
+    set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(10));
+    settle();
+    let before = read();
+    assert_eq!(read(), before);
+    if !crate::files::file_stamp(&file).is_some_and(|stamp| stamp.strict()) {
+        return;
+    }
+    let (plain, modified) = (crate::files::stamp(&file), std::fs::metadata(&file).unwrap().modified().unwrap());
+    std::fs::write(&file, br#"{"a":"two"}"#).unwrap();
+    set_modified(modified);
+    assert_eq!(crate::files::stamp(&file), plain, "the length and the modification time are as before the edit");
+    assert_ne!(read(), before, "the edited file is parsed again");
+}
+
+/// `--profile caches` counts a module's compile as a miss wherever it is made, also of a run of its own (no service)
+#[test]
+fn a_compiled_module_is_a_bytecode_miss() {
+    use crate::profiler::caches;
+    let directory = crate::test_temp::Temp::new("bytecode-miss");
+    let file = directory.join("Counted.luau");
+    std::fs::write(&file, "return 'counted'").unwrap();
+    caches::begin();
+    caches::own_thread_only();
+    load_file(&file.to_string_lossy(), true, true, true, true, None).unwrap();
+    let (rows, _) = caches::finish();
+    let name = caches::Cache::Bytecode.name();
+    let counts = rows.iter().find(|(row, _, _)| *row == name).unwrap_or_else(|| panic!("{rows:?}")).2;
+    assert_eq!((counts.hits, counts.misses), (0, 1));
+}
+
+/// Files compiled ahead of a run are put into the store of the repo the run is of, as the ones it requires are
+#[test]
+fn files_compiled_ahead_go_into_their_repos_store() {
+    reuse_compiled_modules();
+    let repo = crate::test_temp::Temp::new("ahead-repo");
+    let file = repo.join("Ahead.luau");
+    let source = "return 'compiled ahead of a run'";
+    std::fs::write(&file, source).unwrap();
+    assert_eq!(precompile_now(&repo, &[file.to_string_lossy().into_owned()]), 1);
+    if let Some(store) = store::for_repo(&repo) {
+        assert!(store.get(&store::key_for(store::KIND_STD_BYTECODE, source.as_bytes())).is_some());
+    }
+}

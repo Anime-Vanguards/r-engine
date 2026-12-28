@@ -358,14 +358,13 @@ pub fn load_file(path: &str, lua_source: bool, compile_bytecode: bool, compile_n
     }
     if bytecode.is_some() {
         crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
-    } else if compile_now {
-        if let Ok(compiled) = compiler().compile(&source) {
-            let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(compiled.into_boxed_slice());
-            if let Some(disk) = disk {
-                disk.put(key, arc.clone());
-            }
-            bytecode = Some(StoredBytes::owned(arc));
+    } else if compile_now && let Ok(compiled) = compiler().compile(&source) {
+        crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
+        let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(compiled.into_boxed_slice());
+        if let Some(disk) = disk {
+            disk.put(key, arc.clone());
         }
+        bytecode = Some(StoredBytes::owned(arc));
     }
     if let (Some(disk), Some(stamp)) = (disk, stamp) {
         if stamp.strict() && settled && known != Some(key.hash) {

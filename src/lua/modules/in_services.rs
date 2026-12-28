@@ -194,6 +194,7 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
                                     return Ok(existing);
                                 }
                                 let bc = loadmodule_compiler().compile(&*source).map_err(|e| e.to_string())?;
+                                crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
                                 let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
                                 if let Some(s) = disk.as_deref() {
                                     s.put(disk_key, arc.clone());
@@ -204,7 +205,11 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
                             })
                             .ok()
                     } else {
-                        loadmodule_compiler().compile(&*source).ok().map(StoredBytes::from_vec)
+                        let compiled = loadmodule_compiler().compile(&*source).ok();
+                        if compiled.is_some() {
+                            crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
+                        }
+                        compiled.map(StoredBytes::from_vec)
                     };
                     match compiled {
                         Some(bc) => {
@@ -217,6 +222,7 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
                     engine.modules.borrow_mut().text_compiles += 1;
                     match loadmodule_compiler().compile(&*source) {
                         Ok(bc) => {
+                            crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
                             let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
                             if let Some(s) = disk.as_deref() {
                                 s.put(disk_key, arc.clone());
@@ -409,6 +415,7 @@ pub fn compile_named(
                         engine.modules.borrow_mut().text_compiles += 1;
                         match compiler().compile(&*source) {
                             Ok(bc) => {
+                                crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
                                 let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
                                 if let Some(s) = disk.as_deref() {
                                     s.put(disk_key, arc.clone());

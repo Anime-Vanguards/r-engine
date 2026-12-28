@@ -759,7 +759,7 @@ pub(crate) fn start(args: &RecordArgs, host: &Host, listings: bool) -> Result<(E
     } else {
         match &history.modules {
             Some(files) if modules::reusing_compiled_modules() => {
-                modules::precompile(files.clone());
+                modules::precompile(&prepared.options.repo, files.clone());
                 None
             }
             Some(files) => Some(modules::Prefetch::start_in(&prepared.options.repo, files.clone())),
@@ -1089,7 +1089,7 @@ pub fn warm(args: &[String], host: &Host) -> Result<Json, String> {
     let prepared = launch::prepare(&engine_args, &host.repo)?;
     let files = project_module_lists(&crate::state_dir(&host.repo).join("record"), &prepared.place_roots());
     let files: Vec<String> = files.into_iter().filter(|file| crate::files::is_file(std::path::Path::new(file))).collect();
-    let modules_read = modules::precompile_now(&files);
+    let modules_read = modules::precompile_now(&prepared.options.repo, &files);
     let engine = (host.new_engine)(prepared.options.clone())?;
     #[cfg(feature = "bundles")]
     let (bundles, bundles_read) = project::model_assets::warm(&host.repo, &prepared.place_roots(), &model_assets, &engine.reflection);

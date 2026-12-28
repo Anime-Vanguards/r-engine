@@ -86,6 +86,7 @@ fn compile_std_keyed(store: Option<&store::Store>, source: &[u8]) -> (Option<Sto
         return (Some(found), hash);
     }
     let Ok(compiled) = compiler().compile(source) else { return (None, hash) };
+    crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
     let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(compiled.into_boxed_slice());
     if let Some(store) = store {
         store.put(key, arc.clone());
@@ -266,7 +267,7 @@ static COMPILED: std::sync::OnceLock<CompiledSources> = std::sync::OnceLock::new
 /// so parallel `--batch` or `--service` workers compile each module from text once.
 static LOADMODULE_COMPILED: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, (crate::files::Stamp, std::sync::Arc<(std::sync::Arc<[u8]>, StoredBytes)>)>>> = std::sync::OnceLock::new();
 /// Process-wide cache of compact binary JSON payloads shared across `--batch` or `--service` workers.
-static BJSON_CACHE: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, (crate::files::Stamp, StoredBytes)>>> = std::sync::OnceLock::new();
+static BJSON_CACHE: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, (Known, StoredBytes)>>> = std::sync::OnceLock::new();
 /// Process-wide cache of determinism-patched module bytecode (`.vide.values`), keyed by path and raw source bytes.
 #[doc(hidden)]
 pub static PATCHED_BYTECODE: std::sync::OnceLock<
@@ -386,11 +387,13 @@ impl CompiledSources {
         };
         if one_shot {
             crate::files::note(std::path::Path::new(path));
-            if let Some((_, entry, _)) = self.entries.read().ok().and_then(|entries| entries.get(path).cloned()) {
-                if serves(&entry) {
+            if let Some((_, entry, _)) = self.entries.read().ok().and_then(|entries| entries.get(path).cloned())
+                && serves(&entry)
+            {
+                if hashed {
                     crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
-                    return Ok(kept_read(&entry, hashed));
                 }
+                return Ok(kept_read(&entry, hashed));
             }
             let flight = COMPILED_FLIGHT.get_or_init(SingleFlight::new);
             let flight_key = if compile_bytecode { format!("c:{path}") } else { format!("r:{path}") };
@@ -424,8 +427,11 @@ impl CompiledSources {
             if known.is_now(file_path, stamp) {
                 crate::files::note_strict_source(file_path, known.full);
                 if serves(&entry) {
-                    crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
-                    let read = kept_read(&entry, hashed);
+                    if hashed {
+                        crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
+                    }
+                    // (with the state of the file it answers for: a cache of what the text parses to keeps it with that)
+                    let read = FileRead { stamp: known.full, settled: known.settled, ..kept_read(&entry, hashed) };
                     if lasting && !home {
                         let copy = kept(kept_read(&entry, false), true);
                         if let Ok(mut entries) = self.entries.write() {
@@ -443,7 +449,6 @@ impl CompiledSources {
                 return Ok(read);
             }
         }
-        crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
         let read = load_file(path, lua_source, compile_bytecode, true, holds_text(want_text), disk)?;
         crate::files::note_strict_source(file_path, read.stamp);
         let known = Known::of(stamp, &read);
@@ -480,8 +485,9 @@ pub fn share_compiled_modules() {
 }
 
 /// Reads and compiles `paths` into the process's compiled sources on other threads (those not
-/// kept yet), while the caller goes on: what a run is expected to require.
-pub fn precompile(paths: Vec<String>) {
+/// kept yet), while the caller goes on: what a run of `repo` is expected to require. Its bytecode is kept in that
+/// repo's module store ([`Prefetch::start_in`]).
+pub fn precompile(repo: &std::path::Path, paths: Vec<String>) {
     let Some(compiled) = COMPILED.get() else { return };
     let missing: Vec<String> = {
         let Ok(entries) = compiled.entries.read() else { return };
@@ -490,7 +496,7 @@ pub fn precompile(paths: Vec<String>) {
     if missing.is_empty() {
         return;
     }
-    let disk = store::default_store();
+    let disk = store::for_repo(repo);
     let _ = std::thread::Builder::new().name("r-engine-precompile".into()).spawn(move || {
         use rayon::prelude::*;
         let pool = rayon::ThreadPoolBuilder::new().num_threads(4).thread_name(|_| "r-engine-precompile".into()).start_handler(|_| TRANSIENT.with(|transient| transient.set(true)));
@@ -513,14 +519,14 @@ pub fn precompile(paths: Vec<String>) {
 
 /// [`precompile`] on the thread pool, returning when every file is read and compiled (`r-engine serve
 /// --warm`): how many were read now.
-pub fn precompile_now(paths: &[String]) -> usize {
+pub fn precompile_now(repo: &std::path::Path, paths: &[String]) -> usize {
     use rayon::prelude::*;
     let Some(compiled) = COMPILED.get() else { return 0 };
     let missing: Vec<&String> = {
         let Ok(entries) = compiled.entries.read() else { return 0 };
         paths.iter().filter(|path| !entries.contains_key(*path)).collect()
     };
-    let disk = store::default_store();
+    let disk = store::for_repo(repo);
     let count = missing.par_iter().filter(|path| compiled.read_with_store(path, true, false, disk.as_deref()).is_ok()).count();
     if let Some(disk) = disk {
         disk.flush();
@@ -549,7 +555,10 @@ pub fn forget_stale_modules() {
     if let Some(bjson) = BJSON_CACHE.get()
         && let Ok(mut entries) = bjson.write()
     {
-        entries.retain(|path, (stamp, _)| crate::files::stamp(std::path::Path::new(path)) == Some(*stamp));
+        entries.retain(|path, (known, _)| {
+            let file = std::path::Path::new(path);
+            crate::files::stamp(file).is_some_and(|plain| known.is_now(file, plain))
+        });
     }
     store::flush_all();
 }
@@ -1761,9 +1770,8 @@ pub fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
                         .filter(|b| store::validate_bjson(b))
                 {
                     crate::files::note(file_path);
-                    let plain = crate::files::Stamp { len: stamp.len, modified: stamp.modified, directory: false };
                     if let Ok(mut entries) = global_cache.write() {
-                        entries.insert(path.to_string(), (plain, bjson.clone()));
+                        entries.insert(path.to_string(), (Known::unchecked(stamp.len), bjson.clone()));
                     }
                     engine.modules.borrow_mut().bjson_cache.insert(path.to_string(), bjson.clone());
                     return Ok(bjson);
@@ -1780,7 +1788,7 @@ pub fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
                 let digest = store::sha256(&bytes);
                 disk_store.note_source(path, &stamp, &digest);
             }
-            let stamp = crate::files::Stamp { len: bytes.len() as u64, modified: 0, directory: false };
+            let stamp = Known::unchecked(bytes.len() as u64);
             if let Ok(mut entries) = global_cache.write() {
                 if keeping_between_runs() {
                     crate::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, bjson.clone())));
@@ -1794,17 +1802,20 @@ pub fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
         let file_path = std::path::Path::new(path);
         let stamp_opt = crate::files::stamp(file_path);
         if let Some(stamp) = stamp_opt {
-            if let Some(found) = global_cache.read().ok().and_then(|entries| {
-                entries.get(path).and_then(|(known, value)| (*known == stamp).then(|| value.clone()))
-            }) {
+            // (the file's whole stamp, not its length and modification time alone: [`Known`])
+            let kept = global_cache.read().ok().and_then(|entries| entries.get(path).cloned());
+            if let Some((known, found)) = kept.filter(|(known, _)| known.is_now(file_path, stamp)) {
                 crate::files::note_stamp(file_path, stamp_opt);
+                crate::files::note_strict_source(file_path, known.full);
                 engine.modules.borrow_mut().bjson_cache.insert(path.to_string(), found.clone());
                 return Ok(found);
             }
-            let bytes = read_file_opts(engine, path, false).map(|(b, _)| b).map_err(|error| error.to_string())?;
+            let read = read_file_hashed(engine, path, false, true).map_err(|error| error.to_string())?;
+            let known = Known::of(stamp, &read);
+            let (bytes, _) = read_bytes(path, read).map_err(|error| error.to_string())?;
             let bjson = parse_bjson_cached(disk.as_deref(), &bytes)?;
             if let Ok(mut entries) = global_cache.write() {
-                crate::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, bjson.clone())));
+                crate::alloc::long_lived(|| entries.insert(path.to_string(), (known, bjson.clone())));
             }
             engine.modules.borrow_mut().bjson_cache.insert(path.to_string(), bjson.clone());
             return Ok(bjson);

@@ -75,8 +75,8 @@ pub enum Cache {
     Wrappers,
     /// require: the module's result kept (hit) or the module run (miss)
     Requires,
-    /// A module file's source and bytecode kept in the process (a service's, or read ahead): kept (hit) or read and
-    /// compiled (miss); evictions: dropped as stale
+    /// A module's bytecode: kept by the process or found in the module store (hit) or compiled (miss); evictions: kept
+    /// sources dropped as stale
     Bytecode,
     /// Spatial queries: the Workspace's parts in the broadphase, current (hit) or brought up to the dom's changes or made from
     /// the Workspace (miss); evictions: parts taken out
@@ -110,7 +110,7 @@ impl Cache {
             Cache::Values => "a UDim2, Color3, ... property's value: each read makes a userdata of its own, as a client's does (every read a miss)",
             Cache::Wrappers => "an instance's Luau userdata (miss: a new one made; eviction: one collected)",
             Cache::Requires => "a ModuleScript's result (miss: the module ran)",
-            Cache::Bytecode => "a module file's source and bytecode kept by the process (miss: read and compiled)",
+            Cache::Bytecode => "a module's bytecode, kept by the process or in the module store (miss: compiled)",
             Cache::Queries => "the Workspace's parts in the spatial queries' tree (miss: the dom's changes taken in, or the Workspace walked)",
             Cache::BundlePlans => "a manifest bundle's converted plan (miss: converted from the bundle file)",
         }
