@@ -874,7 +874,6 @@ fn a_later_mount_sizes_the_rigs_it_brings() {
     let place = root.join("place").to_string_lossy().into_owned();
     let context = serde_json::json!({ "Rig": root.join("Second.model.json").to_string_lossy() }).to_string();
     let (_, lines) = run_words(&["--harness", &harness, "--roots", &place, "--mode", "play", "--run-context", "server", "--physics", "on", "--seconds", "0.3", "--context", &context]);
-    let _ = std::fs::remove_dir_all(&root);
     let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
     assert_eq!(printed, ["first 2, 3, 1", "at once 2, 3, 1 2, 7, 1", "later 2, 3, 1 2, 7, 1", "outside 2, 2, 1"], "{lines:?}");
 }
@@ -939,7 +938,6 @@ fn a_mounted_rig_listens_to_its_scales_from_then_on() {
         let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
         assert_eq!(printed, ["after the first left 2, 7, 1 2, 7, 1", "Two outside 2, 4, 1", "None outside 2, 4, 1"], "{lines:?}");
     }
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// Context.Mount of a project folder resolves the Ref attributes of what it mounted too
@@ -1022,7 +1020,6 @@ fn a_rojo_projects_body_colors_write_the_parts_before_them() {
     let project = root.join("place/default.project.json").to_string_lossy().into_owned();
     let context = serde_json::json!({ "Rig": root.join("rig").to_string_lossy(), "More": root.join("more").to_string_lossy() }).to_string();
     let (_, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--mode", "edit", "--seconds", "0.05", "--context", &context]);
-    let _ = std::fs::remove_dir_all(&root);
     let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
     assert_eq!(printed, ["mounted 255,0,0 0,0,255 255,0,0 13,105,172", "later 255,0,0 0,255,0", "more 255,0,0 0,255,0 0,255,0", "old 13,105,172 13,105,172"], "{lines:?}");
 }

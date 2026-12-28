@@ -24116,9 +24116,7 @@ fn body_colors_write_a_characters_parts_and_later_part_writes_stay() {
 #[test]
 fn a_model_files_body_colors_write_the_parts_before_it() {
     use rbx_dom_weak::{InstanceBuilder, types::{Color3, Color3uint8, Enum}};
-    let dir = std::env::temp_dir().join(format!("r-engine-body-colors-files-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_temp::Temp::new("body-colors-files");
     for (rig, arm) in [(0, "Left Arm"), (1, "LeftHand")] {
         // (the arm of one rig's name after the BodyColors, then before it: only the file's own rig has that limb)
         let orders = [
@@ -24165,7 +24163,6 @@ fn a_model_files_body_colors_write_the_parts_before_it() {
     "#);
     drop(lua);
     engine.teardown();
-    let _ = std::fs::remove_dir_all(&dir);
     let (last, first) = ("print: Last 229,127,19 20,200,20 229,127,19", "print: First 20,200,20 20,200,20 20,200,20");
     let two = "print: Two 229,127,19 20,200,20 229,127,19";
     let (r6, r15) = ("print: Arms R6 229,127,19 20,200,20", "print: Arms R15 20,200,20 229,127,19");
@@ -24176,8 +24173,7 @@ fn a_model_files_body_colors_write_the_parts_before_it() {
 /// mounts a host calls; one mounted before, painted since, stays.
 #[test]
 fn each_mount_writes_the_body_colors_it_made() {
-    let dir = std::env::temp_dir().join(format!("r-engine-body-colors-mounts-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = crate::test_temp::Temp::new("body-colors-mounts");
     for rig in ["at/One", "layout/ReplicatedStorage/Two", "subtree/ReplicatedStorage/Three"] {
         let rig = dir.join(rig);
         std::fs::create_dir_all(&rig).unwrap();
@@ -24205,7 +24201,6 @@ fn each_mount_writes_the_body_colors_it_made() {
     let subtree = run(&lua, &engine, see);
     drop(lua);
     engine.teardown();
-    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(at, ["print: One true"]);
     // (each with the lines before it)
     assert_eq!(layout[1..], ["print: One false", "print: Two true"]);
@@ -24217,7 +24212,8 @@ fn each_mount_writes_the_body_colors_it_made() {
 /// 0.751, SerializationService in an edit session).
 #[test]
 fn a_loaded_brick_colour_written_again_repaints_nothing() {
-    let file = std::env::temp_dir().join(format!("r-engine-body-colors-brick-{}.rbxmx", std::process::id()));
+    let dir = crate::test_temp::Temp::new("body-colors-brick");
+    let file = dir.join("model.rbxmx");
     std::fs::write(&file, r#"<roblox version="4"><Item class="Model" referent="A"><Properties><string name="Name">Rig</string></Properties>
         <Item class="Humanoid" referent="B"><Properties><string name="Name">Humanoid</string></Properties></Item>
         <Item class="Part" referent="C"><Properties><string name="Name">Head</string></Properties></Item>
@@ -24243,7 +24239,6 @@ fn a_loaded_brick_colour_written_again_repaints_nothing() {
     "#);
     drop(lua);
     engine.teardown();
-    let _ = std::fs::remove_file(&file);
     assert_eq!(output, [
         "print: 0.96078437566757202 0.80392163991928101 0.18823531270027161",
         "print: 0.050980396568775177 0.41176474094390869 0.67450982332229614",

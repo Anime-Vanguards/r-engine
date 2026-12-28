@@ -3673,7 +3673,7 @@ fn humanoid_rigs_are_resized_after_a_mount_that_failed() {
 /// The rigs of a mounted place are resized before its first script runs, and as an edit session opens it (Studio 0.751).
 #[test]
 fn humanoid_rigs_of_a_place_are_resized_before_its_scripts() {
-    let folder = std::env::temp_dir().join(format!("r-engine-place-rigs-{}", std::process::id()));
+    let folder = crate::test_temp::Temp::new("place-rigs");
     std::fs::create_dir_all(folder.join("Workspace")).unwrap();
     std::fs::write(folder.join("Workspace/Rig.model.json"), r#"{"className": "Model", "children": [
         {"name": "HumanoidRootPart", "className": "Part", "properties": {"Size": [2, 2, 1], "Anchored": true}},
@@ -3696,7 +3696,6 @@ fn humanoid_rigs_of_a_place_are_resized_before_its_scripts() {
         let output = emulator.output();
         assert!(output.iter().any(|entry| entry.message == "out 2, 4, 1"), "{mode}: {:?}", output.iter().map(|entry| entry.message.clone()).collect::<Vec<_>>());
     }
-    let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[test]
