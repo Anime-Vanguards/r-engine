@@ -463,6 +463,7 @@ pub struct Names {
     pub animator_class: ClassId,
     #[doc(hidden)]
     pub animation_class: ClassId,
+    pub emitter_class: ClassId,
     #[doc(hidden)]
     pub motor6d: ClassId,
     #[doc(hidden)]
@@ -522,6 +523,7 @@ impl Names {
             track_class: c("AnimationTrack")?,
             animator_class: c("Animator")?,
             animation_class: c("Animation")?,
+            emitter_class: c("ParticleEmitter")?,
             motor6d: c("Motor6D")?,
             bone: c("Bone")?,
             animation_constraint: c("AnimationConstraint"),

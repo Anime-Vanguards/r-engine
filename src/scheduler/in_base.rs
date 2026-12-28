@@ -491,7 +491,7 @@ pub struct BeatClock {
 }
 
 /// A server's clocks at its clients' join ([`Scheduler::clock_start`]): its frames' time, how far time() is ahead of it, and how far
-/// its frames' work put the work clock ahead
+/// its frames' work put the work clock ahead; and the instances of its place ([`Scheduler::know_place`])
 #[derive(Clone, Copy)]
 pub struct ClockStart {
     #[doc(hidden)]
@@ -500,6 +500,8 @@ pub struct ClockStart {
     pub game_ahead: f64,
     #[doc(hidden)]
     pub stretch: f64,
+    #[doc(hidden)]
+    pub place: usize,
 }
 
 /// The frames' time of a loopback client on its server's timeline ([`Scheduler::start_beside`]), moved by the very steps that move

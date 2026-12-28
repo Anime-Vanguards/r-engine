@@ -11767,6 +11767,65 @@ fn a_preload_pays_for_what_it_looks_at() {
     }
 }
 
+/// What it asks for once more costs again: images, an emitter's, meshes and sounds, and the first of a call (cost.rs PRELOAD_FETCH and after).
+#[test]
+fn a_preload_pays_for_what_it_asks_for() {
+    let (lua, engine) = start();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local function Holding(Class, Property, Count)
+            local Root = Instance.new("Folder")
+            for _ = 1, Count do
+                local Holder = Instance.new(Class)
+                Holder[Property] = "rbxassetid://1"
+                Holder.Parent = Root
+            end
+            return Root
+        end
+        _G.Cases = {
+            Holding("Decal", "Texture", 1), Holding("Decal", "Texture", 10), Holding("Decal", "Texture", 100),
+            Holding("ParticleEmitter", "Texture", 10), Holding("SpecialMesh", "MeshId", 10), Holding("Sound", "SoundId", 1), Holding("Sound", "SoundId", 10),
+        }
+        "#,
+    );
+    // (each over as many Folders, a client's medians of three sessions, us)
+    let client = [6.74 - 2.79, 26.25 - 3.59, 201.7 - 9.31, 31.54 - 3.59, 209.35 - 3.59, 169.83 - 2.79, 1166.3 - 3.59];
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local Provider = game:GetService("ContentProvider")
+        local function Took(Root)
+            local Plain = Instance.new("Folder")
+            for _ = 1, #Root:GetChildren() do
+                Instance.new("Folder", Plain)
+            end
+            local Times = {}
+            for Index, Item in { Plain, Root, Plain, Root } do
+                local List = { Item }
+                local T0 = os.clock()
+                task.spawn(Provider.PreloadAsync, Provider, List)
+                Times[Index] = os.clock() - T0
+            end
+            return (Times[4] - Times[3]) * 1e6
+        end
+        local Out = {}
+        for Index, Root in _G.Cases do
+            Out[Index] = string.format("%.3f", Took(Root))
+        end
+        print(table.concat(Out, " "))
+        "#,
+    );
+    let values: Vec<f64> = output.last().unwrap().split_once(": ").unwrap().1.split(' ').map(|v| v.parse().unwrap()).collect();
+    for (value, client) in values.iter().zip(client) {
+        assert!((value / client - 1.0).abs() < 0.05, "{value:.2} us, a client {client:.2}: {values:?}");
+    }
+}
+
 /// A destroy undoes the engine's frame work on an instance in the Workspace since an earlier frame (cost.rs destroy_live): a part that
 /// entered it a frame before costs more to destroy than one parented in the same frame, which the parity corpus destroys.
 #[test]
@@ -12160,6 +12219,81 @@ fn a_library_function_is_rare_after_a_frame_without_a_call_of_it() {
     assert_eq!(counted, [[1, 1, 1, 1], [1, 0, 1, 0], [1, 0, 1, 0], [0, 0, 0, 0], [1, 1, 1, 1], [1, 0, 1, 0]], "first calls and the rare of them, C functions and a datatype's, by frame");
 }
 
+/// The first frame tells the work clock how large the place is (Scheduler::know_place): the clock stays where it was, what the scripts
+/// use first from there on costs what it does in such a place, and the size holds for the run.
+#[test]
+fn the_first_frame_sets_the_places_prices_and_leaves_the_clock() {
+    use crate::cost::PLACE_SLOT;
+    let weight = |instances: usize| {
+        let (lua, engine) = start();
+        run(&lua, &engine, &format!("for I = 1, {instances} do Instance.new('Folder', workspace) end"));
+        assert_eq!(vm_counts(&engine).hostops[PLACE_SLOT], 0, "no frame yet");
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let first = vm_counts(&engine).hostops[PLACE_SLOT];
+        run(&lua, &engine, "for I = 1, 6000 do Instance.new('Folder', workspace) end");
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        assert_eq!(vm_counts(&engine).hostops[PLACE_SLOT], first, "the first frame's size holds");
+        // (past its thousandths: a playing client's side)
+        first & 0xffff
+    };
+    assert_eq!((weight(0), weight(6_000)), (0, 1_000));
+
+    let (lua, engine) = start();
+    run(&lua, &engine, "local T = {} for I = 1, 500 do T[I] = { I } end workspace.Name = 'Workspace'");
+    let sched = &mut engine.state.borrow_mut().sched;
+    let before = sched.work_total();
+    assert!(before > 0.0);
+    // (a client's own tree may hold less than its server's: start_beside)
+    let mut start = sched.clock_start();
+    start.place = 40_000;
+    sched.start_beside(start);
+    assert_eq!(sched.know_place(2_000, true).map(|(place, _)| place), Some(1_000 | 1 << 16));
+    assert!((sched.work_total() - before).abs() < 1e-12, "the clock went from {before} to {}", sched.work_total());
+    assert!(sched.know_place(0, true).is_none());
+}
+
+/// A playing client's frame starts cold twice: its render step, then what the engine has worked on since (cost.rs cold_step). A
+/// server's starts so once, and what each frame runs is rare in neither.
+#[test]
+fn a_playing_clients_frame_starts_cold_again_after_its_render_step() {
+    use crate::cost::RARE_PROTOS_SLOT;
+    // (the tables a frame touches first, and its rare functions, where `event` and Heartbeat read one table or two)
+    let counted = |client: bool, event: &str, tables: &str| {
+        let options = if client {
+            Options { mode: "play".into(), run_context: crate::RunContext::Client, local_player: true, ..Options::default() }
+        } else {
+            Options { mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() }
+        };
+        let (lua, engine) = start_with(options);
+        engine_lua::modules::interpret_all(&lua, &engine);
+        run(
+            &lua,
+            &engine,
+            &format!(
+                "local RunService = game:GetService('RunService')
+                local {tables}
+                local function Read(From) return From[1] end
+                RunService.{event}:Connect(function() return Read(T) end)
+                RunService.Heartbeat:Connect(function() return Read(U) end)"
+            ),
+        );
+        let step = || crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        for _ in 0..3 {
+            step();
+        }
+        let before = vm_counts(&engine);
+        step();
+        let after = vm_counts(&engine);
+        (after.coldtables - before.coldtables, after.hostops[RARE_PROTOS_SLOT] - before.hostops[RARE_PROTOS_SLOT])
+    };
+    let (one, two) = ("T = { 1 } local U = T", "T, U = { 1 }, { 1 }");
+    for (client, event, again) in [(true, "PreRender", true), (true, "PreSimulation", false), (false, "PreSimulation", false)] {
+        let ((shared, rare), (apart, _)) = (counted(client, event, one), counted(client, event, two));
+        assert_eq!(apart - shared, u64::from(!again), "{event} and Heartbeat, client {client}: {shared} tables for one, {apart} for two");
+        assert_eq!(rare, 0, "{event} and Heartbeat, client {client}: what every frame runs is not rare");
+    }
+}
+
 /// A script using rawget or rawset reaches the same hash lines as an indexed read. The builtin and the call through
 /// a function value share the marks with ordinary reads and writes in the frame (patches/luau/49-cold-table-lines.patch).
 #[test]
@@ -12189,12 +12323,12 @@ fn raw_and_indexed_lookups_count_the_same_cold_hash_lines() {
     assert_eq!(counted(read), lines, "no line visited by the rejected writes");
 }
 
-/// What a frame reaches of a large table made before it beyond the table's first touch (patches/luau/49-cold-table-lines.patch): each
-/// further line of its hash part once, and the elements of its first shifting table.insert or table.remove; a new table's and a
-/// smaller one's not at all.
+/// What a frame reaches of a table made before it beyond the table's first touch (patches/luau/49-cold-table-lines.patch,
+/// 53-cold-small-parts.patch): each further line of its hash part once, a large part's and a small one's apart, and the elements of its
+/// first shifting table.insert or table.remove; a new table's and the smallest ones' not at all.
 #[test]
-fn a_large_cold_tables_further_lines_and_moved_elements_count_once_a_frame() {
-    use crate::cost::{COLD_LINES_SLOT, COLD_MOVED_SLOT};
+fn a_cold_tables_further_lines_and_moved_elements_count_once_a_frame() {
+    use crate::cost::{COLD_FEW_SLOT, COLD_LINES_SLOT, COLD_MOVED_SLOT};
     let (lua, engine) = start();
     engine_lua::modules::interpret_all(&lua, &engine);
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
@@ -12202,37 +12336,48 @@ fn a_large_cold_tables_further_lines_and_moved_elements_count_once_a_frame() {
         &lua,
         &engine,
         r#"
-        local Keys, Set, Few = {}, {}, {}
+        local Keys, Set, Few, Pair = {}, {}, {}, {}
         for I = 1, 50 do
             Keys[I] = {}
             Set[Keys[I]] = true
         end
-        for I = 1, 6 do
+        for I = 1, 25 do
             Few[Keys[I]] = true
         end
-        _G.Keys, _G.Set, _G.Few, _G.List = Keys, Set, Few, table.create(50, 0)
+        for I = 1, 3 do
+            Pair[Keys[I]] = true
+        end
+        _G.Keys, _G.Set, _G.Few, _G.Pair = Keys, Set, Few, Pair
+        _G.List, _G.Short, _G.Shortest = table.create(50, 0), table.create(8, 0), table.create(7, 0)
         "#,
     );
     let counted = |source: &str| {
         let before = vm_counts(&engine);
         run(&lua, &engine, source);
         let after = vm_counts(&engine);
-        [COLD_LINES_SLOT, COLD_MOVED_SLOT].map(|slot| after.hostops[slot] - before.hostops[slot])
+        [COLD_LINES_SLOT, COLD_FEW_SLOT, COLD_MOVED_SLOT].map(|slot| after.hostops[slot] - before.hostops[slot])
     };
     let all = "local Keys, Set = _G.Keys, _G.Set for I = 1, 50 do local _ = Set[Keys[I]] end";
-    let shift = "local List = _G.List table.insert(List, 1, List[50]) table.remove(List, 51)";
+    let few = "local Keys, Few = _G.Keys, _G.Few for I = 1, 25 do local _ = Few[Keys[I]] end";
+    let shift = |list: &str| format!("local List = _G.{list} local N = #List table.insert(List, 1, List[N]) table.remove(List, N + 1)");
     for _ in 0..2 {
         crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
-        assert_eq!(counted("local _ = _G.Set[_G.Keys[7]]"), [0, 0], "a set's first lookup is the table's first touch");
-        assert_eq!(counted("local _ = _G.Set[_G.Keys[7]]"), [0, 0], "the same line again");
-        let [lines, moved] = counted(all);
+        assert_eq!(counted("local _ = _G.Set[_G.Keys[7]]"), [0; 3], "a set's first lookup is the table's first touch");
+        assert_eq!(counted("local _ = _G.Set[_G.Keys[7]]"), [0; 3], "the same line again");
+        let [lines, small, moved] = counted(all);
         // (50 keys over 64 slots, two slots a line: about 25 of its 32 lines, one of them paid)
-        assert!((12..=31).contains(&lines) && moved == 0, "{lines} further lines of a set of 50, {moved} moved");
-        assert_eq!(counted(all), [0, 0], "every line reached already");
-        assert_eq!(counted("for I = 1, 6 do local _ = _G.Few[_G.Keys[I]] end"), [0, 0], "a set of six");
-        assert_eq!(counted(shift), [0, 50], "a list of 50 shifted by one");
-        assert_eq!(counted(shift), [0, 0], "and again");
-        assert_eq!(counted("local List = table.create(50, 0) table.insert(List, 1, 1)"), [0, 0], "a list the frame made");
+        assert!((12..=31).contains(&lines) && small == 0 && moved == 0, "{lines} further lines of a set of 50, {small} of a small one, {moved} moved");
+        assert_eq!(counted(all), [0; 3], "every line reached already");
+        let [lines, small, moved] = counted(few);
+        // (25 keys over 32 slots: 16 lines)
+        assert!((6..=15).contains(&small) && lines == 0 && moved == 0, "{small} further lines of a set of 25, {lines} of a large one, {moved} moved");
+        assert_eq!(counted(few), [0; 3], "every line of it reached");
+        assert_eq!(counted("for I = 1, 3 do local _ = _G.Pair[_G.Keys[I]] end"), [0; 3], "a set of three");
+        assert_eq!(counted(&shift("List")), [0, 0, 50], "a list of 50 shifted by one");
+        assert_eq!(counted(&shift("List")), [0; 3], "and again");
+        assert_eq!(counted(&shift("Short")), [0, 0, 8], "a list of eight");
+        assert_eq!(counted(&shift("Shortest")), [0; 3], "a list of seven");
+        assert_eq!(counted("local List = table.create(50, 0) table.insert(List, 1, 1)"), [0; 3], "a list the frame made");
     }
 }
 

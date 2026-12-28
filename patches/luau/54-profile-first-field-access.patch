@@ -1,0 +1,25 @@
+# Topic: a profile sees the table a field access's first run touches
+#
+# What it does: a stepping profile tells whether another function touched an object after the one that paid for its first touch in the
+# frame: only a charge nothing else shared is the payer's to save. It looked at the instructions that reach a table, but the loader makes
+# an access by a name that a userdata also has (Value, Weight, ...) one of LOP_GETUDATAKS, LOP_SETUDATAKS and LOP_NAMECALLUDATA, which the
+# interpreter rewrites to the table's the first time it finds a table there. So the first table of each such access, once in a run, looked
+# untouched and its charge exclusive. The check knows those three too.
+#
+# Why upstream lacks it: it has no stepping profile (16, 17).
+
+diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
+index d049cf9..a1666d8 100644
+--- a/luau/VM/src/lprofile.cpp
++++ b/luau/VM/src/lprofile.cpp
+@@ -2508,6 +2508,10 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
+         case LOP_SETTABLEN:
+         case LOP_NAMECALL:
+         case LOP_LENGTH:
++        // (a member name's access of a table, before its first run rewrites it to the ones above)
++        case LOP_GETUDATAKS:
++        case LOP_SETUDATAKS:
++        case LOP_NAMECALLUDATA:
+         {
+             StkId rb = base + LUAU_INSN_B(insn);
+             if (ttistable(rb))

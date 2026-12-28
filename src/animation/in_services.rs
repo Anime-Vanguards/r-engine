@@ -57,11 +57,12 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
     let uris = {
         let state = engine.state.borrow();
         let mut uris = Vec::new();
-        let (mut looked, mut images, mut meshes) = (0usize, 0usize, 0usize);
+        let (mut looked, mut images, mut emitters, mut meshes, mut sounds) = (0usize, 0usize, 0usize, 0usize, 0usize);
         for item in items {
             let item = match item {
                 PreloadItem::Instance(id) => *id,
                 PreloadItem::Uri(uri) => {
+                    images += usize::from(!uri.is_empty());
                     uris.push(Some(vec![Asset::Uri(uri.clone())]));
                     continue;
                 }
@@ -71,13 +72,17 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
             if state.dom.get(item).is_some() {
                 for id in std::iter::once(item).chain(state.dom.descendants(item)) {
                     looked += 1;
-                    if state.dom.at(id).class == names.animation_class {
+                    let class = state.dom.at(id).class;
+                    if class == names.animation_class {
                         held.push(Asset::Animation(animation_uri(&state, &names, id)));
                     } else if let Some(uri) = crate::world::sound::preload_uri(&state, id) {
+                        sounds += usize::from(!uri.is_empty());
                         held.push(Asset::Sound(uri));
                     } else {
                         content_provider::held(engine, &state, id, &mut others);
-                        images += others.iter().filter(|(uri, kind)| !uri.is_empty() && *kind == content_provider::Kind::Image).count();
+                        let shown = others.iter().filter(|(uri, kind)| !uri.is_empty() && *kind == content_provider::Kind::Image).count();
+                        images += shown;
+                        emitters += usize::from(shown > 0 && class == names.emitter_class);
                         meshes += others.iter().filter(|(uri, kind)| !uri.is_empty() && *kind == content_provider::Kind::Mesh).count();
                         held.extend(others.drain(..).map(|(uri, kind)| Asset::Held(uri, kind)));
                     }
@@ -91,8 +96,12 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
             let seconds = first
                 + crate::cost::PRELOAD_CALL
                 + looked as f64 * crate::cost::PRELOAD_LOOKED
+                + if images + meshes + sounds > 0 { crate::cost::PRELOAD_FETCH } else { 0.0 }
                 + images as f64 * crate::cost::PRELOAD_IMAGE
-                + meshes as f64 * crate::cost::PRELOAD_MESH;
+                + emitters as f64 * crate::cost::PRELOAD_EMITTER
+                + meshes as f64 * crate::cost::PRELOAD_MESH
+                + sounds as f64 * crate::cost::PRELOAD_SOUND
+                + if sounds > 0 { crate::cost::PRELOAD_FIRST_SOUND } else { 0.0 };
             state.sched.charge(seconds);
             crate::boundary::add_cost(seconds);
         }

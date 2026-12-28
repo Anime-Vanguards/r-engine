@@ -155,12 +155,24 @@ pub fn read_alone(reflection: &Reflection, class: ClassId, property: &str) -> f6
 /// GetExtentsSize 0.32 whatever the parts. IsA, IsDescendantOf, Name and Parent read nothing more. FindFirstChildOfClass and
 /// FindFirstChildWhichIsA walk the same children and are priced as FindFirstChild, not measured.
 pub const ATTRIBUTE_ALONE: f64 = 0.41e-6;
+/// GetAttribute of an attribute the instance lacks while it has others (the same sessions): in a game only ([`EngineUses::apart`])
+pub const ATTRIBUTE_LACKING: f64 = 0.35e-6;
 pub const FIND_ALONE: f64 = 0.33e-6;
 pub const CHILD_ALONE: f64 = 0.35e-6;
 pub const LIST_ALONE: f64 = 0.28e-6;
 pub const LISTED_ALONE: f64 = 0.06e-6;
 pub const PIVOT_ALONE: f64 = 0.45e-6;
 pub const EXTENTS_ALONE: f64 = 0.3e-6;
+/// A side of an instance that lies apart from the instance itself, a miss of its own the first time a frame reads it: where a part is or a
+/// GUI object's rect ([`COLD_PLACE`]), its attributes, its list of children, and the pivot or extents its parts give it
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Place,
+    Attributes,
+    Children,
+    Pivot,
+}
+
 /// What calling `method` reads of an instance touched alone whatever it holds ([`PIVOT_ALONE`], [`EXTENTS_ALONE`])
 pub fn method_alone(method: &str) -> f64 {
     match method {
@@ -207,9 +219,12 @@ pub enum Path {
     Ray = 11,
     Preload = 12,
     GuiChange = 13,
+    /// A profiler label's first opening in the frame, by its name ([`Touched::label`])
+    Label = 14,
+    MemoryLabel = 15,
 }
-const PATHS: usize = 14;
-pub const PATH_FIRST: [f64; PATHS] = [25.0e-6, 10.0e-6, 13.5e-6, ENTER_PART_FIRST, 16.0e-6, 28.0e-6, 9.5e-6, 4.4e-6, 6.6e-6, 3.6e-6, 2.4e-6, 6.5e-6, 5.5e-6, 2.4e-6];
+const PATHS: usize = 16;
+pub const PATH_FIRST: [f64; PATHS] = [25.0e-6, 10.0e-6, 13.5e-6, ENTER_PART_FIRST, 16.0e-6, 28.0e-6, 9.5e-6, 4.4e-6, 6.6e-6, 3.6e-6, 2.4e-6, 6.5e-6, 5.5e-6, 2.4e-6, LABEL_FIRST, MEMORY_LABEL_FIRST];
 /// What the first part entering the Workspace in a frame adds to [`Path::Enter`]'s (a part 26 us, a folder 13.5)
 pub const ENTER_PART_FIRST: f64 = 12.5e-6;
 
@@ -427,6 +442,91 @@ pub fn first_call_extra(method: &str) -> f64 {
     }
 }
 
+/// What a member's first use takes where the CPU's caches hold nothing of it, in microseconds: client 0.751, each member's first use
+/// after 96 MB of other memory were read, less an empty stretch there, the median of 24 rounds (tools/cost-parity's cold_uses probe).
+/// In a game what a frame uses first costs a share of it ([`EngineUses::emptied`]). Reads: a number, a boolean or an enum 7.4 to 9.6 (Anchored
+/// 8.7, Transparency 7.7, WalkSpeed 7.4, FieldOfView 7.6, a value's Value 8.0, ClockTime 8.2, Visible 8.3, MouseEnabled 9.6), a vector or a
+/// UDim2 10.0 to 10.2 (Size, Position, ViewportSize; MoveDirection 8.5), a CFrame 11.2 and a camera's 10.3, a text 10.3 and 10.6
+/// (Name, Text), an instance 12.7 to 13.6 (Parent, PrimaryPart, CurrentCamera, LocalPlayer) and a child by its name 12.7, a Mouse's
+/// UnitRay 18.0, a rect 43 with the layout it waits for.
+pub fn emptied_read(property: &str, kind: crate::reflection::ScriptType) -> f64 {
+    use crate::reflection::ScriptType;
+    match property {
+        "AbsolutePosition" | "AbsoluteSize" | "TextBounds" => 43.0,
+        "UnitRay" => 18.0,
+        _ => match kind {
+            ScriptType::Instance => EMPTIED_CHILD,
+            ScriptType::CFrame => 10.8,
+            ScriptType::String | ScriptType::Content | ScriptType::Font => 10.4,
+            ScriptType::Vector3 | ScriptType::Vector2 | ScriptType::UDim2 | ScriptType::UDim | ScriptType::Color3 | ScriptType::Rect => 10.1,
+            _ => 8.2,
+        },
+    }
+}
+
+/// [`emptied_read`]'s of an instance a member names, or a child found by its name
+pub const EMPTIED_CHILD: f64 = 12.8;
+
+/// ... of a write that changes nothing, and what one that changes the member adds: a part's CFrame 13.3 and 60.3 in all, Transparency 10.4
+/// and 27.6, Text 21.3 and 43.6, Visible 9.6; changed, Color 30.6, a value's Value 18.6, a frame's Position 31.6 and
+/// BackgroundTransparency 27.7, a camera's CFrame 29.5 and FieldOfView 63.6, Parent 96.8. CFrame between a part's and a camera's.
+pub fn emptied_write(property: &str) -> [f64; 2] {
+    let (kept, changed) = match property {
+        "CFrame" => (13.3, 45.0),
+        "Text" => (21.3, 43.6),
+        "FieldOfView" => (11.0, 63.6),
+        "Parent" => (13.0, 96.8),
+        "Value" => (10.0, 18.6),
+        "Position" => (11.0, 31.6),
+        "Color" => (11.0, 30.6),
+        _ => (10.4, 28.0),
+    };
+    [kept, changed - kept]
+}
+
+/// ... of a method call. What an engine path of its own costs ([`Path`]: a clone, a pivot, a query, a ray) was measured in a game and is
+/// charged beside the call, which takes the plain one here.
+pub fn emptied_call(method: &str) -> f64 {
+    match method {
+        "IsA" => 8.4,
+        "IsDescendantOf" | "IsAncestorOf" => 9.1,
+        "GetValue" => 10.2,
+        "IsClient" | "IsServer" | "IsStudio" | "GetServerTimeNow" => 11.0,
+        "GetLastInputType" => 11.9,
+        "HasTag" | "GetPivot" => 13.2,
+        "GetMouseLocation" | "GetPlayers" => 14.0,
+        "IsKeyDown" | "GetAttribute" | "FindFirstChildWhichIsA" => 14.6,
+        "FindFirstChildOfClass" => 15.5,
+        "FindFirstChild" | "WaitForChild" => 16.0,
+        "GetChildren" => 17.2,
+        "GetExtentsSize" => 19.6,
+        "GetGuiInset" => 23.2,
+        "WorldToViewportPoint" | "WorldToScreenPoint" | "ViewportPointToRay" | "ScreenPointToRay" => 30.2,
+        "SetAttribute" => 38.1,
+        "GetTagged" => 38.4,
+        "Fire" => 48.9,
+        _ => 12.5,
+    }
+}
+
+/// The profiler's labels a script opens ([`Touched::label`]): `debug.profilebegin`'s and `debug.setmemorycategory`'s
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Label {
+    Profile,
+    Memory,
+}
+
+/// What a label costs beyond the C calls that open and close it (client 0.751, the cold_uses probe's hot loops, less r-engine's own
+/// price of each): debug.profilebegin and debug.profileend 91 ns for the two, with one name or sixty in turn 105, against 36 and 44 here;
+/// debug.setmemorycategory 86 with the name set already against 24, 485 with another than the last. Each of the pair pays [`LABEL`].
+pub const LABEL: f64 = 27.0e-9;
+pub const MEMORY_LABEL: f64 = 62.0e-9;
+pub const MEMORY_LABEL_OTHER: f64 = 453.0e-9;
+/// ... and what the frame's first use of a name adds: a pair 0.68 us and a category 1.5 with another name right after one's first, 0.09
+/// and 0.49 of it their hot price. A game's scheduler that labels each of its systems pays it for every one, every frame.
+pub const LABEL_FIRST: f64 = 0.55e-6;
+pub const MEMORY_LABEL_FIRST: f64 = 1.0e-6;
+
 /// The key of a read that finds a child by its name rather than a member (the engine's own lookup code, whatever the name)
 pub const CHILD_LOOKUP: crate::reflection::NameId = crate::reflection::NameId::MAX;
 
@@ -636,8 +736,39 @@ pub struct ClassPrices {
     /// By ClassId, what cloning an instance of it costs ([`cloned`])
     #[doc(hidden)]
     pub cloned: Vec<f64>,
+    /// What a member's first use takes with emptied caches, in microseconds, by the slot of its name ([`Touched::first_use`]): a read, a
+    /// write that changes nothing, a call, and what a write that changes it adds ([`emptied_read`], [`emptied_write`], [`emptied_call`])
+    #[doc(hidden)]
+    pub emptied: [Vec<f32>; 4],
     world_root: Option<ClassId>,
     pivot_to: Option<crate::reflection::NameId>,
+}
+
+/// [`ClassPrices::emptied`]: a name several classes give a member takes the first one's
+fn emptied_uses(reflection: &Reflection) -> [Vec<f32>; 4] {
+    let names = reflection.name_count();
+    let [kept, changed] = emptied_write("");
+    let mut uses = [EMPTIED_CHILD, kept, emptied_call(""), changed].map(|price| vec![price as f32; names + 1]);
+    let mut known = [vec![false; names], vec![false; names]];
+    for class in 0..reflection.class_count() as ClassId {
+        for property in reflection.own_properties(class) {
+            let name = property.name as usize;
+            if !std::mem::replace(&mut known[0][name], true) {
+                let text = reflection.name(property.name);
+                let [kept, changed] = emptied_write(text);
+                uses[0][name + 1] = emptied_read(text, property.script_type) as f32;
+                uses[1][name + 1] = kept as f32;
+                uses[3][name + 1] = changed as f32;
+            }
+        }
+        for method in reflection.own_methods(class) {
+            let name = method.name as usize;
+            if !std::mem::replace(&mut known[1][name], true) {
+                uses[2][name + 1] = emptied_call(reflection.name(method.name)) as f32;
+            }
+        }
+    }
+    uses
 }
 
 impl ClassPrices {
@@ -809,6 +940,7 @@ impl ClassPrices {
             moved: moved_tbl,
             cloned: cloned_tbl,
             world_root: reflection.class_id("WorldRoot"),
+            emptied: emptied_uses(reflection),
             pivot_to: reflection.name_id("PivotTo"),
         }
     }
@@ -833,18 +965,28 @@ impl ClassPrices {
 /// share it like the work cell), the frame each member was last used in ([`Touched::first_use`]), each engine path and each class
 /// was last cloned or destroyed in ([`Touched::first_path`]), and the frame each instance entered the Workspace in.
 pub struct Touched {
+    /// Twice the running frame's number, and 1 more once its render step is over ([`Touched::begin_step`]): what the stamps below hold
     frame: u32,
     stamps: Vec<u32>,
+    /// By slot, 16 times that number and a bit for each [`Side`] of the instance the frame has read: kept in a game only
+    /// ([`EngineUses::apart`])
+    sides: Vec<u32>,
     /// By [`MemberUse`], twice the frame each member name was last used in, and 1 more once it was used again in it ([`AGAIN`]); the
     /// first slot of each is [`CHILD_LOOKUP`]'s
     members: [Vec<u32>; 3],
     /// The same of the writes that changed each member ([`Touched::first_write`])
     changed: Vec<u32>,
+    /// What the place makes of the first uses' prices ([`FirstUses::engine`])
+    uses: EngineUses,
+    /// The profiler's labels opened so far in the frame `labels_frame` ([`Touched::label`]), by where the VM keeps the name
+    labels: rustc_hash::FxHashSet<(Label, usize)>,
+    labels_frame: u32,
     /// Whether the most recent [`Touched::touch`] found its instance cold, and not made together with the one before ([`MADE_TOGETHER`])
     last_cold: bool,
     last_alone: bool,
     /// Shared per-class pricing tables ([`ClassPrices`])
-    table: std::sync::Arc<ClassPrices>,
+    #[doc(hidden)]
+    pub table: std::sync::Arc<ClassPrices>,
     /// The serial of the last instance a touch found cold ([`COLD_TOUCH_ALONE`]), and the frame it had last been touched in before
     last_serial: u32,
     last_prev: u32,
@@ -879,10 +1021,14 @@ impl Touched {
     /// `muted`: the scheduler's mute (Scheduler::muted). Kind totals are attached only while a work profile runs.
     pub fn new(muted: std::rc::Rc<std::cell::Cell<u32>>) -> Self {
         Touched {
-            frame: 1,
+            frame: 1 << 1,
             stamps: Vec::new(),
+            sides: Vec::new(),
             members: [Vec::new(), Vec::new(), Vec::new()],
             changed: Vec::new(),
+            uses: SMALL_PLACE.engine,
+            labels: Default::default(),
+            labels_frame: 0,
             last_cold: false,
             last_alone: false,
             table: ClassPrices::empty(),
@@ -913,7 +1059,7 @@ impl Touched {
 
     /// Books a cold or first-use charge of `seconds` that the caller adds to its price: the cold kind of the engine's charges, and while a
     /// profile steps, who paid it for `key` (profiler::engine_cold). Nothing while the engine's own Luau prices a whole call (its charges
-    /// are dropped). Returns `seconds`.
+    /// are dropped). Returns the charge.
     /// (these hooks run in every engine call: inline they are a flag test, and what a profile keeps is out of line, as their bodies
     /// inline cost an unprofiled engine call 5 % in cycle measurements)
     #[inline]
@@ -987,6 +1133,26 @@ impl Touched {
     /// What the run's scripts have asked the engine to do so far
     pub fn ops(&self) -> EngineOps {
         self.ops
+    }
+
+    /// The first uses cost what they do in this place ([`place_of`]) from here on.
+    pub fn set_place(&mut self, place: u64) {
+        self.uses = FirstUses::at(place).engine;
+    }
+
+    /// What opening the profiler's label `name` (where the VM keeps the string) adds beyond the call: [`LABEL`] or [`MEMORY_LABEL`], for a
+    /// memory category that is not the thread's own already [`MEMORY_LABEL_OTHER`], and the first of its name in the frame
+    /// [`LABEL_FIRST`] or [`MEMORY_LABEL_FIRST`].
+    pub fn label(&mut self, label: Label, name: usize, other: bool) -> f64 {
+        if self.labels_frame != self.frame {
+            self.labels_frame = self.frame;
+            self.labels.clear();
+        }
+        let (hot, first, path) = match label {
+            Label::Profile => (LABEL, LABEL_FIRST, Path::Label),
+            Label::Memory => (if other { MEMORY_LABEL_OTHER } else { MEMORY_LABEL }, MEMORY_LABEL_FIRST, Path::MemoryLabel),
+        };
+        if self.labels.insert((label, name)) { hot + self.cold(first * self.uses.label, ColdKey::Path(path)) } else { hot }
     }
 
     /// Prices each class's first touch ([`cold_touch`]), cold writes ([`ColdKind`]) and its share of a frame's first clones and destroys.
@@ -1084,7 +1250,7 @@ impl Touched {
         } else {
             self.seen(ColdKey::Destroyed(class));
         }
-        let live = self.entered.get(index as usize).is_some_and(|&entered| entered != 0 && entered != self.frame);
+        let live = self.entered.get(index as usize).is_some_and(|&entered| entered != 0 && entered >> 1 != self.frame >> 1);
         if live {
             price += self.class_price(class, 3);
         }
@@ -1108,7 +1274,7 @@ impl Touched {
 
     /// Whether the instance the last cold touch found had been touched in the frame before (moved every frame: [`Touched::mark_moved`])
     pub fn last_cold_was_recent(&self) -> bool {
-        self.last_prev + 1 >= self.frame
+        (self.last_prev >> 1) + 1 >= self.frame >> 1
     }
 
     /// Marks the instance in slot `index` touched in this frame without a price; when code touched it last (a part a script moves every
@@ -1122,7 +1288,7 @@ impl Touched {
         let last = std::mem::replace(&mut self.stamps[slot], self.frame);
         if last == self.frame {
             LastTouch::ThisFrame
-        } else if last + 1 == self.frame {
+        } else if (last >> 1) + 1 >= self.frame >> 1 {
             LastTouch::FrameBefore
         } else {
             LastTouch::Earlier
@@ -1180,24 +1346,54 @@ impl Touched {
         std::mem::take(&mut self.last_cold)
     }
 
-    /// What the operation that just touched instance `index` adds for reading more of it than the touch did, if the touch found it cold
-    /// and alone ([`COLD_PLACE`]); asked once a touch.
+    /// What the operation that just touched instance `index` adds for reading a `side` of it beyond what the touch did, if the touch found
+    /// the instance cold and alone ([`COLD_PLACE`]), or in a game if no operation of the frame has read that side ([`EngineUses::apart`]);
+    /// asked once a touch.
     #[inline]
-    pub fn alone_more(&mut self, seconds: f64, index: u32, class: ClassId) -> f64 {
-        if std::mem::take(&mut self.last_alone) { self.cold(seconds, ColdKey::Instance(index, class)) } else { 0.0 }
+    pub fn alone_more(&mut self, seconds: f64, index: u32, class: ClassId, side: Side) -> f64 {
+        let alone = std::mem::take(&mut self.last_alone);
+        if self.uses.apart == 0.0 {
+            return if alone { self.cold(seconds * self.uses.more, ColdKey::Instance(index, class)) } else { 0.0 };
+        }
+        let slot = index as usize;
+        if self.sides.len() <= slot {
+            self.sides.resize(slot + 1 + slot / 2, 0);
+        }
+        let (now, bit) = (self.frame << 4, 1 << side as u32);
+        let read = if self.sides[slot] & !15 == now { self.sides[slot] } else { now };
+        self.sides[slot] = read | bit;
+        if read & bit != 0 {
+            return 0.0;
+        }
+        self.cold(seconds * if alone { self.uses.more } else { self.uses.apart }, ColdKey::Instance(index, class))
+    }
+
+    /// Whether a side of an instance costs its first read in a frame though the instance itself was touched before ([`EngineUses::apart`])
+    #[inline]
+    pub fn sides_apart(&self) -> bool {
+        self.uses.apart != 0.0
     }
 
     /// Frame `frame` begins (every instance is cold again); a profile settles the frame's cold charges.
     pub fn begin_frame(&mut self, frame: u64) {
-        self.frame = frame as u32 + 1;
+        self.frame = (frame as u32 + 1) << 1;
         if self.profiling {
             crate::profiler::attribution::engine_frame();
         }
     }
 
+    /// The running frame goes on after its render step ([`cold_step`]): every instance, member and path is cold again.
+    pub fn begin_step(&mut self) {
+        self.frame |= 1;
+        if self.profiling {
+            crate::profiler::attribution::engine_step();
+        }
+    }
+
     /// What a script's use of member `name` (a read, a write or a method call) adds for the engine's code being cold: its first use in
     /// the frame costs [`FIRST_READ`], [`FIRST_WRITE_KEPT`] or [`FIRST_CALL`], it and the second [`AGAIN`] each, later ones nothing. A read
-    /// that finds a child passes [`CHILD_LOOKUP`]; a write goes through [`Touched::first_write`].
+    /// that finds a child passes [`CHILD_LOOKUP`]; a write goes through [`Touched::first_write`]. In a game a first use costs a share of what
+    /// it takes with emptied caches instead ([`EngineUses`]).
     #[inline]
     pub fn first_use(&mut self, kind: MemberUse, name: crate::reflection::NameId) -> f64 {
         self.first_use_with(kind, name, || 0.0)
@@ -1220,7 +1416,7 @@ impl Touched {
     #[inline]
     fn first_use_in<const PROFILE: bool>(&mut self, kind: MemberUse, name: crate::reflection::NameId, extra: impl FnOnce() -> f64) -> f64 {
         let price = [FIRST_READ, FIRST_WRITE_KEPT, FIRST_CALL][kind as usize];
-        let again = AGAIN[kind as usize];
+        let again = AGAIN[kind as usize] * self.uses.again;
         let first = self.frame << 1;
         let stamps = &mut self.members[kind as usize];
         let slot = if name == CHILD_LOOKUP { 0 } else { name as usize + 1 };
@@ -1235,12 +1431,18 @@ impl Touched {
         } else {
             let second = stamps[slot] == first;
             stamps[slot] = first | u32::from(second);
-            let price = if second { again } else { price + again + extra() };
+            let price = if second { again } else { self.uses.first(price + again + extra(), kind, self.emptied(kind as usize, slot)) };
             if PROFILE {
                 self.cold_profiled(price, ColdKey::Member(kind, name));
             }
             price
         }
+    }
+
+    /// What the first use of the member in `slot` takes with emptied caches ([`ClassPrices::emptied`]), in seconds
+    #[inline]
+    fn emptied(&self, kind: usize, slot: usize) -> f64 {
+        1e-6 * f64::from(self.table.emptied[kind].get(slot).copied().unwrap_or_default())
     }
 
     /// What a script's write of member `name` adds for the engine's code being cold: the frame's first write of it
@@ -1262,8 +1464,8 @@ impl Touched {
         }
         let second = self.changed[slot] == frame;
         self.changed[slot] = frame | u32::from(second);
-        let again = AGAIN_CHANGED - AGAIN[MemberUse::Write as usize];
-        let rest = if second { again } else { FIRST_WRITE - FIRST_WRITE_KEPT + again };
+        let again = (AGAIN_CHANGED - AGAIN[MemberUse::Write as usize]) * self.uses.again;
+        let rest = if second { again } else { self.uses.first(FIRST_WRITE - FIRST_WRITE_KEPT + again, MemberUse::Write, self.emptied(3, slot + 1)) };
         first + self.cold(rest, ColdKey::Member(MemberUse::Write, name))
     }
 
@@ -1303,7 +1505,7 @@ impl Touched {
             self.last_serial = serial;
             self.last_alone = !together;
             let price = self.table.prices.get(class as usize).copied().unwrap_or(COLD_TOUCH);
-            let price = if together || price != COLD_TOUCH { price } else { COLD_TOUCH_ALONE };
+            let price = if together || price != COLD_TOUCH { price * self.uses.together } else { COLD_TOUCH_ALONE * self.uses.alone };
             if PROFILE {
                 self.cold_profiled(price, ColdKey::Instance(index, class));
             }
@@ -1363,13 +1565,18 @@ pub fn read_property_extra(property: &str) -> f64 {
 /// What ContentProvider:PreloadAsync spends before it waits for anything (animation/mod.rs preload_items): the call beyond its own
 /// Luau here, each instance it looks at (the listed ones and all below them), each image and each mesh they hold. A rendered client
 /// (0.751, three sessions; os.clock around calls whose assets were in or known to fail, the second call of a frame, at the speed of
-/// the session's own loops): a Folder 2.8 us, with 10, 100 and 1,000 Folders under it 3.6, 9.5 and 69, as many Parts the same; 10 and
-/// 100 Decals of one image each 26 and 208, 10 SpecialMeshes 209. A Sound took 150 to 370 us, too far apart to price, a
-/// ParticleEmitter 2.8.
-pub const PRELOAD_CALL: f64 = 1.75e-6;
+/// the session's own loops; medians): a Folder 2.8 us, with 10, 100 and 1,000 Folders under it 3.6, 9.3 and 68, as many Parts the same;
+/// a Decal of one image 6.7, 10 and 100 of them 26 and 202, so whatever is fetched adds once to its call; 10 ParticleEmitters of one
+/// image 32, 10 SpecialMeshes 209; a Sound 160 to 254, 170 in the middle, 10 of them 1,047 to 1,983, 1,166 in the middle. A list of 1,
+/// 10 and 100 ids 8.5, 29 and 208: images too.
+pub const PRELOAD_CALL: f64 = 1.5e-6;
 pub const PRELOAD_LOOKED: f64 = 0.066e-6;
-pub const PRELOAD_IMAGE: f64 = 2.0e-6;
+pub const PRELOAD_FETCH: f64 = 2.0e-6;
+pub const PRELOAD_IMAGE: f64 = 1.97e-6;
+pub const PRELOAD_EMITTER: f64 = 0.6e-6;
 pub const PRELOAD_MESH: f64 = 20.0e-6;
+pub const PRELOAD_SOUND: f64 = 111.0e-6;
+pub const PRELOAD_FIRST_SOUND: f64 = 54.0e-6;
 
 /// What a string read adds (Name, ClassName, Text, Image: 37.5-40.3 ns in all) and an Instance read (Parent, PrimaryPart,
 /// LocalPlayer: 35.1-46.9): [`read_value`]'s, and the Name, ClassName and Parent reads the Instance API serves itself
@@ -4080,7 +4287,7 @@ pub struct VmCounters {
 /// A copy of the whole struct is 6,360 bytes, made at every resumption for a price that is asked for only when a
 /// resumption runs long. [`luau`] reads less than a third of it: the opcode slots the VM has opcodes for of `ops` and
 /// `nativeops` ([`ACTIVE_OP_SLOTS`]; the slots past them only when one of them counts, which no VM's do), the hostops no
-/// opcode reaches ([`FIRST_SPECIAL_SLOT`] on) and 23 counts beside them. Those are what is copied, 1,968 bytes, and the
+/// opcode reaches ([`FIRST_SPECIAL_SLOT`] on) and 23 counts beside them. Those are what is copied, 2,008 bytes, and the
 /// price is [`luau`]'s own of them: the same sum of the same numbers.
 pub struct KeptCounters {
     counters: Box<VmCounters>,
@@ -4158,6 +4365,7 @@ unsafe extern "C-unwind" {
     fn lua_setgcclock(state: *mut mlua::ffi::lua_State, clock: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> f64>, ud: *mut std::ffi::c_void);
     fn lua_coldtracking(state: *mut mlua::ffi::lua_State, on: std::ffi::c_int);
     fn lua_coldframe(state: *mut mlua::ffi::lua_State);
+    fn lua_coldstep(state: *mut mlua::ffi::lua_State);
 }
 
 /// Turns the VM's cold touches on or off (patches/luau/13-cold-touches.patch `lua_coldtracking`): on, the first touch in a frame of a table, Luau closure
@@ -4169,7 +4377,22 @@ pub fn cold_tracking(lua: &mlua::Lua, on: bool) {
 
 /// A frame begins for the VM's cold touches: every object is cold again ([`cold_tracking`]).
 pub fn cold_frame(lua: &mlua::Lua) {
-    unsafe { lua_coldframe(lua.state()) }
+    unsafe {
+        settle_new_data(lua_workcounters(lua.state()));
+        lua_coldframe(lua.state())
+    }
+}
+
+/// The running frame goes on after other work of the engine's: every object is cold again, in the same frame (a function its first
+/// part ran is no rare one: [`LUAU_RARE_PROTO`]). A playing client's scripts run in two parts of a frame: input and the render step's
+/// before the engine prepares the picture, the simulation's events and Heartbeat's after it. What the first part used is out of the
+/// caches again for the second: client 0.751, a game's Heartbeat system read `Workspace.CurrentCamera` in 2.9 us and the camera's CFrame
+/// in 1.5 to 1.9, right after a render step that had read both.
+pub fn cold_step(lua: &mlua::Lua) {
+    unsafe {
+        settle_new_data(lua_workcounters(lua.state()));
+        lua_coldstep(lua.state())
+    }
 }
 
 /// The garbage collector's clock: the scripts' own Luau work so far, measured at fixed prices ([`collector_work`]).
@@ -4331,9 +4554,16 @@ pub fn engine_luau(lua: &mlua::Lua, function: mlua::Function) -> mlua::Result<ml
 /// The seconds scripts' own Luau work so far cost: each instruction by its kind ([`INTERPRETED_OPS`], and [`NATIVE_OPS`] for a
 /// `--!native` module's, which a client compiles to machine code and runs 0.8-7.8x faster), the objects and table storage it makes,
 /// the C and engine functions it calls, the imports it looks up ([`LUAU_SLOW_IMPORT`]) and the library's own loops (sorting, string
-/// making, formatting: [`LUAU_NUMBER_STRING`] and below), which no instruction count sees. Linear in the counts (the profiler books
-/// them count by count: profiler/vm.rs `prices`).
+/// making, formatting: [`LUAU_NUMBER_STRING`] and below), which no instruction count sees. Linear in the counts ([`counted`]) but for
+/// what new data adds in a game ([`new_data`]).
 pub fn luau(c: &VmCounters) -> f64 {
+    counted(c) + new_data_seconds(c)
+}
+
+/// [`luau`] without what new data adds ([`new_data`]): a weighted sum of the counts, which the profiler books count by count
+/// (profiler/vm.rs `prices`)
+pub fn counted(c: &VmCounters) -> f64 {
+    let first = FirstUses::of(c);
     let interpreted: f64 = sum_op_prices(&c.ops, &INTERPRETED_OPS);
     let native: f64 = if c.nativeops.iter().fold(0u64, |acc, &v| acc | v) != 0 {
         sum_op_prices(&c.nativeops, &NATIVE_OPS)
@@ -4361,17 +4591,18 @@ pub fn luau(c: &VmCounters) -> f64 {
         + c.concatitems as f64 * LUAU_CONCAT_ITEM
         + c.splitparts as f64 * LUAU_SPLIT_PART
         + c.formats as f64 * LUAU_FORMAT
-        + c.coldtables as f64 * LUAU_COLD_TABLE
-        + c.coldclosures as f64 * LUAU_COLD_CLOSURE
-        + c.coldprotos as f64 * LUAU_COLD_PROTO
-        + c.coldcode as f64 * LUAU_COLD_CODE
-        + c.hostops[COLD_CFUNCS_SLOT] as f64 * LUAU_COLD_CFUNC
-        + c.hostops[COLD_HOSTFUNCS_SLOT] as f64 * LUAU_COLD_HOSTFUNC
-        + c.hostops[RARE_CFUNCS_SLOT] as f64 * LUAU_RARE_CFUNC
-        + c.hostops[RARE_HOSTFUNCS_SLOT] as f64 * LUAU_RARE_HOSTFUNC
-        + c.hostops[RARE_PROTOS_SLOT] as f64 * LUAU_RARE_PROTO
-        + c.hostops[COLD_LINES_SLOT] as f64 * LUAU_COLD_LINE
-        + c.hostops[COLD_MOVED_SLOT] as f64 * LUAU_COLD_MOVED
+        + c.coldtables as f64 * first.table
+        + c.coldclosures as f64 * first.closure
+        + c.coldprotos as f64 * first.proto
+        + c.coldcode as f64 * first.code
+        + c.hostops[COLD_CFUNCS_SLOT] as f64 * first.cfunc
+        + c.hostops[COLD_HOSTFUNCS_SLOT] as f64 * first.hostfunc
+        + c.hostops[RARE_CFUNCS_SLOT] as f64 * first.rare_cfunc
+        + c.hostops[RARE_HOSTFUNCS_SLOT] as f64 * first.rare_hostfunc
+        + c.hostops[RARE_PROTOS_SLOT] as f64 * first.rare_proto
+        + c.hostops[COLD_LINES_SLOT] as f64 * first.line
+        + c.hostops[COLD_FEW_SLOT] as f64 * first.few
+        + c.hostops[COLD_MOVED_SLOT] as f64 * first.moved
         + c.hostops[SCANNED_SLOT] as f64 * LUAU_SCANNED
         + c.hostops[MOVED_SLOT] as f64 * LUAU_MOVED
         + c.hostops[STRBYTES_SLOT] as f64 * LUAU_STRING_BYTE
@@ -4398,6 +4629,47 @@ pub fn luau(c: &VmCounters) -> f64 {
         + c.hostops[VM_CALLS_SLOT] as f64 * LUAU_VM_CALL)
 }
 
+/// How many of the instructions scripts ran read data that is new to the frame: all of them, up to as many as the frame ran for the first
+/// time and [`DATA_TABLE`] for each table it touched first. A game's scripts read each frame through tables, arrays and values nothing
+/// touched since the frame before, and no count tells every line of them: an instruction there costs [`FirstUses::data`] more on
+/// average. A loop that goes over the same data again meets nothing new and pays its instructions' own prices (client 0.751: a function
+/// called 1 to 64 times on one object in a frame, 0.09 us a call after the first, its hot price; on another object each time 1.0 us).
+pub fn new_data(c: &VmCounters) -> u64 {
+    let since = |now: u64, slot: usize| now.wrapping_sub(c.hostops[slot]);
+    c.hostops[DATA_SLOT].wrapping_add(since(ran(c), DATA_RAN_SLOT).min(since(data_room(c), DATA_ROOM_SLOT)))
+}
+
+/// Every instruction scripts ran, interpreted or native
+fn ran(c: &VmCounters) -> u64 {
+    c.ops.iter().sum::<u64>() + c.nativeops.iter().sum::<u64>()
+}
+
+fn data_room(c: &VmCounters) -> u64 {
+    c.coldcode.wrapping_add(c.coldtables.wrapping_mul(DATA_TABLE))
+}
+
+/// The instructions whose data one table new to the frame makes new ([`new_data`]): its own fields and what they lead to
+pub const DATA_TABLE: u64 = 32;
+
+/// What [`new_data`] adds to [`luau`], in seconds at desktop prices
+fn new_data_seconds(c: &VmCounters) -> f64 {
+    let price = FirstUses::of(c).data;
+    if price == 0.0 { 0.0 } else { 1e-9 * price * new_data(c) as f64 }
+}
+
+/// A frame, or a playing client's second part of one ([`cold_step`]), begins: what it reads is new to it ([`new_data`]).
+///
+/// # Safety
+/// `counters` are a live VM's ([`lua_workcounters`]), and nothing reads them meanwhile.
+#[doc(hidden)]
+pub unsafe fn settle_new_data(counters: *const VmCounters) {
+    let counters = unsafe { &mut *counters.cast_mut() };
+    let marks = [new_data(counters), ran(counters), data_room(counters)];
+    for (slot, mark) in [DATA_SLOT, DATA_RAN_SLOT, DATA_ROOM_SLOT].into_iter().zip(marks) {
+        counters.hostops[slot] = mark;
+    }
+}
+
 /// The collector's charge so far on the work clock (seconds at desktop prices): the objects the scripts' work allocated at
 /// [`LUAU_COLLECTOR_OBJECT`] (a profile's `collector_ms`; it is inside [`luau`]'s total)
 pub fn collector_seconds(c: &VmCounters) -> f64 {
@@ -4405,20 +4677,23 @@ pub fn collector_seconds(c: &VmCounters) -> f64 {
 }
 
 /// The VM's cold and first-use charges so far on the work clock (seconds at desktop prices): tables, closures and functions first
-/// touched in a frame, the further lines of large tables, the code functions ran first in it, and the first calls of C and engine
-/// functions ([`luau`]'s cold terms)
+/// touched in a frame, their further lines, the code functions ran first in it, the first calls of C and engine functions, and what a
+/// game's new data adds ([`luau`]'s cold terms)
 pub fn cold_seconds(c: &VmCounters) -> f64 {
-    1e-9 * (c.coldtables as f64 * LUAU_COLD_TABLE
-        + c.coldclosures as f64 * LUAU_COLD_CLOSURE
-        + c.coldprotos as f64 * LUAU_COLD_PROTO
-        + c.coldcode as f64 * LUAU_COLD_CODE
-        + c.hostops[COLD_CFUNCS_SLOT] as f64 * LUAU_COLD_CFUNC
-        + c.hostops[COLD_HOSTFUNCS_SLOT] as f64 * LUAU_COLD_HOSTFUNC
-        + c.hostops[RARE_CFUNCS_SLOT] as f64 * LUAU_RARE_CFUNC
-        + c.hostops[RARE_HOSTFUNCS_SLOT] as f64 * LUAU_RARE_HOSTFUNC
-        + c.hostops[RARE_PROTOS_SLOT] as f64 * LUAU_RARE_PROTO
-        + c.hostops[COLD_LINES_SLOT] as f64 * LUAU_COLD_LINE
-        + c.hostops[COLD_MOVED_SLOT] as f64 * LUAU_COLD_MOVED)
+    let first = FirstUses::of(c);
+    1e-9 * (c.coldtables as f64 * first.table
+        + c.coldclosures as f64 * first.closure
+        + c.coldprotos as f64 * first.proto
+        + c.coldcode as f64 * first.code
+        + c.hostops[COLD_CFUNCS_SLOT] as f64 * first.cfunc
+        + c.hostops[COLD_HOSTFUNCS_SLOT] as f64 * first.hostfunc
+        + c.hostops[RARE_CFUNCS_SLOT] as f64 * first.rare_cfunc
+        + c.hostops[RARE_HOSTFUNCS_SLOT] as f64 * first.rare_hostfunc
+        + c.hostops[RARE_PROTOS_SLOT] as f64 * first.rare_proto
+        + c.hostops[COLD_LINES_SLOT] as f64 * first.line
+        + c.hostops[COLD_FEW_SLOT] as f64 * first.few
+        + c.hostops[COLD_MOVED_SLOT] as f64 * first.moved)
+        + new_data_seconds(c)
 }
 
 /// The kinds of each 8-byte slot of [`VmCounters`] for a profile's bookings ([`kind`] bits; profiler/vm.rs `split`): the cold and
@@ -4433,7 +4708,7 @@ pub fn slot_kinds() -> Vec<i8> {
     for offset in [offset_of!(VmCounters, coldtables), offset_of!(VmCounters, coldclosures), offset_of!(VmCounters, coldprotos), offset_of!(VmCounters, coldcode)] {
         kinds[slot(offset)] = kind::COLD as i8;
     }
-    let cold = [COLD_CFUNCS_SLOT, COLD_HOSTFUNCS_SLOT, RARE_CFUNCS_SLOT, RARE_HOSTFUNCS_SLOT, RARE_PROTOS_SLOT, COLD_LINES_SLOT, COLD_MOVED_SLOT];
+    let cold = [COLD_CFUNCS_SLOT, COLD_HOSTFUNCS_SLOT, RARE_CFUNCS_SLOT, RARE_HOSTFUNCS_SLOT, RARE_PROTOS_SLOT, COLD_LINES_SLOT, COLD_FEW_SLOT, COLD_MOVED_SLOT];
     for special in cold {
         kinds[hostops + special] = kind::COLD as i8;
     }
@@ -4493,13 +4768,23 @@ pub const VM_CALLS_SLOT: usize = 229;
 /// (patches/luau/48-rare-library-calls.patch, lua.h LUA_WORK_RARECFUNCS, LUA_WORK_RAREHOSTFUNCS)
 pub const RARE_CFUNCS_SLOT: usize = 228;
 pub const RARE_HOSTFUNCS_SLOT: usize = 227;
-/// ... and what a frame reaches of a large table made before it beyond the table's first touch: the further cache lines of its hash part
-/// lookups reach, and the elements its first table.insert or table.remove at a position moves (patches/luau/49-cold-table-lines.patch,
-/// lua.h LUA_WORK_COLDLINES, LUA_WORK_COLDMOVED): [`LUAU_COLD_LINE`] and [`LUAU_COLD_MOVED`] each
+/// ... and what a frame reaches of a table made before it beyond the table's first touch: the further cache lines of its hash part
+/// lookups reach, in a part of 64 slots or more and in one of 8 to 32, and the elements its first table.insert or table.remove at a
+/// position moves (patches/luau/49-cold-table-lines.patch and 53-cold-small-parts.patch, lua.h LUA_WORK_COLDLINES, LUA_WORK_COLDFEW,
+/// LUA_WORK_COLDMOVED): [`LUAU_COLD_LINE`], [`LUAU_COLD_FEW`] and [`LUAU_COLD_MOVED`] each
 pub const COLD_LINES_SLOT: usize = 226;
 pub const COLD_MOVED_SLOT: usize = 225;
-/// The first of hostops' slots that count something other than an opcode (lua.h LUA_WORK_FIRSTSLOT)
-pub const FIRST_SPECIAL_SLOT: usize = 225;
+pub const COLD_FEW_SLOT: usize = 224;
+/// How much of a game the place is, in thousandths ([`FirstUses`]): a setting of the engine's ([`place_weight`]) that lies with the
+/// counts it prices, in a slot no opcode reaches and the VM counts nothing in
+pub const PLACE_SLOT: usize = 220;
+/// ... and so do the instructions whose data was new to their frame, up to the running one ([`new_data`]), and the instructions and the
+/// room for them counted when it began
+pub const DATA_SLOT: usize = 223;
+pub const DATA_RAN_SLOT: usize = 222;
+pub const DATA_ROOM_SLOT: usize = 221;
+/// The first of hostops' slots that hold something other than an opcode's count (lua.h LUA_WORK_FIRSTSLOT is the first the VM counts in)
+pub const FIRST_SPECIAL_SLOT: usize = PLACE_SLOT;
 
 /// The engine instructions hostops counted: its opcodes' slots, without the slots that count other work
 pub fn host_instructions(c: &VmCounters) -> u64 {
@@ -4522,14 +4807,18 @@ pub fn host_instructions(c: &VmCounters) -> u64 {
 /// hot prices, the per-frame code of a scrolled grid, of an effect system and of a server's enemy loop at 0.76-1.07x a client with
 /// it). Data made together in one loop reads up to 14x dear: the VM does not see where an object lies.
 pub const LUAU_COLD_TABLE: f64 = 200.0;
-/// A further cache line of a large table's hash part (32 slots or more) that a frame's lookups reach, by keys other than strings, beyond
+/// A further cache line of a large table's hash part (64 slots or more) that a frame's lookups reach, by keys other than strings, beyond
 /// the one [`LUAU_COLD_TABLE`] pays. Client 0.751, 40 sets of 50 tables kept from earlier frames, each read once a frame, the first pass
 /// less a second right after, at the speed of cold data in the session (1.10): one lookup a set 0.25 us, four 0.58, so 0.11 each lookup
 /// after the first, nearly all on a line of their own (a second session: 0.12, 0.11 and 0.14 for sets of 50, 200 and 800, 0.07 of 25, 0.04
 /// of 12, and the same for keys that are numbers). A record's fields read by constant names cost 0.03-0.04 a further line (64 fields:
 /// 0.13 us for one, 0.34 for eight) and an array's elements 0.05: not charged.
 pub const LUAU_COLD_LINE: f64 = 110.0;
-/// An element the frame's first table.insert or table.remove at a position moves in a list of 32 or more made before the frame, beyond
+/// ... and of a smaller one's (8 to 32 slots), which the same client read at 0.07 us (a set of 25) and 0.04 (one of 12): a whole small part
+/// is fetched with its first line where the CPU's larger caches still hold it. Where nothing does (the caches emptied before each
+/// pass), a small part's further line costs what a large one's does: 0.18 to 0.21 us for sets of 6 to 25, 0.22 and 0.24 for 50 and 200.
+pub const LUAU_COLD_FEW: f64 = 55.0;
+/// An element the frame's first table.insert or table.remove at a position moves in a list of 8 or more made before the frame, beyond
 /// [`LUAU_MOVED`]. The same client in another session (cold data at 1.17): 40 lists of 50, one element put first and the last taken out,
 /// 0.395 us a list the first pass over the second, where the first touch alone read 0.204: 0.19 for the 50 moved, 3.8 ns each. Two more
 /// probes of a third session, whose further lines of a set read at [`LUAU_COLD_LINE`] (0.10 to 0.12): lists of 8, 25, 50 and 100 at
@@ -4582,6 +4871,180 @@ pub const LUAU_COLD_PROTO: f64 = 240.0;
 /// what a game's per-frame functions run, 2.95. The 0.85 before was read off 600 statements of one pattern, whose code a client
 /// fetches ahead and whose branches it guesses from the first ones: code of that kind reads dear, by up to 3.5 times.
 pub const LUAU_COLD_CODE: f64 = 3.0;
+
+/// What a frame's first uses of the engine cost in a place, by the prices of a small one. An engine path's and a class's ([`PATH_FIRST`],
+/// [`first_cloned`]) and a cold instance's write ([`cold_write_extra`]) were measured in a game and hold in both.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EngineUses {
+    /// How many times its price an instance's first touch costs, made together with the one before ([`COLD_TOUCH`], [`COLD_TOUCH_GUI`]) ...
+    pub together: f64,
+    /// ... or alone ([`COLD_TOUCH_ALONE`]), and what more an operation reads of one alone ([`Touched::alone_more`])
+    pub alone: f64,
+    pub more: f64,
+    /// ... and what it reads of a [`Side`] no operation of the frame has read, of an instance the frame has touched: 0 where only an
+    /// instance touched alone pays for it
+    pub apart: f64,
+    /// ... a member's second use ([`AGAIN`]), and a profiler label's first ([`LABEL_FIRST`])
+    pub again: f64,
+    pub label: f64,
+    /// A member's first use: how many times its price ([`FIRST_READ`] and after), and the share of what it takes with emptied caches
+    /// ([`emptied_read`] and after), by [`MemberUse`]
+    pub first: f64,
+    pub emptied: [f64; 3],
+}
+
+impl EngineUses {
+    /// A member's first use, at `price` in a small place and `emptied` with emptied caches (both with [`AGAIN`]'s part): never less than
+    /// in the small one
+    #[inline]
+    fn first(&self, price: f64, kind: MemberUse, emptied: f64) -> f64 {
+        (price * self.first + emptied * self.emptied[kind as usize]).max(price)
+    }
+}
+
+/// What a frame's first uses cost in a place: the VM's in nanoseconds ([`LUAU_COLD_TABLE`] and the rest above), what an instruction costs
+/// more whose data is new to the frame ([`new_data`]), and the engine's ([`EngineUses`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FirstUses {
+    pub table: f64,
+    pub line: f64,
+    pub few: f64,
+    pub moved: f64,
+    pub closure: f64,
+    pub proto: f64,
+    pub code: f64,
+    pub cfunc: f64,
+    pub hostfunc: f64,
+    pub rare_cfunc: f64,
+    pub rare_hostfunc: f64,
+    pub rare_proto: f64,
+    pub data: f64,
+    pub engine: EngineUses,
+}
+
+/// In a place with little in it, where the prices above were measured: between two frames' scripts the engine works on so little
+/// that what the scripts use is still in the CPU's larger caches.
+pub const SMALL_PLACE: FirstUses = FirstUses {
+    table: LUAU_COLD_TABLE,
+    line: LUAU_COLD_LINE,
+    few: LUAU_COLD_FEW,
+    moved: LUAU_COLD_MOVED,
+    closure: LUAU_COLD_CLOSURE,
+    proto: LUAU_COLD_PROTO,
+    code: LUAU_COLD_CODE,
+    cfunc: LUAU_COLD_CFUNC,
+    hostfunc: LUAU_COLD_HOSTFUNC,
+    rare_cfunc: LUAU_RARE_CFUNC,
+    rare_hostfunc: LUAU_RARE_HOSTFUNC,
+    rare_proto: LUAU_RARE_PROTO,
+    data: 0.0,
+    engine: EngineUses { together: 1.0, alone: 1.0, more: 1.0, apart: 0.0, again: 1.0, label: 1.0, first: 1.0, emptied: [0.0; 3] },
+};
+
+/// In a game: its world, interface and effects go through the caches between two frames' scripts, and what a script uses comes from
+/// main memory. Fitted to a game's own frame (client 0.751, os.clock round each of its 121 per-frame systems on both sides: its lobby, a
+/// battle's entry, the battle, and a cutscene's loading, play and end), what a system took against what r-engine counted in it. A take
+/// of a busy PC is brought to a quiet one's speed by its own lobby. With a small place's prices r-engine read half of every phase
+/// (0.49 to 0.53 of the client's, 0.52 to 0.55 of the server's); with these 0.96 to 1.04, and a system of 2 us or more 9 % off at the
+/// median on the client and 7 % on the server. What made the difference is data new to the frame, not repeated code: a function called 1 to 64
+/// times on one object costs its hot price at once, each further object about 1 us a pass, so `data` stops at 32 instructions a new table.
+/// A member's first use is a share of what it takes with the caches emptied before it.
+pub const GAME: FirstUses = FirstUses {
+    table: 218.0,
+    line: 340.0,
+    few: 180.0,
+    moved: 4.0,
+    closure: 234.0,
+    proto: 235.0,
+    code: 14.6,
+    cfunc: 1270.0,
+    hostfunc: 1075.0,
+    rare_cfunc: LUAU_RARE_CFUNC,
+    rare_hostfunc: LUAU_RARE_HOSTFUNC,
+    rare_proto: LUAU_RARE_PROTO,
+    data: 1.6,
+    engine: EngineUses { together: 1.3, alone: 1.33, more: 4.05, apart: 3.25, again: 2.84, label: 1.57, first: 0.0, emptied: [0.109, 0.115, 0.198] },
+};
+
+/// How much dearer they are in a game's client than on its server: it draws while its scripts run. With one set of prices for both
+/// sides the client's phases read 6 to 7 % lower beside the measured ones than the server's.
+pub const GAME_CLIENT: f64 = 1.065;
+
+/// The instances up to which a place is a small one ([`SMALL_PLACE`]), and from which it is a game ([`GAME`]); between them its first
+/// uses cost a mix of the two. The client of the empty place the first were measured in holds 1,000, that of the game the second were
+/// measured in 5,200.
+pub const PLACE_INSTANCES: [f64; 2] = [1_500.0, 5_000.0];
+
+/// How much of a game a side of a place is that holds `instances` when its first frame begins, in thousandths ([`PLACE_SLOT`])
+pub fn place_weight(instances: usize) -> u64 {
+    let [small, game] = PLACE_INSTANCES;
+    (((instances as f64 - small) / (game - small)).clamp(0.0, 1.0) * 1_000.0).round() as u64
+}
+
+/// The value of [`PLACE_SLOT`] for a side of a place that holds `instances`: its weight ([`place_weight`]), and whether it is a game's
+/// client ([`GAME_CLIENT`])
+pub fn place_of(instances: usize, client: bool) -> u64 {
+    match place_weight(instances) {
+        0 => 0,
+        weight => weight | u64::from(client) << 16,
+    }
+}
+
+impl FirstUses {
+    /// The prices of a place ([`place_of`])
+    pub fn at(place: u64) -> FirstUses {
+        let (weight, client) = (place & 0xffff, place >> 16 & 1 != 0);
+        if weight == 0 {
+            return SMALL_PLACE;
+        }
+        if weight >= 1_000 && !client {
+            return GAME;
+        }
+        let share = weight.min(1_000) as f64 / 1_000.0;
+        let dearer = if client { GAME_CLIENT } else { 1.0 };
+        let mix = |small: f64, game: f64| small + (game * dearer - small) * share;
+        let (small, game) = (SMALL_PLACE, GAME);
+        FirstUses {
+            table: mix(small.table, game.table),
+            line: mix(small.line, game.line),
+            few: mix(small.few, game.few),
+            moved: mix(small.moved, game.moved),
+            closure: mix(small.closure, game.closure),
+            proto: mix(small.proto, game.proto),
+            code: mix(small.code, game.code),
+            cfunc: mix(small.cfunc, game.cfunc),
+            hostfunc: mix(small.hostfunc, game.hostfunc),
+            rare_cfunc: mix(small.rare_cfunc, game.rare_cfunc),
+            rare_hostfunc: mix(small.rare_hostfunc, game.rare_hostfunc),
+            rare_proto: mix(small.rare_proto, game.rare_proto),
+            data: mix(small.data, game.data),
+            engine: EngineUses {
+                together: mix(small.engine.together, game.engine.together),
+                alone: mix(small.engine.alone, game.engine.alone),
+                more: mix(small.engine.more, game.engine.more),
+                apart: mix(small.engine.apart, game.engine.apart),
+                again: mix(small.engine.again, game.engine.again),
+                label: mix(small.engine.label, game.engine.label),
+                first: mix(small.engine.first, game.engine.first),
+                emptied: std::array::from_fn(|kind| mix(small.engine.emptied[kind], game.engine.emptied[kind])),
+            },
+        }
+    }
+
+    /// The prices the counters' own place has
+    #[inline]
+    pub fn of(c: &VmCounters) -> FirstUses {
+        FirstUses::at(c.hostops[PLACE_SLOT])
+    }
+}
+
+/// Tells the counters of a VM what place they count in ([`PLACE_SLOT`]).
+///
+/// # Safety
+/// `counters` are a live VM's ([`lua_workcounters`]), and nothing reads them meanwhile.
+pub unsafe fn set_place(counters: *const VmCounters, place: u64) {
+    unsafe { (*counters.cast_mut()).hostops[PLACE_SLOT] = place };
+}
 
 /// A call of a script's Luau function the VM makes itself, in nanoseconds, beyond the function's own instructions: a metamethod, an
 /// `__iter`, or a loop's iterator function at a step. No CALL instruction counts it. Measured on client 0.751, each in a hot loop less the

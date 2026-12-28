@@ -8,7 +8,7 @@ use std::rc::Rc;
 /// then task.wait / task.delay (measured order; only those due by `limit`, if given). `delta` is
 /// the Heartbeat's dt, for the running-game simulation events that precede them.
 fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: Option<f64>) -> LuaResult<()> {
-    let edit_mode = {
+    let (edit_mode, cold) = {
         let mut state = engine.state.borrow_mut();
         // (a Heartbeat step whose handlers did not run, a capture's: its resumption point ends here)
         let point = state.sched.heartbeat_point.take();
@@ -29,8 +29,17 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
         state.sched.begin_phase();
         state.sched.open_frame(length);
         profile::count("heartbeats", 1);
-        state.sched.edit_mode
+        // A playing client's frame goes on after its render step and the engine's work that follows it: what the step used is cold
+        // again (cost.rs cold_step)
+        let playing = !engine.options.server() && !state.sched.edit_mode;
+        if playing {
+            state.sched.touched.borrow_mut().begin_step();
+        }
+        (state.sched.edit_mode, playing && state.sched.cold_tracking)
     };
+    if cold {
+        crate::cost::cold_step(lua);
+    }
     let start = (|| -> LuaResult<()> {
         flush_deferred(lua, engine)?;
         // A loopback run's receive point (loopback.rs): what the other side sent last frame applies before the legacy

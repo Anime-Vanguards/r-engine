@@ -1,0 +1,158 @@
+# Topic: a running profile takes new prices
+#
+# What it does: 16 and 17 book an instruction's work at the prices lua_profilestart was given. The host learns what a frame's first uses
+# cost once it knows the place its scripts run in, at the first frame, and a profile may have started before. lua_profileprices books
+# what was counted so far at the old prices and goes on with the new ones. In a game an instruction whose data is new to the frame costs
+# more too, which no count of its own can tell: the profile books it by the same rule as the host's clock, from the instructions it booked,
+# the counts of code and tables new to the frame, and the three marks the host sets in the counters as a frame begins.
+#
+# Why upstream lacks it: it has no stepping profile (16, 17).
+
+diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
+index ed913aa..8d910f5 100644
+--- a/luau/VM/include/lua.h
++++ b/luau/VM/include/lua.h
+@@ -491,6 +491,11 @@ LUA_API void lua_coldstep(lua_State* L);
+ #define LUA_WORK_COLDMOVED 225 // of LUA_WORK_MOVED, the elements of the frame's first table.insert or table.remove that moved 32 or more in a table made before it
+ // the first of these slots: a profile books each slot from here up at every step, as it books the scalar counters
+ #define LUA_WORK_FIRSTSLOT 225
++// marks of the host's below them, which the VM counts nothing in and prices none of (lua_profileprices): the instructions so far whose
++// data was new to the frame they ran in, up to the running frame, and what had run and what there was for it when that one began
++#define LUA_WORK_DATA 223
++#define LUA_WORK_DATARAN 222
++#define LUA_WORK_DATAROOM 221
+ // marks `f` as one of the host's own C functions (process-wide): an object a host function makes for a script is part of the
+ // operation the host prices itself, so the library counts above (LUA_WORK_LIBOBJECTS, ALLOCBYTES, GCOBJECTS) leave it out
+ LUA_API void lua_sethostcfunction(lua_CFunction f);
+@@ -694,6 +699,11 @@ LUA_API unsigned long long lua_profileresumes(lua_State* L);
+ 
+ // starts a profile of L's VM on this thread (0: one runs already). Without `stepping` it only names functions for lua_profilestack
+ LUA_API int lua_profilestart(lua_State* L, int stepping, const double* prices, int nprices, const double* hostwork, const double* hostdrained);
++// the work costs `prices` from here on; what was counted before stays booked at the old ones. An instruction whose data is new to the
++// frame costs `data` more: those are all a frame runs, up to as many as it runs for the first time (coldcode) and `table` for each table
++// it touches first (coldtables), counted from the marks the host sets as the frame begins (LUA_WORK_DATA). `hostmoved` is what the
++// host's own cells (hostwork, hostdrained) moved for the change, which is no work
++LUA_API void lua_profileprices(lua_State* L, const double* prices, int nprices, double data, int table, double hostmoved);
+ // stops stepping (the last instruction's booking is made); the results stay until lua_profilefree
+ LUA_API void lua_profilestop(lua_State* L);
+ LUA_API int lua_profilefunctions(lua_State* L, void (*each)(void* ud, int id, const lua_ProfileFunction* f), void* ud);
+diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
+index 53a834e..d049cf9 100644
+--- a/luau/VM/src/lprofile.cpp
++++ b/luau/VM/src/lprofile.cpp
+@@ -596,6 +596,12 @@ struct lua_ProfileState
+     // Library table storage the fast path would also charge as instruction storage.
+     uint64_t callstored = 0;
+     lua_WorkCounters last;
++    // what an instruction costs more whose data is new to the frame, and how many of them a table's first touch makes
++    // (lua_profileprices); the instructions booked so far, and those whose data was new
++    double dataprice = 0;
++    uint64_t datatable = 0;
++    uint64_t ran = 0;
++    uint64_t data = 0;
+     // the instruction dispatched last, and the counts its dispatch is in: ops for a script's function, nativeops for one a code
+     // generator would compile (LUAU_PROTO_WORK_NATIVE), hostops for a host's own
+     int lastop = -1;
+@@ -1373,6 +1379,30 @@ static void rebuildMasks(lua_ProfileState* s)
+     }
+ }
+ 
++// the instructions booked so far whose data was new to the frame they ran in (lua_profileprices)
++static uint64_t newdata(const lua_ProfileState* s)
++{
++    const lua_WorkCounters& work = s->g->work;
++    int64_t ran = int64_t(s->ran - work.hostops[LUA_WORK_DATARAN]);
++    int64_t room = int64_t(work.coldcode + s->datatable * work.coldtables - work.hostops[LUA_WORK_DATAROOM]);
++    int64_t data = ran < room ? ran : room;
++    return work.hostops[LUA_WORK_DATA] + (data > 0 ? uint64_t(data) : 0);
++}
++
++// books what the instruction's new data adds. A cut of the function saves it: the instructions left find their own data as new
++static LUAU_NOINLINE void bookdata(lua_ProfileState* s)
++{
++    uint64_t data = newdata(s);
++    if (data == s->data)
++        return;
++    double kinds[LUA_PROFILE_SPLITS] = {};
++    kinds[LUA_PROFILE_COLD] = s->dataprice * double(int64_t(data - s->data));
++    s->data = data;
++    add(s, kinds[LUA_PROFILE_COLD], s->splitting ? kinds : NULL);
++    if (s->target >= 0)
++        addexclusive(s, s->target, s->targetpc, s->targetnode, kinds[LUA_PROFILE_COLD]);
++}
++
+ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t dirty, double host, double hostdelta)
+ {
+     const uint64_t* now = reinterpret_cast<const uint64_t*>(&s->g->work);
+@@ -1407,6 +1437,8 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
+                     dispatch += moved;
+                     if (s->splitting)
+                         addmask(dispatchkinds, s->kinds[slot], moved);
++                    if (base != kHostOpsSlot)
++                        s->ran += now[slot] - last[slot];
+                     last[slot] = now[slot];
+                 }
+             }
+@@ -1421,6 +1453,8 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
+             dispatch += moved;
+             if (s->splitting)
+                 addmask(dispatchkinds, s->kinds[slot], moved);
++            if (s->lastbase != kHostOpsSlot)
++                s->ran += now[slot] - last[slot];
+             last[slot] = now[slot];
+         }
+     }
+@@ -1546,6 +1580,8 @@ static LUAU_FORCEINLINE void book(lua_ProfileState* s, lua_State* L)
+             if (LUAU_LIKELY(cur != prev))
+             {
+                 last[slot] = cur;
++                if (s->lastbase != kHostOpsSlot)
++                    s->ran += cur - prev;
+                 double moved = s->prices[slot] * double(int64_t(cur - prev));
+                 if (LUAU_LIKELY(moved != 0.0))
+                 {
+@@ -1611,10 +1647,14 @@ static LUAU_FORCEINLINE void book(lua_ProfileState* s, lua_State* L)
+             }
+             if (LUAU_UNLIKELY(s->owntouch != 0))
+                 s->owntouch = 0;
++            if (LUAU_UNLIKELY(s->dataprice != 0))
++                bookdata(s);
+             return;
+         }
+     }
+     bookSlow(s, L, dirty, host, hostdelta);
++    if (LUAU_UNLIKELY(s->dataprice != 0))
++        bookdata(s);
+ }
+ 
+ // books what the slots of a call's callee moved (a closure's and a function's first touch in a frame, its code's first run in a while)
+@@ -2939,6 +2979,8 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
+         rebuildMasks(s);
+     }
+     s->last = L->global->work;
++    for (int op = 0; op < 256; ++op)
++        s->ran += s->last.ops[op] + s->last.nativeops[op];
+     L->global->workdirty = 0;
+     ProfNode root = {-1, -1, -1, 0, 0, 0.0, {}, 0.0};
+     s->nodes.push_back(root);
+@@ -2948,6 +2990,20 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
+     return 1;
+ }
+ 
++void lua_profileprices(lua_State* L, const double* prices, int nprices, double data, int table, double hostmoved)
++{
++    lua_ProfileState* s = stateof(L);
++    if (!s || !s->stepping || !s->pricing || nprices != kWorkSlots)
++        return;
++    s->lasthost += hostmoved;
++    book(s, L);
++    bookcallee(s);
++    s->prices.assign(prices, prices + nprices);
++    s->dataprice = data;
++    s->datatable = uint64_t(table);
++    s->data = newdata(s);
++}
++
+ void lua_profilestop(lua_State* L)
+ {
+     lua_ProfileState* s = stateof(L);

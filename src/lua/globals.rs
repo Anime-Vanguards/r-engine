@@ -49,6 +49,18 @@ pub const START_SERVICES: &[&str] = &[
     "CollectionService",
 ];
 
+/// Charges what opening the profiler's label `name` costs (cost.rs Touched::label); `other`: another name than the one set before
+fn charge_label(engine: &Engine, label: crate::cost::Label, name: &LuaValue, other: bool) {
+    let name = match name {
+        LuaValue::String(name) => name.to_pointer() as usize,
+        LuaValue::Number(number) => number.to_bits() as usize,
+        _ => 0,
+    };
+    let state = engine.state.borrow();
+    let seconds = state.sched.touched.borrow_mut().label(label, name, other);
+    state.sched.charge(seconds);
+}
+
 fn primitive<F>(lua: &Lua, engine: &Rc<Engine>, f: F) -> LuaResult<LuaFunction>
 where
     F: Fn(&Lua, &Rc<Engine>, LuaMultiValue) -> LuaResult<LuaMultiValue> + 'static,
@@ -141,6 +153,8 @@ fn memory_categories(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<
                     }
                 };
                 let previous = current(lua, engine)?;
+                let other = !matches!((&previous, &name), (LuaValue::String(previous), LuaValue::String(name)) if previous == name);
+                charge_label(engine, crate::cost::Label::Memory, &name, other);
                 MEMORY_CATEGORIES_SET.store(true, std::sync::atomic::Ordering::Relaxed);
                 lua.app_data_ref::<MemoryCategories>().expect("memory categories").0.raw_set(lua.current_thread(), name)?;
                 Ok(values([previous]))
@@ -375,8 +389,9 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // test's client and server, tools/parity/probes/studio_close_profile.luau)
     r.set(
         "ProfileBegin",
-        primitive(lua, engine, |lua, engine, _| {
+        primitive(lua, engine, |lua, engine, args| {
             engine.state.borrow_mut().sched.open_profile_label();
+            charge_label(engine, crate::cost::Label::Profile, Args::new(args).get(0), false);
             super::encode(lua, Ok(none()))
         })?,
     )?;
@@ -384,6 +399,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "ProfileEnd",
         primitive(lua, engine, |lua, engine, _| {
             let closed = engine.state.borrow_mut().sched.close_profile_label();
+            engine.state.borrow().sched.charge(crate::cost::LABEL);
             if !closed {
                 let mut text = "debug.profileEnd() - No active profile annotation. At: Stack Begin".to_string();
                 for frame in crate::stack_frames(&super::script_traceback(lua)) {
@@ -976,6 +992,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
                     ("rarecfuncs", counters.hostops[crate::cost::RARE_CFUNCS_SLOT]),
                     ("rarehostfuncs", counters.hostops[crate::cost::RARE_HOSTFUNCS_SLOT]),
                     ("coldlines", counters.hostops[crate::cost::COLD_LINES_SLOT]),
+                    ("coldfew", counters.hostops[crate::cost::COLD_FEW_SLOT]),
                     ("coldmoved", counters.hostops[crate::cost::COLD_MOVED_SLOT]),
                     ("rareprotos", counters.hostops[crate::cost::RARE_PROTOS_SLOT]),
                 ] {

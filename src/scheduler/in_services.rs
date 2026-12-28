@@ -618,10 +618,13 @@ fn deliver_lines(lua: &Lua, engine: &Rc<Engine>, lines: &mut Vec<crate::LogLine>
 /// tweens step in heartbeat_timers); then the render hooks (input, layout).
 #[doc(hidden)]
 pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
-    let (delta, cold, edit_mode) = {
+    let (delta, cold, edit_mode, place) = {
         let mut state = engine.state.borrow_mut();
         state.sched.frame += 1;
         let frame = state.sched.frame;
+        let instances = state.dom.live_count();
+        let client = !engine.options.server() && !state.sched.edit_mode;
+        let place = state.sched.know_place(instances, client);
         state.sched.touched.borrow_mut().begin_frame(frame);
         crate::boundary::begin_frame(delta);
         state.sched.begin_phase();
@@ -629,8 +632,11 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         // (the real time since the last render step where a frame ran over: RenderStepped's, PreRender's and the bindings' dt and the
         // client's tween step, measured in a Studio 0.748 playtest's client: playing clients render with a fixed 1/60 s)
         let delta = state.sched.step_delta(2, delta).map_or(delta, f32r);
-        (delta, state.sched.cold_tracking, state.sched.edit_mode)
+        (delta, state.sched.cold_tracking, state.sched.edit_mode, place)
     };
+    if let Some((weight, moved)) = place {
+        crate::profiler::repriced(lua, weight, moved);
+    }
     let server = engine.options.server();
     // A client's and edit mode's render step keeps subnormals, where the rest of the frame flushes them (lua/float_mode.rs); a
     // server has none
@@ -774,8 +780,9 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
 /// wait / delay / spawn thread, Debris item, or WaitForChild timeout, Context.Advance's own wait among them).
 pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item = f64>) -> u32 {
     let Some(most) = frame_idle(engine) else { return 0 };
-    let (skipped, cold, hooks) = {
+    let (skipped, cold, hooks, place) = {
         let mut state = engine.state.borrow_mut();
+        let instances = state.dom.live_count();
         let sched = &mut state.sched;
         let Some((_, ends)) = sched.advance else { return 0 };
         let tops = [sched.timers.peek().map(|timer| timer.due), sched.legacy_timers.peek().map(|timer| timer.due), sched.engine_timers.peek().map(|timer| timer.due)];
@@ -810,12 +817,17 @@ pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item 
         sched.now = now;
         sched.heartbeat_count += u64::from(skipped);
         sched.frame += u64::from(skipped);
+        let client = !engine.options.server() && !sched.edit_mode;
+        let place = sched.know_place(instances, client);
         sched.phase_clock_calls = 0;
         sched.last_clock = f64::NEG_INFINITY;
         let frame = sched.frame;
         sched.touched.borrow_mut().begin_frame(frame);
-        (skipped, sched.cold_tracking, sched.idle_hooks.clone())
+        (skipped, sched.cold_tracking, sched.idle_hooks.clone(), place)
     };
+    if let Some((weight, moved)) = place {
+        crate::profiler::repriced(lua, weight, moved);
+    }
     // (each render step begins a frame of the VM's cold touches, the first one that interprets scripts starting them: render)
     let mut frames = skipped;
     if !cold {

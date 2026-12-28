@@ -410,12 +410,12 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
                 if used == crate::cost::CHILD_LOOKUP { 0.0 } else { crate::cost::first_read_extra(engine.reflection.name(used)) }
             });
             // (a lone part's place, or a child of a lone instance, is a second miss: cost.rs COLD_PLACE, CHILD_ALONE)
-            let alone = match read.read {
-                Read::Method => 0.0,
-                Read::Child if child.is_some() => crate::cost::CHILD_ALONE,
-                _ => f64::from(read.alone),
+            let (alone, side) = match read.read {
+                Read::Method => (0.0, crate::cost::Side::Place),
+                Read::Child if child.is_some() => (crate::cost::CHILD_ALONE, crate::cost::Side::Children),
+                _ => (f64::from(read.alone), crate::cost::Side::Place),
             };
-            if alone > 0.0 { first + touched.alone_more(alone, id.index, class) } else { first }
+            if alone > 0.0 { first + touched.alone_more(alone, id.index, class, side) } else { first }
         };
         if first > 0.0 {
             api.charge(first);
@@ -723,7 +723,7 @@ pub fn charge_method(api: &Api, engine: &Engine, id: InstanceId, class: ClassId,
         };
         let touch = touched.touch(id.index, class, serial);
         // (GetPivot and GetExtentsSize read more than the instance: cost.rs method_alone)
-        let alone = if member.alone > 0.0 { touched.alone_more(f64::from(member.alone), id.index, class) } else { 0.0 };
+        let alone = if member.alone > 0.0 { touched.alone_more(f64::from(member.alone), id.index, class, crate::cost::Side::Pivot) } else { 0.0 };
         member.cost as f64 + touch + alone + first + extra
     };
     // (PivotTo: the frame's first one, and the parts it carries and what hangs on them that the frame had not touched: cost.rs

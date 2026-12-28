@@ -2513,4 +2513,9 @@ impl Reflection {
     pub fn class_count(&self) -> usize {
         self.classes.len()
     }
+
+    /// Number of names (ids are `0..count`).
+    pub fn name_count(&self) -> usize {
+        self.names.len()
+    }
 }

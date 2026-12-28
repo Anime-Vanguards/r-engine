@@ -446,8 +446,11 @@ LUA_API int lua_setfloatmode(lua_State* L, int mode);
 // function its instructions touch, in the object's header (a bit no other use has; nothing a script reads changes), and counts the
 // first touch in a frame of one made before the frame; lua_coldframe begins a frame (every object is cold again). Off (the default),
 // a touch only sets the mark once. Pages of collected objects are returned to the allocator at the next frame while it is on.
+// lua_coldstep: the frame goes on after other work of the engine's (a client's render): every object is cold again, but what ran in
+// its first part ran in this frame (LUA_WORK_RAREPROTOS, LUA_WORK_RARECFUNCS).
 LUA_API void lua_coldtracking(lua_State* L, int on);
 LUA_API void lua_coldframe(lua_State* L);
+LUA_API void lua_coldstep(lua_State* L);
 // cold calls: while cold touches are tracked, a script's first call in a frame of a C function and of a function of the host's own
 // Luau (work exempt), made before the frame, is counted in these slots of the work counters' hostops, which no opcode reaches (the
 // counters keep their size: the state's size counts in totalbytes)
@@ -482,10 +485,16 @@ LUA_API void lua_coldframe(lua_State* L);
 #define LUA_WORK_VMCALLS 229 // calls of a script's Luau functions the VM made itself, with no CALL instruction: a metamethod, __iter, and a generalized loop's iterator function at each step
 #define LUA_WORK_RARECFUNCS 228 // of LUA_WORK_COLDCFUNCS, the functions no script called in the frame before either
 #define LUA_WORK_RAREHOSTFUNCS 227 // of LUA_WORK_COLDHOSTFUNCS, the same (every one that is the host's own Luau)
-#define LUA_WORK_COLDLINES 226 // of a large hash part (32 slots or more) of a table made before the frame, the cache lines a script's lookups by keys other than strings reached first in the frame, beyond the table's first (coldtables)
-#define LUA_WORK_COLDMOVED 225 // of LUA_WORK_MOVED, the elements of the frame's first table.insert or table.remove that moved 32 or more in a table made before it
+#define LUA_WORK_COLDLINES 226 // of a large hash part (64 slots or more) of a table made before the frame, the cache lines a script's lookups by keys other than strings reached first in the frame, beyond the table's first (coldtables)
+#define LUA_WORK_COLDMOVED 225 // of LUA_WORK_MOVED, the elements of the frame's first table.insert or table.remove that moved 8 or more in a table made before it
+#define LUA_WORK_COLDFEW 224 // LUA_WORK_COLDLINES of a smaller hash part (8 to 32 slots)
 // the first of these slots: a profile books each slot from here up at every step, as it books the scalar counters
-#define LUA_WORK_FIRSTSLOT 225
+#define LUA_WORK_FIRSTSLOT 224
+// marks of the host's below them, which the VM counts nothing in and prices none of (lua_profileprices): the instructions so far whose
+// data was new to the frame they ran in, up to the running frame, and what had run and what there was for it when that one began
+#define LUA_WORK_DATA 223
+#define LUA_WORK_DATARAN 222
+#define LUA_WORK_DATAROOM 221
 // marks `f` as one of the host's own C functions (process-wide): an object a host function makes for a script is part of the
 // operation the host prices itself, so the library counts above (LUA_WORK_LIBOBJECTS, ALLOCBYTES, GCOBJECTS) leave it out
 LUA_API void lua_sethostcfunction(lua_CFunction f);
@@ -689,6 +698,11 @@ LUA_API unsigned long long lua_profileresumes(lua_State* L);
 
 // starts a profile of L's VM on this thread (0: one runs already). Without `stepping` it only names functions for lua_profilestack
 LUA_API int lua_profilestart(lua_State* L, int stepping, const double* prices, int nprices, const double* hostwork, const double* hostdrained);
+// the work costs `prices` from here on; what was counted before stays booked at the old ones. An instruction whose data is new to the
+// frame costs `data` more: those are all a frame runs, up to as many as it runs for the first time (coldcode) and `table` for each table
+// it touches first (coldtables), counted from the marks the host sets as the frame begins (LUA_WORK_DATA). `hostmoved` is what the
+// host's own cells (hostwork, hostdrained) moved for the change, which is no work
+LUA_API void lua_profileprices(lua_State* L, const double* prices, int nprices, double data, int table, double hostmoved);
 // stops stepping (the last instruction's booking is made); the results stay until lua_profilefree
 LUA_API void lua_profilestop(lua_State* L);
 LUA_API int lua_profilefunctions(lua_State* L, void (*each)(void* ud, int id, const lua_ProfileFunction* f), void* ud);

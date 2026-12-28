@@ -1,0 +1,85 @@
+# Topic: a small table made before the frame is more than one cache line too
+#
+# What it does: 49 counts what a frame reaches of a large table beyond its first touch: the further lines of a hash part of 32 slots or
+# more, and the elements its first shifting table.insert or table.remove moves from 32 on. With the CPU's caches emptied a client's lookup
+# in a set of six takes as long for each line of its own as one in a set of 200, and a list of 25 costs by its elements as one of 200 does.
+# Hash parts of 8 to 32 slots are now counted too, in a slot of their own (LUA_WORK_COLDFEW 224; LUA_WORK_FIRSTSLOT 225 -> 224), since a
+# host whose caches hold them prices them lower; LUA_WORK_COLDLINES is for 64 slots and up. LUA_WORK_COLDMOVED counts from 8 elements on.
+#
+# Why upstream lacks it: it has no cold touches (13).
+
+diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
+index 8d910f5..f78728e 100644
+--- a/luau/VM/include/lua.h
++++ b/luau/VM/include/lua.h
+@@ -487,10 +487,11 @@ LUA_API void lua_coldstep(lua_State* L);
+ #define LUA_WORK_VMCALLS 229 // calls of a script's Luau functions the VM made itself, with no CALL instruction: a metamethod, __iter, and a generalized loop's iterator function at each step
+ #define LUA_WORK_RARECFUNCS 228 // of LUA_WORK_COLDCFUNCS, the functions no script called in the frame before either
+ #define LUA_WORK_RAREHOSTFUNCS 227 // of LUA_WORK_COLDHOSTFUNCS, the same (every one that is the host's own Luau)
+-#define LUA_WORK_COLDLINES 226 // of a large hash part (32 slots or more) of a table made before the frame, the cache lines a script's lookups by keys other than strings reached first in the frame, beyond the table's first (coldtables)
+-#define LUA_WORK_COLDMOVED 225 // of LUA_WORK_MOVED, the elements of the frame's first table.insert or table.remove that moved 32 or more in a table made before it
++#define LUA_WORK_COLDLINES 226 // of a large hash part (64 slots or more) of a table made before the frame, the cache lines a script's lookups by keys other than strings reached first in the frame, beyond the table's first (coldtables)
++#define LUA_WORK_COLDMOVED 225 // of LUA_WORK_MOVED, the elements of the frame's first table.insert or table.remove that moved 8 or more in a table made before it
++#define LUA_WORK_COLDFEW 224 // LUA_WORK_COLDLINES of a smaller hash part (8 to 32 slots)
+ // the first of these slots: a profile books each slot from here up at every step, as it books the scalar counters
+-#define LUA_WORK_FIRSTSLOT 225
++#define LUA_WORK_FIRSTSLOT 224
+ // marks of the host's below them, which the VM counts nothing in and prices none of (lua_profileprices): the instructions so far whose
+ // data was new to the frame they ran in, up to the running frame, and what had run and what there was for it when that one began
+ #define LUA_WORK_DATA 223
+diff --git a/luau/VM/src/lgc.cpp b/luau/VM/src/lgc.cpp
+index 274e341..8a2ec1e 100644
+--- a/luau/VM/src/lgc.cpp
++++ b/luau/VM/src/lgc.cpp
+@@ -1722,7 +1722,7 @@ struct NativeColdBlocks
+     uint32_t count = 0;
+ };
+ 
+-// what a frame reached of a large table made before it (luaC_coldline, luaC_coldmove)
++// what a frame reached of a table made before it, beyond its first touch (luaC_coldline, luaC_coldmove)
+ struct ColdParts
+ {
+     // the hash part's cache lines, one bit each (a part of more than 64 lines shares them)
+@@ -1750,8 +1750,8 @@ struct ColdState
+     std::unordered_map<const void*, uint32_t>* protolast = nullptr;
+     // the last frame a script called each C function in (LUA_WORK_RARECFUNCS); an entry goes with its closure (luaC_coldfreedcall)
+     std::unordered_map<const Closure*, uint32_t> calllast;
+-    // the large tables a script's work touched first in this frame (LUA_WORK_COLDLINES, LUA_WORK_COLDMOVED); one collected within the
+-    // frame leaves its entry until the next
++    // the tables of some size a script's work touched first in this frame (LUA_WORK_COLDLINES, LUA_WORK_COLDFEW, LUA_WORK_COLDMOVED);
++    // one collected within the frame leaves its entry until the next
+     std::unordered_map<const LuaTable*, ColdParts> parts;
+     std::unordered_map<Proto*, ColdCode>* overflow = nullptr;
+     std::vector<Proto*> activeOverflow;
+@@ -2255,8 +2255,9 @@ void luaC_coldline(lua_State* L, LuaTable* h, const TValue* key)
+     // (the first is the table's own first touch)
+     if (part->second.lines)
+     {
+-        g->work.hostops[LUA_WORK_COLDLINES]++;
+-        luaE_workmarkhostop(g, LUA_WORK_COLDLINES);
++        int slot = h->lsizenode >= LUAC_COLDLSIZELARGE ? LUA_WORK_COLDLINES : LUA_WORK_COLDFEW;
++        g->work.hostops[slot]++;
++        luaE_workmarkhostop(g, slot);
+     }
+     part->second.lines |= line;
+ }
+diff --git a/luau/VM/src/lgc.h b/luau/VM/src/lgc.h
+index dcf94d1..268c663 100644
+--- a/luau/VM/src/lgc.h
++++ b/luau/VM/src/lgc.h
+@@ -191,10 +191,11 @@ LUAI_FUNC void luaC_coldfree(lua_State* L);
+             luaC_touch(L, touched->metatable); \
+     } while (0)
+ 
+-// a table made before the frame is more than one cache line: what a frame reaches of a large one beyond its first touch is counted once
+-// a frame. Smaller parts are not (the first touch's price holds them).
+-#define LUAC_COLDLSIZENODE 5 // log2 of the slots of the smallest hash part counted (LUA_WORK_COLDLINES)
+-#define LUAC_COLDSIZEARRAY 32 // the smallest array part, and the fewest elements moved at once, counted (LUA_WORK_COLDMOVED)
++// a table made before the frame is more than one cache line: what a frame reaches of it beyond its first touch is counted once a frame.
++// The smallest parts are not (the first touch's price holds them).
++#define LUAC_COLDLSIZENODE 3 // log2 of the slots of the smallest hash part counted (LUA_WORK_COLDFEW) ...
++#define LUAC_COLDLSIZELARGE 6 // ... and of the smallest large one (LUA_WORK_COLDLINES)
++#define LUAC_COLDSIZEARRAY 8 // the smallest array part, and the fewest elements moved at once, counted (LUA_WORK_COLDMOVED)
+ LUAI_FUNC void luaC_coldline(lua_State* L, LuaTable* h, const TValue* key);
+ LUAI_FUNC void luaC_coldmove(lua_State* L, LuaTable* h, int n);
+ // a lookup of `key` in `h`, touched already (luaC_touch)

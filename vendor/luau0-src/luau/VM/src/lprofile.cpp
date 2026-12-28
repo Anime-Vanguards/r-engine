@@ -588,6 +588,12 @@ struct lua_ProfileState
     // Library table storage the fast path would also charge as instruction storage.
     uint64_t callstored = 0;
     lua_WorkCounters last;
+    // what an instruction costs more whose data is new to the frame, and how many of them a table's first touch makes
+    // (lua_profileprices); the instructions booked so far, and those whose data was new
+    double dataprice = 0;
+    uint64_t datatable = 0;
+    uint64_t ran = 0;
+    uint64_t data = 0;
     // the instruction dispatched last, and the counts its dispatch is in: ops for a script's function, nativeops for one a code
     // generator would compile (LUAU_PROTO_WORK_NATIVE), hostops for a host's own
     int lastop = -1;
@@ -1352,6 +1358,30 @@ static void rebuildMasks(lua_ProfileState* s)
     }
 }
 
+// the instructions booked so far whose data was new to the frame they ran in (lua_profileprices)
+static uint64_t newdata(const lua_ProfileState* s)
+{
+    const lua_WorkCounters& work = s->g->work;
+    int64_t ran = int64_t(s->ran - work.hostops[LUA_WORK_DATARAN]);
+    int64_t room = int64_t(work.coldcode + s->datatable * work.coldtables - work.hostops[LUA_WORK_DATAROOM]);
+    int64_t data = ran < room ? ran : room;
+    return work.hostops[LUA_WORK_DATA] + (data > 0 ? uint64_t(data) : 0);
+}
+
+// books what the instruction's new data adds. A cut of the function saves it: the instructions left find their own data as new
+static LUAU_NOINLINE void bookdata(lua_ProfileState* s)
+{
+    uint64_t data = newdata(s);
+    if (data == s->data)
+        return;
+    double kinds[LUA_PROFILE_SPLITS] = {};
+    kinds[LUA_PROFILE_COLD] = s->dataprice * double(int64_t(data - s->data));
+    s->data = data;
+    add(s, kinds[LUA_PROFILE_COLD], s->splitting ? kinds : NULL);
+    if (s->target >= 0)
+        addexclusive(s, s->target, s->targetpc, s->targetnode, kinds[LUA_PROFILE_COLD]);
+}
+
 static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t dirty, double host, double hostdelta)
 {
     const uint64_t* now = reinterpret_cast<const uint64_t*>(&s->g->work);
@@ -1386,6 +1416,8 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
                     dispatch += moved;
                     if (s->splitting)
                         addmask(dispatchkinds, s->kinds[slot], moved);
+                    if (base != kHostOpsSlot)
+                        s->ran += now[slot] - last[slot];
                     last[slot] = now[slot];
                 }
             }
@@ -1400,6 +1432,8 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
             dispatch += moved;
             if (s->splitting)
                 addmask(dispatchkinds, s->kinds[slot], moved);
+            if (s->lastbase != kHostOpsSlot)
+                s->ran += now[slot] - last[slot];
             last[slot] = now[slot];
         }
     }
@@ -1509,6 +1543,8 @@ static LUAU_FORCEINLINE void book(lua_ProfileState* s, lua_State* L)
             if (LUAU_LIKELY(cur != prev))
             {
                 last[slot] = cur;
+                if (s->lastbase != kHostOpsSlot)
+                    s->ran += cur - prev;
                 double moved = s->prices[slot] * double(int64_t(cur - prev));
                 if (LUAU_LIKELY(moved != 0.0))
                 {
@@ -1574,10 +1610,14 @@ static LUAU_FORCEINLINE void book(lua_ProfileState* s, lua_State* L)
             }
             if (LUAU_UNLIKELY(s->owntouch != 0))
                 s->owntouch = 0;
+            if (LUAU_UNLIKELY(s->dataprice != 0))
+                bookdata(s);
             return;
         }
     }
     bookSlow(s, L, dirty, host, hostdelta);
+    if (LUAU_UNLIKELY(s->dataprice != 0))
+        bookdata(s);
 }
 
 // books what the slots of a call's callee moved (a closure's and a function's first touch in a frame, its code's first run in a while)
@@ -2427,6 +2467,10 @@ void luaP_step(lua_State* L, Closure* cl, const Instruction* pc)
         case LOP_SETTABLEN:
         case LOP_NAMECALL:
         case LOP_LENGTH:
+        // (a member name's access of a table, before its first run rewrites it to the ones above)
+        case LOP_GETUDATAKS:
+        case LOP_SETUDATAKS:
+        case LOP_NAMECALLUDATA:
         {
             StkId rb = base + LUAU_INSN_B(insn);
             if (ttistable(rb))
@@ -2898,6 +2942,8 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
         rebuildMasks(s);
     }
     s->last = L->global->work;
+    for (int op = 0; op < 256; ++op)
+        s->ran += s->last.ops[op] + s->last.nativeops[op];
     L->global->workdirty = 0;
     ProfNode root = {-1, -1, -1, 0, 0, 0.0, {}, 0.0};
     s->nodes.push_back(root);
@@ -2905,6 +2951,20 @@ int lua_profilestart(lua_State* L, int stepping, const double* prices, int npric
     luaP_allocblock = NULL;
     luaP_state = s;
     return 1;
+}
+
+void lua_profileprices(lua_State* L, const double* prices, int nprices, double data, int table, double hostmoved)
+{
+    lua_ProfileState* s = stateof(L);
+    if (!s || !s->stepping || !s->pricing || nprices != kWorkSlots)
+        return;
+    s->lasthost += hostmoved;
+    book(s, L);
+    bookcallee(s);
+    s->prices.assign(prices, prices + nprices);
+    s->dataprice = data;
+    s->datatable = uint64_t(table);
+    s->data = newdata(s);
 }
 
 void lua_profilestop(lua_State* L)

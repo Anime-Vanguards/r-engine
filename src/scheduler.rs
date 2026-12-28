@@ -143,6 +143,10 @@ pub struct Scheduler {
     pub vm_counters: Option<*const crate::cost::VmCounters>,
     /// Whether the VM counts cold touches (cost::cold_tracking): on from the first frame of a VM whose scripts are interpreted
     pub cold_tracking: bool,
+    /// The instances of the place the scripts run in ([`Scheduler::know_place`]): a client's server's until its own first frame
+    place: usize,
+    /// Whether the first frame told the prices of first uses what place it is
+    placed: bool,
     /// What the VM's work had cost when last charged
     vm_charged: f64,
     /// The work clock:the virtual time plus the work charged since, never behind the frame's time
@@ -365,6 +369,8 @@ impl Scheduler {
             kinds: None,
             vm_counters: None,
             cold_tracking: false,
+            place: 0,
+            placed: false,
             vm_charged: 0.0,
             cpu: f64::NEG_INFINITY,
             stretch: 0.0,
@@ -603,6 +609,31 @@ impl Scheduler {
         }
     }
 
+    /// The first frame begins in a tree of `instances`: a frame's first uses cost what they do in a place of that size from here on
+    /// (cost.rs FirstUses; of its server's size for a client whose own tree is smaller, as where the map streams in). What was charged
+    /// before stays as it was charged. `client`: a playing client's side. Gives the place (cost.rs place_of) and what the engine's own
+    /// cells moved for that, for a running profile (profiler::repriced); None when nothing changed.
+    #[doc(hidden)]
+    pub fn know_place(&mut self, instances: usize, client: bool) -> Option<(u64, f64)> {
+        if std::mem::replace(&mut self.placed, true) {
+            return None;
+        }
+        self.place = self.place.max(instances);
+        let place = crate::cost::place_of(self.place, client);
+        if place == 0 {
+            return None;
+        }
+        self.touched.borrow_mut().set_place(place);
+        let counters = self.vm_counters?;
+        let before = crate::cost::luau(unsafe { &*counters });
+        unsafe { crate::cost::set_place(counters, place) };
+        let after = crate::cost::luau(unsafe { &*counters });
+        // (a clock that had taken everything in still has: Scheduler::steady)
+        self.vm_charged = if self.vm_charged == before { after } else { self.vm_charged + (after - before) };
+        self.work_drained.set(self.work_drained.get() - (after - before));
+        Some((place, before - after))
+    }
+
     /// All script work charged so far, in seconds of Studio's time (cost.rs): the engine calls' and the VM's
     /// own, whether or not a clock read took it; the same for the same run, whatever the host's speed.
     pub fn work_total(&self) -> f64 {
@@ -806,7 +837,7 @@ impl Scheduler {
     /// Where a loopback server's clocks stand after its frames alone, for the clients that join it then ([`Self::start_beside`])
     #[doc(hidden)]
     pub fn clock_start(&self) -> ClockStart {
-        ClockStart { now: self.now, game_ahead: self.game_ahead, stretch: self.stretch }
+        ClockStart { now: self.now, game_ahead: self.game_ahead, stretch: self.stretch, place: self.place }
     }
 
     /// A loopback client that has not stepped starts beside a server that ran frames alone: what its scripts read as time(),
@@ -819,6 +850,7 @@ impl Scheduler {
         self.beside = Some(Beside { origin: server.now, now: server.now, next: server.now });
         self.epoch_millis += (server.now - self.now) * 1000.0;
         self.stretch = self.stretch.max(server.stretch);
+        self.place = server.place;
     }
 
     /// A loopback server runs frames alone from here: the run's time stands until [`Self::run_begins`]

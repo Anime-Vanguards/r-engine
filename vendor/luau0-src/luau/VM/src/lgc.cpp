@@ -1722,7 +1722,7 @@ struct NativeColdBlocks
     uint32_t count = 0;
 };
 
-// what a frame reached of a large table made before it (luaC_coldline, luaC_coldmove)
+// what a frame reached of a table made before it, beyond its first touch (luaC_coldline, luaC_coldmove)
 struct ColdParts
 {
     // the hash part's cache lines, one bit each (a part of more than 64 lines shares them)
@@ -1750,8 +1750,8 @@ struct ColdState
     std::unordered_map<const void*, uint32_t>* protolast = nullptr;
     // the last frame a script called each C function in (LUA_WORK_RARECFUNCS); an entry goes with its closure (luaC_coldfreedcall)
     std::unordered_map<const Closure*, uint32_t> calllast;
-    // the large tables a script's work touched first in this frame (LUA_WORK_COLDLINES, LUA_WORK_COLDMOVED); one collected within the
-    // frame leaves its entry until the next
+    // the tables of some size a script's work touched first in this frame (LUA_WORK_COLDLINES, LUA_WORK_COLDFEW, LUA_WORK_COLDMOVED);
+    // one collected within the frame leaves its entry until the next
     std::unordered_map<const LuaTable*, ColdParts> parts;
     std::unordered_map<Proto*, ColdCode>* overflow = nullptr;
     std::vector<Proto*> activeOverflow;
@@ -2221,8 +2221,9 @@ void luaC_coldline(lua_State* L, LuaTable* h, const TValue* key)
     // (the first is the table's own first touch)
     if (part->second.lines)
     {
-        g->work.hostops[LUA_WORK_COLDLINES]++;
-        luaE_workmarkhostop(g, LUA_WORK_COLDLINES);
+        int slot = h->lsizenode >= LUAC_COLDLSIZELARGE ? LUA_WORK_COLDLINES : LUA_WORK_COLDFEW;
+        g->work.hostops[slot]++;
+        luaE_workmarkhostop(g, slot);
     }
     part->second.lines |= line;
 }
@@ -2601,6 +2602,15 @@ LUA_API void lua_coldframe(lua_State* L)
         coldclear(L, c);
         c->frame++;
     }
+}
+
+LUA_API void lua_coldstep(lua_State* L)
+{
+    global_State* g = L->global;
+    if (luaP_state)
+        luaP_coldframe(L);
+    if (g->coldon)
+        coldclear(L, coldstates[g->coldslot]);
 }
 
 static const WorkBlockTable kNoWorkBlockTable = {0, nullptr, nullptr, nullptr};

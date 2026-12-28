@@ -207,6 +207,7 @@ type HeapDead = unsafe extern "C-unwind" fn(*mut c_void, u8, usize);
 
 unsafe extern "C-unwind" {
     fn lua_profilestart(state: *mut lua_State, stepping: c_int, prices: *const f64, nprices: c_int, hostwork: *const f64, hostdrained: *const f64) -> c_int;
+    fn lua_profileprices(state: *mut lua_State, prices: *const f64, nprices: c_int, data: f64, table: c_int, hostmoved: f64);
     fn lua_profilestop(state: *mut lua_State);
     fn lua_profilefunctions(state: *mut lua_State, each: unsafe extern "C-unwind" fn(*mut c_void, c_int, *const RawFunction), ud: *mut c_void) -> c_int;
     fn lua_profilenodes(state: *mut lua_State, each: unsafe extern "C-unwind" fn(*mut c_void, c_int, *const RawNode), ud: *mut c_void) -> c_int;
@@ -245,15 +246,17 @@ unsafe extern "C-unwind" {
     fn lua_mainthread(state: *mut lua_State) -> *mut lua_State;
 }
 
-/// The price of one count of each 8-byte slot of the VM's work counters, in seconds: [`crate::cost::luau`] of a counter
+/// The price of one count of each 8-byte slot of the VM's work counters, in seconds: [`crate::cost::counted`] of a counter
 /// set holding 1 in that slot. With `linear`, the model is checked to be a weighted sum of its counts (what booking it
-/// count by count needs); a model that is not gives None, and the work profile is not taken.
-pub fn prices() -> Option<Vec<f64>> {
+/// count by count needs); a model that is not gives None, and the work profile is not taken. `place` is the VM's own
+/// ([`crate::cost::PLACE_SLOT`]), which the prices of first uses go by.
+pub fn prices(place: u64) -> Option<Vec<f64>> {
     let slots = std::mem::size_of::<VmCounters>() / 8;
     let unit = |slot: usize, value: u64| -> f64 {
         let mut counters: VmCounters = unsafe { std::mem::zeroed() };
         unsafe { (&mut counters as *mut VmCounters as *mut u64).add(slot).write(value) };
-        crate::cost::luau(&counters)
+        counters.hostops[crate::cost::PLACE_SLOT] = place;
+        crate::cost::counted(&counters)
     };
     let prices: Vec<f64> = (0..slots).map(|slot| unit(slot, 1)).collect();
     // (a weighted sum: the price of a mix is the sum of its parts' prices)
@@ -264,7 +267,8 @@ pub fn prices() -> Option<Vec<f64>> {
         unsafe { (&mut mixed as *mut VmCounters as *mut u64).add(slot).write(count) };
         expected += prices[slot] * count as f64;
     }
-    let total = crate::cost::luau(&mixed);
+    mixed.hostops[crate::cost::PLACE_SLOT] = place;
+    let total = crate::cost::counted(&mixed);
     ((total - expected).abs() <= 1e-9 * total.abs().max(1e-12)).then_some(prices)
 }
 
@@ -277,6 +281,18 @@ pub unsafe fn start(state: *mut lua_State, stepping: bool, prices: Option<&[f64]
     let (prices_ptr, count) = prices.map_or((std::ptr::null(), 0), |prices| (prices.as_ptr(), prices.len() as c_int));
     let (work, drained) = host.unwrap_or((std::ptr::null(), std::ptr::null()));
     unsafe { lua_profilestart(state, stepping as c_int, prices_ptr, count, work, drained) != 0 }
+}
+
+/// The profile of `state`'s VM, if one runs, books at `prices` from here on, those of `place` ([`prices`]), with what an instruction
+/// costs more there whose data is new to its frame ([`crate::cost::new_data`]); what was counted before stays booked at the old ones.
+/// `moved` is what the engine's cells ([`start`]'s `host`) moved for the change, which is no work.
+///
+/// # Safety
+/// As [`start`]'s.
+pub unsafe fn reprice(state: *mut lua_State, prices: &[f64], place: u64, moved: f64) {
+    use crate::cost::{DATA_TABLE, FirstUses};
+    let data = 1e-9 * FirstUses::at(place).data;
+    unsafe { lua_profileprices(state, prices.as_ptr(), prices.len() as c_int, data, DATA_TABLE as c_int, moved) }
 }
 
 /// Keeps kinds of work apart in the profile's bookings ([`SPLITS`]): each 8-byte slot's kinds as a mask (bit k for kind k), and the

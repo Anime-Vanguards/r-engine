@@ -817,7 +817,7 @@ pub fn read_extra(api: &Api, seconds: f64) {
 pub fn charge_children_alone(api: &Api, engine: &Engine, id: InstanceId, class: ClassId, first: f64, each: f64) {
     let children = engine.state.borrow().dom.at(id).children.len();
     if children > 0 {
-        let seconds = api.touched.borrow_mut().alone_more(first + children as f64 * each, id.index, class);
+        let seconds = api.touched.borrow_mut().alone_more(first + children as f64 * each, id.index, class, crate::cost::Side::Children);
         read_extra(api, seconds);
     }
 }

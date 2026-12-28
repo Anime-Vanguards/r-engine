@@ -191,10 +191,11 @@ LUAI_FUNC void luaC_coldfree(lua_State* L);
             luaC_touch(L, touched->metatable); \
     } while (0)
 
-// a table made before the frame is more than one cache line: what a frame reaches of a large one beyond its first touch is counted once
-// a frame. Smaller parts are not (the first touch's price holds them).
-#define LUAC_COLDLSIZENODE 5 // log2 of the slots of the smallest hash part counted (LUA_WORK_COLDLINES)
-#define LUAC_COLDSIZEARRAY 32 // the smallest array part, and the fewest elements moved at once, counted (LUA_WORK_COLDMOVED)
+// a table made before the frame is more than one cache line: what a frame reaches of it beyond its first touch is counted once a frame.
+// The smallest parts are not (the first touch's price holds them).
+#define LUAC_COLDLSIZENODE 3 // log2 of the slots of the smallest hash part counted (LUA_WORK_COLDFEW) ...
+#define LUAC_COLDLSIZELARGE 6 // ... and of the smallest large one (LUA_WORK_COLDLINES)
+#define LUAC_COLDSIZEARRAY 8 // the smallest array part, and the fewest elements moved at once, counted (LUA_WORK_COLDMOVED)
 LUAI_FUNC void luaC_coldline(lua_State* L, LuaTable* h, const TValue* key);
 LUAI_FUNC void luaC_coldmove(lua_State* L, LuaTable* h, int n);
 // a lookup of `key` in `h`, touched already (luaC_touch)

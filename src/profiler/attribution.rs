@@ -256,6 +256,11 @@ pub fn engine_frame() {
     });
 }
 
+/// The frame goes on after its render step, everything cold again (cost::cold_step): the charges so far are settled
+pub fn engine_step() {
+    with(settle);
+}
+
 /// A script on `lua`'s running thread read os.clock, which returned `clock` (seconds of the work clock): counted by the line that read
 /// it, by the runs of its function that read it (a call, or what is left of one after its thread yielded), and with the clock's advance
 /// between two reads by one run (a budget loop's check reads it once an iteration, so that advance is an iteration's work, its callees'

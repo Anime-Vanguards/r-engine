@@ -185,8 +185,15 @@ fn the_instruction_profile_counts_every_instruction_the_vm_counts() {
 #[test]
 fn booked_work_adds_up_to_the_work_clock_and_leaves_it_unchanged() {
     let script = "local parts = {}\nfor i = 1, 200 do\n\tlocal part = Instance.new(\"Part\")\n\tpart.Name = \"P\" .. i\n\tpart.Transparency = i / 200\n\tparts[i] = part\nend\nlocal total = 0\nfor _, part in parts do\n\ttotal += part.Transparency + part.CFrame.Position.X\nend\nprint(os.clock() > 0, total)\n";
-    let measure = |profiled: bool| -> (f64, f64, Vec<String>) {
+    // (in a small place, and in a game, where what is new to a frame costs its instructions more: cost.rs new_data)
+    let measure = |profiled: bool, instances: usize| -> (f64, f64, Vec<String>) {
         let (lua, engine) = start();
+        {
+            let sched = &mut engine.state.borrow_mut().sched;
+            let mut start = sched.clock_start();
+            start.place = instances;
+            sched.start_beside(start);
+        }
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
         let state = main_state(&lua);
         let (work, drained) = {
@@ -195,11 +202,14 @@ fn booked_work_adds_up_to_the_work_clock_and_leaves_it_unchanged() {
         };
         let before = engine.state.borrow().sched.work_total();
         if profiled {
-            let prices = vm::prices().expect("the work clock's model is a weighted sum");
+            let place = unsafe { &*engine.state.borrow().sched.vm_counters.unwrap() }.hostops[crate::cost::PLACE_SLOT];
+            let prices = vm::prices(place).expect("the work clock's model is a weighted sum");
             assert!(unsafe { vm::start(state, true, Some(&prices), Some((work.as_ptr() as *const f64, drained.as_ptr() as *const f64))) });
+            unsafe { vm::reprice(state, &prices, place, 0.0) };
         }
         let output = run(&lua, &engine, "work", script);
         scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        run(&lua, &engine, "work", script);
         let after = engine.state.borrow().sched.work_total();
         let mut booked = 0.0;
         if profiled {
@@ -210,12 +220,17 @@ fn booked_work_adds_up_to_the_work_clock_and_leaves_it_unchanged() {
         }
         (after - before, booked, output)
     };
-    let (plain, _, plain_output) = measure(false);
-    let (profiled, booked, profiled_output) = measure(true);
-    assert_eq!(plain.to_bits(), profiled.to_bits(), "profiling moved the work clock: {plain} -> {profiled}");
-    assert_eq!(plain_output, profiled_output);
-    assert!(plain > 50e-6, "the script did work: {plain}");
-    assert!((booked - profiled).abs() <= 1e-9 * profiled.max(1e-9) + 1e-12, "booked {booked} of the work clock's {profiled}");
+    let mut totals = [0.0; 2];
+    for (total, instances) in totals.iter_mut().zip([0, 40_000]) {
+        let (plain, _, plain_output) = measure(false, instances);
+        let (profiled, booked, profiled_output) = measure(true, instances);
+        assert_eq!(plain.to_bits(), profiled.to_bits(), "profiling moved the work clock: {plain} -> {profiled}");
+        assert_eq!(plain_output, profiled_output);
+        assert!(plain > 50e-6, "the script did work: {plain}");
+        assert!((booked - profiled).abs() <= 1e-9 * profiled.max(1e-9) + 1e-12, "booked {booked} of the work clock's {profiled}");
+        *total = plain;
+    }
+    assert!(totals[1] > totals[0] * 1.02, "a game's first uses and new data cost more: {totals:?}");
 }
 
 /// The inline caches are read as the interpreter does them: a table key read from one table hits its slot after its first
@@ -2144,10 +2159,11 @@ fn a_lone_writers_cold_charges_are_all_its_own() {
     let random = function_named(&json, "math.random");
     let (cold, exclusive) = (random["self"]["cold_work_ms"].as_f64().unwrap(), random["self"]["exclusive_cold_ms"].as_f64().unwrap());
     assert!(cold > 0.0 && (cold - exclusive).abs() < 1e-9, "repeated calls keep the C function's charge on its own row: {random}");
-    // (each part's object row adds its first touch and its dirtying: 50 parts a frame, from the frame after the one that made them)
+    // (each part's object row adds its first touch and its dirtying: 50 parts in each of the 11 frames' Heartbeats, the first one's
+    // included: they were made before it, and a playing client's frame starts cold again after its render step)
     let parts = json["cold"]["objects"].as_array().unwrap().iter().find(|o| o["kind"] == "instance" && o["name"] == "Part").unwrap_or_else(|| panic!("{}", json["cold"]));
     let charges = parts["frames"].as_u64().unwrap();
-    assert!(charges == 500 && parts["shared_frames"].as_u64() == Some(0), "{parts}");
+    assert!(charges == 550 && parts["shared_frames"].as_u64() == Some(0), "{parts}");
     // (parts made together in one loop: the plain first touch, and a part's Transparency dirtying on top; each frame's first of the 50
     // comes after the last one's, so it is touched alone)
     let each = parts["cost_ms"].as_f64().unwrap() * 1e-3 / charges as f64;

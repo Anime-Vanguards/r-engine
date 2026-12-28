@@ -310,6 +310,17 @@ pub fn cancel_state(state: State) {
     let _ = attribution::finish(None);
 }
 
+/// The place `lua`'s scripts run in is known, and with it what a frame's first uses cost (Scheduler::know_place): a running profile of
+/// its VM books at the prices of that `place` (cost.rs place_of) from here on. `moved` is what the engine's own cells moved for the change.
+pub fn repriced(lua: &Lua, place: u64, moved: f64) {
+    if active()
+        && kinds().steps()
+        && let Some(prices) = vm::prices(place)
+    {
+        unsafe { vm::reprice(mlua::ffi::lua_mainthread(lua.state()), &prices, place, moved) };
+    }
+}
+
 /// Hooks the VM of `lua` (its engine from the Lua's app data) for the running profile: the VM's stepping profile, the
 /// allocation profile, the interrupt's sampling and collector events, the thread counter and a first heap snapshot.
 /// Nothing when no profile runs.
@@ -324,12 +335,20 @@ pub fn install(lua: &Lua) {
         let engine_state = engine.state.borrow();
         (engine_state.sched.work.clone(), engine_state.sched.work_drained.clone(), engine_state.sched.vm_counters)
     };
-    let prices = if kinds.steps() { vm::prices() } else { None };
+    let place = counters.map_or(0, |counters| unsafe { &*counters }.hostops[crate::cost::PLACE_SLOT]);
+    let prices = if kinds.steps() { vm::prices(place) } else { None };
     if kinds.steps() && prices.is_none() {
         with_state(|s| s.warnings.push("the work clock's model is not a weighted sum of the VM's counts: work is not booked per instruction".into()));
     }
     let host = Some((work.as_ptr() as *const f64, drained.as_ptr() as *const f64));
     let profiling_vm = unsafe { vm::start(state, kinds.steps(), prices.as_deref(), host) };
+    if profiling_vm
+        && place != 0
+        && let Some(prices) = &prices
+    {
+        // (a run whose first frame is over: what new data adds is in no slot's price)
+        unsafe { vm::reprice(state, prices, place, 0.0) };
+    }
     if !profiling_vm {
         with_state(|s| s.warnings.push("another profile of the VM already runs on this thread".into()));
     } else if kinds.steps() && engine.peer.borrow().is_some() {

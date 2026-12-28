@@ -106,7 +106,7 @@ return M"#;
     // between a run of one and a run of none (the cold first call's 330 ns and the C call, less the fast call's own, and
     // 450 ns for a function no script called in the frame before, which a call in the next frame does not pay).
     let saving_without_debt_ms = 0.409645270630;
-    let upper_without_debt_ms = 0.466465060629;
+    let upper_without_debt_ms = 0.466481227296;
     let (debt_decline_ms, rare_ms) = (333.5e-6 / 60.0, r_engine::cost::LUAU_RARE_CFUNC * 1e-6 / 60.0);
 
     let temp = Temp::new("planted-numeric-argument");
@@ -206,7 +206,7 @@ return M"#;
     // table.create is a C call here (upstream Luau keeps its fast call behind a flag that is off), so every frame pays the C call and
     // the frame's first call of a C function (cost.rs LUAU_COLD_CFUNC).
     let expected_subtotal_ms = 0.174917170000;
-    let expected_saving_ms = 0.240058868001;
+    let expected_saving_ms = 0.240075034668;
 
     let temp = Temp::new("planted-sort-arguments");
     let handler = harness("Probe", "sink=M.Step()");
@@ -243,8 +243,8 @@ function M.Step(x)
 end
 return M"#;
     let fixed_source = source.replace("getfenv()", "");
-    let expected_subtotal_ms = 0.245343166667;
-    let expected_saving_ms = 0.485316535006;
+    let expected_subtotal_ms = 0.245356500000;
+    let expected_saving_ms = 0.485329868340;
 
     let temp = Temp::new("planted-environment-calls");
     let handler = harness("Probe", "sink=M.Step(-3)");
