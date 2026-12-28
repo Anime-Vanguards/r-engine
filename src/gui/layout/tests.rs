@@ -2939,6 +2939,32 @@ fn ratios_and_limits_hold_what_a_flexible_list_makes_of_its_items() {
     same_boxes_but(include_str!("recorded/flex_limits_more.luau"), include_str!("recorded/flex_limits_more.txt"), include_str!("recorded/flex_limits_more.left.txt"), 1);
 }
 
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_automatic/2026-12-28-100120-2e614a,
+/// rui_layout_asked/2026-12-28-101100-96edeb and rui_layout_around/2026-12-28-102425-ee292d. What an automatic object without children counts its
+/// Size against, and the room of the ones in a grid's cells.
+#[test]
+fn childless_automatic_objects_count_against_their_holders_own_size() {
+    same_boxes_but(include_str!("recorded/auto_asked.luau"), include_str!("recorded/auto_asked.txt"), include_str!("recorded/auto_asked.left.txt"), 1);
+    same_boxes_but(include_str!("recorded/auto_asked_more.luau"), include_str!("recorded/auto_asked_more.txt"), include_str!("recorded/auto_asked_more.left.txt"), 1);
+    same_boxes_but(include_str!("recorded/auto_around.luau"), include_str!("recorded/auto_around.txt"), include_str!("recorded/auto_around.left.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_odd/2026-12-28-103713-94bb81,
+/// rui_layout_odd2/2026-12-28-104245-9c7683 and rui_layout_odd3/2026-12-28-104629-267f5f. Labels, lists, grids and limits in
+/// automatic frames, one or two of each at a time.
+#[test]
+fn mixed_automatic_frames() {
+    same_boxes_but(include_str!("recorded/auto_mixed.luau"), include_str!("recorded/auto_mixed.txt"), include_str!("recorded/auto_mixed.left.txt"), 1);
+    same_boxes_but(include_str!("recorded/auto_mixed_more.luau"), include_str!("recorded/auto_mixed_more.txt"), include_str!("recorded/auto_mixed_more.left.txt"), 1);
+    same_boxes_but(include_str!("recorded/auto_mixed_grown.luau"), include_str!("recorded/auto_mixed_grown.txt"), include_str!("recorded/auto_mixed_grown.left.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_cells/2026-12-28-113125-0dbbc4. Limits and ratios in a grid's cells.
+#[test]
+fn limits_and_ratios_in_the_cells_of_a_grid() {
+    same_boxes_but(include_str!("recorded/grid_limits.luau"), include_str!("recorded/grid_limits.txt"), include_str!("recorded/grid_limits.left.txt"), 1);
+}
+
 /// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_twice/2026-12-28-095549-bd28d9 (scaleThree, scaleBack). Of
 /// several UIScales in an object the first counts alone.
 #[test]

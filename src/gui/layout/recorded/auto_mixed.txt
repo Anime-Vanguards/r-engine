@@ -1,0 +1,763 @@
+Empty gridDownXY0: H 0.00 0.00 6.00 9.00 | content 6.00 9.00
+Empty gridDownXY5: H 0.00 0.00 16.00 19.00 | content 6.00 9.00
+Empty listHiddenXY0: H 0.00 0.00 0.00 0.00 | content 0.00 0.00 | A 0.00 0.00 10.00 10.00
+Empty listHiddenXY5: H 0.00 0.00 10.00 10.00 | content 0.00 0.00 | A 5.00 5.00 10.00 10.00
+Empty gridMoreXY0: H 0.00 0.00 0.00 0.00 | content 0.00 0.00
+Empty gridMoreXY5: H 0.00 0.00 10.00 10.00 | content 0.00 0.00
+Empty listMoreXY0: H 0.00 0.00 0.00 0.00 | content 0.00 0.00
+Empty listMoreXY5: H 0.00 0.00 10.00 10.00 | content 0.00 0.00
+Empty listLessXY0: H 0.00 0.00 0.00 0.00 | content 0.00 0.00
+Empty listLessXY5: H 0.00 0.00 10.00 10.00 | content 0.00 0.00
+Empty gridHiddenXY0: H 0.00 0.00 6.00 9.00 | content 6.00 9.00 | A 0.00 0.00 46.00 40.00
+Empty gridHiddenXY5: H 0.00 0.00 16.00 19.00 | content 6.00 9.00 | A 5.00 5.00 46.00 40.00
+Empty gridLessXY0: H 0.00 0.00 6.00 9.00 | content 6.00 9.00
+Empty gridLessXY5: H 0.00 0.00 16.00 19.00 | content 6.00 9.00
+Empty gridScaleXY0: H 0.00 0.00 40.00 15.00 | content 4.00 0.75
+Empty gridScaleXY5: H 0.00 0.00 49.00 24.50 | content 3.90 0.73
+Empty gridDownX0: H 0.00 0.00 6.00 90.00 | content 6.00 9.00
+Empty gridDownX5: H 0.00 0.00 16.00 90.00 | content 6.00 9.00
+Empty listHiddenX0: H 0.00 0.00 0.00 90.00 | content 0.00 0.00 | A 0.00 0.00 10.00 10.00
+Empty listHiddenX5: H 0.00 0.00 10.00 90.00 | content 0.00 0.00 | A 5.00 5.00 10.00 10.00
+Empty gridMoreX0: H 0.00 0.00 0.00 90.00 | content 0.00 0.00
+Empty gridMoreX5: H 0.00 0.00 10.00 90.00 | content 0.00 0.00
+Empty listMoreX0: H 0.00 0.00 0.00 90.00 | content 0.00 0.00
+Empty listMoreX5: H 0.00 0.00 10.00 90.00 | content 0.00 0.00
+Empty listLessX0: H 0.00 0.00 0.00 90.00 | content 0.00 0.00
+Empty listLessX5: H 0.00 0.00 10.00 90.00 | content 0.00 0.00
+Empty gridHiddenX0: H 0.00 0.00 6.00 90.00 | content 6.00 9.00 | A 0.00 0.00 46.00 40.00
+Empty gridHiddenX5: H 0.00 0.00 16.00 90.00 | content 6.00 9.00 | A 5.00 5.00 46.00 40.00
+Empty gridLessX0: H 0.00 0.00 6.00 90.00 | content 6.00 9.00
+Empty gridLessX5: H 0.00 0.00 16.00 90.00 | content 6.00 9.00
+Empty gridScaleX0: H 0.00 0.00 40.00 90.00 | content 4.00 4.50
+Empty gridScaleX5: H 0.00 0.00 49.00 90.00 | content 3.90 4.00
+Empty gridDownY0: H 0.00 0.00 90.00 9.00 | content 6.00 9.00
+Empty gridDownY5: H 0.00 0.00 90.00 19.00 | content 6.00 9.00
+Empty listHiddenY0: H 0.00 0.00 90.00 0.00 | content 0.00 0.00 | A 0.00 0.00 10.00 10.00
+Empty listHiddenY5: H 0.00 0.00 90.00 10.00 | content 0.00 0.00 | A 5.00 5.00 10.00 10.00
+Empty gridMoreY0: H 0.00 0.00 90.00 0.00 | content 0.00 0.00
+Empty gridMoreY5: H 0.00 0.00 90.00 10.00 | content 0.00 0.00
+Empty listMoreY0: H 0.00 0.00 90.00 0.00 | content 0.00 0.00
+Empty listMoreY5: H 0.00 0.00 90.00 10.00 | content 0.00 0.00
+Empty listLessY0: H 0.00 0.00 90.00 0.00 | content 0.00 0.00
+Empty listLessY5: H 0.00 0.00 90.00 10.00 | content 0.00 0.00
+Empty gridHiddenY0: H 0.00 0.00 90.00 9.00 | content 6.00 9.00 | A 0.00 0.00 46.00 40.00
+Empty gridHiddenY5: H 0.00 0.00 90.00 19.00 | content 6.00 9.00 | A 5.00 5.00 46.00 40.00
+Empty gridLessY0: H 0.00 0.00 90.00 9.00 | content 6.00 9.00
+Empty gridLessY5: H 0.00 0.00 90.00 19.00 | content 6.00 9.00
+Empty gridScaleY0: H 0.00 0.00 90.00 15.00 | content 9.00 0.75
+Empty gridScaleY5: H 0.00 0.00 90.00 24.50 | content 8.00 0.73
+Hidden plainXYHorizontalNearfalse: H 0.00 0.00 77.00 29.00 | I 8.00 5.00 15.00 18.00 | J 28.00 5.00 40.00 12.00
+Hidden plainXYHorizontalCenterfalse: H 0.00 0.00 77.00 29.00 | I 8.00 5.00 15.00 18.00 | J 28.00 8.00 40.00 12.00
+Hidden plainXYHorizontalCentertrue: H 0.00 0.00 77.00 29.00 | I 8.00 5.00 15.00 18.00 | J 28.00 8.00 40.00 12.00
+Hidden plainXYHorizontalFarfalse: H 0.00 0.00 77.00 29.00 | I 8.00 5.00 15.00 18.00 | J 28.00 11.00 40.00 12.00
+Hidden plainXYVerticalNearfalse: H 0.00 0.00 57.00 46.00 | I 8.00 5.00 15.00 18.00 | J 8.00 28.00 40.00 12.00
+Hidden plainXYVerticalCenterfalse: H 0.00 0.00 57.00 46.00 | I 20.50 5.00 15.00 18.00 | J 8.00 28.00 40.00 12.00
+Hidden plainXYVerticalCentertrue: H 0.00 0.00 57.00 46.00 | I 20.50 5.00 15.00 18.00 | J 8.00 28.00 40.00 12.00
+Hidden plainXYVerticalFarfalse: H 0.00 0.00 57.00 46.00 | I 33.00 5.00 15.00 18.00 | J 8.00 28.00 40.00 12.00
+Hidden plainXHorizontalNearfalse: H 0.00 0.00 77.00 0.00 | I 8.00 -6.00 15.00 18.00 | J 28.00 -6.00 40.00 12.00
+Hidden plainXHorizontalCenterfalse: H 0.00 0.00 77.00 0.00 | I 8.00 -9.50 15.00 18.00 | J 28.00 -6.50 40.00 12.00
+Hidden plainXHorizontalCentertrue: H 0.00 0.00 77.00 0.00 | I 8.00 -9.50 15.00 18.00 | J 28.00 -6.50 40.00 12.00
+Hidden plainXHorizontalFarfalse: H 0.00 0.00 77.00 0.00 | I 8.00 -13.00 15.00 18.00 | J 28.00 -7.00 40.00 12.00
+Hidden plainXVerticalNearfalse: H 0.00 0.00 57.00 0.00 | I 8.00 -6.00 15.00 18.00 | J 8.00 17.00 40.00 12.00
+Hidden plainXVerticalCenterfalse: H 0.00 0.00 57.00 0.00 | I 20.50 -18.00 15.00 18.00 | J 8.00 5.00 40.00 12.00
+Hidden plainXVerticalCentertrue: H 0.00 0.00 57.00 0.00 | I 20.50 -18.00 15.00 18.00 | J 8.00 5.00 40.00 12.00
+Hidden plainXVerticalFarfalse: H 0.00 0.00 57.00 0.00 | I 33.00 -30.00 15.00 18.00 | J 8.00 -7.00 40.00 12.00
+Hidden plainYHorizontalNearfalse: H 0.00 0.00 0.00 29.00 | I -9.00 5.00 15.00 18.00 | J 11.00 5.00 40.00 12.00
+Hidden plainYHorizontalCenterfalse: H 0.00 0.00 0.00 29.00 | I -30.50 5.00 15.00 18.00 | J -10.50 8.00 40.00 12.00
+Hidden plainYHorizontalCentertrue: H 0.00 0.00 0.00 29.00 | I -30.50 5.00 15.00 18.00 | J -10.50 8.00 40.00 12.00
+Hidden plainYHorizontalFarfalse: H 0.00 0.00 0.00 29.00 | I -52.00 5.00 15.00 18.00 | J -32.00 11.00 40.00 12.00
+Hidden plainYVerticalNearfalse: H 0.00 0.00 0.00 46.00 | I -9.00 5.00 15.00 18.00 | J -9.00 28.00 40.00 12.00
+Hidden plainYVerticalCenterfalse: H 0.00 0.00 0.00 46.00 | I -8.00 5.00 15.00 18.00 | J -20.50 28.00 40.00 12.00
+Hidden plainYVerticalCentertrue: H 0.00 0.00 0.00 46.00 | I -8.00 5.00 15.00 18.00 | J -20.50 28.00 40.00 12.00
+Hidden plainYVerticalFarfalse: H 0.00 0.00 0.00 46.00 | I -7.00 5.00 15.00 18.00 | J -32.00 28.00 40.00 12.00
+Hidden plainNoneHorizontalNearfalse: H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J 11.00 -6.00 40.00 12.00
+Hidden plainNoneHorizontalCenterfalse: H 0.00 0.00 0.00 0.00 | I -30.50 -9.50 15.00 18.00 | J -10.50 -6.50 40.00 12.00
+Hidden plainNoneHorizontalCentertrue: H 0.00 0.00 0.00 0.00 | I -30.50 -9.50 15.00 18.00 | J -10.50 -6.50 40.00 12.00
+Hidden plainNoneHorizontalFarfalse: H 0.00 0.00 0.00 0.00 | I -52.00 -13.00 15.00 18.00 | J -32.00 -7.00 40.00 12.00
+Hidden plainNoneVerticalNearfalse: H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J -9.00 17.00 40.00 12.00
+Hidden plainNoneVerticalCenterfalse: H 0.00 0.00 0.00 0.00 | I -8.00 -18.00 15.00 18.00 | J -20.50 5.00 40.00 12.00
+Hidden plainNoneVerticalCentertrue: H 0.00 0.00 0.00 0.00 | I -8.00 -18.00 15.00 18.00 | J -20.50 5.00 40.00 12.00
+Hidden plainNoneVerticalFarfalse: H 0.00 0.00 0.00 0.00 | I -7.00 -30.00 15.00 18.00 | J -32.00 -7.00 40.00 12.00
+Hidden wrapXYHorizontalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J 11.00 -6.00 40.00 12.00
+Hidden wrapXYHorizontalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I 8.00 5.00 15.00 18.00 | J 28.00 8.00 40.00 12.00
+Hidden wrapXYHorizontalCentertrue: Z 83.00 0.00 30.00 20.00 | H 0.00 0.00 77.00 29.00 | I 8.00 5.00 15.00 18.00 | J 28.00 8.00 40.00 12.00
+Hidden wrapXYHorizontalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I 25.00 16.00 15.00 18.00 | J 45.00 22.00 40.00 12.00
+Hidden wrapXYVerticalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J -9.00 17.00 40.00 12.00
+Hidden wrapXYVerticalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I 20.50 5.00 15.00 18.00 | J 8.00 28.00 40.00 12.00
+Hidden wrapXYVerticalCentertrue: Z 63.00 0.00 30.00 20.00 | H 0.00 0.00 57.00 46.00 | I 20.50 5.00 15.00 18.00 | J 8.00 28.00 40.00 12.00
+Hidden wrapXYVerticalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I 50.00 16.00 15.00 18.00 | J 25.00 39.00 40.00 12.00
+Hidden wrapXHorizontalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J 11.00 -6.00 40.00 12.00
+Hidden wrapXHorizontalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I 8.00 -9.50 15.00 18.00 | J 28.00 -6.50 40.00 12.00
+Hidden wrapXHorizontalCentertrue: Z 83.00 0.00 30.00 20.00 | H 0.00 0.00 77.00 0.00 | I 8.00 -9.50 15.00 18.00 | J 28.00 -6.50 40.00 12.00
+Hidden wrapXHorizontalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I 25.00 -13.00 15.00 18.00 | J 45.00 -7.00 40.00 12.00
+Hidden wrapXVerticalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J -9.00 17.00 40.00 12.00
+Hidden wrapXVerticalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I 20.50 -18.00 15.00 18.00 | J 8.00 5.00 40.00 12.00
+Hidden wrapXVerticalCentertrue: Z 63.00 0.00 30.00 20.00 | H 0.00 0.00 57.00 0.00 | I 20.50 -18.00 15.00 18.00 | J 8.00 5.00 40.00 12.00
+Hidden wrapXVerticalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I 50.00 -30.00 15.00 18.00 | J 25.00 -7.00 40.00 12.00
+Hidden wrapYHorizontalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J 11.00 -6.00 40.00 12.00
+Hidden wrapYHorizontalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -30.50 5.00 15.00 18.00 | J -10.50 8.00 40.00 12.00
+Hidden wrapYHorizontalCentertrue: Z 6.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 29.00 | I -30.50 5.00 15.00 18.00 | J -10.50 8.00 40.00 12.00
+Hidden wrapYHorizontalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -52.00 16.00 15.00 18.00 | J -32.00 22.00 40.00 12.00
+Hidden wrapYVerticalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J -9.00 17.00 40.00 12.00
+Hidden wrapYVerticalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -8.00 5.00 15.00 18.00 | J -20.50 28.00 40.00 12.00
+Hidden wrapYVerticalCentertrue: Z 6.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 46.00 | I -8.00 5.00 15.00 18.00 | J -20.50 28.00 40.00 12.00
+Hidden wrapYVerticalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -7.00 16.00 15.00 18.00 | J -32.00 39.00 40.00 12.00
+Hidden wrapNoneHorizontalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J 11.00 -6.00 40.00 12.00
+Hidden wrapNoneHorizontalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -30.50 -9.50 15.00 18.00 | J -10.50 -6.50 40.00 12.00
+Hidden wrapNoneHorizontalCentertrue: Z 6.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -30.50 -9.50 15.00 18.00 | J -10.50 -6.50 40.00 12.00
+Hidden wrapNoneHorizontalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -52.00 -13.00 15.00 18.00 | J -32.00 -7.00 40.00 12.00
+Hidden wrapNoneVerticalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J -9.00 17.00 40.00 12.00
+Hidden wrapNoneVerticalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -8.00 -18.00 15.00 18.00 | J -20.50 5.00 40.00 12.00
+Hidden wrapNoneVerticalCentertrue: Z 6.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -8.00 -18.00 15.00 18.00 | J -20.50 5.00 40.00 12.00
+Hidden wrapNoneVerticalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -7.00 -30.00 15.00 18.00 | J -32.00 -7.00 40.00 12.00
+Hidden listXYHorizontalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 77.00 29.00 | I 8.00 5.00 15.00 18.00 | J 28.00 5.00 40.00 12.00
+Hidden listXYHorizontalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 77.00 29.00 | I 8.00 5.00 15.00 18.00 | J 28.00 8.00 40.00 12.00
+Hidden listXYHorizontalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 77.00 29.00 | I 8.00 5.00 15.00 18.00 | J 28.00 11.00 40.00 12.00
+Hidden listXYVerticalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 57.00 46.00 | I 8.00 5.00 15.00 18.00 | J 8.00 28.00 40.00 12.00
+Hidden listXYVerticalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 57.00 46.00 | I 20.50 5.00 15.00 18.00 | J 8.00 28.00 40.00 12.00
+Hidden listXYVerticalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 57.00 46.00 | I 33.00 5.00 15.00 18.00 | J 8.00 28.00 40.00 12.00
+Hidden listXHorizontalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 77.00 0.00 | I 8.00 -6.00 15.00 18.00 | J 28.00 -6.00 40.00 12.00
+Hidden listXHorizontalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 77.00 0.00 | I 8.00 -9.50 15.00 18.00 | J 28.00 -6.50 40.00 12.00
+Hidden listXHorizontalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 77.00 0.00 | I 8.00 -13.00 15.00 18.00 | J 28.00 -7.00 40.00 12.00
+Hidden listXVerticalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 57.00 0.00 | I 8.00 -6.00 15.00 18.00 | J 8.00 17.00 40.00 12.00
+Hidden listXVerticalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 57.00 0.00 | I 20.50 -18.00 15.00 18.00 | J 8.00 5.00 40.00 12.00
+Hidden listXVerticalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 57.00 0.00 | I 33.00 -30.00 15.00 18.00 | J 8.00 -7.00 40.00 12.00
+Hidden listYHorizontalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 29.00 | I -9.00 5.00 15.00 18.00 | J 11.00 5.00 40.00 12.00
+Hidden listYHorizontalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 29.00 | I -30.50 5.00 15.00 18.00 | J -10.50 8.00 40.00 12.00
+Hidden listYHorizontalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 29.00 | I -52.00 5.00 15.00 18.00 | J -32.00 11.00 40.00 12.00
+Hidden listYVerticalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 46.00 | I -9.00 5.00 15.00 18.00 | J -9.00 28.00 40.00 12.00
+Hidden listYVerticalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 46.00 | I -8.00 5.00 15.00 18.00 | J -20.50 28.00 40.00 12.00
+Hidden listYVerticalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 46.00 | I -7.00 5.00 15.00 18.00 | J -32.00 28.00 40.00 12.00
+Hidden listNoneHorizontalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J 11.00 -6.00 40.00 12.00
+Hidden listNoneHorizontalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -30.50 -9.50 15.00 18.00 | J -10.50 -6.50 40.00 12.00
+Hidden listNoneHorizontalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -52.00 -13.00 15.00 18.00 | J -32.00 -7.00 40.00 12.00
+Hidden listNoneVerticalNearfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -9.00 -6.00 15.00 18.00 | J -9.00 17.00 40.00 12.00
+Hidden listNoneVerticalCenterfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -8.00 -18.00 15.00 18.00 | J -20.50 5.00 40.00 12.00
+Hidden listNoneVerticalFarfalse: Z 0.00 0.00 30.00 20.00 | H 0.00 0.00 0.00 0.00 | I -7.00 -30.00 15.00 18.00 | J -32.00 -7.00 40.00 12.00
+Hidden size longXYfalse: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 278.00 14.00
+Hidden below longXYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 281.00 14.00
+Hidden size wordsXYfalse: H 0.00 0.00 280.00 50.00 | T -15.00 13.00 280.00 24.00
+Hidden below wordsXYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T -15.00 13.00 270.00 24.00
+Hidden size shortXYfalse: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 56.00 14.00
+Hidden below shortXYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 54.00 14.00
+Hidden size wrappedXYfalse: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 271.00 28.00
+Hidden below wrappedXYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 259.00 28.00
+Hidden size holdsXYfalse: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 100.00 40.00 | B 0.00 0.00 100.00 40.00
+Hidden below holdsXYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 100.00 40.00 | B 0.00 0.00 100.00 40.00
+Hidden size frameXYfalse: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 140.00 25.00
+Hidden below frameXYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 135.00 25.00
+Hidden size longXfalse: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 278.00 10.00
+Hidden below longXfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 281.00 10.00
+Hidden size wordsXfalse: H 0.00 0.00 280.00 50.00 | T -15.00 13.00 280.00 24.00
+Hidden below wordsXfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T -15.00 13.00 270.00 24.00
+Hidden size shortXfalse: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 56.00 10.00
+Hidden below shortXfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 54.00 10.00
+Hidden size wrappedXfalse: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 271.00 10.00
+Hidden below wrappedXfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 259.00 10.00
+Hidden size holdsXfalse: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 100.00 5.00 | B 0.00 0.00 100.00 40.00
+Hidden below holdsXfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 100.00 5.00 | B 0.00 0.00 100.00 40.00
+Hidden size frameXfalse: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 140.00 25.00
+Hidden below frameXfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 135.00 25.00
+Hidden size longYfalse: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 56.00 14.00
+Hidden below longYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 54.00 14.00
+Hidden size wordsYfalse: H 0.00 0.00 280.00 50.00 | T 130.00 13.00 135.00 24.00
+Hidden below wordsYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 130.00 13.00 125.00 24.00
+Hidden size shortYfalse: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 56.00 14.00
+Hidden below shortYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 54.00 14.00
+Hidden size wrappedYfalse: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 56.00 42.00
+Hidden below wrappedYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 54.00 42.00
+Hidden size holdsYfalse: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 28.00 40.00 | B 0.00 0.00 100.00 40.00
+Hidden below holdsYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 27.00 40.00 | B 0.00 0.00 100.00 40.00
+Hidden size frameYfalse: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 140.00 25.00
+Hidden below frameYfalse: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 135.00 25.00
+Hidden size longXYtrue: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 278.00 14.00
+Hidden below longXYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 281.00 14.00
+Hidden size wordsXYtrue: H 0.00 0.00 280.00 50.00 | T -15.00 13.00 280.00 24.00
+Hidden below wordsXYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T -15.00 13.00 270.00 24.00
+Hidden size shortXYtrue: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 56.00 14.00
+Hidden below shortXYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 54.00 14.00
+Hidden size wrappedXYtrue: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 271.00 28.00
+Hidden below wrappedXYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 259.00 28.00
+Hidden size holdsXYtrue: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 100.00 40.00 | B 0.00 0.00 100.00 40.00
+Hidden below holdsXYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 100.00 40.00 | B 0.00 0.00 100.00 40.00
+Hidden size frameXYtrue: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 140.00 25.00
+Hidden below frameXYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 135.00 25.00
+Hidden size longXtrue: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 278.00 10.00
+Hidden below longXtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 281.00 10.00
+Hidden size wordsXtrue: H 0.00 0.00 280.00 50.00 | T -15.00 13.00 280.00 24.00
+Hidden below wordsXtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T -15.00 13.00 270.00 24.00
+Hidden size shortXtrue: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 56.00 10.00
+Hidden below shortXtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 54.00 10.00
+Hidden size wrappedXtrue: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 271.00 10.00
+Hidden below wrappedXtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 259.00 10.00
+Hidden size holdsXtrue: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 100.00 5.00 | B 0.00 0.00 100.00 40.00
+Hidden below holdsXtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 100.00 5.00 | B 0.00 0.00 100.00 40.00
+Hidden size frameXtrue: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 140.00 25.00
+Hidden below frameXtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 135.00 25.00
+Hidden size longYtrue: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 56.00 14.00
+Hidden below longYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 54.00 14.00
+Hidden size wordsYtrue: H 0.00 0.00 280.00 50.00 | T 130.00 13.00 135.00 24.00
+Hidden below wordsYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 130.00 13.00 125.00 24.00
+Hidden size shortYtrue: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 56.00 14.00
+Hidden below shortYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 54.00 14.00
+Hidden size wrappedYtrue: H 0.00 0.00 280.00 50.00 | T 0.00 0.00 56.00 42.00
+Hidden below wrappedYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | T 0.00 0.00 54.00 42.00
+Hidden size holdsYtrue: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 28.00 40.00 | B 0.00 0.00 100.00 40.00
+Hidden below holdsYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 27.00 40.00 | B 0.00 0.00 100.00 40.00
+Hidden size frameYtrue: H 0.00 0.00 280.00 50.00 | A 0.00 0.00 140.00 25.00
+Hidden below frameYtrue: H 0.00 0.00 280.00 50.00 | I 0.00 0.00 270.00 50.00 | A 0.00 0.00 135.00 25.00
+Other RelativeXYX10offsetHorizontal: H 0.00 0.00 311.60 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 209.60 20.00
+Other RelativeXYX10offsetVertical: H 0.00 0.00 160.00 25.00 | A 0.00 -7.50 92.00 10.00 | B 0.00 12.50 128.00 20.00
+Other RelativeXYX10scaleHorizontal: H 0.00 0.00 311.60 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 209.60 20.00
+Other RelativeXYX10scaleVertical: H 0.00 0.00 160.00 25.00 | A 0.00 -7.50 92.00 10.00 | B 0.00 12.50 128.00 20.00
+Other text RelativeXYX10: H 0.00 0.00 311.60 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 209.60 20.00
+Other RelativeXYX30offsetHorizontal: H 0.00 0.00 311.60 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 209.60 20.00
+Other RelativeXYX30offsetVertical: H 0.00 0.00 160.00 25.00 | A 0.00 -17.50 92.00 30.00 | B 0.00 22.50 128.00 20.00
+Other RelativeXYX30scaleHorizontal: H 0.00 0.00 311.60 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 209.60 20.00
+Other RelativeXYX30scaleVertical: H 0.00 0.00 160.00 25.00 | A 0.00 -17.50 92.00 30.00 | B 0.00 22.50 128.00 20.00
+Other text RelativeXYX30: H 0.00 0.00 311.60 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 209.60 20.00
+Other RelativeXYXY10offsetHorizontal: H 0.00 0.00 311.60 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 209.60 20.00
+Other RelativeXYXY10offsetVertical: H 0.00 0.00 160.00 52.00 | A 0.00 -6.00 92.00 10.00 | B 0.00 14.00 128.00 32.00
+Other RelativeXYXY10scaleHorizontal: H 0.00 0.00 311.60 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 209.60 20.00
+Other RelativeXYXY10scaleVertical: H 0.00 0.00 160.00 52.00 | A 0.00 -6.00 92.00 10.00 | B 0.00 14.00 128.00 32.00
+Other text RelativeXYXY10: H 0.00 0.00 311.60 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 209.60 20.00
+Other RelativeXYXY30offsetHorizontal: H 0.00 0.00 311.60 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 209.60 24.00
+Other RelativeXYXY30offsetVertical: H 0.00 0.00 160.00 88.00 | A 0.00 -14.00 92.00 30.00 | B 0.00 26.00 128.00 48.00
+Other RelativeXYXY30scaleHorizontal: H 0.00 0.00 311.60 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 209.60 24.00
+Other RelativeXYXY30scaleVertical: H 0.00 0.00 160.00 88.00 | A 0.00 -14.00 92.00 30.00 | B 0.00 26.00 128.00 48.00
+Other text RelativeXYXY30: H 0.00 0.00 311.60 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 209.60 24.00
+Other RelativeXYY10offsetHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 0.00 20.00
+Other RelativeXYY10offsetVertical: H 0.00 0.00 0.00 52.00 | A 0.00 -6.00 92.00 10.00 | B 0.00 14.00 0.00 32.00
+Other RelativeXYY10scaleHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 0.00 20.00
+Other RelativeXYY10scaleVertical: H 0.00 0.00 0.00 52.00 | A 0.00 -6.00 92.00 10.00 | B 0.00 14.00 0.00 32.00
+Other text RelativeXYY10: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 0.00 20.00
+Other RelativeXYY30offsetHorizontal: H 0.00 0.00 0.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 0.00 24.00
+Other RelativeXYY30offsetVertical: H 0.00 0.00 0.00 88.00 | A 0.00 -14.00 92.00 30.00 | B 0.00 26.00 0.00 48.00
+Other RelativeXYY30scaleHorizontal: H 0.00 0.00 0.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 0.00 24.00
+Other RelativeXYY30scaleVertical: H 0.00 0.00 0.00 88.00 | A 0.00 -14.00 92.00 30.00 | B 0.00 26.00 0.00 48.00
+Other text RelativeXYY30: H 0.00 0.00 0.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 0.00 24.00
+Other RelativeXYNone10offsetHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 0.00 20.00
+Other RelativeXYNone10offsetVertical: H 0.00 0.00 0.00 25.00 | A 0.00 -7.50 92.00 10.00 | B 0.00 12.50 0.00 20.00
+Other RelativeXYNone10scaleHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 0.00 20.00
+Other RelativeXYNone10scaleVertical: H 0.00 0.00 0.00 25.00 | A 0.00 -7.50 92.00 10.00 | B 0.00 12.50 0.00 20.00
+Other text RelativeXYNone10: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 0.00 20.00
+Other RelativeXYNone30offsetHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 0.00 20.00
+Other RelativeXYNone30offsetVertical: H 0.00 0.00 0.00 25.00 | A 0.00 -17.50 92.00 30.00 | B 0.00 22.50 0.00 20.00
+Other RelativeXYNone30scaleHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 0.00 20.00
+Other RelativeXYNone30scaleVertical: H 0.00 0.00 0.00 25.00 | A 0.00 -17.50 92.00 30.00 | B 0.00 22.50 0.00 20.00
+Other text RelativeXYNone30: H 0.00 0.00 0.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 0.00 20.00
+Other RelativeYYX10offsetHorizontal: H 0.00 0.00 122.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYX10offsetVertical: H 0.00 0.00 92.00 25.00 | A 0.00 -7.50 92.00 10.00 | B 0.00 12.50 20.00 20.00
+Other RelativeYYX10scaleHorizontal: H 0.00 0.00 122.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYX10scaleVertical: H 0.00 0.00 92.00 25.00 | A 0.00 -7.50 92.00 10.00 | B 0.00 12.50 20.00 20.00
+Other text RelativeYYX10: H 0.00 0.00 122.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYX30offsetHorizontal: H 0.00 0.00 126.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYX30offsetVertical: H 0.00 0.00 92.00 25.00 | A 0.00 -17.50 92.00 30.00 | B 0.00 22.50 20.00 20.00
+Other RelativeYYX30scaleHorizontal: H 0.00 0.00 126.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYX30scaleVertical: H 0.00 0.00 92.00 25.00 | A 0.00 -17.50 92.00 30.00 | B 0.00 22.50 20.00 20.00
+Other text RelativeYYX30: H 0.00 0.00 126.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYXY10offsetHorizontal: H 0.00 0.00 122.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYXY10offsetVertical: H 0.00 0.00 92.00 52.00 | A 0.00 -6.00 92.00 10.00 | B 0.00 14.00 32.00 32.00
+Other RelativeYYXY10scaleHorizontal: H 0.00 0.00 122.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYXY10scaleVertical: H 0.00 0.00 92.00 52.00 | A 0.00 -6.00 92.00 10.00 | B 0.00 14.00 32.00 32.00
+Other text RelativeYYXY10: H 0.00 0.00 122.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYXY30offsetHorizontal: H 0.00 0.00 126.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 24.00 24.00
+Other RelativeYYXY30offsetVertical: H 0.00 0.00 92.00 88.00 | A 0.00 -14.00 92.00 30.00 | B 0.00 26.00 48.00 48.00
+Other RelativeYYXY30scaleHorizontal: H 0.00 0.00 126.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 24.00 24.00
+Other RelativeYYXY30scaleVertical: H 0.00 0.00 92.00 88.00 | A 0.00 -14.00 92.00 30.00 | B 0.00 26.00 48.00 48.00
+Other text RelativeYYXY30: H 0.00 0.00 126.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 24.00 24.00
+Other RelativeYYY10offsetHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYY10offsetVertical: H 0.00 0.00 0.00 52.00 | A 0.00 -6.00 92.00 10.00 | B 0.00 14.00 32.00 32.00
+Other RelativeYYY10scaleHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYY10scaleVertical: H 0.00 0.00 0.00 52.00 | A 0.00 -6.00 92.00 10.00 | B 0.00 14.00 32.00 32.00
+Other text RelativeYYY10: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYY30offsetHorizontal: H 0.00 0.00 0.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 24.00 24.00
+Other RelativeYYY30offsetVertical: H 0.00 0.00 0.00 88.00 | A 0.00 -14.00 92.00 30.00 | B 0.00 26.00 48.00 48.00
+Other RelativeYYY30scaleHorizontal: H 0.00 0.00 0.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 24.00 24.00
+Other RelativeYYY30scaleVertical: H 0.00 0.00 0.00 88.00 | A 0.00 -14.00 92.00 30.00 | B 0.00 26.00 48.00 48.00
+Other text RelativeYYY30: H 0.00 0.00 0.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 3.00 24.00 24.00
+Other RelativeYYNone10offsetHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYNone10offsetVertical: H 0.00 0.00 0.00 25.00 | A 0.00 -7.50 92.00 10.00 | B 0.00 12.50 20.00 20.00
+Other RelativeYYNone10scaleHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYNone10scaleVertical: H 0.00 0.00 0.00 25.00 | A 0.00 -7.50 92.00 10.00 | B 0.00 12.50 20.00 20.00
+Other text RelativeYYNone10: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYNone30offsetHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYNone30offsetVertical: H 0.00 0.00 0.00 25.00 | A 0.00 -17.50 92.00 30.00 | B 0.00 22.50 20.00 20.00
+Other RelativeYYNone30scaleHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 20.00 20.00
+Other RelativeYYNone30scaleVertical: H 0.00 0.00 0.00 25.00 | A 0.00 -17.50 92.00 30.00 | B 0.00 22.50 20.00 20.00
+Other text RelativeYYNone30: H 0.00 0.00 0.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 2.50 20.00 20.00
+Other RelativeXXX10offsetHorizontal: H 0.00 0.00 311.60 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 -92.30 209.60 209.60
+Other RelativeXXX10offsetVertical: H 0.00 0.00 160.00 25.00 | A 0.00 -61.50 92.00 10.00 | B 0.00 -41.50 128.00 128.00
+Other RelativeXXX10scaleHorizontal: H 0.00 0.00 311.60 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 -92.30 209.60 209.60
+Other RelativeXXX10scaleVertical: H 0.00 0.00 160.00 25.00 | A 0.00 -61.50 92.00 10.00 | B 0.00 -41.50 128.00 128.00
+Other text RelativeXXX10: H 0.00 0.00 311.60 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 -92.30 209.60 209.60
+Other RelativeXXX30offsetHorizontal: H 0.00 0.00 311.60 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 -92.30 209.60 209.60
+Other RelativeXXX30offsetVertical: H 0.00 0.00 160.00 25.00 | A 0.00 -71.50 92.00 30.00 | B 0.00 -31.50 128.00 128.00
+Other RelativeXXX30scaleHorizontal: H 0.00 0.00 311.60 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 -92.30 209.60 209.60
+Other RelativeXXX30scaleVertical: H 0.00 0.00 160.00 25.00 | A 0.00 -71.50 92.00 30.00 | B 0.00 -31.50 128.00 128.00
+Other text RelativeXXX30: H 0.00 0.00 311.60 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 -92.30 209.60 209.60
+Other RelativeXXXY10offsetHorizontal: H 0.00 0.00 311.60 209.60 | A 0.00 75.00 92.00 10.00 | B 102.00 -24.80 209.60 209.60
+Other RelativeXXXY10offsetVertical: H 0.00 0.00 160.00 148.00 | A 0.00 0.00 92.00 10.00 | B 0.00 20.00 128.00 128.00
+Other RelativeXXXY10scaleHorizontal: H 0.00 0.00 311.60 209.60 | A 0.00 75.00 92.00 10.00 | B 102.00 -24.80 209.60 209.60
+Other RelativeXXXY10scaleVertical: H 0.00 0.00 160.00 148.00 | A 0.00 0.00 92.00 10.00 | B 0.00 20.00 128.00 128.00
+Other text RelativeXXXY10: H 0.00 0.00 311.60 209.60 | A 0.00 75.00 92.00 10.00 | B 102.00 -24.80 209.60 209.60
+Other RelativeXXXY30offsetHorizontal: H 0.00 0.00 311.60 209.60 | A 0.00 65.00 92.00 30.00 | B 102.00 -24.80 209.60 209.60
+Other RelativeXXXY30offsetVertical: H 0.00 0.00 160.00 168.00 | A 0.00 0.00 92.00 30.00 | B 0.00 40.00 128.00 128.00
+Other RelativeXXXY30scaleHorizontal: H 0.00 0.00 311.60 209.60 | A 0.00 65.00 92.00 30.00 | B 102.00 -24.80 209.60 209.60
+Other RelativeXXXY30scaleVertical: H 0.00 0.00 160.00 168.00 | A 0.00 0.00 92.00 30.00 | B 0.00 40.00 128.00 128.00
+Other text RelativeXXXY30: H 0.00 0.00 311.60 209.60 | A 0.00 65.00 92.00 30.00 | B 102.00 -24.80 209.60 209.60
+Other RelativeXXY10offsetHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 12.50 0.00 0.00
+Other RelativeXXY10offsetVertical: H 0.00 0.00 0.00 93.60 | A 0.00 36.80 92.00 10.00 | B 0.00 56.80 0.00 0.00
+Other RelativeXXY10scaleHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 12.50 0.00 0.00
+Other RelativeXXY10scaleVertical: H 0.00 0.00 0.00 93.60 | A 0.00 36.80 92.00 10.00 | B 0.00 56.80 0.00 0.00
+Other text RelativeXXY10: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 12.50 0.00 0.00
+Other RelativeXXY30offsetHorizontal: H 0.00 0.00 0.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 15.00 0.00 0.00
+Other RelativeXXY30offsetVertical: H 0.00 0.00 0.00 113.60 | A 0.00 36.80 92.00 30.00 | B 0.00 76.80 0.00 0.00
+Other RelativeXXY30scaleHorizontal: H 0.00 0.00 0.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 15.00 0.00 0.00
+Other RelativeXXY30scaleVertical: H 0.00 0.00 0.00 113.60 | A 0.00 36.80 92.00 30.00 | B 0.00 76.80 0.00 0.00
+Other text RelativeXXY30: H 0.00 0.00 0.00 30.00 | A 0.00 0.00 92.00 30.00 | B 102.00 15.00 0.00 0.00
+Other RelativeXXNone10offsetHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 12.50 0.00 0.00
+Other RelativeXXNone10offsetVertical: H 0.00 0.00 0.00 25.00 | A 0.00 2.50 92.00 10.00 | B 0.00 22.50 0.00 0.00
+Other RelativeXXNone10scaleHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 12.50 0.00 0.00
+Other RelativeXXNone10scaleVertical: H 0.00 0.00 0.00 25.00 | A 0.00 2.50 92.00 10.00 | B 0.00 22.50 0.00 0.00
+Other text RelativeXXNone10: H 0.00 0.00 0.00 25.00 | A 0.00 7.50 92.00 10.00 | B 102.00 12.50 0.00 0.00
+Other RelativeXXNone30offsetHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 12.50 0.00 0.00
+Other RelativeXXNone30offsetVertical: H 0.00 0.00 0.00 25.00 | A 0.00 -7.50 92.00 30.00 | B 0.00 32.50 0.00 0.00
+Other RelativeXXNone30scaleHorizontal: H 0.00 0.00 0.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 12.50 0.00 0.00
+Other RelativeXXNone30scaleVertical: H 0.00 0.00 0.00 25.00 | A 0.00 -7.50 92.00 30.00 | B 0.00 32.50 0.00 0.00
+Other text RelativeXXNone30: H 0.00 0.00 0.00 25.00 | A 0.00 -2.50 92.00 30.00 | B 102.00 12.50 0.00 0.00
+Grown FrameXYNonenothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00
+Grown FrameXYNonenothing1.2: H 140.80 78.00 259.20 144.00 | S 140.80 78.00 259.20 144.00
+Grown FrameXYNonebox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown FrameXYNonebox1.2: H 184.00 52.80 216.00 194.40 | S 184.00 52.80 216.00 194.40 | A 184.00 52.80 84.00 174.96
+Grown FrameXYNonelist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown FrameXYNonelist1.2: H 184.00 52.80 216.00 194.40 | S 184.00 52.80 216.00 194.40 | A 250.00 62.52 84.00 174.96
+Grown FrameXNonenothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00
+Grown FrameXNonenothing1.2: H 140.80 100.00 259.20 100.00 | S 140.80 100.00 259.20 120.00
+Grown FrameXNonebox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown FrameXNonebox1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | A 184.00 100.00 84.00 108.00
+Grown FrameXNonelist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown FrameXNonelist1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | A 250.00 106.00 84.00 108.00
+Grown FrameYNonenothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00
+Grown FrameYNonenothing1.2: H 220.00 78.00 180.00 144.00 | S 220.00 78.00 216.00 144.00
+Grown FrameYNonebox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown FrameYNonebox1.2: H 220.00 52.80 180.00 194.40 | S 220.00 52.80 216.00 194.40 | A 220.00 52.80 84.00 174.96
+Grown FrameYNonelist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown FrameYNonelist1.2: H 220.00 52.80 180.00 194.40 | S 220.00 52.80 216.00 194.40 | A 286.00 62.52 84.00 174.96
+Grown ScrollingFrameXYNonenothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameXYNonenothing1.2: H 140.80 78.00 259.20 144.00 | S 140.80 78.00 259.20 144.00 | canvas 259.20 144.00
+Grown ScrollingFrameXYNonebox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameXYNonebox1.2: H 184.00 90.00 216.00 120.00 | S 184.00 90.00 216.00 120.00 | canvas 216.00 120.00 | A 184.00 90.00 84.00 108.00
+Grown ScrollingFrameXYNonelist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameXYNonelist1.2: H 184.00 90.00 216.00 120.00 | S 184.00 90.00 216.00 120.00 | canvas 216.00 120.00 | A 250.00 96.00 84.00 108.00
+Grown ScrollingFrameXYXnothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameXYXnothing1.2: H 140.80 78.00 259.20 144.00 | S 140.80 78.00 259.20 144.00 | canvas 259.20 144.00
+Grown ScrollingFrameXYXbox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameXYXbox1.2: H 184.00 90.00 216.00 120.00 | S 184.00 90.00 216.00 120.00 | canvas 216.00 120.00 | A 184.00 90.00 84.00 108.00
+Grown ScrollingFrameXYXlist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameXYXlist1.2: H 184.00 90.00 216.00 120.00 | S 184.00 90.00 216.00 120.00 | canvas 216.00 120.00 | A 250.00 96.00 84.00 108.00
+Grown ScrollingFrameXYYnothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameXYYnothing1.2: H 140.80 78.00 259.20 144.00 | S 140.80 78.00 259.20 144.00 | canvas 259.20 144.00
+Grown ScrollingFrameXYYbox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 67.50 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameXYYbox1.2: H 184.00 90.00 216.00 120.00 | S 184.00 90.00 216.00 120.00 | canvas 216.00 162.00 | A 184.00 90.00 84.00 108.00
+Grown ScrollingFrameXYYlist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 67.50 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameXYYlist1.2: H 184.00 90.00 216.00 120.00 | S 184.00 90.00 216.00 120.00 | canvas 216.00 162.00 | A 250.00 96.00 84.00 108.00
+Grown ScrollingFrameXYXYnothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameXYXYnothing1.2: H 140.80 78.00 259.20 144.00 | S 140.80 78.00 259.20 144.00 | canvas 259.20 144.00
+Grown ScrollingFrameXYXYbox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 67.50 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameXYXYbox1.2: H 184.00 90.00 216.00 120.00 | S 184.00 90.00 216.00 120.00 | canvas 216.00 162.00 | A 184.00 90.00 84.00 108.00
+Grown ScrollingFrameXYXYlist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 67.50 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameXYXYlist1.2: H 184.00 90.00 216.00 120.00 | S 184.00 90.00 216.00 120.00 | canvas 216.00 162.00 | A 250.00 96.00 84.00 108.00
+Grown ScrollingFrameXNonenothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameXNonenothing1.2: H 140.80 100.00 259.20 100.00 | S 140.80 100.00 259.20 120.00 | canvas 259.20 120.00
+Grown ScrollingFrameXNonebox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameXNonebox1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | canvas 216.00 120.00 | A 184.00 100.00 84.00 108.00
+Grown ScrollingFrameXNonelist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameXNonelist1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | canvas 216.00 120.00 | A 250.00 106.00 84.00 108.00
+Grown ScrollingFrameXXnothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameXXnothing1.2: H 140.80 100.00 259.20 100.00 | S 140.80 100.00 259.20 120.00 | canvas 259.20 120.00
+Grown ScrollingFrameXXbox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameXXbox1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | canvas 216.00 120.00 | A 184.00 100.00 84.00 108.00
+Grown ScrollingFrameXXlist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameXXlist1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | canvas 216.00 120.00 | A 250.00 106.00 84.00 108.00
+Grown ScrollingFrameXYnothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameXYnothing1.2: H 140.80 100.00 259.20 100.00 | S 140.80 100.00 259.20 120.00 | canvas 259.20 120.00
+Grown ScrollingFrameXYbox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameXYbox1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | canvas 216.00 120.00 | A 184.00 100.00 84.00 108.00
+Grown ScrollingFrameXYlist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameXYlist1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | canvas 216.00 120.00 | A 250.00 106.00 84.00 108.00
+Grown ScrollingFrameXXYnothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameXXYnothing1.2: H 140.80 100.00 259.20 100.00 | S 140.80 100.00 259.20 120.00 | canvas 259.20 120.00
+Grown ScrollingFrameXXYbox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameXXYbox1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | canvas 216.00 120.00 | A 184.00 100.00 84.00 108.00
+Grown ScrollingFrameXXYlist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameXXYlist1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | canvas 216.00 120.00 | A 250.00 106.00 84.00 108.00
+Grown ScrollingFrameYNonenothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameYNonenothing1.2: H 220.00 78.00 180.00 144.00 | S 220.00 78.00 216.00 144.00 | canvas 216.00 144.00
+Grown ScrollingFrameYNonebox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameYNonebox1.2: H 220.00 90.00 180.00 120.00 | S 220.00 90.00 216.00 120.00 | canvas 216.00 120.00 | A 220.00 90.00 84.00 108.00
+Grown ScrollingFrameYNonelist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameYNonelist1.2: H 220.00 90.00 180.00 120.00 | S 220.00 90.00 216.00 120.00 | canvas 216.00 120.00 | A 286.00 96.00 84.00 108.00
+Grown ScrollingFrameYXnothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameYXnothing1.2: H 220.00 78.00 180.00 144.00 | S 220.00 78.00 216.00 144.00 | canvas 216.00 144.00
+Grown ScrollingFrameYXbox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameYXbox1.2: H 220.00 90.00 180.00 120.00 | S 220.00 90.00 216.00 120.00 | canvas 216.00 120.00 | A 220.00 90.00 84.00 108.00
+Grown ScrollingFrameYXlist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameYXlist1.2: H 220.00 90.00 180.00 120.00 | S 220.00 90.00 216.00 120.00 | canvas 216.00 120.00 | A 286.00 96.00 84.00 108.00
+Grown ScrollingFrameYYnothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameYYnothing1.2: H 220.00 78.00 180.00 144.00 | S 220.00 78.00 216.00 144.00 | canvas 216.00 144.00
+Grown ScrollingFrameYYbox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 67.50 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameYYbox1.2: H 220.00 90.00 180.00 120.00 | S 220.00 90.00 216.00 120.00 | canvas 216.00 162.00 | A 220.00 90.00 84.00 108.00
+Grown ScrollingFrameYYlist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 67.50 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameYYlist1.2: H 220.00 90.00 180.00 120.00 | S 220.00 90.00 216.00 120.00 | canvas 216.00 162.00 | A 286.00 96.00 84.00 108.00
+Grown ScrollingFrameYXYnothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 50.00
+Grown ScrollingFrameYXYnothing1.2: H 220.00 78.00 180.00 144.00 | S 220.00 78.00 216.00 144.00 | canvas 216.00 144.00
+Grown ScrollingFrameYXYbox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 67.50 | A 220.00 100.00 35.00 45.00
+Grown ScrollingFrameYXYbox1.2: H 220.00 90.00 180.00 120.00 | S 220.00 90.00 216.00 120.00 | canvas 216.00 162.00 | A 220.00 90.00 84.00 108.00
+Grown ScrollingFrameYXYlist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | canvas 90.00 67.50 | A 247.50 102.50 35.00 45.00
+Grown ScrollingFrameYXYlist1.2: H 220.00 90.00 180.00 120.00 | S 220.00 90.00 216.00 120.00 | canvas 216.00 162.00 | A 286.00 96.00 84.00 108.00
+Grown TextLabelXYNonenothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00
+Grown TextLabelXYNonenothing1.2: H 140.80 78.00 259.20 144.00 | S 140.80 78.00 259.20 144.00
+Grown TextLabelXYNonebox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown TextLabelXYNonebox1.2: H 184.00 52.80 216.00 194.40 | S 184.00 52.80 216.00 194.40 | A 184.00 52.80 84.00 174.96
+Grown TextLabelXYNonelist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown TextLabelXYNonelist1.2: H 184.00 52.80 216.00 194.40 | S 184.00 52.80 216.00 194.40 | A 250.00 62.52 84.00 174.96
+Grown TextLabelXNonenothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00
+Grown TextLabelXNonenothing1.2: H 140.80 100.00 259.20 100.00 | S 140.80 100.00 259.20 120.00
+Grown TextLabelXNonebox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown TextLabelXNonebox1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | A 184.00 100.00 84.00 108.00
+Grown TextLabelXNonelist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown TextLabelXNonelist1.2: H 184.00 100.00 216.00 100.00 | S 184.00 100.00 216.00 120.00 | A 250.00 106.00 84.00 108.00
+Grown TextLabelYNonenothing0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00
+Grown TextLabelYNonenothing1.2: H 220.00 78.00 180.00 144.00 | S 220.00 78.00 216.00 144.00
+Grown TextLabelYNonebox0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 220.00 100.00 35.00 45.00
+Grown TextLabelYNonebox1.2: H 220.00 52.80 180.00 194.40 | S 220.00 52.80 216.00 194.40 | A 220.00 52.80 84.00 174.96
+Grown TextLabelYNonelist0.5: H 220.00 100.00 180.00 100.00 | S 220.00 100.00 90.00 50.00 | A 247.50 102.50 35.00 45.00
+Grown TextLabelYNonelist1.2: H 220.00 52.80 180.00 194.40 | S 220.00 52.80 216.00 194.40 | A 286.00 62.52 84.00 174.96
+Ratio XY1small: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 20.00 20.00
+Ratio XY1smalltall: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 20.00 20.00
+Ratio XY1smallgrow: H 0.00 0.00 200.00 200.00 | A 0.00 0.00 20.00 20.00
+Ratio XY1tall: H 0.00 0.00 60.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio XY1talltall: H 0.00 0.00 60.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio XY1tallgrow: H 0.00 0.00 200.00 200.00 | A 0.00 0.00 50.00 110.00
+Ratio XY1wide: H 0.00 0.00 290.00 60.00 | A 0.00 0.00 290.00 20.00
+Ratio XY1widetall: H 0.00 0.00 290.00 60.00 | A 0.00 0.00 290.00 20.00
+Ratio XY1widegrow: H 0.00 0.00 290.00 290.00 | A 0.00 0.00 290.00 20.00
+Ratio XY1scaled: H 0.00 0.00 100.00 120.00 | A 0.00 0.00 50.00 120.00
+Ratio XY1scaledtall: H 0.00 0.00 100.00 120.00 | A 0.00 0.00 50.00 120.00
+Ratio XY1scaledgrow: H 0.00 0.00 200.00 200.00 | A 0.00 0.00 100.00 170.00
+Ratio XY1list: H 0.00 0.00 100.00 100.00 | M 0.00 0.00 100.00 100.00 | A 0.00 0.00 95.00 40.00 | B 0.00 50.00 50.00 50.00
+Ratio XY1listtall: H 0.00 0.00 100.00 100.00 | M 0.00 0.00 100.00 100.00 | A 0.00 0.00 95.00 40.00 | B 0.00 50.00 50.00 50.00
+Ratio XY1listgrow: H 0.00 0.00 285.00 285.00 | M 0.00 -0.00 285.00 250.80 | A 0.00 -0.00 270.75 40.00 | B 0.00 50.00 142.50 50.00
+Ratio XY2.87small: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 20.00 20.00
+Ratio XY2.87smalltall: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 20.00 20.00
+Ratio XY2.87smallgrow: H 0.00 0.00 200.00 69.69 | A 0.00 0.00 20.00 20.00
+Ratio XY2.87tall: H 0.00 0.00 172.20 110.00 | A 0.00 0.00 50.00 110.00
+Ratio XY2.87talltall: H 0.00 0.00 172.20 110.00 | A 0.00 0.00 50.00 110.00
+Ratio XY2.87tallgrow: H 0.00 0.00 200.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio XY2.87wide: H 0.00 0.00 290.00 60.00 | A 0.00 0.00 290.00 20.00
+Ratio XY2.87widetall: H 0.00 0.00 290.00 60.00 | A 0.00 0.00 290.00 20.00
+Ratio XY2.87widegrow: H 0.00 0.00 290.00 101.05 | A 0.00 0.00 290.00 20.00
+Ratio XY2.87scaled: H 0.00 0.00 172.20 100.00 | A 0.00 0.00 86.10 100.00
+Ratio XY2.87scaledtall: H 0.00 0.00 172.20 100.00 | A 0.00 0.00 86.10 100.00
+Ratio XY2.87scaledgrow: H 0.00 -0.00 200.00 104.84 | A 0.00 -0.00 100.00 104.84
+Ratio XY2.87list: H 0.00 0.00 287.00 100.00 | M 0.00 0.00 287.00 100.00 | A 0.00 0.00 272.65 40.00 | B 0.00 50.00 143.50 50.00
+Ratio XY2.87listtall: H 0.00 0.00 287.00 100.00 | M 0.00 0.00 287.00 100.00 | A 0.00 0.00 272.65 40.00 | B 0.00 50.00 143.50 50.00
+Ratio XY2.87listgrow: H 0.00 0.00 380.00 132.40 | M 0.00 0.00 380.00 116.52 | A 0.00 0.00 361.00 40.00 | B 0.00 50.00 190.00 50.00
+Ratio XY5small: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 20.00 20.00
+Ratio XY5smalltall: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 20.00 20.00
+Ratio XY5smallgrow: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 20.00 20.00
+Ratio XY5tall: H 0.00 0.00 200.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio XY5talltall: H 0.00 0.00 200.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio XY5tallgrow: H 0.00 0.00 200.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio XY5wide: H 0.00 0.00 290.00 40.00 | A 0.00 0.00 290.00 20.00
+Ratio XY5widetall: H 0.00 0.00 290.00 40.00 | A 0.00 0.00 290.00 20.00
+Ratio XY5widegrow: H 0.00 0.00 290.00 58.00 | A 0.00 0.00 290.00 20.00
+Ratio XY5scaled: H 0.00 0.00 200.00 90.00 | A 0.00 0.00 100.00 90.00
+Ratio XY5scaledtall: H 0.00 0.00 200.00 90.00 | A 0.00 0.00 100.00 90.00
+Ratio XY5scaledgrow: H 0.00 0.00 200.00 90.00 | A 0.00 0.00 100.00 90.00
+Ratio XY5list: H 0.00 0.00 380.00 100.00 | M 0.00 0.00 380.00 100.00 | A 0.00 0.00 361.00 40.00 | B 0.00 50.00 190.00 50.00
+Ratio XY5listtall: H 0.00 0.00 380.00 100.00 | M 0.00 0.00 380.00 100.00 | A 0.00 0.00 361.00 40.00 | B 0.00 50.00 190.00 50.00
+Ratio XY5listgrow: H 0.00 0.00 380.00 100.00 | M 0.00 0.00 380.00 100.00 | A 0.00 0.00 361.00 40.00 | B 0.00 50.00 190.00 50.00
+Ratio X1small: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 20.00 20.00
+Ratio X1smalltall: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 20.00 20.00
+Ratio X1smallgrow: H 0.00 0.00 200.00 200.00 | A 0.00 0.00 20.00 20.00
+Ratio X1tall: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 50.00 110.00
+Ratio X1talltall: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 50.00 110.00
+Ratio X1tallgrow: H 0.00 0.00 200.00 200.00 | A 0.00 0.00 50.00 110.00
+Ratio X1wide: H 0.00 0.00 290.00 60.00 | A 0.00 0.00 290.00 20.00
+Ratio X1widetall: H 0.00 0.00 290.00 60.00 | A 0.00 0.00 290.00 20.00
+Ratio X1widegrow: H 0.00 0.00 290.00 290.00 | A 0.00 0.00 290.00 20.00
+Ratio X1scaled: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 50.00 100.00
+Ratio X1scaledtall: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 50.00 100.00
+Ratio X1scaledgrow: H 0.00 0.00 200.00 200.00 | A 0.00 0.00 100.00 170.00
+Ratio X1list: H 0.00 0.00 60.00 60.00 | M 0.00 0.00 60.00 100.00 | A 0.00 0.00 57.00 40.00 | B 0.00 50.00 30.00 50.00
+Ratio X1listtall: H 0.00 0.00 60.00 60.00 | M 0.00 0.00 60.00 100.00 | A 0.00 0.00 57.00 40.00 | B 0.00 50.00 30.00 50.00
+Ratio X1listgrow: H 0.00 0.00 285.00 285.00 | M 0.00 -0.00 285.00 250.80 | A 0.00 -0.00 270.75 40.00 | B 0.00 50.00 142.50 50.00
+Ratio X2.87small: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 20.00 20.00
+Ratio X2.87smalltall: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 20.00 20.00
+Ratio X2.87smallgrow: H 0.00 0.00 200.00 69.69 | A 0.00 0.00 20.00 20.00
+Ratio X2.87tall: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 50.00 110.00
+Ratio X2.87talltall: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 50.00 110.00
+Ratio X2.87tallgrow: H 0.00 0.00 200.00 69.69 | A 0.00 0.00 50.00 110.00
+Ratio X2.87wide: H 0.00 0.00 290.00 60.00 | A 0.00 0.00 290.00 20.00
+Ratio X2.87widetall: H 0.00 0.00 290.00 60.00 | A 0.00 0.00 290.00 20.00
+Ratio X2.87widegrow: H 0.00 0.00 290.00 101.05 | A 0.00 0.00 290.00 20.00
+Ratio X2.87scaled: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 86.10 100.00
+Ratio X2.87scaledtall: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 86.10 100.00
+Ratio X2.87scaledgrow: H 0.00 0.00 200.00 69.69 | A 0.00 -0.00 100.00 104.84
+Ratio X2.87list: H 0.00 0.00 172.20 60.00 | M 0.00 0.00 172.20 100.00 | A 0.00 0.00 163.59 40.00 | B 0.00 50.00 86.10 50.00
+Ratio X2.87listtall: H 0.00 0.00 172.20 60.00 | M 0.00 0.00 172.20 100.00 | A 0.00 0.00 163.59 40.00 | B 0.00 50.00 86.10 50.00
+Ratio X2.87listgrow: H 0.00 0.00 380.00 132.40 | M 0.00 0.00 380.00 116.52 | A 0.00 0.00 361.00 40.00 | B 0.00 50.00 190.00 50.00
+Ratio X5small: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 20.00 20.00
+Ratio X5smalltall: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 20.00 20.00
+Ratio X5smallgrow: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 20.00 20.00
+Ratio X5tall: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 50.00 110.00
+Ratio X5talltall: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 50.00 110.00
+Ratio X5tallgrow: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 50.00 110.00
+Ratio X5wide: H 0.00 0.00 290.00 40.00 | A 0.00 0.00 290.00 20.00
+Ratio X5widetall: H 0.00 0.00 290.00 40.00 | A 0.00 0.00 290.00 20.00
+Ratio X5widegrow: H 0.00 0.00 290.00 58.00 | A 0.00 0.00 290.00 20.00
+Ratio X5scaled: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 100.00 90.00
+Ratio X5scaledtall: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 100.00 90.00
+Ratio X5scaledgrow: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 100.00 90.00
+Ratio X5list: H 0.00 0.00 285.00 57.00 | M 0.00 0.00 285.00 100.00 | A 0.00 0.00 270.75 40.00 | B 0.00 50.00 142.50 50.00
+Ratio X5listtall: H 0.00 0.00 285.00 57.00 | M 0.00 0.00 285.00 100.00 | A 0.00 0.00 270.75 40.00 | B 0.00 50.00 142.50 50.00
+Ratio X5listgrow: H 0.00 0.00 380.00 76.00 | M 0.00 0.00 380.00 100.00 | A 0.00 0.00 361.00 40.00 | B 0.00 50.00 190.00 50.00
+Ratio Y1small: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 20.00 20.00
+Ratio Y1smalltall: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 20.00 20.00
+Ratio Y1smallgrow: H 0.00 0.00 200.00 200.00 | A 0.00 0.00 20.00 20.00
+Ratio Y1tall: H 0.00 0.00 60.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio Y1talltall: H 0.00 0.00 60.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio Y1tallgrow: H 0.00 0.00 200.00 200.00 | A 0.00 0.00 50.00 110.00
+Ratio Y1wide: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 290.00 20.00
+Ratio Y1widetall: H 0.00 0.00 60.00 60.00 | A 0.00 0.00 290.00 20.00
+Ratio Y1widegrow: H 0.00 0.00 200.00 200.00 | A 0.00 0.00 290.00 20.00
+Ratio Y1scaled: H 0.00 0.00 100.00 120.00 | A 0.00 0.00 50.00 120.00
+Ratio Y1scaledtall: H 0.00 0.00 100.00 120.00 | A 0.00 0.00 50.00 120.00
+Ratio Y1scaledgrow: H 0.00 0.00 200.00 200.00 | A 0.00 0.00 100.00 170.00
+Ratio Y1list: H 0.00 0.00 100.00 100.00 | M 0.00 0.00 100.00 100.00 | A 0.00 0.00 95.00 40.00 | B 0.00 50.00 50.00 50.00
+Ratio Y1listtall: H 0.00 0.00 100.00 100.00 | M 0.00 0.00 100.00 100.00 | A 0.00 0.00 95.00 40.00 | B 0.00 50.00 50.00 50.00
+Ratio Y1listgrow: H 0.00 0.00 200.00 200.00 | M 0.00 0.00 200.00 176.00 | A 0.00 0.00 190.00 40.00 | B 0.00 50.00 100.00 50.00
+Ratio Y2.87small: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 20.00 20.00
+Ratio Y2.87smalltall: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 20.00 20.00
+Ratio Y2.87smallgrow: H 0.00 0.00 200.00 69.69 | A 0.00 0.00 20.00 20.00
+Ratio Y2.87tall: H 0.00 0.00 172.20 110.00 | A 0.00 0.00 50.00 110.00
+Ratio Y2.87talltall: H 0.00 0.00 172.20 110.00 | A 0.00 0.00 50.00 110.00
+Ratio Y2.87tallgrow: H 0.00 0.00 200.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio Y2.87wide: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 290.00 20.00
+Ratio Y2.87widetall: H 0.00 0.00 172.20 60.00 | A 0.00 0.00 290.00 20.00
+Ratio Y2.87widegrow: H 0.00 0.00 200.00 69.69 | A 0.00 0.00 290.00 20.00
+Ratio Y2.87scaled: H 0.00 0.00 172.20 100.00 | A 0.00 0.00 86.10 100.00
+Ratio Y2.87scaledtall: H 0.00 0.00 172.20 100.00 | A 0.00 0.00 86.10 100.00
+Ratio Y2.87scaledgrow: H 0.00 -0.00 200.00 104.84 | A 0.00 -0.00 100.00 104.84
+Ratio Y2.87list: H 0.00 0.00 190.00 100.00 | M 0.00 0.00 190.00 100.00 | A 0.00 0.00 180.50 40.00 | B 0.00 50.00 95.00 50.00
+Ratio Y2.87listtall: H 0.00 0.00 190.00 100.00 | M 0.00 0.00 190.00 100.00 | A 0.00 0.00 180.50 40.00 | B 0.00 50.00 95.00 50.00
+Ratio Y2.87listgrow: H 0.00 0.00 200.00 100.00 | M 0.00 0.00 200.00 100.00 | A 0.00 0.00 190.00 40.00 | B 0.00 50.00 100.00 50.00
+Ratio Y5small: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 20.00 20.00
+Ratio Y5smalltall: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 20.00 20.00
+Ratio Y5smallgrow: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 20.00 20.00
+Ratio Y5tall: H 0.00 0.00 200.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio Y5talltall: H 0.00 0.00 200.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio Y5tallgrow: H 0.00 0.00 200.00 110.00 | A 0.00 0.00 50.00 110.00
+Ratio Y5wide: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 290.00 20.00
+Ratio Y5widetall: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 290.00 20.00
+Ratio Y5widegrow: H 0.00 0.00 200.00 40.00 | A 0.00 0.00 290.00 20.00
+Ratio Y5scaled: H 0.00 0.00 200.00 90.00 | A 0.00 0.00 100.00 90.00
+Ratio Y5scaledtall: H 0.00 0.00 200.00 90.00 | A 0.00 0.00 100.00 90.00
+Ratio Y5scaledgrow: H 0.00 0.00 200.00 90.00 | A 0.00 0.00 100.00 90.00
+Ratio Y5list: H 0.00 0.00 200.00 100.00 | M 0.00 0.00 200.00 100.00 | A 0.00 0.00 190.00 40.00 | B 0.00 50.00 100.00 50.00
+Ratio Y5listtall: H 0.00 0.00 200.00 100.00 | M 0.00 0.00 200.00 100.00 | A 0.00 0.00 190.00 40.00 | B 0.00 50.00 100.00 50.00
+Ratio Y5listgrow: H 0.00 0.00 200.00 100.00 | M 0.00 0.00 200.00 100.00 | A 0.00 0.00 190.00 40.00 | B 0.00 50.00 100.00 50.00
+Scaled XYXfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 213.00 34.10
+Scaled XYXfalse6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 74.00 34.00
+Scaled XYXfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 213.00 34.10
+Scaled XYXfalse6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled XYXfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 93.00 | T 8.00 17.67 338.00 57.66
+Scaled XYXfalse14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 184.00 34.00
+Scaled XYXfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 93.00 | T 8.00 17.67 338.00 57.66
+Scaled XYXfalse14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled XYXtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 213.00 34.10
+Scaled XYXtrue6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 74.00 34.00
+Scaled XYXtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 213.00 34.10
+Scaled XYXtrue6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled XYXtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 93.00 | T 8.00 17.67 338.00 57.66
+Scaled XYXtrue14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 184.00 34.00
+Scaled XYXtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 93.00 | T 8.00 17.67 338.00 57.66
+Scaled XYXtrue14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled XYYfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 4.50 100.00 46.00
+Scaled XYYfalse6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled XYYfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled XYYfalse6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 4.50 100.00 46.00
+Scaled XYYfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 108.00 | T 8.00 -36.00 100.00 144.00
+Scaled XYYfalse14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 8.00 30.00 39.00
+Scaled XYYfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled XYYfalse14 0.25 0 0 0: H 0.00 0.00 400.00 108.00 | T 8.00 -36.00 100.00 144.00
+Scaled XYYtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 4.50 100.00 46.00
+Scaled XYYtrue6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled XYYtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled XYYtrue6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 4.50 100.00 46.00
+Scaled XYYtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 108.00 | T 8.00 -36.00 100.00 144.00
+Scaled XYYtrue14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 8.00 30.00 39.00
+Scaled XYYtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled XYYtrue14 0.25 0 0 0: H 0.00 0.00 400.00 108.00 | T 8.00 -36.00 100.00 144.00
+Scaled XYXYfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled XYXYfalse6 0 30 0 34: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled XYXYfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled XYXYfalse6 0.25 0 0 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled XYXYfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled XYXYfalse14 0 30 0 34: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled XYXYfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled XYXYfalse14 0.25 0 0 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled XYXYtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled XYXYtrue6 0 30 0 34: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled XYXYtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled XYXYtrue6 0.25 0 0 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled XYXYtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled XYXYtrue14 0 30 0 34: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled XYXYtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled XYXYtrue14 0.25 0 0 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled XXfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled XXfalse6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 74.00 34.00
+Scaled XXfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 74.00 34.10
+Scaled XXfalse6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled XXfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 184.00 34.10
+Scaled XXfalse14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 184.00 34.00
+Scaled XXfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 184.00 34.10
+Scaled XXfalse14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled XXtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled XXtrue6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 74.00 34.00
+Scaled XXtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 74.00 34.10
+Scaled XXtrue6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled XXtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 184.00 34.10
+Scaled XXtrue14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 184.00 34.00
+Scaled XXtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 184.00 34.10
+Scaled XXtrue14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled XYfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled XYfalse6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled XYfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled XYfalse6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 100.00 27.00
+Scaled XYfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled XYfalse14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled XYfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled XYfalse14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 18.50 100.00 18.00
+Scaled XYtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled XYtrue6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled XYtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled XYtrue6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 100.00 27.00
+Scaled XYtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled XYtrue14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled XYtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled XYtrue14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 18.50 100.00 18.00
+Scaled XXYfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled XXYfalse6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 59.00 34.00
+Scaled XXYfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 59.00 34.10
+Scaled XXYfalse6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 100.00 27.00
+Scaled XXYfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 147.00 34.10
+Scaled XXYfalse14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 147.00 34.00
+Scaled XXYfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 147.00 34.10
+Scaled XXYfalse14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 147.00 27.00
+Scaled XXYtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled XXYtrue6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 59.00 34.00
+Scaled XXYtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 59.00 34.10
+Scaled XXYtrue6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 100.00 27.00
+Scaled XXYtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 147.00 34.10
+Scaled XXYtrue14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 147.00 34.00
+Scaled XXYtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 147.00 34.10
+Scaled XXYtrue14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 147.00 27.00
+Scaled YXfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 213.00 34.10
+Scaled YXfalse6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 74.00 34.00
+Scaled YXfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 213.00 34.10
+Scaled YXfalse6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled YXfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 93.00 | T 8.00 17.67 338.00 57.66
+Scaled YXfalse14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 184.00 34.00
+Scaled YXfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 93.00 | T 8.00 17.67 338.00 57.66
+Scaled YXfalse14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled YXtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 213.00 34.10
+Scaled YXtrue6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 74.00 34.00
+Scaled YXtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 213.00 34.10
+Scaled YXtrue6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled YXtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 93.00 | T 8.00 17.67 338.00 57.66
+Scaled YXtrue14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 184.00 34.00
+Scaled YXtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 93.00 | T 8.00 17.67 338.00 57.66
+Scaled YXtrue14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled YYfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 4.50 100.00 46.00
+Scaled YYfalse6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled YYfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled YYfalse6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 4.50 100.00 46.00
+Scaled YYfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 108.00 | T 8.00 -36.00 100.00 144.00
+Scaled YYfalse14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 8.00 30.00 39.00
+Scaled YYfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled YYfalse14 0.25 0 0 0: H 0.00 0.00 400.00 108.00 | T 8.00 -36.00 100.00 144.00
+Scaled YYtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 4.50 100.00 46.00
+Scaled YYtrue6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled YYtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled YYtrue6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 4.50 100.00 46.00
+Scaled YYtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 108.00 | T 8.00 -36.00 100.00 144.00
+Scaled YYtrue14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 8.00 30.00 39.00
+Scaled YYtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled YYtrue14 0.25 0 0 0: H 0.00 0.00 400.00 108.00 | T 8.00 -36.00 100.00 144.00
+Scaled YXYfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled YXYfalse6 0 30 0 34: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled YXYfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled YXYfalse6 0.25 0 0 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled YXYfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled YXYfalse14 0 30 0 34: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled YXYfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled YXYfalse14 0.25 0 0 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled YXYtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled YXYtrue6 0 30 0 34: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled YXYtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled YXYtrue6 0.25 0 0 0: H 0.00 0.00 400.00 77.50 | T 8.00 -22.50 213.00 100.00
+Scaled YXYtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled YXYtrue14 0 30 0 34: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled YXYtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled YXYtrue14 0.25 0 0 0: H 0.00 0.00 400.00 112.50 | T 8.00 -37.50 274.00 150.00
+Scaled NoneXfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled NoneXfalse6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 74.00 34.00
+Scaled NoneXfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 74.00 34.10
+Scaled NoneXfalse6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled NoneXfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 184.00 34.10
+Scaled NoneXfalse14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 184.00 34.00
+Scaled NoneXfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 184.00 34.10
+Scaled NoneXfalse14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled NoneXtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled NoneXtrue6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 74.00 34.00
+Scaled NoneXtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 74.00 34.10
+Scaled NoneXtrue6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled NoneXtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 184.00 34.10
+Scaled NoneXtrue14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 184.00 34.00
+Scaled NoneXtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 184.00 34.10
+Scaled NoneXtrue14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 27.50 100.00 0.00
+Scaled NoneYfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled NoneYfalse6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled NoneYfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled NoneYfalse6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 100.00 27.00
+Scaled NoneYfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled NoneYfalse14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled NoneYfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled NoneYfalse14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 18.50 100.00 18.00
+Scaled NoneYtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled NoneYtrue6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled NoneYtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled NoneYtrue6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 100.00 27.00
+Scaled NoneYtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled NoneYtrue14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 30.00 34.00
+Scaled NoneYtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 0.00 34.10
+Scaled NoneYtrue14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 18.50 100.00 18.00
+Scaled NoneXYfalse6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled NoneXYfalse6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 59.00 34.00
+Scaled NoneXYfalse6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 59.00 34.10
+Scaled NoneXYfalse6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 100.00 27.00
+Scaled NoneXYfalse14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 147.00 34.10
+Scaled NoneXYfalse14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 147.00 34.00
+Scaled NoneXYfalse14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 147.00 34.10
+Scaled NoneXYfalse14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 147.00 27.00
+Scaled NoneXYtrue6 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 100.00 34.10
+Scaled NoneXYtrue6 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 59.00 34.00
+Scaled NoneXYtrue6 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 59.00 34.10
+Scaled NoneXYtrue6 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 100.00 27.00
+Scaled NoneXYtrue14 0.25 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 147.00 34.10
+Scaled NoneXYtrue14 0 30 0 34: H 0.00 0.00 400.00 55.00 | T 8.00 10.50 147.00 34.00
+Scaled NoneXYtrue14 0 0 0.6200000047683716 0: H 0.00 0.00 400.00 55.00 | T 8.00 10.45 147.00 34.10
+Scaled NoneXYtrue14 0.25 0 0 0: H 0.00 0.00 400.00 55.00 | T 8.00 14.00 147.00 27.00

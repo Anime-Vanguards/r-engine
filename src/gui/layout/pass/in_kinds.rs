@@ -109,4 +109,7 @@ pub struct Resolved {
     /// What its own Size asks for before any constraint, of an object that holds children (`RecordCold::asked`)
     #[doc(hidden)]
     pub asked: Option<(f64, f64)>,
+    /// How high its text counts for a frame automatic on Y (pass.rs `text_down`)
+    #[doc(hidden)]
+    pub text_down: Option<f64>,
 }

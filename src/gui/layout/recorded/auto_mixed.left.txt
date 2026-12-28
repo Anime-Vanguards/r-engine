@@ -1,0 +1,11 @@
+Empty gridScaleXY0
+Empty gridScaleXY5
+Empty gridScaleX0
+Empty gridScaleX5
+Empty gridScaleY0
+Empty gridScaleY5
+Ratio XY1listgrow
+Hidden size longXYfalse
+Hidden size longXYtrue
+Hidden size longXfalse
+Hidden size longXtrue

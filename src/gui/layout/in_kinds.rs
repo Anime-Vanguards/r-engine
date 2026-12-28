@@ -210,6 +210,9 @@ pub struct SizeArgs {
     /// The axis on which an automatic list's scaled Padding counts against its whole room first (`RecordCold::gap_room`).
     #[doc(hidden)]
     pub gap_room: Option<u8>,
+    /// The axes on which an automatic list holds it: an offset below 0 counts there; see BaseSize.
+    #[doc(hidden)]
+    pub listed: (bool, bool),
     #[doc(hidden)]
     pub full_w: Option<f64>,
     #[doc(hidden)]

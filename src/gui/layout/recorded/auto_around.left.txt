@@ -1,0 +1,5 @@
+ratioGrowXYListed
+scaleXYWords
+ownPadXYListed
+ownPadYListed
+canvasListed

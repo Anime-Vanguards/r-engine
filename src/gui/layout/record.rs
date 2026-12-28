@@ -202,6 +202,11 @@ pub struct RecordCold {
     /// What this object's own Size asks for before its constraints or its parent's layout change it, in its local units: what its
     /// childless automatic children count their Size against (pass.rs `layout_children`)
     pub asked: Option<(f64, f64)>,
+    /// What a scaled box in an automatic object makes of the room it was first measured in, twice over (local units; None on an axis
+    /// that has no such room): the least its automatic text counts its Size against (pass.rs `layout_children`)
+    pub leaf: Option<(Option<f64>, Option<f64>)>,
+    /// How high the text of a label counts for a frame automatic on Y (pass.rs `text_down`)
+    pub text_down: Option<f64>,
 }
 
 impl RecordCold {
@@ -236,6 +241,8 @@ impl RecordCold {
         boxed: None,
         gap_room: None,
         asked: None,
+        leaf: None,
+        text_down: None,
     };
 
     /// same_inputs' cold fields
@@ -263,6 +270,8 @@ impl RecordCold {
             && a.local_sizing_h == b.local_sizing_h
             && a.boxed == b.boxed
             && a.asked == b.asked
+            && a.leaf == b.leaf
+            && a.text_down == b.text_down
             && same_cells(&a.cells, &b.cells)
     }
 }
