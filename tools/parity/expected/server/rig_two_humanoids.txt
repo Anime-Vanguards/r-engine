@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 10 of 10 lines all 2 sessions print alike; recording automation/server/rig_two_humanoids/2026-12-28-001756-2bda66
+# captured: 2026-12-28
+the second one taller | placed: 2.000 of its size, 2 changes | the second at 3: 3.000 | the first at 3: 3.000
+the first one taller | placed: 1.500 of its size, 2 changes | the second at 3: 3.000 | the first at 3: 3.000
+the second one alone has scales | placed: 1.500 of its size, 1 changes | the second at 3: 3.000
+the first one alone has scales | placed: 1.500 of its size, 1 changes | the first at 3: 3.000
+a saved place that is no number (saved before), a height of 2 | attachment 0.000 -nan(ind) 0.000 | C0 0.000 0.000 0.000 | C1 -0.000 -1.698 0.000
+a place that is no number (saved before), a height of 2 | attachment -0.000 0.401 0.000 | C0 -0.000 0.401 0.000 | C1 -0.000 -1.698 0.000
+a saved place that is no number (saved before), a width of 2 | attachment 0.000 -nan(ind) 0.000 | C0 0.000 0.000 0.000 | C1 -0.000 -0.849 0.000
+a place that is no number (saved before), a width of 2 | attachment -0.000 0.200 0.000 | C0 -0.000 0.200 0.000 | C1 -0.000 -0.849 0.000
+a saved place that is no number (saved before), out and in | attachment 0.000 -nan(ind) 0.000 | C0 0.000 0.000 0.000 | C1 -0.000 -0.849 0.000
+a place that is no number (saved before), out and in | attachment -0.000 0.200 0.000 | C0 -0.000 0.200 0.000 | C1 -0.000 -0.849 0.000

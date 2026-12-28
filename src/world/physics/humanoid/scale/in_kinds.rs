@@ -5,7 +5,7 @@ use super::*;
 #[derive(Default)]
 #[doc(hidden)]
 pub struct Changes {
-    pending: Vec<InstanceId>,
+    pending: std::collections::VecDeque<InstanceId>,
     slots: Vec<Option<(InstanceId, bool)>>,
     /// Model:ScaleTo writes the scale values of a body it sizes itself: they ask for no resize ([`write_sized`])
     #[doc(hidden)]
@@ -39,13 +39,29 @@ impl Changes {
             return;
         }
         self.slots[i] = Some((humanoid, initial));
-        self.pending.push(humanoid);
+        self.pending.push_back(humanoid);
     }
 
+    /// How many places of the queue are taken
     #[doc(hidden)]
-    #[allow(clippy::should_implement_trait)]
-    pub fn next(&mut self) -> Option<(InstanceId, bool)> {
-        while let Some(h) = self.pending.pop() {
+    pub fn queued(&self) -> usize {
+        self.pending.len()
+    }
+
+    /// The rigs of the queue, the one asked for last first
+    #[doc(hidden)]
+    pub fn from_last(&self) -> impl Iterator<Item = InstanceId> + '_ {
+        self.pending.iter().rev().copied()
+    }
+
+    /// The next rig of the queue's first `left` places, in the order they were asked for: of two Humanoids in one model the later one's
+    /// scales are the ones it ends with (rig_two_humanoids.luau). What is queued meanwhile comes after them and stays.
+    #[doc(hidden)]
+    pub fn next(&mut self, left: &mut usize) -> Option<(InstanceId, bool)> {
+        while *left > 0 {
+            *left -= 1;
+            // (a resize inside this one may have emptied the queue)
+            let h = self.pending.pop_front()?;
             let slot = &mut self.slots[h.index as usize];
             if slot.is_some_and(|(id, _)| id == h) { return slot.take(); }
         }

@@ -3037,6 +3037,117 @@ fn humanoid_handlers_inside_an_uncharged_call_are_charged() {
     assert_eq!(muted.get(), 0);
 }
 
+/// The Humanoids' step resizes the rigs asked for as it begins: a handler of the resize (SignalBehavior Immediate) that asks for another
+/// each time gets it in the next step, not in the same one again and again.
+#[test]
+fn humanoid_a_resize_that_asks_for_another_waits_for_the_next_step() {
+    let (engine, lua) = scene(RunContext::Server);
+    engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+    run(&lua, &engine, r#"
+        local post = game:GetService("RunService").PostSimulation
+        local model, h, root = Instance.new("Model"), Instance.new("Humanoid"), Instance.new("Part")
+        root.Name, root.Size, root.Anchored, root.Parent = "HumanoidRootPart", Vector3.new(2, 2, 1), true, model
+        local function scale(value, parent)
+            local x = Instance.new("NumberValue")
+            x.Name, x.Value, x.Parent = "BodyHeightScale", value, parent
+            return x
+        end
+        local width = scale(1, h)
+        width.Name = "BodyWidthScale"
+        local first = scale(1.5, h)
+        h.RigType, h.Parent, model.Parent = Enum.HumanoidRigType.R15, model, workspace
+        assert(root.Size.Y == 3, "sized as it came")
+        local ran, busy = 0, false
+        root:GetPropertyChangedSignal("Size"):Connect(function()
+            if busy or ran >= 2000 then return end
+            ran, busy = ran + 1, true
+            scale(1.5, h):Destroy()
+            busy = false
+        end)
+        first:Destroy()
+        post:Wait()
+        local once = ran
+        post:Wait()
+        assert(once >= 1 and once <= 2, `{once} resizes in a step`)
+        assert(ran > once and ran <= once + 2, `{ran - once} resizes in the next step`)
+    "#);
+}
+
+/// Each Humanoid of a model sizes it, in their order: it ends with the later one's scales (Studio 0.751, client and server:
+/// rig_two_humanoids.luau).
+#[test]
+fn humanoid_two_in_a_model_size_it_in_their_order() {
+    let (engine, lua) = scene(RunContext::Server);
+    run(&lua, &engine, r#"
+        for _, heights in { { 1.5, 2 }, { 2, 1.5 } } do
+            local model, root = Instance.new("Model"), Instance.new("Part")
+            root.Name, root.Size, root.Anchored, root.Parent = "HumanoidRootPart", Vector3.new(2, 2, 1), true, model
+            for _, height in heights do
+                local h, x = Instance.new("Humanoid"), Instance.new("NumberValue")
+                x.Name, x.Value, x.Parent = "BodyHeightScale", height, h
+                h.RigType, h.Parent = Enum.HumanoidRigType.R15, model
+            end
+            model.Parent = workspace
+            assert(root.Size.Y == 2 * heights[2], `{heights[1]}, then {heights[2]}: {root.Size}`)
+        end
+    "#);
+}
+
+/// Of many Humanoids in one model the last eight size it, and the last one's scales stay.
+#[test]
+fn humanoid_many_in_a_model_size_it_eight_times_at_most() {
+    let (engine, lua) = scene(RunContext::Server);
+    engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+    run(&lua, &engine, r#"
+        for _, many in { 8, 40 } do
+            local folder, roots, changes = Instance.new("Folder"), {}, {}
+            for at = 1, 2 do
+                local model, root = Instance.new("Model"), Instance.new("Part")
+                root.Name, root.Size, root.Anchored, root.Parent = "HumanoidRootPart", Vector3.new(2, 2, 1), true, model
+                for i = 1, many do
+                    local h, x = Instance.new("Humanoid"), Instance.new("NumberValue")
+                    x.Name, x.Value, x.Parent = "BodyHeightScale", 1 + i / 100, h
+                    h.RigType, h.Parent = Enum.HumanoidRigType.R15, model
+                end
+                changes[at], roots[at], model.Parent = 0, root, folder
+                root:GetPropertyChangedSignal("Size"):Connect(function() changes[at] += 1 end)
+            end
+            folder.Parent = workspace
+            for at, root in roots do
+                assert(changes[at] == 8, `{many} Humanoids: {changes[at]} sizes`)
+                assert(math.abs(root.Size.Y - 2 * (1 + many / 100)) < 1e-5, `{many} Humanoids: {root.Size}`)
+            end
+        end
+    "#);
+}
+
+/// A joint whose rig attachment came to a place that is no number has the identity there, as a script's write of such an offset leaves it
+/// (Studio 0.751, client and server: rig_two_humanoids.luau).
+#[test]
+fn humanoid_a_joint_at_an_attachment_that_is_nowhere_has_the_identity() {
+    let (engine, lua) = scene(RunContext::Server);
+    run(&lua, &engine, r#"
+        for _, name in { "BodyHeightScale", "BodyWidthScale" } do
+            for _, bad in { 0 / 0, math.huge } do
+                local rig = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+                local upper, lower = rig.UpperTorso, rig.LowerTorso
+                local waist = Instance.new("Motor6D")
+                if upper:FindFirstChild("Waist") then upper.Waist:Destroy() end
+                waist.Name, waist.Part0, waist.Part1, waist.Parent = "Waist", lower, upper, upper
+                rig.Parent = workspace
+                local saved = lower.WaistRigAttachment:FindFirstChild("OriginalPosition") or Instance.new("Vector3Value")
+                saved.Name, saved.Value, saved.Parent = "OriginalPosition", Vector3.new(0, bad, 0), lower.WaistRigAttachment
+                rig.Humanoid[name].Value = 2
+                for _, at in { waist.C0, waist.C1 } do
+                    for _, x in { at:GetComponents() } do assert(x - x == 0, `{name}, {bad}: {at}`) end
+                end
+                assert(waist.C0 == CFrame.identity and waist.C1.Y < 0, `{name}, {bad}: {waist.C0}, {waist.C1}`)
+                rig:Destroy()
+            end
+        end
+    "#);
+}
+
 /// A rig's scales written while it comes in resize nothing (loopback/rig_resize_handlers.luau). A handler of another rig that one of its
 /// own handlers brings in is taken to do as much.
 #[test]

@@ -86,13 +86,21 @@ fn resize(engine: &Engine) {
     if let Some(lua) = crate::lua::raw::engine_lua(engine) { apply(&lua, engine); }
 }
 
-/// Resizes the rigs asked for, each on its own: one that cannot be sized is reported and leaves the others theirs. A handler that asks
-/// for another resize of a rig while one is under way (SignalBehavior Immediate) gets it at once, and the first then goes on with the
+/// Resizes the rigs asked for by now, each on its own: one that cannot be sized is reported and leaves the others theirs. One asked for
+/// meanwhile with no write that resizes at once (a scale taken out) waits for the next step, so no handler keeps this going. A handler that
+/// asks for another resize of a rig while one is under way (SignalBehavior Immediate) gets it at once, and the first then goes on with the
 /// scales it read, C0 and C1 last, as Studio's does: the body ends with the sizes of both.
+/// Of more than [`IN_ONE_MODEL`] Humanoids in one model the last ones alone size it, and none is sized any more once the script whose write
+/// asked for it has had its time (watchdog/in_engine.rs `spent`).
 pub(in crate::world) fn apply(lua: &Lua, engine: &Engine) {
+    let (mut left, passed_over) = {
+        let state = engine.state.borrow();
+        (state.humanoids.scales.queued(), crowd(&state))
+    };
     loop {
-        let item = engine.state.borrow_mut().humanoids.scales.next();
+        let item = engine.state.borrow_mut().humanoids.scales.next(&mut left);
         let Some((h, initial)) = item else { return };
+        if passed_over.contains(&h) || engine.state.borrow().sched.timeout.as_ref().is_some_and(|timeout| timeout.spent()) { continue; }
         let in_world = {
             let state = engine.state.borrow();
             state.dom.get(h).is_some() && crate::world::humanoid::in_its_world(engine, &state, h)
@@ -103,6 +111,23 @@ pub(in crate::world) fn apply(lua: &Lua, engine: &Engine) {
             engine.warn(format!("resizing a character: {error}"));
         }
     }
+}
+
+/// The most Humanoids of one model that size it in one call; the last one's scales are what stays
+const IN_ONE_MODEL: usize = 8;
+
+/// The Humanoids of the queue that [`IN_ONE_MODEL`] others in the same model come after
+fn crowd(state: &State) -> rustc_hash::FxHashSet<InstanceId> {
+    let mut over = rustc_hash::FxHashSet::default();
+    if state.humanoids.scales.queued() <= IN_ONE_MODEL { return over; }
+    let mut seen: rustc_hash::FxHashMap<InstanceId, usize> = rustc_hash::FxHashMap::default();
+    for h in state.humanoids.scales.from_last() {
+        let Some(model) = state.dom.get(h).and_then(|humanoid| humanoid.parent) else { continue };
+        let count = seen.entry(model).or_default();
+        *count += 1;
+        if *count > IN_ONE_MODEL { over.insert(h); }
+    }
+    over
 }
 
 /// A rig is being resized as it comes into the Workspace (`Changes::entering`) until this drops, a panic's unwinding included.

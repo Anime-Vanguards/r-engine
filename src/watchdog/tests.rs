@@ -451,6 +451,45 @@ fn no_handler_starts_at_once_past_the_timeout() {
     timeout.detach();
 }
 
+/// No further rig is sized once the write that brought them in has had its time: the handler of the first one's Size (SignalBehavior
+/// Immediate) runs past the timeout, and the second keeps the size it had.
+#[test]
+fn no_rig_is_sized_past_the_timeout() {
+    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    engine_lua::modules::interpret_all(&lua, &engine);
+    let timeout = ScriptTimeout::install_with(&lua, &engine, 0.05, 0, f64::INFINITY, f64::INFINITY).expect("a timeout");
+    engine.state.borrow_mut().sched.timeout = Some(timeout.clone());
+    engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+    let made = call(&lua, &engine, r#"
+        local folder = Instance.new("Folder")
+        shared.Folder, shared.Busy = folder, false
+        for _ = 1, 2 do
+            local model, h, root, scale = Instance.new("Model"), Instance.new("Humanoid"), Instance.new("Part"), Instance.new("NumberValue")
+            root.Name, root.Size, root.Anchored, root.Parent = "HumanoidRootPart", Vector3.new(2, 2, 1), true, model
+            scale.Name, scale.Value, scale.Parent = "BodyHeightScale", 1.5, h
+            h.RigType, h.Parent, model.Parent = Enum.HumanoidRigType.R15, model, folder
+            root:GetPropertyChangedSignal("Size"):Connect(function() while shared.Busy do end end)
+        end
+    "#);
+    assert_eq!(made, "finished");
+    let outcome = call(&lua, &engine, r#"
+        shared.Busy = true
+        shared.Folder.Parent = workspace
+        while true do end
+    "#);
+    assert!(timed_out(&outcome), "{outcome}");
+    let outcome = call(&lua, &engine, r#"
+        shared.Busy = false
+        local sizes = {}
+        for _, model in shared.Folder:GetChildren() do table.insert(sizes, model.HumanoidRootPart.Size.Y) end
+        assert(sizes[1] == 3 and sizes[2] == 2, table.concat(sizes, " "))
+    "#);
+    assert_eq!(outcome, "finished");
+    timeout.detach();
+}
+
 #[test]
 fn a_busy_wait_on_a_frozen_clock_ends_by_the_timeout() {
     // R_ENGINE_FROZEN_CLOCK=1: work moves no clock reading, so a loop waiting for os.clock, tick or os.time to pass a time

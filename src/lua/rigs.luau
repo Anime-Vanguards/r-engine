@@ -892,13 +892,20 @@ function Rigs.RebuildStandingHeight(Humanoid)
 	if not Found then return Unavailable() end
 	Humanoid.HipHeight = StandingHipHeight(Model, Root, BoundChild(Model, Root, "LowerTorso", "Root"))
 end
+-- An attachment's CFrame as a joint's offset: the identity where an entry is no finite number, as a script's write of C0 stores one
+-- (rig_two_humanoids "no number")
+local function OffsetAt(Attachment)
+	local At, Off = RawGet(Attachment, "CFrame"), 0
+	for _, X in { At:GetComponents() } do Off += X - X end
+	return if Off == 0 then At else CFrame.identity
+end
 local function UpdateMotorOffsets(Model, Live)
 	for _, Joint in Model:GetDescendants() do
 		if Joint:IsA("Motor6D") and Joint.Part0 and Joint.Part1 and (not Live or Joint.Parent == Joint.Part1) then
 			local A0, A1 = Joint.Part0:FindFirstChild(Joint.Name .. "RigAttachment"), Joint.Part1:FindFirstChild(Joint.Name .. "RigAttachment")
 			if A0 and A1 and (not Live or (A0:IsA("Attachment") and A1:IsA("Attachment"))) then
-				RawSet(Joint, "C0", RawGet(A0, "CFrame"), not Live)
-				RawSet(Joint, "C1", RawGet(A1, "CFrame"), not Live)
+				RawSet(Joint, "C0", OffsetAt(A0), not Live)
+				RawSet(Joint, "C1", OffsetAt(A1), not Live)
 			end
 		end
 	end
