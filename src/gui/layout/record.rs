@@ -193,6 +193,12 @@ pub struct RecordCold {
     pub align_start: Option<(bool, bool)>,
     pub local_sizing_w: Option<f64>,
     pub local_sizing_h: Option<f64>,
+    /// The axis of the list a flex item is in, in the item's second measure: along it, what is below the item's scaled boxes has those
+    /// boxes for its room (pass.rs `layout_children`)
+    pub boxed: Option<u8>,
+    /// The main axis of the flex item whose first measure this container is in: the scaled Padding of an automatic list in it counts
+    /// against the whole room there (pass.rs `extent_visit`)
+    pub gap_room: Option<u8>,
 }
 
 impl RecordCold {
@@ -224,6 +230,8 @@ impl RecordCold {
         align_start: None,
         local_sizing_w: None,
         local_sizing_h: None,
+        boxed: None,
+        gap_room: None,
     };
 
     /// same_inputs' cold fields
@@ -249,6 +257,7 @@ impl RecordCold {
             && a.measure_h == b.measure_h
             && a.local_sizing_w == b.local_sizing_w
             && a.local_sizing_h == b.local_sizing_h
+            && a.boxed == b.boxed
             && same_cells(&a.cells, &b.cells)
     }
 }

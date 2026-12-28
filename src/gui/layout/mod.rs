@@ -131,6 +131,9 @@ pub struct Layout {
     pub stored_stamps: Slots<u64>,
     #[doc(hidden)]
     pub size_memo: BoxSlots<Memo>,
+    /// Whether the measure of an automatic flex item left out a grid below it (`Pass::extent_visit`)
+    #[doc(hidden)]
+    pub grids_below: bool,
     #[doc(hidden)]
     pub root_stamps: Slots<u64>,
     #[doc(hidden)]
@@ -266,6 +269,7 @@ impl Layout {
             stamps: Slots::default(),
             stored_stamps: Slots::default(),
             size_memo: BoxSlots::default(),
+            grids_below: false,
             root_stamps: Slots::default(),
             root_generations: Slots::default(),
             scrolled: Vec::new(),

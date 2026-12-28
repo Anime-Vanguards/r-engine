@@ -2737,9 +2737,11 @@ fn same_boxes(script: &str, expected: &str, times: usize) {
     for line in &printed {
         let line = line.split_once(": ").unwrap().1;
         let (name, boxes) = line.split_once(if line.contains(": ") { ": " } else { " " }).unwrap_or((line, ""));
+        // (a difference of two places can be a zero with a sign, there and here)
+        let boxes = boxes.replace(" -0.00", " 0.00");
         let Some((_, want)) = expected.iter().find(|(case, _)| *case == name) else { continue };
         seen += 1;
-        if boxes != *want {
+        if boxes != want.replace(" -0.00", " 0.00") {
             wrong.push(format!("{name}\n  Roblox {want}\n  here   {boxes}"));
         }
     }
@@ -2781,6 +2783,101 @@ fn rows_with_offsets_and_lists_and_positions_below_a_flex_item() {
     same_boxes(script, include_str!("recorded/auto_place.txt"), 2);
     let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_tie.luau"));
     same_boxes(script, include_str!("recorded/auto_tie.txt"), 2);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_gap/2026-12-28-044946-1a182c. A list's
+/// scaled Padding in an automatic frame counts against the room the frame was measured in, at every depth.
+#[test]
+fn a_scaled_gap_counts_against_the_same_room_at_every_depth() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_gaps.luau"));
+    same_boxes(script, include_str!("recorded/auto_gaps.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_grid/2026-12-28-044946-db6c71 and
+/// rui_layout_grid2/2026-12-28-050026-b5dc95. How many cells to a line a grid has in an automatic item, and what the item
+/// takes from it.
+#[test]
+fn a_grid_in_an_automatic_flex_item_counts_from_a_cell_to_a_line() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_grids.luau"));
+    same_boxes(script, include_str!("recorded/auto_grids.txt"), 2);
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_grids_more.luau"));
+    same_boxes(script, include_str!("recorded/auto_grids_more.txt"), 2);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_shrink/2026-12-28-045040-041716 and
+/// rui_layout_after/2026-12-28-050417-2580a1. What an automatic item measures and holds once its list gave it its size.
+#[test]
+fn an_automatic_flex_item_is_measured_again_in_the_size_its_list_gave() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_shrunk.luau"));
+    same_boxes(script, include_str!("recorded/auto_shrunk.txt"), 2);
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_after.luau"));
+    same_boxes(script, include_str!("recorded/auto_after.txt"), 2);
+    same_boxes(script, include_str!("recorded/auto_after_words.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_items/2026-12-28-050936-255653. The size an
+/// item asks for across its list once the list gave it its size, and the lines of a grid across a list.
+#[test]
+fn an_item_takes_its_size_across_the_list_from_the_size_along_it() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_items.luau"));
+    same_boxes(script, include_str!("recorded/auto_items.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_own/2026-12-28-051307-e07f00. Automatic
+/// items that lay out a grid of their own, and the room of a list's items that have a Position.
+#[test]
+fn a_grid_that_is_a_flex_item_starts_from_its_own_size() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_own.luau"));
+    same_boxes(script, include_str!("recorded/auto_own.txt"), 2);
+    same_boxes(script, include_str!("recorded/auto_own_words.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_words/2026-12-28-050124-daf7e5. The room
+/// text wraps in, in automatic frames placed at a part of theirs.
+#[test]
+fn text_placed_in_an_automatic_frame_wraps_in_the_rest_of_its_room() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_words.luau"));
+    same_boxes(script, include_str!("recorded/auto_words.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_rooms/2026-12-28-055137-dbadc3,
+/// rui_layout_rooms2/2026-12-28-055459-fa9160 and rui_layout_rooms3/2026-12-28-055901-5fbb2d. What is below a scaled box in an
+/// automatic frame has the box's share of the frame's room, not of the frame.
+#[test]
+fn what_is_below_a_scaled_box_has_its_share_of_the_room() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_rooms.luau"));
+    same_boxes(script, include_str!("recorded/auto_rooms.txt"), 1);
+}
+
+#[test]
+fn labels_grids_and_limits_below_a_scaled_box() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_rooms_more.luau"));
+    same_boxes(script, include_str!("recorded/auto_rooms_more.txt"), 1);
+}
+
+#[test]
+fn scales_canvases_and_flex_items_with_scaled_boxes() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_rooms_scaled.luau"));
+    same_boxes(script, include_str!("recorded/auto_rooms_scaled.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_rooms4/2026-12-28-060259-498feb. Which boxes an automatic frame
+/// counts: wrapping and flex lists, automatic frames with a scaled Size, canvases.
+#[test]
+fn what_an_automatic_frame_counts_of_the_boxes_in_it() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_counts.luau"));
+    same_boxes(script, include_str!("recorded/auto_counts.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_canvas/2026-12-28-060934-9097ba and
+/// rui_layout_canvas2/2026-12-28-061952-f77ae9. What a canvas with an automatic size holds has the frame for its room: text no
+/// higher and no wider than that, and the gaps of lists.
+#[test]
+fn an_automatic_canvas_has_its_frame_for_room() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_canvas.luau"));
+    same_boxes(script, include_str!("recorded/auto_canvas.txt"), 1);
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_canvas_room.luau"));
+    same_boxes(script, include_str!("recorded/auto_canvas_room.txt"), 1);
 }
 
 /// An invisible item with a UIFlexItem is 0 x 0, as any in a list with flex (Studio 0.751, recording

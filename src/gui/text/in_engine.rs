@@ -15,9 +15,9 @@ pub trait TextLayouter {
 
 /// r-engine's [`TextLayouter`]: the text measured with the open font files' tables (crate::text_measure), as
 /// TextService:GetTextSize measures it: laid out in device px at floor(size x DPI), so TextBounds are a client's for the faces it
-/// has tables of. TextScaled takes the largest whole size whose text fits the box with every word whole, no more than 100 px on
-/// screen; a UITextSizeConstraint bounds the size; LineHeight spaces the lines apart; rich text is measured as the text its markup
-/// shows. Truncation leaves TextBounds as they are.
+/// has tables of. TextScaled takes the largest whole size whose text fits the box; a UITextSizeConstraint bounds the size;
+/// LineHeight spaces the lines apart; rich text is measured as the text its markup shows. Truncation leaves TextBounds as they
+/// are.
 pub struct StudioText;
 
 impl TextLayouter for StudioText {
@@ -45,18 +45,10 @@ impl TextLayouter for StudioText {
         // (the size in logical px the text is laid out at: floor(TextSize x UIScale), TextScaled's pick, or a constraint's bound)
         let effective = if object.scaled {
             let low = bounded.map_or_else(|| lmax((f32r(scale) + 1e-9).floor(), 1.0), |(low, _)| low);
-            // (no more than 100 px on screen under any UIScale: "Secret" in one of 1.5 in a frame without a size is 100 px high and not
-            // 150, recordings automation/client/rui_layout_odd2/2026-12-28-104245-9c7683 and ui-text/text-scaled-legacy-max)
-            let most = (100.0 / face.size + 1e-9).floor();
-            let high = lmax(bounded.map_or(most, |(_, high)| high.min(most)), low);
-            // (and breaks no word: "Secret" in a label 100 px wide that is automatic on Y is one line 46 px high, "Two words here" three
-            // of 48, recording automation/client/rui_layout_odd/2026-12-28-103713-94bb81)
-            let words_fit = |size: f64| {
-                !wrapped || text.split([' ', '\t', '\n']).all(|word| crate::text_measure::measure_runs(face, word, size, f64::INFINITY, dpi).0 <= box_w + 1e-6)
-            };
+            let high = bounded.map_or_else(|| lmax((f32r(100.0 * scale) + 1e-9).floor(), 1.0), |(low, high)| lmax(high, low));
             let fits = |size: f64| {
                 let (w, h, _) = measure(size);
-                w <= box_w + 1e-6 && h <= box_h + 1e-6 && words_fit(size)
+                w <= box_w + 1e-6 && h <= box_h + 1e-6
             };
             let picked = largest_fitting(low, lmax(high, low), fits);
             if picked < 3.0 && bounded.is_none() { 1.0 } else { picked }
@@ -69,7 +61,7 @@ impl TextLayouter for StudioText {
         };
         let (exact_x, exact_y, last_run) = measure(effective);
         // TextBounds of wrapped plain text count the lines the box holds: the first, then each whose bottom is within the
-        // box; TextFits and an automatic size still take every line (`fit_y`, `bounds_y`). Studio 0.751: 16 px SourceSans
+        // box, and an automatic height those of its room; TextFits takes every line (`fit_y`). Studio 0.751: 16 px SourceSans
         // one word to a line in a 40 x 120 label reads 112 high, TextFits false (ui-text/wrap-align/2026-12-16-172530-45acc1);
         // 18 px Legacy in a 120 x 24 label one 27 px line (tools/parity/probes/gui_server.luau). Rich text keeps its lines.
         let shown_y = if wrapped && !object.rich && exact_y > box_h {
@@ -87,7 +79,6 @@ impl TextLayouter for StudioText {
             exact_y
         };
         let (absolute_x, absolute_y) = (text_bounds(exact_x), text_bounds(shown_y));
-        let full_y = text_bounds(exact_y);
         let text_size = if object.scaled || bounded.is_some() { effective / scale } else { object.text_size };
         let measured = TextMeasure {
             text_size,
@@ -95,7 +86,7 @@ impl TextLayouter for StudioText {
             absolute_x,
             absolute_y,
             bounds_x: local_bounds(absolute_x, scale),
-            bounds_y: local_bounds(full_y, scale),
+            bounds_y: local_bounds(absolute_y, scale),
             fit_x: local_bounds(exact_x, scale),
             fit_y: local_bounds(exact_y, scale),
             layout_fits: !wrapped || exact_x <= box_w + 1e-6,

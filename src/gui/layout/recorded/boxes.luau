@@ -36,8 +36,7 @@ local function Case(name, build)
 	for _, flip in { false, true } do
 		Flip = flip
 		local root = Frame(Gui, name, UDim2.fromOffset(600, 480))
-		build(root)
-		table.insert(Cases, { root, flip })
+		if build(root) == false then root:Destroy() else table.insert(Cases, { root, flip }) end
 	end
 end
 local function Say()

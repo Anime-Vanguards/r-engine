@@ -148,8 +148,8 @@ pub struct Sized {
     /// A text object's TextBounds as this measure laid its text out (absolute px).
     #[doc(hidden)]
     pub bounds: Option<(f64, f64)>,
-    /// The room an object automatic on one axis with a UIAspectRatioConstraint gives its children to grow into on
-    /// that axis (local units, inside its padding); see ComputeSize.
+    /// The room an automatic object gives its children to grow into on its automatic axes, when that isn't its box
+    /// (local units, inside its padding); see ComputeSize.
     #[doc(hidden)]
     pub grow: Option<(Option<f64>, Option<f64>)>,
     /// What the plain children of an automatic object with a UIAspectRatioConstraint size their scale Size against on
@@ -160,6 +160,20 @@ pub struct Sized {
     /// shorter than its top and bottom padding: the box less the bottom padding (local units); see ComputeSize.
     #[doc(hidden)]
     pub start_y: Option<f64>,
+    /// A plain automatic flex item's size on its list's main axis as its first measure gives it, before its children
+    /// extended it: what the list shrinks, and what the children of a shrunk item lay out in; see ComputeSize.
+    #[doc(hidden)]
+    pub first: Option<f64>,
+    /// Whether that measure counted a grid; see ComputeSize.
+    #[doc(hidden)]
+    pub grids: bool,
+    /// The size an automatic parent measures an automatic object at: what it asks for before its children, once placed
+    /// in it, extend it (infinite where nothing does); see ComputeSize.
+    #[doc(hidden)]
+    pub stable: (f64, f64),
+    /// `stable` without the scale part of its Size: what a frame further out counts of it; see ComputeSize.
+    #[doc(hidden)]
+    pub counted: (f64, f64),
 }
 
 /// ComputeSize's inputs (the memo key; compared with Luau `==`).
@@ -169,6 +183,10 @@ pub struct SizeArgs {
     /// Main axis on which an automatic flex item is being measured from its contents.
     #[doc(hidden)]
     pub intrinsic: Option<(u8, f64)>,
+    /// The main axis of the flex list an automatic object is in, and the size the list gave it there, to measure it
+    /// again in.
+    #[doc(hidden)]
+    pub given: Option<(u8, f64)>,
     #[doc(hidden)]
     pub parent_w: f64,
     #[doc(hidden)]
@@ -183,6 +201,15 @@ pub struct SizeArgs {
     pub measure_parent_h: Option<f64>,
     #[doc(hidden)]
     pub available_h: Option<f64>,
+    /// The space a scaled Size is resolved in to find the room of what the object holds, where that isn't `parent_w` and
+    /// `parent_h`: the parent's own room; see LayoutChildren.
+    #[doc(hidden)]
+    pub room_w: Option<f64>,
+    #[doc(hidden)]
+    pub room_h: Option<f64>,
+    /// The axis on which an automatic list's scaled Padding counts against its whole room first (`RecordCold::gap_room`).
+    #[doc(hidden)]
+    pub gap_room: Option<u8>,
     #[doc(hidden)]
     pub full_w: Option<f64>,
     #[doc(hidden)]

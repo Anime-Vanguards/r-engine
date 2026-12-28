@@ -1,0 +1,6 @@
+listedHalf: Room 0.00 0.00 200.00 200.00 | Words 0.00 0.00 92.00 54.00
+listedOffset: Room 0.00 0.00 200.00 200.00 | Words 0.00 0.00 120.00 36.00
+listedEnd: Room 0.00 0.00 200.00 200.00 | Words 0.00 0.00 184.00 36.00
+listedHalfAuto: Room 0.00 0.00 200.00 200.00 | Holder 0.00 0.00 92.00 54.00 | Words 0.00 0.00 92.00 54.00
+listedOffsetAuto: Room 0.00 0.00 200.00 200.00 | Holder 0.00 0.00 120.00 36.00 | Words 0.00 0.00 120.00 36.00
+listedEndAuto: Room 0.00 0.00 200.00 200.00 | Holder 0.00 0.00 184.00 36.00 | Words 0.00 0.00 184.00 36.00

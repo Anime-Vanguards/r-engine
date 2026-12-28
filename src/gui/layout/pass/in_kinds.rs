@@ -1,5 +1,21 @@
 //! What the crate `kinds` has of `gui::layout::pass`, which itself is in `gui`
 
+/// What an automatic flex item counts of the containers below it that lay out their children, along its list's main
+/// axis (`Pass::extent_visit`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[doc(hidden)]
+pub enum Below {
+    /// Neither those with a UIListLayout nor those with a UIGridLayout.
+    Plain,
+    /// Those with a UIListLayout without flex too.
+    Lists,
+    /// Those with a UIGridLayout too (inside a list that counts).
+    All,
+    /// Only those with a UIGridLayout, by their box and by what they hold.
+    EmptyGrids,
+    /// Only those with a UIGridLayout, by what they hold.
+    Grids,
+}
 
 
 /// A UIListLayout line: its items `start..end` (positions in the flow), sizes along both axes.
@@ -35,6 +51,12 @@ pub struct ListScratch {
     pub crosses: Vec<f64>,
     #[doc(hidden)]
     pub limits: Vec<(f64, f64)>,
+    /// The items' sizes along the list as their first measure gives them (`Sized::first`); empty when none has one
+    #[doc(hidden)]
+    pub firsts: Vec<f64>,
+    /// Whether the items have their flexed sizes already
+    #[doc(hidden)]
+    pub flexed: bool,
 }
 
 /// Reused vectors of the list branch of LayoutChildren (taken while in use: lists do not nest
@@ -76,4 +98,8 @@ pub struct Resolved {
     pub basis: Option<(Option<f64>, Option<f64>)>,
     #[doc(hidden)]
     pub start_y: Option<f64>,
+    #[doc(hidden)]
+    pub first: Option<f64>,
+    #[doc(hidden)]
+    pub grids: bool,
 }
