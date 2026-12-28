@@ -125,6 +125,7 @@ fn a_server_has_no_local_player_and_renders_nothing() {
         end)
         Players.PlayerRemoving:Connect(function(Player) print("removing", Player.Name) end)
         local Player = Context.Join({ identity = { name = "Fake", userId = 7 } })
+        assert(Player.Presence == Enum.PlayerPresence.Connected, "a joined player's device has loaded")
         task.wait(0.1)
         print("frames", Rendered, Bound, Beats > 3, #Players:GetPlayers())
         Player:Kick("bye")

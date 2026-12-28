@@ -13,8 +13,8 @@
 //!   sim client's reading ([`READINGS`]). Studio's own settings service (the sim runs Studio's engine) is there and none of its
 //!   members is emulated: each read reports itself. RenderSettings' writes store without Changed (12 of its 15 settings
 //!   measured), the others' fire it; GameSettings.VideoCaptureEnabled drops a write, as every settings service does a Name
-//!   write (the roots rename); NetworkSettings' proxy settings refuse one (lacking capability RobloxScript), as reflection.rs
-//!   CAPABILITY_ONLY's PhysicsSettings ones refuse a read too.
+//!   write (the roots rename); NetworkSettings' proxy settings refuse one (lacking capability RobloxScript), and PhysicsSettings'
+//!   debug drawing ones a read too (identity 4, tools/parity/probes/global_settings_tree.luau; reflection.rs CAPABILITY_PROPERTIES).
 //! - GetService on a settings root ([`get_service`]) answers its own services; another root's it refuses as its child
 //!   ("Invalid parent for Service. RenderSettings cannot be parented to GlobalBasicSettings ."), or answers nil where a game
 //!   script lacks the service's capability ([`PLUGIN_SETTINGS`]); a service of the DataModel it refuses ([`REFUSED`]: "Not
@@ -127,7 +127,7 @@ const VALUES: &[(&str, &str, Setting)] = &[
     ("DebugSettings", "IsScriptStackTracingEnabled", Bool(true)),
     ("DebugSettings", "ReportSoundWarnings", Bool(false)),
     ("DebugSettings", "TickCountPreciseOverride", Item("TickCountSampleMethod", "Precise")),
-    // (PhysicsSettings' other settings read false; reflection.rs CAPABILITY_ONLY has the ones a plugin may not read)
+    // (PhysicsSettings' other settings read false; reflection.rs CAPABILITY_PROPERTIES has the ones a plugin may not read)
     ("PhysicsSettings", "AllowSleep", Bool(true)),
     ("PhysicsSettings", "ForceCSGv2", Bool(true)),
     ("PhysicsSettings", "PhysicsEnvironmentalThrottle", Item("EnviromentalPhysicsThrottle", "DefaultAuto")),

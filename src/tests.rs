@@ -18225,7 +18225,8 @@ fn editable_image_draws_keep_their_pixels() {
 }
 
 /// Studio 0.751 still stores the streaming and player settings absent from the script dump since 0.747. A place file
-/// can hold them, but a game script may neither read nor write them (tools/parity/probes/api_747.luau).
+/// can hold them, but a game script may neither read nor write them, where a plugin's code does (tools/parity/probes/api_747.luau,
+/// instance_api_texts.luau).
 #[test]
 fn settings_the_0_747_dump_leaves_out_are_still_stored() {
     let reflection = crate::Reflection::shared().unwrap();
@@ -18264,11 +18265,37 @@ fn settings_the_0_747_dump_leaves_out_are_still_stored() {
             local Ok, Problem = pcall(f)
             assert(not Ok and Problem == message, tostring(Problem))
         end
+        -- an edit run's code is a plugin's, which reads and writes them (their values: the same probe at plugin identity, and the
+        -- reference's "Defaults to 1024 studs"); one asks for a capability no plugin has
+        local Players, Starter = game:GetService("Players"), game:GetService("StarterPlayer")
+        assert(workspace.StreamingMinRadius == 64 and workspace.StreamingTargetRadius == 1024, workspace.StreamingMinRadius .. " " .. workspace.StreamingTargetRadius)
+        assert(Players.BanningEnabled == true and Players.UseStrafingAnimations == false and Starter.CreateDefaultPlayerModule == true)
+        workspace.StreamingTargetRadius = 256
+        workspace.StreamOutBehavior = Enum.StreamOutBehavior.Opportunistic
+        Players.BanningEnabled = false
+        assert(workspace.StreamingTargetRadius == 256 and workspace.StreamOutBehavior == Enum.StreamOutBehavior.Opportunistic and Players.BanningEnabled == false)
+        assert(workspace:GetStyled("StreamingTargetRadius") == 256)
+        fails("The current thread cannot read 'PlayerScriptsUseInputActionSystem' (lacking capability RobloxScript)", function() return workspace.PlayerScriptsUseInputActionSystem end)
+        "#,
+    );
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local function fails(message, f)
+            local Ok, Problem = pcall(f)
+            assert(not Ok and Problem == message, tostring(Problem))
+        end
         fails("The current thread cannot read 'StreamingMinRadius' (lacking capability PluginOrOpenCloud)", function() return workspace.StreamingMinRadius end)
         fails("The current thread cannot write 'StreamingTargetRadius' (lacking capability PluginOrOpenCloud)", function() workspace.StreamingTargetRadius = 64 end)
         fails("The current thread cannot read 'BanningEnabled' (lacking capability PluginOrOpenCloud)", function() return game:GetService("Players").BanningEnabled end)
         fails("The current thread cannot write 'CreateDefaultPlayerModule' (lacking capability PluginOrOpenCloud)", function() game:GetService("StarterPlayer").CreateDefaultPlayerModule = false end)
         fails("The current thread cannot read 'PlayerScriptsUseInputActionSystem' (lacking capability RobloxScript)", function() return workspace.PlayerScriptsUseInputActionSystem end)
+        fails("The current thread cannot read 'StreamingMinRadius' (lacking capability PluginOrOpenCloud)", function() return workspace:GetPropertyChangedSignal("StreamingMinRadius") end)
+        fails("The current thread cannot call IsPropertyModified() on Workspace.StreamingMinRadius (lacking capability PluginOrOpenCloud)", function() return workspace:IsPropertyModified("StreamingMinRadius") end)
+        fails("The current thread cannot call GetStyled() on 'StreamingMinRadius' (lacking capability PluginOrOpenCloud)", function() return workspace:GetStyled("StreamingMinRadius") end)
+        fails("The current thread cannot call IsPropertyModified() on Workspace.LevelOfDetail (lacking capability PluginOrOpenCloud)", function() return workspace:IsPropertyModified("LevelOfDetail") end)
         "#,
     );
 }
@@ -22210,10 +22237,6 @@ fn instance_api_errors_and_locks_are_a_clients() {
         assert(Message(function() return Part:GetPropertyChangedSignal("Origin") end) == "Origin is not a scriptable property.")
         assert(Message(function() return Instance.new("LocalizationTable"):GetPropertyChangedSignal("Contents") end) == "Contents is not a scriptable property.")
         assert(Message(function() return Folder:GetPropertyChangedSignal("Nope") end) == "Nope is not a valid property name.")
-        assert(Message(function() return workspace:GetPropertyChangedSignal("StreamingMinRadius") end) == "The current thread cannot read 'StreamingMinRadius' (lacking capability PluginOrOpenCloud)")
-        assert(Message(function() return workspace:IsPropertyModified("StreamingMinRadius") end) == "The current thread cannot call IsPropertyModified() on Workspace.StreamingMinRadius (lacking capability PluginOrOpenCloud)")
-        assert(Message(function() return workspace:GetStyled("StreamingMinRadius") end) == "The current thread cannot call GetStyled() on 'StreamingMinRadius' (lacking capability PluginOrOpenCloud)")
-        assert(Message(function() return workspace:IsPropertyModified("LevelOfDetail") end) == "The current thread cannot call IsPropertyModified() on Workspace.LevelOfDetail (lacking capability PluginOrOpenCloud)")
         assert(tostring(Folder:GetAttributeChangedSignal("n")) == "Signal nAttributeChanged")
         assert(tostring(Folder:GetAttributeChangedSignal(5)) == "Signal 5AttributeChanged")
         assert(Message(function() return workspace.Terrain:Clone() end) == "Cannot Clone() Terrain")

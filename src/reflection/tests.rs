@@ -201,6 +201,20 @@ fn a_dumps_default_replaces_the_supplements() {
     assert!(value("Neutral"), "the supplement's");
 }
 
+/// Every default the supplements give is what a new instance reads: none is of a kind the engine has no value for
+#[test]
+fn the_supplements_defaults_are_read() {
+    let reflection = Reflection::shared().unwrap();
+    let read = |class: &str, name: &str| reflection.default_value(reflection.class_id(class).unwrap(), reflection.name_id(name).unwrap());
+    for (class, name, value) in default_supplement() {
+        let stored = crate::value::from_dom(&reflection, &value).unwrap_or_else(|| panic!("{class}.{name}: no value"));
+        assert_eq!(format!("{:?}", read(class, name)), format!("{:?}", Some(stored)), "{class}.{name}");
+    }
+    for &(class, name, enum_name, item) in ENUM_DEFAULT_SUPPLEMENT.iter().chain(DOCUMENTED_DEFAULTS) {
+        assert_eq!(read(class, name).and_then(|value| value.as_enum()), reflection.enum_item(enum_name, item), "{class}.{name}");
+    }
+}
+
 /// INSTANCE_TYPE_SUPPLEMENT is what data/reflection-security.json says of the Instance properties rbx-dom alone describes that a
 /// game script may write, and every Instance property has the class it names (where the database has it: not SlimAnimationDataEntity).
 #[test]

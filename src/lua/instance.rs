@@ -702,18 +702,12 @@ pub fn attribute_name_error(name: &[u8]) -> Option<Vec<u8>> {
     Some([b"Attribute name contains illegal character '".as_slice(), &[illegal], b"' (\"", name, b"\")"].concat())
 }
 
-/// A property `name` of `class` the running code may not read: the capability it lacks (reflection.rs CAPABILITY_PROPERTIES, and
-/// CAPABILITY_ONLY's).
+/// A property `name` of `class` the running code may not read: the capability it lacks (reflection.rs CAPABILITY_PROPERTIES)
 fn capability_property(engine: &Engine, class: ClassId, name: &[u8]) -> Option<&'static str> {
-    if let Some(id) = engine.reflection.name_id_bytes(name)
-        && let Member::Refused { capability } = engine.resolve_member(class, id)
-    {
-        return Some(capability);
+    match engine.resolve_member(class, engine.reflection.name_id_bytes(name)?) {
+        Member::Refused { capability } => Some(capability),
+        _ => None,
     }
-    crate::reflection::CAPABILITY_ONLY
-        .iter()
-        .find(|(owner, property, _)| property.as_bytes() == name && engine.reflection.is_a(class, owner))
-        .map(|&(_, _, capability)| capability)
 }
 
 /// The property IsPropertyModified, ResetPropertyToDefault and GetStyled name (their string parameter, cast as `strings` casts it):

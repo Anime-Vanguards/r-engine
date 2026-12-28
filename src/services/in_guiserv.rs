@@ -142,15 +142,6 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
             }));
         }
     }
-    // Settings only a plugin or the engine's own scripts use (reflection.rs CAPABILITY_ONLY): a game script's read and
-    // write raise as a client's do; the engine reads the stored values itself
-    for &(class_name, member, capability) in crate::reflection::CAPABILITY_ONLY {
-        let (Some(owner), Some(name)) = (class(&reflection, class_name), n(member)) else { continue };
-        let read = format!("The current thread cannot read '{member}' (lacking capability {capability})");
-        let write = format!("The current thread cannot write '{member}' (lacking capability {capability})");
-        behaviors.add_getter(owner, name, getter(move |_, _, _| raise(read.clone())));
-        behaviors.add_setter(owner, name, Rc::new(move |_, _, _, _| raise(write.clone())));
-    }
     install_refused_writes(engine, &mut behaviors);
     // UIPageLayout.EasingStyle keeps its value when Spring or Bezier is assigned (Studio 0.747: by item, name or value;
     // no error and no Changed)

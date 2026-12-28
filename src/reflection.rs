@@ -1085,19 +1085,32 @@ pub const DOCUMENTED_DEFAULTS: &[(&str, &str, &str, &str)] = &[
     ("PlayerGui", "ScreenOrientation", "ScreenOrientation", "LandscapeSensor"),
 ];
 
-fn default_supplement() -> [(&'static str, &'static str, Variant); 9] {
-    let first = || Variant::Enum(rbx_dom_weak::types::Enum::from_u32(0));
+/// The supplements' defaults a dump leaves standing ([`Reflection::supplemented_defaults`])
+struct SupplementedDefaults {
+    values: Vec<(&'static str, &'static str, Variant)>,
+    enums: Vec<&'static (&'static str, &'static str, &'static str, &'static str)>,
+}
+
+/// Of [`PROPERTY_SUPPLEMENT`]'s and rbx-dom's rows with no default of their own, the enums': (class, property, enum, item). By name, as
+/// a bare number says no enum ([`crate::value::from_dom`] has no value for one).
+#[doc(hidden)]
+pub const ENUM_DEFAULT_SUPPLEMENT: &[(&str, &str, &str, &str)] = &[
+    // ("It changes to Enum.PlayerPresence.Connected once the player's device has finished loading the experience and nothing else is
+    // shown in front of it", Roblox's reference; a play test's client reads Connected, RUI-PLAY's docs_input_play_5, recorded with our
+    // own automation tool. r-engine's players, a server's too, have no device still loading and nothing in front of the experience)
+    ("Player", "Presence", "PlayerPresence", "Connected"),
+    ("Player", "DeviceTrustLevel", "PlayerDeviceTrustLevel", "Pending"),
+    ("Lighting", "LightingStyle", "LightingStyle", "Realistic"),
+];
+
+/// The others', as rbx-dom's values
+#[doc(hidden)]
+pub fn default_supplement() -> [(&'static str, &'static str, Variant); 6] {
     [
-        // (rbx-dom lists Presence and DeviceTrustLevel without a default. Connected: r-engine's players have no device still loading;
-        // "some devices ... are PlayerPresence.Connected without waiting")
-        ("Player", "Presence", Variant::Enum(rbx_dom_weak::types::Enum::from_u32(1))),
         ("Player", "Neutral", Variant::Bool(true)),
         ("Player", "TeamColor", Variant::BrickColor(rbx_dom_weak::types::BrickColor::White)),
-        ("Player", "DeviceTrustLevel", first()),
         ("Player", "CanLoadCharacterAppearance", Variant::Bool(true)),
         ("Lighting", "Brightness", Variant::Float32(1.0)),
-        // (Enum.LightingStyle.Realistic)
-        ("Lighting", "LightingStyle", first()),
         ("Lighting", "PrioritizeLightingQuality", Variant::Bool(true)),
         ("Lighting", "ShadowColor", Variant::Color3(rbx_dom_weak::types::Color3::new(0.7, 0.7, 0.72))),
     ]
@@ -1159,7 +1172,11 @@ const METHOD_SUPPLEMENT: &[(&str, &[&str])] = &[
 // The streaming and player settings below are properties place files hold and the engine reads (world/gravity.rs):
 // Studio 0.740's ReflectionService listed them with no permits, 0.747's lists them no more, and they are still there
 // (0.747 reads Workspace.StreamingMinRadius 64 and Players.BanningEnabled true at plugin identity). They are stored, and
-// members a game script may not use ([`CAPABILITY_ONLY`]).
+// refused to code that lacks their permits' capabilities ([`CAPABILITY_PROPERTIES`]): a playing client's and a server's game script
+// (script identity 2, Studio 0.746) raise "The current thread cannot read 'StreamingMinRadius' (lacking capability
+// PluginOrOpenCloud)", and "cannot write" for an assignment (tools/parity/probes/api_747.luau; StarterGui.VirtualCursorMode:
+// RUI-PLAY's docs_input_play_5, recorded with our own automation tool; Model.LevelOfDetail: tools/parity/probes/instances.luau,
+// loopback/replicated_properties.luau). A plugin's code reads and writes them.
 const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("Path2D", "PropertiesSerialize", "any", "BinaryString", false, true),
     ("Path2D", "Transparency", "number", "float", true, true),
@@ -1185,7 +1202,9 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     // (SoundService.yaml, its serialization can_load and can_save: what a place file holds of it decides the client's listener,
     // world/default_listener.rs; a game script's read and write stay refused, [`CAPABILITY_PROPERTIES`])
     ("SoundService", "DefaultListenerLocation", "EnumItem", "ListenerLocation", false, true),
-    // (the reference's "Internal-only" VideoFrame.MaximumResolution, tagged Hidden: [`CAPABILITY_ONLY`])
+    // (the reference's "Internal-only" VideoFrame.MaximumResolution, tagged Hidden; two sim sessions alike, a server's game script: "The
+    // current thread cannot read 'MaximumResolution' (lacking capability InternalTest)", and "cannot write" for each VideoSampleSize;
+    // r-interface's recording rui-gui-2/video-values/20261219T173650)
     ("VideoFrame", "MaximumResolution", "EnumItem", "VideoSampleSize", true, false),
     // Player members rbx-dom lacks that a game script reads (data/reflection-security.json's types and permits; values and writes
     // measured in Roblox 0.747, a client's and a server's player: tools/parity/probes/player_members.luau), GuiService's
@@ -1209,53 +1228,6 @@ pub const INSTANCE_TYPE_SUPPLEMENT: &[(&str, &str, &str)] = &[
     ("Player", "Character", "Model"),
     ("Player", "RespawnLocation", "SpawnLocation"),
     ("Player", "Team", "Team"),
-];
-
-/// Properties a game script may neither read nor write: (class, name, the capability it lacks). A playing client and a
-/// server's game script (script identity 2, Studio 0.746) raise "The current thread cannot read 'StreamingMinRadius' (lacking
-/// capability PluginOrOpenCloud)", and "cannot write" for an assignment, where 0.740's dump (no permits) made r-engine answer
-/// "is not a valid member" (tools/parity/probes/api_747.luau). services::install gives each its getter and setter.
-pub const CAPABILITY_ONLY: &[(&str, &str, &str)] = &[
-    ("Workspace", "StreamingMinRadius", "PluginOrOpenCloud"),
-    ("Workspace", "StreamingTargetRadius", "PluginOrOpenCloud"),
-    ("Workspace", "StreamOutBehavior", "PluginOrOpenCloud"),
-    ("Workspace", "StreamingIntegrityMode", "PluginOrOpenCloud"),
-    ("Workspace", "PredictiveStreamingMode", "PluginOrOpenCloud"),
-    ("Workspace", "PlayerScriptsUseInputActionSystem", "RobloxScript"),
-    ("Players", "BanningEnabled", "PluginOrOpenCloud"),
-    ("Players", "UseStrafingAnimations", "PluginOrOpenCloud"),
-    ("StarterPlayer", "CreateDefaultPlayerModule", "PluginOrOpenCloud"),
-    // (a play test's client refuses a script's read of it, "The current thread cannot read 'VirtualCursorMode' (lacking capability
-    // PluginOrOpenCloud)": RUI-PLAY's docs_input_play_5, recorded with our own automation tool)
-    ("StarterGui", "VirtualCursorMode", "PluginOrOpenCloud"),
-    // (a playing client and a server, Studio 0.747: tools/parity/probes/instances.luau, loopback/replicated_properties.luau)
-    ("Model", "LevelOfDetail", "PluginOrOpenCloud"),
-    // (two sim sessions alike, a server's game script: "The current thread cannot read 'MaximumResolution' (lacking capability
-    // InternalTest)", and "cannot write" for each VideoSampleSize; r-interface's recording rui-gui-2/video-values/20261219T173650)
-    ("VideoFrame", "MaximumResolution", "InternalTest"),
-    // settings().Physics' debug drawing settings rbx-dom lists as not scriptable: a plugin's read raises as well (identity 4,
-    // tools/parity/probes/global_settings_tree.luau; services/settings.rs)
-    ("PhysicsSettings", "AreAssemblyCentersOfMassShown", "RobloxScript"),
-    ("PhysicsSettings", "AreCollisionCostsShown", "RobloxScript"),
-    ("PhysicsSettings", "AreConstraintForcesShownForSelectedOrHoveredInstances", "RobloxScript"),
-    ("PhysicsSettings", "AreConstraintTorquesShownForSelectedOrHoveredInstances", "RobloxScript"),
-    ("PhysicsSettings", "AreContactForcesShownForSelectedOrHoveredAssemblies", "RobloxScript"),
-    ("PhysicsSettings", "AreGravityForcesShownForSelectedOrHoveredAssemblies", "RobloxScript"),
-    ("PhysicsSettings", "AreMagnitudesShownForDrawnForcesAndTorques", "RobloxScript"),
-    ("PhysicsSettings", "AreSolverIslandsShown", "RobloxScript"),
-    ("PhysicsSettings", "AreTimestepsShown", "RobloxScript"),
-    ("PhysicsSettings", "DrawConstraintsNetForce", "RobloxScript"),
-    ("PhysicsSettings", "DrawContactsNetForce", "RobloxScript"),
-    ("PhysicsSettings", "DrawTotalNetForce", "RobloxScript"),
-    ("PhysicsSettings", "EnableForceVisualizationSmoothing", "RobloxScript"),
-    ("PhysicsSettings", "FluidForceDrawScale", "RobloxScript"),
-    ("PhysicsSettings", "ForceDrawScale", "RobloxScript"),
-    ("PhysicsSettings", "ForceVisualizationSmoothingSteps", "RobloxScript"),
-    ("PhysicsSettings", "ShowFluidForcesForSelectedOrHoveredMechanisms", "RobloxScript"),
-    ("PhysicsSettings", "ShowInstanceNamesForDrawnForcesAndTorques", "RobloxScript"),
-    ("PhysicsSettings", "SolverConvergenceMetricType", "RobloxScript"),
-    ("PhysicsSettings", "SolverConvergenceVisualizationMode", "RobloxScript"),
-    ("PhysicsSettings", "TorqueDrawScale", "RobloxScript"),
 ];
 
 /// Properties a game script may read but not write: (class, name, the capability it lacks). A write raises "The current thread
@@ -1737,17 +1709,20 @@ impl Reflection {
         superclass_names
     }
 
-    /// The rows of [`default_supplement`] the classes loaded so far, the dump's, give no default for.
-    fn supplemented_defaults(&self) -> Vec<(&'static str, &'static str, Variant)> {
+    /// The rows of [`default_supplement`] and [`ENUM_DEFAULT_SUPPLEMENT`] the classes loaded so far, the dump's, give no default for.
+    fn supplemented_defaults(&self) -> SupplementedDefaults {
         let given = |class: &str, name: &str| {
             let defaults = self.class_ids.get(class).and_then(|&id| self.classes[id as usize].raw_defaults.as_ref());
             defaults.zip(self.name_id(name)).is_some_and(|(defaults, name)| defaults.contains_key(&name))
         };
-        default_supplement().into_iter().filter(|(class, name, _)| !given(class, name)).collect()
+        SupplementedDefaults {
+            values: default_supplement().into_iter().filter(|(class, name, _)| !given(class, name)).collect(),
+            enums: ENUM_DEFAULT_SUPPLEMENT.iter().filter(|(class, name, ..)| !given(class, name)).collect(),
+        }
     }
 
     #[inline(never)]
-    fn apply_supplements(&mut self, superclass_names: &[Option<String>], defaults: Vec<(&'static str, &'static str, Variant)>) {
+    fn apply_supplements(&mut self, superclass_names: &[Option<String>], defaults: SupplementedDefaults) {
         for (class, name, script_type, engine_type, scriptable, serialized) in PROPERTY_SUPPLEMENT {
             if let Some(&id) = self.class_ids.get(*class) {
                 let known = self.classes[id as usize].own_properties.iter().any(|&index| self.names[self.properties[index as usize].name as usize].as_ref() == *name);
@@ -1794,14 +1769,14 @@ impl Reflection {
                 }
             }
         }
-        for (class, name, value) in defaults {
+        for (class, name, value) in defaults.values {
             if let Some(&id) = self.class_ids.get(class) {
                 let name = self.intern(name);
                 self.classes[id as usize].raw_defaults.get_or_insert_with(FxHashMap::default).insert(name, RawDefault::Dom(value));
             }
         }
         // (Roblox's documentation beats the dump here: [`DOCUMENTED_DEFAULTS`])
-        for &(class, name, enum_name, item_name) in DOCUMENTED_DEFAULTS {
+        for &(class, name, enum_name, item_name) in defaults.enums.into_iter().chain(DOCUMENTED_DEFAULTS) {
             let Some(&id) = self.class_ids.get(class) else {
                 continue;
             };
