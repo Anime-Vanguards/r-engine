@@ -20,6 +20,8 @@ pub struct Asked {
     /// Its resize: as one that comes into the Workspace (true) or not
     pub resize: Option<bool>,
     pub join: Join,
+    /// The accessories its character holds came into the DataModel with it (services/accessories.rs `Brought`)
+    pub arrives: bool,
 }
 
 #[derive(Default)]
@@ -63,8 +65,14 @@ impl Changes {
             if join > asked.join { asked.join = join; }
             return;
         }
-        self.slots[i] = Some((humanoid, Asked { resize, join }));
+        self.slots[i] = Some((humanoid, Asked { resize, join, arrives: false }));
         self.pending.push_back(humanoid);
+    }
+
+    /// The accessories of the character of `humanoid`, whose resize is asked for, came into the DataModel with it
+    #[doc(hidden)]
+    pub fn arrives(&mut self, humanoid: InstanceId) {
+        if let Some(Some((id, asked))) = self.slots.get_mut(humanoid.index as usize) && *id == humanoid { asked.arrives = true; }
     }
 
     /// Whether `humanoid`'s rig waits to be resized as one that came into the Workspace

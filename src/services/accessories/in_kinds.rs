@@ -1,6 +1,7 @@
 //! What the crate `kinds` has of `services::accessories`, which itself is in `services`
 
 use super::*;
+use crate::dom::in_base::InstanceId;
 use crate::reflection::EnumItemId;
 
 /// Interned ids the joins read and write
@@ -76,4 +77,31 @@ pub struct Accessories {
     pub joins: bool,
     #[doc(hidden)]
     pub server: bool,
+    #[doc(hidden)]
+    pub made: Made,
+}
+
+/// The Welds the engine joined accessories by: it knows its own from those a clone or a place brings
+#[derive(Default)]
+#[doc(hidden)]
+pub struct Made {
+    welds: rustc_hash::FxHashSet<InstanceId>,
+    /// As many as there may be before those destroyed since are looked for
+    room: usize,
+}
+
+impl Made {
+    #[doc(hidden)]
+    pub fn add(&mut self, weld: InstanceId, lives: impl Fn(InstanceId) -> bool) {
+        if self.welds.len() >= self.room {
+            self.welds.retain(|&weld| lives(weld));
+            self.room = (2 * self.welds.len()).max(64);
+        }
+        self.welds.insert(weld);
+    }
+
+    #[doc(hidden)]
+    pub fn holds(&self, weld: InstanceId) -> bool {
+        self.welds.contains(&weld)
+    }
 }

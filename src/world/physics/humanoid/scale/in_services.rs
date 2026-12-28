@@ -63,17 +63,30 @@ pub(crate) fn rigs_before(engine: &Engine) -> Option<rustc_hash::FxHashSet<Insta
 /// Resizes the rigs made in the Workspace since `before`, as the place's own are, and no other: a script may have set those's joints.
 pub(crate) fn rigs_made(engine: &Engine, before: Option<rustc_hash::FxHashSet<InstanceId>>) {
     let Some(before) = before else { return };
-    let resize = {
+    let (resize, made) = {
         let state = &mut *engine.state.borrow_mut();
         let (Some(resize), Some(names)) = (state.humanoids.resize, state.humanoids.names.clone()) else { return };
-        let mut any = false;
-        for h in state.dom.instances_of_class(names.humanoid) {
-            if !before.contains(&h) && in_workspace(state, &engine.reflection, &names, h) { any |= mounted(state, h); }
-        }
-        if !any { return; }
-        resize
+        let mut made = state.dom.instances_of_class(names.humanoid);
+        made.retain(|&h| !before.contains(&h) && in_workspace(state, &engine.reflection, &names, h));
+        (resize, made)
     };
-    resize(engine);
+    place_own(engine, resize, &made);
+}
+
+/// Resizes `rigs`, the place's own in the Workspace, and joins the accessories each holds
+fn place_own(engine: &Engine, resize: fn(&Engine), rigs: &[InstanceId]) {
+    if rigs.is_empty() { return; }
+    let any = {
+        let state = &mut *engine.state.borrow_mut();
+        let arrives = crate::services::accessories::arrive_saved(state);
+        rigs.iter().fold(false, |any, &h| {
+            let scaled = mounted(state, h);
+            if scaled && arrives { state.humanoids.scales.arrives(h); }
+            any | scaled
+        })
+    };
+    if any { resize(engine); }
+    crate::services::accessories::saved(engine, rigs);
 }
 
 /// Humanoid `h` was made in the Workspace with no Parent write: it has been there from here on (`Kept::came`), its body listens to its
@@ -88,16 +101,16 @@ fn mounted(state: &mut State, h: InstanceId) -> bool {
 }
 
 /// The project is mounted: the rigs its place holds are resized before the first script runs, as Studio does (0.751, a play test's
-/// server: a saved C0 is the rig attachment's at a Script's first line; a rig with no scales keeps it, as does one in a WorldModel).
+/// server: a saved C0 is the rig attachment's at a Script's first line; a rig with no scales keeps it, as does one in a WorldModel), and
+/// the accessories of each are joined, with scales or without (loopback/accessory_rigs_saved.luau, accessory_rigs_saved_more.luau).
 pub(crate) fn rigs_mounted(engine: &Engine) {
-    let resize = {
+    let (resize, rigs) = {
         let state = &mut *engine.state.borrow_mut();
         let (Some(resize), Some(names)) = (state.humanoids.resize, state.humanoids.names.clone()) else { return };
         // (the class index: a place without a Humanoid costs one look over its slots)
-        for h in state.dom.instances_of_class(names.humanoid) {
-            if in_workspace(state, &engine.reflection, &names, h) { mounted(state, h); }
-        }
-        resize
+        let mut rigs = state.dom.instances_of_class(names.humanoid);
+        rigs.retain(|&h| in_workspace(state, &engine.reflection, &names, h));
+        (resize, rigs)
     };
-    resize(engine);
+    place_own(engine, resize, &rigs);
 }

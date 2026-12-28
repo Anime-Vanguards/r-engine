@@ -3038,6 +3038,75 @@ fn taking_a_character_out_pays_for_the_joints_it_loses() {
     assert!(has(&lines, "print: joined false true a joint pays"), "{lines:?}");
 }
 
+/// A server joins the accessories of the characters its place saves before a script's first line, those without scale values too. An R6
+/// one's scale values size its accessories and not its body, one that meets no attachment by the head's scale
+/// (Studio 0.751: tools/parity/probes/loopback/accessory_rigs_saved_more.luau).
+#[test]
+fn the_characters_a_place_saves_have_their_accessories_joined() {
+    let place = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/saved-characters");
+    // (the mount starts the engine)
+    let options = Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() };
+    let (lua, engine) = (Lua::new(), Engine::new(options).expect("engine"));
+    let spec = super::mount::ProjectSpec { roots: vec![place.to_string_lossy().replace('\\', "/")], ..Default::default() };
+    super::mount::mount_project(&lua, &engine, &spec, std::time::Instant::now()).expect("mount");
+    let lines = run_in(&lua, &engine, r#"
+        for _, Name in { "R6", "R6Scaled", "R15" } do
+            local Model = workspace[Name]
+            local Hat, Loose = Model.Hat.Handle, Model.Loose.Handle
+            local Joint, Weld = Hat:FindFirstChildWhichIsA("JointInstance") or Hat:FindFirstChildWhichIsA("Constraint"), Model.Head:FindFirstChild("HeadWeld")
+            print(Name, Joint and Joint.Name, Hat.Size.X, Weld and Weld.Part1 == Loose, Loose.Size.X, "head", Model.Head.Size.X, Hat.CanCollide or Loose.CanCollide)
+        end
+    "#, 0.1);
+    for line in ["R6 AccessoryWeld 1 true 1 head 2 false", "R6Scaled AccessoryWeld 1.5 true 1.5 head 2 false", "R15 AccessoryRigidConstraint 1 true 1 head 2 false"] {
+        assert!(has(&lines, &format!("print: {line}")), "{line}: {lines:?}");
+    }
+}
+
+/// A Humanoid taken out of its character: a server destroys the accessories' joints at once and makes new ones as it comes back, but none on
+/// an R15 body without scales; a client leaves them as they are (Studio 0.751: tools/parity/probes/humanoid_out_and_in_kinds.luau). A
+/// character that another Humanoid stays in keeps them.
+#[test]
+fn a_humanoid_out_of_its_character_takes_the_accessories_joints() {
+    let script = WORN.to_owned() + r#"
+        for _, Kind in { "R6", "R6 scaled", "R15", "R15 scaled", "R6 beside another" } do
+            local Model = Rig()
+            local Person = Model.Humanoid
+            local Handle = Dress(Model)
+            if not Kind:find("scaled") then Person.HeadScale:Destroy() end
+            if Kind:find("R6") then Person.RigType = Enum.HumanoidRigType.R6 end
+            Model.Parent = workspace
+            if Kind:find("another") then Instance.new("Humanoid").Parent = Model end
+            local Placed = See(Model)
+            for _, X in Handle:GetChildren() do X:SetAttribute("Old", true) end
+            Person.Parent = nil
+            local Out = See(Model)
+            Person.Parent = Model
+            print(`{Kind}: {Placed} | {Out} | {See(Model)}`)
+        end
+    "#;
+    for (context, expected) in [
+        (RunContext::Server, [
+            "R6: new Weld to its own, 1 -0.25 | , 1 -0.25 | new Weld to its own, 1 -0.25",
+            "R6 scaled: new Weld to its own, 1.5 -0.375 | , 1.5 -0.375 | new Weld to its own, 1.5 -0.375",
+            "R15: new RigidConstraint to its own, 1 -0.25 | , 1 -0.25 | , 1 -0.25",
+            "R15 scaled: new RigidConstraint to its own, 1.5 -0.375 | , 1.5 -0.375 | new RigidConstraint to its own, 1.5 -0.375",
+            "R6 beside another: new Weld to its own, 1 -0.25 | old Weld to its own, 1 -0.25 | old Weld to its own, 1 -0.25",
+        ]),
+        (RunContext::Client, [
+            "R6: new Weld to its own, 1 -0.25 | old Weld to its own, 1 -0.25 | old Weld to its own, 1 -0.25",
+            "R6 scaled: new Weld to its own, 1.5 -0.375 | old Weld to its own, 1.5 -0.375 | old Weld to its own, 1.5 -0.375",
+            "R15: , 1 -0.25 | , 1 -0.25 | , 1 -0.25",
+            "R15 scaled: new RigidConstraint to its own, 1.5 -0.375 | old RigidConstraint to its own, 1.5 -0.375 | old RigidConstraint to its own, 1.5 -0.375",
+            "R6 beside another: new Weld to its own, 1 -0.25 | old Weld to its own, 1 -0.25 | old Weld to its own, 1 -0.25",
+        ]),
+    ] {
+        let lines = run(context, &script, 0.1);
+        for line in expected {
+            assert!(has(&lines, &format!("print: {line}")), "{line}: {lines:?}");
+        }
+    }
+}
+
 /// An attachment inside the HeadWeld that goes as an accessory is joined isn't what the accessory meets.
 #[test]
 fn an_accessory_meets_no_attachment_inside_the_weld_it_loses() {

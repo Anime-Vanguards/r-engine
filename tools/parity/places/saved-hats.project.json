@@ -1,0 +1,8 @@
+{
+	"name": "saved-hats",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": { "Rigs": { "$path": "saved-hats/rigs.rbxmx" } },
+		"ReplicatedStorage": { "Stored": { "$path": "saved-hats/stored.rbxmx" } }
+	}
+}

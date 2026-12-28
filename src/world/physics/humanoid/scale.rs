@@ -173,7 +173,7 @@ pub(in crate::world) fn apply(lua: &Lua, engine: &Engine) {
         let Some((h, asked)) = item else { return };
         let comes_in = asked.resize == Some(true);
         // (asked before its Size handlers run: what they do to its scales changes nothing for its accessories)
-        let brought = if comes_in { crate::services::accessories::brought(&engine.state.borrow(), h) } else { None };
+        let brought = if comes_in { crate::services::accessories::brought(&engine.state.borrow(), h, asked.arrives) } else { None };
         // (a rig that comes in is the engine's own work: no script pays for it, but its handlers for theirs, scheduler/in_services.rs
         // run_at_once)
         let _muted = comes_in.then(|| crate::scheduler::Muted::raise(&engine.state.borrow().sched.muted));

@@ -1,0 +1,279 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 276 of 276 lines all 2 sessions print alike; recording automation/client/humanoid_out_and_in_kinds/2026-12-28-092252-6045ec
+# captured: 2026-12-28
+R6 unscaled, nil | placed | HeadHat 1.000 0.500 1.500, original none, collides false | new AccessoryWeld
+R6 unscaled, nil | placed | TorsoHat 1.000 0.500 1.500, original none, collides false | new AccessoryWeld
+R6 unscaled, nil | placed | LooseHat 1.000 0.500 1.500, original none, collides false | new HeadWeld
+R6 unscaled, nil | out | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, nil | out | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, nil | out | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, nil | wait | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, nil | wait | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, nil | wait | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, nil | back | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, nil | back | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, nil | back | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, nil | later | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, nil | later | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, nil | later | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, ReplicatedStorage | placed | HeadHat 1.000 0.500 1.500, original none, collides false | new AccessoryWeld
+R6 unscaled, ReplicatedStorage | placed | TorsoHat 1.000 0.500 1.500, original none, collides false | new AccessoryWeld
+R6 unscaled, ReplicatedStorage | placed | LooseHat 1.000 0.500 1.500, original none, collides false | new HeadWeld
+R6 unscaled, ReplicatedStorage | out | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, ReplicatedStorage | out | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, ReplicatedStorage | out | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, ReplicatedStorage | wait | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, ReplicatedStorage | wait | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, ReplicatedStorage | wait | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, ReplicatedStorage | back | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, ReplicatedStorage | back | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, ReplicatedStorage | back | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, ReplicatedStorage | later | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, ReplicatedStorage | later | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, ReplicatedStorage | later | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, destroyed | placed | HeadHat 1.000 0.500 1.500, original none, collides false | new AccessoryWeld
+R6 unscaled, destroyed | placed | TorsoHat 1.000 0.500 1.500, original none, collides false | new AccessoryWeld
+R6 unscaled, destroyed | placed | LooseHat 1.000 0.500 1.500, original none, collides false | new HeadWeld
+R6 unscaled, destroyed | out | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, destroyed | out | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, destroyed | out | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, destroyed | wait | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, destroyed | wait | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, destroyed | wait | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, destroyed | back | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, destroyed | back | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, destroyed | back | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, destroyed | later | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, destroyed | later | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, destroyed | later | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, beside another | placed | HeadHat 1.000 0.500 1.500, original none, collides false | new AccessoryWeld
+R6 unscaled, beside another | placed | TorsoHat 1.000 0.500 1.500, original none, collides false | new AccessoryWeld
+R6 unscaled, beside another | placed | LooseHat 1.000 0.500 1.500, original none, collides false | new HeadWeld
+R6 unscaled, beside another | out | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, beside another | out | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, beside another | out | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, beside another | wait | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, beside another | wait | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, beside another | wait | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, beside another | back | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, beside another | back | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, beside another | back | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, beside another | later | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, beside another | later | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, beside another | later | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 unscaled, put in late | placed | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R6 unscaled, put in late | placed | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R6 unscaled, put in late | placed | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R6 unscaled, put in late | in | HeadHat 1.000 0.500 1.500, original none, collides false | new AccessoryWeld
+R6 unscaled, put in late | in | TorsoHat 1.000 0.500 1.500, original none, collides false | new AccessoryWeld
+R6 unscaled, put in late | in | LooseHat 1.000 0.500 1.500, original none, collides false | new HeadWeld
+R6 unscaled, put in late | later | HeadHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, put in late | later | TorsoHat 1.000 0.500 1.500, original none, collides false | same AccessoryWeld
+R6 unscaled, put in late | later | LooseHat 1.000 0.500 1.500, original none, collides false | same HeadWeld
+R6 scaled, nil | placed | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new AccessoryWeld
+R6 scaled, nil | placed | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new AccessoryWeld
+R6 scaled, nil | placed | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new HeadWeld
+R6 scaled, nil | out | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, nil | out | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, nil | out | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, nil | wait | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, nil | wait | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, nil | wait | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, nil | back | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, nil | back | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, nil | back | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, nil | later | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, nil | later | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, nil | later | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, ReplicatedStorage | placed | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new AccessoryWeld
+R6 scaled, ReplicatedStorage | placed | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new AccessoryWeld
+R6 scaled, ReplicatedStorage | placed | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new HeadWeld
+R6 scaled, ReplicatedStorage | out | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, ReplicatedStorage | out | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, ReplicatedStorage | out | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, ReplicatedStorage | wait | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, ReplicatedStorage | wait | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, ReplicatedStorage | wait | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, ReplicatedStorage | back | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, ReplicatedStorage | back | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, ReplicatedStorage | back | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, ReplicatedStorage | later | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, ReplicatedStorage | later | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, ReplicatedStorage | later | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, destroyed | placed | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new AccessoryWeld
+R6 scaled, destroyed | placed | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new AccessoryWeld
+R6 scaled, destroyed | placed | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new HeadWeld
+R6 scaled, destroyed | out | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, destroyed | out | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, destroyed | out | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, destroyed | wait | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, destroyed | wait | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, destroyed | wait | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, destroyed | back | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, destroyed | back | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, destroyed | back | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, destroyed | later | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, destroyed | later | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, destroyed | later | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, beside another | placed | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new AccessoryWeld
+R6 scaled, beside another | placed | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new AccessoryWeld
+R6 scaled, beside another | placed | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new HeadWeld
+R6 scaled, beside another | out | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, beside another | out | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, beside another | out | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, beside another | wait | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, beside another | wait | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, beside another | wait | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, beside another | back | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, beside another | back | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, beside another | back | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, beside another | later | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, beside another | later | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, beside another | later | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R6 scaled, put in late | placed | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R6 scaled, put in late | placed | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R6 scaled, put in late | placed | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R6 scaled, put in late | in | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new AccessoryWeld
+R6 scaled, put in late | in | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new AccessoryWeld
+R6 scaled, put in late | in | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new HeadWeld
+R6 scaled, put in late | later | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, put in late | later | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryWeld
+R6 scaled, put in late | later | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 unscaled, nil | placed | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | placed | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | placed | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | out | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | out | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | out | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | wait | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | wait | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | wait | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | back | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | back | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | back | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | later | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | later | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, nil | later | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | placed | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | placed | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | placed | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | out | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | out | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | out | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | wait | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | wait | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | wait | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | back | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | back | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | back | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | later | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | later | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, ReplicatedStorage | later | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | placed | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | placed | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | placed | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | out | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | out | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | out | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | wait | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | wait | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | wait | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | back | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | back | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | back | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | later | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | later | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, destroyed | later | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | placed | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | placed | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | placed | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | out | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | out | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | out | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | wait | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | wait | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | wait | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | back | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | back | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | back | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | later | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | later | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, beside another | later | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, put in late | placed | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, put in late | placed | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, put in late | placed | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, put in late | in | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, put in late | in | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, put in late | in | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, put in late | later | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, put in late | later | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 unscaled, put in late | later | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 scaled, nil | placed | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new AccessoryRigidConstraint
+R15 scaled, nil | placed | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new AccessoryRigidConstraint
+R15 scaled, nil | placed | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new HeadWeld
+R15 scaled, nil | out | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, nil | out | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, nil | out | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, nil | wait | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, nil | wait | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, nil | wait | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, nil | back | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, nil | back | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, nil | back | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new HeadWeld
+R15 scaled, nil | later | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, nil | later | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, nil | later | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, ReplicatedStorage | placed | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new AccessoryRigidConstraint
+R15 scaled, ReplicatedStorage | placed | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new AccessoryRigidConstraint
+R15 scaled, ReplicatedStorage | placed | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new HeadWeld
+R15 scaled, ReplicatedStorage | out | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, ReplicatedStorage | out | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, ReplicatedStorage | out | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, ReplicatedStorage | wait | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, ReplicatedStorage | wait | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, ReplicatedStorage | wait | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, ReplicatedStorage | back | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, ReplicatedStorage | back | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, ReplicatedStorage | back | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new HeadWeld
+R15 scaled, ReplicatedStorage | later | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, ReplicatedStorage | later | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, ReplicatedStorage | later | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, destroyed | placed | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new AccessoryRigidConstraint
+R15 scaled, destroyed | placed | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new AccessoryRigidConstraint
+R15 scaled, destroyed | placed | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new HeadWeld
+R15 scaled, destroyed | out | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, destroyed | out | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, destroyed | out | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, destroyed | wait | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, destroyed | wait | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, destroyed | wait | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, destroyed | back | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, destroyed | back | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, destroyed | back | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new HeadWeld
+R15 scaled, destroyed | later | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, destroyed | later | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, destroyed | later | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, beside another | placed | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new AccessoryRigidConstraint
+R15 scaled, beside another | placed | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new AccessoryRigidConstraint
+R15 scaled, beside another | placed | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new HeadWeld
+R15 scaled, beside another | out | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, beside another | out | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, beside another | out | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, beside another | wait | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, beside another | wait | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, beside another | wait | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, beside another | back | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, beside another | back | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, beside another | back | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new HeadWeld
+R15 scaled, beside another | later | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, beside another | later | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, beside another | later | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same HeadWeld
+R15 scaled, put in late | placed | HeadHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 scaled, put in late | placed | TorsoHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 scaled, put in late | placed | LooseHat 1.000 0.500 1.500, original none, collides true | no joint
+R15 scaled, put in late | in | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new AccessoryRigidConstraint
+R15 scaled, put in late | in | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new AccessoryRigidConstraint
+R15 scaled, put in late | in | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | new HeadWeld
+R15 scaled, put in late | later | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, put in late | later | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same AccessoryRigidConstraint
+R15 scaled, put in late | later | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, collides false | same HeadWeld

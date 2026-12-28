@@ -1,0 +1,154 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 151 of 151 lines all 3 sessions print alike; recording automation/paired/accessory_rigs_saved_more/2026-12-28-062426-4b40fa
+# captured: 2026-12-28
+server: at the first line | R6Bare | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R6Bare.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: at the first line | R6Bare | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+server: at the first line | R6Bare | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500
+server: at the first line | R6Bare | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+server: at the first line | R6BareWelded | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+server: at the first line | R6BareWelded | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+server: at the first line | R6Scaled | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R6Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: at the first line | R6Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryWeld HeadHat.Handle 0.312 -0.312 0.156 to 0.000 0.500 0.000
+server: at the first line | R6Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryWeld TorsoHat.Handle 0.500 -0.375 0.375 to 0.000 0.000 -0.500
+server: at the first line | R6Scaled | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | no joint
+server: at the first line | R15Bare | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R15Bare.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: at the first line | R15Bare | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+server: at the first line | R15Bare | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+server: at the first line | R15Bare | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to Head.HatAttachment
+server: at the first line | R15Scaled | head 1.250 1.250 1.250, torso 4.000 2.250 3.000 | in the head: HeadWeld R15Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: at the first line | R15Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+server: at the first line | R15Scaled | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | no joint
+server: at the first line | R15Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryRigidConstraint to Head.HatAttachment
+server: at the first line | R15Off | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R15Off.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: at the first line | R15Off | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to Head.HatAttachment
+server: at the first line | R15Off | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+server: at the first line | R15Off | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+server: at the first line | R6Off | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R6Off.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: at the first line | R6Off | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+server: at the first line | R6Off | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500
+server: at the first line | R6Off | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+server: at the first line | NoHumanoid | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+server: at the first line | NoHumanoid | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: at the first line | NoHumanoid | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR15 | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+server: stored, at the first line | StoredR15 | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR15 | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR15 | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR15Scaled | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+server: stored, at the first line | StoredR15Scaled | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR15Scaled | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR15Scaled | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR6 | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+server: stored, at the first line | StoredR6 | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR6 | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR6 | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR6Scaled | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+server: stored, at the first line | StoredR6Scaled | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR6Scaled | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: stored, at the first line | StoredR6Scaled | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: later | R6Bare | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R6Bare.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: later | R6Bare | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+server: later | R6Bare | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500
+server: later | R6Bare | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+server: later | R6BareWelded | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+server: later | R6BareWelded | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+server: later | R6Scaled | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R6Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: later | R6Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryWeld HeadHat.Handle 0.312 -0.312 0.156 to 0.000 0.500 0.000
+server: later | R6Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryWeld TorsoHat.Handle 0.500 -0.375 0.375 to 0.000 0.000 -0.500
+server: later | R6Scaled | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | no joint
+server: later | R15Bare | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R15Bare.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: later | R15Bare | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+server: later | R15Bare | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+server: later | R15Bare | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to Head.HatAttachment
+server: later | R15Scaled | head 1.250 1.250 1.250, torso 4.000 2.250 3.000 | in the head: HeadWeld R15Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: later | R15Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+server: later | R15Scaled | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | no joint
+server: later | R15Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryRigidConstraint to Head.HatAttachment
+server: later | R15Off | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R15Off.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: later | R15Off | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to Head.HatAttachment
+server: later | R15Off | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+server: later | R15Off | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+server: later | R6Off | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R6Off.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: later | R6Off | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+server: later | R6Off | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500
+server: later | R6Off | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+server: later | NoHumanoid | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+server: later | NoHumanoid | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: later | NoHumanoid | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: taken in | StoredR15 | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+server: taken in | StoredR15 | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: taken in | StoredR15 | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: taken in | StoredR15 | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: taken in | StoredR15Scaled | head 1.250 1.250 1.250, torso 4.000 2.250 3.000 | in the head: HeadWeld StoredR15Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: taken in | StoredR15Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryRigidConstraint to Head.HatAttachment
+server: taken in | StoredR15Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+server: taken in | StoredR15Scaled | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | no joint
+server: taken in | StoredR6 | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld StoredR6.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: taken in | StoredR6 | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+server: taken in | StoredR6 | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500
+server: taken in | StoredR6 | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+server: taken in | StoredR6Scaled | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld StoredR6Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: taken in | StoredR6Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryWeld HeadHat.Handle 0.312 -0.312 0.156 to 0.000 0.500 0.000
+server: taken in | StoredR6Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryWeld TorsoHat.Handle 0.500 -0.375 0.375 to 0.000 0.000 -0.500
+server: taken in | StoredR6Scaled | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | no joint
+server: taken in, later | StoredR15 | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+server: taken in, later | StoredR15 | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: taken in, later | StoredR15 | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: taken in, later | StoredR15 | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+server: taken in, later | StoredR15Scaled | head 1.250 1.250 1.250, torso 4.000 2.250 3.000 | in the head: HeadWeld StoredR15Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: taken in, later | StoredR15Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryRigidConstraint to Head.HatAttachment
+server: taken in, later | StoredR15Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+server: taken in, later | StoredR15Scaled | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | no joint
+server: taken in, later | StoredR6 | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld StoredR6.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: taken in, later | StoredR6 | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+server: taken in, later | StoredR6 | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500
+server: taken in, later | StoredR6 | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+server: taken in, later | StoredR6Scaled | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld StoredR6Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+server: taken in, later | StoredR6Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryWeld HeadHat.Handle 0.312 -0.312 0.156 to 0.000 0.500 0.000
+server: taken in, later | StoredR6Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryWeld TorsoHat.Handle 0.500 -0.375 0.375 to 0.000 0.000 -0.500
+server: taken in, later | StoredR6Scaled | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | no joint
+client: on the client | R6Bare | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R6Bare.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+client: on the client | R6Bare | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+client: on the client | R6Bare | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500
+client: on the client | R6Bare | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+client: on the client | R6BareWelded | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+client: on the client | R6BareWelded | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+client: on the client | R6Scaled | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R6Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+client: on the client | R6Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryWeld HeadHat.Handle 0.312 -0.312 0.156 to 0.000 0.500 0.000
+client: on the client | R6Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryWeld TorsoHat.Handle 0.500 -0.375 0.375 to 0.000 0.000 -0.500
+client: on the client | R6Scaled | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | no joint
+client: on the client | R15Bare | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R15Bare.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+client: on the client | R15Bare | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+client: on the client | R15Bare | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+client: on the client | R15Bare | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to Head.HatAttachment
+client: on the client | R15Scaled | head 1.250 1.250 1.250, torso 4.000 2.250 3.000 | in the head: HeadWeld R15Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+client: on the client | R15Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+client: on the client | R15Scaled | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | no joint
+client: on the client | R15Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryRigidConstraint to Head.HatAttachment
+client: on the client | R15Off | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R15Off.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+client: on the client | R15Off | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to Head.HatAttachment
+client: on the client | R15Off | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+client: on the client | R15Off | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+client: on the client | R6Off | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld R6Off.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+client: on the client | R6Off | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+client: on the client | R6Off | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500
+client: on the client | R6Off | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+client: on the client | NoHumanoid | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+client: on the client | NoHumanoid | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+client: on the client | NoHumanoid | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+client: on the client | StoredR15 | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: no joint
+client: on the client | StoredR15 | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+client: on the client | StoredR15 | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+client: on the client | StoredR15 | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides true | no joint
+client: on the client | StoredR15Scaled | head 1.250 1.250 1.250, torso 4.000 2.250 3.000 | in the head: HeadWeld StoredR15Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000 and HeadWeld StoredR15Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+client: on the client | StoredR15Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryRigidConstraint to Head.HatAttachment and AccessoryRigidConstraint to Head.HatAttachment
+client: on the client | StoredR15Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment and AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment
+client: on the client | StoredR15Scaled | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | no joint
+client: on the client | StoredR6 | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld StoredR6.Head 0.000 0.500 0.000 to 0.000 0.000 0.000 and HeadWeld StoredR6.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+client: on the client | StoredR6 | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000 and AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000
+client: on the client | StoredR6 | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500 and AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500
+client: on the client | StoredR6 | LooseHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | no joint
+client: on the client | StoredR6Scaled | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld StoredR6Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000 and HeadWeld StoredR6Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000
+client: on the client | StoredR6Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryWeld HeadHat.Handle 0.312 -0.312 0.156 to 0.000 0.500 0.000 and AccessoryWeld HeadHat.Handle 0.312 -0.312 0.156 to 0.000 0.500 0.000
+client: on the client | StoredR6Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryWeld TorsoHat.Handle 0.500 -0.375 0.375 to 0.000 0.000 -0.500 and AccessoryWeld TorsoHat.Handle 0.500 -0.375 0.375 to 0.000 0.000 -0.500
+client: on the client | StoredR6Scaled | LooseHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | no joint

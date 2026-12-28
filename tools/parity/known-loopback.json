@@ -69,66 +69,42 @@
 			"why": "Roblox's legacy chat scripts make ReplicatedStorage.DefaultChatSystemChatEvents on a Studio play test's server; r-engine runs no legacy chat scripts, so its client finds no SayMessageRequest to send through"
 		}
 	],
-	"accessory_rigs_saved": [
+	"accessory_rigs_saved_more": [
 		{
-			"line": "server: at the first line | HeadWelded | ",
-			"why": "an accessory without a matching attachment on a character the place saves is sized by the head's scale in Studio; r-engine sizes it by the body's, as Studio's server does for a character that comes in later (recorded 2026-12-28)"
+			"line": "client: on the client | StoredR15Scaled | head 1.250 1.250 1.250, torso 4.000 2.250 3.000 | in the head: HeadWeld StoredR15Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000 and HeadWeld StoredR15Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000",
+			"why": "a character that a server's script takes into the Workspace from ReplicatedStorage: Studio's client joins its accessories itself beside the joints its server sends, so each has two at the same place; r-engine keeps the server's alone"
 		},
 		{
-			"line": "server: at the first line | NoScale | ",
-			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
+			"line": "client: on the client | StoredR15Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryRigidConstraint to Head.HatAttachment and AccessoryRigidConstraint to Head.HatAttachment",
+			"why": "a character that a server's script takes into the Workspace from ReplicatedStorage: Studio's client joins its accessories itself beside the joints its server sends, so each has two at the same place; r-engine keeps the server's alone"
 		},
 		{
-			"line": "server: at the first line | NoScaleLoose | ",
-			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
+			"line": "client: on the client | StoredR15Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment and AccessoryRigidConstraint to UpperTorso.BodyFrontAttachment",
+			"why": "a character that a server's script takes into the Workspace from ReplicatedStorage: Studio's client joins its accessories itself beside the joints its server sends, so each has two at the same place; r-engine keeps the server's alone"
 		},
 		{
-			"line": "server: at the first line | R6Welded | ",
-			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
+			"line": "client: on the client | StoredR6 | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld StoredR6.Head 0.000 0.500 0.000 to 0.000 0.000 0.000 and HeadWeld StoredR6.Head 0.000 0.500 0.000 to 0.000 0.000 0.000",
+			"why": "a character that a server's script takes into the Workspace from ReplicatedStorage: Studio's client joins its accessories itself beside the joints its server sends, so each has two at the same place; r-engine keeps the server's alone"
 		},
 		{
-			"line": "server: at the first line | R6Loose | ",
-			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
+			"line": "client: on the client | StoredR6 | HeadHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000 and AccessoryWeld HeadHat.Handle 0.250 -0.250 0.125 to 0.000 0.500 0.000",
+			"why": "a character that a server's script takes into the Workspace from ReplicatedStorage: Studio's client joins its accessories itself beside the joints its server sends, so each has two at the same place; r-engine keeps the server's alone"
 		},
 		{
-			"line": "server: later | HeadWelded | ",
-			"why": "an accessory without a matching attachment on a character the place saves is sized by the head's scale in Studio; r-engine sizes it by the body's, as Studio's server does for a character that comes in later (recorded 2026-12-28)"
+			"line": "client: on the client | StoredR6 | TorsoHat 1.000 0.500 1.500, original none, attachment 0.250 -0.250 0.125, collides false | AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500 and AccessoryWeld TorsoHat.Handle 0.250 -0.250 0.125 to 0.000 0.000 -0.500",
+			"why": "a character that a server's script takes into the Workspace from ReplicatedStorage: Studio's client joins its accessories itself beside the joints its server sends, so each has two at the same place; r-engine keeps the server's alone"
 		},
 		{
-			"line": "server: later | NoScale | ",
-			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
+			"line": "client: on the client | StoredR6Scaled | head 1.000 1.000 1.000, torso 2.000 1.500 1.000 | in the head: HeadWeld StoredR6Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000 and HeadWeld StoredR6Scaled.Head 0.000 0.500 0.000 to 0.000 0.000 0.000",
+			"why": "a character that a server's script takes into the Workspace from ReplicatedStorage: Studio's client joins its accessories itself beside the joints its server sends, so each has two at the same place; r-engine keeps the server's alone"
 		},
 		{
-			"line": "server: later | NoScaleLoose | ",
-			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
+			"line": "client: on the client | StoredR6Scaled | HeadHat 1.250 0.625 1.875, original 1.000 0.500 1.500, attachment 0.312 -0.312 0.156, collides false | AccessoryWeld HeadHat.Handle 0.312 -0.312 0.156 to 0.000 0.500 0.000 and AccessoryWeld HeadHat.Handle 0.312 -0.312 0.156 to 0.000 0.500 0.000",
+			"why": "a character that a server's script takes into the Workspace from ReplicatedStorage: Studio's client joins its accessories itself beside the joints its server sends, so each has two at the same place; r-engine keeps the server's alone"
 		},
 		{
-			"line": "server: later | R6Welded | ",
-			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
-		},
-		{
-			"line": "server: later | R6Loose | ",
-			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
-		},
-		{
-			"line": "client: on the client | HeadWelded | ",
-			"why": "an accessory without a matching attachment on a character the place saves is sized by the head's scale in Studio; r-engine sizes it by the body's, as Studio's server does for a character that comes in later (recorded 2026-12-28)"
-		},
-		{
-			"line": "client: on the client | NoScale | ",
-			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
-		},
-		{
-			"line": "client: on the client | NoScaleLoose | ",
-			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
-		},
-		{
-			"line": "client: on the client | R6Welded | ",
-			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
-		},
-		{
-			"line": "client: on the client | R6Loose | ",
-			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
+			"line": "client: on the client | StoredR6Scaled | TorsoHat 2.000 0.750 4.500, original 1.000 0.500 1.500, attachment 0.500 -0.375 0.375, collides false | AccessoryWeld TorsoHat.Handle 0.500 -0.375 0.375 to 0.000 0.000 -0.500 and AccessoryWeld TorsoHat.Handle 0.500 -0.375 0.375 to 0.000 0.000 -0.500",
+			"why": "a character that a server's script takes into the Workspace from ReplicatedStorage: Studio's client joins its accessories itself beside the joints its server sends, so each has two at the same place; r-engine keeps the server's alone"
 		}
 	],
 	"studio_humanoid_display_types": [
