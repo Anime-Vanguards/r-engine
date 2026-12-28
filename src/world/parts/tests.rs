@@ -129,6 +129,46 @@ fn enabled_physics_keeps_mixed_joint_lists_in_activation_order() {
     mixed_joint_lists(true);
 }
 
+/// An edit session lists a constraint that needs one attachment by the rule a playing one does (studio_joint_membership.luau).
+#[test]
+fn an_edit_session_lists_a_constraint_that_needs_one_attachment() {
+    let engine = Engine::new(Options { mode: "edit".into(), ..Options::default() }).unwrap();
+    assert!(engine.options.edit_mode());
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).unwrap();
+    run(&lua, &engine, r#"
+        local function part(name)
+            local p = Instance.new("Part")
+            p.Name, p.Anchored, p.Parent = name, true, workspace
+            return p
+        end
+        local hub, other = part("hub"), part("other")
+        local h, o = Instance.new("Attachment", hub), Instance.new("Attachment", other)
+        local function listed(p)
+            local t = {}
+            for i, joint in p:GetJoints() do t[i] = joint.ClassName end
+            return table.concat(t, ",")
+        end
+        for _, class in { "AlignPosition", "AlignOrientation" } do
+            local align = Instance.new(class)
+            align.Attachment0, align.Parent = h, hub
+            assert(listed(hub) == "", listed(hub))
+            align.Mode = if class == "AlignPosition" then Enum.PositionAlignmentMode.OneAttachment else Enum.OrientationAlignmentMode.OneAttachment
+            assert(listed(hub) == class, listed(hub))
+            align.Mode = if class == "AlignPosition" then Enum.PositionAlignmentMode.TwoAttachment else Enum.OrientationAlignmentMode.TwoAttachment
+            align.Attachment1 = o
+            assert(listed(hub) == class and listed(other) == class, listed(other))
+            align:Destroy()
+        end
+        -- a force between two attachments is at both parts
+        local force = Instance.new("VectorForce")
+        force.Attachment0, force.Parent = h, hub
+        assert(listed(hub) == "VectorForce" and listed(other) == "", listed(other))
+        force.Attachment1 = o
+        assert(listed(hub) == "VectorForce" and listed(other) == "VectorForce", listed(other))
+    "#);
+}
+
 fn mixed_joint_lists(physics: bool) {
     let engine = Engine::new(Options { physics, mode: "play".into(), ..Options::default() }).unwrap();
     let lua = Lua::new();
@@ -1556,6 +1596,18 @@ fn part_methods_answer_as_a_client_does() {
         Box.CFrame = CFrame.new(400, 60, 40)
         Is(Box:GetClosestPointOnSurface(Vector3.new(400.3, 60.2, 40.1)), Vector3.new(400.3, 60.2, 40.1), "inside")
         Is(Box:GetClosestPointOnSurface(Vector3.new(410, 70, 40)), Vector3.new(401, 62, 40), "outside")
+        -- (every class that inherits Part has its Shape, as a raycast meets it)
+        for _, Class in { "Part", "SpawnLocation", "Seat", "SkateboardPlatform" } do
+            local Round = Instance.new(Class)
+            Round.Anchored, Round.Shape, Round.Size, Round.CFrame = true, Enum.PartType.Ball, Vector3.new(4, 4, 4), CFrame.new(440, 60, 40)
+            Round.Parent = workspace
+            local From = Vector3.new(449, 72, 40)
+            local Closest = Round:GetClosestPointOnSurface(From)
+            assert((Closest - Vector3.new(441.2, 61.6, 40)).Magnitude < 1e-4, `a round {Class}: {Closest}`)
+            local Hit = workspace:Raycast(From, Round.Position - From)
+            assert(Hit.Instance == Round and (Hit.Position - Closest).Magnitude < 1e-3, `a ray at a round {Class}`)
+            Round:Destroy()
+        end
         -- velocities and torques
         Free.AssemblyLinearVelocity = Vector3.new(-1, 0, 2)
         Is(Free:GetVelocityAtPosition(Vector3.new(1, 2, 3)), Vector3.new(-1, 0, 2), "a velocity without spin")
@@ -1596,18 +1648,6 @@ fn part_methods_answer_as_a_client_does() {
         -- BreakJoints: the part's rigid joints, MakeJoints nothing
         local H, L1, L2 = Part("H"), Part("L1"), Part("L2")
         local W1 = Join("Weld", H, L1)
-        -- (every class that inherits Part has its Shape, as a raycast meets it)
-        for _, Class in { "Part", "SpawnLocation", "Seat", "SkateboardPlatform" } do
-            local Round = Instance.new(Class)
-            Round.Anchored, Round.Shape, Round.Size, Round.CFrame = true, Enum.PartType.Ball, Vector3.new(4, 4, 4), CFrame.new(440, 60, 40)
-            Round.Parent = workspace
-            local From = Vector3.new(449, 72, 40)
-            local Closest = Round:GetClosestPointOnSurface(From)
-            assert((Closest - Vector3.new(441.2, 61.6, 40)).Magnitude < 1e-4, `a round {Class}: {Closest}`)
-            local Hit = workspace:Raycast(From, Round.Position - From)
-            assert(Hit.Instance == Round and (Hit.Position - Closest).Magnitude < 1e-3, `a ray at a round {Class}`)
-            Round:Destroy()
-        end
         local WC = Join("WeldConstraint", H, L2)
         local Off = Join("Weld", H, L2, "Off")
         Off.Enabled = false

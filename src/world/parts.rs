@@ -434,8 +434,9 @@ pub fn active(state: &mut State, reflection: &Reflection, joint: InstanceId) -> 
 /// An edit session's GetJoints ([`joints_of`], unmeasured): the constraints, Rotate, RotateP and RotateV joints active at `part`
 /// (listed beside its joints): (one-attachment constraints, the others), each in the order they were made. A playing session keeps
 /// them in the part's one list instead ([`joints::part_joints`]). A constraint is active while it is Enabled, in the part's WorldRoot,
-/// with its attachments under parts of that world (two different ones), or its one attachment under the part for the classes that
-/// take one (VectorForce, Torque, LinearVelocity, AngularVelocity, LineForce's Attachment0 alone counts too? not measured: two).
+/// with its attachments under parts of that world (two different ones), or its one attachment under the part while it needs no other,
+/// as a playing session has it ([`joints::listed::Modes::single`]: a force with no Attachment1, a velocity that isn't relative to it,
+/// an AlignPosition or AlignOrientation whose Mode is OneAttachment).
 fn loose_joints(state: &mut State, reflection: &Reflection, part: InstanceId, world: InstanceId) -> (Vec<InstanceId>, Vec<InstanceId>) {
     let (mut single, mut double) = (Vec::new(), Vec::new());
     let name = |text: &str| reflection.name_id(text);
@@ -478,18 +479,19 @@ fn loose_joints(state: &mut State, reflection: &Reflection, part: InstanceId, wo
     let Some(constraint) = reflection.class_id("Constraint") else { return (single, double) };
     // (NoCollisionConstraints are not listed; AnimationConstraints and RigidConstraints are in the joints' list: joints::part_joints)
     let unlisted: Vec<_> = ["NoCollisionConstraint", "AnimationConstraint", "RigidConstraint"].iter().filter_map(|text| reflection.class_id(text)).collect();
-    let one_attachment: Vec<_> = ["VectorForce", "Torque", "LinearVelocity", "AngularVelocity"].iter().filter_map(|text| reflection.class_id(text)).collect();
+    let Some(setup) = state.joints.setup.clone() else { return (single, double) };
+    let modes = joints::listed::Modes::new(reflection);
     let classes: Vec<_> = (0..reflection.classes.len() as crate::ClassId)
         .filter(|&class| reflection.class(class).is_a(constraint) && !unlisted.iter().any(|&other| reflection.class(class).is_a(other)))
         .collect();
     for class in classes {
-        let single_class = one_attachment.iter().any(|&one| reflection.class(class).is_a(one));
+        let joints::Kind::Solver(needs) = joints::listed::in_physics::kind(reflection, class) else { continue };
         for held in state.dom.instances_of_class(class) {
             if !on(state, held) || joints::world_root(state, reflection, held) != Some(world) {
                 continue;
             }
             let ends = [reference(state, held, attachment0).and_then(|a| part_above(state, a)), reference(state, held, attachment1).and_then(|a| part_above(state, a))];
-            if single_class {
+            if modes.single(state, held, &setup, needs) {
                 if ends[0] == Some(part) {
                     single.push(held);
                 }
