@@ -110,6 +110,22 @@ struct Memory {
     private: u64,
 }
 
+/// The bytes of memory the process has for itself now: on Windows what it set aside, on Linux what of it is in RAM; `None`
+/// elsewhere
+pub fn private_bytes() -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    return anonymous_bytes(&std::fs::read_to_string("/proc/self/status").ok()?);
+    #[cfg(not(target_os = "linux"))]
+    memory().map(|memory| memory.private)
+}
+
+/// The `RssAnon` line of a /proc/<pid>/status
+#[doc(hidden)]
+pub fn anonymous_bytes(status: &str) -> Option<u64> {
+    let kilobytes = status.lines().find_map(|line| line.strip_prefix("RssAnon:"))?;
+    Some(kilobytes.trim().strip_suffix("kB")?.trim().parse::<u64>().ok()? << 10)
+}
+
 fn memory() -> Option<Memory> {
     #[cfg(windows)]
     unsafe {

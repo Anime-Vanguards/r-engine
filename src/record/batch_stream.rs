@@ -318,7 +318,7 @@ fn next_job(shared: &Shared) -> Option<Job> {
         }
         if !returned {
             drop(queue);
-            crate::alloc::collect();
+            crate::packed::hand_back_now();
             returned = true;
             queue = lock(&shared.queue);
             continue;

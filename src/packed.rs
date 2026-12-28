@@ -15,19 +15,47 @@ pub fn on() -> bool {
 /// How long a worker keeps its jobs' freed pages at least ([`hand_back`])
 const HAND_BACK_EVERY: std::time::Duration = std::time::Duration::from_millis(500);
 
-/// After a job of a batch: hands this worker's freed pages back to the system unless it did within the last
-/// [`HAND_BACK_EVERY`], and says whether it did. A job that took longer than that, as the large ones do, is followed by one
-/// at once; after each of a thousand jobs of a few milliseconds it took 4 to 8 % of the batch's processor time.
+/// How much more than after its last time the process has to hold before a worker hands pages back ([`hand_back`])
+#[doc(hidden)]
+pub const HAND_BACK_FROM: u64 = 32 << 20;
+
+thread_local! {
+    /// When this worker last handed its pages back, and what the process held then
+    static HANDED_BACK: std::cell::Cell<Option<(std::time::Instant, u64)>> = const { std::cell::Cell::new(None) };
+}
+
+/// After a job of a batch: hands this worker's freed pages back to the system if the process holds [`HAND_BACK_FROM`] more
+/// than after its last time, at most every [`HAND_BACK_EVERY`], and says whether it did. The next job takes each page it gets
+/// from the system with a fault: jobs of one size need the same pages again, and to hand those back between them made two to
+/// three times the faults and no process smaller. A large job's pages go at the end of that job.
 pub fn hand_back() -> bool {
-    thread_local! {
-        static LAST: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+    let last = HANDED_BACK.get();
+    if !on() || last.is_some_and(|(at, _)| at.elapsed() < HAND_BACK_EVERY) {
+        return false;
     }
-    let due = on() && LAST.get().is_none_or(|last| last.elapsed() >= HAND_BACK_EVERY);
-    if due {
-        crate::alloc::collect();
-        LAST.set(Some(std::time::Instant::now()));
+    let held = crate::profiler::cpu::private_bytes();
+    if pays(held, last.map_or(0, |(_, before)| before)) {
+        hand_back_now();
+        return true;
     }
-    due
+    // (another worker's large job may have stood in the process at that time, and is gone)
+    if let (Some((at, before)), Some(held)) = (last, held) {
+        HANDED_BACK.set(Some((at, before.min(held))));
+    }
+    false
+}
+
+/// Hands this worker's freed pages back whatever they are: it has no job
+pub fn hand_back_now() {
+    crate::alloc::collect();
+    HANDED_BACK.set(Some((std::time::Instant::now(), crate::profiler::cpu::private_bytes().unwrap_or(0))));
+}
+
+/// Whether a process that holds `held` bytes, and held `before` after the last time, has enough to hand back (always where the
+/// system does not say what it holds)
+#[doc(hidden)]
+pub fn pays(held: Option<u64>, before: u64) -> bool {
+    held.is_none_or(|held| held >= before + HAND_BACK_FROM)
 }
 
 /// A text, packed unless that would not make it smaller

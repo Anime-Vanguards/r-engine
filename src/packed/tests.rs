@@ -1,5 +1,20 @@
 use super::*;
 
+/// A worker hands pages back once the process holds that much more than after the last time, not for jobs that reuse what is there.
+#[test]
+fn pages_go_back_once_the_process_has_grown() {
+    let held = 60 << 20;
+    assert!(!pays(Some(held), held) && !pays(Some(held + HAND_BACK_FROM - 1), held) && !pays(Some(held), held + HAND_BACK_FROM));
+    assert!(pays(Some(held + HAND_BACK_FROM), held));
+    // (where the system does not say, time alone decides)
+    assert!(pays(None, 0));
+    #[cfg(any(windows, target_os = "linux"))]
+    assert!(crate::profiler::cpu::private_bytes().unwrap() > 1 << 20);
+    let status = "VmRSS:\t   91234 kB\nRssAnon:\t   40960 kB\nRssFile:\t   50274 kB\n";
+    assert_eq!(crate::profiler::cpu::anonymous_bytes(status), Some(40 << 20));
+    assert_eq!(crate::profiler::cpu::anonymous_bytes("VmRSS:\t 1 kB\n"), None);
+}
+
 /// A text packed by itself or against another is the text again, whatever is in it, and a set of alike ones takes little.
 #[test]
 fn a_packed_text_is_the_text_again() {
