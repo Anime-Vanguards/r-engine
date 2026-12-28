@@ -37,7 +37,7 @@ fn every_field_reads_back() {
     let full = json!({
         "identity": { "name": "Ada", "displayName": "Ada L", "userId": 9000000001u64, "accountAge": 400, "membershipType": "Premium", "hasVerifiedBadge": true, "verified": true, "followUserId": 7 },
         "device": {
-            "kind": "phone",
+            "kind": "phone", "platform": "IOS",
             "inputs": { "keyboard": true, "mouse": false, "touch": true, "gamepad": false, "accelerometer": true, "gyroscope": true, "vr": false },
             "preferredInput": "Touch", "lastInputType": "Touch", "tenFootInterface": false, "viewport": [844, 390], "camera": [844, 390], "topbarInset": 58, "safeInsets": [59, 0, 59, 21], "networkPing": 0.12,
             "editableMemoryBytes": 83886080, "draws": false

@@ -1120,6 +1120,7 @@ impl ClientProfile {
         let d = &self.device;
         let mut map = Map::new();
         put(&mut map, "kind", &d.kind.map(DeviceKind::name));
+        put(&mut map, "platform", &d.platform);
         let mut inputs = Map::new();
         let n = &d.inputs;
         for (key, value) in [("keyboard", n.keyboard), ("mouse", n.mouse), ("touch", n.touch), ("gamepad", n.gamepad), ("accelerometer", n.accelerometer), ("gyroscope", n.gyroscope), ("vr", n.vr)] {
