@@ -4976,6 +4976,7 @@ fn archives_mount_with_their_scripts_sources() {
 #[test]
 fn archives_that_do_not_read_or_note_something_say_so() {
     use super::project::{Mount, mount_at};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
     let dir = crate::test_temp::Temp::new("archive-warn");
     std::fs::create_dir_all(dir.join("lib")).unwrap();
     let (model, text) = archived_module("Lib");
@@ -4990,19 +4991,26 @@ fn archives_that_do_not_read_or_note_something_say_so() {
     let mut noted = archive.clone();
     noted[unknown..unknown + 10].copy_from_slice(b"blake3-12x");
     std::fs::write(dir.join("Noted.rbx"), rezip_crc(noted, "manifest.jsonl")).unwrap();
+    // a class name longer than any of Roblox's
+    let mut long = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let top = long.insert(long.root_ref(), InstanceBuilder::new("A".repeat(256)));
+    let mut model = Vec::new();
+    rbx_binary::to_writer(&mut model, &long, &[top]).unwrap();
+    std::fs::write(dir.join("Long.rbx"), r_object_archive::Builder::model(model).build().unwrap()).unwrap();
     let (lua, engine) = start();
-    for (at, file) in [("Broken", dir.join("Broken.rbx")), ("Dir", dir.join("lib")), ("Noted", dir.join("Noted.rbx"))] {
+    for (at, file) in [("Broken", dir.join("Broken.rbx")), ("Long", dir.join("Long.rbx")), ("Dir", dir.join("lib")), ("Noted", dir.join("Noted.rbx"))] {
         mount_at(&engine, &Mount::parse(&format!("ReplicatedStorage/{at}={}", file.to_string_lossy()), false).unwrap()).unwrap();
     }
     let output = run(&lua, &engine, r#"
         local Storage = game:GetService("ReplicatedStorage")
-        print(Storage:FindFirstChild("Broken"), #Storage.Dir:GetChildren(), require(Storage.Noted.Module) ~= nil)
+        print(Storage:FindFirstChild("Broken"), Storage:FindFirstChild("Long"), #Storage.Dir:GetChildren(), require(Storage.Noted.Module) ~= nil)
     "#);
     let warned = |file: &str, says: &str| output.iter().any(|line| line.starts_with("warn: ") && line.contains(file) && line.contains(says));
     assert!(warned("Broken.rbx", "Roblox archive: invalid .rbx container"), "{output:?}");
     assert!(warned("Broken.rbxm", "Roblox archive: invalid .rbx container"), "{output:?}");
+    assert!(warned("Long.rbx", "class name is 256 bytes long"), "{output:?}");
     assert!(warned("Noted.rbx", "Roblox archive: ") && warned("Noted.rbx", "blake3-12x"), "{output:?}");
-    assert_eq!(output.last().map(String::as_str), Some("print: nil 0 true"), "{output:?}");
+    assert_eq!(output.last().map(String::as_str), Some("print: nil nil 0 true"), "{output:?}");
     drop(lua);
 }
 
