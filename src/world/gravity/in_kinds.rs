@@ -131,6 +131,15 @@ impl<T> PartMap<T> {
         }
         Some(value)
     }
+
+    /// Keeps the rows `keep` is true of
+    #[doc(hidden)]
+    pub fn retain(&mut self, mut keep: impl FnMut(&InstanceId) -> bool) {
+        for row in (0..self.rows.len()).rev() {
+            let id = self.rows[row].0;
+            if !keep(&id) { self.remove(&id); }
+        }
+    }
 }
 
 impl<T: Default> PartMap<T> {

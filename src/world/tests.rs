@@ -65,6 +65,36 @@ fn a_test_script_that_never_ends_fails_its_test() {
     check("while true do task.wait() end");
 }
 
+/// An impulse acts at the step after it or not at all: a part held up by its CanCollide doesn't save every push for when it is let go,
+/// and a push on a part outside the Workspace doesn't keep the steps after it from being skipped
+#[test]
+fn a_held_part_does_not_save_its_impulses_up() {
+    let (lua, engine) = start_play();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Part = Instance.new("Part")
+        Part.Size, Part.CFrame, Part.CanCollide = Vector3.new(2, 2, 2), CFrame.new(0, 100, 0), true
+        Part.Parent = workspace
+        local Loose = Instance.new("Part")
+        for _ = 1, 30 do
+            Part:ApplyImpulse(Vector3.xAxis * Part.AssemblyMass * 50)
+            Loose:ApplyImpulse(Vector3.xAxis * 50)
+            task.wait()
+        end
+        Part.CanCollide = false
+        task.wait(0.1)
+        assert(math.abs(Part.AssemblyLinearVelocity.X) < 51 and Part.AssemblyLinearVelocity.Y < -1, `let go: {Part.AssemblyLinearVelocity}`)
+        Part:Destroy()
+        Loose:ApplyImpulse(Vector3.xAxis * 50)
+        task.wait()
+        task.wait()
+        "#,
+    );
+    assert!(crate::world::gravity::idle(&engine.state.borrow()), "an impulse outside the Workspace is still waiting");
+}
+
 #[test]
 fn part_cframe_views() {
     check(
