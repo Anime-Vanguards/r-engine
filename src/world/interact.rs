@@ -151,11 +151,14 @@ pub fn character_at(engine: &Engine) -> Option<([f32; 3], bool)> {
     let names = names_of(engine)?;
     let state = engine.state.borrow();
     let at = standing(engine, &state, &names)?;
-    let character = held(&state, local_player(engine, &state)?, names.character)?;
-    let holds = engine.reflection.class_id("Tool").is_some_and(|tool| {
-        state.dom.at(character).children.iter().any(|&child| state.dom.get(child).is_some_and(|child| engine.reflection.class(child.class).is_a(tool)))
-    });
-    Some((at.to_array(), holds))
+    Some((at.to_array(), holds_tool(engine, &state, &names)))
+}
+
+/// Whether a Tool is among the children of the local player's character
+fn holds_tool(engine: &Engine, state: &State, names: &Names) -> bool {
+    let Some(tool) = state.collection.tools.class.filter(|&tool| state.dom.tracked_count(tool) > 0) else { return false };
+    let character = local_player(engine, state).and_then(|player| held(state, player, names.character));
+    character.is_some_and(|character| state.dom.at(character).children.iter().any(|&child| state.dom.get(child).is_some_and(|child| child.class == tool)))
 }
 
 /// The first part of the Workspace a ray meets that `sees` lets through
@@ -187,8 +190,13 @@ fn detector_under(engine: &Engine, names: &Names) -> Option<InstanceId> {
     detector_hit(engine, names).map(|(detector, ..)| detector)
 }
 
-/// [`detector_under`] with the part under the mouse and where the mouse's ray meets it
+/// [`detector_under`] with the part under the mouse and where the mouse's ray meets it. None while the character holds a Tool: neither
+/// kind of detector is then clicked or dragged, whatever the Tool's Enabled and ManualActivationOnly (measured: r-interface's play
+/// session "a held Tool and the detectors under the mouse")
 fn detector_hit(engine: &Engine, names: &Names) -> Option<(InstanceId, InstanceId, Vec3)> {
+    if holds_tool(engine, &engine.state.borrow(), names) {
+        return None;
+    }
     let (x, y) = engine.state.borrow().interact.mouse?;
     let (origin, direction) = camera::viewport_ray(engine, camera::current(engine)?, x, y, 0.0);
     // (the mouse sees every part, as its Target does: world/mouse.rs)
@@ -310,8 +318,14 @@ fn fire_detector(engine: &Engine, detector: InstanceId, event: NameId) {
     crate::services::tools::send_interaction(&state, detector, event);
 }
 
-/// The detector under the mouse now becomes the hovered one
+/// The detector under the mouse now becomes the hovered one. While the character holds a Tool the hovered one stays as it was (measured,
+/// in the session [`detector_hit`] names): the mouse that leaves it and comes back fires nothing, nor does it once the Tool is put away
 fn hover(engine: &Engine, names: &Names) {
+    let holds = holds_tool(engine, &engine.state.borrow(), names);
+    engine.state.borrow_mut().interact.tool_held = holds;
+    if holds {
+        return;
+    }
     let now = detector_under(engine, names);
     let before = std::mem::replace(&mut engine.state.borrow_mut().interact.hovered, now);
     if before == now {
@@ -345,10 +359,10 @@ pub fn pointer(engine: &Engine, at: Option<(f32, f32)>) {
 /// The detector whose cursor a host shows, and whether the mouse is down on it: the DragDetector it drags, else the detector under the
 /// mouse where [`pointer`] last put it. "CursorIcon: Sets the cursor icon to display when the mouse is hovered over the parent of this
 /// ClickDetector or DragDetector", "ActivatedCursorIcon: ... when the mouse is activated over the parent of this DragDetector"
-/// (<https://create.roblox.com/docs/reference/engine/classes/DragDetector>).
+/// (<https://create.roblox.com/docs/reference/engine/classes/DragDetector>). With a Tool held, no detector under the mouse has a say.
 pub fn detector_shown(state: &State) -> Option<(InstanceId, bool)> {
     let interact = &state.interact;
-    let shown = match (interact.dragging, interact.hovered) {
+    let shown = match (interact.dragging, interact.hovered.filter(|_| !interact.tool_held)) {
         (Some(dragged), _) => (dragged, true),
         (None, Some(hovered)) => (hovered, interact.pressed[0] == Some(hovered)),
         (None, None) => return None,

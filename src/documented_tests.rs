@@ -491,6 +491,60 @@ fn a_click_detector_hears_the_mouse_over_its_parent() {
     assert_eq!(run_with_hands(client(), &source, 5.0, true), NOTHING);
 }
 
+/// As r-interface's play session "a held Tool and the detectors under the mouse" has it from Roblox
+#[test]
+fn a_held_tool_keeps_the_mouse_from_the_detectors() {
+    let source = [SCENE, r##"
+        local Part = Block(workspace)
+        local Detector, Drag = Instance.new("ClickDetector", Part), Instance.new("DragDetector")
+        Hear(Detector, { "MouseHoverEnter", "MouseHoverLeave", "MouseClick", "RightMouseClick" })
+        Hear(Drag, { "DragStart", "DragEnd" })
+        local Tool = Instance.new("Tool")
+        Tool.RequiresHandle = false
+        local function Click(Right)
+            Button(Right, true, false)
+            Button(Right, false, false)
+        end
+        Tool.Parent = Character
+        Point(Middle.X, Middle.Y)
+        Click(false)
+        Click(true)
+        Point(1, 1)
+        Hears("")
+        Tool.Enabled, Tool.ManualActivationOnly = false, true
+        Point(Middle.X, Middle.Y)
+        Click(false)
+        Point(1, 1)
+        Hears("")
+        Tool.Parent = nil
+        Point(Middle.X, Middle.Y)
+        Hears("MouseHoverEnter")
+        -- (taken up over the detector: the mouse goes and comes back unheard, and is still on it when the Tool is put away)
+        Tool.Parent = Character
+        Hears("")
+        Point(1, 1)
+        Hears("")
+        Point(Middle.X, Middle.Y)
+        Hears("")
+        Tool.Parent = nil
+        Hears("")
+        Click(false)
+        Hears("MouseClick")
+        Point(1, 1)
+        Hears("MouseHoverLeave")
+        Detector:Destroy()
+        Drag.RunLocally, Drag.Parent = true, Part
+        Tool.Parent = Character
+        Point(Middle.X, Middle.Y)
+        Click(false)
+        Hears("")
+        Tool.Parent = nil
+        Click(false)
+        Hears("DragStart DragEnd")
+        "##].concat();
+    assert_eq!(run_with_hands(client(), &source, 5.0, true), NOTHING);
+}
+
 #[test]
 fn a_prompt_shows_to_a_near_character_and_takes_its_key() {
     let source = [SCENE, r##"

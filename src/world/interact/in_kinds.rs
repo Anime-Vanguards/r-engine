@@ -172,6 +172,9 @@ pub struct Interact {
     pub mouse: Option<(f32, f32)>,
     #[doc(hidden)]
     pub hovered: Option<InstanceId>,
+    /// Whether the character held a Tool at the last look at the mouse: `hovered` is then the detector it was on before
+    #[doc(hidden)]
+    pub tool_held: bool,
     /// The detectors MouseButton1 and MouseButton2 went down over
     #[doc(hidden)]
     pub pressed: [Option<InstanceId>; 2],
