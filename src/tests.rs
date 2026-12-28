@@ -23323,7 +23323,7 @@ fn a_strict_run_raises_for_an_r6_appearance_before_it_loads() {
 
 /// The Instance metatable's __index, __newindex and __namecall and the Enum types' __index have no name, as a client's (measured,
 /// Studio 0.750: `debug.info(f, "n")` of each, caught where it raises, is ""; an anti-tamper check of Adonis expects that). A
-/// service stub's error still points at the script line that called it, by `:` and by `.` alike (services.luau ScriptLevel).
+/// service stub's error still points at the script line that called it, by `:` and by `.` alike (services.luau ArgumentError).
 #[test]
 fn engine_metamethods_have_no_name_as_a_clients() {
     let (lua, engine) = start();
@@ -23358,8 +23358,8 @@ fn engine_metamethods_have_no_name_as_a_clients() {
         "print: function [C] \"\"",
         "print: function [C] \"\"",
         "print: GetService",
-        // (no position, as before: the stubs' ScriptLevel misses a `:` call here, a gap of its own)
-        "print: missing argument #2 to 'GetLogger' (string expected)",
+        // (a `:` call's error leaves the method's name out, as a client's: tools/parity/expected/service_answers.txt)
+        "print: Test:16: missing argument #2 (string expected)",
         "print: Test:17: invalid argument #2 to 'GetLogger' (string expected, got boolean)",
     ]);
 }

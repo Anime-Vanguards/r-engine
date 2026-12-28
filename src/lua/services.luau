@@ -58,15 +58,19 @@ local function Extra(Instance_)
 	return Found
 end
 
--- The error level of the script line that called a stub method: a stub runs under its method's C function
--- (lua/instance.rs lua_method), which `x:Method()` reaches through the Instance __namecall (lua/raw.rs), one
--- level further up than `x.Method(x)`. `Level` is relative to the stub, as if it were the method itself.
-local function ScriptLevel(Level) -- (the __namecall has no name, as a client's: lua/raw.rs)
-	local Source, Name = debug.info(Level + 2, "sn")
-	if Source == "[C]" and Name == "" then
-		return Level + 2
+-- Luau's own argument error for a stub method, `Problem` ("missing argument #2") and `Detail`, at the script line that called it. A
+-- stub runs under its method's C function (lua/instance.rs lua_method), which `x:Method()` reaches through the Instance __namecall
+-- (lua/raw.rs; it has no name, as a client's), one level further up than `x.Method(x)`, and whose error leaves the method's name
+-- out. The levels are counted from the frames themselves: the engine compiler may inline this function into the stub.
+local Here = debug.info(1, "s")
+local function ArgumentError(Method, Problem, Detail)
+	local Level = 1
+	while debug.info(Level, "s") == Here do
+		Level += 1
 	end
-	return Level + 1
+	local Source, Name = debug.info(Level + 1, "sn")
+	local Colon = Source == "[C]" and Name == ""
+	error(`{Problem}{if Colon then "" else ` to '{Method}'`} ({Detail})`, Level + (if Colon then 2 else 1))
 end
 
 local function EmptyPages()
@@ -1009,9 +1013,6 @@ local SURFACE_MAPS = {
 	EmissiveMask = "EmissiveMaskContent",
 }
 Method("AssetService", "CreateSurfaceAppearanceAsync", function(_, Maps)
-	if type(Maps) ~= "table" then
-		error(`invalid argument #1 to 'CreateSurfaceAppearanceAsync' (table expected, got {typeof(Maps)})`, ScriptLevel(2))
-	end
 	local Surface = Create("SurfaceAppearance")
 	for Key, Property in SURFACE_MAPS do
 		local Map = Maps[Key]
@@ -2632,7 +2633,8 @@ function NewLogger(Name, Parent)
 end
 Method("LogService", "GetLogger", function(_, ...)
 	local Name = ... if type(Name) ~= "string" and type(Name) ~= "number" then -- (nil itself is "invalid argument", measured: argument_checks_emulated.luau)
-		error(if select("#", ...) == 0 then "missing argument #2 to 'GetLogger' (string expected)" else `invalid argument #2 to 'GetLogger' (string expected, got {typeof(Name)})`, ScriptLevel(2))
+		if select("#", ...) == 0 then ArgumentError("GetLogger", "missing argument #2", "string expected") end
+		ArgumentError("GetLogger", "invalid argument #2", `string expected, got {typeof(Name)}`)
 	end
 	Name = LoggerName(Name)
 	return LoggerRoots[Name] or NewLogger(Name, nil)

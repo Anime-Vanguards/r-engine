@@ -135,7 +135,7 @@ fn method_function_uncached(lua: &Lua, engine: &Rc<Engine>, class: ClassId, name
 /// `:` alike: one C function named as the method over it (lua/cfunction.rs over_luau), as a client's method is one C function
 /// (measured, Studio 0.747: `debug.info` gives `[C]` and the method's name, and an error raised inside has no frame of its own:
 /// tools/parity/probes/engine_functions.luau). The Luau computes an error's level past that C function (services.luau
-/// ScriptLevel). A function that is one of the engine's C functions already is used as it is.
+/// ArgumentError). A function that is one of the engine's C functions already is used as it is.
 #[doc(hidden)]
 pub fn lua_method(lua: &Lua, engine: &Rc<Engine>, owner: ClassId, name: NameId, function: LuaFunction, permit: Option<Permit>) -> LuaResult<LuaFunction> {
     let body = function.to_pointer() as usize;

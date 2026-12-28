@@ -14,7 +14,7 @@
 //! - [`over_luau`]: over the engine's own Luau (or any function), called in protected mode, yieldably (`lua_pcallyieldable`):
 //!   its results are returned and its error is raised again from this C function as it was raised (its message already holds
 //!   the position its level gave it), so the handler of a script's `xpcall` runs after the engine Luau's frames are gone. The
-//!   engine Luau computes error levels as from a C function's frame: one level for this function (the service stubs' ScriptLevel).
+//!   engine Luau computes error levels as from a C function's frame: one level for this function (the service stubs' ArgumentError).
 //! - [`raw`]: a body in Rust over the C API, run in this C function's own frame (print and warn, which call a value's
 //!   `__tostring` from it, unprotected, as a client's do; require, which runs a module's chunk from it, so the chunk's caller is
 //!   `[C] require`), with a continuation of its own for its yields.
