@@ -947,6 +947,28 @@ local function Scale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth
 	end
 end
 
+-- The root's own RootRigAttachment at a live resize: X and Z stay where they are, and Y follows the lower torso's hips. Every other
+-- attachment of the root goes to its saved place times the scales, on each axis (rig_root_attachments). Returns it, or nil where the body
+-- lacks the pivots Y takes, and what places it once the torso and the root are sized.
+local function RootPivotOf(Root, Lower)
+	local TorsoPivot = RigAttachment(Lower, "Root")
+	local LeftHip, RightHip = RigAttachment(Lower, "LeftHip"), RigAttachment(Lower, "RightHip")
+	local RootPivot = if TorsoPivot and LeftHip and RightHip then RigAttachment(Root, "Root") else nil
+	local function Place()
+		if not RootPivot then return end
+		-- hip-root-anchor: lowering either socket by 0.3 moved only the root-side
+		-- pivot from -0.700001 to -0.400002. A socket counts even if its leg's
+		-- joints are parented to Part0. The stored original and rotation survive.
+		local HipY = math.min(RawGet(LeftHip, "CFrame").Y, RawGet(RightHip, "CFrame").Y)
+		-- (the lower socket taken off first, then half the root, each in float32: every root pivot studio_hip_root_anchor and
+		-- humanoid_descriptions give, Studio 0.751, client and server; the other way round is a step off on a description's body)
+		local Y = ((V(0, RawGet(TorsoPivot, "CFrame").Y, 0) - V(0, HipY, 0)) - V(0, Root.Size.Y / 2, 0)).Y
+		local P = RawGet(RootPivot, "CFrame").Position
+		if Unless(P.Y, Y) ~= P.Y then MoveTo(RootPivot, V(P.X, Y, P.Z), true) end
+	end
+	return RootPivot, Place
+end
+
 -- Studio 0.747 scaling-metadata: the first active write stored 16 part sizes
 -- and all 30 authored attachment positions. Later writes used these same originals.
 -- Returns whether it gave a part another size (an accessory a client holds unjoined is joined then, and not at a look that changes
@@ -978,9 +1000,8 @@ function Rigs.ChangeHeight(Humanoid)
 	end
 	local BodyType, Proportion = ShapeScale("BodyTypeScale"), ShapeScale("BodyProportionScale")
 	local Lower = BoundChild(Model, Root, "LowerTorso", "Root")
-	local TorsoPivot = RigAttachment(Lower, "Root")
-	local LeftHip, RightHip = RigAttachment(Lower, "LeftHip"), RigAttachment(Lower, "RightHip")
-	local RootPivot = if TorsoPivot and LeftHip and RightHip then RigAttachment(Root, "Root") else nil
+	local RootPivot, PlaceRootPivot = RootPivotOf(Root, Lower)
+	local Own = RigAttachment(Root, "Root")
 	local Correction = LegCorrection(Model, Lower, BodyType, Proportion, Height)
 	local Sized = false
 	for _, Part in Model:GetChildren() do
@@ -1003,24 +1024,21 @@ function Rigs.ChangeHeight(Humanoid)
 		if Part == Root and not Lower then continue end
 		for _, A in Part:GetChildren() do
 			if not A:IsA("Attachment") or A == RootPivot then continue end
-			local P, Saved = RawGet(A, "CFrame").Position, KeepVector(A, "OriginalPosition", PositionOf(A))
-			local NewY = ScaledHeight(Saved.Y, Whole.Y, Tall)
-			if Grown then NewY = Unless(NewY, (V(0, Saved.Y, 0) * Grown).Y) end
-			local To = V(Holding(P.X, Saved.X * Whole.X), NewY, Holding(P.Z, Saved.Z * Whole.Z))
+			local P = RawGet(A, "CFrame").Position
+			local To
+			if A == Own then
+				-- (a body without the pivots that place it: the root's height moves it from where it is)
+				To = V(P.X, P.Y * (Next.Y / Size.Y), P.Z)
+			else
+				local Saved = KeepVector(A, "OriginalPosition", PositionOf(A))
+				local NewY = ScaledHeight(Saved.Y, Whole.Y, Tall)
+				if Grown then NewY = Unless(NewY, (V(0, Saved.Y, 0) * Grown).Y) end
+				To = V(Holding(P.X, Saved.X * Whole.X), NewY, Holding(P.Z, Saved.Z * Whole.Z))
+			end
 			if P ~= To then MoveTo(A, To, true) end
 		end
 	end
-	if RootPivot then
-		-- hip-root-anchor: lowering either socket by 0.3 moved only the root-side
-		-- pivot from -0.700001 to -0.400002. A socket counts even if its leg's
-		-- joints are parented to Part0. The stored original and rotation survive.
-		local HipY = math.min(RawGet(LeftHip, "CFrame").Y, RawGet(RightHip, "CFrame").Y)
-		-- (the lower socket taken off first, then half the root, each in float32: every root pivot studio_hip_root_anchor and
-		-- humanoid_descriptions give, Studio 0.751, client and server; the other way round is a step off on a description's body)
-		local Y = ((V(0, RawGet(TorsoPivot, "CFrame").Y, 0) - V(0, HipY, 0)) - V(0, Root.Size.Y / 2, 0)).Y
-		local P = RawGet(RootPivot, "CFrame").Position
-		if Unless(P.Y, Y) ~= P.Y then MoveTo(RootPivot, V(P.X, Y, P.Z), true) end
-	end
+	PlaceRootPivot()
 	if Sized then
 		for _, Part in Model:GetChildren() do
 			if Part:IsA("BasePart") then SetTorque(KindOf(Part.Name), Part) end
@@ -1245,11 +1263,11 @@ end
 -- (OriginalPosition * factor) * the same, HumanoidRootPart's factor 1, as Scale above makes a description's body; the originals are
 -- saved first where they are missing (the part's Size, the attachment's position), the joints follow their attachments and HipHeight
 -- the lesser of the legs' heights. Unlike Scale it starts from the originals every time, so a body scaled before comes back to its default size.
--- HumanoidRootPart's attachments move as its Size does, from where they are (their position over Size / OriginalSize, times the
--- scales): its root attachment's OriginalPosition is no unscaled position (measured (0, -0.35, 0) against (0, -1, 0)), and the
+-- At a description's apply HumanoidRootPart's attachments move as its Size does, from where they are (their position over Size /
+-- OriginalSize, times the scales): its root attachment's OriginalPosition is no unscaled position (measured (0, -0.35, 0) against (0, -1, 0)), and the
 -- probe's root attachment reads (0, -1, 0) times BodyHeightScale after each apply.
 -- (RescalePart: one part of it, a body part's Kind or the root's nil; whether its Size changed)
-local function RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Depth, HeadScale, Live)
+local function RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Depth, HeadScale, Live, RootPivot)
 	local Factor, Axes = Vector3.one, V(Width, Height, Depth)
 	if Kind then
 		Factor = BodyFactor(Kind, math.clamp(BodyType, 0, 1), math.clamp(Proportion, 0, 1))
@@ -1276,9 +1294,19 @@ local function RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Dept
 	else
 		Part.Size = Size
 	end
+	-- (Live, the root: RootPivotOf)
+	local Own = if Live and not Kind then RigAttachment(Part, "Root") else nil
 	for _, X in Part:GetChildren() do
-		if X:IsA("Attachment") then
-			local To = if Kind then (KeepVector(X, "OriginalPosition", PositionOf(X)) * Factor) * Axes else (PositionOf(X) / Was) * Axes
+		if X:IsA("Attachment") and X ~= RootPivot then
+			local To
+			if X == Own then
+				local P = PositionOf(X)
+				To = V(P.X, ((P / Was) * Axes).Y, P.Z)
+			elseif Kind or Live then
+				To = (KeepVector(X, "OriginalPosition", PositionOf(X)) * Factor) * Axes
+			else
+				To = (PositionOf(X) / Was) * Axes
+			end
 			if not Holds(RawGet(X, "CFrame").Position, To) then
 				MoveTo(X, To, true)
 			end
@@ -1290,12 +1318,15 @@ end
 local function Rescale(Model, Humanoid, BodyType, Proportion, Width, Height, Depth, HeadScale, Live)
 	local Sized = false
 	local Root = Model:FindFirstChild("HumanoidRootPart")
+	local RootPivot, PlaceRootPivot
+	if Live and Root then RootPivot, PlaceRootPivot = RootPivotOf(Root, BoundChild(Model, Root, "LowerTorso", "Root")) end
 	for _, Part in Model:GetChildren() do
 		local Kind = KindOf(Part.Name)
 		if Part:IsA("BasePart") and (Kind ~= nil or Part == Root) then
-			Sized = RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Depth, HeadScale, Live) or Sized
+			Sized = RescalePart(Part, Kind, BodyType, Proportion, Width, Height, Depth, HeadScale, Live, RootPivot) or Sized
 		end
 	end
+	if PlaceRootPivot then PlaceRootPivot() end
 	UpdateMotorOffsets(Model, true)
 	local Hip = Root and SizedHipHeight(Model, Root)
 	if Hip and not (Live and math.abs(Hip - Humanoid.HipHeight) <= 1e-5) then

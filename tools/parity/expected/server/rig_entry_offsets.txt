@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording rig_entry_offsets-2026-12-27 (captured by hand)
-# captured: 2026-12-27
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 90 of 90 lines all 2 sessions print alike; recording automation/server/rig_entry_offsets/2026-12-28-000738-e9998a
+# captured: 2026-12-28
 height 1, the model parented, C0 and C1 written before | at once: root 2, attachment, attachment | later: root 2, attachment, attachment
 height 1, its Humanoid parented, C0 and C1 written before | at once: root 2, attachment, attachment | later: root 2, attachment, attachment
 height 1, the model parented, C0 and C1 written after | at once: root 2, attachment, attachment | later: root 2, written after, written after
@@ -81,3 +82,12 @@ a description's rig placed 1 frames on, the root's size | written: root 3.000 3.
 a description's rig placed 1 frames on, the torso's size | written: root 2.000 2.000 1.000, torso 3.000 3.000 3.000 | placed: root 2.000 2.000 1.000, torso 1.943 1.698 1.004
 a description's rig placed 1 frames on, a type | written: root 2.000 2.000 1.000, torso 1.943 1.698 1.004 | placed: root 2.000 2.000 1.000, torso 1.811 1.927 1.013
 a description's rig placed 1 frames on, a type, then both sizes | written: root 3.000 3.000 3.000, torso 3.000 3.000 3.000 | placed: root 2.000 2.000 1.000, torso 1.811 1.927 1.013
+a placed rig, out and in, the root's attachment added | 0.500 -4.500 0.250 | root 2.000 3.000 1.000, torso 1.943 2.547 1.004, head 1.159 1.182 1.161
+a placed rig, out and in, the root's attachment moved | 0.000 0.000 0.000 | root 2.000 3.000 1.000, torso 1.943 2.547 1.004, head 1.159 1.182 1.161
+a placed rig, out and in, the root's attachment added, the root made 3, 3, 3 | 0.500 -4.500 0.250 | root 2.000 3.000 1.000, torso 1.943 2.547 1.004, head 1.159 1.182 1.161
+a placed rig, a height of 2, the root's attachment added | 0.500 -6.000 0.250 | root 2.000 4.000 1.000, torso 1.943 3.396 1.004, head 1.159 1.182 1.161
+a placed rig, a height of 2, the root's attachment moved | 0.000 0.000 0.000 | root 2.000 4.000 1.000, torso 1.943 3.396 1.004, head 1.159 1.182 1.161
+a placed rig, a height of 2, the root's attachment added, the root made 3, 3, 3 | 0.500 -6.000 0.250 | root 2.000 4.000 1.000, torso 1.943 3.396 1.004, head 1.159 1.182 1.161
+a placed rig, a width of 2, the root's attachment added | 1.000 -4.500 0.250 | root 4.000 3.000 1.000, torso 3.886 2.547 1.004, head 1.159 1.182 1.161
+a placed rig, a width of 2, the root's attachment moved | 0.000 0.000 0.000 | root 4.000 3.000 1.000, torso 3.886 2.547 1.004, head 1.159 1.182 1.161
+a placed rig, a width of 2, the root's attachment added, the root made 3, 3, 3 | 1.000 -4.500 0.250 | root 4.000 3.000 1.000, torso 3.886 2.547 1.004, head 1.159 1.182 1.161

@@ -268,3 +268,27 @@ for _, Wait in { 0, 1 } do
 		Model:Destroy()
 	end
 end
+-- a root's own attachment, and parts a script resized, at the next resize of a placed rig
+local function V(X) return string.format("%.3f %.3f %.3f", X.X, X.Y, X.Z) end
+for _, Next in { "out and in", "a height of 2", "a width of 2" } do
+	for _, What in { "added", "moved", "added, the root made 3, 3, 3" } do
+		local Model, Own = Described(Enum.HumanoidRigType.R15), Instance.new("Attachment")
+		local Root, Height = Model.HumanoidRootPart, Model.Humanoid.BodyHeightScale
+		Height.Value = 1.5
+		if What == "moved" then Own.Parent = Root end
+		Model.Parent = workspace
+		Own.Position, Own.Parent = Vector3.new(0.5, -3, 0.25), Root
+		Model.UpperTorso.Size, Model.Head.Size = Vector3.new(4, 4, 4), Vector3.new(4, 4, 4)
+		if string.find(What, "made") then Root.Size = Vector3.new(3, 3, 3) end
+		if Next == "out and in" then
+			Model.Parent = nil
+			Model.Parent = workspace
+		elseif Next == "a height of 2" then
+			Height.Value = 2
+		else
+			Model.Humanoid.BodyWidthScale.Value = 2
+		end
+		print(`a placed rig, {Next}, the root's attachment {What} | {V(Own.Position)} | root {V(Root.Size)}, torso {V(Model.UpperTorso.Size)}, head {V(Model.Head.Size)}`)
+		Model:Destroy()
+	end
+end

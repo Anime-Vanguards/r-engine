@@ -2979,8 +2979,66 @@ fn humanoid_a_rig_that_cannot_be_sized_leaves_the_others() {
     "#);
 }
 
-/// A rig's scales written while it comes in resize nothing (loopback/rig_resize_handlers.luau), also by a handler of another rig that one
-/// of its own handlers brings in.
+/// At a resize of a live rig the root's RootRigAttachment keeps its X and Z, and any other attachment of the root goes back to its saved
+/// place times the scales on every axis (Studio 0.751, client and server: rig_root_attachments.luau).
+#[test]
+fn humanoid_attachments_of_the_root_go_back_but_for_its_rig_attachment() {
+    for context in [RunContext::Client, RunContext::Server] {
+        let (engine, lua) = scene(context);
+        run(&lua, &engine, r#"
+            local rig, own = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15), Instance.new("Attachment")
+            local root, h = rig.HumanoidRootPart, rig.Humanoid
+            local pivot = root.RootRigAttachment
+            pivot.Position, own.Position, own.Parent = Vector3.new(0.5, 0.25, -0.75), Vector3.new(0.5, 0.25, -0.75), root
+            local function look(when, a, b)
+                assert((pivot.Position - a).Magnitude < 1e-5, `{when}, RootRigAttachment: {pivot.Position}`)
+                assert((own.Position - b).Magnitude < 1e-5, `{when}, another: {own.Position}`)
+            end
+            rig.Parent = workspace
+            look("placed", Vector3.new(0.5, -1, -0.75), Vector3.new(0.5, 0.25, -0.75))
+            h.BodyHeightScale.Value = 1.5
+            look("height 1.5", Vector3.new(0.5, -1.5, -0.75), Vector3.new(0.5, 0.375, -0.75))
+            h.BodyWidthScale.Value = 0.5
+            look("width 0.5", Vector3.new(0.5, -1.5, -0.75), Vector3.new(0.25, 0.375, -0.75))
+            pivot.Position, own.Position = Vector3.one, Vector3.one
+            h.BodyHeightScale.Value = 1
+            look("moved, height 1", Vector3.new(1, -1, 1), Vector3.new(0.25, 0.25, -0.75))
+        "#);
+    }
+}
+
+/// The engine's resize of a rig that comes in, and a call of the engine's no script pays for, charge nothing: a handler that runs inside
+/// (SignalBehavior Immediate) is charged as anywhere else, and what held the charges off holds them again after it.
+#[test]
+fn humanoid_handlers_inside_an_uncharged_call_are_charged() {
+    let (engine, lua) = scene(RunContext::Server);
+    engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+    let muted = engine.state.borrow().sched.muted.clone();
+    let seen = muted.clone();
+    let shared: mlua::Table = engine.lua.borrow().shared.clone().unwrap().get("shared").unwrap();
+    shared.set("Muted", lua.create_function(move |_, ()| Ok(seen.get())).unwrap()).unwrap();
+    let held = crate::scheduler::in_base::Muted::raise(&muted);
+    run(&lua, &engine, r#"
+        local model, h, root, scale = Instance.new("Model"), Instance.new("Humanoid"), Instance.new("Part"), Instance.new("NumberValue")
+        root.Name, root.Size, root.Anchored, root.Parent = "HumanoidRootPart", Vector3.new(2, 2, 1), true, model
+        scale.Name, scale.Value, scale.Parent = "BodyHeightScale", 1.5, h
+        h.RigType, h.Parent = Enum.HumanoidRigType.R15, model
+        local inside, after = {}, {}
+        root:GetPropertyChangedSignal("Size"):Connect(function() table.insert(inside, shared.Muted()) end)
+        assert(shared.Muted() == 1, "held")
+        model.Parent = workspace
+        table.insert(after, shared.Muted())
+        scale.Value = 2
+        table.insert(after, shared.Muted())
+        assert(#inside == 2 and inside[1] == 0 and inside[2] == 0, `in the handlers: {table.concat(inside, " ")}`)
+        assert(after[1] == 1 and after[2] == 1, `after them: {table.concat(after, " ")}`)
+    "#);
+    drop(held);
+    assert_eq!(muted.get(), 0);
+}
+
+/// A rig's scales written while it comes in resize nothing (loopback/rig_resize_handlers.luau). A handler of another rig that one of its
+/// own handlers brings in is taken to do as much.
 #[test]
 fn humanoid_a_rig_coming_in_stays_so_while_it_brings_another() {
     let (engine, lua) = scene(RunContext::Server);
