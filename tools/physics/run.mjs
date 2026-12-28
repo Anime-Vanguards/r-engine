@@ -7,6 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { zstdDecompressSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { isMain } from "../release/script.mjs";
 import { runBatch } from "../parity/run.mjs";
 import { here, scenariosAsync, scenariosDirect, rEngineRun, studio, solver, digest } from "./scenario.mjs";
 import { truthPath, atomic, budget, bytes, cacheDirectory, compactCorpus, decode, isRecorded, prefetchTruths, protectFixture, readPrefetchedTimingTruth, readPrefetchedTruth, readTimingTruth, recordedTimings, referenceLocation, restoreStoredCapture, timingTakes } from "./truth.mjs";
@@ -1856,7 +1857,7 @@ export async function main(argv) {
 	}
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
 	const args = process.argv.slice(2);
 	try { await main(args); } catch (error) {
 		console.error(error.message);

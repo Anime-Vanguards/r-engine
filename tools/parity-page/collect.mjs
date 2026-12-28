@@ -11,8 +11,9 @@
 // --results writes each probe's results (its expected lines and the ones r-engine printed differently, which the probe
 // records carry) for build.mjs's results pages. --repo and --commit default to CI's GITHUB_REPOSITORY and GITHUB_SHA.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from '../release/script.mjs';
 import { SCHEMA } from './render.mjs';
 import { automationNote, hidesState, notMeasured, parseNotMeasured } from './states.mjs';
 
@@ -896,6 +897,6 @@ function main(argv) {
 	if (opts.results) writeFileSync(opts.results, `${JSON.stringify(collected.results)}\n`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
 	try { main(process.argv.slice(2)); } catch (error) { console.error(error.message); process.exit(1); }
 }

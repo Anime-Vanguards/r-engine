@@ -16,7 +16,7 @@
 // known.json whose takes change must be scored again (run.mjs run <scene>) before landing.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "../release/script.mjs";
 import { scenariosDirect } from "./scenario.mjs";
 import { truthPath, writeRecordedFixture } from "./truth.mjs";
 
@@ -45,6 +45,6 @@ function main(argv) {
 	console.log(`${s.name}: ${truth.takes.length} takes of Studio ${truth.studio} from ${truth.recording}${truth.recordedWith ? ` (recorded with ${truth.recordedWith})` : ""} -> ${path.relative(process.cwd(), truthPath(s))}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
 	try { main(process.argv.slice(2)); } catch (error) { console.error(error.message); process.exit(1); }
 }

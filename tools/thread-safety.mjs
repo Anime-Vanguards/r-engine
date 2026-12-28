@@ -15,9 +15,10 @@
 // into the default.
 // --check fails when a file differs from what the checkout gives.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './release/script.mjs';
 import { readReference } from './parity-page/members.mjs';
 
 const LUA = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'lua');
@@ -84,6 +85,6 @@ function main(argv) {
 	}
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
 	try { main(process.argv.slice(2)); } catch (error) { console.error(error.message); process.exit(1); }
 }

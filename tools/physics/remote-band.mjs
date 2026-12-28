@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMain } from "../release/script.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const bandFile = path.join(here, "remote-band.json");
@@ -268,7 +269,7 @@ export function bandFromLags(lags) {
 }
 
 // node tools/physics/remote-band.mjs measure: remote-band.json from every loopback scene's truth, per solver.
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
 	if (process.argv[2] !== "measure") { console.error("Usage: node tools/physics/remote-band.mjs measure"); process.exit(2); }
 	const { scenarios } = await import("./scenario.mjs");
 	const { readTruth, decode, cacheDirectory, truthPath, atomic } = await import("./truth.mjs");

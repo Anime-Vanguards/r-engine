@@ -10,9 +10,10 @@
 // NotScriptable, and readable (a property) or callable (a method, event or callback) at no security above None.
 // --check fails when members.json differs from what the checkout gives.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isMain } from '../release/script.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const MEMBERS = join(HERE, 'members.json');
@@ -171,6 +172,6 @@ function main(argv) {
 	console.log(`members: wrote ${data.members.length} members from ${sha}`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
 	try { main(process.argv.slice(2)); } catch (error) { console.error(error.message); process.exit(1); }
 }

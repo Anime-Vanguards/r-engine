@@ -13,6 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMain } from "../release/script.mjs";
 import { body, emptyRoot, HARNESS_PRINT, probeNames, probeOptions, rEngineRun, runBatch, serverProbe, SOURCES_PROJECT } from "./run.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -114,4 +115,4 @@ function main() {
 	console.log(`sources: wrote ${templates} templates to ${path.relative(REPO, SOURCES_PROJECT)}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (isMain(import.meta.url)) main();

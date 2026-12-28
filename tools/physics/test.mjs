@@ -1075,6 +1075,10 @@ test("a loopback remote view is inferred from its lag, kept out of the exact com
 	const band = { server: { lo: 14, hi: 25 }, client: { lo: 5, hi: 10 } };
 	// r-engine showing the body 7 frames late is within the band; showing it at once (no receive buffer) is not.
 	const within = scoreRemoteViews(scene, views, decoded, { server, client: late(7) }, band);
+		// (from a checkout reached through a link, whose spelling Node resolves for the module but not for argv: the gate still runs)
+		const linked = path.join(dir, "linked");
+		fs.symlinkSync(here, linked, "junction");
+		assert.equal(spawnSync(process.execPath, [path.join(linked, "regressions.mjs"), base, candidate], { encoding: "utf8" }).status, 1);
 	assert.equal(within.row.status, "pass");
 	assert.deepEqual(within.row, { status: "pass", bodies: 1, frames: remote.length });
 	assert.deepEqual(within.sides.client.bodies.Body.owner, [[6, "server"]]);

@@ -7,6 +7,7 @@
 // the noise of a chaotic tail: a peak must at least double and grow by a set absolute amount.
 // (rotation in degrees, as the scorer reports it: 3° is about 0.05 stud at the end of a one-stud lever)
 import { comparableRows, readIndex, rowGroups } from "./board-index.mjs";
+import { isMain } from "../release/script.mjs";
 
 export const regressionThresholds = { factor: 2, position: 0.05, rotation: 3 };
 
@@ -153,7 +154,7 @@ export function regressionLines(found) {
 // Lists the candidate's regressions against the base. Exits 1 on any the files (one per package, so a batch passes
 // each entry's) do not explain, and 2 when it cannot compare: boards from another solver, Studio pin or score version
 // (a scorer change starts a new baseline), or a missing or broken file. Only 1 means the candidate regressed.
-if (process.argv[1] && (await import("node:path")).resolve(process.argv[1]) === (await import("node:url")).fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
 	const fs = await import("node:fs"), path = await import("node:path");
 	const args = process.argv.slice(2), explainedFiles = [];
 	for (let at; (at = args.indexOf("--explained")) >= 0;) explainedFiles.push(args.splice(at, 2)[1]);
