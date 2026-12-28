@@ -64,12 +64,13 @@
 //! Not measured: the TouchInterest of an accessory put into the Workspace that was in no character, and those of an edit session (none
 //! here).
 //!
-//! The engine's own step: the call that moved the accessory pays for the move; what is made here is not priced.
+//! The engine's own step: the call that moved the accessory pays for the move; what is made here is not priced, but a scale's write pays for
+//! the joints it makes again, and one that takes a character out for those the character loses.
 
 use std::rc::Rc;
 
 use rbx_dom_weak::types::{self as dom, Variant};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::{ClassId, Hooks, InstanceId, NameId, Reflection, State, instance as core, scheduler::Muted, value::Value};
 
@@ -194,7 +195,7 @@ pub(crate) fn moved(state: &mut State, reflection: &Reflection, hooks: &Hooks, i
 fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, id: InstanceId, [old, new]: [Option<InstanceId>; 2], [old_chain, new_chain]: [&[InstanceId]; 2]) {
     let Some(workspace) = state.collection.departures.workspace() else { return };
     let (was_placed, placed) = (old_chain.contains(&workspace), new_chain.contains(&workspace));
-    let _muted = Muted::raise(&state.sched.muted);
+    let muted = Muted::raise(&state.sched.muted);
     if is_a(state, reflection, id, names.accoutrement) {
         if let Some(old) = old.filter(|&old| state.dom.get(old).is_some() && humanoid_of(state, reflection, names, old).is_some()) {
             let handle = handle_of(state, reflection, names, id);
@@ -238,40 +239,60 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
     if !out && (!placed || was_placed) || state.dom.at(id).children.is_empty() || state.collection.tools.receiving() {
         return;
     }
-    let mut found: Vec<(InstanceId, InstanceId, InstanceId, Brought)> = Vec::new();
+    // (each character is looked at once, however many accessories it holds)
+    let mut seen: FxHashSet<InstanceId> = FxHashSet::default();
+    let mut found: Vec<(InstanceId, InstanceId, Brought)> = Vec::new();
     for kind in names.kinds.into_iter().flatten() {
         if state.dom.tracked_count(kind) == 0 {
             continue;
         }
         for accessory in state.dom.instances_of_class(kind) {
             let Some(holder) = state.dom.at(accessory).parent else { continue };
-            if (holder == id || state.dom.is_descendant_of(holder, id)) && is_a(state, reflection, holder, names.model)
+            if seen.insert(holder)
+                && (holder == id || state.dom.is_descendant_of(holder, id))
+                && is_a(state, reflection, holder, names.model)
                 && let Some(humanoid) = humanoid_of(state, reflection, names, holder)
                 && (out || !state.humanoids.scales.comes_in(humanoid))
                 && let Some(brought) = brought(state, humanoid)
             {
-                found.push((accessory, holder, humanoid, brought));
+                found.push((holder, humanoid, brought));
             }
         }
     }
     // (a body that is scaled as it comes in joins them once it is: [`scaled`], loopback/rig_resize_accessories.luau. The others character
     // by character, in the order they were made, each one's accessories in its children's order)
-    found.sort_by_key(|&(accessory, holder, ..)| (state.dom.at(holder).serial, state.dom.at(holder).children.iter().position(|&child| child == accessory)));
-    let mut body: Option<(InstanceId, Body)> = None;
-    for (accessory, holder, humanoid, Brought(scales)) in found {
-        if body.as_ref().is_none_or(|&(of, _)| of != holder) {
-            body = Some((holder, body_of(state, reflection, names, holder)));
-        }
-        let Some((_, body)) = &body else { continue };
-        if !out {
-            join(state, reflection, hooks, names, accessory, (holder, humanoid, body), (Path::WithCharacter, scales));
-        } else if let Some(handle) = handle_of(state, reflection, names, accessory)
-            && let met = meets(state, reflection, names, holder, &body.points, handle)
-            && let Some(joint) = fitting(state, reflection, names, &body.welds, handle, met, is_r15(state, names, humanoid))
-        {
-            super::players::destroy_tree(state, reflection, hooks, joint);
+    found.sort_by_key(|&(holder, ..)| state.dom.at(holder).serial);
+    let mut price = 0.0;
+    for (holder, humanoid, Brought(scales)) in found {
+        let body = body_of(state, reflection, names, holder);
+        for accessory in held_by(state, reflection, names, holder).collect::<Vec<_>>() {
+            if !out {
+                join(state, reflection, hooks, names, accessory, (holder, humanoid, &body), (Path::WithCharacter, scales));
+            } else if let Some(handle) = handle_of(state, reflection, names, accessory)
+                && let met = meets(state, reflection, names, holder, &body.points, handle)
+                && let Some(joint) = fitting(state, reflection, names, &body.welds, handle, met, is_r15(state, names, humanoid))
+            {
+                price += crate::cost::created(reflection, state.dom.at(joint).class) + crate::cost::DESTROYED;
+                super::players::destroy_tree(state, reflection, hooks, joint);
+            }
         }
     }
+    drop(muted);
+    // (the joints a character comes in with are the engine's; what takes them away pays for them, so out and in again isn't free)
+    pay(state, price);
+}
+
+/// Charges the running script `price` for joints it had made or destroyed
+fn pay(state: &State, price: f64) {
+    if price > 0.0 {
+        state.sched.charge(price);
+        crate::boundary::add_cost(price);
+    }
+}
+
+/// The accessories the model `holder` holds, in its children's order
+fn held_by<'a>(state: &'a State, reflection: &'a Reflection, names: &'a Names, holder: InstanceId) -> impl Iterator<Item = InstanceId> + 'a {
+    state.dom.at(holder).children.iter().copied().filter(move |&child| is_a(state, reflection, child, names.accoutrement))
 }
 
 #[inline]
@@ -357,8 +378,7 @@ fn worn(engine: &crate::Engine, state: &State, names: &Names, humanoid: Instance
     if !is_a(state, reflection, holder, names.model) || humanoid_of(state, reflection, names, holder) != Some(humanoid) {
         return None;
     }
-    let children = state.dom.at(holder).children.iter().copied();
-    let held = children.filter(|&child| is_a(state, reflection, child, names.accoutrement) && (copies || !crate::loopback::is_copy(engine, child)));
+    let held = held_by(state, reflection, names, holder).filter(|&child| copies || !crate::loopback::is_copy(engine, child));
     Some((holder, held.collect()))
 }
 
@@ -388,9 +408,8 @@ pub fn scaled(engine: &crate::Engine, humanoid: InstanceId, brought: Option<Brou
     }
     drop(muted);
     // (the joints a write of a scale makes are priced as ones made by hand; those of a character that comes in are the engine's)
-    if price > 0.0 && how.0 == Path::Scaled {
-        state.sched.charge(price);
-        crate::boundary::add_cost(price);
+    if how.0 == Path::Scaled {
+        pay(state, price);
     }
 }
 
@@ -458,9 +477,13 @@ fn own_joints<'a>(state: &'a State, reflection: &'a Reflection, names: &'a Names
 fn head_welds<'a>(state: &'a State, reflection: &'a Reflection, names: &'a Names, holder: InstanceId) -> impl Iterator<Item = (InstanceId, InstanceId)> + 'a {
     let head = state.dom.find_child(holder, b"Head");
     head.into_iter().flat_map(|head| state.dom.at(head).children.iter().copied()).filter_map(move |child| {
-        let weld = state.dom.at(child).name.as_bytes() == b"HeadWeld" && is_a(state, reflection, child, names.joint);
+        let weld = is_head_weld(state, reflection, names, child);
         Some((child, state.dom.raw_get(child, names.part1).filter(|_| weld)?.as_instance()?))
     })
+}
+
+fn is_head_weld(state: &State, reflection: &Reflection, names: &Names, id: InstanceId) -> bool {
+    state.dom.at(id).name.as_bytes() == b"HeadWeld" && is_a(state, reflection, id, names.joint)
 }
 
 /// The Handles a character's Head holds, each with its `HeadWeld`s
@@ -507,10 +530,12 @@ fn body_of(state: &State, reflection: &Reflection, names: &Names, holder: Instan
 /// The attachments of the character `holder` an accessory can meet
 fn points(state: &State, reflection: &Reflection, names: &Names, holder: InstanceId) -> Points {
     let mut points = Points::default();
-    // (the character's BasePart descendants in GetDescendants' order, an accessory's subtree left out)
+    let head = state.dom.find_child(holder, b"Head");
+    // (the character's BasePart descendants in GetDescendants' order, an accessory's subtree left out, and what is under a HeadWeld, which
+    // [`join`] may destroy)
     let mut stack: Vec<InstanceId> = state.dom.at(holder).children.iter().rev().copied().collect();
     while let Some(node) = stack.pop() {
-        if is_a(state, reflection, node, names.accoutrement) {
+        if is_a(state, reflection, node, names.accoutrement) || state.dom.at(node).parent == head && is_head_weld(state, reflection, names, node) {
             continue;
         }
         if is_a(state, reflection, node, names.base_part) {

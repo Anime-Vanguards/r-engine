@@ -2988,6 +2988,77 @@ fn a_scale_write_pays_for_the_welds_it_makes_again() {
     assert!(has(&lines, "print: weld HeadWeld a write pays"), "{lines:?}");
 }
 
+/// Characters that come in with one write join their accessories in the order the characters were made, each one's in its children's order.
+#[test]
+fn characters_that_come_in_together_join_accessories_in_their_order() {
+    let script = WORN.to_owned() + r#"
+        local First, Second, Folder, Order = Rig(), Rig(), Instance.new("Folder"), {}
+        for _, Model in { Second, First } do
+            Model.Humanoid.HeadScale:Destroy()
+            for At = 1, 3 do
+                local Handle, Name = Dress(Model), `{if Model == First then "first" else "second"} {At}`
+                Handle.ChildAdded:Connect(function(Joint)
+                    if Joint:IsA("RigidConstraint") then table.insert(Order, Name) end
+                end)
+            end
+            Model.Parent = Folder
+        end
+        Folder.Parent = workspace
+        task.wait()
+        print(table.concat(Order, ", "))
+    "#;
+    let lines = run(RunContext::Server, &script, 0.1);
+    assert!(has(&lines, "print: first 1, first 2, first 3, second 1, second 2, second 3"), "{lines:?}");
+}
+
+/// A character taken out of the DataModel on a server loses its accessories' joints, and the script that takes it out pays for them
+/// (cost.rs created, DESTROYED): one that goes in and out pays for each round's.
+#[test]
+fn taking_a_character_out_pays_for_the_joints_it_loses() {
+    let script = WORN.to_owned() + r#"
+        local function Cost(Joined)
+            local Model = Rig()
+            Model.Humanoid.HeadScale:Destroy()
+            for _ = 1, 10 do
+                local Handle = Dress(Model)
+                if not Joined then Handle.Name = "Grip" end
+            end
+            Model.Parent = workspace
+            local Start = os.clock()
+            for _ = 1, 100 do Model.Parent = nil Model.Parent = workspace end
+            return (os.clock() - Start) / 1000 * 1e6, Model.Hat:FindFirstChildWhichIsA("RigidConstraint", true) ~= nil
+        end
+        -- (the clock stands still in the first resumption)
+        task.wait()
+        local Plain, None = Cost(false)
+        local Joined, Some = Cost(true)
+        print("joined", None, Some, "a joint", if Joined - Plain > 0.6 then "pays" else Joined - Plain)
+    "#;
+    let lines = run(RunContext::Server, &script, 0.1);
+    assert!(has(&lines, "print: joined false true a joint pays"), "{lines:?}");
+}
+
+/// An attachment inside the HeadWeld that goes as an accessory is joined isn't what the accessory meets.
+#[test]
+fn an_accessory_meets_no_attachment_inside_the_weld_it_loses() {
+    let script = WORN.to_owned() + r#"
+        local Model = Rig()
+        Model.Humanoid.HeadScale:Destroy()
+        local Handle, Head = Dress(Model), Model.Head
+        local Weld, Part = Instance.new("Weld"), Instance.new("Part")
+        Weld.Name, Weld.Part0, Weld.Part1, Weld.Parent = "HeadWeld", Head, Handle, Head
+        Head.HatAttachment.Parent, Part.Parent = Part, Weld
+        Model.Parent = workspace
+        local Joint = Head:FindFirstChild("HeadWeld")
+        print("old weld", Weld.Parent, "new weld", Joint and Joint ~= Weld and Joint.Part1 == Handle, "constraint", Handle:FindFirstChild("AccessoryRigidConstraint"))
+    "#;
+    for context in [RunContext::Client, RunContext::Server] {
+        let script = if context == RunContext::Client { script.replacen("Model.Humanoid.HeadScale:Destroy()", "", 1) } else { script.clone() };
+        let lines = run(context, &script, 0.1);
+        assert!(has(&lines, "print: old weld nil new weld true constraint nil"), "{lines:?}");
+    }
+}
+
 /// Scaling a body writes the MaxFrictionTorque of its ball sockets from their parts' masses, to the last digit (rigs.luau SetTorque;
 /// the recorded numbers of a Studio 0.751 client and server, which are alike: tools/parity/probes/description_masses.luau and
 /// ragdoll_torques.luau): in a description's model, and by a description applied to a live body, where density and Massless count and
