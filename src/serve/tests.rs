@@ -1186,6 +1186,55 @@ fn a_run_that_reads_a_mesh_before_its_checkpoint_is_prepared_and_invalidates_on_
     assert_eq!(counts.used.load(Ordering::SeqCst), 2, "framed async mesh prepared run must be used");
 }
 
+/// A job a worker took and holds back until there is memory keeps the service up, as a queued and a running one do
+#[test]
+fn a_service_is_busy_while_a_worker_holds_a_job_back() {
+    let service = idle_service(2);
+    assert!(!busy(&service));
+    service.slots.lock().unwrap()[1].preparing = true;
+    assert!(!busy(&service), "a run prepared ahead is for a job that has not come");
+    service.slots.lock().unwrap()[1].running = true;
+    assert!(busy(&service), "taken, not begun");
+    service.slots.lock().unwrap()[1] = Slot::default();
+    service.running.fetch_add(1, Ordering::SeqCst);
+    assert!(busy(&service));
+}
+
+/// A job that panics answers with what it had written, and the next on its thread has neither its phases nor its lines
+#[test]
+fn a_panicked_job_leaves_nothing_to_the_next() {
+    let (reply, emulator, next) = caught("run", || {
+        crate::output::capture();
+        crate::timing::begin(Instant::now());
+        crate::output::replay("said before\n");
+        panic!("an engine bug")
+    });
+    assert!(emulator.is_none() && next.is_none());
+    assert_eq!((reply["code"].as_i64(), reply["stderr"].as_str()), (Some(101), Some("said before\nr-engine run: the job panicked\n")));
+    assert!(!crate::timing::enabled(), "its phase profile is over");
+    crate::output::capture();
+    assert_eq!(crate::output::take_captured(), "");
+}
+
+/// A start lock that cannot be made is an error at once, not a loop: its client then runs the job itself. One another client holds is
+/// waited for, and a service that ends as it starts is not waited for
+#[test]
+fn a_service_that_cannot_start_is_given_up_at_once() {
+    let root = crate::test_temp::Temp::new("serve-no-start");
+    let begun = Instant::now();
+    let error = client::take_start_lock(&root.join("missing").join("x.lock"), || None::<()>).unwrap_err();
+    assert!(error.contains("x.lock"), "{error}");
+    let lock = root.join("x.lock");
+    assert_eq!(client::take_start_lock(&lock, || None::<u8>), Ok(None), "made");
+    assert!(lock.exists());
+    assert_eq!(client::take_start_lock(&lock, || Some(7)), Ok(Some(7)), "another's service");
+    // (a program that ends by itself: this test's own, asked for no test)
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", "no such test"]).stdout(std::process::Stdio::null()).spawn().unwrap();
+    let error = client::come_up(&mut child, || None::<()>).unwrap_err();
+    assert!(error.contains("ended as it started"), "{error}");
+    assert!(begun.elapsed() < Duration::from_secs(30), "{:?}", begun.elapsed());
+}
+
 /// After finishing a job, a worker does not prepare inline when other jobs wait in the queue or when
 /// [`HOLDERS`] other workers already hold or prepare that key.
 #[test]

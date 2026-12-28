@@ -313,26 +313,8 @@ pub fn ensure(state_dir: &Path) -> Result<ServiceInfo, String> {
     }
     std::fs::create_dir_all(services_dir(state_dir)).map_err(|e| e.to_string())?;
     let lock = services_dir(state_dir).join(format!("{build}-{env}.lock"));
-    let deadline = Instant::now() + START_TIMEOUT;
-    loop {
-        match OpenOptions::new().write(true).create_new(true).open(&lock) {
-            Ok(_) => break,
-            Err(_) => {
-                // another client is starting it: wait for theirs, or take over a stale lock
-                if let Some(info) = read_info(&record).filter(|info| ready(state_dir, info, &build, &env)) {
-                    return Ok(info);
-                }
-                let stale = std::fs::metadata(&lock).and_then(|meta| meta.modified()).map(|time| SystemTime::now().duration_since(time).unwrap_or_default() > START_TIMEOUT).unwrap_or(true);
-                if stale {
-                    let _ = std::fs::remove_file(&lock);
-                    continue;
-                }
-                if Instant::now() > deadline {
-                    return Err("timed out waiting for another process to start the service".into());
-                }
-                std::thread::sleep(Duration::from_millis(50));
-            }
-        }
+    if let Some(info) = take_start_lock(&lock, || read_info(&record).filter(|info| ready(state_dir, info, &build, &env)))? {
+        return Ok(info);
     }
     let result = match read_info(&record).filter(|info| ready(state_dir, info, &build, &env)) {
         Some(info) => Ok(info),
@@ -340,6 +322,45 @@ pub fn ensure(state_dir: &Path) -> Result<ServiceInfo, String> {
     };
     let _ = std::fs::remove_file(&lock);
     result
+}
+
+/// How long a lock that can neither be made nor removed is tried again: Windows refuses both for a moment while another process lets
+/// go of a file it removed. A folder this account cannot write in refuses them for good.
+const LOCK_REFUSED: Duration = Duration::from_millis(500);
+
+/// The start lock at `lock` made (None), or, while another client holds it, what that client started (`started`); a lock older than
+/// [`START_TIMEOUT`] is a dead client's and is taken over. Err when the other takes too long, or no lock can be made here.
+#[doc(hidden)]
+pub fn take_start_lock<T>(lock: &Path, started: impl Fn() -> Option<T>) -> Result<Option<T>, String> {
+    let deadline = Instant::now() + START_TIMEOUT;
+    let mut refused: Option<Instant> = None;
+    loop {
+        let error = match OpenOptions::new().write(true).create_new(true).open(lock) {
+            Ok(_) => return Ok(None),
+            Err(error) => error,
+        };
+        if let Some(info) = started() {
+            return Ok(Some(info));
+        }
+        let age = std::fs::metadata(lock).and_then(|meta| meta.modified()).map(|time| SystemTime::now().duration_since(time).unwrap_or_default());
+        let refusal = if age.is_ok_and(|age| age > START_TIMEOUT) {
+            match std::fs::remove_file(lock) {
+                Ok(()) => continue,
+                Err(error) => Some(error),
+            }
+        } else {
+            (error.kind() != std::io::ErrorKind::AlreadyExists).then_some(error)
+        };
+        match refusal {
+            Some(error) if refused.get_or_insert_with(Instant::now).elapsed() > LOCK_REFUSED => return Err(format!("{}: {error}", lock.display())),
+            Some(_) => {}
+            None => refused = None,
+        }
+        if Instant::now() > deadline {
+            return Err("timed out waiting for another process to start the service".into());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 /// Where a service's process gets its program from, so that the binary can be rebuilt, removed or renamed while the
@@ -609,24 +630,34 @@ fn start(state_dir: &Path, build: &str, env: &str) -> Result<ServiceInfo, String
         command.envs(launch::path_variables());
     }
     command.stdin(std::process::Stdio::null()).stdout(log.try_clone().map_err(|e| e.to_string())?).stderr(log);
-    let child = spawn_detached(&mut command).map_err(|e| format!("starting the service: {e}"))?;
+    let mut child = spawn_detached(&mut command).map_err(|e| format!("starting the service: {e}"))?;
     drop(bin_lock);
     let pid = child.id();
-    let deadline = Instant::now() + START_TIMEOUT;
     let record = record_path(state_dir, build, env);
+    let info = come_up(&mut child, || read_info(&record).filter(|info| info.pid == pid && health(state_dir, info).is_some())).map_err(|why| format!("{why} (see {})", state_dir.join("serve.log").display()))?;
+    // earlier builds of the same executable are superseded: they finish and exit
+    for old in recorded(state_dir) {
+        if old.build != build && same_source(old.source.as_deref(), source.as_deref()) {
+            let _ = request(state_dir, &old, "POST", "/shutdown", b"{}", Duration::from_secs(3));
+        }
+    }
+    Ok(info)
+}
+
+/// The started service `child` once it answers (`up`), or why it never will: it exited, or [`START_TIMEOUT`] passed
+#[doc(hidden)]
+pub fn come_up<T>(child: &mut std::process::Child, up: impl Fn() -> Option<T>) -> Result<T, String> {
+    let deadline = Instant::now() + START_TIMEOUT;
     while Instant::now() < deadline {
-        if let Some(info) = read_info(&record).filter(|info| info.pid == pid && health(state_dir, info).is_some()) {
-            // earlier builds of the same executable are superseded: they finish and exit
-            for old in recorded(state_dir) {
-                if old.build != build && same_source(old.source.as_deref(), source.as_deref()) {
-                    let _ = request(state_dir, &old, "POST", "/shutdown", b"{}", Duration::from_secs(3));
-                }
-            }
+        if let Some(info) = up() {
             return Ok(info);
+        }
+        if let Ok(Some(status)) = child.try_wait() {
+            return Err(format!("the service ended as it started: {status}"));
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    Err(format!("the service did not come up (see {})", state_dir.join("serve.log").display()))
+    Err("the service did not come up".into())
 }
 
 #[cfg(windows)]

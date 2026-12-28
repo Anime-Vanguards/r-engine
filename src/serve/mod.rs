@@ -555,9 +555,7 @@ pub fn serve(options: ServeOptions) -> Result<(), String> {
             loop {
                 std::thread::sleep(Duration::from_millis(250));
                 let quiet = service.last_job.lock().map(|time| time.elapsed()).unwrap_or_default();
-                // (a run prepared ahead, or being prepared, is for a job that has not come: it goes with the process)
-                let busy = service.running.load(Ordering::SeqCst) > 0 || service.queue.lock().is_ok_and(|queue| !queue.is_empty());
-                if !busy && (service.shutting_down.load(Ordering::SeqCst) || quiet > idle) {
+                if !busy(&service) && (service.shutting_down.load(Ordering::SeqCst) || quiet > idle) {
                     // leave the record to a newer service that already replaced it
                     if let Ok(text) = std::fs::read_to_string(&record) {
                         if serde_json::from_str::<ServiceInfo>(&text).is_ok_and(|current| current.pid == std::process::id()) {
@@ -583,6 +581,16 @@ pub fn serve(options: ServeOptions) -> Result<(), String> {
         });
     }
     Ok(())
+}
+
+/// Whether a job runs or waits: in the queue, or with the worker that took it, which waits for memory (`wait_for_memory`). (A run
+/// prepared ahead, or being prepared, is for a job that has not come: it goes with the process.)
+#[doc(hidden)]
+pub fn busy(service: &Service) -> bool {
+    // (a worker takes a job with both locked, so the job is in one or the other)
+    let queue = service.queue.lock();
+    service.running.load(Ordering::SeqCst) > 0
+        || queue.is_ok_and(|queue| !queue.is_empty() || service.slots.lock().is_ok_and(|slots| slots.iter().any(|slot| slot.running)))
 }
 
 #[doc(hidden)]
@@ -718,12 +726,8 @@ fn work(service: &Service, index: usize) {
         // (its frames stop once its client has gone: watchdog::caller_gone)
         let peer = job.stream.try_clone().ok();
         let caller_gone = move || peer.as_ref().is_some_and(http::closed);
-        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::watchdog::for_caller(caller_gone, || run_job(&job.command, &job.args, &mut parked, &service.prepared))));
+        let (reply, emulator, next) = caught(&job.command, || crate::watchdog::for_caller(caller_gone, || run_job(&job.command, &job.args, &mut parked, &service.prepared)));
         parked = None;
-        let (reply, emulator, next) = match ran {
-            Ok(ran) => ran,
-            Err(_) => (json!({ "code": 101, "stdout": "", "stderr": format!("r-engine {}: the job panicked\n", job.command) }), None, None),
-        };
         let abandoned = reply["code"].as_i64() == Some(i64::from(crate::watchdog::EXIT_ORPHANED));
         // (a burst whose caller has gone has no next job to prepare for)
         let next = next.filter(|ahead| {
@@ -781,6 +785,20 @@ fn work(service: &Service, index: usize) {
     }
 }
 
+
+/// What a job answers ([`run_job`]): its reply, the emulator to drop, and what to prepare next
+type Ran = (serde_json::Value, Option<crate::Emulator>, Option<Ahead>);
+
+/// `run`, the job of `command`; one that panics answers 101 with what it had written, and leaves this thread as a finished job does:
+/// neither its phase profile nor its captured lines reach the next
+#[doc(hidden)]
+pub fn caught(command: &str, run: impl FnOnce() -> Ran) -> Ran {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_or_else(|_| {
+        let written = crate::output::take_captured();
+        let _ = crate::timing::finish();
+        (json!({ "code": 101, "stdout": "", "stderr": format!("{written}r-engine {command}: the job panicked\n") }), None, None)
+    })
+}
 
 /// Returns this worker's freed pages to the OS when idle, and once the whole service is quiet
 /// sweeps stale entries from the shared caches and collects the rayon thread pool's heaps.
