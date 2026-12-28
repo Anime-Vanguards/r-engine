@@ -143,7 +143,7 @@ struct HashIds
         size_t newcap = capacity ? capacity * 2 : 256;
         Entry* newslots = static_cast<Entry*>(calloc(newcap, sizeof(Entry)));
         if (!newslots)
-            return;
+            throw std::bad_alloc(); // (a script error: an object whose id isn't kept would lose its value in the table it keys)
         size_t mask = newcap - 1;
         for (size_t i = 0; i < capacity; ++i)
         {
