@@ -2411,3 +2411,661 @@ fn a_clip_whose_attributes_hold_instances_is_registered_as_fast_as_any() {
         assert!(instances < 5.0 * numbers + 0.2, "{name}: {instances:.4} s of host time, {numbers:.4} with numbers in place of the instances ({times:?})");
     }
 }
+
+/// Holds the O(1) track lists (`Animations`) against the old Vec/FxHashMap `retain` lists as the reference
+/// across thousands of randomised operations: loads (inside/outside, asset/registered/live/file), plays,
+/// stops/finishes, releases of destroyed Animators, rigs moving out and in, live-copy edits, arrivals, and
+/// frees (single and burst). Checks the single list-membership invariant, exact `active` and
+/// `GetPlayingAnimationTracks` order, and exact arrival order at every step.
+#[test]
+fn track_lists_match_reference_under_random_operations() {
+    use rustc_hash::FxHashMap;
+    use std::sync::Arc;
+
+    // Track size must not grow past the previous layout (176 bytes on 64-bit).
+    assert!(std::mem::size_of::<super::Track>() <= 176, "Track grew to {} bytes", std::mem::size_of::<super::Track>());
+
+    #[derive(Clone)]
+    enum RefPending {
+        At(f64),
+        Registered,
+        UnplacedReg,
+        File(String),
+    }
+
+    struct RefTrack {
+        animator: crate::InstanceId,
+        active: bool,
+        order: u64,
+        pending: Option<RefPending>,
+        asked: bool,
+        live: Option<crate::InstanceId>,
+    }
+
+    #[derive(Default)]
+    struct RefModel {
+        tracks: FxHashMap<crate::InstanceId, RefTrack>,
+        active: Vec<crate::InstanceId>,
+        pending: Vec<crate::InstanceId>,
+        unplaced: FxHashMap<crate::InstanceId, Vec<crate::InstanceId>>,
+        live: FxHashMap<crate::InstanceId, Vec<crate::InstanceId>>,
+        left: FxHashMap<crate::InstanceId, Vec<crate::InstanceId>>,
+    }
+
+    impl RefModel {
+        fn remove_track(&mut self, id: crate::InstanceId) {
+            if let Some(track) = self.tracks.remove(&id) {
+                self.active.retain(|&active| active != id);
+                self.pending.retain(|&pending| pending != id);
+                if let Some(waiting) = self.unplaced.get_mut(&track.animator) {
+                    waiting.retain(|&kept| kept != id);
+                    if waiting.is_empty() {
+                        self.unplaced.remove(&track.animator);
+                    }
+                }
+                if let Some(live) = track.live
+                    && let Some(tracks) = self.live.get_mut(&live)
+                {
+                    tracks.retain(|&kept| kept != id);
+                    if tracks.is_empty() {
+                        self.live.remove(&live);
+                    }
+                }
+            }
+        }
+
+        fn playing_tracks(&self, animator: crate::InstanceId) -> Vec<crate::InstanceId> {
+            let mut found: Vec<(u64, crate::InstanceId)> = self
+                .tracks
+                .iter()
+                .filter(|(_, track)| track.animator == animator && track.active)
+                .map(|(&id, track)| (track.order, id))
+                .collect();
+            crate::sort::ord(&mut found);
+            found.into_iter().map(|(_, id)| id).collect()
+        }
+
+        fn idle(&self) -> bool {
+            self.active.is_empty()
+                && !self.pending.iter().any(|id| {
+                    self.tracks.get(id).is_some_and(|t| {
+                        t.asked && matches!(t.pending, Some(RefPending::At(_) | RefPending::Registered))
+                    })
+                })
+        }
+    }
+
+    let id_of = |index: u32, generation: u32| crate::InstanceId { index, generation };
+    let mut seed: u64 = 0x9e37_79b9_7f4a_7c15;
+    let mut next_u64 = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    let mut next_usize = |bound: usize| (next_u64() as usize) % bound;
+
+    let mut anims = super::Animations::default();
+    let mut refm = RefModel::default();
+
+    // 8 Animators (some start outside DM, some inside) and 3 live clip copies.
+    let animators: Vec<crate::InstanceId> = (1..=8).map(|i| id_of(i, 1)).collect();
+    let copies: Vec<crate::InstanceId> = (100..=102).map(|i| id_of(i, 1)).collect();
+    let files = ["animations/1.rbxm", "animations/2.rbxm", "animations/3.rbxm"];
+    let clip = Arc::new(clip::Clip::default());
+
+    let mut inside = vec![false; animators.len()];
+    let mut destroyed = vec![false; animators.len()];
+    let mut live_ids: Vec<crate::InstanceId> = Vec::new();
+    let mut next_track_index: u32 = 1000;
+    let mut play_order: u64 = 0;
+    let mut now: f64 = 0.0;
+
+    let check_all = |anims: &super::Animations, refm: &RefModel, animators: &[crate::InstanceId], copies: &[crate::InstanceId]| {
+        anims.assert_invariants();
+        let got_active: Vec<_> = anims.active.iter().collect();
+        assert_eq!(got_active, refm.active, "active order mismatch");
+        assert_eq!(anims.idle_lists(), refm.idle(), "idle_lists mismatch");
+        for &a in animators {
+            assert_eq!(anims.animator_active_tracks(a), refm.playing_tracks(a), "GetPlayingAnimationTracks mismatch for {a:?}");
+            let mut got_unp: Vec<_> = anims.unplaced_tracks(a).to_vec();
+            let mut want_unp: Vec<_> = refm.unplaced.get(&a).cloned().unwrap_or_default();
+            for &id in &refm.pending {
+                if let Some(t) = refm.tracks.get(&id)
+                    && t.animator == a
+                    && !t.asked
+                    && matches!(t.pending, Some(RefPending::At(_)))
+                {
+                    want_unp.push(id);
+                }
+            }
+            got_unp.sort_by_key(|id| (id.index, id.generation));
+            want_unp.sort_by_key(|id| (id.index, id.generation));
+            assert_eq!(got_unp, want_unp, "unplaced set mismatch for {a:?}");
+        }
+        for &c in copies {
+            let mut got_live: Vec<_> = anims.live_tracks(c).to_vec();
+            let mut want_live: Vec<_> = refm.live.get(&c).cloned().unwrap_or_default();
+            got_live.sort_by_key(|id| (id.index, id.generation));
+            want_live.sort_by_key(|id| (id.index, id.generation));
+            assert_eq!(got_live, want_live, "live set mismatch for {c:?}");
+        }
+    };
+
+    for step in 0..4000usize {
+        let op = next_usize(100);
+        match op {
+            // Load a new track (30%)
+            0..=29 => {
+                let ai = next_usize(animators.len());
+                let animator = animators[ai];
+                let tid = id_of(next_track_index, 1);
+                next_track_index += 1;
+                let asked = inside[ai] || destroyed[ai];
+                let kind = next_usize(5);
+                let (wait, ref_pending, live_copy) = match kind {
+                    // Registered clip
+                    0 => {
+                        if !asked {
+                            (super::Wait::UnplacedRegistered(Arc::clone(&clip)), Some(RefPending::UnplacedReg), None)
+                        } else {
+                            (super::Wait::Registered(Arc::clone(&clip)), Some(RefPending::Registered), None)
+                        }
+                    }
+                    // Asset clip (arrives at discrete future or present time)
+                    1 => {
+                        let at = now + (next_usize(4) as f64) * 0.1;
+                        if !asked {
+                            (super::Wait::UnplacedAsset(at, Arc::clone(&clip)), Some(RefPending::At(at)), None)
+                        } else {
+                            (super::Wait::At(at, Arc::clone(&clip)), Some(RefPending::At(at)), None)
+                        }
+                    }
+                    // Live copy (already loaded)
+                    2 => {
+                        let c = copies[next_usize(copies.len())];
+                        (super::Wait::None, None, Some(c))
+                    }
+                    // Downloading file
+                    3 => {
+                        let f = files[next_usize(files.len())];
+                        (super::Wait::File { file: f.into(), asked }, Some(RefPending::File(f.to_string())), None)
+                    }
+                    // Immediate loaded clip
+                    _ => (super::Wait::None, None, None),
+                };
+
+                let initial_clip = if wait.is_waiting() { None } else { Some(Arc::clone(&clip)) };
+                anims.insert_track(
+                    tid,
+                    super::Track::new(animator, initial_clip, crate::value::Str::from("a"), super::Relay::Own),
+                    wait,
+                    live_copy.map(|c| (c, Some(Arc::clone(&clip)))),
+                );
+                match &ref_pending {
+                    Some(RefPending::UnplacedReg) => refm.unplaced.entry(animator).or_default().push(tid),
+                    Some(_) => refm.pending.push(tid),
+                    None => {}
+                }
+                if let Some(c) = live_copy {
+                    refm.live.entry(c).or_default().push(tid);
+                }
+                refm.tracks.insert(tid, RefTrack {
+                    animator,
+                    active: false,
+                    order: 0,
+                    pending: ref_pending,
+                    asked,
+                    live: live_copy,
+                });
+                live_ids.push(tid);
+            }
+            // Play a track (15%)
+            30..=44 if !live_ids.is_empty() => {
+                let tid = live_ids[next_usize(live_ids.len())];
+                let rt = refm.tracks.get_mut(&tid).unwrap();
+                let at = anims.tracks.get_mut(&tid).unwrap();
+                if !rt.active {
+                    play_order += 1;
+                    rt.active = true;
+                    rt.order = play_order;
+                    refm.active.push(tid);
+                    at.active = true;
+                    at.order = play_order;
+                    anims.activate(tid);
+                }
+            }
+            // Stop / finish an active track (12%)
+            45..=56 if !refm.active.is_empty() => {
+                let tid = refm.active[next_usize(refm.active.len())];
+                let rt = refm.tracks.get_mut(&tid).unwrap();
+                rt.active = false;
+                refm.active.retain(|&id| id != tid);
+                let at = anims.tracks.get_mut(&tid).unwrap();
+                at.active = false;
+                assert!(anims.deactivate(tid));
+            }
+            // Move a rig in or out of DataModel (10%)
+            57..=66 => {
+                let ai = next_usize(animators.len());
+                if !destroyed[ai] {
+                    let was_inside = inside[ai];
+                    inside[ai] = !was_inside;
+                    if !was_inside && inside[ai] {
+                        let animator = animators[ai];
+                        // `placed`: move all unplaced tracks of `animator`
+                        let mut moved = Vec::new();
+                        anims.take_unplaced_for(animator, &mut moved);
+                        for (tid, wait) in moved {
+                            match wait {
+                                super::Wait::UnplacedRegistered(c) => anims.set_wait(tid, super::Wait::Registered(c)),
+                                super::Wait::UnplacedAsset(at, c) => anims.set_wait(tid, super::Wait::At(at, c)),
+                                _ => panic!("unexpected wait in unplaced"),
+                            }
+                        }
+                        if let Some(unp) = refm.unplaced.remove(&animator) {
+                            for tid in unp {
+                                if let Some(rt) = refm.tracks.get_mut(&tid) {
+                                    rt.pending = Some(RefPending::Registered);
+                                    rt.asked = true;
+                                    refm.pending.push(tid);
+                                }
+                            }
+                        }
+                        for &tid in &refm.pending {
+                            if let Some(rt) = refm.tracks.get_mut(&tid)
+                                && rt.animator == animator
+                                && matches!(rt.pending, Some(RefPending::At(_)))
+                            {
+                                rt.asked = true;
+                            }
+                        }
+                    }
+                }
+            }
+            // Advance clock & run arrivals (12%)
+            67..=78 => {
+                if next_usize(2) == 0 {
+                    now += 0.05;
+                }
+                let mode = next_usize(3);
+                match mode {
+                    // registered_arrivals
+                    0 => {
+                        let mut got = Vec::new();
+                        anims.take_pending_registered(&mut got);
+                        if got.len() > 1 {
+                            got.sort_by_key(|&(seq, ..)| seq);
+                        }
+                        let mut got_ids: Vec<_> = got.into_iter().map(|(_, id, _)| id).collect();
+                        let mut want_ids = Vec::new();
+                        refm.pending.retain(|&tid| {
+                            let Some(rt) = refm.tracks.get_mut(&tid) else { return false };
+                            if rt.asked && matches!(rt.pending, Some(RefPending::Registered)) {
+                                rt.pending = None;
+                                want_ids.push(tid);
+                                false
+                            } else {
+                                rt.pending.is_some()
+                            }
+                        });
+                        // Registered arrivals fire no events; set must match identically.
+                        got_ids.sort_by_key(|id| (id.index, id.generation));
+                        want_ids.sort_by_key(|id| (id.index, id.generation));
+                        assert_eq!(got_ids, want_ids, "registered_arrivals mismatch at step {step}");
+                    }
+                    // step_of due_at
+                    1 => {
+                        let mut got = Vec::new();
+                        anims.take_due_at(now, &mut got);
+                        if got.len() > 1 {
+                            got.sort_by_key(|&(seq, ..)| seq);
+                        }
+                        let got_ids: Vec<_> = got.into_iter().map(|(_, id, _)| id).collect();
+                        let mut want_ids = Vec::new();
+                        refm.pending.retain(|&tid| {
+                            let Some(rt) = refm.tracks.get_mut(&tid) else { return false };
+                            if rt.asked && matches!(rt.pending, Some(RefPending::At(at)) if at <= now + 1e-9) {
+                                rt.pending = None;
+                                want_ids.push(tid);
+                                false
+                            } else {
+                                rt.pending.is_some()
+                            }
+                        });
+                        // Asset arrivals fire AssetFetchStatusChanged: exact order must match!
+                        assert_eq!(got_ids, want_ids, "due_at arrival order mismatch at step {step}");
+                    }
+                    // fetched
+                    _ => {
+                        let file = files[next_usize(files.len())];
+                        let mut got = Vec::new();
+                        anims.take_pending_file(file, &mut got);
+                        if got.len() > 1 {
+                            got.sort_by_key(|&(seq, ..)| seq);
+                        }
+                        let got_ids: Vec<_> = got.iter().map(|&(_, id, ..)| id).collect();
+                        let mut want_ids = Vec::new();
+                        for &tid in &refm.pending {
+                            if let Some(rt) = refm.tracks.get(&tid)
+                                && matches!(&rt.pending, Some(RefPending::File(f)) if f == file)
+                            {
+                                want_ids.push(tid);
+                            }
+                        }
+                        assert_eq!(got_ids, want_ids, "fetched order mismatch at step {step}");
+                        let arrives = now + 0.1;
+                        let succeed = next_usize(4) != 0;
+                        for &(_, tid, _, was_asked) in &got {
+                            let animator = anims.tracks[&tid].animator;
+                            let ai = animators.iter().position(|&a| a == animator).unwrap();
+                            let asked = was_asked || inside[ai] || destroyed[ai];
+                            if succeed {
+                                let wait = if asked {
+                                    super::Wait::At(arrives, Arc::clone(&clip))
+                                } else {
+                                    super::Wait::UnplacedAsset(arrives, Arc::clone(&clip))
+                                };
+                                anims.set_wait(tid, wait);
+                                if let Some(rt) = refm.tracks.get_mut(&tid) {
+                                    rt.asked = asked;
+                                    rt.pending = Some(RefPending::At(arrives));
+                                }
+                            } else if let Some(rt) = refm.tracks.get_mut(&tid) {
+                                rt.pending = None;
+                                refm.pending.retain(|&id| id != tid);
+                            }
+                        }
+                    }
+                }
+            }
+            // Destroy Animator (release its active tracks to `left`) (5%)
+            79..=83 => {
+                let ai = next_usize(animators.len());
+                let animator = animators[ai];
+                if !destroyed[ai] {
+                    destroyed[ai] = true;
+                    inside[ai] = false;
+                    let released: Vec<_> = anims.active.iter().filter(|&id| anims.tracks[&id].animator == animator).collect();
+                    for tid in &released {
+                        assert!(anims.deactivate(*tid));
+                        anims.left.entry(animator).or_default().push(*tid);
+                    }
+                    refm.active.retain(|id| !released.contains(id));
+                    for tid in released {
+                        refm.left.entry(animator).or_default().push(tid);
+                    }
+                }
+            }
+            // Attach or invalidate a live copy (5%)
+            84..=88 => {
+                let c = copies[next_usize(copies.len())];
+                if next_usize(2) == 0 && !live_ids.is_empty() {
+                    let tid = live_ids[next_usize(live_ids.len())];
+                    if refm.tracks[&tid].live.is_none() {
+                        anims.follow_live(tid, c, None);
+                        refm.tracks.get_mut(&tid).unwrap().live = Some(c);
+                        refm.live.entry(c).or_default().push(tid);
+                    }
+                } else {
+                    let _ = anims.invalidate_live(c);
+                }
+            }
+            // Free 1 or a burst of tracks (11%)
+            _ if !live_ids.is_empty() => {
+                let burst = if next_usize(5) == 0 { live_ids.len().min(12) } else { 1 };
+                for _ in 0..burst {
+                    if live_ids.is_empty() {
+                        break;
+                    }
+                    let pick = next_usize(live_ids.len());
+                    let tid = live_ids.swap_remove(pick);
+                    // Only free tracks not held in `left` (which are pinned until the Animator is freed).
+                    let animator = refm.tracks[&tid].animator;
+                    if refm.left.get(&animator).is_some_and(|l| l.contains(&tid)) {
+                        live_ids.push(tid);
+                        continue;
+                    }
+                    assert!(anims.remove_track(tid).is_some());
+                    refm.remove_track(tid);
+                }
+            }
+            _ => {}
+        }
+        check_all(&anims, &refm, &animators, &copies);
+    }
+
+    // Free every Animator's `left` and then every remaining track; all lists must end empty.
+    for &a in &animators {
+        anims.left.remove(&a);
+        refm.left.remove(&a);
+    }
+    for tid in live_ids {
+        assert!(anims.remove_track(tid).is_some());
+        refm.remove_track(tid);
+    }
+    check_all(&anims, &refm, &animators, &copies);
+    assert!(anims.tracks.is_empty());
+    assert!(anims.active.is_empty());
+    assert!(!anims.has_unplaced());
+    assert!(!anims.has_pending_registered());
+    assert!(!anims.has_pending_at());
+    assert!(!anims.has_pending_file());
+    assert!(!anims.has_live());
+}
+
+/// Real-engine randomised test: loads, plays, stops, drops/collects tracks across rigs moved in and out
+/// of the DataModel, live copies edited, and Animators destroyed, verifying the membership invariant and
+/// `GetPlayingAnimationTracks` order after every round and confirming unplaced asset tracks leave the engine idle.
+#[test]
+fn randomized_engine_tracks_keep_invariants_and_order() {
+    let directory = crate::test_temp::Temp::new("anim-rand-invariants");
+    write_sequence(&directory.join("4242.rbxm"));
+    let (lua, engine) = start("play");
+    enable(&engine, Loading { directories: vec![directory.clone()], download: false });
+
+    let assert_state = |engine: &Rc<Engine>| {
+        let (shared, _) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()).unwrap();
+        shared.borrow().assert_invariants();
+    };
+
+    // Unplaced asset and registered tracks leave `idle()` true and arrive when moved in.
+    run(
+        &lua,
+        &engine,
+        r#"
+        local M, An = Rig()
+        M.Parent = nil
+        local Asset = Instance.new("Animation")
+        Asset.AnimationId = "rbxassetid://4242"
+        local Reg = Sequence({ {0, 0}, {1, 1} }, true)
+        shared.Out = { M = M, An = An, Tracks = {} }
+        for I = 1, 200 do
+            table.insert(shared.Out.Tracks, An:LoadAnimation(if I % 2 == 0 then Asset else Reg))
+        end
+        "#,
+        0.1,
+    );
+    assert_state(&engine);
+    assert!(super::idle(&engine), "unplaced asset and registered tracks must leave animation::idle true");
+    run(
+        &lua,
+        &engine,
+        r#"
+        shared.Out.Tracks = nil
+        shared.Out.M:Destroy()
+        shared.Out = nil
+        "#,
+        0.2,
+    );
+    lua.gc_collect().unwrap();
+    lua.gc_collect().unwrap();
+    let freed = engine_lua::raw::collect(&lua, &engine).unwrap();
+    assert!(freed >= 200, "freed {freed}");
+    assert_state(&engine);
+
+    // Randomised rounds with real GC collections and GetPlayingAnimationTracks order checks.
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Clips = game:GetService("AnimationClipProvider")
+        local Curve = Instance.new("CurveAnimation")
+        local R, T, A, P = Instance.new("Folder"), Instance.new("Folder"), Instance.new("Folder"), Instance.new("Vector3Curve")
+        R.Name, T.Name, A.Name, P.Name = "HumanoidRootPart", "Torso", "Right Arm", "Position"
+        P:X():InsertKey(FloatCurveKey.new(0, 0, Enum.KeyInterpolationMode.Linear))
+        P:X():InsertKey(FloatCurveKey.new(2, 1, Enum.KeyInterpolationMode.Linear))
+        P.Parent, A.Parent, T.Parent, R.Parent = A, T, R, Curve
+        local LiveId = Clips:RegisterAnimationClip(Curve)
+        local Copy = Clips:GetAnimationClipAsync(LiveId)
+        local LiveAnim = Instance.new("Animation")
+        LiveAnim.AnimationId = LiveId
+        local AssetAnim = Instance.new("Animation")
+        AssetAnim.AnimationId = "rbxassetid://4242"
+
+        local Seed = 13579
+        local function Rand(N)
+            Seed = (Seed * 1103515245 + 12345) % 2147483648
+            return (math.floor(Seed / 65536) % N) + 1
+        end
+        shared.Env = { Rigs = {}, LiveAnim = LiveAnim, AssetAnim = AssetAnim, Copy = Copy, Rand = Rand, Made = 0 }
+        for I = 1, 6 do
+            local M, An = Rig()
+            if I % 2 == 0 then M.Parent = nil end
+            shared.Env.Rigs[I] = { M = M, An = An, Tracks = {}, Alive = true }
+        end
+        "#,
+        0.4,
+    );
+    assert_state(&engine);
+
+    for round in 0..25 {
+        let now_s = 0.5 + round as f64 * 0.05;
+        run(
+            &lua,
+            &engine,
+            r#"
+            local E = shared.Env
+            for _ = 1, 15 do
+                local Entry = E.Rigs[E.Rand(#E.Rigs)]
+                if not Entry.Alive then continue end
+                local Op = E.Rand(7)
+                if Op <= 2 then
+                    E.Made += 1
+                    local Anim = if Op == 1 then E.AssetAnim elseif E.Made % 2 == 0 then E.LiveAnim else Sequence({ {0, 0}, {1 + E.Made / 100, 1} }, true)
+                    table.insert(Entry.Tracks, Entry.An:LoadAnimation(Anim))
+                elseif Op == 3 and #Entry.Tracks > 0 then
+                    Entry.Tracks[E.Rand(#Entry.Tracks)]:Play(0)
+                elseif Op == 4 and #Entry.Tracks > 0 then
+                    Entry.Tracks[E.Rand(#Entry.Tracks)]:Stop(0)
+                elseif Op == 5 then
+                    local Dest = E.Rand(3)
+                    Entry.M.Parent = if Dest == 1 then workspace elseif Dest == 2 then game:GetService("ReplicatedStorage") else nil
+                elseif Op == 6 and #Entry.Tracks > 0 then
+                    table.remove(Entry.Tracks, E.Rand(#Entry.Tracks))
+                elseif Op == 7 then
+                    local X = E.Copy.HumanoidRootPart.Torso["Right Arm"].Position:X()
+                    X:InsertKey(FloatCurveKey.new(2 + (E.Made % 5) * 0.1, 1, Enum.KeyInterpolationMode.Linear))
+                end
+            end
+            for _, Entry in E.Rigs do
+                if Entry.Alive then
+                    -- Verify GetPlayingAnimationTracks lists only active tracks, without duplicates
+                    local Listed, Seen = Entry.An:GetPlayingAnimationTracks(), {}
+                    for _, Track in Listed do
+                        assert(not Seen[Track], "duplicate track in GetPlayingAnimationTracks")
+                        Seen[Track] = true
+                    end
+                end
+            end
+            "#,
+            now_s,
+        );
+        if round == 12 {
+            run(&lua, &engine, "shared.Env.Rigs[1].An:Destroy() shared.Env.Rigs[1].Alive = false shared.Env.Rigs[1].Tracks = {}", now_s + 0.02);
+        }
+        lua.gc_collect().unwrap();
+        lua.gc_collect().unwrap();
+        let _ = engine_lua::raw::collect(&lua, &engine).unwrap();
+        assert_state(&engine);
+    }
+
+    run(
+        &lua,
+        &engine,
+        r#"
+        for _, Entry in shared.Env.Rigs do
+            Entry.Tracks = {}
+            Entry.M:Destroy()
+        end
+        shared.Env = nil
+        "#,
+        2.0,
+    );
+    lua.gc_collect().unwrap();
+    lua.gc_collect().unwrap();
+    let _ = engine_lua::raw::collect(&lua, &engine).unwrap();
+    assert_state(&engine);
+}
+
+/// Caching the decoded clip for tracks following one live copy: many tracks reuse the decoded clip,
+/// edits invalidate the cache at once, and freeing all tracks drops the cached clip so later edits
+/// while unfollowed are still picked up by the next load.
+#[test]
+fn live_copy_cache_invalidates_on_edit_and_when_all_tracks_are_freed() {
+    let (lua, engine) = start("play");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Clips = game:GetService("AnimationClipProvider")
+        local Clip, Root, Torso, Arm, Pos = Instance.new("CurveAnimation"), Instance.new("Folder"), Instance.new("Folder"), Instance.new("Folder"), Instance.new("Vector3Curve")
+        Root.Name, Torso.Name, Arm.Name, Pos.Name, Clip.Loop = "HumanoidRootPart", "Torso", "Right Arm", "Position", true
+        Pos:X():InsertKey(FloatCurveKey.new(0, 1, Enum.KeyInterpolationMode.Linear))
+        Pos:X():InsertKey(FloatCurveKey.new(2, 1, Enum.KeyInterpolationMode.Linear))
+        Pos.Parent, Arm.Parent, Torso.Parent, Root.Parent = Arm, Torso, Root, Clip
+        local Id = Clips:RegisterAnimationClip(Clip)
+        local Copy = Clips:GetAnimationClipAsync(Id)
+        local Anim = Instance.new("Animation")
+        Anim.AnimationId = Id
+        local M, An, Shoulder = Rig()
+        local A, B = An:LoadAnimation(Anim), An:LoadAnimation(Anim)
+        assert(A.Length == 2 and B.Length == 2)
+        -- Edit while followed: cache invalidates immediately, existing and new tracks see 4 s and new pose 3
+        local X = Copy.HumanoidRootPart.Torso["Right Arm"].Position:X()
+        X:RemoveKeyAtIndex(1)
+        X:RemoveKeyAtIndex(1)
+        X:InsertKey(FloatCurveKey.new(0, 3, Enum.KeyInterpolationMode.Linear))
+        X:InsertKey(FloatCurveKey.new(4, 3, Enum.KeyInterpolationMode.Linear))
+        local C = An:LoadAnimation(Anim)
+        assert(A.Length == 4 and B.Length == 4 and C.Length == 4, `{A.Length} {B.Length} {C.Length}`)
+        C:Play(0)
+        task.wait(0.1)
+        assert(near(Shoulder.Transform.X, 3, 0.2), `posed from edited copy: {Shoulder.Transform.X}`)
+        C:Stop(0)
+        task.wait(0.05)
+        shared.Hold = { M = M, An = An, Anim = Anim, Copy = Copy }
+        "#,
+        0.5,
+    );
+    lua.gc_collect().unwrap();
+    lua.gc_collect().unwrap();
+    let _ = engine_lua::raw::collect(&lua, &engine).unwrap();
+    {
+        let (shared, _) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()).unwrap();
+        let animations = shared.borrow();
+        animations.assert_invariants();
+        assert!(!animations.has_live(), "live group dropped once all tracks freed");
+    }
+    // Edit while 0 tracks follow `Copy`: next loaded track must read the new length (6 s).
+    run(
+        &lua,
+        &engine,
+        r#"
+        shared.Hold.Copy.HumanoidRootPart.Torso["Right Arm"].Position:X():InsertKey(FloatCurveKey.new(6, 5, Enum.KeyInterpolationMode.Linear))
+        local D = shared.Hold.An:LoadAnimation(shared.Hold.Anim)
+        assert(D.Length == 6, `read after unfollowed edit: {D.Length}`)
+        "#,
+        0.6,
+    );
+}

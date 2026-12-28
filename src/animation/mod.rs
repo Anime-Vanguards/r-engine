@@ -105,6 +105,7 @@ pub mod turns;
 
 use std::{
     cell::RefCell,
+    collections::BTreeMap,
     rc::Rc,
     sync::{
         Arc,
@@ -143,6 +144,135 @@ pub const POSING_WEIGHT: f32 = 0.001;
 #[doc(hidden)]
 pub const IDLE_WEIGHT: f32 = 1e-5;
 
+/// Slot value meaning a track is not present in that list.
+#[doc(hidden)]
+pub const NO_SLOT: u32 = u32::MAX;
+
+/// Tombstone entry in [`OrderedTracks`] and unset `live` handle (never a real `InstanceId`).
+const EMPTY_ID: InstanceId = InstanceId { index: u32::MAX, generation: u32::MAX };
+
+/// Total-ordered arrival timestamp for `pending_at` (`f64::total_cmp`).
+#[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
+pub struct ArrivesAt(pub f64);
+
+impl PartialEq for ArrivesAt {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.total_cmp(&other.0).is_eq()
+    }
+}
+
+impl Eq for ArrivesAt {}
+
+impl PartialOrd for ArrivesAt {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for ArrivesAt {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0.total_cmp(&other.0)
+    }
+}
+
+/// Insertion-ordered track list with amortized O(1) removal by stored slot (`Track::active_slot`).
+/// Live entries stay in exact join order; tombstones compact away once dead entries reach half.
+#[derive(Default)]
+#[doc(hidden)]
+pub struct OrderedTracks {
+    entries: Vec<InstanceId>,
+    live_len: usize,
+}
+
+impl OrderedTracks {
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.live_len
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.live_len == 0
+    }
+
+    #[inline]
+    pub fn iter(&self) -> impl Iterator<Item = InstanceId> + '_ {
+        self.entries.iter().copied().filter(|&id| id != EMPTY_ID)
+    }
+
+    #[inline]
+    fn push(&mut self, id: InstanceId) -> u32 {
+        debug_assert_ne!(id, EMPTY_ID);
+        let slot = u32::try_from(self.entries.len()).expect("active tracks fit in u32");
+        self.entries.push(id);
+        self.live_len += 1;
+        slot
+    }
+
+    #[inline]
+    fn remove_at(&mut self, slot: u32, id: InstanceId) -> bool {
+        let index = slot as usize;
+        debug_assert_eq!(self.entries[index], id);
+        self.entries[index] = EMPTY_ID;
+        self.live_len -= 1;
+        if self.live_len == 0 {
+            self.entries.clear();
+            if self.entries.capacity() > 4096 {
+                self.entries.shrink_to_fit();
+            }
+            false
+        } else {
+            self.entries.len() >= 16 && self.live_len * 2 <= self.entries.len()
+        }
+    }
+
+    fn compact(&mut self, tracks: &mut FxHashMap<InstanceId, Track>) {
+        let mut write = 0usize;
+        for read in 0..self.entries.len() {
+            let id = self.entries[read];
+            if id != EMPTY_ID {
+                self.entries[write] = id;
+                if let Some(track) = tracks.get_mut(&id) {
+                    track.active_slot = write as u32;
+                }
+                write += 1;
+            }
+        }
+        debug_assert_eq!(write, self.live_len);
+        self.entries.truncate(write);
+    }
+}
+
+/// Tracks following one live clip instance (`active://` or an AnimationClipProvider copy),
+/// paired with its cached decoded clip (cleared on any change via [`clip_changed`]).
+#[derive(Default)]
+#[doc(hidden)]
+pub struct LiveGroup {
+    #[doc(hidden)]
+    pub clip: Option<Arc<Clip>>,
+    #[doc(hidden)]
+    pub tracks: Vec<InstanceId>,
+}
+
+fn swap_remove_slot(
+    list: &mut Vec<InstanceId>,
+    slot: u32,
+    id: InstanceId,
+    tracks: &mut FxHashMap<InstanceId, Track>,
+    set_slot: impl Fn(&mut Track, u32),
+) {
+    let index = slot as usize;
+    debug_assert_eq!(list[index], id);
+    let last = list.pop().expect("non-empty track list");
+    if index < list.len() {
+        list[index] = last;
+        if let Some(moved) = tracks.get_mut(&last) {
+            set_slot(moved, slot);
+        }
+    }
+}
+
 #[doc(hidden)]
 pub struct Track {
     #[doc(hidden)]
@@ -172,17 +302,23 @@ pub struct Track {
     /// When it joined the tracks its Animator steps (GetPlayingAnimationTracks' order; a Play while it is there moves it nowhere)
     #[doc(hidden)]
     pub order: u64,
-    /// Its asset on the way: when it arrives and the clip it holds (until then Length 0, no pose)
-    #[doc(hidden)]
-    pub pending: Option<Pending>,
+    /// Waiting list membership: the single source of truth for which waiting bucket this track sits in
+    wait: Wait,
+    /// Slot in `animations.active` (`NO_SLOT` when not stepped)
+    active_slot: u32,
+    /// Slot in the waiting bucket named by `wait` (`NO_SLOT` when `Wait::None`)
+    wait_slot: u32,
+    /// Monotonic wait-insertion sequence for deterministic arrival order across waiting buckets
+    wait_seq: u64,
     /// Looped / Priority written by a script (the asset's own do not replace them when it arrives)
     #[doc(hidden)]
     pub set_looped: bool,
     #[doc(hidden)]
     pub set_priority: bool,
-    /// The clip instance an `active://` track follows ([`clip_changed`])
-    #[doc(hidden)]
-    pub live: Option<InstanceId>,
+    /// The clip instance an `active://` or given-copy track follows (`EMPTY_ID` when `live_slot == NO_SLOT`)
+    live: InstanceId,
+    /// Slot in `animations.live[live].tracks` (`NO_SLOT` when not following a live clip)
+    live_slot: u32,
     /// The instance changed since `clip` was read from it
     #[doc(hidden)]
     pub stale: bool,
@@ -192,9 +328,6 @@ pub struct Track {
     /// Its clip came while it waited, and no step has moved it since
     #[doc(hidden)]
     pub late: bool,
-    /// Its animation was asked for, by a rig in the DataModel: it comes wherever the rig is by then
-    #[doc(hidden)]
-    pub asked: bool,
     /// The asset it plays, as its Animation named it when it was loaded (the key of its copies on the other side of a loopback
     /// pair: [`replicate`])
     #[doc(hidden)]
@@ -209,13 +342,70 @@ pub struct Track {
     #[doc(hidden)]
     pub cached_looped: bool,
     #[doc(hidden)]
-    pub cached_priority_rank: u32,
+    pub cached_priority_rank: u8,
     #[doc(hidden)]
     pub stored_time: f64,
     #[doc(hidden)]
     pub stored_weight: f32,
     #[doc(hidden)]
     pub stored_playing: bool,
+}
+
+impl Track {
+    /// Creates a new unlinked track (`Animations::insert_track` links its wait and live lists).
+    #[doc(hidden)]
+    pub fn new(animator: InstanceId, clip: Option<Arc<Clip>>, asset: Str, relay: Relay) -> Self {
+        Track {
+            animator,
+            clip,
+            playing: false,
+            active: false,
+            time: 0.0,
+            speed: 1.0,
+            weight: 0.0,
+            weight_target: 0.0,
+            fade_left: 0.0,
+            order: 0,
+            wait: Wait::None,
+            active_slot: NO_SLOT,
+            wait_slot: NO_SLOT,
+            wait_seq: 0,
+            set_looped: false,
+            set_priority: false,
+            live: EMPTY_ID,
+            live_slot: NO_SLOT,
+            stale: false,
+            written: None,
+            late: false,
+            asset,
+            relay,
+            prop_version: 0,
+            prop_cached: false,
+            cached_looped: false,
+            cached_priority_rank: priority_rank(clip::PRIORITY_ACTION) as u8,
+            stored_time: 0.0,
+            stored_weight: 0.0,
+            stored_playing: false,
+        }
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn is_waiting(&self) -> bool {
+        self.wait.is_waiting()
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn wait(&self) -> &Wait {
+        &self.wait
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn live(&self) -> Option<InstanceId> {
+        (self.live_slot != NO_SLOT).then_some(self.live)
+    }
 }
 
 /// Where a track's changes go in a loopback pair ([`replicate`]): a script's own track sends them when it replicates; a copy of
@@ -228,17 +418,32 @@ pub enum Relay {
     Copy(Option<InstanceId>),
 }
 
-/// An asset on its way to a track
+/// Which waiting list a track belongs to (at most one at any instant; maintained exclusively
+/// through [`Animations`]'s wait methods so no path can leave a track behind).
 #[doc(hidden)]
-pub enum Pending {
-    /// It arrives at this time
-    At(f64, Arc<Clip>),
-    /// A registered clip no track had loaded: it is there from the next frame's PreAnimation (`registered_arrivals`)
+pub enum Wait {
+    /// Not waiting: in no waiting list (`wait_slot == NO_SLOT`).
+    None,
+    /// Registered clip (`!active://`) on a rig outside the DataModel: in `unplaced[animator]`.
+    UnplacedRegistered(Arc<Clip>),
+    /// Asset (`!registered`) on a rig outside the DataModel: in `unplaced[animator]`.
+    UnplacedAsset(f64, Arc<Clip>),
+    /// Registered clip waiting for the next PreAnimation (`registered_arrivals`) or edit Heartbeat: in `pending_registered`.
     Registered(Arc<Clip>),
-    /// A registered clip of a rig outside the DataModel: nothing is loaded until the rig comes into it ([`placed`])
-    Unplaced(Arc<Clip>),
-    /// The file of this name is downloading (a live engine: crate::fetches)
-    File(String),
+    /// Asset waiting for `at <= now + 1e-9`: in `pending_at[ArrivesAt(at)]`.
+    At(f64, Arc<Clip>),
+    /// Live-engine download in flight: in `pending_file[file]`.
+    File {
+        file: Box<str>,
+        asked: bool,
+    },
+}
+
+impl Wait {
+    #[inline]
+    pub fn is_waiting(&self) -> bool {
+        !matches!(self, Wait::None)
+    }
 }
 
 #[derive(Default)]
@@ -248,22 +453,25 @@ pub struct Animations {
     pub tracks: FxHashMap<InstanceId, Track>,
     /// Active tracks in the order they were played
     #[doc(hidden)]
-    pub active: Vec<InstanceId>,
-    /// Tracks whose asset is on the way
-    #[doc(hidden)]
-    pub pending: Vec<InstanceId>,
+    pub active: OrderedTracks,
+    /// Registered clips waiting for the next PreAnimation (`registered_arrivals`) or edit Heartbeat
+    pending_registered: Vec<InstanceId>,
+    /// Asset tracks waiting for their arrival time, keyed by `ArrivesAt(at)` so frames before `at` cost O(1)
+    pending_at: BTreeMap<ArrivesAt, Vec<InstanceId>>,
+    /// Live-engine tracks waiting for a file download (`fetched`), keyed by file name
+    pending_file: FxHashMap<Box<str>, Vec<InstanceId>>,
+    /// Monotonic counter assigned when a track first enters a waiting list
+    next_wait_seq: u64,
     /// The tracks a destroyed Animator still lists, by it (`release`): kept (pinned) as long as the Animator
     #[doc(hidden)]
     pub left: FxHashMap<InstanceId, Vec<InstanceId>>,
-    /// Tracks of registered clips whose rig is outside the DataModel, by their Animator ([`Pending::Unplaced`]), and whether the hook
-    /// that tells of a rig coming into it is in: these cost no frame anything
-    #[doc(hidden)]
-    pub unplaced: FxHashMap<InstanceId, Vec<InstanceId>>,
+    /// Tracks whose rig is outside the DataModel, by their Animator (`Wait::UnplacedRegistered` and
+    /// `Wait::UnplacedAsset`), and whether the hook that tells of a rig coming into it is in: these cost no frame anything
+    unplaced: FxHashMap<InstanceId, Vec<InstanceId>>,
     #[doc(hidden)]
     pub placing: bool,
-    /// The tracks of `active://` ids by the clip instance they follow
-    #[doc(hidden)]
-    pub live: FxHashMap<InstanceId, Vec<InstanceId>>,
+    /// The tracks of `active://` ids and given-out copies by the clip instance they follow, with its cached clip
+    live: FxHashMap<InstanceId, LiveGroup>,
     /// Whether the hooks that tell of a followed clip's changes are in
     following: bool,
     /// Each animator's rig maps with the model and the version they were built for (dom.watch_rig): rebuilt only when
@@ -285,6 +493,417 @@ pub struct Animations {
     /// Reused scratch storage for [`step_of`] and [`pose`]
     #[doc(hidden)]
     pub scratch: StepScratch,
+}
+
+impl Animations {
+    /// Inserts a newly created track and links its initial waiting and live-copy lists under the single membership invariant.
+    #[doc(hidden)]
+    pub fn insert_track(&mut self, id: InstanceId, track: Track, wait: Wait, live: Option<(InstanceId, Option<Arc<Clip>>)>) {
+        debug_assert!(!self.tracks.contains_key(&id));
+        self.tracks.insert(id, track);
+        if wait.is_waiting() {
+            self.set_wait(id, wait);
+        }
+        if let Some((copy, cached)) = live {
+            self.follow_live(id, copy, cached);
+        }
+    }
+
+    /// Removes a freed track from `tracks` and unlinks it from `active`, its waiting bucket, and `live` in O(1).
+    #[doc(hidden)]
+    pub fn remove_track(&mut self, id: InstanceId) -> Option<Track> {
+        if !self.tracks.contains_key(&id) {
+            return None;
+        }
+        self.deactivate(id);
+        let _ = self.clear_wait(id);
+        self.unfollow_live(id);
+        self.tracks.remove(&id)
+    }
+
+    /// Adds `id` to the back of `active` (caller sets `track.active = true` and `track.order`).
+    #[doc(hidden)]
+    pub fn activate(&mut self, id: InstanceId) {
+        let Some(track) = self.tracks.get_mut(&id) else { return };
+        debug_assert_eq!(track.active_slot, NO_SLOT);
+        let slot = self.active.push(id);
+        track.active_slot = slot;
+    }
+
+    /// Removes `id` from `active` in amortized O(1); returns true if it was present.
+    #[doc(hidden)]
+    pub fn deactivate(&mut self, id: InstanceId) -> bool {
+        let Some(slot) = self.tracks.get_mut(&id).map(|track| std::mem::replace(&mut track.active_slot, NO_SLOT)) else {
+            return false;
+        };
+        if slot == NO_SLOT {
+            return false;
+        }
+        if self.active.remove_at(slot, id) {
+            self.active.compact(&mut self.tracks);
+        }
+        true
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn is_active(&self, id: InstanceId) -> bool {
+        self.tracks.get(&id).is_some_and(|track| track.active_slot != NO_SLOT)
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn has_live(&self) -> bool {
+        !self.live.is_empty()
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn has_pending_registered(&self) -> bool {
+        !self.pending_registered.is_empty()
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn has_pending_at(&self) -> bool {
+        !self.pending_at.is_empty()
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn has_due_at(&self, now: f64) -> bool {
+        self.pending_at.first_key_value().is_some_and(|(&at, _)| at.0 <= now + 1e-9)
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn has_pending_file(&self) -> bool {
+        !self.pending_file.is_empty()
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn has_unplaced(&self) -> bool {
+        !self.unplaced.is_empty()
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn idle_lists(&self) -> bool {
+        self.active.is_empty() && self.pending_registered.is_empty() && self.pending_at.is_empty()
+    }
+
+    /// Transitions `id` to `new_wait`, unlinking any previous waiting bucket and linking the new one in O(1).
+    #[doc(hidden)]
+    pub fn set_wait(&mut self, id: InstanceId, new_wait: Wait) {
+        let _ = self.clear_wait(id);
+        if !new_wait.is_waiting() {
+            return;
+        }
+        let Some(animator) = self.tracks.get(&id).map(|track| track.animator) else { return };
+        let list = match &new_wait {
+            Wait::None => return,
+            Wait::UnplacedRegistered(_) | Wait::UnplacedAsset(..) => self.unplaced.entry(animator).or_default(),
+            Wait::Registered(_) => &mut self.pending_registered,
+            Wait::At(at, _) => self.pending_at.entry(ArrivesAt(*at)).or_default(),
+            Wait::File { file, .. } => self.pending_file.entry(file.clone()).or_default(),
+        };
+        let slot = u32::try_from(list.len()).expect("waiting tracks fit in u32");
+        list.push(id);
+        let track = self.tracks.get_mut(&id).expect("track exists");
+        if track.wait_seq == 0 {
+            self.next_wait_seq += 1;
+            track.wait_seq = self.next_wait_seq;
+        }
+        track.wait = new_wait;
+        track.wait_slot = slot;
+    }
+
+    /// Removes `id` from whichever waiting bucket its `Track::wait` names in O(1), resetting it to `Wait::None`.
+    #[doc(hidden)]
+    pub fn clear_wait(&mut self, id: InstanceId) -> Wait {
+        let Some((old_wait, slot, animator)) = self.tracks.get_mut(&id).map(|track| {
+            let old = std::mem::replace(&mut track.wait, Wait::None);
+            let slot = std::mem::replace(&mut track.wait_slot, NO_SLOT);
+            (old, slot, track.animator)
+        }) else {
+            return Wait::None;
+        };
+        match &old_wait {
+            Wait::None => {
+                debug_assert_eq!(slot, NO_SLOT);
+            }
+            Wait::UnplacedRegistered(_) | Wait::UnplacedAsset(..) => {
+                if let Some(list) = self.unplaced.get_mut(&animator) {
+                    swap_remove_slot(list, slot, id, &mut self.tracks, |t, s| t.wait_slot = s);
+                    if list.is_empty() {
+                        self.unplaced.remove(&animator);
+                    }
+                }
+            }
+            Wait::Registered(_) => {
+                swap_remove_slot(&mut self.pending_registered, slot, id, &mut self.tracks, |t, s| t.wait_slot = s);
+                if self.pending_registered.is_empty() && self.pending_registered.capacity() > 4096 {
+                    self.pending_registered.shrink_to_fit();
+                }
+            }
+            Wait::At(at, _) => {
+                let key = ArrivesAt(*at);
+                if let Some(list) = self.pending_at.get_mut(&key) {
+                    swap_remove_slot(list, slot, id, &mut self.tracks, |t, s| t.wait_slot = s);
+                    if list.is_empty() {
+                        self.pending_at.remove(&key);
+                    }
+                }
+            }
+            Wait::File { file, .. } => {
+                if let Some(list) = self.pending_file.get_mut(file) {
+                    swap_remove_slot(list, slot, id, &mut self.tracks, |t, s| t.wait_slot = s);
+                    if list.is_empty() {
+                        self.pending_file.remove(file);
+                    }
+                }
+            }
+        }
+        old_wait
+    }
+
+    /// Removes all unplaced tracks of `animator`, resetting their `wait` to `Wait::None`.
+    #[doc(hidden)]
+    pub fn take_unplaced_for(&mut self, animator: InstanceId, out: &mut Vec<(InstanceId, Wait)>) {
+        let Some(ids) = self.unplaced.remove(&animator) else { return };
+        for id in ids {
+            if let Some(track) = self.tracks.get_mut(&id) {
+                let old = std::mem::replace(&mut track.wait, Wait::None);
+                track.wait_slot = NO_SLOT;
+                out.push((id, old));
+            }
+        }
+    }
+
+    /// Removes all `Wait::Registered` tracks, resetting their `wait` to `Wait::None`.
+    #[doc(hidden)]
+    pub fn take_pending_registered(&mut self, out: &mut Vec<(u64, InstanceId, Arc<Clip>)>) {
+        if self.pending_registered.is_empty() {
+            return;
+        }
+        let ids = std::mem::take(&mut self.pending_registered);
+        for id in ids {
+            if let Some(track) = self.tracks.get_mut(&id) {
+                let old = std::mem::replace(&mut track.wait, Wait::None);
+                track.wait_slot = NO_SLOT;
+                if let Wait::Registered(clip) = old {
+                    out.push((track.wait_seq, id, clip));
+                }
+            }
+        }
+    }
+
+    /// Removes all `Wait::At` buckets with `at <= now + 1e-9`, resetting their `wait` to `Wait::None`.
+    #[doc(hidden)]
+    pub fn take_due_at(&mut self, now: f64, out: &mut Vec<(u64, InstanceId, Arc<Clip>)>) {
+        while self.has_due_at(now) {
+            let Some((_, ids)) = self.pending_at.pop_first() else { break };
+            for id in ids {
+                if let Some(track) = self.tracks.get_mut(&id) {
+                    let old = std::mem::replace(&mut track.wait, Wait::None);
+                    track.wait_slot = NO_SLOT;
+                    if let Wait::At(_, clip) = old {
+                        out.push((track.wait_seq, id, clip));
+                    }
+                }
+            }
+        }
+    }
+
+    /// Removes all `Wait::File` tracks waiting on `file`, resetting their `wait` to `Wait::None`.
+    #[doc(hidden)]
+    pub fn take_pending_file(&mut self, file: &str, out: &mut Vec<(u64, InstanceId, Str, bool)>) {
+        let Some(ids) = self.pending_file.remove(file) else { return };
+        for id in ids {
+            if let Some(track) = self.tracks.get_mut(&id) {
+                let old = std::mem::replace(&mut track.wait, Wait::None);
+                track.wait_slot = NO_SLOT;
+                if let Wait::File { asked, .. } = old {
+                    out.push((track.wait_seq, id, track.asset.clone(), asked));
+                }
+            }
+        }
+    }
+
+    /// Links `id` into `live[copy]`, caching `cached_clip` when supplied.
+    #[doc(hidden)]
+    pub fn follow_live(&mut self, id: InstanceId, copy: InstanceId, cached_clip: Option<Arc<Clip>>) {
+        debug_assert_ne!(copy, EMPTY_ID);
+        self.unfollow_live(id);
+        if !self.tracks.contains_key(&id) {
+            return;
+        }
+        let group = self.live.entry(copy).or_default();
+        if let Some(clip) = cached_clip {
+            group.clip = Some(clip);
+        }
+        let slot = u32::try_from(group.tracks.len()).expect("live tracks fit in u32");
+        group.tracks.push(id);
+        let track = self.tracks.get_mut(&id).expect("track exists");
+        track.live = copy;
+        track.live_slot = slot;
+    }
+
+    /// Unlinks `id` from `live` in O(1), dropping the group (and its cached clip) when empty.
+    #[doc(hidden)]
+    pub fn unfollow_live(&mut self, id: InstanceId) {
+        let Some((copy, slot)) = self.tracks.get_mut(&id).map(|track| {
+            let copy = std::mem::replace(&mut track.live, EMPTY_ID);
+            let slot = std::mem::replace(&mut track.live_slot, NO_SLOT);
+            (copy, slot)
+        }) else {
+            return;
+        };
+        if slot == NO_SLOT {
+            return;
+        }
+        if let Some(group) = self.live.get_mut(&copy) {
+            swap_remove_slot(&mut group.tracks, slot, id, &mut self.tracks, |t, s| t.live_slot = s);
+            if group.tracks.is_empty() {
+                self.live.remove(&copy);
+            }
+        }
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn live_cached(&self, copy: InstanceId) -> Option<Arc<Clip>> {
+        self.live.get(&copy).and_then(|group| group.clip.clone())
+    }
+
+    /// Returns the cached decoded clip for `copy`, decoding once via [`clip_now`] and storing it on `live[copy]` if present.
+    #[doc(hidden)]
+    pub fn live_clip_cached_in(&mut self, state: &State, reflection: &Reflection, copy: InstanceId) -> Arc<Clip> {
+        if let Some(cached) = self.live_cached(copy) {
+            return cached;
+        }
+        let clip = Arc::new(clip_now(state, reflection, copy));
+        if let Some(group) = self.live.get_mut(&copy) {
+            group.clip = Some(Arc::clone(&clip));
+        }
+        clip
+    }
+
+    /// Clears `live[copy].clip` when present (used on clip edits and in tests).
+    #[doc(hidden)]
+    pub fn invalidate_live(&mut self, copy: InstanceId) -> bool {
+        let Some(group) = self.live.get_mut(&copy) else { return false };
+        group.clip = None;
+        true
+    }
+
+    /// Snapshot of tracks currently in `unplaced[animator]` (tests).
+    #[doc(hidden)]
+    pub fn unplaced_tracks(&self, animator: InstanceId) -> &[InstanceId] {
+        self.unplaced.get(&animator).map_or(&[], Vec::as_slice)
+    }
+
+    /// Snapshot of tracks currently in `live[copy]` (tests).
+    #[doc(hidden)]
+    pub fn live_tracks(&self, copy: InstanceId) -> &[InstanceId] {
+        self.live.get(&copy).map_or(&[], |group| group.tracks.as_slice())
+    }
+
+    /// The tracks `animator` lists for `GetPlayingAnimationTracks` and `GetTrackByAnimationId`, in join order (`track.order`).
+    #[doc(hidden)]
+    pub fn animator_active_tracks(&self, animator: InstanceId) -> Vec<InstanceId> {
+        let mut found: Vec<(u64, InstanceId)> = Vec::new();
+        for id in self.active.iter() {
+            let track = &self.tracks[&id];
+            if track.animator == animator && track.active {
+                found.push((track.order, id));
+            }
+        }
+        if let Some(left) = self.left.get(&animator) {
+            for &id in left {
+                if let Some(track) = self.tracks.get(&id).filter(|track| track.active) {
+                    found.push((track.order, id));
+                }
+            }
+            if found.len() > 1 {
+                crate::sort::ord(&mut found);
+            }
+        }
+        found.into_iter().map(|(_, id)| id).collect()
+    }
+
+    /// Verifies the single list-membership invariant across every track and every list (tests).
+    #[doc(hidden)]
+    pub fn assert_invariants(&self) {
+        let mut active_count = 0usize;
+        let mut unplaced_count = 0usize;
+        let mut reg_count = 0usize;
+        let mut at_count = 0usize;
+        let mut file_count = 0usize;
+        let mut live_count = 0usize;
+
+        for (&id, track) in &self.tracks {
+            if track.active_slot != NO_SLOT {
+                assert_eq!(self.active.entries[track.active_slot as usize], id, "active slot mismatch for {id:?}");
+                active_count += 1;
+            }
+            match &track.wait {
+                Wait::None => {
+                    assert_eq!(track.wait_slot, NO_SLOT, "Wait::None must have NO_SLOT for {id:?}");
+                }
+                Wait::UnplacedRegistered(_) | Wait::UnplacedAsset(..) => {
+                    let list = self.unplaced.get(&track.animator).expect("missing unplaced bucket");
+                    assert_eq!(list[track.wait_slot as usize], id, "unplaced slot mismatch for {id:?}");
+                    unplaced_count += 1;
+                }
+                Wait::Registered(_) => {
+                    assert_eq!(self.pending_registered[track.wait_slot as usize], id, "pending_registered slot mismatch for {id:?}");
+                    reg_count += 1;
+                }
+                Wait::At(at, _) => {
+                    let list = self.pending_at.get(&ArrivesAt(*at)).expect("missing pending_at bucket");
+                    assert_eq!(list[track.wait_slot as usize], id, "pending_at slot mismatch for {id:?}");
+                    at_count += 1;
+                }
+                Wait::File { file, .. } => {
+                    let list = self.pending_file.get(file).expect("missing pending_file bucket");
+                    assert_eq!(list[track.wait_slot as usize], id, "pending_file slot mismatch for {id:?}");
+                    file_count += 1;
+                }
+            }
+            if track.live_slot != NO_SLOT {
+                let group = self.live.get(&track.live).expect("missing live group");
+                assert_eq!(group.tracks[track.live_slot as usize], id, "live slot mismatch for {id:?}");
+                live_count += 1;
+            } else {
+                assert_eq!(track.live, EMPTY_ID, "unset live must be EMPTY_ID for {id:?}");
+            }
+        }
+
+        assert_eq!(self.active.len(), active_count, "active live_len mismatch");
+        let mut prev_order = None;
+        let mut seen_active = 0usize;
+        for id in self.active.iter() {
+            let track = self.tracks.get(&id).expect("freed track in active");
+            if let Some(prev) = prev_order {
+                assert!(prev < track.order, "active order not strictly increasing: {prev} vs {}", track.order);
+            }
+            prev_order = Some(track.order);
+            seen_active += 1;
+        }
+        assert_eq!(seen_active, active_count, "active live entries mismatch");
+
+        assert!(self.unplaced.values().all(|list| !list.is_empty()), "empty unplaced bucket");
+        assert_eq!(self.unplaced.values().map(Vec::len).sum::<usize>(), unplaced_count, "stray entry in unplaced");
+        assert_eq!(self.pending_registered.len(), reg_count, "stray entry in pending_registered");
+        assert!(self.pending_at.values().all(|list| !list.is_empty()), "empty pending_at bucket");
+        assert_eq!(self.pending_at.values().map(Vec::len).sum::<usize>(), at_count, "stray entry in pending_at");
+        assert!(self.pending_file.values().all(|list| !list.is_empty()), "empty pending_file bucket");
+        assert_eq!(self.pending_file.values().map(Vec::len).sum::<usize>(), file_count, "stray entry in pending_file");
+        assert!(self.live.values().all(|group| !group.tracks.is_empty()), "empty live group");
+        assert_eq!(self.live.values().map(|group| group.tracks.len()).sum::<usize>(), live_count, "stray entry in live");
+    }
 }
 
 #[derive(Default)]
@@ -636,8 +1255,9 @@ pub fn let_go_engine_track(engine: &Rc<Engine>, track: InstanceId) {
     let Some((shared, _)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
     let mut guard = shared.borrow_mut();
     let animations = &mut *guard;
-    let Some(place) = animations.active.iter().position(|&active| active == track) else { return };
-    animations.active.remove(place);
+    if !animations.deactivate(track) {
+        return;
+    }
     let mut state = engine.state.borrow_mut();
     let Some(kept) = animations.tracks.get_mut(&track) else { return };
     if state.dom.get(kept.animator).is_some_and(|animator| !animator.has(crate::dom::flags::DESTROYED)) {
@@ -656,19 +1276,21 @@ pub fn let_go_engine_track(engine: &Rc<Engine>, track: InstanceId) {
 /// fire); the poses, joints and markers are read again with the next step ([`refresh`]).
 fn clip_changed(animations: &mut Animations, names: &Names, reflection: &Reflection, state: &mut State, changed: InstanceId) {
     let mut at = Some(changed);
+    let Animations { tracks, live, .. } = animations;
     while let Some(id) = at {
-        if let Some(tracks) = animations.live.get(&id) {
+        if let Some(group) = live.get_mut(&id) {
+            group.clip = None;
             let header = {
                 let tree = clip::EngineTree { state, reflection };
                 let curve = tree.class(id) == "CurveAnimation";
                 (state.dom.get(id).is_some() && (curve || tree.class(id) == "KeyframeSequence")).then(|| clip::header(&tree, id, curve))
             };
             let (length, looped, priority) = header.unwrap_or((0.0, false, clip::PRIORITY_ACTION));
-            for &track in tracks {
-                let Some(kept) = animations.tracks.get_mut(&track) else { continue };
+            for &track in &group.tracks {
+                let Some(kept) = tracks.get_mut(&track) else { continue };
                 kept.stale = true;
                 // (one that still waits reads the clip as it arrives: Length 0 until then)
-                if kept.pending.is_some() || state.dom.get(track).is_none() {
+                if kept.is_waiting() || state.dom.get(track).is_none() {
                     continue;
                 }
                 kept.prop_cached = false;
@@ -783,7 +1405,7 @@ pub fn follow_rigs(engine: &Rc<Engine>, shared: &Shared) {
             debug_assert!(false, "a parent changed while the animation state was borrowed: the tracks of a rig that comes in so would wait for good");
             return;
         };
-        if animations.unplaced.is_empty() {
+        if !animations.has_unplaced() {
             return;
         }
         let Some((_, names)) = extension(&engine).state.borrow().clone() else { return };
@@ -809,37 +1431,43 @@ fn placed(engine: &Engine, animations: &mut Animations, names: &Names, state: &m
     if !animator(moved) || !inside(moved) || old.is_some_and(inside) {
         return;
     }
-    let Animations { tracks, unplaced, pending, live, .. } = animations;
     // What came in is looked through, not every track that waits: thousands of rigs can come in one by one
     let (mut found, mut rest) = (Vec::new(), vec![moved]);
-    while let Some(id) = rest.pop().filter(|_| !unplaced.is_empty()) {
-        found.extend(unplaced.remove(&id).unwrap_or_default());
+    while let Some(id) = rest.pop().filter(|_| animations.has_unplaced()) {
+        animations.take_unplaced_for(id, &mut found);
         rest.extend(state.dom.get(id).into_iter().flat_map(|instance| instance.children.iter().rev().copied()));
     }
     let mut given = Vec::new();
-    for id in found {
-        let Some(track) = tracks.get_mut(&id) else { continue };
-        let Some(Pending::Unplaced(clip)) = track.pending.take() else { continue };
-        let uri = track.asset.to_str_lossy();
-        if let Some(copy) = source::played_copy_in(engine, state, &uri) {
-            track.live = Some(copy);
-            live.entry(copy).or_default().push(id);
-            given.push((id, Arc::new(clip_now(state, reflection, copy))));
-            continue;
-        }
-        if !clip.curve {
-            source::loaded_as_registered(engine, &uri);
-        }
-        if source::is_loaded(engine, &uri) {
-            given.push((id, clip));
-        } else {
-            track.pending = Some(Pending::Registered(clip));
-            track.asked = true;
-            pending.push(id);
+    for (id, wait) in found {
+        match wait {
+            Wait::UnplacedRegistered(clip) => {
+                let Some(uri) = animations.tracks.get(&id).map(|track| track.asset.clone()) else { continue };
+                let uri = uri.to_str_lossy();
+                if let Some(copy) = source::played_copy_in(engine, state, &uri) {
+                    let clip = animations.live_clip_cached_in(state, reflection, copy);
+                    animations.follow_live(id, copy, Some(Arc::clone(&clip)));
+                    given.push((id, clip));
+                    continue;
+                }
+                if !clip.curve {
+                    source::loaded_as_registered(engine, &uri);
+                }
+                if source::is_loaded(engine, &uri) {
+                    given.push((id, clip));
+                } else {
+                    animations.set_wait(id, Wait::Registered(clip));
+                }
+            }
+            Wait::UnplacedAsset(arrives, clip) => {
+                animations.set_wait(id, Wait::At(arrives, clip));
+            }
+            _ => {
+                debug_assert!(false, "unexpected Wait variant in unplaced");
+            }
         }
     }
     for (id, clip) in given {
-        if let Some(track) = tracks.get_mut(&id) {
+        if let Some(track) = animations.tracks.get_mut(&id) {
             let header = track.take(clip);
             set_header(state, reflection, names, id, header);
         }
@@ -854,11 +1482,11 @@ pub fn copy_given(engine: &Engine, uri: &str, copy: InstanceId) {
     let loaded: Vec<InstanceId> = {
         let animations = shared.borrow();
         // (one of a rig outside the DataModel has loaded nothing: [`placed`])
-        let clip = |track: &'_ Track| match (&track.clip, &track.pending) {
-            (Some(clip), _) | (None, Some(Pending::Registered(clip))) => clip.curve,
+        let clip = |track: &'_ Track| match (&track.clip, track.wait()) {
+            (Some(clip), _) | (None, Wait::Registered(clip)) => clip.curve,
             _ => false,
         };
-        let of = |track: &Track| track.live.is_none() && clip(track) && track.asset.as_bytes().trim_ascii() == uri.trim().as_bytes();
+        let of = |track: &Track| track.live().is_none() && clip(track) && track.asset.as_bytes().trim_ascii() == uri.trim().as_bytes();
         animations.tracks.iter().filter(|(_, track)| of(track)).map(|(&id, _)| id).collect()
     };
     if loaded.is_empty() {
@@ -866,14 +1494,13 @@ pub fn copy_given(engine: &Engine, uri: &str, copy: InstanceId) {
     }
     follow(engine, &shared);
     let mut animations = shared.borrow_mut();
-    for id in &loaded {
-        if let Some(track) = animations.tracks.get_mut(id) {
-            track.live = Some(copy);
+    for id in loaded {
+        animations.follow_live(id, copy, None);
+        if let Some(track) = animations.tracks.get_mut(&id) {
             // (one that still waits reads the copy as it arrives)
-            track.stale |= track.pending.is_some();
+            track.stale |= track.is_waiting();
         }
     }
-    animations.live.entry(copy).or_default().extend(loaded);
 }
 
 #[doc(hidden)]
@@ -894,14 +1521,26 @@ pub fn clip_now(state: &State, reflection: &Reflection, live: InstanceId) -> Cli
 /// Reads a followed clip again for the track that plays it, when it changed since.
 #[doc(hidden)]
 pub fn refresh(engine: &Engine, shared: &Shared, id: InstanceId) {
-    let live = match shared.borrow().tracks.get(&id) {
-        Some(track) if track.stale && track.pending.is_none() => track.live,
-        _ => return,
+    let live = {
+        let mut animations = shared.borrow_mut();
+        let Some(live) = animations.tracks.get(&id).filter(|track| track.stale && !track.is_waiting()).and_then(Track::live) else {
+            return;
+        };
+        if let Some(cached) = animations.live_cached(live) {
+            let track = animations.tracks.get_mut(&id).expect("track exists");
+            track.clip = Some(cached);
+            track.stale = false;
+            return;
+        }
+        live
     };
-    let Some(live) = live else { return };
-    let clip = live_clip(engine, live);
-    if let Some(track) = shared.borrow_mut().tracks.get_mut(&id) {
-        track.clip = Some(Arc::new(clip));
+    let clip = Arc::new(live_clip(engine, live));
+    let mut animations = shared.borrow_mut();
+    if let Some(group) = animations.live.get_mut(&live) {
+        group.clip = Some(Arc::clone(&clip));
+    }
+    if let Some(track) = animations.tracks.get_mut(&id) {
+        track.clip = Some(clip);
         track.stale = false;
     }
 }
@@ -926,7 +1565,7 @@ pub fn play(engine: &Engine, shared: &Shared, names: &Names, id: InstanceId, fad
         // (the fade starts from the weight the track has: 0 for a new one or one that faded out, and whatever a track
         // stopped with a fade of 0 was left with, measured 1)
         fade_to(track, weight, fade);
-        if track.pending.is_some() {
+        if track.is_waiting() {
             // (its fade starts when the asset arrives)
             track.weight = 0.0;
         }
@@ -937,14 +1576,16 @@ pub fn play(engine: &Engine, shared: &Shared, names: &Names, id: InstanceId, fad
         track.time = track.clip.as_ref().filter(|_| speed < 0.0).map_or(0.0, |clip| clip.length as f64);
         track.speed = speed;
         let animator = track.animator;
-        if !track.active {
+        let time = track.time;
+        let join = !track.active;
+        if join {
             track.active = true;
             track.order = order;
-            animations.active.push(id);
             // A playing track stays alive without script references
             engine.state.borrow_mut().dom.pin(id);
+            animations.activate(id);
         }
-        (animator, track.time)
+        (animator, time)
     };
     let (animator, time) = animator;
     let reflection = &engine.reflection;
@@ -1031,9 +1672,9 @@ pub fn write_time(engine: &Engine, shared: &Shared, names: &Names, id: InstanceI
     let looped = engine.state.borrow().dom.boolean(id, names.looped).unwrap_or(false);
     if let Some(track) = shared.borrow_mut().tracks.get_mut(&id) {
         track.written = Some(time);
-        track.late &= track.pending.is_some();
+        track.late &= track.is_waiting();
         track.prop_cached = false;
-        if let Some(clip) = track.clip.as_ref().filter(|clip| clip.length > 0.0 && track.pending.is_none()) {
+        if let Some(clip) = track.clip.as_ref().filter(|clip| clip.length > 0.0 && !track.is_waiting()) {
             let (time, length) = (time as f32, clip.length);
             if time.is_finite() {
                 shown = if looped { time.rem_euclid(length) } else { time.clamp(0.0, length) } as f64;
@@ -1109,13 +1750,13 @@ pub fn carried(engine: &Engine, state: &State, keep: impl Fn(InstanceId) -> bool
         return Vec::new();
     }
     let mut out = Vec::new();
-    for id in &animations.active {
-        let track = &animations.tracks[id];
+    for id in animations.active.iter() {
+        let track = &animations.tracks[&id];
         if !track.playing || track.asset.is_empty() || !keep(track.animator) {
             continue;
         }
-        let looped = track.set_looped.then(|| state.dom.boolean(*id, names.looped).unwrap_or(false));
-        let priority = track.set_priority.then(|| state.dom.raw_get(*id, names.priority).and_then(Value::as_enum)).flatten();
+        let looped = track.set_looped.then(|| state.dom.boolean(id, names.looped).unwrap_or(false));
+        let priority = track.set_priority.then(|| state.dom.raw_get(id, names.priority).and_then(Value::as_enum)).flatten();
         let except = match track.relay {
             Relay::Own => None,
             Relay::Copy(from) => from,
@@ -1342,8 +1983,7 @@ pub fn fade_step(track: &mut Track, delta: f64) {
 /// Whether the Animator step has nothing to do: no asset to arrive, no track to step (scheduler.rs skip_idle)
 pub fn idle(engine: &Engine) -> bool {
     let Some((shared, _)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return true };
-    let animations = shared.borrow();
-    animations.pending.is_empty() && animations.active.is_empty()
+    shared.borrow().idle_lists()
 }
 
 /// Whether a track of `animator` asks for its animation: not while the animator is outside the DataModel, unless it was destroyed
@@ -1640,15 +2280,15 @@ fn joint_pose_ahead(animations: &Animations, state: &State, reflection: &Reflect
     let mut layers = SmallLayers::new();
     let mut turning = SmallLayers::new();
     let mut still = false;
-    for id in &animations.active {
-        let Some(track) = animations.tracks.get(id) else { continue };
-        if track.animator != animator || track.pending.is_some()
+    for id in animations.active.iter() {
+        let Some(track) = animations.tracks.get(&id) else { continue };
+        if track.animator != animator || track.is_waiting()
             || !matches!(track.weight.partial_cmp(&POSING_WEIGHT), Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)) {
             continue;
         }
         let Some(clip) = track.clip.as_ref() else { continue };
-        let looped = state.dom.boolean(*id, names.looped).unwrap_or(false);
-        let priority = state.dom.raw_get(*id, names.priority).and_then(Value::as_enum).map_or(clip::PRIORITY_ACTION, |item| reflection.enum_item_info(item).value as u32);
+        let looped = state.dom.boolean(id, names.looped).unwrap_or(false);
+        let priority = state.dom.raw_get(id, names.priority).and_then(Value::as_enum).map_or(clip::PRIORITY_ACTION, |item| reflection.enum_item_info(item).value as u32);
         let rank = priority_rank(priority);
         let length = clip.length as f64;
         let time = track.time + track.speed * ahead;
