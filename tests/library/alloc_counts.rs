@@ -271,13 +271,18 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
 
     #[test]
     fn idle_unanchored_parts_allocate_nothing_per_frame() {
-        let baseline = plain(RunContext::Client);
-        let with_parts = plain(RunContext::Client);
-        with_parts
-            .run(
+        // (a place that streams: a client's script can't turn it on)
+        let streamed = || {
+            let mut options = options(RunContext::Client);
+            options.profile.game.streaming_target_radius = Some(1024.0);
+            Emulator::start(Engine::new(options).unwrap(), &ProjectSpec::default()).unwrap()
+        };
+        let (baseline, with_parts) = (streamed(), streamed());
+        run(
+                &with_parts,
                 "Parts",
                 r#"
-                workspace.StreamingEnabled = true
+                assert(workspace.StreamingEnabled, "the place does not stream")
                 local Anchor = Instance.new("Part")
                 Anchor.Anchored = true
                 Anchor.Parent = workspace
@@ -299,8 +304,7 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
                 end
                 Model.Parent = workspace
                 "#,
-            )
-            .unwrap();
+        );
         let (base, parts) = (idle_allocations(&baseline, 100), idle_allocations(&with_parts, 100));
         eprintln!("allocations over 100 idle frames: plain client {base}, with 30 unanchored idle parts (streaming) {parts}");
         assert!(parts <= base, "30 idle unanchored parts allocated {} extra over 100 frames (base {base}, parts {parts})", parts.saturating_sub(base));
