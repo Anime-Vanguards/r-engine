@@ -3462,7 +3462,7 @@ fn humanoid_scales_at_their_ends() {
             height.Value = 0 / 0
             assert(height.Value ~= height.Value, "NaN stays")
             model:Destroy()
-            -- a body that comes in with an accessory: with no scale value nothing is sized, with one the Handle is too
+            -- a body that comes in with an accessory: with no scale value nothing is sized (and a client joins nothing), with one the Handle is too
             for _, value in { false, 2 } do
                 local model = Instance.new("Model")
                 local head = part("Head", Vector3.one, model)
@@ -3476,7 +3476,7 @@ fn humanoid_scales_at_their_ends() {
                 height.Name = "HeadScale"
                 if value then height.Value = value else height:Destroy() end
                 model.Parent = workspace
-                assert(handle:FindFirstChildWhichIsA("RigidConstraint"), "joined")
+                assert((handle:FindFirstChildWhichIsA("RigidConstraint") ~= nil) == (value ~= false or game:GetService("RunService"):IsServer()), "joined")
                 assert((handle:FindFirstChild("OriginalSize") ~= nil) == (value ~= false), `{value}: the Handle's original`)
                 assert((head:FindFirstChild("OriginalSize") ~= nil) == (value ~= false), `{value}: the head's original`)
                 assert(handle.Size == Vector3.one * (value or 1), `{value}: {handle.Size}`)
@@ -3630,7 +3630,7 @@ fn humanoid_a_handle_keeps_one_original_size() {
         local head = root:Clone()
         head.Name, head.Parent = "Head", model
         h.RigType, h.Parent = Enum.HumanoidRigType.R15, model
-        scale.Name, scale.Parent = "BodyWidthScale", h
+        scale.Name, scale.Parent = "HeadScale", h
         scale.Value = 1
         local handles = {}
         for i = 1, 2 do
@@ -3640,13 +3640,14 @@ fn humanoid_a_handle_keeps_one_original_size() {
             handles[i] = handle
         end
         model.Parent = workspace
-        for _, width in { 2, 3, 0.5 } do
-            scale.Value = width
+        -- (a HeadWeld's Handle goes by the Head's scale: accessory_joints_brought.luau)
+        for _, size in { 2, 3, 0.5 } do
+            scale.Value = size
             for i, handle in handles do
-                assert(handle.Size == Vector3.new(i * width, 1, 1), `{i} at {width}: {handle.Size}`)
+                assert(handle.Size == Vector3.new(i, 1, 1) * size, `{i} at {size}: {handle.Size}`)
                 local kept = 0
                 for _, child in handle:GetChildren() do kept += if child.Name == "OriginalSize" then 1 else 0 end
-                assert(kept == 2, `{i} at {width}: {kept} of the name`)
+                assert(kept == 2, `{i} at {size}: {kept} of the name`)
             end
         end
     "#);

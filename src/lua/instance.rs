@@ -1288,6 +1288,8 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     behaviors.add_method(base, K::ResetPropertyToDefault as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let name = stored_name(engine, id, property_name_arg(engine, id, args, "ResetPropertyToDefault")?);
         reset_property(lua, engine, id, name)?;
+        // (a reset scale, or AutomaticScalingEnabled, sizes its body before the call returns: loopback/rig_resize_accessories.luau)
+        crate::world::physics::humanoid::scale::in_services::resize_asked(engine);
         Ok(none())
     })));
     behaviors.add_method(base, K::GetDebugId as NameId, method(|lua, engine, id, _| {

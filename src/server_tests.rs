@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use super::{Engine, Options, RunContext, lua as engine_lua, scheduler, test_script::{run_lines, start_as as start}};
+use super::{Engine, Options, RunContext, lua as engine_lua, scheduler, test_script::{self, run_lines, start_as as start}};
 
 /// Runs `source` as a script of a fresh engine, then its clock to `until`: the output lines ("kind: message"),
 /// none of which may be an error.
@@ -2713,12 +2713,10 @@ fn a_server_joins_an_accessory_to_its_character() {
 }
 
 /// A client joins no accessory that comes into a character (its server's joint reaches it), but joins those a character holds as the
-/// character comes into the Workspace, as a server does (measured as above).
+/// character comes into the Workspace, as a server does (measured as above), an R15 character's only when its body is scaled.
 #[test]
 fn a_client_joins_the_accessories_a_character_brings() {
-    let lines = run(
-        RunContext::Client,
-        r#"
+    let script = r#"
         local function Rig()
             local Model = Instance.new("Model")
             local Head = Instance.new("Part")
@@ -2751,11 +2749,164 @@ fn a_client_joins_the_accessories_a_character_brings() {
         print("before", #BroughtHandle:GetChildren())
         Entering.Parent = workspace
         print("entering", BroughtHandle.AccessoryWeld.Part1 == Entering.Head, BroughtHandle:FindFirstChild("OriginalSize"), BroughtHandle.CanCollide)
-        "#,
-        0.5,
-    );
-    for wanted in ["print: placed true 1", "print: before 1", "print: entering true nil false"] {
-        assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+        -- (an R15 character's, only when its scales size the body: accessory_automatic_scaling.luau)
+        for _, Case in { "no scale", "a scale", "a scale, scaling off" } do
+            local Body, Person = Rig()
+            local Worn, WornHandle = Hat()
+            Person.RigType, Person.AutomaticScalingEnabled = Enum.HumanoidRigType.R15, Case ~= "a scale, scaling off"
+            if Case ~= "no scale" then
+                local Scale = Instance.new("NumberValue")
+                Scale.Name, Scale.Value, Scale.Parent = "BodyDepthScale", 1, Person
+            end
+            Person:AddAccessory(Worn)
+            Body.Parent = workspace
+            print("r15,", Case, WornHandle:FindFirstChild("AccessoryRigidConstraint"))
+        end
+        -- (one held unjoined is joined as the scaling is turned on or a scale value comes, though no part changes size; an R6
+        -- character's at the turn alone, and at none with no scale value: the same probe)
+        for _, Kind in { "R6", "R15" } do
+            for _, Case in { "turned on, no scale", "turned on", "scale written", "scale added", "rig type written" } do
+                local Body, Person = Rig()
+                Person.RigType, Person.AutomaticScalingEnabled = Enum.HumanoidRigType[Kind], string.find(Case, "turned") == nil
+                local function Scale(Name, Value)
+                    local X = Instance.new("NumberValue")
+                    X.Name, X.Value, X.Parent = Name, Value, Person
+                end
+                if Case ~= "turned on, no scale" then Scale("BodyTypeScale", 0) end
+                Body.Parent = workspace
+                local Worn, WornHandle = Hat()
+                Person:AddAccessory(Worn)
+                local Before = WornHandle:FindFirstChildWhichIsA("JointInstance") or WornHandle:FindFirstChildWhichIsA("Constraint")
+                if string.find(Case, "turned") then Person.AutomaticScalingEnabled = true
+                elseif Case == "scale written" then Person.BodyTypeScale.Value = 0.5
+                elseif Case == "scale added" then Scale("BodyHeightScale", 1)
+                else Person.RigType = if Kind == "R6" then Enum.HumanoidRigType.R15 else Enum.HumanoidRigType.R6 end
+                print(`{Kind} {Case}: {Before} {WornHandle:FindFirstChildWhichIsA("JointInstance") or WornHandle:FindFirstChildWhichIsA("Constraint")}`)
+            end
+        end
+        -- (the scales a character got as it was built join nothing once it is placed: humanoid_accessory_welds.luau)
+        local Built = game:GetService("Players"):CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+        Built.HumanoidRootPart.Anchored, Built.Parent = true, workspace
+        local Late, LateHandle = Hat()
+        Built.Humanoid:AddAccessory(Late)
+        task.wait(0.1)
+        print("built with scales:", LateHandle:FindFirstChildWhichIsA("Constraint"))
+        "#;
+    // (with physics on and off: a write of a scale resizes a body either way)
+    let both = [true, false].map(|physics| {
+        let (lua, engine) = test_script::start(Options { mode: "play".into(), physics, ..Options::default() });
+        run_in(&lua, &engine, script, 0.5)
+    });
+    for (lines, wanted) in both.iter().flat_map(|lines| ["print: placed true 1", "print: before 1", "print: entering true nil false", "print: r15, no scale nil", "print: r15, a scale AccessoryRigidConstraint", "print: r15, a scale, scaling off nil",
+        "print: R6 turned on, no scale: nil nil", "print: R6 turned on: nil AccessoryWeld", "print: R6 scale written: nil nil", "print: R6 scale added: nil nil", "print: R6 rig type written: nil nil",
+        "print: R15 turned on, no scale: nil nil", "print: R15 turned on: nil AccessoryRigidConstraint", "print: R15 scale written: nil AccessoryRigidConstraint",
+        "print: R15 scale added: nil AccessoryRigidConstraint", "print: R15 rig type written: nil nil", "print: built with scales: nil"].map(|wanted| (lines, wanted))) {
+        assert!(has(lines, wanted), "{wanted}: {lines:?}");
+    }
+    // (an edit session joins each as it comes in, scaled or not, as a server does: Studio 0.751, the same probe)
+    let edit = run(RunContext::Edit, script, 0.5);
+    for wanted in ["print: r15, no scale AccessoryRigidConstraint", "print: r15, a scale, scaling off AccessoryRigidConstraint", "print: R6 turned on, no scale: AccessoryWeld AccessoryWeld",
+        "print: R15 turned on, no scale: AccessoryRigidConstraint AccessoryRigidConstraint"] {
+        assert!(has(&edit, wanted), "{wanted}: {edit:?}");
+    }
+}
+
+const WORN: &str = r#"
+    local function Rig()
+        local Model, Person, Point, Scale = Instance.new("Model"), Instance.new("Humanoid"), Instance.new("Attachment"), Instance.new("NumberValue")
+        for _, Name in { "HumanoidRootPart", "Head" } do
+            local Part = Instance.new("Part")
+            Part.Name, Part.Size, Part.Anchored, Part.Parent = Name, Vector3.new(2, 1, 1), true, Model
+        end
+        Point.Name, Point.Position, Point.Parent = "HatAttachment", Vector3.new(0, 0.5, 0), Model.Head
+        Scale.Name, Scale.Value, Scale.Parent = "HeadScale", 1.5, Person
+        Person.RigType, Person.Parent = Enum.HumanoidRigType.R15, Model
+        return Model
+    end
+    local function Dress(Model)
+        local Hat, Handle, Point = Instance.new("Accessory"), Instance.new("Part"), Instance.new("Attachment")
+        Hat.Name, Handle.Name, Handle.Size, Handle.Parent = "Hat", "Handle", Vector3.one, Hat
+        Point.Name, Point.Position, Point.Parent = "HatAttachment", Vector3.new(0, -0.25, 0), Handle
+        Model.Humanoid:AddAccessory(Hat)
+        return Handle
+    end
+    local function See(Model)
+        local Handle, All = Model.Hat.Handle, {}
+        for _, X in Handle:GetChildren() do
+            if X:IsA("JointInstance") or X:IsA("Constraint") then
+                local Part = if X:IsA("Constraint") then X.Attachment1.Parent else X.Part1
+                table.insert(All, `{if X:GetAttribute("Old") then "old" else "new"} {X.ClassName} to {if Part:IsDescendantOf(Model) then "its own" else "the old one's"}`)
+            end
+        end
+        return `{table.concat(All, " and ")}, {Handle.Size.X} {Handle.HatAttachment.Position.Y}`
+    end
+"#;
+
+/// The joints a scaled R15 character's accessories have already as it comes into the Workspace, on a client, a server and an edit session
+/// (Studio 0.751: tools/parity/probes/accessory_joints_brought.luau): a constraint to its own attachment stays, one to the character the
+/// accessory was cloned from stays beside a new one, a Weld gives way to one; the Handle takes the scales either way.
+#[test]
+fn a_scaled_character_comes_in_with_accessories_joined_already() {
+    let script = WORN.to_owned() + r#"
+        for _, Kind in { "constraint", "weld" } do
+            local Old = Rig()
+            local Handle = Dress(Old)
+            Old.Parent = workspace
+            local Joint = Handle.AccessoryRigidConstraint
+            if Kind == "weld" then
+                Joint:Destroy()
+                Joint = Instance.new("Weld")
+                Joint.Name, Joint.Part0, Joint.Part1, Joint.Parent = "AccessoryWeld", Handle, Old.Head, Handle
+            end
+            Joint:SetAttribute("Old", true)
+            local Copy = Old:Clone()
+            Copy.Humanoid.HeadScale.Value, Copy.Parent = 2, workspace
+            print(`a clone, {Kind}: {See(Copy)}`)
+            local Other = Rig()
+            Other.Humanoid.HeadScale.Value, Old.Hat:Clone().Parent, Other.Parent = 2, Other, workspace
+            print(`another, {Kind}: {See(Other)}`)
+        end
+    "#;
+    for context in [RunContext::Client, RunContext::Server, RunContext::Edit] {
+        let lines = run(context, &script, 0.1);
+        for wanted in ["print: a clone, constraint: old RigidConstraint to its own, 2 -0.5",
+            "print: another, constraint: old RigidConstraint to the old one's and new RigidConstraint to its own, 2 -0.5",
+            "print: a clone, weld: new RigidConstraint to its own, 2 -0.5", "print: another, weld: new RigidConstraint to its own, 2 -0.5"] {
+            assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+        }
+    }
+}
+
+/// A Size handler that turns AutomaticScalingEnabled off, or takes the scale value out, as a character comes into the Workspace
+/// (SignalBehavior Immediate) keeps no accessory from its joint nor from the size of the scales the character brought, on a client, a server
+/// and in an edit session (Studio 0.751: tools/parity/probes/loopback/rig_resize_accessories.luau). One that came in with the scaling off is joined on
+/// the last two alone, at the size it has.
+#[test]
+fn a_size_handler_keeps_no_accessory_from_a_character_that_comes_in() {
+    let script = WORN.to_owned() + r#"
+        for _, What in { "nothing", "scaling off", "the scale out", "off before" } do
+            local Model = Rig()
+            local Ran = 0
+            Dress(Model)
+            Model.Head:GetPropertyChangedSignal("Size"):Connect(function()
+                Ran += 1
+                if What == "scaling off" then Model.Humanoid.AutomaticScalingEnabled = false
+                elseif What == "the scale out" then Model.Humanoid.HeadScale.Parent = nil end
+            end)
+            if What == "off before" then Model.Humanoid.AutomaticScalingEnabled = false end
+            Model.Parent = workspace
+            print(`{What}: {Ran} {See(Model)}`)
+        end
+    "#;
+    for context in [RunContext::Client, RunContext::Server, RunContext::Edit] {
+        let (lua, engine) = start(context);
+        engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+        let lines = run_in(&lua, &engine, &script, 0.1);
+        let off = if context == RunContext::Client { "print: off before: 0 , 1 -0.25" } else { "print: off before: 0 new RigidConstraint to its own, 1 -0.25" };
+        for wanted in ["print: nothing: 1 new RigidConstraint to its own, 1.5 -0.375", "print: scaling off: 1 new RigidConstraint to its own, 1.5 -0.375",
+            "print: the scale out: 1 new RigidConstraint to its own, 1.5 -0.375", off] {
+            assert!(has(&lines, wanted), "{wanted}: {lines:?}");
+        }
     }
 }
 

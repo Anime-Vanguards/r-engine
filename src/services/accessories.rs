@@ -7,8 +7,11 @@
 //! - **When.** A server joins an accessory as it comes into a model that holds a Humanoid while that model is in the Workspace (by
 //!   Humanoid:AddAccessory or a Parent write alike), at once: the joint is there when the call returns. A client does not; its server's
 //!   joint reaches it. Either side joins the accessories a character holds as the character comes into the Workspace (a model that
-//!   holds a Humanoid, the moved instance or in it). Out of the Workspace nothing is joined. An instance a loopback client takes from
-//!   its server is not joined again: its server's joint comes with it.
+//!   holds a Humanoid, the moved instance or in it); a client those of an R15 character only when its body is scaled, by
+//!   AutomaticScalingEnabled and at least one of the six scale values (Studio 0.751: accessory_automatic_scaling.luau). A body scaled
+//!   as it comes in joins them once it is resized, with those a Size handler added meanwhile (loopback/rig_resize_accessories.luau). An
+//!   edit session joins as a server does, both times (the first probe, run in one). Out of the Workspace nothing is joined. An instance
+//!   a loopback client takes from its server is not joined again: its server's joint comes with it.
 //! - **The Handle.** The accessory's child named Handle that is a BasePart; without one nothing happens. A server's Accessory (not
 //!   a plain Accoutrement) that comes in gets an `OriginalSize` Vector3Value in its Handle holding the Handle's Size (kept when there is one), in a Folder that
 //!   holds a Humanoid too, and with nothing to join it to; one that comes in with its character gets it only on an R15 Humanoid.
@@ -20,16 +23,25 @@
 //!   character's part, C0 and C1 the two attachments' CFrames (an R15 Humanoid in a place whose AvatarJointUpgrade is off was not
 //!   measured). Without a match, a Weld named `HeadWeld` in the character's Head: Part0 the Head, Part1 the Handle, C0 (0, 0.5, 0)
 //!   whatever the Head's size, C1 the accessory's AttachmentPoint; without a Head too, none. Only a model's accessory is joined (one
-//!   in a Folder that holds a Humanoid is not). A joint the accessory had (an `AccessoryWeld` or `AccessoryRigidConstraint` in its
-//!   Handle, the Head's `HeadWeld` holding it) is destroyed first. The Handle's CanCollide turns off when it is joined; Anchored,
-//!   Massless and the rest stay. The joints then place it (world/joints.rs).
+//!   in a Folder that holds a Humanoid is not). The Handle's CanCollide turns off when it is joined; Anchored, Massless and the rest
+//!   stay. The joints then place it (world/joints.rs).
+//! - **A joint it has already** (Studio 0.751: accessory_joints_brought.luau), as a clone's Handle has. A weld (an `AccessoryWeld` in its
+//!   Handle, the Head's `HeadWeld` holding it) is destroyed first on an R15 Humanoid, and on an R6 one as it comes in on a server. An
+//!   `AccessoryRigidConstraint` from the Handle's matching attachment to the character's stays, and an R6 character's weld on a client
+//!   where it is from the Handle to the part that matches (it takes the attachments' places). One with nothing at its other end is given
+//!   the character's. A constraint that leads elsewhere, to the character the accessory was cloned from, stays too, beside the new one.
+//!   A character that a server or an edit session takes out of the DataModel loses its accessories' joints; in ReplicatedStorage, and on a
+//!   client, it keeps them.
 //! - **R15 sizes.** On an R15 Humanoid an Accessory's Handle takes the body's scales as it is joined: its Size is (OriginalSize * factor) *
 //!   axes and each of its attachments' positions (their position * factor) * axes, where factor is the matched part's body factor
 //!   (lua/rigs.luau BodyFactor: its kind's measured Normal and Slender from the Humanoid's BodyTypeScale and BodyProportionScale,
 //!   clamped to 0..1) and axes its scales (HeadScale on each axis for the Head, else BodyWidthScale, BodyHeightScale,
 //!   BodyDepthScale); a part of no kind, and the HeadWeld, factor 1 and the body's axes. A scale value the Humanoid lacks reads as
 //!   none (BodyTypeScale and BodyProportionScale 0, the others 1). Each later resize of the body sizes the Handle again from its
-//!   OriginalSize, and moves its attachments with it (live_body_scales.luau).
+//!   OriginalSize, one on a HeadWeld by the HeadScale then, and moves its attachments with it (live_body_scales.luau,
+//!   accessory_joints_brought.luau). With AutomaticScalingEnabled off, one its character brings keeps the size it has, and one that comes
+//!   into a character on a server takes its OriginalSize again. A character that comes in sizes them by the scales it had before its Size
+//!   handlers ran (loopback/rig_resize_accessories.luau).
 //! - **Leaving.** An accessory that leaves a model holding a Humanoid loses those joints, either side; one that goes out of the
 //!   Workspace (to nil) turns CanCollide on again, one dropped in the Workspace keeps it off.
 //!
@@ -39,9 +51,18 @@
 //!   second time, an R15 body's RigidConstraint is not (humanoid_accessories.luau: what DescendantAdded hears); neither happens in a
 //!   character with no HumanoidRootPart. A client's have none.
 //! - **A scale write** (Studio 0.751, a client: humanoid_accessory_welds.luau). An accessory an R15 character holds unjoined, as a
-//!   client's is after AddAccessory, is joined as a write of the Humanoid's scales gives a part another size ([`scaled`]), as one its character brings is.
+//!   client's is after AddAccessory, is joined as a scale value of the Humanoid changes, comes or goes ([`scaled`]), as one its character
+//!   brings is, whether or not a part changes size; one with a joint is looked at again by the rule above. AutomaticScalingEnabled
+//!   turned on does so too, for an R6 character that holds a scale value as well; a value that loses a scale's name does not
+//!   (accessory_automatic_scaling.luau). Each character's are joined as its own resize ends, also one inside another's, and a reset is a
+//!   write (loopback/rig_resize_accessories.luau).
 //!
-//! Not measured: the TouchInterest of an accessory put into the Workspace that was in no character.
+//! Studio tells the joints it made or took over from those a clone brings: a character put back from ReplicatedStorage on a server, or
+//! from anywhere on a client, keeps an R6 body's welds, and an R15 body's Handle held by a HeadWeld takes the HeadScale. Here both are
+//! as a clone's are.
+//!
+//! Not measured: the TouchInterest of an accessory put into the Workspace that was in no character, and those of an edit session (none
+//! here).
 //!
 //! The engine's own step: the call that moved the accessory pays for the move; what is made here is not priced.
 
@@ -56,7 +77,7 @@ use crate::{ClassId, Hooks, InstanceId, NameId, Reflection, State, instance as c
 pub use r_engine_kinds::services::accessories::in_kinds;
 pub(crate) use in_kinds::{Accessories, Names};
 
-pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) {
+pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool, edit: bool) {
     let class = |name| reflection.class_id(name);
     let name = |name| reflection.name_id(name);
     let (Some(accoutrement), Some(humanoid), Some(model), Some(base_part), Some(attachment), Some(joint), Some(weld), Some(rigid), Some(vector3_value)) = (
@@ -121,17 +142,41 @@ pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool) 
             attachment_point,
             rig_type,
             r15: reflection.enum_item("HumanoidRigType", "R15"),
+            scaling: name("AutomaticScalingEnabled"),
         }),
+        joins: server || edit,
         server,
     };
 }
 
-/// How an accessory came to be joined: it came into its character (a server's), or its character came into the Workspace
+/// How an accessory came to be joined: it came into its character (a server's, an edit session's), its character came into the Workspace,
+/// or its character's scales changed there
 #[derive(Clone, Copy, PartialEq)]
 enum Path {
     CameIn,
     WithCharacter,
+    Scaled,
 }
+
+/// The scale values a body's Handles are sized by; one its Humanoid lacks counts as none
+#[derive(Clone, Copy)]
+struct Scales {
+    body_type: f32,
+    proportion: f32,
+    /// Width, height and depth
+    body: [f32; 3],
+    head: f32,
+}
+
+const UNSCALED: Scales = Scales { body_type: 0.0, proportion: 0.0, body: [1.0; 3], head: 1.0 };
+
+/// A character whose accessories are joined to it as it comes into the Workspace, with the scales it brings if they size its body
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct Brought(Option<Scales>);
+
+/// What a Handle meets on a character: the attachments of a match ([`matched`]), else the character's Head
+type Met = (Option<(InstanceId, InstanceId, InstanceId)>, Option<InstanceId>);
 
 /// `id` moved from its old parent to its new one, `parents` (instance.rs reparent, at its end); `chains` are the old and new parent's
 /// ancestors, nearest first, each parent included
@@ -154,7 +199,8 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
         if let Some(old) = old.filter(|&old| state.dom.get(old).is_some() && humanoid_of(state, reflection, names, old).is_some()) {
             let handle = handle_of(state, reflection, names, id);
             if let Some(handle) = handle
-                && unjoin(state, reflection, hooks, names, handle, old)
+                && let welds = welded(state, reflection, names, old)
+                && unjoin(state, reflection, hooks, names, handle, &welds, false)
                 && !placed
             {
                 core::raw_set(state, reflection, hooks, handle, names.can_collide, Value::Bool(true));
@@ -169,10 +215,13 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
         }
         if let Some(new) = new
             && placed
-            && state.collection.accessories.server
+            && state.collection.accessories.joins
             && let Some(humanoid) = humanoid_of(state, reflection, names, new)
         {
-            join(state, reflection, hooks, names, id, (new, humanoid), Path::CameIn);
+            let body = body_of(state, reflection, names, new);
+            // (its size without a scale if the body isn't scaled: a clone of one that had another's goes back to it)
+            let scales = scales_of(state, names, humanoid).unwrap_or(UNSCALED);
+            join(state, reflection, hooks, names, id, (new, humanoid, &body), (Path::CameIn, Some(scales)));
             if let Some(handle) = handle_of(state, reflection, names, id) {
                 untouchable(state, reflection, hooks, names, handle);
             }
@@ -180,11 +229,16 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
         return;
     }
     // (a subtree coming into the Workspace: each character in it joins the accessories it holds; a loopback client's copies come with
-    // their server's joints)
-    if !placed || was_placed || state.dom.at(id).children.is_empty() || state.collection.tools.receiving() {
+    // their server's joints. One that a server or an edit session takes out of the DataModel loses them, but not one that goes to
+    // ReplicatedStorage, and none on a client: accessory_joints_brought.luau)
+    let out = was_placed
+        && state.collection.accessories.joins
+        && !state.dom.at(id).has(crate::dom::flags::DESTROYED)
+        && !state.dom.at(workspace).parent.is_some_and(|game| new_chain.contains(&game));
+    if !out && (!placed || was_placed) || state.dom.at(id).children.is_empty() || state.collection.tools.receiving() {
         return;
     }
-    let mut found: Vec<(InstanceId, InstanceId, InstanceId)> = Vec::new();
+    let mut found: Vec<(InstanceId, InstanceId, InstanceId, Brought)> = Vec::new();
     for kind in names.kinds.into_iter().flatten() {
         if state.dom.tracked_count(kind) == 0 {
             continue;
@@ -193,15 +247,30 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
             let Some(holder) = state.dom.at(accessory).parent else { continue };
             if (holder == id || state.dom.is_descendant_of(holder, id)) && is_a(state, reflection, holder, names.model)
                 && let Some(humanoid) = humanoid_of(state, reflection, names, holder)
+                && (out || !state.humanoids.scales.comes_in(humanoid))
+                && let Some(brought) = brought(state, humanoid)
             {
-                found.push((accessory, holder, humanoid));
+                found.push((accessory, holder, humanoid, brought));
             }
         }
     }
-    // (character by character, in the order they were made, each one's accessories in its children's order)
-    found.sort_by_key(|&(accessory, holder, _)| (state.dom.at(holder).serial, state.dom.at(holder).children.iter().position(|&child| child == accessory)));
-    for (accessory, holder, humanoid) in found {
-        join(state, reflection, hooks, names, accessory, (holder, humanoid), Path::WithCharacter);
+    // (a body that is scaled as it comes in joins them once it is: [`scaled`], loopback/rig_resize_accessories.luau. The others character
+    // by character, in the order they were made, each one's accessories in its children's order)
+    found.sort_by_key(|&(accessory, holder, ..)| (state.dom.at(holder).serial, state.dom.at(holder).children.iter().position(|&child| child == accessory)));
+    let mut body: Option<(InstanceId, Body)> = None;
+    for (accessory, holder, humanoid, Brought(scales)) in found {
+        if body.as_ref().is_none_or(|&(of, _)| of != holder) {
+            body = Some((holder, body_of(state, reflection, names, holder)));
+        }
+        let Some((_, body)) = &body else { continue };
+        if !out {
+            join(state, reflection, hooks, names, accessory, (holder, humanoid, body), (Path::WithCharacter, scales));
+        } else if let Some(handle) = handle_of(state, reflection, names, accessory)
+            && let met = meets(state, reflection, names, holder, &body.points, handle)
+            && let Some(joint) = fitting(state, reflection, names, &body.welds, handle, met, is_r15(state, names, humanoid))
+        {
+            super::players::destroy_tree(state, reflection, hooks, joint);
+        }
     }
 }
 
@@ -214,6 +283,46 @@ fn is_a(state: &State, reflection: &Reflection, id: InstanceId, class: ClassId) 
 /// The Humanoid `holder` holds: its first child that is one
 fn humanoid_of(state: &State, reflection: &Reflection, names: &Names, holder: InstanceId) -> Option<InstanceId> {
     state.dom.at(holder).children.iter().copied().find(|&child| is_a(state, reflection, child, names.humanoid))
+}
+
+fn is_r15(state: &State, names: &Names, humanoid: InstanceId) -> bool {
+    names.r15.is_some_and(|r15| matches!(state.dom.raw_get(humanoid, names.rig_type), Some(Value::EnumItem(item)) if *item == r15))
+}
+
+/// Whether `humanoid`'s AutomaticScalingEnabled is on
+fn scales_itself(state: &State, names: &Names, humanoid: InstanceId) -> bool {
+    names.scaling.is_none_or(|scaling| !matches!(state.dom.raw_get(humanoid, scaling), Some(Value::Bool(false))))
+}
+
+/// Whether `humanoid` scales its body: AutomaticScalingEnabled, and one of the scale values at least
+fn is_scaled(state: &State, names: &Names, humanoid: InstanceId) -> bool {
+    const SCALES: [&[u8]; 6] = [b"BodyHeightScale", b"BodyWidthScale", b"BodyDepthScale", b"HeadScale", b"BodyTypeScale", b"BodyProportionScale"];
+    scales_itself(state, names, humanoid)
+        && SCALES.iter().any(|name| state.dom.find_child(humanoid, name).is_some_and(|value| Some(state.dom.at(value).class) == names.number_value))
+}
+
+/// The scale values `humanoid` has
+fn read_scales(state: &State, names: &Names, humanoid: InstanceId) -> Scales {
+    // (read as the body's are: lua/rigs.luau ChangeHeight; `f64::max` takes 0.01 over NaN, a clamp keeps it)
+    let scale = |name: &[u8], missing: f64| scale_value(state, names, humanoid, name, missing);
+    let [body_type, proportion] = [&b"BodyTypeScale"[..], b"BodyProportionScale"].map(|name| scale(name, 0.0).clamp(0.0, 1.0) as f32);
+    let body = [&b"BodyWidthScale"[..], b"BodyHeightScale", b"BodyDepthScale"].map(|name| scale(name, 1.0).max(0.01) as f32);
+    Scales { body_type, proportion, body, head: scale(b"HeadScale", 1.0).clamp(0.01, f64::INFINITY) as f32 }
+}
+
+/// The scale values that size the body of `humanoid`, if they do ([`is_scaled`])
+fn scales_of(state: &State, names: &Names, humanoid: InstanceId) -> Option<Scales> {
+    is_scaled(state, names, humanoid).then(|| read_scales(state, names, humanoid))
+}
+
+/// The character of `humanoid` as it comes into the Workspace, if the accessories it holds are joined to it then: any is on a server and
+/// in an edit session, on a client an R6 one and an R15 one whose body is scaled
+#[doc(hidden)]
+pub fn brought(state: &State, humanoid: InstanceId) -> Option<Brought> {
+    let accessories = &state.collection.accessories;
+    let names = accessories.names.as_ref().filter(|_| state.dom.get(humanoid).is_some())?;
+    let scales = scales_of(state, names, humanoid);
+    (accessories.joins || scales.is_some() || !is_r15(state, names, humanoid)).then_some(Brought(scales))
 }
 
 /// The accessory's Handle: its first child named Handle, when that is a BasePart
@@ -237,44 +346,63 @@ fn untouchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names:
     }
 }
 
-/// The Humanoid `humanoid`'s scales sized its R15 body: the accessories its character holds with no joint are joined to it, as those a
-/// character brings into the Workspace are, and the Handles of the others are sized with the part they are joined to
+/// The model Humanoid `humanoid` is the one of and the accessories it holds, but those a loopback client took from its server; none
+/// while there is no accessory anywhere
+fn worn(engine: &crate::Engine, state: &State, names: &Names, humanoid: InstanceId) -> Option<(InstanceId, Vec<InstanceId>)> {
+    let reflection = &engine.reflection;
+    if names.kinds.iter().flatten().all(|&kind| state.dom.tracked_count(kind) == 0) {
+        return None;
+    }
+    let holder = state.dom.get(humanoid)?.parent?;
+    if !is_a(state, reflection, holder, names.model) || humanoid_of(state, reflection, names, holder) != Some(humanoid) {
+        return None;
+    }
+    let children = state.dom.at(holder).children.iter().copied();
+    let held = children.filter(|&child| is_a(state, reflection, child, names.accoutrement) && !crate::loopback::is_copy(engine, child));
+    Some((holder, held.collect()))
+}
+
+/// The Humanoid `humanoid` came into the Workspace with scale values (`brought`), its scale values changed, or (`enabled`) its
+/// AutomaticScalingEnabled was turned on: its character's accessories are joined to it, those with a joint too ([`join`]). A change of a
+/// scale joins an R15 character's alone, and does not ask whether a part changed size (accessory_automatic_scaling.luau). One that comes
+/// in joins them by the scales it brought, whatever a Size handler did to them or to its AutomaticScalingEnabled meanwhile
+/// (loopback/rig_resize_accessories.luau)
 #[doc(hidden)]
-pub fn scaled(engine: &crate::Engine, humanoid: InstanceId) {
+pub fn scaled(engine: &crate::Engine, humanoid: InstanceId, brought: Option<Brought>, enabled: bool) {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let reflection = &engine.reflection;
     let Some(names) = state.collection.accessories.names else { return };
-    if names.kinds.iter().flatten().all(|&kind| state.dom.tracked_count(kind) == 0) {
+    let Some((holder, held)) = worn(engine, state, &names, humanoid) else { return };
+    if held.is_empty() || brought.is_none() && (!scales_itself(state, &names, humanoid) || !enabled && !is_r15(state, &names, humanoid)) {
         return;
     }
-    let Some(holder) = state.dom.get(humanoid).and_then(|instance| instance.parent) else { return };
-    if !is_a(state, reflection, holder, names.model) || humanoid_of(state, reflection, &names, holder) != Some(humanoid) {
-        return;
-    }
-    let held: Vec<InstanceId> = state
-        .dom
-        .at(holder)
-        .children
-        .iter()
-        .copied()
-        .filter(|&child| is_a(state, reflection, child, names.accoutrement))
-        .filter(|&child| !crate::loopback::is_copy(engine, child))
-        .collect();
+    let how = brought.map_or_else(|| (Path::Scaled, scales_of(state, &names, humanoid)), |Brought(scales)| (Path::WithCharacter, scales));
     let hooks = engine.hooks.borrow();
     let _muted = Muted::raise(&state.sched.muted);
-    // (one look over the Head's welds, not one for each accessory)
-    let mut welds: FxHashMap<InstanceId, InstanceId> = FxHashMap::default();
-    for (weld, held) in head_welds(state, reflection, &names, holder) {
-        welds.entry(held).or_insert(weld);
+    let body = body_of(state, reflection, &names, holder);
+    for accessory in held {
+        join(state, reflection, &hooks, &names, accessory, (holder, humanoid, &body), how);
     }
+}
+
+/// The Humanoid `humanoid`'s scales sized its R15 body: the Handles of the accessories joined to it are sized with the part each is
+/// joined to. Those of one that comes into the Workspace are as they are joined ([`scaled`])
+#[doc(hidden)]
+pub fn fit(engine: &crate::Engine, humanoid: InstanceId) {
+    let mut state = engine.state.borrow_mut();
+    let state = &mut *state;
+    let reflection = &engine.reflection;
+    let Some(names) = state.collection.accessories.names.filter(|_| !state.humanoids.scales.entering.contains(&humanoid)) else { return };
+    let Some((holder, held)) = worn(engine, state, &names, humanoid) else { return };
+    let hooks = engine.hooks.borrow();
+    let _muted = Muted::raise(&state.sched.muted);
+    let (welds, scales) = (welded(state, reflection, &names, holder), read_scales(state, &names, humanoid));
     for accessory in held {
         let Some(handle) = handle_of(state, reflection, &names, accessory) else { continue };
-        let joint = own_joints(state, reflection, &names, handle).next().or_else(|| welds.get(&handle).copied());
-        let Some(joint) = joint else {
-            join(state, reflection, &hooks, &names, accessory, (holder, humanoid), Path::WithCharacter);
-            continue;
-        };
+        // (the last: one to somewhere else stays before the one it was joined by)
+        let joint = own_joints(state, reflection, &names, handle).last().or_else(|| welds.get(&handle)?.last().copied());
+        let Some(joint) = joint else { continue };
         if !names.accessory.is_some_and(|class| is_a(state, reflection, accessory, class)) {
             continue;
         }
@@ -282,10 +410,10 @@ pub fn scaled(engine: &crate::Engine, humanoid: InstanceId) {
         let part = match state.dom.at(joint).name.as_bytes() {
             b"AccessoryRigidConstraint" => refers(state, joint, names.attachment1).and_then(|theirs| state.dom.get(theirs)?.parent),
             b"AccessoryWeld" => refers(state, joint, names.part1),
-            _ => None,
+            _ => refers(state, joint, names.part0),
         };
         let original = original_size(state, reflection, &hooks, &names, handle);
-        resize(state, reflection, &hooks, &names, (handle, humanoid), (original, part.filter(|&part| state.dom.get(part).is_some())));
+        resize(state, reflection, &hooks, &names, (handle, &scales), (original, part.filter(|&part| state.dom.get(part).is_some())));
     }
 }
 
@@ -327,27 +455,50 @@ fn head_welds<'a>(state: &'a State, reflection: &'a Reflection, names: &'a Names
     })
 }
 
-/// The joints `handle` has with the character `holder` ([`join`]'s): its own, and the holder's Head's `HeadWeld` holding it
-fn joints_of(state: &State, reflection: &Reflection, names: &Names, handle: InstanceId, holder: InstanceId) -> Vec<InstanceId> {
-    own_joints(state, reflection, names, handle).chain(head_welds(state, reflection, names, holder).filter(|&(_, held)| held == handle).map(|(weld, _)| weld)).collect()
+/// The Handles a character's Head holds, each with its `HeadWeld`s
+type Welds = FxHashMap<InstanceId, Vec<InstanceId>>;
+
+/// The [`Welds`] of the character `holder`: one look over its Head for all its accessories
+fn welded(state: &State, reflection: &Reflection, names: &Names, holder: InstanceId) -> Welds {
+    let mut welds = Welds::default();
+    for (weld, held) in head_welds(state, reflection, names, holder) {
+        welds.entry(held).or_default().push(weld);
+    }
+    welds
 }
 
-/// Destroys the joints `handle` has with the character `holder` ([`joints_of`]); returns whether there were any
-fn unjoin(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, handle: InstanceId, holder: InstanceId) -> bool {
-    let gone = joints_of(state, reflection, names, handle, holder);
+/// The joints `handle` has with a character ([`join`]'s): its own, and those of the character's `welds` that hold it
+fn joints_of(state: &State, reflection: &Reflection, names: &Names, handle: InstanceId, welds: &Welds) -> Vec<InstanceId> {
+    own_joints(state, reflection, names, handle).chain(welds.get(&handle).into_iter().flatten().copied()).collect()
+}
+
+/// Destroys the joints `handle` has with a character ([`joints_of`]), or the Welds `only`; returns whether there were any
+fn unjoin(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, handle: InstanceId, welds: &Welds, only: bool) -> bool {
+    let mut gone = joints_of(state, reflection, names, handle, welds);
     let any = !gone.is_empty();
+    gone.retain(|&joint| !only || is_a(state, reflection, joint, names.joint));
     for joint in gone {
         super::players::destroy_tree(state, reflection, hooks, joint);
     }
     any
 }
 
-/// The character's attachment that meets one of the Handle's: (the Handle's attachment, the character's, its part)
-fn matched(state: &State, reflection: &Reflection, names: &Names, holder: InstanceId, handle: InstanceId) -> Option<(InstanceId, InstanceId, InstanceId)> {
-    let own: Vec<InstanceId> = state.dom.at(handle).children.iter().copied().filter(|&child| is_a(state, reflection, child, names.attachment)).collect();
-    if own.is_empty() {
-        return None;
-    }
+/// A character's attachments by name, the first that would meet a Handle's of each: (its place in that order, itself, its part)
+type Points = FxHashMap<crate::value::Str, (usize, InstanceId, InstanceId)>;
+
+/// What the accessories a call joins meet on a character: one look over it for all of them
+struct Body {
+    points: Points,
+    welds: Welds,
+}
+
+fn body_of(state: &State, reflection: &Reflection, names: &Names, holder: InstanceId) -> Body {
+    Body { points: points(state, reflection, names, holder), welds: welded(state, reflection, names, holder) }
+}
+
+/// The attachments of the character `holder` an accessory can meet
+fn points(state: &State, reflection: &Reflection, names: &Names, holder: InstanceId) -> Points {
+    let mut points = Points::default();
     // (the character's BasePart descendants in GetDescendants' order, an accessory's subtree left out)
     let mut stack: Vec<InstanceId> = state.dom.at(holder).children.iter().rev().copied().collect();
     while let Some(node) = stack.pop() {
@@ -356,18 +507,48 @@ fn matched(state: &State, reflection: &Reflection, names: &Names, holder: Instan
         }
         if is_a(state, reflection, node, names.base_part) {
             for &attachment in state.dom.at(node).children.iter().rev() {
-                if !is_a(state, reflection, attachment, names.attachment) {
-                    continue;
-                }
-                let name = state.dom.at(attachment).name.as_bytes();
-                if let Some(&mine) = own.iter().find(|&&mine| state.dom.at(mine).name.as_bytes() == name) {
-                    return Some((mine, attachment, node));
+                if is_a(state, reflection, attachment, names.attachment) {
+                    let place = points.len();
+                    points.entry(state.dom.at(attachment).name.clone()).or_insert((place, attachment, node));
                 }
             }
         }
         stack.extend(state.dom.at(node).children.iter().rev().copied());
     }
-    None
+    points
+}
+
+/// The character's attachment that meets one of the Handle's, the first of its `points` that does: (the Handle's attachment, the
+/// character's, its part)
+fn matched(state: &State, reflection: &Reflection, names: &Names, points: &Points, handle: InstanceId) -> Option<(InstanceId, InstanceId, InstanceId)> {
+    let own = state.dom.at(handle).children.iter().copied().filter(|&child| is_a(state, reflection, child, names.attachment));
+    let met = own.filter_map(|mine| points.get(&state.dom.at(mine).name).map(|&(place, theirs, part)| (place, mine, theirs, part)));
+    met.min_by_key(|&(place, ..)| place).map(|(_, mine, theirs, part)| (mine, theirs, part))
+}
+
+/// What `handle` meets on the character `holder`, whose attachments are `points`
+fn meets(state: &State, reflection: &Reflection, names: &Names, holder: InstanceId, points: &Points, handle: InstanceId) -> Met {
+    let found = matched(state, reflection, names, points, handle);
+    let head = if found.is_none() { state.dom.find_child(holder, b"Head").filter(|&head| is_a(state, reflection, head, names.base_part)) } else { None };
+    (found, head)
+}
+
+/// The instance `id`'s property `name` refers to, while there is one
+fn end_of(state: &State, id: InstanceId, name: NameId) -> Option<InstanceId> {
+    state.dom.raw_get(id, name).and_then(Value::as_instance).filter(|&end| state.dom.get(end).is_some())
+}
+
+/// The joint `handle` has already that does for what it met on a character, whose HeadWelds were `welds`: of the name and class its rig
+/// type takes ([`made_joint`]), from the Handle to there, or to nothing yet
+fn fitting(state: &State, reflection: &Reflection, names: &Names, welds: &Welds, handle: InstanceId, (found, head): Met, r15: bool) -> Option<InstanceId> {
+    let Some((mine, theirs, part)) = found else {
+        // (one [`unjoin`] destroyed since has no parent)
+        let holds = |&weld: &InstanceId| state.dom.get(weld).is_some_and(|weld| weld.parent == head) && end_of(state, weld, names.part0) == head;
+        return welds.get(&handle)?.iter().copied().find(holds);
+    };
+    let (class, [from, to], ends) = if r15 { (names.rigid, [names.attachment0, names.attachment1], [mine, theirs]) } else { (names.weld, [names.part0, names.part1], [handle, part]) };
+    own_joints(state, reflection, names, handle)
+        .find(|&joint| is_a(state, reflection, joint, class) && end_of(state, joint, from) == Some(ends[0]) && end_of(state, joint, to).is_none_or(|end| end == ends[1]))
 }
 
 /// The body factor of a part of `kind` (lua/rigs.luau SCALING and BodyFactor, in float32 as Luau's vectors compute it):
@@ -413,33 +594,43 @@ fn scale_value(state: &State, names: &Names, humanoid: InstanceId, name: &[u8], 
         .unwrap_or(missing)
 }
 
-/// Joins `accessory` to the character `holder` (whose Humanoid is `humanoid`) as the module's rules say
-fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, accessory: InstanceId, (holder, humanoid): (InstanceId, InstanceId), path: Path) {
+/// Joins `accessory` to the character `holder` (whose Humanoid is `humanoid`, which has `body`) as the module's rules say:
+/// the welds it had go, a joint that does already ([`fitting`]) stays, and any other stays beside the new one. The `scales` size the
+/// Handle on an R15 body
+fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, accessory: InstanceId, (holder, humanoid, body): (InstanceId, InstanceId, &Body), (path, scales): (Path, Option<Scales>)) {
     let Some(handle) = handle_of(state, reflection, names, accessory) else { return };
-    let r15 = names.r15.is_some_and(|r15| matches!(state.dom.raw_get(humanoid, names.rig_type), Some(Value::EnumItem(item)) if *item == r15));
+    let r15 = is_r15(state, names, humanoid);
     // (an Accessory's alone: a plain Accoutrement gets none, measured)
     let sized = names.accessory.is_some_and(|class| is_a(state, reflection, accessory, class));
-    // (a body with no scale values comes in as it is, and its accessories are taken to: tools/parity/probes/live_body_scales.luau has such
-    // bodies, and accessories only on bodies with scales)
-    let sized = sized && (path == Path::CameIn || crate::world::physics::humanoid::scale::in_services::scaled(state, humanoid));
-    let original = if sized && (path == Path::CameIn || r15) { Some(original_size(state, reflection, hooks, names, handle)) } else { None };
+    // (a body with no scale values comes in as it is: tools/parity/probes/live_body_scales.luau)
+    let sized = sized && (path == Path::CameIn || r15 && (scales.is_some() || crate::world::physics::humanoid::scale::in_services::scaled(state, humanoid)));
+    let original = sized.then(|| original_size(state, reflection, hooks, names, handle));
     if !is_a(state, reflection, holder, names.model) {
         return;
     }
-    let found = matched(state, reflection, names, holder, handle);
-    let head = if found.is_none() { state.dom.find_child(holder, b"Head").filter(|&head| is_a(state, reflection, head, names.base_part)) } else { None };
+    let (found, head) = meets(state, reflection, names, holder, &body.points, handle);
     if found.is_none() && head.is_none() {
         return;
     }
-    unjoin(state, reflection, hooks, names, handle, holder);
-    if r15 && let Some(original) = original {
-        resize(state, reflection, hooks, names, (handle, humanoid), (original, found.map(|(_, _, part)| part)));
+    let joined = if r15 || state.collection.accessories.joins && path != Path::Scaled {
+        unjoin(state, reflection, hooks, names, handle, &body.welds, true)
+    } else {
+        !joints_of(state, reflection, names, handle, &body.welds).is_empty()
+    };
+    // (one joined already went with the resize: [`fit`])
+    if let (true, Some(original), Some(scales)) = (r15 && !(joined && path == Path::Scaled), original, &scales) {
+        resize(state, reflection, hooks, names, (handle, scales), (original, found.map(|(_, _, part)| part)));
     }
-    let (joint, parent) = made_joint(state, reflection, names, (accessory, handle), (found, head), r15);
+    let fits = fitting(state, reflection, names, &body.welds, handle, (found, head), r15);
+    let (joint, parent) = fits.map_or_else(|| made_joint(state, reflection, names, (accessory, handle), (found, head), r15), |joint| (joint, handle));
     core::raw_set(state, reflection, hooks, handle, names.can_collide, Value::Bool(false));
-    let _ = core::set_parent(state, reflection, hooks, joint, Some(parent));
+    if fits.is_none() {
+        let _ = core::set_parent(state, reflection, hooks, joint, Some(parent));
+    } else if let Some(met) = found {
+        aim(state, reflection, hooks, names, joint, met, r15);
+    }
     // (none of it in a character with no HumanoidRootPart: humanoid_accessories.luau "no-root-placed")
-    if path == Path::CameIn && state.dom.find_child(holder, b"HumanoidRootPart").is_some() {
+    if path == Path::CameIn && state.collection.accessories.server && state.dom.find_child(holder, b"HumanoidRootPart").is_some() {
         touchable(state, reflection, hooks, names, handle);
         if found.is_none() || !r15 {
             super::players::destroy_tree(state, reflection, hooks, joint);
@@ -449,14 +640,29 @@ fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names
     }
 }
 
-/// The joint of `accessory`'s `handle` with what it met ([`matched`]), else the character's Head, not parented yet: (the joint, where
-/// it goes)
+/// Gives a joint that stays ([`fitting`]) the end it lacks, and a Weld its attachments' places
+fn aim(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, joint: InstanceId, (mine, theirs, part): (InstanceId, InstanceId, InstanceId), r15: bool) {
+    let (to, end) = if r15 { (names.attachment1, theirs) } else { (names.part1, part) };
+    if !r15 {
+        for (name, attachment) in [(names.c0, mine), (names.c1, theirs)] {
+            let place = cframe_of(state, attachment, names.cframe);
+            if cframe_of(state, joint, name) != place {
+                core::raw_set(state, reflection, hooks, joint, name, cframe_value(place));
+            }
+        }
+    }
+    if end_of(state, joint, to).is_none() {
+        core::raw_set(state, reflection, hooks, joint, to, Value::Instance(end));
+    }
+}
+
+/// The joint of `accessory`'s `handle` with what it met, not parented yet: (the joint, where it goes)
 fn made_joint(
     state: &mut State,
     reflection: &Reflection,
     names: &Names,
     (accessory, handle): (InstanceId, InstanceId),
-    (found, head): (Option<(InstanceId, InstanceId, InstanceId)>, Option<InstanceId>),
+    (found, head): Met,
     r15: bool,
 ) -> (InstanceId, InstanceId) {
     match found {
@@ -504,14 +710,10 @@ fn original_size(state: &mut State, reflection: &Reflection, hooks: &Hooks, name
 
 /// An R15 body's Handle sized by its scales: (OriginalSize * factor) * axes, each attachment's position (position * factor) * axes, or,
 /// of a Handle sized before, times its new size over the one it had; `part` the character's part it is joined to (none for the HeadWeld)
-fn resize(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, (handle, humanoid): (InstanceId, InstanceId), (original, part): (dom::Vector3, Option<InstanceId>)) {
-    // (read as the body's are: lua/rigs.luau ChangeHeight; `f64::max` takes 0.01 over NaN, a clamp keeps it)
-    let scale = |name: &[u8], missing: f64| scale_value(state, names, humanoid, name, missing);
-    let [body_type, proportion] = [&b"BodyTypeScale"[..], b"BodyProportionScale"].map(|name| scale(name, 0.0).clamp(0.0, 1.0) as f32);
-    let body = [&b"BodyWidthScale"[..], b"BodyHeightScale", b"BodyDepthScale"].map(|name| scale(name, 1.0).max(0.01) as f32);
+fn resize(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, (handle, scales): (InstanceId, &Scales), (original, part): (dom::Vector3, Option<InstanceId>)) {
     let kind = part.and_then(|part| kind_of(state.dom.at(part).name.as_bytes()));
-    let factor = kind.map_or([1.0; 3], |kind| body_factor(kind, body_type, proportion));
-    let axes = if kind == Some(0) { [scale(b"HeadScale", 1.0).clamp(0.01, f64::INFINITY) as f32; 3] } else { body };
+    let factor = kind.map_or([1.0; 3], |kind| body_factor(kind, scales.body_type, scales.proportion));
+    let axes = if kind == Some(0) { [scales.head; 3] } else { scales.body };
     let scaled = |v: [f32; 3]| dom::Vector3::new((v[0] * factor[0]) * axes[0], (v[1] * factor[1]) * axes[1], (v[2] * factor[2]) * axes[2]);
     let size = scaled([original.x, original.y, original.z]);
     let was = vector_of(state, handle, names.size).filter(|&was| was != original && was.x * was.y * was.z != 0.0);

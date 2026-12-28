@@ -83,7 +83,7 @@ fn mounted(state: &mut State, h: InstanceId) -> bool {
     let kept = state.humanoids.kept.entry(h).or_default();
     (kept.came, kept.heard) = (true, heard);
     let scaled = scaled(state, h);
-    if scaled { state.humanoids.scales.add(h, true); }
+    if scaled { state.humanoids.scales.add(h, true, super::in_kinds::Join::None); }
     scaled
 }
 

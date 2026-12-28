@@ -61,14 +61,19 @@ pub struct Names {
     pub rig_type: NameId,
     #[doc(hidden)]
     pub r15: Option<EnumItemId>,
+    #[doc(hidden)]
+    pub scaling: Option<NameId>,
 }
 
-/// The joins' state: the names, and whether the run is a server's (only a server joins an accessory that comes in)
+/// The joins' state: the names, and whose run it is
 #[derive(Default)]
 #[doc(hidden)]
 pub struct Accessories {
     #[doc(hidden)]
     pub names: Option<Names>,
+    /// Whether an accessory is joined as it comes into its character, scaled or not: a server's run, an edit session's
+    #[doc(hidden)]
+    pub joins: bool,
     #[doc(hidden)]
     pub server: bool,
 }

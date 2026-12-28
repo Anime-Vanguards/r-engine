@@ -1,0 +1,48 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and client, each running both sides' lines through a Studio MCP server that calls documented scripting APIs only; Workspace.SignalBehavior Immediate; three sessions agree on every line, recording rig_resize_accessories-2026-12-27 (captured by hand)
+# captured: 2026-12-27
+server: as it comes in, an accessory and nothing more | in the handler: joined | after: joined, 1.5 1.5 1.5
+server: as it comes in, an accessory and the scale written | in the handler: joined | after: joined, 1.5 1.5 1.5
+server: as it comes in, an accessory and a scale put in | in the handler: joined | after: joined, 1.5 1.5 1.5
+server: as it comes in, an accessory and the scale out | in the handler: joined | after: joined, 1.5 1.5 1.5
+server: as it comes in, an accessory and scaling off | in the handler: joined | after: joined, 1.5 1.5 1.5
+server: as it comes in, an accessory and scaling off and on | in the handler: joined | after: joined, 1.5 1.5 1.5
+server: as it comes in with one, loose, nothing | in the handler: loose 1 | after: new to it 2, 2 2 2, head 2
+server: as it comes in with one, loose, scaling off | in the handler: loose 1 | after: new to it 2, 2 2 2, head 2
+server: as it comes in with one, loose, the scale out | in the handler: loose 1 | after: new to it 2, 2 2 2, head 2
+server: as it comes in with one, a clone's, nothing | in the handler: old to it 1.5 | after: old to it 2, 2 2 2, head 2
+server: as it comes in with one, a clone's, scaling off | in the handler: old to it 1.5 | after: old to it 2, 2 2 2, head 2
+server: as it comes in with one, a clone's, the scale out | in the handler: old to it 1.5 | after: old to it 2, 2 2 2, head 2
+server: as it comes in with one, another's, nothing | in the handler: old to another 1.5 | after: old to another and new to it 2, 2 2 2, head 2
+server: as it comes in with one, another's, scaling off | in the handler: old to another 1.5 | after: old to another and new to it 2, 2 2 2, head 2
+server: as it comes in with one, another's, the scale out | in the handler: old to another 1.5 | after: old to another and new to it 2, 2 2 2, head 2
+server: as a scale is written, nothing | in the handler: joined and joined | after: joined and joined | made: 
+server: as a scale is written, a height of 3 | in the handler: joined and joined | after: joined and joined | made: 
+server: as a scale is written, another's height | in the handler: joined and joined | after: joined and joined | made: 
+server: as a scale is written, another's scaling off and on | in the handler: joined and joined | after: joined and joined | made: 
+server: as a scale is written, another rig in | in the handler: joined and joined | after: joined and joined | made: the second's at 2 2 1.5 and 1.5 1.5 1.5
+server: reset of AutomaticScalingEnabled | before: joined, 1.5 1.5 1.5 | after: joined, 2 2 2, 2
+server: reset of Value | before: joined, 1.5 1.5 1.5 | after: joined, 0.009999999776482582 0.009999999776482582 0.009999999776482582, 0.009999999776482582
+server: reset of Name | before: joined, 1.5 1.5 1.5 | after: joined, 1.5 1.5 1.5, 1.5
+client: as it comes in, an accessory and nothing more | in the handler: loose | after: joined, 1.5 1.5 1.5
+client: as it comes in, an accessory and the scale written | in the handler: loose | after: joined, 1.5 1.5 1.5
+client: as it comes in, an accessory and a scale put in | in the handler: loose | after: joined, 1.5 1.5 1.5
+client: as it comes in, an accessory and the scale out | in the handler: loose | after: joined, 1.5 1.5 1.5
+client: as it comes in, an accessory and scaling off | in the handler: loose | after: joined, 1.5 1.5 1.5
+client: as it comes in, an accessory and scaling off and on | in the handler: joined | after: joined, 1.5 1.5 1.5
+client: as it comes in with one, loose, nothing | in the handler: loose 1 | after: new to it 2, 2 2 2, head 2
+client: as it comes in with one, loose, scaling off | in the handler: loose 1 | after: new to it 2, 2 2 2, head 2
+client: as it comes in with one, loose, the scale out | in the handler: loose 1 | after: new to it 2, 2 2 2, head 2
+client: as it comes in with one, a clone's, nothing | in the handler: old to it 1.5 | after: old to it 2, 2 2 2, head 2
+client: as it comes in with one, a clone's, scaling off | in the handler: old to it 1.5 | after: old to it 2, 2 2 2, head 2
+client: as it comes in with one, a clone's, the scale out | in the handler: old to it 1.5 | after: old to it 2, 2 2 2, head 2
+client: as it comes in with one, another's, nothing | in the handler: old to another 1.5 | after: old to another and new to it 2, 2 2 2, head 2
+client: as it comes in with one, another's, scaling off | in the handler: old to another 1.5 | after: old to another and new to it 2, 2 2 2, head 2
+client: as it comes in with one, another's, the scale out | in the handler: old to another 1.5 | after: old to another and new to it 2, 2 2 2, head 2
+client: as a scale is written, nothing | in the handler: loose and loose | after: joined and loose | made: the first's at 2 2 2 and 1.5 1.5 1.5
+client: as a scale is written, a height of 3 | in the handler: joined and loose | after: joined and loose | made: the first's at 3 3 3 and 1.5 1.5 1.5
+client: as a scale is written, another's height | in the handler: loose and joined | after: joined and joined | made: the second's at 2 2 1.5 and 3 3 3, the first's at 2 2 2 and 3 3 3
+client: as a scale is written, another's scaling off and on | in the handler: loose and joined | after: joined and joined | made: the second's at 2 2 1.5 and 1.5 1.5 1.5, the first's at 2 2 2 and 1.5 1.5 1.5
+client: as a scale is written, another rig in | in the handler: loose and joined | after: joined and joined | made: the second's at 2 2 1.5 and 1.5 1.5 1.5, the first's at 2 2 2 and 1.5 1.5 1.5
+client: reset of AutomaticScalingEnabled | before: loose, 1.5 1.5 1.5 | after: joined, 2 2 2, 2
+client: reset of Value | before: loose, 1.5 1.5 1.5 | after: joined, 0.009999999776482582 0.009999999776482582 0.009999999776482582, 0.009999999776482582
+client: reset of Name | before: loose, 1.5 1.5 1.5 | after: loose, 1.5 1.5 1.5, 1.5

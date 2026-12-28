@@ -2,11 +2,31 @@
 
 use super::*;
 
+/// What asks for the accessories a character holds unjoined to be joined to it, once it is resized
+#[derive(Clone, Copy, PartialEq, PartialOrd)]
+#[doc(hidden)]
+pub enum Join {
+    None,
+    /// A scale value changed, came or went
+    Scale,
+    /// AutomaticScalingEnabled was turned on
+    Enabled,
+}
+
+/// What was asked of a rig
+#[derive(Clone, Copy)]
+#[doc(hidden)]
+pub struct Asked {
+    /// Its resize: as one that comes into the Workspace (true) or not
+    pub resize: Option<bool>,
+    pub join: Join,
+}
+
 #[derive(Default)]
 #[doc(hidden)]
 pub struct Changes {
     pending: std::collections::VecDeque<InstanceId>,
-    slots: Vec<Option<(InstanceId, bool)>>,
+    slots: Vec<Option<(InstanceId, Asked)>>,
     /// Model:ScaleTo writes the scale values of a body it sizes itself: they ask for no resize ([`write_sized`])
     #[doc(hidden)]
     pub sized: bool,
@@ -17,9 +37,9 @@ pub struct Changes {
     #[doc(hidden)]
     pub mounting: bool,
     /// The rigs being resized as they came into the Workspace, each after the first brought in by a handler of the one before: what a
-    /// handler does to their scales meanwhile resizes nothing (measured for one rig and a Size handler that writes a scale or takes one
-    /// out, Studio 0.751 with SignalBehavior Immediate, client and server: loopback/rig_resize_handlers.luau. A scale put in, and a second
-    /// rig, are taken to do the same)
+    /// handler does to their scales meanwhile resizes nothing (Studio 0.751 with SignalBehavior Immediate, client and server, one rig and
+    /// a Size handler that writes a scale, puts one in or takes one out), and joins accessories at once only as it turns the scaling on
+    /// (loopback/rig_resize_accessories.luau)
     #[doc(hidden)]
     pub entering: Vec<InstanceId>,
     /// NumberValue, once resizes are on (scale.rs `install`)
@@ -30,17 +50,26 @@ pub struct Changes {
 impl Changes {
     /// (a rig that comes into the Workspace is resized as one that does, whatever was asked of it before)
     #[doc(hidden)]
-    pub fn add(&mut self, humanoid: InstanceId, initial: bool) {
-        if self.sized || self.mounting || !initial && self.entering.contains(&humanoid) { return; }
+    pub fn add(&mut self, humanoid: InstanceId, initial: bool, join: Join) {
+        if self.sized || self.mounting { return; }
+        let resize = (initial || !self.entering.contains(&humanoid)).then_some(initial);
+        if resize.is_none() && join != Join::Enabled { return; }
         self.asked = true;
         let i = humanoid.index as usize;
         if self.slots.len() <= i { self.slots.resize(i + 1, None); }
-        if let Some((id, first)) = &mut self.slots[i] && *id == humanoid {
-            *first = initial;
+        if let Some((id, asked)) = &mut self.slots[i] && *id == humanoid {
+            asked.resize = resize.or(asked.resize);
+            if join > asked.join { asked.join = join; }
             return;
         }
-        self.slots[i] = Some((humanoid, initial));
+        self.slots[i] = Some((humanoid, Asked { resize, join }));
         self.pending.push_back(humanoid);
+    }
+
+    /// Whether `humanoid`'s rig waits to be resized as one that came into the Workspace
+    #[doc(hidden)]
+    pub fn comes_in(&self, humanoid: InstanceId) -> bool {
+        matches!(self.slots.get(humanoid.index as usize), Some(Some((id, asked))) if *id == humanoid && asked.resize == Some(true))
     }
 
     /// How many places of the queue are taken
@@ -58,7 +87,7 @@ impl Changes {
     /// The next rig of the queue's first `left` places, in the order they were asked for: of two Humanoids in one model the later one's
     /// scales are the ones it ends with (rig_two_humanoids.luau). What is queued meanwhile comes after them and stays.
     #[doc(hidden)]
-    pub fn next(&mut self, left: &mut usize) -> Option<(InstanceId, bool)> {
+    pub fn next(&mut self, left: &mut usize) -> Option<(InstanceId, Asked)> {
         // (the writes a resize makes itself carry out none of the others; one that stays waits for the next step, not for the next write
         // of anything)
         self.asked = false;
