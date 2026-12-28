@@ -4,6 +4,8 @@ local scene = Instance.new("Folder")
 scene.Parent = workspace
 
 PH.part({ Anchored = true, Size = Vector3.new(384, 1, 384), Position = Vector3.new(0, -0.5, 0) }, scene)
+-- made ten a frame before the run, then ten come in a frame, all by frame 20: 200 at once take one frame longer than a step may be
+local rigs, walkers = table.create(200), table.create(200)
 for i = 0, 199 do
 	local rig = Instance.new("Model")
 	local origin = Vector3.new((i % 16 - 8) * 6, 3.05, (math.floor(i / 16) - 6) * 6)
@@ -32,11 +34,19 @@ for i = 0, 199 do
 	local walker = Instance.new("Humanoid")
 	walker.RigType = Enum.HumanoidRigType.R6
 	walker.Parent, rig.PrimaryPart = rig, root
-	rig.Parent = scene
-	walker:Move(Vector3.xAxis, false)
+	rigs[i + 1], walkers[i + 1] = rig, walker
 	if i == 0 then
 		PH.trace(root, "first")
 		PH.traceHumanoid(walker, "state")
 	end
+	if i % 10 == 9 then game:GetService("RunService").Heartbeat:Wait() end
+end
+for frame = 1, 20 do
+	PH.at(frame, function()
+		for i = frame * 10 - 9, frame * 10 do
+			rigs[i].Parent = scene
+			walkers[i]:Move(Vector3.xAxis, false)
+		end
+	end)
 end
 PH.run(180)

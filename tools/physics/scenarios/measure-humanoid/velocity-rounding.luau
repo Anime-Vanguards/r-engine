@@ -1,14 +1,17 @@
--- physics: frames=64 context=server tags=humanoid,walking,standing,forces studio-version=0.747
+-- physics: frames=90 context=server tags=humanoid,walking,standing,forces studio-version=0.747
 local V = Vector3.new
 local initialGravity = workspace.Gravity
 workspace.Gravity = 196.2
 
 local count = 0
-local function rig(label, height, density)
+-- a rig on a floor of its own; `later`: outside the world until its enter(), as the 90 standing ones come in five a frame (all at once
+-- take one frame longer than a step may be)
+local function rig(label, height, density, later)
 	local origin = V(16 * (count % 12), 0, 16 * math.floor(count / 12))
 	count += 1
-	PH.part({ Name = "Floor", Anchored = true, Position = origin - V(0, 0.5, 0),
-		Size = V(14, 1, 14), Material = Enum.Material.Concrete })
+	local outside = if later then Instance.new("Folder") else workspace
+	local floor = PH.part({ Name = "Floor", Anchored = true, Position = origin - V(0, 0.5, 0),
+		Size = V(14, 1, 14), Material = Enum.Material.Concrete }, outside)
 	local model = Instance.new("Model")
 	model.Name = label
 	local function limb(name, size, offset, parent, joint)
@@ -37,11 +40,15 @@ local function rig(label, height, density)
 	human.AutomaticScalingEnabled = false
 	human.HipHeight = 0
 	human.Parent = model
-	model.Parent = workspace
-	root:SetNetworkOwner(nil)
+	model.Parent = outside
+	local function enter()
+		floor.Parent, model.Parent = workspace, workspace
+		root:SetNetworkOwner(nil)
+	end
+	if not later then enter() end
 	PH.trace(root, label)
 	PH.traceHumanoid(human, label .. "-h")
-	return { name = label, model = model, h = human, root = root, origin = origin }
+	return { name = label, model = model, h = human, root = root, origin = origin, enter = enter }
 end
 
 -- These fractional inputs separate two ways of multiplying the target direction,
@@ -75,6 +82,7 @@ PH.at(7, function()
 	for _, t in moving do t.h:Move(Vector3.zero, false) end
 end)
 
+-- (the standing ones come in from frame 8, when the walkers are done, to 25)
 local standing = {}
 local word = buffer.create(4)
 for i, density in { 0.175, 0.7, 1.05, 2.5, 4 } do
@@ -83,12 +91,17 @@ for i, density in { 0.175, 0.7, 1.05, 2.5, 4 } do
 		buffer.writef32(word, 0, speed)
 		local center = buffer.readu32(word, 0)
 		for k, offset in { -8, -2, 0, 1, 2, 3, 4, 5, 12 } do
-			local t = rig(string.format("stand-%d-%d-%d", i, j, k), 3, density)
+			local t = rig(string.format("stand-%d-%d-%d", i, j, k), 3, density, true)
 			buffer.writeu32(word, 0, center + offset)
 			t.excess, t.speed = excess, buffer.readf32(word, 0)
 			table.insert(standing, t)
 		end
 	end
+end
+for frame = 8, 25 do
+	PH.at(frame, function()
+		for i = (frame - 8) * 5 + 1, (frame - 7) * 5 do standing[i].enter() end
+	end)
 end
 local function setPose(t, excess, vy)
 	t.model:PivotTo(CFrame.new(t.origin + V(0, 3 + excess, 0)))
@@ -96,7 +109,7 @@ local function setPose(t, excess, vy)
 	t.root.AssemblyLinearVelocity = V(0, vy, 0)
 end
 for i, g in { 0, 24 } do
-	local first = 8 + (i - 1) * 28
+	local first = 34 + (i - 1) * 28
 	PH.at(first, function()
 		workspace.Gravity = g
 		for _, t in standing do setPose(t, 0, 0) end

@@ -14,6 +14,9 @@ PH.part({
 	CustomPhysicalProperties = surface,
 }, scene)
 
+-- they are made a hundred a frame before the run and come in a hundred a frame, all by frame 10: 1,000 at once take one frame
+-- longer than a step may be
+local outside, boxes = Instance.new("Folder"), table.create(count)
 for i = 0, count - 1 do
 	local layer = math.floor(i / (side * side))
 	local x = (i % side - (side - 1) / 2) * 1.9
@@ -22,8 +25,15 @@ for i = 0, count - 1 do
 		Size = Vector3.new(1.5, 1.5, 1.5),
 		Position = Vector3.new(x, 6 + layer * 1.5, z),
 		CustomPhysicalProperties = surface,
-	}, scene)
+	}, outside)
+	boxes[i + 1] = box
 	if i == count - 1 then PH.trace(box, "top") end
+	if i % 100 == 99 then game:GetService("RunService").Heartbeat:Wait() end
+end
+for frame = 1, count / 100 do
+	PH.at(frame, function()
+		for i = frame * 100 - 99, frame * 100 do boxes[i].Parent = scene end
+	end)
 end
 
 for frame = 361, 480 do
