@@ -403,7 +403,8 @@ impl Layout {
     }
 
     /// The GuiBase2d `start` is or is in through Folders: what lays a GuiObject held there out
-    fn gui_holder(&self, state: &State, reflection: &Reflection, start: Option<InstanceId>) -> Option<InstanceId> {
+    #[doc(hidden)]
+    pub fn gui_holder(&self, state: &State, reflection: &Reflection, start: Option<InstanceId>) -> Option<InstanceId> {
         let mut current = start;
         while let Some(node) = current {
             let instance = state.dom.get(node)?;

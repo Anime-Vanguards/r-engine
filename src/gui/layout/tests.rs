@@ -2887,6 +2887,30 @@ fn an_automatic_canvas_has_its_frame_for_room() {
     same_boxes(script, include_str!("recorded/auto_canvas_room.txt"), 1);
 }
 
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_limits/2026-12-28-091713-e55292. MaxSize, wide paddings and
+/// UIScales on automatic frames and their labels.
+#[test]
+fn limits_and_scales_of_automatic_frames() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_limits.luau"));
+    same_boxes_but(script, include_str!("recorded/auto_limits.txt"), include_str!("recorded/auto_limits.left.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_outer/2026-12-28-092713-e1581e. Holders lower than what is in
+/// them, lists and grids that reach past their box, labels of a fixed width.
+#[test]
+fn what_a_frame_counts_past_its_boxes() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_outer.luau"));
+    same_boxes(script, include_str!("recorded/auto_outer.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_folders/2026-12-28-093431-efa4ab. Lists and grids in Folders,
+/// paddings with a scale part, labels under a UIScale of their own.
+#[test]
+fn folders_scaled_paddings_and_scaled_labels() {
+    let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_folders.luau"));
+    same_boxes(script, include_str!("recorded/auto_folders.txt"), 1);
+}
+
 /// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_scroll_inset/2026-12-28-062344-45fd7b, rui_scroll_inset2/2026-12-28-091938-d4ad13,
 /// rui_scroll_inset3/2026-12-28-092102-2d46e3 and rui_scroll_inset4/2026-12-28-092721-2f7bbd. When a scroll bar's inset takes room from the
 /// window and the canvas.
@@ -2905,6 +2929,33 @@ fn scroll_bar_insets_of_automatic_canvases() {
     same_boxes_but(include_str!("recorded/scroll_insets_grown.luau"), include_str!("recorded/scroll_insets_grown.txt"), include_str!("recorded/scroll_insets_grown.left.txt"), 1);
     same_boxes(include_str!("recorded/scroll_insets_folders.luau"), include_str!("recorded/scroll_insets_folders.txt"), 1);
     same_boxes(include_str!("recorded/scroll_insets_words.luau"), include_str!("recorded/scroll_insets_words.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_flexed/2026-12-28-100120-634e5a and
+/// rui_layout_flexed2/2026-12-28-101101-14e8db. Ratios, limits and UIScales on the items of lists with flex.
+#[test]
+fn ratios_and_limits_hold_what_a_flexible_list_makes_of_its_items() {
+    same_boxes(include_str!("recorded/flex_limits.luau"), include_str!("recorded/flex_limits.txt"), 1);
+    same_boxes_but(include_str!("recorded/flex_limits_more.luau"), include_str!("recorded/flex_limits_more.txt"), include_str!("recorded/flex_limits_more.left.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_twice/2026-12-28-095549-bd28d9 (scaleThree, scaleBack). Of
+/// several UIScales in an object the first counts alone.
+#[test]
+fn the_first_uiscale_of_an_object_counts() {
+    recorded(
+        r#"
+        local function Scaled(Name, Scales)
+            local Holder = F(Target, Name, UDim2.fromOffset(200, 100))
+            for _, Value in Scales do
+                local Scale = Instance.new("UIScale")
+                Scale.Scale, Scale.Parent = Value, Holder
+            end
+            return Holder.AbsoluteSize
+        end
+        Is(Scaled("Three", { 1.25, 0.5, 2 }), 250, 125, "the first of three")
+        Is(Scaled("Back", { 1.5, 0.5 }), 300, 150, "the first of two")"#,
+    );
 }
 
 /// An invisible item with a UIFlexItem is 0 x 0, as any in a list with flex (Studio 0.751, recordings

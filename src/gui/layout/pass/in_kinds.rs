@@ -54,6 +54,10 @@ pub struct ListScratch {
     /// The items' sizes along the list as their first measure gives them (`Sized::first`); empty when none has one
     #[doc(hidden)]
     pub firsts: Vec<f64>,
+    /// The size across a flexible list that the own Size of each item with a UIAspectRatioConstraint asks for (none: it has no such
+    /// constraint, or is automatic); empty when none has one
+    #[doc(hidden)]
+    pub shapes: Vec<Option<f64>>,
     /// Whether the items have their flexed sizes already
     #[doc(hidden)]
     pub flexed: bool,
@@ -102,4 +106,7 @@ pub struct Resolved {
     pub first: Option<f64>,
     #[doc(hidden)]
     pub grids: bool,
+    /// What its own Size asks for before any constraint, of an object that holds children (`RecordCold::asked`)
+    #[doc(hidden)]
+    pub asked: Option<(f64, f64)>,
 }
