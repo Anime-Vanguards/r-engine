@@ -8,7 +8,7 @@ import { birthMeasurement, creationInventory, heartbeatWait, stepMeasurement, ti
 import { compareBirthPhases, effectivePhase, phaseGroups } from "./birth-comparison.mjs";
 import { close32, rotationExcess, spacing } from "./precision.mjs";
 import { prepareTimeComparison } from "./time-alignment.mjs";
-import { base32, fromBase32, checkTruthClients, decode, expandFixture, fixture, isRecorded, matchingRecording, recordedFixture, serializeFixture, staleTruth, timingTakes } from "./truth.mjs";
+import { base32, fromBase32, checkTruthClients, decode, expandFixture, fixture, isRecorded, matchingRecording, prefetchTruths, recordedFixture, restoreStoredCapture, serializeFixture, staleTruth, timingTakes } from "./truth.mjs";
 import { importArgs } from "./import.mjs";
 import { markdown, options, regression, runPhysicsBatchAsync, timingSelection, updateKnown } from "./run.mjs";
 import { explainedRegressions, notComparableLines, regressions, regressionLines } from "./regressions.mjs";
@@ -21,6 +21,7 @@ import path from "node:path";
 import { rowFile, rowMemory, rowMeta } from "./row-file.mjs";
 import { comparableRows, indexEntry, indexPath, readIndex, writeIndex } from "./board-index.mjs";
 import { getRow, openPack, putRow } from "./score-pack.mjs";
+import { rawSessions } from "./truth-slab.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { replaysAlone, skippedRun, standInRun } from "./pass1-skip.mjs";
 import { jobQueue, joinPool, machineBudget } from "./board-pool.mjs";
@@ -512,6 +513,31 @@ test("restoring signed zeros requires the original take order, event payloads an
 	for (const raws of [[raw(2), raw(0)], [raw(1), raw(2)], [raw(0, "-0"), raw(2)],
 		[{ ...raw(0), roles: { server: "another role" } }, raw(2)]])
 		assert.throws(() => matchingRecording(s, prior, [fixture(s, raws)]), /no raw take set/);
+});
+
+test("raw sessions and archived fixtures of the frame-clock prelude are found as its fixtures are", async () => {
+	const cache = fs.mkdtempSync(path.join(os.tmpdir(), "raw-sessions-"));
+	const scene = { ...s, name: "test/raw-sessions", hash: "raw-sessions" };
+	try {
+		const raw = x => ({ studio, hash: scene.hash, preludeHash: frameClockPreludeHash, sides: { server: lines(cube(x)) } });
+		const session = path.join(cache, studio, scene.hash, frameClockPreludeHash, "one");
+		fs.mkdirSync(session, { recursive: true });
+		for (const [i, x] of [1, 3].entries()) fs.writeFileSync(path.join(session, i + ".json"), JSON.stringify(raw(x)));
+		assert.deepEqual(rawSessions(scene, cache), [], "an unfinished session");
+		fs.writeFileSync(path.join(session, "complete.json"), JSON.stringify({ count: 2 }));
+		assert.deepEqual(rawSessions(scene, cache), ["one"]);
+		const kept = fixture(scene, [raw(1), raw(3)]);
+		assert.equal(kept.preludeHash, frameClockPreludeHash, "a fixture names its captures' prelude");
+		assert.equal(staleTruth(scene, kept), null);
+		assert.throws(() => fixture(scene, [raw(1), { ...raw(3), preludeHash }]), /same prelude/);
+		assert.throws(() => fixture(scene, [raw(1), { ...raw(3), preludeHash: "other" }]), /same prelude|keys differ/);
+		// (restore finds the session: with nothing to change in the fixture it says so instead of asking for another cache)
+		const file = path.join(here, "expected", scene.name + ".json");
+		const read = fs.readFileSync, given = serializeFixture(kept);
+		fs.readFileSync = (at, ...rest) => at === file ? given : read(at, ...rest);
+		try { assert.equal(restoreStoredCapture(scene, cache, 2), false); }
+		finally { fs.readFileSync = read; }
+	} finally { fs.rmSync(cache, { recursive: true, force: true }); }
 });
 
 test("restoring a legacy timing aggregate checks the separately saved PH frames", () => {

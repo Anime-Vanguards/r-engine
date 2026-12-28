@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import v8 from "node:v8";
-import { digest, here, preludeHash, studio } from "./scenario.mjs";
+import { digest, here, preludeHash, rawFolders, studio } from "./scenario.mjs";
 import { scorePack } from "./score-pack.mjs";
 
 const VERSION = 1;
@@ -42,10 +42,9 @@ export function moduleClosureDigest(entry, root = here) {
 // Complete raw capture sessions of a scene (their names; a complete session's files never change).
 export function rawSessions(s, rawCache) {
 	if (!rawCache) return [];
-	const parent = path.join(rawCache, studio, s.hash, preludeHash);
 	try {
-		return fs.readdirSync(parent, { withFileTypes: true })
-			.filter(e => e.isDirectory() && fs.existsSync(path.join(parent, e.name, "complete.json"))).map(e => e.name).sort();
+		return rawFolders(rawCache, s).flatMap(dir => fs.readdirSync(dir, { withFileTypes: true }))
+			.filter(e => e.isDirectory() && fs.existsSync(path.join(e.parentPath, e.name, "complete.json"))).map(e => e.name).sort();
 	} catch { return []; }
 }
 

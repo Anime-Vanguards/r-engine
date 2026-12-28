@@ -237,6 +237,7 @@ export function options(argv) {
 		const [min, max] = range;
 		opts[name] = Number(opts[name]);
 		if (!Number.isSafeInteger(opts[name]) || opts[name] < min || opts[name] > max) throw new Error(`--${name} must be ${min} through ${max}`);
+	if (opts.explained && !opts.previous) throw new Error("Use --explained <file> with --previous <directory>, the board whose regressions it explains.");
 	}
 	if (opts.body && !opts.bodies) throw new Error("Use bodies <raw-take.json> --body name with an instrumented recording.");
 	if (opts.bodies && (opts.names.length!==1 || opts.perf || opts.ci)) throw new Error("Choose one raw take, e.g. "+command+" bodies take.json --body cube --out cube.ndjson");
@@ -1738,7 +1739,7 @@ export async function main(argv) {
 		report = { scoreVersion, solver: opts.solver, studio, engine: active ? "physics on" : "legacy free flight", build,
 			...(opts.birthTicks != null ? { requestedBirthTicks: opts.birthTicks } : {}), totals, rows };
 		let priorRows = null;
-		if (writeScoreboard || opts.json) {
+		if (writeScoreboard || opts.json || opts.previous) {
 			let reference;
 			if (opts.previous) {
 				const prior = read(path.join(opts.previous, "scoreboard.json"));

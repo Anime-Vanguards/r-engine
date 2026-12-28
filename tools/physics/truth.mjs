@@ -6,7 +6,7 @@ import { packColumns, unpackColumns } from "./columns.mjs";
 import { packRecords, unpackRecords } from "./records.mjs";
 import { archiveFormat, ArchiveUnavailable, atomic, descriptor, objectPath, parseArchivedData, readArchived, repositoryTarget, storeArchived } from "./archive.mjs";
 import { isDeepStrictEqual } from "node:util";
-import { here, studio, preludeHash, frameClockPreludeHash, digest } from "./scenario.mjs";
+import { here, studio, preludeHash, scoredPreludes, rawFolders, digest } from "./scenario.mjs";
 import { checkCadence, createFastItem, parseTrace } from "./trace.mjs";
 import { measuredPhysicalClock, recordedClock } from "./body-history.mjs";
 import { birthMeasurement, creationInventory, isFrameDelta, stepMeasurement, timeResidue } from "./birth.mjs";
@@ -71,9 +71,9 @@ function unpack(column, n) {
 	return result;
 }
 
-// (recorded: a Studio recording, whose cadence recordedFixture has checked step by step instead of the slow-frame rule)
+// (recorded: a Studio recording, which uses the current prelude and whose cadence recordedFixture has checked step by step instead of the slow-frame rule)
 function checkedSides(s, raw, build = studio, recorded = false) {
-	if (raw.studio !== build || raw.hash !== s.hash || raw.preludeHash !== preludeHash) throw new Error("capture and checkout keys differ");
+	if (raw.studio !== build || raw.hash !== s.hash || !(recorded ? [preludeHash] : scoredPreludes).includes(raw.preludeHash)) throw new Error("capture and checkout keys differ");
 	if ((raw.clock && !["frame", "normal", "normal-fallback"].includes(raw.clock)) ||
 		(raw.mode && !["trace", "timing"].includes(raw.mode)) || (raw.mode === "timing" && raw.clock && raw.clock !== "normal"))
 		throw new Error("invalid capture clock or timing mode");
@@ -97,6 +97,7 @@ function checkedSides(s, raw, build = studio, recorded = false) {
 export function fixture(s, captures, horizontalClock = true, build = studio, recorded = false) {
 	if (captures.length < 2) throw new Error("at least two takes are required");
 	if (new Set(captures.map(raw => raw.clock === "frame")).size > 1) throw new Error("a truth pair must use the same Studio clock");
+	if (new Set(captures.map(raw => raw.preludeHash)).size > 1) throw new Error("a truth pair must use the same prelude");
 	const versions = new Set(captures.flatMap(raw => Object.keys(raw.sides).map(side => raw.birth?.[side]?.version ?? 0)));
 	if (versions.size !== 1) throw new Error("A motion pair must have the same physics witness on each take and role.");
 	if (!versions.has(0) && captures.some(raw => !raw.nativeSession)) throw new Error("The physics witness needs its native session.");
@@ -158,7 +159,7 @@ export function fixture(s, captures, horizontalClock = true, build = studio, rec
 					[raw.clock === "frame" ? "maxGameInterval" : "maxWall"]: Math.max(...clock.wall) } } : {}) }];
 		}));
 	});
-	return { format, studio: build, scenarioHash: s.hash, preludeHash, ...(captures[0].mode ? { captureMode: captures[0].mode } : {}), columns, traces, takes };
+	return { format, studio: build, scenarioHash: s.hash, preludeHash: captures[0].preludeHash, ...(captures[0].mode ? { captureMode: captures[0].mode } : {}), columns, traces, takes };
 }
 
 // Takes recorded in an unmodified Roblox Studio through its documented APIs (a play test running prelude.luau and the
@@ -234,7 +235,7 @@ export function writeRecordedFixture(s, captures, recording) {
 // may carry the frame-clock prelude's hash, scenario.mjs), or a Studio build other than the pin unless the fixture is a
 // recording (isRecorded)
 export function staleTruth(s, truth) {
-	const prelude = truth.preludeHash === preludeHash || (!isRecorded(truth) && truth.preludeHash === frameClockPreludeHash);
+	const prelude = (isRecorded(truth) ? [preludeHash] : scoredPreludes).includes(truth.preludeHash);
 	if ((truth.studio === studio || isRecorded(truth)) && truth.scenarioHash === s.hash && prelude) return null;
 	return `stale truth (captured Studio ${truth.studio}, scenario ${truth.scenarioHash?.slice(0, 12)}, prelude ${truth.preludeHash?.slice(0, 12)})`;
 }
@@ -449,7 +450,7 @@ export async function prefetchTruths(items, concurrency = 32) {
 				const entry = { raw: parsed, hash, hashLF: text.includes("\r") ? digest(text.replace(/\r\n/g,"\n")) : hash,
 					archivedBuf: undefined, archivedFile: undefined, archivedErr: null };
 				entries.set(s.name, entry);
-				if (parsed.format === archiveFormat && parsed.studio === studio && parsed.scenarioHash === s.hash && parsed.preludeHash === preludeHash &&
+				if (parsed.format === archiveFormat && !staleTruth(s, parsed) &&
 					typeof parsed.sha256 === "string" && /^[0-9a-f]{64}$/.test(parsed.sha256) &&
 					Number.isSafeInteger(parsed.bytes) && parsed.bytes >= 1 && Number.isSafeInteger(parsed.count) && parsed.count >= 2) {
 					archiveReqs.push({ entry, file: objectPath(parsed.sha256) });
@@ -649,17 +650,15 @@ function witnessedMotionClock(s, truth, side, index, cache) {
 let rawWitnessRead = false;
 function recordedStepWitness(s, record, side, index, cache) {
 	rawWitnessRead = true;
-	const parent = path.join(cache, studio, s.hash, preludeHash);
-	if (!fs.existsSync(parent)) return null;
-	for (const entry of fs.readdirSync(parent, {withFileTypes:true})) {
+	for (const entry of rawFolders(cache, s).flatMap(dir => fs.readdirSync(dir, {withFileTypes:true}))) {
 		if (!entry.isDirectory()) continue;
-		const dir = path.join(parent, entry.name);
+		const dir = path.join(entry.parentPath, entry.name);
 		if (!fs.existsSync(path.join(dir,"complete.json"))) continue;
 		const numbered = fs.readdirSync(dir).filter(f => /^\d+\.json$/.test(f)).map(f => parseInt(f, 10));
 		for (const take of numbered.sort((a,b) => (a !== index) - (b !== index) || a - b)) {
 			const raw = read(path.join(dir,take+".json"));
 			const witness = raw.birth?.[side];
-			if (raw.hash !== s.hash || raw.studio !== studio || raw.preludeHash !== preludeHash ||
+			if (raw.hash !== s.hash || raw.studio !== studio || !scoredPreludes.includes(raw.preludeHash) ||
 				raw.clockId !== record.birth?.clockId || raw.nativeSession !== record.birth?.sessionId ||
 				!witness?.samples || digest(witness.samples) !== record.stepClock.rawSha256) continue;
 			if (isDeepStrictEqual(birthMeasurement(witness).witness,record.birth.witness)) return witness;
@@ -840,11 +839,9 @@ export function writeBudgeted(file, text) {
 
 function* cachedCaptures(s, count, cache, timing, compareLegacyClock = false) {
 	if (!cache) return;
-	const parent = path.join(cache, studio, s.hash, preludeHash);
-	if (!fs.existsSync(parent)) return;
-	for (const dir of fs.readdirSync(parent, { withFileTypes: true })) {
+	for (const dir of rawFolders(cache, s).flatMap(folder => fs.readdirSync(folder, { withFileTypes: true }))) {
 		if (!dir.isDirectory()) continue;
-		const folder = path.join(parent, dir.name), marker = path.join(folder, "complete.json");
+		const folder = path.join(dir.parentPath, dir.name), marker = path.join(folder, "complete.json");
 		if (!fs.existsSync(marker)) continue;
 		const info = read(marker);
 		if (info.count < count || (timing && info.mode === "trace")) continue;

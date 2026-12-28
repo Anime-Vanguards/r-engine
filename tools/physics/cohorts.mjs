@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { brotliDecompressSync } from "node:zlib";
-import { frameClockPreludeHash, preludeHash, studio } from "./scenario.mjs";
+import { scoredPreludes, studio } from "./scenario.mjs";
 import { expected } from "./truth.mjs";
 
 const filename = s => path.join(expected, s.name + ".timing.json");
@@ -25,7 +25,7 @@ export function cohortEvidence(s) {
 	const file = filename(s);
 	if (!fs.existsSync(file)) return null;
 	const data = expandEvidence(read(file));
-	if (data.format !== 1 || data.studio !== studio || data.scenarioHash !== s.hash || ![preludeHash, frameClockPreludeHash].includes(data.scoringPreludeHash))
+	if (data.format !== 1 || data.studio !== studio || data.scenarioHash !== s.hash || !scoredPreludes.includes(data.scoringPreludeHash))
 		throw new Error("stale cohort timing evidence for " + s.name);
 	if (!/^[0-9a-f]{64}$/.test(data.sourceHash) || !/^[0-9a-f]{64}$/.test(data.measurementPreludeHash) ||
 		!data.cohorts?.length || !data.roles?.[s.context]?.length) throw new Error("incomplete cohort timing evidence for " + s.name);

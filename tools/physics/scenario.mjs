@@ -22,6 +22,12 @@ export const preludeHash = digest(prelude);
 // prelude.
 export const frameClockPreludeHash = "330c40ad4dccfa55badc377f968c08febbd0907d433b1976f07dc4a288e9cf24";
 
+// The preludes a fixture's or a raw capture's traces may come from (a Studio recording: this one alone)
+export const scoredPreludes = [preludeHash, frameClockPreludeHash];
+
+// The folders of a raw capture cache that hold a scene's sessions, one for each prelude
+export const rawFolders = (cache, s) => scoredPreludes.map(prelude => path.join(cache, studio, s.hash, prelude)).filter(dir => fs.existsSync(dir));
+
 export function cohortRanges(value, firstFrame, frames) {
 	if (value === undefined) return [];
 	let previous = firstFrame - 1;
@@ -205,9 +211,10 @@ ${calls}`;
 
 export const loopbackClientStart = 3;
 
-export function rEngineRun(s, scratch, extra = [], repeats = 1, profiled = false, observeSteps = false) {
+// timed: the run prints the timing window's boundaries (performance.mjs) instead of the trace
+export function rEngineRun(s, scratch, extra = [], timed = false, observeSteps = false) {
 	const span = s.replayDt?.reduce((total,dt)=>total+dt,(s.setupDt??[]).reduce((total,dt)=>total+dt,1/60)) ?? (s.frames+2)/60;
-	const seconds = Math.ceil(span*repeats) + 10;
+	const seconds = Math.ceil(span) + 10;
 	const args = ["--roots", path.join(scratch, "empty"), "--seconds", String(seconds), "--run-context", s.context, ...extra];
 	// (each side shows a body the other side owns late, as Studio's interpolation buffer does)
 	if (s.context === "loopback") args.push("--receive-buffer");
@@ -216,10 +223,10 @@ export function rEngineRun(s, scratch, extra = [], repeats = 1, profiled = false
 	function body(side) {
 		const paired = s.context === "loopback";
 		const writer = paired ? `function(value) print((string.gsub("${side}> " .. value, "\\n", "\\n${side}> "))) end` : "print";
-		const phase = profiled === "timing"
+		const phase = timed
 			? `function(on, frame) if not on and (frame == ${s.perfFrom} or frame == ${s.frames}) then print("PH-FRAME " .. frame) end end`
-			: profiled ? `function(on) Context.ProfilePhase(if on then "physics-${side}" else "outside-window") end` : "nil";
-		const output = profiled === "timing" && s.cohorts?.length ? 'function(block) for line in string.gmatch(block, "[^\\n]+") do if string.match(line, "^n%d+ ") then print("PH-NOTE " .. line) end end end' : profiled ? "function() end" : writer;
+			: "nil";
+		const output = timed && s.cohorts?.length ? 'function(block) for line in string.gmatch(block, "[^\\n]+") do if string.match(line, "^n%d+ ") then print("PH-NOTE " .. line) end end end' : timed ? "function() end" : writer;
 		const start = `local write = ${output}\nlocal scenario = ${caseFunction(s, side)}\n`;
 		if (!observeSteps) return start + `scenario(write, false, ${phase})`;
 		return start + `local witness, release, constructors
@@ -243,11 +250,7 @@ for i = 1, #payload, 4096 do print("PH-STEP ${side} " .. string.sub(payload, i, 
 		// wait alone sets that delay. Otherwise the server would also run the scene during its frames before the join.
 		text = `${bootstrap}\nreturn {\nServer = function(Context)\nContext.HoldJoin()\nContext.Join()\n${body("server")}\nlocal marker = Instance.new("Folder")\nmarker.Name = "__PhysicsServerDone"\nmarker.Parent = game:GetService("ReplicatedStorage")\nend,\nClient = function(Context)\n${s.clients === 2 ? `if game:GetService("Players").LocalPlayer.Name == "${secondClient}" then return end\n` : ""}for _ = 1, ${loopbackClientStart} do game:GetService("RunService").Heartbeat:Wait() end\n${body("client")}\ngame:GetService("ReplicatedStorage"):WaitForChild("__PhysicsServerDone")\nprint("@done")\nend,\n}`;
 	} else {
-		if (repeats === 1) text = `${bootstrap}\nreturn function(Context)\n${body(s.context)}\nprint("@done")\nend`;
-		else {
-			const cleanup = source(path.join(here, "scene-cleanup.luau"));
-			text = `${bootstrap}\n${cleanup}\nreturn function(Context)\nlocal scenario = ${caseFunction(s, s.context)}\nlocal function phase(on) Context.ProfilePhase(if on then "physics-${s.context}" else "outside-window") end\nfor _ = 1, ${repeats} do\nlocal clean = sceneCleanup()\nscenario(function() end, false, phase)\nclean()\nend\nprint("@done")\nend`;
-		}
+		text = `${bootstrap}\nreturn function(Context)\n${body(s.context)}\nprint("@done")\nend`;
 	}
 	return { harness: path.join(scratch, s.name.replaceAll("/", "_") + ".luau"), text, seconds, args };
 }
