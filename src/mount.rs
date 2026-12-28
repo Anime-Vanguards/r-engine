@@ -94,7 +94,10 @@ pub(crate) fn begin_project_with_prescan(
         let target = if kind == Some(DocumentKind::Place) {
             game
         } else {
-            let Some(service_name) = service_of(snapshot) else { continue };
+            let Some(service_name) = service_of(snapshot) else {
+                engine.warn(format!("snapshot {snapshot}: not a .rbxl, .rbxlx, .rbxm, .rbxmx or .rbx file"));
+                continue;
+            };
             let Ok(service) = services::get_service(engine, game, &service_name) else {
                 engine.warn(format!("snapshot {snapshot}: {service_name} is not a service"));
                 continue;
@@ -111,17 +114,21 @@ pub(crate) fn begin_project_with_prescan(
     }
     if let Some(dir) = &spec.snapshot_dir {
         crate::files::note_listing(std::path::Path::new(dir));
-        if let Ok(read) = std::fs::read_dir(dir) {
-            for entry in read.flatten() {
-                let name = entry.file_name().to_string_lossy().into_owned();
-                let Some(service_name) = service_of(&name) else { continue };
-                if let Ok(service) = services::get_service(engine, game, &service_name) {
-                    let path = format!("{dir}/{name}");
-                    if let Err(error) = project::load_snapshot(engine, std::path::Path::new(&path), service) {
-                        engine.warn(format!("snapshot {path}: {error}"));
+        match std::fs::read_dir(dir) {
+            Ok(read) => {
+                for entry in read.flatten() {
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    let Some(service_name) = service_of(&name) else { continue };
+                    if let Ok(service) = services::get_service(engine, game, &service_name) {
+                        let path = format!("{dir}/{name}");
+                        if let Err(error) = project::load_snapshot(engine, std::path::Path::new(&path), service) {
+                            engine.warn(format!("snapshot {path}: {error}"));
+                        }
                     }
                 }
             }
+            // (somebody named it: a run passes the folder nobody named only when it is there, launch.rs)
+            Err(error) => engine.warn(format!("snapshot folder {dir}: {error}")),
         }
     }
 

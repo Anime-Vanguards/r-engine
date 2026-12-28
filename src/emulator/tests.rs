@@ -144,3 +144,16 @@ fn native_edit_batches_with_load_module_use_a_smaller_heap_goal() {
     assert_eq!(goal(true, "edit", true), 400);
     println!("heap goals checked");
 }
+
+/// A `--snapshot` that is no model or place file and a `--snapshot-dir` that is not there are said, not passed over
+#[test]
+fn a_mistyped_snapshot_is_warned_about() {
+    let root = crate::test_temp::Temp::new("mistyped-snapshot");
+    let text = |path: &std::path::Path| path.to_string_lossy().into_owned();
+    let spec = ProjectSpec { snapshots: vec![text(&root.join("Workspace.rbxmm"))], snapshot_dir: Some(text(&root.join("snapshotz"))), ..Default::default() };
+    let emulator = Emulator::start(Engine::new(Options::default()).unwrap(), &spec).unwrap();
+    let warned: Vec<String> = emulator.output().iter().filter(|line| line.kind == "warn").map(|line| line.message.to_string()).collect();
+    for name in ["Workspace.rbxmm", "snapshotz"] {
+        assert_eq!(warned.iter().filter(|line| line.contains(name)).count(), 1, "{name}: {warned:?}");
+    }
+}
