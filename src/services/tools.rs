@@ -300,7 +300,8 @@ pub(crate) fn left_data_model(state: &mut State, reflection: &Reflection, hooks:
 /// `id` (no tool) came into the DataModel (instance.rs reparent, at its end): the tools waiting in a model with a Humanoid below it,
 /// or in it, are equipped when the model is in the Workspace ([`entered`]); one in ReplicatedStorage or elsewhere is not, nor later
 /// when it moves to the Workspace (measured). A model with a Humanoid coming in holds its tools so too (a model made out of the
-/// DataModel with its tools: a Clone's). A server's and a lone client's; a loopback client's copies' tools come in one by one.
+/// DataModel with its tools: a Clone's). On a client those of its own character, which Character may name before it comes in (Studio
+/// 0.751: tools/parity/probes/loopback/client_tool_character.luau), and of what its server sends ([`entered`]).
 #[inline]
 pub(crate) fn entered_data_model(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId) {
     // (nothing waits and either no children or no Tool exists in the DOM at all)

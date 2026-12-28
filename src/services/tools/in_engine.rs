@@ -79,14 +79,6 @@ impl Tools {
         self.link.is_none()
     }
 
-    /// Whether a subtree coming into the DataModel may bring tools to equip ([`entered_data_model`]): on a loopback client, one its
-    /// server sends
-    #[inline]
-    #[doc(hidden)]
-    pub fn takes_entries(&self) -> bool {
-        self.link.as_ref().is_none_or(|link| link.receiving.get())
-    }
-
     /// The client's player whose move of `id` a loopback server is taking now ([`from_client`]): replicate.rs sends the move to
     /// the other clients only
     #[inline]

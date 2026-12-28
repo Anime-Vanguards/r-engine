@@ -1,0 +1,25 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 22 of 22 lines all 3 sessions print alike; recording automation/paired/client_tool_character/2026-12-28-010359-73dcbc
+# captured: 2026-12-28
+client: tool, then character | before it is the character | E in Made, C in Backpack | 
+client: tool, then character | as the character | E in Made, C in Backpack | 
+client: tool, then character | EquipTool C | E in Backpack, C in Made | Equipped C Instance
+client: tool, then character | EquipTool E | E in Made, C in Backpack | Unequipped C, Equipped E Instance
+client: tool, then character | UnequipTools | E in Backpack, C in Backpack | Unequipped E
+client: character, then tool | as the character | E in Made, C in Backpack | Equipped E Instance
+client: character, then tool | EquipTool C | E in Backpack, C in Made | Unequipped E, Equipped C Instance
+client: character, then tool | EquipTool E | E in Made, C in Backpack | Unequipped C, Equipped E Instance
+client: character, then tool | UnequipTools | E in Backpack, C in Backpack | Unequipped E
+client: tool, model in, then character | before it is the character | E in Made, C in Backpack | 
+client: tool, model in, then character | as the character | E in Made, C in Backpack | 
+client: tool, model in, then character | EquipTool C | E in Backpack, C in Made | Equipped C Instance
+client: tool, model in, then character | EquipTool E | E in Made, C in Backpack | Unequipped C, Equipped E Instance
+client: tool, model in, then character | UnequipTools | E in Backpack, C in Backpack | Unequipped E
+client: character, then model in with tool | as the character | E in Made, C in Backpack | Equipped E Instance
+client: character, then model in with tool | EquipTool C | E in Backpack, C in Made | Unequipped E, Equipped C Instance
+client: character, then model in with tool | EquipTool E | E in Made, C in Backpack | Unequipped C, Equipped E Instance
+client: character, then model in with tool | UnequipTools | E in Backpack, C in Backpack | Unequipped E
+client: tool in the Backpack, then EquipTool | as the character | E in Made, C in Backpack | Equipped E Instance
+client: tool in the Backpack, then EquipTool | EquipTool C | E in Backpack, C in Made | Unequipped E, Equipped C Instance
+client: tool in the Backpack, then EquipTool | EquipTool E | E in Made, C in Backpack | Unequipped C, Equipped E Instance
+client: tool in the Backpack, then EquipTool | UnequipTools | E in Backpack, C in Backpack | Unequipped E

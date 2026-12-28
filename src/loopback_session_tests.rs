@@ -1321,6 +1321,59 @@ return {
     assert!(has(&lines, "client[2] print: seen in Held out Held"), "{lines:?}");
 }
 
+/// A client's own model that Player.Character names before it comes into the Workspace equips the tool in it as it comes in, and
+/// UnequipTools takes that off; one that is no character holds its tool unequipped (Studio 0.751:
+/// tools/parity/probes/loopback/client_tool_character.luau)
+#[test]
+fn a_clients_character_that_comes_in_with_a_tool_has_it_equipped() {
+    let summary = run_pair(
+        "client-tool-character",
+        r##"
+local Players = game:GetService("Players")
+return {
+	Server = function(Context) end,
+	Client = function(Context)
+		local Player = Players.LocalPlayer
+		while not Player.Character do
+			task.wait()
+		end
+		for _, Named in { false, true } do
+			local Log = {}
+			local Model = Instance.new("Model")
+			Instance.new("Humanoid").Parent = Model
+			local Tool = Instance.new("Tool")
+			Tool.RequiresHandle = false
+			Tool.Equipped:Connect(function()
+				table.insert(Log, "equipped")
+			end)
+			Tool.Unequipped:Connect(function()
+				table.insert(Log, "unequipped")
+			end)
+			Tool.Parent = Model
+			if Named then
+				Player.Character = Model
+			end
+			Model.Parent = workspace
+			task.wait(0.1)
+			table.insert(Log, "then")
+			if Named then
+				Model.Humanoid:UnequipTools()
+			end
+			task.wait(0.1)
+			print("named", Named, table.concat(Log, " "))
+		end
+		print("@done")
+	end,
+}
+"##,
+        None,
+        &["--seconds", "4"],
+    );
+    let lines = lines(&summary);
+    assert!(has(&lines, "client print: named false then"), "{lines:?}");
+    assert!(has(&lines, "client print: named true equipped then unequipped"), "{lines:?}");
+}
+
 /// A host that makes its own first client (r-interface's stories): the server started alone, the host's client linked, then the roster's
 /// other clients started and linked after it (`start_others`: a client that cannot start is named by its place in the roster and
 /// its user id); `begin_session` starts the server's part of the harness and joins the players, then each client's part, the

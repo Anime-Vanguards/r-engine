@@ -380,7 +380,7 @@ fn reparent(
     // into the DataModel equips its tools in the Workspace: services/tools.rs)
     if is_any_tool && Some(id_class) == state.collection.tools.class {
         super::super::services::tools::moved(state, reflection, hooks, id, old_parent, new_parent);
-    } else if inside_after && !inside_before && state.collection.tools.takes_entries() {
+    } else if inside_after && !inside_before {
         super::super::services::tools::entered_data_model(state, reflection, hooks, id);
     }
     // Joints and parts entering a WorldRoot link up, and those leaving every world leave their parts' lists of active joints
