@@ -39,26 +39,28 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, properties: Vec<String>, depth: u
     let watched: FxHashSet<NameId> = properties.iter().filter_map(|name| engine.reflection.name_id(name)).collect();
     let root = root.unwrap_or(engine.world().workspace);
     let writes: Rc<RefCell<Vec<Write>>> = Rc::default();
+    let vm = lua.weak();
+    let stack = move || stack(depth, vm.try_upgrade().map_or(std::ptr::null_mut(), |lua| lua.state()));
     {
         let mut hooks = engine.hooks.borrow_mut();
-        let log = writes.clone();
+        let (log, stack_now) = (writes.clone(), stack.clone());
         hooks.hierarchy_changed.push(Box::new(move |state, id, old, new| {
             let within = |parent: Option<InstanceId>| parent.is_some_and(|parent| parent == root || state.dom.is_descendant_of(parent, root));
             let (add, remove) = (within(new), within(old));
-            log.borrow_mut().push(Write { parent: true, id, property: 0, attribute: None, old, new, add, remove, stack: stack(depth) });
+            log.borrow_mut().push(Write { parent: true, id, property: 0, attribute: None, old, new, add, remove, stack: stack_now() });
         }));
         if all || !watched.is_empty() {
-            let log = writes.clone();
+            let (log, stack) = (writes.clone(), stack.clone());
             hooks.property_changed.push(Box::new(move |_state, id, name| {
                 if all || watched.contains(&name) {
-                    log.borrow_mut().push(Write { parent: false, id, property: name, attribute: None, old: None, new: None, add: false, remove: false, stack: stack(depth) });
+                    log.borrow_mut().push(Write { parent: false, id, property: name, attribute: None, old: None, new: None, add: false, remove: false, stack: stack() });
                 }
             }));
         }
         if all {
             let log = writes.clone();
             hooks.attribute_changed.push(Box::new(move |_state, id, name| {
-                log.borrow_mut().push(Write { parent: false, id, property: 0, attribute: Some(name.to_owned()), old: None, new: None, add: false, remove: false, stack: stack(depth) });
+                log.borrow_mut().push(Write { parent: false, id, property: 0, attribute: Some(name.to_owned()), old: None, new: None, add: false, remove: false, stack: stack() });
             }));
         }
     }

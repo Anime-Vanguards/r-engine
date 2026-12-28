@@ -753,7 +753,7 @@ impl Recorder {
                     Some(&script) => script,
                     None => {
                         let text = CStr::from_ptr(debug.short_src).to_string_lossy().into_owned();
-                        let engine = text == "[C]" || text.starts_with("r-engine.") || text.starts_with("r-interface.") || text.contains("prelude");
+                        let engine = crate::in_base::engine_chunk(&text);
                         // (the engine's own Luau is marked with an empty name; it never becomes a site)
                         let name = if engine { String::new() } else { text.strip_prefix("[string \"").and_then(|inner| inner.strip_suffix("\"]")).unwrap_or(&text).to_string() };
                         self.scripts.push(name);

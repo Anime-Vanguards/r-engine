@@ -282,6 +282,33 @@ fn a_long_call_is_followed_by_the_timeout_at_the_next_safepoint() {
     }
 }
 
+/// A timeout due inside a Context function's wrapper (an `r-engine.*` chunk) waits for the script's own next safepoint, as one
+/// inside an `r-interface.*` chunk does.
+#[test]
+fn a_timeout_due_in_the_engines_own_luau_comes_in_the_script_that_called_it() {
+    for chunk in ["=r-engine.checkpoint", "=r-interface.services"] {
+        let (_, looped) = {
+            let (lua, engine, timeout) = start_exact(1000.0);
+            let measured = charged(&lua, &engine, "local X = 1 for I = 1, 1e5 do X = (X * 7 + 3) % 1000003 end");
+            timeout.detach();
+            measured
+        };
+        let (lua, engine, timeout) = start_exact(0.5 * looped);
+        script_says_when_the_watchdog_comes(&lua, &engine, &timeout);
+        let wrapper: LuaFunction = lua
+            .load("local shared = ... shared.Watchdog.Came = true local X = 1 for I = 1, 1e5 do X = (X * 7 + 3) % 1000003 end shared.Stage = 1")
+            .set_name(chunk)
+            .into_function()
+            .unwrap();
+        shared(&engine).set("Wrapper", wrapper).unwrap();
+        let outcome = call(&lua, &engine, "shared.Wrapper(shared) for I = 1, 1000 do end shared.Stage = 2");
+        let stage: Option<i64> = shared(&engine).get("Stage").unwrap();
+        assert!(timed_out(&outcome) && stage == Some(1), "{chunk}: {outcome}, stage {stage:?}");
+        assert_eq!(timeout.timeouts(), 1, "{chunk}");
+        timeout.detach();
+    }
+}
+
 /// Script work and a call each under the limit and together past it, in one resumption: the timeout's error comes at the
 /// first safepoint after the call, as a client's (Studio 0.747, a 0.5 s limit: 0.3 s busy, then a 0.43 s sort);
 /// the call alone runs to its end

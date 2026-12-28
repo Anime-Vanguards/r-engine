@@ -212,7 +212,14 @@ pub fn client_error_text(message: &str, trace: &str) -> String {
 /// Whether a traceback's chunk is a script's: the engine's own Luau (`r-interface.*`, and `r-engine.*`, the Context functions'
 /// wrappers) has no frame in Roblox's stack text, nor has a C function (`[C]`)
 fn names_script_code(chunk: &str) -> bool {
-    !chunk.starts_with("r-interface.") && !chunk.starts_with("r-engine.") && !chunk.starts_with('[')
+    !engine_chunk(chunk) && !chunk.starts_with('[')
+}
+
+/// Whether a chunk, by the name a frame gives it (`short_src`, or `source` without its `=`), is the engine's own Luau or a C
+/// function's. A script's chunk is its full name in the DataModel, whatever its words are.
+pub(crate) fn engine_chunk(chunk: impl AsRef<[u8]>) -> bool {
+    let chunk = chunk.as_ref();
+    chunk == b"[C]" || chunk.starts_with(b"r-engine.") || chunk.starts_with(b"r-interface.")
 }
 
 /// The frames of a Luau traceback (`<chunk>:<line>[ function <name>]` a line) as Roblox's stack text names them, the script's

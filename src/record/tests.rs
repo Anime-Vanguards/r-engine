@@ -3690,6 +3690,45 @@ fn trace_writes_names_the_line_of_each_write() {
     assert!(entries[2].starts_with("property Part nil nil Size ") && entries[2].ends_with(":7"), "{entries:?}");
     assert!(entries[3].starts_with("parent Model false true - ") && entries[3].ends_with(":9"), "{entries:?}");
 }
+/// Context.TraceWrites names the thread that writes: Instance.new with a parent on a thread another one spawned, and before any
+/// metamethod ran; a method called through its value; and nothing for the engine's own writes once a script has written. A
+/// script whose path has the word "prelude" is a script.
+#[test]
+fn trace_writes_follows_the_thread_that_writes() {
+    let root = crate::test_temp::Temp::new("trace-thread-test");
+    let harness = root.join("Prelude.prelude.luau");
+    std::fs::write(
+        &harness,
+        "return function(Context)\n\
+         local Drain = Context.TraceWrites({}, 1)\n\
+         local First = Instance.new('Folder', workspace)\n\
+         First.Name = 'First'\n\
+         task.spawn(function()\n\
+         First.Parent = nil\n\
+         local Second = Instance.new('Folder', workspace)\n\
+         local Destroy = Second.Destroy\n\
+         Destroy(Second)\n\
+         end)\n\
+         First.Parent = workspace\n\
+         game:GetService('Debris'):AddItem(First, 0)\n\
+         task.wait(0.1)\n\
+         local Out = {}\n\
+         for _, W in Drain() do\n\
+         table.insert(Out, W.Stack[1] or 'none')\n\
+         end\n\
+         print(table.concat(Out, '|'))\n\
+         end",
+    )
+    .unwrap();
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let emulator = crate::Emulator::start(engine, &crate::mount::ProjectSpec::default()).expect("emulator");
+    let args = super::run::RecordArgs { harness: harness.to_string_lossy().into_owned(), ..schedule_args(0.5, 60.0, None) };
+    let ran = super::run::run(&emulator.lua, &emulator.engine, &args, None).expect("run");
+    assert_eq!(ran.status, "ok", "{:?}", ran.failure);
+    let lines: Vec<String> = emulator.output().iter().map(|line| line.message.clone()).collect();
+    let sites: Vec<&str> = lines.last().expect("output").split('|').map(|site| site.rsplit(':').next().unwrap()).collect();
+    assert_eq!(sites, ["3", "6", "7", "9", "11", "none"], "{lines:?}");
+}
 /// Context.TraceWrites({'*'}) reports every property write that changes a value, and SetAttribute, with the line of
 /// each: CastShadow, a Motor6D's C0, a Color and an attribute; a write of the value a property already holds and an
 /// attribute set to what it was report nothing.

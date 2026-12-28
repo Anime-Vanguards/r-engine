@@ -233,7 +233,7 @@ pub fn set_metatable(lua: &Lua, metatable: LuaTable) -> LuaResult<()> {
 
 #[inline(never)]
 unsafe extern "C-unwind" fn meta_newindex(state: *mut ffi::lua_State) -> c_int {
-    crate::trace::enter(state);
+    let _traced = crate::trace::enter(state);
     crate::boundary::enter(state);
     crate::boundary::access_begin(state);
     // (host time: the call's time is its line's)

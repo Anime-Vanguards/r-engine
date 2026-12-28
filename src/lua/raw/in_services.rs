@@ -162,6 +162,7 @@ pub(crate) unsafe fn reveal_stack_arguments(state: *mut ffi::lua_State) {
 #[doc(hidden)]
 #[inline(never)]
 pub unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_int {
+    let _traced = crate::trace::enter(state);
     crate::boundary::enter(state);
     // (host time: the call's time is its line's)
     let _time = unsafe { crate::luau_profile::ApiCall::new(state) };

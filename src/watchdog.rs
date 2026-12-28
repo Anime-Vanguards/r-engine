@@ -963,7 +963,7 @@ pub fn thread_cpu_seconds() -> Option<f64> {
     None
 }
 
-/// Whether the running function is the engine's own Luau (`=r-interface.*` chunks): Roblox's timeout never fires inside the engine,
+/// Whether the running function is the engine's own Luau (in_base.rs engine_chunk): Roblox's timeout never fires inside the engine,
 /// so it waits for the script's next safepoint
 fn in_engine_luau(state: *mut lua_State) -> bool {
     unsafe {
@@ -971,8 +971,13 @@ fn in_engine_luau(state: *mut lua_State) -> bool {
         if mlua::ffi::lua_getinfo(state, 0, c"s".as_ptr(), &mut debug) == 0 || debug.source.is_null() {
             return false;
         }
-        CStr::from_ptr(debug.source).to_bytes().starts_with(b"=r-interface.")
+        engine_source(debug.source)
     }
+}
+
+/// Whether a chunk's name is the engine's own Luau's.
+unsafe fn engine_source(source: *const std::ffi::c_char) -> bool {
+    unsafe { CStr::from_ptr(source) }.to_bytes().strip_prefix(b"=").is_some_and(crate::in_base::engine_chunk)
 }
 
 /// Raises the timeout's error in `state` ([`POINT_TIMEOUT_MESSAGE`] for its resumption point's), after the position of the running
@@ -1002,7 +1007,7 @@ fn caller_is_script(state: *mut lua_State) -> bool {
         if mlua::ffi::lua_getinfo(state, 1, c"sl".as_ptr(), &mut debug) == 0 || debug.currentline <= 0 || debug.source.is_null() {
             return false;
         }
-        !CStr::from_ptr(debug.source).to_bytes().starts_with(b"=r-interface.")
+        !engine_source(debug.source)
     }
 }
 

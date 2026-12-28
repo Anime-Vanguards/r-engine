@@ -43,7 +43,7 @@ unsafe fn namecall_replaced(state: *mut ffi::lua_State, slot: c_int) -> c_int {
 #[doc(hidden)]
 #[inline(never)]
 pub unsafe extern "C-unwind" fn meta_namecall(state: *mut ffi::lua_State) -> c_int {
-    crate::trace::enter(state);
+    let _traced = crate::trace::enter(state);
     crate::boundary::enter(state);
     // (host time: the call's time is its line's)
     let _time = unsafe { crate::luau_profile::ApiCall::new(state) };

@@ -11,7 +11,8 @@ use std::sync::atomic::Ordering;
 pub static ENABLED: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
-    /// The Lua thread of the metamethod now running (set by `enter`, only while tracing)
+    /// The Lua thread of the innermost Instance metamethod or Instance.new now running, null outside one (set by [`enter`], only
+    /// while tracing)
     static CURRENT: Cell<*mut mlua::ffi::lua_State> = const { Cell::new(std::ptr::null_mut()) };
 }
 
@@ -38,20 +39,34 @@ pub struct Write {
     pub stack: Vec<String>,
 }
 
-/// Called by the Instance metamethods on entry. One relaxed load when tracing is off.
+/// Called by the Instance metamethods and Instance.new on entry; what it gives back is held until the call ends, when the thread
+/// of the call around it, or none, is the one that writes. One relaxed load when tracing is off.
 #[inline]
-pub fn enter(state: *mut mlua::ffi::lua_State) {
-    if ENABLED.load(Ordering::Relaxed) {
-        CURRENT.with(|current| current.set(state));
+#[must_use]
+pub fn enter(state: *mut mlua::ffi::lua_State) -> Entered {
+    Entered(ENABLED.load(Ordering::Relaxed).then(|| CURRENT.with(|current| current.replace(state))))
+}
+
+/// A call [`enter`] noted, with the thread of the one around it.
+pub struct Entered(Option<*mut mlua::ffi::lua_State>);
+
+impl Drop for Entered {
+    #[inline]
+    fn drop(&mut self) {
+        if let Some(outer) = self.0 {
+            CURRENT.with(|current| current.set(outer));
+        }
     }
 }
 
-/// The innermost `depth` Luau frames of the thread last entered through a metamethod.
+/// The innermost `depth` Luau frames of the thread that writes: the one an Instance metamethod or Instance.new runs on, else
+/// `running`, the thread of the engine function mlua now runs (a method called through its value); the VM's main thread, which has
+/// no frames, when no script's call is running.
 #[doc(hidden)]
-pub fn stack(depth: usize) -> Vec<String> {
-    let state = CURRENT.with(Cell::get);
+pub fn stack(depth: usize, running: *mut mlua::ffi::lua_State) -> Vec<String> {
+    let entered = CURRENT.with(Cell::get);
+    let state = if entered.is_null() { running } else { entered };
     let mut frames = Vec::new();
-    // (a thread that is not running is a stale one: the write came from the engine, not from Luau)
     if state.is_null() || unsafe { mlua::ffi::lua_status(state) } != mlua::ffi::LUA_OK {
         return frames;
     }
@@ -64,8 +79,8 @@ pub fn stack(depth: usize) -> Vec<String> {
                 continue;
             }
             let source = CStr::from_ptr(debug.short_src).to_string_lossy();
-            // (C functions and the engine's own Luau, the prelude, are not the writer)
-            if source == "[C]" || source.starts_with("r-engine.") || source.starts_with("r-interface.") || source.contains("prelude") {
+            // (C functions and the engine's own Luau are not the writer)
+            if crate::in_base::engine_chunk(source.as_ref()) {
                 continue;
             }
             // (a chunk loaded from a string is named `[string "Path"]`)
