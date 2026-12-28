@@ -593,6 +593,38 @@ fn glass_parts_leave_the_world_while_they_are_gone() {
     assert_eq!(pane, [0.0, 1.0]);
 }
 
+/// A Glass part comes back at the Transparency written while it was out of the world, its own or the client's modifier
+#[test]
+fn glass_comes_back_at_the_transparency_written_while_it_was_away() {
+    let (playback, _, _, _) = record(
+        r#"
+        local function Pane(Name)
+            local Part = Instance.new("Part")
+            Part.Name = Name
+            Part.Material = Enum.Material.Glass
+            Part.Transparency = 0.25
+            Part.Parent = workspace
+            return Part
+        end
+        local Own, Modified, Same = Pane("Own"), Pane("Modified"), Pane("Same")
+        task.spawn(function()
+            for _ = 1, 3 do task.wait() end
+            Own.Parent, Modified.Parent, Same.Parent = nil, nil, nil
+            task.wait()
+            Own.Transparency = 0.75
+            Modified.LocalTransparencyModifier = 0.5
+            for _ = 1, 3 do task.wait() end
+            Own.Parent, Modified.Parent, Same.Parent = workspace, workspace, workspace
+        end)
+        "#,
+        15,
+    );
+    let sets = |name: &str| -> Vec<f64> { find(&playback["actions"], |a| a["target"] == name && a["set"]["Transparency"].is_number()).iter().map(|a| a["set"]["Transparency"].as_f64().unwrap()).collect() };
+    assert_eq!(sets("Own"), [0.75], "{playback}");
+    assert_eq!(sets("Modified"), [0.625], "{playback}");
+    assert!(sets("Same").is_empty(), "{playback}");
+}
+
 #[test]
 fn highlights_enter_and_leave_the_world_even_when_disabled() {
     let (playback, _, scene, _) = record(

@@ -4635,6 +4635,19 @@ fn hide(record: &mut Record, engine: &Engine, frame: u32, cursor: Option<&stream
     }
 }
 
+/// The Transparency a client draws a part or decal at now (its own and its LocalTransparencyModifier)
+fn sample_effective(inner: &mut Inner, state: &State, engine: &Engine, index: usize) {
+    let frame = inner.frame;
+    let value = encode::number(effective_transparency(state, engine, inner.records[index].id));
+    let changed = {
+        let cursor = if inner.fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)) } else { None };
+        change_with_cursor(&mut inner.records[index], transparency_name(engine), Track::Plain, value, frame, cursor)
+    };
+    if changed {
+        inner.mark_touched(index);
+    }
+}
+
 /// Every tracked property of a record as it is now (a copy coming back, whose writes while it
 /// was away were not seen).
 fn resample(inner: &mut Inner, state: &State, engine: &Engine, index: usize) {
@@ -4657,7 +4670,7 @@ fn resample(inner: &mut Inner, state: &State, engine: &Engine, index: usize) {
             Track::Attachment => {
                 inner.mark_sampled(index);
             }
-            Track::Effective => {}
+            Track::Effective => sample_effective(inner, state, engine, index),
             _ => {
                 if let Some(value) = current(state, engine, id, name, track) {
                     let changed = {
@@ -5801,16 +5814,7 @@ fn sample_changes(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lightin
             Track::Attachment => {
                 inner.mark_sampled(index);
             }
-            Track::Effective => {
-                let value = encode::number(effective_transparency(state, engine, id));
-                let changed = {
-                    let cursor = if fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)) } else { None };
-                    change_with_cursor(&mut inner.records[index], transparency_name(engine), Track::Plain, value, frame, cursor)
-                };
-                if changed {
-                    inner.mark_touched(index);
-                }
-            }
+            Track::Effective => sample_effective(inner, state, engine, index),
             _ => match current(&state, engine, id, name, track) {
                 Some(value) => {
                     let changed = {
