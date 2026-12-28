@@ -407,6 +407,15 @@ fn admit_late(here: &Emulator, link: &Link, due: u64) -> Result<(), String> {
     Ok(())
 }
 
+/// A client has the join's copy, whichever way it joined (at the session's start, beside a server on a thread of its own, or
+/// late): what it makes and starts of its own then
+fn arrived(client: &Rc<Engine>) {
+    // (a client has an empty ServerScriptService: measured, tools/parity/probes/loopback/replicated_services.luau)
+    let _ = crate::services::get_service(client, client.world().game, "ServerScriptService");
+    crate::lua::globals::join_local_player(client);
+    regions::begin(client);
+}
+
 /// The clients' part of the late joins `due` ([`admit_late`] made the server's), after the server's frame was sent: each gets the
 /// join's copy of the server's replicated containers as they are now ([`replicate::join_late`]), its local player StarterPlayer's
 /// settings from it, and steps from this frame on; then its harness part or the place's own client scripts start
@@ -426,8 +435,7 @@ fn join_late(here: &Emulator, link: &Link, due: u64) -> Result<(), String> {
         let joined = replicate::join_late(&here.engine, &joiner);
         quiet.leave(&mut other.engine.state.borrow_mut());
         joined.map_err(named)?;
-        let _ = crate::services::get_service(&other.engine, other.engine.world().game, "ServerScriptService");
-        crate::lua::globals::join_local_player(&other.engine);
+        arrived(&other.engine);
         bridge.joined.set(true);
         bridge.joined_at.set(frames);
         link.late.set(link.late.get().saturating_sub(1));
@@ -547,10 +555,7 @@ pub fn join(client_lua: &Lua, client: &Rc<Engine>) -> Result<(), String> {
     }
     let frames = server.state.borrow().sched.frame;
     for (((_, engine), bridge), server_bridge) in clients.iter().zip(&bridges).zip(&server_bridges) {
-        // (a client has an empty ServerScriptService: measured, tools/parity/probes/loopback/replicated_services.luau)
-        let _ = crate::services::get_service(engine, engine.world().game, "ServerScriptService");
-        crate::lua::globals::join_local_player(engine);
-        regions::begin(engine);
+        arrived(engine);
         for half in halves(server_bridge, bridge) {
             half.joined.set(true);
             half.joined_at.set(frames);
@@ -1324,9 +1329,7 @@ fn join_threaded(client: &Rc<Engine>, link: &Link) -> Result<(), String> {
     quiet.leave(&mut client.state.borrow_mut());
     made?;
     bridge.server_default_sounds.set(default_sounds);
-    let _ = crate::services::get_service(client, client.world().game, "ServerScriptService");
-    crate::lua::globals::join_local_player(client);
-    regions::begin(client);
+    arrived(client);
     bridge.joined.set(true);
     bridge.joined_at.set(frames);
     Ok(())

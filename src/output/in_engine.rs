@@ -67,6 +67,8 @@ impl Output {
             // (the client's own list is never borrowed while the server runs: the pair steps one side at a time)
             if let Ok(mut state) = client.state.try_borrow_mut() {
                 state.output.push(entry);
+                // (the cap is that list's: the writer stops at it too, whose own VM the caller of `add` or `missing` ends)
+                self.cap_exceeded |= state.output.cap_exceeded;
                 return;
             }
         }

@@ -209,6 +209,12 @@ pub fn client_error_text(message: &str, trace: &str) -> String {
     text
 }
 
+/// Whether a traceback's chunk is a script's: the engine's own Luau (`r-interface.*`, and `r-engine.*`, the Context functions'
+/// wrappers) has no frame in Roblox's stack text, nor has a C function (`[C]`)
+fn names_script_code(chunk: &str) -> bool {
+    !chunk.starts_with("r-interface.") && !chunk.starts_with("r-engine.") && !chunk.starts_with('[')
+}
+
 /// The frames of a Luau traceback (`<chunk>:<line>[ function <name>]` a line) as Roblox's stack text names them, the script's
 /// own code only: `Script '<chunk>', Line <n>`, with ` - function <name>` for a named function ([`client_error_text`]).
 #[doc(hidden)]
@@ -220,7 +226,7 @@ pub fn stack_frames(trace: &str) -> Vec<String> {
             None => (line, None),
         };
         let Some((chunk, number)) = place.rsplit_once(':') else { continue };
-        if chunk.starts_with("r-interface.") || chunk.starts_with('[') || number.parse::<u32>().is_err() {
+        if !names_script_code(chunk) || number.parse::<u32>().is_err() {
             continue;
         }
         frames.push(match function {
@@ -242,7 +248,7 @@ pub fn script_error_trace(trace: &str) -> String {
             None => (line, None),
         };
         let Some((chunk, number)) = place.rsplit_once(':') else { continue };
-        if chunk.starts_with("r-interface.") || chunk.starts_with('[') || number.parse::<u32>().is_err() {
+        if !names_script_code(chunk) || number.parse::<u32>().is_err() {
             continue;
         }
         match function {

@@ -255,6 +255,9 @@ impl SentDeparture {
 }
 
 pub struct Bridge {
+    /// The client's copies the bridge pins: those the server has outside the containers. Another holder's pin of a copy (a
+    /// registered animation clip's, a tween's) is not the bridge's to take ([`Bridge::hold`], [`Bridge::release`])
+    held: RefCell<rustc_hash::FxHashSet<InstanceId>>,
     /// Frames each way: a batch sealed at a frame's end is delivered at the receiver's frame start this many frames on (1:
     /// its next frame, the measured minimum of a local session)
     pub latency: u32,
@@ -378,6 +381,7 @@ impl Bridge {
             ranks: Default::default(),
             client: RefCell::new(std::rc::Weak::new()),
             deferred: Default::default(),
+            held: Default::default(),
             receiving: Cell::new(false),
             looking: Cell::new(false),
             imported: Default::default(),
@@ -403,6 +407,22 @@ impl Bridge {
     pub fn send_unreliable(&self, from: Side, message: Msg) {
         if !self.cut.get() {
             self.streams[from.index()].borrow_mut().unreliable.push(message);
+        }
+    }
+
+    /// Pins a client's copy the server took out of the containers (one pin of the bridge's, however often it is asked)
+    #[doc(hidden)]
+    pub fn hold(&self, client: &mut crate::dom::Dom, copy: InstanceId) {
+        if self.held.borrow_mut().insert(copy) {
+            client.pin(copy);
+        }
+    }
+
+    /// Takes back the pin of [`Bridge::hold`], if the bridge has one on `copy`: never another holder's
+    #[doc(hidden)]
+    pub fn release(&self, client: &mut crate::dom::Dom, copy: InstanceId) {
+        if self.held.borrow_mut().remove(&copy) {
+            client.unpin(copy);
         }
     }
 

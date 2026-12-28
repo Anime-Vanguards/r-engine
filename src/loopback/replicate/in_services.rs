@@ -414,14 +414,15 @@ pub fn take_deferred(client: &Engine, bridge: &Bridge, copy: InstanceId, deferre
             ids.pair(node.id, made_copy);
             made.push(made_copy);
         }
+        // (a tag's signal says nothing of an import, whether the copy is in the DataModel already or enters with its tree)
         for (node, &made_copy) in nodes.iter().zip(&made) {
             for tag in &node.tags {
-                crate::services::tag_added(&mut state, made_copy, tag);
+                crate::services::note_tag(&mut state, made_copy, tag);
             }
         }
         if placeholder {
             for tag in &root.tags {
-                crate::services::tag_added(&mut state, copy, tag);
+                crate::services::note_tag(&mut state, copy, tag);
             }
         }
         for (holder, name, target) in refs {

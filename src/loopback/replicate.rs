@@ -2229,9 +2229,7 @@ pub(super) fn destroy_run(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint
         if client.state.borrow().dom.at(copy).has(flags::DESTROYED) {
             continue;
         }
-        if client.state.borrow().dom.is_pinned(copy) {
-            client.state.borrow_mut().dom.unpin(copy);
-        }
+        endpoint.bridge.release(&mut client.state.borrow_mut().dom, copy);
         let _ = crate::lua::instance::destroy_leaving(lua, client, copy, Some(&later));
     }
     Ok(())
@@ -2321,7 +2319,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
                 state.dom.children_of(copy).iter().copied().filter(|&child| ids.to_server.get(child).is_some()).collect()
             };
             for child in children {
-                client.state.borrow_mut().dom.pin(child);
+                bridge.hold(&mut client.state.borrow_mut().dom, child);
                 let _ = crate::lua::instance::set_parent(client, child, None);
             }
         }
@@ -2332,9 +2330,9 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             {
                 let mut state = client.state.borrow_mut();
                 if parent.is_none() {
-                    state.dom.pin(copy);
-                } else if state.dom.is_pinned(copy) {
-                    state.dom.unpin(copy);
+                    bridge.hold(&mut state.dom, copy);
+                } else {
+                    bridge.release(&mut state.dom, copy);
                 }
             }
             let _ = crate::lua::instance::set_parent(client, copy, parent);
@@ -2386,9 +2384,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
                 }
             }
             let Some(copy) = live(id) else { return Ok(()) };
-            if client.state.borrow().dom.is_pinned(copy) {
-                client.state.borrow_mut().dom.unpin(copy);
-            }
+            bridge.release(&mut client.state.borrow_mut().dom, copy);
             let _ = crate::lua::instance::destroy(lua, client, copy);
         }
         Msg::CollisionGroups(snapshot) => {
@@ -2643,7 +2639,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
                 state.dom.children_of(copy).iter().copied().filter(|&child| ids.to_server.get(child).is_some()).collect()
             };
             for child in children {
-                client.state.borrow_mut().dom.pin(child);
+                bridge.hold(&mut client.state.borrow_mut().dom, child);
                 let _ = crate::lua::instance::set_parent(client, child, None);
             }
         }
@@ -2653,9 +2649,9 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             {
                 let mut state = client.state.borrow_mut();
                 if parent.is_none() {
-                    state.dom.pin(copy);
-                } else if state.dom.is_pinned(copy) {
-                    state.dom.unpin(copy);
+                    bridge.hold(&mut state.dom, copy);
+                } else {
+                    bridge.release(&mut state.dom, copy);
                 }
             }
             let _ = crate::lua::instance::set_parent(client, copy, parent);
@@ -2713,9 +2709,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
                 }
             }
             let Some(copy) = live(id) else { return Ok(()) };
-            if client.state.borrow().dom.is_pinned(copy) {
-                client.state.borrow_mut().dom.unpin(copy);
-            }
+            bridge.release(&mut client.state.borrow_mut().dom, copy);
             let _ = crate::lua::instance::destroy(lua, client, copy);
         }
         Msg::CollisionGroups(snapshot) => {

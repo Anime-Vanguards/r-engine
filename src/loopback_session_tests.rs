@@ -2255,3 +2255,64 @@ return {
         assert!(has(&lines, line), "{line}\n{lines:#?}");
     }
 }
+
+/// A client that joins later in a streaming place gets the streaming's own start, as one that joins with the session does:
+/// Workspace.PersistentLoaded fires for its player
+#[test]
+fn a_late_roster_client_is_told_its_persistent_models_are_loaded() {
+    let place = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")).join("tests/data/stream-out.rbxlx");
+    let summary = run_pair(
+        "late-streaming",
+        r##"
+local Me = game:GetService("Players").LocalPlayer
+return {
+    Server = function() end,
+    Client = function()
+        workspace.PersistentLoaded:Connect(function(Player)
+            print("loaded", Player == Me)
+        end)
+        task.wait(1.5)
+    end,
+}
+"##,
+        None,
+        &["--snapshot", &place.to_string_lossy(), "--streaming", "128", "--seconds", "4", "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93},"joinAt":1}]"#],
+    );
+    let lines = lines(&summary);
+    for client in ["client[41]", "client[93]"] {
+        assert!(has(&lines, &format!("{client} print: loaded true")), "{client}: {lines:?}");
+    }
+}
+
+/// A client whose profile alone names a group joins it by a prompt on the server as well, where the server's run has no profile
+#[test]
+fn a_later_clients_own_profile_answers_its_group_prompt() {
+    let summary = run_pair(
+        "late-group",
+        r##"
+local Players, Groups = game:GetService("Players"), game:GetService("GroupService")
+-- (a prompt's answer goes to the server over MarketplaceService, which both sides have from the join only where the server has made it)
+game:GetService("MarketplaceService")
+return {
+    Server = function()
+        task.wait(1.7)
+        for _, Player in Players:GetPlayers() do
+            print("in", Player.UserId, Player:IsInGroup(7))
+        end
+    end,
+    Client = function()
+        task.wait(0.5)
+        if Players.LocalPlayer.UserId == 93 then
+            print("prompt", pcall(Groups.PromptJoinAsync, Groups, 7))
+        end
+        task.wait(1.5)
+    end,
+}
+"##,
+        None,
+        &["--client-profile", r#"[{},{"identity":{"userId":93},"prompts":{"accepts":"all"},"web":{"groups":{"7":{"Name":"Seven"}}}}]"#],
+    );
+    let lines = lines(&summary);
+    assert!(lines.iter().any(|line| line.starts_with("client[93] print: prompt true")), "{lines:?}");
+    assert!(has(&lines, "server print: in 93 true"), "{lines:?}");
+}

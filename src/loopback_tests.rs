@@ -4904,6 +4904,45 @@ return {
     drop(emulator);
 }
 
+/// A tag's signal says nothing of a bundle that is imported into a copy the client has already, in a pair that steps ahead too
+#[cfg(feature = "bundles")]
+#[test]
+fn a_bundles_import_fires_no_tag_signal() {
+    let (done, emulator, _fetched, _dir) = run_bundles(
+        "bundles-tags",
+        r##"
+local Storage = game:GetService("ReplicatedStorage")
+return {
+	Server = function()
+		game:GetService("Players").PlayerAdded:Wait()
+		task.wait(0.3)
+		print("server", Storage.Library.Models.Machines.ServerFirst:HasTag("Machine"))
+	end,
+	Client = function()
+		local Signals = 0
+		game:GetService("CollectionService"):GetInstanceAddedSignal("Machine"):Connect(function()
+			Signals += 1
+		end)
+		local Touched = Storage.Library.Models.Machines.Touched
+		print("client touched", #Touched:GetChildren())
+		task.wait(0.6)
+		local Late = Storage.Library.Models.Machines.ServerFirst
+		print("client signals", Signals, Touched:HasTag("Machine"), Late:HasTag("Machine"))
+		print("@done")
+	end,
+}
+"##,
+        "ReplicatedStorage.Library",
+        &[],
+    );
+    let lines = lines(&done.summary);
+    assert_eq!(done.summary["status"], "ok", "{lines:?}");
+    assert!(has(&lines, "server print: server true"), "{lines:?}");
+    assert!(has(&lines, "client print: client touched 2"), "{lines:?}");
+    assert!(has(&lines, "client print: client signals 0 true true"), "{lines:?}");
+    drop(emulator);
+}
+
 /// A bundle that does not load leaves its copy a Folder (the server's warning, fetched once), a bundle at a path below a folder
 /// bundle lands in it on both sides and pairs with the server's, and a copy the client destroyed takes nothing when the server
 /// imports it later
@@ -6745,6 +6784,7 @@ fn a_pair_stepping_ahead_pairs_studio_instances_and_takes_bundle_imports() {
 fn ahead_bundles() {
     bundles_stay_lazy_and_the_server_imports_what_either_side_looks_at();
     a_bundle_waiting_in_a_world_is_imported_at_the_join();
+    a_bundles_import_fires_no_tag_signal();
     a_script_child_in_a_bundle_folder_arrives_as_a_change_after_the_bundles_members();
     a_bundle_imported_before_its_tree_reaches_the_client_arrives_with_it();
     a_bundle_entering_a_world_after_the_join_is_imported_on_either_side();
@@ -7004,6 +7044,82 @@ return {
         assert_eq!(states, 4, "server on its own thread: {threaded}");
         assert_eq!(clients(), servers(), "server on its own thread: {threaded}");
     }
+}
+
+/// The server's Destroy of an instance, or its move back into the containers, takes from the client's copy only the pin the
+/// replication itself holds: a clip the client registered from the copy stays what its id stands for
+#[test]
+fn a_registered_clip_outlives_the_servers_destroy_of_its_original() {
+    let summary = run_pair(
+        "clip-pin",
+        r##"
+local Storage = game:GetService("ReplicatedStorage")
+return {
+	Server = function()
+		for _, Name in { "Destroyed", "Moved" } do
+			local Clip = Instance.new("KeyframeSequence")
+			Clip.Name = Name
+			Instance.new("Keyframe", Clip)
+			Clip.Parent = Storage
+		end
+		task.wait(0.5)
+		Storage.Destroyed:Destroy()
+		local Moved = Storage.Moved
+		Moved.Parent = game:GetService("ServerStorage")
+		task.wait(0.1)
+		Moved.Parent = Storage
+		task.wait(0.1)
+		Moved:Destroy()
+	end,
+	Client = function()
+		local Clips = game:GetService("AnimationClipProvider")
+		local Ids = {}
+		for _, Name in { "Destroyed", "Moved" } do
+			table.insert(Ids, Clips:RegisterAnimationClip(Storage:WaitForChild(Name)))
+		end
+		task.wait(1)
+		for _ = 1, 3 do
+			-- (enough garbage that the clips' own handles are collected)
+			for _ = 1, 400 do
+				table.create(10000, 0)
+			end
+			task.wait(0.05)
+		end
+		for _, Id in Ids do
+			local Ok, Clip = pcall(Clips.GetAnimationClipAsync, Clips, Id)
+			print(Ok, if Ok then Clip.ClassName else Clip)
+		end
+		print("@done")
+	end,
+}
+"##,
+        None,
+        &[],
+    );
+    let lines = lines(&summary);
+    assert_eq!(lines.iter().filter(|line| *line == "client print: true KeyframeSequence").count(), 2, "{lines:#?}");
+}
+
+/// A loopback server that prints without end is stopped at the output's cap, which is the client's list's, as a client is
+#[test]
+fn a_servers_print_loop_ends_at_the_output_cap() {
+    let looping = "local Printed = 0 while true do Printed += 1 print('line', Printed) if Printed > 3000000 then break end end";
+    for side in ["Server", "Client"] {
+        let harness = format!("return {{ {side} = function() task.wait(0.2) {looping} end }}");
+        let started = std::time::Instant::now();
+        let summary = run_pair("server-cap", &harness, None, &["--max-output-bytes", "20000"]);
+        assert_eq!(summary["status"], "error", "{side}");
+        assert!(started.elapsed().as_secs_f64() < 8.0, "{side}: ran on past the cap for {:?}", started.elapsed());
+    }
+}
+
+/// An uncaught error a Context function raises into a harness has the harness's own lines in LogService's text and ScriptContext.Error's
+/// trace, not the engine's wrapper that raised it
+#[test]
+fn a_context_functions_error_names_no_engine_frame() {
+    let trace = "r-engine.replace:1 function Replace\nr-interface.lua:3\n[C] function error\nReplicatedStorage.Harness:7 function Client\n";
+    assert_eq!(crate::in_base::stack_frames(trace), ["Script 'ReplicatedStorage.Harness', Line 7 - function Client"]);
+    assert_eq!(crate::in_base::script_error_trace(trace), "ReplicatedStorage.Harness, line 7 - function Client\n");
 }
 
 /// Setting `BUNDLE_ROOT` on an already-parented copy via `fill_joined(..., fresh = false)` must raise
