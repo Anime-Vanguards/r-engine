@@ -7,7 +7,8 @@
 //! - A class styles the properties its list names (a class not listed, its nearest listed superclass's); any other name a rule
 //!   sets is ignored for it. BackgroundColor, Transparency, TextColor and Font style their current properties (BackgroundColor3,
 //!   BackgroundTransparency, TextColor3, FontFace); BorderColor, FontSize and TextWrap style nothing.
-//! - A value is cast to the property's type at the pass: a number's text is a number (`" 0.5 "`, `"0x10"`), a bool 0 or 1; a number
+//! - A value is cast to the property's type at the pass: a text is the number it starts with (`" 0.5 "`, `"0x10"`, `"7x"`; for an
+//!   int property only a whole decimal one alone: style_number_text.luau), a bool 0 or 1; a number
 //!   is a bool (0 false), `"true"` and `"false"` are; a number (`%.20g`), a bool, a Color3 (`1, 0, 0`) or an EnumItem (its name) is
 //!   text; a BrickColor is a Color3; an int rounds half away from zero and is its least value past its range or for not-a-number;
 //!   an enum takes an item of its own enum only. A float is a float32. Then the property's limits apply as for a write
@@ -118,22 +119,15 @@ fn failed(from: &Value, to: &str) -> String {
     format!("Unable to cast {} to {to}", type_name(from))
 }
 
-/// A number's text as a number: spaces around it, a `0x` hex form, an exponent; None for text that is no number (`inf` and `nan` too)
-fn text_number(text: &[u8]) -> Option<f64> {
-    let text = std::str::from_utf8(text).ok()?.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c'));
-    let (negative, digits) = match text.strip_prefix('-') {
-        Some(rest) => (true, rest),
-        None => (false, text.strip_prefix('+').unwrap_or(text)),
-    };
-    let number = if let Some(hex) = digits.strip_prefix("0x").or_else(|| digits.strip_prefix("0X")) {
-        u64::from_str_radix(hex, 16).ok()? as f64
-    } else {
-        if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit() || matches!(byte, b'.' | b'e' | b'E' | b'+' | b'-')) {
-            return None;
-        }
-        digits.parse::<f64>().ok()?
-    };
-    Some(if negative { -number } else { number })
+/// A text as an int property's number: whole, with a `-` or none before it and spaces around it, nothing else (`+7`, `7.5` and `0x7`
+/// are none); a float property's is read as any float argument's (tools/parity/probes/style_number_text.luau)
+fn int_text(text: &[u8]) -> Option<f64> {
+    let text = std::str::from_utf8(text.trim_ascii()).ok()?;
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok()
 }
 
 /// An int property's styled number: rounded half away from zero, the least int32 past the range or for not-a-number
@@ -175,10 +169,12 @@ pub(crate) fn cast(engine: &Engine, info: &PropertyInfo, value: &Value) -> Cast 
             let number = match value {
                 Value::Number(number) => *number,
                 Value::Bool(on) => *on as u8 as f64,
-                Value::String(text) => match text_number(text.as_bytes()) {
-                    Some(number) => number,
-                    None => return Cast::Failed(failed(value, &info.engine_type_name)),
-                },
+                Value::String(text) => {
+                    let whole = matches!(info.engine_type, EngineType::Integer | EngineType::Int64);
+                    let number = if whole { int_text(text.as_bytes()) } else { r_engine_luacore::lua::convert::in_luacore::leading_number(text.as_bytes()) };
+                    let Some(number) = number else { return Cast::Failed(failed(value, &info.engine_type_name)) };
+                    number
+                }
                 _ => return Cast::Failed(failed(value, &info.engine_type_name)),
             };
             match number_value(info, number) {

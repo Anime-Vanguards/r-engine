@@ -655,6 +655,95 @@ fn a_layer_reads_pseudo_instances_and_hears_them_change() {
     assert!(super::pseudo(&engine.state.borrow(), a).iter().all(|p| p.class != corner));
 }
 
+/// A rule nested in a `::UICorner` rule that names another class ("Merging two incompatible class filters") makes a pseudo-instance
+/// where the class is one of those (UIStroke) and nothing where it is not (Frame); the outer rule's corner stays
+#[test]
+fn a_nested_rule_of_a_class_no_element_wears_makes_nothing() {
+    let (lua, engine) = start_play();
+    let output = run_in(
+        &lua,
+        &engine,
+        r##"
+        local Gui = Instance.new("ScreenGui")
+        local Sheet = Instance.new("StyleSheet")
+        Sheet.Parent = Gui
+        for Name, Class in { A = "Frame", B = "UIStroke" } do
+            local F = Instance.new("Frame")
+            F.Name = Name
+            F.Parent = Gui
+            local Corner = Instance.new("StyleRule")
+            Corner.Selector = "#" .. Name .. "::UICorner"
+            Corner:SetProperty("CornerRadius", UDim.new(0, 4))
+            local Nested = Instance.new("StyleRule")
+            Nested.Selector = Class
+            Nested:SetProperty("Thickness", 5)
+            Nested:SetProperty("Size", UDim2.fromOffset(9, 9))
+            Nested.Parent = Corner
+            Corner.Parent = Sheet
+        end
+        local Link = Instance.new("StyleLink")
+        Link.StyleSheet = Sheet
+        Link.Parent = Gui
+        Gui.Parent = workspace
+        task.wait()
+        task.wait()
+        print(Gui.A:GetStyled("CornerRadius", "::UICorner"), Gui.B:GetStyled("CornerRadius", "::UICorner"), Gui.B:GetStyled("Thickness", "::UIStroke"))
+        "##,
+        0.2,
+    );
+    assert_eq!(output, ["print: 0, 4 0, 4 5"]);
+    let state = engine.state.borrow();
+    let worn = |name: &str| -> Vec<String> { super::pseudo(&state, named(&engine, name)).iter().map(|pseudo| engine.reflection.class(pseudo.class).name.to_string()).collect() };
+    assert_eq!(worn("A"), ["UICorner"]);
+    let mut both = worn("B");
+    both.sort();
+    assert_eq!(both, ["UICorner", "UIStroke"]);
+}
+
+/// A rule's text for an int property is a whole decimal number and nothing else, for a float one the number it starts with
+/// (tools/parity/expected/style_number_text.txt); what is none warns and styles nothing
+#[test]
+fn a_text_styles_an_int_property_by_its_digits_and_a_float_one_by_its_start() {
+    let (lua, engine) = start_play();
+    let output = run_in(
+        &lua,
+        &engine,
+        r##"
+        local Gui = Instance.new("ScreenGui")
+        local Sheet = Instance.new("StyleSheet")
+        Sheet.Parent = Gui
+        local Texts = { "7", " -7 ", "+7", "7.5", "0x7", "7x", "1e1", "--7", "+-7", "0x+7", "-0x1.8", "0x1p3", "0x1P-1", "0x", "" }
+        for Index, Text in Texts do
+            for _, Name in { "ZIndex", "Rotation" } do
+                local F = Instance.new("Frame")
+                F.Name = Name .. Index
+                F.Parent = Gui
+                local Rule = Instance.new("StyleRule")
+                Rule.Selector = "#" .. F.Name
+                Rule:SetProperty(Name, Text)
+                Rule.Parent = Sheet
+            end
+        end
+        local Link = Instance.new("StyleLink")
+        Link.StyleSheet = Sheet
+        Link.Parent = Gui
+        Gui.Parent = workspace
+        task.wait()
+        task.wait()
+        for _, Name in { "ZIndex", "Rotation" } do
+            local Got = {}
+            for Index in Texts do table.insert(Got, tostring(Gui[Name .. Index]:GetStyled(Name))) end
+            print(table.concat(Got, " "))
+        end
+        "##,
+        0.2,
+    );
+    let prints: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
+    assert_eq!(prints, ["7 -7 1 1 1 1 1 1 1 1 1 1 1 1 1", "7 -7 7 7.5 7 7 10 0 0 0 -1.5 8 0.5 0 0"], "{output:?}");
+    assert_eq!(output.iter().filter(|line| line.contains("Unable to cast string to int")).count(), 13, "{output:?}");
+    assert_eq!(output.iter().filter(|line| line.contains("Unable to cast string to float")).count(), 3, "{output:?}");
+}
+
 /// A StyleQuery compares the AbsoluteSize a layer stores and tells the pass of (`styles::size_changed`): plain r-engine's 0 x 0 holds
 /// no MinSize; a size the layer gives makes it active at the next pass, and the styles it gates follow a pass later.
 #[test]

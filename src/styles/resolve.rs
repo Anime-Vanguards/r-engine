@@ -573,15 +573,17 @@ impl Cx<'_> {
                 // (`::UIStroke::UIGradient`); a group of only `::Class` has no element)
                 let Some((last, head)) = group.segments.split_last() else { continue };
                 let Some(class) = last.class else { continue };
+                // (none for a class no element has a pseudo-instance of, a nested rule's `Frame` in an outer rule's `::UICorner`: it
+                // makes nothing, and the outer rule's values stay, tools/parity/expected/style_pseudo_edges.txt)
                 let place = |class: ClassId| {
                     let class_name = &*self.reflection.class(class).name;
-                    let index = selector::PSEUDO_CLASSES.iter().position(|held| *held == class_name).unwrap_or(0) as u8;
-                    (index, selector::PSEUDO_NAMED.contains(&class_name))
+                    let index = selector::PSEUDO_CLASSES.iter().position(|held| *held == class_name)? as u8;
+                    Some((index, selector::PSEUDO_NAMED.contains(&class_name)))
                 };
                 let (head, parent) = match head.split_last() {
                     Some((outer, rest)) if outer.combinator == selector::Combinator::Pseudo => {
                         let Some(outer_class) = outer.class else { continue };
-                        let (index, named) = place(outer_class);
+                        let Some((index, named)) = place(outer_class) else { continue };
                         let name = if named { outer.name.clone() } else { None };
                         let key = state.styles.pseudo_key(outer_class, name.as_ref(), None);
                         (rest, Some(ParentPseudo { key, class: outer_class, index, name }))
@@ -591,7 +593,7 @@ impl Cx<'_> {
                 if head.is_empty() {
                     continue;
                 }
-                let (index, named) = place(class);
+                let Some((index, named)) = place(class) else { continue };
                 let name = if named { last.name.clone() } else { None };
                 let key = state.styles.pseudo_key(class, name.as_ref(), parent.as_ref().map(|outer| outer.key));
                 pseudo.push(PseudoGroup { group: Group { segments: head.to_vec() }, class, index, name, key, parent });

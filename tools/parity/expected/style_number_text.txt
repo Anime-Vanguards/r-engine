@@ -1,0 +1,73 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 70 of 70 lines all 3 sessions print alike; recording automation/client/style_number_text/2026-12-28-145205-514469
+# captured: 2026-12-28
+ZIndex "7" 7 | 
+ZIndex "-7" -7 | 
+ZIndex "+7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex " 7" 7 | 
+ZIndex "7 " 7 | 
+ZIndex " +7 " 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "7.5" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "1e1" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex ".5" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "7." 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "7x" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "0x7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "-0x7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "+0x7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "0X1F" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex " 0x7 " 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "0x" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "0x1.8" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "0x1p3" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "--7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "+-7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "-+7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "++7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "0x+7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "0x-7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "-0x-7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "- 7" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "1e+1" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "1e-1" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "1e+-1" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex " " 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "nan" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "inf" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+ZIndex "true" 1 | Failed to apply StyleRule property 'ZIndex' from the rule: Unable to cast string to int
+Rotation "7" 7 | 
+Rotation "-7" -7 | 
+Rotation "+7" 7 | 
+Rotation " 7" 7 | 
+Rotation "7 " 7 | 
+Rotation " +7 " 7 | 
+Rotation "7.5" 7.5 | 
+Rotation "1e1" 10 | 
+Rotation ".5" 0.5 | 
+Rotation "7." 7 | 
+Rotation "7x" 7 | 
+Rotation "0x7" 7 | 
+Rotation "-0x7" -7 | 
+Rotation "+0x7" 7 | 
+Rotation "0X1F" 31 | 
+Rotation " 0x7 " 7 | 
+Rotation "0x" 0 | 
+Rotation "0x1.8" 1.5 | 
+Rotation "0x1p3" 8 | 
+Rotation "--7" 0 | Failed to apply StyleRule property 'Rotation' from the rule: Unable to cast string to float
+Rotation "+-7" 0 | Failed to apply StyleRule property 'Rotation' from the rule: Unable to cast string to float
+Rotation "-+7" 0 | Failed to apply StyleRule property 'Rotation' from the rule: Unable to cast string to float
+Rotation "++7" 0 | Failed to apply StyleRule property 'Rotation' from the rule: Unable to cast string to float
+Rotation "0x+7" 0 | 
+Rotation "0x-7" 0 | 
+Rotation "-0x-7" -0 | 
+Rotation "- 7" 0 | Failed to apply StyleRule property 'Rotation' from the rule: Unable to cast string to float
+Rotation "1e+1" 10 | 
+Rotation "1e-1" 0.10000000149011612 | 
+Rotation "1e+-1" 1 | 
+Rotation "" 0 | Failed to apply StyleRule property 'Rotation' from the rule: Unable to cast string to float
+Rotation " " 0 | Failed to apply StyleRule property 'Rotation' from the rule: Unable to cast string to float
+Rotation "nan" nan | 
+Rotation "inf" inf | 
+Rotation "true" 0 | Failed to apply StyleRule property 'Rotation' from the rule: Unable to cast string to float
