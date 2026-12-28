@@ -6042,7 +6042,12 @@ impl<'a> Pass<'a> {
             roots.retain(|&root| self.not_false(root, enabled) || !self.in_starter_gui(root));
             roots
         } else {
-            self.displayed_roots(game, nested)
+            // Measured (Studio 0.751, recording automation/client/rui_layout_parented2/2026-12-28-140447-3539e0): a player's disabled
+            // ScreenGui is laid out by a read as well, not by the frame. A frame put in one hears nothing of its new place, and one
+            // that was in one without being read sits at (0, 0) in a Folder, not at the place it never had.
+            let mut roots = self.displayed_roots(game, nested);
+            roots.retain(|&root| self.class(root) != c.ScreenGui || self.not_false(root, enabled));
+            roots
         };
         let Some(index) = &self.state.layout_signals else { return roots };
         let start = roots.len();

@@ -2987,6 +2987,28 @@ fn limits_and_ratios_in_the_cells_of_a_grid() {
     same_boxes_but(include_str!("recorded/grid_limits.luau"), include_str!("recorded/grid_limits.txt"), include_str!("recorded/grid_limits.left.txt"), 1);
 }
 
+/// Studio 0.751.0.7511587, two clients: automation/client/rui_layout_parented2/2026-12-28-140447-3539e0 (its "wait" cases into
+/// "screenoff"). What is put in a disabled ScreenGui hears nothing of its place before a script reads it.
+#[test]
+fn a_disabled_screen_is_laid_out_when_it_is_read() {
+    let lines = run(
+        r#"return function()
+            local Gui = Instance.new("ScreenGui")
+            Gui.Enabled = false
+            local Box = Instance.new("Frame")
+            Box.Position = UDim2.fromOffset(10, 5)
+            local Fired = 0
+            Box:GetPropertyChangedSignal("AbsolutePosition"):Connect(function() Fired += 1 end)
+            Box.Parent = Gui
+            Gui.Parent = game:GetService("CoreGui")
+            task.delay(0.1, function() print(`{Fired} fired, at {Box.AbsolutePosition}`) end)
+        end"#,
+        1.0,
+        0.3,
+    );
+    assert!(lines[0].ends_with("0 fired, at 10, 5"), "{lines:?}");
+}
+
 /// Studio 0.751.0.7511587, two clients each: automation/client/rui_layout_spaced/2026-12-28-130558-82d0cd (drawn at 1.5x) and
 /// rui_layout_spacedauto/2026-12-28-135240-5bddec (at 1x, sizes only). LineHeight spaces lines apart by a fraction of a pixel, and at
 /// 1x a label automatic on Y is as high. (The widths of the Rich ones aren't compared: `StudioText` measures bold runs as regular ones.)
