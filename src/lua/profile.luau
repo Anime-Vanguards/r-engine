@@ -364,7 +364,9 @@ end
 -- (the player joins group Id in this run, PromptJoinAsync: with its lowest role of the web's info)
 local function Join(Player, Id)
 	local Profile = ProfileOf(Player)
-	local Info = ((R.Profile.web or {}).groups or {})[string.format("%.0f", Id)] or {}
+	-- (a joined player's own web where its server's run has no profile that names the group)
+	local Text = string.format("%.0f", Id)
+	local Info = (Field(R.Profile, "web", "groups") or {})[Text] or (Field(Profile, "web", "groups") or {})[Text] or {}
 	local Lowest = { Name = "Member", Rank = 1 }
 	for Index, Role in Info.Roles or {} do
 		if Index == 1 or Role.Rank < Lowest.Rank then

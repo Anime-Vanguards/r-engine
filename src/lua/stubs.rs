@@ -971,6 +971,11 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             crate::scheduler::Ran::Raised(err) => Ok(LuaMultiValue::from_iter([LuaValue::Boolean(true), err])),
         }
     })?;
+    /// The coroutine.finally callbacks of a request's thread, which `run_as_c` resumed itself
+    fn finish_request(lua: &Lua, thread: &LuaThread, raised: bool) {
+        let Some(engine) = lua.app_data_ref::<Rc<Engine>>().map(|engine| Rc::clone(&engine)) else { return };
+        crate::scheduler::run_finalizers(lua, &engine, thread, raised, true);
+    }
     unsafe extern "C-unwind" fn run_as_c(state: *mut mlua::ffi::lua_State) -> std::ffi::c_int {
         use mlua::ffi;
         // SAFETY: upvalue 1 is `*const super::raw::Api` (pinned in registry for the VM's lifetime), upvalue 2 is `run_as_slow`.
@@ -1013,7 +1018,17 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                                 let nres = ffi::lua_gettop(thread_state);
                                 ffi::luaL_checkstack(state, nres + 1, c"RunAs".as_ptr());
                                 ffi::lua_pushboolean(state, 1);
-                                if nres > 0 {
+                                if crate::scheduler::in_base::lua_hasfinalizers(thread_state) != 0 {
+                                    // (coroutine.finally's callbacks are given what the thread returned, which stays on its stack
+                                    // for them, as where the scheduler resumes one: scheduler.rs resume_core)
+                                    ffi::luaL_checkstack(thread_state, 1, c"RunAs".as_ptr());
+                                    for index in 1..=nres {
+                                        ffi::lua_pushvalue(thread_state, index);
+                                        ffi::lua_xmove(thread_state, state, 1);
+                                    }
+                                    finish_request(Lua::get_or_init_from_ptr(state), &thread, false);
+                                    ffi::lua_settop(thread_state, 0);
+                                } else if nres > 0 {
                                     ffi::lua_xmove(thread_state, state, nres);
                                 }
                                 if ffi::lua_status(thread_state) == ffi::LUA_OK && ffi::lua_gettop(thread_state) == 0 {
@@ -1033,6 +1048,9 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                             Ok(_) => {
                                 // Uncaught error (e.g. OOM outside xpcall): report, clear stack, return `(true, raised)`
                                 ffi::luaL_checkstack(state, 2, c"RunAs".as_ptr());
+                                if crate::scheduler::in_base::lua_hasfinalizers(thread_state) != 0 {
+                                    finish_request(Lua::get_or_init_from_ptr(state), &thread, true);
+                                }
                                 let trace = super::script_traceback_on(thread_state);
                                 let script = super::script_of_thread(thread_state);
                                 let message = if ffi::lua_type(thread_state, -1) == ffi::LUA_TSTRING {

@@ -145,8 +145,6 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 if let Some(hidden) = crate::services::studio_view::hidden_from(engine, state) {
                     let dom_state = engine.state.borrow();
                     let children: Vec<InstanceId> = dom_state.dom.at(id).children.iter().copied().filter(|child| !hidden.contains(child)).collect();
-                    api.charge(children.len() as f64 * crate::cost::LISTED);
-                    crate::boundary::add_cost(children.len() as f64 * crate::cost::LISTED);
                     return push_instance_list(state, api, &dom_state, &children);
                 }
                 let dom_state = engine.state.borrow();

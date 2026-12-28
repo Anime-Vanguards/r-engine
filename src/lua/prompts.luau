@@ -251,8 +251,12 @@ end
 local function Finished(Name, Done, ...)
 	R.FireEvent(game:GetService("AvatarEditorService"), `{Name}Completed`, if Done then Enum.AvatarPromptResult.Success else Enum.AvatarPromptResult.PermissionDenied, ...)
 end
+-- (none where the profile has no avatar editor: a prompt about one still closes)
 local function Outfits()
 	local Found = Web("avatarEditor")
+	if Found == nil then
+		return {}
+	end
 	Found.outfits = Found.outfits or {}
 	return Found.outfits
 end
@@ -359,13 +363,21 @@ local function Search(Params)
 	return Found
 end
 
+-- Whether a player's profile has prompts, now (a harness patches them in, or lets a player in with them)
+local function Given()
+	if R.Profile and R.Profile.prompts ~= nil then
+		return true
+	end
+	for _, Joined in R.Joined or {} do
+		if Joined.prompts ~= nil then
+			return true
+		end
+	end
+	return false
+end
 local Added = false
 R.PromptMethods = function()
-	local Given = R.Profile and R.Profile.prompts ~= nil
-	for _, Joined in R.Joined or {} do
-		Given = Given or Joined.prompts ~= nil
-	end
-	if Added or not (Given or Web("avatarEditor")) then
+	if Added or not (Given() or Web("avatarEditor")) then
 		return
 	end
 	Added = true
@@ -421,9 +433,7 @@ R.PromptMethods = function()
 	-- (throws "if: - A handler is already registered for the same ReceiptType and product ID combination. - A catch-all handler is already
 	-- registered for the same ReceiptType"; a disconnected one is registered no more. The errors' words are ours)
 	if R.Side == "server" then
-		Answer("MarketplaceService", "BindReceiptHandler", function()
-			return Given
-		end, function(_, ReceiptType, Function, Filter)
+		Answer("MarketplaceService", "BindReceiptHandler", Given, function(_, ReceiptType, Function, Filter)
 			local Only
 			if Filter ~= nil then
 				Only = {}

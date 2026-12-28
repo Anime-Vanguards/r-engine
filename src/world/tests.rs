@@ -15086,6 +15086,9 @@ fn shared_tables_marked_long_keys_and_far_slots_cost_what_a_client_spends() {
         Is("increment", Each(function() SharedTable.increment(Plain, "k5", 1) end) - Write, {increment:e}, 0.03e-6)
         Is("a 16-byte key's read", Each(function() local _ = Plain[Long] end) - Each(function() local _ = Plain[Short] end), {long:e}, 1e-12)
         Is("a 16-byte key's write", Each(function(I) Plain[Long] = I end) - Each(function(I) Plain[Short] = I end), {long_written:e}, 1e-12)
+        -- (a conversion names each key once, whatever its value is: a scalar's as a table's; its byte more is copied as well)
+        Is("a 16-byte key converted", Each(function() SharedTable.new({{ [Long] = 1 }}) end) - Each(function() SharedTable.new({{ [Short] = 1 }}) end), {long:e}, 1e-9)
+        Is("a table's 16-byte key converted", Each(function() SharedTable.new({{ [Long] = {{}} }}) end) - Each(function() SharedTable.new({{ [Short] = {{}} }}) end), {long:e}, 1e-9)
         local Empty = Each(function() end)
         Is("GetSharedTable", Each(function() Registry:GetSharedTable("Marked") end) - Empty, {get:e}, 0.03e-6)
         Is("SetSharedTable", Each(function() Registry:SetSharedTable("Marked", Marked) end) - Empty, {set:e}, 0.03e-6)
@@ -15888,4 +15891,32 @@ fn same_component_cycle_join_derives_weld_constraint() {
 #[test]
 fn same_component_cycle_join_settles_weld() {
     assert_cycle_reparent_matches_reference(Some(25.0));
+}
+
+/// `game:GetChildren()` costs the same however it is called while the services Studio made are left out of its list
+/// (services/studio_view.rs): the list is priced once
+#[test]
+fn a_list_without_studios_services_is_priced_once() {
+    let (lua, engine) = start_play();
+    crate::services::studio_view::make_start(&engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        &format!(
+            r##"
+        local function Each(Call)
+            Call()
+            local Start = os.clock()
+            for _ = 1, 40 do Call() end
+            return (os.clock() - Start) / 40
+        end
+        local Count = #game:GetChildren()
+        local GetChildren = game.GetChildren
+        local More = Each(function() local _ = game:GetChildren() end) - Each(function() local _ = GetChildren(game) end)
+        assert(math.abs(More) < 0.5 * Count * {listed:e}, `{{More}} s more for a list of {{Count}}`)
+        "##,
+            listed = crate::cost::LISTED,
+        ),
+    );
 }

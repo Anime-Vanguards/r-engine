@@ -17,6 +17,9 @@ pub struct ProjectState {
     pub model_assets: model_assets::ModelAssets,
     /// The running client's PlayerGui created in edit mode (init.luau MissingChild)
     pub client_gui: Option<InstanceId>,
+    /// What a lookup copied for the player from StarterGui and StarterPlayerScripts (their children, not the copies): each is
+    /// copied once (lua/globals.rs copy_once)
+    pub starter_copied: FxHashSet<InstanceId>,
     /// Engine.ClientGuiMount (main.luau, r-interface.json clientGui): mounts what a play-testing client
     /// builds in its PlayerGui (story.rs sets it; lua/globals.rs missing_child runs it once)
     pub client_gui_mount: Option<mlua::Function>,

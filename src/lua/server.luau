@@ -2580,6 +2580,7 @@ do
 		return Found
 	end
 	Method("Player", "LoadCharacterWithAvatarRulesAsync", function(Self, Rules)
+		R.Rigs() -- (R.StarterAvatarSettings is there once the rigs are: this may be the run's first load)
 		local Found = Tree(Rules)
 		local Body = Found.AvatarBodyRules
 		local AvatarType = Body and R.RawGet(Body, "AvatarType")

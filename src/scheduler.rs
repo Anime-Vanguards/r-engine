@@ -2080,7 +2080,8 @@ fn resume_core(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, args: LuaMult
 /// that raised has its error logged twice (once more as the callbacks end: the function Luau gives for them raises it again) and
 /// keeps it, as one without callbacks does (resume_core), so coroutine.close answers `false` and the error. They run on a thread
 /// of their own (with `thread`'s script and identity), resumed at once as part of this resumption (`nested`).
-fn run_finalizers(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, raised: bool, nested: bool) {
+#[doc(hidden)]
+pub fn run_finalizers(lua: &Lua, engine: &Rc<Engine>, thread: &LuaThread, raised: bool, nested: bool) {
     use mlua::ffi;
     let co = thread.state();
     // SAFETY: `co` is a live thread of `lua`'s VM that ended (returned, or raised: checked), neither running nor yielded, so Luau's

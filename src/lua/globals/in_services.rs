@@ -145,7 +145,7 @@ pub fn missing_child(engine: &Rc<Engine>, parent: InstanceId, name: &[u8], yield
         let scripts = starter.and_then(|s| instance::find_first_child(engine, s, Some(b"StarterPlayerScripts"), false));
         let template = scripts.and_then(|s| instance::find_first_child(engine, s, Some(name), false));
         if let Some(template) = template
-            && let Some(copy) = instance::clone(engine, template)
+            && let Some(copy) = copy_once(engine, template)
         {
             let quiet = crate::scripts::Quiet::enter(&mut engine.state.borrow_mut());
             instance::set_parent(engine, copy, Some(parent)).ok();
@@ -193,6 +193,15 @@ fn mount_client(engine: &Rc<Engine>, yieldable: bool) {
     }
 }
 
+/// A clone of `template` for the player, the first time a lookup asks for it: a start copies each once, so a copy the game
+/// destroyed, renamed or moved since does not come back
+fn copy_once(engine: &Rc<Engine>, template: InstanceId) -> Option<InstanceId> {
+    if !engine.state.borrow_mut().project.starter_copied.insert(template) {
+        return None;
+    }
+    instance::clone(engine, template)
+}
+
 /// StarterGui's child `name` copied into `gui` (FindFirstChild on StarterGui: Studio-only children
 /// materialize first, so a gui that exists only in the place is copied too).
 fn copy_starter_gui(engine: &Rc<Engine>, gui: InstanceId, name: &[u8]) -> Option<InstanceId> {
@@ -201,7 +210,7 @@ fn copy_starter_gui(engine: &Rc<Engine>, gui: InstanceId, name: &[u8]) -> Option
         state.dom.find_child_of_class(engine.world().game, engine.reflection.class_id("StarterGui").unwrap_or(u32::MAX))
     };
     let template = starter.and_then(|s| instance::find_first_child(engine, s, Some(name), false))?;
-    let copy = instance::clone(engine, template)?;
+    let copy = copy_once(engine, template)?;
     // (the copy stands in for the one the player's spawn made before the run: its scripts are the harness's to start, scripts.rs)
     let quiet = crate::scripts::Quiet::enter(&mut engine.state.borrow_mut());
     instance::set_parent(engine, copy, Some(gui)).ok();

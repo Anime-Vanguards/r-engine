@@ -127,6 +127,11 @@ pub enum KeyRef<'a> {
     String(&'a [u8], u64),
 }
 
+/// What hashing a string key of `len` bytes costs (0 for a number's: `len` 0), wherever one is read
+fn key_price(len: usize) -> f64 {
+    len as f64 * cost::SHARED_KEY_BYTE + if len >= cost::SHARED_LONG_KEY_FROM { cost::SHARED_LONG_KEY } else { 0.0 }
+}
+
 impl Probe {
     fn key(&self) -> KeyRef<'_> {
         match self {
@@ -147,8 +152,7 @@ impl Probe {
     /// What hashing the key cost (cost.rs [`cost::SHARED_KEY_BYTE`], and [`cost::SHARED_LONG_KEY`] for a long one), charged by the
     /// call that named it, also when it then raises
     fn price(&self) -> f64 {
-        let len = self.len();
-        len as f64 * cost::SHARED_KEY_BYTE + if len >= cost::SHARED_LONG_KEY_FROM { cost::SHARED_LONG_KEY } else { 0.0 }
+        key_price(self.len())
     }
 
     /// What a write that stores at a long key costs more (cost.rs [`cost::SHARED_LONG_KEY_WRITTEN`])
@@ -859,7 +863,7 @@ pub fn converted(lua: &Lua, engine: &Engine, store: &Store, table: &LuaTable, co
                         }
                     };
                     conversion.tally.count(is_string);
-                    conversion.tally.seconds += key_len as f64 * cost::SHARED_KEY_BYTE;
+                    conversion.tally.seconds += key_price(key_len);
                     if let Err(message) = conversion.made.add_bytes(key_len) {
                         ffi::lua_settop(state, 0);
                         failed = Some(raise::<()>(message).unwrap_err());

@@ -756,3 +756,27 @@ end
         "{summary}"
     );
 }
+
+/// A prompt about an outfit closes, refused or accepted, in a profile without an avatar editor; and a receipt handler counts the prompts
+/// a harness patches in after the methods were first read
+#[test]
+fn prompts_answer_without_an_avatar_editor_and_with_prompts_patched_in() {
+    let harness = r#"return function(Context)
+	local Editor = game:GetService("AvatarEditorService")
+	for _, Name in { "PromptRenameOutfit", "PromptDeleteOutfit", "PromptUpdateOutfit" } do
+		Editor[`{Name}Completed`]:Connect(function(Result) print(Name, Result.Name) end)
+	end
+	print(pcall(Editor.PromptRenameOutfit, Editor, 5, Enum.HumanoidRigType.R15))
+	print(pcall(Editor.PromptDeleteOutfit, Editor, 5))
+	print(pcall(Editor.PromptUpdateOutfit, Editor, 5, Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15))
+	task.wait(1)
+end
+"#;
+    let summary = run_harness("prompts_no_editor", harness, &["--client-profile", r#"{"prompts":{"accepts":"all"}}"#]);
+    assert_eq!(summary["status"], "ok", "{summary}");
+    let lines = printed(&summary);
+    assert_eq!(lines[..3], ["true", "true", "true"], "{summary}");
+    for name in ["PromptRenameOutfit", "PromptDeleteOutfit", "PromptUpdateOutfit"] {
+        assert_eq!(lines.iter().filter(|line| line.starts_with(name)).count(), 1, "{summary}");
+    }
+}

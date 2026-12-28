@@ -1766,3 +1766,13 @@ fn get_image_for_key_code_preserves_unemulated_signaling_for_connected_gamepads_
         assert_eq!(run_with_brand(strict, None, strict_source), ["UserInputService.GetImageForKeyCode is not emulated"]);
     }
 }
+
+/// Beam:SetTextureOffset of a part of a texture is said to be missing from the recording; an offset of whole textures draws as none
+#[test]
+fn a_beams_texture_offset_is_said_to_be_missing() {
+    let offset = |by: &str| run(client(), &format!("Instance.new(\"Beam\", workspace):SetTextureOffset({by})"), 0.0);
+    assert_eq!(offset(""), NOTHING);
+    assert_eq!(offset("2"), NOTHING);
+    let missing = offset("0.5");
+    assert!(missing.len() == 1 && missing[0].contains("SetTextureOffset"), "{missing:?}");
+}

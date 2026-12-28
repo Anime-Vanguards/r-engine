@@ -24003,6 +24003,62 @@ fn an_editable_meshs_arguments_are_cast_as_other_methods_cast_them() {
     has("print: vectors ok | Unable to cast CoordinateFrame to Vector3 | Unable to cast string to Vector3 | Unable to cast string to Color3");
 }
 
+/// A lookup copies a gui of StarterGui for the player once: one the game destroyed, renamed or moved does not come back
+#[test]
+fn a_starter_gui_the_game_destroyed_stays_destroyed() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local Gui = Instance.new("ScreenGui")
+        Gui.Name = "Late"
+        Gui.Parent = game:GetService("StarterGui")
+        local PlayerGui = game:GetService("Players").LocalPlayer.PlayerGui
+        local First = PlayerGui.Late
+        print("first", First ~= nil, PlayerGui:FindFirstChild("Late") == First)
+        First:Destroy()
+        print("gone", (pcall(function() return PlayerGui.Late end)), PlayerGui:FindFirstChild("Late"))
+        "#,
+    );
+    assert!(output.contains(&"print: gone false nil".to_string()), "{output:#?}");
+}
+
+/// R.RunAs runs the coroutine.finally callbacks of the function it runs, whether it runs on a thread of its own or on the one it
+/// used before (lua/stubs.rs: the thread is ready for the next request only once they ran)
+#[test]
+fn run_as_runs_finally_callbacks_on_the_thread_it_reuses() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    let stubs: LuaTable = lua.named_registry_value("r-engine.stubs").expect("stubs");
+    let shared = engine.lua.borrow().shared.clone().expect("shared globals");
+    shared.raw_set("__RunAs", stubs.raw_get::<LuaFunction>("RunAs").expect("RunAs")).expect("__RunAs");
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local RunAs, Me = __RunAs, coroutine.running()
+        local function Body(_, Request)
+            local Name, Fails = Request[1], Request[2]
+            coroutine.finally(coroutine.running(), function(...) print("finally", Name, ...) end)
+            if Fails then error("failed", 0) end
+            return Name, 5
+        end
+        for Index = 1, 3 do print(RunAs(Me, Body, print, { Index })) end
+        print(RunAs(Me, Body, print, { 4, true }))
+        print(RunAs(Me, Body, print, { 5 }))
+        "#,
+    );
+    let printed: Vec<&str> = output.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
+    assert_eq!(
+        printed,
+        [
+            "finally 1 finished 1 5", "true 1 5", "finally 2 finished 2 5", "true 2 5", "finally 3 finished 3 5", "true 3 5", "finally 4 error failed", "true failed",
+            "finally 5 finished 5 5", "true 5 5",
+        ],
+        "{output:#?}"
+    );
+}
+
 /// Nothing is kept of an EditableMesh and the part made from it once both are destroyed
 #[test]
 fn a_destroyed_editable_mesh_leaves_no_entry() {

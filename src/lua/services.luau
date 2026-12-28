@@ -2801,7 +2801,10 @@ Method("WireframeHandleAdornment", "AddText", function(Self, ...)
 end)
 Method("WireframeHandleAdornment", "Clear", function(Self) R.WireframeClear(Self) end)
 Method("Beam", "SetTextureOffset", function(_, ...)
-	CastAll({ { "float", 0 } }, ...)
+	-- (an offset of whole textures draws as none)
+	if CastAll({ { "float", 0 } }, ...) % 1 ~= 0 then
+		Missing("Beam", "SetTextureOffset (the offset is not recorded)")
+	end
 end)
 -- (a GeneratedFolder has no PrimaryPart to read)
 Method("GeneratedFolder", "SetPrimaryPart", function()

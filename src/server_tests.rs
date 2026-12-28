@@ -3477,3 +3477,25 @@ fn apply_description_sets_scales_colours_and_the_applied_description() {
         assert!(has(&lines, wanted), "{wanted}: {lines:?}");
     }
 }
+
+/// LoadCharacterWithAvatarRulesAsync as a run's first load: the rigs it reads the place's avatar settings through are made for it
+#[test]
+fn the_first_load_may_be_one_with_avatar_rules() {
+    let engine = Engine::new(Options { mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    let lines = run_in(
+        &lua,
+        &engine,
+        r#"
+        game:GetService("Players").CharacterAutoLoads = false
+        local Player = Context.Join()
+        local Rules = Instance.new("AvatarRules")
+        Instance.new("AvatarBodyRules").Parent = Rules
+        print("loaded", pcall(Player.LoadCharacterWithAvatarRulesAsync, Player, Rules))
+        print("character", Player.Character ~= nil)
+        "#,
+        3.0,
+    );
+    assert!(has(&lines, "print: loaded true") && has(&lines, "print: character true"), "{lines:?}");
+}
