@@ -231,7 +231,7 @@ test("--capture writes no recording that stopped at its probe's own error, and k
 		const command = path.join(root, "command.mjs");
 		fs.writeFileSync(command, `import fs from "node:fs";
 const lines = { stops: ["a", "probe-error @2: attempt to call a nil value"], ends: ["a", "b"] };
-const probes = Object.fromEntries(JSON.parse(fs.readFileSync(process.argv[2], "utf8")).map(({ name }) => [name, { ok: true, lines: lines[name] }]));
+const probes = Object.fromEntries(JSON.parse(fs.readFileSync(process.argv[2], "utf8")).map(({ name }) => [name, process.env.PARITY_TEST_FAILS ? { ok: false, error: "no session" } : { ok: true, lines: lines[name] }]));
 fs.writeFileSync(process.argv[3], JSON.stringify({ engine: "after", date: "2026-12-25", probes }));
 `);
 		const ran = spawnSync(process.execPath, [path.join(here, "run.mjs"), "--server", "--capture", "stops", "ends"], { encoding: "utf8", env: { ...process.env, R_ENGINE_PARITY_CAPTURE: `"${process.execPath}" "${command}"` } });
@@ -239,6 +239,10 @@ fs.writeFileSync(process.argv[3], JSON.stringify({ engine: "after", date: "2026-
 		assert.equal(ran.status, 1);
 		assert.equal(fs.readFileSync(file("stops"), "utf8"), "# engine: before\nbefore\n");
 		assert.equal(fs.readFileSync(file("ends"), "utf8"), "# engine: after\n# captured: 2026-12-25\na\nb\n");
+		// (a command that ends well without a probe's lines leaves the old file, and the run is no success)
+		const none = spawnSync(process.execPath, [path.join(here, "run.mjs"), "--server", "--capture", "ends"], { encoding: "utf8", env: { ...process.env, PARITY_TEST_FAILS: "1", R_ENGINE_PARITY_CAPTURE: `"${process.execPath}" "${command}"` } });
+		assert.match(none.stderr, /^parity: ends: not captured \(no session\)/m);
+		assert.equal(none.status, 1);
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
 	}

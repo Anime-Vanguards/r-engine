@@ -838,6 +838,7 @@ function capture(names, server = false, loopback = false) {
 		const entry = captured.probes?.[name];
 		if (!entry || !entry.ok) {
 			console.error(`parity: ${name}: not captured (${entry ? entry.error : "missing"})`);
+			process.exitCode = 1;
 			continue;
 		}
 		const fault = ERROR_IS_THE_ANSWER[`${loopback ? "loopback" : server ? "server" : "client"}/${name}`] ? null : recordingFault(entry.lines);
