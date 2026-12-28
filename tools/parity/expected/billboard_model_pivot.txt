@@ -1,0 +1,18 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 15 of 15 lines all 3 sessions print alike; recording automation/client/billboard_model_pivot/2026-12-28-204935-5cb3b5
+# captured: 2026-12-28
+found in the view's corner too true
+a part right 8 up 0
+PrimaryPart right 8 up 0
+PrimaryPart, PivotOffset turned right 0 up 8
+PrimaryPart, PivotOffset turned and moved right 0 up 8
+PrimaryPart, PivotOffset turned, WorldPivot written right 0 up 8
+the part, PivotOffset turned right 8 up 0
+WorldPivot turned right 0 up 8
+WorldPivot plain, its part turned right 8 up 0
+no pivot, its part turned right 0 up 8
+no pivot, a smaller plain part too right 0 up 8
+two parts, PrimaryPart distance 43.142 box 43.142
+two parts, PivotOffset turned distance 44.384 box 44.384
+two parts, WorldPivot turned distance 44.384 box 44.384
+two parts, no pivot distance 43.620 box 43.620

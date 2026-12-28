@@ -40,8 +40,9 @@ pub struct Ids {
     pub PrimaryPart: NameId,
     #[doc(hidden)]
     pub PivotOffset: NameId,
+    /// The pivot a model stores of its own (WorldPivot reads another where it has none)
     #[doc(hidden)]
-    pub WorldPivot: NameId,
+    pub WorldPivotData: NameId,
 }
 
 impl Ids {
@@ -67,7 +68,7 @@ impl Ids {
             CFrame: name("CFrame")?,
             PrimaryPart: name("PrimaryPart")?,
             PivotOffset: name("PivotOffset")?,
-            WorldPivot: name("WorldPivot")?,
+            WorldPivotData: name("WorldPivotData")?,
         })
     }
 }

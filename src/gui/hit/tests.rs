@@ -223,6 +223,78 @@ fn a_billboard_sized_in_studs_follows_its_depth() {
     );
 }
 
+/// A BillboardGui on a model sits by the model's box along its pivot's axes: the PrimaryPart's with its PivotOffset, else the pivot the
+/// model stores, else its largest part's. ExtentsOffsetWorldSpace's X goes right of the screen along a plain pivot, up along one a
+/// quarter turned (Studio 0.751: tools/parity/probes/billboard_model_pivot.luau).
+#[test]
+fn a_billboard_on_a_model_goes_by_the_models_pivot() {
+    let mut options = client();
+    options.profile.device.camera = Some((800.0, 600.0));
+    let lines = run(
+        options,
+        r#"
+        local PlayerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local Camera = workspace.CurrentCamera
+        Camera.CameraType = Enum.CameraType.Scriptable
+        Camera.FieldOfView = 70
+        Camera.CFrame = CFrame.lookAt(Vector3.new(0, 500, 20), Vector3.new(0, 500, 0))
+        local Plain = CFrame.new(0, 500, 0)
+        local Turned = Plain * CFrame.Angles(0, 0, math.pi / 2)
+        local Model = Instance.new("Model")
+        local Part = Instance.new("Part")
+        Part.Anchored, Part.Size, Part.CFrame, Part.Parent = true, Vector3.new(4, 4, 4), Plain, Model
+        Model.Parent = workspace
+        local Board = Instance.new("BillboardGui")
+        Board.Size, Board.AlwaysOnTop, Board.Adornee = UDim2.fromOffset(50, 50), true, Model
+        local Button = Instance.new("TextButton")
+        Button.Size, Button.Parent = UDim2.fromScale(1, 1), Board
+        Board.Parent = PlayerGui
+        local function Middle(Offset)
+            Board.ExtentsOffsetWorldSpace = Offset
+            for _ = 1, 3 do
+                task.wait()
+            end
+            local X, Y, Count = 0, 0, 0
+            for Column = 0, 80 do
+                for Row = 0, 60 do
+                    if table.find(PlayerGui:GetGuiObjectsAtPosition(Column * 10, Row * 10), Button) then
+                        X, Y, Count = X + Column * 10, Y + Row * 10, Count + 1
+                    end
+                end
+            end
+            return X / Count, Y / Count
+        end
+        -- (4 studs, two half sizes, are 86 pixels at 20 studs)
+        local function Show(Name)
+            local X, Y = Middle(Vector3.zero)
+            local ToX, ToY = Middle(Vector3.new(2, 0, 0))
+            print(Name, if ToX - X > 60 and math.abs(ToY - Y) < 20 then "right" elseif Y - ToY > 60 and math.abs(ToX - X) < 20 then "up" else `{ToX - X} {ToY - Y}`)
+        end
+        Model.PrimaryPart = Part
+        Show("PrimaryPart")
+        Part.PivotOffset = CFrame.Angles(0, 0, math.pi / 2)
+        Show("PivotOffset turned")
+        Model.PrimaryPart = nil
+        Part.PivotOffset = CFrame.identity
+        Model.WorldPivot = Plain
+        Part.CFrame = Turned
+        Show("WorldPivot plain, its part turned")
+        Model.WorldPivot = Turned
+        Part.CFrame = Plain
+        Show("WorldPivot turned")
+        local Loose = Instance.new("Model")
+        Part.CFrame, Part.Parent = Turned, Loose
+        Loose.Parent = workspace
+        Board.Adornee = Loose
+        Show("no pivot, its part turned")
+        "#,
+    );
+    assert_eq!(
+        lines,
+        ["PrimaryPart right", "PivotOffset turned up", "WorldPivot plain, its part turned right", "WorldPivot turned up", "no pivot, its part turned up"]
+    );
+}
+
 /// BillboardGui.CurrentDistance on a playing client follows the camera each frame: the distance in float32 from the camera to the
 /// part or Adornee it sits on (StudsOffset left out), DistanceStep's nearest multiple when that is above 0, 0 before its first frame.
 /// Recorded in a Studio 0.751 play test's client: r-interface's scene ui-world/surface-billboard-values (recording

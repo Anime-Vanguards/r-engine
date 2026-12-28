@@ -3000,5 +3000,11 @@
 			"line": "Weld, none anchored: B.CFrame there and back now C 801.558899 101.486465 353.923523 0.891873837 0.427713424 -0.147049665 0.231326848 -0.710759461 -0.664311528 -0.388651848 0.558465004 -0.732848704",
 			"why": "last digits: where and how a script's Position or Orientation write moves a welded part, r-engine's numbers are at most 0.00024 studs from Roblox's; 13 orders of the arithmetic were tried and none gives them"
 		}
+	],
+	"billboard_model_pivot": [
+		{
+			"line": "found in the view's corner too true",
+			"why": "a real client also finds a billboard's button at the view's top left corner, as if its canvas lay there, wherever the billboard is; r-engine finds it only where it is drawn"
+		}
 	]
 }

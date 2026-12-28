@@ -244,34 +244,50 @@ fn anchor(engine: &Engine, state: &State, w: &Ids, root: InstanceId) -> Option<(
     None
 }
 
-/// A model's box (GetBoundingBox): turned as its pivot (its PrimaryPart's frame times its PivotOffset, else its WorldPivot), around
-/// all its parts' corners; its centre's frame and its half size
+/// Every part under `model`, its frame and its half size: an instance, then its children's trees
+fn each_part(engine: &Engine, state: &State, w: &Ids, model: InstanceId, mut visit: impl FnMut(Frame, V3)) {
+    let mut stack: Vec<InstanceId> = state.dom.at(model).children.iter().rev().copied().collect();
+    while let Some(id) = stack.pop() {
+        let Some(instance) = state.dom.get(id) else { continue };
+        stack.extend(instance.children.iter().rev().copied());
+        if is(engine, instance.class, w.BasePart) {
+            visit(cframe(state, id, w.CFrame).unwrap_or(Frame::IDENTITY), vector(state, id, w.Size).scale(0.5));
+        }
+    }
+}
+
+/// A model's box (GetBoundingBox, as world/model_bounds.rs has it): along its pivot's axes, around all its parts' corners; its centre's
+/// frame and its half size. The pivot is its PrimaryPart's frame times that part's PivotOffset, else the one the model stores, else the
+/// frame of the part covering the most ground, the first of equals.
 fn model_box(engine: &Engine, state: &State, w: &Ids, model: InstanceId) -> (Frame, V3) {
     let primary = match state.dom.raw_get(model, w.PrimaryPart) {
         Some(Value::Instance(id)) if state.dom.get(*id).is_some_and(|part| is(engine, part.class, w.BasePart)) => Some(*id),
         _ => None,
     };
-    let pivot = match primary.and_then(|part| cframe(state, part, w.CFrame)) {
-        Some(frame) => frame.then(&cframe(state, model, w.PivotOffset).unwrap_or(Frame::IDENTITY)),
-        None => cframe(state, model, w.WorldPivot).unwrap_or(Frame::IDENTITY),
+    let own = match primary {
+        Some(part) => cframe(state, part, w.CFrame).map(|frame| frame.then(&cframe(state, part, w.PivotOffset).unwrap_or(Frame::IDENTITY))),
+        None => state.dom.at(model).stored(w.WorldPivotData).and_then(engine_world::cframe_of).map(Frame::of),
     };
+    let pivot = own.unwrap_or_else(|| {
+        let (mut largest, mut most) = (Frame::IDENTITY, -1.0);
+        each_part(engine, state, w, model, |part, half| {
+            let along = |axis: usize| (0..3).map(|side| f64::from(part.axes[side].0[axis]).abs() * f64::from(half.0[side])).sum::<f64>();
+            let ground = along(0) * along(2);
+            if ground > most {
+                (largest, most) = (part, ground);
+            }
+        });
+        largest
+    });
     let (mut low, mut high) = (V3([f32::INFINITY; 3]), V3([f32::NEG_INFINITY; 3]));
-    let mut stack: Vec<InstanceId> = state.dom.at(model).children.to_vec();
-    while let Some(id) = stack.pop() {
-        let Some(instance) = state.dom.get(id) else { continue };
-        stack.extend(instance.children.iter().copied());
-        if !is(engine, instance.class, w.BasePart) {
-            continue;
-        }
-        let part = cframe(state, id, w.CFrame).unwrap_or(Frame::IDENTITY);
-        let half = vector(state, id, w.Size).scale(0.5);
+    each_part(engine, state, w, model, |part, half| {
         for corner in 0..8 {
             let sign = |bit: usize| if corner & (1 << bit) == 0 { -1.0 } else { 1.0 };
             let local = pivot.local(part.point(V3([sign(0) * half.0[0], sign(1) * half.0[1], sign(2) * half.0[2]])));
             low = low.min(local);
             high = high.max(local);
         }
-    }
+    });
     if low.0[0] > high.0[0] {
         return (pivot, V3::ZERO);
     }
