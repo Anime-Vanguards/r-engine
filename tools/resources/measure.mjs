@@ -152,6 +152,25 @@ function summarize(runs) {
 	return { ...typical, exitCode: runs.find(run => run.exitCode !== 0)?.exitCode ?? 0, metrics, runs };
 }
 
+// Records workloads' runs ([id, runs, the run file's { commit, date, where }]) as `platform`'s baseline. One with a failed run is
+// left out: what a crashed command used says nothing about the next one that works.
+function record(workloads, platform) {
+	const entries = {}, overrides = readBaseline(BASELINE).tolerances || {};
+	let failed = 0;
+	for (const [id, runs, { commit, date, where } = {}] of workloads) {
+		if (!runs.length) continue;
+		if (runs.some(result => result.exitCode !== 0)) {
+			console.error(`${id}: not recorded, its command failed`);
+			failed++;
+			continue;
+		}
+		entries[id] = entryFrom(runs, { commit, date: date?.slice(0, 10), where });
+		for (const noisy of tooNoisy(entries[id], overrides)) console.error(`${id}: ${noisy.key} varied ${noisy.spread}x between runs, more than its budget allows (${noisy.ratio}x): it may flake`);
+	}
+	writeBaseline(BASELINE, platform, entries);
+	return { count: Object.keys(entries).length, failed };
+}
+
 async function main() {
 	const args = parseArgs(process.argv.slice(2));
 	if (!args.run && (args.list || args.check || (args["write-baseline"] && args.from))) return run(args);
@@ -203,16 +222,14 @@ async function run(args, work) {
 	if (args["write-baseline"] && args.from) {
 		const files = args.from.split(",");
 		const runs = files.map(file => JSON.parse(fs.readFileSync(file, "utf8")));
-		const entries = {};
-		for (const id of chosen) {
-			const results = runs.flatMap(run => run.workloads?.[id]?.runs || []);
-			if (!results.length) continue;
+		const platforms = [...new Set(runs.map(run => run.platform || platform))];
+		if (platforms.length > 1) throw usage(`the --from run files are of ${platforms.join(" and ")}: a baseline is one platform's`);
+		const recorded = record(chosen.map(id => {
 			const first = runs.find(run => run.workloads?.[id]);
-			entries[id] = entryFrom(results, { commit: first.commit, date: first.date, where: first.where });
-		}
-		writeBaseline(BASELINE, runs[0].platform || platform, entries);
-		console.log(`baseline.json: ${Object.keys(entries).length} workloads recorded for ${runs[0].platform || platform} from ${files.length} run files`);
-		return 0;
+			return [id, runs.flatMap(run => run.workloads?.[id]?.runs || []), first];
+		}), platforms[0]);
+		console.log(`baseline.json: ${recorded.count} workloads recorded for ${platforms[0]} from ${files.length} run files`);
+		return recorded.failed ? 1 : 0;
 	}
 
 	const repeat = saved ? 0 : Math.max(1, Number(args.repeat) || 1);
@@ -246,7 +263,9 @@ async function run(args, work) {
 
 	const commit = saved ? saved.commit : process.env.GITHUB_SHA || git("rev-parse", "HEAD");
 	const date = saved ? saved.date : new Date().toISOString();
-	const run = { suite: suiteName, platform: saved?.platform || platform, commit, date, where: saved?.where || where(args, cpus), cpus: saved?.cpus || cpus || os.availableParallelism(), workloads: {} };
+	// (the figures of a run file are its own platform's, whichever machine checks them)
+	const measuredOn = saved?.platform || platform;
+	const run = { suite: suiteName, platform: measuredOn, commit, date, where: saved?.where || where(args, cpus), cpus: saved?.cpus || cpus || os.availableParallelism(), workloads: {} };
 	for (const [id, runs] of results) run.workloads[id] = { metrics: summarize(runs).metrics, runs: runs.map(({ metrics, exitCode, folders, perProcess, leftRunningNames }) => ({ metrics, exitCode, folders, perProcess, leftRunningNames })) };
 
 	const compare = args.compare || "baseline";
@@ -254,8 +273,8 @@ async function run(args, work) {
 	let bases = {};
 	const overrides = readBaseline(BASELINE).tolerances || {};
 	if (compare === "baseline") {
-		bases = readBaseline(BASELINE).platforms?.[platform] || {};
-		against = `the ${platform} baseline in tools/resources/baseline.json`;
+		bases = readBaseline(BASELINE).platforms?.[measuredOn] || {};
+		against = `the ${measuredOn} baseline in tools/resources/baseline.json`;
 	} else if (compare !== "none") {
 		const other = JSON.parse(fs.readFileSync(compare, "utf8"));
 		for (const [id, entry] of Object.entries(other.workloads || {})) bases[id] = { metrics: entry.metrics };
@@ -267,26 +286,17 @@ async function run(args, work) {
 		const rows = check(result, bases[id], overrides);
 		checked.push({ workload: byId.get(id), rows, result, verdict: verdict(rows, result) });
 	}
-	const report = { suite: suiteName, platform, against, checked };
+	const report = { suite: suiteName, platform: measuredOn, against, checked };
 	console.log(text(report));
 	if (args.summary) fs.appendFileSync(args.summary, markdown(report));
 	if (args.out) fs.writeFileSync(args.out, `${JSON.stringify(run, null, "\t")}\n`);
-	if (args.history) fs.appendFileSync(args.history, `${JSON.stringify({ suite: suiteName, platform, commit, date, where: run.where, workloads: Object.fromEntries(Object.entries(run.workloads).map(([id, entry]) => [id, entry.metrics])) })}\n`);
+	if (args.history) fs.appendFileSync(args.history, `${JSON.stringify({ suite: suiteName, platform: measuredOn, commit, date, where: run.where, workloads: Object.fromEntries(Object.entries(run.workloads).map(([id, entry]) => [id, entry.metrics])) })}\n`);
 
 	if (args["write-baseline"]) {
-		const entries = {};
-		for (const [id, runs] of results) {
-			if (runs.some(result => result.exitCode !== 0)) {
-				console.error(`${id}: not recorded, its command failed`);
-				continue;
-			}
-			entries[id] = entryFrom(runs, { commit, date: date.slice(0, 10), where: run.where });
-			for (const noisy of tooNoisy(entries[id], overrides)) console.error(`${id}: ${noisy.key} varied ${noisy.spread}x between runs, more than its budget allows (${noisy.ratio}x): it may flake`);
-		}
-		writeBaseline(BASELINE, platform, entries);
-		console.log(`baseline.json: ${Object.keys(entries).length} workloads recorded for ${platform} (${repeat} runs each)`);
+		const recorded = record([...results].map(([id, runs]) => [id, runs, run]), measuredOn);
+		console.log(`baseline.json: ${recorded.count} workloads recorded for ${measuredOn}${saved ? "" : ` (${repeat} runs each)`}`);
+		return recorded.failed ? 1 : 0;
 	}
-	if (args["write-baseline"]) return checked.some(item => item.result.exitCode !== 0) ? 1 : 0;
 	return checked.some(item => item.verdict === "fail") ? 1 : 0;
 }
 

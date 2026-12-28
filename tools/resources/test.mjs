@@ -14,7 +14,7 @@ import { check, entryFrom, readBaseline, tooNoisy, verdict, writeBaseline } from
 import { compare, watch } from "./lib/dirs.mjs";
 import { METRIC, METRICS, format } from "./lib/metrics.mjs";
 import { markdown, text } from "./lib/report.mjs";
-import { measure } from "./lib/tree.mjs";
+import { measure, outlasting } from "./lib/tree.mjs";
 import { SUITES, sampled, workloads } from "./suite.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -354,6 +354,51 @@ test("a tree measured in its own folder keeps its figures under a relative TMPDI
 		process.chdir(cwd);
 		if (tmpdir === undefined) delete process.env.TMPDIR;
 		else process.env.TMPDIR = tmpdir;
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("a process asked to stop gets its time to end before it counts as left running", async () => {
+	const until = performance.now() + 150;
+	const started = performance.now();
+	assert.deepEqual(await outlasting(["stopping", "service"], name => name === "service" || performance.now() < until, 400), ["service"]);
+	assert.ok(performance.now() - started >= 390, "the one that stays is waited for");
+	assert.deepEqual(await outlasting(["stopping"], () => performance.now() < until, 5000), []);
+	assert.ok(performance.now() - started < 3000, "nothing is waited for once all have ended");
+	assert.deepEqual(await outlasting(["running"], () => true, 0), ["running"]);
+});
+
+test("a run file is checked and recorded as its own platform's, without its failed workloads", () => {
+	const dir = temp("from"), tools = path.join(dir, "resources"), baseline = path.join(tools, "baseline.json");
+	try {
+		fs.cpSync(HERE, tools, { recursive: true });
+		const [slow, crashed] = SUITES.ci.workloads;
+		const metrics = value => ({ wallMs: value, ioWriteBytes: value });
+		const file = (name, platform, value, exitCode = 0) => {
+			const workload = { metrics: metrics(value), runs: [{ metrics: metrics(value), exitCode: 0 }] };
+			const run = { suite: "ci", platform, commit: "abcdef0", date: "2026-12-28T10:11:12.000Z", where: "a runner", workloads: { [slow]: workload, [crashed]: { ...workload, runs: [{ metrics: metrics(value), exitCode }] } } };
+			fs.writeFileSync(path.join(dir, name), JSON.stringify(run));
+			return path.join(dir, name);
+		};
+		const tool = (...args) => spawnSync(process.execPath, [path.join(tools, "measure.mjs"), ...args], { encoding: "utf8", windowsHide: true });
+		const recorded = () => readBaseline(baseline).platforms;
+		fs.writeFileSync(baseline, JSON.stringify({ version: 1, tolerances: {}, platforms: {} }));
+		const first = tool("--write-baseline", "--from", file("ci.json", "other-x64", 100 << 20, 3));
+		assert.equal(first.status, 1, first.stdout + first.stderr);
+		assert.ok(first.stderr.includes(`${crashed}: not recorded, its command failed`), first.stderr);
+		assert.deepEqual(Object.keys(recorded()), ["other-x64"]);
+		assert.deepEqual(Object.keys(recorded()["other-x64"]), [slow]);
+		assert.equal(recorded()["other-x64"][slow].recorded.date, "2026-12-28");
+		// (over that platform's budget, whatever machine checks it)
+		const over = tool("--check", file("over.json", "other-x64", 1000 << 20), "--workload", slow);
+		assert.equal(over.status, 1, over.stdout + over.stderr);
+		assert.ok(over.stdout.includes("other-x64"), over.stdout);
+		const checked = tool("--check", file("good.json", "other-x64", 90 << 20), "--write-baseline");
+		assert.equal(checked.status, 0, checked.stdout + checked.stderr);
+		assert.deepEqual(Object.keys(recorded()), ["other-x64"]);
+		assert.equal(recorded()["other-x64"][crashed].metrics.ioWriteBytes, 90 << 20);
+		assert.equal(tool("--write-baseline", "--from", `${file("a.json", "other-x64", 1)},${file("b.json", "win32-x64", 1)}`).status, 2);
+	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
 });

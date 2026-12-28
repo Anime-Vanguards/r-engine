@@ -74,9 +74,9 @@ export async function measure({ argv, cwd, env, log, toolsDir, lingerMs = 5000, 
 		if (process.platform === "linux") {
 			const mask = cpuMask(cpus);
 			const taskset = mask && spawnSync("taskset", ["--version"]).status === 0;
-			return await measureLinux({ argv: taskset ? ["taskset", mask.toString(16), ...argv] : argv, cwd, env, log, totals });
+			return await measureLinux({ argv: taskset ? ["taskset", mask.toString(16), ...argv] : argv, cwd, env, log, lingerMs, totals });
 		}
-		if (process.platform === "darwin") return await measureMac({ argv, cwd, env, log, totals });
+		if (process.platform === "darwin") return await measureMac({ argv, cwd, env, log, lingerMs, totals });
 		throw new Error(`tools/resources: no process measurement for ${process.platform}`);
 	} finally {
 		if (ticker) clearInterval(ticker);
@@ -162,7 +162,7 @@ function readTotals(file, ended) {
 	return fs.readFileSync(file, "utf8");
 }
 
-async function measureLinux({ argv, cwd, env, log, totals }) {
+async function measureLinux({ argv, cwd, env, log, lingerMs, totals }) {
 	const ticks = Number(spawnSync("getconf", ["CLK_TCK"], { encoding: "utf8" }).stdout.trim()) || 100;
 	const out = fs.openSync(log, "w");
 	const started = performance.now();
@@ -222,26 +222,39 @@ async function measureLinux({ argv, cwd, env, log, totals }) {
 		// wchar/rchar: every byte passed to write()/read(), the same thing Windows' I/O accounting counts
 		ioReadBytes: ioField(text, "rchar"),
 		ioWriteBytes: ioField(text, "wchar"),
-		leftRunning: endLeftovers(seen),
+		leftRunning: endLeftovers(await outlasting([...seen.values()], stillRuns, lingerMs)),
 		missing: ["peakPrivateSum"],
 	};
 }
 
-// Processes of the tree still alive after its command ended (the same pid with the same start time), ended now as a job
-// object would end them on Windows
-function endLeftovers(seen) {
-	let left = 0;
-	for (const entry of seen.values()) {
-		const stat = readProc(entry.pid, "stat");
-		if (!stat || statFields(stat)[19] !== entry.start) continue;
-		left++;
+// Those of `processes` that still run `lingerMs` after their command ended: one that was asked to stop gets that long, as on
+// Windows (jobwatch's --linger-ms)
+export async function outlasting(processes, runs, lingerMs) {
+	const deadline = performance.now() + lingerMs;
+	for (;;) {
+		processes = processes.filter(runs);
+		const left = deadline - performance.now();
+		if (!processes.length || left <= 0) return processes;
+		await new Promise(resolve => setTimeout(resolve, Math.min(left, 50)));
+	}
+}
+
+// (the same pid with the same start time, and not a zombie nobody has waited for)
+function stillRuns(entry) {
+	const stat = readProc(entry.pid, "stat"), fields = stat && statFields(stat);
+	return Boolean(fields) && fields[19] === entry.start && fields[0] !== "Z";
+}
+
+// Ends the processes a command left running, as a job object ends them on Windows, and gives their count
+function endLeftovers(left) {
+	for (const { pid } of left) {
 		try {
-			process.kill(entry.pid, "SIGKILL");
+			process.kill(pid, "SIGKILL");
 		} catch {
 			// already gone
 		}
 	}
-	return left;
+	return left.length;
 }
 
 // The processes below `root` now (from each process's parent id)
@@ -277,7 +290,7 @@ function collect(root, parents) {
 	return out;
 }
 
-async function measureMac({ argv, cwd, env, log, totals }) {
+async function measureMac({ argv, cwd, env, log, lingerMs, totals }) {
 	const out = fs.openSync(log, "w");
 	const started = performance.now();
 	const child = spawn("/usr/bin/time", ["-l", "-o", totals, ...argv], { cwd, env, stdio: ["ignore", out, out] });
@@ -318,7 +331,7 @@ async function measureMac({ argv, cwd, env, log, totals }) {
 		peakHandlesMax: null,
 		ioReadBytes: null,
 		ioWriteBytes: null,
-		leftRunning: [...seen].filter(pid => spawnSync("ps", ["-p", String(pid)], { encoding: "utf8" }).status === 0).length,
+		leftRunning: (await outlasting([...seen], pid => spawnSync("ps", ["-p", String(pid)], { encoding: "utf8" }).status === 0, lingerMs)).length,
 		missing: ["peakPrivateSum", "peakHandlesMax", "ioReadBytes", "ioWriteBytes"],
 	};
 }
