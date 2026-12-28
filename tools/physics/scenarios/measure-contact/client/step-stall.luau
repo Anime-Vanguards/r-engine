@@ -17,7 +17,8 @@ for i, duration in delays do
 		for _ = 1, 2000000 do
 			if os.clock() - start >= duration then break end
 		end
-		PH.note("stall" .. i, os.clock() - start)
+		-- (what it was asked for: how long it took is the host's own)
+		PH.note("stall" .. i, duration)
 	end)
 end
 PH.run(32)
