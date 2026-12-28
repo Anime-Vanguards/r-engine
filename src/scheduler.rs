@@ -1216,6 +1216,32 @@ impl Scheduler {
         }
     }
 
+    /// Queues the release of the loads whose cleanup ran before everything deferred so far, which may be theirs
+    /// (lua/loading.rs release_loads)
+    pub fn defer_release(&mut self) {
+        let job = Job { target: JobTarget::ReleaseLoads, args: Vec::new(), event_depth: 0, signal: NO_SIGNAL, resume_cost: 0.0 };
+        self.deferred.push_front(QueuedJob { job, sender_vm: None });
+    }
+
+    /// Takes the threads at these addresses out of the timers and the deferred queue: nothing resumes them any more, and nothing of
+    /// the scheduler's holds them (lua/loading.rs release_loads).
+    pub fn forget(&mut self, gone: &rustc_hash::FxHashSet<usize>) {
+        let stays = |thread: &LuaThread| !gone.contains(&(thread.to_pointer() as usize));
+        self.timers.retain(|timer| stays(&timer.thread));
+        self.legacy_timers.retain(|timer| stays(&timer.thread));
+        let queued = |queued: &QueuedJob| match &queued.job.target {
+            JobTarget::Thread(thread) | JobTarget::Hop(thread) => stays(thread),
+            _ => true,
+        };
+        self.deferred.retain(queued);
+        self.held.retain(queued);
+        for address in gone {
+            self.task_states.remove(address);
+            self.thread_scripts.remove(address);
+            self.thread_ends.remove(address);
+        }
+    }
+
     // Timers
 
     /// Schedules a timer `delay` after `started` and returns when it is due

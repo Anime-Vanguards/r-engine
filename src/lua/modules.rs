@@ -263,9 +263,11 @@ fn kept(read: FileRead, keeping: bool) -> std::sync::Arc<Kept> {
 }
 
 static COMPILED: std::sync::OnceLock<CompiledSources> = std::sync::OnceLock::new();
+/// One file in [`LOADMODULE_COMPILED`]: the file as it was read, the key of its text, and what that text compiled to
+type LoadmoduleCompiled = (crate::files::Stamp, store::EntryKey, StoredBytes);
 /// Process-wide cache of `--native` `debug.loadmodule` bytecode (compiled with mutable sandbox globals)
 /// so parallel `--batch` or `--service` workers compile each module from text once.
-static LOADMODULE_COMPILED: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, (crate::files::Stamp, std::sync::Arc<(std::sync::Arc<[u8]>, StoredBytes)>)>>> = std::sync::OnceLock::new();
+static LOADMODULE_COMPILED: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, LoadmoduleCompiled>>> = std::sync::OnceLock::new();
 /// Process-wide cache of compact binary JSON payloads shared across `--batch` or `--service` workers.
 static BJSON_CACHE: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, (Known, StoredBytes)>>> = std::sync::OnceLock::new();
 /// Process-wide cache of determinism-patched module bytecode (`.vide.values`), keyed by path and raw source bytes.
@@ -547,10 +549,10 @@ pub fn forget_stale_modules() {
             crate::profiler::caches::evicted(crate::profiler::caches::Cache::Bytecode, (before - entries.len()) as u64);
         }
     }
-    if let Some(loadmodule) = LOADMODULE_COMPILED.get() {
-        if let Ok(mut entries) = loadmodule.write() {
-            entries.retain(|path, (stamp, _)| crate::files::stamp(std::path::Path::new(path)) == Some(*stamp));
-        }
+    if let Some(loadmodule) = LOADMODULE_COMPILED.get()
+        && let Ok(mut entries) = loadmodule.write()
+    {
+        entries.retain(|path, (stamp, _, _)| crate::files::stamp(std::path::Path::new(path)) == Some(*stamp));
     }
     if let Some(bjson) = BJSON_CACHE.get()
         && let Ok(mut entries) = bjson.write()
@@ -602,22 +604,21 @@ pub fn clear_standby_caches() {
 }
 
 #[doc(hidden)]
-pub fn kept_loadmodule_bytecode(engine: &Engine, script: InstanceId, source: &[u8]) -> Option<StoredBytes> {
+pub fn kept_loadmodule_bytecode(engine: &Engine, script: InstanceId, text: &store::EntryKey) -> Option<StoredBytes> {
     let cache = LOADMODULE_COMPILED.get()?;
     let path = engine.state.borrow().dom.at(script).source_path().cloned()?;
     let entries = cache.read().ok()?;
-    let (_, entry) = entries.get(&*path)?;
-    (&*entry.0 == source).then(|| entry.1.clone())
+    let (_, known, bytecode) = entries.get(&*path)?;
+    (known == text).then(|| bytecode.clone())
 }
 
 #[doc(hidden)]
-pub fn store_loadmodule_bytecode(engine: &Engine, script: InstanceId, source: &[u8], bytecode: StoredBytes) {
+pub fn store_loadmodule_bytecode(engine: &Engine, script: InstanceId, text: store::EntryKey, bytecode: StoredBytes) {
     let Some(cache) = LOADMODULE_COMPILED.get() else { return };
     let Some(path) = engine.state.borrow().dom.at(script).source_path().cloned() else { return };
     let Some(stamp) = crate::files::stamp(std::path::Path::new(&*path)) else { return };
-    let entry = crate::alloc::long_lived(|| std::sync::Arc::new((std::sync::Arc::from(source), bytecode)));
     if let Ok(mut entries) = cache.write() {
-        crate::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, entry)));
+        crate::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, text, bytecode)));
     }
 }
 
@@ -1855,6 +1856,14 @@ pub fn wrap_json_loadmodule(lua: &Lua, engine: &Rc<Engine>, name: &str, decode: 
         lua.enable_jit(true);
     }
     factory?.call(decode)
+}
+
+/// `R_ENGINE_LOADMODULE_KEEP=1`: a load's cleanup releases nothing, every instance keeps a template of its own, and the heap grows to
+/// three times the live data, as before all three changed
+#[doc(hidden)]
+pub fn keeps_loads() -> bool {
+    static KEEPS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOADMODULE_KEEP, &KEEPS, |value| value == Some("1"))
 }
 
 /// Single stateless no-op cleanup function shared across `debug.loadmodule` calls in this VM.

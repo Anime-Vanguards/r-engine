@@ -129,6 +129,7 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
         JobTarget::DisconnectRun(key) => crate::scripts::disconnect_run(&mut engine.state.borrow_mut(), key),
         JobTarget::Collection(id) => crate::services::collections::run_job(lua, engine, id, &job.args)?,
         JobTarget::ChatActive => crate::services::core_settings::chat_active(&mut engine.state.borrow_mut()),
+        JobTarget::ReleaseLoads => super::super::lua::loading::in_services::release_loads(lua, engine),
     }
     Ok(())
 }

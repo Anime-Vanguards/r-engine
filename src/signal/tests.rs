@@ -204,3 +204,28 @@ fn disconnecting_every_connection_of_a_signal_costs_their_number() {
         assert!(took < std::time::Duration::from_millis(1500), "{name}: {took:?}");
     }
 }
+
+#[test]
+fn a_forgotten_thread_leaves_a_frozen_signal_with_its_count() {
+    let lua = mlua::Lua::new();
+    let body = lua.load("return 1").into_function().unwrap();
+    let threads: Vec<mlua::Thread> = (0..5).map(|_| lua.create_thread(body.clone()).unwrap()).collect();
+    let at = |index: usize| threads[index].to_pointer() as usize;
+    let taken = |signals: &mut Signals, signal| -> Vec<usize> {
+        let handlers = signals.take_handlers(signal);
+        handlers.iter().map(|handler| if let Handler::Thread(thread) = handler { thread.to_pointer() as usize } else { 0 }).collect()
+    };
+    let mut signals = Signals::default();
+    let (frozen, other) = (signals.create("Frozen".into()), signals.create("Other".into()));
+    signals.wait(frozen, threads[0].clone());
+    signals.wait(frozen, threads[1].clone());
+    signals.freeze(frozen);
+    signals.wait(frozen, threads[2].clone());
+    signals.wait(frozen, threads[3].clone());
+    signals.wait(other, threads[4].clone());
+    // one from before the freeze, one from after it, one that waits elsewhere
+    signals.forget_waiting(&[at(0), at(2), at(4)].into_iter().collect());
+    assert_eq!(taken(&mut signals, frozen), [at(1)], "the fire reaches the one left from before the freeze");
+    assert_eq!(taken(&mut signals, frozen), [at(3)], "and the next one the one left from after it");
+    assert!(taken(&mut signals, other).is_empty());
+}

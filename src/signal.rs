@@ -512,6 +512,24 @@ impl Signals {
         }
     }
 
+    /// The handler of a connected connection (lua/loading.rs release_loads)
+    pub fn callback(&self, id: ConnectionId) -> Option<mlua::Function> {
+        let data = self.connection(id)?;
+        data.callback.clone().or_else(|| self.handlers.as_ref()?.raw_get::<Option<mlua::Function>>(id.index as i64 + 1).ok()?)
+    }
+
+    /// Takes the threads at these addresses out of every signal they wait on (lua/loading.rs release_loads); those that joined a
+    /// frozen signal after it froze leave its count ([`Self::freeze`])
+    pub fn forget_waiting(&mut self, gone: &rustc_hash::FxHashSet<usize>) {
+        for (index, signal) in self.signals.iter_mut().enumerate() {
+            let goes = |handler: &Handler| matches!(handler, Handler::Thread(thread) if gone.contains(&(thread.to_pointer() as usize)));
+            if let Some((_, added)) = self.frozen.iter_mut().find(|(frozen, _)| *frozen as usize == index) {
+                *added -= signal.handlers.iter().rev().take(*added).filter(|handler| goes(handler)).count();
+            }
+            signal.handlers.retain(|handler| !goes(handler));
+        }
+    }
+
     /// Every connected connection with its signal (diagnostics: census.rs).
     pub fn visit_connections(&self, visit: &mut dyn FnMut(SignalId, ConnectionId)) {
         for (index, signal) in self.signals.iter().enumerate() {

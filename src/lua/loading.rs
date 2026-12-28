@@ -23,7 +23,11 @@
 //!   of its own, each call runs the source again, and `require` of the same module neither sees nor changes them.
 //! - A source that does not compile answers `nil, message`: two values.
 //!
-//! Not measured: what the cleanup function releases (it answers nothing, and the function runs after it).
+//! - The cleanup function answers nothing, and the function runs after it. What it releases is not measured. Jest Lua calls the
+//!   cleanup of every module a test file loaded as it tears the file down, and here that lets go of what the load's code left
+//!   waiting (release_loads): its connections are disconnected, and its threads in task.wait, task.delay, task.defer and :Wait()
+//!   never resume. Each file loads its own copy of all it requires, so whole games stayed in memory by their Heartbeat handlers:
+//!   13 MB a file, 5 GB by the end of one game's tests. `R_ENGINE_LOADMODULE_KEEP=1`: it releases nothing.
 
 use std::rc::Rc;
 

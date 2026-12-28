@@ -77,18 +77,26 @@ pub struct ModuleRecords {
     /// `debug.loadmodule` loads skip re-compiling unchanged source
     #[doc(hidden)]
     pub bytecode: FxHashMap<InstanceId, (Rc<[u8]>, StoredBytes)>,
-    /// Compiled bytecode cached per script for `--native` `debug.loadmodule` (compiled with mutable sandbox globals)
-    #[doc(hidden)]
-    pub loadmodule_bytecode: FxHashMap<InstanceId, (Rc<[u8]>, StoredBytes)>,
     /// Loaded `debug.loadmodule` chunk templates (keyed against exact source bytes and full name) so repeated
     /// `debug.loadmodule` calls clone the immutable `Proto` and its native machine code instead of re-loading/re-JITing
     #[doc(hidden)]
     pub loadmodule_templates: FxHashMap<InstanceId, (Rc<[u8]>, String, LuaFunction)>,
+    /// The same for scripts no file holds, by text, each with its full names: Jest Lua makes an empty ModuleScript for every module
+    /// it loads (to see whether `debug.loadmodule` is on), and by instance each kept a template, 200,000 in one run of a game's tests
+    #[doc(hidden)]
+    pub loadmodule_texts: FxHashMap<Rc<[u8]>, Vec<(String, LuaFunction)>>,
     /// Loaded JSON `debug.loadmodule` inner closure templates keyed by `(path, full_name, bjson_ptr)` so repeated
     /// JSON `debug.loadmodule` calls clone the closure into a fresh environment instead of reloading bytecode/closures
     #[doc(hidden)]
     pub json_loadmodule_templates: FxHashMap<InstanceId, (Rc<str>, String, usize, LuaFunction)>,
-    /// Single stateless no-op cleanup function returned by `debug.loadmodule`
+    /// The environments of the `debug.loadmodule` loads whose cleanup ran since the last release (lua/loading.rs release_loads)
+    #[doc(hidden)]
+    pub released_loads: Vec<LuaTable>,
+    /// The environments of every load whose cleanup ran that something still holds, as the keys of a weak table: what code of
+    /// theirs that was still running left waiting afterwards goes at the next release
+    #[doc(hidden)]
+    pub released_before: Option<LuaTable>,
+    /// Single stateless no-op cleanup function returned by `debug.loadmodule` of a JSON module, whose load runs no code
     #[doc(hidden)]
     pub noop_cleanup: Option<LuaFunction>,
     /// Compact binary JSON payloads cached per engine (pointing into mmap store or heap), so repeated `debug.loadmodule` loads
@@ -152,7 +160,6 @@ impl ModuleRecords {
     /// A script got another source: the prefetched bytecode of the old one is stale.
     pub fn forget_bytecode(&mut self, script: InstanceId) {
         self.bytecode.remove(&script);
-        self.loadmodule_bytecode.remove(&script);
         self.loadmodule_templates.remove(&script);
         self.json_loadmodule_templates.remove(&script);
     }
@@ -164,8 +171,6 @@ impl ModuleRecords {
         self.prefetch = None;
         self.bytecode.clear();
         self.bytecode.shrink_to_fit();
-        self.loadmodule_bytecode.clear();
-        self.loadmodule_bytecode.shrink_to_fit();
         self.bjson_cache.clear();
         self.bjson_cache.shrink_to_fit();
     }

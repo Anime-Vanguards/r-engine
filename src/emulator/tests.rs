@@ -136,7 +136,7 @@ fn native_edit_batches_with_load_module_use_a_smaller_heap_goal() {
     assert_eq!(goal(true, "edit", true), 400);
     let interpreted = goal(false, "edit", true);
     r_engine::lua::modules::set_batch_frozen(true);
-    assert_eq!(goal(true, "edit", true), 300);
+    assert_eq!(goal(true, "edit", true), 200);
     assert_eq!(goal(true, "edit", false), 400);
     assert_eq!(goal(true, "play", true), 400);
     assert_eq!(goal(false, "edit", true), interpreted);

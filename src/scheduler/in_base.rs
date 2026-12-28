@@ -128,6 +128,8 @@ pub enum JobTarget {
     Collection(InstanceId),
     /// SetCore("ChatActive")'s value becomes what GetCore reads (services/core_settings.rs chat_active)
     ChatActive,
+    /// The `debug.loadmodule` loads whose cleanup ran let go of what their code left waiting (lua/loading.rs release_loads)
+    ReleaseLoads,
 }
 
 pub struct Job {

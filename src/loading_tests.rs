@@ -502,6 +502,120 @@ fn native_loadmodule_template_cache_isolates_envs_and_invalidates_on_change() {
     );
 }
 
+/// A load's cleanup disconnects what its code connected and leaves its waiting threads (task.wait, task.delay, task.defer, a
+/// signal's Wait) for good, also under the environments Jest Lua lays over a load's; the script's own, a required copy's and another
+/// load's go on (lua/loading.rs). The module is nowhere kept afterwards.
+#[test]
+fn a_loads_cleanup_lets_go_of_what_its_code_left_waiting() {
+    for native in [false, true] {
+        let source = format!(
+            "{MODULES}{}",
+            r##"
+            local RunService = game:GetService("RunService")
+            local Event = Instance.new("BindableEvent")
+            local Counts = {}
+            _G.Event, _G.Count = Event, function(Name) Counts[Name] = (Counts[Name] or 0) + 1 end
+            local Worker = Make("Worker", [[
+                return function(Name)
+                    local RunService = game:GetService("RunService")
+                    local Big = { Name }
+                    RunService.Heartbeat:Connect(function() _G.Count(Big[1] .. " heartbeat") end)
+                    _G.Event.Event:Once(function() _G.Count(Big[1] .. " once") end)
+                    task.spawn(function() while true do task.wait() _G.Count(Big[1] .. " loop") end end)
+                    task.spawn(function() _G.Event.Event:Wait() _G.Count(Big[1] .. " wait") end)
+                    task.delay(0.1, function() _G.Count(Big[1] .. " delay") end)
+                    task.defer(function() _G.Count(Big[1] .. " defer") end)
+                    return Big
+                end
+            ]])
+            local function Report(Label)
+                local Lines = {}
+                for Name in Counts do table.insert(Lines, Name) end
+                table.sort(Lines)
+                print(Label, table.concat(Lines, ", "))
+                table.clear(Counts)
+            end
+            local Load, _, Cleanup = debug.loadmodule(Worker)
+            local Default = getfenv(Load)
+            local Sandbox = setmetatable({ script = Default.script }, { __index = Default })
+            setfenv(Load, setmetatable({}, { __index = Sandbox }))
+            local Kept = setmetatable({ Load()("load") }, { __mode = "v" })
+            local Other, _, Unused = debug.loadmodule(Worker)
+            Other()("other")
+            require(Worker)("required")
+            RunService.Heartbeat:Connect(function() _G.Count("script") end)
+            Load, Default, Sandbox = nil, nil, nil
+            print("cleanup", select("#", Cleanup()))
+            task.wait(0.2)
+            Event:Fire()
+            task.wait(0.05)
+            Report("after")
+            Cleanup()
+            Cleanup = nil
+            Unused()
+            task.wait()
+            table.clear(Counts)
+            task.wait(0.1)
+            Report("both")
+            for _ = 1, 40 do
+                local Garbage = {}
+                for Index = 1, 20000 do Garbage[Index] = { Index } end
+                task.wait()
+            end
+            print("kept", Kept[1])
+            "##
+        );
+        let lines = run(Options { load_module: true, native, ..Options::default() }, &source);
+        let rest = |name: &str| ["defer", "delay", "heartbeat", "loop", "once", "wait"].map(|what| format!("{name} {what}")).join(", ");
+        check(
+            &lines,
+            &[
+                "cleanup 0",
+                &format!("after {}, {}, script", rest("other"), rest("required")),
+                "both required heartbeat, required loop, script",
+                "kept nil",
+            ],
+        );
+    }
+}
+
+/// Scripts no file holds share one template by text and name: Jest Lua loads a new empty ModuleScript before every module. Each
+/// load is still its own function in its own environment, and another text or name is another chunk.
+#[test]
+fn loads_of_modules_a_script_made_keep_one_template_a_text() {
+    let engine = Engine::new(Options { load_module: true, native: true, ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    let lines = script(
+        &lua,
+        &engine,
+        r##"
+        for _ = 1, 500 do assert(pcall(debug.loadmodule, Instance.new("ModuleScript"))) end
+        local function New(Name, Source)
+            local Module = Instance.new("ModuleScript")
+            Module.Name = Name
+            Module.Source = Source
+            return Module, debug.loadmodule(Module)
+        end
+        local Text = "local Calls = 0 return function() Calls += 1 return Calls, script, debug.info(1, 's') end"
+        local First, FirstLoad = New("One", Text)
+        local Second, SecondLoad = New("One", Text)
+        local Third, ThirdLoad = New("Three", Text)
+        local One, Two, Three = FirstLoad(), SecondLoad(), ThirdLoad()
+        One()
+        print(One() == 2, Two() == 1, select(2, One()) == First, select(2, Two()) == Second, select(2, Three()) == Third)
+        print(select(3, One()), select(3, Two()), select(3, Three()), rawequal(getfenv(FirstLoad), getfenv(SecondLoad)))
+        First.Source = "return 5"
+        print(debug.loadmodule(First)(), debug.loadmodule(Second)()() )
+        "##,
+    );
+    check(&lines, &["true true true true true", "One One Three false", "5 1 One One"]);
+    let modules = engine.modules.borrow();
+    assert_eq!(modules.loadmodule_texts.len(), 3, "the empty text, the shared one and the changed one");
+    assert_eq!(modules.loadmodule_texts.values().map(Vec::len).sum::<usize>(), 4);
+    assert!(modules.loadmodule_templates.is_empty());
+}
+
 /// Without `--native` each `debug.loadmodule` is the module's chunk loaded in its own environment, as `require` loads
 /// one: its `script` resolves at load (a shared template's run-time lookups were charged 7.9 ns a read), and its
 /// environment is a script's: its own table, under the locked metatable (modules.rs environment_in).

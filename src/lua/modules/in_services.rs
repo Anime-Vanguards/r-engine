@@ -130,7 +130,8 @@ pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: 
 ///
 /// `vm` is the calling code's (lua/vms.rs): the function's environment is that VM's. Only the game VM's loads share a template (a
 /// template's imports are the shared globals', and the Studio VM reads its own `math` and `Random`).
-pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, source: &[u8], vm: Vm) -> LuaResult<LuaFunction> {
+pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, text: &SourceText, vm: Vm) -> LuaResult<LuaFunction> {
+    let source: &[u8] = text;
     if !engine.options.native || vm != Vm::Game {
         return compile_in_with(lua, engine, script, ChunkText::Bytes(source), None, None, vm, false, false);
     }
@@ -141,102 +142,89 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
         crate::profiler::source_loaded(&name, path.as_deref(), &std::rc::Rc::from(source));
     }
     let source = deterministic_source(&name, source);
-    let cached_template = engine
-        .modules
-        .borrow()
-        .loadmodule_templates
-        .get(&script)
-        .and_then(|(cached_src, cached_name, template)| {
-            (cached_src.as_ref() == &*source && cached_name == &name).then(|| template.clone())
-        });
+    let in_file = keeps_loads() || engine.state.borrow().dom.at(script).source_path().is_some();
+    let cached_template = {
+        let modules = engine.modules.borrow();
+        if in_file {
+            let kept = modules.loadmodule_templates.get(&script);
+            kept.filter(|(text, known, _)| text.as_ref() == &*source && known == &name).map(|(_, _, template)| template.clone())
+        } else {
+            let named = modules.loadmodule_texts.get(&*source);
+            named.and_then(|named| named.iter().find(|(known, _)| known == &name)).map(|(_, template)| template.clone())
+        }
+    };
     if let Some(template) = cached_template {
         return clone_with_env(lua, &template, &env);
     }
+    // (the text the template is known by: the instance's own where it is what compiles, not a copy)
+    let known_by: Rc<[u8]> = match (&source, text) {
+        (std::borrow::Cow::Borrowed(_), SourceText::Local(text)) => text.clone(),
+        _ => Rc::from(&*source),
+    };
 
-    let cached = engine
-        .modules
-        .borrow()
-        .loadmodule_bytecode
-        .get(&script)
-        .and_then(|(cached_src, cached_bc)| (cached_src.as_ref() == &*source).then(|| cached_bc.clone()));
-    let bytecode = match cached {
-        Some(bc) => Some(bc),
-        None => {
-            let from_kept = matches!(&source, std::borrow::Cow::Borrowed(_))
-                .then(|| kept_loadmodule_bytecode(engine, script, &source))
-                .flatten();
-            if let Some(bc) = from_kept {
-                engine.modules.borrow_mut().loadmodule_bytecode.insert(script, (Rc::from(&*source), bc.clone()));
-                Some(bc)
+    let disk_key = store::key_for(store::KIND_LOADMODULE_BYTECODE, &source);
+    let from_kept = matches!(&source, std::borrow::Cow::Borrowed(_))
+        .then(|| kept_loadmodule_bytecode(engine, script, &disk_key))
+        .flatten();
+    let bytecode = if let Some(bc) = from_kept {
+        Some(bc)
+    } else {
+        let disk = store::for_engine(engine);
+        if let Some(bc) = disk.as_deref().and_then(|s| s.get(&disk_key)) {
+            crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
+            if matches!(&source, std::borrow::Cow::Borrowed(_)) {
+                store_loadmodule_bytecode(engine, script, disk_key, bc.clone());
+            }
+            Some(bc)
+        } else if is_batch_frozen() && matches!(&source, std::borrow::Cow::Borrowed(_)) {
+            let key = engine
+                .state
+                .borrow()
+                .dom
+                .at(script)
+                .source_path()
+                .map(|p| p.to_string());
+            if let Some(path_key) = key {
+                let flight = LOADMODULE_FLIGHT.get_or_init(SingleFlight::new);
+                flight
+                    .run(&path_key, || {
+                        if let Some(existing) = kept_loadmodule_bytecode(engine, script, &disk_key) {
+                            return Ok(existing);
+                        }
+                        let bc = loadmodule_compiler().compile(&*source).map_err(|e| e.to_string())?;
+                        crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
+                        let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
+                        if let Some(s) = disk.as_deref() {
+                            s.put(disk_key, arc.clone());
+                        }
+                        let stored = StoredBytes::owned(arc);
+                        store_loadmodule_bytecode(engine, script, disk_key, stored.clone());
+                        Ok(stored)
+                    })
+                    .ok()
             } else {
-                let disk = store::for_engine(engine);
-                let disk_key = store::key_for(store::KIND_LOADMODULE_BYTECODE, &*source);
-                if let Some(bc) = disk.as_deref().and_then(|s| s.get(&disk_key)) {
-                    crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
-                    if matches!(&source, std::borrow::Cow::Borrowed(_)) {
-                        store_loadmodule_bytecode(engine, script, &source, bc.clone());
-                    }
-                    engine.modules.borrow_mut().loadmodule_bytecode.insert(script, (Rc::from(&*source), bc.clone()));
-                    Some(bc)
-                } else if is_batch_frozen() && matches!(&source, std::borrow::Cow::Borrowed(_)) {
-                    let key = engine
-                        .state
-                        .borrow()
-                        .dom
-                        .at(script)
-                        .source_path()
-                        .map(|p| p.to_string());
-                    let compiled = if let Some(path_key) = key {
-                        let flight = LOADMODULE_FLIGHT.get_or_init(SingleFlight::new);
-                        flight
-                            .run(&path_key, || {
-                                if let Some(existing) = kept_loadmodule_bytecode(engine, script, &source) {
-                                    return Ok(existing);
-                                }
-                                let bc = loadmodule_compiler().compile(&*source).map_err(|e| e.to_string())?;
-                                crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
-                                let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
-                                if let Some(s) = disk.as_deref() {
-                                    s.put(disk_key, arc.clone());
-                                }
-                                let stored = StoredBytes::owned(arc);
-                                store_loadmodule_bytecode(engine, script, &source, stored.clone());
-                                Ok(stored)
-                            })
-                            .ok()
-                    } else {
-                        let compiled = loadmodule_compiler().compile(&*source).ok();
-                        if compiled.is_some() {
-                            crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
-                        }
-                        compiled.map(StoredBytes::from_vec)
-                    };
-                    match compiled {
-                        Some(bc) => {
-                            engine.modules.borrow_mut().loadmodule_bytecode.insert(script, (Rc::from(&*source), bc.clone()));
-                            Some(bc)
-                        }
-                        None => None,
-                    }
-                } else {
-                    engine.modules.borrow_mut().text_compiles += 1;
-                    match loadmodule_compiler().compile(&*source) {
-                        Ok(bc) => {
-                            crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
-                            let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
-                            if let Some(s) = disk.as_deref() {
-                                s.put(disk_key, arc.clone());
-                            }
-                            let stored = StoredBytes::owned(arc);
-                            if matches!(&source, std::borrow::Cow::Borrowed(_)) {
-                                store_loadmodule_bytecode(engine, script, &source, stored.clone());
-                            }
-                            engine.modules.borrow_mut().loadmodule_bytecode.insert(script, (Rc::from(&*source), stored.clone()));
-                            Some(stored)
-                        }
-                        Err(_) => None,
-                    }
+                let compiled = loadmodule_compiler().compile(&*source).ok();
+                if compiled.is_some() {
+                    crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
                 }
+                compiled.map(StoredBytes::from_vec)
+            }
+        } else {
+            engine.modules.borrow_mut().text_compiles += 1;
+            match loadmodule_compiler().compile(&*source) {
+                Ok(bc) => {
+                    crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
+                    let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
+                    if let Some(s) = disk.as_deref() {
+                        s.put(disk_key, arc.clone());
+                    }
+                    let stored = StoredBytes::owned(arc);
+                    if matches!(&source, std::borrow::Cow::Borrowed(_)) {
+                        store_loadmodule_bytecode(engine, script, disk_key, stored.clone());
+                    }
+                    Some(stored)
+                }
+                Err(_) => None,
             }
         }
     };
@@ -278,11 +266,13 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
         None => load_template(text())?,
     };
     crate::cost::set_safe_sandbox(lua, &template)?;
-    engine
-        .modules
-        .borrow_mut()
-        .loadmodule_templates
-        .insert(script, (Rc::from(&*source), name, template.clone()));
+    let mut modules = engine.modules.borrow_mut();
+    if in_file {
+        modules.loadmodule_templates.insert(script, (known_by, name, template.clone()));
+    } else {
+        modules.loadmodule_texts.entry(known_by).or_default().push((name, template.clone()));
+    }
+    drop(modules);
     clone_with_env(lua, &template, &env)
 }
 
@@ -481,7 +471,7 @@ pub(crate) fn load_json_loadmodule(
                 Ok(source) => source,
                 Err(message) => return Ok(Err(invalid_json_module(&name, &message))),
             };
-            return Ok(match compile_for_loadmodule(lua, engine, module, &source, vm) {
+            return Ok(match compile_for_loadmodule(lua, engine, module, &SourceText::Local(source), vm) {
                 Ok(function) => Ok((function, noop_cleanup(lua, engine)?)),
                 Err(error) => Err(crate::scheduler::error_message(&error)),
             });

@@ -184,10 +184,11 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             lua.enable_jit(false);
             modules::use_tiered_jit(engine);
         }
-        // Native edit batches can reload whole dependency trees between tests. Allow a heap
-        // of three times the live data there, keeping the extra room for recordings and gameplay.
+        // Native edit batches can reload whole dependency trees between tests. Allow a heap of twice the live data there (a game's
+        // tests: 622 MB at most and 19.4 s of processor time, three times: 863 and 18.0), keeping the extra room for recordings
+        // and gameplay.
         let goal = if engine.options.load_module && engine.options.edit_mode() && modules::is_batch_frozen() {
-            300
+            if modules::keeps_loads() { 300 } else { 200 }
         } else {
             400
         };
