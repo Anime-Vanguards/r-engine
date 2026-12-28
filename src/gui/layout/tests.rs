@@ -3555,3 +3555,87 @@ fn automatic_lists_measure_nested_items_in_the_available_cross_axis() {
     );
     assert!(lines.is_empty(), "{lines:#?}");
 }
+
+/// Without a host's fonts, rich text is measured as what its markup shows (ContentText's reading, gui/rich_text): a `<br/>` starts a
+/// line, a numeric character reference is its character, and markup a client rejects shows, and measures, as it is written.
+#[test]
+fn rich_text_measures_what_its_markup_shows() {
+    documented(
+        r#"
+        local function Bounds(Text, Rich)
+            local L = Instance.new("TextLabel")
+            L.TextSize = 20
+            L.RichText = Rich
+            L.Text = Text
+            L.Size = UDim2.fromOffset(400, 200)
+            L.Parent = Target
+            return L.TextBounds
+        end
+        for _, Case in { { "A<br/>W", "A\nW" }, { "<b>AW", "<b>AW" }, { "&#66;&lt;", "B<" }, { "<u>AW</u>", "AW" }, { "1 < 2", "1 < 2" } } do
+            local Rich, Plain = Bounds(Case[1], true), Bounds(Case[2], false)
+            assert(Rich == Plain, `{Case[1]}: {Rich}, not {Plain}`)
+        end"#,
+    );
+}
+
+/// OpenTypeFeaturesError on the frame of a write reads what it read before, a clone's too, whose string no script wrote; a string a
+/// style gives has its error read as the label's own has.
+#[test]
+fn a_copied_or_styled_opentype_string_has_its_error() {
+    let lines = run(
+        r#"return function(Target)
+            local Label = Instance.new("TextLabel")
+            Label.OpenTypeFeatures = "abcd"
+            local Copy = Label:Clone()
+            Copy.Parent = Target
+            print(Copy.OpenTypeFeaturesError)
+            Copy.OpenTypeFeatures = "zero"
+            print(Copy.OpenTypeFeaturesError)
+            task.wait(0.1)
+            print(Copy.OpenTypeFeaturesError)
+            Copy.OpenTypeFeatures = "zero[1]"
+            task.wait(0.1)
+            Copy:ResetPropertyToDefault("OpenTypeFeatures")
+            print(Copy.OpenTypeFeaturesError)
+            task.wait(0.1)
+            print(Copy.OpenTypeFeaturesError)
+            local Sheet, Rule, Link = Instance.new("StyleSheet"), Instance.new("StyleRule"), Instance.new("StyleLink")
+            Rule.Selector = "TextLabel"
+            Rule:SetProperty("OpenTypeFeatures", "abcd")
+            Rule.Parent = Sheet
+            Sheet.Parent = game:GetService("ReplicatedStorage")
+            Link.StyleSheet = Sheet
+            Link.Parent = Target.Parent
+            task.wait(0.1)
+            print(Copy.OpenTypeFeaturesError)
+        end"#,
+        1.0,
+        1.0,
+    );
+    let (wrong, partial) = ("Unsupported feature: abcd", "Partial feature enabling not supported.");
+    assert_eq!(lines, [wrong, wrong, "", partial, "", wrong].map(|text| format!("print: {text}")));
+}
+
+/// What stands in the fixed canvas of a ScrollingFrame that grew to what it holds (AutomaticSize) sizes against the frame as it is in the
+/// end, on Y as on X (tools/parity/probes/gui_grown_scroll.luau has the recorded cases, a list's gaps among them).
+#[test]
+fn a_grown_scrolling_frames_children_size_against_it() {
+    documented(
+        r#"
+        local Holder = Instance.new("Frame")
+        Holder.Size = UDim2.fromOffset(200, 100)
+        Holder.Parent = Target
+        local Scroll = Instance.new("ScrollingFrame")
+        Scroll.Size = UDim2.fromOffset(200, 0)
+        Scroll.AutomaticSize = Enum.AutomaticSize.Y
+        Scroll.CanvasSize = UDim2.fromOffset(0, 400)
+        Scroll.Parent = Holder
+        local Tall = Instance.new("Frame")
+        Tall.Size = UDim2.fromOffset(20, 200)
+        Tall.Parent = Scroll
+        local Half = Instance.new("Frame")
+        Half.Size = UDim2.new(0, 50, 0.5, 0)
+        Half.Parent = Scroll
+        assert(Scroll.AbsoluteCanvasSize.Y == 400 and Half.AbsoluteSize.Y == 100, `{Scroll.AbsoluteCanvasSize} {Half.AbsoluteSize}`)"#,
+    );
+}

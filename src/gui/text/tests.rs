@@ -4,14 +4,6 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
 use r_engine::lua::shared_table::TrieInLualib as _;
 use super::*;
 
-#[test]
-fn rich_content_drops_tags_and_reads_escapes() {
-    assert_eq!(rich_content("<b>Bold</b> and <font color=\"#ff0000\">red</font>"), "Bold and red");
-    assert_eq!(rich_content("a &lt; b &amp;&amp; c &gt; d"), "a < b && c > d");
-    assert_eq!(rich_content("1 < 2"), "1 < 2");
-    assert_eq!(rich_content("&nbsp;"), "&nbsp;");
-}
-
 /// The two boxes of the recordings [`billboard_scaled`] names: "iiiiii nnn" in SourceSans is 267 x 100 at TextSize 100
 #[test]
 fn a_billboards_scaled_text_block_is_99_hundredths_of_its_fit() {

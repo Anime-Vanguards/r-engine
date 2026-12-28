@@ -1,0 +1,15 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 12 of 12 lines all 2 sessions print alike; recording automation/client/gui_grown_scroll/2026-12-28-233616-3a3593
+# captured: 2026-12-28
+y past the room scroll 200 canvas 400 autos 22 100 100 40 40 plain 100 at 50
+y within the room scroll 100 canvas 400 autos 22 50 50 40 40 plain 50 at 25
+y canvas under the room scroll 200 canvas 200 autos 22 100 100 25 25 plain 100 at 50
+y canvas under the room, within it scroll 60 canvas 60 autos 22 30 30 25 25 plain 30 at 15
+y canvas over the room scroll 60 canvas 160 autos 22 30 30 28 28 plain 30 at 15
+y fixed scroll 100 canvas 400 autos 22 200 200 40 40 plain 200 at 100
+x past the room scroll 200 canvas 400 autos 22 100 100 40 40 plain 100 at 50
+x within the room scroll 100 canvas 400 autos 22 50 50 40 40 plain 50 at 25
+x canvas under the room scroll 200 canvas 200 autos 22 100 100 25 25 plain 100 at 50
+x canvas under the room, within it scroll 60 canvas 60 autos 22 30 30 25 25 plain 30 at 15
+x canvas over the room scroll 60 canvas 160 autos 22 30 30 28 28 plain 30 at 15
+x fixed scroll 100 canvas 400 autos 22 200 200 40 40 plain 200 at 100

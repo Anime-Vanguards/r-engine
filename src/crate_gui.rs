@@ -512,7 +512,6 @@ pub mod text_measure {
     #[doc(hidden)]
     pub mod rich;
     pub use crate::text_measure::in_gui::face;
-    #[allow(unused_imports)] pub(crate) use crate::text_measure::in_gui::family_path;
     pub use crate::text_measure::in_gui::install;
     pub use crate::text_measure::in_gui::laid_out_loading;
     pub use crate::text_measure::in_gui::measure;

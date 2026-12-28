@@ -21,10 +21,9 @@ pub trait TextLayouter {
 pub struct StudioText;
 
 impl TextLayouter for StudioText {
-    fn layout_text(&self, _engine: &Engine, object: &TextObject, width: f64, height: f64, scale: f64, dpi: f64, auto_width: bool) -> TextMeasure {
+    fn layout_text(&self, engine: &Engine, object: &TextObject, width: f64, height: f64, scale: f64, dpi: f64, auto_width: bool) -> TextMeasure {
         let face = crate::text_measure::face_sized(object.family, object.weight, object.style);
-        let raw = String::from_utf8_lossy(object.text);
-        let text = if object.rich { rich_content(&raw) } else { raw.into_owned() };
+        let text = String::from_utf8_lossy(&crate::gui::rich_text::in_kinds::shown(&engine.reflection, object.text, object.rich)).into_owned();
         let wrapped = object.wrapped && !auto_width;
         // (logical px at the UIScale'd size, as a client measures: the box in float32)
         let box_w = if auto_width { f64::INFINITY } else { f32r(width * scale) };

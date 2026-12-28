@@ -26,3 +26,9 @@ pub fn clamp(value: f64, min: f64, max: f64) -> f64 {
     let result = if value < min { min } else { value };
     if result > max { max } else { result }
 }
+
+/// C `isspace` in the C locale (Lua patterns' `%s`).
+#[inline]
+pub fn c_isspace(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r')
+}

@@ -46,12 +46,12 @@ pub fn parse(text: &str) -> Result<Vec<(String, u32)>, FeatureError> {
     text.split(',').filter(|entry| !entry.is_empty()).map(|entry| entry_of(entry.trim_ascii())).collect()
 }
 
-/// What OpenTypeFeaturesError reads of each text object whose OpenTypeFeatures a script changed: a client sets it when it lays
-/// the text out, so on the frame of the change it still reads what it read before, and from the next frame the new string's
-/// error. Studio 0.751 (our own automation tool, ui-text/opentype-features-later and ui-text/opentype-features): "abcd" set,
-/// the same frame reads "", three frames later "Unsupported feature: abcd". `(frame of the change, before it, after it)`.
+/// What OpenTypeFeaturesError read of each text object whose OpenTypeFeatures was written this frame, before the first write: a client
+/// sets it when it lays the text out, so on the frame of the change it still reads what it read before, and from the next frame the
+/// new string's error. Studio 0.751 (our own automation tool, ui-text/opentype-features-later and ui-text/opentype-features): "abcd"
+/// set, the same frame reads "", three frames later "Unsupported feature: abcd". `(frame, what each read before)`.
 #[derive(Default)]
-pub struct Changes(pub std::cell::RefCell<std::collections::HashMap<crate::InstanceId, (u64, String, String)>>);
+pub struct Changes(std::cell::RefCell<(u64, std::collections::HashMap<crate::InstanceId, String>)>);
 
 impl crate::Extension for Changes {}
 
@@ -61,19 +61,20 @@ pub fn error_of(text: &str) -> String {
 }
 
 impl Changes {
-    /// OpenTypeFeatures of `id` became `text` on frame `frame`
-    pub fn changed(&self, id: crate::InstanceId, frame: u64, text: &str) {
-        let mut all = self.0.borrow_mut();
-        let before = match all.get(&id) {
-            Some((since, before, after)) => if frame > *since { after.clone() } else { before.clone() },
-            None => String::new(),
-        };
-        all.insert(id, (frame, before, error_of(text)));
+    /// OpenTypeFeatures of `id` is about to be written on frame `frame`, `text` until now
+    pub fn writing(&self, id: crate::InstanceId, frame: u64, text: &str) {
+        let mut before = self.0.borrow_mut();
+        if before.0 != frame {
+            before.0 = frame;
+            before.1.clear();
+        }
+        before.1.entry(id).or_insert_with(|| error_of(text));
     }
 
-    /// What OpenTypeFeaturesError reads of `id` on frame `frame`, if a change of it is recorded
+    /// What OpenTypeFeaturesError reads of `id` on frame `frame`, if OpenTypeFeatures was written on it
     pub fn read(&self, id: crate::InstanceId, frame: u64) -> Option<String> {
-        self.0.borrow().get(&id).map(|(since, before, after)| if frame > *since { after.clone() } else { before.clone() })
+        let before = self.0.borrow();
+        if before.0 == frame { before.1.get(&id).cloned() } else { None }
     }
 }
 

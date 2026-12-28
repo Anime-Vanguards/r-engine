@@ -126,18 +126,22 @@ fn install_members(engine: &Rc<Engine>) {
         }
         if let (Some(features), Some(error)) = (n("OpenTypeFeatures"), n("OpenTypeFeaturesError")) {
             behaviors.add_getter(text_class, error, features_error(features));
+            // (what the error read before the write is what it reads until the next frame: gui::features::Changes)
+            let setter: SetterFn = Rc::new(move |lua, engine, id, value| {
+                let value = crate::services::cast_write(lua, engine, id, features, &value)?;
+                {
+                    let state = engine.state.borrow();
+                    let before = match crate::gui::styled::get(&state, id, features) {
+                        Some(Value::String(text)) => String::from_utf8_lossy(text.as_bytes()),
+                        _ => "".into(),
+                    };
+                    engine.extension_or_insert_with(crate::gui::features::Changes::default).writing(id, state.sched.frame, &before);
+                }
+                set_property(engine, id, features, value);
+                Ok(())
+            });
+            behaviors.add_setter(text_class, features, setter);
         }
-    }
-    if let (Some(features), Some(_)) = (n("OpenTypeFeatures"), n("OpenTypeFeaturesError")) {
-        // (each change of OpenTypeFeatures, with the frame it was made on: gui::features::Changes)
-        let weak = Rc::downgrade(engine);
-        engine.hooks.borrow_mut().watch(crate::Watch::names(&[features]).without_part_motion(), Box::new(move |state, id, _| {
-            let Some(engine) = weak.upgrade() else { return };
-            if let Some(Value::String(text)) = state.dom.raw_get(id, features) {
-                let text = String::from_utf8_lossy(text.as_bytes()).into_owned();
-                engine.extension_or_insert_with(crate::gui::features::Changes::default).changed(id, state.sched.frame, &text);
-            }
-        }));
     }
     if let Some(grid_style) = class("UIGridStyleLayout") {
         if let Some(name) = n("AbsoluteContentSize") {

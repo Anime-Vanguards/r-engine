@@ -432,8 +432,8 @@ pub fn features_error(features: NameId) -> GetterFn {
         let state = engine.state.borrow();
         let seen = engine.layout().borrow().as_ref().is_some_and(|layout| layout.styled.get());
         // (a script's change reads its error from the frame after it: gui::features::Changes; a styled or untouched value at once)
-        let changed = engine.extension::<crate::gui::features::Changes>().and_then(|changes| changes.read(id, state.sched.frame));
-        let error = changed.unwrap_or_else(|| match crate::gui::styled::seen_get(&state, seen, id.into(), features) {
+        let before = engine.extension::<crate::gui::features::Changes>().and_then(|changes| changes.read(id, state.sched.frame));
+        let error = before.unwrap_or_else(|| match crate::gui::styled::seen_get(&state, seen, id.into(), features) {
             Some(Value::String(text)) => crate::gui::features::error_of(&String::from_utf8_lossy(text.as_bytes())),
             _ => String::new(),
         });

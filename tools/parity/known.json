@@ -3006,5 +3006,15 @@
 			"line": "found in the view's corner too true",
 			"why": "a real client also finds a billboard's button at the view's top left corner, as if its canvas lay there, wherever the billboard is; r-engine finds it only where it is drawn"
 		}
+	],
+	"gui_grown_scroll": [
+		{
+			"line": "y within the room scroll 100 canvas 400 autos 22 50 50 40 40 plain 50 at 25",
+			"why": "a ScrollingFrame with AutomaticSize counts a child's scaled Position against its CanvasSize when it measures what it holds (a quarter of 400 px makes it 100 high); r-engine counts it as 0 there, so the frame and what sizes against it come out smaller; the scaled part of a CanvasSize and an automatic canvas were not measured"
+		},
+		{
+			"line": "x within the room scroll 100 canvas 400 autos 22 50 50 40 40 plain 50 at 25",
+			"why": "a ScrollingFrame with AutomaticSize counts a child's scaled Position against its CanvasSize when it measures what it holds (a quarter of 400 px makes it 100 high); r-engine counts it as 0 there, so the frame and what sizes against it come out smaller; the scaled part of a CanvasSize and an automatic canvas were not measured"
+		}
 	]
 }

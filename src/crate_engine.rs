@@ -58,6 +58,9 @@ pub mod gui {
         pub use r_engine_kinds::gui::path2d_layout::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::gui::path2d_layout::in_kinds::Frames;
     }
+    pub mod rich_text {
+        pub use r_engine_kinds::gui::rich_text::in_kinds;
+    }
     pub mod styled;
     pub mod text {
         pub use r_engine_kinds::gui::text::*;

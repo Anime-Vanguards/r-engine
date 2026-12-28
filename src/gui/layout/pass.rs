@@ -4189,8 +4189,16 @@ impl<'a> Pass<'a> {
                     }
                     None => (0.0, 0.0),
                 };
-                let basis_w = if nested_list && matches!(automatic, E::X | E::XY) { lmin(basis_w, lmax(available_w, own_w)) } else { basis_w };
-                let basis_h = if nested_list && matches!(automatic, E::Y | E::XY) { lmin(basis_h, lmax(available_height, own_h)) } else { basis_h };
+                // (in the canvas of a ScrollingFrame that grew along the axis, half of what it grew to: gui_grown_scroll, 100 of 200 px in a
+                // 100 px room)
+                let (cut_w, cut_h) = if nested_list && !measure && class == self.l.ids.c.ScrollingFrame {
+                    let (_, grown_x, grown_y) = self.automatic_axes(owner);
+                    (!grown_x, !grown_y)
+                } else {
+                    (nested_list, nested_list)
+                };
+                let basis_w = if cut_w && matches!(automatic, E::X | E::XY) { lmin(basis_w, lmax(available_w, own_w)) } else { basis_w };
+                let basis_h = if cut_h && matches!(automatic, E::Y | E::XY) { lmin(basis_h, lmax(available_height, own_h)) } else { basis_h };
                 let (mut available, mut available_h) = (available, available_h);
                 if let (true, false, Some((axis, basis))) = (grid, across, main) {
                     let room = |own: f64| if layout.is_some() { basis / scale } else { own };
@@ -5654,16 +5662,15 @@ impl<'a> Pass<'a> {
         let canvas_room = |available: Option<f64>, canvas: f64, window: f64, frame: f64, pads: f64| {
             available.filter(|room| *room < INF).map(|room| lmax(room - if canvas == window { frame - window } else { 0.0 } - pads * scale, 0.0))
         };
-        let rooms = if !sizes_x && !sizes_y {
-            (
-                canvas_room(record.available, canvas_w, inset_w, frame_w, pad_left + pad_right),
-                canvas_room(record.available_h, canvas_h, inset_h, frame_h, pad_top + pad_bottom),
-            )
-        } else {
-            (None, record.available_h)
-        };
-        canvas_record.set_cold(rooms.0, |cold| &mut cold.available);
-        canvas_record.set_cold(rooms.1, |cold| &mut cold.available_h);
+        // Measured (Studio 0.751, tools/parity/probes/gui_grown_scroll.luau): one with an automatic size gives what its canvas holds the
+        // larger of the CanvasSize and the room it was measured in itself, for a list's gaps, alike on X and on Y.
+        let grown_room = |available: Option<f64>, canvas: f64, pads: f64| available.filter(|room| *room < INF).map(|room| lmax(room, canvas - pads * scale));
+        let (room_x, room_y) = (
+            if sizes_x { grown_room(record.available, raw_w, pad_left + pad_right) } else { canvas_room(record.available, canvas_w, inset_w, frame_w, pad_left + pad_right) },
+            if sizes_y { grown_room(record.available_h, raw_h, pad_top + pad_bottom) } else { canvas_room(record.available_h, canvas_h, inset_h, frame_h, pad_top + pad_bottom) },
+        );
+        canvas_record.set_cold(room_x, |cold| &mut cold.available);
+        canvas_record.set_cold(room_y, |cold| &mut cold.available_h);
         canvas_record.set_cold(None, |cold| &mut cold.measure_w);
         canvas_record.set_cold(None, |cold| &mut cold.measure_h);
         canvas_record.local_w = Opt::NONE;
@@ -5675,12 +5682,14 @@ impl<'a> Pass<'a> {
         canvas_record.local_space_w = Opt::NONE;
         canvas_record.local_space_h = Opt::NONE;
         // Measured (round 9, layout-probe-autocanvas7): the final placement on an automatic axis uses
-        // the frame even when that axis is inset (list gaps, item scale sizes, anchored children).
+        // the frame even when that axis is inset (list gaps, item scale sizes, anchored children). So does an axis the frame itself
+        // is automatic on, whatever its CanvasSize (gui_grown_scroll: half of a frame 200 px high with a 400 px canvas is 100).
+        let (basis_w, basis_h) = (if sizes_x { frame_w } else { canvas_w }, if sizes_y { frame_h } else { canvas_h });
         canvas_record.content = Rect {
             x: origin_x,
             y: origin_y,
-            w: if auto_x { frame_w } else { lmax(canvas_w - (pad_left + pad_right) * scale, 0.0) },
-            h: if auto_y { frame_h } else { lmax(canvas_h - (pad_top + pad_bottom) * scale, 0.0) },
+            w: if auto_x { frame_w } else { lmax(basis_w - (pad_left + pad_right) * scale, 0.0) },
+            h: if auto_y { frame_h } else { lmax(basis_h - (pad_top + pad_bottom) * scale, 0.0) },
         };
         // (children of a canvas size against it in float32 local units, as the frame's size and scroll make it: canvas_basis)
         // Measured (the window sweep's inset frames, a 0.747 client at 1x and 1.5x: every (1, 0, 1, 0) child, 2,240 of 2,240): an
@@ -5689,8 +5698,8 @@ impl<'a> Pass<'a> {
         let local_canvas = |inset: bool, canvas: f64, window: f64, frame: f64, local_frame: f64| {
             if inset && canvas == window && window != frame { f32r(local_frame - gutter_local) } else { local_units(canvas, scale) }
         };
-        let canvas_local_w = local_canvas(inset_x, canvas_w, inset_w, frame_w, local_frame_w);
-        let canvas_local_h = local_canvas(inset_y, canvas_h, inset_h, frame_h, local_frame_h);
+        let canvas_local_w = if sizes_x { local_frame_w } else { local_canvas(inset_x, canvas_w, inset_w, frame_w, local_frame_w) };
+        let canvas_local_h = if sizes_y { local_frame_h } else { local_canvas(inset_y, canvas_h, inset_h, frame_h, local_frame_h) };
         if !auto_x {
             canvas_record.local_w = Opt::some(canvas_basis(local_frame_w, offset_x, canvas_local_w, pad_left, pad_right, scale));
         }

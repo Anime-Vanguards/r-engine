@@ -23,16 +23,16 @@ fn a_refused_entry_leaves_the_whole_list_out() {
 fn the_error_is_set_on_the_frame_after_the_change() {
     let changes = Changes::default();
     let id = crate::InstanceId { index: 1, generation: 0 };
-    changes.changed(id, 10, "abcd");
+    changes.writing(id, 10, "");
+    changes.writing(id, 10, "abcd");
     assert_eq!(changes.read(id, 10).as_deref(), Some(""));
-    assert_eq!(changes.read(id, 13).as_deref(), Some("Unsupported feature: abcd"));
-    changes.changed(id, 20, "zero");
+    assert_eq!(changes.read(id, 11), None, "the string it has by then");
+    changes.writing(id, 20, "abcd");
     assert_eq!(changes.read(id, 20).as_deref(), Some("Unsupported feature: abcd"));
-    assert_eq!(changes.read(id, 21).as_deref(), Some(""));
-    changes.changed(id, 30, "!!!");
-    changes.changed(id, 30, "zero[3]");
-    assert_eq!(changes.read(id, 30).as_deref(), Some(""));
-    assert_eq!(changes.read(id, 31).as_deref(), Some("Partial feature enabling not supported."));
+    let other = crate::InstanceId { index: 2, generation: 0 };
+    assert_eq!(changes.read(other, 20), None);
+    changes.writing(other, 21, "zero");
+    assert_eq!((changes.read(id, 21), changes.read(other, 21).as_deref()), (None, Some("")));
 }
 
 /// Source: studio-automation ui-text/opentype-features-forms/2026-12-20-154722-3bb66a-auto

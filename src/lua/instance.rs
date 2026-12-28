@@ -1470,7 +1470,8 @@ pub fn reset_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: Name
     }
     // a reset of the Terrain is a write too where it has a rule of its own: it keeps nothing of a CFrame, Position or Size, and any
     // BrickColor makes it the default colour (services/starting.rs), so a place's Terrain stays where it is
-    if &*engine.reflection.class(class).name == "Terrain" {
+    // (and one of OpenTypeFeatures, whose error follows on the next frame: gui/features.rs)
+    if &*engine.reflection.class(class).name == "Terrain" || engine.reflection.name(name) == "OpenTypeFeatures" {
         let setter = engine.behaviors.borrow().own_setter(class, name).cloned();
         let view = view_of(engine, id, name);
         let default = {

@@ -181,41 +181,6 @@ pub fn largest_fitting(low: f64, high: f64, mut fits: impl FnMut(f64) -> bool) -
     lmax(good, low)
 }
 
-/// The text rich-text markup shows: the tags left out and the five escapes read (`&lt;` `&gt;` `&quot;` `&apos;`
-/// `&amp;`). Markup that is not a tag (a `<` without its `>`) stays as it is.
-#[doc(hidden)]
-pub fn rich_content(text: &str) -> String {
-    let mut shown = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(at) = rest.find(['<', '&']) {
-        shown.push_str(&rest[..at]);
-        rest = &rest[at..];
-        if rest.starts_with('<') {
-            match rest.find('>') {
-                Some(end) => rest = &rest[end + 1..],
-                None => {
-                    shown.push_str(rest);
-                    rest = "";
-                }
-            }
-            continue;
-        }
-        let escape = [("&lt;", '<'), ("&gt;", '>'), ("&quot;", '"'), ("&apos;", '\''), ("&amp;", '&')].into_iter().find(|(name, _)| rest.starts_with(name));
-        match escape {
-            Some((name, character)) => {
-                shown.push(character);
-                rest = &rest[name.len()..];
-            }
-            None => {
-                shown.push('&');
-                rest = &rest[1..];
-            }
-        }
-    }
-    shown.push_str(rest);
-    shown
-}
-
 /// A BillboardGui's TextScaled text in a box of `box_w` x `box_h` device px: its size at TextSize 100 (`at` a wrap width) and the
 /// factor it is scaled by. It is laid out once at TextSize 100 and scaled by 0.99 of the largest factor at which it fits, wrapped at
 /// the box's width over that factor, at most 1. TextBounds are that layout scaled, fractional at device scale 1. The fit and the factor

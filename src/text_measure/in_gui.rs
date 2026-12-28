@@ -61,11 +61,6 @@ pub fn face(engine: &Engine, font: &FontValue) -> Face {
     face_named(&named, &reflection.enum_item_info(font.weight).name, &reflection.enum_item_info(font.style).name)
 }
 
-/// The path of a family a rich text `<font face>` names.
-pub(crate) fn family_path(named: &str) -> Option<&'static str> {
-    family_file(named).map(|(path, _)| path)
-}
-
 /// The faces a playing client has loaded: the Enum.Font faces it starts with (a call from a metamethod, which cannot yield, measured
 /// them; every other face raised "thread is not yieldable"), then those calls loaded.
 struct LoadedFaces(RefCell<HashSet<String>>);

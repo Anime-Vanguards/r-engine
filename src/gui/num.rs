@@ -5,7 +5,7 @@
 
 #[doc(hidden)]
 pub use r_engine_kinds::gui::num::in_kinds;
-pub use in_kinds::{clamp, f32r, lmax, next_f32};
+pub use in_kinds::{c_isspace, clamp, f32r, lmax, next_f32};
 
 /// `math.min(a, b)`.
 #[inline]
@@ -17,12 +17,6 @@ pub fn lmin(a: f64, b: f64) -> f64 {
 #[inline]
 pub fn idiv(a: f64, b: f64) -> f64 {
     (a / b).floor()
-}
-
-/// C `isspace` in the C locale (Lua patterns' `%s`).
-#[inline]
-pub fn c_isspace(byte: u8) -> bool {
-    matches!(byte, b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r')
 }
 
 /// `tonumber(s)` for a string: `luaO_str2d` (strtod, which reads hexadecimal numbers too; trailing

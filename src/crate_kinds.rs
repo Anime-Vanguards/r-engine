@@ -106,6 +106,10 @@ pub mod gui {
         #[allow(unused_imports)] pub(crate) use crate::path2d::in_kinds::Frame;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
     }
+    pub mod rich_text {
+        #[doc(hidden)]
+        pub mod in_kinds;
+    }
     pub mod text;
 }
 pub use r_engine_base::hostcall;
