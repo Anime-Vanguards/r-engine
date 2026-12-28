@@ -10,9 +10,9 @@ pub struct Changes {
     /// Model:ScaleTo writes the scale values of a body it sizes itself: they ask for no resize ([`write_sized`])
     #[doc(hidden)]
     pub sized: bool,
-    /// A rig came into the Workspace: the write that brought it resizes it (in_services.rs `resize_entered`)
+    /// A resize was asked for: the write or Destroy that did it carries it out before it returns (in_services.rs `resize_asked`)
     #[doc(hidden)]
-    pub entered: bool,
+    pub asked: bool,
     /// The project is mounting: its rigs are resized once they are whole (in_services.rs `rigs_mounted`)
     #[doc(hidden)]
     pub mounting: bool,
@@ -32,6 +32,7 @@ impl Changes {
     #[doc(hidden)]
     pub fn add(&mut self, humanoid: InstanceId, initial: bool) {
         if self.sized || self.mounting || !initial && self.entering.contains(&humanoid) { return; }
+        self.asked = true;
         let i = humanoid.index as usize;
         if self.slots.len() <= i { self.slots.resize(i + 1, None); }
         if let Some((id, first)) = &mut self.slots[i] && *id == humanoid {
@@ -58,6 +59,9 @@ impl Changes {
     /// scales are the ones it ends with (rig_two_humanoids.luau). What is queued meanwhile comes after them and stays.
     #[doc(hidden)]
     pub fn next(&mut self, left: &mut usize) -> Option<(InstanceId, bool)> {
+        // (the writes a resize makes itself carry out none of the others; one that stays waits for the next step, not for the next write
+        // of anything)
+        self.asked = false;
         while *left > 0 {
             *left -= 1;
             // (a resize inside this one may have emptied the queue)

@@ -662,7 +662,6 @@ fn torque(rows: &mut Vec<Row>, step: &Step<'_>, body: BodyId, change: Vec3) {
 
 pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
     seat::install(engine);
-    scale::install(engine);
     let controls = Rc::new(RefCell::new(Controllers { names: Names::new(&engine.reflection)?, rigs: Vec::new(), slots: Vec::new(),
         holders: Vec::new(), activity: activity::Activity::default(), changed: Vec::new(), pushes: Vec::new(),
         walkers: walk::Batch::new(),

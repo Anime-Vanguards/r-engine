@@ -719,13 +719,10 @@ pub fn set_parent(engine: &Engine, id: InstanceId, parent: Option<InstanceId>) -
             crate::boundary::add_cost(seconds);
         }
     }
-    let entered = state.humanoids.scales.entered;
     drop(state);
     drop(hooks);
     super::super::stubs::events_leave(engine, leaving);
-    if entered {
-        crate::world::physics::humanoid::scale::in_services::resize_entered(engine);
-    }
+    crate::world::physics::humanoid::scale::in_services::resize_asked(engine);
     Ok(())
 }
 
@@ -839,6 +836,7 @@ pub fn destroy_leaving(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId, later: O
     let outer = engine.state.borrow_mut().dom.begin_destroy_call();
     let destroyed = destroy_subtree(engine, id, later);
     engine.state.borrow_mut().dom.end_destroy_call(outer);
+    crate::world::physics::humanoid::scale::in_services::resize_asked(engine);
     destroyed
 }
 

@@ -344,6 +344,9 @@ pub struct Tweens {
     /// The callbacks of the GuiObject methods' tweens, each run once its tween ends ([`play_gui`])
     #[doc(hidden)]
     pub callbacks: FxHashMap<InstanceId, LuaThread>,
+    /// The room of a step's fast writes, kept from one to the next (in_motion.rs `write`)
+    #[doc(hidden)]
+    pub writes: Vec<(NameId, Value, WritePlan)>,
 }
 
 impl Tweens {

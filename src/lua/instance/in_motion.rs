@@ -96,6 +96,7 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                         (part.then(|| state.dom.at(id).version), state.dom.write_version, kept)
                     };
                     setter(lua, engine, id, value.clone())?;
+                    crate::world::physics::humanoid::scale::in_services::resize_asked(engine);
                     // (a behaviour's setter stores through the engine: priced as a write that changed, a part's with the WorldModels
                     // above it, unless it left the part as it was (the value it holds, a CollisionGroup of "" or of the name it has):
                     // that write changes nothing and pays nothing more, as a playing client's (Studio 0.747, a part below 0, 100 and 300
@@ -190,11 +191,18 @@ pub fn script_set_property_planned(engine: &Engine, id: InstanceId, name: NameId
     if plan.flags & write_flags::PRE_STORE != 0 {
         return script_set_property_pre_store(engine, id, name, value, plan);
     }
+    // (a rig's scale is held at its least value)
+    let held = name == K::Value as NameId && matches!(value, Value::Number(number) if crate::world::physics::humanoid::scale::write_held(engine, id, number));
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
-    let changed = core::raw_set(&mut state, &engine.reflection, &hooks, id, name, value);
+    let changed = held || core::raw_set(&mut state, &engine.reflection, &hooks, id, name, value);
     drop(hooks);
     finish_script_write(engine, &state, id, name, changed, None, None, plan);
+    // (a scale's Value or Name, or a Humanoid's AutomaticScalingEnabled: the body is sized before the write returns)
+    if state.humanoids.scales.asked {
+        drop(state);
+        crate::world::physics::humanoid::scale::in_services::resize_asked(engine);
+    }
     changed
 }
 

@@ -16,9 +16,11 @@ use super::super::method;
 /// being written, like Studio's.
 fn write(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, owned: &Owned, alpha: Option<f64>, end: Option<End>) -> LuaResult<()> {
     // Fast path: when every owned property has a precomputed `FastWrite` and `target` matches its
-    // recorded class and is not a `BUNDLE_ROOT`, lerp + coerce + `script_set_property_planned`
-    // directly while borrowing `tweens` (zero heap allocations, zero Lua calls).
-    let (target, eased) = {
+    // recorded class and is not a `BUNDLE_ROOT`, lerp + coerce, then `script_set_property_planned`
+    // (no heap allocation once `writes` has its room). `tweens` is free by then: a write of a scale
+    // resizes its body, whose `Size` handlers may make and play tweens (SignalBehavior Immediate).
+    let mut writes = std::mem::take(&mut tweens.borrow_mut().writes);
+    let (target, eased, fast) = {
         let shared = tweens.borrow();
         let data = &shared.data[&tween];
         let Some(target) = data.target else { return Ok(()) };
@@ -55,16 +57,22 @@ fn write(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, own
                     Ok(coerced) if engine.reflection.property(fast.prop_id).passes_over(&coerced) => {
                         crate::lua::instance::write_passed_over(engine, target, p.name, &fast.plan);
                     }
-                    Ok(coerced) => {
-                        script_set_property_planned(engine, target, p.name, coerced, &fast.plan);
-                    }
+                    Ok(coerced) => writes.push((p.name, coerced, fast.plan)),
                     Err(flow) => warn_flow(engine, flow),
                 }
             });
-            return Ok(());
         }
-        (target, eased)
+        (target, eased, all_fast)
     };
+    if fast {
+        for (name, value, plan) in writes.drain(..) {
+            script_set_property_planned(engine, target, name, value, &plan);
+        }
+    }
+    tweens.borrow_mut().writes = writes;
+    if fast {
+        return Ok(());
+    }
     // Slow path (CFrame, setter properties, aliases, or unrevealed BUNDLE_ROOT): drop `tweens`
     // borrow before invoking `assign` with cached Lua key strings.
     enum SlowEntry {

@@ -1,0 +1,11 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording live_root_attachments-2026-12-27 (captured by hand)
+# captured: 2026-12-27
+written before it, as written | RootRigAttachment 0.500 0.250 -0.750, kept 0.000 -0.350 0.000 | added 0.500 0.250 -0.750, kept nil
+written before it, placed | RootRigAttachment 0.500 -1.000 -0.750, kept 0.000 -0.350 0.000 | added 0.500 0.250 -0.750, kept 0.500 0.250 -0.750
+written before it, height 1.5 | RootRigAttachment 0.500 -1.500 -0.750, kept 0.000 -0.350 0.000 | added 0.500 0.375 -0.750, kept 0.500 0.250 -0.750
+written before it, width 0.5 | RootRigAttachment 0.500 -1.500 -0.750, kept 0.000 -0.350 0.000 | added 0.250 0.375 -0.750, kept 0.500 0.250 -0.750
+written before it, moved again, height 1 | RootRigAttachment 1.000 -1.000 1.000, kept 0.000 -0.350 0.000 | added 0.250 0.250 -0.750, kept 0.500 0.250 -0.750
+written in the Workspace, as written | RootRigAttachment 0.500 0.250 -0.750, kept 0.000 -0.350 0.000 | added 0.500 0.250 -0.750, kept nil
+written in the Workspace, height 1.5 | RootRigAttachment 0.500 -1.500 -0.750, kept 0.000 -0.350 0.000 | added 0.500 0.375 -0.750, kept 0.500 0.250 -0.750
+written in the Workspace, width 0.5 | RootRigAttachment 0.500 -1.500 -0.750, kept 0.000 -0.350 0.000 | added 0.250 0.375 -0.750, kept 0.500 0.250 -0.750
+written in the Workspace, moved again, height 1 | RootRigAttachment 1.000 -1.000 1.000, kept 0.000 -0.350 0.000 | added 0.250 0.250 -0.750, kept 0.500 0.250 -0.750

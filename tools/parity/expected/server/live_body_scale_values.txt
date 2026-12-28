@@ -1,0 +1,47 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, through a Studio MCP server that calls documented scripting APIs only; three sessions agree on every line, on the client and on the server alike, recording live_body_scale_values-2026-12-27 (captured by hand)
+# captured: 2026-12-27
+A HeadScale 2 | A = 3: 3 3 3, A out: 1 1 1, A = 4: odd, A in: 4 4 4, A = 5: 5 5 5, A out: 1 1 1
+A HeadScale 2 | A named Other: odd, A = 3: odd, A named HeadScale: 3 3 3, A = 4: 4 4 4, A out: 1 1 1
+A HeadScale 2 | A named Other: odd, A out: odd, A in: odd, A = 4: odd, A named HeadScale: 4 4 4
+A HeadScale 2 | A named BodyHeightScale: 1 1 1, A = 3: 1 1 1, A out: 1 1 1
+A HeadScale 2, B HeadScale 3 | A = 5: odd, B = 6: 5 5 5, A = 7: odd, B = 8: odd
+A HeadScale 2, B HeadScale 3 | A out: 3 3 3, B = 5: odd, B out: odd
+A HeadScale 2, B HeadScale 3 | B out: 2 2 2, A = 5: odd, A out: odd
+A HeadScale 2, B HeadScale 3 | A out: 3 3 3, B out: odd, B in: 3 3 3, B = 5: 5 5 5, B out: 1 1 1
+A HeadScale 2, B HeadScale 3 | A out: 3 3 3, A in: 3 3 3, B = 5: odd, A = 6: 5 5 5, B out: 6 6 6, A out: odd
+A HeadScale 2, B HeadScale 3 | B out: 2 2 2, C HeadScale 6 put in: 2 2 2, A = 5: odd, C = 7: 5 5 5, A out: odd, C = 8: odd, C out: odd
+A HeadScale 2, B HeadScale 3, C HeadScale 4 | A = 5: odd, B = 6: odd, C = 7: 5 5 5, B out: 5 5 5, C = 8: odd, C out: odd, A out: odd
+A HeadScale 2, B HeadScale 3 | B out: 2 2 2, scaling off: odd, scaling on: 2 2 2, A = 5: odd, A out: odd
+A HeadScale 2, B HeadScale 3 | B out: 2 2 2, rig out: odd, A = 4: odd, rig in: 4 4 4, A = 5: 5 5 5, A out: 1 1 1
+A HeadScale 2, B HeadScale 3 | B out: 2 2 2, Humanoid out: odd, Humanoid in: 2 2 2, A = 5: 5 5 5, A out: 1 1 1
+A HeadScale 2, B HeadScale 3 | B out: 2 2 2, a clone in its place: 2 2 2, A = 5: 5 5 5, A out: 1 1 1
+A HeadScale 2, B HeadScale 3 | a clone in its place: 2 2 2, A = 5: odd, B = 6: 5 5 5, B out: 5 5 5, A out: odd
+A HeadScale 2, B HeadScale 3, not placed | B out: 1 1 1, rig in: 2 2 2, A = 5: 5 5 5, A out: 1 1 1
+A HeadScale 2, B HeadScale 3 | B out: 2 2 2, A named Other: odd, A named HeadScale: 2 2 2, A = 5: 5 5 5, A out: 1 1 1
+A HeadScale 2, B HeadScale 3 | scaling off: odd, B out: odd, scaling on: 2 2 2, A = 5: odd, A out: odd
+A HeadScale 2, B HeadScale 3 | B out: 2 2 2, scaling off: odd, C HeadScale 6 put in: odd, scaling on: 2 2 2, C = 5: 2 2 2, A = 5: odd, A out: 5 5 5, C out: odd
+A HeadScale 2, B HeadScale 3 | B named Other: odd, A = 5: odd, B = 6: 5 5 5, A out: 1 1 1, B = 7: odd
+A HeadScale 2, B HeadScale 3 | B named Other: odd, B = 6: 2 2 2, B out: odd, A = 5: odd, A out: 1 1 1
+A HeadScale 2, B HeadScale 3 | A named Other: odd, A = 5: odd, B = 6: 6 6 6, A out: odd, B out: 1 1 1
+A HeadScale 2, B HeadScale 3 | A out: 3 3 3, B named BodyHeightScale: 1 1 1, B = 5: 1 1 1, B out: 1 1 1
+A HeadScale 2, B HeadScale 3, O Other 4 | O named HeadScale: 2 2 2, B = 5: odd, O = 6: 2 2 2, A out: 5 5 5, B out: odd, O out: odd
+A HeadScale 2, B HeadScale 3, O Other 4 | A named Other: odd, A named HeadScale: 2 2 2, B = 5: odd, A = 6: 6 6 6
+A HeadScale 2, B HeadScale 3, O Other 4 | A named Other: odd, A named HeadScale: 2 2 2, rig out: odd, rig in: 2 2 2, B = 5: 2 2 2, A = 6: odd
+A HeadScale 2, B HeadScale 3, O Other 4, not placed | A named Other: 1 1 1, A named HeadScale: 1 1 1, rig in: 2 2 2, B = 5: 2 2 2, A = 6: odd
+A HeadScale 2, I HeadScale (IntValue) 3 | A = 5: 5 5 5, I = 4: odd, I out: odd, A = 6: 6 6 6, A out: 1 1 1
+I HeadScale (IntValue) 3, A HeadScale 2 | A = 5: odd, I out: odd, A = 6: 42 42 42, A out: odd
+A HeadScale 2 | I HeadScale (IntValue) 6 put in: odd, A = 5: 5 5 5, A out: 1 1 1, I out: odd
+A HeadScale 2 | A out: 1 1 1, I HeadScale (IntValue) 6 put in: odd, I = 5: odd, I out: odd
+A HeadScale 2, W BodyWidthScale 2, B HeadScale 3 | B out: 2 2 2, W = 3: 2 2 2, A = 4: odd, W out: 4 4 4, A out: odd
+all six, ClearAllChildren: head 1 1 1, torso 1 1 1
+all six, Destroy one by one: head 1 1 1, torso 1 1 1
+all six, Debris: head 1 1 1, torso 1 1 1
+all six, the Humanoid destroyed: head 4.741 4.855 4.741, torso 2.858 2.204 4.027
+three of the head, ClearAllChildren: head 2 2 2, torso 1 1 1
+three of the head, Destroy one by one: head 3 3 3, torso 1 1 1
+three of the head, Debris: head 3 3 3, torso 1 1 1
+three of the head, the Humanoid destroyed: head 2 2 2, torso 1 1 1
+two names twice, ClearAllChildren: head 2 2 2, torso 1 1 1
+two names twice, Destroy one by one: head 1 1 1, torso 1 3 1
+two names twice, Debris: head 1 1 1, torso 1 3 1
+two names twice, the Humanoid destroyed: head 2 2 2, torso 1 2 1

@@ -198,6 +198,11 @@ fn limb_flags(engine: &Engine, state: &State, names: &Names, id: InstanceId) -> 
     Some(ragdoll::Mask::of(now))
 }
 
+/// Whether Humanoid `id`'s RigType is R15
+pub(super) fn has_r15(state: &State, id: InstanceId) -> bool {
+    state.humanoids.names.as_deref().is_some_and(|names| is_r15(state, names, id))
+}
+
 fn is_r15(state: &State, names: &Names, id: InstanceId) -> bool {
     let rig = state.dom.raw_get(id, names.rig_type).and_then(Value::as_enum);
     rig.is_some() && rig == names.r15
@@ -405,6 +410,12 @@ pub(super) fn swimmers_pushed(state: &mut State, reflection: &Reflection) {
     }
 }
 
+/// Whether Humanoid `id` is in the Workspace or has been: its scales size its body from then on, wherever its model goes. One under a
+/// WorldModel is in that one's world, though the WorldModel is in the Workspace (Studio 0.751, client and server: live_body_scales.luau).
+pub(super) fn came(engine: &Engine, state: &State, id: InstanceId) -> bool {
+    state.humanoids.kept.get(&id).is_some_and(|kept| kept.came) || in_its_world(engine, state, id)
+}
+
 /// Whether Humanoid `id` is in the Workspace's own world: not in a WorldModel's, wherever that is.
 pub(super) fn in_its_world(engine: &Engine, state: &State, id: InstanceId) -> bool {
     state.humanoids.names.as_ref().is_some_and(|names| in_workspace(state, &engine.reflection, names, id))
@@ -412,10 +423,12 @@ pub(super) fn in_its_world(engine: &Engine, state: &State, id: InstanceId) -> bo
 
 /// A Humanoid in the Workspace starts over, stepped from the next step on.
 fn start_over(state: &mut State, node: InstanceId, with_model: bool) {
+    let heard = super::physics::humanoid::scale::in_services::newest(state, node);
     let humanoids = &mut state.humanoids;
     let kept = humanoids.kept.entry(node).or_default();
     (kept.state, kept.fresh, kept.owned, kept.healthy, kept.asked) = (RUNNING, true, false, [false; 2], None);
     (kept.neck, kept.necked) = (false, false);
+    (kept.came, kept.heard) = (true, heard);
     if !kept.placed {
         kept.placed = true;
         humanoids.placed.push(node);
@@ -491,9 +504,9 @@ pub(crate) fn idle(state: &State) -> bool {
 /// The Humanoids' step (services/mod.rs: after PreAnimation's handlers, before Stepped's), in the order they came into the Workspace
 /// (a client's own order changes from session to session).
 pub(crate) fn step(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
+    super::physics::humanoid::scale::apply(lua, engine);
     if engine.options.physics {
         super::ownership::update(engine);
-        super::physics::humanoid::scale::apply(lua, engine);
         if engine.options.server() { super::physics::humanoid::seat::advance(engine); }
     }
     let (names, mut placed) = {
@@ -1462,6 +1475,7 @@ fn charge(engine: &Engine, names: &Names, id: InstanceId, [loose, placed]: [f64;
 
 pub(super) fn install(engine: &Rc<Engine>) {
     let reflection = engine.reflection.clone();
+    super::physics::humanoid::scale::install(engine);
     if engine.options.physics && !engine.options.edit_mode() {
         let control = super::physics::humanoid::install(engine);
         engine.state.borrow_mut().humanoids.control = control;

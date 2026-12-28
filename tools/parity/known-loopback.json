@@ -69,16 +69,6 @@
 			"why": "Roblox's legacy chat scripts make ReplicatedStorage.DefaultChatSystemChatEvents on a Studio play test's server; r-engine runs no legacy chat scripts, so its client finds no SayMessageRequest to send through"
 		}
 	],
-	"rig_resize_handlers": [
-		{
-			"line": "server: as its scale is written, the scale out ",
-			"why": "taking a scale value out resizes nothing yet; Studio gives the body the size it has without that value"
-		},
-		{
-			"line": "client: as its scale is written, the scale out ",
-			"why": "taking a scale value out resizes nothing yet; Studio gives the body the size it has without that value"
-		}
-	],
 	"studio_humanoid_display_types": [
 		{
 			"line": "server: AlwaysOn walks true as far as the first false state Running",
