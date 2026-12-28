@@ -157,6 +157,9 @@ pub mod trace {
     #[allow(unused_imports)] pub(crate) use crate::reflection::NameId;
 }
 pub mod packed;
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[doc(hidden)]
+pub mod script_pages;
 pub mod value;
 pub mod video_info;
 pub mod vm_assert;

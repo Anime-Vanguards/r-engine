@@ -698,6 +698,11 @@ pub mod packed {
     pub use r_engine::packed::*;
     pub(crate) mod tests;
 }
+#[cfg(all(windows, target_pointer_width = "64"))]
+pub mod script_pages {
+    pub use r_engine::script_pages::*;
+    pub(crate) mod tests;
+}
 pub mod vm_assert {
     pub use ::serde_json::Value as Json;
     pub use ::std::sync::Arc;

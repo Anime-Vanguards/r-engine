@@ -21,6 +21,9 @@ static GLOBAL: Allocator = Allocator;
 #[cfg(not(feature = "dhat-heap"))]
 struct Allocator;
 
+#[cfg(all(windows, target_pointer_width = "64", not(feature = "dhat-heap")))]
+use r_engine::script_pages;
+
 #[cfg(not(feature = "dhat-heap"))]
 mod heap {
 #[allow(unused_imports)]
@@ -50,7 +53,11 @@ use r_engine::lua::shared_table::EntriesInLualib as _;
     /// What `r-engine serve` asks of the allocator (r_engine::alloc::Controls), done by mimalloc
     pub fn controls() -> r_engine::alloc::Controls {
         r_engine::alloc::Controls {
-            collect: || unsafe { mi_collect(true) },
+            collect: || {
+                #[cfg(all(windows, target_pointer_width = "64"))]
+                super::script_pages::collect();
+                unsafe { mi_collect(true) }
+            },
             set_purge_delay: |milliseconds| unsafe { mi_option_set(MI_OPTION_PURGE_DELAY, milliseconds as std::ffi::c_long) },
         }
     }
@@ -112,6 +119,16 @@ unsafe impl std::alloc::GlobalAlloc for Allocator {
     #[inline]
     unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
         let (size, align) = (layout.size(), layout.align());
+        // (a script heap's page)
+        #[cfg(all(windows, target_pointer_width = "64"))]
+        if let Some(pool) = script_pages::of(size)
+            && align <= 16
+        {
+            let page = pool.take();
+            if !page.is_null() {
+                return page;
+            }
+        }
         unsafe {
             if r_engine::alloc::in_long_lived() {
                 heap::mi_heap_malloc_aligned(heap::long_lived(), size, align).cast()
@@ -139,12 +156,30 @@ unsafe impl std::alloc::GlobalAlloc for Allocator {
 
     #[inline]
     unsafe fn dealloc(&self, ptr: *mut u8, _layout: std::alloc::Layout) {
+        #[cfg(all(windows, target_pointer_width = "64"))]
+        if let Some(pool) = script_pages::of(_layout.size())
+            && pool.owns(ptr)
+        {
+            return unsafe { pool.give(ptr) };
+        }
         unsafe { heap::mi_free(ptr.cast()) }
     }
 
     #[inline]
     unsafe fn realloc(&self, ptr: *mut u8, layout: std::alloc::Layout, new_size: usize) -> *mut u8 {
         let align = layout.align();
+        // (a block of a script page's size that grows or shrinks: the VM's pages never do)
+        #[cfg(all(windows, target_pointer_width = "64"))]
+        if script_pages::of(layout.size()).is_some_and(|pool| pool.owns(ptr)) {
+            unsafe {
+                let to = self.alloc(std::alloc::Layout::from_size_align_unchecked(new_size, align));
+                if !to.is_null() {
+                    std::ptr::copy_nonoverlapping(ptr, to, layout.size().min(new_size));
+                    self.dealloc(ptr, layout);
+                }
+                return to;
+            }
+        }
         unsafe {
             if r_engine::alloc::in_long_lived() {
                 heap::mi_heap_realloc_aligned(heap::long_lived(), ptr.cast(), new_size, align).cast()
@@ -405,6 +440,18 @@ mod tests {
         (controls.set_purge_delay)(before as i64);
         assert_eq!(unsafe { mi_option_get(super::heap::MI_OPTION_PURGE_DELAY) }, before);
         (controls.collect)();
+    }
+
+    /// The pool's two sizes are the VM's: a script heap that grows takes its pages there.
+    #[cfg(all(windows, target_pointer_width = "64", not(feature = "dhat-heap")))]
+    #[test]
+    fn a_script_heap_takes_its_pages_from_the_pool() {
+        let before = super::script_pages::made();
+        let lua = mlua::Lua::new();
+        let kept: mlua::Table = lua.load("local kept = {} for i = 1, 200000 do kept[i] = { i } end return kept").eval().unwrap();
+        let after = super::script_pages::made();
+        assert!(after >= before + 500, "{before} pages before, {after} after");
+        drop(kept);
     }
 
     /// C++ in this binary allocates from mimalloc: the Luau compiler's blocks come through `operator new` here, a block it

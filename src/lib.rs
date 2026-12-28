@@ -695,6 +695,9 @@ pub mod trace {
 }
 pub use r_engine_base::value;
 pub use r_engine_base::packed;
+#[cfg(all(windows, target_pointer_width = "64"))]
+#[doc(hidden)]
+pub use r_engine_base::script_pages;
 pub use r_engine_base::vm_assert;
 pub mod watchdog {
     pub use r_engine_base::watchdog::*;
