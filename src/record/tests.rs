@@ -1283,7 +1283,7 @@ fn a_harness_requires_its_own_modules() {
 /// generated Luau, "" for a script with no text, and a refused JSON module's error at the harness's line; anything but a script is
 /// refused. At identity 2 the harness is refused the Source property itself (a client's game script is), at `--identity 4` the
 /// property reads what ReadSource reads, error for error. A stand-in made from the text loads as a module of its own, beside the
-/// original. A `--context` field named ReadSource does not replace it.
+/// original. A `--context` field named ReadSource does not replace it, and none named as another member of the Context does.
 #[test]
 fn a_harness_reads_a_scripts_source_through_its_context() {
     let root = crate::test_temp::Temp::new("read-source-test");
@@ -1307,8 +1307,8 @@ fn a_harness_reads_a_scripts_source_through_its_context() {
         print("refused", pcall(function() return Context.ReadSource(workspace) end))
         print("refused", pcall(function() return Context.ReadSource() end))
     "#;
-    write("Split.luau", &format!("return {{ Prepare = function(Context) {reads} end, Run = function(Context) print('run', Context.ReadSource(script.Starter), Context.Scenario) end }}"));
-    write("Whole.luau", &format!("return function(Context) {reads} print('whole', type(Context.ReadSource), Context.Scenario) end"));
+    write("Split.luau", &format!("return {{ Prepare = function(Context) {reads} end, Run = function(Context) print('run', Context.ReadSource(script.Starter), type(Context.StandIn), type(Context.Mount), Context.Scenario) end }}"));
+    write("Whole.luau", &format!("return function(Context) {reads} print('whole', type(Context.ReadSource), type(Context.StandIn), type(Context.Mount), Context.Scenario) end"));
     for harness in ["Split", "Whole"] {
         write(&format!("{harness}/Original.luau"), "return { Name = 'original' }");
         write(&format!("{harness}/Copy.luau"), "return { Name = 'copy' }");
@@ -1322,7 +1322,7 @@ fn a_harness_reads_a_scripts_source_through_its_context() {
     for (harness, identity) in [("Split", "2"), ("Whole", "2"), ("Whole", "4")] {
         let file = root.join(format!("{harness}.luau")).to_string_lossy().into_owned();
         let none = root.join("none").to_string_lossy().into_owned();
-        let args: Vec<String> = ["--harness", &file, "--roots", &none, "--seconds", "0.02", "--mode", "play", "--identity", identity, "--context", r#"{"ReadSource":"a field of the job's","Scenario":"x"}"#]
+        let args: Vec<String> = ["--harness", &file, "--roots", &none, "--seconds", "0.02", "--mode", "play", "--identity", identity, "--context", r#"{"ReadSource":"a field of the job's","StandIn":1,"Mount":"x","Scenario":"x"}"#]
             .iter()
             .map(|s| s.to_string())
             .collect();
@@ -1350,7 +1350,7 @@ fn a_harness_reads_a_scripts_source_through_its_context() {
             format!("{harness} {identity} print: refused false ReplicatedStorage.RInterfaceFixtures.{harness}:13: Context.ReadSource: a Script, LocalScript or ModuleScript expected"),
             format!("{harness} {identity} print: refused false ReplicatedStorage.RInterfaceFixtures.{harness}:14: Context.ReadSource: a Script, LocalScript or ModuleScript expected"),
         ]);
-        wanted.push(if harness == "Split" { format!("{harness} {identity} print: run print('server') x") } else { format!("{harness} {identity} print: whole function x") });
+        wanted.push(if harness == "Split" { format!("{harness} {identity} print: run print('server') function function x") } else { format!("{harness} {identity} print: whole function function function x") });
     }
     assert_eq!(lines, wanted);
 }

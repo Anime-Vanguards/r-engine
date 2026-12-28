@@ -1242,6 +1242,8 @@ pub(crate) struct Checkpoint {
     host_clock: std::cell::Cell<bool>,
     /// The harness's Context has Pointer and Button ([`RecordArgs::mouse`])
     mouse: std::cell::Cell<bool>,
+    /// The members the Context of a harness with Prepare was made with: r-engine's own, which none of the command's fields replaces
+    members: std::cell::RefCell<std::collections::BTreeSet<String>>,
     /// The command's fields, Seconds and Fps, as the harness's Context gets them
     late: std::cell::RefCell<Late>,
     /// The harness waits at Context.FrameCheckpoint for the run to resume it before the next frame
@@ -1729,13 +1731,19 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
         let (engine, checkpoint) = (engine.clone(), checkpoint.clone());
         crate::lua::lua_fn(lua, move |lua, split: bool| {
             checkpoint.split.set(split);
-            context_table(lua, &engine, &checkpoint, split)
+            let context = context_table(lua, &engine, &checkpoint, split)?;
+            if split {
+                // (HostCall is r-engine's without a host too, where it is nil)
+                let host_call = std::iter::once(Ok("HostCall".to_string()));
+                *checkpoint.members.borrow_mut() = context.pairs::<String, LuaValue>().map(|pair| pair.map(|(name, _)| name)).chain(host_call).collect::<LuaResult<_>>()?;
+            }
+            Ok(context)
         })
         .map_err(lua_error)?
     };
     let fill = {
         let checkpoint = checkpoint.clone();
-        crate::lua::lua_fn(lua, move |lua, context: LuaTable| fill_context(lua, &context, &checkpoint.late.borrow(), checkpoint.host_clock.get(), checkpoint.mouse.get())).map_err(lua_error)?
+        crate::lua::lua_fn(lua, move |lua, context: LuaTable| fill_context(lua, &context, &checkpoint.late.borrow(), &checkpoint.members.borrow())).map_err(lua_error)?
     };
     let require: LuaFunction = engine.prelude().exports.get("Require").map_err(lua_error)?;
     let module_value = instance_value(lua, engine, module).map_err(lua_error)?;
@@ -2840,13 +2848,11 @@ fn host_start() -> std::time::Instant {
     BATCH_STARTED.get().unwrap_or_else(|| *START.get_or_init(std::time::Instant::now))
 }
 
-/// What a harness's Run gets that its Prepare did not: the command's `--context` fields, Seconds and Fps. Fields named
-/// ReadSource or HostCall stay r-engine's, as in a Context made with the fields ([`context_table`]), and so does one named
-/// HostElapsedSeconds in a run that has it (`host_clock`), and Pointer and Button in one with `mouse`.
-fn fill_context(lua: &Lua, context: &LuaTable, late: &Late, host_clock: bool, mouse: bool) -> LuaResult<()> {
-    let kept = |key: &str| matches!(key, "ReadSource" | "HostCall") || (host_clock && key == "HostElapsedSeconds") || (mouse && matches!(key, "Pointer" | "Button"));
+/// What a harness's Run gets that its Prepare did not: the command's `--context` fields, Seconds and Fps. The
+/// `members` the Context was made with stay r-engine's, as in a Context made with the fields ([`context_table`]).
+fn fill_context(lua: &Lua, context: &LuaTable, late: &Late, members: &std::collections::BTreeSet<String>) -> LuaResult<()> {
     if let Some(Json::Object(fields)) = &late.context {
-        for (key, value) in fields.iter().filter(|(key, _)| !kept(key)) {
+        for (key, value) in fields.iter().filter(|(key, _)| !members.contains(*key)) {
             context.set(key.as_str(), lua.to_value_with(value, context_options())?)?;
         }
     }
