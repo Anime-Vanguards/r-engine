@@ -203,8 +203,14 @@ impl Node {
             Some(_) => ignore_paths::globs(None),
             None => Ok(Vec::new()),
         }?;
-        if let Some(Node::Array(items)) = self.get("syncRules") {
-            rules.extend(items.iter().filter_map(|item| ignore_paths::sync_rule(|key| item.string(key))));
+        match self.get("syncRules") {
+            Some(Node::Array(items)) => {
+                for item in items {
+                    rules.push(ignore_paths::sync_rule(|key| item.get(key).filter(|value| !matches!(value, Node::Null)).map(|value| if let Node::String(text) = value { Some(text.as_str()) } else { None }))?);
+                }
+            }
+            Some(_) => return Err(ignore_paths::NO_RULES.into()),
+            None => {}
         }
         Ok(rules)
     }

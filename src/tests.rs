@@ -4463,6 +4463,24 @@ fn rojo_glob_ignore_paths_leave_out_what_rojo_leaves_out() {
         print(table.concat(names, ", "))
     "#);
     let refused = crate::rojo::Tree::read(&dir.join("bad/bad.project.json"), None).unwrap_err();
+    // a sync rule Rojo cannot read refuses the project, read as a `--rojo` file or inside a mounted folder
+    for (rule, why) in [
+        (r#"{"pattern": "**/*.raw.jsonc", "use": "text", "exclude": "[a"}"#, "syncRules: error parsing glob '[a': "),
+        (r#"{"pattern": "[a", "use": "text"}"#, "syncRules: error parsing glob '[a': "),
+        (r#"{"pattern": "**/*.raw.jsonc"}"#, "syncRules: a rule without use"),
+        (r#"{"use": "text"}"#, "syncRules: a rule without pattern"),
+        (r#"{"pattern": "**/*.raw.jsonc", "use": "txt"}"#, "syncRules: unknown use 'txt', expected one of csv, "),
+        (r#"{"pattern": "**/*.raw.jsonc", "use": "text", "suffix": 1}"#, "syncRules: suffix is not a string"),
+    ] {
+        let project = format!(r#"{{"name": "R", "syncRules": [{rule}], "tree": {{"$path": "src"}}}}"#);
+        crate::test_harness::write(&dir, "bad/rule.project.json", &project);
+        let refused = crate::rojo::Tree::read(&dir.join("bad/rule.project.json"), None).unwrap_err();
+        assert!(refused.contains(why), "{rule}: {refused}");
+        let nested = super::project::project_problem(&serde_json::from_str(&project).unwrap(), "rule.project.json").map(|_| ()).unwrap_err();
+        assert!(nested.contains(why), "{rule}: {nested}");
+    }
+    let empty = serde_json::json!({ "tree": {}, "syncRules": [{ "pattern": "a", "use": "legacyServerScript", "exclude": null }] });
+    assert!(super::project::project_problem(&empty, "rule.project.json").is_ok());
     assert_eq!(output, ["print: In Folder, In.y ModuleScript, In.z ModuleScript, Kept ModuleScript, S Folder, S.Pkg Folder, S.Pkg.yes ModuleScript, S.a ModuleScript, S.dir ModuleScript, Up Folder, Up.x ModuleScript, Up.y ModuleScript"]);
     assert!(refused.ends_with("bad.project.json: not a valid Rojo project (globIgnorePaths: error parsing glob 'src/[a': unclosed character class; missing ']')"), "{refused}");
 }

@@ -28,11 +28,22 @@ pub(crate) fn project_globs(project: &serde_json::Value) -> Result<Vec<Arc<Glob>
         Some(list) => globs(list.as_array().and_then(|list| list.iter().map(serde_json::Value::as_str).collect())),
         None => Ok(Vec::new()),
     }?;
-    if let Some(list) = project.get("syncRules").and_then(|v| v.as_array()) {
-        rules.extend(list.iter().filter_map(|item| sync_rule(|key| item.get(key)?.as_str())));
+    if let Some(list) = project.get("syncRules") {
+        for item in list.as_array().ok_or(NO_RULES)? {
+            rules.push(sync_rule(|key| item.get(key).filter(|value| !value.is_null()).map(serde_json::Value::as_str))?);
+        }
     }
     Ok(rules)
 }
+
+/// Why Rojo refuses a project whose `syncRules` is no array
+pub(crate) const NO_RULES: &str = "syncRules: not a list of rules";
+
+/// What a rule's `use` can name (Rojo's `Middleware`, src/snapshot_middleware/mod.rs, 7.6.1 and 7.7.0)
+const USES: [&str; 18] = [
+    "csv", "jsonModel", "json", "serverScript", "clientScript", "moduleScript", "pluginScript", "legacyClientScript", "legacyServerScript", "runContextServerScript", "runContextClientScript", "project", "rbxm", "rbxmx", "toml",
+    "text", "yaml", "ignore",
+];
 
 /// A custom rule follows the same project-relative paths as an ignore glob. Only dispatch
 /// JSONC files through it, leaving the mount of older projects unchanged.
@@ -46,14 +57,23 @@ pub struct SyncRule {
     exclude: Option<Glob>,
 }
 
-pub(crate) fn sync_rule<'a>(get: impl Fn(&str) -> Option<&'a str>) -> Option<Arc<Glob>> {
-    let mut glob = Glob::new(get("pattern")?).ok()?;
-    glob.sync = Some(Box::new(SyncRule {
-        kind: get("use")?.to_owned(),
-        suffix: get("suffix").map(str::to_owned),
-        exclude: get("exclude").and_then(|pattern| Glob::new(pattern).ok()),
-    }));
-    Some(Arc::new(glob))
+/// One entry of a project's `syncRules`, or why Rojo refuses the project: `pattern` and `use` are needed, both globs have to parse and
+/// `use` has to name a middleware. `get`: a key's value, None when it is absent or null, Some(None) when it is no string.
+pub(crate) fn sync_rule<'a>(get: impl Fn(&str) -> Option<Option<&'a str>>) -> Result<Arc<Glob>, String> {
+    let text = |key: &str| match get(key) {
+        Some(None) => Err(format!("syncRules: {key} is not a string")),
+        Some(text) => Ok(text),
+        None => Ok(None),
+    };
+    let needed = |key: &str| text(key)?.ok_or_else(|| format!("syncRules: a rule without {key}"));
+    let glob = |pattern: &str| Glob::new(pattern).map_err(|reason| format!("syncRules: error parsing glob '{pattern}': {reason}"));
+    let mut rule = glob(needed("pattern")?)?;
+    let kind = needed("use")?;
+    if !USES.contains(&kind) {
+        return Err(format!("syncRules: unknown use '{kind}', expected one of {}", USES.join(", ")));
+    }
+    rule.sync = Some(Box::new(SyncRule { kind: kind.to_owned(), suffix: text("suffix")?.map(str::to_owned), exclude: text("exclude")?.map(glob).transpose()? }));
+    Ok(Arc::new(rule))
 }
 
 /// A glob as a mount meets it below one folder
