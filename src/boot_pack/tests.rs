@@ -94,6 +94,69 @@ fn cook_activate_lookup_and_invalidate() {
 
 }
 
+/// Whatever changes in the packed folders after the cook refuses the pack, so the loose files load: a file edited in place, whatever its
+/// kind, one added or removed, and a new folder in a layout root
+#[test]
+fn a_change_in_a_packed_folder_invalidates_the_boot_pack() {
+    let _serial = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = temp_dir("stale");
+    let project = root.join("game");
+    let deep = project.join("source/ReplicatedStorage/Shared");
+    std::fs::create_dir_all(&deep).unwrap();
+    let files = [("Speed.luau", "return 1\n", "return 2\n"), ("Config.json", r#"{"a": 1}"#, r#"{"a": 2}"#), ("Speed.meta.json", r#"{"attributes": {"a": 1}}"#, r#"{"attributes": {"a": 22}}"#)];
+    for (name, text, _) in files {
+        std::fs::write(deep.join(name), text).unwrap();
+    }
+    let options = CookOptions {
+        project_root: project.clone(),
+        roots: vec![project.join("source").to_string_lossy().into_owned()],
+        repo: None,
+        out_path: root.join("boot.r-interface-boot"),
+    };
+    let stale_after = |what: &str, change: &dyn Fn()| {
+        cook(&options).unwrap();
+        // (a second open of an unchanged project is as good as the first)
+        for _ in 0..2 {
+            activate(&options.out_path, &project).map(drop).unwrap_or_else(|error| panic!("before {what}: {error}"));
+        }
+        // (past the clock step a file's time is written in)
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        change();
+        let error = activate(&options.out_path, &project).map(drop).expect_err(what);
+        assert!(error.contains("changed since pack was cooked"), "{what}: {error}");
+    };
+    for (name, _, text) in files {
+        stale_after(name, &|| std::fs::write(deep.join(name), text).unwrap());
+    }
+    stale_after("a file added", &|| std::fs::write(deep.join("New.luau"), "return 3\n").unwrap());
+    stale_after("a file removed", &|| std::fs::remove_file(deep.join("New.luau")).unwrap());
+    stale_after("a folder in the layout root", &|| std::fs::create_dir(project.join("source/ServerStorage")).unwrap());
+}
+
+/// A layout root beside the project whose name starts as the project's does is outside it: it loads loose, and the pack of the rest
+/// opens
+#[test]
+fn a_root_beside_the_project_is_left_out_of_the_pack() {
+    let _serial = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = temp_dir("beside");
+    let project = root.join("game");
+    let roots = [project.join("source"), root.join("game-data/source")];
+    for folder in &roots {
+        std::fs::create_dir_all(folder.join("ReplicatedStorage")).unwrap();
+        std::fs::write(folder.join("ReplicatedStorage/Module.luau"), "return 1\n").unwrap();
+    }
+    let options = CookOptions {
+        project_root: project.clone(),
+        roots: roots.iter().map(|folder| folder.to_string_lossy().into_owned()).collect(),
+        repo: None,
+        out_path: root.join("boot.r-interface-boot"),
+    };
+    assert_eq!(cook(&options).unwrap().luau, 1);
+    let (_guard, _) = activate(&options.out_path, &project).unwrap();
+    assert!(lookup_luau(&roots[0].join("ReplicatedStorage/Module.luau").to_string_lossy()).is_some());
+    assert!(lookup_luau(&roots[1].join("ReplicatedStorage/Module.luau").to_string_lossy()).is_none());
+}
+
 /// In a process of its own (the counter of texts read and the promise that files stay as they are are the process's): a text
 /// another test read meanwhile counted here, and a file another test edited meanwhile was not read again.
 #[test]

@@ -17,7 +17,8 @@
 //! - Root directory identity (`files::dir_id`: volume + 128-bit NTFS file id / Unix dev+ino) of
 //!   the project root and each packed layout/external root, plus anchor file stamps and content
 //!   digests (`.game-commit`, `r-interface.json`, data-roots manifest, studio places/name map, asset
-//!   manifest), are verified on open. Any mismatch rejects the pack and falls back to loose files.
+//!   manifest), are verified on open, and so is the listing of every packed folder (names, lengths and modification times): a
+//!   source edited, added or removed since the cook. Any mismatch rejects the pack and falls back to loose files.
 //! - Kill switch: `R_INTERFACE_BOOT_PACK=0` disables loading any boot pack.
 
 use std::{path::{Path, PathBuf}, sync::Arc, time::Instant};
@@ -35,8 +36,8 @@ pub use r_engine_project::boot_pack::in_project;
 pub(crate) use in_project::BootPack;
 use in_project::{
     ACTIVE, Anchor, CookedFile, DirIdAnchor, HEADER_LEN, MAGIC, PackedBjson, PackedDir, PackedEngineChunk,
-    PackedLuau, PackedRaw, Reader, VERSION, Writer, active_pack, anchor_paths, collect_anchor, ends_with_ci,
-    flatten_scan_node, is_raw_mounted_ext, norm_path, norm_path_buf, verify_anchor,
+    PackedLuau, PackedRaw, Reader, VERSION, Writer, active_pack, anchor_paths, below, collect_anchor, ends_with_ci,
+    flatten_scan_node, is_raw_mounted_ext, layout_folders, listing, norm_path, norm_path_buf, verify_anchor,
 };
 pub use in_project::{ActiveGuard, CookOptions, CookStats, OpenStats, disabled, is_active, lookup_raw_bytes};
 #[doc(hidden)]
@@ -96,7 +97,8 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
 
     for root in &options.roots {
         let root_norm = norm_path(root);
-        let Some(rel_root) = root_norm.strip_prefix(&project_norm).map(|s| s.trim_start_matches('/').to_string()) else {
+        // (a root outside the project loads loose)
+        let Some(rel_root) = below(&project_norm, &root_norm).map(str::to_string) else {
             continue;
         };
         if !seen_layout.insert(rel_root.clone()) {
@@ -106,22 +108,7 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
         if let Some((volume, file)) = files::dir_id(&root_path) {
             dir_ids.push(DirIdAnchor { rel_path: rel_root.clone(), volume, file });
         }
-        let mut subdirs: Vec<String> = Vec::new();
-        if let Ok(read) = std::fs::read_dir(&root_path) {
-            for entry in read.flatten() {
-                let Ok(name) = entry.file_name().into_string() else { continue };
-                if name.starts_with('.') {
-                    continue;
-                }
-                let is_dir = entry.file_type().ok().is_some_and(|ft| !ft.is_symlink() && ft.is_dir())
-                    || std::fs::metadata(root_path.join(&name)).is_ok_and(|m| m.is_dir());
-                if is_dir {
-                    subdirs.push(name);
-                }
-            }
-        }
-        subdirs.sort_unstable();
-        let scanned: Vec<(String, ScanNode)> = subdirs
+        let scanned: Vec<(String, ScanNode)> = layout_folders(&root_path)
             .into_par_iter()
             .map(|name| {
                 let full = format!("{root_norm}/{name}");
@@ -141,7 +128,7 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
     let data = project::project_data_roots(&project_norm);
     if let Some(ext) = &data.external_dir {
         let ext_norm = norm_path(ext);
-        if let Some(rel_ext) = ext_norm.strip_prefix(&project_norm).map(|s| s.trim_start_matches('/').to_string())
+        if let Some(rel_ext) = below(&project_norm, &ext_norm).map(str::to_string)
             && let Some((volume, file)) = files::dir_id(Path::new(&ext_norm))
         {
             dir_ids.push(DirIdAnchor { rel_path: rel_ext, volume, file });
@@ -151,7 +138,7 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
     let mut data_subtrees: Vec<String> = Vec::new();
     for (source, subpaths) in &data.entries {
         let src_norm = norm_path(source);
-        if let Some(rel_src) = src_norm.strip_prefix(&project_norm).map(|s| s.trim_start_matches('/').to_string()) {
+        if let Some(rel_src) = below(&project_norm, &src_norm).map(str::to_string) {
             data_roots_entries.push((rel_src, subpaths.clone()));
             for sub in subpaths {
                 data_subtrees.push(format!("{src_norm}/{sub}"));
@@ -167,11 +154,11 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
         .external_dir
         .as_deref()
         .map(norm_path)
-        .and_then(|s| s.strip_prefix(&project_norm).map(|r| r.trim_start_matches('/').to_string()));
+        .and_then(|s| below(&project_norm, &s).map(str::to_string));
     let data_roots_noted: Vec<String> = data
         .noted_paths
         .iter()
-        .filter_map(|p| norm_path(p).strip_prefix(&project_norm).map(|r| r.trim_start_matches('/').to_string()))
+        .filter_map(|p| below(&project_norm, &norm_path(p)).map(str::to_string))
         .collect();
 
     // 3. Collect raw root-level anchor/config files
@@ -186,12 +173,8 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
         }
     }
 
-    // Editing a JSONC file in place leaves its directory identity unchanged.
-    for (rel, _) in &files_to_cook {
-        if ends_with_ci(rel, ".jsonc") && !root_raw_seen.contains(rel) {
-            anchors.push(collect_anchor(project_root, rel));
-        }
-    }
+    // (before the files are read: one edited meanwhile leaves the pack stale, not wrong)
+    let listings: Vec<u64> = dirs.par_iter().map(|dir| if dir.unlisted { 0 } else { listing(&project_root.join(&dir.rel_path)).unwrap_or(0) }).collect();
 
     // 4. Parallel compile/encode all scanned files
     let cooked: Vec<CookedFile> = files_to_cook
@@ -387,8 +370,9 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
         toc.str(p);
     }
     toc.u32(dirs.len() as u32);
-    for d in &dirs {
+    for (d, listing) in dirs.iter().zip(&listings) {
         toc.str(&d.rel_path);
+        toc.u64(*listing);
         toc.u32(d.entries.len() as u32);
         for e in d.entries.iter() {
             toc.str(e);
@@ -583,9 +567,11 @@ pub fn activate(pack_path: &Path, project_root: &Path) -> Result<(ActiveGuard, O
 
     let dir_count = r.u32()? as usize;
     let mut dirs = Vec::with_capacity(dir_count);
+    let mut listings = Vec::with_capacity(dir_count);
     let mut dir_index = FxHashMap::with_capacity_and_hasher(dir_count, Default::default());
     for idx in 0..dir_count {
         let rel_path = r.str()?;
+        listings.push(r.u64()?);
         let entry_count = r.u32()? as usize;
         let mut entries = Vec::with_capacity(entry_count);
         for _ in 0..entry_count {
@@ -607,12 +593,23 @@ pub fn activate(pack_path: &Path, project_root: &Path) -> Result<(ActiveGuard, O
         dir_index.insert(rel_path.clone(), idx as u32);
         dirs.push(PackedDir { rel_path, entries: entries.into(), child_dirs, unlisted, approx_instances, meta_files });
     }
-    for children in layout_roots.values() {
+    for (rel_root, children) in &layout_roots {
         for (_, idx) in children {
             if (*idx as usize) >= dirs.len() {
                 return Err("boot pack invalid layout dir index".to_string());
             }
         }
+        let root = project_root.join(rel_root);
+        if !layout_folders(&root).iter().eq(children.iter().map(|(name, _)| name)) {
+            return Err(format!("the folders in {} changed since pack was cooked", root.display()));
+        }
+    }
+    let stale = |(dir, &cooked): (&PackedDir, &u64)| {
+        let folder = project_root.join(&dir.rel_path);
+        (!dir.unlisted && listing(&folder) != Some(cooked)).then(|| format!("{} changed since pack was cooked", folder.display()))
+    };
+    if let Some(changed) = dirs.par_iter().zip(&listings).find_map_any(stale) {
+        return Err(changed);
     }
 
     let luau_count = r.u32()? as usize;
@@ -675,8 +672,6 @@ pub fn activate(pack_path: &Path, project_root: &Path) -> Result<(ActiveGuard, O
     }
 
     let project_root_norm = norm_path_buf(project_root);
-    #[cfg(windows)]
-    let project_root_lower = project_root_norm.to_ascii_lowercase();
     let stats = OpenStats {
         dirs: dirs.len(),
         luau: luau.len(),
@@ -689,8 +684,6 @@ pub fn activate(pack_path: &Path, project_root: &Path) -> Result<(ActiveGuard, O
     };
     let pack = Arc::new(BootPack {
         project_root_norm,
-        #[cfg(windows)]
-        project_root_lower,
         backing,
         dirs,
         dir_index,

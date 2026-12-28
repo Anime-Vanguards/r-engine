@@ -17,8 +17,9 @@ pub const MAGIC: &[u8; 8] = b"RINTBOOT";
 pub const TRAILER: &[u8; 8] = b"ENDBOOT1";
 // 2: the magic took the product's new name; a pack cooked before it is refused (loose files load) and cooked again
 // 3: JSONC entries carry validated anchors and contribute to directory meta flags.
+// 4: every packed folder carries its listing's digest ([`listing`]), in place of the JSONC anchors
 #[doc(hidden)]
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 #[doc(hidden)]
 pub const HEADER_LEN: usize = 128;
 
@@ -166,9 +167,6 @@ pub struct PackedEngineChunk {
 pub struct BootPack {
     #[doc(hidden)]
     pub project_root_norm: String,
-    #[cfg(windows)]
-    #[doc(hidden)]
-    pub project_root_lower: String,
     #[doc(hidden)]
     pub backing: Arc<PackBacking>,
     #[doc(hidden)]
@@ -240,30 +238,64 @@ pub fn norm_path_buf(path: &Path) -> String {
     norm_path(&path.to_string_lossy())
 }
 
+/// `path` relative to `folder`, both with forward slashes ([`norm_path`]): "" for the folder itself, None for a path outside it, a
+/// neighbour whose name only starts as the folder's does among them. (Windows compares without ASCII case.)
+#[doc(hidden)]
+pub fn below<'a>(folder: &str, path: &'a str) -> Option<&'a str> {
+    let (head, rest) = path.as_bytes().split_at_checked(folder.len())?;
+    let same = if cfg!(windows) { head.eq_ignore_ascii_case(folder.as_bytes()) } else { head == folder.as_bytes() };
+    (same && matches!(rest.first(), None | Some(b'/'))).then(|| path[folder.len()..].trim_start_matches('/'))
+}
+
+/// A packed folder's listing as one number: each entry's name and kind, and each file's length and modification time. An edit inside a
+/// file, and an entry added, removed or renamed, give another one. (A link counts as what it leads to.) None when the folder cannot be
+/// listed.
+#[doc(hidden)]
+pub fn listing(folder: &Path) -> Option<u64> {
+    use std::hash::{BuildHasher as _, BuildHasherDefault};
+    let entry = |name: &str, stamp: Option<files::Stamp>| {
+        let stamp = stamp.or_else(|| files::stamp(&folder.join(name)));
+        // (a folder's own time moves with its listing, which has a number of its own)
+        let state = stamp.map(|stamp| if stamp.directory { (true, 0, 0) } else { (false, stamp.len, stamp.modified) });
+        BuildHasherDefault::<rustc_hash::FxHasher>::default().hash_one((name, state))
+    };
+    // (added up: the listing's order does not count)
+    if let Some(listed) = files::list_directory(folder) {
+        return Some(listed.iter().fold(0, |sum, found| u64::wrapping_add(sum, entry(&found.name, found.plain))));
+    }
+    std::fs::read_dir(folder).ok()?.try_fold(0, |sum, found| {
+        let found = found.ok()?;
+        Some(u64::wrapping_add(sum, entry(found.file_name().to_str()?, files::entry_stamp(&found))))
+    })
+}
+
+/// The folders directly in a layout root that a mount looks at, sorted: each is a service's, or a name no service has
+#[doc(hidden)]
+pub fn layout_folders(root: &Path) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for entry in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        if name.starts_with('.') {
+            continue;
+        }
+        let is_dir = entry.file_type().ok().is_some_and(|ft| !ft.is_symlink() && ft.is_dir())
+            || std::fs::metadata(root.join(&name)).is_ok_and(|m| m.is_dir());
+        if is_dir {
+            names.push(name);
+        }
+    }
+    names.sort_unstable();
+    names
+}
+
 impl BootPack {
     /// Strips the bound `project_root` from `path`, returning `(prefix_used_by_caller, rel_path)`
     /// where `rel_path` uses forward slashes with no leading/trailing slash (`""` for the root itself).
     #[doc(hidden)]
     pub fn split_rel(&self, path: &str) -> Option<(String, String)> {
         let norm = norm_path(path);
-        #[cfg(windows)]
-        let matches = {
-            let lower = norm.to_ascii_lowercase();
-            lower == self.project_root_lower
-                || (lower.starts_with(&self.project_root_lower) && lower.as_bytes().get(self.project_root_lower.len()) == Some(&b'/'))
-        };
-        #[cfg(not(windows))]
-        let matches = norm == self.project_root_norm
-            || (norm.starts_with(&self.project_root_norm) && norm.as_bytes().get(self.project_root_norm.len()) == Some(&b'/'));
-        if !matches {
-            return None;
-        }
+        let rel = below(&self.project_root_norm, &norm)?.to_string();
         let prefix = norm[..self.project_root_norm.len()].to_string();
-        let rel = if norm.len() == self.project_root_norm.len() {
-            String::new()
-        } else {
-            norm[self.project_root_norm.len() + 1..].to_string()
-        };
         Some((prefix, rel))
     }
 
@@ -591,10 +623,7 @@ pub fn flatten_scan_node(
     seen_files: &mut FxHashSet<String>,
 ) -> u32 {
     let node_norm = norm_path(&node.path);
-    let rel = node_norm
-        .strip_prefix(project_norm)
-        .map(|s| s.trim_start_matches('/').to_string())
-        .unwrap_or_else(|| node_norm.clone());
+    let rel = below(project_norm, &node_norm).unwrap_or(&node_norm).to_string();
     if let Some(&existing) = dir_index.get(&rel) {
         return existing;
     }
