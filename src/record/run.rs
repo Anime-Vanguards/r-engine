@@ -1816,7 +1816,9 @@ pub(crate) fn finish_run(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, reco
     let Begun { harness_call, harness, checkpoint, starting, framed } = begun;
     // (a prepared run's start is timed from here: what it ran ahead is not this command's)
     let starting = if checkpoint.parked.get() { crate::timing::start("harness start") } else { starting };
-    let ahead = framed.is_some();
+    // (frames before the harness's start, a loopback server's while it held the join, ran nothing of the harness: what it deferred
+    // and the recording's first sample are still to come. A client that never joined has no frame to sample)
+    let ahead = framed.is_some() && (checkpoint.parked.get() || engine.loopback().is_some_and(|endpoint| !endpoint.bridge.joined.get()));
     let mut steps = Steps::default();
     if let Some(framed) = framed {
         // (parked between frames: frame 0 and the frames up to the checkpoint ran ahead; the harness
@@ -1850,23 +1852,15 @@ pub(crate) fn finish_run(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, reco
         scheduler::flush_deferred(lua, engine).map_err(lua_error)?;
         if let Some(recorder) = recorder {
             let sampled = crate::loopback::recorded(engine);
-            crate::timing::time("recorder: first walk", || crate::luau_profile::engine_step("recorder", || recorder.sample(&sampled, 0)));
+            crate::timing::time("recorder: first walk", || crate::luau_profile::engine_step("recorder", || recorder.sample(&sampled, steps.stepped)));
         }
     }
     starting.stop();
     crate::luau_profile::mark_frames();
     step_frames(lua, engine, args, recorder, &checkpoint, &mut steps, false)?;
     if steps.code == 0 {
-        if let Some(cap) = wall_cap_exceeded(engine, args, steps.started) {
-            let message = format!("after frame {}: reached wall-clock cap ({cap:.1} s)", steps.stepped);
-            engine.output("error", message.clone(), None);
-            steps.fail(message);
-            steps.code = crate::watchdog::EXIT_CAP;
-        } else if let Some(message) = timeouts_stop(engine, steps.stepped) {
-            engine.output("error", message.clone(), None);
-            steps.fail(message);
-            steps.code = crate::watchdog::EXIT_SCRIPT_TIMEOUTS;
-        }
+        // (the last frame's work may have passed one too)
+        guard_stops(engine, args, &mut steps);
     }
     if steps.status == "ok" {
         match harness_call.outcome().map_err(lua_error)? {
@@ -1920,6 +1914,36 @@ fn resume_between(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Checkpoint) -> Re
     scheduler::flush_deferred(lua, engine).map_err(|error| error.to_string())
 }
 
+/// Whether one of the run's own guards stops it after frame `steps.stepped`, which then failed with that guard's exit code: looked
+/// at before every frame and once more after the last, so that no run that passed one ends as if it had not
+fn guard_stops(engine: &Rc<Engine>, args: &RecordArgs, steps: &mut Steps) -> bool {
+    // a per-run wall-clock cap (used by `--batch` so one hung job fails alone without hanging the batch)
+    if let Some(cap) = wall_cap_exceeded(engine, args, steps.started) {
+        let message = format!("after frame {}: reached wall-clock cap ({cap:.1} s)", steps.stepped);
+        engine.output("error", message.clone(), None);
+        steps.fail(message);
+        steps.code = crate::watchdog::EXIT_CAP;
+        return true;
+    }
+    // per-run output byte cap (used by `--batch` so a runaway printing job stops early)
+    if engine.state.borrow().output.cap_exceeded
+        || engine.peer_server().is_some_and(|(_, s)| s.state.borrow().output.cap_exceeded)
+        || engine.peer.borrow().as_ref().is_some_and(|link| link.others.iter().any(|other| other.engine.state.borrow().output.cap_exceeded))
+    {
+        steps.fail("output exceeded per-job output cap".into());
+        steps.code = crate::watchdog::EXIT_CAP;
+        return true;
+    }
+    // script timeouts that stop the run (watchdog.rs)
+    if let Some(message) = timeouts_stop(engine, steps.stepped) {
+        engine.output("error", message.clone(), None);
+        steps.fail(message);
+        steps.code = crate::watchdog::EXIT_SCRIPT_TIMEOUTS;
+        return true;
+    }
+    false
+}
+
 /// The frames of `args`' schedule from `steps.next`, each sampled by `recorder`, until the schedule
 /// ends, a script prints `@done`, a frame fails or script timeouts stop the run; with `stop_between`
 /// (a run prepared ahead) also where the harness parks between frames: then true.
@@ -1963,28 +1987,7 @@ fn step_frames(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, recorder: Opti
         let delta = at - steps.previous;
         steps.previous = at;
         steps.next += 1;
-        // a per-run wall-clock cap (used by `--batch` so one hung job fails alone without hanging the batch)
-        if let Some(cap) = wall_cap_exceeded(engine, args, steps.started) {
-            let message = format!("after frame {}: reached wall-clock cap ({cap:.1} s)", steps.stepped);
-            engine.output("error", message.clone(), None);
-            steps.fail(message);
-            steps.code = crate::watchdog::EXIT_CAP;
-            return Ok(false);
-        }
-        // per-run output byte cap (used by `--batch` so a runaway printing job stops early)
-        if engine.state.borrow().output.cap_exceeded
-            || engine.peer_server().is_some_and(|(_, s)| s.state.borrow().output.cap_exceeded)
-            || engine.peer.borrow().as_ref().is_some_and(|link| link.others.iter().any(|other| other.engine.state.borrow().output.cap_exceeded))
-        {
-            steps.fail("output exceeded per-job output cap".into());
-            steps.code = crate::watchdog::EXIT_CAP;
-            return Ok(false);
-        }
-        // script timeouts that stop the run (watchdog.rs)
-        if let Some(message) = timeouts_stop(engine, steps.stepped) {
-            engine.output("error", message.clone(), None);
-            steps.fail(message);
-            steps.code = crate::watchdog::EXIT_SCRIPT_TIMEOUTS;
+        if guard_stops(engine, args, steps) {
             return Ok(false);
         }
         // a service's job whose client has gone: nobody waits for the rest of it

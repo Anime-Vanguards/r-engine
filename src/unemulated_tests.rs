@@ -1035,6 +1035,22 @@ end
     assert!(!missing_lines(&used).is_empty());
 }
 
+/// A run that passes the cap in its last frame fails too: nothing steps after it to notice
+#[test]
+fn a_last_frame_past_the_output_cap_fails_the_run() {
+    let harness = "return function()
+	game:GetService('RunService').Heartbeat:Connect(function()
+		for Line = 1, 1000 do
+			print('line', Line)
+		end
+	end)
+end
+";
+    let capped = run_harness("CappedLast", harness, &["--seconds", "0.01", "--fps", "60", "--max-output-bytes", "4000"]);
+    assert_eq!((&capped["status"], capped["frames"].as_u64()), (&serde_json::json!("error"), Some(2)), "{}", capped["failure"]);
+    assert_eq!(capped["failure"], "output exceeded per-job output cap");
+}
+
 /// A use the engine makes itself raises nowhere, and in error mode it writes its line each time too: a member's lines are as
 /// many as its count
 #[test]

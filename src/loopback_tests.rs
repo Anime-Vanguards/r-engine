@@ -2669,6 +2669,53 @@ return {
     assert!(has(&lines, "client print: client starts at 0"), "{lines:?}");
 }
 
+/// What the client's harness defers as it starts runs before the next frame, and a recording's first frame is the world the harness
+/// left, whether the player joined at once or after frames the server ran alone
+#[test]
+fn a_held_join_starts_the_clients_harness_as_an_early_one_does() {
+    let run = |name: &str, hold: &str| {
+        let harness = format!(
+            r##"
+local RunService = game:GetService("RunService")
+return {{
+	Server = function(Context)
+		{hold}
+	end,
+	Client = function(Context)
+		local Frames = 0
+		RunService.RenderStepped:Connect(function()
+			Frames += 1
+		end)
+		task.defer(function()
+			print("deferred before frame", Frames + 1, os.clock() == Context.StartedAt)
+		end)
+		Context.StartedAt = os.clock()
+		local Part = Instance.new("Part")
+		Part.Name = "Made"
+		Part.Anchored = true
+		Part.Parent = workspace
+		task.wait(0.05)
+		Part.Transparency = 0.5
+	end,
+}}
+"##
+        );
+        let dir = scratch(name);
+        let (file, out, none) = (dir.join("Held.luau"), dir.join("out"), dir.join("none"));
+        std::fs::write(&file, harness).unwrap();
+        std::fs::create_dir_all(&none).unwrap();
+        let words = ["--harness", &file.to_string_lossy(), "--roots", &none.to_string_lossy(), "--out", &out.to_string_lossy(), "--run-context", "loopback", "--seconds", "0.5"].map(String::from);
+        let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
+        assert_eq!(summary["status"], "ok", "{summary}");
+        let events: serde_json::Value = serde_json::from_slice(&std::fs::read(out.join("events.json")).unwrap()).unwrap();
+        events.to_string()
+    };
+    for (name, hold) in [("held-at-once", ""), ("held-for-frames", "Context.HoldJoin() for _ = 1, 3 do RunService.Heartbeat:Wait() end Context.Join()")] {
+        let events = run(name, hold);
+        assert!(events.contains("deferred before frame 1 true"), "{name}: {events}");
+    }
+}
+
 /// A server that answers only once its first Heartbeat ran hears what its client sends as it starts and on its first frame: the
 /// server runs frames alone before the player joins (loopback/mod.rs `lead`), in a run in Studio and out of it
 #[test]
