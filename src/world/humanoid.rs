@@ -395,7 +395,7 @@ pub(super) fn entered(state: &mut State, reflection: &Reflection, node: Instance
         state.dom.exchange(node, jump, Value::Bool(false));
         core::fire_computed_changed(state, reflection, node, jump);
     }
-    start_over(state, node, with_model);
+    start_over(state, node, with_model, true);
 }
 
 /// The end of a physics frame: Jump goes back to false on each swimmer it pushed.
@@ -421,9 +421,11 @@ pub(super) fn in_its_world(engine: &Engine, state: &State, id: InstanceId) -> bo
     state.humanoids.names.as_ref().is_some_and(|names| in_workspace(state, &engine.reflection, names, id))
 }
 
-/// A Humanoid in the Workspace starts over, stepped from the next step on.
-fn start_over(state: &mut State, node: InstanceId, with_model: bool) {
-    let heard = super::physics::humanoid::scale::in_services::newest(state, node);
+/// A Humanoid in the Workspace starts over, stepped from the next step on. One that did not come in just now (`entry` false: a place's own,
+/// at the first step) goes on listening to the scales it does.
+fn start_over(state: &mut State, node: InstanceId, with_model: bool, entry: bool) {
+    let listens = state.humanoids.kept.get(&node).filter(|kept| kept.came && !entry).map(|kept| kept.heard);
+    let heard = listens.unwrap_or_else(|| super::physics::humanoid::scale::in_services::newest(state, node));
     let humanoids = &mut state.humanoids;
     let kept = humanoids.kept.entry(node).or_default();
     (kept.state, kept.fresh, kept.owned, kept.healthy, kept.asked) = (RUNNING, true, false, [false; 2], None);
@@ -443,7 +445,7 @@ fn start_over(state: &mut State, node: InstanceId, with_model: bool) {
 /// Lists a Humanoid in the Workspace that came without a walk of its tree (a level of a lazily made plan) when something is asked of it.
 fn listed(state: &mut State, reflection: &Reflection, names: &Names, id: InstanceId) {
     if !state.humanoids.kept.get(&id).is_some_and(|kept| kept.placed) && in_workspace(state, reflection, names, id) {
-        start_over(state, id, true);
+        start_over(state, id, true, false);
     }
 }
 
@@ -518,7 +520,7 @@ pub(crate) fn step(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> 
             for node in state.dom.descendants(workspace) {
                 let known = state.humanoids.kept.get(&node).is_some_and(|kept| kept.placed);
                 if !known && state.dom.at(node).class == names.humanoid && in_workspace(&state, &engine.reflection, &names, node) {
-                    start_over(&mut state, node, true);
+                    start_over(&mut state, node, true, false);
                 }
             }
         }

@@ -3039,10 +3039,10 @@ fn humanoid_handlers_inside_an_uncharged_call_are_charged() {
     assert_eq!(muted.get(), 0);
 }
 
-/// The Humanoids' step resizes the rigs asked for as it begins: a handler of the resize (SignalBehavior Immediate) that asks for another
-/// each time gets it in the next step, not in the same one again and again.
+/// A handler of a resize (SignalBehavior Immediate) that puts a scale in and takes it out again has the body sized inside each of those
+/// writes, and all of it ends there: nothing is left for the steps after it.
 #[test]
-fn humanoid_a_resize_that_asks_for_another_waits_for_the_next_step() {
+fn humanoid_a_resize_whose_handler_asks_for_more_ends() {
     let (engine, lua) = scene(RunContext::Server);
     engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
     run(&lua, &engine, r#"
@@ -3067,12 +3067,37 @@ fn humanoid_a_resize_that_asks_for_another_waits_for_the_next_step() {
             busy = false
         end)
         first:Destroy()
-        post:Wait()
         local once = ran
-        post:Wait()
-        assert(once >= 1 and once <= 2, `{once} resizes in a step`)
-        assert(ran > once and ran <= once + 2, `{ran - once} resizes in the next step`)
+        assert(once >= 1 and once <= 3, `{once} resizes in the Destroy`)
+        assert(root.Size.Y == 2, `{root.Size}`)
+        for _ = 1, 3 do post:Wait() end
+        assert(ran == once, `{ran - once} resizes after it`)
     "#);
+}
+
+/// Debris destroys a scale value while no script is charged: the handlers of the resize inside it (SignalBehavior Immediate) are charged
+/// for what they do all the same.
+#[test]
+fn humanoid_handlers_of_a_scale_that_debris_takes_are_charged() {
+    let (engine, lua) = scene(RunContext::Server);
+    engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+    let muted = engine.state.borrow().sched.muted.clone();
+    let seen = muted.clone();
+    let shared: mlua::Table = engine.lua.borrow().shared.clone().unwrap().get("shared").unwrap();
+    shared.set("Muted", lua.create_function(move |_, ()| Ok(seen.get())).unwrap()).unwrap();
+    run(&lua, &engine, r#"
+        local model, h, root, scale = Instance.new("Model"), Instance.new("Humanoid"), Instance.new("Part"), Instance.new("NumberValue")
+        root.Name, root.Size, root.Anchored, root.Parent = "HumanoidRootPart", Vector3.new(2, 2, 1), true, model
+        scale.Name, scale.Value, scale.Parent = "BodyHeightScale", 1.5, h
+        h.RigType, h.Parent, model.Parent = Enum.HumanoidRigType.R15, model, workspace
+        local inside = {}
+        root:GetPropertyChangedSignal("Size"):Connect(function() table.insert(inside, shared.Muted()) end)
+        game:GetService("Debris"):AddItem(scale, 0)
+        task.wait(0.2)
+        assert(root.Size.Y == 2, `{root.Size}`)
+        assert(#inside == 1 and inside[1] == 0, `in the handler: {table.concat(inside, " ")}`)
+    "#);
+    assert_eq!(muted.get(), 0);
 }
 
 /// Each Humanoid of a model sizes it, in their order: it ends with the later one's scales (Studio 0.751, client and server:
@@ -3343,7 +3368,8 @@ fn humanoid_parts_that_come_after_their_humanoid_keep_their_sizes() {
     }
 }
 
-/// Where a body's scales end (Studio 0.751: tools/parity/probes/live_body_scale_ends.luau, whose numbers these are).
+/// Where a body's scales end (Studio 0.751: tools/parity/probes/live_body_scale_ends.luau, whose numbers these are for a Model's R15; an
+/// R6, scaling off and a value put back in are taken to do the same).
 #[test]
 fn humanoid_scales_at_their_ends() {
     for context in [RunContext::Client, RunContext::Server] {

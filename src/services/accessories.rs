@@ -419,7 +419,8 @@ fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names
     let r15 = names.r15.is_some_and(|r15| matches!(state.dom.raw_get(humanoid, names.rig_type), Some(Value::EnumItem(item)) if *item == r15));
     // (an Accessory's alone: a plain Accoutrement gets none, measured)
     let sized = names.accessory.is_some_and(|class| is_a(state, reflection, accessory, class));
-    // (a body with no scale values comes in as it is: tools/parity/probes/live_body_scales.luau)
+    // (a body with no scale values comes in as it is, and its accessories are taken to: tools/parity/probes/live_body_scales.luau has such
+    // bodies, and accessories only on bodies with scales)
     let sized = sized && (path == Path::CameIn || crate::world::physics::humanoid::scale::in_services::scaled(state, humanoid));
     let original = if sized && (path == Path::CameIn || r15) { Some(original_size(state, reflection, hooks, names, handle)) } else { None };
     if !is_a(state, reflection, holder, names.model) {

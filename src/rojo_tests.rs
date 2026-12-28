@@ -879,6 +879,69 @@ fn a_later_mount_sizes_the_rigs_it_brings() {
     assert_eq!(printed, ["first 2, 3, 1", "at once 2, 3, 1 2, 7, 1", "later 2, 3, 1 2, 7, 1", "outside 2, 2, 1"], "{lines:?}");
 }
 
+/// A rig that a mount made in the Workspace has been there from then on: it listens to the last value of each scale name until the first
+/// of them leaves, also when that is before the first step, and a scale sizes it once it is out of the Workspace too
+#[test]
+fn a_mounted_rig_listens_to_its_scales_from_then_on() {
+    let root = scratch("listening-rigs");
+    let rig = |scales: &str| {
+        format!(
+            r#"{{"className": "Model", "children": [
+        {{"name": "HumanoidRootPart", "className": "Part", "properties": {{"Size": [2, 2, 1], "Anchored": true}}}},
+        {{"name": "Humanoid", "className": "Humanoid", "properties": {{"RigType": "R15"}}, "children": [{scales}]}}
+    ]}}"#
+        )
+    };
+    let two = rig(
+        r#"{"name": "BodyHeightScale", "className": "NumberValue", "properties": {"Value": 1.5}},
+        {"name": "BodyHeightScale", "className": "NumberValue", "properties": {"Value": 3}}"#,
+    );
+    let none = rig("");
+    write(
+        &root,
+        &[
+            ("place/Workspace/First.model.json", two.as_str()),
+            ("Two.model.json", two.as_str()),
+            ("None.model.json", none.as_str()),
+            (
+                "Harness.luau",
+                "return function(Context)
+                    local function last(model)
+                        local scales = model.Humanoid:GetChildren()
+                        scales[2]:Destroy()
+                        model.HumanoidRootPart.Size = Vector3.new(2, 7, 1)
+                        return scales[1]
+                    end
+                    local second = Context.Mount('Workspace/Second', Context.Two)
+                    local rest = { last(workspace.First), last(second) }
+                    task.wait(0.1)
+                    for _, scale in rest do scale:Destroy() end
+                    print('after the first left', workspace.First.HumanoidRootPart.Size, second.HumanoidRootPart.Size)
+                    for _, name in { 'Two', 'None' } do
+                        local model = Context.Mount('Workspace/' .. name, Context[name])
+                        model.Parent = nil
+                        local scale = model.Humanoid:GetChildren()[2] or Instance.new('NumberValue')
+                        if name == 'None' then scale.Name = 'BodyHeightScale' end
+                        scale.Value = 2
+                        scale.Parent = model.Humanoid
+                        if name == 'Two' then model.Humanoid:GetChildren()[1]:Destroy() end
+                        print(name, 'outside', model.HumanoidRootPart.Size)
+                    end
+                end",
+            ),
+        ],
+    );
+    let harness = root.join("Harness.luau").to_string_lossy().into_owned();
+    let place = root.join("place").to_string_lossy().into_owned();
+    let context = serde_json::json!({ "Two": root.join("Two.model.json").to_string_lossy(), "None": root.join("None.model.json").to_string_lossy() }).to_string();
+    for physics in ["on", "off"] {
+        let (_, lines) = run_words(&["--harness", &harness, "--roots", &place, "--mode", "play", "--run-context", "server", "--physics", physics, "--seconds", "0.3", "--context", &context]);
+        let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("print: ")).collect();
+        assert_eq!(printed, ["after the first left 2, 7, 1 2, 7, 1", "Two outside 2, 4, 1", "None outside 2, 4, 1"], "{lines:?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Context.Mount of a project folder resolves the Ref attributes of what it mounted too
 #[test]
 fn a_rojo_target_on_a_property_that_is_no_ref_is_reported_in_rojos_words() {

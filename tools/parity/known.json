@@ -1369,32 +1369,6 @@
 			"why": "Model:ScaleTo keeps a scale value held at 0.01 as the number it wrote, and gives that back: Studio does so too, but not once the body has come into the Workspace again in between (from the 0.01 then, to 1)"
 		}
 	],
-	"rig_two_humanoids": [
-		{
-			"line": "the second one alone has scales | ",
-			"why": "r-engine sizes the body once more as it comes in, for the scales that were taken out of the other Humanoid before"
-		},
-		{
-			"line": "the first one alone has scales | ",
-			"why": "r-engine sizes the body once more as it comes in, for the scales that were taken out of the other Humanoid before"
-		},
-		{
-			"line": "a saved place that is no number (saved before), a height of 2 | ",
-			"why": "only the sign of the zero in X differs, of the attachment or of the C0 made from it; which rule gives it is not measured"
-		},
-		{
-			"line": "a saved place that is no number (saved before), out and in | ",
-			"why": "only the sign of the zero in X differs, of the attachment or of the C0 made from it; which rule gives it is not measured"
-		},
-		{
-			"line": "a place that is no number (saved before), a height of 2 | ",
-			"why": "only the sign of the zero in X differs, of the attachment or of the C0 made from it; which rule gives it is not measured"
-		},
-		{
-			"line": "a place that is no number (saved before), out and in | ",
-			"why": "only the sign of the zero in X differs, of the attachment or of the C0 made from it; which rule gives it is not measured"
-		}
-	],
 	"studio_terrain_casts": [
 		{
 			"line": "big sphere from 7 down ",
