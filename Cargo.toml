@@ -66,12 +66,12 @@ png = "0.18.1"
 rayon = "1.11.0"
 rbx_binary = "3.0.1"
 rbx_dom_weak = "4.2.0"
-rbx_reflection = "7.0.0"
+rbx_reflection = "7.0.1"
 # The bundled database for every rbx-dom crate the engine links (Cargo unifies a normal dependency's features). Otherwise `get()` reads the
 # `.rbxreflection/database.msgpack` other tools keep in the local data folder (or the file `RBX_DATABASE` names), so a run's
 # output depends on the machine, and a newer rbx-dom's file (a migration this rbx_reflection does not know, as Int64ToContent
 # was to rbx_reflection 6) fails to decode and panics every run at lune-roblox's `get().unwrap()`.
-rbx_reflection_database = { version = "3.0.1", features = ["debug_always_use_bundled"] }
+rbx_reflection_database = { version = "3.0.2", features = ["debug_always_use_bundled"] }
 # Used through rbx_dom_weak::types. 3.1 writes a rotation near a quarter turn as the exact quarter turn, so a program that
 # embeds the engine must not keep it in its own lock.
 rbx_types = "3.2.0"

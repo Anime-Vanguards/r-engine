@@ -886,38 +886,39 @@ pub struct Restriction {
 /// Engine::resolve_member applies them (instance.rs), and the property-name methods (lua/instance.rs property_name_arg).
 pub const CAPABILITY_PROPERTIES: &[(&str, &str, Option<&str>, Option<&str>, bool)] = include!("../data/capability-properties.rs");
 
-/// Classes rbx-dom's database still describes that a 0.747 client no longer has: the database's other classes are loaded beside
-/// the dump's, these not, so GetService, FindService and Instance.new take them for names no class has (measured with every
-/// class of database 700, a playing client and a server, script identity 2: `game:FindService("StreamingService")` and a settings
-/// root's GetService raised "'StreamingService' is not a valid Service name"; tools/parity/probes/service_names.luau and
-/// global_settings_services.luau). Database 741 lists the others of database 700's no more (`names_rbx_dom_dropped_stay_unknown`).
-#[doc(hidden)]
-pub const GONE_CLASSES: &[&str] = &["BulkImportService", "PlayerDataRecord", "PlayerDataRecordConfig"];
-
-/// Classes rbx-dom's database (Roblox 741) describes beyond the dump's that its database 700 did not: the engine leaves them out
+/// Classes rbx-dom's database (Roblox 751) describes beyond the dump's that its database 700 did not: the engine leaves them out
 /// as it did then, so GetService, FindService and Instance.new answer for them as on database 700 (a name no class has, or a
 /// service's through [`crate::services::HIDDEN_SERVICES`]: BranchService nil, VoxelBuffer and AvatarAbilityRules "is not a valid
-/// Service name", and the plugin services an edit run makes, tools/parity/probes/plugin_services.luau). The other classes it
-/// describes beyond the dump are the ones a 0.747 client was measured to know (with every name of database 700: [`GONE_CLASSES`]
-/// are those it does not), each of them in data/reflection-security.json (`rbx_dom_classes_beyond_the_dump_are_measured_ones`).
+/// Service name", and the plugin services an edit run makes, tools/parity/probes/plugin_services.luau). A Studio 0.751 has them
+/// (data/reflection-security.json); what a game script gets of most is not recorded. The other classes it describes beyond the
+/// dump are the ones a client was measured to know, with every name of database 700
+/// (`rbx_dom_classes_beyond_the_dump_are_measured_ones`).
 #[doc(hidden)]
 pub const NEWER_CLASSES: &[&str] = &[
-    "AnimatedImage", "AnimatedImageService", "AnimatedImageTrack", "AppAgeSignalsService", "AssetQualityService", "AvatarAbilityRules",
+    "AnimatedImageService", "AnimationBinding", "AppAgeSignalsService", "AppHandle", "AssetQualityService", "AvatarAbilityRules",
     "BackendReplicatedStorage", "BackendServerScriptService", "BackendServerStorage", "BranchService", "CallingService",
-    "ClientStorageService", "CloudExecutionService", "DataModelDiff", "DeferredAssetManagerService", "DesignFoundationsService",
-    "DeviceDisplayService", "DisplayWakeLock", "EditorSourceService", "ExternalIdentityService", "FileManagerService",
-    "FileSyncReplicationService", "FriendsCallingInstance", "FriendsCallingParticipant", "GongService", "HeatmapQueryService",
-    "ImageScreenCaptureService", "InstanceFileSyncService", "IntentService", "InternalMessagingService",
-    "InternalMessagingServiceVerifier", "LuauExpression", "LuauExpressionService", "OutputLink", "PinShortcutService",
-    "PlatformLibraries", "PluginConnection", "PluginConnectionService", "ProceduralBehaviorSchedulerService", "ProjectService",
-    "RealtimeMedia", "RequestOrchestratorService", "RolloutValidation", "RolloutValidationService", "ScriptDebuggerService",
-    "ScriptScannerService", "SlimAnimationDataEntity", "SlimAnimationReplicationService", "SlimDebugSettings", "SlimReplicationService",
-    "StateMachineDefinition", "StudioActionOverride", "StudioCaptureService", "StudioDeviceSimulatorService", "StudioScreenshotCapture",
-    "VoxelBuffer", "WindowProtocolService", "WrapContentProvider", "WrapDeformMeshProvider",
+    "ClientStorageService", "CloudClientService", "CloudExecutionService", "ComputeFunctionEditingService",
+    "ComputeFunctionService", "CrossDMCommandService", "CustomFaceControls", "DataModelChangeLogService", "DataModelDiff",
+    "DeferredAssetManagerService", "DesignFoundationsService", "DeviceDisplayService", "DisplayWakeLock", "EditorSourceService",
+    "ExternalIdentityService", "FeatureMatchingSession", "FeatureSearchParams", "FileManagerService", "FilePickerService",
+    "FileSyncReplicationService", "FollowRotationBoneBehavior", "FollowTwistBoneBehavior", "FriendsCallingInstance",
+    "FriendsCallingParticipant", "FriendsCallingService", "GameDownloaderService", "GongService", "HeatmapQueryService",
+    "HiddenPlayerService", "ImageScreenCaptureService", "InputDebugService", "InputReplayService", "InstanceFileSyncService",
+    "IntentService", "InternalMessagingService", "InternalMessagingServiceVerifier", "LoadedFile", "LoadedFileService",
+    "LuauExpression", "LuauExpressionService", "ModelInfoService", "NavigationGenerator", "NavigationLink",
+    "NavigationMeshConfiguration", "NavigationModifier", "NavigationPathFollower", "NavigationService", "OutputLink",
+    "ParticipantHandle", "PickedFile", "PinShortcutService", "PlaceSettings", "PlatformLibraries", "PluginConnection",
+    "PluginConnectionService", "PluginService", "ProceduralBehaviorSchedulerService", "ProjectService", "RealtimeMedia",
+    "RequestOrchestratorService", "RolloutValidation", "RolloutValidationService", "SceneSnapshot", "ScriptDebuggerService",
+    "ScriptDiagnosticsService", "ScriptScannerService", "SessionStorage", "SlimAnimationDataEntity",
+    "SlimAnimationReplicationService", "SlimDebugSettings", "SlimReplicationService", "StateMachineDefinition",
+    "StudioActionOverride", "StudioCaptureService", "StudioDeviceSimulatorService", "StudioScreenshotCapture",
+    "TestCoordinatorService", "TestDiscovery", "TestRunRequest", "VirtualFileSystem", "VoxelBuffer", "WindowProtocolService",
+    "WrapContentProvider",
 ];
 
 /// Services Studio keeps for its own tools that its own code gets in a play test (services/studio_view.rs), and that no source the
-/// engine loads describes: rbx-dom's description of them is one of [`NEWER_CLASSES`], and PlaceSettings it has none of. Each is a class
+/// engine loads describes: rbx-dom's description of them is one of [`NEWER_CLASSES`]. Each is a class
 /// with Instance's members alone, so that GetService can answer one; no other code gets one (services::hidden_service).
 #[doc(hidden)]
 pub const TOOL_SERVICES: &[&str] = &[
@@ -925,29 +926,11 @@ pub const TOOL_SERVICES: &[&str] = &[
     "StudioDeviceSimulatorService",
 ];
 
-/// Whether the engine loads rbx-dom's description of a class (one the dump has, or one beyond it a 0.747 client knows).
+/// Whether the engine loads rbx-dom's description of a class (one the dump has, or one beyond it a client was measured to know).
 #[doc(hidden)]
 pub fn takes_dom_class(name: &str) -> bool {
-    !GONE_CLASSES.contains(&name) && !NEWER_CLASSES.contains(&name)
+    !NEWER_CLASSES.contains(&name)
 }
-
-/// Member, enum and enum item names rbx-dom's database lists that a 0.747 client knows under no class, member, enum or item
-/// ([`Reflection::knows_name`]; measured with every name of the dump and of rbx-dom's database 700, a playing client and a
-/// server alike: tools/parity/probes/service_names.luau). Database 741 lists the others of database 700's no more
-/// (`DROPPED_NAMES` in the tests); of the 155 names it lists that 700 did not, a client knows all but two
-/// (tools/parity/probes/service_names_newer.luau, Roblox 0.747, 2026-12-11).
-#[doc(hidden)]
-pub const GONE_NAMES: &[&str] = &[
-    "DefaultRecordName", "FlushedTime", "LoadFailureBehavior", "LoadedTime", "ModifiedTime", "NewRecord", "PrimalPhysicsSolver",
-    "Readable", "RecordName", "StepIdOffset", "Writable", "shap", "siz",
-    // members only database 741 lists
-    "ImprovedAnimationConstraint",
-    "UseInputSink",
-    // enums
-    "PlayerDataErrorState", "PlayerDataLoadFailureBehavior",
-    // enum items
-    "FallbackToDefault", "FlushFailed",
-];
 
 /// Names a 0.747 client knows beside its classes', members', enums' and items' ([`Reflection::knows_name`]): the engine's value
 /// type names and a few others, measured (a playing client and a server alike). Others that are neither (`boolean`, `void`,
@@ -1086,8 +1069,7 @@ const EVENT_SUPPLEMENT: &[(&str, &[&str])] = &[
 // And where rbx-dom's differ from a client's: the Lighting of a place that saves none, or saves one without values, reads Brightness 1, LightingStyle Realistic, PrioritizeLightingQuality true and ShadowColor
 // (0.7, 0.7, 0.72), where rbx-dom has 1.98125, Soft, false and none (Roblox 0.747, a Rojo-built place of each kind, its server at
 // its script's first line and its client at a ReplicatedFirst script's first line, at Loaded and 60 frames on, two sessions alike;
-// the rest of rbx-dom's Lighting is what they read: docs/engine.md "Lighting a place does not save"). The dump gives Lighting, which no
-// script makes, no defaults: AmbientOcclusionIntensity's is the reference's.
+// the rest of rbx-dom's Lighting is what they read: docs/engine.md "Lighting a place does not save").
 // A default of a [`PROPERTY_SUPPLEMENT`] row that the dump or rbx-dom lists already is theirs (apply_supplements skips it).
 
 /// Defaults Roblox's documentation states (create.roblox.com/docs, creator-docs 922ac3d7; 998990ac for the 0.751 rows) where the dump
@@ -1103,11 +1085,11 @@ pub const DOCUMENTED_DEFAULTS: &[(&str, &str, &str, &str)] = &[
     ("PlayerGui", "ScreenOrientation", "ScreenOrientation", "LandscapeSensor"),
 ];
 
-fn default_supplement() -> [(&'static str, &'static str, Variant); 10] {
+fn default_supplement() -> [(&'static str, &'static str, Variant); 9] {
     let first = || Variant::Enum(rbx_dom_weak::types::Enum::from_u32(0));
     [
-        ("Lighting", "AmbientOcclusionIntensity", Variant::Float32(1.0)),
-        // (Connected: r-engine's players have no device still loading; "some devices ... are PlayerPresence.Connected without waiting")
+        // (rbx-dom lists Presence and DeviceTrustLevel without a default. Connected: r-engine's players have no device still loading;
+        // "some devices ... are PlayerPresence.Connected without waiting")
         ("Player", "Presence", Variant::Enum(rbx_dom_weak::types::Enum::from_u32(1))),
         ("Player", "Neutral", Variant::Bool(true)),
         ("Player", "TeamColor", Variant::BrickColor(rbx_dom_weak::types::BrickColor::White)),
@@ -1188,8 +1170,6 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     ("StyleQuery", "ConditionsSerialize", "any", "BinaryString", false, true),
     // (its cells as a file holds them, which only the engine reads, once: world/terrain_saved.rs)
     ("Terrain", "SmoothGrid", "any", "BinaryString", false, true),
-    // (a member of a class only rbx-dom describes, as the reference has it: Player.yaml)
-    ("Player", "Presence", "EnumItem", "PlayerPresence", true, false),
     ("Workspace", "StreamingMinRadius", "number", "int", true, true),
     ("Workspace", "StreamingTargetRadius", "number", "int", true, true),
     ("Workspace", "StreamOutBehavior", "EnumItem", "StreamOutBehavior", true, true),
@@ -1211,17 +1191,14 @@ const PROPERTY_SUPPLEMENT: &[(&str, &str, &str, &str, bool, bool)] = &[
     // measured in Roblox 0.747, a client's and a server's player: tools/parity/probes/player_members.luau), GuiService's
     // CoreGuiNavigationEnabled and VoiceChatInternal's VoiceChatState, which the dump leaves out of a game script's view (their
     // behaviours: services/mod.rs install_gui_and_input)
-    ("Player", "DeviceTrustLevel", "EnumItem", "PlayerDeviceTrustLevel", true, false),
     ("Player", "User", "User", "User", true, false),
     ("GuiService", "CoreGuiNavigationEnabled", "boolean", "bool", true, false),
     ("VoiceChatInternal", "VoiceChatState", "EnumItem", "VoiceChatState", true, false),
 ];
 
-/// Of [`PROPERTY_SUPPLEMENT`], the read-only ones (no Write permit: "Unable to assign property DeviceTrustLevel. Property is read
+/// Of [`PROPERTY_SUPPLEMENT`], the read-only ones (no Write permit: "Unable to assign property VoiceChatState. Property is read
 /// only", after the value's cast)
 const READ_ONLY_SUPPLEMENT: &[(&str, &str)] = &[
-    ("Player", "DeviceTrustLevel"),
-    ("Player", "Presence"),
     ("VoiceChatInternal", "VoiceChatState"),
 ];
 
@@ -2087,7 +2064,7 @@ impl Reflection {
 
     #[inline(never)]
     fn load_lune_supplement(&mut self, database: &rbx_reflection::ReflectionDatabase, superclass_names: &mut Vec<Option<String>>) {
-        // (not the classes a 0.747 client no longer has, GONE_CLASSES, nor those database 700 did not describe, NEWER_CLASSES)
+        // (not those database 700 did not describe, NEWER_CLASSES)
         let mut names: Vec<&str> = database.classes.keys().map(|name| name.as_ref()).filter(|&name| takes_dom_class(name)).collect();
         // rbx-dom's map order is arbitrary; sort so class ids are stable across processes
         crate::sort::ord(&mut names);
@@ -2379,8 +2356,8 @@ impl Reflection {
     }
 
     /// Whether a client knows `name` as a name: a class's, a member's of any class (rbx-dom's hidden ones too), an enum's or an
-    /// enum item's, or one of [`TYPE_NAMES`]; not one only rbx-dom's older database lists ([`GONE_NAMES`]) nor a script's own
-    /// string (an instance's name, an attribute or a tag a script gave: none counts). GetService and FindService answer nil for a
+    /// enum item's, or one of [`TYPE_NAMES`]; not a script's own string
+    /// (an instance's name, an attribute or a tag a script gave: none counts). GetService and FindService answer nil for a
     /// name it knows that no service has and raise for any other (measured with every name of the dump and of rbx-dom's
     /// database, 0.747, a playing client and a server alike: services::install_data_model). Built on first use.
     pub fn knows_name(&self, name: &str) -> bool {
@@ -2409,9 +2386,6 @@ impl Reflection {
                 }
                 known.extend(BEHAVIOR_PROPERTIES.iter().map(|&(_, name, ..)| Box::<str>::from(name)));
                 known.extend(TYPE_NAMES.iter().map(|&name| Box::<str>::from(name)));
-                for name in GONE_NAMES.iter().chain(GONE_CLASSES) {
-                    known.remove(*name);
-                }
                 known
             })
             .contains(name)

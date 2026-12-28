@@ -506,7 +506,7 @@ impl ConvertMemo {
             };
             // (a name rbx-dom files the file's property under that the engine does not have, under the name the file holds it
             // as when the engine has that one: StyleRule.Properties as PropertiesSerialize, StarterPlayer.AvatarJointUpgrade as
-            // AvatarJointUpgrade_SerializedRollout, the names a 0.747 engine stores, which rbx-dom's database 741 made aliases)
+            // AvatarJointUpgrade_SerializedRollout, the names a 0.747 engine stores, which rbx-dom's database makes aliases since 741)
             match modeled(text).or_else(|| dom_serialized_name(&reflection.class(class).name, text).and_then(modeled)) {
                 Some(name_id) => PropertyPlan::Modeled(name_id),
                 None => PropertyPlan::Unmodeled,

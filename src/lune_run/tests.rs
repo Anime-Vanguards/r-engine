@@ -182,7 +182,7 @@ print("OK")
 }
 
 /// Lune's Enum.KeyCode.Unknown reads as in a 0.747 client: the legacy name of KeyCode's value 0, None, which rbx-dom's
-/// database 741 lists as None where 700 listed Unknown. The game's input code and its tools' tests read it.
+/// database lists as None since 741, where 700 listed Unknown. The game's input code and its tools' tests read it.
 #[test]
 fn lune_enum_keycode_unknown_is_value_zero() {
     check_script(
@@ -207,38 +207,11 @@ print("OK")
 }
 
 /// Lune's Enum answers every item name the engine's does (a 0.747 client's items and legacy names: data/reflection.json,
-/// reflection.rs ITEM_ALIASES) with the engine's value, but for the enums and items newer than rbx-dom's database. An
-/// update of the database that drops or renames an item a client still has fails here and names it, as 741 did
+/// reflection.rs ITEM_ALIASES) with the engine's value. An update of the database that drops or renames an item a client
+/// still has fails here and names it, as does a dump newer than the database, as 741 did
 /// KeyCode.Unknown.
 #[test]
 fn lune_enum_answers_every_item_name_the_engine_does() {
-    /// The engine's enums rbx-dom's database (741) does not describe, and the items of the others whose value it lists
-    /// under no name: newer than the database, so Lune's Enum cannot make them.
-    #[rustfmt::skip]
-    const NEWER_THAN_DATABASE: &[&str] = &[
-        "AccountLinkAvailability", "AudioSortType", "AvatarEffectType", "AvatarSettingsTouchAndQueryDetectionMode",
-        "CameraRotateCursorLock", "ContentExportFormat", "ContentExportIssue", "ExperienceRatingResult", "FeatureChannelEncoding",
-        "FeatureMatchingSource", "FeatureNormalization", "FeatureSelectionMode", "FollowTwistBoneAxisMode", "GameDownloadPhase",
-        "GameDownloadResult", "GameDownloadStartResult", "GuiNavigationDirection", "LightAttenuationMode", "MemoryPressure",
-        "MergeConflictType", "MetadataFieldType", "NavigationGenerationScope", "NavigationModifierMode", "NavigationPathFollowerStatus",
-        "NavigationPathStatus", "OrthographicMode", "ParticleEmitter2DEmissionMode", "PlayerDeviceTrustDecision",
-        "PlayerDeviceTrustLevel", "PlayerPresence", "ProjectionType", "PromptAccountLinkResult", "ReplicationMode",
-        "RobuxTransferEligibility", "SerializationFormat", "SlimEligibilityProblemType", "StudioCameraMode", "SyncConflictResolution",
-        "TestCaseStatus", "TestRunStatus", "TextChatCommandMatchMode", "UIBlurStrength", "UIInteractionMode", "VRPresentationMode",
-        "VirtualFileAccessMode", "WindowFullscreenMethod",
-        // items
-        "AnimationNodeType.CompositeNode", "AnimationValueNodeType.FeatureMatching", "AppShellActionType.CampaignPageLoaded",
-        "AppShellActionType.TapCampaignPageTab", "AssetType.AnimatedImage", "AssetType.ComputeFunction", "AssetType.SpawnEffect",
-        "AvatarAssetType.SpawnEffect", "AvatarSettingsHitAndTouchDetectionMode.UseHitbox", "ConnectionError.ServerOutOfMemory",
-        "DomainType.Global", "DomainType.Group", "EasingStyle.Bezier", "EasingStyle.Spring", "EngineFolder.ClientSettings",
-        "FriendsCallingEndReason.NoReason", "ImageCombineType.Darken", "ImageCombineType.Difference", "ImageCombineType.HardLight",
-        "ImageCombineType.Lighten", "ImageCombineType.Overlay", "ImageCombineType.Screen", "ImageCombineType.SoftLight",
-        "InputActionType.CFrame", "InternalVideoUsage.InterstitialAd", "KeyCode.Gravity", "KeyCode.LinearAcceleration",
-        "KeyCode.PitchRate", "KeyCode.PitchTilt", "KeyCode.RollRate", "KeyCode.RollTilt", "KeyCode.RotationRate",
-        "KeyCode.SpatialOrientation", "KeyCode.YawRate", "MergeStatus.Recovering", "ModerationResultLabel.Bullying",
-        "ModerationResultLabel.Discrimination", "ModerationResultLabel.HighSeverity", "ModerationResultLabel.RomanticOrSexual",
-        "ModerationResultLabel.Violence", "PartType.Capsule", "PioneerSource.RobloxPioneerTest", "TextInputType.AlphanumericCode",
-    ];
     let reflection = crate::reflection::Reflection::shared().unwrap();
     let mut names = Vec::new();
     for info in &reflection.enums {
@@ -281,14 +254,8 @@ end
     .unwrap();
     let out = run_one(&script.to_string_lossy(), vec![list.to_string_lossy().into_owned()], true, false, None);
     assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
-    let mut missing: Vec<&str> = out.output.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
-    missing.sort_unstable();
-    let mut newer = NEWER_THAN_DATABASE.to_vec();
-    newer.sort_unstable();
-    let unanswered: Vec<&str> = missing.iter().filter(|name| !newer.contains(name)).copied().collect();
+    let unanswered: Vec<&str> = out.output.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
     assert!(unanswered.is_empty(), "Lune's Enum does not answer these names a client knows: {unanswered:?}");
-    let answered: Vec<&str> = newer.iter().filter(|name| !missing.contains(name)).copied().collect();
-    assert!(answered.is_empty(), "rbx-dom's database now has these; take them out of NEWER_THAN_DATABASE: {answered:?}");
 }
 
 /// roblox.deserializeModel and deserializePlace read a Roblox archive (.rbx) as the file it holds, with the values

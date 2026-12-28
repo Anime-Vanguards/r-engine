@@ -3045,11 +3045,9 @@ fn draw_circle_line_and_transformed_images() {
     );
 }
 
-/// A class rbx-dom's database does not know (UIBlur) is written with the properties Studio's dump
-/// serializes for it and its name, without the attributes and tags rbx-binary cannot write for it. One it knows since
-/// database 741 (UIShadow) keeps them.
+/// A UIBlur, which rbx-dom's database knows since 751, and a UIShadow are written with their properties, attributes and tags.
 #[test]
-fn a_class_rbx_dom_does_not_know_is_recorded() {
+fn a_blur_and_a_shadow_are_recorded_with_their_attributes_and_tags() {
     let (_, _, scene, _) = record(
         r#"
         local Gui = Instance.new("BillboardGui")
@@ -3077,7 +3075,7 @@ fn a_class_rbx_dom_does_not_know_is_recorded() {
     assert_eq!(blur.class, "UIBlur");
     assert!(!blur.properties.contains_key(&"Name".into()), "the name is the instance's, not a property");
     assert!(matches!(blur.properties.get(&"Transparency".into()), Some(Variant::Float32(t)) if (t - 0.55).abs() < 1e-6));
-    assert!(!blur.properties.contains_key(&"Tags".into()) && !blur.properties.contains_key(&"Attributes".into()));
+    assert!(blur.properties.contains_key(&"Tags".into()) && blur.properties.contains_key(&"Attributes".into()), "{:?}", blur.properties);
     let shadow = instance(&scene, &["Bubble", "Plate", "Shade"]);
     assert_eq!(shadow.class, "UIShadow");
     assert!(matches!(shadow.properties.get(&"Transparency".into()), Some(Variant::Float32(t)) if (t - 0.25).abs() < 1e-6));

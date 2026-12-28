@@ -2,7 +2,8 @@
 use r_engine::lua::shared_table::TrieInLualib as _;
 use super::*;
 
-/// The names of [`GONE_NAMES`] that database 700 listed and database 741 lists no more.
+/// Names rbx-dom's older databases listed that a client does not know (measured: tools/parity/probes/service_names.luau and
+/// service_names_newer.luau), which its database 751 lists no more.
 pub(super) const DROPPED_NAMES: &[&str] = &[
     "AllowClientInsertModels", "CameraAdaptiveSpeed", "CameraOrbitSensitivity", "CameraPanSensitivity", "CameraSpeedLockDefault",
     "CameraZoomSpeed", "ConvexDecompCompressed", "GameSettingsAssetIDFace", "GameSettingsAssetIDHead", "GameSettingsAssetIDLeftArm",
@@ -15,6 +16,9 @@ pub(super) const DROPPED_NAMES: &[&str] = &[
     "PositionOverride", "RightToes", "RightToesRangeMax", "RightToesRangeMin", "RightToesSize", "RightToesTposeAdjustment",
     "SerializedOperationGraph", "SkinningEnabled", "ValidateUgcBody", "Waveform", "CatalogTimedOptionFilter",
     "HandRigDescriptionSide", "Language", "MoverConstraintRootBehaviorMode", "BlendNode", "TimedOptionOnly",
+    "DefaultRecordName", "FlushedTime", "LoadFailureBehavior", "LoadedTime", "ModifiedTime", "NewRecord", "PrimalPhysicsSolver",
+    "Readable", "RecordName", "StepIdOffset", "Writable", "shap", "siz", "ImprovedAnimationConstraint", "UseInputSink",
+    "PlayerDataErrorState", "PlayerDataLoadFailureBehavior", "FallbackToDefault", "FlushFailed",
 ];
 
 /// Every name rbx-dom's database lists: its classes', their properties', its enums' and their items'.
@@ -32,17 +36,11 @@ fn dom_names() -> FxHashSet<&'static str> {
     names
 }
 
-/// Each entry of [`GONE_CLASSES`] and [`GONE_NAMES`] is a name rbx-dom's database still lists (one it no longer lists is no
-/// longer loaded or known, and its entry is dead), and each of [`NEWER_CLASSES`] a class it lists that the dump has not. Of those
-/// the engine has [`TOOL_SERVICES`] alone, each a service with Instance's properties and no more.
+/// Each of [`NEWER_CLASSES`] is a class rbx-dom's database lists that the dump has not (one it no longer lists is no longer loaded,
+/// and its entry is dead). Of those the engine has [`TOOL_SERVICES`] alone, each a service with Instance's properties and no more.
 #[test]
-fn gone_and_newer_entries_are_names_rbx_doms_database_lists() {
+fn newer_entries_are_classes_rbx_doms_database_lists() {
     let database = rbx_reflection_database::get().unwrap();
-    let names = dom_names();
-    let dead: Vec<&str> = GONE_CLASSES.iter().filter(|&&name| !database.classes.contains_key(name)).copied().collect();
-    assert!(dead.is_empty(), "GONE_CLASSES rbx-dom no longer lists: {dead:?}");
-    let dead: Vec<&str> = GONE_NAMES.iter().filter(|&&name| !names.contains(name)).copied().collect();
-    assert!(dead.is_empty(), "GONE_NAMES rbx-dom no longer lists: {dead:?}");
     let reflection = Reflection::shared().unwrap();
     for &name in NEWER_CLASSES {
         assert!(database.classes.contains_key(name), "{name}");
@@ -57,15 +55,14 @@ fn gone_and_newer_entries_are_names_rbx_doms_database_lists() {
     }
 }
 
-/// The names database 700 listed that a 0.747 client does not know and database 741 lists no more (their entries left
-/// [`GONE_CLASSES`] and [`GONE_NAMES`]): still no class, and no name a client knows.
+/// The names rbx-dom's older databases listed that a client does not know: no class, and no name the engine knows.
 #[test]
 fn names_rbx_dom_dropped_stay_unknown() {
     let reflection = Reflection::shared().unwrap();
     let names = dom_names();
     for name in [
         "ChatbotUIService", "ConversationalAIAcceptanceService", "DataModelPatchService", "EmotesPages", "HandRigDescription",
-        "LSPFileSyncService", "SnippetService", "StreamingService",
+        "LSPFileSyncService", "SnippetService", "StreamingService", "BulkImportService", "PlayerDataRecord", "PlayerDataRecordConfig",
     ] {
         assert!(!names.contains(name), "{name}");
         assert!(reflection.class_id(name).is_none(), "{name}");
@@ -77,7 +74,46 @@ fn names_rbx_dom_dropped_stay_unknown() {
     }
 }
 
-/// The classes rbx-dom's database describes beyond the dump that the engine loads are each a class a 0.747 client was
+/// Studio's dump and rbx-dom's database are the same Studio's (0.751): the database describes every class of the dump, every
+/// property the dump saves, and every enum with the same items and values. So Lune, whose Enum and properties are the database's,
+/// and a host that links a crate of rbx-dom see what the engine does. A dump newer than the database fails here and names what
+/// the database lacks.
+#[test]
+fn rbx_doms_database_has_what_the_dump_has() {
+    let dump: serde_json::Value = serde_json::from_str(include_str!("../../data/reflection.json")).unwrap();
+    let database = rbx_reflection_database::get().unwrap();
+    let text = |value: &serde_json::Value| value.as_str().unwrap().to_string();
+    let mut lacks = Vec::new();
+    for class in dump["classes"].as_array().unwrap() {
+        let name = text(&class["name"]);
+        let Some(descriptor) = database.classes.get(name.as_str()) else {
+            lacks.push(name);
+            continue;
+        };
+        for property in class["properties"].as_array().into_iter().flatten().filter(|property| property["serialized"] == true) {
+            let property = text(&property["name"]);
+            if !database.superclasses_iter(descriptor).any(|class| class.properties.contains_key(property.as_str())) {
+                lacks.push(format!("{name}.{property}"));
+            }
+        }
+    }
+    for info in dump["enums"].as_array().unwrap() {
+        let name = text(&info["name"]);
+        let Some(descriptor) = database.enums.get(name.as_str()) else {
+            lacks.push(format!("Enum.{name}"));
+            continue;
+        };
+        for item in info["items"].as_array().unwrap() {
+            let item_name = text(&item["name"]);
+            if descriptor.items.get(item_name.as_str()).map(|&value| f64::from(value)) != item["value"].as_f64() {
+                lacks.push(format!("Enum.{name}.{item_name}"));
+            }
+        }
+    }
+    assert!(lacks.is_empty(), "{lacks:?}");
+}
+
+/// The classes rbx-dom's database describes beyond the dump that the engine loads are each a class a client was
 /// measured to know: each is in data/reflection-security.json.
 #[test]
 fn rbx_dom_classes_beyond_the_dump_are_measured_ones() {

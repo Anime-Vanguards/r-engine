@@ -276,7 +276,7 @@ fn enums_list_their_items_and_legacy_names() {
 #[test]
 fn rbx_dom_tags_and_serialization_are_read() {
     let reflection = Reflection::shared().unwrap();
-    assert_eq!(reflection.dom_version().map(|version| version[1]), Some(741));
+    assert_eq!(reflection.dom_version().map(|version| version[1]), Some(751));
     let workspace = reflection.dom_class_tags(reflection.class_id("Workspace").unwrap()).unwrap();
     assert!(workspace.service && workspace.not_creatable);
     let part = reflection.class_id("Part").unwrap();

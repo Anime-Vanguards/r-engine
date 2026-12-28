@@ -4687,12 +4687,12 @@ fn a_tag_a_model_file_holds_twice_is_one_tag() {
     assert!(output.contains(&"print: removed a false".to_string()), "{output:?}");
 }
 
-/// Model files hold properties and enum items the engine's reflection (data/reflection.json, a newer Studio) has and
-/// rbx-dom's database does not: an InputBinding's Type and PrimaryModifier, KeyCode.MouseWheel, a SurfaceAppearance's
-/// ResampleMode. A Rojo JSON model gives them implicitly or explicitly (`rojo build` 7.7 takes both), and binary and XML
-/// models keep them; each reads back as the engine has it (rbx-dom's older database dropped the values).
+/// Model files hold newer properties and enum items as the engine's reflection (data/reflection.json) has them: an
+/// InputBinding's Type and PrimaryModifier, KeyCode.MouseWheel, a SurfaceAppearance's ResampleMode. A Rojo JSON model gives them
+/// implicitly or explicitly (`rojo build` 7.7 takes both), and binary and XML models keep them (rbx-dom's database 700 lacked
+/// them and dropped the values).
 #[test]
-fn models_keep_what_the_engines_reflection_has_and_rbx_dom_lacks() {
+fn models_keep_newer_properties_and_items() {
     use super::project::{Mount, mount_at};
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::Enum};
     let dir = crate::test_temp::Temp::new("newer-model-test");
@@ -21847,7 +21847,7 @@ fn legacy_delay_and_spawn_functions_get_the_time_they_waited_and_a_clock() {
 }
 
 /// GetService and FindService of a string that names no service answer nil when a client knows the name (a class's, a member's,
-/// an enum's, an item's, a type's) and raise for any other; the classes rbx-dom's older database lists that a 0.747 client no
+/// an enum's, an item's, a type's) and raise for any other; the classes rbx-dom's older databases listed that a 0.747 client no
 /// longer has are no classes. Measured on a 0.747 client and server with every name of the dump and of rbx-dom's database
 /// (tools/parity/probes/service_names.luau). r-engine raised for every name that was no service's.
 #[test]
@@ -21893,7 +21893,9 @@ fn get_service_answers_nil_for_a_name_a_client_knows() {
     );
 }
 
-/// The classes rbx-dom's database 741 describes that its database 700 did not (reflection.rs NEWER_CLASSES): GetService,
+/// The classes rbx-dom's database 741 described that its database 700 did not (reflection.rs NEWER_CLASSES; 751 dropped
+/// AnimatedImage, AnimatedImageTrack and WrapDeformMeshProvider again, which answer the same) and those of 751 that are
+/// recorded: GetService,
 /// FindService and Instance.new answer for each as they did on database 700 (each line is what r-engine printed then, the answers of
 /// data/reflection-security.json's measured classes): a service's name nil, another class's "is not a valid Service name", and
 /// Instance.new raising as for a class no script creates. Packages and PackageService, which the dump has, as before (no
@@ -21910,13 +21912,22 @@ fn classes_rbx_dom_added_answer_as_before() {
         "ProceduralBehaviorSchedulerService", "ProjectService", "RequestOrchestratorService", "RolloutValidationService",
         "ScriptDebuggerService", "ScriptScannerService", "SlimAnimationReplicationService", "SlimDebugSettings", "SlimReplicationService",
         "StudioCaptureService", "StudioDeviceSimulatorService", "WindowProtocolService", "WrapContentProvider",
+        // 751's
+        "CloudClientService", "FriendsCallingService", "GameDownloaderService", "HiddenPlayerService", "InputReplayService",
+        "ModelInfoService", "PlaceSettings", "TestCoordinatorService",
     ];
     const CLASSES: &[&str] = &[
         "AnimatedImageTrack", "DataModelDiff", "DisplayWakeLock", "FriendsCallingInstance", "FriendsCallingParticipant", "LuauExpression",
         "OutputLink", "PluginConnection", "RolloutValidation", "SlimAnimationDataEntity", "StudioActionOverride", "StudioScreenshotCapture",
         "VoxelBuffer", "WrapDeformMeshProvider",
     ];
-    const LACKING: &[(&str, &str)] = &[("AvatarAbilityRules", "RobloxScript"), ("RealtimeMedia", "InternalTest"), ("StateMachineDefinition", "RobloxScript")];
+    const LACKING: &[(&str, &str)] = &[
+        ("AvatarAbilityRules", "RobloxScript"),
+        ("RealtimeMedia", "InternalTest"),
+        ("StateMachineDefinition", "RobloxScript"),
+        ("FollowRotationBoneBehavior", "InternalTest"),
+        ("FollowTwistBoneBehavior", "InternalTest"),
+    ];
     let (lua, engine) = start();
     let names: Vec<&str> = SERVICES.iter().chain(CLASSES).chain(LACKING.iter().map(|(name, _)| name)).copied().chain(["Packages", "PackageService"]).collect();
     let list = names.iter().map(|name| format!("{name:?}")).collect::<Vec<_>>().join(", ");

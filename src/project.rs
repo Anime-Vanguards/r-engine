@@ -2826,7 +2826,7 @@ fn dom_enum_name(class_name: &str, property: &str) -> Option<String> {
 }
 
 /// An rbx-dom Enum property value as the engine's enum item: by the engine's own reflection when it
-/// gives the property an enum (data/reflection.json, a newer Studio than rbx-dom's database: an
+/// gives the property an enum (data/reflection.json, which may be a newer Studio than rbx-dom's database: an
 /// InputBinding's Type and PrimaryModifier, KeyCode.MouseWheel), else by rbx-dom's descriptor, as
 /// Lune reads it.
 #[doc(hidden)]

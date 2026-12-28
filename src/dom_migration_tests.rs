@@ -1,4 +1,4 @@
-//! A model file's values after rbx-dom's database (Roblox 741) reads it: the properties it migrates on read (an asset id to a
+//! A model file's values after rbx-dom's database (Roblox 751) reads it: the properties it migrates on read (an asset id to a
 //! Content property, a UICorner's CornerRadius to its four corners) and the ones it files under another name than the engine
 //! stores (StyleRule.Properties for PropertiesSerialize) still reach the engine and its scripts as a 0.747 engine has them.
 
@@ -247,7 +247,7 @@ fn a_files_corner_radius_reaches_the_four_corners() {
     );
 }
 
-/// Properties rbx-dom's database 741 files under another name than the one a file holds them as, which a 0.747 engine stores:
+/// Properties rbx-dom's database files under another name than the one a file holds them as, which a 0.747 engine stores:
 /// StyleRule.Properties (a file's PropertiesSerialize) and StarterPlayer.AvatarJointUpgrade (a file's
 /// AvatarJointUpgrade_SerializedRollout). The engine's own property holds the file's value: a rule's GetProperties reads it.
 #[test]

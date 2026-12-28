@@ -1155,7 +1155,7 @@ fn bytes_from_lua(val: &LuaValue) -> LuaResult<Vec<u8>> {
 
 /// The value a 0.747 client gives the item `item_name` of `enum_name`: one of its items, or a legacy name it resolves to
 /// one (reflection.rs ITEM_ALIASES). Lune's Enum asks for the names rbx-dom's database does not list, so a script reads
-/// what a client does where the database renamed an item: database 741 lists KeyCode's value 0 as None, 700 as Unknown,
+/// what a client does where the database renamed an item: since 741 it lists KeyCode's value 0 as None, 700 had Unknown,
 /// and a client takes both (`lune_enum_answers_every_item_name_the_engine_does`).
 fn engine_item_value(enum_name: &str, item_name: &str) -> Option<u32> {
     let reflection = crate::reflection::Reflection::shared().ok()?;
