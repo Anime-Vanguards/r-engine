@@ -21,11 +21,11 @@ pub mod motion {
     #[doc(hidden)]
     pub mod in_motion;
     pub use r_engine_services::world::physics::humanoid::motion::in_services;
-    pub use crate::world::physics::humanoid::motion::in_motion::{clearance, touchdown_speed, drive_speed, pushed_change, AIR_ACCELERATION, walk_velocity, launch_speed};
+    pub use crate::world::physics::humanoid::motion::in_motion::{clearance, touchdown_speed, drive_speed, pushed_change, AIR_ACCELERATION, walk_velocity, launch_speed, launch_falls_short};
     #[allow(unused_imports)]
     pub(crate) use crate::world::physics::humanoid::motion::in_motion::{traction, turn_decay, lowering_speed, pulls_down, upright_speed, PAIRED_SAG};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_services::world::physics::humanoid::motion::in_services::{SUPPORT_SLOP, REST_SPEED, LAUNCH_REST};
+    pub(crate) use r_engine_services::world::physics::humanoid::motion::in_services::{SUPPORT_SLOP, REST_SPEED};
 }
 pub(in crate::world) mod ragdoll;
 #[doc(hidden)]
@@ -499,16 +499,14 @@ impl rows::Source for Motors {
                     rows.push(single_linear(body, axis, target, [impulse, impulse]));
                     r.launch_pending = false;
                 } else {
-                    rows.push(single_linear(body, Vec3::Y, drive.launch + r.floor_velocity.y + (v.y - drive_v.y), [0.0, f32::INFINITY]));
+                    let target = drive.launch + r.floor_velocity.y + (v.y - drive_v.y);
+                    rows.push(single_linear(body, Vec3::Y, target, [0.0, f32::INFINITY]));
                     r.launch_pending = false;
-                    // Gravity doesn't act in the tick after a launch from rest, whatever the character stood on: all of 704 jumps from level
-                    // floors, R6 and R15, standing, walking or stepping, with JumpPower and JumpHeight, and all from slopes, a stair, the end
-                    // of a floor and a moving one. A root 4e-6 studs/s up still has it, one 8e-6 up doesn't, and one a mover lifts mostly
-                    // doesn't. After a landing Studio's root creeps at a speed of its height's float step, and some of those speeds have it
-                    // (1e-4 to 8e-4) and some don't (6e-6, 1.7e-3), for no reason found: here none does while the character walks on.
-                    // (Studio 0.751, a play test's client and server: tools/parity/probes/studio_jump_rest.luau)
-                    let still = retained && v.y.abs() < motion::LAUNCH_REST && incoming.is_none() && !acted.pushed;
-                    r.weightless = still.then(|| step.fine_tick() + 1);
+                    // A launch that ends short of its speed is made again in the next tick, which so has no gravity. How a mover or a floor
+                    // that moves as one with the character enters into it isn't measured, nor a jump from a seat or in the air.
+                    let short = retained && incoming.is_none() && !acted.pushed
+                        && motion::launch_falls_short(target, v.y, step.mass(body), drive.gravity, step.dt);
+                    r.weightless = short.then(|| step.fine_tick() + 1);
                 }
             } else if r.weightless.take() == Some(step.fine_tick()) {
                 let weight = mass * drive.gravity * step.dt;

@@ -83,6 +83,8 @@ impl<'a> Step<'a> {
 
     pub fn centre(&self, id: BodyId) -> Vec3 { self.bodies.pos[id] }
     pub fn inverse_mass(&self, id: BodyId) -> f32 { self.bodies.inv_mass[id] }
+    /// The mass itself: the inverse of `inverse_mass` can be a float step off it.
+    pub fn mass(&self, id: BodyId) -> f32 { self.bodies.meta[id].mass }
     /// World-space inverse inertia at the current orientation. Fixed and retired ends have no response.
     pub fn inverse_inertia(&self, id: BodyId) -> Mat3 {
         if self.bodies.live(id) && self.bodies.inv_mass[id] > 0.0 { self.bodies.inv_inertia[id] } else { Mat3::ZERO }

@@ -123,12 +123,6 @@
 			"why": "an R15 with a HipHeight of exactly 0 that starts at rest at half its root's height: Studio holds it until it moves off that height by a float step, r-engine drops it at once; both drop one that comes down onto the floor"
 		}
 	],
-	"studio_jump_rest": [
-		{
-			"line": "-1.4e-05 studs/s up written as it jumps: ",
-			"why": "a root moving down at 0.000014 studs/s in the tick of the jump still has no gravity in the tick after it in Studio, one moving at 0.01 has it; r-engine's limit is 0.000005 both ways, as roots a few ticks after a write of about that speed had gravity. No order found in what tells them apart (perhaps float rounding, a guess; recordings of 2026-12-27)"
-		}
-	],
 	"studio_preload_properties": [
 		{
 			"line": "SpecialMesh.MeshId of no asset ",

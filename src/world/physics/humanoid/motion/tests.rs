@@ -67,6 +67,19 @@ fn humanoid_motion_matches_the_measured_inputs_and_velocities() {
     assert!((spin - 22.21552).abs() < 0.00002);
     assert_eq!(turn.fine_ticks, 56);
     assert!((launch_speed(true, 50.0, 196.2) - 53.0).abs() < 0.00001);
+    // Recorded jumps from exact rest (studio_jump_values): mass, whether by JumpPower, the setting, whether the launch was made again
+    for (mass, power, setting, again) in [
+        (11.900001, true, 14.0, false), (11.900001, true, 50.0, true), (11.900001, true, 66.0, true), (11.900001, true, 90.0, false),
+        (12.6, true, 12.0, false), (12.6, true, 44.0, true), (12.6, true, 50.0, false), (12.6, true, 60.0, true),
+        (11.900001, false, 2.0, true), (11.900001, false, 4.0, false), (12.6, false, 5.0, true), (12.6, false, 7.2, false),
+    ] {
+        let launch = launch_speed(power, setting, 196.2);
+        assert_eq!(launch_falls_short(launch, 0.0, mass, 196.2, 1.0 / 240.0), again, "{mass} {power} {setting}");
+    }
+    // The same at JumpPower 50 with a vertical speed before the jump (studio_jump_rest)
+    for (v, again) in [(0.000004, true), (0.000008, false), (0.000014, false), (0.01, false), (-0.000001, true), (-0.000014, true), (-0.01, false)] {
+        assert_eq!(launch_falls_short(launch_speed(true, 50.0, 196.2), v, 11.900001, 196.2, 1.0 / 240.0), again, "{v} studs/s");
+    }
     let mut y = 37.512_676;
     let mut v = 60.815_5;
     for _ in 0..4 {

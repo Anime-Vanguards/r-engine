@@ -120,3 +120,15 @@ pub fn walk_velocity(walk: WalkInput, speed: f32, normal: Vec3, slope_cos: f32) 
 pub fn launch_speed(power_mode: bool, setting: f32, gravity: f32) -> f32 {
     if power_mode { setting.max(0.0) * 1.06 } else { (2.0 * gravity.max(0.0) * setting.max(0.0)).sqrt() }
 }
+
+/// Whether Studio's launch from vertical speed `v` ends below `launch`, by the rounding of its floats alone. The force that gives the
+/// launch speed in one tick against gravity, and the speed it makes, worked out in this order in f32, give all 169 pairs of launch
+/// speed and mass recorded from exact rest (66 of them short), and the end speed of each to the last digit. A shortfall of one step
+/// under 16 studs/s (0.00000095) counts as none. It gives 306 of 306 jumps from a small speed too, left from a landing or written, but
+/// only with the mass to its last digit: 11.900001, not 11.9.
+/// (Studio 0.751, a play test's server and client: tools/parity/probes/studio_jump_values.luau, studio_jump_rest.luau)
+#[doc(hidden)]
+pub fn launch_falls_short(launch: f32, v: f32, mass: f32, gravity: f32, dt: f32) -> bool {
+    let force = mass * ((launch - v) / dt + gravity) - mass * gravity;
+    launch - (v + force * dt * mass.recip()) > 0.000001
+}

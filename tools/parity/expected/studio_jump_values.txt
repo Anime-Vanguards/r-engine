@@ -1,0 +1,220 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred); both sessions alike; recording automation/client/studio_jump_values/2026-12-28-035555-a9cf10; its launch speeds and start heights, which the probe no longer prints, taken out
+# captured: 2026-12-28
+216 jumps
+light power 10: extra 0, mass 11.9000006, moving at 0
+heavy power 10: extra 1, mass 12.6000004, moving at 0
+low power 10: extra 1, mass 12.6000004, moving at 0
+light power 12: extra 0, mass 11.9000006, moving at 0
+heavy power 12: extra 0, mass 12.6000004, moving at 0
+low power 12: extra 0, mass 12.6000004, moving at 0
+light power 14: extra 0, mass 11.9000006, moving at 0
+heavy power 14: extra 0, mass 12.6000004, moving at 0
+low power 14: extra 0, mass 12.6000004, moving at 0
+light power 16: extra 0, mass 11.9000006, moving at 0
+heavy power 16: extra 1, mass 12.6000004, moving at 0
+low power 16: extra 1, mass 12.6000004, moving at 0
+light power 18: extra 0, mass 11.9000006, moving at 0
+heavy power 18: extra 0, mass 12.6000004, moving at 0
+low power 18: extra 0, mass 12.6000004, moving at 0
+light power 20: extra 0, mass 11.9000006, moving at 0
+heavy power 20: extra 0, mass 12.6000004, moving at 0
+low power 20: extra 0, mass 12.6000004, moving at 0
+light power 22: extra 0, mass 11.9000006, moving at 0
+heavy power 22: extra 0, mass 12.6000004, moving at 0
+low power 22: extra 0, mass 12.6000004, moving at 0
+light power 24: extra 0, mass 11.9000006, moving at 0
+heavy power 24: extra 0, mass 12.6000004, moving at 0
+low power 24: extra 0, mass 12.6000004, moving at 0
+light power 26: extra 0, mass 11.9000006, moving at 0
+heavy power 26: extra 0, mass 12.6000004, moving at 0
+low power 26: extra 0, mass 12.6000004, moving at 0
+light power 28: extra 0, mass 11.9000006, moving at 0
+heavy power 28: extra 0, mass 12.6000004, moving at 0
+low power 28: extra 0, mass 12.6000004, moving at 0
+light power 30: extra 0, mass 11.9000006, moving at 0
+heavy power 30: extra 0, mass 12.6000004, moving at 0
+low power 30: extra 0, mass 12.6000004, moving at 0
+light power 32: extra 0, mass 11.9000006, moving at 0
+heavy power 32: extra 1, mass 12.6000004, moving at 0
+low power 32: extra 1, mass 12.6000004, moving at 0
+light power 34: extra 0, mass 11.9000006, moving at 0
+heavy power 34: extra 0, mass 12.6000004, moving at 0
+low power 34: extra 0, mass 12.6000004, moving at 0
+light power 36: extra 0, mass 11.9000006, moving at 0
+heavy power 36: extra 0, mass 12.6000004, moving at 0
+low power 36: extra 0, mass 12.6000004, moving at 0
+light power 38: extra 0, mass 11.9000006, moving at 0
+heavy power 38: extra 0, mass 12.6000004, moving at 0
+low power 38: extra 0, mass 12.6000004, moving at 0
+light power 40: extra 0, mass 11.9000006, moving at 0
+heavy power 40: extra 0, mass 12.6000004, moving at 0
+low power 40: extra 0, mass 12.6000004, moving at 0
+light power 42: extra 0, mass 11.9000006, moving at 0
+heavy power 42: extra 1, mass 12.6000004, moving at 0
+low power 42: extra 1, mass 12.6000004, moving at 0
+light power 44: extra 0, mass 11.9000006, moving at 0
+heavy power 44: extra 1, mass 12.6000004, moving at 0
+low power 44: extra 1, mass 12.6000004, moving at 0
+light power 46: extra 0, mass 11.9000006, moving at 0
+heavy power 46: extra 0, mass 12.6000004, moving at 0
+low power 46: extra 0, mass 12.6000004, moving at 0
+light power 48: extra 0, mass 11.9000006, moving at 0
+heavy power 48: extra 1, mass 12.6000004, moving at 0
+low power 48: extra 1, mass 12.6000004, moving at 0
+light power 50: extra 1, mass 11.9000006, moving at 0
+heavy power 50: extra 0, mass 12.6000004, moving at 0
+low power 50: extra 0, mass 12.6000004, moving at 0
+light power 52: extra 0, mass 11.9000006, moving at 0
+heavy power 52: extra 0, mass 12.6000004, moving at 0
+low power 52: extra 0, mass 12.6000004, moving at 0
+light power 54: extra 0, mass 11.9000006, moving at 0
+heavy power 54: extra 0, mass 12.6000004, moving at 0
+low power 54: extra 0, mass 12.6000004, moving at 0
+light power 56: extra 0, mass 11.9000006, moving at 0
+heavy power 56: extra 1, mass 12.6000004, moving at 0
+low power 56: extra 1, mass 12.6000004, moving at 0
+light power 58: extra 0, mass 11.9000006, moving at 0
+heavy power 58: extra 1, mass 12.6000004, moving at 0
+low power 58: extra 1, mass 12.6000004, moving at 0
+light power 60: extra 0, mass 11.9000006, moving at 0
+heavy power 60: extra 1, mass 12.6000004, moving at 0
+low power 60: extra 1, mass 12.6000004, moving at 0
+light power 62: extra 0, mass 11.9000006, moving at 0
+heavy power 62: extra 1, mass 12.6000004, moving at 0
+low power 62: extra 1, mass 12.6000004, moving at 0
+light power 64: extra 0, mass 11.9000006, moving at 0
+heavy power 64: extra 1, mass 12.6000004, moving at 0
+low power 64: extra 1, mass 12.6000004, moving at 0
+light power 66: extra 1, mass 11.9000006, moving at 0
+heavy power 66: extra 1, mass 12.6000004, moving at 0
+low power 66: extra 1, mass 12.6000004, moving at 0
+light power 68: extra 0, mass 11.9000006, moving at 0
+heavy power 68: extra 1, mass 12.6000004, moving at 0
+low power 68: extra 1, mass 12.6000004, moving at 0
+light power 70: extra 1, mass 11.9000006, moving at 0
+heavy power 70: extra 1, mass 12.6000004, moving at 0
+low power 70: extra 1, mass 12.6000004, moving at 0
+light power 72: extra 0, mass 11.9000006, moving at 0
+heavy power 72: extra 1, mass 12.6000004, moving at 0
+low power 72: extra 1, mass 12.6000004, moving at 0
+light power 74: extra 1, mass 11.9000006, moving at 0
+heavy power 74: extra 1, mass 12.6000004, moving at 0
+low power 74: extra 1, mass 12.6000004, moving at 0
+light power 76: extra 0, mass 11.9000006, moving at 0
+heavy power 76: extra 1, mass 12.6000004, moving at 0
+low power 76: extra 1, mass 12.6000004, moving at 0
+light power 78: extra 1, mass 11.9000006, moving at 0
+heavy power 78: extra 0, mass 12.6000004, moving at 0
+low power 78: extra 0, mass 12.6000004, moving at 0
+light power 80: extra 0, mass 11.9000006, moving at 0
+heavy power 80: extra 0, mass 12.6000004, moving at 0
+low power 80: extra 0, mass 12.6000004, moving at 0
+light power 82: extra 0, mass 11.9000006, moving at 0
+heavy power 82: extra 0, mass 12.6000004, moving at 0
+low power 82: extra 0, mass 12.6000004, moving at 0
+light power 84: extra 1, mass 11.9000006, moving at 0
+heavy power 84: extra 1, mass 12.6000004, moving at 0
+low power 84: extra 1, mass 12.6000004, moving at 0
+light power 86: extra 1, mass 11.9000006, moving at 0
+heavy power 86: extra 1, mass 12.6000004, moving at 0
+low power 86: extra 1, mass 12.6000004, moving at 0
+light power 88: extra 0, mass 11.9000006, moving at 0
+heavy power 88: extra 1, mass 12.6000004, moving at 0
+low power 88: extra 1, mass 12.6000004, moving at 0
+light power 90: extra 0, mass 11.9000006, moving at 0
+heavy power 90: extra 1, mass 12.6000004, moving at 0
+low power 90: extra 1, mass 12.6000004, moving at 0
+light power 92: extra 1, mass 11.9000006, moving at 0
+heavy power 92: extra 0, mass 12.6000004, moving at 0
+low power 92: extra 0, mass 12.6000004, moving at 0
+light power 94: extra 0, mass 11.9000006, moving at 0
+heavy power 94: extra 1, mass 12.6000004, moving at 0
+low power 94: extra 1, mass 12.6000004, moving at 0
+light power 96: extra 0, mass 11.9000006, moving at 0
+heavy power 96: extra 1, mass 12.6000004, moving at 0
+low power 96: extra 1, mass 12.6000004, moving at 0
+light power 98: extra 0, mass 11.9000006, moving at 0
+heavy power 98: extra 1, mass 12.6000004, moving at 0
+low power 98: extra 1, mass 12.6000004, moving at 0
+light power 100: extra 1, mass 11.9000006, moving at 0
+heavy power 100: extra 1, mass 12.6000004, moving at 0
+low power 100: extra 1, mass 12.6000004, moving at 0
+light height 1: extra 0, mass 11.9000006, moving at 0
+heavy height 1: extra 0, mass 12.6000004, moving at 0
+light height 2: extra 1, mass 11.9000006, moving at 0
+heavy height 2: extra 0, mass 12.6000004, moving at 0
+light height 3: extra 0, mass 11.9000006, moving at 0
+heavy height 3: extra 0, mass 12.6000004, moving at 0
+light height 4: extra 0, mass 11.9000006, moving at 0
+heavy height 4: extra 0, mass 12.6000004, moving at 0
+light height 5: extra 0, mass 11.9000006, moving at 0
+heavy height 5: extra 1, mass 12.6000004, moving at 0
+light height 6: extra 1, mass 11.9000006, moving at 0
+heavy height 6: extra 1, mass 12.6000004, moving at 0
+light height 7: extra 1, mass 11.9000006, moving at 0
+heavy height 7: extra 1, mass 12.6000004, moving at 0
+light height 8: extra 1, mass 11.9000006, moving at 0
+heavy height 8: extra 0, mass 12.6000004, moving at 0
+light height 9: extra 1, mass 11.9000006, moving at 0
+heavy height 9: extra 0, mass 12.6000004, moving at 0
+light height 10: extra 0, mass 11.9000006, moving at 0
+heavy height 10: extra 1, mass 12.6000004, moving at 0
+light height 11: extra 0, mass 11.9000006, moving at 0
+heavy height 11: extra 0, mass 12.6000004, moving at 0
+light height 12: extra 0, mass 11.9000006, moving at 0
+heavy height 12: extra 1, mass 12.6000004, moving at 0
+light height 13: extra 1, mass 11.9000006, moving at 0
+heavy height 13: extra 1, mass 12.6000004, moving at 0
+light height 14: extra 1, mass 11.9000006, moving at 0
+heavy height 14: extra 1, mass 12.6000004, moving at 0
+light height 15: extra 1, mass 11.9000006, moving at 0
+heavy height 15: extra 1, mass 12.6000004, moving at 0
+light height 16: extra 1, mass 11.9000006, moving at 0
+heavy height 16: extra 1, mass 12.6000004, moving at 0
+light height 17: extra 1, mass 11.9000006, moving at 0
+heavy height 17: extra 1, mass 12.6000004, moving at 0
+light height 18: extra 1, mass 11.9000006, moving at 0
+heavy height 18: extra 1, mass 12.6000004, moving at 0
+light height 19: extra 0, mass 11.9000006, moving at 0
+heavy height 19: extra 0, mass 12.6000004, moving at 0
+light height 20: extra 0, mass 11.9000006, moving at 0
+heavy height 20: extra 1, mass 12.6000004, moving at 0
+head 11 power 50: extra 1, mass 11.9700003, moving at 0
+head 11 height 7.2: extra 0, mass 11.9700003, moving at 0
+head 12 power 50: extra 0, mass 12.04, moving at 0
+head 12 height 7.2: extra 0, mass 12.04, moving at 0
+head 13 power 50: extra 1, mass 12.1100006, moving at 0
+head 13 height 7.2: extra 0, mass 12.1100006, moving at 0
+head 14 power 50: extra 1, mass 12.1800003, moving at 0
+head 14 height 7.2: extra 0, mass 12.1800003, moving at 0
+head 15 power 50: extra 1, mass 12.25, moving at 0
+head 15 height 7.2: extra 1, mass 12.25, moving at 0
+head 16 power 50: extra 0, mass 12.3200006, moving at 0
+head 16 height 7.2: extra 0, mass 12.3200006, moving at 0
+head 17 power 50: extra 0, mass 12.3900003, moving at 0
+head 17 height 7.2: extra 0, mass 12.3900003, moving at 0
+head 18 power 50: extra 1, mass 12.46, moving at 0
+head 18 height 7.2: extra 0, mass 12.46, moving at 0
+head 19 power 50: extra 0, mass 12.5300007, moving at 0
+head 19 height 7.2: extra 0, mass 12.5300007, moving at 0
+head 20 power 50: extra 0, mass 12.6000004, moving at 0
+head 20 height 7.2: extra 0, mass 12.6000004, moving at 0
+head 21 power 50: extra 0, mass 12.6700001, moving at 0
+head 21 height 7.2: extra 0, mass 12.6700001, moving at 0
+head 22 power 50: extra 0, mass 12.7400007, moving at 0
+head 22 height 7.2: extra 0, mass 12.7400007, moving at 0
+head 23 power 50: extra 1, mass 12.8100004, moving at 0
+head 23 height 7.2: extra 0, mass 12.8100004, moving at 0
+head 24 power 50: extra 0, mass 12.8800001, moving at 0
+head 24 height 7.2: extra 0, mass 12.8800001, moving at 0
+head 25 power 50: extra 0, mass 12.9500008, moving at 0
+head 25 height 7.2: extra 0, mass 12.9500008, moving at 0
+head 26 power 50: extra 1, mass 13.0200005, moving at 0
+head 26 height 7.2: extra 0, mass 13.0200005, moving at 0
+head 27 power 50: extra 1, mass 13.0900002, moving at 0
+head 27 height 7.2: extra 0, mass 13.0900002, moving at 0
+head 28 power 50: extra 0, mass 13.1599998, moving at 0
+head 28 height 7.2: extra 0, mass 13.1599998, moving at 0
+head 29 power 50: extra 0, mass 13.2300005, moving at 0
+head 29 height 7.2: extra 0, mass 13.2300005, moving at 0
