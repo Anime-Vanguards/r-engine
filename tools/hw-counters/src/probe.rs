@@ -165,15 +165,32 @@ fn l3_verdict(attempts: &[(f64, f64)], memory_cycles: f64) -> (Option<bool>, Str
     }
 }
 
+/// What the probe's thread counted between the readings `at`, with everything that makes the counts less than they should be printed
+fn counted(started: &client::Started, results: &protocol::Results, at: &[i64]) -> Result<readings::Split, String> {
+    for note in started.notes.iter().chain(&results.notes) {
+        println!("  note: {note}");
+    }
+    if results.lost_events > 0 || results.lost_buffers > 0 {
+        println!("  warning: the session lost {} events and {} buffers", results.lost_events, results.lost_buffers);
+    }
+    let thread = results.threads.iter().find(|thread| thread.registered).ok_or("the service sent no slices of the probe's thread")?;
+    let split = readings::split(at, &thread.slices, started.qpc_frequency.max(1) as i64 / 1000);
+    if split.matched < at.len() {
+        println!("  warning: {} of {} readings found no switch of their own", at.len() - split.matched, at.len());
+    }
+    // (switches without values matter only where they cost a reading its switch, which the line above says)
+    if results.without_counters > 0 {
+        println!("  note: {} context switches came without counter values", results.without_counters);
+    }
+    Ok(split)
+}
+
 /// Counts `kernels` with `counters`: each kernel's counts, its reading's own counts taken out
 fn measure(endpoint: client::Endpoint, counters: &[&str], kernels: &[Kernel]) -> Result<Vec<readings::Counts>, String> {
     let reader = client::Reader::new()?;
     let mut service = client::Client::connect(endpoint)?;
     let sources: Vec<String> = counters.iter().map(|name| counters::source_of(name).to_string()).collect();
     let started = service.start(&sources, &[client::current_thread_id()])?;
-    for note in &started.notes {
-        println!("  note: {note}");
-    }
     let mut at = Vec::with_capacity(kernels.len() * 2 + 16);
     // (back-to-back readings: a reading's own counts, taken out of each kernel's)
     for _ in 0..16 {
@@ -187,23 +204,7 @@ fn measure(endpoint: client::Endpoint, counters: &[&str], kernels: &[Kernel]) ->
         at.push(reader.read());
     }
     drop(reader);
-    let results = service.stop()?;
-    for note in &results.notes {
-        println!("  note: {note}");
-    }
-    if results.lost_events > 0 || results.lost_buffers > 0 {
-        println!("  warning: the session lost {} events and {} buffers", results.lost_events, results.lost_buffers);
-    }
-    let thread = results.threads.iter().find(|thread| thread.registered).ok_or("the service sent no slices of the probe's thread")?;
-    let frequency = started.qpc_frequency.max(1) as i64;
-    let split = readings::split(&at, &thread.slices, frequency / 1000);
-    if split.matched < at.len() {
-        println!("  warning: {} of {} readings found no switch of their own", at.len() - split.matched, at.len());
-    }
-    // (switches without values matter only where they cost a reading its switch, which the line above says)
-    if results.without_counters > 0 {
-        println!("  note: {} context switches came without counter values", results.without_counters);
-    }
+    let split = counted(&started, &service.stop()?, &at)?;
     let own = median_windows(&split.windows[1..16]);
     Ok((0..kernels.len()).map(|index| less(&split.windows[16 + 2 * index + 1], &own)).collect())
 }
@@ -338,9 +339,7 @@ fn attribute(endpoint: client::Endpoint, counters: &[&str], chase_call: &dyn Fn(
     at.push(reader.read());
     let last = at.len() - 1;
     drop(reader);
-    let results = service.stop()?;
-    let thread = results.threads.iter().find(|thread| thread.registered).ok_or("the service sent no slices of the probe's thread")?;
-    let split = readings::split(&at, &thread.slices, started.qpc_frequency.max(1) as i64 / 1000);
+    let split = counted(&started, &service.stop()?, &at)?;
     let own = median_windows(&split.windows[1..16]);
     let mut attributed = Attributed { chase: [0; protocol::MAX_COUNTERS], arith: [0; protocol::MAX_COUNTERS], outside: [0.0; protocol::MAX_COUNTERS], calls: brackets.len() };
     let mut inside = vec![false; at.len()];

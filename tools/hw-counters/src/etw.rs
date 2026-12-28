@@ -323,7 +323,8 @@ unsafe extern "system" fn on_buffer(logfile: *mut ffi::EventTraceLogfile) -> u32
 fn spawn_consumer(name: &str, collector: &Arc<Mutex<Collector>>, trace: &Arc<Mutex<u64>>) -> Result<std::thread::JoinHandle<u32>, (u32, String)> {
     let (opened_tx, opened_rx) = mpsc::channel::<Result<(), u32>>();
     let (trace, consumer_name) = (trace.clone(), name.to_string());
-    let context = Arc::as_ptr(collector) as usize;
+    // (the thread holds the collector its events are written to for as long as it runs, whoever gave up waiting for it)
+    let collector = collector.clone();
     let consumer = std::thread::Builder::new()
         .name("r-engine-hw-counters-consumer".into())
         .spawn(move || {
@@ -333,7 +334,7 @@ fn spawn_consumer(name: &str, collector: &Arc<Mutex<Collector>>, trace: &Arc<Mut
             logfile.process_trace_mode = ffi::PROCESS_TRACE_MODE_REAL_TIME | ffi::PROCESS_TRACE_MODE_EVENT_RECORD | ffi::PROCESS_TRACE_MODE_RAW_TIMESTAMP;
             logfile.event_record_callback = Some(on_event);
             logfile.buffer_callback = on_buffer as unsafe extern "system" fn(*mut ffi::EventTraceLogfile) -> u32 as usize;
-            logfile.context = context as *mut c_void;
+            logfile.context = Arc::as_ptr(&collector) as *mut c_void;
             let handle = unsafe { ffi::OpenTraceW(&mut logfile) };
             if handle == ffi::INVALID_PROCESSTRACE_HANDLE {
                 let _ = opened_tx.send(Err(unsafe { ffi::GetLastError() }));
@@ -592,6 +593,7 @@ impl Drop for Session {
             while !consumer.is_finished() && std::time::Instant::now() < deadline {
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
+            // (one that is still at it then is left to end by itself: it holds what it writes to)
             if consumer.is_finished() {
                 let _ = consumer.join();
             }
