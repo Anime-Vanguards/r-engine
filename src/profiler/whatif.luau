@@ -50,6 +50,9 @@ local function canonical(value, seen, out)
 		table.insert(out, string.format("%q", value))
 	elseif kind == "function" or kind == "thread" then
 		table.insert(out, kind)
+	elseif kind == "buffer" then
+		-- (its bytes: tostring gives its address, another in every run)
+		table.insert(out, "buffer:" .. string.format("%q", buffer.tostring(value)))
 	else
 		table.insert(out, kind .. ":" .. tostring(value))
 	end
@@ -71,6 +74,9 @@ end
 local function deepEqual(a, b, seen)
 	if a == b then
 		return true
+	end
+	if type(a) == "buffer" and type(b) == "buffer" then
+		return buffer.tostring(a) == buffer.tostring(b)
 	end
 	if type(a) ~= "table" or type(b) ~= "table" then
 		return false
@@ -157,6 +163,11 @@ local function load(Context)
 		if type(name) ~= "string" or name == "" then
 			fail("a variant's name is a string")
 		end
+		for _, other in spec.variants do
+			if other.name == name then
+				fail(`two variants are named {name}: each needs a name of its own`)
+			end
+		end
 		local setup, run
 		if type(entry) == "function" then
 			setup, run = sharedSetup, entry
@@ -239,12 +250,12 @@ end
 -- module when the file names one, else mounted on its own. `fresh` makes a copy beside it (the check runs every version in
 -- one engine).
 local function versionModule(Context, spec, variant, fresh)
+	if spec.module == nil then
+		return require(Context.Mount("ReplicatedStorage/WhatIf/Versions/" .. variant.name, Context.Paths[variant.name]))
+	end
 	local source = Context.Sources and Context.Sources[variant.name]
 	if type(source) ~= "string" then
 		fail(`version {variant.name}: its source was not passed`)
-	end
-	if spec.module == nil then
-		return require(Context.Mount("ReplicatedStorage/WhatIf/Versions/" .. variant.name, Context.Paths[variant.name]))
 	end
 	local target = find(spec.module)
 	if fresh then
