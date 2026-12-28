@@ -1115,7 +1115,8 @@ fn install_native_vector3(lua: &Lua, roblox: &LuaTable) -> LuaResult<()> {
 
 /// The standalone place or model behind `bytes`: a Roblox archive (.rbx) flattened first, since the parser would read
 /// its stored scene without the values it keeps outside it (crate::project::decode_model). What the archive's reader
-/// noted goes to stderr, as `r-engine lune`'s other warnings do; an archive it refuses is the call's error.
+/// noted goes to stderr, as `r-engine lune`'s other warnings do; an archive it refuses is the call's error, and so is a binary file
+/// that is cut short or damaged (crate::project::check_binary: here, since the vendored Lune reads the bytes itself).
 fn unwrap_archive(bytes: Vec<u8>, function: &str) -> LuaResult<Vec<u8>> {
     let flattened = match r_object_archive::unwrap(&bytes) {
         Ok(scene) if scene.package.is_none() => None,
@@ -1129,7 +1130,9 @@ fn unwrap_archive(bytes: Vec<u8>, function: &str) -> LuaResult<Vec<u8>> {
         Err(r_object_archive::Error::NotArchive) => None,
         Err(error) => return Err(LuaError::runtime(format!("roblox.{function}: Roblox archive: {error}"))),
     };
-    Ok(flattened.unwrap_or(bytes))
+    let bytes = flattened.unwrap_or(bytes);
+    crate::project::check_binary(&bytes).map_err(|error| LuaError::runtime(format!("roblox.{function}: {error}")))?;
+    Ok(bytes)
 }
 
 fn bytes_from_lua(val: &LuaValue) -> LuaResult<Vec<u8>> {

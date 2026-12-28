@@ -68,6 +68,24 @@ fn install(name: &str) -> crate::test_temp::Temp {
     root
 }
 
+/// A character's Animate is read from the install's model file, and a file that is cut short gives none
+#[test]
+fn an_animate_model_that_is_cut_short_gives_none() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let animate = InstanceBuilder::new("LocalScript").with_name("Animate").with_property("Source", "print('r6')");
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let top = dom.insert(dom.root_ref(), animate);
+    let mut model = Vec::new();
+    rbx_binary::to_writer(&mut model, &dom, &[top]).unwrap();
+    for (name, bytes, source) in [("animate-whole", &model[..], Some(&b"print('r6')"[..])), ("animate-cut", &model[..model.len() - 1], None)] {
+        let root = scratch(name);
+        let file = root.join("content/avatar/scripts/humanoidAnimatePlayEmote.rbxm");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, bytes).unwrap();
+        assert_eq!(player_scripts::defaults(&root).unwrap().animate_r6.as_deref(), source, "{name}");
+    }
+}
+
 /// A place whose server lists StarterPlayerScripts at its start, after its deferred work, as children come and at its first
 /// resumption (with the module's tree), and whose own LocalScript lists the client's PlayerScripts
 fn place(name: &str, extra: &[(&str, &str)]) -> crate::test_temp::Temp {

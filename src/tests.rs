@@ -5014,6 +5014,57 @@ fn archives_that_do_not_read_or_note_something_say_so() {
     drop(lua);
 }
 
+/// A binary model or place that its headers show to be cut short or damaged, or of another version, is refused with an error that
+/// says which, before it is parsed; each count here is small, only past what the file can hold. A mounted one is a warning that names it.
+#[test]
+fn a_damaged_or_cut_binary_file_is_refused_with_its_reason() {
+    use super::project::{Mount, decode_model, mount_at};
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    for service in ["Workspace", "ReplicatedStorage"] {
+        dom.insert(dom.root_ref(), InstanceBuilder::new(service).with_child(InstanceBuilder::new("Part").with_name("Block")));
+    }
+    let mut place = Vec::new();
+    rbx_binary::to_writer(&mut place, &dom, dom.root().children()).unwrap();
+    let (read, notes) = decode_model(&place).expect("a whole place");
+    assert_eq!((read.descendants().count(), notes.len()), (5, 0));
+
+    let number = |at: usize| u32::from_le_bytes(place[at..at + 4].try_into().unwrap());
+    let with = |at: usize, value: u32| {
+        let mut bytes = place.clone();
+        bytes[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        bytes
+    };
+    // the file header: classes at 16, instances at 20; the first chunk after its 32 bytes: name, stored length, length
+    let (instances, stored) = (number(20), number(36));
+    assert!(instances == 4 && stored > 0, "{instances} instances, a first chunk of {stored} bytes");
+    let mut newer = place.clone();
+    newer[14] = 1;
+    let refused = [
+        // (an INST chunk's length leaves room for a few more instances than it holds: its class name is not read)
+        (with(20, instances + 100), "binary model: the file is damaged"),
+        (with(16, number(16) + 1), "binary model: the file is damaged"),
+        // (LZ4 makes at most 255 bytes of one, and 16 more)
+        (with(40, stored * 255 + 17), "binary model: the file is damaged"),
+        (place[..place.len() - 1].to_vec(), "binary model: the file is cut short"),
+        (place[..place.len() / 2].to_vec(), "binary model: the file is cut short"),
+        (place[..8].to_vec(), "binary model: the file is cut short"),
+        (newer, "binary model: file version 1 is not supported"),
+    ];
+    for (case, (bytes, reason)) in refused.iter().enumerate() {
+        assert_eq!(decode_model(bytes).err().as_deref(), Some(*reason), "case {case}");
+    }
+
+    let dir = crate::test_temp::Temp::new("binary-damaged");
+    std::fs::write(dir.join("Claims.rbxm"), &refused[0].0).unwrap();
+    let (lua, engine) = start();
+    mount_at(&engine, &Mount::parse(&format!("ReplicatedStorage/Claims={}", dir.join("Claims.rbxm").to_string_lossy()), false).unwrap()).unwrap();
+    let output = run(&lua, &engine, "print(game:GetService('ReplicatedStorage'):FindFirstChild('Claims'))");
+    assert!(output.iter().any(|line| line.starts_with("warn: ") && line.contains("Claims.rbxm") && line.contains("the file is damaged")), "{output:?}");
+    assert_eq!(output.last().map(String::as_str), Some("print: nil"), "{output:?}");
+    drop(lua);
+}
+
 /// Everything the engine holds per instance, signal and connection, and the Luau heap.
 #[derive(Debug, PartialEq, Clone, Copy)]
 struct Held {

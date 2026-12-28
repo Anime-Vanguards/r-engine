@@ -194,6 +194,7 @@ fn animate_source(path: &Path) -> Option<Arc<[u8]>> {
     if path.extension().is_some_and(|extension| extension == "lua") {
         return Some(Arc::from(bytes));
     }
+    crate::project::check_binary(&bytes).ok()?;
     let dom = rbx_binary::from_reader(bytes.as_slice()).ok()?;
     let animate = dom.descendants().find(|instance| instance.name == "Animate" && instance.class == "LocalScript")?;
     let source = animate.properties.iter().find(|(name, _)| name.as_str() == "Source").map(|(_, value)| value)?;

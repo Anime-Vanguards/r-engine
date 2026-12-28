@@ -300,7 +300,8 @@ end
 }
 
 /// roblox.deserializeModel and deserializePlace read a Roblox archive (.rbx) as the file it holds, with the values
-/// kept outside its scene put back (a script's Source), and refuse a damaged one with the archive reader's error.
+/// kept outside its scene put back (a script's Source), and refuse a damaged one with the archive reader's error, and a
+/// binary file cut short with one that says so.
 #[test]
 fn lune_deserializes_archives_with_their_scripts_sources() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom};
@@ -315,6 +316,8 @@ fn lune_deserializes_archives_with_their_scripts_sources() {
     let storage = dom.insert(dom.root_ref(), InstanceBuilder::new("ReplicatedStorage"));
     dom.transfer_within(module, storage);
     rbx_binary::to_writer(&mut place, &dom, &[storage]).unwrap();
+    fs::write(dir.join("Cut.rbxm"), &model[..model.len() - 1]).unwrap();
+    fs::write(dir.join("Cut.rbxl"), &place[..place.len() / 2]).unwrap();
     let model = r_object_archive::Builder::model(model).externalize(256).build().unwrap();
     let mut damaged = model.clone();
     let at = damaged.windows(10).position(|window| window == b"abcdefghij").unwrap();
@@ -334,12 +337,16 @@ local model = roblox.deserializeModel(fs.readFile(dir .. "/Model.rbx"))
 local place = roblox.deserializePlace(fs.readFile(dir .. "/Place.rbx"))
 local damaged, message = pcall(roblox.deserializeModel, fs.readFile(dir .. "/Damaged.rbx"))
 print(#model[1].Source, #place:GetService("ReplicatedStorage").Module.Source, damaged, string.find(tostring(message), "Roblox archive: invalid .rbx container", 1, true) ~= nil)
+for _, read in { { roblox.deserializeModel, "/Cut.rbxm" }, { roblox.deserializePlace, "/Cut.rbxl" } } do
+	local ok, message = pcall(read[1], fs.readFile(dir .. read[2]))
+	print(ok, string.find(tostring(message), "binary model: the file is cut short", 1, true) ~= nil)
+end
 "#,
     )
     .unwrap();
     let out = run_one(&script.to_string_lossy(), vec![dir.to_string_lossy().into_owned()], true, false, None);
     assert_eq!(out.code, 0, "stderr/stdout: {}", out.output);
-    assert_eq!(out.output.trim(), format!("{0}	{0}	false	true", source.len()));
+    assert_eq!(out.output.trim(), format!("{0}	{0}	false	true\nfalse	true\nfalse	true", source.len()));
 }
 
 /// roblox.serializeModel leaves out a Decal's ColorMap, as the rbx_binary 2 Lune 0.3.4 shipped with did (rbx-dom's database

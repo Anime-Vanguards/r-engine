@@ -2750,10 +2750,27 @@ pub fn archive_notes(report: &r_object_archive::Report) -> Vec<String> {
     notes
 }
 
+/// Refuses a binary model or place whose headers say it is cut short or damaged, or is of a version rbx_binary doesn't read
+/// (r-object's wording). Every caller of rbx_binary on a file asks it first. Other bytes pass: their own reader answers for them.
+#[doc(hidden)]
+pub fn check_binary(bytes: &[u8]) -> Result<(), String> {
+    use r_object_archive::BinaryCondition;
+    if !bytes.starts_with(b"<roblox!") {
+        return Ok(());
+    }
+    match r_object_archive::binary_condition(bytes) {
+        BinaryCondition::Whole => Ok(()),
+        BinaryCondition::CutShort => Err("binary model: the file is cut short".into()),
+        BinaryCondition::Damaged => Err("binary model: the file is damaged".into()),
+        BinaryCondition::UnsupportedVersion(version) => Err(format!("binary model: file version {version} is not supported")),
+    }
+}
+
 /// A standalone binary or XML model or place.
 #[doc(hidden)]
 pub fn decode_scene(bytes: &[u8]) -> Result<WeakDom, String> {
     if bytes.starts_with(b"<roblox!") {
+        check_binary(bytes)?;
         // Files from a newer Studio can store a property as a type our reflection database doesn't
         // expect (2026-09: Tags written as a SharedString); rbx_binary rejects the whole file. Retry
         // with that property left out of a copy of the database, so it's skipped (only non-rendering
