@@ -417,6 +417,40 @@ fn a_script_that_never_yields_errors_with_robloxs_timeout_and_a_pcall_does_not_k
     timeout.detach();
 }
 
+/// Handlers that run at once (SignalBehavior Immediate) and only write properties pass no safepoint before their end: past the timeout no
+/// further one starts, so a handler whose writes start more of itself ends with the resumption it runs in, and the next one runs as any
+/// other.
+#[test]
+fn no_handler_starts_at_once_past_the_timeout() {
+    let (lua, engine, timeout) = start_exact(0.01);
+    engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+    let source = r#"
+        local part = Instance.new("Part")
+        shared.Ran = 0
+        part.Changed:Connect(function()
+            local n = shared.Ran + 1
+            shared.Ran = n
+            if n > 60000 then return end
+            part.Name = n
+            part.Name = -n
+        end)
+        part.Name = "first"
+        while true do end
+    "#;
+    let outcome = call(&lua, &engine, source);
+    assert!(timed_out(&outcome), "{outcome}");
+    let ran: u32 = shared(&engine).get("Ran").unwrap();
+    assert!((10..60000).contains(&ran), "{ran} handlers ran");
+    let outcome = call(&lua, &engine, r#"
+        local part, ran = Instance.new("Part"), 0
+        part.Changed:Connect(function() ran += 1 end)
+        part.Name = "next"
+        assert(ran == 1, ran)
+    "#);
+    assert_eq!(outcome, "finished");
+    timeout.detach();
+}
+
 #[test]
 fn a_busy_wait_on_a_frozen_clock_ends_by_the_timeout() {
     // R_ENGINE_FROZEN_CLOCK=1: work moves no clock reading, so a loop waiting for os.clock, tick or os.time to pass a time

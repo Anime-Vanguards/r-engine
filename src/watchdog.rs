@@ -492,6 +492,26 @@ fn start_work(callbacks: usize, epoch: u64) -> Option<f64> {
     })
 }
 
+/// Whether the resumption of `epoch`, the running one, or its resumption point is past `watch`'s limit, as [`check`] weighs it
+#[doc(hidden)]
+pub fn over(watch: &Watch, epoch: u64) -> bool {
+    let timing = TIMING.with(Cell::get);
+    let timed = timing.epoch == epoch && timing.serial == watch.serial;
+    if timed && (timing.raised || timing.host.is_some_and(|host| over_host(watch, host.elapsed().as_secs_f64(), timing.cpu))) {
+        return true;
+    }
+    let found = WATCHES.with(|watches| {
+        let watches = watches.try_borrow().ok()?;
+        let local = watches.iter().find(|local| local.serial == watch.serial)?;
+        // (the VM's own thread: nothing else writes its counters)
+        let now = local.work.get() + local.drained.get() + crate::cost::luau(unsafe { &*local.counters });
+        Some((local.callbacks, now))
+    });
+    let Some((callbacks, now)) = found else { return false };
+    start_work(callbacks, epoch).is_some_and(|start| now - start >= watch.limit)
+        || point_work(callbacks, watch.point_epoch.load(Ordering::Acquire)).is_some_and(|point| now - point >= watch.limit)
+}
+
 impl Drop for Entered {
     #[inline]
     fn drop(&mut self) {

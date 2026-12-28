@@ -122,6 +122,18 @@ impl ScriptTimeout {
         }
     }
 
+    /// Whether the running resumption, or its resumption point, has had its time, or the run stops: nothing more starts inside it
+    /// (scheduler/in_services.rs run_at_once). A handler that only writes properties passes no safepoint before its end, so its writes
+    /// would start more handlers for as long as they ask for them. Weighed once the watchdog found the resumption running long.
+    pub fn spent(&self) -> bool {
+        let watch = &*self.0;
+        if watch.stopped.load(Ordering::Relaxed) {
+            return true;
+        }
+        let due = watch.due.load(Ordering::Acquire);
+        watch.limit > 0.0 && due != 0 && due == watch.epoch.load(Ordering::Acquire) && over(watch, due)
+    }
+
     /// Whether this VM's independent wall-clock deadline has been exceeded.
     pub fn wall_exceeded(&self) -> bool {
         if self.0.wall_exceeded.load(Ordering::Acquire) {
