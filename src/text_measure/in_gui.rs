@@ -46,8 +46,8 @@ pub fn prepare_cloud_numeric(engine: &Engine, family: &str, weight: f64, style: 
 
 /// Why a face that downloads measures as SourceSans: its files could not be had (cloud::prepare, cloud::prepare_face)
 fn cloud_failure(named: &str, weight: &str, style: &str) -> Option<String> {
-    if let Some(family) = cloud::family_id(named) {
-        return cloud::sized(family, weight, style)?.err();
+    if let Some(CloudId::Asset(load)) = cloud_id(named) {
+        return cloud::sized(cloud::family_id(&load)?, weight, style)?.err();
     }
     match installed::face(family_file(named)?.0, weight, style)?.1 {
         installed::Source::Asset(id) => cloud::face(*id)?.err(),

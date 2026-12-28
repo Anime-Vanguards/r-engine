@@ -9847,6 +9847,9 @@ fn text_service_measures_text_bounds_without_a_text_layer() {
         print("GothamBold", game:GetService("TextService"):GetTextBoundsAsync(Params))
         Params.Font = Font.new("rbxassetid://12187365364")
         game:GetService("TextService"):GetTextBoundsAsync(Params)
+        -- (the same reason for a family given as a web address)
+        Params.Font = Font.new("https://www.roblox.com/asset/?id=12187607287")
+        game:GetService("TextService"):GetTextBoundsAsync(Params)
         Params.Font = Font.fromEnum(Enum.Font.SourceSans)
         Params.RichText = true
         Params.Text = "<b>Hello</b>"
@@ -9861,6 +9864,7 @@ fn text_service_measures_text_bounds_without_a_text_layer() {
         missing,
         [
             "TextService.GetTextBoundsAsync of rbxassetid://12187365364 Regular Normal (its font file could not be had: rbxassetid://12187365364: this run downloads no assets; measured as SourceSans)",
+            "TextService.GetTextBoundsAsync of rbxassetid://12187607287 Regular Normal (its font file could not be had: rbxassetid://12187607287: this run downloads no assets; measured as SourceSans)",
         ]
     );
 }
