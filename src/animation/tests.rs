@@ -34,6 +34,10 @@ fn sampling_holds_and_interpolates() {
     assert_eq!(sample(&keys, 0.0, false, false).1.x, 1.0);
     assert_eq!(sample(&keys, 1.0, false, false).1.x, 2.0);
     assert_eq!(sample(&keys, 9.0, false, false).1.x, 3.0);
+    // (at a time that is no number the last key, for a joint and for a FaceControls value alike)
+    let values = [clip::ValueKey { time: 0.5, value: 0.25, style: 0, direction: 0 }, clip::ValueKey { time: 1.5, value: 0.75, style: 0, direction: 0 }];
+    assert_eq!((sample(&keys, f32::NAN, false, false).1.x, clip::sample_value(&values, f32::NAN, false)), (3.0, 0.75));
+    assert_eq!((clip::sample_value(&values, 0.0, false), clip::sample_value(&values, 9.0, false)), (0.25, 0.75));
     // (Constant with Out holds the earlier key, with In the later one)
     let constant = [key(0.0, 0.0, 1, 1), key(1.0, 5.0, 0, 0)];
     assert_eq!(sample(&constant, 0.99, false, false).1.x, 0.0);
@@ -1966,6 +1970,15 @@ fn ik_chains_pins_parameters_and_locked_members() {
         assert(near(IK:GetChainLength(), math.sqrt(2.5), 1e-5), IK:GetChainLength())
         assert((IK:GetNodeWorldCFrame(2).Position - Vector3.new(1.5, 3.5, 0)).Magnitude < 1e-5, tostring(IK:GetNodeWorldCFrame(2)))
         assert(IK:GetNodeWorldCFrame(0) == CFrame.identity and IK:GetNodeLocalCFrame(1) == IK:GetNodeWorldCFrame(1))
+        -- two motors that hold a part each by the other: the chain ends where it comes back to a part it has
+        local Ring, A, B = Instance.new("Model"), Instance.new("Part"), Instance.new("Part")
+        A.Parent, B.Parent, Ring.Parent = Ring, Ring, workspace
+        for _, Pair in { { A, B }, { B, A } } do
+            local Motor = Instance.new("Motor6D")
+            Motor.Part0, Motor.Part1, Motor.Parent = Pair[1], Pair[2], Ring
+        end
+        IK.EndEffector = B
+        assert(IK:GetChainCount() == 1, IK:GetChainCount())
         local Provider = game:GetService("KeyframeSequenceProvider")
         local Ok, Why = pcall(function() return Provider:GetMemStats() end)
         assert(Why == "The current thread cannot call 'GetMemStats' (lacking capability RobloxScript)", Why)

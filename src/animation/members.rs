@@ -198,23 +198,6 @@ const R15_JOINT_NAMES: [&str; 15] = [
 ];
 const R6_JOINT_NAMES: [&str; 6] = ["Root", "Neck", "LeftShoulder", "RightShoulder", "LeftHip", "RightHip"];
 
-/// An int argument as a client casts it (curves.rs index_arg: a number rounds to the nearest whole one, a string of one reads as
-/// it, a boolean is 0 or 1; nil "Argument n missing or nil", other values "Unable to cast <value> to int").
-fn int_arg(lua: &Lua, engine: &Engine, args: &Args, index: usize) -> Result<i64, Flow> {
-    let number = match args.get(index) {
-        LuaValue::Nil => return raise(format!("Argument {index} missing or nil")),
-        LuaValue::Number(number) => *number,
-        LuaValue::Integer(number) => *number as f64,
-        LuaValue::Boolean(flag) => *flag as u8 as f64,
-        value @ LuaValue::String(_) => match lua.coerce_number(value.clone()).ok().flatten() {
-            Some(number) => number,
-            None => return raise("Unable to cast string to int"),
-        },
-        other => return raise(format!("Unable to cast {} to int", crate::services::tween::cast_name(engine, other))),
-    };
-    Ok(if number.is_finite() { number.round() as i64 } else { 0 })
-}
-
 fn vector3_arg(engine: &Engine, args: &Args, index: usize) -> Result<glam::Vec3, Flow> {
     match args.get(index) {
         LuaValue::Nil => raise(format!("Argument {index} missing or nil")),
@@ -265,7 +248,7 @@ pub fn install_rig_descriptions(behaviors: &mut Behaviors, engine: &Rc<Engine>, 
         if let Some(name) = reflection.name_id("GetFingerControl") {
             let kept = kept.clone();
             behaviors.add_method(class, name, method(move |lua, engine, id, args| {
-                let index = int_arg(lua, engine, args, 1)?;
+                let index = super::curves::index_arg(lua, engine, args, 1)?;
                 let found = finger(index).and_then(|at| kept.borrow().fingers.get(&id).map(|fingers| fingers[at])).unwrap_or(glam::Vec3::ZERO);
                 Ok(values([vector3_value(found)]))
             }));
@@ -275,7 +258,7 @@ pub fn install_rig_descriptions(behaviors: &mut Behaviors, engine: &Rc<Engine>, 
             behaviors.add_method(class, name, method(move |lua, engine, id, args| {
                 // (cast from the last argument to the first)
                 let control = vector3_arg(engine, args, 2)?;
-                let index = int_arg(lua, engine, args, 1)?;
+                let index = super::curves::index_arg(lua, engine, args, 1)?;
                 if let Some(at) = finger(index) {
                     let clamped = glam::Vec3::new(control.x.clamp(0.0, 1.0), control.y.clamp(-1.0, 1.0), control.z.clamp(-1.0, 1.0));
                     kept.borrow_mut().fingers.entry(id).or_insert([glam::Vec3::ZERO; 5])[at] = clamped;
@@ -285,14 +268,14 @@ pub fn install_rig_descriptions(behaviors: &mut Behaviors, engine: &Rc<Engine>, 
         }
         if let Some(name) = reflection.name_id("GetFingerTip") {
             behaviors.add_method(class, name, method(|lua, engine, _, args| {
-                int_arg(lua, engine, args, 1)?;
+                super::curves::index_arg(lua, engine, args, 1)?;
                 Ok(values([vector3_value(glam::Vec3::ZERO)]))
             }));
         }
         if let Some(name) = reflection.name_id("SetFingerTip") {
             behaviors.add_method(class, name, method(|lua, engine, _, args| {
                 vector3_arg(engine, args, 2)?;
-                int_arg(lua, engine, args, 1)?;
+                super::curves::index_arg(lua, engine, args, 1)?;
                 Ok(none())
             }));
         }
@@ -440,7 +423,8 @@ fn ik_chain(engine: &Engine, id: InstanceId, names: &IkNames) -> Vec<Node> {
     let mut at = effector;
     while at != root {
         let Some(joint) = motor_of(at) else { break };
-        if motor_of(joint.part0).is_none() {
+        // (a ring of Motor6Ds, which the joints allow, comes back to a part it has: the chain ends there)
+        if motor_of(joint.part0).is_none() || chain.contains(&joint.part0) {
             break;
         }
         chain.push(joint.part0);
@@ -491,7 +475,7 @@ pub fn install_ik(behaviors: &mut Behaviors, engine: &Rc<Engine>) {
             let names = names.clone();
             behaviors.add_method(class, member, method(move |lua, engine, id, args| {
                 // (measured: nodes count from 1; another index reads the identity)
-                let index = int_arg(lua, engine, args, 1)?;
+                let index = super::curves::index_arg(lua, engine, args, 1)?;
                 let nodes = ik_chain(engine, id, &names);
                 let found = usize::try_from(index - 1).ok().and_then(|at| nodes.get(at)).map_or(glam::Affine3A::IDENTITY, |node| if local { node.local } else { node.world });
                 Ok(values([frame(lua, engine, &found)?]))

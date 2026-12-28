@@ -192,6 +192,10 @@ impl Clip {
         // Whether every NumberPose eases Linear, whatever its Weight and the name of the Folder it is in: one that does not keeps the
         // sequence from being packed (studio_anim_sequence_edges: beside, number)
         let mut numbers_linear = true;
+        // beside each value's track: the Keyframe its last key came from, and whether one Keyframe gave a value two keys (a value
+        // needs one in every Keyframe to be packed: evenly_keyed)
+        let mut numbers_of: Vec<usize> = Vec::new();
+        let mut numbered_twice = false;
         for keyframe in tree.children(sequence) {
             if tree.class(keyframe) != "Keyframe" {
                 continue;
@@ -218,7 +222,7 @@ impl Clip {
             }
             // (a NumberPose of Weight 0 drives nothing, as a Pose of Weight 0 moves nothing: a Studio 0.751 play test,
             // tools/parity/probes/studio_anim_number_poses.luau)
-            let number_poses = |clip: &mut Clip, numbers_linear: &mut bool, folder: T::Node| {
+            let mut number_poses = |clip: &mut Clip, numbers_linear: &mut bool, folder: T::Node| {
                 for number in tree.children(folder) {
                     if tree.class(number) != "NumberPose" {
                         continue;
@@ -236,9 +240,15 @@ impl Clip {
                         direction: tree.enumeration(number, "EasingDirection").unwrap_or(IN),
                     };
                     let name = tree.name(number);
-                    match clip.face.iter_mut().find(|track| track.name == name) {
-                        Some(track) => track.keys.push(key),
-                        None => clip.face.push(ValueTrack { name, keys: vec![key] }),
+                    match clip.face.iter().position(|track| track.name == name) {
+                        Some(index) => {
+                            clip.face[index].keys.push(key);
+                            numbered_twice |= std::mem::replace(&mut numbers_of[index], ordinal) == ordinal;
+                        }
+                        None => {
+                            clip.face.push(ValueTrack { name, keys: vec![key] });
+                            numbers_of.push(ordinal);
+                        }
                     }
                 }
             };
@@ -288,7 +298,7 @@ impl Clip {
                 }
             }
         }
-        clip.even = evenly_keyed(&clip.names, &joints, &clip.face, numbers_linear);
+        clip.even = !numbered_twice && evenly_keyed(&clip.names, &joints, &clip.face, numbers_linear);
         clip.joints = joints;
         clip.starts = starts(&clip.names);
         clip.ends = ends(&clip.names, &named_of, &marker_of);

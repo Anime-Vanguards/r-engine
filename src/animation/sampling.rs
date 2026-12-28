@@ -131,11 +131,12 @@ pub fn sample_value(keys: &[ValueKey], time: f32, even: bool) -> f32 {
         return keys[index].value as f32 * (1.0 - mix) + keys[(index + 1).min(last)].value as f32 * mix;
     }
     let next = keys.partition_point(|key| key.time <= time);
-    if next == 0 {
-        return keys[0].value as f32;
-    }
+    // (a time that is no number is past every key, as for a joint)
     if next == keys.len() || time.is_nan() {
         return keys[last].value as f32;
+    }
+    if next == 0 {
+        return keys[0].value as f32;
     }
     let (a, b) = (&keys[next - 1], &keys[next]);
     let span = b.time - a.time;

@@ -247,6 +247,35 @@ fn face_controls_match_studio() {
     assert_golden(&golden_in("edit", include_str!("curve_golden/face_controls.luau"), 120.0), include_str!("curve_golden/face_controls.txt"), 0.0);
 }
 
+/// A FaceControls value that one Keyframe names twice and another not at all has no key in every Keyframe, so the sequence plays from
+/// its keys as they are (clip.rs evenly_keyed) and the value holds after the first Keyframe.
+#[test]
+fn a_face_value_named_twice_in_one_keyframe_holds() {
+    scene(
+        r#"
+        local Animator = Scene()
+        local Face = Instance.new("FaceControls")
+        Face.Parent = Animator.Parent.Parent.Arm
+        local Clip = Instance.new("KeyframeSequence")
+        for Time = 0, 1 do
+            local Keyframe = Instance.new("Keyframe")
+            Keyframe.Time = Time
+            Keyframe.Parent = Clip
+            for _, Value in if Time == 0 then { 0.2, 0.8 } else {} do
+                local Number = Instance.new("NumberPose")
+                Number.Name, Number.Value = "JawDrop", Value
+                Number.Parent = Keyframe:FindFirstChild("FaceControls") or Folder("FaceControls", Keyframe)
+            end
+        end
+        local Track = Load(Animator, Clip, function(clip) return Sequences:RegisterKeyframeSequence(clip) end)
+        Pose(Track, 0.1)
+        local Early = Face.JawDrop
+        Pose(Track, 0.9)
+        assert(Early > 0 and Near(Early, Face.JawDrop), `{Early} at 0.1 s, {Face.JawDrop} at 0.9 s`)
+        "#,
+    );
+}
+
 /// Animator:StepAnimations in a running game (measured in a Studio 0.747 playtest): a game's script may not call it
 /// ("lacking capability PluginOrOpenCloud"); the command bar's call there raises "Animator:StepAnimations() can only
 /// be used when the game is not running!".
