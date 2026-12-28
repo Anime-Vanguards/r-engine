@@ -1335,6 +1335,145 @@ impl<'a> Pass<'a> {
             .is_some_and(|constraint| self.code(constraint, self.l.ids.n.AspectType) == E::SCALE_WITH_PARENT_SIZE)
     }
 
+    /// Whether the object's box is the one its ratio makes of its parent's.
+    fn follows_parent(&self, id: InstanceId) -> bool {
+        self.aspect_scales_with_parent(id) && self.aspect_ratio(id).is_some()
+    }
+
+    /// The sizes of the children that follow the automatic object `id` (ScaleWithParentSize).
+    /// Measured (Studio 0.751, recording automation/client/rui_layout_grows/2026-12-28-125113-1f9623): they follow the box it has before it
+    /// grows, `least`: in a frame of no size one is 0 x 0 whatever its Size and whatever it holds, and in a 90 x 60 one 90 x 60 at
+    /// ratio 1.5, and neither makes the frame larger. In a list that box is at least as long as its items with these in it, and as thick as
+    /// the thickest, where one of these counts as it would be in the frame's room (or what it holds does, in its ratio): beside a
+    /// 110 x 75 box a 120 x 80 one in a frame of no size is 110 x 73.3 and the frame 220 x 80, and alone it is 0 x 0 and the frame 0 x 80.
+    /// An automatic one in a frame without a list has the box it was measured with: around 130 px in a (0, 60) frame automatic on X, 130 x 0.
+    #[allow(clippy::too_many_arguments)]
+    fn shape_by_parent(
+        &mut self,
+        id: InstanceId,
+        record: &Record,
+        layout: Option<Part>,
+        items: &[InstanceId],
+        resolved: &mut [Resolved],
+        following: &[(usize, Option<(u8, SizeArgs)>)],
+        least: (f64, f64),
+        basis: (f64, f64),
+        automatic: (bool, bool),
+        measure: bool,
+    ) {
+        let mut space = least;
+        let mut horizontal = true;
+        // (how thick what they hold makes them, by their place in `items`)
+        let mut held: Vec<(usize, f64)> = Vec::new();
+        if let Some(list) = layout {
+            let list_ref = styled::resolve(self.state, list);
+            horizontal = self.code(list_ref, self.l.ids.n.FillDirection) == E::HORIZONTAL;
+            let (part, offset) = self.udim(list_ref, self.l.ids.n.Padding);
+            let gap = part * if horizontal { least.0 } else { least.1 } + offset;
+            if measure && if horizontal { automatic.1 } else { automatic.0 } {
+                for &(at, _) in following {
+                    if self.parent(items[at]) == Some(id) && self.has_gui_children(items[at]) {
+                        let (w, h) = self.shape_held(id, record, items[at], &resolved[at]);
+                        held.push((at, if horizontal { h } else { w }));
+                    }
+                }
+            }
+            let (mut long, mut thick, mut count): (f64, f64, f64) = (0.0, 0.0, 0.0);
+            for (at, &item) in items.iter().enumerate() {
+                let entry = &resolved[at];
+                if !entry.visible || self.parent(item) != Some(id) {
+                    continue;
+                }
+                let follows = following.iter().any(|(index, _)| *index == at);
+                let (w, h) = if follows {
+                    let sized = self.compute_size_non_auto(item, least.0, least.1);
+                    (sized.w, sized.h)
+                } else {
+                    (entry.w, entry.h)
+                };
+                long += if horizontal { w } else { h } * entry.own_scale;
+                let own = held.iter().find(|(index, _)| *index == at).map_or(if horizontal { entry.h } else { entry.w }, |(_, held)| *held);
+                thick = lmax(thick, own * entry.own_scale);
+                count += 1.0;
+            }
+            long += lmax(count - 1.0, 0.0) * gap;
+            // (once the frame has its size that is how thick it is)
+            let across = |least: f64, basis: f64, automatic: bool| if !automatic || !measure { basis } else { lmax(least, thick) };
+            space = if horizontal {
+                (if automatic.0 { lmax(least.0, long) } else { basis.0 }, across(least.1, basis.1, automatic.1))
+            } else {
+                (across(least.0, basis.0, automatic.0), if automatic.1 { lmax(least.1, long) } else { basis.1 })
+            };
+        }
+        for &(at, args) in following {
+            let child = items[at];
+            let shape = self.compute_size_non_auto(child, space.0, space.1);
+            if layout.is_some() && measure && self.parent(child) == Some(id) {
+                let entry = &mut resolved[at];
+                let own = if horizontal { entry.h } else { entry.w };
+                let thick = held.iter().find(|(index, _)| *index == at).map_or(own, |(_, held)| *held);
+                let thick = if if horizontal { automatic.1 } else { automatic.0 } { thick } else if horizontal { shape.h } else { shape.w };
+                (entry.w, entry.h) = if horizontal { (shape.w, thick) } else { (thick, shape.h) };
+                (entry.base_w, entry.base_h, entry.across) = (entry.w, entry.h, None);
+                continue;
+            }
+            let (w, h, base_w, base_h) = match args {
+                Some((axes, args)) => {
+                    let sized = self.resolve_size_auto(child, axes, SizeArgs { parent_w: space.0, parent_h: space.1, ..args });
+                    (sized.w, sized.h, sized.base_w, sized.base_h)
+                }
+                None => (shape.w, shape.h, shape.base_w, shape.base_h),
+            };
+            let entry = &mut resolved[at];
+            (entry.w, entry.h, entry.base_w, entry.base_h) = (w, h, base_w, base_h);
+        }
+    }
+
+    /// How large what `child` holds makes it where it follows `id`, a list's frame being measured (`shape_of_contents`): 130 x 110 px in
+    /// one of ratio 1.5 count 86.67 high, and 110 with DominantAxis Height, whatever its Size. Its contents are measured in the box it
+    /// would have in the frame's room: a (0.5, 0.5) box in a 120 x 80 one counts 60 x 40, in a (1, 1) one with 400 x 300 px of room
+    /// 200 x 133.3 (recording automation/client/rui_layout_grows/2026-12-28-125113-1f9623, *Listed*Held* and *Listed*Auto*).
+    fn shape_held(&mut self, id: InstanceId, record: &Record, child: InstanceId, entry: &Resolved) -> (f64, f64) {
+        let scale = record.scale;
+        let room = (record.available.unwrap_or(record.content.w) / scale, record.available_h.unwrap_or(record.content.h) / scale);
+        let layout = self.layout_object(child);
+        let size = self.udim2(child, self.l.ids.n.Size);
+        if !entry.is_automatic && layout.is_some_and(|list| list.class(self.state) == self.l.ids.c.UIListLayout && self.list_has_flex(child, list)) {
+            let (left, right, top, bottom) = self.padding_offsets(child);
+            return self.shape_of_contents(child, (lmax(size[1], left + right), lmax(size[3], top + bottom)), room);
+        }
+        let space = |room: f64, content: f64| if room < INF { room } else { content / scale };
+        let sized = self.compute_size_non_auto(child, space(room.0, record.content.w), space(room.1, record.content.h));
+        // (and no smaller than the pixels of its own Size: 60 x 40 for the 120 x 80 one in a frame 90 px wide too, Y0ListedHeldShare)
+        let (width, height) = (lmax(sized.w, size[1]), lmax(sized.h, size[3]));
+        let mut probe = self.place_child_resolved(child, record, width, height, Some((0.0, 0.0)), (0.0, 0.0),
+            Some((width, height)), entry.own_scale, entry.is_automatic, entry.visible);
+        let plain = layout.is_none();
+        let content = probe.content;
+        let cold = probe.cold_mut();
+        (cold.measuring, cold.align_start) = (Some((true, true)), Some((true, true)));
+        if plain {
+            (cold.size_w, cold.item_w, cold.sizing_w, cold.local_sizing_w) = (Some(content.w), Some(content.w), Some(0.0), Some(0.0));
+            (cold.size_h, cold.item_h, cold.sizing_h, cold.local_sizing_h) = (Some(content.h), Some(content.h), Some(0.0), Some(0.0));
+        }
+        let leaves = plain.then(|| probe.clone());
+        let origin = (probe.x, probe.y, probe.scale);
+        let (w, h) = self.extent_visit(id, child, &probe, leaves.as_ref(), true, true, origin, (plain, plain), None);
+        let (left, _, top, _) = self.padding_offsets(child);
+        let past = |near: f64, content: f64, pad: f64| lmax((near - content) / probe.scale + pad, 0.0);
+        let held = (w + past(probe.x, probe.content.x, left), h + past(probe.y, probe.content.y, top));
+        self.shape_of_contents(child, held, room)
+    }
+
+    /// What `held` px of contents make of a box that follows its parent: as long as they are along the DominantAxis, the other side by the
+    /// ratio, and no larger than `room`.
+    fn shape_of_contents(&self, id: InstanceId, held: (f64, f64), room: (f64, f64)) -> (f64, f64) {
+        let ratio = self.aspect_ratio(id).unwrap_or(1.0);
+        let tall = self.first_part_of(id, self.l.ids.c.UIAspectRatioConstraint).is_some_and(|constraint| self.code(constraint, self.l.ids.n.DominantAxis) == E::HEIGHT);
+        let width = lmin(lmin(if tall { held.1 * ratio } else { held.0 }, room.0), room.1 * ratio);
+        (width, width / ratio)
+    }
+
     fn apply_aspect_ratio(&self, id: InstanceId, mut width: f64, mut height: f64, parent_w: f64, parent_h: f64) -> (f64, f64) {
         let Some(constraint) = self.first_part_of(id, self.l.ids.c.UIAspectRatioConstraint) else {
             return (width, height);
@@ -1399,7 +1538,6 @@ impl<'a> Pass<'a> {
         (f32r(f32r(size[0] * relative_w) + size[1]), f32r(f32r(size[2] * relative_h) + size[3]))
     }
 
-    #[inline]
     /// BaseSize of an automatic object: on an automatic axis an offset below 0 counts for nothing. A (1, -500) box in 200 px is 200
     /// wide (Studio 0.751, recording automation/client/rui_layout_odd2/2026-12-28-104245-9c7683).
     /// `listed`: not in an automatic list, which counts it: a (1, -20) label is 270 px of a 290 px room (Studio 0.747,
@@ -1412,6 +1550,7 @@ impl<'a> Pass<'a> {
         self.base_of(id, [size[0], if auto_x { lmax(size[1], 0.0) } else { size[1] }, size[2], if auto_y { lmax(size[3], 0.0) } else { size[3] }], parent_w, parent_h)
     }
 
+    #[inline]
     fn automatic_axes(&self, id: InstanceId) -> (u8, bool, bool) {
         let automatic = self.code(id, self.l.ids.n.AutomaticSize);
         (automatic, automatic == E::X || automatic == E::XY, automatic == E::Y || automatic == E::XY)
@@ -1476,6 +1615,10 @@ impl<'a> Pass<'a> {
                 holds = true;
                 let scrolling = pass.class(child) == pass.l.ids.c.ScrollingFrame;
                 let (_, auto_x, auto_y) = pass.automatic_axes(child);
+                // (one that follows the frame, ScaleWithParentSize, counts by its box alone: `shape_by_parent`)
+                if top && lists.is_none() && pass.layout_object(parent).is_none() && pass.follows_parent(child) {
+                    return;
+                }
                 let child_x = axis_x && !scrolling && !auto_x;
                 let child_y = axis_y && !scrolling && !auto_y;
                 let child_size = pass.udim2(child, pass.l.ids.n.Size);
@@ -2940,6 +3083,28 @@ impl<'a> Pass<'a> {
         lmin(f32r(if horizontal { main / ratio } else { main * ratio }), self.flex_bounds(item, horizontal).1.1)
     }
 
+    /// How long a line of a flexible list is where it is as thick as the thickest of its items, and how thick that is: the items with a
+    /// ratio (`shapes`) take the shape it makes of that thickness, in a list with `content` px of room.
+    #[allow(clippy::too_many_arguments)]
+    fn shaped_line(&self, items: &[InstanceId], sizes: &[[f64; 2]], shapes: &[Option<f64>], stretches: &dyn Fn(InstanceId) -> bool, horizontal: bool, content: (f64, f64)) -> (f64, f64) {
+        let (main, cross) = if horizontal { (0, 1) } else { (1, 0) };
+        let thick = sizes.iter().fold(0.0, |most, size| lmax(most, size[cross]));
+        let content = if horizontal { (content.0, lmin(content.1, thick)) } else { (lmin(content.0, thick), content.1) };
+        let mut long = 0.0;
+        for ((&item, size), shape) in items.iter().zip(sizes).zip(shapes) {
+            long += match *shape {
+                None => size[main],
+                Some(own) => {
+                    let stretched = stretches(item);
+                    let (least, most) = self.flex_limits(item, horizontal, if stretched { thick } else { lmin(own, thick) }, content);
+                    let whole = if horizontal { content.0 } else { content.1 };
+                    clamp(if stretched { whole } else { size[main] }, least, most)
+                }
+            };
+        }
+        (long, thick)
+    }
+
     /// The cross-axis contribution of a list item whose Size scales with its automatic parent.
     fn list_item_extent(&mut self, parent: InstanceId, record: &Record, child: InstanceId, entry: &Resolved, x: bool) -> f64 {
         // A non-automatic flex container contributes its offsets alone (nested-list-basis:
@@ -3043,7 +3208,8 @@ impl<'a> Pass<'a> {
     /// content is where the last item ends, the block starts at f32(f32(main - content) x 0.5) when centred and
     /// f32(main - content) at the far end, an item at f32(start + cursor), and on the cross axis an item of a single
     /// line is aligned in the container in one step, f32(f32(cross - size) x 0.5).
-    fn list_layout(&self, layout: Part, parent: &Record, items: &[InstanceId], sizes: &mut [[f64; 2]], offsets: &mut Vec<(f64, f64)>, scratch: &mut ListScratch) -> (f64, f64) {
+    #[allow(clippy::too_many_arguments)]
+    fn list_layout(&self, id: InstanceId, layout: Part, parent: &Record, items: &[InstanceId], sizes: &mut [[f64; 2]], offsets: &mut Vec<(f64, f64)>, scratch: &mut ListScratch) -> (f64, f64) {
         let already = scratch.flexed;
         let n = self.l.ids.n;
         let layout_ref = styled::resolve(self.state, layout);
@@ -3060,8 +3226,8 @@ impl<'a> Pass<'a> {
         // Measured (layout-probe-autolistgap): an AutomaticSize container lays its list out in its
         // stable size (gap, alignment), like its other children, not in the grown size.
         let (content_w, content_h) = list_content(parent);
-        let main_size = if horizontal { content_w } else { content_h };
-        let cross_size = if horizontal { content_h } else { content_w };
+        let mut main_size = if horizontal { content_w } else { content_h };
+        let mut cross_size = if horizontal { content_h } else { content_w };
         let gap_basis = (if horizontal { parent.gap_w } else { parent.gap_h }).map_or(main_size, |v| v / scale);
         let gap = f32r(f32r(padding_scale * gap_basis) + padding_offset);
         // Between wrapped lines the padding's scale is a share of the side they are stacked along: with 0.05 + 4 px in a 24 x 191 list
@@ -3074,7 +3240,7 @@ impl<'a> Pass<'a> {
         let cross_alignment = if horizontal { vertical_alignment } else { horizontal_alignment };
         let main_index = if horizontal { 0 } else { 1 };
         let cross_index = if horizontal { 1 } else { 0 };
-        let (main_measured, cross_measured) = match parent.measuring {
+        let (mut main_measured, mut cross_measured) = match parent.measuring {
             Some((x, y)) => {
                 if horizontal {
                     (x, y)
@@ -3088,7 +3254,7 @@ impl<'a> Pass<'a> {
         // Measured (Studio 0.751, layout_folders padWraps*): along an automatic axis of its container a list wraps in the room the
         // container has (four 60 px items in 200 px make it 180 wide), and then in the box that gave.
         let first = main_measured && parent.align_start.is_none() && (if horizontal { parent.sizing_w } else { parent.sizing_h }) == Some(0.0);
-        let wrap_at = if first { (if horizontal { parent.available } else { parent.available_h }).map_or(INF, |v| v / scale) } else { main_size };
+        let mut wrap_at = if first { (if horizontal { parent.available } else { parent.available_h }).map_or(INF, |v| v / scale) } else { main_size };
         let ListScratch { lines, mains, grow, shrink, crosses, limits, firsts, shapes, .. } = scratch;
 
         // Items without an explicit ItemLineAlignment follow the cross-axis alignment, and stretch where the cross direction's flex is Fill.
@@ -3120,7 +3286,67 @@ impl<'a> Pass<'a> {
         // stops at 70 x 70. One held short of the line follows the list's own alignment across it.
         let room = |available: Option<f64>, size: f64, measured: bool| if measured { available.map_or(INF, |v| v / scale) } else { size };
         let (measuring_x, measuring_y) = parent.measuring.filter(|_| parent.align_start.is_none()).unwrap_or((false, false));
-        let content = (room(parent.available, content_w, measuring_x), room(parent.available_h, content_h, measuring_y));
+        let mut content = (room(parent.available, content_w, measuring_x), room(parent.available_h, content_h, measuring_y));
+        // Measured (Studio 0.751, recording automation/client/rui_layout_flexed2/2026-12-28-101101-14e8db, ratio*Auto*): where the container is
+        // automatic, the list first goes in its room with lines as thick as their items are, and then, that being the container's size, in
+        // that: a 50 x 70 item of ratio 1.5 beside a 60 x 40 one in a frame 120 px high counts 60 + 4 + 60, so it stretches to 124 of the 180 px
+        // its ratio makes of 120. The frame ends as large as that, 188, and what it holds stays where it was: centred in 124.
+        let mut counted = None;
+        let (_, auto_x, auto_y) = self.automatic_axes(id);
+        if !shapes.is_empty() && !already && parent.align_start.is_none() && (auto_x || auto_y) {
+            let stretches = |item: InstanceId| line_alignment(item) == E::STRETCH;
+            for (index, size) in sizes.iter_mut().enumerate() {
+                if size[main_index] <= 0.0 && let Some(own) = shapes[index].filter(|&own| own > 0.0) {
+                    size[main_index] = self.flex_limits(items[index], horizontal, own, content).1;
+                    size[cross_index] = self.flex_across(items[index], horizontal, size[main_index]);
+                }
+            }
+            let space = |available: Option<f64>, size: f64, automatic: bool| if automatic { available.map_or(INF, |v| v / scale) } else { size };
+            let space = (space(parent.available, content_w, auto_x), space(parent.available_h, content_h, auto_y));
+            let (room_main, room_cross) = if horizontal { space } else { (space.1, space.0) };
+            let (mut long, mut thick): (f64, f64) = (0.0, 0.0);
+            let mut start = 0;
+            while start < items.len() {
+                let line = |end: usize| {
+                    let (main, cross) = self.shaped_line(&items[start..end], &sizes[start..end], &shapes[start..end], &stretches, horizontal, space);
+                    (main + (end - start) as f64 * gap - gap, cross)
+                };
+                let mut end = start + 1;
+                let mut size = line(end);
+                while end < items.len() {
+                    let more = line(end + 1);
+                    if wraps && more.0 > room_main + 1e-3 {
+                        break;
+                    }
+                    size = more;
+                    end += 1;
+                }
+                long = lmax(long, size.0);
+                thick += size.1 + if start > 0 { lines_gap } else { 0.0 };
+                start = end;
+            }
+            let own = parent.asked.unwrap_or((0.0, 0.0));
+            let (left, right, top, bottom) = self.padding_offsets(id);
+            let own = (own.0 - left - right, own.1 - top - bottom);
+            let (own_main, own_cross) = if horizontal { own } else { (own.1, own.0) };
+            let (auto_main, auto_cross) = if horizontal { (auto_x, auto_y) } else { (auto_y, auto_x) };
+            if auto_main {
+                if items.iter().any(|&item| self.flex_ratios(item, main_flex).1 > 0.0) {
+                    long = lmin(long, room_main);
+                }
+                main_size = lmax(long, own_main);
+                (main_measured, wrap_at) = (false, main_size);
+            }
+            if auto_cross {
+                if cross_flex == E::FILL {
+                    thick = lmin(thick, room_cross);
+                }
+                cross_size = lmax(thick, own_cross);
+                cross_measured = false;
+            }
+            content = if horizontal { (main_size, cross_size) } else { (cross_size, main_size) };
+            counted = parent.measuring.map(|_| (if auto_main { main_size } else { 0.0 }, if auto_cross { cross_size } else { 0.0 }));
+        }
         if !already {
             for (index, _) in shapes.iter().enumerate().filter(|(_, shape)| shape.is_some()) {
                 let item = items[index];
@@ -3145,6 +3371,13 @@ impl<'a> Pass<'a> {
             let line = lines.last_mut().unwrap();
             let count = line.end - line.start;
             let mut needed = if count > 0 { line.main + gap + item_main } else { item_main };
+            // (a line that stretches its items is as long as their ratios make them in its thickness: in 100 px down, a 33.3 and a 60 px high one
+            // with 4 px between them are a column each, as 33.3 + 4 + 66.7 is more. layout_flexed2 ratioTwoWrapV*)
+            if wraps && count > 0 && !shapes.is_empty() && !already {
+                let stretches = |item: InstanceId| line_alignment(item) == E::STRETCH;
+                let (long, _) = self.shaped_line(&items[line.start..=index], &sizes[line.start..=index], &shapes[line.start..=index], &stretches, horizontal, content);
+                needed = lmax(needed, long + count as f64 * gap);
+            }
             if wraps && count > 0 && needed > wrap_at + 1e-3 {
                 lines.push(Line { start: index, end: index, main: 0.0, cross: 0.0, sum: 0.0, used: 0.0 });
                 needed = item_main;
@@ -3358,7 +3591,10 @@ impl<'a> Pass<'a> {
             cross_cursor += line.cross + line_gap;
         }
 
-        let content_cross = cross_sum + (line_count - 1.0) * lines_gap;
+        let mut content_cross = cross_sum + (line_count - 1.0) * lines_gap;
+        if let Some((long, thick)) = counted {
+            (content_main, content_cross) = (lmax(content_main, long), lmax(content_cross, thick));
+        }
         if horizontal {
             (content_main, content_cross)
         } else {
@@ -3786,10 +4022,12 @@ impl<'a> Pass<'a> {
             let (own_w, own_h) = record.asked.unwrap_or((record.local_outer_w.unwrap_or(record.w / scale), record.local_outer_h.unwrap_or(record.h / scale)));
             // (in the measure of what a box holds `extent_visit` has done that already)
             let done = (record.align_start.is_some() && record.size_w.is_some(), record.align_start.is_some() && record.size_h.is_some());
-            // (an automatic axis of that object counts its content box alone)
+            // (an automatic axis of that object counts its Size's offset alone: with 5 + 9 px of padding a (1, 1) one in a 120 x 80 frame that is
+            // automatic on both axes is 120 x 80, rui_layout_around ownPad*, and in a (1, 30) one of 426 px a (1, 45) one 471, rui_layout_fuzz2)
             let (_, grown_x, grown_y) = self.automatic_axes(owner);
             let (made_w, made_h) = self.base_size(owner, basis_w, basis_h);
-            let (made_w, made_h) = (if grown_x { basis_w } else { made_w }, if grown_y { basis_h } else { made_h });
+            let offsets = self.udim2(owner, self.l.ids.n.Size);
+            let (made_w, made_h) = (if grown_x { offsets[1] } else { made_w }, if grown_y { offsets[3] } else { made_h });
             let (leaf_w, leaf_h) = record.leaf.unwrap_or_default();
             let made = |asked: f64, made: f64, leaf: Option<f64>, done: bool| if done { asked } else { lmax(made, leaf.unwrap_or(0.0)) };
             let (own_w, own_h) = (made(own_w, made_w, leaf_w, done.0), made(own_h, made_h, leaf_h, done.1));
@@ -3868,18 +4106,29 @@ impl<'a> Pass<'a> {
             let across = if horizontal { measuring_y } else { measuring_x };
             (across && first != along && !self.list_has_flex(id, list)).then_some(horizontal)
         });
+        // (the children whose UIAspectRatioConstraint follows the automatic object, and what an automatic one was measured with)
+        let follows = record.align_start.is_none() && (auto_x || auto_y) && canvas.is_none()
+            && match layout {
+                Some(list) => in_list && intrinsic.is_none() && !self.list_has_flex(id, list),
+                None => intrinsic.is_none() && (!measure || record.measuring.is_some()),
+            };
+        let mut following: Vec<(usize, Option<(u8, SizeArgs)>)> = Vec::new();
         for &child in &items {
             // Width a child may grow to (AutomaticSize X): the parent's available content width minus
             // the child's X position; children placed by a layout get the whole width.
             let child_scale = self.own_scale(child);
             let automatic = self.code(child, n_auto);
             let is_automatic = automatic != E::EMPTY && automatic != E::NONE;
+            // (once a frame without a list has its size only an automatic one keeps to the box from before)
+            if follows && (layout.is_some() || measure || is_automatic) && self.follows_parent(child) {
+                following.push((resolved.len(), None));
+            }
             let visible = self.visible(child);
             let holds = self.has_gui_children(child);
             // (what a Folder beside a list's items holds sizes against the box, not the list's room: a (1, 20) button in a Folder leaves an
             // automatic row 74 px high, recording rui_screens_all)
             let (basis_w, basis_h) = if layout.is_some() && self.parent(child) != Some(id) { (content_w, content_h) } else { (basis_w, basis_h) };
-            let mut asked = None;
+            let asked;
             let sized = if is_automatic {
                 let position = self.udim2(child, n_position);
                 let anchor = self.vec2(child, n_anchor).unwrap_or((0.0, 0.0));
@@ -3960,6 +4209,9 @@ impl<'a> Pass<'a> {
                 if axis != E::NONE {
                     flexed.push((resolved.len(), automatic, args));
                 }
+                if let Some(last) = following.last_mut().filter(|last| last.0 == resolved.len()) {
+                    last.1 = Some((automatic, args));
+                }
                 self.resolve_size_auto(child, automatic, args)
             } else {
                 let (own_w, own_h) = if canvas.is_some() && layout.is_none() && self.has_gui_children(child) {
@@ -3991,7 +4243,11 @@ impl<'a> Pass<'a> {
                         w = lmax(w - left - right, 0.0);
                         h = lmax(h - top - bottom, 0.0);
                     }
-                    sized.grow = Some((room_w.map(|_| w), room_h.map(|_| h)));
+                    // (one that follows its parent does so on both axes: a (0.5, 0.5) box in a (1, 1) one of ratio 1.5 is 45 x 30 in a frame 60 px
+                    // high that is automatic on X and has no width, recording automation/client/rui_layout_grows/2026-12-28-125113-1f9623,
+                    // X0FullHeldShare)
+                    let both = self.follows_parent(child);
+                    sized.grow = Some(((both || room_w.is_some()).then_some(w), (both || room_h.is_some()).then_some(h)));
                 }
                 sized
             };
@@ -4157,6 +4413,13 @@ impl<'a> Pass<'a> {
             }
             resolved.push(entry);
             text_boxes.push(text_box);
+        }
+
+        if !following.is_empty() {
+            let own = record.asked.unwrap_or((0.0, 0.0));
+            let (left, right, top, bottom) = self.padding(id, own.0, own.1);
+            let least = (if auto_x { lmax(own.0 - left - right, 0.0) } else { basis_w }, if auto_y { lmax(own.1 - top - bottom, 0.0) } else { basis_h });
+            self.shape_by_parent(id, record, layout, &items, &mut resolved, &following, least, (basis_w, basis_h), (auto_x, auto_y), measure);
         }
 
         let mut offsets = self.l.scratch.pairs.pop().unwrap_or_default();
@@ -4349,7 +4612,8 @@ impl<'a> Pass<'a> {
                 // high counts 85.75 there, and one with a MaxSize of 45 counts 45.
                 let counted: Vec<(f64, f64)> = flow_positions.iter().map(|&position| {
                     let entry = &resolved[position];
-                    if flex_list || !entry.is_automatic {
+                    // (one that follows the frame has its shape already: `shape_by_parent`)
+                    if flex_list || !entry.is_automatic || (measure && following.iter().any(|(at, _)| *at == position)) {
                         return (entry.w, entry.h);
                     }
                     let (w, h) = self.apply_size_constraint(items[position], entry.w, entry.h);
@@ -4405,7 +4669,7 @@ impl<'a> Pass<'a> {
                     }));
                 }
                 let mut list_offsets = std::mem::take(&mut self.l.list_scratch.offsets);
-                let (mut content_width, mut content_height) = self.list_layout(layout, record, &flow, &mut local_sizes, &mut list_offsets, &mut list_scratch);
+                let (mut content_width, mut content_height) = self.list_layout(id, layout, record, &flow, &mut local_sizes, &mut list_offsets, &mut list_scratch);
                 // Measured (Studio 0.751, layout_shrink, layout_after, layout_items): an automatic item its list shrank or grew is
                 // measured once more in the size it got. Across the list it takes the size it asks for there: text wrapped
                 // in 130 px is 36 high, though 18 in the row's 300, and a 100 px wide label grown to 260 is 18 high, not
@@ -4459,7 +4723,7 @@ impl<'a> Pass<'a> {
                         size[1 - main] = if flex_list || entry.own_scale == 1.0 { cross } else { f32r(cross * entry.own_scale) };
                     }
                     list_scratch.flexed = true;
-                    (content_width, content_height) = self.list_layout(layout, record, &flow, &mut local_sizes, &mut list_offsets, &mut list_scratch);
+                    (content_width, content_height) = self.list_layout(id, layout, record, &flow, &mut local_sizes, &mut list_offsets, &mut list_scratch);
                     list_scratch.flexed = false;
                 }
                 self.l.list_scratch.list = list_scratch;
@@ -4687,7 +4951,9 @@ impl<'a> Pass<'a> {
                     let (measured, sizing) = if axis == E::X { (0, record.sizing_w) } else { (1, record.sizing_h) };
                     record.measuring.is_some_and(|axes| [axes.0, axes.1][measured]) && sizing == Some(0.0)
                 };
-                let holding = |axis: u8| first(axis) && {
+                // (not along the list of an automatic flex item, which counts both: a (1, 25) one around a (1, 0) label makes it 50, recording
+                // automation/client/pin_tie/2026-12-27-102002-118d2b, heldOffsetPlain)
+                let holding = |axis: u8| first(axis) && intrinsic.is_none_or(|(main, _)| main != axis) && {
                     let (_, auto_x, auto_y) = self.automatic_axes(child);
                     let size = self.udim2(child, self.l.ids.n.Size);
                     (if axis == E::X { !auto_x && size[0] != 0.0 } else { !auto_y && size[2] != 0.0 }) && self.has_gui_children(child)

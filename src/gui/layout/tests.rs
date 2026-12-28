@@ -2975,6 +2975,12 @@ fn ratios_of_automatic_objects() {
     same_boxes_but(include_str!("recorded/auto_ratios.luau"), include_str!("recorded/auto_ratios.txt"), include_str!("recorded/auto_ratios.left.txt"), 1);
 }
 
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_grows/2026-12-28-125113-1f9623. ScaleWithParentSize in automatic frames.
+#[test]
+fn boxes_shaped_by_an_automatic_parent() {
+    same_boxes_but(include_str!("recorded/auto_shaped.luau"), include_str!("recorded/auto_shaped.txt"), include_str!("recorded/auto_shaped.left.txt"), 1);
+}
+
 /// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_cells/2026-12-28-113125-0dbbc4. Limits and ratios in a grid's cells.
 #[test]
 fn limits_and_ratios_in_the_cells_of_a_grid() {
