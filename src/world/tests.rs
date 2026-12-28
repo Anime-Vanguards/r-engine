@@ -15740,6 +15740,22 @@ fn a_query_follows_its_params_margin_gradient_and_brute_force() {
         Params.BruteForceAllSlow = true
         assert(workspace:Raycast(From, Along, Params).Instance == Wall)
         assert(workspace:FindPartOnRay(Ray.new(From, Along)) == nil, "a legacy ray is not brute force")
+        -- (a part it meets costs a cast the same whether a query with no params would see it or not; in a frame, where the work
+        -- clock runs)
+        task.wait()
+        local function Cost()
+            workspace:Raycast(From, Along, Params)
+            local Start = os.clock()
+            for _ = 1, 200 do
+                workspace:Raycast(From, Along, Params)
+            end
+            return (os.clock() - Start) / 200 * 1e6
+        end
+        local Unseen = Cost()
+        Wall.CanQuery = true
+        local Seen = Cost()
+        assert(Seen > 0 and math.abs(Unseen - Seen) < 0.02, `{Unseen} us a cast, {Seen} us with CanQuery on`)
+        Wall.CanQuery = false
         local Ball = Block(Vector3.new(0, 90, 0), Vector3.new(4, 4, 4))
         Ball.Shape = Enum.PartType.Ball
         assert(#workspace:GetPartBoundsInRadius(Vector3.new(1.9, 91.9, 1.9), 0.2) == 1)

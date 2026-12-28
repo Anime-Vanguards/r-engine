@@ -1357,7 +1357,7 @@ fn ray_checks(entry: &Entry, origin: Vec3, direction: Vec3, until: f32) -> u32 {
     1 + (inside / FILTER_STEP).round() as u32
 }
 
-/// The parts among `near` a query sees (CanQuery or CanCollide on, whatever else the cast's filter says) that a cast's path meets up to
+/// The parts among `near` a query sees (CanQuery or CanCollide on, or any with BruteForceAllSlow, whatever else the cast's filter says) that a cast's path meets up to
 /// its hit (`hit`, the distance along the path, `length` long), and how many of those its filter admits when it hit something: what
 /// [`charge_cast`] charges for; and what its filter's checks cost. `enter(entry, grow)` is where along the path (0 to 1) the cast's
 /// shape first meets the part grown by `grow` (exactly: a Blockcast's box sweep, not its bounding sphere). A client asks its filter
@@ -1369,8 +1369,8 @@ fn cast_counts<'a>(state: &State, near: impl IntoIterator<Item = (InstanceId, &'
     let (mut met, mut admitted, mut walks) = (0usize, 0usize, 0.0);
     let before = |t: f32| hit.is_none_or(|distance| length * t <= distance);
     for (part, entry) in near {
-        // (the parts a query with no filter sees: CanQuery and CanCollide off left out)
-        if !entry.can_query {
+        // (the parts a query with no filter sees: CanQuery and CanCollide off left out, unless its params look past them)
+        if !entry.can_query && !filter.unqueryable {
             continue;
         }
         // (the hit's own distance is reckoned the same way: the hit and the parts tied with it are met)
