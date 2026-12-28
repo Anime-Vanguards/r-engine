@@ -23940,6 +23940,88 @@ fn recursive_find_first_child_readiness_and_post_build_stamps() {
     }
 }
 
+/// The casts of methods written in Luau name and accept a value as every other method's do (tools/parity/probes/argument_checks.luau:
+/// a boolean is a number, a number or 'true' a boolean, a CFrame a CoordinateFrame), and DateTime's text is read as strtod reads it
+#[test]
+fn luau_methods_cast_their_arguments_as_the_engines_do() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local function Try(F, ...) local Ok, E = pcall(F, ...) return if Ok then "ok " .. tostring(E) else E end
+        local Log = game:GetService("LogService")
+        print("log", Try(Log.Log, Log, true, "x"), Try(Log.Log, Log, CFrame.new(), "x"), Try(Log.Log, Log, {}, "x"))
+        local Text = game:GetService("TextService")
+        for _, Id in { "rbxasset://fonts/families/BuilderSans.json", "rbxasset://fonts/families/BuilderMono.json", "rbxassetid://12187606624", "rbxassetid://11702779409" } do
+            local Family, Names = Text:GetFamilyInfoAsync(Id), {}
+            for _, Face in Family.Faces do table.insert(Names, `{Face.Name}:{Face.Weight.Name}:{Face.Style.Name}`) end
+            print("family", Family.Name, #Names, table.concat(Names, " ", 1, math.min(#Names, 4)))
+        end
+        local ToIsoDate = DateTime.now().ToIsoDate
+        print("date", ToIsoDate("0x10"), ToIsoDate("0x1p10"))
+        "#,
+    );
+    for line in &output {
+        println!("{line}");
+    }
+    let has = |wanted: &str| assert!(output.iter().any(|line| line == wanted), "{wanted}: {output:#?}");
+    has("print: log Unable to cast bool to MessageType Unable to cast CoordinateFrame to MessageType Unable to cast Array to MessageType");
+    has("print: date 1970-01-01T00:00:00Z 1970-01-01T00:00:01Z");
+    has("print: family Builder Sans 7 Thin:Thin:Normal Light:Light:Normal Regular:Regular:Normal Medium:Medium:Normal");
+    has("print: family Builder Mono 3 Light:Light:Normal Regular:Regular:Normal Bold:Bold:Normal");
+    has("print: family PT Serif 4 Regular:Regular:Normal Italic:Regular:Italic Bold:Bold:Normal Bold Italic:Bold:Italic");
+    has("print: family Poppins 18 Thin:Thin:Normal Thin Italic:Thin:Italic Extra Light:ExtraLight:Normal Extra Light Italic:ExtraLight:Italic");
+}
+
+/// EditableMesh's methods take what other methods take: text and booleans as numbers, a vector only as a vector, a list only as an
+/// array, and they name a wrong value as other methods do; a destroyed mesh's entry goes
+#[test]
+fn an_editable_meshs_arguments_are_cast_as_other_methods_cast_them() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local Mesh = game:GetService("AssetService"):CreateEditableMesh()
+        local function Try(F, ...) local Ok, E = pcall(F, ...) return if Ok then "ok" else E end
+        local Color = Mesh:AddColor(Color3.new(1, 0, 0), "0.5")
+        print("alpha", Mesh:GetColorAlpha(Color), Mesh:GetColorAlpha(Mesh:AddColor(Color3.new(), false)))
+        Mesh:SetColorAlpha(Color, "0.25x")
+        print("set", Mesh:GetColorAlpha(Color))
+        print("vectors", Try(Mesh.AddVertex, Mesh, "1, 2, 3"), "|", Try(Mesh.AddVertex, Mesh, CFrame.new()), "|", Try(Mesh.AddNormal, Mesh, "x"), "|", Try(Mesh.AddColor, Mesh, "x", 1))
+        Mesh:Destroy()
+        "#,
+    );
+    for line in &output {
+        println!("{line}");
+    }
+    let has = |wanted: &str| assert!(output.iter().any(|line| line == wanted), "{wanted}: {output:#?}");
+    // (kept as a byte)
+    has("print: alpha 0.501960813999176 0");
+    has("print: set 0.250980406999588");
+    has("print: vectors ok | Unable to cast CoordinateFrame to Vector3 | Unable to cast string to Vector3 | Unable to cast string to Color3");
+}
+
+/// Nothing is kept of an EditableMesh and the part made from it once both are destroyed
+#[test]
+fn a_destroyed_editable_mesh_leaves_no_entry() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local AssetService = game:GetService("AssetService")
+        local Mesh = AssetService:CreateEditableMesh()
+        Mesh:AddTriangle(Mesh:AddVertex(Vector3.zero), Mesh:AddVertex(Vector3.xAxis), Mesh:AddVertex(Vector3.yAxis))
+        local Part = AssetService:CreateMeshPartAsync(Content.fromObject(Mesh))
+        Mesh:Destroy()
+        Part:Destroy()
+        "#,
+    );
+    assert_eq!(crate::meshes::extension(&engine).users.borrow().len(), 0);
+}
+
 /// Bounds, caps (`min_nodes`, `max_nodes`, `max_roots`, `max_total_entries`, debt cap), direct-hit
 /// bypass, doubling rejected walks on permanently ineligible trees (including saturation guard),
 /// `compact_for_standby` cleanup, and high-hit-rate indexing on a 10,000-node tree.

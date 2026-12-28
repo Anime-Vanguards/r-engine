@@ -128,5 +128,54 @@ pub fn whole(engine: &Engine, value: &LuaValue, name: &str) -> Result<(), Flow> 
     }
 }
 
+/// Argument `at` (1 is the first after self) as a client's float or double parameter reads it: a number, a boolean as 1 or 0, the
+/// number a text starts with
+#[doc(hidden)]
+pub fn float_arg(engine: &Engine, args: &Args, at: usize) -> Result<f64, Flow> {
+    crate::world::camera::in_script::number_param(engine, args.get(at), at, "float")
+}
+
+/// Argument `at` as a client's bool parameter reads it: a boolean, a number (0 is false), "true" or "false" in any case
+#[doc(hidden)]
+pub fn bool_arg(engine: &Engine, args: &Args, at: usize) -> Result<bool, Flow> {
+    match args.get(at) {
+        LuaValue::Nil => raise(format!("Argument {at} missing or nil")),
+        LuaValue::Boolean(on) => Ok(*on),
+        LuaValue::Integer(number) => Ok(*number != 0),
+        LuaValue::Number(number) => Ok(*number != 0.0),
+        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"true") => Ok(true),
+        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"false") => Ok(false),
+        other => raise(format!("Unable to cast {} to bool", cast_name(engine, other))),
+    }
+}
+
+/// The vector a client takes a text for ([`Text::Parts`]): `COUNT` numbers or more between commas or semicolons, each what its part
+/// starts with, else 0
+#[doc(hidden)]
+pub fn numbers_text<const COUNT: usize>(text: &[u8]) -> Option<[f32; COUNT]> {
+    if !Text::Parts(COUNT).takes(text) {
+        return None;
+    }
+    let mut parts = text.split(|byte| matches!(byte, b',' | b';')).map(|part| convert::in_luacore::leading_number(part).unwrap_or(0.0) as f32);
+    Some(std::array::from_fn(|_| parts.next().unwrap_or(0.0)))
+}
+
+/// The colour a client takes a text for ([`Text::Color`]): three numbers ("1, 2, 3", measured), or six hex digits after "#" or "0x"
+/// (not measured: each pair a byte)
+#[doc(hidden)]
+pub fn color_text(text: &[u8]) -> Option<[f32; 3]> {
+    if !Text::Color.takes(text) {
+        return None;
+    }
+    match text.strip_prefix(b"#").or_else(|| text.strip_prefix(b"0x")).filter(|digits| digits.len() == 6) {
+        Some(digits) => Some([0, 2, 4].map(|at| {
+            let byte = std::str::from_utf8(&digits[at..at + 2]).ok().and_then(|pair| u8::from_str_radix(pair, 16).ok()).unwrap_or(0);
+            f32::from(byte) / 255.0
+        })),
+        None => numbers_text(text),
+    }
+}
+
+/// A value's name in "Unable to cast <value> to <type>"
 #[doc(hidden)]
 pub use crate::world::camera::in_script::cast_name;

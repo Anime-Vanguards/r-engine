@@ -37,14 +37,14 @@ fn mesh_ids_read_the_same_from_an_integer_or_a_number() {
     let mut integers = 0;
     for id in ids {
         let number = LuaValue::Number(id as f64);
-        assert_eq!(int64_arg(&lua, &engine, &Args::new(LuaMultiValue::from_iter([number.clone()])), 0).ok(), Some(id), "int64 {id}");
+        assert_eq!(int64_arg(&engine, &Args::new(LuaMultiValue::from_iter([number.clone()])), 0).ok(), Some(id), "int64 {id}");
         assert_eq!(element_id(&lua, &number, "M", "ids", 1).ok(), Some(id), "element {id}");
         let vertex_of_number = face_vertex(&mesh, &number).ok();
         assert_eq!(vertex_of_number, (id == vertex_id).then_some(vertex), "face vertex {id}");
         // (the Integer arm only where this target's Integer holds the id)
         let Some(integer) = id.try_into().ok().map(LuaValue::Integer) else { continue };
         integers += 1;
-        assert_eq!(int64_arg(&lua, &engine, &Args::new(LuaMultiValue::from_iter([integer.clone()])), 0).ok(), Some(id), "int64 {id}");
+        assert_eq!(int64_arg(&engine, &Args::new(LuaMultiValue::from_iter([integer.clone()])), 0).ok(), Some(id), "int64 {id}");
         assert_eq!(element_id(&lua, &integer, "M", "ids", 1).ok(), Some(id), "element {id}");
         assert_eq!(face_vertex(&mesh, &integer).ok(), vertex_of_number, "face vertex {id}");
     }
@@ -63,4 +63,13 @@ fn compact_for_standby_sheds_decoded_meshes_and_preserves_seen_keys() {
     assert!(extension(&engine).assets.borrow().is_empty());
     assert!(asset_seen(&engine, &key), "shed key must remain marked seen for wait parity");
     assert!(!fetching(&engine, uri, false), "shed key must not appear as fetching");
+}
+
+/// An id that is no finite number reads as 0, as any int64 argument of a client does
+#[test]
+fn a_mesh_id_that_is_no_number_is_the_id_0() {
+    let engine = Engine::new(crate::Options::default()).expect("engine");
+    for number in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(int64_arg(&engine, &Args::new(LuaMultiValue::from_iter([LuaValue::Number(number)])), 0).ok(), Some(0), "{number}");
+    }
 }

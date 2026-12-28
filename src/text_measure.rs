@@ -152,6 +152,14 @@ pub struct Family {
     pub size: f64,
 }
 
+impl Family {
+    /// The weight and style of each face it has, as FontWeight and FontStyle name them
+    #[doc(hidden)]
+    pub fn faces(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        (0..18).filter(|&index| self.slots[index].is_some()).map(|index| (WEIGHTS[index / 2], if index % 2 == 0 { "Normal" } else { "Italic" }))
+    }
+}
+
 #[doc(hidden)]
 pub struct Fonts {
     #[doc(hidden)]
@@ -291,7 +299,7 @@ pub fn face_named(named: &str, weight: &str, style: &str) -> Face {
     {
         return Face { sized: Ok(sized), exact: true, load: format!("{path} {face}") };
     }
-    let have: Vec<String> = (0..18).filter(|&index| family.slots[index].is_some()).map(|index| format!("{} {}", WEIGHTS[index / 2], if index % 2 == 0 { "Normal" } else { "Italic" })).collect();
+    let have: Vec<String> = family.faces().map(|(weight, style)| format!("{weight} {style}")).collect();
     match picked(&have, weight, style) {
         Some(face) => {
             let (picked_weight, picked_style) = face.split_once(' ').unwrap_or_default();
@@ -392,6 +400,54 @@ pub fn family_file(named: &str) -> Option<(&'static str, &'static Family)> {
     }
     let path = parts.join("/");
     families.iter().find(|(family, _)| family["rbxasset://".len()..].eq_ignore_ascii_case(&path)).map(|(path, family)| (path.as_str(), family))
+}
+
+/// TextService:GetFamilyInfoAsync's answer for a family r-engine has the faces of: its name as its family file gives it, and each
+/// face's FontWeight and FontStyle. A cloud family's are those the method listed (docs/engine.md, two sweeps of 2026-12-03).
+#[doc(hidden)]
+pub fn family_info(named: &str) -> Option<(String, Vec<(&'static str, &'static str)>)> {
+    let all = |weights: std::ops::Range<usize>| WEIGHTS[weights].iter().flat_map(|&weight| [(weight, "Normal"), (weight, "Italic")]).collect::<Vec<_>>();
+    // (every face of it measures alike, so the measuring holds all 18)
+    let mono = || ["Light", "Regular", "Bold"].map(|weight| (weight, "Normal")).to_vec();
+    if let Some(CloudId::Asset(load)) = cloud_id(named) {
+        let (name, faces) = match load.strip_prefix("rbxassetid://")? {
+            "11702779409" => ("Poppins", all(0..9)),
+            "12187607287" => ("Prompt", all(0..9)),
+            "12187606624" => ("PT Serif", [all(3..4), all(6..7)].concat()),
+            "12187365977" => ("Rubik", all(2..9)),
+            "16658246179" => ("Builder Mono", mono()),
+            _ => return None,
+        };
+        return Some((name.into(), faces));
+    }
+    let (path, family) = family_file(named)?;
+    let file = path.rsplit('/').next()?.strip_suffix(".json")?;
+    let name = match file {
+        "AccanthisADFStd" => "Accanthis ADF Std".into(),
+        "LegacyArial" | "LegacyArimo" => "Arimo (Legacy)".into(),
+        "PressStart2P" => "Press Start 2P".into(),
+        _ => {
+            let mut name = String::new();
+            for letter in file.chars() {
+                if letter.is_ascii_uppercase() && name.ends_with(|before: char| before.is_ascii_lowercase()) {
+                    name.push(' ');
+                }
+                name.push(letter);
+            }
+            name
+        }
+    };
+    let normal = |weights: std::ops::Range<usize>| WEIGHTS[weights].iter().map(|&weight| (weight, "Normal")).collect::<Vec<_>>();
+    let faces = match file {
+        "BuilderMono" => mono(),
+        // (faces r-engine has no measurements of, so `family` lacks them)
+        "BuilderExtended" => [normal(2..4), normal(5..8)].concat(),
+        "Guru" | "HighwayGothic" | "RomanAntique" | "Zekton" => normal(3..4),
+        "Inconsolata" => normal(1..9),
+        "RobotoMono" => all(0..7),
+        _ => family.faces().collect(),
+    };
+    Some((name, faces))
 }
 
 /// Whether the kern between `left` and the cluster starting with `right` is the one into the text's first letter, which is not

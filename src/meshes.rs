@@ -61,7 +61,7 @@ use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
 use crate::{
     Engine, InstanceId, NameId, ScriptError, State, files,
     instance as core,
-    lua::{Args, Flow, Ret, convert, instance_value, none, values},
+    lua::{Args, Flow, Ret, arguments::in_script as arguments, convert, instance_value, none, values},
     services::{Behaviors, FIRST, method, strings},
     value::{ContentValue, Str, Value},
 };
@@ -1115,7 +1115,9 @@ fn bone_position(bones: &Slots<Bone>, index: u32) -> Vec3 {
 #[doc(hidden)]
 pub struct MeshExtension {
     meshes: RefCell<FxHashMap<InstanceId, Mesh>>,
-    users: RefCell<FxHashMap<InstanceId, Vec<InstanceId>>>,
+    /// The parts bound to each mesh (an entry goes with its mesh)
+    #[doc(hidden)]
+    pub users: RefCell<FxHashMap<InstanceId, Vec<InstanceId>>>,
     /// Each bound part's mesh
     bound: RefCell<FxHashMap<InstanceId, InstanceId>>,
     dirty: RefCell<FxHashSet<InstanceId>>,
@@ -1302,23 +1304,14 @@ fn slots_of<T>(slots: &Slots<T>, kind: u64, ids: &[i64]) -> Vec<u32> {
 /// its number and a boolean as 1 or 0; another string is "Unable to cast string to int64", nil "Argument 2 missing or
 /// nil"; other values unmeasured, cast errors naming their type).
 #[doc(hidden)]
-pub fn int64_arg(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i64, Flow> {
-    let value = args.get(at);
-    let number = match value {
-        LuaValue::Nil => return Err(err(format!("Argument {at} missing or nil"))),
-        LuaValue::Integer(n) => return Ok(i64::from(*n)),
-        LuaValue::Number(n) => *n,
-        LuaValue::Boolean(b) => return Ok(*b as i64),
-        LuaValue::String(_) => lua.coerce_number(value.clone()).ok().flatten().ok_or_else(|| err("Unable to cast string to int64"))?,
-        other => return Err(err(format!("Unable to cast {} to int64", crate::lua::typeof_value(engine, other)))),
-    };
-    Ok(id_of_number(number.round()))
+pub fn int64_arg(engine: &Engine, args: &Args, at: usize) -> Result<i64, Flow> {
+    convert::int64_argument(engine, args.get(at), at).map_err(err)
 }
 
 /// Argument `at`, an id of `kind` (the client's cast, then its checks: 0 is "Invalid id" and an id of another kind is
 /// named; whether its slot is live is the caller's [`Slots::at`]).
-fn id_arg(lua: &Lua, engine: &Engine, args: &Args, at: usize, kind: u64) -> Result<i64, Flow> {
-    let id = int64_arg(lua, engine, args, at)?;
+fn id_arg(engine: &Engine, args: &Args, at: usize, kind: u64) -> Result<i64, Flow> {
+    let id = int64_arg(engine, args, at)?;
     check_kind(id, kind)?;
     Ok(id)
 }
@@ -1622,7 +1615,8 @@ fn bind(engine: &Engine, part: InstanceId, mesh: Option<InstanceId>) {
             users.retain(|&u| u != part);
         }
     }
-    if let Some(mesh) = mesh {
+    // (a mesh a script destroyed has no snapshot to give any more)
+    if let Some(mesh) = mesh.filter(|mesh| ext.meshes.borrow().contains_key(mesh)) {
         ext.bound.borrow_mut().insert(part, mesh);
         ext.users.borrow_mut().entry(mesh).or_default().push(part);
     }
@@ -1859,34 +1853,39 @@ fn luau_int64(lua: &Lua, engine: &Engine, args: &Args, at: usize, method: &str) 
     }
 }
 
-/// A Vector3 argument as a client casts one: nil is "Argument <at> missing or nil", anything else that is no Vector3 "Unable
-/// to cast <type> to Vector3".
+/// A Vector3 argument as a client casts one: a Vector3 or a text of three numbers; nil is "Argument <at> missing or nil", anything
+/// else "Unable to cast <type> to Vector3".
 fn vector3_arg(engine: &Engine, args: &Args, at: usize) -> Result<Vec3, Flow> {
-    match args.get(at) {
-        LuaValue::Nil => Err(err(format!("Argument {at} missing or nil"))),
-        value => vec3_of(value).ok_or_else(|| err(format!("Unable to cast {} to Vector3", crate::services::tween::cast_name(engine, value)))),
-    }
+    datatype_arg(engine, args, at, "Vector3", vec3_of, |text| arguments::numbers_text(text).map(Vec3::from_array))
 }
 
-/// A bool argument as a client casts one: a boolean, a number (not 0 is true); nil "Argument <at> missing or nil", anything
-/// else "Unable to cast <type> to bool" (measured: a string is refused).
-fn bool_arg(engine: &Engine, args: &Args, at: usize) -> Result<bool, Flow> {
-    match args.get(at) {
-        LuaValue::Nil => Err(err(format!("Argument {at} missing or nil"))),
-        LuaValue::Boolean(on) => Ok(*on),
-        LuaValue::Integer(n) => Ok(*n != 0),
-        LuaValue::Number(n) => Ok(*n != 0.0),
-        other => Err(err(format!("Unable to cast {} to bool", crate::services::tween::cast_name(engine, other)))),
-    }
+/// [`vector3_arg`] of a Vector2
+fn vector2_arg(engine: &Engine, args: &Args, at: usize) -> Result<[f32; 2], Flow> {
+    datatype_arg(engine, args, at, "Vector2", vec2_of, arguments::numbers_text)
 }
 
-/// An array argument as a client casts one: nil "Argument <at> missing or nil", anything else that is no table "Unable to cast
-/// <type> to Array".
+/// [`vector3_arg`] of a Color3, whose text may be hexadecimal too
+fn color3_arg(engine: &Engine, args: &Args, at: usize) -> Result<[f32; 3], Flow> {
+    datatype_arg(engine, args, at, "Color3", color_of, arguments::color_text)
+}
+
+fn datatype_arg<T>(engine: &Engine, args: &Args, at: usize, name: &str, of: fn(&LuaValue) -> Option<T>, of_text: fn(&[u8]) -> Option<T>) -> Result<T, Flow> {
+    let value = args.get(at);
+    let read = match value {
+        LuaValue::Nil => return Err(err(format!("Argument {at} missing or nil"))),
+        LuaValue::String(text) => of_text(&text.as_bytes()),
+        value => of(value),
+    };
+    read.ok_or_else(|| err(format!("Unable to cast {} to {name}", arguments::cast_name(engine, value))))
+}
+
+/// An array argument as a client casts one: nil "Argument <at> missing or nil", anything else that is no table with an array
+/// part "Unable to cast <type> to Array".
 fn array_arg(engine: &Engine, args: &Args, at: usize) -> Result<Vec<LuaValue>, Flow> {
     match args.get(at) {
         LuaValue::Nil => Err(err(format!("Argument {at} missing or nil"))),
-        LuaValue::Table(table) => Ok(sequence(table)),
-        value => Err(err(format!("Unable to cast {} to Array", crate::services::tween::cast_name(engine, value)))),
+        LuaValue::Table(table) if crate::lua::arguments::array(table) => Ok(sequence(table)),
+        value => Err(err(format!("Unable to cast {} to Array", arguments::cast_name(engine, value)))),
     }
 }
 
@@ -2034,7 +2033,7 @@ fn facs_unit(lua: &Lua, engine: &Engine, value: &LuaValue, at: usize) -> Result<
     let facs = engine.reflection.enum_id("FacsActionUnit").ok_or_else(|| err("FacsActionUnit is not available"))?;
     match convert::coerce_enum_arg(lua, engine, facs, value) {
         Some(item) => Ok(engine.reflection.enum_item_info(item).value as u32),
-        None => Err(err(format!("Unable to cast {} to FacsActionUnit", crate::services::tween::cast_name(engine, value)))),
+        None => Err(err(format!("Unable to cast {} to FacsActionUnit", arguments::cast_name(engine, value)))),
     }
 }
 
@@ -2232,15 +2231,16 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     // Content "Unable to cast <type> to Content"; a Content with no uri (Content.none, "") "Failed to load mesh ")
     add("AssetService", "CreateEditableMeshAsync", method(|lua, engine, _, args| {
         match args.get(2) {
-            LuaValue::Nil | LuaValue::Table(_) => {}
-            other => return Err(err(format!("Unable to cast {} to Dictionary", crate::services::tween::cast_name(engine, other)))),
+            LuaValue::Nil => {}
+            LuaValue::Table(options) if options.raw_len() == 0 => {}
+            other => return Err(err(format!("Unable to cast {} to Dictionary", arguments::cast_name(engine, other)))),
         }
         let fixed_size = fixed_option(args.get(2));
         match args.get(1) {
             LuaValue::Nil => return Err(err("Argument 1 missing or nil")),
             LuaValue::String(_) => {}
             other if matches!(convert::from_lua(other), Value::Content(_)) => {}
-            other => return Err(err(format!("Unable to cast {} to Content", crate::services::tween::cast_name(engine, other)))),
+            other => return Err(err(format!("Unable to cast {} to Content", arguments::cast_name(engine, other)))),
         }
         if let Some(source) = content_object(engine, args.get(1)) {
             let mesh = extension(engine).meshes.borrow().get(&source).cloned().unwrap_or_default();
@@ -2356,7 +2356,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 
     // Adding (each refused on a fixed-size mesh after its arguments' casts, measured)
     add("AddVertex", method(|_, engine, id, args| {
-        let p = vec3_of(args.get(1)).ok_or_else(|| err("AddVertex: Vector3 expected"))?;
+        let p = vector3_arg(engine, args, 1)?;
         refuse_fixed(engine, id)?;
         with_mesh(engine, id, true, |m| {
             m.room_for_vertices(1)?;
@@ -2365,7 +2365,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })
     }));
     add("AddNormal", method(|_, engine, id, args| {
-        let n = vec3_of(args.get(1));
+        let n = if args.get(1).is_nil() { None } else { Some(vector3_arg(engine, args, 1)?) };
         refuse_fixed(engine, id)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.normals.add(n);
@@ -2373,7 +2373,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })
     }));
     add("AddUV", method(|_, engine, id, args| {
-        let uv = vec2_of(args.get(1)).ok_or_else(|| err("AddUV: Vector2 expected"))?;
+        let uv = vector2_arg(engine, args, 1)?;
         refuse_fixed(engine, id)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.uvs.add(uv);
@@ -2381,8 +2381,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })
     }));
     add("AddColor", method(|_, engine, id, args| {
-        let c = color_of(args.get(1)).ok_or_else(|| err("AddColor: Color3 expected"))?;
-        let a = alpha(args.number(2).unwrap_or(1.0));
+        let a = alpha(arguments::float_arg(engine, args, 2)?);
+        let c = color3_arg(engine, args, 1)?;
         refuse_fixed(engine, id)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.colors.add((c, a));
@@ -2390,8 +2390,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })
     }));
     // (measured: each vertex id in turn, as triangle_vertex reads it)
-    add("AddTriangle", method(|lua, engine, id, args| {
-        let ids = [int64_arg(lua, engine, args, 1)?, int64_arg(lua, engine, args, 2)?, int64_arg(lua, engine, args, 3)?];
+    add("AddTriangle", method(|_, engine, id, args| {
+        let ids = [int64_arg(engine, args, 1)?, int64_arg(engine, args, 2)?, int64_arg(engine, args, 3)?];
         refuse_fixed(engine, id)?;
         with_mesh(engine, id, true, |m| {
             let mut v = [0u32; 3];
@@ -2446,8 +2446,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add("AddBone", method(|lua, engine, id, args| {
         let params = match args.get(1) {
             LuaValue::Nil => return Err(err("Argument 1 missing or nil")),
-            LuaValue::Table(params) => params.clone(),
-            other => return Err(err(format!("Unable to cast {} to Dictionary", crate::services::tween::cast_name(engine, other)))),
+            LuaValue::Table(params) if params.raw_len() == 0 => params.clone(),
+            other => return Err(err(format!("Unable to cast {} to Dictionary", arguments::cast_name(engine, other)))),
         };
         refuse_fixed(engine, id)?;
         let field = |name: &str| params.raw_get::<LuaValue>(name).unwrap_or(LuaValue::Nil);
@@ -2521,13 +2521,13 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 
     // Values
     add("GetPosition", method(|lua, engine, id, args| {
-        let v = id_arg(lua, engine, args, 1, VERTEX)?;
+        let v = id_arg(engine, args, 1, VERTEX)?;
         let p = with_mesh(engine, id, false, |m| Ok(m.positions.get(m.positions.at(VERTEX, v)?).copied().unwrap_or(Vec3::ZERO)))?;
         Ok(values([vector_value(lua, engine, p)?]))
     }));
-    add("SetPosition", method(|lua, engine, id, args| {
-        let v = id_arg(lua, engine, args, 1, VERTEX)?;
-        let p = vec3_of(args.get(2)).ok_or_else(|| err("SetPosition: Vector3 expected"))?;
+    add("SetPosition", method(|_, engine, id, args| {
+        let v = id_arg(engine, args, 1, VERTEX)?;
+        let p = vector3_arg(engine, args, 2)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.positions.at(VERTEX, v)?;
             *m.positions.get_mut(slot).expect("live") = p;
@@ -2535,13 +2535,13 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })
     }));
     add("GetNormal", method(|lua, engine, id, args| {
-        let n = id_arg(lua, engine, args, 1, NORMAL)?;
+        let n = id_arg(engine, args, 1, NORMAL)?;
         let value = with_mesh(engine, id, false, |m| Ok(m.normal_value(m.normals.at(NORMAL, n)?).unwrap_or(Vec3::ZERO)))?;
         Ok(values([vector_value(lua, engine, value)?]))
     }));
-    add("SetNormal", method(|lua, engine, id, args| {
-        let n = id_arg(lua, engine, args, 1, NORMAL)?;
-        let value = vec3_of(args.get(2));
+    add("SetNormal", method(|_, engine, id, args| {
+        let n = id_arg(engine, args, 1, NORMAL)?;
+        let value = Some(vector3_arg(engine, args, 2)?);
         with_mesh(engine, id, true, |m| {
             let slot = m.normals.at(NORMAL, n)?;
             *m.normals.get_mut(slot).expect("live") = value;
@@ -2549,13 +2549,13 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })
     }));
     add("GetUV", method(|lua, engine, id, args| {
-        let i = id_arg(lua, engine, args, 1, UV)?;
+        let i = id_arg(engine, args, 1, UV)?;
         let uv = with_mesh(engine, id, false, |m| Ok(m.uvs.get(m.uvs.at(UV, i)?).copied().unwrap_or([0.0; 2])))?;
         Ok(values([convert::to_lua(lua, engine, &Value::Vector2(dom::Vector2::new(uv[0], uv[1])))?]))
     }));
-    add("SetUV", method(|lua, engine, id, args| {
-        let i = id_arg(lua, engine, args, 1, UV)?;
-        let uv = vec2_of(args.get(2)).ok_or_else(|| err("SetUV: Vector2 expected"))?;
+    add("SetUV", method(|_, engine, id, args| {
+        let i = id_arg(engine, args, 1, UV)?;
+        let uv = vector2_arg(engine, args, 2)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.uvs.at(UV, i)?;
             *m.uvs.get_mut(slot).expect("live") = uv;
@@ -2563,27 +2563,27 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })
     }));
     add("GetColor", method(|lua, engine, id, args| {
-        let i = id_arg(lua, engine, args, 1, COLOR)?;
+        let i = id_arg(engine, args, 1, COLOR)?;
         let (c, _) = with_mesh(engine, id, false, |m| Ok(m.colors.get(m.colors.at(COLOR, i)?).copied().unwrap_or(([1.0; 3], 1.0))))?;
         Ok(values([convert::to_lua(lua, engine, &Value::Color3(dom::Color3::new(c[0], c[1], c[2])))?]))
     }));
-    add("SetColor", method(|lua, engine, id, args| {
-        let i = id_arg(lua, engine, args, 1, COLOR)?;
-        let c = color_of(args.get(2)).ok_or_else(|| err("SetColor: Color3 expected"))?;
+    add("SetColor", method(|_, engine, id, args| {
+        let i = id_arg(engine, args, 1, COLOR)?;
+        let c = color3_arg(engine, args, 2)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.colors.at(COLOR, i)?;
             m.colors.get_mut(slot).expect("live").0 = c;
             Ok(none())
         })
     }));
-    add("GetColorAlpha", method(|lua, engine, id, args| {
-        let i = id_arg(lua, engine, args, 1, COLOR)?;
+    add("GetColorAlpha", method(|_, engine, id, args| {
+        let i = id_arg(engine, args, 1, COLOR)?;
         let (_, a) = with_mesh(engine, id, false, |m| Ok(m.colors.get(m.colors.at(COLOR, i)?).copied().unwrap_or(([1.0; 3], 1.0))))?;
         Ok(values([LuaValue::Number(a as f64)]))
     }));
-    add("SetColorAlpha", method(|lua, engine, id, args| {
-        let i = id_arg(lua, engine, args, 1, COLOR)?;
-        let a = alpha(args.number(2).unwrap_or(1.0));
+    add("SetColorAlpha", method(|_, engine, id, args| {
+        let i = id_arg(engine, args, 1, COLOR)?;
+        let a = alpha(arguments::float_arg(engine, args, 2)?);
         with_mesh(engine, id, true, |m| {
             let slot = m.colors.at(COLOR, i)?;
             m.colors.get_mut(slot).expect("live").1 = a;
@@ -2657,8 +2657,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }
     // (measured: a face that is gone is "Invalid faceId", 0 is named as no id; it removes the face only, what it used
     // staying until RemoveUnused)
-    add("RemoveFace", method(|lua, engine, id, args| {
-        let f = int64_arg(lua, engine, args, 1)?;
+    add("RemoveFace", method(|_, engine, id, args| {
+        let f = int64_arg(engine, args, 1)?;
         refuse_fixed(engine, id)?;
         if parts(f).0 != FACE {
             return Err(wrong_kind(FACE, f));
@@ -2689,15 +2689,15 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 
     // Bones (measured in a 0.747 client; each setter is allowed on a fixed-size mesh)
     add("GetBoneName", method(|lua, engine, id, args| {
-        let b = id_arg(lua, engine, args, 1, BONE)?;
+        let b = id_arg(engine, args, 1, BONE)?;
         let name = with_mesh(engine, id, false, |m| Ok(m.bones.get(m.bones.at(BONE, b)?).map(|b| b.name.clone()).unwrap_or_default()))?;
         Ok(values([LuaValue::String(lua.create_string(&name)?)]))
     }));
     // SetBoneName(bone, name): the name read as a client reads a string parameter (lua/arguments.rs: nil "Argument 2 missing
     // or nil", a number or another value as its text), then as bone_name takes it (a bone keeps its own name)
-    add("SetBoneName", method(|lua, engine, id, args| {
+    add("SetBoneName", method(|_, engine, id, args| {
         let name = args.string(2).map(|s| s.as_bytes().to_vec()).ok_or_else(|| err("Argument 2 missing or nil"))?;
-        let b = id_arg(lua, engine, args, 1, BONE)?;
+        let b = id_arg(engine, args, 1, BONE)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.bones.at(BONE, b)?;
             let name = bone_name(m, &name, Some(slot))?;
@@ -2705,8 +2705,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             Ok(none())
         })
     }));
-    add("GetBoneParent", method(|lua, engine, id, args| {
-        let b = id_arg(lua, engine, args, 1, BONE)?;
+    add("GetBoneParent", method(|_, engine, id, args| {
+        let b = id_arg(engine, args, 1, BONE)?;
         let parent = with_mesh(engine, id, false, |m| {
             let parent = m.bones.get(m.bones.at(BONE, b)?).and_then(|b| b.parent);
             Ok(parent.map_or(0.0, |p| m.bones.id(BONE, p)))
@@ -2714,9 +2714,9 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         Ok(values([LuaValue::Number(parent)]))
     }));
     // SetBoneParent(bone, parent): 0 for none; the bone itself or one under it "EditableMesh Error: Invalid bone parent"
-    add("SetBoneParent", method(|lua, engine, id, args| {
-        let parent = int64_arg(lua, engine, args, 2)?;
-        let b = id_arg(lua, engine, args, 1, BONE)?;
+    add("SetBoneParent", method(|_, engine, id, args| {
+        let parent = int64_arg(engine, args, 2)?;
+        let b = id_arg(engine, args, 1, BONE)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.bones.at(BONE, b)?;
             let parent = match parent {
@@ -2739,28 +2739,28 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })
     }));
     add("GetBoneCFrame", method(|lua, engine, id, args| {
-        let b = id_arg(lua, engine, args, 1, BONE)?;
+        let b = id_arg(engine, args, 1, BONE)?;
         let c = with_mesh(engine, id, false, |m| Ok(m.bones.get(m.bones.at(BONE, b)?).map(|b| b.cframe).expect("live")))?;
         Ok(values([convert::to_lua(lua, engine, &cframe_value(&c))?]))
     }));
-    add("SetBoneCFrame", method(|lua, engine, id, args| {
+    add("SetBoneCFrame", method(|_, engine, id, args| {
         let c = cframe_of(args.get(2)).ok_or_else(|| err("Argument 2 missing or nil"))?;
-        let b = id_arg(lua, engine, args, 1, BONE)?;
+        let b = id_arg(engine, args, 1, BONE)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.bones.at(BONE, b)?;
             m.bones.get_mut(slot).expect("live").cframe = c;
             Ok(none())
         })
     }));
-    add("GetBoneIsVirtual", method(|lua, engine, id, args| {
-        let b = id_arg(lua, engine, args, 1, BONE)?;
+    add("GetBoneIsVirtual", method(|_, engine, id, args| {
+        let b = id_arg(engine, args, 1, BONE)?;
         let v = with_mesh(engine, id, false, |m| Ok(m.bones.get(m.bones.at(BONE, b)?).map(|b| b.virtual_bone).expect("live")))?;
         Ok(values([LuaValue::Boolean(v)]))
     }));
     // SetBoneIsVirtual(bone, virtual): a bone made not virtual leaves every FACS pose (measured)
-    add("SetBoneIsVirtual", method(|lua, engine, id, args| {
-        let on = bool_arg(engine, args, 2)?;
-        let b = id_arg(lua, engine, args, 1, BONE)?;
+    add("SetBoneIsVirtual", method(|_, engine, id, args| {
+        let on = arguments::bool_arg(engine, args, 2)?;
+        let b = id_arg(engine, args, 1, BONE)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.bones.at(BONE, b)?;
             m.bones.get_mut(slot).expect("live").virtual_bone = on;
@@ -2771,7 +2771,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })
     }));
     add("GetVertexBones", method(|lua, engine, id, args| {
-        let v = id_arg(lua, engine, args, 1, VERTEX)?;
+        let v = id_arg(engine, args, 1, VERTEX)?;
         with_mesh(engine, id, false, |m| {
             let v = m.positions.at(VERTEX, v)?;
             let bones: Vec<f64> = m.skin.get(&v).map_or(Vec::new(), |(b, _)| b.iter().map(|&i| m.bones.id(BONE, i)).collect());
@@ -2779,15 +2779,15 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         })
     }));
     add("GetVertexBoneWeights", method(|lua, engine, id, args| {
-        let v = id_arg(lua, engine, args, 1, VERTEX)?;
+        let v = id_arg(engine, args, 1, VERTEX)?;
         with_mesh(engine, id, false, |m| {
             let v = m.positions.at(VERTEX, v)?;
             let weights = m.skin.get(&v).map_or(Vec::new(), |(_, w)| w.iter().map(|&w| w as f64).collect());
             Ok(values([ids_value(lua, weights.into_iter())?]))
         })
     }));
-    add("SetVertexBones", method(|lua, engine, id, args| {
-        let v = id_arg(lua, engine, args, 1, VERTEX)?;
+    add("SetVertexBones", method(|_, engine, id, args| {
+        let v = id_arg(engine, args, 1, VERTEX)?;
         let ids = ids_of(args.get(2));
         // (Studio 0.751's client refuses a fifth: tools/parity/probes/studio_editable_mesh_errors.luau)
         if ids.len() > MAX_VERTEX_BONES {
@@ -2802,8 +2802,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             Ok(none())
         })
     }));
-    add("SetVertexBoneWeights", method(|lua, engine, id, args| {
-        let v = id_arg(lua, engine, args, 1, VERTEX)?;
+    add("SetVertexBoneWeights", method(|_, engine, id, args| {
+        let v = id_arg(engine, args, 1, VERTEX)?;
         // (measured: weights keep 1/255 steps)
         let weights: Vec<f32> = numbers_of(args.get(2)).into_iter().map(|w| ((w.clamp(0.0, 1.0) * 255.0).round() / 255.0) as f32).collect();
         with_mesh(engine, id, true, |m| {
@@ -3194,7 +3194,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     // corner over the vertex has that one before it (measured on five vertices of a three-face mesh in a 0.747 client, and on
     // quads: the corners around a quad's corner)
     add("GetAdjacentVertices", method(|lua, engine, id, args| {
-        let v = id_arg(lua, engine, args, 1, VERTEX)?;
+        let v = id_arg(engine, args, 1, VERTEX)?;
         with_mesh(engine, id, false, |m| {
             let v = m.positions.at(VERTEX, v)?;
             let corners = m.corners_of(v);
@@ -3217,7 +3217,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
     // GetAdjacentFaces: the faces sharing an edge with it (a quad's diagonal is no edge: measured)
     add("GetAdjacentFaces", method(|lua, engine, id, args| {
-        let f = id_arg(lua, engine, args, 1, FACE)?;
+        let f = id_arg(engine, args, 1, FACE)?;
         with_mesh(engine, id, false, |m| {
             let f = m.faces.at(FACE, f)?;
             let face = *m.faces.get(f).expect("live");
@@ -3233,8 +3233,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     // never checked, so one that is no vertex of the face is "vertexId not found on requested face"; a setter's id is
     // checked after; a corner given another one comes to the front of its vertex's corners)
     for (name, kind) in [("GetVertexFaceNormal", NORMAL), ("GetVertexFaceColor", COLOR), ("GetVertexFaceUV", UV)] {
-        add(name, method(move |lua, engine, id, args| {
-            let (v, f) = (int64_arg(lua, engine, args, 1)?, int64_arg(lua, engine, args, 2)?);
+        add(name, method(move |_, engine, id, args| {
+            let (v, f) = (int64_arg(engine, args, 1)?, int64_arg(engine, args, 2)?);
             check_kind(f, FACE)?;
             let found = with_mesh(engine, id, false, |m| {
                 let (f, corner) = face_corner(m, v, f)?;
@@ -3244,8 +3244,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }));
     }
     for (name, kind) in [("SetVertexFaceNormal", NORMAL), ("SetVertexFaceColor", COLOR), ("SetVertexFaceUV", UV)] {
-        add(name, method(move |lua, engine, id, args| {
-            let (v, f, a) = (int64_arg(lua, engine, args, 1)?, int64_arg(lua, engine, args, 2)?, int64_arg(lua, engine, args, 3)?);
+        add(name, method(move |_, engine, id, args| {
+            let (v, f, a) = (int64_arg(engine, args, 1)?, int64_arg(engine, args, 2)?, int64_arg(engine, args, 3)?);
             check_kind(f, FACE)?;
             with_mesh(engine, id, true, |m| {
                 let (f, corner) = face_corner(m, v, f)?;
@@ -3449,7 +3449,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     // FindVerticesWithinSphere(center, radius): the vertices whose squared distance is at most the radius squared (a negative
     // radius as its size), in listing order (measured in a 0.747 client)
     add("FindVerticesWithinSphere", method(|lua, engine, id, args| {
-        let radius = r_engine_script::world::camera::in_script::number_param(engine, args.get(2), 2, "float")? as f32;
+        let radius = arguments::float_arg(engine, args, 2)? as f32;
         let center = vector3_arg(engine, args, 1)?;
         let ids = with_mesh(engine, id, false, |m| {
             let reach = radius * radius;
@@ -3510,7 +3510,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
     // MergeVertices(tolerance): Mesh::merge_vertices (allowed on a fixed-size mesh, measured)
     add("MergeVertices", method(|lua, engine, id, args| {
-        let tolerance = r_engine_script::world::camera::in_script::number_param(engine, args.get(1), 1, "float")? as f32;
+        let tolerance = arguments::float_arg(engine, args, 1)? as f32;
         let map = with_mesh(engine, id, true, |m| Ok(m.merge_vertices(tolerance)))?;
         engine.state.borrow().sched.charge(map.1 as f64 * crate::cost::REMOVE_UNUSED_VERTEX);
         let out = lua.create_table()?;
@@ -3533,8 +3533,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         Ok(values([LuaValue::Number(found.ok_or_else(|| err(format!("No bone named \"{name}\"")))?)]))
     })));
     // RemoveBone: its children lose their parent, its vertices its weights, the FACS poses the bone
-    add("RemoveBone", method(|lua, engine, id, args| {
-        let b = int64_arg(lua, engine, args, 1)?;
+    add("RemoveBone", method(|_, engine, id, args| {
+        let b = int64_arg(engine, args, 1)?;
         refuse_fixed(engine, id)?;
         check_kind(b, BONE)?;
         with_mesh(engine, id, true, |m| {
@@ -3557,8 +3557,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             Ok(none())
         })
     }));
-    add("ResetNormal", method(|lua, engine, id, args| {
-        let n = id_arg(lua, engine, args, 1, NORMAL)?;
+    add("ResetNormal", method(|_, engine, id, args| {
+        let n = id_arg(engine, args, 1, NORMAL)?;
         with_mesh(engine, id, true, |m| {
             let slot = m.normals.at(NORMAL, n)?;
             *m.normals.get_mut(slot).expect("live") = None;
@@ -3592,7 +3592,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
     add("SetFacsBonePose", method(|lua, engine, id, args| {
         let frame = cframe_of(args.get(3)).ok_or_else(|| err("Argument 3 missing or nil"))?;
-        let bone = int64_arg(lua, engine, args, 2)?;
+        let bone = int64_arg(engine, args, 2)?;
         let action = facs_unit(lua, engine, args.get(1), 1)?;
         refuse_fixed(engine, id)?;
         with_mesh(engine, id, true, |m| {
@@ -3658,6 +3658,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let ext = extension(engine);
         crate::editable::release(&mut engine.state.borrow_mut(), id);
         ext.meshes.borrow_mut().remove(&id);
+        ext.users.borrow_mut().remove(&id);
         ext.dirty.borrow_mut().remove(&id);
         Ok(none())
     }));

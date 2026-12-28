@@ -25,7 +25,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::{
     ClassId, Engine, Extension, InstanceId, NameId, Reflection, State,
     instance as core,
-    lua::{Args, Flow, convert, none, raise, values}, world::camera::cast_name,
+    lua::{Args, Flow, arguments::in_script as arguments, convert, none, raise, values},
     services::{Behaviors, getter, method},
     value::{Str, Value},
 };
@@ -595,7 +595,7 @@ fn index_arg(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i32, 
             Some(number) => number,
             None => return raise("Unable to cast string to int"),
         },
-        other => return raise(format!("Unable to cast {} to int", cast_name(engine, other))),
+        other => return raise(format!("Unable to cast {} to int", arguments::cast_name(engine, other))),
     };
     let rounded = number.round();
     Ok(if rounded >= i32::MIN as f64 && rounded <= i32::MAX as f64 { rounded as i32 } else { i32::MIN })
@@ -620,7 +620,7 @@ fn point_arg(engine: &Engine, args: &Args, at: usize) -> Result<ControlPoint, Fl
         LuaValue::Nil => raise(format!("Argument {at} missing or nil")),
         value => match point_of(engine, value) {
             Some(point) => Ok(point),
-            None => raise(format!("Unable to cast {} to Path2DControlPoint", cast_name(engine, value))),
+            None => raise(format!("Unable to cast {} to Path2DControlPoint", arguments::cast_name(engine, value))),
         },
     }
 }
@@ -787,9 +787,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add("SetControlPoints", method(move |_, engine, path, args| {
         let list = match args.get(1) {
             LuaValue::Nil => return raise("Argument 1 missing or nil"),
-            LuaValue::Table(list) if list.raw_len() > 0 || list.clone().pairs::<LuaValue, LuaValue>().next().is_none() => list.clone(),
-            LuaValue::Table(_) => return raise("Unable to cast Dictionary to Array"),
-            other => return raise(format!("Unable to cast {} to Array", cast_name(engine, other))),
+            LuaValue::Table(list) if crate::lua::arguments::array(list) => list.clone(),
+            other => return raise(format!("Unable to cast {} to Array", arguments::cast_name(engine, other))),
         };
         let mut points = Vec::with_capacity(list.raw_len());
         for index in 1..=list.raw_len() {
@@ -887,7 +886,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         ("GetTangentOnCurveArcLength", true, true),
     ] {
         add(name, method(move |lua, engine, path, args| {
-            let t = r_engine_script::world::camera::in_script::number_param(engine, args.get(1), 1, "float")? as f32;
+            let t = arguments::float_arg(engine, args, 1)? as f32;
             let curve = queried(engine, path, Some(name))?;
             let located = if by_length { curve.locate_by_length(t) } else { curve.locate(t) };
             let Some((index, local)) = located else {

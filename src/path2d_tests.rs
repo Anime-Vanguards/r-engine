@@ -693,3 +693,19 @@ fn a_path_queried_again_answers_as_one_made_anew() {
 fn a_test_script_is_checked_after_it_waits() {
     run("task.wait(1) assert(false, 'checked after the wait')");
 }
+
+/// The list and the curve's queries take and name their arguments as every other method does: a value of a wrong type by its own
+/// name, a boolean or text that begins with a number as the number
+#[test]
+fn a_paths_arguments_are_cast_as_other_methods_cast_them() {
+    let lines = printed(&format!(
+        r#"{HELPERS}
+        local Path = Instance.new("Path2D")
+        Path.Parent = Instance.new("Frame")
+        print(Try(function() Path:SetControlPoints(CFrame.new()) end), "|", Try(function() Path:SetControlPoints(coroutine.create(print)) end), "|", Try(function() Path:SetControlPoints(Enum.Material) end))
+        Path:SetControlPoints({{ Point(Offset(0, 0)), Point(Offset(100, 0)) }})
+        print(Path:GetPositionOnCurve("0.5x") == Path:GetPositionOnCurve(0.5), Path:GetPositionOnCurve(true) == Path:GetPositionOnCurve(1), Try(function() Path:GetPositionOnCurve("x") end))
+        "#
+    ));
+    assert_eq!(lines, ["Unable to cast CoordinateFrame to Array | Unable to cast null to Array | Unable to cast null to Array", "true true Unable to cast string to float"]);
+}

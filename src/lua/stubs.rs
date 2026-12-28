@@ -621,6 +621,29 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             Ok(())
         })?,
     )?;
+    // the name a cast error has for a value (arguments/in_script.rs cast_name)
+    let e = engine.clone();
+    r.set("CastName", super::lua_fn(lua, move |_, value: LuaValue| Ok(super::arguments::in_script::cast_name(&e, &value)))?)?;
+    // the number a "float", "double", "int" or "int64" parameter reads a text as, or nil where it takes none (arguments.rs number)
+    let e = engine.clone();
+    r.set(
+        "NumberText",
+        super::lua_fn(lua, move |_, (text, kind): (LuaValue, String)| {
+            if kind == "int64" {
+                return Ok(super::convert::int64_argument(&e, &text, 0).ok().map(|whole| whole as f64));
+            }
+            let LuaValue::String(bytes) = &text else { return Ok(None) };
+            Ok(super::arguments::number(&text, kind == "int").then(|| super::convert::in_luacore::leading_number(&bytes.as_bytes())).flatten())
+        })?,
+    )?;
+    // TextService:GetFamilyInfoAsync: a family's name and faces, `{ { weight, style } }`, or nil (text_measure.rs family_info)
+    r.set(
+        "FamilyInfo",
+        super::lua_fn(lua, |_, named: LuaString| {
+            let info = crate::text_measure::family_info(&named.to_string_lossy());
+            Ok(info.map(|(name, faces)| (Some(name), Some(faces.into_iter().map(|(weight, style)| vec![weight, style]).collect::<Vec<_>>()))).unwrap_or_default())
+        })?,
+    )?;
     // Model:PivotTo, ScaleTo and the like: many part moves as one step, of a kind (world::joints Moves)
     let e = engine.clone();
     r.set(

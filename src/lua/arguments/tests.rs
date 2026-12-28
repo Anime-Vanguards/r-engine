@@ -120,4 +120,8 @@ fn a_number_is_read_as_strtod_reads_it() {
     ] {
         assert_eq!(number_length(text.as_bytes()), length, "{text:?}");
     }
+    // (and what it reads: one reading for the checks and for every conversion)
+    for (text, number) in [("5x", 5.0), (" \t-5", -5.0), ("0x10", 16.0), ("0x.8", 0.5), ("0x1p4", 16.0), ("0x1.8P-1z", 0.75), ("-0x10", -16.0), ("1e3", 1000.0), ("infx", f64::INFINITY)] {
+        assert_eq!(crate::lua::convert::in_luacore::strtod(text.as_bytes()).map(|(number, _)| number), Some(number), "{text:?}");
+    }
 }

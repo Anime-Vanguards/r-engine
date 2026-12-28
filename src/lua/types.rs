@@ -939,46 +939,9 @@ pub fn date_time_self_cast(value: &LuaValue) -> Result<f64, Flow> {
     }
     match value {
         LuaValue::Nil => raise("Argument 1 missing or nil"),
-        LuaValue::String(text) => Ok(leading_number(&text.as_bytes())),
+        LuaValue::String(text) => Ok(super::convert::in_luacore::leading_number(&text.as_bytes()).unwrap_or(0.0)),
         other => raise(format!("Unable to cast {} to DateTime", lune_roblox::datatypes::script_error::cast_name(other))),
     }
-}
-
-/// The decimal number a string starts with (spaces, a sign, digits, a fraction, an exponent), as strtod reads it; 0 when
-/// it starts with none.
-fn leading_number(bytes: &[u8]) -> f64 {
-    let mut end = 0;
-    while end < bytes.len() && bytes[end].is_ascii_whitespace() {
-        end += 1;
-    }
-    let start = end;
-    if end < bytes.len() && (bytes[end] == b'+' || bytes[end] == b'-') {
-        end += 1;
-    }
-    let digits = |from: usize| bytes[from..].iter().take_while(|byte| byte.is_ascii_digit()).count();
-    let whole = digits(end);
-    end += whole;
-    let mut fraction = 0;
-    if end < bytes.len() && bytes[end] == b'.' {
-        fraction = digits(end + 1);
-        if whole + fraction > 0 {
-            end += 1 + fraction;
-        }
-    }
-    if whole + fraction == 0 {
-        return 0.0;
-    }
-    if end < bytes.len() && (bytes[end] == b'e' || bytes[end] == b'E') {
-        let mut exponent = end + 1;
-        if exponent < bytes.len() && (bytes[exponent] == b'+' || bytes[exponent] == b'-') {
-            exponent += 1;
-        }
-        let count = digits(exponent);
-        if count > 0 {
-            end = exponent + count;
-        }
-    }
-    std::str::from_utf8(&bytes[start..end]).ok().and_then(|text| text.parse().ok()).unwrap_or(0.0)
 }
 
 /// A fromUniversalTime unit as a client's 32-bit field holds it: truncated toward zero; not-a-number and a value outside

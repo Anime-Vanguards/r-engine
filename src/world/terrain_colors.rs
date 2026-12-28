@@ -14,7 +14,7 @@
 use std::str::FromStr;
 
 use mlua::prelude::*;
-use rbx_dom_weak::types::{Color3, Color3uint8, MaterialColors, TerrainMaterials};
+use rbx_dom_weak::types::{Color3, MaterialColors, TerrainMaterials};
 use rustc_hash::FxHashMap;
 
 use super::terrain::MATERIALS;
@@ -70,18 +70,8 @@ pub fn color(args: &Args) -> Result<Color3, Flow> {
         return Ok(color);
     }
     let LuaValue::String(text) = value else { return raise("Argument 2 missing or nil") };
-    let text = text.as_bytes();
-    let hex = text.strip_prefix(b"#").or_else(|| text.strip_prefix(b"0x")).filter(|digits| digits.len() == 6);
-    if let Some(digits) = hex {
-        let byte = |at: usize| std::str::from_utf8(&digits[at..at + 2]).ok().and_then(|pair| u8::from_str_radix(pair, 16).ok()).unwrap_or(0);
-        return Ok(Color3::from(Color3uint8::new(byte(0), byte(2), byte(4))));
-    }
-    let mut parts = text.split(|byte| matches!(byte, b',' | b';')).map(|part| {
-        let read = &part[..crate::lua::arguments::number_length(part)];
-        std::str::from_utf8(read).ok().and_then(|read| read.trim().parse::<f32>().ok()).unwrap_or(0.0)
-    });
-    let mut next = || parts.next().unwrap_or(0.0);
-    Ok(Color3::new(next(), next(), next()))
+    let [r, g, b] = crate::lua::arguments::in_script::color_text(&text.as_bytes()).unwrap_or_default();
+    Ok(Color3::new(r, g, b))
 }
 
 /// The colour the terrain material named `name` (one of [`MATERIALS`]) has in `terrain`'s colours: the place's, else Roblox's

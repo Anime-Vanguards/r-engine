@@ -326,54 +326,7 @@ fn space(byte: u8) -> bool {
 /// How many bytes at `text`'s start C's strtod reads as a number, the space before it included; 0 for none
 #[doc(hidden)]
 pub fn number_length(text: &[u8]) -> usize {
-    let mut at = text.iter().position(|&byte| !space(byte)).unwrap_or(text.len());
-    if matches!(text.get(at), Some(b'+' | b'-')) {
-        at += 1;
-    }
-    let rest = &text[at..];
-    for word in [&b"infinity"[..], b"inf", b"nan"] {
-        if rest.len() >= word.len() && rest[..word.len()].eq_ignore_ascii_case(word) {
-            let after = &rest[word.len()..];
-            // (a NaN's payload, "nan(1)")
-            let payload = match (word, after.iter().position(|&byte| byte == b')')) {
-                (b"nan", Some(end)) if after[0] == b'(' && after[1..end].iter().all(|byte| byte.is_ascii_alphanumeric() || *byte == b'_') => end + 1,
-                _ => 0,
-            };
-            return at + word.len() + payload;
-        }
-    }
-    // (digits, a point, digits; an exponent with its digits)
-    let read = |rest: &[u8], digit: fn(&u8) -> bool, exponent: u8| {
-        let mut end = rest.iter().take_while(|byte| digit(byte)).count();
-        let mut digits = end;
-        if rest.get(end) == Some(&b'.') {
-            let after = rest[end + 1..].iter().take_while(|byte| digit(byte)).count();
-            digits += after;
-            end += 1 + after;
-        }
-        if digits == 0 {
-            return 0;
-        }
-        if rest.get(end).is_some_and(|byte| byte.eq_ignore_ascii_case(&exponent)) {
-            let signed = end + 1 + usize::from(matches!(rest.get(end + 1), Some(b'+' | b'-')));
-            let power = rest[signed.min(rest.len())..].iter().take_while(|byte| byte.is_ascii_digit()).count();
-            if power > 0 {
-                end = signed + power;
-            }
-        }
-        end
-    };
-    let hex = match rest {
-        [b'0', b'x' | b'X', digits @ ..] => read(digits, u8::is_ascii_hexdigit, b'p'),
-        _ => 0,
-    };
-    if hex > 0 {
-        return at + 2 + hex;
-    }
-    match read(rest, u8::is_ascii_digit, b'e') {
-        0 => 0,
-        length => at + length,
-    }
+    crate::lua::convert::in_luacore::strtod(text).map_or(0, |(_, length)| length)
 }
 
 /// Luau's own type name of a value

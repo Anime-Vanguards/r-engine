@@ -32,7 +32,7 @@ local Options = R.Options
 local Cost = R.Cost
 local Mute = R.Mute
 local Charge = R.Charge
-local Pack, Unpack = table.pack, table.unpack; --[[ a CFrame parameter as a client casts it (PivotTo: measured, Studio 0.747, tools/parity/probes/instance_api_texts.luau): nil "Argument 1 missing or nil", another value "Unable to cast double to CoordinateFrame", named as camera.rs cast_name names it, without a position ]] local function CastCFrame(Value) if Value == nil then error("Argument 1 missing or nil", 0) end local Kind = typeof(Value) if Kind == "table" then Kind = if rawlen(Value) > 0 or next(Value) == nil then "Array" else "Dictionary" elseif Kind == "EnumItem" then Kind = tostring(Value.EnumType) else Kind = ({ number = "double", boolean = "bool", ["function"] = "Function", thread = "null", Enum = "null", Enums = "null", userdata = "null", RBXScriptSignal = "EventInstance" })[Kind] or Kind end error(`Unable to cast {Kind} to CoordinateFrame`, 0) end
+local Pack, Unpack = table.pack, table.unpack; --[[ a CFrame parameter as a client casts it (PivotTo: measured, Studio 0.747, tools/parity/probes/instance_api_texts.luau): nil "Argument 1 missing or nil", another value "Unable to cast double to CoordinateFrame", without a position ]] local function CastCFrame(Value) if Value == nil then error("Argument 1 missing or nil", 0) end error(`Unable to cast {R.CastName(Value)} to CoordinateFrame`, 0) end
 
 -- Methods Studio does in one native call that this file does in Luau price themselves (cost.rs: the whole call, measured
 -- in Studio); the Instance API's charges for the reads and writes made here meanwhile are dropped.
@@ -1289,12 +1289,20 @@ end)
 -- TextService: family metadata of a font family asset / json path
 Method("TextService", "GetFamilyInfoAsync", function(_, AssetId)
 	local Id = ContentIdArg(AssetId)
-	return {
-		Name = string.match(Id, "([^/]+)%.json$") or Id,
-		Faces = {
-			{ Name = "Regular", Weight = EnumItem("FontWeight", "Regular"), Style = EnumItem("FontStyle", "Normal") },
-		},
-	}
+	local Name, Known = R.FamilyInfo(Id)
+	local Faces = {}
+	if not Known then
+		-- (an asset's family file is not read here: its name and faces are stand-ins)
+		Missing("TextService", `GetFamilyInfoAsync of {Id} (its name and faces)`)
+	end
+	for _, Face in Known or { { "Regular", "Normal" } } do
+		local Weight, Style = Face[1], Face[2]
+		-- (named as Roblox's family files name them: "Semi Bold", "Semi Bold Italic", "Italic", "Black")
+		local FaceName = if Weight == "Heavy" then "Black" else string.gsub(Weight, "(%l)(%u)", "%1 %2")
+		if Style == "Italic" then FaceName = if Weight == "Regular" then "Italic" else `{FaceName} Italic` end
+		table.insert(Faces, { Name = FaceName, Weight = EnumItem("FontWeight", Weight), Style = EnumItem("FontStyle", Style) })
+	end
+	return { Name = Name or string.match(Id, "([^/]+)%.json$") or Id, Faces = Faces }
 end)
 
 -- SharedTableRegistry: a name holds one SharedTable, made on the first Get (measured in Studio 2026-10-23: a
@@ -1336,11 +1344,6 @@ local function RegistryName(Name)
 	end
 end
 
--- What SetSharedTable's cast error calls a value that is not a SharedTable (measured): a number "double", a boolean "bool",
--- a table "Array" (empty or with an array part) or "Dictionary", a function "Function", a CFrame "CoordinateFrame", an
--- EnumItem its enum's name ("Material"), a thread, the Enum global or a newproxy "null" (an enum, as the global: not
--- measured), anything else its type.
-local RegistryCastNames = { number = "double", boolean = "bool", ["function"] = "Function", CFrame = "CoordinateFrame", thread = "null", Enums = "null", Enum = "null", userdata = "null" }
 
 -- A table the registry holds is marked, as a client marks it (lua/shared_table.rs `Shared::mark`, measured: the table Set
 -- gets, also when its name then raises, and the one a Get makes).
@@ -1359,10 +1362,8 @@ Method("SharedTableRegistry", "GetSharedTable", function(_, Name)
 end)
 Method("SharedTableRegistry", "SetSharedTable", function(_, Name, Value)
 	if Value ~= nil and typeof(Value) ~= "SharedTable" then
-		-- (a table's raw length, as SetAttribute names one: a client runs no __len here, measured)
-		local Kind = if type(Value) == "table" then (if rawlen(Value) > 0 or next(Value) == nil then "Array" else "Dictionary") else typeof(Value)
-		Kind = if Kind == "EnumItem" then tostring(Value.EnumType) else RegistryCastNames[Kind] or Kind
-		error(`Unable to cast {Kind} to SharedTable`, 0)
+		-- (a table by its raw length: a client runs no __len here, measured)
+		error(`Unable to cast {R.CastName(Value)} to SharedTable`, 0)
 	end
 	MarkSharedTable(Value)
 	SharedTables[RegistryName(Name)] = Value
@@ -1734,9 +1735,7 @@ local function LogType(MessageType)
 			return Candidate
 		end
 	end
-	local Type = typeof(MessageType)
-	local Name = if Type == "number" then "double" elseif Type == "EnumItem" then tostring(MessageType.EnumType) else Type
-	error(`Unable to cast {Name} to MessageType`, 0)
+	error(`Unable to cast {R.CastName(MessageType)} to MessageType`, 0)
 end
 Method("LogService", "Log", Priced(function(Self, MessageType, Message, Context)
 	local Item = LogType(MessageType)
@@ -1797,19 +1796,7 @@ ContentIdArg = function(Value, Index)
 	elseif type(Value) == "string" then
 		return Value
 	end
-	local Kind = typeof(Value)
-	if Kind == "number" then
-		Kind = "double"
-	elseif Kind == "boolean" then
-		Kind = "bool"
-	elseif Kind == "table" then
-		Kind = if #Value > 0 or next(Value) == nil then "Array" else "Dictionary"
-	elseif Kind == "function" then
-		Kind = "Function"
-	elseif Kind == "EnumItem" then
-		Kind = tostring(Value.EnumType)
-	end
-	error(`Unable to cast {Kind} to ContentId`, 0)
+	error(`Unable to cast {R.CastName(Value)} to ContentId`, 0)
 end
 
 -- (one signal for each id: R.ContentSignal at the end of this file)
@@ -1952,25 +1939,7 @@ end
 -- "Array" (a table with an array part, or empty) or "Dictionary", "Function", an item's enum, "null" for a userdata of no type,
 -- else its type; nil, where the argument has no default, "Argument <n> missing or nil". An Object takes nil and any Instance
 -- ("Unable to cast value to Object" for anything else); a string takes a number as its text (StringParam).
-local CastName = function(Value)
-	local Kind = typeof(Value)
-	if Kind == "number" then
-		return "double"
-	elseif Kind == "boolean" then
-		return "bool"
-	elseif Kind == "table" then
-		return if rawlen(Value) > 0 or next(Value) == nil then "Array" else "Dictionary"
-	elseif Kind == "function" then
-		return "Function"
-	elseif Kind == "EnumItem" then
-		return tostring(Value.EnumType)
-	elseif Kind == "CFrame" then
-		return "CoordinateFrame"
-	elseif Kind == "userdata" then
-		return "null"
-	end
-	return Kind
-end
+local CastName = R.CastName -- (lua/arguments.rs cast_name, the one naming of a value in a cast error)
 local Cast = {}
 function Cast.Object(Value)
 	if Value ~= nil and typeof(Value) ~= "Instance" and typeof(Value) ~= "Object" then
@@ -1984,7 +1953,9 @@ function Cast.string(Value, Index, Default)
 	end
 	return StringParam.Read(Value, Index)
 end
--- (a number, or a string that reads as one; int and int64 round half away from zero: AddEmote's 1.5 is 2, 2.5 is 3)
+-- (as a client casts them, tools/parity/expected/argument_checks.txt: a number, a boolean as 1 or 0, a text that starts with a number
+-- for a float or a double, that is one for an int and that is a whole decimal one for an int64; int and int64 round half away from
+-- zero: AddEmote's 1.5 is 2, 2.5 is 3)
 local function Number(Value, Index, Default, Type)
 	if Value == nil then
 		if Default ~= nil then
@@ -1992,7 +1963,10 @@ local function Number(Value, Index, Default, Type)
 		end
 		error(`Argument {Index} missing or nil`, 0)
 	end
-	local Read = if type(Value) == "number" then Value elseif type(Value) == "string" then tonumber(Value) else nil
+	local Read = if type(Value) == "number" then Value
+		elseif type(Value) == "boolean" then (if Value then 1 else 0)
+		elseif type(Value) == "string" then R.NumberText(Value, Type)
+		else nil
 	if Read == nil then
 		error(`Unable to cast {CastName(Value)} to {Type}`, 0)
 	end
@@ -2404,6 +2378,10 @@ function Cast.bool(Value, Index, Default)
 			return Default
 		end
 		error(`Argument {Index} missing or nil`, 0)
+	elseif type(Value) == "number" then
+		return Value ~= 0
+	elseif type(Value) == "string" and (string.lower(Value) == "true" or string.lower(Value) == "false") then
+		return string.lower(Value) == "true"
 	elseif type(Value) ~= "boolean" then
 		error(`Unable to cast {CastName(Value)} to bool`, 0)
 	end
@@ -3049,18 +3027,8 @@ for _, Type in RigidOrder do
 		return ""
 	end)
 end
-local function IncludeRigid(Value, Index)
-	if Value == nil then
-		error(`Argument {Index} missing or nil`, 0)
-	elseif type(Value) == "number" then
-		return Value ~= 0
-	elseif type(Value) ~= "boolean" then
-		error(`Unable to cast {CastName(Value)} to bool`, 0)
-	end
-	return Value
-end
 Method("HumanoidDescription", "GetAccessories", function(Self, Include)
-	Include = IncludeRigid(Include, 1)
+	Include = Cast.bool(Include, 1)
 	local List = {}
 	for _, Entry in Accessories(Self) do
 		if Include or Entry.IsLayered then
@@ -3097,7 +3065,7 @@ local function AccessoryEntry(Given)
 	return Entry
 end
 Method("HumanoidDescription", "SetAccessories", function(Self, List, Include)
-	Include = IncludeRigid(Include, 2)
+	Include = Cast.bool(Include, 2)
 	Cast.Array(List, 1)
 	local Kept = {}
 	for Index = 1, rawlen(List) do
@@ -3346,9 +3314,6 @@ end)
 -- online friends (the other three). What the web answers is the profile's (profile.luau); the offline player has no friends
 -- (false, empty lists), where the web refuses a client signed in to no account.
 local FriendsOnlineCap = 200
-local function FriendCastName(Value)
-	return if type(Value) == "thread" then "null" else CastName(Value)
-end
 -- An "int" count: nil the default, a number rounded half away from zero, NaN, the infinities and numbers out of int's range
 -- -2^31; true 1, false 0; a string only a whole decimal in int's range
 local function FriendCount(Value)
@@ -3366,7 +3331,7 @@ local function FriendCount(Value)
 			return Count
 		end
 	end
-	error(`Unable to cast {FriendCastName(Value)} to int`, 0)
+	error(`Unable to cast {CastName(Value)} to int`, 0)
 end
 -- A question the player asks the web about its friends (Kind "friends") or its online friends ("online"). Its first one of a
 -- kind waits for the answer, here a resumption; where the thread cannot yield it raises "thread is not yieldable", the question
