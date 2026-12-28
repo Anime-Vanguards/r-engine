@@ -4,6 +4,7 @@ use super::*;
 use crate::reflection::ClassId;
 use crate::reflection::Reflection;
 use rustc_hash::FxHashMap;
+use std::borrow::Cow;
 use std::cell::OnceCell;
 
 #[doc(hidden)]
@@ -256,6 +257,35 @@ pub fn locale(text: &[u8]) -> Bytes {
     text.iter().map(|&byte| if byte == b'_' { b'-' } else { byte.to_ascii_lowercase() }).collect()
 }
 
+/// The first of the 128 characters (the last of Unicode's private ones) that stand for the bytes 0x80 to 0xFF of no UTF-8 character
+/// while a JSON text is read: serde_json's strings are UTF-8, a client's (and Luau's) any bytes
+const STRAY: u32 = 0x10_FF80;
+
+/// `text` as UTF-8, each byte of no character in it as its stand-in ([`STRAY`], [`strayed`])
+fn readable(text: &[u8]) -> Cow<'_, str> {
+    if let Ok(text) = std::str::from_utf8(text) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len() + 16);
+    for chunk in text.utf8_chunks() {
+        out.push_str(chunk.valid());
+        out.extend(chunk.invalid().iter().filter_map(|&byte| char::from_u32(STRAY + u32::from(byte) - 0x80)));
+    }
+    Cow::Owned(out)
+}
+
+/// The bytes a string of [`readable`]'s text stands for
+fn strayed(text: &str) -> Bytes {
+    let mut out = Bytes::with_capacity(text.len());
+    for character in text.chars() {
+        match u32::from(character).checked_sub(STRAY) {
+            Some(byte) => out.push(byte as u8 + 0x80),
+            None => out.extend_from_slice(character.encode_utf8(&mut [0; 4]).as_bytes()),
+        }
+    }
+    out
+}
+
 /// A JSON text's value, or the parse error a client names (RapidJSON's texts: measured, an empty text, one followed by more, and
 /// any other fault as "Unspecific syntax error.")
 fn parse_json(text: &[u8]) -> Result<serde_json::Value, &'static str> {
@@ -276,13 +306,15 @@ fn parse_json(text: &[u8]) -> Result<serde_json::Value, &'static str> {
 /// made lower case with `-`, the first of those that end up equal kept, an empty one too), the entries filed as SetEntries
 /// files them
 pub fn parse_contents(text: &[u8]) -> Result<Entries, String> {
-    let json = parse_json(text).map_err(|problem| format!("JSON parse error: {problem}"))?;
+    let read = readable(text);
+    let bytes: fn(&str) -> Bytes = if matches!(read, Cow::Owned(_)) { strayed } else { |text| text.as_bytes().to_vec() };
+    let json = parse_json(read.as_bytes()).map_err(|problem| format!("JSON parse error: {problem}"))?;
     let serde_json::Value::Array(items) = json else { return Err("Root is not an array".into()) };
     let mut entries = Builder::default();
     for (index, item) in items.into_iter().enumerate() {
         let serde_json::Value::Object(fields) = item else { return Err("Entry is not an object".into()) };
         let text = |name: &str| match fields.get(name) {
-            Some(serde_json::Value::String(text)) => text.as_bytes().to_vec(),
+            Some(serde_json::Value::String(text)) => bytes(text),
             _ => Vec::new(),
         };
         let values = match fields.get("values") {
@@ -301,9 +333,9 @@ pub fn parse_contents(text: &[u8]) -> Result<Entries, String> {
         // (a JSON object's members by name, as a client's map keeps them)
         for (name, value) in values {
             let serde_json::Value::String(value) = value else { return Err("Entry values value is not a string".into()) };
-            let id = locale(name.as_bytes());
+            let id = locale(&bytes(name));
             if entry.value(&id).is_none() {
-                entry.set_value(id, value.as_bytes().to_vec());
+                entry.set_value(id, bytes(value));
             }
         }
         entries.add(entry, index + 1)?;

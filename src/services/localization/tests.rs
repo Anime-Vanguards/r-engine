@@ -444,6 +444,21 @@ fn contents_are_the_json_a_client_writes_and_reads() {
     );
 }
 
+/// A table whose texts are not all UTF-8 (Luau's strings are any bytes) keeps its entries in a copy and through its own contents
+#[test]
+fn contents_keep_texts_that_are_not_utf_8() {
+    let lines = printed(
+        r#"
+        local L = Instance.new("LocalizationTable")
+        L:SetEntries({ { Key = "k", Source = "caf\xE9 \u{20AC}", Values = { ["es-es"] = "\xFF\xFEv" } }, { Key = "q", Source = "s", Values = { ["es-es"] = "w" } } })
+        local Copy = L:Clone()
+        print(#Copy:GetEntries(), Copy:GetEntries()[1].Source == "caf\xE9 \u{20AC}", Copy:GetTranslator("es-es"):FormatByKey("k") == "\xFF\xFEv", Copy:GetTranslator("es-es"):FormatByKey("q"))
+        print(Try(L.SetContents, L, L:GetContents()), #L:GetEntries(), L:GetContents() == Copy:GetContents())
+        "#,
+    );
+    assert_eq!(lines, ["2 true true w", "=nil 2 true"]);
+}
+
 /// What a Translator is (a new instance each call, named "Instance", locked parent, read-only LocaleId, no copy) and
 /// LocalizationService's other answers, the same on a server; Roblox's own members raise
 #[test]
