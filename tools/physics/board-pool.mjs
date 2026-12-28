@@ -15,6 +15,7 @@
 //
 // Kill switch: AV_BOARD_POOL=0 (AV_BOARD_FAST=0 turns it off with the other board speedups): the board runs its phase
 // groups and workers as before.
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -82,18 +83,36 @@ function writeLedgerFile(file, ledger) {
 	}
 }
 
-// The ledger, read and changed under a lock file (a lock older than 10 s is a crashed writer's and is taken over).
+const abandoned = file => { try { return Date.now() - fs.statSync(file).mtimeMs > 10_000; } catch { return false; } };
+
+// Removes a crashed writer's lock (one older than 10 s). Boards that find the same one take turns: the age is read again under
+// a lock of the takeover's own, or the second would remove the lock the first had taken by then.
+export function takeOverLock(lock) {
+	if (!abandoned(lock)) return false;
+	const turn = lock + ".takeover";
+	try { fs.closeSync(fs.openSync(turn, "wx")); }
+	catch {
+		try { if (abandoned(turn)) fs.rmSync(turn, { force: true }); } catch {}
+		return false;
+	}
+	try {
+		if (!abandoned(lock)) return false;
+		fs.rmSync(lock, { force: true });
+		return true;
+	} catch { return false; } finally { try { fs.rmSync(turn, { force: true }); } catch {} }
+}
+
+// The ledger, read and changed under a lock file, which names its holder: a holder that took longer than 10 s and was taken
+// over leaves the next one's lock alone.
 function withLedger(dir, change) {
 	fs.mkdirSync(dir, { recursive: true });
 	const file = path.join(dir, "slots.json"), lock = path.join(dir, "slots.lock");
-	const deadline = Date.now() + 5000;
+	const deadline = Date.now() + 5000, holder = `${process.pid} ${randomUUID()}`;
 	for (;;) {
-		try { fs.closeSync(fs.openSync(lock, "wx")); break; }
+		try { fs.writeFileSync(lock, holder, { flag: "wx" }); break; }
 		catch (error) {
 			if (error.code !== "EEXIST" && !transientFs(error)) throw error;
-			if (error.code === "EEXIST") {
-				try { if (Date.now() - fs.statSync(lock).mtimeMs > 10_000) { fs.rmSync(lock, { force: true }); continue; } } catch {}
-			}
+			if (error.code === "EEXIST" && takeOverLock(lock)) continue;
 			if (Date.now() > deadline) throw new Error("the board pool's ledger stayed locked");
 			sleepSync(5 + Math.random() * 20);
 		}
@@ -104,7 +123,7 @@ function withLedger(dir, change) {
 		const result = change(ledger);
 		writeLedgerFile(file, ledger);
 		return result;
-	} finally { try { fs.rmSync(lock, { force: true }); } catch {} }
+	} finally { try { if (fs.readFileSync(lock, "utf8") === holder) fs.rmSync(lock, { force: true }); } catch {} }
 }
 
 // Max-min fair cap for this board: boards that need fewer than an even share (e.g. tailing on one heavy scene) leave

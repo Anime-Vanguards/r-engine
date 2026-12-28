@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { runBatch } from "../parity/run.mjs";
 import { rEngineRun } from "./scenario.mjs";
 import { timingTakes } from "./truth.mjs";
 import { parseTrace } from "./trace.mjs";
@@ -12,19 +11,6 @@ export function median(values) {
 	const sorted = [...values].sort((a, b) => a - b);
 	const middle = Math.floor(sorted.length / 2);
 	return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-}
-
-function withWallProfile(file, run) {
-	const options = { R_INTERFACE_LUAU_PROFILE: file, R_INTERFACE_LUAU_PROFILE_CLOCK: "host", R_INTERFACE_LUAU_PROFILE_UNIT: "ms" };
-	const saved = new Map(Object.keys(options).map(key => [key, process.env[key]]));
-	Object.assign(process.env, options);
-	try { return run(); }
-	finally {
-		for (const [key, value] of saved) {
-			if (value === undefined) delete process.env[key];
-			else process.env[key] = value;
-		}
-	}
 }
 
 export function timingWindow(s, summary, side = s.context, clock = summary.physicsTiming) {
@@ -50,7 +36,7 @@ export function timingWindow(s, summary, side = s.context, clock = summary.physi
 }
 
 function nativeSample(s, rEngine, scratch, extra) {
-	const run = rEngineRun(s, scratch, extra, 1, "timing");
+	const run = rEngineRun(s, scratch, extra, true);
 	fs.writeFileSync(run.harness, run.text);
 	const { value: result, host } = measureREngine(lane => spawnSync(...lane(rEngine, ["run", "--harness", run.harness, ...run.args]), {
 		env: { ...process.env, R_ENGINE_PHYSICS_TIMING: "1" }, encoding: "utf8", windowsHide: true,
@@ -73,12 +59,14 @@ function nativeSamplesBySide(s, rEngine, scratch, extra) {
 	return Object.fromEntries(Object.keys(first).map(side => [side, runs.map(run => run[side])]));
 }
 
+const noTimer = side => `Use an r-engine release with per-frame ${side} physics timing.`;
+
 export function localPerformance(s, rEngine, scratch, extra) {
 	const samples = nativeSamplesBySide(s, rEngine, scratch, extra);
 	const roles = s.context === "loopback" ? ["server", "client"] : [s.context];
 	const bySide = {};
 	for (const side of roles) {
-		if (!samples[side]) throw new Error(`Use an r-engine release with per-frame ${side} physics timing.`);
+		if (!samples[side]) throw new Error(noTimer(side));
 		const runs = samples[side];
 		const rates = runs.map(t => t.wall[side] / t.simulated);
 		bySide[side] = { rEngineMs: median(rates), rEngineAtClockMs: atReferenceClock(runs, t => t.wall[side] / t.simulated), rEngineRange: [Math.min(...rates), Math.max(...rates)],
@@ -137,55 +125,22 @@ export function performance(s, truth, rEngine, scratch, extra) {
 	});
 	if (byTake.length < 2) throw new Error("the recording has fewer than two exclusive timing takes");
 	const sides = Object.keys(byTake[0]);
-	const windowFrames = s.frames - s.perfFrom + 1;
-	let sequence = 0;
-	function profile(repeats) {
-		const wall = Object.fromEntries(sides.map(side => [side, 0]));
-		// Paired repetitions get fresh connected worlds. Single-role scenarios reset their own
-		// scene between repetitions in one process. The counters only run in the declared window.
-		const launches = s.context === "loopback" ? repeats : 1;
-		for (let i = 0; i < launches; i++) {
-			const file = path.join(scratch, `perf-${sequence++}.folded`);
-			const [ran] = withWallProfile(file, () => runBatch(rEngine, [rEngineRun(s, scratch, extra, repeats / launches, true)]));
-			if (ran.errors.length) throw new Error([...ran.errors, ...ran.messages].join(", "));
-			for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
-				const match = /^physics-(server|client);\(r-engine engine step: physics\) (\d+)$/.exec(line);
-				if (match && Object.hasOwn(wall, match[1])) wall[match[1]] += Number(match[2]);
-			}
-		}
-		return { wall, simulated: windowFrames * repeats / 60, repeats };
-	}
-	function sample(repeats) {
-		const { value, host } = measureREngine(() => profile(repeats));
-		return { ...value, host };
-	}
 	const host = nativeSamplesBySide(s, rEngine, scratch, extra);
-	const sampledSides = sides.filter(side => !host[side]);
-	let sampled = [];
-	if (sampledSides.length) {
-		const limit = s.context === "loopback" ? 64 : Math.max(2, Math.min(512, Math.floor(65000 / s.frames)));
-		let repeats = 2;
-		let first = sample(repeats);
-		while (Math.min(...sampledSides.map(side => first.wall[side])) < 5 && repeats < limit) {
-			repeats = Math.min(limit, repeats * 2);
-			first = sample(repeats);
-		}
-		sampled = [first, sample(repeats), sample(repeats)];
-	}
 	const bySide = {};
 	for (const side of sides) {
-		const samples = host[side] ?? sampled;
+		const samples = host[side];
+		if (!samples) throw new Error(noTimer(side));
 		const rEngineTimes = samples.map(t => t.wall[side] / t.simulated);
 		const robloxTimes = byTake.map(t => t[side].msPerSecond);
 		const rEngineMs = median(rEngineTimes), robloxMs = median(robloxTimes);
-		const method = (host[side] ? "host physics step" : "sampled physics zone") + " / PreSimulation–PostSimulation";
+		const method = "host physics step / PreSimulation–PostSimulation";
 		bySide[side] = qualifyTiming({ method, rEngineMs, rEngineAtClockMs: atReferenceClock(samples, t => t.wall[side] / t.simulated), robloxMs, ratio: rEngineMs > 0 ? rEngineMs / robloxMs : null,
 			rEngineRange: [Math.min(...rEngineTimes), Math.max(...rEngineTimes)], robloxRange: [Math.min(...robloxTimes), Math.max(...robloxTimes)] }, timingHost(samples));
-		if (s.cohorts?.length) bySide[side].cohorts = cohortReport(s.cohorts, samples.filter(t => t.series), byTake.map(t => t[side]));
+		if (s.cohorts?.length) bySide[side].cohorts = cohortReport(s.cohorts, samples, byTake.map(t => t[side]));
 	}
 	const primary = bySide[s.context === "loopback" ? "server" : s.context];
-	const samples = s.context === "loopback" ? (host.server ?? sampled) : (host[s.context] ?? sampled);
-	const allSamples = s.context === "loopback" ? sides.flatMap(side => host[side] ?? sampled) : samples;
+	const samples = s.context === "loopback" ? host.server : host[s.context];
+	const allSamples = s.context === "loopback" ? sides.flatMap(side => host[side]) : samples;
 	return { ...qualifyTiming(primary, timingHost(allSamples)), byTake, bySide, samples, ...(s.context === "loopback" ? { hostSamplesBySide: host } : {}),
 		...(primary.observedRatio == null ? { reason: "below profiler resolution" } : {}) };
 }

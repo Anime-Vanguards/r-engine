@@ -10,10 +10,10 @@ import { close32, rotationExcess, spacing } from "./precision.mjs";
 import { prepareTimeComparison } from "./time-alignment.mjs";
 import { base32, fromBase32, checkTruthClients, decode, expandFixture, fixture, isRecorded, matchingRecording, prefetchTruths, recordedFixture, restoreStoredCapture, serializeFixture, staleTruth, timingTakes } from "./truth.mjs";
 import { importArgs } from "./import.mjs";
-import { markdown, options, regression, runPhysicsBatchAsync, timingSelection, updateKnown } from "./run.mjs";
+import { markdown, options, regression, rowStores, runPhysicsBatchAsync, timingSelection, updateKnown } from "./run.mjs";
 import { explainedRegressions, notComparableLines, regressions, regressionLines } from "./regressions.mjs";
 import { scoreDistributions } from "./score-distribution.mjs";
-import { timingWindow } from "./performance.mjs";
+import { performance, timingWindow } from "./performance.mjs";
 import { atReferenceClock, measureREngine, qualifyTiming, timingFlag, timingHost } from "./timing-host.mjs";
 import fs from "node:fs";
 import os from "node:os";
@@ -24,7 +24,7 @@ import { getRow, openPack, putRow } from "./score-pack.mjs";
 import { rawSessions } from "./truth-slab.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { replaysAlone, skippedRun, standInRun } from "./pass1-skip.mjs";
-import { jobQueue, joinPool, machineBudget } from "./board-pool.mjs";
+import { jobQueue, joinPool, machineBudget, takeOverLock } from "./board-pool.mjs";
 import { exclusiveSession, sessionYield, yieldOff } from "./session-yield.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -758,6 +758,17 @@ test("the native timing window excludes setup and settling, and counts skipped s
 	assert.throws(() => parseTrace(captured, 4, 1));
 });
 
+test("a timed comparison asks for an engine that times its physics", () => {
+	const take = { server: { clock: "normal", timing: { simulated: 1 / 30, wall: 0.001, series: [[1, 1, 1 / 60], [2, 1, 1 / 60]] } } };
+	assert.throws(() => performance({ ...s, perfFrom: 1 }, { takes: [], timingTakes: [take, take] }, process.execPath, os.tmpdir(), []), /Use an r-engine release with per-frame server physics timing/);
+});
+
+test("--previous names a board to compare with and --explained its regressions; no other option goes unread", () => {
+	assert.equal(options(["run", "seed/ball-drop", "--previous", "before"]).previous, "before");
+	assert.throws(() => options(["run", "seed/ball-drop", "--explained", "why.txt"]), /--explained <file> with --previous/);
+	assert.throws(() => options(["run", "--workers", "1"]), /Invalid or incomplete option --workers/);
+});
+
 test("cohorts align by PH frame and normalize each measured window by its own simulated time", () => {
 	assert.deepEqual(cohortRanges("rest@2-3,6-8", 2, 8), [
 		{ label: "rest", first: 2, last: 3 }, { label: "6-8", first: 6, last: 8 },
@@ -1064,6 +1075,10 @@ test("regressions.mjs exits 1 only for an unexplained regression, takes a batch'
 		assert.equal(cli(base, base).status, 0);
 		assert.equal(cli(base, candidate).status, 1);
 		assert.equal(cli(base, candidate, "--explained", why("one.txt", "a/one\n")).status, 1);
+		// (from a checkout reached through a link, whose spelling Node resolves for the module but not for argv: the gate still runs)
+		const linked = path.join(dir, "linked");
+		fs.symlinkSync(here, linked, "junction");
+		assert.equal(spawnSync(process.execPath, [path.join(linked, "regressions.mjs"), base, candidate], { encoding: "utf8" }).status, 1);
 		const both = cli(base, candidate, "--explained", why("one.txt", "a/one\n"), "--explained", why("two.txt", "a/two: peak position\n"));
 		assert.equal(both.status, 0, both.stdout + both.stderr);
 		assert.match(both.stdout, /2 regressions, 0 unexplained/);
@@ -1101,10 +1116,6 @@ test("a loopback remote view is inferred from its lag, kept out of the exact com
 	const band = { server: { lo: 14, hi: 25 }, client: { lo: 5, hi: 10 } };
 	// r-engine showing the body 7 frames late is within the band; showing it at once (no receive buffer) is not.
 	const within = scoreRemoteViews(scene, views, decoded, { server, client: late(7) }, band);
-		// (from a checkout reached through a link, whose spelling Node resolves for the module but not for argv: the gate still runs)
-		const linked = path.join(dir, "linked");
-		fs.symlinkSync(here, linked, "junction");
-		assert.equal(spawnSync(process.execPath, [path.join(linked, "regressions.mjs"), base, candidate], { encoding: "utf8" }).status, 1);
 	assert.equal(within.row.status, "pass");
 	assert.deepEqual(within.row, { status: "pass", bodies: 1, frames: remote.length });
 	assert.deepEqual(within.sides.client.bodies.Body.owner, [[6, "server"]]);
@@ -1423,6 +1434,26 @@ test("the board store keeps rows byte for byte, drops the least recently used pa
 			{ encoding: "utf8", env: { ...process.env, AV_SCORE_PACK_DIR: path.join(dir, "b"), AV_BOARD_FAST: "1", AV_SCORE_PACK: "1" } });
 		assert.equal(child.stdout.trim(), "off", child.stderr);
 		assert.match(child.stderr, /Board store off for this run/);
+		// (and the run keeps no rows either: a row of the store's kind and one of a file of its own are not the same shape)
+		const run = JSON.stringify(pathToFileURL(path.join(here, "run.mjs")).href);
+		const stores = env => JSON.parse(spawnSync(process.execPath, ["-e", `import(${run}).then(m => { const { pack, cacheDir } = m.rowStores(null); console.log(JSON.stringify([Boolean(pack), Boolean(cacheDir)])); })`],
+			{ encoding: "utf8", env: { ...process.env, AV_SCORE_PACK_DIR: path.join(dir, "b"), AV_SCORE_CACHE_DIR: path.join(dir, "rows"), AV_BOARD_FAST: "1", AV_SCORE_PACK: "1", ...env } }).stdout);
+		assert.deepEqual(stores({}), [false, false]);
+		assert.deepEqual(stores({ AV_SCORE_PACK_DIR: path.join(dir, "a") }), [true, true]);
+		assert.deepEqual(stores({ AV_SCORE_PACK: "0" }), [false, true]);
+		assert.deepEqual(rowStores("--perf"), { pack: null, cacheDir: null });
+		// A database damaged past its first page opens, and its first failed lookup turns the store off and says so.
+		const torn = openPack(path.join(dir, "c"));
+		for (let i = 0; i < 40; i++) torn.put("t", "row" + i, randomBytes(4000));
+		torn.flush();
+		torn.close();
+		const file = path.join(dir, "c", "pack.sqlite"), pages = fs.readFileSync(file);
+		pages.fill(7, 4096 * 5);
+		fs.writeFileSync(file, pages);
+		const damaged = spawnSync(process.execPath, ["-e", `import(${href}).then(m => { const p = m.scorePack(); for (let i = 0; i < 40; i++) if (p.get("row" + i)) process.exit(3); console.log(m.scorePack() === null ? "off" : "on"); })`],
+			{ encoding: "utf8", env: { ...process.env, AV_SCORE_PACK_DIR: path.join(dir, "c"), AV_BOARD_FAST: "1", AV_SCORE_PACK: "1" } });
+		assert.equal(damaged.stdout.trim(), "off", damaged.stderr);
+		assert.equal(damaged.stderr.match(/Board store off for this run/g)?.length, 1, damaged.stderr);
 		for (const env of [{ AV_SCORE_PACK: "0" }, { AV_BOARD_FAST: "0" }]) {
 			const off = spawnSync(process.execPath, ["-e", `import(${href}).then(m => console.log(m.packOff() ?? "on"))`], { encoding: "utf8", env: { ...process.env, ...env } });
 			assert.equal(off.stdout.trim(), Object.entries(env)[0].join("="));
@@ -1500,6 +1531,32 @@ test("boards share the worker budget fairly, a board whose process ended leaves 
 	const capped = jobQueue(poolOf(1), { maxPerProcess: 8, maxPacketBytes: 100 });
 	await Promise.all([1, 2, 3].map(n => capped.submit({ weight: 0.1, bytes: 60, group: "g", run: async packet => { sized.push(packet.length); return packet.map(() => n); } })));
 	assert.deepEqual(sized, [1, 1, 1], "heavy-output jobs should not pack past maxPacketBytes: " + sized.join(", "));
+});
+
+test("a crashed board's ledger lock is taken over by one board, and a board that was taken over leaves the new lock alone", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "board-lock-"));
+	const lock = path.join(dir, "slots.lock"), turn = lock + ".takeover", old = new Date(Date.now() - 60_000);
+	try {
+		assert.equal(takeOverLock(lock), false, "no lock");
+		fs.writeFileSync(lock, "crashed");
+		assert.equal(takeOverLock(lock), false, "a young lock is its holder's");
+		fs.utimesSync(lock, old, old);
+		// (another board is taking the same one over)
+		fs.writeFileSync(turn, "");
+		assert.equal(takeOverLock(lock), false);
+		assert.ok(fs.existsSync(lock));
+		// (one that ended in the middle of it does not keep the lock for good)
+		fs.utimesSync(turn, old, old);
+		assert.equal(takeOverLock(lock), false);
+		assert.equal(takeOverLock(lock), true);
+		assert.deepEqual(fs.readdirSync(dir), []);
+		// A board held up past the lock's age finds another's lock at its end.
+		const pool = joinPool({ env: { ...process.env, AV_BOARD_POOL_DIR: dir }, budget: () => { fs.writeFileSync(lock, "next"); return 4; } });
+		pool.claim(0, 1);
+		assert.equal(fs.readFileSync(lock, "utf8"), "next");
+		fs.rmSync(lock);
+		pool.leave();
+	} finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("atomic pool leases hold the sum of concurrent boards within the machine budget as boards join and leave", async () => {

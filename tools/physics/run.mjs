@@ -82,7 +82,6 @@ export const optionTable = [
 	{ name: "solver", arity: 1, leading: true },
 	{ name: "sweep-env", arity: 1, handler: (opts, value) => (opts.sweepEnv ??= []).push(value) },
 	{ name: "takes", arity: 1, initial: 2, range: [2, 100] },
-	{ name: "workers", arity: 1, initial: 4, range: [1, 4] },
 ];
 const optionByName = new Map(optionTable.map(row => [row.name, row]));
 
@@ -237,8 +236,8 @@ export function options(argv) {
 		const [min, max] = range;
 		opts[name] = Number(opts[name]);
 		if (!Number.isSafeInteger(opts[name]) || opts[name] < min || opts[name] > max) throw new Error(`--${name} must be ${min} through ${max}`);
-	if (opts.explained && !opts.previous) throw new Error("Use --explained <file> with --previous <directory>, the board whose regressions it explains.");
 	}
+	if (opts.explained && !opts.previous) throw new Error("Use --explained <file> with --previous <directory>, the board whose regressions it explains.");
 	if (opts.body && !opts.bodies) throw new Error("Use bodies <raw-take.json> --body name with an instrumented recording.");
 	if (opts.bodies && (opts.names.length!==1 || opts.perf || opts.ci)) throw new Error("Choose one raw take, e.g. "+command+" bodies take.json --body cube --out cube.ndjson");
 	if (opts["birth-ticks"] != null && (opts.perf || opts.restore || opts.compact || opts.ci))
@@ -559,12 +558,12 @@ function readPhysicsSummary(summary) {
 export async function runPhysicsBatchAsync(rEngine, items, scratch, extra, birthTicks, observeSteps = false, worldPhase = null) {
 	if (!items.length) return [];
 	const runSpecs = items.map(s => {
-		if (!s.replayDt) return rEngineRun(s, scratch, extra, 1, false, observeSteps);
+		if (!s.replayDt) return rEngineRun(s, scratch, extra, false, observeSteps);
 		const moments=[1/60];
 		for (const delta of [...(s.setupDt ?? []), ...s.replayDt]) moments.push(moments.at(-1)+delta);
 		const file=path.join(scratch,"physical-times-"+digest(JSON.stringify(moments))+".json");
 		if (!fs.existsSync(file)) fs.writeFileSync(file,JSON.stringify(moments));
-		return rEngineRun(s,scratch,[...extra,"--frame-times",file],1,false,observeSteps);
+		return rEngineRun(s,scratch,[...extra,"--frame-times",file],false,observeSteps);
 	});
 	const controlledEnv={...process.env};
 	if (items.every(s => s.replayFrameClock)) controlledEnv.R_ENGINE_FROZEN_CLOCK = "1";
@@ -978,7 +977,7 @@ function rEnginePath(opts) {
 // The executable is matched by its SHA-256, the tree by its git id. Any other option scores as usual, and so does a
 // R_ENGINE_* switch or a truth cache other than the default one the board was scored against, saying why on stderr.
 // AV_REUSE_MAIN_BOARD=0 always scores; R_ENGINE_PHYSICS_MAIN_BOARDS names the published boards' folder.
-const PLAIN_RUN = new Set(["--r-engine", "--out", "--solver", "--workers"]);
+const PLAIN_RUN = new Set(["--r-engine", "--out", "--solver"]);
 const NEUTRAL_ENV = new Set(["R_ENGINE_BIN", "R_ENGINE_PHYSICS_TRUTH_CACHE", "R_ENGINE_PHYSICS_MAIN_BOARDS"]);
 
 function publishedBoardsRoot(env) {
@@ -1198,7 +1197,7 @@ function explain(r) {
 	if (!r.first) {
 		console.log(r.name, r.status, r.error ?? "");
 		if (r.error === "incomplete simulated-time coverage") console.log("The shared observations fit. A full motion comparison needs a recording that covers the complete interval.");
-		if (r.error === "incomplete birth-phase coverage") console.log("Use an r-engine release that reports physicsClock and select a measured count,");
+		if (r.error === "incomplete birth-phase coverage") console.log("Use an r-engine release that reports physicsClock, or name a measured count (4 through 7) with --birth-ticks N.");
 		return;
 	}
 	const d = r.first;
@@ -1220,6 +1219,15 @@ function explain(r) {
 	} else console.log([d.field, d.rEngine, ...d.roblox].map(v => JSON.stringify(v)).join("\t"));
 }
 
+// Where a board looks up and keeps its scored rows: the board store, one JSON file per row where the store is switched off,
+// and nowhere for a store that could not be opened (the board then scores every scene).
+export function rowStores(cacheOff, env = process.env) {
+	if (cacheOff) return { pack: null, cacheDir: null };
+	if (packOff(env)) return { pack: null, cacheDir: scoreCacheDirectory(env) };
+	const pack = scorePack(env);
+	return { pack, cacheDir: pack && scoreCacheDirectory(env) };
+}
+
 export async function main(argv) {
 	const opts = options(argv);
 	profileStages(opts["profile-stages"] || process.env.AV_PROFILE_STAGES === "1");
@@ -1230,7 +1238,7 @@ export async function main(argv) {
 	const knownFile = path.join(here, "known.json");
 	const readKnown = () => read(knownFile);
 	if (opts.help) {
-		console.log(guide + "\n\nOptions: --takes N, --workers 1..4, --r-engine executable, --out directory, --json file, --ci, --full. Use perf --r-engine-only for local timing.");
+		console.log(guide + "\n\nOptions: --takes N, --r-engine executable, --out directory, --json file, --ci, --full. Use perf --r-engine-only for local timing.");
 		return;
 	}
 	if (opts.bodies) {
@@ -1337,11 +1345,10 @@ export async function main(argv) {
 		// Rows already scored with this exact executable, scorer, environment and truth (score-cache.mjs) skip r-engine.
 		const scoreVersion = 2;
 		const cacheOff = timed.size ? "--perf" : scoreCacheOff(opts);
-		const cacheDir = cacheOff ? null : scoreCacheDirectory();
 		// Rows go to the board store (score-pack.mjs) unless it is off (AV_SCORE_PACK=0: one JSON file per row as before).
 		const fast = process.env.AV_BOARD_FAST !== "0";
-		const pack = cacheDir && !packOff() ? scorePack() : null;
-		const usePack = Boolean(cacheDir && !packOff());
+		const { pack, cacheDir } = rowStores(cacheOff);
+		const usePack = Boolean(pack);
 		const shared = cacheDir ? runKey({ build: inspectREngineBinary(rEngine, true).build, scoreVersion, birthTicks: opts.birthTicks, scorer: scorerDigest() }) : null;
 		const previousRead = needPrevious
 			? fsp.readFile(previousFile, "utf8").then(JSON.parse).catch(err => (err.code === "ENOENT" ? null : Promise.reject(err)))

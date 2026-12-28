@@ -31,6 +31,10 @@ export function packDirectory(env = process.env) {
 	return path.join(os.homedir(), ".cache", "r-engine-physics-pack");
 }
 
+// SQLite's result codes for a store that cannot be read: IOERR, CORRUPT and NOTADB (node:sqlite gives the code, whose low byte
+// is the kind, as errcode; code is ERR_SQLITE_ERROR for them all).
+const damaged = new Set([10, 11, 26]);
+
 const compress = buf => zstdCompressSync(buf, { params: { [constants.ZSTD_c_compressionLevel]: 3, [constants.ZSTD_c_checksumFlag]: 1 } });
 
 // The store for this process, opened on first use. null when it is off or could not be opened.
@@ -91,7 +95,7 @@ export function openPack(dir, cap = defaultCap) {
 				if (Date.now() - Number(row.used) > touchAfterMs) touched.add(key);
 				return zstdDecompressSync(row.data);
 			} catch (error) {
-				if (/SQLITE_(CORRUPT|NOTADB|IOERR)/.test(error.code ?? error.message)) { disable(error); }
+				if (damaged.has(error.errcode & 0xff)) disable(error);
 				return null;
 			}
 		},
