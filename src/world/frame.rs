@@ -174,8 +174,9 @@ fn axis_taken(transform: &Affine3A, axis: Vec3) -> Option<Affine3A> {
 fn square_to(x: Vec3, old_x: Vec3, old_y: Vec3) -> Vec3 {
     if x.cross(old_y).length() < AXIS_MIN {
         let about = old_x.cross(x);
-        // (+ 0.0 makes a -0 +0 and leaves every other value as it is)
-        return unit_twice(old_x.cross(old_y).cross(x) + about * about.dot(old_y) + Vec3::ZERO);
+        // (the turn's three terms; + 0.0 makes a -0 +0 and leaves every other value as it is. The last digits: Studio 0.751,
+        // tools/parity/probes/studio_near_axes.luau)
+        return unit_twice(old_x.cross(old_y).cross(x) + about * (about.dot(old_y) * (1.0 - old_x.dot(x))) + Vec3::ZERO);
     }
     unit_twice(old_y - x.dot(old_y) * x)
 }

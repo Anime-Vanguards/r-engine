@@ -5045,22 +5045,34 @@ do
 	local function Twice(Vector)
 		return Unit(Unit(Vector))
 	end
+	-- (a new axis, made one long, within the square root of 1e-5 of the held one is no change: 0.00316 off leaves both axes as they
+	-- were and 0.00317 is taken, so an Orientation of 0, 0, 90 keeps the Axis of a new one at 0, 1, 0: recordings
+	-- automation/client/rui_layout_turned/2026-12-28-182004-34410d and rui_layout_turned2/2026-12-28-182159-7d6318)
+	local function Same(New, Held)
+		local Off = New - Held
+		local Square = Off:Dot(Off)
+		return Square <= 1e-5 * (1 + Square)
+	end
 	local function WithAxis(X, Y, Value)
-		if Value.Magnitude < Short or Value == X then
+		if Value.Magnitude < Short then
 			return X, Y
 		end
 		local New = Twice(Value)
+		if Same(New, X) then
+			return X, Y
+		end
 		if New:Cross(Y).Magnitude < Short then
 			local About = X:Cross(New)
-			return New, Twice(X:Cross(Y):Cross(New) + About * About:Dot(Y) + Vector3.zero)
+			return New, Twice(X:Cross(Y):Cross(New) + About * (About:Dot(Y) * Single(1 - X:Dot(New))) + Vector3.zero)
 		end
 		return New, Twice(Y - New * New:Dot(Y))
 	end
 	local function WithSecondary(X, Y, Value)
-		if X:Cross(Value).Magnitude < Short or Value == Y then
+		if X:Cross(Value).Magnitude < Short then
 			return X, Y
 		end
-		return X, Twice(Value - X * X:Dot(Value))
+		local New = Twice(Value - X * X:Dot(Value))
+		return X, if Same(New, Y) then Y else New
 	end
 	local function FrameOf(Angles)
 		local function Radians(Angle)
