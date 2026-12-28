@@ -223,3 +223,21 @@ fn a_frames_second_part_starts_cold() {
     touched.begin_frame(8);
     assert!(touched.mark_moved(3) == LastTouch::Earlier, "not moved in the frame before");
 }
+
+/// A price that was measured is not reported as borrowed, a method's or a write's; one taken from a neighbour is.
+#[test]
+fn measured_prices_are_not_reported_as_borrowed() {
+    for name in ["IsA", "GetPropertiesOfClass", "SetEntries", "GetEntries", "GetTranslator", "GetString", "SetEntry", "GetContents", "FormatByKey", "SetProperty", "GetProperty", "GetProperties", "GetStyleRules"] {
+        assert_eq!(method_kinds(name), 0, "{name}");
+    }
+    for name in ["Shapecast", "GetTranslatorForLocaleAsync", "SetEntryValue", "NoMethodOfTheTable"] {
+        assert_eq!(method_kinds(name), kind::DEFAULTED, "{name}");
+    }
+    assert_eq!(method("NoMethodOfTheTable"), CALL);
+    let reflection = Reflection::shared().unwrap();
+    let kinds = |class: &str, property: &str| write_kinds(&reflection, reflection.class_id(class).unwrap(), property, true, false);
+    for (class, property) in [("Sound", "Volume"), ("Sound", "TimePosition"), ("AnimationTrack", "TimePosition"), ("AnimationTrack", "Looped"), ("Part", "Transparency")] {
+        assert_eq!(kinds(class, property), 0, "{class}.{property}");
+    }
+    assert_eq!(kinds("Sound", "SoundId"), kind::DEFAULTED);
+}

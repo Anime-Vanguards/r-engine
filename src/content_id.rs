@@ -46,7 +46,8 @@ impl AssetRef {
 ///   lower-case `id` names another asset. Nothing loads for a `#` anywhere, or for anything but digits
 ///   before the first `&` (`N/`, `N?version=1`, `Nabc`).
 /// - A web URL (any other text with `://`, such as `http://www.roblox.com/asset/?id=N`): the id after its
-///   first `id=`, in any case, up to the next `&`; its query's `version` pins one as above.
+///   first `id=`, in any case, up to the next `&`; its query's `version` pins one as above. The end of
+///   another key is no `id=`: `assetversionid=5` names no asset.
 /// - Nothing loads for text before the scheme (whitespace included), the scheme in other cases
 ///   (`RBXASSETID://N`), bare digits or a URL without a scheme (`www.roblox.com/asset/?id=N`).
 pub fn asset(uri: &str) -> Option<AssetRef> {
@@ -57,7 +58,8 @@ pub fn asset(uri: &str) -> Option<AssetRef> {
     if unknown_protocol(uri) {
         return None;
     }
-    let at = uri.to_ascii_lowercase().find("id=")?;
+    let lower = uri.to_ascii_lowercase();
+    let (at, _) = lower.match_indices("id=").find(|&(at, _)| !lower[..at].ends_with(|before: char| before.is_ascii_alphanumeric() || before == '_'))?;
     let id = uri[at + 3..].split('&').next().unwrap_or("").trim().parse::<u64>().ok()?;
     let query = uri.split_once('?').map_or("", |(_, query)| query);
     let query = query.split('#').next().unwrap_or("");

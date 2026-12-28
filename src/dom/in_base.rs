@@ -18,18 +18,7 @@ pub struct InstanceId {
 /// The serials of the instances [`Dom::create_starting`] makes start here, past any the run's own numbering reaches.
 pub const STARTING_SERIALS: u32 = 1 << 31;
 
-/// The most bytes of an Instance's Name Studio keeps: a longer name is cut to its first 100 bytes when it is set (no error),
-/// and what is read back, GetFullName and a script's chunk name hold the cut name. The cut counts bytes, not characters, and
-/// leaves a multi-byte character it falls inside as the bytes that came before it. Measured, Studio 0.747, a playing client,
-/// a name of 150 ASCII bytes, of 150 two-byte, three-byte and four-byte characters, a character straddling byte 100 and
-/// bytes that are no UTF-8, set by a script and read from a saved place: tools/parity/probes/instance_name_length.luau.
-pub const NAME_LIMIT: usize = 100;
-
-/// `name` as an Instance keeps it: its first [`NAME_LIMIT`] bytes.
-#[inline]
-pub fn cut_name(name: &[u8]) -> &[u8] {
-    &name[..name.len().min(NAME_LIMIT)]
-}
+pub use crate::value::{NAME_LIMIT, cut_name};
 
 /// Signals created for an instance (events by name, property / attribute change signals).
 #[derive(Default, Debug)]

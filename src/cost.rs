@@ -3916,9 +3916,14 @@ pub fn cloned(reflection: &Reflection, class: ClassId) -> f64 {
 /// One vertex of an EditableMesh's GetVertices (capture: 0.065-0.104 us, 13,515 vertices)
 pub const LISTED_VERTEX: f64 = 0.08e-6;
 
-/// A named method's call, beyond what it lists.
+/// A named method's call, beyond what it lists; [`CALL`] for one the table does not name.
 pub fn method(name: &str) -> f64 {
-    1e-6 * match name {
+    named_method(name).unwrap_or(CALL)
+}
+
+/// [`method`]'s price for the methods its table names
+fn named_method(name: &str) -> Option<f64> {
+    Some(1e-6 * match name {
         // (Model:PivotTo, ScaleTo, GetPivot and the rest of the Luau-served model methods price themselves,
         // services.luau Priced; a Part's PivotTo too)
         "Fire" => 0.045 + FIRE * 1e6,
@@ -4054,45 +4059,32 @@ pub fn method(name: &str) -> f64 {
         "GetProperty" => 0.12,
         "GetProperties" => 0.66,
         "GetStyleRules" => 0.30,
-        _ => return CALL,
-    }
+        _ => return None,
+    })
 }
 
-/// Where [`method`]'s price for `name` came from ([`kind`] bits): a method the table does not name borrows [`CALL`] and Shapecast the
-/// Blockcast's (defaulted); EditableMesh's methods and IsDescendantOf / IsAncestorOf were measured in a Studio capture or playtest
+/// Where [`method`]'s price for `name` came from ([`kind`] bits): a method the table does not name borrows [`CALL`], Shapecast the
+/// Blockcast's, and the localization methods priced alike another's (defaulted); EditableMesh's methods and IsDescendantOf / IsAncestorOf were measured in a Studio capture or playtest
 /// (Studio-era); the Region3 queries (FindPartsInRegion3, its WithIgnoreList / WithWhiteList variants and
 /// findPartsInRegion3, IsRegion3Empty, IsRegion3EmptyWithIgnoreList) and ArePartsTouchingOthers were timed with os.clock in a Studio
 /// 0.748 playing client (world/region.rs: [`REGION_FOUND`], [`TOUCHING_LIST`]); the rest in the parity bench's client sessions.
 pub fn method_kinds(name: &str) -> u8 {
     match name {
-        "IsA" | "GetChildren" | "GetDescendants" | "FindFirstChild" | "FindFirstChildOfClass" | "FindFirstChildWhichIsA" | "FindFirstAncestor"
-        | "FindFirstAncestorOfClass" | "FindFirstAncestorWhichIsA" | "GetFullName" | "GetPlayers" | "HasTag" | "GetTags" | "AddTag" | "RemoveTag" | "Emit"
-        | "WorldToViewportPoint" | "WorldToScreenPoint" | "ViewportPointToRay" | "ScreenPointToRay" | "GetAttribute" | "Create" | "Raycast"
-        | "Blockcast" | "Spherecast" | "GetPartBoundsInBox" | "GetPartBoundsInRadius" | "GetPartsInPart" | "JSONEncode" | "JSONDecode"
-        | "GetValue" | "GetClass" | "GetDecompressedBufferSize" | "GetSharedTable" | "SetSharedTable" | "SetTeleportSetting" | "GetTeleportSetting" | "TeleportAsync" | "ReserveServer" | "ReserveServerAsync" | "Fire" | "GetPivot" | "GetScale" | "GetBoundingBox" | "GetExtentsSize" | "PivotTo" | "ScaleTo"
-        | "FindPartsInRegion3" | "FindPartsInRegion3WithIgnoreList" | "FindPartsInRegion3WithWhiteList"
-        | "findPartsInRegion3" | "IsRegion3Empty" | "IsRegion3EmptyWithIgnoreList" | "ArePartsTouchingOthers" | "GetRootPart" | "GetConnectedParts"
-        | "GetState" | "ChangeState" | "SetStateEnabled" | "GetStateEnabled" | "TakeDamage" | "takeDamage"
-        | "GetJoints" | "GetNoCollisionConstraints" | "IsGrounded" | "GetRenderCFrame" | "GetClosestPointOnSurface" | "GetVelocityAtPosition"
-        | "AngularAccelerationToTorque" | "TorqueToAngularAcceleration" | "CanCollideWith" | "CreatePath" | "GetWaypoints" | "GetPointCoordinates"
-        | "CheckOcclusionAsync" | "FilterStringAsync" | "FilterStringForBroadcast" | "GetNonChatStringForBroadcastAsync"
-        | "GetNonChatStringForUserAsync"
-        | "BindAction" | "BindActionAtPriority" | "BindActionToInputTypes" | "UnbindAction" | "UnbindAllActions"
-        | "UnbindActivate" | "GetBoundActionInfo" | "GetAllBoundActionInfo" | "SetTitle" | "SetImage" | "SetDescription"
-        | "GetButton" | "BindActivate" | "GetCurrentLocalToolIcon" | "SetCore" => 0,
-        "Shapecast" => kind::DEFAULTED,
+        "Shapecast" | "GetTranslatorForPlayer" | "GetTranslatorForPlayerAsync" | "GetTranslatorForLocaleAsync" | "SetEntryValue" | "SetEntryContext"
+        | "SetEntryKey" | "SetEntrySource" | "SetEntryExample" | "RemoveEntry" | "RemoveEntryValue" | "RemoveTargetLocale" => kind::DEFAULTED,
         "IsDescendantOf" | "IsAncestorOf" | "GetVertexBoneWeights" | "GetVertexBones" | "GetFaceVertices" | "GetFaceColors" | "GetFaceNormals"
         | "GetFaceUVs" | "GetPosition" | "GetNormal" | "GetUV" | "GetBoneName" | "GetColor" | "GetColorAlpha" | "SetColorAlpha" | "SetColor"
         | "SetFaceColors" | "SetFaceNormals" | "SetFaceUVs" | "SetPosition" | "SetNormal" | "SetUV" | "RemoveFace" => kind::STUDIO,
+        _ if named_method(name).is_some() => 0,
         _ => kind::DEFAULTED,
     }
 }
 
 /// Where [`write`]'s price came from: a part's Size in the Workspace is Studio's ratio to CFrame applied to the bench's CFrame
 /// (defaulted), and a property of a class the table does not name borrows 0.30 us (defaulted); a changed Text write with AutoLocalize is
-/// the bench's; the rest the parity bench measured.
+/// the bench's; a member of [`measured_whole`] was measured by itself; the rest the parity bench measured.
 pub fn write_kinds(reflection: &Reflection, class: ClassId, property: &str, changed: bool, placed: bool) -> u8 {
-    if !changed || property == "Name" {
+    if !changed || property == "Name" || measured_whole(&reflection.class(class).name, property) {
         return 0;
     }
     if reflection.is_a(class, "BasePart") {

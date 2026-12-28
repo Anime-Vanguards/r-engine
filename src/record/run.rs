@@ -537,9 +537,6 @@ pub fn parse(args: &[String], record: bool) -> Result<RecordArgs, String> {
     if engine.mode.is_none() {
         engine.mode = Some("play".into());
     }
-    if engine.place.is_none() && engine.roots.is_empty() {
-        engine.place = Some("game".into());
-    }
     let value = |key: &str| args.iter().position(|a| a == key).and_then(|i| args.get(i + 1)).cloned();
     let loopback = engine.run_context.as_deref() == Some("loopback");
     // (a loopback run without a harness boots both sides from the place's own scripts: an empty path)
@@ -1076,9 +1073,6 @@ pub fn warm(args: &[String], host: &Host) -> Result<Json, String> {
     let mut engine_args = launch::parse(&args)?;
     if engine_args.mode.is_none() {
         engine_args.mode = Some("play".into());
-    }
-    if engine_args.place.is_none() && engine_args.roots.is_empty() {
-        engine_args.place = Some("game".into());
     }
     let value = |key: &str| args.iter().position(|a| a == key).and_then(|i| args.get(i + 1)).cloned();
     let model_assets = project::ModelAssetsOverride {

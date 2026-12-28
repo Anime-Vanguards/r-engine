@@ -62,6 +62,8 @@ fn image_and_mesh_ids_read_as_a_client_reads_them() {
         ("http://www.roblox.com/asset/?id={k}", Some((MESH, None))),
         ("http://www.roblox.com/asset/?id={k}&version=2", Some((MESH, Some(2)))),
         ("https://assetdelivery.roblox.com/v1/asset/?id={k}&version=1", Some((MESH, Some(1)))),
+        ("http://www.roblox.com/asset/?assetversionid=5&id={k}", Some((MESH, None))),
+        ("http://www.roblox.com/asset/?AssetVersionId=5", None),
         ("rbxassetid://0", None),
         ("rbxassetid://", None),
         ("", None),

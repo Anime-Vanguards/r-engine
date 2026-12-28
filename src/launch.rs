@@ -309,8 +309,7 @@ pub fn prepare(args: &Args, default_repo: &Path) -> Result<Prepared, String> {
         profile,
         roster: roster.unwrap_or_default(),
         clock_tape: defaults.clock_tape.clone(),
-        // main.luau: PlaceName = --place (the CLI passes roots, so --place only names the place then)
-        place_name: if args.roots.is_empty() { "Place1".into() } else { args.place.clone().unwrap_or_else(|| "Place1".into()) },
+        place_name: args.place.clone().unwrap_or_else(|| "Place1".into()),
         repo: repo.clone(),
         project: project_dir,
         place_prices,

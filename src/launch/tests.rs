@@ -134,6 +134,12 @@ fn a_rojo_project_file_is_the_runs_project() {
             assert_eq!(prepared.options.profile.game.place_id(), 42.0, "the place's root is the project file's folder");
         }
     }
+    let place_name = |list: &[&str]| prepare_words(list).unwrap().options.place_name;
+    assert_eq!(place_name(&["--rojo", &file, "--place", "Arena"]), "Arena");
+    assert_eq!(place_name(&["--mount", "Workspace/X=x", "--place", "Arena"]), "Arena");
+    assert_eq!(place_name(&["--rojo", &file]), "Place1");
+    let run = crate::record::run::parse(&words(&["--harness", "h.luau", "--rojo", &file]), false).unwrap();
+    assert_eq!(prepare(&run.engine, Path::new("C:/somewhere")).unwrap().options.place_name, "Place1", "a run's default place names nothing");
     let named = prepare_words(&["--rojo", &file, "--project", &base.to_string_lossy()]).unwrap();
     assert_eq!(named.options.project.as_deref(), Some(std::path::absolute(&base).unwrap().as_path()), "--project names another folder");
     let refused = |list: &[&str]| prepare_words(list).err().unwrap_or_default();
