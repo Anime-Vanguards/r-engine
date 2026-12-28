@@ -55,7 +55,7 @@ build/                 What the crates' build scripts share: the digest keying c
 data/                  Compiled-in Studio reflection dump (reflection.json; tools/dump-reflection.luau,
                        tools/reflection-diff.mjs), font enums, text metrics, and the canonical normalization table
                        utf8.nfcnormalize / nfdnormalize read (unicode-normalization.rs; tools/unicode-normalization.mjs)
-vendor/, patches/      Vendored patched Luau VM, mlua-sys, and Lune datatypes (rebuilt by tools/vendor.mjs)
+vendor/, patches/      Vendored patched Luau VM, mlua-sys, ustr, and Lune datatypes (rebuilt by tools/vendor.mjs)
 tests/animation/       Focused workspace tests for the curve, rotation and sampling files under src/animation/
 profile-view/          Separate workspace crate & binary (`r-engine-profile-view`) for terminal UI and
                        PNG/SVG/text profile rendering (bundles JetBrains Mono under fonts/)

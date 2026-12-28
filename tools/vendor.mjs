@@ -7,6 +7,8 @@
 //                         vendored Luau's C API where it moved) and the vendored Luau's bytecode version range
 //   vendor/lune-roblox    Lune 0.10.4's lune-roblox (Roblox datatypes as Luau values) with patches/lune.patch
 //   vendor/lune-utils     its lune-utils, with the same patch
+//   vendor/ustr           ustr, the table of names under rbx-dom, with patches/ustr.patch (it starts small), without its
+//                         benches' data and pictures
 //
 //   node tools/vendor.mjs                       rebuild vendor/ from the pins and the patches
 //   node tools/vendor.mjs --check               vendor/ is exactly the pins with the patches (fails otherwise)
@@ -64,6 +66,11 @@ const MLUA_SYS = {
 	file: "mlua-sys-0.13.0.crate",
 	url: "https://static.crates.io/crates/mlua-sys/mlua-sys-0.13.0.crate",
 	sha256: "1631cda17bd6486410ab751d91f5fd4484f441589278cdad879eb3afc721a285",
+};
+const USTR = {
+	file: "ustr-1.1.0.crate",
+	url: "https://static.crates.io/crates/ustr/ustr-1.1.0.crate",
+	sha256: "18b19e258aa08450f93369cf56dd78063586adf19e92a75b338a800f799a0208",
 };
 const MLUA = {
 	file: "mlua-0.12.2.crate",
@@ -204,6 +211,20 @@ async function mluaSysTree(luau, out) {
 	fs.writeFileSync(compat, text);
 }
 
+// vendor/ustr: the crate with patches/ustr.patch
+async function ustrTree(out) {
+	fs.mkdirSync(out, { recursive: true });
+	extract(await archive(USTR), out);
+	for (const name of ["Cargo.lock", "data", "mutex_comparison.png", "ustring_bench_raft.png"])
+		fs.rmSync(path.join(out, name), { recursive: true, force: true });
+	// (its author keeps the name, without the address)
+	for (const manifest of ["Cargo.toml", "Cargo.toml.orig"]) {
+		const file = path.join(out, manifest);
+		fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^(authors = \["[^"<]*?) <[^>"]*>/m, "$1"));
+	}
+	applyPatchText(fs.readFileSync(path.join(ROOT, "patches", "ustr.patch"), "utf8"), out, "patches/ustr.patch");
+}
+
 // The vendored tree, built in `work`
 async function build(work, pin = readPin(), series = readSeries()) {
 	const lune = await archive(LUNE);
@@ -217,6 +238,7 @@ async function build(work, pin = readPin(), series = readSeries()) {
 	fs.mkdirSync(out, { recursive: true });
 	fs.cpSync(luau, path.join(out, "luau0-src"), { recursive: true });
 	await mluaSysTree(luau, path.join(out, "mlua-sys"));
+	await ustrTree(path.join(out, "ustr"));
 	for (const crate of ["lune-roblox", "lune-utils"]) {
 		fs.cpSync(path.join(work, "lune-0.10.4", "crates", crate), path.join(out, crate), { recursive: true });
 		stripWorkspaceLints(path.join(out, crate, "Cargo.toml"));

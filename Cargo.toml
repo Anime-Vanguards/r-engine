@@ -193,6 +193,7 @@ version = "0.39.0"
 [patch.crates-io]
 luau0-src = { path = "vendor/luau0-src" }
 mlua-sys = { path = "vendor/mlua-sys" }
+ustr = { path = "vendor/ustr" }
 
 # `--release` is the everyday build: full optimisation, incremental, many codegen units, so an edit rebuilds
 # in seconds. `lto = false` keeps cargo's ThinLTO across this crate's codegen units: the engine's cross-module

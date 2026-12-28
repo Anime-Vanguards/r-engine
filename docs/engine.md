@@ -50,7 +50,7 @@ src/trace.rs, census.rs  Context.TraceWrites and Context.Census (plus lua/holder
 src/timing.rs, files.rs  Phase timers, cache file stamps, and long-lived heap (alloc.rs)
 build.rs                 Compiles the C++ half of the program's heap
 build/                   What the crates' build scripts share: conversion.rs lists what decides a cached `<bundle>.plan` file, digest.rs digests it
-vendor/, patches/        Vendored patched Luau VM, mlua-sys, and Lune datatypes (tools/vendor.mjs)
+vendor/, patches/        Vendored patched Luau VM, mlua-sys, ustr, and Lune datatypes (tools/vendor.mjs)
 ```
 
 ## Verification and determinism
