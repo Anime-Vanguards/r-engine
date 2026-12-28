@@ -1,0 +1,13 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred; tools/parity/places/humanoid-collision.project.json), two sessions agree; recording automation/client/studio_humanoid_collision_types/20261228T014523
+# captured: 2026-12-28
+OuterBox read true written error The current thread cannot write 'CollisionType' (lacking capability Plugin)
+InnerBox read true written error The current thread cannot write 'CollisionType' (lacking capability Plugin)
+OuterBox, usual stands 3.2 - its middle from a wall ahead 0.5 at its side 1.0
+OuterBox, usual - gaps 1.5 held, 2.5 through, 3.5 through, 4.5 through, 6 through - ceilings 4 held, 4.75 held, 5.5 through, 6.5 through
+OuterBox, wide and tall stands 4.5 - its middle from a wall ahead 0.8 at its side 1.5
+OuterBox, wide and tall - gaps 1.5 held, 2.5 held, 3.5 through, 4.5 through, 6 through - ceilings 4 held, 4.75 held, 5.5 held, 6.5 held
+InnerBox, usual stands 3.2 - its middle from a wall ahead 0.5 at its side 1.0
+InnerBox, usual - gaps 1.5 held, 2.5 through, 3.5 through, 4.5 through, 6 through - ceilings 4 held, 4.75 held, 5.5 through, 6.5 through
+InnerBox, wide and tall stands 4.5 - its middle from a wall ahead 0.8 at its side 1.5
+InnerBox, wide and tall - gaps 1.5 held, 2.5 held, 3.5 through, 4.5 through, 6 through - ceilings 4 held, 4.75 held, 5.5 held, 6.5 held

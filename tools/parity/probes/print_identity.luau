@@ -1,11 +1,10 @@
--- parity: identity=4
--- printidentity as Studio's own code in a play session meets it (the command bar's identity 4: the capture's job; a plugin's 5: a
--- Studio 0.748 playtest's local plugin) and as the game's scripts it starts do (2): its line in Output (LogService.MessageOut, so the
--- engines' own lines are read, not a collector's) from the code's own thread, a module chunk it requires and that module's function,
--- what it spawns, defers, delays and wraps, a handler it connects (fired by it and by the game), a callback it sets (invoked by the
--- game), the game's script, a module the game required first, and the game's handler fired by the tooling; the prefix's forms and
--- what the call returns. Lines are sorted (deferred threads may run in either order); each names its scope.
--- not measured (not-recordable): It prints the number of the identity a script runs at, and our recorder runs at another number than Studio's command bar.
+-- parity: sources
+-- printidentity as a game's scripts meet it (identity 2, the script's own and that of everything it starts): its line in Output
+-- (LogService.MessageOut, so the engines' own lines are read, not a collector's) from the script's own thread, a module chunk it requires
+-- and that module's function, what it spawns, defers, delays and wraps, a handler it connects (fired by it and by another script), a
+-- callback it sets (invoked by the other script), the other script itself, a module that script required first, and that script's handler
+-- fired from here; the prefix's forms and what the call returns. Lines are sorted (deferred threads may run in either order); each names
+-- its scope. (The number Studio's own code gets, a command bar's or a plugin's, is no part of a game: no line asks it.)
 local RS = game:GetService("ReplicatedStorage")
 local IS_SERVER = game:GetService("RunService"):IsServer()
 local Holder = game:GetService(if IS_SERVER then "ServerScriptService" else "ReplicatedFirst")
@@ -57,7 +56,7 @@ printidentity("pi-case returns")
 print("returns " .. select("#", printidentity("pi-form returns")))
 printidentity("pi-case end")
 
--- the tooling's own scopes
+-- this script's own scopes
 printidentity("pi root")
 task.spawn(function()
 	printidentity("pi spawn")
@@ -82,24 +81,23 @@ xpcall(function()
 end, function()
 	printidentity("pi xpcall-handler")
 end)
-local Mod = Instance.new("ModuleScript")
-Mod.Name = "PiMod"
-Mod.Source = [[
+local Mod = P.script("ModuleScript", [[
 printidentity("pi modtop")
 return function(Tag)
 	printidentity("pi modfn " .. Tag)
 end
-]]
+]])
+Mod.Name = "PiMod"
 Mod.Parent = RS
 local ModFn = require(Mod)
-ModFn("tooling")
+ModFn("here")
 local Event = Instance.new("BindableEvent")
 Event.Name = "PiEvent"
 Event.Event:Connect(function(Tag)
 	printidentity("pi handler " .. Tag)
 end)
 Event.Parent = RS
-Event:Fire("tooling")
+Event:Fire("here")
 local Fn = Instance.new("BindableFunction")
 Fn.Name = "PiFn"
 Fn.OnInvoke = function(Tag)
@@ -111,26 +109,22 @@ game:GetService("RunService").Heartbeat:Once(function()
 	printidentity("pi heartbeat")
 end)
 
--- the game's script
-local Shared = Instance.new("ModuleScript")
-Shared.Name = "PiShared"
-Shared.Source = [[
+-- another script of the game
+local Shared = P.script("ModuleScript", [[
 printidentity("pi sharedtop")
 return true
-]]
+]])
+Shared.Name = "PiShared"
 Shared.Parent = RS
-local GameMod = Instance.new("ModuleScript")
-GameMod.Name = "PiGameMod"
-GameMod.Source = [[
+local GameMod = P.script("ModuleScript", [[
 printidentity("pi gamemodtop")
 return function(Tag)
 	printidentity("pi gamemodfn " .. Tag)
 end
-]]
+]])
+GameMod.Name = "PiGameMod"
 GameMod.Parent = RS
-local Game = Instance.new(if IS_SERVER then "Script" else "LocalScript")
-Game.Name = "PiGame"
-Game.Source = [[
+local Game = P.script(if IS_SERVER then "Script" else "LocalScript", [[
 local RS = game:GetService("ReplicatedStorage")
 local Log = RS:WaitForChild("PiLog")
 printidentity("pi game")
@@ -150,13 +144,14 @@ task.defer(function()
 	printidentity("pi gamedefer")
 end)
 Log:SetAttribute("GameDone", true)
-]]
+]])
+Game.Name = "PiGame"
 Game.Parent = Holder
 waitFor("GameDone")
 require(Shared)
 local GameEvent = RS:FindFirstChild("PiGameEvent")
 if GameEvent then
-	GameEvent:Fire("tooling")
+	GameEvent:Fire("here")
 end
 task.wait()
 task.wait()

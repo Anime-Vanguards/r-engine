@@ -1,11 +1,9 @@
 -- Which members cost a server more to replicate than others (cost.rs REPLICATED_DEARER): each write in ReplicatedStorage against the
 -- same in ServerStorage (a client, which has no ServerStorage of its own to write in, against one with no parent), less what a
--- part's Transparency or a NumberValue's Value costs more there. os.clock around 200-20,000 rounds of two writes a sample, the rows
--- sampled in turn, the least of 15 samples less an empty loop's, against a write that changes nothing (a part's Transparency written
--- what it holds). Only comparisons are printed: with a client a server spends 0.17-0.19 us more on most writes it replicates, 0.34-0.38
--- on a part's Color, 0.375-0.40 on its Anchored, 0.31-0.345 on an ObjectValue's Value (with no client 0.12, 0.31, 0.33 and 0.165: r-engine's
--- server run has none).
--- not measured (recording-unclear): It compares how long writes take in real time, so its lines follow the computer that recorded them.
+-- part's Transparency or a NumberValue's Value costs more there. os.clock around loops of two writes, every price as a multiple of a "quiet write", one that changes
+-- nothing (a part's Transparency written what it holds), timed in the same run: seconds follow the computer, these ratios don't.
+-- With a client a server spends about 2.4 quiet writes more on a part's Color and its Anchored than on its Transparency, and 1.3 more on
+-- an ObjectValue's Value than on a NumberValue's.
 P.sync()
 local Server = game:GetService("RunService"):IsServer()
 local Replicated = Instance.new("Folder")
@@ -59,33 +57,40 @@ for _, Row in {
 	Rounds[Row[1] .. "Replicated"] = Writes(Row[2], Replicated, Row[3], Row[4], Row[5])
 	Rounds[Row[1] .. "Other"] = Writes(Row[2], Other, Row[3], Row[4], Row[5])
 end
--- each row's one write: the least of 15 samples of about 2 ms each, the rows sampled in turn, less an empty loop's
+-- what one write of each row costs, in quiet writes: the least of 40 samples of about 0.4 ms each less an empty loop's, the rows sampled
+-- in turn, so all of them share the computer's fast and slow moments and its speed drops out
+local function Prices(Names)
+	local Count, Least = {}, {}
+	table.insert(Names, "empty")
+	table.insert(Names, "quiet")
+	for _, Name in Names do
+		Rounds[Name](50)
+		Count[Name] = math.clamp(math.floor(0.0004 / math.max(Rounds[Name](100) / 100, 1e-9)), 50, 4000)
+		Least[Name] = math.huge
+	end
+	for _ = 1, 40 do
+		task.wait()
+		for _, Name in Names do
+			Least[Name] = math.min(Least[Name], Rounds[Name](Count[Name]) / Count[Name])
+		end
+	end
+	local Price = {}
+	for _, Name in Names do
+		Price[Name] = (Least[Name] - Least.empty) / (Least.quiet - Least.empty)
+	end
+	return Price
+end
 local Names = {}
 for Name in Rounds do
-	table.insert(Names, Name)
-end
-table.sort(Names)
-task.wait()
-local Most = 0
-for _, Name in Names do
-	Most = math.max(Most, Rounds[Name](100) / 100)
-end
-local N = math.clamp(math.floor(0.002 / math.max(Most, 1e-9)), 200, 20000)
-local Best = {}
-for _ = 1, 15 do
-	task.wait()
-	for _, Name in Names do
-		Best[Name] = math.min(Best[Name] or math.huge, Rounds[Name](N) / N)
+	if Name ~= "empty" and Name ~= "quiet" then
+		table.insert(Names, Name)
 	end
 end
-local Price = {}
-for _, Name in Names do
-	Price[Name] = (Best[Name] - Best.empty) / 2
-end
-local Quiet = Price.quiet
+table.sort(Names)
+local Price = Prices(Names)
 local function More(Row)
 	return Price[Row .. "Replicated"] - Price[Row .. "Other"]
 end
-print("Part Color dearer in ReplicatedStorage than its Transparency by two quiet writes", More("color") - More("transparency") > 2 * Quiet)
-print("Part Anchored dearer in ReplicatedStorage than its Transparency by three quiet writes", More("anchored") - More("transparency") > 3 * Quiet)
-print("ObjectValue Value dearer in ReplicatedStorage than a NumberValue's by half a quiet write", More("object") - More("number") > Quiet / 2)
+print("Part Color dearer in ReplicatedStorage than its Transparency by 1.2 quiet writes", More("color") - More("transparency") > 1.2)
+print("Part Anchored dearer in ReplicatedStorage than its Transparency by 1.2 quiet writes", More("anchored") - More("transparency") > 1.2)
+print("ObjectValue Value dearer in ReplicatedStorage than a NumberValue's by 0.65 quiet writes", More("object") - More("number") > 0.65)

@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 148 of 148 lines all 2 sessions print alike; recording automation/client/anim_blend_turns/2026-12-26-084546-c1d8af
 # captured: 2026-12-26
 one at half weight 1 5 0.91841292381286621 -0.26421314477920532 0.29446405172348022 0.31906479597091675 0.93473297357559204 -0.15643501281738281 -0.23391307890415192 0.23762503266334534 0.94277197122573853

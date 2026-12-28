@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-30
-NumberValue Value in ReplicatedStorage dearer than out of the DataModel by a quiet write true
-Part CFrame in ReplicatedStorage dearer than out of the DataModel by four quiet writes true
-SetAttribute in ReplicatedStorage dearer than out of the DataModel by two quiet writes true
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/replicated_write_price/20261228T012722Z-c54b
+# captured: 2026-12-28
+NumberValue Value in ReplicatedStorage dearer than out of the DataModel by one and a half quiet writes true
+Part CFrame in ReplicatedStorage dearer than out of the DataModel by six quiet writes true
+SetAttribute in ReplicatedStorage dearer than out of the DataModel by three and a half quiet writes true

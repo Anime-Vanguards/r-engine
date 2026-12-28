@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred; Players.CharacterAutoLoads off, tools/parity/clips served offline as the asset delivery's answers for their ids)
-# captured: 2026-12-01
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/animation_clips/20261228T022130Z-f881
+# captured: 2026-12-28
 even length 2 looped false priority Action
 even at 0 1000 3.9979248 0 0.699943066 
 even at 0.25 1000 3.49436951 0 0.600200295 
@@ -29,7 +30,7 @@ rotations uneven at 2.2 0 0 0 0.649999797
 rotations of a curve length 2 looped false priority Action
 rotations of a curve at 0 0 0 0 0.599999964 
 rotations of a curve at 0.1 0 0 0 0.825000048 
-rotations of a curve at 0.5 0 0 0 1.72500026 
+rotations of a curve at 0.5 0 0 0 1.72500002 
 rotations of a curve at 1 0 0 0 2.85000014 
 rotations of a curve at 1.25 0 0 0 2.38750005 
 rotations of a curve at 1.9 0 0 0 1.18499982 
@@ -147,8 +148,8 @@ one at 0.5 length 0.5 looped false times Neg=none Zero=none One=none Q=none A=no
 one at 0.5 time of none error Could not find a keyframe by that name!
 one at 0.5 at 0 1000 3.9979248 0 time 0
 one at 0.5 at 0.1 1000 3.9979248 0 time 0.100000001
-one at 0.5 at 0.5 944.444397 3.77581787 0 time 0.5
-one at 0.5 played mA=mAv kf:A stopped loop
+one at 0.5 at its end 0.5, once it has faded out 0 0 time 0.5
+one at 0.5 played mA=mAv kf:A stopped loop ended
 one at -1, marked length 0 looped false times Neg=none Zero=none One=none Q=none A=none B=none C=none
 one at -1, marked time of none error Could not find a keyframe by that name!
 one at -1, marked at 0 1000 3.9979248 0 time 0
@@ -214,7 +215,7 @@ copies of 2 yields true false true false same true true two true parents nil nil
 copies of 2 ksp KeyframeSequence KeyframeSequence [] {} 3 acp KeyframeSequence Uneven [] {} 3
 copies of 2 keyframes nil nil
 copies of 8 yields true false false false same true true two true parents nil nil
-copies of 8 ksp KeyframeSequence KeyframeSequence [] {} 31 acp CurveAnimation Curves [] {} 1
+copies of 8 ksp KeyframeSequence KeyframeSequence [] {} 31 acp CurveAnimation Curve8 [] {} 1
 copies of 8 keyframes nil nil
 copies of 60 yields true false true false same true true two true parents nil nil
 copies of 60 ksp KeyframeSequence KeyframeSequence [] {} 2 acp KeyframeSequence Tagged [Kind=root,N=3] {RootTag} 2

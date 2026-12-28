@@ -89,6 +89,13 @@
 						"Disabled": true
 					}
 				},
+				"LocalScript-6e6ca6a3-559": {
+					"$className": "LocalScript",
+					"$properties": {
+						"Source": "local RS = game:GetService(\"ReplicatedStorage\")\nlocal Log = RS:WaitForChild(\"PiLog\")\nprintidentity(\"pi game\")\nrequire(RS.PiShared)\nlocal GameFn = require(RS.PiGameMod)\nGameFn(\"game\")\nRS.PiEvent:Fire(\"game\")\nlocal Back = RS.PiFn:Invoke(\"game\")\npcall(Back, \"game-held\")\nlocal GameEvent = Instance.new(\"BindableEvent\")\nGameEvent.Name = \"PiGameEvent\"\nGameEvent.Event:Connect(function(Tag)\n\tprintidentity(\"pi gamehandler \" .. Tag)\nend)\nGameEvent.Parent = RS\ntask.defer(function()\n\tprintidentity(\"pi gamedefer\")\nend)\nLog:SetAttribute(\"GameDone\", true)\n",
+						"Disabled": true
+					}
+				},
 				"LocalScript-712c34d0-198": {
 					"$className": "LocalScript",
 					"$properties": {
@@ -700,6 +707,12 @@
 						"Source": "local M = {}\nfunction M.info() return debug.info(1, 's') end\nfunction M.fail() error('inside') end\nfunction M.trace() return debug.traceback('t') end\n-- 3\nreturn M"
 					}
 				},
+				"ModuleScript-30e061ab-56": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "printidentity(\"pi sharedtop\")\nreturn true\n"
+					}
+				},
 				"ModuleScript-31386dd7-199": {
 					"$className": "ModuleScript",
 					"$properties": {
@@ -770,6 +783,12 @@
 					"$className": "ModuleScript",
 					"$properties": {
 						"Source": "local E = shared.ParityThreads\nlocal Ok, R = coroutine.wrap(function()\n\treturn pcall(require, script)\nend)()\nE.wr = tostring(Ok) .. \" \" .. tostring(R)\nreturn \"wr\"\n"
+					}
+				},
+				"ModuleScript-3aadd3be-109": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "printidentity(\"pi gamemodtop\")\nreturn function(Tag)\n\tprintidentity(\"pi gamemodfn \" .. Tag)\nend\n"
 					}
 				},
 				"ModuleScript-3b87e80e-92": {
@@ -1742,6 +1761,12 @@
 					"$className": "ModuleScript",
 					"$properties": {
 						"Source": "return { luau = { aliases = { Lib = './InnerLib', [\"a\\\"b\"] = './SecondLib' } } }"
+					}
+				},
+				"ModuleScript-a0c87e42-101": {
+					"$className": "ModuleScript",
+					"$properties": {
+						"Source": "printidentity(\"pi modtop\")\nreturn function(Tag)\n\tprintidentity(\"pi modfn \" .. Tag)\nend\n"
 					}
 				},
 				"ModuleScript-a17b06f3-68": {
@@ -2924,6 +2949,13 @@
 					"$className": "Script",
 					"$properties": {
 						"Source": "local function L(s) local Log = game:GetService(\"ReplicatedStorage\").E3Log local n = Log:GetAttribute(\"n\") + 1 Log:SetAttribute(\"n\", n) Log:SetAttribute(\"l\" .. n, s) end\ntask.defer(function() L(\"E's deferred work from before\") end)\ntask.spawn(function() task.wait() L(\"E's spawned thread from before\") end)\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"E's handler from before\") end)\nscript.Enabled = false\nL(\"E after disabling itself\")\ntask.spawn(function() L(\"E's spawned thread from after\") task.wait() L(\"E's spawned thread from after, resumed\") end)\ntask.defer(function() L(\"E's deferred work from after\") end)\ngame:GetService(\"RunService\").Heartbeat:Once(function() L(\"E's handler from after\") end)\ntask.wait()\nL(\"E resumed\")\ntask.wait()\nL(\"E resumed again\")\n",
+						"Disabled": true
+					}
+				},
+				"Script-136232ce-554": {
+					"$className": "Script",
+					"$properties": {
+						"Source": "local RS = game:GetService(\"ReplicatedStorage\")\nlocal Log = RS:WaitForChild(\"PiLog\")\nprintidentity(\"pi game\")\nrequire(RS.PiShared)\nlocal GameFn = require(RS.PiGameMod)\nGameFn(\"game\")\nRS.PiEvent:Fire(\"game\")\nlocal Back = RS.PiFn:Invoke(\"game\")\npcall(Back, \"game-held\")\nlocal GameEvent = Instance.new(\"BindableEvent\")\nGameEvent.Name = \"PiGameEvent\"\nGameEvent.Event:Connect(function(Tag)\n\tprintidentity(\"pi gamehandler \" .. Tag)\nend)\nGameEvent.Parent = RS\ntask.defer(function()\n\tprintidentity(\"pi gamedefer\")\nend)\nLog:SetAttribute(\"GameDone\", true)\n",
 						"Disabled": true
 					}
 				},

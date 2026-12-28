@@ -17,14 +17,13 @@ local function Block(Value)
 	local Samples = (Value + Offset) * 48000
 	return math.abs(Samples / 1024 - math.round(Samples / 1024)) < 1e-3, math.abs(Samples / 128 - math.round(Samples / 128)) < 1e-3
 end
-local Moves, Steps = 0, {}
+local Steps = {}
 local Last = Mixer
 local From = os.clock()
-while os.clock() - From < 0.4 do
+while os.clock() - From < 0.4 or Last == Mixer and os.clock() - From < 5 do
 	task.wait()
 	local Now = SoundService:GetMixerTime()
 	if Now > Last then
-		Moves += 1
 		table.insert(Steps, math.round((Now - Last) * 48000 / 1024 * 1000) / 1000)
 	end
 	Last = Now
@@ -33,10 +32,11 @@ local Whole = true
 for _, Step in Steps do
 	Whole = Whole and Step == math.floor(Step)
 end
-print("moved 8 times or more in 0.4 seconds", Moves >= 8, "by whole blocks", Whole)
+-- (how often it was seen to move, and how far, follow how busy the computer is)
+print("moves on", Last > Mixer, "by whole blocks", Whole)
 local Before = SoundService:GetMixerTime()
 local C0 = os.clock()
-while os.clock() - C0 < 0.05 do
+while os.clock() - C0 < 1 and SoundService:GetMixerTime() == Before do
 end
 print("moves within a frame", SoundService:GetMixerTime() > Before)
 -- scheduled plays and stops
@@ -66,15 +66,21 @@ end
 print("id type", typeof(Play), "cancel it", A:Cancel(Play), A:Cancel(Play))
 Wait(0.1)
 print("played from the call", A.IsPlaying, A.TimePosition > 0.03)
-local Asked = os.clock()
-local Stop = A:Stop(SoundService:GetMixerTime() + 0.3)
+local Asked = SoundService:GetMixerTime()
+local From = os.clock()
+local Stop = A:Stop(Asked + 0.3)
 print("stop ahead", Stop == Play + 1, A.IsPlaying)
 -- (until it stops; 5 seconds is a limit for an engine that never does)
-while A.IsPlaying and os.clock() - Asked < 5 do
+local Playing = Asked
+while A.IsPlaying and os.clock() - From < 5 do
+	Playing = SoundService:GetMixerTime()
 	task.wait()
 end
-local Took = os.clock() - Asked
-print("stopped a quarter to half a second on", Took >= 0.25 and Took <= 0.5, "cancel after", A:Cancel(Stop))
+-- (by the mixer's clock, which it stops on: after the last frame that saw it play and before this one, however long the frame between
+-- them was; its Changed comes in the same frame, later)
+local Stopped = SoundService:GetMixerTime()
+Wait(0.1)
+print("stopped a quarter to half a second on", Stopped - Asked >= 0.25 and Playing - Asked <= 0.5, "cancel after", A:Cancel(Stop))
 local Kept = A.TimePosition
 print("position kept", Kept > 0.3, A.TimePosition == Kept)
 local Third = A:Stop(SoundService:GetMixerTime() + 10)

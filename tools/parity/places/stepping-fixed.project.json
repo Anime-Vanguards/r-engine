@@ -1,0 +1,9 @@
+{
+	"name": "stepping-fixed",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"$properties": { "PhysicsSteppingMethod": "Fixed" }
+		}
+	}
+}

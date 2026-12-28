@@ -1,0 +1,9 @@
+{
+	"name": "stepping-default",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"$properties": { "PhysicsSteppingMethod": "Default" }
+		}
+	}
+}

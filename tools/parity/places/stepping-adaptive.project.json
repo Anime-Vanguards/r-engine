@@ -1,0 +1,9 @@
+{
+	"name": "stepping-adaptive",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": {
+			"$properties": { "PhysicsSteppingMethod": "Adaptive" }
+		}
+	}
+}

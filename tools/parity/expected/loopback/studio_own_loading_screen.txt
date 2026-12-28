@@ -1,0 +1,16 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/studio_own_loading_screen/20261228T020553Z-390b
+# captured: 2026-12-28
+server: server call ok 0
+server: server call left 0  came 0 
+server: server screen OwnScreen in ReplicatedFirst, Enabled true, DisplayOrder 7, 1 inside, text Loading, seen true
+server: server starter StarterScreen in StarterGui, Enabled true, DisplayOrder 7, 1 inside, text Loading, seen true
+client: client call ok 0
+client: client call left 0  came 0 
+client: client shown Shown in PlayerGui, Enabled true, DisplayOrder 7, 1 inside, text Loading, seen true
+client: client left OwnScreen in ReplicatedFirst, Enabled true, DisplayOrder 7, 1 inside, text Loading, seen true
+client: client loaded as before true
+client: client call again ok 0
+client: client call again left 0  came 0 
+client: client shown again Shown in PlayerGui, Enabled true, DisplayOrder 7, 1 inside, text Loading, seen true
+client: client no self error Expected ':' not '.' calling member function RemoveDefaultLoadingScreen

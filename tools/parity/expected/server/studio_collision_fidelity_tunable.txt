@@ -1,0 +1,9 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/studio_collision_fidelity_tunable/20261228T015013Z-f446
+# captured: 2026-12-28
+Tunable made ok Enum.CollisionFidelity.Tunable
+PreciseConvexDecomposition made ok Enum.CollisionFidelity.PreciseConvexDecomposition
+Default made ok Enum.CollisionFidelity.Default
+Tunable over the notch stays on top 102.5 - over the slope slides off
+PreciseConvexDecomposition over the notch lies in the notch 99.5 - over the slope slides off
+Default over the notch elsewhere 100.0 - over the slope slides off

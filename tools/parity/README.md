@@ -62,7 +62,7 @@ A probe that plays an animation names a real asset, which the real engine fetche
   - Server runs pass `--load-string` to match the server captures' place.
   - `mouse` — a paired probe that moves the player's mouse and clicks: `r-engine` runs it with `--mouse`, whose harness `Context.Pointer` and `Context.Button` the probe calls (it reads `Context`, which only r-engine's harness has); a recording carries out the same moves and clicks as a person's input, from requests the probe leaves where `Context` is nil (each a Folder in the client's ReplicatedStorage named `ParityMouse`, a tab and the action, renamed `ParityMouseDone` once done).
   - `physics=on` — a probe of simulated motion (constraints, forces, contacts): `r-engine` runs it, client and server, with `--physics on`; a real session always simulates.
-  - `topbar` — a probe of Roblox's top bar, captured at identity 2 on a rendered 1280 x 720 playing client running its core scripts (StarterScript), whose bar has a 58 px inset: `r-engine` runs it with the client profile `{"device":{"topbarInset":58,"viewport":[1280,720]}}`, and not on a server. `--capture` records it in a Studio play test, whose client runs its core scripts (its view 1920 x 1080, the bar 58 px tall from x 164: parity/topbar_inset/2026-12-18-210718-b68e90); a probe recorded there runs under that client's profile, as every Studio play test recording does. `topbar=gamepad` is the same on a client whose only input is a gamepad (`{"device":{"kind":"gamepad",...}}`; the session's `--device-input gamepad`). The capture command runs no core scripts, so `--capture` leaves such a probe out; its expected file is captured by hand.
+  - `topbar` — a probe of Roblox's top bar, captured at identity 2 on a rendered 1280 x 720 playing client running its core scripts (StarterScript), whose bar has a 58 px inset: `r-engine` runs it with the client profile `{"device":{"topbarInset":58,"viewport":[1280,720]}}`, and not on a server. `--capture` records it in a Studio play test, whose client runs its core scripts (its view 1920 x 1080, the bar 58 px tall from x 164: parity/topbar_inset/2026-12-18-210718-b68e90); a probe recorded there runs under that client's profile, as every Studio play test recording does. `topbar=gamepad` is the same for a player who has picked up a gamepad, with a keyboard and a mouse connected too: the probe waits for the gamepad's first press. The capture command presses nothing, so `--capture` leaves such a probe out; its expected file is captured by hand.
   - `r-interface-time=<s>` — how many seconds of game time `--r-interface` renders the probe for (5 by default): a probe that runs longer says so (style_motion: 30).
   - `clips` — a probe that plays `clips/`: its session replays an asset pack of the place and the clips (CharacterAutoLoads off: an offline server has no avatar's assets).
   - `place=studio` — capture on a place that holds what Studio puts into every place it opens (StarterPlayer's script folders, TextChatService's configurations), which a place file other tools wrote lacks; `r-engine` has them in every run.
@@ -114,6 +114,10 @@ gate (`cargo test --test parity`) still runs them as regression checks. Their li
 recording by our own automation tool counts only when its `# captured:` line is 2026-12-17 or later.
 A paired probe with no expected file fails that gate, and
 `run.mjs --loopback` too, naming the file: it lands with its recording, not before it.
+
+A client or paired probe that another one asks in a way that can be recorded says so in a comment of its own,
+`-- asked by <probe>: <explanation>`. The page then counts the question once, under the probe that asks it, and its collector stops when
+that one has no allowed recording.
 
 ### Recordings that settle nothing
 

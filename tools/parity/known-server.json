@@ -654,5 +654,33 @@
 			"line": "AlignOrientation by PrimaryAxis: ",
 			"why": "an AlignOrientation's LookAtPosition, PrimaryAxis and SecondaryAxis are its CFrame seen another way only in a run with physics; without it each keeps a value of its own"
 		}
+	],
+	"sound_write_price": [
+		{
+			"line": "playing PlaybackSpeed write cheaper than a TimePosition write of the value it holds by 1.7 quiet writes false",
+			"why": "a PlaybackSpeed write on a server costs Roblox more than r-engine: not 1.7 quiet writes under a TimePosition write of the value it holds (recorded 2026-12-28)"
+		},
+		{
+			"line": "paused PlaybackSpeed write cheaper than a TimePosition write of the value it holds by 1.7 quiet writes false",
+			"why": "a PlaybackSpeed write on a server costs Roblox more than r-engine: not 1.7 quiet writes under a TimePosition write of the value it holds (recorded 2026-12-28)"
+		},
+		{
+			"line": "stopped PlaybackSpeed write cheaper than a TimePosition write of the value it holds by 1.7 quiet writes false",
+			"why": "a PlaybackSpeed write on a server costs Roblox more than r-engine: not 1.7 quiet writes under a TimePosition write of the value it holds (recorded 2026-12-28)"
+		}
+	],
+	"studio_collision_fidelity_tunable": [
+		{
+			"line": "Tunable made ok Enum.CollisionFidelity.Tunable",
+			"why": "CollisionFidelity.Tunable is taken as Default, and a Default union settles in its notch where Roblox's rests half a stud higher (recorded 2026-12-28)"
+		},
+		{
+			"line": "Tunable over the notch stays on top 102.5 - over the slope slides off",
+			"why": "CollisionFidelity.Tunable is taken as Default, and a Default union settles in its notch where Roblox's rests half a stud higher (recorded 2026-12-28)"
+		},
+		{
+			"line": "Default over the notch elsewhere 100.0 - over the slope slides off",
+			"why": "CollisionFidelity.Tunable is taken as Default, and a Default union settles in its notch where Roblox's rests half a stud higher (recorded 2026-12-28)"
+		}
 	]
 }

@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 40 of 40 lines all 2 sessions print alike; recording automation/client/anim_late_first_key_blend/2026-12-24-230030-14c0ad
 # captured: 2026-12-24
 alone, at 0 0 1 0 0 0 1 0 0 0 1

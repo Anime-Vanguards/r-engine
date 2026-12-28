@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-30
-Part Color dearer in ReplicatedStorage than its Transparency by two quiet writes false
-Part Anchored dearer in ReplicatedStorage than its Transparency by three quiet writes false
-ObjectValue Value dearer in ReplicatedStorage than a NumberValue's by half a quiet write false
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/replicated_dearer_price/20261228T005915Z-e7fb
+# captured: 2026-12-28
+Part Color dearer in ReplicatedStorage than its Transparency by 1.2 quiet writes false
+Part Anchored dearer in ReplicatedStorage than its Transparency by 1.2 quiet writes false
+ObjectValue Value dearer in ReplicatedStorage than a NumberValue's by 0.65 quiet writes false

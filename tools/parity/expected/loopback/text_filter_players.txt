@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless play session of one server and 2 clients (the probe's the first to join, the others running no job) in processes of their own (the server's half a server Script from the server's start, the client's half a job in the client; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's server and the first of its two clients (StudioTestService:ExecuteMultiplayerTestAsync(2) from the Edit data model; both halves the place's own scripts, the second client runs none); script identity 2; Workspace.SignalBehavior Deferred, two sessions agree; recording parity-loopback/text_filter_players/2026-12-28-004652-67ffc8
+# captured: 2026-12-28
 server: in PlayerAdded ok TextFilterResult now
 server: in PlayerAdded, for the player ok added now
 server: from the first ok TextFilterResult now

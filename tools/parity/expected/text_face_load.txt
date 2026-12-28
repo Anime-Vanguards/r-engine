@@ -1,0 +1,11 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/text_face_load/20261228T030425
+# captured: 2026-12-28
+# note: a rendered client of 800 x 600 at device scale 1.5, which the widths follow.
+SourceSans label: 114 54 fits true
+Legacy label: 116 134 fits true, text changed: 116 134 fits true
+Legacy readings of neither face: true
+Legacy second label: 116 134 fits true
+Michroma label: 101 72 fits true, text changed: 104 72 fits true
+Michroma readings of neither face: false
+Michroma second label: 101 72 fits true

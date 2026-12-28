@@ -1,0 +1,17 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/studio_legacy_memberships/20261228T015632Z-7ff5
+# captured: 2026-12-28
+server: is one of the two a player can have true
+server: BuildersClub held false given by a script error Unable to assign property MembershipType. Property is read only
+server: BuildersClub after true between None and Premium true found by its value true
+server: TurboBuildersClub held false given by a script error Unable to assign property MembershipType. Property is read only
+server: TurboBuildersClub after true between None and Premium true found by its value true
+server: OutrageousBuildersClub held false given by a script error Unable to assign property MembershipType. Property is read only
+server: OutrageousBuildersClub after true between None and Premium true found by its value true
+client: is one of the two a player can have true
+client: BuildersClub held false given by a script error Unable to assign property MembershipType. Property is read only
+client: BuildersClub after true between None and Premium true found by its value true
+client: TurboBuildersClub held false given by a script error Unable to assign property MembershipType. Property is read only
+client: TurboBuildersClub after true between None and Premium true found by its value true
+client: OutrageousBuildersClub held false given by a script error Unable to assign property MembershipType. Property is read only
+client: OutrageousBuildersClub after true between None and Premium true found by its value true

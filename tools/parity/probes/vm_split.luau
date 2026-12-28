@@ -4,7 +4,7 @@
 -- each VM's own _G, shared and module copies (a chunk at its requirer's identity; failures and loads that yield each VM's own),
 -- functions crossing Bindables (to handlers, waiters and callbacks, from an Actor too) as functions that raise, frozen library
 -- tables, each VM's own math.random stream and unseeded Random sequence, chunk names per VM. Results go through attributes and print at the end, sorted. Heap readings are left out (each client VM has a heap of its own; r-engine's share one Luau state).
--- not measured (not-recordable): It compiles scripts with loadstring while it has Studio's own rights, which our recorder refuses to run.
+-- (What a game script gets from compiling text itself is a probe of its own.)
 local RS = game:GetService("ReplicatedStorage")
 local IS_SERVER = game:GetService("RunService"):IsServer()
 for _, Old in { "VmLog", "VmProbe", "VmEvent", "VmShared", "VmShared2", "VmChunkA", "VmChunkB", "VmFail", "VmSlow", "VmGame", "VmActor" } do
@@ -200,7 +200,6 @@ put("ForeignTostring", typeof(F), tostring(F) == tostring(F3))
 put("ForeignTrace", xpcall(F, function(M) return tostring(M) .. " || " .. debug.traceback() end))
 put("ForeignWrap", pcall(coroutine.wrap(F)))
 put("ForeignSpawn", pcall(task.spawn, F))
-put("ForeignLoadstring", pcall(function() return loadstring("return JobValue, _G.JobValue")() end))
 put("SameTable", require(RS.VmShared).MarkedByJob == true)
 put("GameChunkB", require(RS.VmChunkB)())
 put("GameFail", pcall(require, RS.VmFail))

@@ -1,0 +1,18 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/studio_material_variant_modes/20261228T020322Z-05ee
+# captured: 2026-12-28
+server: a new variant Opaque Regular - a new SurfaceAppearance Overlay
+server: the place's variant TintMask Organic
+server: after the client's own write TintMask Organic
+client: a new variant Opaque Regular - a new SurfaceAppearance Overlay
+client: joined TintMask Organic worn as Brick Modes
+client: the server's AlphaMode Transparency - held Transparency Organic Changed AlphaMode
+client: the server's AlphaMode Overlay - held Overlay Organic Changed AlphaMode
+client: the server's MaterialPattern Regular - held Overlay Regular Changed MaterialPattern
+client: the server's AlphaMode Overlay - held Overlay Regular Changed 
+client: the server's AlphaMode Opaque - held Opaque Regular Changed AlphaMode
+client: the server's MaterialPattern Organic - held Opaque Organic Changed MaterialPattern
+client: the server's AlphaMode TintMask - held TintMask Organic Changed AlphaMode
+client: its own write Opaque Organic Changed AlphaMode
+client: the server's write of what it held Opaque Organic Changed 
+client: the server's next change Transparency Organic Changed AlphaMode

@@ -537,9 +537,9 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     if directive("topbar") && !server && !studio_play_client(name) {
         args.extend(["--client-profile".to_owned(), r#"{"device":{"topbarInset":58,"viewport":[1280,720]}}"#.to_owned()]);
     }
-    // ("topbar=gamepad": the same on a client whose only input is a gamepad: run.mjs TOPBAR_GAMEPAD_PROFILE)
+    // ("topbar=gamepad": the same for a player who has picked up a gamepad, on an 800 x 600 screen: run.mjs TOPBAR_GAMEPAD_PROFILE)
     if directive("topbar=gamepad") && !server {
-        args.extend(["--client-profile".to_owned(), r#"{"device":{"kind":"gamepad","topbarInset":58,"viewport":[1280,720]}}"#.to_owned()]);
+        args.extend(["--client-profile".to_owned(), r#"{"device":{"inputs":{"keyboard":true,"mouse":true,"touch":false,"gamepad":true},"preferredInput":"Gamepad","lastInputType":"Gamepad1","topbarInset":58,"viewport":[800,600]}}"#.to_owned()]);
     }
     // ("device=phone": the sim's phone, an 844 x 390 touch screen, is r-engine's phone preset: run.mjs runInREngine)
     if directive("device=phone") && !server {

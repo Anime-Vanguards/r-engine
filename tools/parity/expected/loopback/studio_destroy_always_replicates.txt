@@ -1,0 +1,20 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), three sessions agree; recording automation/loopback/studio_destroy_always_replicates/20261228T015224Z-f4cb
+# captured: 2026-12-28
+server: write Default error ReplicateInstanceDestroySetting is not a valid member of Workspace "Workspace"
+server: write Disabled error ReplicateInstanceDestroySetting is not a valid member of Workspace "Workspace"
+server: write Enabled error ReplicateInstanceDestroySetting is not a valid member of Workspace "Workspace"
+server: read error ReplicateInstanceDestroySetting is not a valid member of Workspace "Workspace"
+client: write Default error ReplicateInstanceDestroySetting is not a valid member of Workspace "Workspace"
+client: write Disabled error ReplicateInstanceDestroySetting is not a valid member of Workspace "Workspace"
+client: write Enabled error ReplicateInstanceDestroySetting is not a valid member of Workspace "Workspace"
+client: read error ReplicateInstanceDestroySetting is not a valid member of Workspace "Workspace"
+client: Destroyed Destroying 1 Parent nil its child's nil connected false
+client: Destroyed parented again error The Parent property of Destroyed is locked, current parent: NULL, new parent ReplicatedStorage
+client: TakenOut Destroying 0 Parent nil its child's TakenOut connected true
+client: TakenOut parented again ok ReplicatedStorage
+client: TakenOutThenDestroyed Destroying 0 Parent nil its child's TakenOutThenDestroyed connected true
+client: TakenOutThenDestroyed parented again ok ReplicatedStorage
+client: DestroyedPart Destroying 1 Parent nil its child's nil connected false
+client: DestroyedPart parented again error The Parent property of DestroyedPart is locked, current parent: NULL, new parent ReplicatedStorage
+client: one gone in the frame it came: seen true there nil

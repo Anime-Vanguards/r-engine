@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { caseSources, checkHeld, coverageGroups, declaredMembers, documentedGaps, NETWORKING as LISTED_NETWORKING, markedProbes, networkingCategory, networkingGroups, PHYSICS_PROBES as LISTED_PHYSICS, physicsBoard, physicsProbeGroups, probeMarker, withMarkedProbes, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, probeStatuses, readDocumented, recording, headerSource, scriptsCategory, unrecordedProbes, probeReason } from './collect.mjs';
+import { unmeasuredReason, askedBy, caseSources, checkHeld, coverageGroups, declaredMembers, documentedGaps, NETWORKING as LISTED_NETWORKING, markedProbes, networkingCategory, networkingGroups, PHYSICS_PROBES as LISTED_PHYSICS, physicsBoard, physicsProbeGroups, probeMarker, withMarkedProbes, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, probeStatuses, readDocumented, recording, headerSource, scriptsCategory, unrecordedProbes, probeReason } from './collect.mjs';
 import { readReference, scriptable } from './members.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 import { hidesState } from './states.mjs';
@@ -174,10 +174,10 @@ test('every probe is a case with its results: the ones that differ with their co
 test('the command writes parity.json and, with --results, the results that go with it', () => {
 	// (the probes Networking lists have records too: it fails on a listed probe without one)
 	const net = networkingRows({ 'loopback:remote_values': 1 });
-	// (tween_args is recorded in a Studio play test on both sides and character_placement by the automation tool; animation_clips
+	// (tween_args is recorded in a Studio play test on both sides and character_placement by the automation tool; table_stores
 	// has no recording that counts and says why, so it isn't measured and has no results)
 	const records = layout({
-		'probes-client.json': [probe('tween_args', ['a', 'b', 'c'], [[1, 'B']]), probe('animation_clips', ['x'], []), ...net.client],
+		'probes-client.json': [probe('tween_args', ['a', 'b', 'c'], [[1, 'B']]), probe('table_stores', ['x'], []), ...net.client],
 		'probes-server.json': [probe('tween_args', ['a'], []), ...net.server],
 		'probes-loopback.json': [probe('character_placement', ['a'], [[0, null]]), ...net.loopback],
 		'physics/scoreboard.json': board('legacy', '0.747.0.1'),
@@ -199,14 +199,14 @@ test('the command writes parity.json and, with --results, the results that go wi
 		assert.deepEqual(written.categories.scripts['Client and server'].character_placement, { lines: ['a'], differ: [[0, null]] });
 		assert.ok(written.categories.physics?.['Documented: collisions']?.['loopback/docs_collision_registry']);
 		assert.deepEqual(written.categories.scripts.Client.tween_args, { lines: ['a', 'b', 'c'], differ: [[1, 'B']] });
-		assert.equal(written.categories.scripts.Client.animation_clips, undefined);
+		assert.equal(written.categories.scripts.Client.table_stores, undefined);
 		const [client, server, paired] = data.categories[0].groups;
 		// (the listed probes' rows all match, and the docs-sourced ones among them count; tween_args matches on the server)
 		const listed = (set) => net[set].filter((r) => recording(`tools/parity/expected/${set === 'client' ? '' : set === 'server' ? 'server/' : 'loopback/'}${r.name}.txt`)).length;
 		// (remote_values differs by a line in these records, which counts once its expected lines have an allowed source)
 		const differing = recording('tools/parity/expected/loopback/remote_values.txt') ? 1 : 0;
 		assert.deepEqual([client.match, server.match, paired.match], [listed('client'), 1 + listed('server'), listed('loopback') - differing]);
-		assert.ok(client.notMeasured.some((f) => f.name === 'animation_clips' && f.reason === 'not-recordable'));
+		assert.ok(client.notMeasured.some((f) => f.name === 'table_stores' && f.reason === 'not-recordable'));
 		assert.ok(paired.failing.some((f) => f.name === 'character_placement'));
 		// (every total is what matches, differs and isn't measured, and no case that differs says in its note that it wasn't measured)
 		for (const g of data.categories.flatMap((c) => c.groups)) {
@@ -222,7 +222,6 @@ test('the command writes parity.json and, with --results, the results that go wi
 test('only a Studio play test recording or the docs are a source: earlier captures are none', () => {
 	assert.equal(recording('tools/parity/expected/tween_args.txt'), 'studio');
 	assert.equal(recording('tools/parity/expected/server/tween_args.txt'), 'studio');
-	assert.equal(recording('tools/parity/expected/animation_clips.txt'), null);
 	assert.equal(recording('tools/parity/expected/no_such_probe.txt'), null);
 	const dir = mkdtempSync(join(PARITY, 'expected', '.collect-test-'));
 	const rel = (file) => `tools/parity/expected/${dir.split(/[\\/]/).pop()}/${file}`;
@@ -265,10 +264,10 @@ test('a probe that cannot be measured says why in its own text, and only where i
 	assert.deepEqual(probeReason('p.luau', 'old-source', '-- What it asks.\n-- not measured (not-recordable): Nobody may call it.\nprint(1)'), ['not-recordable', 'Nobody may call it.']);
 	assert.deepEqual(probeReason('p.luau', 'old-source', '-- What it asks.\nprint("-- not measured (no-test)")'), ['old-source']);
 	assert.throws(() => probeReason('p.luau', 'old-source', '-- not measured: later'), /must read/);
-	const rows = [{ name: 'character_blocking', total: 1, missing: 0 }, { name: 'track_write_price', total: 14, missing: 1 }];
-	const { group } = probeGroup('client', 'Client', [rows[1]], { recordingOf: () => null, unrecorded: [] });
-	assert.deepEqual(away(group), [['track_write_price', 'recording-unclear']]);
-	assert.ok(group.notMeasured.every((c) => c.note && c.note.length < 160));
+	const rows = [{ name: 'character_blocking', total: 1, missing: 0 }, { name: 'errors', total: 14, missing: 1 }];
+	const { group } = probeGroup('client', 'Client', [rows[1]], { recordingOf: () => null, unrecorded: ['table_stores'] });
+	assert.deepEqual(away(group), [['errors', 'old-source'], ['table_stores', 'not-recordable']]);
+	assert.ok(group.notMeasured[1].note && group.notMeasured[1].note.length < 160);
 	const measured = probeGroup('client', 'Client', rows, { recordingOf: () => 'studio', unrecorded: [], stopped: () => false }).group;
 	assert.deepEqual([measured.match, measured.failing.length, measured.notMeasured.length], [1, 1, 0]);
 });
@@ -282,6 +281,8 @@ test('a probe held.json holds is not measured, whatever its expected file says i
 	assert.equal(recording(play, { 'server/tween_args': { recorder: 'any', why } }), 'studio');
 	assert.equal(recording(tool, { 'client/docs_base_part_csg': { recorder: 'any', why } }), null);
 	assert.equal(recording(tool, { 'client/docs_base_part_csg': { recorder: 'studio', why } }), 'automation');
+	assert.deepEqual(unmeasuredReason(play, { 'client/tween_args': { recorder: 'any', why } }), ['recording-unclear', why]);
+	assert.deepEqual(unmeasuredReason(play, {}), ['old-source']);
 	// (a row must name a probe's side and say whose recordings and why)
 	const row = { recorder: 'any', why: 'Its lines follow the frame rate.' };
 	assert.deepEqual(checkHeld({ 'client/tween_args': row }), { 'client/tween_args': row });
@@ -319,9 +320,18 @@ test('a probe with no allowed source, or with nothing recorded, is not measured:
 	assert.ok(scriptsCategory([tool.group], ['0.751'], false, tool).how.some((p) => p.startsWith('All 3 script runs here use recordings made with our own automation tool.')));
 	assert.ok(!category.how.some((p) => /automation tool/.test(p)));
 	// (the client folder's probes with no expected file wait for a recording; the server set has none such)
-	// (docs_http_requests_refused sends web requests, which no recording here may do)
-	assert.ok(unrecordedProbes('client').includes('docs_http_requests_refused'));
+	// (table_stores needs a published place; a client's side of docs_http_requests_refused is studio_http_client_requests' question)
+	assert.ok(unrecordedProbes('client').includes('table_stores'));
+	assert.ok(!unrecordedProbes('client').includes('docs_http_requests_refused'));
 	assert.deepEqual(unrecordedProbes('server'), []);
+});
+
+test('a side another probe asks is left to that probe, only while that one has an allowed recording', () => {
+	const line = '-- What it asks.\n-- asked by json: The same calls on a client.\nprint(1)';
+	assert.equal(askedBy('client', 'errors', line, () => 'studio'), 'json');
+	assert.equal(askedBy('client', 'errors', 'print("-- asked by json: x")', () => 'studio'), null);
+	assert.throws(() => askedBy('client', 'errors', line, () => null), /json has no allowed recording/);
+	for (const wrong of ['-- asked by json', '-- asked by: x', '-- asked by errors: Itself.']) assert.throws(() => askedBy('client', 'errors', wrong, () => 'studio'), /must read/, wrong);
 });
 
 test('records without lines give counts alone, and records whose lines disagree with their counts fail', () => {
@@ -597,8 +607,8 @@ test('Physics scores its documented-behaviour probes from the probe records, aft
 	// (the repository's probes say where their lines come from: the reference for a docs case, a Studio recording for a Studio one)
 	for (const { probes } of PHYSICS_PROBES) for (const probe of probes) {
 		const files = probe.startsWith('loopback/') ? [`tools/parity/expected/${probe}.txt`] : [`tools/parity/expected/${probe}.txt`, `tools/parity/expected/server/${probe}.txt`];
-		const source = probe.startsWith('studio_physics_') ? 'studio' : 'docs';
-		assert.ok(files.some((f) => recording(f) === source), `${probe}: no expected file from ${source}`);
+		const sources = /^(loopback\/)?studio_/.test(probe) ? ['studio', 'automation'] : ['docs'];
+		assert.ok(files.some((f) => sources.includes(recording(f))), `${probe}: no expected file from ${sources.join(' or ')}`);
 	}
 });
 

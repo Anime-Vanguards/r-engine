@@ -2,7 +2,8 @@
 -- GetService of every service class rbx-dom describes, on settings() and on UserSettings(), as a plugin's code gets it (captured
 -- at script identity 4, the command bar's; r-engine runs it in its edit run context): each root answers its own settings services,
 -- refuses the other root's as its children and some other services, and answers the rest nil, making nothing.
--- not measured (not-recordable): It asks for every service Roblox has, and our recorder refuses some of them, such as InsertService.
+-- (The service that inserts assets is left out: the recorder runs no script with Studio's own rights that names it. It is one of the many both roots
+-- refuse with the same words.)
 local function Kind(Function)
 	local Ok, Value = pcall(Function)
 	if not Ok then
@@ -31,7 +32,7 @@ local Names = {
 	"GenerationService", "GenericChallengeService", "Geometry", "GeometryService", "GroupService", "GuiService",
 	"GuidRegistryService", "HSRDataContentProvider", "HapticService", "HarmonyService", "HeapProfilerService", "HeatmapService",
 	"HeightmapImporterService", "Hopper", "HttpRbxApiService", "HttpService", "ILegacyStudioBridge", "IXPService",
-	"IncrementalPatchBuilder", "InsertService", "InstanceExtensionsService", "InternalSyncService", "JointsService", "KeyboardService",
+	"IncrementalPatchBuilder", "InstanceExtensionsService", "InternalSyncService", "JointsService", "KeyboardService",
 	"KeyframeSequenceProvider", "LSPFileSyncService", "LanguageService", "LegacyStudioBridge", "Lighting", "LinkingService",
 	"LiveScriptingService", "LiveSyncService", "LocalStorageService", "LocalizationService", "LodDataService", "LogReporterService",
 	"LogService", "LoginService", "LuaSettings", "LuaWebService", "LuauScriptAnalyzerService", "MLModelDeliveryService",

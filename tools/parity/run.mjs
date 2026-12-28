@@ -295,8 +295,10 @@ export const TOPBAR_PROFILE = JSON.stringify({ device: { topbarInset: 58, viewpo
 export const RENDERED_PROFILE = JSON.stringify({ device: { topbarInset: 58, viewport: [1920, 1080] } });
 // The same screen without a top bar, for a recording whose client ran none (its header says "no top-bar inset": renderedWithoutTopbar)
 export const RENDERED_NO_TOPBAR_PROFILE = JSON.stringify({ device: { topbarInset: 0, viewport: [1920, 1080] } });
-// ("topbar=gamepad": the same on a client whose only input is a gamepad)
-export const TOPBAR_GAMEPAD_PROFILE = JSON.stringify({ device: { kind: "gamepad", topbarInset: 58, viewport: [1280, 720] } });
+// ("topbar=gamepad": the same for a player who has picked up a gamepad, with a keyboard and a mouse connected too)
+export const TOPBAR_GAMEPAD_PROFILE = JSON.stringify({
+	device: { inputs: { keyboard: true, mouse: true, touch: false, gamepad: true }, preferredInput: "Gamepad", lastInputType: "Gamepad1", topbarInset: 58, viewport: [800, 600] },
+});
 // (a probe recorded in a Studio play test's client, its expected file's "# engine:" line says: that client runs Roblox's top bar,
 // a 58 px inset (GuiService:GetGuiInset), so r-engine's client has it too: recordings parity/gui_objects_at_position_plain and
 // parity/gui_detached, 2026-12-16)
@@ -792,10 +794,10 @@ function capture(names, server = false, loopback = false) {
 		console.error(`parity: --capture: ${error.message}`);
 		process.exit(2);
 	}
-	// (a top-bar probe runs in the capture's Studio play test, whose client runs its core scripts; one whose client has only a gamepad
-	// does not: no Studio play test client is gamepad-only. README.md)
+	// (a top-bar probe runs in the capture's Studio play test, whose client runs its core scripts; one that waits for a gamepad's press
+	// does not: the capture command presses nothing. README.md)
 	const topbar = names.filter(name => !loopback && probeOptions(name).topbar === "gamepad");
-	for (const name of topbar) console.error(`parity: ${name}: a gamepad-only top-bar probe, left out: no Studio play test client has only a gamepad (README.md)`);
+	for (const name of topbar) console.error(`parity: ${name}: a top-bar probe that waits for a gamepad's press, left out: the capture command gives none (README.md)`);
 	// (a probe captured in Studio's edit session, as a plugin's code, which no capture command runs: README.md says how)
 	const studio = names.filter(name => !loopback && probeOptions(name).capture === "studio");
 	for (const name of studio) console.error(`parity: ${name}: captured in a Studio edit session by hand, left out (README.md)`);

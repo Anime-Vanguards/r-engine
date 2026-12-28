@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.747.0.7471481, the server of a headless play session (a Script in ServerScriptService, script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-30
-Folder Name in the DataModel dearer than out of it by a quiet write true
-Part Name in the Workspace dearer than a Folder's true
-Part Name in the Workspace dearer than a Folder's by less than one and a half quiet writes true
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/name_write_price/20261228T004913Z-522f
+# captured: 2026-12-28
+Folder Name in the DataModel dearer than out of it by half a quiet write true
+Folder Name in the DataModel dearer than out of it by two quiet writes true
+Part Name in the Workspace within one and a half quiet writes of a Folder's true

@@ -68,5 +68,11 @@
 			"line": "client: send ok sent",
 			"why": "Roblox's legacy chat scripts make ReplicatedStorage.DefaultChatSystemChatEvents on a Studio play test's server; r-engine runs no legacy chat scripts, so its client finds no SayMessageRequest to send through"
 		}
+	],
+	"studio_humanoid_display_types": [
+		{
+			"line": "server: AlwaysOn walks true as far as the first false state Running",
+			"why": "Roblox's AlwaysOn walker ends more than 0.01 studs from the first of six; cause not worked out (recorded 2026-12-28)"
+		}
 	]
 }

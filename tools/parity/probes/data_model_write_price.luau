@@ -1,9 +1,9 @@
--- What a write costs in the DataModel against out of it, in a client and a server alike (cost.rs DATA_MODEL_WRITE,
--- part_in_data_model, ATTRIBUTE_OUT_OF_DATA_MODEL): an instance in a Folder of ReplicatedStorage on a client and ServerStorage on a
--- server (where nothing replicates) against one with no parent. os.clock around 200-20,000 rounds of two writes a sample, the rows
--- sampled in turn, the least of 15 samples less an empty loop's, against a write that changes nothing (a part's Transparency
--- written what it holds). Only comparisons are printed: a Value's write costs 0.02-0.05 us more in the DataModel, a part's CFrame
--- out of the Workspace 0.12-0.15, an attribute 0.06-0.09.
+-- What a write costs in the DataModel against out of it, in a client and a server alike (cost.rs DATA_MODEL_WRITE, part_in_data_model,
+-- ATTRIBUTE_OUT_OF_DATA_MODEL): an instance in a Folder of ReplicatedStorage on a client and ServerStorage on a server (where nothing
+-- replicates) against one with no parent. os.clock around loops of two writes, every price as a multiple of a "quiet write", one that changes
+-- nothing (a part's Transparency written what it holds), timed in the same run: seconds follow the computer, these ratios don't.
+-- Each limit is about half of what Roblox showed: a Value 0.6 quiet writes more in the DataModel, a part's CFrame 2.5-2.8, an attribute
+-- 1.5-1.6.
 P.sync()
 local Store = game:GetService(if game:GetService("RunService"):IsServer() then "ServerStorage" else "ReplicatedStorage")
 local Inside = Instance.new("Folder")
@@ -76,30 +76,30 @@ local Rounds = {
 	attributeIn = Attributes(AttributeIn),
 	attributeOut = Attributes(AttributeOut),
 }
--- each row's one write: the least of 15 samples of about 2 ms each, the rows sampled in turn, less an empty loop's
-local Names = {}
-for Name in Rounds do
-	table.insert(Names, Name)
-end
-table.sort(Names)
-task.wait()
-local Most = 0
-for _, Name in Names do
-	Most = math.max(Most, Rounds[Name](100) / 100)
-end
-local N = math.clamp(math.floor(0.002 / math.max(Most, 1e-9)), 200, 20000)
-local Best = {}
-for _ = 1, 15 do
-	task.wait()
+-- what one write of each row costs, in quiet writes: the least of 40 samples of about 0.4 ms each less an empty loop's, the rows sampled
+-- in turn, so all of them share the computer's fast and slow moments and its speed drops out
+local function Prices(Names)
+	local Count, Least = {}, {}
+	table.insert(Names, "empty")
+	table.insert(Names, "quiet")
 	for _, Name in Names do
-		Best[Name] = math.min(Best[Name] or math.huge, Rounds[Name](N) / N)
+		Rounds[Name](50)
+		Count[Name] = math.clamp(math.floor(0.0004 / math.max(Rounds[Name](100) / 100, 1e-9)), 50, 4000)
+		Least[Name] = math.huge
 	end
+	for _ = 1, 40 do
+		task.wait()
+		for _, Name in Names do
+			Least[Name] = math.min(Least[Name], Rounds[Name](Count[Name]) / Count[Name])
+		end
+	end
+	local Price = {}
+	for _, Name in Names do
+		Price[Name] = (Least[Name] - Least.empty) / (Least.quiet - Least.empty)
+	end
+	return Price
 end
-local Price = {}
-for _, Name in Names do
-	Price[Name] = (Best[Name] - Best.empty) / 2
-end
-local Quiet = Price.quiet
-print("NumberValue Value in the DataModel dearer than out of it by a quarter of a quiet write", Price.valueIn - Price.valueOut > Quiet / 4)
-print("Part CFrame out of the Workspace in the DataModel dearer than out of it by two quiet writes", Price.cframeIn - Price.cframeOut > 2 * Quiet)
-print("SetAttribute in the DataModel dearer than out of it by a quiet write", Price.attributeIn - Price.attributeOut > Quiet)
+local Price = Prices({ "valueIn", "valueOut", "cframeIn", "cframeOut", "attributeIn", "attributeOut" })
+print("NumberValue Value in the DataModel dearer than out of it by a quarter of a quiet write", Price.valueIn - Price.valueOut > 0.25)
+print("Part CFrame out of the Workspace in the DataModel dearer than out of it by 1.25 quiet writes", Price.cframeIn - Price.cframeOut > 1.25)
+print("SetAttribute in the DataModel dearer than out of it by 0.75 quiet writes", Price.attributeIn - Price.attributeOut > 0.75)

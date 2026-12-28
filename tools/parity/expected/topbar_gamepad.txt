@@ -1,22 +1,25 @@
-# engine: Roblox Studio 0.747.0.7471481, a rendered 1280 x 720 playing client whose only input is a gamepad, running its core scripts (StarterScript; script identity 2; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-28
-device true false false Enum.PreferredInput.Gamepad
-start TopbarInset 0,0,1280,58 GetGuiInset 0 58 0 0
-start GetInsetArea None ok 0,-58,1280,662
-start GetInsetArea DeviceSafeInsets ok 0,-58,1280,662
-start GetInsetArea CoreUISafeInsets ok 0,0,1280,662
-start GetInsetArea TopbarSafeInsets ok 0,-58,1280,0
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2, its core scripts running; an 800 x 600 view under the top bar's 58 px; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/topbar_gamepad/20261227T235245
+# captured: 2026-12-27
+# note: the recorded text is the probe's with one thread in front of it, which connects a gamepad and presses its ButtonX once, 3 s in; nothing else differs.
+device true true true Enum.PreferredInput.Gamepad
+screen 800 600
+start TopbarInset 0,0,800,58 GetGuiInset 0 58 0 0
+start GetInsetArea None ok 0,-58,800,542
+start GetInsetArea DeviceSafeInsets ok 0,-58,800,542
+start GetInsetArea CoreUISafeInsets ok 0,0,800,542
+start GetInsetArea TopbarSafeInsets ok 0,-58,800,0
 chat off ok moves  Changed 0
-chat off TopbarInset 0,0,1280,58 GetGuiInset 0 58 0 0
-chat off GetInsetArea None ok 0,-58,1280,662
-chat off GetInsetArea DeviceSafeInsets ok 0,-58,1280,662
-chat off GetInsetArea CoreUISafeInsets ok 0,0,1280,662
-chat off GetInsetArea TopbarSafeInsets ok 0,-58,1280,0
+chat off TopbarInset 0,0,800,58 GetGuiInset 0 58 0 0
+chat off GetInsetArea None ok 0,-58,800,542
+chat off GetInsetArea DeviceSafeInsets ok 0,-58,800,542
+chat off GetInsetArea CoreUISafeInsets ok 0,0,800,542
+chat off GetInsetArea TopbarSafeInsets ok 0,-58,800,0
 chat on ok moves  Changed 0
 all off ok moves  Changed 0
 all on ok moves  Changed 0
-end TopbarInset 0,0,1280,58 GetGuiInset 0 58 0 0
-end GetInsetArea None ok 0,-58,1280,662
-end GetInsetArea DeviceSafeInsets ok 0,-58,1280,662
-end GetInsetArea CoreUISafeInsets ok 0,0,1280,662
-end GetInsetArea TopbarSafeInsets ok 0,-58,1280,0
+end TopbarInset 0,0,800,58 GetGuiInset 0 58 0 0
+end GetInsetArea None ok 0,-58,800,542
+end GetInsetArea DeviceSafeInsets ok 0,-58,800,542
+end GetInsetArea CoreUISafeInsets ok 0,0,800,542
+end GetInsetArea TopbarSafeInsets ok 0,-58,800,0

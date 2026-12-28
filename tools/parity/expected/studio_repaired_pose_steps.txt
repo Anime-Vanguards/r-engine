@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 12 of 12 lines all 2 sessions print alike; recording automation/client/studio_repaired_pose_steps/2026-12-24-210928-0e71b5
 # captured: 2026-12-24
 before a step Repaired: 36 128 12 0.860089362 -0.174348742 -0.47942555 0.0509402752 0.964440882 -0.259343386 0.507593751 0.198636413 0.838386655; as written true, in the Workspace true

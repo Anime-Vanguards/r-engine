@@ -1,5 +1,5 @@
-# engine: Roblox Studio 0.747.0.7471481, a headless playing client (script identity 4; Workspace.SignalBehavior Deferred)
-# captured: 2026-11-29
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client, the probe run through Studio's own MCP server (execute_luau: printidentity says 10, with the capabilities of the command bar's identity 4); Workspace.SignalBehavior Deferred, two sessions agree; recording parity-plugin/vm_split/2026-12-28-015048-33d826
+# captured: 2026-12-28
 DeepCall false Attempt to load a function from a different Lua VM
 Done true
 FailLoads 2
@@ -8,7 +8,6 @@ ForeignGetfenv true table true nil nil
 ForeignInfoL true -1
 ForeignInfoNA true  0 true
 ForeignInfoS true [C]
-ForeignLoadstring false loadstring() is not available
 ForeignSetfenv false 'setfenv' cannot change environment of given object
 ForeignSpawn true thread: ADDR
 ForeignTostring function false
@@ -27,11 +26,11 @@ GameGotTableFromJob function false Attempt to load a function from a different L
 GameLibs string:true:nil:nil table:true:nil:nil math:true:nil:nil bit32:true:nil:nil buffer:true:nil:nil vector:true:nil:nil coroutine:true:nil:nil utf8:true:nil:nil os:true:nil:nil debug:true:nil:nil task:true:nil:nil Instance:true:nil:nil Vector3:true:nil:nil CFrame:true:nil:nil Color3:true:nil:nil UDim2:true:nil:nil Random:true:nil:nil TweenInfo:true:nil:nil Enum:-:err:- SharedTable:true:nil:nil
 GameRngSync true true true
 GameSlow nil
-GameStringMark false ReplicatedFirst.VmGame:57: attempt to index nil with 'VmMark3'
+GameStringMark false ReplicatedFirst.VmGame:56: attempt to index nil with 'VmMark3'
 GameStringMeta true The metatable is locked
 GameUpper X X
 GlobalCall false ReplicatedFirst.VmGame:25: attempt to call a nil value
-GlobalCallBack false @298: attempt to call a nil value
+GlobalCallBack false @297: attempt to call a nil value
 GlobalRead nil nil
 GlobalReadBack nil nil
 HandedCall false Attempt to load a function from a different Lua VM

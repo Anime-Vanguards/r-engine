@@ -139,7 +139,7 @@ test("a top-bar probe recorded in a Studio play test's client runs under that cl
 	const profile = args => { const at = args.indexOf("--client-profile"); return at < 0 ? null : args[at + 1]; };
 	// (recording parity/topbar_inset/2026-12-18-210718-b68e90: the play client's bar reads TopbarInset 164,0,1920,58)
 	assert.equal(profile(rEngineRun("topbar_inset", os.tmpdir()).args), STUDIO_PLAY_PROFILE);
-	assert.equal(profile(rEngineRun("topbar_gamepad", os.tmpdir()).args), TOPBAR_GAMEPAD_PROFILE, "no Studio play client is gamepad-only");
+	assert.equal(profile(rEngineRun("topbar_gamepad", os.tmpdir()).args), TOPBAR_GAMEPAD_PROFILE, "the capture command presses no gamepad");
 });
 
 test("the Studio message probe enables TextChatService and the legacy probe keeps the default", () => {

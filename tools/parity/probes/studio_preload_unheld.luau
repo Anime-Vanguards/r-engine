@@ -1,6 +1,6 @@
 -- parity: capture=hand
 -- ContentProvider:PreloadAsync of files in Roblox's own content folder that Studio loads though no file of its install holds
--- them (recorded by hand through Studio's MCP server in a play test's client).
+-- them: it asks Roblox for them (recorded by hand through Studio's MCP server in a play test's client).
 -- members: ContentProvider:PreloadAsync, ContentProvider:GetAssetFetchStatus
 local ContentProvider = game:GetService("ContentProvider")
 local function Preload(Label, Id, Item)

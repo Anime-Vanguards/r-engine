@@ -1,6 +1,5 @@
--- service_access's answers for the two services its Studio recording leaves out: the recorder refuses a script that names them, so
--- nothing recorded in Studio settles these lines yet.
--- not measured (not-recordable): It asks for two services that our recorder refuses to let any script name.
+-- service_access's answers for CoreScriptSyncService, which that probe leaves out. (The service that inserts assets, once asked here too, is one of the
+-- services starting_tree lists in the game from its start: getting it there makes nothing.)
 local function Outcome(Ok, Value)
 	if not Ok then
 		return "err " .. (string.gsub(tostring(Value), 'DataModel "[^"]*"', 'DataModel "<game>"'))
@@ -11,7 +10,7 @@ local function Outcome(Ok, Value)
 	end
 	return typeof(Value)
 end
-for _, Name in { "CoreScriptSyncService", "InsertService" } do
+for _, Name in { "CoreScriptSyncService" } do
 	local Find = Outcome(pcall(game.FindService, game, Name))
 	local Get = Outcome(pcall(game.GetService, game, Name))
 	local Again = Outcome(pcall(game.FindService, game, Name))

@@ -82,8 +82,8 @@ function heldRow(rel, source, held = heldSides()) {
 
 // Why a side with no source isn't measured, as notMeasured() takes it: held.json's sentence, or a source the rules no longer accept
 // (where the probe's own text may say more: probeReason())
-function unmeasuredReason(rel) {
-	const row = existsSync(join(ROOT, rel)) ? heldRow(rel, headerSource(text(rel).split(/\r?\n/))) : undefined;
+export function unmeasuredReason(rel, held = heldSides()) {
+	const row = existsSync(join(ROOT, rel)) ? heldRow(rel, headerSource(text(rel).split(/\r?\n/)), held) : undefined;
 	return row ? ['recording-unclear', row.why] : ['old-source'];
 }
 
@@ -118,7 +118,20 @@ export function unrecordedProbes(set) {
 		.filter((file) => file.endsWith('.luau'))
 		.map((file) => file.slice(0, -'.luau'.length))
 		.filter((probe) => !existsSync(join(ROOT, expectedDir(set), `${probe}.txt`)) && !rendered(`${dir}/${probe}.luau`))
+		.filter((probe) => !askedBy(set, probe))
 		.sort();
+}
+
+// The probe that asks a client's or a pair's side of `probe` in its place, or null: `-- asked by <probe>: <explanation>` in the probe's
+// own text. The question stays in the total once, under the probe that asks it, so that probe must have an allowed recording of the
+// same set: without one the side is still a case that isn't measured, and the line is a mistake.
+export function askedBy(set, probe, source = text(`${probesDir(set)}/${probe}.luau`), recordingOf = (name) => recording(`${expectedDir(set)}/${name}.txt`)) {
+	const line = /^--\s*(asked by\b.*)$/im.exec(source);
+	if (!line) return null;
+	const [, other] = /^asked by (\w+): \S/.exec(line[1]) ?? [];
+	if (!other || other === probe) throw new Error(`${probesDir(set)}/${probe}.luau must read "-- asked by <another probe>: <explanation>"`);
+	if (!recordingOf(other)) throw new Error(`${probesDir(set)}/${probe}.luau: ${other} has no allowed recording of a ${set} that could stand for it`);
+	return other;
 }
 
 // The line a probe that raised ends its recording with, the harness's "probe-error <message>" (a paired probe's under its side's

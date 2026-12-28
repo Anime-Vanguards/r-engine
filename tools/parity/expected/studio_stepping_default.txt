@@ -1,0 +1,31 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred; tools/parity/places/stepping-default.project.json), two sessions agree; recording automation/client/studio_stepping_default/20261228T012526
+# captured: 2026-12-28
+a script's read error PhysicsSteppingMethod is not a valid member of Workspace "Workspace"
+from rest falling slower than 50 60 Hz
+from rest falling at 100 to 200 120 Hz
+from rest falling faster than 260 240 Hz
+large falling slower than 50 60 Hz
+large falling at 100 to 200 60 Hz
+large falling faster than 260 60 Hz
+sideways at 20 falling slower than 50 60 Hz
+sideways at 20 falling at 100 to 200 120 Hz
+sideways at 20 falling faster than 260 240 Hz
+sideways at 400 falling slower than 50 240 Hz
+sideways at 400 falling at 100 to 200 240 Hz
+sideways at 400 falling faster than 260 240 Hz
+spinning at 5 falling slower than 50 60 Hz
+spinning at 5 falling at 100 to 200 120 Hz
+spinning at 5 falling faster than 260 240 Hz
+spinning at 60 falling slower than 50 60 Hz
+spinning at 60 falling at 100 to 200 120 Hz
+spinning at 60 falling faster than 260 240 Hz
+welded pair falling slower than 50 60 Hz
+welded pair falling at 100 to 200 120 Hz
+welded pair falling faster than 260 240 Hz
+hinged pair falling slower than 50 60 Hz
+hinged pair falling at 100 to 200 120 Hz
+hinged pair falling faster than 260 240 Hz
+roped pair falling slower than 50 60 Hz
+roped pair falling at 100 to 200 120 Hz
+roped pair falling faster than 260 240 Hz

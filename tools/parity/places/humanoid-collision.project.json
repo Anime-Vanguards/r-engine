@@ -1,0 +1,16 @@
+{
+	"name": "humanoid-collision",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"OuterBox": {
+				"$className": "Model",
+				"Humanoid": { "$className": "Humanoid", "$properties": { "CollisionType": "OuterBox", "RigType": "R15" } }
+			},
+			"InnerBox": {
+				"$className": "Model",
+				"Humanoid": { "$className": "Humanoid", "$properties": { "CollisionType": "InnerBox", "RigType": "R15" } }
+			}
+		}
+	}
+}

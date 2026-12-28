@@ -1,0 +1,16 @@
+{
+	"name": "material-modes",
+	"tree": {
+		"$className": "DataModel",
+		"MaterialService": {
+			"Modes": {
+				"$className": "MaterialVariant",
+				"$properties": {
+					"BaseMaterial": "Brick",
+					"AlphaMode": "TintMask",
+					"MaterialPattern": "Organic"
+				}
+			}
+		}
+	}
+}

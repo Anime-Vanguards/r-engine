@@ -1596,5 +1596,109 @@
 			"line": "blob 0.00 0.00 -1.00 14 ",
 			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
 		}
+	],
+	"studio_collision_fidelity_tunable": [
+		{
+			"line": "Tunable made ok Enum.CollisionFidelity.Tunable",
+			"why": "CollisionFidelity.Tunable is taken as Default, and a Default union settles in its notch where Roblox's rests half a stud higher (recorded 2026-12-28)"
+		},
+		{
+			"line": "Tunable over the notch stays on top 102.5 - over the slope slides off",
+			"why": "CollisionFidelity.Tunable is taken as Default, and a Default union settles in its notch where Roblox's rests half a stud higher (recorded 2026-12-28)"
+		},
+		{
+			"line": "Default over the notch elsewhere 100.0 - over the slope slides off",
+			"why": "CollisionFidelity.Tunable is taken as Default, and a Default union settles in its notch where Roblox's rests half a stud higher (recorded 2026-12-28)"
+		}
+	],
+	"studio_stepping_adaptive": [
+		{
+			"line": "from rest falling slower than 50 60 Hz",
+			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+		},
+		{
+			"line": "large falling slower than 50 60 Hz",
+			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+		},
+		{
+			"line": "sideways at 20 falling slower than 50 60 Hz",
+			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+		},
+		{
+			"line": "spinning at 5 falling slower than 50 60 Hz",
+			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+		},
+		{
+			"line": "spinning at 60 falling slower than 50 60 Hz",
+			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+		},
+		{
+			"line": "welded pair falling slower than 50 60 Hz",
+			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+		},
+		{
+			"line": "welded pair falling at 100 to 200 120 Hz",
+			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+		},
+		{
+			"line": "welded pair falling faster than 260 240 Hz",
+			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+		},
+		{
+			"line": "hinged pair falling slower than 50 60 Hz",
+			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+		},
+		{
+			"line": "roped pair falling slower than 50 60 Hz",
+			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+		}
+	],
+	"studio_stepping_default": [
+		{
+			"line": "from rest falling slower than 50 60 Hz",
+			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+		},
+		{
+			"line": "large falling slower than 50 60 Hz",
+			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+		},
+		{
+			"line": "sideways at 20 falling slower than 50 60 Hz",
+			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+		},
+		{
+			"line": "spinning at 5 falling slower than 50 60 Hz",
+			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+		},
+		{
+			"line": "spinning at 60 falling slower than 50 60 Hz",
+			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+		},
+		{
+			"line": "welded pair falling slower than 50 60 Hz",
+			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+		},
+		{
+			"line": "welded pair falling at 100 to 200 120 Hz",
+			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+		},
+		{
+			"line": "welded pair falling faster than 260 240 Hz",
+			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+		},
+		{
+			"line": "hinged pair falling slower than 50 60 Hz",
+			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+		},
+		{
+			"line": "roped pair falling slower than 50 60 Hz",
+			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+		}
+	],
+	"text_face_load": [
+		{
+			"line": "Legacy readings of neither face: true",
+			"why": "for its first frames Roblox lays a Legacy label out in a face that is neither Legacy nor SourceSans (112 x 108 at scale 1); r-engine never does (recorded 2026-12-28)"
+		}
 	]
 }

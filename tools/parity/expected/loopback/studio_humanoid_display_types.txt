@@ -1,0 +1,25 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/loopback/studio_humanoid_display_types/20261228T022043Z-328c
+# captured: 2026-12-28
+server: a new Humanoid Viewer DisplayWhenDamaged name to 100, health to 100, health 100 of 100, occluded OccludeAll
+server: DisplayDistanceType Subject - shows Subject DisplayWhenDamaged Changed DisplayDistanceType state kept true
+server: DisplayDistanceType None - shows None DisplayWhenDamaged Changed DisplayDistanceType state kept true
+server: DisplayDistanceType Viewer - shows Viewer DisplayWhenDamaged Changed DisplayDistanceType state kept true
+server: HealthDisplayType AlwaysOn - shows Viewer AlwaysOn Changed HealthDisplayType state kept true
+server: HealthDisplayType AlwaysOff - shows Viewer AlwaysOff Changed HealthDisplayType state kept true
+server: HealthDisplayType DisplayWhenDamaged - shows Viewer DisplayWhenDamaged Changed HealthDisplayType state kept true
+server: after all name to 100, health to 100, health 100 of 100, occluded OccludeAll
+server: Subject walks true as far as the first true state Running
+server: None walks true as far as the first true state Running
+server: Viewer walks true as far as the first true state Running
+server: AlwaysOn walks true as far as the first false state Running
+server: AlwaysOff walks true as far as the first true state Running
+server: DisplayWhenDamaged walks true as far as the first true state Running
+client: a new Humanoid Viewer DisplayWhenDamaged name to 100, health to 100, health 100 of 100, occluded OccludeAll
+client: joined Viewer DisplayWhenDamaged name to 100, health to 100, health 100 of 100, occluded OccludeAll
+client: gets Subject - shows Subject DisplayWhenDamaged name to 100, health to 100, health 100 of 100, occluded OccludeAll
+client: gets None - shows None DisplayWhenDamaged name to 100, health to 100, health 100 of 100, occluded OccludeAll
+client: gets Viewer - shows Viewer DisplayWhenDamaged name to 100, health to 100, health 100 of 100, occluded OccludeAll
+client: gets AlwaysOn - shows Viewer AlwaysOn name to 100, health to 100, health 100 of 100, occluded OccludeAll
+client: gets AlwaysOff - shows Viewer AlwaysOff name to 100, health to 100, health 100 of 100, occluded OccludeAll
+client: gets DisplayWhenDamaged - shows Viewer DisplayWhenDamaged name to 100, health to 100, health 100 of 100, occluded OccludeAll

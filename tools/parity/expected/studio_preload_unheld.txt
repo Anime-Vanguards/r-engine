@@ -1,4 +1,4 @@
-# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client, run through Studio's own MCP server, nothing else asking for the files first; 2 sessions print both lines alike (captured by hand as `-- parity: capture=hand`, in studio-lod-default.json and studio-lod-off.json)
-# captured: 2026-12-23
+# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client, the probe run through Studio's own MCP server (execute_luau: printidentity says 10, with the capabilities of the command bar's identity 4); Workspace.SignalBehavior Deferred, two sessions agree; recording parity-plugin/studio_preload_unheld/2026-12-28-033955-c1a77d
+# captured: 2026-12-28
 unheld Decal before None returned callback [the id Success] after Success
 unheld ImageLabel before None returned callback [the id Success] after Success

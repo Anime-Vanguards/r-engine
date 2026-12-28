@@ -1,8 +1,8 @@
--- What a write costs in ReplicatedStorage against out of the DataModel, in a client and a server (cost.rs replicated_write): a
--- server spends more on a change its clients get (a Value's 0.1-0.2 us, a part's CFrame 0.5-0.6, an attribute 0.3), a client
--- 0.02-0.1 at most. os.clock around 200-20,000 rounds of two writes a sample, the least of 15 samples less an empty loop's, against
--- a write that changes nothing (a part's Transparency written what it holds). Only comparisons are printed.
--- not measured (recording-unclear): It compares how long writes take in real time, so its lines follow the computer that recorded them.
+-- What a write costs in ReplicatedStorage against out of the DataModel, in a client and a server (cost.rs replicated_write): a server
+-- spends more on a change its clients get. os.clock around loops of two writes, every price as a multiple of a "quiet write", one that changes
+-- nothing (a part's Transparency written what it holds), timed in the same run: seconds follow the computer, these ratios don't.
+-- A Value costs a server 2.7 quiet writes more there and a client 0.5, a part's CFrame 10 and 2.3, an attribute 6 to 7 and 1.2: each limit is
+-- midway between the two.
 P.sync()
 local Inside = Instance.new("Folder")
 Inside.Parent = game:GetService("ReplicatedStorage")
@@ -85,25 +85,32 @@ local Rounds = {
 		return os.clock() - T
 	end,
 }
--- one write's time: the least of 15 samples of about 2 ms each
-local function Time(Name)
-	local F = Rounds[Name]
-	task.wait()
-	local Per = F(100) / 100
-	local N = math.clamp(math.floor(0.002 / math.max(Per, 1e-9)), 200, 20000)
-	local Best = math.huge
-	for _ = 1, 15 do
-		task.wait()
-		Best = math.min(Best, F(N) / N)
+-- what one write of each row costs, in quiet writes: the least of 40 samples of about 0.4 ms each less an empty loop's, the rows sampled
+-- in turn, so all of them share the computer's fast and slow moments and its speed drops out
+local function Prices(Names)
+	local Count, Least = {}, {}
+	table.insert(Names, "empty")
+	table.insert(Names, "quiet")
+	for _, Name in Names do
+		Rounds[Name](50)
+		Count[Name] = math.clamp(math.floor(0.0001 / math.max(Rounds[Name](100) / 100, 1e-9)), 20, 4000)
+		Least[Name] = math.huge
 	end
-	return Best / 2
+	for _ = 1, 40 do
+		task.wait()
+		for _ = 1, 4 do
+			for _, Name in Names do
+				Least[Name] = math.min(Least[Name], Rounds[Name](Count[Name]) / Count[Name])
+			end
+		end
+	end
+	local Price = {}
+	for _, Name in Names do
+		Price[Name] = (Least[Name] - Least.empty) / (Least.quiet - Least.empty)
+	end
+	return Price
 end
-local Empty = Time("empty")
-local Quiet = Time("quiet") - Empty
-local Price = {}
-for _, Name in { "valueIn", "valueOut", "cframeIn", "cframeOut", "attributeIn", "attributeOut" } do
-	Price[Name] = Time(Name) - Empty
-end
-print("NumberValue Value in ReplicatedStorage dearer than out of the DataModel by a quiet write", Price.valueIn - Price.valueOut > Quiet)
-print("Part CFrame in ReplicatedStorage dearer than out of the DataModel by four quiet writes", Price.cframeIn - Price.cframeOut > 4 * Quiet)
-print("SetAttribute in ReplicatedStorage dearer than out of the DataModel by two quiet writes", Price.attributeIn - Price.attributeOut > 2 * Quiet)
+local Price = Prices({ "valueIn", "valueOut", "cframeIn", "cframeOut", "attributeIn", "attributeOut" })
+print("NumberValue Value in ReplicatedStorage dearer than out of the DataModel by one and a half quiet writes", Price.valueIn - Price.valueOut > 1.5)
+print("Part CFrame in ReplicatedStorage dearer than out of the DataModel by six quiet writes", Price.cframeIn - Price.cframeOut > 6)
+print("SetAttribute in ReplicatedStorage dearer than out of the DataModel by three and a half quiet writes", Price.attributeIn - Price.attributeOut > 3.5)

@@ -1,7 +1,8 @@
-# engine: Roblox Studio 0.751.0.7511587, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), only the 17 of 17 lines all 3 sessions print alike; frame time 184.1 fps (mean 5.43 ms, sd 1.05 ms, 2.98-8.02 ms over 60 Heartbeats) / 175.7 fps (mean 5.69 ms, sd 2.13 ms, 2.98-18.93 ms over 60 Heartbeats) / 219.5 fps (mean 4.56 ms, sd 2.17 ms, 1.98-15.22 ms over 60 Heartbeats); recording parity/audio_mixer/2026-12-20-132705-759065
-# captured: 2026-12-20
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/client/audio_mixer/20261228T021956Z-f881
+# captured: 2026-12-28
 type number seconds in 0..1e6 true
-moved 8 times or more in 0.4 seconds true by whole blocks true
+moves on true by whole blocks true
 moves within a frame true
 play ahead true an id true
 id type number cancel it true false

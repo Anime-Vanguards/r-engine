@@ -1,13 +1,20 @@
 -- parity: topbar=gamepad
--- GuiService.TopbarInset, GetGuiInset and GetInsetArea on a gamepad client with Roblox's top bar (its core scripts running, a
--- gamepad its only input: a 58 px inset on a 1280 x 720 screen), where the bar shows neither the menu button nor the Unibar, and
--- whether StarterGui:SetCoreGuiEnabled moves the band. The probe waits as long as topbar_inset does for the bar to be built.
--- not measured (not-recordable): It needs a player whose only input is a gamepad, which none of our recorders can be.
+-- GuiService.TopbarInset, GetGuiInset and GetInsetArea for a player who has picked up a gamepad (a keyboard and a mouse are connected too,
+-- PreferredInput Gamepad) with Roblox's top bar (its core scripts running), and whether StarterGui:SetCoreGuiEnabled moves the band.
+-- topbar_inset asks the same with a mouse in hand. The probe waits for the gamepad's first press, then as long as topbar_inset does for
+-- the bar to be built.
 local GuiService = game:GetService("GuiService")
 local StarterGui = game:GetService("StarterGui")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+for _ = 1, 1200 do
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		break
+	end
+	RunService.Heartbeat:Wait()
+end
 print("device", UserInputService.GamepadEnabled, UserInputService.KeyboardEnabled, UserInputService.MouseEnabled, UserInputService.PreferredInput)
+print("screen", P.nums(workspace.CurrentCamera.ViewportSize.X, workspace.CurrentCamera.ViewportSize.Y))
 for _ = 1, 360 do
 	RunService.Heartbeat:Wait()
 end
