@@ -1029,7 +1029,11 @@ impl<'a> Pass<'a> {
     /// reads `inset` higher than where it is drawn (an IgnoreGuiInset ScreenGui at (0, -inset), one below the inset at
     /// (0, 0); measured in a playing client, Studio 0.744, with a 58 px inset: r-engine tools/parity/probes/ui_signals.luau).
     /// Layout records, drawing and hit tests stay in screen pixels; other layers' content is in its own canvas.
-    fn set_absolute_position(&mut self, id: InstanceId, x: f64, y: f64) {
+    /// Its signal tells of the place on the screen, not of what is read (`drawn`: that place before): a frame moved from a frame
+    /// without a parent to a ScreenGui, drawn at the same spot, reads 58 less and fires nothing, one moved out of a ScreenGui
+    /// below the inset fires once and reads the same (Studio 0.751, automation/client/rui_layout_parented2/2026-12-28-140447-3539e0).
+    fn set_absolute_position(&mut self, id: InstanceId, x: f64, y: f64, drawn: Option<(f64, f64)>) {
+        let stays = drawn.map(|(old_x, old_y)| old_x as f32 == x as f32 && old_y as f32 == y as f32);
         let (mut x, mut y) = (x, y);
         // (the core UI safe area's corner: below the top bar, and right of and below a cutout)
         let (left, top) = (self.l.safe_insets[0], self.l.safe_insets[1] + self.l.top_inset);
@@ -1050,7 +1054,12 @@ impl<'a> Pass<'a> {
             }
         }
         let n_position = self.l.ids.n.AbsolutePosition;
-        self.set_vector(id, n_position, x, y);
+        let value = Value::Vector2(rbx_dom_weak::types::Vector2::new(x as f32, y as f32));
+        if stays == Some(true) {
+            core::raw_set_silent(self.state, self.reflection, id, n_position, value);
+        } else if !self.set_vector(id, n_position, x, y) && stays == Some(false) {
+            core::notify_changed(self.state, self.reflection, self.hooks, id, n_position, Some(value));
+        }
     }
 
     /// Stores a computed vector; whether it changed
@@ -5051,7 +5060,7 @@ impl<'a> Pass<'a> {
         let rotation = record.rotation;
         let n = self.l.ids.n;
         let n_rotation = n.AbsoluteRotation;
-        self.set_absolute_position(id, absolute_x, absolute_y);
+        self.set_absolute_position(id, absolute_x, absolute_y, None);
         self.set_number(id, n_rotation, rotation);
         self.bump(id);
         self.shift_children(id, from_scroll);
@@ -5238,7 +5247,7 @@ impl<'a> Pass<'a> {
         let n = self.l.ids.n;
         let (n_rotation, n_bounds, n_fits, n_auto) = (n.AbsoluteRotation, n.TextBounds, n.TextFits, n.AutomaticSize);
         let (absolute_x, absolute_y) = absolute_position(&record);
-        self.set_absolute_position(id, absolute_x, absolute_y);
+        self.set_absolute_position(id, absolute_x, absolute_y, old.as_ref().map(absolute_position));
         // Measured (the parity backlog's probe/r-interface-R100-LAYOUT-2 coregui_layout, a 0.747 client, a label made and its Text
         // written, in CoreGui and in the PlayerGui): an AutomaticSize text object's TextBounds changes before its
         // AbsoluteSize, its text laid out first; a fixed one's after
@@ -5940,7 +5949,7 @@ impl<'a> Pass<'a> {
             if old.is_none() && class == c.ScreenGui {
                 core::raw_set_silent(self.state, self.reflection, root, n.AbsoluteSize, Value::Vector2(rbx_dom_weak::types::Vector2::new(0.0, 0.0)));
             }
-            self.set_absolute_position(root, x, y);
+            self.set_absolute_position(root, x, y, None);
             self.set_absolute_size(root, width, height);
             self.l.count_stack.push(0);
             self.layout_children(root, &record, false, None);
@@ -5975,10 +5984,8 @@ impl<'a> Pass<'a> {
             // with no LayerCollector above it. Measured in Roblox 0.747, a playing client and a server (tools/parity/probes/
             // gui_roots.luau): a 5 x 1 frame at (1, 2) in a Folder of the Workspace, in the Workspace, a Model, a part,
             // ReplicatedStorage or StarterGui reads 5 x 1 at (0, 0), one anchored at 0.5 too, and its descendants are laid out from
-            // there. One that was laid out in a GUI sits where its last placement there put it (`Layout::kept_placement`). (A
-            // host's GUI held by nothing, `Layout::unheld_on_screen`, is placed by its Position.)
-            let on_screen = self.l.unheld_on_screen && self.state.dom.get(root).is_some_and(|instance| instance.parent.is_none());
-            let (at, anchor) = if on_screen { (None, (0.0, 0.0)) } else { self.l.kept_placement(root) };
+            // there. One that was laid out in a GUI sits where its last placement there put it (`Layout::kept_placement`).
+            let (at, anchor) = self.l.kept_placement(root);
             let mut record = self.place_child(root, &parent, sized.w, sized.h, at, anchor, Some((sized.base_w, sized.base_h)));
             if let Some(start) = sized.start_y {
                 start_at(&mut record, start);
@@ -6005,13 +6012,9 @@ impl<'a> Pass<'a> {
         self.l.root_generations.set(root, self.l.generation);
     }
 
-    /// Whether `root`'s tree is held by nothing (an object never parented). A client lays such a tree out its own way (measured
-    /// in a 0.747 rendered client, tools/parity/probes/gui_layout.luau's loose objects and readonly_properties.luau's loose
-    /// column): sizes as anywhere, a GuiObject root at (0, 0) whatever its Position, a ScreenGui 800 x 600, and no TextBounds
-    /// ((0, 0), TextFits false), where a label anywhere in the DataModel has its text measured.
-    /// (`Layout::unheld_on_screen`: a host's GUI held by nothing is laid out as on the screen)
+    /// [`Layout::unheld`]
     pub(crate) fn unheld(&self, root: InstanceId) -> bool {
-        !self.l.unheld_on_screen && self.state.dom.get(root).is_some_and(|instance| instance.parent.is_none())
+        self.l.unheld(self.state, self.reflection, root)
     }
 
     pub(crate) fn is_laid_out(&self, root: InstanceId) -> bool {

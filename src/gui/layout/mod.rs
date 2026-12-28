@@ -117,8 +117,8 @@ pub struct Layout {
     pub topbar_start: Option<f64>,
     /// A host keeps `topbar_start` itself (a top bar of its own): r-engine's bar's moves are not followed (`topbar_moved`)
     pub topbar_host: bool,
-    /// A host keeps GUI it draws held by nothing (r-interface's Roblox GUI, kept out of game scripts' sight): a tree
-    /// held by nothing is laid out as one on the screen, not as a client lays out an object never parented (pass.rs `unheld`)
+    /// A host keeps GUI it draws held by nothing (r-interface's Roblox GUI, kept out of game scripts' sight): a LayerCollector
+    /// held by nothing is laid out as one on the screen, not as a client lays out one never parented (`unheld`)
     pub unheld_on_screen: bool,
     pub clips_descendants_supports_rotation: bool,
     /// `Layout.Generation` (Invalidate forces a full pass)
@@ -390,6 +390,34 @@ impl Layout {
                 self.kept_screens.remove(&id);
             }
         }
+    }
+
+    /// Whether `root`'s tree is held by nothing (an object never parented). A client lays such a tree out its own way (measured
+    /// in a 0.747 rendered client, tools/parity/probes/gui_layout.luau's loose objects and readonly_properties.luau's loose
+    /// column): sizes as anywhere, a GuiObject root at (0, 0) whatever its Position, a ScreenGui 800 x 600, and no TextBounds
+    /// ((0, 0), TextFits false), where a label anywhere in the DataModel has its text measured.
+    /// (`unheld_on_screen`: a host's LayerCollector held by nothing is laid out as on the screen)
+    #[doc(hidden)]
+    pub fn unheld(&self, state: &State, reflection: &Reflection, root: InstanceId) -> bool {
+        state.dom.get(root).is_some_and(|instance| {
+            instance.parent.is_none() && !(self.unheld_on_screen && reflection.class(instance.class).is_a(self.ids.c.LayerCollector))
+        })
+    }
+
+    /// How what `holder` holds reads its AbsolutePosition and TextBounds: in a tree held by nothing, and less the top bar's
+    /// inset, as in a ScreenGui (pass.rs `set_absolute_position`)
+    fn read_as(&self, state: &State, reflection: &Reflection, holder: Option<InstanceId>) -> (bool, bool) {
+        let Some(holder) = holder.filter(|&holder| state.dom.get(holder).is_some()) else { return (true, false) };
+        let loose = self.unheld(state, reflection, self.find_root(state, reflection, holder));
+        let mut current = Some(holder);
+        while let Some(node) = current {
+            let instance = state.dom.at(node);
+            if reflection.class(instance.class).is_a(self.ids.c.LayerCollector) {
+                return (loose, !loose && instance.class == self.ids.c.ScreenGui);
+            }
+            current = instance.parent;
+        }
+        (loose, false)
     }
 
     /// `id`'s descendants' records are stored again at the next pass, not kept as they are
@@ -832,6 +860,16 @@ impl Layout {
     pub fn hierarchy_changed(&mut self, state: &State, reflection: &Reflection, id: InstanceId, old_parent: Option<InstanceId>) {
         if old_parent.is_some() {
             self.keep_placements(state, reflection, id, old_parent);
+        }
+        // Measured (Studio 0.751, recording automation/client/rui_layout_parented2/2026-12-28-140447-3539e0): what a moved object
+        // holds reads its AbsolutePosition as the new place has it, drawn at the same spot or not. A frame at (10, 10) read before
+        // it had a parent and put in a ScreenGui that ignores the inset is still drawn at (10, 10), and it and its contents read 58
+        // less. So where that changes, records that are the same are stored again as well.
+        if self.records.get(id).is_some() {
+            let holder = state.dom.get(id).and_then(|instance| instance.parent);
+            if self.read_as(state, reflection, old_parent) != self.read_as(state, reflection, holder) {
+                self.restore_subtree(state, id);
+            }
         }
         if !self.kept_screens.is_empty() || old_parent.is_some() {
             self.keep_screen(state, id);

@@ -1,0 +1,144 @@
+Frame.below.folder.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.below.folder.wait: 10,10 20,15 20,15 | 0
+Frame.below.frame.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.below.frame.wait: 10,10 20,15 20,15 | 0
+Frame.below.none.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.below.none.wait: 10,10 20,15 20,15 | 0
+Frame.below.screen.both: 10,10 20,15 20,15 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.below.screen.wait: 10,-48 20,-43 20,-43 | 1
+Frame.below.screenframe.both: 10,10 20,15 20,15 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.below.screenframe.wait: 10,-48 20,-43 20,-43 | 1
+Frame.below.screenoff.both: 10,10 20,15 20,15 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.below.screenoff.wait: 10,-48 20,-43 20,-43 | 0
+Frame.below.storage.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.below.storage.wait: 10,10 20,15 20,15 | 0
+Frame.below.surface.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.below.surface.wait: 10,10 20,15 20,15 | 0
+Frame.folder.below.both: 0,0 10,5 10,5 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.folder.below.wait: 10,10 20,15 20,15 | 1
+Frame.folder.frame.both: 0,0 10,5 10,5 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.folder.frame.wait: 10,10 20,15 20,15 | 0
+Frame.folder.none.both: 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0
+Frame.folder.none.wait: 0,0 10,5 10,5 | 0
+Frame.folder.screen.both: 0,0 10,5 10,5 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.folder.screen.wait: 10,-48 20,-43 20,-43 | 1
+Frame.folder.screenframe.both: 0,0 10,5 10,5 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.folder.screenframe.wait: 10,-48 20,-43 20,-43 | 1
+Frame.folder.screenoff.both: 0,0 10,5 10,5 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.folder.screenoff.wait: 10,-48 20,-43 20,-43 | 0
+Frame.folder.storage.both: 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0
+Frame.folder.storage.wait: 0,0 10,5 10,5 | 0
+Frame.folder.surface.both: 0,0 10,5 10,5 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.folder.surface.wait: 10,10 20,15 20,15 | 0
+Frame.frame.below.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.frame.below.wait: 10,10 20,15 20,15 | 1
+Frame.frame.folder.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.frame.folder.wait: 0,0 10,5 10,5 | 0
+Frame.frame.none.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.frame.none.wait: 0,0 10,5 10,5 | 0
+Frame.frame.screen.both: 10,10 20,15 20,15 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.frame.screen.wait: 10,-48 20,-43 20,-43 | 1
+Frame.frame.screenframe.both: 10,10 20,15 20,15 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.frame.screenframe.wait: 10,-48 20,-43 20,-43 | 1
+Frame.frame.screenoff.both: 10,10 20,15 20,15 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.frame.screenoff.wait: 10,-48 20,-43 20,-43 | 0
+Frame.frame.storage.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.frame.storage.wait: 0,0 10,5 10,5 | 0
+Frame.frame.surface.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.frame.surface.wait: 10,10 20,15 20,15 | 0
+Frame.none.below.both: 0,0 10,5 10,5 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.none.below.wait: 10,10 20,15 20,15 | 1
+Frame.none.folder.both: 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0
+Frame.none.folder.wait: 0,0 10,5 10,5 | 0
+Frame.none.frame.both: 0,0 10,5 10,5 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.none.frame.wait: 10,10 20,15 20,15 | 0
+Frame.none.screen.both: 0,0 10,5 10,5 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.none.screen.wait: 10,-48 20,-43 20,-43 | 1
+Frame.none.screenframe.both: 0,0 10,5 10,5 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.none.screenframe.wait: 10,-48 20,-43 20,-43 | 1
+Frame.none.screenoff.both: 0,0 10,5 10,5 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.none.screenoff.wait: 10,-48 20,-43 20,-43 | 0
+Frame.none.storage.both: 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0
+Frame.none.storage.wait: 0,0 10,5 10,5 | 0
+Frame.none.surface.both: 0,0 10,5 10,5 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.none.surface.wait: 10,10 20,15 20,15 | 0
+Frame.screen.below.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.screen.below.wait: 10,10 20,15 20,15 | 1
+Frame.screen.folder.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screen.folder.wait: 10,10 20,15 20,15 | 0
+Frame.screen.frame.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screen.frame.wait: 10,10 20,15 20,15 | 0
+Frame.screen.none.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screen.none.wait: 10,10 20,15 20,15 | 0
+Frame.screen.screenframe.both: 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.screen.screenframe.wait: 10,-48 20,-43 20,-43 | 0
+Frame.screen.screenoff.both: 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.screen.screenoff.wait: 10,-48 20,-43 20,-43 | 0
+Frame.screen.storage.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screen.storage.wait: 10,10 20,15 20,15 | 0
+Frame.screen.surface.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screen.surface.wait: 10,10 20,15 20,15 | 0
+Frame.screenframe.below.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.screenframe.below.wait: 10,10 20,15 20,15 | 1
+Frame.screenframe.folder.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screenframe.folder.wait: 10,10 20,15 20,15 | 0
+Frame.screenframe.frame.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screenframe.frame.wait: 10,10 20,15 20,15 | 0
+Frame.screenframe.none.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screenframe.none.wait: 10,10 20,15 20,15 | 0
+Frame.screenframe.screen.both: 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.screenframe.screen.wait: 10,-48 20,-43 20,-43 | 0
+Frame.screenframe.screenoff.both: 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.screenframe.screenoff.wait: 10,-48 20,-43 20,-43 | 0
+Frame.screenframe.storage.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screenframe.storage.wait: 10,10 20,15 20,15 | 0
+Frame.screenframe.surface.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screenframe.surface.wait: 10,10 20,15 20,15 | 0
+Frame.screenoff.below.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.screenoff.below.wait: 10,10 20,15 20,15 | 1
+Frame.screenoff.folder.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screenoff.folder.wait: 0,0 10,5 10,5 | 0
+Frame.screenoff.frame.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screenoff.frame.wait: 10,10 20,15 20,15 | 0
+Frame.screenoff.none.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screenoff.none.wait: 0,0 10,5 10,5 | 0
+Frame.screenoff.screen.both: 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.screenoff.screen.wait: 10,-48 20,-43 20,-43 | 1
+Frame.screenoff.screenframe.both: 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.screenoff.screenframe.wait: 10,-48 20,-43 20,-43 | 1
+Frame.screenoff.storage.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screenoff.storage.wait: 0,0 10,5 10,5 | 0
+Frame.screenoff.surface.both: 10,-48 20,-43 20,-43 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.screenoff.surface.wait: 10,10 20,15 20,15 | 0
+Frame.storage.below.both: 0,0 10,5 10,5 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.storage.below.wait: 10,10 20,15 20,15 | 1
+Frame.storage.folder.both: 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0
+Frame.storage.folder.wait: 0,0 10,5 10,5 | 0
+Frame.storage.frame.both: 0,0 10,5 10,5 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.storage.frame.wait: 10,10 20,15 20,15 | 0
+Frame.storage.none.both: 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0,0 10,5 10,5 | 0
+Frame.storage.none.wait: 0,0 10,5 10,5 | 0
+Frame.storage.screen.both: 0,0 10,5 10,5 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.storage.screen.wait: 10,-48 20,-43 20,-43 | 1
+Frame.storage.screenframe.both: 0,0 10,5 10,5 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.storage.screenframe.wait: 10,-48 20,-43 20,-43 | 1
+Frame.storage.screenoff.both: 0,0 10,5 10,5 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 1
+Frame.storage.screenoff.wait: 10,-48 20,-43 20,-43 | 0
+Frame.storage.surface.both: 0,0 10,5 10,5 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.storage.surface.wait: 10,10 20,15 20,15 | 0
+Frame.surface.below.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 1
+Frame.surface.below.wait: 10,10 20,15 20,15 | 1
+Frame.surface.folder.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.surface.folder.wait: 0,0 10,5 10,5 | 0
+Frame.surface.frame.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.surface.frame.wait: 10,10 20,15 20,15 | 0
+Frame.surface.none.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.surface.none.wait: 0,0 10,5 10,5 | 0
+Frame.surface.screen.both: 10,10 20,15 20,15 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.surface.screen.wait: 10,-48 20,-43 20,-43 | 1
+Frame.surface.screenframe.both: 10,10 20,15 20,15 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.surface.screenframe.wait: 10,-48 20,-43 20,-43 | 1
+Frame.surface.screenoff.both: 10,10 20,15 20,15 | 10,-48 20,-43 20,-43 | 10,-48 20,-43 20,-43 | 0
+Frame.surface.screenoff.wait: 10,-48 20,-43 20,-43 | 0
+Frame.surface.storage.both: 10,10 20,15 20,15 | 10,10 20,15 20,15 | 10,10 20,15 20,15 | 0
+Frame.surface.storage.wait: 0,0 10,5 10,5 | 0

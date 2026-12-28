@@ -1,0 +1,144 @@
+Label.below.folder.both: 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.below.folder.wait: 10,10 20,15 69,20 false | 0
+Label.below.frame.both: 10,10 20,15 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.below.frame.wait: 10,10 20,15 0,0 false | 0
+Label.below.none.both: 10,10 20,15 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.below.none.wait: 10,10 20,15 0,0 false | 0
+Label.below.screen.both: 10,10 20,15 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.below.screen.wait: 10,-48 20,-43 69,20 false | 0
+Label.below.screenframe.both: 10,10 20,15 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.below.screenframe.wait: 10,-48 20,-43 69,20 false | 0
+Label.below.screenoff.both: 10,10 20,15 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.below.screenoff.wait: 10,-48 20,-43 69,20 false | 0
+Label.below.storage.both: 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.below.storage.wait: 10,10 20,15 69,20 false | 0
+Label.below.surface.both: 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.below.surface.wait: 10,10 20,15 69,20 false | 0
+Label.folder.below.both: 0,0 10,5 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.folder.below.wait: 10,10 20,15 69,20 false | 1
+Label.folder.frame.both: 0,0 10,5 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.folder.frame.wait: 10,10 20,15 0,0 false | 0
+Label.folder.none.both: 0,0 10,5 69,20 false | 0,0 10,5 0,0 false | 0,0 10,5 69,20 false | 0
+Label.folder.none.wait: 0,0 10,5 0,0 false | 0
+Label.folder.screen.both: 0,0 10,5 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.folder.screen.wait: 10,-48 20,-43 69,20 false | 1
+Label.folder.screenframe.both: 0,0 10,5 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.folder.screenframe.wait: 10,-48 20,-43 69,20 false | 1
+Label.folder.screenoff.both: 0,0 10,5 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.folder.screenoff.wait: 10,-48 20,-43 69,20 false | 0
+Label.folder.storage.both: 0,0 10,5 69,20 false | 0,0 10,5 69,20 false | 0,0 10,5 69,20 false | 0
+Label.folder.storage.wait: 0,0 10,5 69,20 false | 0
+Label.folder.surface.both: 0,0 10,5 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.folder.surface.wait: 10,10 20,15 69,20 false | 0
+Label.frame.below.both: 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 1
+Label.frame.below.wait: 10,10 20,15 69,20 false | 1
+Label.frame.folder.both: 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 1
+Label.frame.folder.wait: 0,0 10,5 69,20 false | 0
+Label.frame.none.both: 10,10 20,15 0,0 false | 10,10 20,15 0,0 false | 10,10 20,15 0,0 false | 0
+Label.frame.none.wait: 0,0 10,5 0,0 false | 0
+Label.frame.screen.both: 10,10 20,15 0,0 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 1
+Label.frame.screen.wait: 10,-48 20,-43 69,20 false | 1
+Label.frame.screenframe.both: 10,10 20,15 0,0 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 1
+Label.frame.screenframe.wait: 10,-48 20,-43 69,20 false | 1
+Label.frame.screenoff.both: 10,10 20,15 0,0 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 1
+Label.frame.screenoff.wait: 10,-48 20,-43 69,20 false | 0
+Label.frame.storage.both: 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 1
+Label.frame.storage.wait: 0,0 10,5 69,20 false | 0
+Label.frame.surface.both: 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 1
+Label.frame.surface.wait: 10,10 20,15 69,20 false | 0
+Label.none.below.both: 0,0 10,5 0,0 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 1
+Label.none.below.wait: 10,10 20,15 69,20 false | 1
+Label.none.folder.both: 0,0 10,5 0,0 false | 0,0 10,5 69,20 false | 0,0 10,5 69,20 false | 1
+Label.none.folder.wait: 0,0 10,5 69,20 false | 0
+Label.none.frame.both: 0,0 10,5 0,0 false | 10,10 20,15 0,0 false | 10,10 20,15 0,0 false | 0
+Label.none.frame.wait: 10,10 20,15 0,0 false | 0
+Label.none.screen.both: 0,0 10,5 0,0 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 1
+Label.none.screen.wait: 10,-48 20,-43 69,20 false | 1
+Label.none.screenframe.both: 0,0 10,5 0,0 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 1
+Label.none.screenframe.wait: 10,-48 20,-43 69,20 false | 1
+Label.none.screenoff.both: 0,0 10,5 0,0 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 1
+Label.none.screenoff.wait: 10,-48 20,-43 69,20 false | 0
+Label.none.storage.both: 0,0 10,5 0,0 false | 0,0 10,5 69,20 false | 0,0 10,5 69,20 false | 1
+Label.none.storage.wait: 0,0 10,5 69,20 false | 0
+Label.none.surface.both: 0,0 10,5 0,0 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 1
+Label.none.surface.wait: 10,10 20,15 69,20 false | 0
+Label.screen.below.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screen.below.wait: 10,10 20,15 69,20 false | 0
+Label.screen.folder.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screen.folder.wait: 10,10 20,15 69,20 false | 0
+Label.screen.frame.both: 10,-48 20,-43 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.screen.frame.wait: 10,10 20,15 0,0 false | 0
+Label.screen.none.both: 10,-48 20,-43 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.screen.none.wait: 10,10 20,15 0,0 false | 0
+Label.screen.screenframe.both: 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.screen.screenframe.wait: 10,-48 20,-43 69,20 false | 0
+Label.screen.screenoff.both: 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.screen.screenoff.wait: 10,-48 20,-43 69,20 false | 0
+Label.screen.storage.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screen.storage.wait: 10,10 20,15 69,20 false | 0
+Label.screen.surface.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screen.surface.wait: 10,10 20,15 69,20 false | 0
+Label.screenframe.below.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screenframe.below.wait: 10,10 20,15 69,20 false | 0
+Label.screenframe.folder.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screenframe.folder.wait: 10,10 20,15 69,20 false | 0
+Label.screenframe.frame.both: 10,-48 20,-43 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.screenframe.frame.wait: 10,10 20,15 0,0 false | 0
+Label.screenframe.none.both: 10,-48 20,-43 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.screenframe.none.wait: 10,10 20,15 0,0 false | 0
+Label.screenframe.screen.both: 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.screenframe.screen.wait: 10,-48 20,-43 69,20 false | 0
+Label.screenframe.screenoff.both: 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.screenframe.screenoff.wait: 10,-48 20,-43 69,20 false | 0
+Label.screenframe.storage.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screenframe.storage.wait: 10,10 20,15 69,20 false | 0
+Label.screenframe.surface.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screenframe.surface.wait: 10,10 20,15 69,20 false | 0
+Label.screenoff.below.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screenoff.below.wait: 10,10 20,15 69,20 false | 1
+Label.screenoff.folder.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screenoff.folder.wait: 0,0 10,5 69,20 false | 0
+Label.screenoff.frame.both: 10,-48 20,-43 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.screenoff.frame.wait: 10,10 20,15 0,0 false | 0
+Label.screenoff.none.both: 10,-48 20,-43 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.screenoff.none.wait: 0,0 10,5 0,0 false | 0
+Label.screenoff.screen.both: 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.screenoff.screen.wait: 10,-48 20,-43 69,20 false | 1
+Label.screenoff.screenframe.both: 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.screenoff.screenframe.wait: 10,-48 20,-43 69,20 false | 1
+Label.screenoff.storage.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screenoff.storage.wait: 0,0 10,5 69,20 false | 0
+Label.screenoff.surface.both: 10,-48 20,-43 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.screenoff.surface.wait: 10,10 20,15 69,20 false | 0
+Label.storage.below.both: 0,0 10,5 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.storage.below.wait: 10,10 20,15 69,20 false | 1
+Label.storage.folder.both: 0,0 10,5 69,20 false | 0,0 10,5 69,20 false | 0,0 10,5 69,20 false | 0
+Label.storage.folder.wait: 0,0 10,5 69,20 false | 0
+Label.storage.frame.both: 0,0 10,5 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.storage.frame.wait: 10,10 20,15 0,0 false | 0
+Label.storage.none.both: 0,0 10,5 69,20 false | 0,0 10,5 0,0 false | 0,0 10,5 69,20 false | 0
+Label.storage.none.wait: 0,0 10,5 0,0 false | 0
+Label.storage.screen.both: 0,0 10,5 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.storage.screen.wait: 10,-48 20,-43 69,20 false | 1
+Label.storage.screenframe.both: 0,0 10,5 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.storage.screenframe.wait: 10,-48 20,-43 69,20 false | 1
+Label.storage.screenoff.both: 0,0 10,5 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.storage.screenoff.wait: 10,-48 20,-43 69,20 false | 0
+Label.storage.surface.both: 0,0 10,5 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.storage.surface.wait: 10,10 20,15 69,20 false | 0
+Label.surface.below.both: 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.surface.below.wait: 10,10 20,15 69,20 false | 1
+Label.surface.folder.both: 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.surface.folder.wait: 0,0 10,5 69,20 false | 0
+Label.surface.frame.both: 10,10 20,15 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.surface.frame.wait: 10,10 20,15 0,0 false | 0
+Label.surface.none.both: 10,10 20,15 69,20 false | 10,10 20,15 0,0 false | 10,10 20,15 69,20 false | 0
+Label.surface.none.wait: 0,0 10,5 0,0 false | 0
+Label.surface.screen.both: 10,10 20,15 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.surface.screen.wait: 10,-48 20,-43 69,20 false | 1
+Label.surface.screenframe.both: 10,10 20,15 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.surface.screenframe.wait: 10,-48 20,-43 69,20 false | 1
+Label.surface.screenoff.both: 10,10 20,15 69,20 false | 10,-48 20,-43 69,20 false | 10,-48 20,-43 69,20 false | 0
+Label.surface.screenoff.wait: 10,-48 20,-43 69,20 false | 0
+Label.surface.storage.both: 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 10,10 20,15 69,20 false | 0
+Label.surface.storage.wait: 0,0 10,5 69,20 false | 0

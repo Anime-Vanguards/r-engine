@@ -3009,6 +3009,44 @@ fn a_disabled_screen_is_laid_out_when_it_is_read() {
     assert!(lines[0].ends_with("0 fired, at 10, 5"), "{lines:?}");
 }
 
+/// Studio 0.751.0.7511587, two clients each: automation/client/rui_layout_parented2/2026-12-28-140447-3539e0 and
+/// rui_layout_parentedtext/2026-12-28-140447-01917b (drawn at 1.5x). A frame that has been laid out goes from each of nine kinds of places
+/// to each other: its contents read their AbsolutePosition and TextBounds as the new place has them, and the signal tells of the
+/// place drawn (the last number: how often it fired). `left`, the cases that still differ: in a tree held by nothing a label's TextBounds are
+/// (0, 0) and then the last ones again, and a SurfaceGui whose part no camera shows is laid out by a read alone.
+#[test]
+fn what_a_moved_frame_holds_reads_its_new_place() {
+    let mut matched: Vec<&str> = Vec::new();
+    let mut wrong: Vec<String> = Vec::new();
+    for (script, recorded, left, pixel_scale) in [
+        (include_str!("recorded/moved_frames.luau"), include_str!("recorded/moved_frames.txt"), include_str!("recorded/moved_frames.left.txt"), 1.0),
+        (include_str!("recorded/moved_text.luau"), include_str!("recorded/moved_text.txt"), include_str!("recorded/moved_text.left.txt"), 1.5),
+    ] {
+        let mut options = Options { mode: "play".into(), pixel_scale, ..Options::default() };
+        options.profile.device.topbar_inset = Some(58.0);
+        let (lua, engine) = test_script::start(options);
+        test_script::begin(&lua, &engine, script, test_script::environment(&lua, &engine));
+        scheduler::run_until(&lua, &engine, 1.0).expect("frames");
+        let printed = test_script::lines(&engine);
+        let here: std::collections::HashMap<&str, &str> = printed.iter().filter_map(|line| line.split_once(": ")?.1.split_once(": ")).collect();
+        matched.extend(
+            recorded
+                .lines()
+                .map(|line| line.split_once(": ").unwrap())
+                .filter(|(name, want)| here.get(name) == Some(want) && left.lines().any(|case| case == *name))
+                .map(|(name, _)| name),
+        );
+        wrong.extend(
+            recorded
+                .lines()
+                .map(|line| line.split_once(": ").unwrap())
+                .filter(|(name, want)| here.get(name) != Some(want) && !left.lines().any(|case| case == *name))
+                .map(|(name, want)| format!("{name}\n  Roblox {want}\n  here   {}", here.get(name).unwrap_or(&"nothing"))),
+        );
+    }
+    assert!(wrong.is_empty() && matched.is_empty(), "match now, take them off that list: {matched:?}\n{} differ:\n{}", wrong.len(), wrong.join("\n"));
+}
+
 /// Studio 0.751.0.7511587, two clients each: automation/client/rui_layout_spaced/2026-12-28-130558-82d0cd (drawn at 1.5x) and
 /// rui_layout_spacedauto/2026-12-28-135240-5bddec (at 1x, sizes only). LineHeight spaces lines apart by a fraction of a pixel, and at
 /// 1x a label automatic on Y is as high. (The widths of the Rich ones aren't compared: `StudioText` measures bold runs as regular ones.)
