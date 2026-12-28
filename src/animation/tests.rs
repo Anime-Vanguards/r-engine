@@ -215,6 +215,7 @@ fn a_track_poses_its_rig_over_time() {
         r#"
         local Model, Animator, Shoulder, Arm = Rig()
         local Track = Animator:LoadAnimation(Sequence({ {0, 0}, {1, 1} }))
+        task.wait() -- its first track has the clip a frame later
         assert(Track:IsA("AnimationTrack") and Track.Name == "Swing", "a track named after its animation")
         assert(near(Track.Length, 1) and not Track.IsPlaying and Track.Looped == false, "Length / IsPlaying / Looped")
         assert(Track.Priority == Enum.AnimationPriority.Action, tostring(Track.Priority))
@@ -444,6 +445,195 @@ fn a_bone_is_posed_only_under_its_parent_poses_name() {
     );
 }
 
+/// The first track of a registered clip has it from the next frame on: until then it reads as an asset's on its way, and played
+/// backwards it starts from 0, so one that is not looped ends (tools/parity/probes/animation_registered_arrival.luau). A track of a
+/// clip loaded before has it at once.
+#[test]
+fn a_registered_clips_first_track_takes_it_a_frame_later() {
+    check(
+        r#"
+        local Provider = game:GetService("KeyframeSequenceProvider")
+        local Model, Base, Arm, Joint = Instance.new("Model"), Instance.new("Part"), Instance.new("Part"), Instance.new("Motor6D")
+        Base.Name, Arm.Name, Base.Anchored, Joint.Part0, Joint.Part1 = "Base", "Arm", true, Base, Arm
+        local Animator, Controller = Instance.new("Animator"), Instance.new("AnimationController")
+        Base.Parent, Arm.Parent, Joint.Parent, Animator.Parent, Controller.Parent, Model.Parent = Model, Model, Base, Controller, Model, workspace
+        local Made = 0
+        local function Clip(Loop)
+            Made += 1
+            local Sequence, Animation = Instance.new("KeyframeSequence"), Instance.new("Animation")
+            Sequence.Loop, Sequence.Priority = Loop, Enum.AnimationPriority.Movement
+            for I = 0, 1 do
+                local Key, Of, On = Instance.new("Keyframe"), Instance.new("Pose"), Instance.new("Pose")
+                Key.Time, Of.Name, On.Name = I * Made, "Base", "Arm"
+                On.Parent, Of.Parent, Key.Parent = Of, Key, Sequence
+            end
+            Animation.AnimationId = Provider:RegisterKeyframeSequence(Sequence)
+            return Animation
+        end
+        local Once = Clip(false)
+        local Track, Stopped = Animator:LoadAnimation(Once), 0
+        Track.Stopped:Connect(function() Stopped += 1 end)
+        assert(Track.Length == 0 and Track.Priority == Enum.AnimationPriority.Action, "to come")
+        Track:Play(0, 1, -1)
+        assert(Track.TimePosition == 0 and Track.IsPlaying, "played from 0")
+        task.wait() task.wait()
+        assert(Track.Length == 1 and Track.Priority == Enum.AnimationPriority.Movement, "arrived")
+        assert(Stopped == 1 and not Track.IsPlaying, "ended")
+        local Second = Animator:LoadAnimation(Once)
+        assert(Second.Length == 1, "loaded before")
+        Second:Play(0, 1, -1)
+        assert(Second.TimePosition == 1, "from its end")
+        local Looped = Animator:LoadAnimation(Clip(true))
+        Looped.Priority = Enum.AnimationPriority.Idle
+        Looped:Play(0, 1, -1)
+        assert(not Looped.Looped, "to come")
+        task.wait() task.wait()
+        assert(Looped.Looped and Looped.IsPlaying and Looped.TimePosition > 1, "round")
+        assert(Looped.Priority == Enum.AnimationPriority.Idle, "a written Priority stays")
+        "#,
+        1.0,
+    );
+}
+
+/// A track of a rig outside the DataModel loads its registered clip as the rig comes in: at once when the clip is loaded, or when
+/// AnimationClipProvider has given a copy out, which it then plays with its edits; else at the next PreAnimation
+/// (tools/parity/probes/animation_registered_unplaced.luau).
+#[test]
+fn a_registered_clip_waits_for_a_rig_outside_the_datamodel() {
+    check(
+        r#"
+        local Clips, Made = game:GetService("AnimationClipProvider"), 0
+        local function Curve()
+            Made += 1
+            local Clip, Root, Torso, Arm, Position = Instance.new("CurveAnimation"), Instance.new("Folder"), Instance.new("Folder"), Instance.new("Folder"), Instance.new("Vector3Curve")
+            Root.Name, Torso.Name, Arm.Name, Position.Name, Clip.Name = "HumanoidRootPart", "Torso", "Right Arm", "Position", `Clip{Made}`
+            for _, Time in { 0, 2 } do Position:X():InsertKey(FloatCurveKey.new(Time, 1, Enum.KeyInterpolationMode.Linear)) end
+            Position.Parent, Arm.Parent, Torso.Parent, Root.Parent = Arm, Torso, Root, Clip
+            return Clips:RegisterAnimationClip(Clip)
+        end
+        local function Loaded(Id, Parent)
+            local Model, Animator, Shoulder = Rig()
+            Model.Parent = Parent
+            local Animation = Instance.new("Animation")
+            Animation.AnimationId = Id
+            local Track = Animator:LoadAnimation(Animation)
+            Track:Play(0)
+            task.wait() task.wait()
+            assert(Track.Length == 0 and Track.IsPlaying and Track.TimePosition == 0, "outside the DataModel")
+            return Model, Track, Shoulder, Animator
+        end
+        local Id = Curve()
+        local Model, Track, Shoulder = Loaded(Id)
+        Model.Parent = workspace
+        assert(Track.Length == 0, "a new clip, to come")
+        task.wait() task.wait()
+        assert(Track.Length == 2 and near(Shoulder.Transform.X, 1), "a new clip, here")
+        local Second, Again = Loaded(Id)
+        Second.Parent = game:GetService("ReplicatedStorage")
+        assert(Again.Length == 2, "a loaded clip, at once")
+        -- (a WorldModel without a parent is outside too)
+        local World = Instance.new("WorldModel")
+        local Inside, Waits, Bone = Loaded(Id, World)
+        World.Parent = workspace
+        assert(Waits.Length == 2, "a WorldModel's rig, at once")
+        task.wait() task.wait()
+        assert(near(Bone.Transform.X, 1), "and posed")
+        local Third = Curve()
+        local Edited, Follows, Joint = Loaded(Third)
+        local function Edit(Id)
+            local X = Clips:GetAnimationClipAsync(Id).HumanoidRootPart.Torso["Right Arm"].Position:X()
+            X:RemoveKeyAtIndex(1) X:RemoveKeyAtIndex(1)
+            for _, Time in { 0, 5 } do X:InsertKey(FloatCurveKey.new(Time, 3, Enum.KeyInterpolationMode.Linear)) end
+        end
+        Edit(Third)
+        Edited.Parent = workspace
+        assert(Follows.Length == 5, `the copy given out, at once: {Follows.Length}`)
+        task.wait() task.wait()
+        assert(near(Joint.Transform.X, 3), `and its edits: {Joint.Transform.X}`)
+        -- a copy given out, and edited, while a rig's track in the DataModel still waits
+        local Fourth, _, Animator, Bend = Curve(), Rig()
+        local Animation, While = Instance.new("Animation"), nil
+        Animation.AnimationId = Fourth
+        task.spawn(Edit, Fourth)
+        game:GetService("RunService").PreSimulation:Once(function()
+            While = Animator:LoadAnimation(Animation)
+            While:Play(0)
+        end)
+        for _ = 1, 4 do task.wait() end
+        assert(While.Length == 5 and near(Bend.Transform.X, 3), `edited while it waits: {While.Length} {Bend.Transform.X}`)
+        "#,
+        1.0,
+    );
+}
+
+/// What a script does to a track before its registered clip is there counts as it comes, and one loaded in a PreAnimation handler
+/// poses the rig a frame after one whose clip was loaded before (tools/parity/probes/animation_registered_arrival.luau).
+#[test]
+fn a_registered_clips_first_track_keeps_what_a_script_did_before_it_came() {
+    check(
+        r#"
+        local Made = 0
+        local function Clip(Loop)
+            Made += 1
+            local Animation = Sequence({ { 0, 0.5, "K0" }, { 1, 0.5, "K1" }, { 2, 0.5 + Made / 64, "K2" } }, Loop)
+            return Animation
+        end
+        local function Case(Loop, Do, Off)
+            local Model, Animator, Shoulder = Rig()
+            local Hip = Model.HumanoidRootPart.RootJoint
+            Shoulder.Enabled, Hip.Enabled = not Off, not Off
+            local Track, Log = Animator:LoadAnimation(Clip(Loop)), {}
+            for _, Name in { "Stopped", "DidLoop" } do Track[Name]:Connect(function() table.insert(Log, Name) end) end
+            Track.KeyframeReached:Connect(function(Name) table.insert(Log, Name) end)
+            Do(Track)
+            for _ = 1, 4 do task.wait() end
+            assert(Track.Length == 2, "here")
+            if Off then
+                table.insert(Log, `{Track.TimePosition} on`)
+                Hip.Enabled = true
+                for _ = 1, 4 do task.wait() end
+            end
+            return Track, table.concat(Log, " "), angle(Shoulder.Transform) ~= 0
+        end
+        local function Time(At, Speed) return function(Track) Track:Play(0, 1, Speed or 0) Track.TimePosition = At end end
+        local Track, Log, Posed = Case(true, function(Track) Track:Play(0) Track:Stop(0) end)
+        assert(not Track.IsPlaying and not Posed, "stopped")
+        Track, Log, Posed = Case(true, function(Track) Track:Play(0) Track:AdjustSpeed(0) end)
+        assert(Track.IsPlaying and Track.TimePosition == 0 and Posed, "at speed 0")
+        Track, Log = Case(true, Time(5))
+        assert(Track.TimePosition == 1 and Log == "K0 DidLoop", `5 of 2 s, looped: {Track.TimePosition} {Log}`)
+        Track, Log = Case(true, Time(-0.5))
+        assert(Track.TimePosition == 1.5 and Log == "K0 K1 DidLoop", `-0.5, looped: {Track.TimePosition} {Log}`)
+        Track, Log = Case(false, Time(5))
+        assert(Track.TimePosition == 2 and not Track.IsPlaying and Log == "K0 K1 K2 Stopped DidLoop", `5 of 2 s, once: {Track.TimePosition} {Log}`)
+        Track, Log = Case(false, Time(1.5))
+        assert(Track.TimePosition == 1.5 and Track.IsPlaying and Log == "", `1.5 of 2 s: {Track.TimePosition} {Log}`)
+        -- (a rig whose joints are all off: as one comes on)
+        Track, Log = Case(true, Time(5), true)
+        assert(Track.TimePosition == 1 and Log == "5 on K0 DidLoop", `5 of 2 s, looped, the joint off: {Track.TimePosition} {Log}`)
+        -- (loaded and played in PreAnimation: the frame whose PreSimulation shows the pose)
+        local Run = game:GetService("RunService")
+        local function Late(Animation)
+            local _, Animator, Shoulder = Rig()
+            local Frame, Seen
+            Run.PreAnimation:Once(function() Frame = 0 Animator:LoadAnimation(Animation):Play(0) end)
+            local Heard = Run.PreSimulation:Connect(function()
+                if not Frame then return end
+                if not Seen and angle(Shoulder.Transform) ~= 0 then Seen = Frame end
+                Frame += 1
+            end)
+            for _ = 1, 5 do task.wait() end
+            Heard:Disconnect()
+            return Seen
+        end
+        local Animation = Clip(true)
+        assert(Late(Animation) == 1, "a new clip poses the frame after")
+        assert(Late(Animation) == 0, "a loaded one that frame")
+        "#,
+        2.0,
+    );
+}
+
 /// An Animator posing a skinned body's Bones carries the parts held on them by RigidConstraints (an outfit's pieces), each where
 /// its Bone's animation puts it (joints.rs attached_parts): the pieces move as the clip plays, and stay at rest with no clip.
 #[test]
@@ -652,6 +842,7 @@ fn looping_markers_and_keyframes() {
         r#"
         local Model, Animator, Shoulder = Rig()
         local Track = Animator:LoadAnimation(Sequence({ {0, 0, "Start"}, {0.25, 0.5, "Hit", { Impact = "big" }}, {0.5, 0} }, true))
+        task.wait() -- its first track has the clip a frame later
         assert(Track.Looped, "Looped comes from the sequence")
         assert(Track:GetTimeOfKeyframe("Hit") == 0.25)
         local Found, Message = pcall(Track.GetTimeOfKeyframe, Track, "Nope")
@@ -1158,6 +1349,17 @@ fn an_asset_arrives_after_its_first_fetch() {
         Waited += task.wait(0.03)
         assert(#Animator:GetPlayingAnimationTracks() == 2 and Ends == 1 and Other.Length == 0, "no fade to wait for")
         assert(near(Held.TimePosition, 0.4, 1e-6) and angle(Shoulder.Transform) == 0, "no pose before it arrives")
+        -- (Studio 0.751, a client and a server, 22 of Roblox's own animations: one set past the asset is taken into it as it comes, with a
+        -- DidLoop; on an asset that is here, none)
+        local Loops = 0
+        local function Past()
+            local _, Animator = Rig()
+            local Past = Animator:LoadAnimation(Animation("rbxassetid://4444"))
+            Past.DidLoop:Connect(function() Loops += 1 end)
+            Past:Play(0, 1, 0)
+            Past.TimePosition = 2.1
+        end
+        Past()
         repeat Waited += task.wait() until Track.Length > 0
         assert(near(Waited, 0.45, 0.04), "the first fetch " .. Waited)
         assert(near(Track.Length, 0.8) and Track.Priority == Enum.AnimationPriority.Action3, "the asset's own")
@@ -1166,6 +1368,10 @@ fn an_asset_arrives_after_its_first_fetch() {
         task.wait(0.05)
         assert(Track.TimePosition > 0 and Track.TimePosition < 0.1 and Track.WeightCurrent > 0 and Track.WeightCurrent < 1, "from its start " .. Track.TimePosition .. " " .. Track.WeightCurrent)
         assert(Held.TimePosition > 0.4 and Held.TimePosition < 0.5, "from the TimePosition set " .. Held.TimePosition)
+        assert(Loops == 1, "past the asset on its way " .. Loops)
+        Past()
+        task.wait(0.05)
+        assert(Loops == 1, "past the asset that is here " .. Loops)
         -- fetched: at once, under any spelling of the asset (a pinned version is its latest to a client)
         assert(near(Animator:LoadAnimation(Animation("rbxassetid://4444&version=3")).Length, 0.8), "an asset fetched before loads at once")
         -- PreloadAsync waits for the animations among its items and their descendants
@@ -1745,6 +1951,7 @@ fn time_position_writes_read_as_taken_and_transform_writes_are_silent() {
         r#"
         local Model, Animator, Shoulder = Rig()
         local Track = Animator:LoadAnimation(Sequence({ {0, 0}, {1, 1} }, true))
+        task.wait() -- its first track has the clip a frame later
         Track.TimePosition = -0.25
         assert(Track.TimePosition == 0.75, "looped, the time into the clip: " .. Track.TimePosition)
         Track.TimePosition = 2.5

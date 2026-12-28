@@ -83,6 +83,8 @@ pub struct Loader {
     clip_copies: FxHashMap<String, InstanceId>,
     /// Registered KeyframeSequences a track loaded before AnimationClipProvider gave out a copy ([`loaded_as_registered`])
     loaded_as_registered: FxHashSet<String>,
+    /// Registered clips a track or a member has loaded, so a track has them as it is made ([`is_loaded`])
+    loaded: FxHashSet<String>,
     /// What each id that is not Active plays: the clip as it was when registered, None for an instance that is no clip
     snapshots: FxHashMap<String, Option<Arc<Clip>>>,
     /// File-backed AnimationIds already resolved cleanly in this engine (avoids re-statting disk and
@@ -738,13 +740,16 @@ pub fn earlier_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<Insta
 /// studio_anim_sequence_edges: later).
 #[doc(hidden)]
 pub fn played_copy(engine: &Engine, uri: &str) -> Option<InstanceId> {
-    {
-        let slot = loader(engine).borrow();
-        if !slot.registered.contains_key(uri.trim()) || slot.loaded_as_registered.contains(uri.trim()) {
-            return None;
-        }
+    played_copy_in(engine, &engine.state.borrow(), uri)
+}
+
+/// [`played_copy`], for a caller that holds the state
+pub(crate) fn played_copy_in(engine: &Engine, state: &crate::State, uri: &str) -> Option<InstanceId> {
+    let slot = loader(engine).borrow();
+    if !slot.registered.contains_key(uri.trim()) || slot.loaded_as_registered.contains(uri.trim()) {
+        return None;
     }
-    earlier_copy(engine, uri, false)
+    slot.clip_copies.get(&copy_key(engine, uri)?).copied().filter(|&copy| state.dom.get(copy).is_some())
 }
 
 /// A track has loaded the KeyframeSequence registered as `uri` while no copy of it was given out ([`played_copy`]).
@@ -753,6 +758,29 @@ pub fn loaded_as_registered(engine: &Engine, uri: &str) {
     let mut slot = loader(engine).borrow_mut();
     if slot.registered.contains_key(uri.trim()) && !slot.loaded_as_registered.contains(uri.trim()) {
         slot.loaded_as_registered.insert(uri.trim().to_string());
+    }
+}
+
+/// Whether a new track of the registered clip `uri` has it at once: one of an `active://` id, and of a clip that a track, or
+/// GetAnimationClipAsync or PreloadAsync, has loaded before. The first tracks of any other take it a frame later
+/// (`registered_arrivals`; tools/parity/probes/animation_registered_arrival.luau).
+#[doc(hidden)]
+pub fn is_loaded(engine: &Engine, uri: &str) -> bool {
+    is_active(uri) || loader(engine).borrow().loaded.contains(uri.trim())
+}
+
+/// Whether `uri` is an id of AnimationClipProvider:RegisterActiveAnimationClip
+#[doc(hidden)]
+pub fn is_active(uri: &str) -> bool {
+    uri.trim().starts_with("active://")
+}
+
+/// The clip registered as `uri` is loaded from now on ([`is_loaded`]).
+#[doc(hidden)]
+pub fn loaded(engine: &Engine, uri: &str) {
+    let mut slot = loader(engine).borrow_mut();
+    if slot.registered.contains_key(uri.trim()) && !slot.loaded.contains(uri.trim()) {
+        slot.loaded.insert(uri.trim().to_string());
     }
 }
 
@@ -829,6 +857,7 @@ pub fn preloaded(engine: &Engine, uri: &str, again: bool) -> Option<(bool, bool)
         Ok(Plays::Clip(_)) => !is_registered(engine, uri),
         Ok(Plays::Nothing) | Err(_) => return Some((false, false)),
     };
+    loaded(engine, uri);
     Some((fetched, !uri.contains('#')))
 }
 

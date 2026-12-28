@@ -1,0 +1,209 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server, run through a Studio MCP server that calls documented scripting APIs only; two sessions agree on every line, recording animation_registered_arrival-2026-12-26 (captured by hand)
+# captured: 2026-12-26
+KeyframeSequence first | 0 false Action | 2.03125 true Movement
+KeyframeSequence registered 3 frames ago | 0 false Action | 2.0625 true Movement
+KeyframeSequence after a track | 2.09375 true Movement | 2.09375 true Movement
+KeyframeSequence after another rig's track | 2.125 true Movement | 2.125 true Movement
+KeyframeSequence beside a track | 0 false Action | 2.15625 true Movement
+KeyframeSequence after GetKeyframeSequenceAsync | 0 false Action | 2.1875 true Movement
+KeyframeSequence after GetAnimationClipAsync | 2.21875 true Movement | 2.21875 true Movement
+KeyframeSequence after PreloadAsync | 2.25 true Movement | 2.25 true Movement
+CurveAnimation first | 0 false Action | 2.1408333778381348 true Movement
+CurveAnimation registered 3 frames ago | 0 false Action | 2.15625 true Movement
+CurveAnimation after a track | 2.1720833778381348 true Movement | 2.1720833778381348 true Movement
+CurveAnimation after another rig's track | 2.1875 true Movement | 2.1875 true Movement
+CurveAnimation beside a track | 0 false Action | 2.2033333778381348 true Movement
+CurveAnimation after GetAnimationClipAsync | 2.21875 true Movement | 2.21875 true Movement
+CurveAnimation after PreloadAsync | 2.2345833778381348 true Movement | 2.2345833778381348 true Movement
+written 0 false Idle false Invalid operation for this animation format.
+written, a frame on 2.5 false Idle true 1.25
+in nil | 0 false Action | 0 false Action
+in ReplicatedStorage | 0 false Action | 2.5625 true Movement
+new, loaded at PreAnimation, connected before | without: PreSimulation PostSimulation Heartbeat | here: PreAnimation | posed: PreSimulation, 1 on
+new, loaded at PreAnimation, connected after | without: PreAnimation PreSimulation PostSimulation Heartbeat | here: PreAnimation | posed: PreSimulation, 1 on
+new, loaded at PreSimulation, connected before | without: PostSimulation Heartbeat | here: PreAnimation | posed: PreSimulation, 1 on
+new, loaded at PreSimulation, connected after | without: PreSimulation PostSimulation Heartbeat | here: PreAnimation | posed: PreSimulation, 1 on
+new, loaded at PostSimulation, connected before | without: Heartbeat | here: PreAnimation | posed: PreSimulation, 1 on
+new, loaded at PostSimulation, connected after | without: PostSimulation Heartbeat | here: PreAnimation | posed: PreSimulation, 1 on
+new, loaded at Heartbeat, connected before | without: none | here: PreAnimation | posed: PreSimulation, 1 on
+new, loaded at Heartbeat, connected after | without: Heartbeat | here: PreAnimation | posed: PreSimulation, 1 on
+known, loaded at PreAnimation, connected before | without: none | here: PreSimulation | posed: PreSimulation, that frame
+known, loaded at PreAnimation, connected after | without: none | here: PreAnimation | posed: PreSimulation, that frame
+known, loaded at PreSimulation, connected before | without: none | here: PostSimulation | posed: PreSimulation, 1 on
+known, loaded at PreSimulation, connected after | without: none | here: PreSimulation | posed: PreSimulation, 1 on
+known, loaded at PostSimulation, connected before | without: none | here: Heartbeat | posed: PreSimulation, 1 on
+known, loaded at PostSimulation, connected after | without: none | here: PostSimulation | posed: PreSimulation, 1 on
+known, loaded at Heartbeat, connected before | without: none | here: PreAnimation | posed: PreSimulation, 1 on
+known, loaded at Heartbeat, connected after | without: none | here: Heartbeat | posed: PreSimulation, 1 on
+KeyframeSequence looped, to come, Stop | 0 false | at 0, playing false, speed 1, target 0, at rest | Stopped Ended
+KeyframeSequence looped, to come, Stop, never played | 0 false | at 0, playing false, speed 1, target 0, at rest | 
+KeyframeSequence looped, to come, Stop with a fade | 0 false | at early, playing false, speed 1, target 0, at rest | Stopped
+KeyframeSequence looped, to come, Destroy | 0 true | at early, playing true, speed 1, target 1, posed | 
+KeyframeSequence looped, to come, AdjustSpeed 0 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+KeyframeSequence looped, to come, AdjustSpeed 2 | 0 true | at early, playing true, speed 2, target 1, posed | K0
+KeyframeSequence looped, to come, AdjustSpeed -1 | 0 true | at late, playing true, speed -1, target 1, posed | K0 K2 DidLoop
+KeyframeSequence looped, to come, AdjustWeight 0.5 | 0 true | at early, playing true, speed 1, target 0.5, posed | K0
+KeyframeSequence looped, to come, Play twice | 0 true | at 0, playing true, speed 0, target 1, posed | 
+KeyframeSequence looped, to come, TimePosition 1.5 | 1.5 true | at 1.5, playing true, speed 0, target 1, posed | 
+KeyframeSequence looped, to come, TimePosition 1.5, not played | 1.5 false | at 1.5, playing false, speed 1, target 0, at rest | 
+KeyframeSequence looped, to come, TimePosition 5 | 5 true | at 1, playing true, speed 0, target 1, posed | K0 DidLoop
+KeyframeSequence looped, to come, TimePosition 5, at speed 1 | 5 true | at past 1, playing true, speed 1, target 1, posed | K0 K1 DidLoop
+KeyframeSequence looped, to come, TimePosition 5, at speed -1 | 5 true | at before 1, playing true, speed -1, target 1, posed | K2 K1 DidLoop
+KeyframeSequence looped, to come, TimePosition 2 | 2 true | at 0, playing true, speed 0, target 1, posed | K2
+KeyframeSequence looped, to come, TimePosition 4 | 4 true | at 0, playing true, speed 0, target 1, posed | DidLoop
+KeyframeSequence looped, to come, TimePosition -0.5 | -0.5 true | at 1.5, playing true, speed 0, target 1, posed | K0 K1 DidLoop
+KeyframeSequence looped, to come, TimePosition -0.5, at speed -1 | -0.5 true | at past 1, playing true, speed -1, target 1, posed | K2 DidLoop
+KeyframeSequence looped, there, Stop | 0 false | at 0, playing false, speed 1, target 0, at rest | Stopped Ended
+KeyframeSequence looped, there, Stop, never played | 0 false | at 0, playing false, speed 1, target 0, at rest | 
+KeyframeSequence looped, there, Stop with a fade | 0 false | at early, playing false, speed 1, target 0, at rest | Stopped
+KeyframeSequence looped, there, Destroy | 0 true | at early, playing true, speed 1, target 1, posed | 
+KeyframeSequence looped, there, AdjustSpeed 0 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+KeyframeSequence looped, there, AdjustSpeed 2 | 0 true | at early, playing true, speed 2, target 1, posed | K0
+KeyframeSequence looped, there, AdjustSpeed -1 | 0 true | at late, playing true, speed -1, target 1, posed | K0 K2 DidLoop
+KeyframeSequence looped, there, AdjustWeight 0.5 | 0 true | at early, playing true, speed 1, target 0.5, posed | K0
+KeyframeSequence looped, there, Play twice | 0 true | at 0, playing true, speed 0, target 1, posed | 
+KeyframeSequence looped, there, TimePosition 1.5 | 1.5 true | at 1.5, playing true, speed 0, target 1, posed | 
+KeyframeSequence looped, there, TimePosition 1.5, not played | 1.5 false | at 1.5, playing false, speed 1, target 0, at rest | 
+KeyframeSequence looped, there, TimePosition 5 | 1 true | at 1, playing true, speed 0, target 1, posed | 
+KeyframeSequence looped, there, TimePosition 5, at speed 1 | 1 true | at past 1, playing true, speed 1, target 1, posed | K1
+KeyframeSequence looped, there, TimePosition 5, at speed -1 | 1 true | at before 1, playing true, speed -1, target 1, posed | K1
+KeyframeSequence looped, there, TimePosition 2 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+KeyframeSequence looped, there, TimePosition 4 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+KeyframeSequence looped, there, TimePosition -0.5 | 1.5 true | at 1.5, playing true, speed 0, target 1, posed | 
+KeyframeSequence looped, there, TimePosition -0.5, at speed -1 | 1.5 true | at past 1, playing true, speed -1, target 1, posed | 
+KeyframeSequence once, to come, Stop | 0 false | at 0, playing false, speed 1, target 0, at rest | Stopped Ended
+KeyframeSequence once, to come, Stop, never played | 0 false | at 0, playing false, speed 1, target 0, at rest | 
+KeyframeSequence once, to come, Stop with a fade | 0 false | at early, playing false, speed 1, target 0, at rest | Stopped
+KeyframeSequence once, to come, Destroy | 0 true | at early, playing true, speed 1, target 1, posed | 
+KeyframeSequence once, to come, AdjustSpeed 0 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+KeyframeSequence once, to come, AdjustSpeed 2 | 0 true | at early, playing true, speed 2, target 1, posed | K0
+KeyframeSequence once, to come, AdjustSpeed -1 | 0 true | at 0, playing false, speed -1, target 0, posed | K0 Stopped DidLoop
+KeyframeSequence once, to come, AdjustWeight 0.5 | 0 true | at early, playing true, speed 1, target 0.5, posed | K0
+KeyframeSequence once, to come, Play twice | 0 true | at 0, playing true, speed 0, target 1, posed | 
+KeyframeSequence once, to come, TimePosition 1.5 | 1.5 true | at 1.5, playing true, speed 0, target 1, posed | 
+KeyframeSequence once, to come, TimePosition 1.5, not played | 1.5 false | at 1.5, playing false, speed 1, target 0, at rest | 
+KeyframeSequence once, to come, TimePosition 5 | 5 true | at Length, playing false, speed 0, target 0, posed | K0 K1 K2 Stopped DidLoop
+KeyframeSequence once, to come, TimePosition 5, at speed 1 | 5 true | at Length, playing false, speed 1, target 0, posed | K0 K1 K2 Stopped DidLoop
+KeyframeSequence once, to come, TimePosition 5, at speed -1 | 5 true | at late, playing true, speed -1, target 1, posed | DidLoop K2
+KeyframeSequence once, to come, TimePosition 2 | 2 true | at Length, playing false, speed 0, target 0, posed | K2 Stopped
+KeyframeSequence once, to come, TimePosition 4 | 4 true | at Length, playing false, speed 0, target 0, posed | K0 K1 K2 Stopped DidLoop
+KeyframeSequence once, to come, TimePosition -0.5 | -0.5 true | at 0, playing true, speed 0, target 1, posed | DidLoop
+KeyframeSequence once, to come, TimePosition -0.5, at speed -1 | -0.5 true | at 0, playing false, speed -1, target 0, posed | K2 K1 K0 Stopped DidLoop
+KeyframeSequence once, there, Stop | 0 false | at 0, playing false, speed 1, target 0, at rest | Stopped Ended
+KeyframeSequence once, there, Stop, never played | 0 false | at 0, playing false, speed 1, target 0, at rest | 
+KeyframeSequence once, there, Stop with a fade | 0 false | at early, playing false, speed 1, target 0, at rest | Stopped
+KeyframeSequence once, there, Destroy | 0 true | at early, playing true, speed 1, target 1, posed | 
+KeyframeSequence once, there, AdjustSpeed 0 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+KeyframeSequence once, there, AdjustSpeed 2 | 0 true | at early, playing true, speed 2, target 1, posed | K0
+KeyframeSequence once, there, AdjustSpeed -1 | 0 true | at 0, playing false, speed -1, target 0, posed | K0 Stopped DidLoop
+KeyframeSequence once, there, AdjustWeight 0.5 | 0 true | at early, playing true, speed 1, target 0.5, posed | K0
+KeyframeSequence once, there, Play twice | 0 true | at 0, playing true, speed 0, target 1, posed | 
+KeyframeSequence once, there, TimePosition 1.5 | 1.5 true | at 1.5, playing true, speed 0, target 1, posed | 
+KeyframeSequence once, there, TimePosition 1.5, not played | 1.5 false | at 1.5, playing false, speed 1, target 0, at rest | 
+KeyframeSequence once, there, TimePosition 5 | 2 true | at Length, playing false, speed 0, target 0, posed | K2 Stopped
+KeyframeSequence once, there, TimePosition 5, at speed 1 | 2 true | at Length, playing false, speed 1, target 0, posed | K2 Stopped DidLoop
+KeyframeSequence once, there, TimePosition 5, at speed -1 | 2 true | at late, playing true, speed -1, target 1, posed | K2
+KeyframeSequence once, there, TimePosition 2 | 2 true | at Length, playing false, speed 0, target 0, posed | K2 Stopped
+KeyframeSequence once, there, TimePosition 4 | 2 true | at Length, playing false, speed 0, target 0, posed | K2 Stopped
+KeyframeSequence once, there, TimePosition -0.5 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+KeyframeSequence once, there, TimePosition -0.5, at speed -1 | 0 true | at 0, playing false, speed -1, target 0, posed | K0 Stopped DidLoop
+CurveAnimation looped, to come, Stop | 0 false | at 0, playing false, speed 1, target 0, at rest | Stopped Ended
+CurveAnimation looped, to come, Stop, never played | 0 false | at 0, playing false, speed 1, target 0, at rest | 
+CurveAnimation looped, to come, Stop with a fade | 0 false | at early, playing false, speed 1, target 0, at rest | Stopped
+CurveAnimation looped, to come, Destroy | 0 true | at early, playing true, speed 1, target 1, posed | 
+CurveAnimation looped, to come, AdjustSpeed 0 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+CurveAnimation looped, to come, AdjustSpeed 2 | 0 true | at early, playing true, speed 2, target 1, posed | mark 0
+CurveAnimation looped, to come, AdjustSpeed -1 | 0 true | at late, playing true, speed -1, target 1, posed | mark 0 mark 2 End DidLoop
+CurveAnimation looped, to come, AdjustWeight 0.5 | 0 true | at early, playing true, speed 1, target 0.5, posed | mark 0
+CurveAnimation looped, to come, Play twice | 0 true | at 0, playing true, speed 0, target 1, posed | 
+CurveAnimation looped, to come, TimePosition 1.5 | 1.5 true | at 1.5, playing true, speed 0, target 1, posed | 
+CurveAnimation looped, to come, TimePosition 1.5, not played | 1.5 false | at 1.5, playing false, speed 1, target 0, at rest | 
+CurveAnimation looped, to come, TimePosition 5 | 5 true | at 1, playing true, speed 0, target 1, posed | mark 2 mark 0 End DidLoop
+CurveAnimation looped, to come, TimePosition 5, at speed 1 | 5 true | at past 1, playing true, speed 1, target 1, posed | mark 2 mark 0 mark 1 End DidLoop
+CurveAnimation looped, to come, TimePosition 5, at speed -1 | 5 true | at before 1, playing true, speed -1, target 1, posed | mark 2 mark 1 DidLoop
+CurveAnimation looped, to come, TimePosition 2 | 2 true | at 0, playing true, speed 0, target 1, posed | mark 2 End
+CurveAnimation looped, to come, TimePosition 4 | 4 true | at 0, playing true, speed 0, target 1, posed | mark 2 End DidLoop
+CurveAnimation looped, to come, TimePosition -0.5 | -0.5 true | at 1.5, playing true, speed 0, target 1, posed | mark 0 mark 1 DidLoop
+CurveAnimation looped, to come, TimePosition -0.5, at speed -1 | -0.5 true | at past 1, playing true, speed -1, target 1, posed | mark 0 mark 2 End DidLoop
+CurveAnimation looped, there, Stop | 0 false | at 0, playing false, speed 1, target 0, at rest | Stopped Ended
+CurveAnimation looped, there, Stop, never played | 0 false | at 0, playing false, speed 1, target 0, at rest | 
+CurveAnimation looped, there, Stop with a fade | 0 false | at early, playing false, speed 1, target 0, at rest | Stopped
+CurveAnimation looped, there, Destroy | 0 true | at early, playing true, speed 1, target 1, posed | 
+CurveAnimation looped, there, AdjustSpeed 0 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+CurveAnimation looped, there, AdjustSpeed 2 | 0 true | at early, playing true, speed 2, target 1, posed | mark 0
+CurveAnimation looped, there, AdjustSpeed -1 | 0 true | at late, playing true, speed -1, target 1, posed | mark 0 mark 2 End DidLoop
+CurveAnimation looped, there, AdjustWeight 0.5 | 0 true | at early, playing true, speed 1, target 0.5, posed | mark 0
+CurveAnimation looped, there, Play twice | 0 true | at 0, playing true, speed 0, target 1, posed | 
+CurveAnimation looped, there, TimePosition 1.5 | 1.5 true | at 1.5, playing true, speed 0, target 1, posed | 
+CurveAnimation looped, there, TimePosition 1.5, not played | 1.5 false | at 1.5, playing false, speed 1, target 0, at rest | 
+CurveAnimation looped, there, TimePosition 5 | 1 true | at 1, playing true, speed 0, target 1, posed | 
+CurveAnimation looped, there, TimePosition 5, at speed 1 | 1 true | at past 1, playing true, speed 1, target 1, posed | mark 1
+CurveAnimation looped, there, TimePosition 5, at speed -1 | 1 true | at before 1, playing true, speed -1, target 1, posed | mark 1
+CurveAnimation looped, there, TimePosition 2 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+CurveAnimation looped, there, TimePosition 4 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+CurveAnimation looped, there, TimePosition -0.5 | 1.5 true | at 1.5, playing true, speed 0, target 1, posed | 
+CurveAnimation looped, there, TimePosition -0.5, at speed -1 | 1.5 true | at past 1, playing true, speed -1, target 1, posed | 
+CurveAnimation once, to come, Stop | 0 false | at 0, playing false, speed 1, target 0, at rest | Stopped Ended
+CurveAnimation once, to come, Stop, never played | 0 false | at 0, playing false, speed 1, target 0, at rest | 
+CurveAnimation once, to come, Stop with a fade | 0 false | at early, playing false, speed 1, target 0, at rest | Stopped
+CurveAnimation once, to come, Destroy | 0 true | at early, playing true, speed 1, target 1, posed | 
+CurveAnimation once, to come, AdjustSpeed 0 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+CurveAnimation once, to come, AdjustSpeed 2 | 0 true | at early, playing true, speed 2, target 1, posed | mark 0
+CurveAnimation once, to come, AdjustSpeed -1 | 0 true | at 0, playing false, speed -1, target 0, posed | mark 0 End Stopped DidLoop
+CurveAnimation once, to come, AdjustWeight 0.5 | 0 true | at early, playing true, speed 1, target 0.5, posed | mark 0
+CurveAnimation once, to come, Play twice | 0 true | at 0, playing true, speed 0, target 1, posed | 
+CurveAnimation once, to come, TimePosition 1.5 | 1.5 true | at 1.5, playing true, speed 0, target 1, posed | 
+CurveAnimation once, to come, TimePosition 1.5, not played | 1.5 false | at 1.5, playing false, speed 1, target 0, at rest | 
+CurveAnimation once, to come, TimePosition 5 | 5 true | at Length, playing false, speed 0, target 0, posed | mark 2 mark 0 mark 1 End mark 2 End Stopped DidLoop
+CurveAnimation once, to come, TimePosition 5, at speed 1 | 5 true | at Length, playing false, speed 1, target 0, posed | mark 2 mark 0 mark 1 End mark 2 End Stopped DidLoop
+CurveAnimation once, to come, TimePosition 5, at speed -1 | 5 true | at late, playing true, speed -1, target 1, posed | DidLoop mark 2
+CurveAnimation once, to come, TimePosition 2 | 2 true | at Length, playing false, speed 0, target 0, posed | mark 2 End Stopped
+CurveAnimation once, to come, TimePosition 4 | 4 true | at Length, playing false, speed 0, target 0, posed | mark 2 mark 0 mark 1 End mark 2 End Stopped DidLoop
+CurveAnimation once, to come, TimePosition -0.5 | -0.5 true | at 0, playing true, speed 0, target 1, posed | DidLoop
+CurveAnimation once, to come, TimePosition -0.5, at speed -1 | -0.5 true | at 0, playing false, speed -1, target 0, posed | mark 0 mark 2 mark 1 End mark 0 End Stopped DidLoop
+CurveAnimation once, there, Stop | 0 false | at 0, playing false, speed 1, target 0, at rest | Stopped Ended
+CurveAnimation once, there, Stop, never played | 0 false | at 0, playing false, speed 1, target 0, at rest | 
+CurveAnimation once, there, Stop with a fade | 0 false | at early, playing false, speed 1, target 0, at rest | Stopped
+CurveAnimation once, there, Destroy | 0 true | at early, playing true, speed 1, target 1, posed | 
+CurveAnimation once, there, AdjustSpeed 0 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+CurveAnimation once, there, AdjustSpeed 2 | 0 true | at early, playing true, speed 2, target 1, posed | mark 0
+CurveAnimation once, there, AdjustSpeed -1 | 0 true | at 0, playing false, speed -1, target 0, posed | mark 0 End Stopped DidLoop
+CurveAnimation once, there, AdjustWeight 0.5 | 0 true | at early, playing true, speed 1, target 0.5, posed | mark 0
+CurveAnimation once, there, Play twice | 0 true | at 0, playing true, speed 0, target 1, posed | 
+CurveAnimation once, there, TimePosition 1.5 | 1.5 true | at 1.5, playing true, speed 0, target 1, posed | 
+CurveAnimation once, there, TimePosition 1.5, not played | 1.5 false | at 1.5, playing false, speed 1, target 0, at rest | 
+CurveAnimation once, there, TimePosition 5 | 2 true | at Length, playing false, speed 0, target 0, posed | mark 2 End Stopped
+CurveAnimation once, there, TimePosition 5, at speed 1 | 2 true | at Length, playing false, speed 1, target 0, posed | mark 2 End Stopped DidLoop
+CurveAnimation once, there, TimePosition 5, at speed -1 | 2 true | at late, playing true, speed -1, target 1, posed | mark 2
+CurveAnimation once, there, TimePosition 2 | 2 true | at Length, playing false, speed 0, target 0, posed | mark 2 End Stopped
+CurveAnimation once, there, TimePosition 4 | 2 true | at Length, playing false, speed 0, target 0, posed | mark 2 End Stopped
+CurveAnimation once, there, TimePosition -0.5 | 0 true | at 0, playing true, speed 0, target 1, posed | 
+CurveAnimation once, there, TimePosition -0.5, at speed -1 | 0 true | at 0, playing false, speed -1, target 0, posed | mark 0 End Stopped DidLoop
+KeyframeSequence looped, to come, the joint off, TimePosition 5 | off: 5 true 0 | on: 1 true | on K0 DidLoop
+KeyframeSequence looped, to come, the joint off, TimePosition 1.5 | off: 1.5 true 0 | on: 1.5 true | on
+KeyframeSequence looped, there, the joint off, TimePosition 5 | off: 1 true 0 | on: 1 true | on
+KeyframeSequence looped, there, the joint off, TimePosition 1.5 | off: 1.5 true 0 | on: 1.5 true | on
+KeyframeSequence once, to come, the joint off, TimePosition 5 | off: 5 true 0 | on: 2 false | on K0 K1 K2 Stopped DidLoop
+KeyframeSequence once, to come, the joint off, TimePosition 1.5 | off: 1.5 true 0 | on: 1.5 true | on
+KeyframeSequence once, there, the joint off, TimePosition 5 | off: 2 true 0 | on: 2 false | on K2 Stopped
+KeyframeSequence once, there, the joint off, TimePosition 1.5 | off: 1.5 true 0 | on: 1.5 true | on
+CurveAnimation looped, to come, the joint off, TimePosition 5 | off: 5 true 0 | on: 1 true | on mark 2 mark 0 End DidLoop
+CurveAnimation looped, to come, the joint off, TimePosition 1.5 | off: 1.5 true 0 | on: 1.5 true | on
+CurveAnimation looped, there, the joint off, TimePosition 5 | off: 1 true 0 | on: 1 true | on
+CurveAnimation looped, there, the joint off, TimePosition 1.5 | off: 1.5 true 0 | on: 1.5 true | on
+CurveAnimation once, to come, the joint off, TimePosition 5 | off: 5 true 0 | on: 2 false | on mark 2 mark 0 mark 1 End mark 2 End Stopped DidLoop
+CurveAnimation once, to come, the joint off, TimePosition 1.5 | off: 1.5 true 0 | on: 1.5 true | on
+CurveAnimation once, there, the joint off, TimePosition 5 | off: 2 true 0 | on: 2 false | on mark 2 End Stopped
+CurveAnimation once, there, the joint off, TimePosition 1.5 | off: 1.5 true 0 | on: 1.5 true | on
+KeyframeSequence, to come, destroyed | connected: false false, after: true true | playing true | DidLoop after
+KeyframeSequence, there, destroyed | connected: false false, after: true true | playing true | DidLoop after
+CurveAnimation, to come, destroyed | connected: false false, after: true true | playing true | mark 2 after mark 0 after DidLoop after
+CurveAnimation, there, destroyed | connected: false false, after: true true | playing true | mark 2 after mark 0 after DidLoop after
+once at speed -1, clip to come | from 0 | stopped | K0 Stopped DidLoop
+once at speed 1, clip to come | from 0 | playing early | K0
+once at speed -1, clip there | from Length | playing late | K2
+once at speed 1, clip there | from 0 | playing early | K0
+looped at speed -1, clip to come | from 0 | playing late | K0 K2 DidLoop
+looped at speed 1, clip to come | from 0 | playing early | K0
+looped at speed -1, clip there | from Length | playing late | K2
+looped at speed 1, clip there | from 0 | playing early | K0

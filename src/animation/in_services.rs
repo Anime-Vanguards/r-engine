@@ -178,7 +178,13 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
         (animation_uri(&state, names, animation), state.dom.at(animation).name.clone())
     };
 
-    let played_copy = source::played_copy(engine, &uri);
+    let unplaced = source::is_registered(engine, &uri) && !source::is_active(&uri) && {
+        let state = engine.state.borrow();
+        placement(&state, &engine.reflection, names, animator) == Placement::Outside
+            && state.dom.get(animator).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED))
+    };
+    // (a rig outside the DataModel loads nothing yet, so it takes the copy that is played as it comes in)
+    let played_copy = if unplaced { None } else { source::played_copy(engine, &uri) };
     // (an `active://` id that is none, or names no registered clip, raises here)
     let live = match source::active_clip(engine, &uri) {
         Some(found) => Some(found.map_err(|problem| Flow::Error(ScriptError::plain(problem)))?),
@@ -206,10 +212,10 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
             None
         }
     };
-    if live.is_none() && clip.as_ref().is_some_and(|clip| !clip.curve) {
+    if live.is_none() && !unplaced && clip.as_ref().is_some_and(|clip| !clip.curve) {
         source::loaded_as_registered(engine, &uri);
     }
-    // An asset not fetched yet arrives later (cost::ANIMATION_FETCH); a registered sequence is here
+    // An asset not fetched yet arrives later (cost::ANIMATION_FETCH), a registered clip's first tracks take it a frame later
     let registered = source::is_registered(engine, &uri);
     let clip = match clip {
         Some(found) if !registered => {
@@ -222,6 +228,14 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
             } else {
                 Some(found)
             }
+        }
+        Some(found) if unplaced => {
+            pending = Some(Pending::Unplaced(found));
+            None
+        }
+        Some(found) if live.is_none() && !source::is_loaded(engine, &uri) => {
+            pending = Some(Pending::Registered(found));
+            None
         }
         other => other,
     };
@@ -248,9 +262,16 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
     if live.is_some() {
         follow(engine, shared);
     }
+    if matches!(pending, Some(Pending::Unplaced(_))) {
+        follow_rigs(engine, shared);
+    }
     let mut animations = shared.borrow_mut();
-    if pending.is_some() {
-        content_provider::set(engine, &mut engine.state.borrow_mut(), &uri, Status::Loading);
+    if matches!(pending, Some(Pending::Unplaced(_))) {
+        animations.unplaced.entry(animator).or_default().push(track);
+    } else if pending.is_some() {
+        if !registered {
+            content_provider::set(engine, &mut engine.state.borrow_mut(), &uri, Status::Loading);
+        }
         animations.pending.push(track);
     } else if clip.is_some() && !registered {
         content_provider::finish(engine, &uri, true);
@@ -265,6 +286,7 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
         live,
         stale: false,
         written: None,
+        late: false,
         set_looped: false,
         set_priority: false,
         playing: false,
@@ -275,7 +297,6 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
         weight_target: 0.0,
         fade_left: 0.0,
         order: 0,
-        markers: Vec::new(),
         asset: Str::from(uri.as_str()),
         relay,
         prop_version: 0,
@@ -402,16 +423,19 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let names = Rc::new(names);
     let shared: Shared = Rc::default();
 
-    // A freed track (unreachable and not playing) drops its state and marker signals
+    // A freed track (unreachable and not playing) drops its state
     let freed = shared.clone();
     engine.hooks.borrow_mut().instance_freed.push(Box::new(move |state, id| {
         let mut animations = freed.borrow_mut();
         if let Some(track) = animations.tracks.remove(&id) {
-            for (_, signal) in track.markers {
-                state.signals.free(signal);
-            }
             animations.active.retain(|&active| active != id);
             animations.pending.retain(|&pending| pending != id);
+            if let Some(waiting) = animations.unplaced.get_mut(&track.animator) {
+                waiting.retain(|&kept| kept != id);
+                if waiting.is_empty() {
+                    animations.unplaced.remove(&track.animator);
+                }
+            }
             if let Some(live) = track.live {
                 if let Some(tracks) = animations.live.get_mut(&live) {
                     tracks.retain(|&kept| kept != id);
@@ -577,21 +601,19 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         adjust_weight(engine, &s, &n, track_of(args)?, number_arg(args, 1, 1.0), number_arg(args, 2, DEFAULT_FADE));
         Ok(none())
     }));
-    let s = shared.clone();
     // (a marker's and a keyframe's name read as a client reads a string parameter: services::strings)
     add(behaviors, "AnimationTrack", "GetMarkerReachedSignal", strings(FIRST, method(move |lua, engine, _, args| {
         let id = track_of(args)?;
         let name = args.string(1).map(|s| s.to_string_lossy()).unwrap_or_default();
-        let existing = s.borrow().tracks.get(&id).and_then(|track| track.markers.iter().find(|(n, _)| *n == name).map(|(_, signal)| *signal));
-        let signal = match existing {
-            Some(signal) => signal,
-            None => {
-                let signal = engine.state.borrow_mut().signals.create(Str::from(name.as_str()));
-                if let Some(track) = s.borrow_mut().tracks.get_mut(&id) {
-                    track.markers.push((name, signal));
-                }
+        let signal = {
+            let state = &mut *engine.state.borrow_mut();
+            let existing = marker_signal(state, id, &name);
+            // (one of the track's own, so that Destroy disconnects it as it does DidLoop: animation_registered_arrival.luau)
+            existing.unwrap_or_else(|| {
+                let signal = state.signals.create(Str::from(name.as_str()));
+                state.dom.at_mut(id).cold_mut().signals.get_or_insert_with(Box::default).messages.push((Str::from(name.as_str()), signal));
                 signal
-            }
+            })
         };
         Ok(values([signal_value(lua, engine, signal)?]))
     })));
@@ -681,9 +703,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 }
 
 /// Tracks whose asset has arrived take its clip: Length, and Looped / Priority unless a script set
-/// them; a playing one starts from its TimePosition and its fade from weight 0 (measured).
-fn arrive(engine: &Rc<Engine>, shared: &Shared, names: &Names) {
-    let now = engine.state.borrow().sched.now;
+/// them; a playing one starts from its TimePosition and its fade from weight 0 (measured). `here`: which are to arrive now.
+fn arrive(engine: &Rc<Engine>, shared: &Shared, names: &Names, here: impl Fn(&Pending) -> bool) {
     let arrived = {
         let mut guard = shared.borrow_mut();
         let animations = &mut *guard;
@@ -691,35 +712,51 @@ fn arrive(engine: &Rc<Engine>, shared: &Shared, names: &Names) {
         let state = engine.state.borrow();
         animations.pending.retain(|id| {
             let Some(track) = animations.tracks.get_mut(id) else { return false };
+            if !track.pending.as_ref().is_some_and(&here) {
+                return track.pending.is_some();
+            }
             // (an asset arrives for an animator in the DataModel only: [`placement`])
             if placement(&state, &engine.reflection, names, track.animator) == Placement::Outside && state.dom.get(track.animator).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED)) {
                 return true;
             }
-            let Some(Pending::At(_, clip)) = track.pending.take_if(|pending| matches!(pending, Pending::At(at, _) if *at <= now + 1e-9)) else { return track.pending.is_some() };
-            track.clip = Some(clip.clone());
-            track.prop_cached = false;
-            if track.playing {
-                track.weight = 0.0;
-            }
-            arrived.push((*id, clip, track.set_looped, track.set_priority, track.asset.clone()));
+            let Some(Pending::At(_, clip) | Pending::Registered(clip)) = track.pending.take() else { return false };
+            // (a copy AnimationClipProvider gave out while it waited is read as it is now)
+            let clip = match track.live {
+                Some(copy) if std::mem::take(&mut track.stale) => Arc::new(clip_now(&state, &engine.reflection, copy)),
+                _ => clip,
+            };
+            arrived.push((*id, track.take(clip), track.asset.clone()));
             false
         });
         arrived
     };
     let reflection = &engine.reflection;
     let mut state = engine.state.borrow_mut();
-    for (id, clip, set_looped, set_priority, uri) in arrived {
-        content_provider::set(engine, &mut state, &uri.to_str_lossy(), Status::Success);
-        if state.dom.get(id).is_none() {
-            continue;
+    for (id, header, uri) in arrived {
+        let uri = uri.to_str_lossy();
+        if source::is_registered(engine, &uri) {
+            source::loaded(engine, &uri);
+        } else {
+            content_provider::set(engine, &mut state, &uri, Status::Success);
         }
-        set(&mut state, reflection, id, names.length, Value::Number(clip.length as f64));
-        if !set_looped {
-            set(&mut state, reflection, id, names.looped, Value::Bool(clip.looped));
-        }
-        if let Some(item) = names.priority_item(clip.priority).filter(|_| !set_priority) {
-            set(&mut state, reflection, id, names.priority, Value::EnumItem(item));
-        }
+        set_header(&mut state, reflection, names, id, header);
+    }
+}
+
+/// Whether an asset on its way arrives by the time `now`
+fn due(pending: &Pending, now: f64) -> bool {
+    matches!(pending, Pending::At(at, _) if *at <= now + 1e-9)
+}
+
+/// The registered clips that tracks loaded since the last frame's PreAnimation asked for first, just before this one's handlers. Until
+/// then such a track reads as one whose asset is on its way: Length 0, not Looped, Priority Action, and played backwards it starts
+/// from 0, so one that is not looped ends as its clip comes. The step after these handlers poses it (a Studio 0.751 play test's client
+/// and server: tools/parity/probes/animation_registered_arrival.luau). An edit session fires no PreAnimation: the clip is there by the
+/// next Heartbeat, which [`arrivals`] gives (measured there with the same clips, read each Heartbeat).
+pub fn registered_arrivals(engine: &Rc<Engine>) {
+    let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
+    if !shared.borrow().pending.is_empty() {
+        arrive(engine, &shared, &names, |pending| matches!(pending, Pending::Registered(_)));
     }
 }
 
@@ -764,7 +801,8 @@ pub(crate) fn fetched(engine: &Engine, arrivals: &[crate::fetches::Arrival]) {
 pub fn arrivals(engine: &Rc<Engine>) {
     let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
     if !shared.borrow().pending.is_empty() {
-        arrive(engine, &shared, &names);
+        let now = engine.state.borrow().sched.now;
+        arrive(engine, &shared, &names, |pending| matches!(pending, Pending::Registered(_)) || due(pending, now));
     }
 }
 
@@ -778,7 +816,8 @@ pub fn step(engine: &Rc<Engine>, delta: f64) {
 fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
     let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
     if !shared.borrow().pending.is_empty() {
-        arrive(engine, &shared, &names);
+        let now = engine.state.borrow().sched.now;
+        arrive(engine, &shared, &names, |pending| due(pending, now));
     }
     if shared.borrow().active.is_empty() {
         return;
@@ -868,6 +907,10 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
             // (a track whose asset is on the way holds: TimePosition as set, weight 0. Stopped with a fade it is listed until the fade that
             // starts when the asset is here is over; stopped with none it ends at this step: tools/parity/probes/studio_track_waits.luau)
             let waiting = track.pending.is_some();
+            // (no step has moved it since its clip came; where none of the rig's joints is on, none does: animation_registered_arrival.luau)
+            let late = !waiting && track.late;
+            track.late &= still;
+            let set_time = set_time.or(late.then_some(track.time));
             let mut finished = !alive || waiting && !track.playing && track.fade_left <= 0.0;
             // (measured: a track whose weight is no number, after a delta below 0 on a finished fade, is stepped no
             // more: its time, weight and IsPlaying stay)
@@ -877,13 +920,16 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
                     finished = true;
                 } else {
                     let clip = track.clip.clone();
+                    let mut outside = false;
                     if let (Some(time), Some(clip)) = (set_time, clip.as_ref()) {
                         // A script set TimePosition: play on from there (what was skipped does not fire). Measured: a clip of
                         // Length 0 takes any time; a looped track takes the time into the clip (5 or 1 of a 1 s clip read
                         // 0, 7.25 reads 0.25, -0.3 reads 0.7, -2.5 reads 0.5), and a CurveAnimation's that lands on 0 s from
                         // below ends a pass (-1 fires "End"); one that does not loop is held inside the clip
                         let (time, length) = (time as f32, clip.length);
-                        track.time = if length <= 0.0 {
+                        // (one set outside the clip before the clip was there is still to be taken into it: [`advance`]'s `outside`)
+                        outside = late && track.playing && length > 0.0 && (time < 0.0 || time >= length) && time.is_finite();
+                        track.time = if length <= 0.0 || outside {
                             time
                         } else if looped {
                             let inside = time.rem_euclid(length);
@@ -898,7 +944,7 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
                     if !still {
                         fade_step(track, delta);
                         if let Some(clip) = clip {
-                            if track.playing { advance(track, &clip, delta, looped, &mut scratch.fired) } else { drift(track, &clip, delta, looped) }
+                            if track.playing { advance(track, &clip, delta, looped, outside, &mut scratch.fired) } else { drift(track, &clip, delta, looped) }
                         }
                     }
                 }
@@ -933,13 +979,12 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
                 set_heard(&mut state, reflection, id, names.is_playing, Value::Bool(new_playing));
             }
             if !scratch.fired.is_empty() {
-                let markers = &animations.tracks[&id].markers;
                 for fire in scratch.fired.drain(..) {
                     match fire {
                         Fire::Keyframe(name) => core::fire_event(&mut state, id, names.keyframe_reached, vec![Value::String(Str::from(name.as_str()))]),
                         Fire::Marker(name, value) => {
-                            if let Some((_, signal)) = markers.iter().find(|(n, _)| *n == name) {
-                                core::fire(&mut state, *signal, vec![Value::String(Str::new(&value))]);
+                            if let Some(signal) = marker_signal(&state, id, &name) {
+                                core::fire(&mut state, signal, vec![Value::String(Str::new(&value))]);
                             }
                         }
                         Fire::DidLoop => core::fire_event(&mut state, id, names.did_loop, Vec::new()),

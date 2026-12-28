@@ -300,6 +300,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             } else {
                 super::super::scheduler::resumption_point(engine)
             };
+            crate::animation::registered_arrivals(engine);
             fire_frame_event(lua, engine, K::PreAnimation as NameId, &[Value::Number(delta)])?;
             // The Animator step: AnimationTracks pose their rigs' joints (crate::animation)
             crate::luau_profile::engine_step("animation", || crate::animation::step(engine, delta));

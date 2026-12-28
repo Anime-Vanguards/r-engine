@@ -105,6 +105,7 @@ pub fn animation_clip(engine: &Engine, uri: &str) -> Result<InstanceId, String> 
         return Ok(copy);
     }
     let copy = provider_result(engine, uri, false, animation_clip_made(engine, uri))?;
+    loaded(engine, uri);
     if played_copy(engine, uri) == Some(copy) {
         super::super::copy_given(engine, uri, copy);
     }

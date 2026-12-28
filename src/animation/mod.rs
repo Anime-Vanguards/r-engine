@@ -24,7 +24,7 @@
 //! - A track that reaches its end without looping fires Stopped and fades out over 0.3 s. KeyframeReached
 //!   (a KeyframeSequence's keyframes not named "Keyframe"; "End" for a CurveAnimation) and
 //!   GetMarkerReachedSignal(name) fire for what the step passed, and the end of a KeyframeSequence that does not loop for one Keyframe
-//!   ([`passed`]). Events are deferred.
+//!   ([`passed`]). Events are deferred. A destroyed track plays on and fires none of them.
 //! - Translations scale with the rig model's Scale (Model:ScaleTo scales the animations it plays).
 //! - A track of an `active://` id follows its clip instance as scripts change it ([`clip_changed`]).
 
@@ -171,8 +171,6 @@ pub struct Track {
     /// When it joined the tracks its Animator steps (GetPlayingAnimationTracks' order; a Play while it is there moves it nowhere)
     #[doc(hidden)]
     pub order: u64,
-    #[doc(hidden)]
-    pub markers: Vec<(String, SignalId)>,
     /// Its asset on the way: when it arrives and the clip it holds (until then Length 0, no pose)
     #[doc(hidden)]
     pub pending: Option<Pending>,
@@ -190,6 +188,9 @@ pub struct Track {
     /// The TimePosition a script wrote since the last step, as written (the property reads it as the step will take it)
     #[doc(hidden)]
     pub written: Option<f64>,
+    /// Its clip came while it waited, and no step has moved it since
+    #[doc(hidden)]
+    pub late: bool,
     /// The asset it plays, as its Animation named it when it was loaded (the key of its copies on the other side of a loopback
     /// pair: [`replicate`])
     #[doc(hidden)]
@@ -228,6 +229,10 @@ pub enum Relay {
 pub enum Pending {
     /// It arrives at this time
     At(f64, Arc<Clip>),
+    /// A registered clip no track had loaded: it is there from the next frame's PreAnimation (`registered_arrivals`)
+    Registered(Arc<Clip>),
+    /// A registered clip of a rig outside the DataModel: nothing is loaded until the rig comes into it ([`placed`])
+    Unplaced(Arc<Clip>),
     /// The file of this name is downloading (a live engine: crate::fetches)
     File(String),
 }
@@ -246,6 +251,12 @@ pub struct Animations {
     /// The tracks a destroyed Animator still lists, by it (`release`): kept (pinned) as long as the Animator
     #[doc(hidden)]
     pub left: FxHashMap<InstanceId, Vec<InstanceId>>,
+    /// Tracks of registered clips whose rig is outside the DataModel, by their Animator ([`Pending::Unplaced`]), and whether the hook
+    /// that tells of a rig coming into it is in: these cost no frame anything
+    #[doc(hidden)]
+    pub unplaced: FxHashMap<InstanceId, Vec<InstanceId>>,
+    #[doc(hidden)]
+    pub placing: bool,
     /// The tracks of `active://` ids by the clip instance they follow
     #[doc(hidden)]
     pub live: FxHashMap<InstanceId, Vec<InstanceId>>,
@@ -710,6 +721,117 @@ pub fn follow(engine: &Engine, shared: &Shared) {
     }));
 }
 
+/// What a track reads of the clip that came: its Length, and its Loop and Priority where no script wrote the track's own
+#[doc(hidden)]
+pub struct Header {
+    #[doc(hidden)]
+    pub length: f32,
+    #[doc(hidden)]
+    pub looped: Option<bool>,
+    #[doc(hidden)]
+    pub priority: Option<u32>,
+}
+
+impl Track {
+    /// The clip it waited for is here
+    #[doc(hidden)]
+    pub fn take(&mut self, clip: Arc<Clip>) -> Header {
+        let header = Header { length: clip.length, looped: (!self.set_looped).then_some(clip.looped), priority: (!self.set_priority).then_some(clip.priority) };
+        self.clip = Some(clip);
+        self.late = true;
+        self.prop_cached = false;
+        if self.playing {
+            self.weight = 0.0;
+        }
+        header
+    }
+}
+
+#[doc(hidden)]
+pub fn set_header(state: &mut State, reflection: &Reflection, names: &Names, id: InstanceId, header: Header) {
+    if state.dom.get(id).is_none() {
+        return;
+    }
+    set(state, reflection, id, names.length, Value::Number(header.length as f64));
+    if let Some(looped) = header.looped {
+        set(state, reflection, id, names.looped, Value::Bool(looped));
+    }
+    if let Some(item) = header.priority.and_then(|priority| names.priority_item(priority)) {
+        set(state, reflection, id, names.priority, Value::EnumItem(item));
+    }
+}
+
+/// Puts in the hook that tells [`placed`] of a rig coming into the DataModel, with the first track that waits for it, and the hooks of
+/// [`follow`], which cannot go in while that one runs.
+#[doc(hidden)]
+pub fn follow_rigs(engine: &Rc<Engine>, shared: &Shared) {
+    follow(engine, shared);
+    if std::mem::replace(&mut shared.borrow_mut().placing, true) {
+        return;
+    }
+    let (e, s) = (Rc::downgrade(engine), Rc::downgrade(shared));
+    engine.hooks.borrow_mut().hierarchy_changed.push(Box::new(move |state, id, old, new| {
+        let Some(shared) = s.upgrade().filter(|shared| new.is_some() && shared.try_borrow().is_ok_and(|animations| !animations.unplaced.is_empty())) else { return };
+        let Some(engine) = e.upgrade() else { return };
+        let Some((_, names)) = extension(&engine).state.borrow().clone() else { return };
+        placed(&engine, &shared, &names, state, id, old);
+    }));
+}
+
+/// The signal GetMarkerReachedSignal gave for the markers of this name, if it gave one
+#[doc(hidden)]
+pub fn marker_signal(state: &State, track: InstanceId, name: &str) -> Option<SignalId> {
+    state.dom.get(track)?.cold().signals.as_ref()?.message(name.as_bytes())
+}
+
+/// `moved` came from `old` into another parent: the tracks of a rig in it that is in the DataModel now load their registered clips as
+/// a track made at this moment does. One of a clip that is loaded has it at once, any other at the next PreAnimation; and one of a clip
+/// whose copy AnimationClipProvider has given out meanwhile plays the copy, a KeyframeSequence too (a Studio 0.751 play test's client
+/// and server: tools/parity/probes/animation_registered_unplaced.luau).
+fn placed(engine: &Engine, shared: &Shared, names: &Names, state: &mut State, moved: InstanceId, old: Option<InstanceId>) {
+    let reflection = &engine.reflection;
+    // (most of what is parented holds no Animator, stays outside itself or was inside already: none of it is gone through)
+    let animator = |id: InstanceId| state.dom.get(id).is_some_and(|instance| instance.class == names.animator_class || !instance.children.is_empty());
+    let inside = |id: InstanceId| placement(state, reflection, names, id) != Placement::Outside;
+    if !animator(moved) || !inside(moved) || old.is_some_and(inside) {
+        return;
+    }
+    let mut guard = shared.borrow_mut();
+    let Animations { tracks, unplaced, pending, live, .. } = &mut *guard;
+    // What came in is looked through, not every track that waits: thousands of rigs can come in one by one
+    let (mut found, mut rest) = (Vec::new(), vec![moved]);
+    while let Some(id) = rest.pop().filter(|_| !unplaced.is_empty()) {
+        found.extend(unplaced.remove(&id).unwrap_or_default());
+        rest.extend(state.dom.get(id).into_iter().flat_map(|instance| instance.children.iter().rev().copied()));
+    }
+    let mut given = Vec::new();
+    for id in found {
+        let Some(track) = tracks.get_mut(&id) else { continue };
+        let Some(Pending::Unplaced(clip)) = track.pending.take() else { continue };
+        let uri = track.asset.to_str_lossy();
+        if let Some(copy) = source::played_copy_in(engine, state, &uri) {
+            track.live = Some(copy);
+            live.entry(copy).or_default().push(id);
+            given.push((id, Arc::new(clip_now(state, reflection, copy))));
+            continue;
+        }
+        if !clip.curve {
+            source::loaded_as_registered(engine, &uri);
+        }
+        if source::is_loaded(engine, &uri) {
+            given.push((id, clip));
+        } else {
+            track.pending = Some(Pending::Registered(clip));
+            pending.push(id);
+        }
+    }
+    let headers: Vec<(InstanceId, Header)> = given.into_iter().filter_map(|(id, clip)| Some((id, tracks.get_mut(&id)?.take(clip)))).collect();
+    drop(guard);
+    for (id, header) in headers {
+        set_header(state, reflection, names, id, header);
+    }
+}
+
 /// AnimationClipProvider has just given out `copy` of the CurveAnimation registered as `uri`: the tracks that loaded it before follow
 /// the copy from now on, as later ones do (studio_anim_sequence_edges: later, curve).
 #[doc(hidden)]
@@ -717,7 +839,12 @@ pub fn copy_given(engine: &Engine, uri: &str, copy: InstanceId) {
     let Some((shared, _)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
     let loaded: Vec<InstanceId> = {
         let animations = shared.borrow();
-        let of = |track: &Track| track.live.is_none() && track.clip.as_ref().is_some_and(|clip| clip.curve) && track.asset.as_bytes().trim_ascii() == uri.trim().as_bytes();
+        // (one of a rig outside the DataModel has loaded nothing: [`placed`])
+        let clip = |track: &'_ Track| match (&track.clip, &track.pending) {
+            (Some(clip), _) | (None, Some(Pending::Registered(clip))) => clip.curve,
+            _ => false,
+        };
+        let of = |track: &Track| track.live.is_none() && clip(track) && track.asset.as_bytes().trim_ascii() == uri.trim().as_bytes();
         animations.tracks.iter().filter(|(_, track)| of(track)).map(|(&id, _)| id).collect()
     };
     if loaded.is_empty() {
@@ -728,6 +855,8 @@ pub fn copy_given(engine: &Engine, uri: &str, copy: InstanceId) {
     for id in &loaded {
         if let Some(track) = animations.tracks.get_mut(id) {
             track.live = Some(copy);
+            // (one that still waits reads the copy as it arrives)
+            track.stale |= track.pending.is_some();
         }
     }
     animations.live.entry(copy).or_default().extend(loaded);
@@ -735,8 +864,12 @@ pub fn copy_given(engine: &Engine, uri: &str, copy: InstanceId) {
 
 #[doc(hidden)]
 pub fn live_clip(engine: &Engine, live: InstanceId) -> Clip {
-    let state = engine.state.borrow();
-    let tree = clip::EngineTree { state: &state, reflection: &engine.reflection };
+    clip_now(&engine.state.borrow(), &engine.reflection, live)
+}
+
+#[doc(hidden)]
+pub fn clip_now(state: &State, reflection: &Reflection, live: InstanceId) -> Clip {
+    let tree = clip::EngineTree { state, reflection };
     match tree.class(live) {
         "CurveAnimation" => Clip::of(&tree, live, true),
         "KeyframeSequence" => Clip::of(&tree, live, false),
@@ -748,7 +881,7 @@ pub fn live_clip(engine: &Engine, live: InstanceId) -> Clip {
 #[doc(hidden)]
 pub fn refresh(engine: &Engine, shared: &Shared, id: InstanceId) {
     let live = match shared.borrow().tracks.get(&id) {
-        Some(track) if track.stale => track.live,
+        Some(track) if track.stale && track.pending.is_none() => track.live,
         _ => return,
     };
     let Some(live) = live else { return };
@@ -784,6 +917,7 @@ pub fn play(engine: &Engine, shared: &Shared, names: &Names, id: InstanceId, fad
             track.weight = 0.0;
         }
         track.playing = true;
+        track.late = false;
         track.prop_cached = false;
         // (measured: a track played backwards starts at the last key)
         track.time = track.clip.as_ref().filter(|_| speed < 0.0).map_or(0.0, |clip| clip.length as f64);
@@ -883,6 +1017,7 @@ pub fn write_time(engine: &Engine, shared: &Shared, names: &Names, id: InstanceI
     let looped = engine.state.borrow().dom.boolean(id, names.looped).unwrap_or(false);
     if let Some(track) = shared.borrow_mut().tracks.get_mut(&id) {
         track.written = Some(time);
+        track.late &= track.pending.is_some();
         track.prop_cached = false;
         if let Some(clip) = track.clip.as_ref().filter(|clip| clip.length > 0.0 && track.pending.is_none()) {
             let (time, length) = (time as f32, clip.length);
@@ -1081,12 +1216,18 @@ fn passed(clip: &Clip, stretches: &[Stretch], back: bool, first_waits: bool, end
 /// A clip of Length 0 has no end: its time runs on, below 0 too, and markers and names fire as it passes their times. Going backwards a
 /// KeyframeSequence's first Keyframe, which waits for the end, never does. A packed one has every keyframe at 0 s and keeps the first
 /// one's markers and name, which its first step fires either way; one packed keyframe alone fires nothing (the same recording; clip::pack).
+///
+/// `outside`: its time may be one a script set outside the clip before the clip was there, which the step takes into it, with a DidLoop. A
+/// KeyframeSequence's track fires what lies between the clip's start (its end, backwards) and the new time. A CurveAnimation's goes from
+/// the time as set, so round the clip when the new time lies behind it, and then ends if it does (a Studio 0.751 play test, client and
+/// server: tools/parity/probes/animation_registered_arrival.luau).
 #[doc(hidden)]
-pub fn advance(track: &mut Track, clip: &Clip, delta: f64, looped: bool, out: &mut Vec<Fire>) {
+pub fn advance(track: &mut Track, clip: &Clip, delta: f64, looped: bool, outside: bool, out: &mut Vec<Fire>) {
     let length = clip.length;
-    let from = track.time as f32;
-    let raw = from + (delta * track.speed) as f32;
+    let set = track.time as f32;
+    let raw = set + (delta * track.speed) as f32;
     let back = track.speed < 0.0;
+    let mut from = if !outside || clip.curve || set == length { set } else if back { length } else { 0.0 };
     if length <= 0.0 {
         if clip.curve || !clip.even || clip.names.len() > 1 {
             let first_waits = back && !clip.curve && !clip.even;
@@ -1106,6 +1247,12 @@ pub fn advance(track: &mut Track, clip: &Clip, delta: f64, looped: bool, out: &m
     } else {
         raw.rem_euclid(length)
     };
+    if outside && ends && clip.curve && if back { to > from } else { to < from } {
+        let far = if back { [(0.0, 0.0, true, true), (0.0, length, false, true)] } else { [(length, length, true, true), (0.0, length, true, false)] };
+        passed(clip, &far, back, false, false, out);
+        out.push(Fire::Keyframe("End".to_string()));
+        from = to;
+    }
     // (a time that is no number compares as neither: a CurveAnimation then fires nothing, a looped KeyframeSequence goes round)
     let behind = if back { to > from } else { to < from };
     let ahead = if back { to <= from } else { to >= from };
@@ -1189,7 +1336,8 @@ pub fn idle(engine: &Engine) -> bool {
 /// with a fade of 0 and read after 1.5 s: tools/parity/probes/animation_stepping.luau). Under a WorldRoot (the Workspace, a
 /// Folder in it, a WorldModel even in ReplicatedStorage) its tracks step. Elsewhere in the DataModel (ReplicatedStorage) its
 /// assets arrive (Length reads the asset's) but nothing steps: TimePosition and WeightCurrent stay 0 and a track stopped is
-/// never ended (GetTrackByAnimationId still finds it). Outside the DataModel not even the asset arrives (Length 0).
+/// never ended (GetTrackByAnimationId still finds it). Outside the DataModel, under a WorldModel too, not even the asset arrives
+/// (Length 0) and Animator:StepAnimations does nothing (0.751, a play test and an edit session: animation_registered_unplaced.luau).
 #[derive(Clone, Copy, PartialEq)]
 #[doc(hidden)]
 pub enum Placement {
@@ -1201,16 +1349,18 @@ pub enum Placement {
 #[doc(hidden)]
 pub fn placement(state: &State, reflection: &Reflection, names: &Names, animator: InstanceId) -> Placement {
     let mut at = Some(animator);
-    let mut top = animator;
+    let (mut top, mut world) = (animator, false);
     while let Some(id) = at {
         let Some(instance) = state.dom.get(id) else { break };
-        if reflection.class(instance.class).is_a(names.world_root) {
-            return Placement::World;
-        }
+        world |= reflection.class(instance.class).is_a(names.world_root);
         top = id;
         at = instance.parent;
     }
-    if state.dom.get(top).is_some_and(|instance| instance.class == names.data_model) { Placement::DataModel } else { Placement::Outside }
+    match state.dom.get(top).is_some_and(|instance| instance.class == names.data_model) {
+        true if world => Placement::World,
+        true => Placement::DataModel,
+        false => Placement::Outside,
+    }
 }
 
 /// A playing track as `pose` blends it: its clip, time, weight and priority rank.

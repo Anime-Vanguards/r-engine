@@ -28,6 +28,7 @@ pub mod animation {
     pub use r_engine_services::animation::in_services::arrivals;
     pub use r_engine_services::animation::in_services::install;
     #[allow(unused_imports)] pub(crate) use r_engine_services::animation::in_services::preload_items;
+    pub use r_engine_services::animation::in_services::registered_arrivals;
     pub use r_engine_services::animation::in_services::step;
 }
 pub mod boot_pack {
