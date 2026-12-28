@@ -295,6 +295,37 @@ fn a_failed_check_and_a_variant_that_raises_are_reported() {
     assert_eq!(option.status.code(), Some(2), "{}", text(&option));
 }
 
+/// Buffers of the same bytes are the same result, by digest and by `check = true`; two variants of one name are refused; a version
+/// that stands in for a module and is not UTF-8 is named; a variant whose timed run fails says why and fails the comparison
+#[test]
+fn results_with_buffers_names_and_failed_runs_are_told_apart() {
+    let root = scratch("told-apart");
+    let buffers = |check: &str, last: i32| {
+        format!("return {{ {check} sizes = {{ 4 }}, variants = {{\n{{ name = \"a\", run = function() return {{ buffer.fromstring(\"abcd\") }} end }},\n{{ name = \"b\", run = function() local b = buffer.create(4) for i = 0, 3 do buffer.writeu8(b, i, 97 + i) end buffer.writeu8(b, 3, {last}) return {{ b }} end }},\n}} }}\n")
+    };
+    let quick = ["--no-time", "--no-hw"];
+    let ((digest, _), (equal, _), (differ, _), (named, _)) = run_quad(
+        || try_file(&root, "digest.luau", &buffers("", 100), "digest", &quick, false),
+        || try_file(&root, "equal.luau", &buffers("check = true,", 100), "equal", &quick, false),
+        || try_file(&root, "differ.luau", &buffers("check = true,", 101), "differ", &quick, false),
+        || try_file(&root, "named.luau", "return { sizes = { 1 }, variants = { { name = \"x\", run = function() end }, { name = \"x\", run = function() end } } }\n", "named", &quick, false),
+    );
+    assert_eq!((digest.status.code(), equal.status.code(), differ.status.code()), (Some(0), Some(0), Some(1)), "{}{}{}", text(&digest), text(&equal), text(&differ));
+    assert_eq!(named.status.code(), Some(1));
+    assert!(text(&named).contains("two variants are named x"), "{}", text(&named));
+    std::fs::write(root.join("old.luau"), b"-- caf\xe9\nreturn 1\n").unwrap();
+    // (time mode calls setup again and again without a yield: past its first call this one raises)
+    let slow = "local calls = 0\nreturn { sizes = { 1 }, variants = { { name = \"a\", run = function() end }, { name = \"tired\", setup = function() calls += 1 if calls > 1 then error(\"no more\") end end, run = function() end } } }\n";
+    let ((bytes, _), (tired, compare)) = run_pair(
+        || try_file(&root, "bytes.luau", "return { module = \"ReplicatedStorage/Gone\", versions = { old = \"old.luau\" }, run = function(_, Module) return Module end }\n", "bytes", &quick, false),
+        || try_file(&root, "tired.luau", slow, "tired", &["--rounds", "1", "--time-ms", "1", "--no-hw", "--no-check"], false),
+    );
+    assert_eq!(bytes.status.code(), Some(1));
+    assert!(text(&bytes).contains("version old: ") && text(&bytes).contains("old.luau"), "{}", text(&bytes));
+    assert_eq!(tired.status.code(), Some(1), "{}", text(&tired));
+    assert!(compare["notes"].as_array().unwrap().iter().any(|note| note.as_str().unwrap().starts_with("tired at n = 1: a timed run failed")), "{}", compare["notes"]);
+}
+
 /// Without a check function the results are compared by digest: a variant whose digest differs computes something else,
 /// so it fails the comparison (exit 1), wins nothing, and says how its result was compared; a gap in a ms figure under the
 /// file's floor (0.1 % of a frame at `per_frame` calls) is not material, and the floor is stated

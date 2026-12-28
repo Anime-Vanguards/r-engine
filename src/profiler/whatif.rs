@@ -358,6 +358,8 @@ pub struct Variant {
     pub source: Option<String>,
     /// A version's file, resolved
     pub path: Option<PathBuf>,
+    /// That file's text, where it stands in for the project's module (None: the file is mounted by its path)
+    pub text: Option<String>,
 }
 
 /// The variant file as the harness read it
@@ -513,11 +515,13 @@ fn base_context<'a>(options: &Options, spec: Option<&Spec>, mode: &'static str) 
         let mut paths = SortedMap::new();
         for variant in spec.variants.iter().filter(|variant| variant.kind == "module") {
             if let Some(path) = &variant.path {
-                sources.insert(variant.name.clone(), std::fs::read_to_string(path).unwrap_or_default());
                 paths.insert(variant.name.clone(), path.to_string_lossy().into_owned());
             }
+            if let Some(text) = &variant.text {
+                sources.insert(variant.name.clone(), text.clone());
+            }
         }
-        if !sources.is_empty() {
+        if !paths.is_empty() {
             context.Sources = Some(sources);
             context.Paths = Some(paths);
         }
@@ -546,18 +550,25 @@ fn list(options: &Options) -> Result<Spec, String> {
             let path = if path.is_absolute() { path.to_path_buf() } else { folder.join(path) };
             std::path::absolute(&path).unwrap_or(path)
         });
+        let mut text = None;
         if let Some(path) = &path {
             if !path.is_file() {
                 return Err(format!("version {name}: {}: no such file", path.display()));
             }
+            if listed["module"].is_string() {
+                text = Some(std::fs::read_to_string(path).map_err(|error| format!("version {name}: {}: {error}", path.display()))?);
+            }
         }
-        variants.push(Variant { slug: slug(&name, &taken), name, kind: entry["kind"].as_str().unwrap_or("function").to_string(), source: entry["source"].as_str().map(str::to_string), path });
+        variants.push(Variant { slug: slug(&name, &taken), name, kind: entry["kind"].as_str().unwrap_or("function").to_string(), source: entry["source"].as_str().map(str::to_string), path, text });
     }
     if let Some(wanted) = &options.variants {
         let mut chosen = Vec::new();
         for name in wanted {
             let variant = variants.iter().find(|variant| &variant.name == name).ok_or_else(|| format!("--variants: no variant {name:?} (the file has {})", variants.iter().map(|variant| variant.name.as_str()).collect::<Vec<_>>().join(", ")))?;
-            chosen.push(variant.clone());
+            // (a name given twice is one variant: each has one folder)
+            if !chosen.iter().any(|other: &Variant| other.name == variant.name) {
+                chosen.push(variant.clone());
+            }
         }
         variants = chosen;
     }
@@ -1014,9 +1025,18 @@ pub struct Timing {
     pub added_arms: FxHashSet<(usize, usize)>,
     pub added: Vec<AddedRound>,
     pub note: Option<TimingNote>,
+    /// Why a timed (or counted) run failed, the first reason of each variant and size
+    pub failed: Vec<(usize, usize, String)>,
 }
 
 impl Timing {
+    /// A timed run of a variant at a size that failed
+    fn fail(&mut self, variant: usize, size: usize, why: String) {
+        if !self.failed.iter().any(|(v, s, _)| (*v, *s) == (variant, size)) {
+            self.failed.push((variant, size, why));
+        }
+    }
+
     /// Whether the pair a, b at a size was looked at again (both ran in added rounds)
     pub fn looked_again(&self, size: usize, a: usize, b: usize) -> bool {
         self.added_arms.contains(&(a, size)) && self.added_arms.contains(&(b, size))
@@ -1470,6 +1490,7 @@ pub fn compare(options: &Options) -> Result<(String, bool), String> {
 
     // the hardware counters: HW_ROUNDS rounds of every variant at every size, each a timed run (grouped calls) with only
     // `hw` on, in a new order each round; the first run is the probe of whether they count here
+    let mut timing = Timing::default();
     let mut hw = HwStatusJson::NotRead { read: false, why: "--no-hw".into() };
     if options.hw {
         let arms: Vec<(usize, usize)> = runs.iter().filter(|run| run.status == "ok").map(|run| (run.variant, run.size)).collect();
@@ -1495,7 +1516,8 @@ pub fn compare(options: &Options) -> Result<(String, bool), String> {
                             let dir = dir_of(variant, size, round);
                             // (the probe's run is round 0's for its arm)
                             let probed = round == 0 && (variant, size) == arms[0];
-                            if !probed && timed_run(variant, size, "hw", &dir).is_err() {
+                            if !probed && let Err(why) = timed_run(variant, size, "hw", &dir) {
+                                timing.fail(variant, size, why);
                                 continue;
                             }
                             let Some((figures, rate)) = read_hw(&dir, reps[size] as f64 * frames) else { continue };
@@ -1524,7 +1546,6 @@ pub fn compare(options: &Options) -> Result<(String, bool), String> {
 
     // host time: rounds of every variant at every size, in a fresh process each, in a new order each round, the baseline
     // twice (an A/A pair: how far two runs of the same code part); then rounds added for the pairs still undecided
-    let mut timing = Timing::default();
     if options.time {
         let mut arms: Vec<(usize, usize, bool)> = Vec::new();
         for size in 0..sizes.len() {
@@ -1553,7 +1574,8 @@ pub fn compare(options: &Options) -> Result<(String, bool), String> {
             // memory say, moves its time, so no arm keeps one neighbour)
             for (variant, size, second) in shuffled(which, round as u64) {
                 let dir = timed_dir.join(format!("{round}")).join(format!("{}-{}{}", variants[variant].slug, size_label(sizes[size]), if second { "-aa" } else { "" }));
-                if timed_run(variant, size, "cpu", &dir).is_err() {
+                if let Err(why) = timed_run(variant, size, "cpu", &dir) {
+                    timing.fail(variant, size, why);
                     continue;
                 }
                 let Ok(profile) = super::diff::load(&dir) else { continue };
@@ -2109,7 +2131,7 @@ fn figures_map(figures: &Figures) -> SortedMap<&'static str, Option<f64>> {
 fn index<'a>(options: &'a Options, spec: &'a Spec, runs: &'a [Run], check: CheckReportJson, hw: HwStatusJson, timing: &'a Timing, diffs: Vec<DiffLinkJson>, fidelity: Json, seconds: f64) -> (CompareReportJson<'a>, String, bool) {
     let (variants, sizes) = (&spec.variants, &spec.sizes);
     let run_of = |variant: usize, size: usize| runs.iter().find(|run| run.variant == variant && run.size == size);
-    let ok_runs = runs.iter().all(|run| run.status == "ok");
+    let ok_runs = runs.iter().all(|run| run.status == "ok") && timing.failed.is_empty();
     let check_ok = !matches!(check, CheckReportJson::Ran { ok: false, .. });
 
     // how each figure grows with n: a fixed cost a call fitted apart, the exponent read at large n
@@ -2383,6 +2405,9 @@ fn index<'a>(options: &'a Options, spec: &'a Spec, runs: &'a [Run], check: Check
         }
     }
     let mut notes = notes(spec, runs, &hw);
+    for (variant, size, why) in &timing.failed {
+        notes.push(format!("{} at n = {}: a timed run failed, so its host time or counters miss rounds ({why})", variants[*variant].name, size_label(sizes[*size])));
+    }
     // how host time was read: runs left out as slowed, A/A pairs that parted, rounds added
     if options.time {
         let (slowed, timed) = (cleans.0.slowed, cleans.0.timed);

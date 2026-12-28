@@ -258,7 +258,7 @@ fn phase_figures_are_differences_between_marks() {
 }
 
 fn variant(name: &str) -> Variant {
-    Variant { name: name.into(), slug: name.into(), kind: "function".into(), source: None, path: None }
+    Variant { name: name.into(), slug: name.into(), kind: "function".into(), source: None, path: None, text: None }
 }
 
 fn profiled_run(variant: usize, figures: &[(&'static str, f64)]) -> Run {
