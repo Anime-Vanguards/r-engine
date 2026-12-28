@@ -167,7 +167,35 @@ fn studio_index_store_invalidates_same_tick_edit_immediately_and_after_window() 
     std::fs::File::options().write(true).open(&slow_snap).unwrap().set_modified(slow_mtime).unwrap();
     let idx_slow2 = load_studio_index_in_at(&slow_str, &[cache.clone()], Some(&cache), || after_window).unwrap();
     assert_eq!(idx_slow2.name(6), b"Slow02", "post-build recency check must use post-build time");
+}
 
+/// A snapshot whose time changed and whose content did not is known by its new time from the next load on: it is not read and hashed
+/// at every later one
+#[test]
+fn a_touched_snapshot_is_known_by_its_new_time() {
+    let dir = unique_dir("touched");
+    let cache = dir.join("cache");
+    let snap = dir.join("Place.json");
+    let snap_str = snap.to_string_lossy().replace('\\', "/");
+    let now = std::time::SystemTime::now();
+    let written = |json: &str, ago: u64| {
+        std::fs::write(&snap, json).unwrap();
+        std::fs::File::options().write(true).open(&snap).unwrap().set_modified(now - std::time::Duration::from_secs(ago)).unwrap();
+        load_studio_index_test(&snap_str, &cache).unwrap()
+    };
+    let first = written(&sample_json("Arena1"), 300);
+    assert!(std::sync::Arc::ptr_eq(&first, &written(&sample_json("Arena1"), 200)));
+    // (another content under that very time tells whether the file is read again)
+    assert!(std::sync::Arc::ptr_eq(&first, &written(&sample_json("Arena2"), 200)), "its new time was not kept");
+}
+
+/// A test's mount keeps out of the user's own cache
+#[test]
+fn tests_never_use_the_users_shared_cache() {
+    let dir = unique_dir("shared-store");
+    let (reads, write) = shared_store_dirs(&dir, "studio");
+    let shared = per_user_r_engine_cache_dir().map(|dir| dir.join("shared"));
+    assert!(reads.iter().chain(&write).all(|dir| shared.as_ref().is_none_or(|shared| !dir.starts_with(shared))), "{reads:?} {write:?}");
 }
 
 #[test]

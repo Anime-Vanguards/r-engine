@@ -1099,7 +1099,8 @@ fn stamp_is_recent_at(stamp: crate::files::Stamp, now: std::time::SystemTime) ->
 
 /// Per-user cache root (`%LOCALAPPDATA%/r-engine`, `~/Library/Caches/r-engine`, `$XDG_CACHE_HOME/r-engine`, or
 /// `~/.cache/r-engine`), matching `lib.rs::per_user_cache_dir`. Returns `None` if unavailable.
-pub(crate) fn per_user_r_engine_cache_dir() -> Option<PathBuf> {
+#[doc(hidden)]
+pub fn per_user_r_engine_cache_dir() -> Option<PathBuf> {
     let env_path = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     let cache = match std::env::consts::OS {
         "windows" => env_path("LOCALAPPDATA"),
@@ -1117,12 +1118,13 @@ pub(crate) fn per_user_r_engine_cache_dir() -> Option<PathBuf> {
 /// - With `R_INTERFACE_STATE_DIR` / `R_INTERFACE_CACHE_DIR`: reads check `<state_dir>/<kind>` first and then probe
 ///   `<per_user_cache>/r-engine/shared/<kind>` read-only (never creating dirs or writing outside the override);
 ///   writes go strictly to `<state_dir>/<kind>`.
-/// - Setting `R_ENGINE_SHARED_CACHE=0` disables the per-user shared directory.
+/// - Setting `R_ENGINE_SHARED_CACHE=0` disables the per-user shared directory, and r-engine's own tests never use it: what they
+///   mount would push a real place's files out.
 #[doc(hidden)]
 pub fn shared_store_dirs(repo: &Path, kind: &str) -> (Vec<PathBuf>, Option<PathBuf>) {
     let has_override = std::env::var_os("R_INTERFACE_STATE_DIR").is_some_and(|v| !v.is_empty())
         || std::env::var_os("R_INTERFACE_CACHE_DIR").is_some_and(|v| !v.is_empty());
-    let allow_shared = std::env::var_os("R_ENGINE_SHARED_CACHE").as_deref() != Some(std::ffi::OsStr::new("0"));
+    let allow_shared = !crate::testing::on() && std::env::var_os("R_ENGINE_SHARED_CACHE").as_deref() != Some(std::ffi::OsStr::new("0"));
     let shared = allow_shared.then(|| per_user_r_engine_cache_dir().map(|d| d.join("shared").join(kind))).flatten();
 
     if has_override {
@@ -1211,22 +1213,22 @@ pub fn load_studio_index_in_at(
     let stamp = crate::files::stamp(source_path);
     let stable_stamp = stamp.filter(|st| !stamp_is_recent_at(*st, now()));
     let cache = CACHE.get_or_init(Default::default);
-    if let Some(st) = stable_stamp {
-        if let Ok(entries) = cache.lock() {
-            if let Some((_, _, _, found)) = entries.iter().find(|(p, s, _, _)| p == path && *s == Some(st)) {
-                return Some(found.clone());
-            }
-        }
+    if let Some(st) = stable_stamp
+        && let Ok(entries) = cache.lock()
+        && let Some((_, _, _, found)) = entries.iter().find(|(p, s, _, _)| p == path && *s == Some(st))
+    {
+        return Some(found.clone());
     }
 
     let hash = hash_file_128(source_path)?;
-    if let Ok(mut entries) = cache.lock() {
-        if let Some((_, cached_stamp, _, found)) = entries.iter_mut().find(|(p, _, h, _)| p == path && *h == hash) {
-            if cached_stamp.is_none() && stable_stamp.is_some() {
-                *cached_stamp = stable_stamp;
-            }
-            return Some(found.clone());
+    if let Ok(mut entries) = cache.lock()
+        && let Some((_, cached_stamp, _, found)) = entries.iter_mut().find(|(p, _, h, _)| p == path && *h == hash)
+    {
+        // (a file touched, or written again as it was: its new time is known from here on)
+        if stable_stamp.is_some() {
+            *cached_stamp = stable_stamp;
         }
+        return Some(found.clone());
     }
 
     for dir in read_dirs {
