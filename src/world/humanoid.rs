@@ -739,7 +739,12 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
         // The reflection default (FallingDown) was never published by either owner.
         let published = if state.humanoids.control.is_some() { state.dom.at(id).stored(names.network_state) } else { state.dom.raw_get(id, names.network_state) };
         let sent = published.and_then(Value::as_enum).map(|item| reflection.enum_item_info(item).value as u8);
+        // (a jump off a seat its client asked for is the client's own when it still moves the character now that the seat let go:
+        // receive_leave_seat)
+        let drops = frame.server && state.humanoids.kept.get(&id).is_some_and(|kept| kept.jump)
+            && state.dom.boolean(id, names.jump) != Some(true) && super::physics::humanoid::seat::part(state, id).is_none();
         let Some(kept) = state.humanoids.kept.get_mut(&id) else { return Next::Stay };
+        kept.jump &= !drops;
         kept.left_seat &= sent == Some(SEATED);
         if kept.left_seat {
             return Next::Stay;
@@ -933,7 +938,8 @@ fn moved_none(state: &mut State, reflection: &Reflection, names: &Names, id: Ins
 /// A jump off a seat on the character's own client; whether it took the step. The client hears SeatPart, Sit, Jump, Seated(false, nil)
 /// and StateChanged in that order in its next step, and the SeatWeld's removal and the seat's Occupant once its server let go (Studio
 /// 0.751 through our own automation tool, a player on an anchored Seat). On an anchored seat the server moves the character, so the
-/// client asks it to jump; on a loose one the client moves it and jumps itself (`decide`). A Jump the server set is the server's.
+/// client asks it to jump; on a loose one the client jumps itself (`decide`), and so does the server while it steps the character the
+/// seat let go of. A Jump the server set is the server's.
 fn leave_seat(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame) -> bool {
     {
         let mut state = engine.state.borrow_mut();
@@ -958,13 +964,11 @@ fn leave_seat(engine: &Rc<Engine>, names: &Names, id: InstanceId, frame: &Frame)
     true
 }
 
-/// A player's jump off its seat, on the server (world/ownership.rs): the seat lets go, and a character this side moves jumps.
-pub(super) fn receive_leave_seat(engine: &Engine, state: &mut State, id: InstanceId) {
-    if !super::physics::humanoid::seat::leave(state, id) { return; }
-    let Some(names) = state.humanoids.names.clone() else { return };
-    let Some(root) = stepped_root(state, &engine.reflection, &names, id) else { return };
-    let body = joints::grid_root(state, &engine.reflection, root);
-    if !super::ownership::remote(engine, state, body) && let Some(kept) = state.humanoids.kept.get_mut(&id) {
+/// A player's jump off its seat, on the server (world/ownership.rs): the seat lets go, and a character this side moves then jumps. That
+/// is known once the weld is gone: off a loose seat the character is an assembly of its own, which this side steps until its client is
+/// given it again.
+pub(super) fn receive_leave_seat(state: &mut State, id: InstanceId) {
+    if super::physics::humanoid::seat::leave(state, id) && let Some(kept) = state.humanoids.kept.get_mut(&id) {
         kept.jump = true;
     }
 }
@@ -991,7 +995,9 @@ fn jump_requested(engine: &Engine, state: &mut State, names: &Names, event: Name
 
 /// Jump back to false at a move to another state (Changed when it was set).
 fn jump_taken(engine: &Engine, names: &Names, id: InstanceId) {
-    let set = engine.state.borrow().humanoids.kept.get(&id).is_some_and(|kept| kept.jump);
+    // (taken here, not by the property's hook: a jump its client asked the server for never set the server's Jump, so writing false
+    // there changes nothing)
+    let set = engine.state.borrow_mut().humanoids.kept.get_mut(&id).is_some_and(|kept| std::mem::take(&mut kept.jump));
     if set {
         crate::lua::instance::set_property(engine, id, names.jump, Value::Bool(false));
     }

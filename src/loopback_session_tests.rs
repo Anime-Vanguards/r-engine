@@ -1678,7 +1678,7 @@ fn a_clients_jump_leaves_its_seat() {
         r##"
 local Players = game:GetService("Players")
 local Storage = game:GetService("ReplicatedStorage")
-local Names = { "Seat", "VehicleSeat", "LooseSeat" }
+local Names = { "LooseSeat", "Seat", "VehicleSeat" }
 return {
     Server = function()
         local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
@@ -1712,6 +1712,16 @@ return {
             step:FireClient(player, "say", name)
             task.wait(.5)
         end
+        -- the jumps were taken: a character that a server script takes off an anchored seat now stands, it doesn't jump again
+        local seat = seats.Seat
+        seat:Sit(h)
+        task.wait(1.5)
+        assert(h.SeatPart == seat, "not seated again")
+        local states = {}
+        h.StateChanged:Connect(function(from, to) table.insert(states, `{from.Name}>{to.Name}`) end)
+        h.Sit = false
+        task.wait(1.5)
+        print("stood", h.SeatPart, h.Sit, table.concat(states, " "))
     end,
     Client = function()
         local player = Players.LocalPlayer
@@ -1745,7 +1755,7 @@ return {
     end,
 }
 "##,
-        None, &["--physics", "on", "--seconds", "20"],
+        None, &["--physics", "on", "--seconds", "25"],
     );
     let lines = lines(&summary);
     for name in ["Seat", "VehicleSeat", "LooseSeat"] {
@@ -1760,6 +1770,7 @@ return {
         assert!(has(&lines, &format!("client print: {name} end nil nil false false")), "{name}: {lines:#?}");
         assert!(has(&lines, &format!("server print: {name} server nil nil false nil true")), "{name}: {lines:#?}");
     }
+    assert!(has(&lines, "server print: stood nil false Seated>Running"), "{lines:#?}");
 }
 
 /// The server senses support for a client-driven rider and creates the seat weld when it touches.

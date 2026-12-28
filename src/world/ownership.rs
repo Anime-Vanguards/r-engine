@@ -622,7 +622,7 @@ pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
         Packet::LeaveSeat { humanoid: id } => {
             let Some(h) = ids.to_server.get(id) else { return };
             if character(&state, engine, player).and_then(|m| humanoid(&state, engine, m)) == Some(h) {
-                super::humanoid::receive_leave_seat(engine, &mut state, h);
+                super::humanoid::receive_leave_seat(&mut state, h);
             }
         }
         Packet::Touch { root, serial, began, parts: [a, b], ends } => {
