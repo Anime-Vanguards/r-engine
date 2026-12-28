@@ -634,8 +634,17 @@ fn a_destroy_reuses_its_roots_constraint_pass_for_the_moves_inside() {
                 .collect();
             parts.sort();
             drop(state);
-            let active = vm.load("local a = {} for _, c in workspace:GetDescendants() do if c:IsA('Constraint') then table.insert(a, c.ClassName .. tostring(c.Active)) end end table.sort(a) return table.concat(a, ',')")
-                .eval::<String>().unwrap_or_default();
+            run(&vm, &engine, r#"
+                local a = {}
+                for _, c in workspace:GetDescendants() do
+                    if c:IsA("Constraint") then table.insert(a, `{c.ClassName}={c.Active}`) end
+                end
+                table.sort(a)
+                shared.Active = table.concat(a, ",")
+            "#);
+            let shared: mlua::Table = engine.lua.borrow().shared.as_ref().unwrap().get("shared").unwrap();
+            let active: String = shared.get("Active").unwrap();
+            assert!(active.contains("RopeConstraint=true"), "{frame}: {active}");
             seen.push(format!("{frame} {parts:?} {active}"));
         }
         (seen, super::articulated::PASSES.with(std::cell::Cell::get) - before)

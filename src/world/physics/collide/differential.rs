@@ -270,14 +270,11 @@ fn rotation(r: &mut Rng, tags: &mut Vec<&'static str>) -> Mat3 {
     }
 }
 
+/// The classes of cases, the first whose tag a case has being its own; the last has none
+const CLASSES: [&str; 3] = ["adversarial", "drift", "clean"];
+
 fn class(tags: &[&'static str]) -> &'static str {
-    if tags.contains(&"adversarial") {
-        "adversarial"
-    } else if tags.contains(&"drift") {
-        "drift"
-    } else {
-        "clean"
-    }
+    CLASSES.into_iter().find(|class| tags.contains(class)).unwrap_or("clean")
 }
 
 fn case(r: &mut Rng, h: &Hulls, want: &[String]) -> (Case, &'static str) {
@@ -503,8 +500,9 @@ fn hull_pool() -> Hulls {
     h
 }
 
+/// A setting given by hand: one that can't be read fails, a run on the default would look like the run asked for
 fn env<T: std::str::FromStr>(name: &str, default: T) -> T {
-    std::env::var(name).ok().and_then(|s| s.parse().ok()).unwrap_or(default)
+    std::env::var(name).map_or(default, |s| s.parse().unwrap_or_else(|_| panic!("{name}={s} is not a whole number")))
 }
 
 const FUZZ_THREAD: &str = "narrowphase-fuzz-";
@@ -527,8 +525,10 @@ fn quiet_fuzz_panics() {
 fn narrowphase_matches_the_reference_bit_for_bit() {
     let n: u64 = env("NARROWPHASE_FUZZ_N", 240_000);
     let threads: u64 = env("NARROWPHASE_FUZZ_THREADS", 4);
+    assert!(threads > 0 && n >= threads, "NARROWPHASE_FUZZ_N={n} on NARROWPHASE_FUZZ_THREADS={threads} checks nothing");
     let seed: u64 = env("NARROWPHASE_FUZZ_SEED", 31);
     let want: Vec<String> = std::env::var("NARROWPHASE_FUZZ_CLASS").unwrap_or_default().split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+    for name in &want { assert!(CLASSES.contains(&name.as_str()), "NARROWPHASE_FUZZ_CLASS={name} is none of {CLASSES:?}"); }
     let hulls = hull_pool();
     quiet_fuzz_panics();
     let total = Mutex::new(Stats::default());
