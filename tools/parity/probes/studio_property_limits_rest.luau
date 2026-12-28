@@ -1,7 +1,8 @@
 -- The number properties studio_property_limits.luau leaves out, in the same form: what each reads after a write of -1e9, -1, 0, 0.75,
 -- 1e9, infinity, minus infinity, not-a-number and 1e300 (past a float32's range), each into a new instance: "=" where it reads as
 -- written, "left" where one that held another value goes on holding it. The controllers' speeds and the sensor's distance are here
--- once more for 1e300, and so is one that takes an infinity.
+-- once more for 1e300, and so is one that takes an infinity. A NumberRange is written with the number at both ends; the sliding
+-- constraints' own are on a PrismaticConstraint.
 -- members: MaterialVariant.EmissiveStrength
 local Lists = {
 	{ "VideoPlayer", "PlaybackSpeed Volume" },
@@ -67,11 +68,14 @@ local Lists = {
 }
 local Numbers = { -1e9, -1, 0, 0.75, 1e9, math.huge, -math.huge, 0 / 0, 1e300 }
 local function Show(Value)
-	return if typeof(Value) == "Vector3" then P.f32s(Value.X, Value.Y, Value.Z) else P.f32(Value)
+	return if typeof(Value) == "NumberRange" then P.f32s(Value.Min, Value.Max) else P.f32(Value)
 end
 local function Written(Object, Name, Number)
-	local Value = if typeof(Object[Name]) == "Vector3" then Vector3.one * Number else Number
+	local Value = Number
 	local Ok, Problem = pcall(function()
+		if typeof(Object[Name]) == "NumberRange" then
+			Value = NumberRange.new(Number)
+		end
 		Object[Name] = Value
 	end)
 	return if Ok then Show(Object[Name]) else P.err(Problem), Show(Value)

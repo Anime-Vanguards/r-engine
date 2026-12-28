@@ -19,7 +19,7 @@ pub use r_engine_engine::world::physics::controllers::in_engine;
 pub(crate) mod in_motion;
 use in_kinds::{Kind, Turn};
 pub(crate) use in_engine::{Registry, Shared};
-use in_engine::{Control, Drive, Names, Surface};
+use in_engine::{AirTurn, Control, Drive, Names, Surface};
 use crate::world::physics::controllers::in_motion::DriveInMotion as _;
 
 /// How fast a root under its GroundOffset is raised (studs a second), and the share of what is missing that is left after a 240th of
@@ -73,12 +73,17 @@ struct Controllers {
 /// The controller `manager` activates and the root it drives. "It does not guarantee that the specified ControllerBase is, in fact,
 /// active": one outside the manager or the root's world, or on an anchored root, is not.
 fn activated(state: &State, names: &Names, manager: InstanceId) -> Option<(InstanceId, Kind, InstanceId)> {
+    engaged(state, names, manager).filter(|&(.., root)| state.dom.boolean(root, names.anchored) != Some(true))
+}
+
+/// [`activated`], on an anchored root too.
+fn engaged(state: &State, names: &Names, manager: InstanceId) -> Option<(InstanceId, Kind, InstanceId)> {
     let root = reference(state, manager, names.root_part)?;
     let controller = reference(state, manager, names.active_controller)?;
     let kind = names.kind(state.dom.at(controller).class)?;
     let world = world_root_of(state, &names.r, names.world, root)?;
-    (state.dom.parent_of(controller) == Some(manager) && state.dom.boolean(root, names.anchored) != Some(true)
-        && world_root_of(state, &names.r, names.world, manager) == Some(world)).then_some((controller, kind, root))
+    (state.dom.parent_of(controller) == Some(manager) && world_root_of(state, &names.r, names.world, manager) == Some(world))
+        .then_some((controller, kind, root))
 }
 
 /// What the manager's sensor finds for its active controller; a GroundController without one looks for a floor itself, further down
@@ -106,7 +111,7 @@ pub(super) fn before_step(engine: &Engine) {
     part_sensor::before_step(engine, &sensor);
     if shared.borrow().drives.is_empty() && engine.state.borrow().dom.tracked_count(shared.borrow().names.manager) == 0 { return; }
     let mut registry = shared.borrow_mut();
-    let Registry { names, managers, drives, previous, kept } = &mut *registry;
+    let Registry { names, managers, drives, previous, kept, turns } = &mut *registry;
     std::mem::swap(drives, previous);
     drives.clear();
     managers.clear();
@@ -115,7 +120,14 @@ pub(super) fn before_step(engine: &Engine) {
         if let Some(slots) = state.dom.tracked_slots(names.manager) { managers.extend(slots.iter().filter_map(|&slot| state.dom.id_at_slot(slot))); }
     }
     for &manager in managers.iter() {
-        let Some((controller, kind, root)) = activated(&engine.state.borrow(), names, manager) else { continue };
+        let (controller, kind, root) = {
+            let state = engine.state.borrow();
+            let Some((controller, kind, root)) = engaged(&state, names, manager) else { continue };
+            // (an anchored root's AirController stays active for this: studio_physics_controller_turn_limit.luau, "TurnMaxTorque, then anchored, loose")
+            if kind == Kind::Air { hold(&state, names, turns, manager, controller, root); }
+            if state.dom.boolean(root, names.anchored) == Some(true) { continue; }
+            (controller, kind, root)
+        };
         // An AirController that has been active reads Active true from then on: with another controller or none active, with no
         // RootPart, and out of its manager (Studio 0.751, recording physics-probes/eng-phys/controller_rules/2026-12-17-085533-b4473f;
         // a GroundController's and a SwimController's go back to false there).
@@ -126,14 +138,17 @@ pub(super) fn before_step(engine: &Engine) {
             Some((hit, Surface { part: hit.part, point: at.transform_point3(hit.point), normal: at.transform_vector3(hit.normal) }))
         } else { None };
         let state = engine.state.borrow();
-        drives.push(read(&state, names, manager, controller, kind, root, surface));
+        let mut drive = read(&state, names, manager, controller, kind, root, surface);
+        if let (Control::Air { turn, .. }, Some(held)) = (&mut drive.control, turns.get(&controller)) { turn.speed = held.speed; }
+        drives.push(drive);
     }
+    turns.retain(|_, turn| std::mem::take(&mut turn.now));
     let mut state = engine.state.borrow_mut();
     for drive in drives.iter() {
         // (a new FacingDirection doesn't wake a root at rest in the air: recording
-        // physics-probes/eng-phys/controller_turns/2026-12-17-060246-8fd99c; nor does an AirController that starts with one, and a
-        // root that is turning goes on to it when MovingDirection is cleared: controller_rules/2026-12-17-085533-b4473f)
-        let air = matches!(drive.control, Control::Air { .. });
+        // physics-probes/eng-phys/controller_turns/2026-12-17-060246-8fd99c; nor does an AirController that starts with one:
+        // controller_rules/2026-12-17-085533-b4473f. Both kept their angular momentum, which turns no root without a MovingDirection)
+        let air = matches!(drive.control, Control::Air { spin: true, .. });
         let same = |before: &Drive| *before == if air { Drive { facing: before.facing, ..*drive } } else { *drive };
         let begins = air && !previous.iter().any(|before| before.root == drive.root);
         if drive.velocity != Vec3::ZERO || !begins && !previous.iter().any(same) { rows::wake(&mut state, drive.root); }
@@ -142,6 +157,17 @@ pub(super) fn before_step(engine: &Engine) {
     for drive in previous.iter() {
         if !drives.iter().any(|now| now.root == drive.root) { rows::wake(&mut state, drive.root); }
     }
+}
+
+/// Keeps how fast the active AirController `controller` may turn `root`, read as it becomes active ([`in_engine::AirTurn`]).
+fn hold(state: &State, names: &Names, turns: &mut rustc_hash::FxHashMap<InstanceId, AirTurn>, manager: InstanceId, controller: InstanceId, root: InstanceId) {
+    let begun = || AirTurn {
+        manager, root, now: true,
+        speed: Props { state, id: manager }.limit(names.turn_speed) * Props { state, id: controller }.limit(names.turn_factor),
+    };
+    let turn = turns.entry(controller).or_insert_with(begun);
+    if (turn.manager, turn.root) != (manager, root) { *turn = begun(); }
+    turn.now = true;
 }
 
 fn read(state: &State, names: &Names, manager: InstanceId, controller: InstanceId, kind: Kind, root: InstanceId, surface: Option<(part_sensor::Sensed, Surface)>) -> Drive {
@@ -288,11 +314,21 @@ impl Source for Controllers {
 pub(super) fn install(engine: &Rc<Engine>, sensor: Rc<part_sensor::Names>) {
     let Some(names) = Names::new(&engine.reflection, sensor) else { return };
     let (manager, base) = (names.manager, names.base);
-    let shared: Shared = Rc::new(RefCell::new(Registry { names, managers: Vec::new(), drives: Vec::new(), previous: Vec::new(), kept: Vec::new() }));
+    let shared: Shared = Rc::new(RefCell::new(Registry { names, managers: Vec::new(), drives: Vec::new(), previous: Vec::new(), kept: Vec::new(), turns: Default::default() }));
     {
         let mut state = engine.state.borrow_mut();
         state.dom.count_of_class(manager);
         if let Some(scene) = &mut state.physics { scene.controllers = Some(shared.clone()); }
+    }
+    {
+        let watched = {
+            let names = &shared.borrow().names;
+            let mut watched = names.unlimits().to_vec();
+            watched.extend([names.active_controller, names.root_part]);
+            watched
+        };
+        let registry = shared.clone();
+        engine.hooks.borrow_mut().add_non_motion_hook(&watched, Box::new(move |_, id, name| registry.borrow_mut().changed(id, name)));
     }
     {
         let r = engine.reflection.clone();

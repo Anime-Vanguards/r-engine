@@ -1,0 +1,28 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 25 of 27 lines all 2 sessions print alike; recording automation/client/studio_physics_controller_no_facing/2026-12-28-092139-21b295
+# captured: 2026-12-28
+Air keeping, MovingDirection 0, FacingDirection X, spun at 3: reads 1.0 0 0, 0 1.0 0; spins at 3 looking between, its top Y; 3 looking -X, its top Y; 3 looking between, its top Y; 3 looking between, its top Y
+Air keeping, MovingDirection 0, FacingDirection X then 0, spun at 3: reads 1.0 0 0, 0 1.0 0; spins at 3 looking between, its top Y; 3 looking -X, its top Y; 3 looking between, its top Y; 3 looking between, its top Y
+Air keeping, MovingDirection 0, FacingDirection 0 from the start, spun at 3: reads 0 0 -1.0, 0 1.0 0; spins at 3 looking between, its top Y; 3 looking -X, its top Y; 3 looking between, its top Y; 3 looking between, its top Y
+Air keeping, moving, FacingDirection X, spun at 3: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air keeping, moving, FacingDirection X then 0, spun at 3: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air keeping, moving, FacingDirection 0 from the start, spun at 3: reads 0 0 -1.0, 0 1.0 0; spins at 0 looking -Z, its top Y; 0 looking -Z, its top Y; 0 looking -Z, its top Y; 0 looking -Z, its top Y
+Air keeping, turning to X, then FacingDirection 0: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air keeping, turning to X, then FacingDirection 0 and X again: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air keeping, turning to X, then FacingDirection not-a-number: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air not keeping, MovingDirection 0, FacingDirection X, spun at 3: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air not keeping, MovingDirection 0, FacingDirection X then 0, spun at 3: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air not keeping, MovingDirection 0, FacingDirection 0 from the start, spun at 3: reads 0 0 -1.0, 0 1.0 0; spins at 0 looking -Z, its top Y; 0 looking -Z, its top Y; 0 looking -Z, its top Y; 0 looking -Z, its top Y
+Air not keeping, moving, FacingDirection X, spun at 3: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air not keeping, moving, FacingDirection X then 0, spun at 3: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air not keeping, moving, FacingDirection 0 from the start, spun at 3: reads 0 0 -1.0, 0 1.0 0; spins at 0 looking -Z, its top Y; 0 looking -Z, its top Y; 0 looking -Z, its top Y; 0 looking -Z, its top Y
+Air not keeping, turning to X, then FacingDirection 0: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air not keeping, turning to X, then FacingDirection and MovingDirection 0: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air not keeping, turning to X, then MovingDirection 0: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air not keeping, turning to X, then FacingDirection 0 and X again: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+Air not keeping, turning to X, then FacingDirection not-a-number: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+GroundController, turning to X, then FacingDirection 0: reads 1.0 0 0, 0 1.0 0; spins at -1 looking between, its top Y; -1 looking between, its top Y; 0 looking X, its top Y; 0 looking X, its top Y
+GroundController, FacingDirection 0 from the start, spun at 3: reads 0 0 -1.0, 0 1.0 0; spins at 0 looking -Z, its top Y; 0 looking -Z, its top Y; 0 looking -Z, its top Y; 0 looking -Z, its top Y
+SwimController, turning to X, then FacingDirection 0: reads 1.0 0 0, 0 1.0 0; spins at 0 looking -Z, its top Y; 0 looking -Z, its top Y; 0 looking -Z, its top Y; 0 looking -Z, its top Y
+SwimController, FacingDirection 0 from the start, spun at 3: reads 0 0 -1.0, 0 1.0 0; spins at 0 looking between, its top between; 0 looking between, its top between; 0 looking -Y, its top -Z; 0 looking -Y, its top -Z
+Air, UpDirection X, then 0: reads 0 0 -1.0, 1.0 0 0; spins at 0 looking -Z, its top between; 0 looking -Z, its top between; 0 looking -Z, its top X; 0 looking -Z, its top X

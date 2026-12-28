@@ -80,10 +80,11 @@ impl DriveInMotion for Drive {
                     let side = up.any_orthonormal_vector();
                     body.push_along(step, rows, &[side, up.cross(side)], wanted, force);
                 }
-                // A root at rest is not turned to FacingDirection: with no MovingDirection one that starts with a FacingDirection to
-                // its side still looks ahead three seconds on, and with a MovingDirection 0.01 long it has turned (Studio 0.751,
-                // recording physics-probes/eng-phys/controller_rules/2026-12-17-094229-e1d5e7).
-                if self.velocity == Vec3::ZERO && body.linear.length_squared() < 1e-6 && body.spin.length_squared() < 1e-6 {
+                // MaintainAngularMomentum leaves the root's turning alone while there is no MovingDirection: one at rest stays so, one
+                // set spinning at 3 spins on, and one turning to FacingDirection turns past it. Without it, or with a MovingDirection
+                // 0.01 long, the root is turned to FacingDirection from rest too (Studio 0.751, client and server:
+                // tools/parity/probes/studio_physics_controller_no_facing.luau).
+                if spin && self.velocity == Vec3::ZERO {
                     body.align(step, rows, body.rot.y_axis, up, balance, AIR_BALANCE);
                 } else {
                     self.upright(step, rows, body, balance, AIR_BALANCE, turn, AIR_TURN, spin);

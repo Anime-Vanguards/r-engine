@@ -100,6 +100,13 @@ impl Names {
             r: r.clone(), sensor })
     }
 
+    /// The properties of an active AirController whose change takes the limit off its turns ([`AirTurn`]); MoveMaxForce and the two that
+    /// maintain momentum don't
+    #[doc(hidden)]
+    pub fn unlimits(&self) -> [NameId; 6] {
+        [self.turn_torque, self.turn_factor, self.balance_torque, self.balance_speed, self.rigid, self.move_factor]
+    }
+
     #[doc(hidden)]
     pub fn kind(&self, class: ClassId) -> Option<Kind> { self.kinds.iter().find(|(id, _)| *id == class).map(|&(_, kind)| kind) }
 }
@@ -150,6 +157,37 @@ pub struct Registry {
     /// The AirControllers that have been active: their Active stays true ([`before_step`])
     #[doc(hidden)]
     pub kept: Vec<InstanceId>,
+    /// How fast each active AirController may turn its root
+    #[doc(hidden)]
+    pub turns: rustc_hash::FxHashMap<InstanceId, AirTurn>,
+}
+
+/// The fastest an AirController turns its root, as its manager had it when it made the controller active: a BaseTurnSpeed written later
+/// changes nothing, and a change of one of [`Names::unlimits`] takes the limit off until the controller is made active again (Studio 0.751,
+/// client and server: tools/parity/probes/studio_physics_controller_turn_limit.luau).
+#[doc(hidden)]
+pub struct AirTurn {
+    #[doc(hidden)]
+    pub manager: InstanceId,
+    #[doc(hidden)]
+    pub root: InstanceId,
+    #[doc(hidden)]
+    pub speed: f32,
+    /// Active at the step being prepared
+    #[doc(hidden)]
+    pub now: bool,
+}
+
+impl Registry {
+    /// `name` of `id` was given another value
+    #[doc(hidden)]
+    pub fn changed(&mut self, id: InstanceId, name: NameId) {
+        if name == self.names.active_controller || name == self.names.root_part {
+            self.turns.retain(|_, turn| turn.manager != id);
+        } else if let Some(turn) = self.turns.get_mut(&id) {
+            turn.speed = f32::MAX;
+        }
+    }
 }
 
 #[doc(hidden)]

@@ -173,10 +173,6 @@
 	],
 	"studio_property_limits_rest": [
 		{
-			"line": "AudioGate.Threshold ",
-			"why": "a number written to it raises, as to every other NumberRange property; Studio takes it as the range of that number alone"
-		},
-		{
 			"line": "WrapLayer.Puffiness ",
 			"why": "not-a-number is stored; Studio reads 1"
 		}
@@ -695,6 +691,28 @@
 		{
 			"line": "AlignOrientation by PrimaryAxis: ",
 			"why": "an AlignOrientation's LookAtPosition, PrimaryAxis and SecondaryAxis are its CFrame seen another way only in a run with physics; without it each keeps a value of its own"
+		}
+	],
+	"studio_physics_controller_turn_limit": [
+		{
+			"line": "from -165: -1",
+			"why": "a root that looks nearly straight away from FacingDirection: Studio turns one that looks 165 degrees or more to its right (160 not) the longer way round, r-engine the shorter; the angle where that begins is not measured"
+		},
+		{
+			"line": "from -170: -1",
+			"why": "a root that looks nearly straight away from FacingDirection: Studio turns one that looks 165 degrees or more to its right (160 not) the longer way round, r-engine the shorter; the angle where that begins is not measured"
+		},
+		{
+			"line": "from -175: -1",
+			"why": "a root that looks nearly straight away from FacingDirection: Studio turns one that looks 165 degrees or more to its right (160 not) the longer way round, r-engine the shorter; the angle where that begins is not measured"
+		},
+		{
+			"line": "from -179: -1",
+			"why": "a root that looks nearly straight away from FacingDirection: Studio turns one that looks 165 degrees or more to its right (160 not) the longer way round, r-engine the shorter; the angle where that begins is not measured"
+		},
+		{
+			"line": "UpDirection 0.01 1 0: 0, 0, 1",
+			"why": "an UpDirection a hundredth off straight up: Studio's AirController doesn't turn its root to a new FacingDirection for two seconds, r-engine's does; not fitted"
 		}
 	],
 	"sound_write_price": [

@@ -231,6 +231,69 @@ fn an_air_controller_turns_a_root_that_moves() {
         "#);
 }
 
+/// Studio 0.751 (tools/parity/probes/studio_physics_controller_no_facing.luau): with no MovingDirection an AirController that keeps its
+/// angular momentum leaves a root's turning alone, and one that does not turns it to FacingDirection from rest too. A FacingDirection of
+/// zero leaves the one before.
+#[test]
+fn an_air_controller_that_keeps_its_momentum_turns_nothing_without_a_moving_direction() {
+    check(r#"
+            workspace.Gravity = 0
+            local keeping, keeper, keeps = rig("AirController", Vector3.new(0, 300, 0))
+            local turning, turner, turns = rig("AirController", Vector3.new(20, 300, 0))
+            local rested, rester, rests = rig("AirController", Vector3.new(40, 300, 0))
+            keeps.MaintainAngularMomentum, turns.MaintainAngularMomentum, rests.MaintainAngularMomentum = true, false, false
+            for _, manager in { keeper, turner, rester } do
+                manager.BaseTurnSpeed = 1
+                manager.FacingDirection = Vector3.xAxis
+                manager.FacingDirection = Vector3.zero
+                assert(manager.FacingDirection == Vector3.xAxis, tostring(manager.FacingDirection))
+            end
+            keeping.AssemblyAngularVelocity, turning.AssemblyAngularVelocity = Vector3.new(0, 3, 0), Vector3.new(0, 3, 0)
+            step(60)
+            assert(keeping.AssemblyAngularVelocity.Y > 2, "stopped spinning: " .. tostring(keeping.AssemblyAngularVelocity))
+            near(turning.AssemblyAngularVelocity.Y, -1, 0.05)
+            near(rested.AssemblyAngularVelocity.Y, -1, 0.05)
+            step(120)
+            assert(turning.CFrame.LookVector.X > 0.99 and rested.CFrame.LookVector.X > 0.99, tostring(turning.CFrame.LookVector))
+        "#);
+}
+
+/// Studio 0.751 (tools/parity/probes/studio_physics_controller_turn_limit.luau): an active
+/// AirController turns as fast as BaseTurnSpeed was when it became active. A change of its TurnMaxTorque takes the limit off, also one
+/// undone at once, until it is made active again; an anchored root doesn't end that, and MoveMaxForce changes nothing
+#[test]
+fn an_active_air_controller_keeps_its_turn_speed_until_its_limits_change() {
+    check(r#"
+            workspace.Gravity = 0
+            local roots, managers, airs = {}, {}, {}
+            for at = 1, 6 do
+                roots[at], managers[at], airs[at] = rig("AirController", Vector3.new(at * 20, 300, 0))
+                managers[at].BaseTurnSpeed = 1
+                managers[at].MovingDirection = Vector3.new(0, 0.01, 0)
+                managers[at].FacingDirection = -Vector3.zAxis
+                airs[at].TurnMaxTorque = 100000
+            end
+            step(5)
+            managers[1].BaseTurnSpeed = 3
+            airs[2].TurnMaxTorque = 0
+            airs[2].TurnMaxTorque = 100000
+            airs[3].MoveMaxForce = 500
+            for at = 4, 6 do airs[at].TurnMaxTorque = 50000 end
+            managers[4].ActiveController = nil
+            managers[4].ActiveController = airs[4]
+            managers[5].ActiveController = nil
+            roots[6].Anchored = true
+            step(5)
+            managers[5].ActiveController = airs[5]
+            roots[6].Anchored = false
+            for at = 1, 6 do managers[at].FacingDirection = Vector3.xAxis end
+            step(5)
+            for at, speed in { -1, -10, -1, -1, -1, -10 } do
+                near(roots[at].AssemblyAngularVelocity.Y, speed, if speed == -1 then 0.05 else 2)
+            end
+        "#);
+}
+
 /// Studio 0.751 (recording physics-probes/eng-phys/sensor_floor_lean/2026-12-17-094229-5fd714): where a floor sensor starts under
 /// parts of two sizes that lean about Z and about X
 #[test]
