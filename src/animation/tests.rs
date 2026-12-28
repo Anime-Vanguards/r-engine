@@ -723,13 +723,17 @@ fn humanoids_make_their_animator_and_bad_arguments_raise() {
         Track:Play()
         task.wait()
         assert(Played == Track, "AnimationPlayed")
-        -- a destroyed rig stops its tracks
+        -- a destroyed rig's tracks stay as they are (tools/parity/probes/studio_animator_destroyed.luau)
         local Stopped = false
         Track.Stopped:Connect(function() Stopped = true end)
         Model:Destroy()
+        local Time = Track.TimePosition
         task.wait()
         task.wait()
-        assert(not Track.IsPlaying and Stopped, "the track stopped with its rig")
+        assert(Track.IsPlaying and not Stopped and Track.TimePosition == Time, "the track went on or stopped with its rig")
+        Track:Stop(0)
+        task.wait()
+        assert(not Track.IsPlaying and Stopped)
         "#,
         0.5,
     );

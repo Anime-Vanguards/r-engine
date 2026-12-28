@@ -151,7 +151,8 @@ pub struct Track {
     /// IsPlaying
     #[doc(hidden)]
     pub playing: bool,
-    /// Stepped and posing: playing, or fading out after it stopped
+    /// Stepped and posing: playing, or fading out after it stopped (one whose Animator was destroyed keeps it, though nothing steps it
+    /// any more: `release`)
     #[doc(hidden)]
     pub active: bool,
     /// TimePosition as the step last wrote it, a float32 (a different stored value was set by a script)
@@ -242,6 +243,9 @@ pub struct Animations {
     /// Tracks whose asset is on the way
     #[doc(hidden)]
     pub pending: Vec<InstanceId>,
+    /// The tracks a destroyed Animator still lists, by it (`release`): kept (pinned) as long as the Animator
+    #[doc(hidden)]
+    pub left: FxHashMap<InstanceId, Vec<InstanceId>>,
     /// The tracks of `active://` ids by the clip instance they follow
     #[doc(hidden)]
     pub live: FxHashMap<InstanceId, Vec<InstanceId>>,
@@ -378,6 +382,9 @@ pub struct StepScratch {
     pub held: FxHashMap<InstanceId, bool>,
     #[doc(hidden)]
     pub rigs: FxHashMap<InstanceId, Option<Rc<Rig>>>,
+    /// The animators whose rig no joint holds together, whose tracks stand still
+    #[doc(hidden)]
+    pub still: FxHashMap<InstanceId, bool>,
     #[doc(hidden)]
     pub animators: Vec<(InstanceId, Vec<PosingTrack>)>,
     #[doc(hidden)]
@@ -1229,7 +1236,8 @@ pub struct Rig {
     /// two Motor6Ds joining a Root to two parts named Arm and two Bones named Arm under the Root all take Arm's pose;
     /// animation_clips.luau)
     motors: crate::value::TextMap<(Str, Str), Vec<u32>>,
-    bones: crate::value::TextMap<(Str, Str), Vec<u32>>,
+    #[doc(hidden)]
+    pub bones: crate::value::TextMap<(Str, Str), Vec<u32>>,
     /// The joints by the one name a CurveAnimation gives them (slot indexes in `all`, in the model's order): every Motor6D or
     /// AnimationConstraint by its Part1's name and every Bone by its own, wherever it is (measured, a 0.747 playing client and
     /// server: a Bone named Arm under the Arm part or under another Bone takes Arm's pose too; animation_clips.luau)
@@ -1238,7 +1246,8 @@ pub struct Rig {
     #[doc(hidden)]
     pub all: Vec<InstanceId>,
     /// Parallel to `all`: whether each joint is an AnimationConstraint ([`pose_rig`])
-    is_constraint: Vec<bool>,
+    #[doc(hidden)]
+    pub is_constraint: Vec<bool>,
     has_constraints: bool,
     all_constraints: bool,
     /// The rig's FaceControls: the first instance of that class and name in the model, and its class when built

@@ -300,6 +300,21 @@ pub(crate) fn load_engine_track(engine: &Rc<Engine>, animator: InstanceId, anima
     Some(track)
 }
 
+/// Lets go of a track of a destroyed Animator, which no step goes over any more: its IsPlaying, time, weight and joints stay as they are and no
+/// event fires, whether the Animator, its Humanoid or the whole model was destroyed. GetPlayingAnimationTracks still lists it, and a
+/// Stop still fires Stopped, never Ended (Studio 0.751, a play test's client and server alike:
+/// tools/parity/probes/studio_animator_destroyed.luau). It lists one no script holds any more after collections too, so the Animator
+/// keeps them until it is freed itself.
+fn release(animations: &mut Animations, state: &mut crate::State, track: InstanceId) {
+    if let Some(kept) = animations.tracks.get_mut(&track) {
+        kept.prop_cached = false;
+    }
+    match animations.tracks.get(&track).map(|kept| kept.animator).filter(|&animator| state.dom.get(animator).is_some()) {
+        Some(animator) => animations.left.entry(animator).or_default().push(track),
+        None => state.dom.unpin(track),
+    }
+}
+
 /// GetPlayingAnimationTracks: the tracks the Animator steps, in the order they joined, so a stopped one is listed until the step after its
 /// fade drops it (tools/parity/probes/studio_track_list.luau).
 fn playing_tracks(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: InstanceId) -> Result<LuaMultiValue, Flow> {
@@ -426,6 +441,12 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             && let Some(copies) = animations.copies.remove(&id)
         {
             for (_, track) in copies {
+                state.dom.unpin(track);
+            }
+        }
+        // (and, destroyed before, the tracks it still listed: release)
+        if !animations.left.is_empty() {
+            for track in animations.left.remove(&id).unwrap_or_default() {
                 state.dom.unpin(track);
             }
         }
@@ -782,13 +803,15 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
     scratch.active.clear();
     scratch.held.clear();
     scratch.rigs.clear();
+    scratch.still.clear();
     for (_, mut tracks) in scratch.animators.drain(..) {
         tracks.clear();
         scratch.track_pool.push(tracks);
     }
     scratch.animator_at.clear();
-    // (the frame's step passes over the animators outside a WorldRoot, but for a destroyed one, which stops its tracks;
-    // Animator:StepAnimations steps the one it is called on)
+    // (the step passes over the animators outside a WorldRoot, and lets go of a destroyed one's tracks; so does Animator:StepAnimations
+    // called on one: no time, weight or event moves, in an edit session's Studio 0.751)
+    let mut released = Vec::new();
     let has_live = {
         let mut animations = shared.borrow_mut();
         let state = engine.state.borrow();
@@ -800,26 +823,29 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
         let Animations { active, tracks, placement_cache, live, .. } = &mut *animations;
         for &id in active.iter() {
             let animator = tracks[&id].animator;
-            let include = match only {
-                Some(only) => animator == only,
-                None => {
-                    let skipped = *scratch.held.entry(animator).or_insert_with(|| {
-                        let destroyed = state.dom.get(animator).is_none_or(|instance| instance.has(crate::dom::flags::DESTROYED));
-                        if destroyed {
-                            return false;
-                        }
-                        let where_is = *placement_cache.entry(animator).or_insert_with(|| placement(&state, reflection, &names, animator));
-                        where_is != Placement::World
-                    });
-                    !skipped
+            let skipped = *scratch.held.entry(animator).or_insert_with(|| {
+                let destroyed = state.dom.get(animator).is_none_or(|instance| instance.has(crate::dom::flags::DESTROYED));
+                destroyed || *placement_cache.entry(animator).or_insert_with(|| placement(&state, reflection, &names, animator)) != Placement::World
+            });
+            if !skipped {
+                if only.is_none_or(|only| animator == only) {
+                    scratch.active.push(id);
                 }
-            };
-            if include {
-                scratch.active.push(id);
+            } else if state.dom.get(animator).is_none_or(|instance| instance.has(crate::dom::flags::DESTROYED)) {
+                released.push(id);
             }
         }
         !live.is_empty()
     };
+    if !released.is_empty() {
+        let mut animations = shared.borrow_mut();
+        let mut state = engine.state.borrow_mut();
+        let mut gone = released.iter().peekable();
+        animations.active.retain(|id| gone.next_if_eq(&id).is_none());
+        for id in released {
+            release(&mut animations, &mut state, id);
+        }
+    }
     if has_live {
         for &id in &scratch.active {
             refresh(engine, &shared, id);
@@ -833,16 +859,15 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
         for &id in &scratch.active {
             scratch.fired.clear();
             let animator = animations.tracks[&id].animator;
-            let still = only.is_none()
-                && scratch
-                    .rigs
-                    .entry(animator)
-                    .or_insert_with(|| cached_rig_in(&mut animations.rigs, &mut state, reflection, &names, animator))
-                    .as_ref()
-                    .is_some_and(|rig| rig.all.is_empty());
-            let alive_animator = state.dom.get(animator).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED));
+            let still = *scratch.still.entry(animator).or_insert_with(|| {
+                let rig = scratch.rigs.entry(animator).or_insert_with(|| cached_rig_in(&mut animations.rigs, &mut state, reflection, &names, animator));
+                rig.as_ref().is_some_and(|rig| {
+                    rig.bones.is_empty()
+                        && !rig.all.iter().zip(&rig.is_constraint).any(|(&joint, &constraint)| crate::world::joints::poses(&mut state, reflection, joint, constraint))
+                })
+            });
             let track_inst = state.dom.get(id);
-            let alive = alive_animator && track_inst.is_some();
+            let alive = track_inst.is_some();
             let inst_version = track_inst.map(|i| i.version);
             let track = animations.tracks.get_mut(&id).expect("active track");
             let cache_valid = track.prop_cached && inst_version == Some(track.prop_version);
@@ -899,7 +924,7 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
                 track.active = false;
                 track.prop_cached = false;
                 if track.playing {
-                    // (it was faded to nothing, or its rig was destroyed)
+                    // (it was faded to nothing)
                     track.playing = false;
                     playing = false;
                     scratch.fired.push(Fire::Stopped);
