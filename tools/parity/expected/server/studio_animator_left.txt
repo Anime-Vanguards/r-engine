@@ -1,0 +1,33 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 30 of 30 lines all 2 sessions print alike; recording automation/server/studio_animator_left/2026-12-28-052851-7a5311
+# captured: 2026-12-28
+on the way when destroyed true
+asset on the way, at once has a length false playing true time 0 weight 0 listed 1 events 0
+the other Animator's has a length true time moves true
+asset on the way, after it came has a length true playing true time 0 weight 0 listed 1 events 0
+then stopped false events Stopped
+held by no script, Animator destroyed listed 1 playing true
+held by no script, model destroyed listed 1 playing true
+held by no script, left alone listed 1 playing true
+Part1 unset time moves false weight 0
+Part1 given time moves true weight 1
+Part0 unset time moves false weight 1
+AnimationConstraint, IsKinematic true, time moves true weight 1
+AnimationConstraint, IsKinematic true, disabled time moves false weight 1
+AnimationConstraint, IsKinematic true, enabled time moves true weight 1
+AnimationConstraint, IsKinematic true, Attachment1 unset time moves false weight 1
+AnimationConstraint, IsKinematic true, Attachment1 given time moves true weight 1
+AnimationConstraint, IsKinematic true, arm destroyed time moves false weight 1
+AnimationConstraint, IsKinematic false, time moves true weight 1
+AnimationConstraint, IsKinematic false, disabled time moves false weight 1
+AnimationConstraint, IsKinematic false, enabled time moves true weight 1
+AnimationConstraint, IsKinematic false, Attachment1 unset time moves false weight 1
+AnimationConstraint, IsKinematic false, Attachment1 given time moves true weight 1
+AnimationConstraint, IsKinematic false, arm destroyed time moves false weight 1
+a disabled Motor6D and a Bone time moves true weight 1
+one of two Motor6Ds disabled time moves true weight 1
+both disabled time moves false weight 1
+Stop(0) while out, out listed 1 events Stopped
+Stop(0) while out, back listed 0 events Stopped Ended
+Stop(0.2) while out, out listed 1 events Stopped
+Stop(0.2) while out, back listed 0 events Stopped Ended

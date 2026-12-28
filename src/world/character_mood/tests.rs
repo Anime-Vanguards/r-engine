@@ -267,6 +267,42 @@ fn another_animator_plays_the_mood_and_leaves_the_last_track() {
     assert_eq!(printed, ["played Mood +7", "playing 1 Mood, old true 1", "stopped Mood +13", "destroyed Mood", "old true"]);
 }
 
+/// The same with frames between the two Animators, in which the step lets go of the track first: the destroyed one lists it on, held
+/// once, until it is freed
+#[test]
+fn an_animator_that_comes_later_leaves_the_last_track_too() {
+    let printed = lines(
+        "mood-animator-later",
+        r#"
+	local C = Make()
+	Me.Character = C
+	Frames(10)
+	local Last = C.Humanoid.Animator
+	local Old = Last:GetPlayingAnimationTracks()[1]
+	for _, Event in { "Stopped", "Ended", "Destroying" } do
+		Old[Event]:Connect(function()
+			print(Event)
+		end)
+	end
+	Last:Destroy()
+	Frames(4)
+	print("between " .. #Last:GetPlayingAnimationTracks() .. " " .. tostring(Old.IsPlaying))
+	New("Animator", "Animator", C.Humanoid)
+	Watch(C)
+	Mark()
+	Frames(12)
+	print("playing " .. Playing(C) .. ", old " .. tostring(Old.IsPlaying) .. " " .. Old.WeightTarget)
+	Old = nil
+	for _ = 1, 200 do
+		local _ = table.create(1000, 0)
+	end
+	Frames(4)
+	print("listed " .. #Last:GetPlayingAnimationTracks())
+"#,
+    );
+    assert_eq!(printed, ["between 1 true", "played Mood +7", "playing 1 Mood, old true 1", "listed 1"]);
+}
+
 /// A MoodsEnabled in the character's Animate, whatever it is: what plays plays on, and no mood is loaded from then on, for a later
 /// character either
 #[test]

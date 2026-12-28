@@ -773,15 +773,15 @@ pub fn listed_pair(state: &mut State, reflection: &Reflection, joint: InstanceId
     state.joints.listed_parts.get(&joint).map(|places| places.map(|(part, _)| part))
 }
 
-/// Whether an Animator's joint holds two parts together, so its rig's tracks go on: with its part destroyed or out of the world, a
+/// Whether any of an Animator's joints holds two parts together, so its rig's tracks go on: with its part destroyed or out of the world, a
 /// part unset or the joint disabled in every joint of the rig, they stand still (Studio 0.751, a play test's client:
-/// tools/parity/probes/studio_animator_destroyed.luau). An AnimationConstraint the solver drives (`constraint`, no edge of an assembly)
-/// counts while it names two parts.
+/// tools/parity/probes/studio_animator_destroyed.luau, studio_animator_left.luau). An AnimationConstraint the solver drives (the joint's flag, no edge of an
+/// assembly) counts while it names two parts.
 #[doc(hidden)]
-pub fn poses(state: &mut State, reflection: &Reflection, joint: InstanceId, constraint: bool) -> bool {
-    let Some(setup) = setup_of(state) else { return true };
+pub fn any_poses(state: &mut State, reflection: &Reflection, mut joints: impl Iterator<Item = (InstanceId, bool)>) -> bool {
+    let Some(setup) = setup_of(state) else { return joints.next().is_some() };
     ensure_scanned(state, reflection, &setup);
-    linked_pair(&state.joints, joint).is_some() || constraint && state.joints.listed_parts.contains_key(&joint)
+    joints.any(|(joint, constraint)| linked_pair(&state.joints, joint).is_some() || constraint && state.joints.listed_parts.contains_key(&joint))
 }
 
 /// How `part` ranks as an assembly's root (world/parts.rs): anchored first, then [`root_rank`]'s (not Massless, RootPriority, size

@@ -300,21 +300,6 @@ pub(crate) fn load_engine_track(engine: &Rc<Engine>, animator: InstanceId, anima
     Some(track)
 }
 
-/// Lets go of a track of a destroyed Animator, which no step goes over any more: its IsPlaying, time, weight and joints stay as they are and no
-/// event fires, whether the Animator, its Humanoid or the whole model was destroyed. GetPlayingAnimationTracks still lists it, and a
-/// Stop still fires Stopped, never Ended (Studio 0.751, a play test's client and server alike:
-/// tools/parity/probes/studio_animator_destroyed.luau). It lists one no script holds any more after collections too, so the Animator
-/// keeps them until it is freed itself.
-fn release(animations: &mut Animations, state: &mut crate::State, track: InstanceId) {
-    if let Some(kept) = animations.tracks.get_mut(&track) {
-        kept.prop_cached = false;
-    }
-    match animations.tracks.get(&track).map(|kept| kept.animator).filter(|&animator| state.dom.get(animator).is_some()) {
-        Some(animator) => animations.left.entry(animator).or_default().push(track),
-        None => state.dom.unpin(track),
-    }
-}
-
 /// GetPlayingAnimationTracks: the tracks the Animator steps, in the order they joined, so a stopped one is listed until the step after its
 /// fade drops it (tools/parity/probes/studio_track_list.luau).
 fn playing_tracks(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: InstanceId) -> Result<LuaMultiValue, Flow> {
@@ -862,8 +847,8 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
             let still = *scratch.still.entry(animator).or_insert_with(|| {
                 let rig = scratch.rigs.entry(animator).or_insert_with(|| cached_rig_in(&mut animations.rigs, &mut state, reflection, &names, animator));
                 rig.as_ref().is_some_and(|rig| {
-                    rig.bones.is_empty()
-                        && !rig.all.iter().zip(&rig.is_constraint).any(|(&joint, &constraint)| crate::world::joints::poses(&mut state, reflection, joint, constraint))
+                    let joints = rig.all.iter().copied().zip(rig.is_constraint.iter().copied());
+                    rig.bones.is_empty() && !crate::world::joints::any_poses(&mut state, reflection, joints)
                 })
             });
             let track_inst = state.dom.get(id);

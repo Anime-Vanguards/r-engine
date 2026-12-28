@@ -15,7 +15,7 @@ use glam::{Quat, Vec3A};
 use mlua::prelude::*;
 
 use super::clip::{self, Key, sample};
-use super::{Loading, blend, enable};
+use super::{AnimationExtension, Loading, blend, enable};
 use crate::{
     Engine, Options,
     lua::{self as engine_lua, globals::CallOutcome},
@@ -1427,6 +1427,37 @@ fn a_marker_signal_fires_after_earlier_tracks_were_collected() {
         "#,
         6.0,
     );
+}
+
+/// A destroyed Animator keeps the tracks it still lists, and they are freed with it once no script holds it.
+#[test]
+fn a_destroyed_animators_tracks_are_freed_with_it() {
+    let (lua, engine) = start("play");
+    let kept = || {
+        let (shared, _) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()).unwrap();
+        let animations = shared.borrow();
+        (animations.active.len(), animations.left.values().map(Vec::len).sum::<usize>(), animations.tracks.len())
+    };
+    let waste = "for _ = 1, 30 do for _ = 1, 200 do local _ = table.create(1000, 0) end task.wait() end";
+    let play = format!(
+        r#"
+        do
+            local Model, Animator = Rig()
+            for _ = 1, 2 do
+                Animator:LoadAnimation(Sequence({{ {{0, 0}}, {{5, 0.5}} }}, true)):Play(0)
+            end
+            task.wait(0.1)
+            Model:Destroy()
+            shared.Kept = Animator
+        end
+        {waste}
+        assert(#shared.Kept:GetPlayingAnimationTracks() == 2)
+        "#
+    );
+    run(&lua, &engine, &play, 2.0);
+    assert_eq!(kept(), (0, 2, 2), "the Animator is held");
+    run(&lua, &engine, &format!("shared.Kept = nil {waste}"), 4.0);
+    assert_eq!(kept(), (0, 0, 0), "nothing holds it");
 }
 
 /// Registering a clip keeps it as it is then (source::register), for the Get...Async members to give later. It is kept

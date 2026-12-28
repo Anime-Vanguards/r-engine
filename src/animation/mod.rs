@@ -595,18 +595,41 @@ pub fn stop_engine_track(engine: &Rc<Engine>, track: InstanceId) {
     stop(engine, &shared, &names, track, DEFAULT_FADE);
 }
 
+/// Lets go of a track of a destroyed Animator, which no step goes over any more: its IsPlaying, time, weight and joints stay as they are and no
+/// event fires, whether the Animator, its Humanoid or the whole model was destroyed. GetPlayingAnimationTracks still lists it, and a
+/// Stop still fires Stopped, never Ended (Studio 0.751, a play test's client and server alike:
+/// tools/parity/probes/studio_animator_destroyed.luau). It lists one no script holds any more after collections too, so the Animator
+/// keeps them until it is freed itself; one whose asset comes later gets its Length and nothing else (studio_animator_left.luau).
+#[doc(hidden)]
+pub fn release(animations: &mut Animations, state: &mut State, track: InstanceId) {
+    if let Some(kept) = animations.tracks.get_mut(&track) {
+        kept.prop_cached = false;
+    }
+    match animations.tracks.get(&track).map(|kept| kept.animator).filter(|&animator| state.dom.get(animator).is_some()) {
+        Some(animator) => animations.left.entry(animator).or_default().push(track),
+        None => state.dom.unpin(track),
+    }
+}
+
 /// Lets an engine's track go as it is: stepped no more, IsPlaying and its values as they were, no event (what a client's track of a
-/// destroyed Animator does: world/character_mood.rs).
+/// destroyed Animator does: world/character_mood.rs). One a step let go of before is left alone: its pin is its Animator's by then
+/// (`release`), which goes on listing it. A living Animator lists it no more.
 #[doc(hidden)]
 pub fn let_go_engine_track(engine: &Rc<Engine>, track: InstanceId) {
     let Some((shared, _)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
     let mut guard = shared.borrow_mut();
     let animations = &mut *guard;
-    let Some(kept) = animations.tracks.get_mut(&track).filter(|kept| kept.active) else { return };
-    kept.active = false;
-    kept.prop_cached = false;
-    animations.active.retain(|&active| active != track);
-    engine.state.borrow_mut().dom.unpin(track);
+    let Some(place) = animations.active.iter().position(|&active| active == track) else { return };
+    animations.active.remove(place);
+    let mut state = engine.state.borrow_mut();
+    let Some(kept) = animations.tracks.get_mut(&track) else { return };
+    if state.dom.get(kept.animator).is_some_and(|animator| !animator.has(crate::dom::flags::DESTROYED)) {
+        kept.active = false;
+        kept.prop_cached = false;
+        state.dom.unpin(track);
+    } else {
+        release(animations, &mut state, track);
+    }
 }
 
 /// A followed clip changed: `changed` is the clip instance or something inside it (anything else is nothing to
