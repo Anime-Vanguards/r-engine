@@ -1,3 +1,4 @@
+-- parity: physics=on
 -- Touched and TouchEnded fire only from physical movement: setting an anchored part's CFrame or Position so that it
 -- intersects another anchored part, then moving it back out, fires neither event.
 local Count = { Touched = 0, TouchEnded = 0 }

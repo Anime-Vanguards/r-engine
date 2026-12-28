@@ -132,13 +132,13 @@ do
 			if Child[1] == "Folder" then
 				Instance.new("Folder", C).Name = ".config"
 			else
-				Make(Child[3] or ".config", Aliases(string.format([[Lib = "./%s"]], Child[2])), C, Child[1])
+				Make(Child[3] or ".config", Child.Source or Aliases(string.format([[Lib = "./%s"]], Child[2])), C, Child[1])
 			end
 		end
 		print(Label .. ": " .. Try(Caller(C), "@Lib/A"))
 	end
 	Case("two modules", { "ModuleScript", "FirstLib" }, { "ModuleScript", "SecondLib" })
-	Case("an invalid one first", { "ModuleScript", "SecondLib" })
+	Case("an invalid one first", { "ModuleScript", Source = "return 5" }, { "ModuleScript", "SecondLib" })
 	Case("a folder, then a module", { "Folder" }, { "ModuleScript", "SecondLib" })
 	Case("a script, then a module", { "Script", "FirstLib" }, { "ModuleScript", "SecondLib" })
 	Case("a module, then a script", { "ModuleScript", "FirstLib" }, { "Script", "SecondLib" })

@@ -1,5 +1,6 @@
-# engine: Roblox Studio 0.751.630.7511057, a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1.5), two sessions agree; recording parity/require_aliases/2026-12-18-045359-7b64ed
-# captured: 2026-12-18
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 73 of 74 lines all 2 sessions print alike; recording automation/client/require_aliases/2026-12-28-223458-942b6d
+# captured: 2026-12-28
 no config: "@Lib/A" error error requiring "@Lib/A": @lib is not a valid alias | "@LIB" error error requiring "@LIB": @lib is not a valid alias | "@Self/x" error error requiring "@Self/x": could not resolve child component "x" | "@" error error requiring "@": @ is not a valid alias | "@Nope" error error requiring "@Nope": @nope is not a valid alias
 job without a script error error requiring "@Nope/x": @nope is not a valid alias
 orphan: "@Lib/A" error error requiring "@Lib/A": @lib is not a valid alias | "./x" error error requiring "./x": could not get parent of requiring context
@@ -41,7 +42,7 @@ under the config itself: "@Lib/A" error error requiring "@Lib/A": could not reso
 ".config" ModuleScript: ok InnerLib
 -- the first child named .config is the one
 two modules: ok FirstLib
-an invalid one first: ok SecondLib
+an invalid one first: ok RootLib
 a folder, then a module: ok RootLib
 a script, then a module: ok RootLib
 a module, then a script: ok FirstLib
@@ -71,6 +72,5 @@ game config gone: "@GameAlias/A" error error requiring "@GameAlias/A": could not
 a tree outside the DataModel: "@Lib/A" ok LooseLib | "@Nope/A" error error requiring "@Nope/A": could not resolve alias "nope"
 its subfolder: "@Lib/A" ok LooseLib
 a config that raises: ok RootLib
-log entries 0
 a config that prints: ok InnerLib
 log entries 0

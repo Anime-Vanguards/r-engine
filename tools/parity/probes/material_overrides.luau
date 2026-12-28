@@ -26,12 +26,12 @@ local function Settle()
 end
 
 print("at first", Override(), Override(Enum.Material.Wood))
-P.try("the property itself", function()
+print("the property itself", P.try(function()
 	return (Service :: any).PlasticName
-end)
-P.try("its signal", function()
+end))
+print("its signal", P.try(function()
 	return typeof(Service:GetPropertyChangedSignal("PlasticName"))
-end)
+end))
 Service:SetBaseMaterialOverride(Plastic, "Nowhere")
 print("a variant that is not there", Override(), Found("Nowhere"))
 First.Name = "Probe"

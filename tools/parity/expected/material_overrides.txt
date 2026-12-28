@@ -1,6 +1,9 @@
-# engine: Roblox Studio 0.752.400.7521760 (--headless), a Studio play test's client (a LocalScript in StarterPlayerScripts; script identity 2; Workspace.SignalBehavior Deferred; client view 1920x1080 at device scale 1), two sessions agree; frame time 240.1 fps (mean 4.17 ms, sd 0.80 ms, 1.99-6.01 ms over 60 Heartbeats) / 240 fps (mean 4.17 ms, sd 0.81 ms, 2.00-5.98 ms over 60 Heartbeats); recording parity/material_overrides/2026-12-20-194935-6b7f90
-# captured: 2026-12-20
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 23 of 23 lines all 2 sessions print alike; recording automation/client/material_overrides/2026-12-28-222500-9e98da
+# captured: 2026-12-28
 at first [Plastic] [Wood]
+the property itself error PlasticName is not a valid member of MaterialService "MaterialService"
+its signal error PlasticName is not a scriptable property.
 a variant that is not there [Nowhere] nil
 a variant of another material [Probe] nil
 its own name [Wood]
