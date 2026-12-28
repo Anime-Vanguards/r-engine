@@ -707,6 +707,232 @@
 			"why": "Model:ScaleTo keeps a scale value held at 0.01 as the number it wrote, and gives that back: Studio does so too, but not once the body has come into the Workspace again in between (from the 0.01 then, to 1)"
 		}
 	],
+	"humanoid_out_and_in_hats": [
+		{
+			"line": "no change | out | HeadHat 0.969 0.491 1.453 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "no change | out | TorsoHat 0.972 0.796 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "no change | out | LooseHat 1.000 0.750 1.500 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "no change | wait | HeadHat 0.969 0.491 1.453 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "no change | wait | TorsoHat 0.972 0.796 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "no change | wait | LooseHat 1.000 0.750 1.500 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "no change | back | HeadHat 0.969 0.491 1.453 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "no change | back | TorsoHat 0.972 0.796 1.506 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, at once | out | HeadHat 1.211 0.614 1.817 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, at once | out | TorsoHat 2.915 1.061 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, at once | out | LooseHat 1.211 0.614 1.817 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, at once | back | HeadHat 1.211 0.614 1.817 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, at once | back | TorsoHat 2.915 1.061 1.506 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, a while | out | HeadHat 1.211 0.614 1.817 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, a while | out | TorsoHat 2.915 1.061 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, a while | out | LooseHat 1.211 0.614 1.817 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, a while | wait | HeadHat 1.211 0.614 1.817 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, a while | wait | TorsoHat 2.915 1.061 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, a while | wait | LooseHat 1.211 0.614 1.817 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, a while | back | HeadHat 1.211 0.614 1.817 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "before, a while | back | TorsoHat 2.915 1.061 1.506 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out | out | HeadHat 0.969 0.491 1.453 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out | out | TorsoHat 0.972 0.796 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out | out | LooseHat 1.000 0.750 1.500 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out | wait | HeadHat 0.969 0.491 1.453 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out | wait | TorsoHat 0.972 0.796 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out | wait | LooseHat 1.000 0.750 1.500 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out | change | HeadHat 0.969 0.491 1.453 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out | change | TorsoHat 0.972 0.796 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out | change | LooseHat 1.000 0.750 1.500 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out | back | HeadHat 1.211 0.614 1.817 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out | back | TorsoHat 2.915 1.061 1.506 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out, at once | out | HeadHat 0.969 0.491 1.453 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out, at once | out | TorsoHat 0.972 0.796 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out, at once | out | LooseHat 1.000 0.750 1.500 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out, at once | change | HeadHat 0.969 0.491 1.453 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out, at once | change | TorsoHat 0.972 0.796 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out, at once | change | LooseHat 1.000 0.750 1.500 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out, at once | back | HeadHat 1.211 0.614 1.817 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "while out, at once | back | TorsoHat 2.915 1.061 1.506 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, at once | out | HeadHat 0.969 0.491 1.453 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, at once | out | TorsoHat 0.972 0.796 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, at once | out | LooseHat 1.000 0.750 1.500 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, at once | wait | HeadHat 0.969 0.491 1.453 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, at once | wait | TorsoHat 0.972 0.796 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, at once | wait | LooseHat 1.000 0.750 1.500 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, at once | back | HeadHat 0.969 0.491 1.453 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, at once | back | TorsoHat 0.972 0.796 1.506 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, a while | out | HeadHat 0.969 0.491 1.453 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, a while | out | TorsoHat 0.972 0.796 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, a while | out | LooseHat 1.000 0.750 1.500 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, a while | wait | HeadHat 0.969 0.491 1.453 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, a while | wait | TorsoHat 0.972 0.796 1.506 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, a while | wait | LooseHat 1.000 0.750 1.500 | no ",
+			"why": "a server's body without its Humanoid keeps none of its accessories' joints in Studio: they go at once, and new ones are made when the Humanoid is back; r-engine keeps the joints, and the accessories stay where they are (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, a while | back | HeadHat 0.969 0.491 1.453 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		},
+		{
+			"line": "after, a while | back | TorsoHat 0.972 0.796 1.506 | new ",
+			"why": "the joints a server destroyed when the Humanoid left are new ones in Studio when it is back; r-engine kept the old ones, at the same places (recorded 2026-12-28)"
+		}
+	],
 	"studio_physics_controller_turn_limit": [
 		{
 			"line": "from -165: -1",

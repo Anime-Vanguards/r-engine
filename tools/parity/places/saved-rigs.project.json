@@ -1,0 +1,7 @@
+{
+	"name": "saved-rigs",
+	"tree": {
+		"$className": "DataModel",
+		"Workspace": { "Rigs": { "$path": "saved-rigs/rigs.rbxmx" } }
+	}
+}

@@ -1,0 +1,39 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 36 of 36 lines all 2 sessions print alike; recording automation/server/accessory_clones_apart/2026-12-28-032457-2969a7
+# captured: 2026-12-28
+Rig anchored, a hat of its own | at once | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.737 high
+Rig anchored, a hat of its own | at once | AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+Rig anchored, a hat of its own | after 0.2 s | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.737 high
+Rig anchored, a hat of its own | after 0.2 s | AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+Rig anchored, a hat of its own | after 1.2 s | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.737 high
+Rig anchored, a hat of its own | after 1.2 s | AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+Rig anchored, a clone it brings | at once | Npc's head 0 305 0 in Workspace.Rig.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 0 306 0 in Workspace.Rig.HumanoidRootPart, 0.737 high
+Rig anchored, a clone it brings | at once | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+Rig anchored, a clone it brings | after 0.2 s | Npc's head 0 305 0 in Workspace.Rig.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 0 306 0 in Workspace.Rig.HumanoidRootPart, 0.737 high
+Rig anchored, a clone it brings | after 0.2 s | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+Rig anchored, a clone it brings | after 1.2 s | Npc's head 0 305 0 in Workspace.Rig.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 0 306 0 in Workspace.Rig.HumanoidRootPart, 0.737 high
+Rig anchored, a clone it brings | after 1.2 s | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+Rig anchored, a clone given there | at once | Npc's head 0 305 0 in Workspace.Rig.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 0 306 0 in Workspace.Rig.HumanoidRootPart, 0.614 high
+Rig anchored, a clone given there | at once | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+Rig anchored, a clone given there | after 0.2 s | Npc's head 0 305 0 in Workspace.Rig.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 0 306 0 in Workspace.Rig.HumanoidRootPart, 0.614 high
+Rig anchored, a clone given there | after 0.2 s | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+Rig anchored, a clone given there | after 1.2 s | Npc's head 0 305 0 in Workspace.Rig.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 0 306 0 in Workspace.Rig.HumanoidRootPart, 0.614 high
+Rig anchored, a clone given there | after 1.2 s | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+neither anchored, a hat of its own | at once | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.737 high
+neither anchored, a hat of its own | at once | AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+neither anchored, a hat of its own | after 0.2 s | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.737 high
+neither anchored, a hat of its own | after 0.2 s | AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+neither anchored, a hat of its own | after 1.2 s | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 0 305 0 in Workspace.Rig.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.737 high
+neither anchored, a hat of its own | after 1.2 s | AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+neither anchored, a clone it brings | at once | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 20 305 0 in Workspace.Npc.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.737 high
+neither anchored, a clone it brings | at once | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+neither anchored, a clone it brings | after 0.2 s | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 20 305 0 in Workspace.Npc.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.737 high
+neither anchored, a clone it brings | after 0.2 s | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+neither anchored, a clone it brings | after 1.2 s | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 20 305 0 in Workspace.Npc.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.737 high
+neither anchored, a clone it brings | after 1.2 s | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+neither anchored, a clone given there | at once | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 20 305 0 in Workspace.Npc.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.614 high
+neither anchored, a clone given there | at once | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+neither anchored, a clone given there | after 0.2 s | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 20 305 0 in Workspace.Npc.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.614 high
+neither anchored, a clone given there | after 0.2 s | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true
+neither anchored, a clone given there | after 1.2 s | Npc's head 20 305 0 in Workspace.Npc.HumanoidRootPart | Rig's head 20 305 0 in Workspace.Npc.HumanoidRootPart | its hat 20 306 0 in Workspace.Npc.HumanoidRootPart, 0.614 high
+neither anchored, a clone given there | after 1.2 s | AccessoryRigidConstraint to Workspace.Rig.Head active true enabled true and AccessoryRigidConstraint to Workspace.Npc.Head active true enabled true

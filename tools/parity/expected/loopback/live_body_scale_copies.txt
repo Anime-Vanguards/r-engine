@@ -1,44 +1,45 @@
-# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server (a Script in ServerScriptService) and client (a LocalScript in StarterPlayerScripts); script identity 2; one probe per play session, both sessions print every line alike; recording live_body_scale_copies-2026-12-26 (captured by hand)
-# captured: 2026-12-26
-server: in the Workspace, height 1 | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original
-server: in the Workspace, height 1, after the client's | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original
-server: in the Workspace, height 1.5 | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original
-server: in the Workspace, height 1.5, after the client's | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original
-server: in ReplicatedStorage, height 1 | torso 2 1.5 1 | point 0.75 | hip 0 | height 1 | no original
-server: in ReplicatedStorage, height 1, after the client's | torso 2 1.5 1 | point 0.75 | hip 0 | height 1 | no original
-server: in ReplicatedStorage, height 1.5 | torso 2 1.5 1 | point 0.75 | hip 0 | height 1.5 | no original
-server: in ReplicatedStorage, height 1.5, after the client's | torso 2 1.5 1 | point 0.75 | hip 0 | height 1.5 | no original
-client: in the Workspace, height 1, as it comes | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original
-client: in the Workspace, height 1, a clone | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original
-client: in the Workspace, height 1, the clone in the Workspace | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original
-client: in the Workspace, height 1, the clone's height 2 | torso 2 3 1 | point 1.5 | hip -2 | height 2 | an original
-client: in the Workspace, height 1, 2 written | torso 2 1.5 1 | point 0.75 | hip -1 | height 2 | an original
-client: in the Workspace, height 1, out and in | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original
-client: in the Workspace, height 1, 2 written out of the game | torso 2 1.5 1 | point 0.75 | hip -1 | height 2 | an original
-client: in the Workspace, height 1, in again | torso 2 3 1 | point 1.5 | hip -2 | height 2 | an original
-client: in the Workspace, height 1, 2.5 written there | torso 2 3 1 | point 1.5 | hip -2 | height 2.5 | an original
-client: in the Workspace, height 1, by ReplicatedStorage | torso 2 3.75 1 | point 1.875 | hip -2.5 | height 2.5 | an original
-client: in the Workspace, height 1.5, as it comes | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original
-client: in the Workspace, height 1.5, a clone | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original
-client: in the Workspace, height 1.5, the clone in the Workspace | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original
-client: in the Workspace, height 1.5, the clone's height 2 | torso 2 3 1 | point 1 | hip -2 | height 2 | an original
-client: in the Workspace, height 1.5, 2 written | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 2 | an original
-client: in the Workspace, height 1.5, out and in | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original
-client: in the Workspace, height 1.5, 2 written out of the game | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 2 | an original
-client: in the Workspace, height 1.5, in again | torso 2 3 1 | point 1 | hip -2 | height 2 | an original
-client: in the Workspace, height 1.5, 2.5 written there | torso 2 3 1 | point 1 | hip -2 | height 2.5 | an original
-client: in the Workspace, height 1.5, by ReplicatedStorage | torso 2 3.75 1 | point 1.25 | hip -2.5 | height 2.5 | an original
-client: in ReplicatedStorage, height 1, as it comes | torso 2 1.5 1 | point 0.75 | hip 0 | height 1 | no original
-client: in ReplicatedStorage, height 1, a clone | torso 2 1.5 1 | point 0.75 | hip 0 | height 1 | no original
-client: in ReplicatedStorage, height 1, the clone in the Workspace | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original
-client: in ReplicatedStorage, height 1, the clone's height 2 | torso 2 3 1 | point 1.5 | hip -2 | height 2 | an original
-client: in ReplicatedStorage, height 1, moved into the Workspace | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original
-client: in ReplicatedStorage, height 1, 2 written there | torso 2 1.5 1 | point 0.75 | hip -1 | height 2 | an original
-client: in ReplicatedStorage, height 1, out and in | torso 2 3 1 | point 1.5 | hip -2 | height 2 | an original
-client: in ReplicatedStorage, height 1.5, as it comes | torso 2 1.5 1 | point 0.75 | hip 0 | height 1.5 | no original
-client: in ReplicatedStorage, height 1.5, a clone | torso 2 1.5 1 | point 0.75 | hip 0 | height 1.5 | no original
-client: in ReplicatedStorage, height 1.5, the clone in the Workspace | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original
-client: in ReplicatedStorage, height 1.5, the clone's height 2 | torso 2 3 1 | point 1 | hip -2 | height 2 | an original
-client: in ReplicatedStorage, height 1.5, moved into the Workspace | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original
-client: in ReplicatedStorage, height 1.5, 2 written there | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 2 | an original
-client: in ReplicatedStorage, height 1.5, out and in | torso 2 3 1 | point 1 | hip -2 | height 2 | an original
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 42 of 42 lines all 3 sessions print alike; recording automation/paired/live_body_scale_copies/2026-12-28-041131-fe24b2
+# captured: 2026-12-28
+server: in the Workspace, height 1 | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original | hat 1 0.5, AccessoryRigidConstraint to it
+server: in the Workspace, height 1, after the client's | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original | hat 1 0.5, AccessoryRigidConstraint to it
+server: in the Workspace, height 1.5 | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original | hat 1 0.75, AccessoryRigidConstraint to it
+server: in the Workspace, height 1.5, after the client's | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original | hat 1 0.75, AccessoryRigidConstraint to it
+server: in ReplicatedStorage, height 1 | torso 2 1.5 1 | point 0.75 | hip 0 | height 1 | no original | hat 1 0.5, no joint
+server: in ReplicatedStorage, height 1, after the client's | torso 2 1.5 1 | point 0.75 | hip 0 | height 1 | no original | hat 1 0.5, no joint
+server: in ReplicatedStorage, height 1.5 | torso 2 1.5 1 | point 0.75 | hip 0 | height 1.5 | no original | hat 1 0.5, no joint
+server: in ReplicatedStorage, height 1.5, after the client's | torso 2 1.5 1 | point 0.75 | hip 0 | height 1.5 | no original | hat 1 0.5, no joint
+client: in the Workspace, height 1, as it comes | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original | hat 1 0.5, AccessoryRigidConstraint to it
+client: in the Workspace, height 1, a clone | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original | hat 1 0.5, AccessoryRigidConstraint to it
+client: in the Workspace, height 1, the clone in the Workspace | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original | hat 1 0.5, AccessoryRigidConstraint to it
+client: in the Workspace, height 1, the clone's height 2 | torso 2 3 1 | point 1.5 | hip -2 | height 2 | an original | hat 1 1, AccessoryRigidConstraint to it
+client: in the Workspace, height 1, 2 written | torso 2 1.5 1 | point 0.75 | hip -1 | height 2 | an original | hat 1 0.5, AccessoryRigidConstraint to it
+client: in the Workspace, height 1, out and in | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original | hat 1 0.5, AccessoryRigidConstraint to it
+client: in the Workspace, height 1, 2 written out of the game | torso 2 1.5 1 | point 0.75 | hip -1 | height 2 | an original | hat 1 0.5, AccessoryRigidConstraint to it
+client: in the Workspace, height 1, in again | torso 2 3 1 | point 1.5 | hip -2 | height 2 | an original | hat 1 1, AccessoryRigidConstraint to it
+client: in the Workspace, height 1, 2.5 written there | torso 2 3 1 | point 1.5 | hip -2 | height 2.5 | an original | hat 1 1, AccessoryRigidConstraint to it
+client: in the Workspace, height 1, by ReplicatedStorage | torso 2 3.75 1 | point 1.875 | hip -2.5 | height 2.5 | an original | hat 1 1.25, AccessoryRigidConstraint to it
+client: in the Workspace, height 1.5, as it comes | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original | hat 1 0.75, AccessoryRigidConstraint to it
+client: in the Workspace, height 1.5, a clone | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original | hat 1 0.75, AccessoryRigidConstraint to it
+client: in the Workspace, height 1.5, the clone in the Workspace | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original | hat 1 0.75, AccessoryRigidConstraint to it
+client: in the Workspace, height 1.5, the clone's height 2 | torso 2 3 1 | point 1 | hip -2 | height 2 | an original | hat 1 1, AccessoryRigidConstraint to it
+client: in the Workspace, height 1.5, 2 written | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 2 | an original | hat 1 0.75, AccessoryRigidConstraint to it
+client: in the Workspace, height 1.5, out and in | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original | hat 1 0.75, AccessoryRigidConstraint to it
+client: in the Workspace, height 1.5, 2 written out of the game | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 2 | an original | hat 1 0.75, AccessoryRigidConstraint to it
+client: in the Workspace, height 1.5, in again | torso 2 3 1 | point 1 | hip -2 | height 2 | an original | hat 1 1, AccessoryRigidConstraint to it
+client: in the Workspace, height 1.5, 2.5 written there | torso 2 3 1 | point 1 | hip -2 | height 2.5 | an original | hat 1 1, AccessoryRigidConstraint to it
+client: in the Workspace, height 1.5, by ReplicatedStorage | torso 2 3.75 1 | point 1.25 | hip -2.5 | height 2.5 | an original | hat 1 1.25, AccessoryRigidConstraint to it
+client: in ReplicatedStorage, height 1, as it comes | torso 2 1.5 1 | point 0.75 | hip 0 | height 1 | no original | hat 1 0.5, no joint
+client: in ReplicatedStorage, height 1, a clone | torso 2 1.5 1 | point 0.75 | hip 0 | height 1 | no original | hat 1 0.5, no joint
+client: in ReplicatedStorage, height 1, the clone in the Workspace | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original | hat 1 0.5, AccessoryRigidConstraint to it
+client: in ReplicatedStorage, height 1, the clone's height 2 | torso 2 3 1 | point 1.5 | hip -2 | height 2 | an original | hat 1 1, AccessoryRigidConstraint to it
+client: in ReplicatedStorage, height 1, moved into the Workspace | torso 2 1.5 1 | point 0.75 | hip -1 | height 1 | an original | hat 1 0.5, AccessoryRigidConstraint to it
+client: in ReplicatedStorage, height 1, 2 written there | torso 2 1.5 1 | point 0.75 | hip -1 | height 2 | an original | hat 1 0.5, AccessoryRigidConstraint to it
+client: in ReplicatedStorage, height 1, out and in | torso 2 3 1 | point 1.5 | hip -2 | height 2 | an original | hat 1 1, AccessoryRigidConstraint to it
+client: in ReplicatedStorage, height 1.5, as it comes | torso 2 1.5 1 | point 0.75 | hip 0 | height 1.5 | no original | hat 1 0.5, no joint
+client: in ReplicatedStorage, height 1.5, a clone | torso 2 1.5 1 | point 0.75 | hip 0 | height 1.5 | no original | hat 1 0.5, no joint
+client: in ReplicatedStorage, height 1.5, the clone in the Workspace | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original | hat 1 0.75, AccessoryRigidConstraint to it
+client: in ReplicatedStorage, height 1.5, the clone's height 2 | torso 2 3 1 | point 1 | hip -2 | height 2 | an original | hat 1 1, AccessoryRigidConstraint to it
+client: in ReplicatedStorage, height 1.5, moved into the Workspace | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 1.5 | an original | hat 1 0.75, AccessoryRigidConstraint to it
+client: in ReplicatedStorage, height 1.5, 2 written there | torso 2 2.25 1 | point 0.75 | hip -1.5 | height 2 | an original | hat 1 0.75, AccessoryRigidConstraint to it
+client: in ReplicatedStorage, height 1.5, out and in | torso 2 3 1 | point 1 | hip -2 | height 2 | an original | hat 1 1, AccessoryRigidConstraint to it

@@ -69,6 +69,68 @@
 			"why": "Roblox's legacy chat scripts make ReplicatedStorage.DefaultChatSystemChatEvents on a Studio play test's server; r-engine runs no legacy chat scripts, so its client finds no SayMessageRequest to send through"
 		}
 	],
+	"accessory_rigs_saved": [
+		{
+			"line": "server: at the first line | HeadWelded | ",
+			"why": "an accessory without a matching attachment on a character the place saves is sized by the head's scale in Studio; r-engine sizes it by the body's, as Studio's server does for a character that comes in later (recorded 2026-12-28)"
+		},
+		{
+			"line": "server: at the first line | NoScale | ",
+			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
+		},
+		{
+			"line": "server: at the first line | NoScaleLoose | ",
+			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
+		},
+		{
+			"line": "server: at the first line | R6Welded | ",
+			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
+		},
+		{
+			"line": "server: at the first line | R6Loose | ",
+			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
+		},
+		{
+			"line": "server: later | HeadWelded | ",
+			"why": "an accessory without a matching attachment on a character the place saves is sized by the head's scale in Studio; r-engine sizes it by the body's, as Studio's server does for a character that comes in later (recorded 2026-12-28)"
+		},
+		{
+			"line": "server: later | NoScale | ",
+			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
+		},
+		{
+			"line": "server: later | NoScaleLoose | ",
+			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
+		},
+		{
+			"line": "server: later | R6Welded | ",
+			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
+		},
+		{
+			"line": "server: later | R6Loose | ",
+			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
+		},
+		{
+			"line": "client: on the client | HeadWelded | ",
+			"why": "an accessory without a matching attachment on a character the place saves is sized by the head's scale in Studio; r-engine sizes it by the body's, as Studio's server does for a character that comes in later (recorded 2026-12-28)"
+		},
+		{
+			"line": "client: on the client | NoScale | ",
+			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
+		},
+		{
+			"line": "client: on the client | NoScaleLoose | ",
+			"why": "a server in Studio joins the accessories of every character its place saves before a script's first line; r-engine those of characters with scale values only, and leaves the others as they are saved (recorded 2026-12-28)"
+		},
+		{
+			"line": "client: on the client | R6Welded | ",
+			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
+		},
+		{
+			"line": "client: on the client | R6Loose | ",
+			"why": "a server in Studio also sizes the accessories of an R6 character its place saves by the character's scale values, though its body keeps its size; r-engine joins them and leaves their size (recorded 2026-12-28)"
+		}
+	],
 	"studio_humanoid_display_types": [
 		{
 			"line": "server: AlwaysOn walks true as far as the first false state Running",

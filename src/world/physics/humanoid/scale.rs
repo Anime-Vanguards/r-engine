@@ -81,7 +81,7 @@ pub(in crate::world) fn write_sized(engine: &Engine, value: InstanceId, scale: f
 }
 
 /// A scale of Humanoid `h` changed, came or went, or its AutomaticScalingEnabled was turned on: it is resized, and the accessories its
-/// character holds unjoined are joined. Out of the Workspace a change asks for no joints: one a character got as it was built joins
+/// character holds are joined. Out of the Workspace a change asks for no joints: one a character got as it was built joins
 /// nothing after it is placed (humanoid_accessory_welds.luau). Nor does Model:ScaleTo's (not measured).
 fn change(state: &mut State, h: InstanceId, join: Join) {
     let placed = state.collection.departures.workspace().is_some_and(|workspace| state.dom.is_descendant_of(h, workspace));

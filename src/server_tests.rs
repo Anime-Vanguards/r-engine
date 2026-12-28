@@ -2910,6 +2910,84 @@ fn a_size_handler_keeps_no_accessory_from_a_character_that_comes_in() {
     }
 }
 
+/// Two characters that come into the Workspace in one Folder, and a Size handler of the one resized first (SignalBehavior Immediate) that
+/// writes a scale of the other or turns its scaling off: the other, which still waits, has its accessories joined all the same.
+#[test]
+fn a_character_that_waits_to_come_in_is_joined_whatever_another_does_to_it() {
+    let script = WORN.to_owned() + r#"
+        for _, What in { "R6, a scale written", "R15, scaling off" } do
+            for _, First in { "the other", "it" } do
+                local Folder, It, Other = Instance.new("Folder"), Rig(), Rig()
+                It.Humanoid.RigType = Enum.HumanoidRigType[string.match(What, "R%d+")]
+                Dress(It)
+                Dress(Other)
+                Other.Head:GetPropertyChangedSignal("Size"):Once(function()
+                    if What == "R15, scaling off" then It.Humanoid.AutomaticScalingEnabled = false else It.Humanoid.HeadScale.Value = 2 end
+                end)
+                for _, Model in if First == "it" then { It, Other } else { Other, It } do Model.Parent = Folder end
+                Folder.Parent = workspace
+                print(`{What}, {First} first: {See(It)} | {See(Other)}`)
+            end
+        end
+    "#;
+    for context in [RunContext::Client, RunContext::Server, RunContext::Edit] {
+        let (lua, engine) = start(context);
+        engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+        let lines = run_in(&lua, &engine, &script, 0.1);
+        for first in ["the other", "it"] {
+            let mut wanted = vec![format!("print: R6, a scale written, {first} first: new Weld to its own, ")];
+            // (a client joins none to an R15 character whose scaling is off as it comes in)
+            if context != RunContext::Client { wanted.push(format!("print: R15, scaling off, {first} first: new RigidConstraint to its own, ")); }
+            for wanted in wanted {
+                assert!(lines.iter().any(|line| line.starts_with(&wanted)), "{wanted}: {lines:?}");
+            }
+        }
+    }
+}
+
+/// A model with more Humanoids than size it: the accessories of the first, which is the one they are joined by, are joined all the same.
+#[test]
+fn a_character_with_many_humanoids_has_its_accessories_joined() {
+    let script = WORN.to_owned() + r#"
+        local Model = Rig()
+        Dress(Model)
+        for _ = 1, 12 do
+            local More = Model.Humanoid:Clone()
+            More.Name, More.Parent = "More", Model
+        end
+        Model.Parent = workspace
+        print("many:", See(Model))
+    "#;
+    for context in [RunContext::Client, RunContext::Server] {
+        let lines = run(context, &script, 0.1);
+        assert!(has(&lines, "print: many: new RigidConstraint to its own, 1.5 -0.375"), "{lines:?}");
+    }
+}
+
+/// A write of a scale that makes an accessory's weld again costs its script a joint made and one destroyed (cost.rs created, DESTROYED);
+/// one that leaves a constraint where it is costs it neither.
+#[test]
+fn a_scale_write_pays_for_the_welds_it_makes_again() {
+    let script = WORN.to_owned() + r#"
+        local Kept, Made = Rig(), Rig()
+        Dress(Kept)
+        Dress(Made).HatAttachment.Name = "Nowhere"
+        Kept.Parent, Made.Parent = workspace, workspace
+        local function Cost(Model)
+            local Scale, Start = Model.Humanoid.HeadScale, os.clock()
+            for At = 1, 200 do Scale.Value = 1 + At % 2 end
+            return (os.clock() - Start) / 200 * 1e6
+        end
+        -- (the clock stands still in the first resumption)
+        task.wait()
+        local Plain = Cost(Kept)
+        local More = Cost(Made) - Plain
+        print("weld", Made.Head:FindFirstChild("HeadWeld"), "a write", if More > 0.6 and More < 1.2 then "pays" else More)
+    "#;
+    let lines = run(RunContext::Server, &script, 0.1);
+    assert!(has(&lines, "print: weld HeadWeld a write pays"), "{lines:?}");
+}
+
 /// Scaling a body writes the MaxFrictionTorque of its ball sockets from their parts' masses, to the last digit (rigs.luau SetTorque;
 /// the recorded numbers of a Studio 0.751 client and server, which are alike: tools/parity/probes/description_masses.luau and
 /// ragdoll_torques.luau): in a description's model, and by a description applied to a live body, where density and Massless count and

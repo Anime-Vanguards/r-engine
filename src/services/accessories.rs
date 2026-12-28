@@ -346,9 +346,9 @@ fn untouchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names:
     }
 }
 
-/// The model Humanoid `humanoid` is the one of and the accessories it holds, but those a loopback client took from its server; none
-/// while there is no accessory anywhere
-fn worn(engine: &crate::Engine, state: &State, names: &Names, humanoid: InstanceId) -> Option<(InstanceId, Vec<InstanceId>)> {
+/// The model Humanoid `humanoid` is the one of and the accessories it holds, with `copies` also those a loopback client took from its
+/// server; none while there is no accessory anywhere
+fn worn(engine: &crate::Engine, state: &State, names: &Names, humanoid: InstanceId, copies: bool) -> Option<(InstanceId, Vec<InstanceId>)> {
     let reflection = &engine.reflection;
     if names.kinds.iter().flatten().all(|&kind| state.dom.tracked_count(kind) == 0) {
         return None;
@@ -358,7 +358,7 @@ fn worn(engine: &crate::Engine, state: &State, names: &Names, humanoid: Instance
         return None;
     }
     let children = state.dom.at(holder).children.iter().copied();
-    let held = children.filter(|&child| is_a(state, reflection, child, names.accoutrement) && !crate::loopback::is_copy(engine, child));
+    let held = children.filter(|&child| is_a(state, reflection, child, names.accoutrement) && (copies || !crate::loopback::is_copy(engine, child)));
     Some((holder, held.collect()))
 }
 
@@ -373,16 +373,24 @@ pub fn scaled(engine: &crate::Engine, humanoid: InstanceId, brought: Option<Brou
     let state = &mut *state;
     let reflection = &engine.reflection;
     let Some(names) = state.collection.accessories.names else { return };
-    let Some((holder, held)) = worn(engine, state, &names, humanoid) else { return };
+    // (a client that brings a character of its server's in joins its accessories too: loopback/live_body_scale_copies.luau)
+    let Some((holder, held)) = worn(engine, state, &names, humanoid, brought.is_some()) else { return };
     if held.is_empty() || brought.is_none() && (!scales_itself(state, &names, humanoid) || !enabled && !is_r15(state, &names, humanoid)) {
         return;
     }
     let how = brought.map_or_else(|| (Path::Scaled, scales_of(state, &names, humanoid)), |Brought(scales)| (Path::WithCharacter, scales));
     let hooks = engine.hooks.borrow();
-    let _muted = Muted::raise(&state.sched.muted);
+    let muted = Muted::raise(&state.sched.muted);
     let body = body_of(state, reflection, &names, holder);
+    let mut price = 0.0;
     for accessory in held {
-        join(state, reflection, &hooks, &names, accessory, (holder, humanoid, &body), how);
+        price += join(state, reflection, &hooks, &names, accessory, (holder, humanoid, &body), how);
+    }
+    drop(muted);
+    // (the joints a write of a scale makes are priced as ones made by hand; those of a character that comes in are the engine's)
+    if price > 0.0 && how.0 == Path::Scaled {
+        state.sched.charge(price);
+        crate::boundary::add_cost(price);
     }
 }
 
@@ -394,7 +402,7 @@ pub fn fit(engine: &crate::Engine, humanoid: InstanceId) {
     let state = &mut *state;
     let reflection = &engine.reflection;
     let Some(names) = state.collection.accessories.names.filter(|_| !state.humanoids.scales.entering.contains(&humanoid)) else { return };
-    let Some((holder, held)) = worn(engine, state, &names, humanoid) else { return };
+    let Some((holder, held)) = worn(engine, state, &names, humanoid, false) else { return };
     let hooks = engine.hooks.borrow();
     let _muted = Muted::raise(&state.sched.muted);
     let (welds, scales) = (welded(state, reflection, &names, holder), read_scales(state, &names, humanoid));
@@ -596,9 +604,9 @@ fn scale_value(state: &State, names: &Names, humanoid: InstanceId, name: &[u8], 
 
 /// Joins `accessory` to the character `holder` (whose Humanoid is `humanoid`, which has `body`) as the module's rules say:
 /// the welds it had go, a joint that does already ([`fitting`]) stays, and any other stays beside the new one. The `scales` size the
-/// Handle on an R15 body
-fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, accessory: InstanceId, (holder, humanoid, body): (InstanceId, InstanceId, &Body), (path, scales): (Path, Option<Scales>)) {
-    let Some(handle) = handle_of(state, reflection, names, accessory) else { return };
+/// Handle on an R15 body. Returns the price of the joint made and of the weld whose place it took
+fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, accessory: InstanceId, (holder, humanoid, body): (InstanceId, InstanceId, &Body), (path, scales): (Path, Option<Scales>)) -> f64 {
+    let Some(handle) = handle_of(state, reflection, names, accessory) else { return 0.0 };
     let r15 = is_r15(state, names, humanoid);
     // (an Accessory's alone: a plain Accoutrement gets none, measured)
     let sized = names.accessory.is_some_and(|class| is_a(state, reflection, accessory, class));
@@ -606,11 +614,11 @@ fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names
     let sized = sized && (path == Path::CameIn || r15 && (scales.is_some() || crate::world::physics::humanoid::scale::in_services::scaled(state, humanoid)));
     let original = sized.then(|| original_size(state, reflection, hooks, names, handle));
     if !is_a(state, reflection, holder, names.model) {
-        return;
+        return 0.0;
     }
     let (found, head) = meets(state, reflection, names, holder, &body.points, handle);
     if found.is_none() && head.is_none() {
-        return;
+        return 0.0;
     }
     let joined = if r15 || state.collection.accessories.joins && path != Path::Scaled {
         unjoin(state, reflection, hooks, names, handle, &body.welds, true)
@@ -624,6 +632,7 @@ fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names
     let fits = fitting(state, reflection, names, &body.welds, handle, (found, head), r15);
     let (joint, parent) = fits.map_or_else(|| made_joint(state, reflection, names, (accessory, handle), (found, head), r15), |joint| (joint, handle));
     core::raw_set(state, reflection, hooks, handle, names.can_collide, Value::Bool(false));
+    let price = if fits.is_none() { crate::cost::created(reflection, state.dom.at(joint).class) + if joined { crate::cost::DESTROYED } else { 0.0 } } else { 0.0 };
     if fits.is_none() {
         let _ = core::set_parent(state, reflection, hooks, joint, Some(parent));
     } else if let Some(met) = found {
@@ -638,6 +647,7 @@ fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names
             let _ = core::set_parent(state, reflection, hooks, joint, Some(parent));
         }
     }
+    price
 }
 
 /// Gives a joint that stays ([`fitting`]) the end it lacks, and a Weld its attachments' places

@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// What asks for the accessories a character holds unjoined to be joined to it, once it is resized
+/// What asks for the accessories a character holds to be joined to it, once it is resized
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 #[doc(hidden)]
 pub enum Join {
@@ -58,7 +58,8 @@ impl Changes {
         let i = humanoid.index as usize;
         if self.slots.len() <= i { self.slots.resize(i + 1, None); }
         if let Some((id, asked)) = &mut self.slots[i] && *id == humanoid {
-            asked.resize = resize.or(asked.resize);
+            // (one that waits to come in still does, whatever a handler of another rig does to it)
+            if asked.resize != Some(true) { asked.resize = resize.or(asked.resize); }
             if join > asked.join { asked.join = join; }
             return;
         }

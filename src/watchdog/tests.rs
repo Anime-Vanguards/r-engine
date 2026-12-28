@@ -470,6 +470,12 @@ fn no_rig_is_sized_past_the_timeout() {
             root.Name, root.Size, root.Anchored, root.Parent = "HumanoidRootPart", Vector3.new(2, 2, 1), true, model
             scale.Name, scale.Value, scale.Parent = "BodyHeightScale", 1.5, h
             h.RigType, h.Parent, model.Parent = Enum.HumanoidRigType.R15, model, folder
+            local hat, handle = Instance.new("Accessory"), Instance.new("Part")
+            handle.Name, handle.Parent, hat.Parent = "Handle", hat, model
+            for _, part in { root, handle } do
+                local point = Instance.new("Attachment")
+                point.Name, point.Parent = "HatAttachment", part
+            end
             root:GetPropertyChangedSignal("Size"):Connect(function() while shared.Busy do end end)
         end
     "#);
@@ -485,6 +491,7 @@ fn no_rig_is_sized_past_the_timeout() {
         local sizes = {}
         for _, model in shared.Folder:GetChildren() do table.insert(sizes, model.HumanoidRootPart.Size.Y) end
         assert(sizes[1] == 3 and sizes[2] == 2, table.concat(sizes, " "))
+        for _, model in shared.Folder:GetChildren() do assert(model.Accessory.Handle:FindFirstChild("AccessoryRigidConstraint"), "not joined") end
     "#);
     assert_eq!(outcome, "finished");
     timeout.detach();
