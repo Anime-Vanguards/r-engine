@@ -1596,6 +1596,18 @@ fn part_methods_answer_as_a_client_does() {
         -- BreakJoints: the part's rigid joints, MakeJoints nothing
         local H, L1, L2 = Part("H"), Part("L1"), Part("L2")
         local W1 = Join("Weld", H, L1)
+        -- (every class that inherits Part has its Shape, as a raycast meets it)
+        for _, Class in { "Part", "SpawnLocation", "Seat", "SkateboardPlatform" } do
+            local Round = Instance.new(Class)
+            Round.Anchored, Round.Shape, Round.Size, Round.CFrame = true, Enum.PartType.Ball, Vector3.new(4, 4, 4), CFrame.new(440, 60, 40)
+            Round.Parent = workspace
+            local From = Vector3.new(449, 72, 40)
+            local Closest = Round:GetClosestPointOnSurface(From)
+            assert((Closest - Vector3.new(441.2, 61.6, 40)).Magnitude < 1e-4, `a round {Class}: {Closest}`)
+            local Hit = workspace:Raycast(From, Round.Position - From)
+            assert(Hit.Instance == Round and (Hit.Position - Closest).Magnitude < 1e-3, `a ray at a round {Class}`)
+            Round:Destroy()
+        end
         local WC = Join("WeldConstraint", H, L2)
         local Off = Join("Weld", H, L2, "Off")
         Off.Enabled = false

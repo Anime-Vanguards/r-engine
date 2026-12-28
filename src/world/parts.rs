@@ -30,7 +30,7 @@ use glam::{Affine3A, Vec3};
 use mlua::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use super::{camera, frame, joints};
+use super::{camera, frame, joints, query::Shape};
 use crate::{
     Engine, InstanceId, NameId, Reflection, State, lua::{Args, Flow, Ret, instance_value, raise, values},
     value::Value,
@@ -619,42 +619,25 @@ pub fn resized(size: Vec3, cframe: &Affine3A, normal: &str, delta: f32, ball: bo
     (new_size, moved)
 }
 
-/// The shapes GetClosestPointOnSurface knows (measured: Block, Ball, Cylinder along X, Wedge and CornerWedge as parts and as Shapes;
-/// a mesh-less MeshPart is its box).
-enum Shape {
-    Block,
-    Ball,
-    Cylinder,
-    Wedge,
-    CornerWedge,
-}
-
-/// The point of `shape` (half size `half`, in its own frame) nearest `p`, or `p` itself inside it.
-fn closest_local(shape: &Shape, half: Vec3, p: Vec3) -> Vec3 {
-    match shape {
-        Shape::Block => p.clamp(-half, half),
-        Shape::Ball => {
-            let radius = half.min_element();
-            if p.length() <= radius { p } else { p.normalize_or_zero() * radius }
-        }
-        Shape::Cylinder => {
-            let radius = half.y.min(half.z);
-            let x = p.x.clamp(-half.x, half.x);
+/// The point of `shape`, in its own frame, nearest `p`, or `p` itself inside it (measured: Block, Ball, Cylinder along X, Wedge and
+/// CornerWedge as parts and as Shapes; a mesh-less MeshPart is its box).
+fn closest_local(shape: &Shape, p: Vec3) -> Vec3 {
+    match *shape {
+        Shape::Box(half) | Shape::Truss(half) => p.clamp(-half, half),
+        Shape::Ball(radius) => if p.length() <= radius { p } else { p.normalize_or_zero() * radius },
+        Shape::Cylinder(half, radius) => {
+            let x = p.x.clamp(-half, half);
             let across = glam::Vec2::new(p.y, p.z);
             let across = if across.length() <= radius { across } else { across.normalize_or_zero() * radius };
             Vec3::new(x, across.x, across.y)
         }
-        Shape::Wedge | Shape::CornerWedge => {
-            let (x, y, z) = (half.x, half.y, half.z);
-            // (a wedge: the box without its top front edge; a corner wedge: its bottom face and the top corner at +X, -Z)
-            let vertices: Vec<Vec3> = match shape {
-                Shape::Wedge => vec![
-                    Vec3::new(-x, -y, -z), Vec3::new(x, -y, -z), Vec3::new(x, -y, z), Vec3::new(-x, -y, z), Vec3::new(-x, y, z), Vec3::new(x, y, z),
-                ],
-                _ => vec![Vec3::new(-x, -y, -z), Vec3::new(x, -y, -z), Vec3::new(x, -y, z), Vec3::new(-x, -y, z), Vec3::new(x, y, -z)],
-            };
-            closest_on_hull(&vertices, p)
-        }
+        // (a wedge: the box without its top front edge; a corner wedge: its bottom face and the top corner at +X, -Z)
+        Shape::Wedge(Vec3 { x, y, z }) => closest_on_hull(&[
+            Vec3::new(-x, -y, -z), Vec3::new(x, -y, -z), Vec3::new(x, -y, z), Vec3::new(-x, -y, z), Vec3::new(-x, y, z), Vec3::new(x, y, z),
+        ], p),
+        Shape::CornerWedge(Vec3 { x, y, z }) => closest_on_hull(&[
+            Vec3::new(-x, -y, -z), Vec3::new(x, -y, -z), Vec3::new(x, -y, z), Vec3::new(-x, -y, z), Vec3::new(x, y, -z),
+        ], p),
     }
 }
 
@@ -817,21 +800,7 @@ pub fn closest_point(engine: &Engine, id: InstanceId, point: Vec3) -> Vec3 {
     let get = |text: &str| reflection.name_id(text).and_then(|name| state.dom.raw_get(id, name));
     let cframe = frame::affine_of(get("CFrame"));
     let size = get("Size").and_then(frame::vector_of).unwrap_or(Vec3::ONE);
-    let class = reflection.class(state.dom.at(id).class).name.to_string();
-    let shape = match get("Shape").and_then(Value::as_enum).map(|item| reflection.enum_item_info(item).name.to_string()) {
-        Some(shape) if class == "Part" => match shape.as_str() {
-            "Ball" => Shape::Ball,
-            "Cylinder" => Shape::Cylinder,
-            "Wedge" => Shape::Wedge,
-            "CornerWedge" => Shape::CornerWedge,
-            _ => Shape::Block,
-        },
-        _ => match class.as_str() {
-            "WedgePart" => Shape::Wedge,
-            "CornerWedgePart" => Shape::CornerWedge,
-            _ => Shape::Block,
-        },
-    };
+    let shape = super::query::shape_of(&state, engine, id, size);
     // (into the part's frame by its rotation's transpose and back, each sum in order: a client's answers to the bit)
     let m = cframe.matrix3;
     let rows = [[m.x_axis.x, m.y_axis.x, m.z_axis.x], [m.x_axis.y, m.y_axis.y, m.z_axis.y], [m.x_axis.z, m.y_axis.z, m.z_axis.z]];
@@ -842,7 +811,7 @@ pub fn closest_point(engine: &Engine, id: InstanceId, point: Vec3) -> Vec3 {
         rows[0][1] * d.x + rows[1][1] * d.y + rows[2][1] * d.z,
         rows[0][2] * d.x + rows[1][2] * d.y + rows[2][2] * d.z,
     );
-    let closest = closest_local(&shape, size * 0.5, local);
+    let closest = closest_local(&shape, local);
     if closest == local {
         return point;
     }

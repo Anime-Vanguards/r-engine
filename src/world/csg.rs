@@ -479,6 +479,7 @@ fn fan(ring: &[usize], corners: &[DVec3]) -> Vec<[DVec3; 3]> {
 }
 
 /// One operand: its solid's shape and where it is
+#[derive(Clone)]
 #[doc(hidden)]
 pub struct Solid {
     #[doc(hidden)]
@@ -494,6 +495,7 @@ pub struct Solid {
 
 /// A part's solid: one of the shapes, or a mesh's or an earlier result's triangles (with their tags) in its own frame at the size they
 /// were made
+#[derive(Clone)]
 #[doc(hidden)]
 pub enum Solidity {
     Shape(Shape),
@@ -506,17 +508,31 @@ fn solid_polygons(solid: &Solid, into: &DMat3, origin: DVec3) -> Vec<Polygon> {
     let at = DVec3::from(Vec3::from(frame.translation));
     // (in the calling part's frame: its rotation's transpose about its position)
     let local = |p: DVec3| *into * (rotation * p + at - origin);
+    // (a mirrored frame turns each face's corners the other way round: they are put back, or the solid would be inside out. A round
+    // shape's facets already face away from its middle)
+    let mirrored = into.determinant() * rotation.determinant() < 0.0;
     match &solid.shape {
         Solidity::Shape(shape) => {
             let mut polygons = shape_polygons(*shape, solid.size.as_dvec3() * 0.5, local);
-            for polygon in &mut polygons { polygon.tag.color = solid.tag.color; }
+            let turned = mirrored && !matches!(shape, Shape::Ball | Shape::Cylinder);
+            for polygon in &mut polygons {
+                if turned { polygon.flip(); }
+                polygon.tag.color = solid.tag.color;
+            }
             polygons
         }
         Solidity::Triangles { triangles, made } => {
             let made = made.as_dvec3();
             let scale = DVec3::select(made.cmpeq(DVec3::ZERO), DVec3::ONE, solid.size.as_dvec3() / made);
-            triangles.iter().filter_map(|(t, tag)| Polygon::new(t.iter().map(|p| local(p.as_dvec3() * scale)).collect()).map(|mut polygon| {
-                polygon.tag = *tag;
+            triangles.iter().map(|&(mut t, mut tag)| {
+                if mirrored {
+                    t.reverse();
+                    if let Some(normals) = &mut tag.normals { normals.reverse(); }
+                    if let Some(uv) = &mut tag.uv { uv.reverse(); }
+                }
+                (t, tag)
+            }).filter_map(|(t, tag)| Polygon::new(t.iter().map(|p| local(p.as_dvec3() * scale)).collect()).map(|mut polygon| {
+                polygon.tag = tag;
                 polygon.tag.normals = tag.normals.map(|normals| normals.map(|n| (*into * (rotation * (n.as_dvec3() / scale))).normalize_or_zero().as_vec3()));
                 polygon
             })).collect()
@@ -761,7 +777,6 @@ const CARRIED: &[&str] = &["Color", "Material", "MaterialVariant", "Reflectance"
 pub struct Ids {
     cframe: NameId,
     size: NameId,
-    shape: NameId,
     color: NameId,
     #[doc(hidden)]
     pub collision: NameId,
@@ -784,7 +799,6 @@ pub fn ids(engine: &Engine) -> Result<Ids, Flow> {
     Ok(Ids {
         cframe: n("CFrame")?,
         size: n("Size")?,
-        shape: n("Shape")?,
         color: n("Color")?,
         collision: n("CollisionFidelity")?,
         render: n("RenderFidelity")?,
@@ -853,17 +867,12 @@ pub fn solid_of(engine: &Engine, state: &State, ids: &Ids, part: InstanceId, mes
             // (a mesh, or a union from a file, whose triangles the engine does not hold: its box)
             missing.push(class.clone());
         }
-        Solidity::Shape(match class.as_str() {
-            "WedgePart" => Shape::Wedge,
-            "CornerWedgePart" => Shape::CornerWedge,
-            "Part" => match state.dom.raw_get(part, ids.shape).and_then(Value::as_enum).map(|item| reflection.enum_item_info(item).name.to_string()).as_deref() {
-                Some("Ball") => Shape::Ball,
-                Some("Cylinder") => Shape::Cylinder,
-                Some("Wedge") => Shape::Wedge,
-                Some("CornerWedge") => Shape::CornerWedge,
-                _ => Shape::Block,
-            },
-            _ => Shape::Block,
+        Solidity::Shape(match super::query::shape_of(state, engine, part, size) {
+            super::query::Shape::Ball(_) => Shape::Ball,
+            super::query::Shape::Cylinder(..) => Shape::Cylinder,
+            super::query::Shape::Wedge(_) => Shape::Wedge,
+            super::query::Shape::CornerWedge(_) => Shape::CornerWedge,
+            super::query::Shape::Box(_) | super::query::Shape::Truss(_) => Shape::Block,
         })
     };
     Ok(Solid { shape, frame: placed, size, tag })

@@ -46,6 +46,41 @@ fn assert_round(triangles: &[([Vec3; 3], Tag)], out: impl Fn(Vec3) -> Vec3) -> (
     (round, flat)
 }
 
+/// A part whose CFrame mirrors it is a solid as any other: every shape and a mesh, as the main part or as another, gives the volume
+/// it gives unmirrored
+#[test]
+fn a_mirrored_operand_is_a_solid_as_any_other() {
+    let mirror = |solid: &Solid| {
+        let mut turned = solid.clone();
+        turned.frame.matrix3.x_axis = -turned.frame.matrix3.x_axis;
+        turned
+    };
+    let whole = block(Vec3::ZERO, Vec3::splat(4.0));
+    let part = |shape| Solid { shape, frame: Affine3A::from_translation(Vec3::new(2.0, 0.5, 0.25)), size: Vec3::splat(3.0), tag: Tag::default() };
+    let three = block(Vec3::ZERO, Vec3::splat(3.0));
+    let (made, triangles) = operate_in_place(Operation::Union, &three, std::slice::from_ref(&three), false).unwrap().remove(0);
+    // (each the same on both sides of its middle along X)
+    let mut others = [Shape::Block, Shape::Ball, Shape::Cylinder, Shape::Wedge].map(|shape| part(Solidity::Shape(shape))).to_vec();
+    others.push(part(Solidity::Triangles { triangles, made }));
+    let total = |operation, main: &Solid, with: &Solid| {
+        operate_in_place(operation, main, std::slice::from_ref(with), false).unwrap().iter().map(|(_, triangles)| volume(triangles)).sum::<f64>()
+    };
+    for (index, other) in others.iter().enumerate() {
+        for operation in [Operation::Union, Operation::Subtract, Operation::Intersect] {
+            for (main, with) in [(&whole, other), (other, &whole)] {
+                let wanted = total(operation, main, with);
+                assert!(wanted > 1.0, "{operation:?} {index}: {wanted}");
+                for (case, one) in [("operand", total(operation, main, &mirror(with))), ("main part", total(operation, &mirror(main), with))] {
+                    assert!((one - wanted).abs() < 1e-2, "{operation:?} {index} with a mirrored {case}: {one}, not {wanted}");
+                }
+            }
+        }
+    }
+    // (a corner wedge is a third of its box)
+    let own = total(Operation::Intersect, &block(Vec3::ZERO, Vec3::splat(40.0)), &mirror(&part(Solidity::Shape(Shape::CornerWedge))));
+    assert!((own - 9.0).abs() < 1e-3, "a mirrored corner wedge's volume: {own}");
+}
+
 /// A block's union with a ball, the block less the ball and what both share shade the ball's surface round, as Studio draws them
 /// (audit-unions, Studio Edit), at a corner cut inside a facet too; the block's faces keep their own normals. The result's mesh
 /// keeps the normals, and so does an operation on the result

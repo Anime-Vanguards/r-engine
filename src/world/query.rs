@@ -134,7 +134,8 @@ pub fn solid(state: &State, engine: &Engine, part: InstanceId) -> Solid {
 /// The shape `part` collides as at `size`: a Block part a box, a Ball a sphere of the smallest axis,
 /// a Cylinder a cylinder along X, a WedgePart and a Part whose Shape is Wedge a wedge, a CornerWedgePart and a Part whose Shape
 /// is CornerWedge a corner wedge, anything else its bounding box.
-fn shape_of(state: &State, engine: &Engine, part: InstanceId, size: Vec3) -> Shape {
+#[doc(hidden)]
+pub fn shape_of(state: &State, engine: &Engine, part: InstanceId, size: Vec3) -> Shape {
     let reflection = &engine.reflection;
     let half = (size * 0.5).max(Vec3::ZERO);
     let class = state.dom.at(part).class;
