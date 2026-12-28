@@ -533,7 +533,7 @@ pub fn local_instant(millis: f64) -> f64 {
     use chrono::{DateTime, Local, TimeZone};
     let offset = DateTime::from_timestamp((millis / 1000.0).floor() as i64, 0)
         .and_then(|time| Local.offset_from_local_datetime(&time.naive_utc()).single())
-        .map_or_else(scheduler::standard_offset_min_seconds, |offset| offset.local_minus_utc() as f64);
+        .map_or_else(scheduler::standard_offset_seconds, |offset| offset.local_minus_utc() as f64);
     millis - offset * 1000.0
 }
 

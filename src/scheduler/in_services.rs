@@ -5,15 +5,10 @@ use mlua::prelude::*;
 use std::rc::Rc;
 
 /// The MicroProfiler label of a connection handler: its signal and where the handler is defined
-/// ("Heartbeat · ui/button:42"), cached per function
-pub(crate) fn handler_label(engine: &Engine, signal: SignalId, callback: &LuaFunction) -> &'static str {
-    thread_local! {
-        static LABELS: std::cell::RefCell<std::collections::HashMap<(usize, SignalId), &'static str>> = Default::default();
-    }
-    let key = (callback.to_pointer() as usize, signal);
-    if let Some(label) = LABELS.with(|labels| labels.borrow().get(&key).copied()) {
-        return label;
-    }
+/// ("Heartbeat · ui/button:42"), read from the function each time: a function's address names another once it is collected. Only a
+/// recording asks for it.
+#[doc(hidden)]
+pub fn handler_label(engine: &Engine, signal: SignalId, callback: &LuaFunction) -> &'static str {
     let name = engine.state.borrow().signals.get(signal).name.to_str_lossy().into_owned();
     let info = callback.info();
     let source = info.short_src.or(info.source).unwrap_or_default();
@@ -21,15 +16,7 @@ pub(crate) fn handler_label(engine: &Engine, signal: SignalId, callback: &LuaFun
     let parts: Vec<&str> = source.split(['/', '\\', '.']).filter(|part| !part.is_empty() && *part != "luau" && *part != "lua").collect();
     let short = parts[parts.len().saturating_sub(2)..].join("/");
     let line = info.line_defined.map(|line| format!(":{line}")).unwrap_or_default();
-    let label = crate::microprofile::intern(&format!("{name} · {short}{line}"));
-    LABELS.with(|labels| {
-        let mut labels = labels.borrow_mut();
-        if labels.len() > 8192 {
-            labels.clear();
-        }
-        labels.insert(key, label);
-    });
-    label
+    crate::microprofile::intern(&format!("{name} · {short}{line}"))
 }
 
 fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {

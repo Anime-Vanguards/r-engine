@@ -57,6 +57,38 @@ fn number(engine: &Engine, name: &str) -> f64 {
     }
 }
 
+/// tick() and DateTime's local times use the zone's standard time all year: the smaller offset, whichever half of the year has it (a
+/// southern zone's January is its summer)
+#[test]
+fn a_zones_standard_offset_leaves_daylight_saving_out_in_both_hemispheres() {
+    let hours = |january: i32, july: i32| scheduler::standard_offset_of(Some(january * 3600), Some(july * 3600)) / 3600.0;
+    assert_eq!(hours(1, 2), 1.0, "Stockholm");
+    assert_eq!(hours(11, 10), 10.0, "Sydney");
+    assert_eq!(hours(-3, -4), -4.0, "Santiago");
+    assert_eq!(hours(9, 9), 9.0, "Tokyo");
+    assert_eq!((scheduler::standard_offset_of(None, Some(3600)), scheduler::standard_offset_of(None, None)), (3600.0, 0.0));
+}
+
+/// The MicroProfiler names a handler by its own script and line, also where an earlier handler of the signal was collected and this
+/// one's function took its place in memory
+#[test]
+fn a_handlers_label_is_its_own_after_another_was_collected() {
+    let (lua, engine) = start();
+    let signal = engine.state.borrow_mut().signals.create(crate::value::Str::from("Heartbeat"));
+    let mut places = std::collections::HashSet::new();
+    let mut reused = false;
+    for index in 0..200 {
+        let script = format!("Script{}", index % 7);
+        let handler: LuaFunction = lua.load("return function() end").set_name(format!("=ui/{script}")).eval().unwrap();
+        reused |= !places.insert(handler.to_pointer() as usize);
+        let label = scheduler::in_services::handler_label(&engine, signal, &handler);
+        assert_eq!(label, format!("Heartbeat · ui/{script}:1"));
+        drop(handler);
+        lua.gc_collect().unwrap();
+    }
+    assert!(reused, "no function took another's place: the test looks at nothing");
+}
+
 /// A run with no profile books no charge by kind: the scheduler keeps no totals for it, and the work clock still advances.
 #[test]
 fn ordinary_dispatch_keeps_no_profile_kind_totals() {

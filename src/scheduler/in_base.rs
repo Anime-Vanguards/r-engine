@@ -602,18 +602,16 @@ fn offset_at(month: u32) -> Option<i32> {
     Local.offset_from_local_datetime(&naive).single().map(|o| o.local_minus_utc())
 }
 
-/// The zone's standard offset in seconds (smaller of January and July, as tick() uses).
+/// The zone's standard offset in seconds, as tick() uses
 pub fn standard_offset_seconds() -> f64 {
-    // scheduler.luau reads January only; datatypes.luau the smaller of January and July
-    offset_at(1).unwrap_or(0) as f64
+    standard_offset_of(offset_at(1), offset_at(7))
 }
 
-pub fn standard_offset_min_seconds() -> f64 {
-    match (offset_at(1), offset_at(7)) {
-        (Some(a), Some(b)) => a.min(b) as f64,
-        (Some(a), None) | (None, Some(a)) => a as f64,
-        _ => 0.0,
-    }
+/// The standard offset of a zone with these offsets in January and July: the smaller, since daylight saving time adds to it in the
+/// zone's own summer, which is January in the south
+#[doc(hidden)]
+pub fn standard_offset_of(january: Option<i32>, july: Option<i32>) -> f64 {
+    january.into_iter().chain(july).min().unwrap_or(0) as f64
 }
 
 /// The work the clock took in at each of its readings ([`crate::cost`]: a script's instructions and engine calls, and a host's
