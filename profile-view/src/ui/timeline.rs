@@ -53,7 +53,8 @@ pub fn series(p: &Profile) -> Vec<String> {
 /// instructions, a miss's latency, IPC
 const DERIVED: [&str; 4] = [crate::hw_counters::LOAD_STALL_SHARE, crate::hw_counters::STALL_PER_THOUSAND, crate::hw_counters::MISS_LATENCY, "IPC"];
 
-/// A series' values, row by row, with each row's frame and phase
+/// A series' values, row by row, with each row's frame and phase. The counters count whole frames: beside a timeline their
+/// values go by its rows, so a frame that a phase mark split has its count on each part
 pub fn values(p: &Profile, series: &str) -> Option<(Vec<f64>, Vec<f64>, Vec<u32>)> {
     if let Some(name) = series.strip_prefix("hw:") {
         let counters = p.raw.counters.as_ref()?;
@@ -73,6 +74,12 @@ pub fn values(p: &Profile, series: &str) -> Option<(Vec<f64>, Vec<f64>, Vec<u32>
             })
         })?;
         let numbers = frames.values("frame").unwrap_or_default();
+        if let Some(timeline) = &p.raw.timeline {
+            let rows = timeline.values("frame").unwrap_or_default();
+            let counted: std::collections::HashMap<u64, f64> = numbers.iter().map(|number| *number as u64).zip(values).collect();
+            let values = rows.iter().map(|number| counted.get(&(*number as u64)).copied().unwrap_or(0.0)).collect();
+            return Some((values, rows, timeline_phases(timeline)));
+        }
         // (the counters' rows name their phase)
         let phase_index = frames.index("phase");
         let phases = frames.rows.iter().map(|row| phase_index.and_then(|i| row.get(i)).and_then(|v| v.as_str().map(|name| p.raw.phases.iter().position(|ph| ph == name).unwrap_or(0) as u32).or_else(|| v.as_u64().map(|n| n as u32))).unwrap_or(0)).collect();
@@ -80,7 +87,21 @@ pub fn values(p: &Profile, series: &str) -> Option<(Vec<f64>, Vec<f64>, Vec<u32>
     }
     let timeline = p.raw.timeline.as_ref()?;
     let values = timeline.values(series)?;
-    Some((values, timeline.values("frame").unwrap_or_default(), timeline.values("phase").unwrap_or_default().into_iter().map(|v| v as u32).collect()))
+    Some((values, timeline.values("frame").unwrap_or_default(), timeline_phases(timeline)))
+}
+
+fn timeline_phases(timeline: &crate::model::Columns) -> Vec<u32> {
+    timeline.values("phase").unwrap_or_default().into_iter().map(|v| v as u32).collect()
+}
+
+/// The row of a series' largest value, the first of equal ones
+fn worst(values: &[f64]) -> Option<usize> {
+    (0..values.len()).max_by(|&a, &b| values[a].total_cmp(&values[b]).then(b.cmp(&a)))
+}
+
+/// The row selected: the one picked, else the series' worst
+fn selected_row(app: &App, values: &[f64]) -> usize {
+    app.timeline.frame.or_else(|| worst(values)).unwrap_or(0).min(values.len().saturating_sub(1))
 }
 
 /// The series shown: one picked with [ ], else the metric's, else work
@@ -116,7 +137,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     }
     let (from, to) = app.timeline.range.map(|(a, b)| (a.min(all.len() - 1), b.min(all.len()))).unwrap_or((0, all.len()));
     let shown = &all[from..to];
-    let selected = app.timeline.frame.unwrap_or_else(|| (0..all.len()).max_by(|&a, &b| all[a].total_cmp(&all[b]).then(b.cmp(&a))).unwrap_or(0)).min(all.len() - 1);
+    let selected = selected_row(app, &all);
     let unit = unit_of(&name);
     let frame_at = |row: usize| frames.get(row).copied().unwrap_or(row as f64);
     // (a frame a phase mark split shows as a column a part, each in its phase's colour)
@@ -261,7 +282,7 @@ pub fn key(app: &mut App, key: Key) {
         return;
     }
     let len = all.len();
-    let selected = app.timeline.frame.unwrap_or_else(|| (0..len).max_by(|&a, &b| all[a].total_cmp(&all[b]).then(b.cmp(&a))).unwrap_or(0));
+    let selected = selected_row(app, &all);
     let series = series(p);
     match key {
         Key::Left => app.timeline.frame = Some(selected.saturating_sub(1)),
@@ -286,7 +307,7 @@ pub fn key(app: &mut App, key: Key) {
         }
         Key::Char('s') => {
             // the worst frame of the series
-            app.timeline.frame = (0..len).max_by(|&a, &b| all[a].total_cmp(&all[b]).then(b.cmp(&a)));
+            app.timeline.frame = worst(&all);
         }
         _ => {}
     }
@@ -295,6 +316,6 @@ pub fn key(app: &mut App, key: Key) {
 pub fn copy(app: &App) -> Option<String> {
     let name = current(app)?;
     let (all, frames, _) = values(app.profile(), &name)?;
-    let selected = app.timeline.frame.unwrap_or(0).min(all.len().saturating_sub(1));
+    let selected = selected_row(app, &all);
     Some(format!("frame {}", frames.get(selected).copied().unwrap_or(0.0)))
 }

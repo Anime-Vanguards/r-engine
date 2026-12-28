@@ -732,6 +732,17 @@ fn a_profile_kept_without_boundary_json_says_so() {
 }
 
 #[test]
+fn a_boundary_json_that_cannot_be_read_says_so() {
+    let temp = Temp::new("cut-boundary-json");
+    let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
+    let whole = std::fs::read(dir.join("boundary.json")).unwrap();
+    std::fs::write(dir.join("boundary.json"), &whole[..whole.len() / 2]).unwrap();
+    let (_, unchecked, app) = issues_of(&dir);
+    assert!(unchecked.iter().any(|note| note.starts_with("repeat reads and unchanged writes: boundary.json could not be read")), "{unchecked:?}");
+    assert!(app.profile().raw.warnings.iter().any(|warning| warning.contains("boundary.json")), "{:?}", app.profile().raw.warnings);
+}
+
+#[test]
 fn the_harnesss_cache_sites_are_left_out_before_the_top_sites_are_taken() {
     // five of the harness's sites, each missing more than the game's, ahead of the game's GETTABLEKS at Main:31: the game's
     // is still listed
@@ -782,12 +793,21 @@ fn a_profile_without_the_work_kind_says_hot_code_needs_work() {
         json.as_object_mut().unwrap().remove("work");
         json["tree"] = serde_json::json!([[-1, -1, 0, 0.0, 0, "startup"]]);
         json["kinds"] = serde_json::json!(["timeline"]);
+        // (the columns a frame's work is split into, which such a profile leaves empty)
+        json["timeline"]["columns"].as_array_mut().unwrap().push("game_ms".into());
+        for row in json["timeline"]["rows"].as_array_mut().unwrap() {
+            row.as_array_mut().unwrap().push(serde_json::Value::Null);
+        }
     });
     let (issues, unchecked, app) = issues_of(&dir);
     assert!(!app.profile().has_work());
     assert!(unchecked.iter().any(|note| note == "hot functions and lines, sorts every frame: need work"), "{unchecked:?}");
     assert!(unchecked.iter().all(|note| !note.contains("C call rows")), "{unchecked:?}");
     assert!(issues.iter().all(|issue| !issue.kind.starts_with("hot")));
+    // neither do a frame's functions, which no newer r-engine would record without it, nor a split of what is not there
+    assert!(unchecked.iter().any(|note| note == "function cadence and hitch attribution: needs work with timeline"), "{unchecked:?}");
+    let said: Vec<&String> = unchecked.iter().chain(issues.iter().flat_map(|issue| &issue.evidence)).collect();
+    assert!(said.iter().all(|note| !note.contains("newer") && !note.contains("the code's work") && !note.contains("the game's work")), "{said:#?}");
 }
 
 #[test]
@@ -907,7 +927,7 @@ fn a_newer_profiles_absent_and_inserted_lookups_are_misses() {
 
 
 /// Reads a profile's JSON file, lets `change` edit it, and writes it back
-fn edit_json(path: &std::path::Path, change: impl FnOnce(&mut serde_json::Value)) {
+pub fn edit_json(path: &std::path::Path, change: impl FnOnce(&mut serde_json::Value)) {
     let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     change(&mut json);
     std::fs::write(path, json.to_string()).unwrap();
@@ -922,7 +942,7 @@ const STEADY_PHASE: &str = "steady";
 /// `functions` is each function's name with its work in each reported frame (ms), all the same number of frames. Function
 /// number `n` is `Main:{n + 1}`. The profile holds no allocation, heap, cache, builtin or boundary data: a test adds the
 /// piece it checks.
-fn cost_profile(dir: &std::path::Path, functions: &[(&str, Vec<f64>)]) -> std::path::PathBuf {
+pub fn cost_profile(dir: &std::path::Path, functions: &[(&str, Vec<f64>)]) -> std::path::PathBuf {
     let dir = write_profile(dir, Shape::AFTER);
     let frames = functions[0].1.len();
 
@@ -978,7 +998,7 @@ fn cost_profile(dir: &std::path::Path, functions: &[(&str, Vec<f64>)]) -> std::p
         json["run"]["frames"] = serde_json::Value::from(frames);
         json["work"]["total_ms"] = serde_json::Value::from(total_ms);
         json["work"]["c_calls"] = serde_json::Value::from(true);
-        json["run"]["kinds"] = parse_json(r#"["work", "timeline"]"#);
+        json["kinds"] = parse_json(r#"["work", "timeline"]"#);
         for kind in ["alloc", "heap", "luau_caches", "builtins", "boundary"] {
             json.as_object_mut().unwrap().remove(kind);
         }
@@ -1035,6 +1055,14 @@ fn cache_prices_retain_first_touch_and_pay_the_presized_replacement() {
     let (found, _, _) = issues_of(&dir);
     let old = find(&found, "cache misses")[0];
     assert!(old.ms.is_none() && old.evidence[0].starts_with("not priced: needs a newer profile"), "{old:#?}");
+
+    // With it, a table whose presized replacement costs more than its rehashes did has nothing to save, on any version
+    edit_json(&path, |json| {
+        json["luau_caches"]["sites"] = parse_json(r#"[{"function": 0, "line": 1, "op": "SETTABLEKS", "outcomes": {"rehashed": 120000}, "charged_work_us": 72840, "first_touch_us": 0, "outcome_charged_us": 20000, "presized_us": 21000, "extra_work_us": 0}]"#);
+    });
+    let (found, _, _) = issues_of(&dir);
+    let dear = find(&found, "cache misses")[0];
+    assert!(dear.ms.is_none() && dear.evidence[0].starts_with("not priced: the replacement constructor costs more than the charged outcomes"), "{dear:#?}");
 }
 
 #[test]

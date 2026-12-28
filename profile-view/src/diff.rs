@@ -324,12 +324,15 @@ fn function_figures(app: &App, profile: usize, metric: Metric) -> BTreeMap<Strin
             line: f.line,
             code: f.code_hash.clone(),
             source: f.source_hash.clone(),
-            ops: ops.get(&(func as usize)).cloned().unwrap_or_default(),
             ..FuncFig::default()
         });
         entry.own += own;
         entry.calls += calls;
         entry.insns += insns;
+        // (functions of one name in a module share the key: their opcodes add up as their figures do)
+        for (op, count) in ops.get(&(func as usize)).into_iter().flatten() {
+            *entry.ops.entry(op.clone()).or_insert(0) += count;
+        }
         if let Some(ms) = cold {
             entry.cold = Some(entry.cold.unwrap_or(0.0) + ms);
         }

@@ -712,6 +712,7 @@ pub fn detect(p: &Profile, work: Option<&Tree>, sites: &[AllocSite]) -> (Vec<Iss
     }
     match &p.boundary {
         Some(boundary) => repeat_reads(&s, boundary, &mut issues),
+        None if p.boundary_unread => unchecked.push("repeat reads and unchanged writes: boundary.json could not be read (the Overview's warnings say why)".into()),
         // (a profile that ran boundary keeps its sites in boundary.json beside profile.json)
         None if p.has_kind("boundary") || p.raw.boundary.is_some() => unchecked.push("repeat reads and unchanged writes: need boundary.json, which this folder does not keep (the profile ran boundary)".into()),
         None => unchecked.push("repeat reads and unchanged writes: need boundary".into()),
@@ -955,7 +956,9 @@ impl FrameWork {
         let timeline = s.p.raw.timeline.as_ref()?;
         let function_rows = timeline.function_rows();
         if function_rows.is_none() && timeline.function_stats.is_empty() {
-            unchecked.push("function cadence and hitch attribution: needs frame summaries from a newer profile".into());
+            // (without work the VM steps no function, on any version)
+            let needs = if s.p.has_kind("work") { "frame summaries from a newer profile" } else { "work with timeline" };
+            unchecked.push(format!("function cadence and hitch attribution: needs {needs}"));
             return None;
         }
         let mut frames = Self {
@@ -1117,11 +1120,17 @@ fn code_work_of_row(s: &Scoped, timeline: &crate::model::Columns, row: usize) ->
 
 /// `the game's work`, `the code's work`, or a frame's whole `work` where the timeline does not split it
 fn frame_what(s: &Scoped) -> &'static str {
-    match s.p.raw.timeline.as_ref().and_then(|timeline| timeline.index("game_ms")) {
-        None => "work",
-        Some(_) if s.harness_out => "the game's work",
-        Some(_) => "the code's work",
+    match s.p.raw.timeline.as_ref().is_some_and(splits_sides) {
+        false => "work",
+        true if s.harness_out => "the game's work",
+        true => "the code's work",
     }
+}
+
+/// Whether the timeline splits a frame's work between the game's code and the harness's: a profile without work has the
+/// columns and leaves them empty
+fn splits_sides(timeline: &crate::model::Columns) -> bool {
+    (0..timeline.rows.len()).any(|row| timeline.value(row, "game_ms").is_some())
 }
 
 /// `, 2.300 ms over a 16.67 ms frame`, or nothing within one
@@ -1322,12 +1331,12 @@ fn legacy_spikes(s: &Scoped, issues: &mut Vec<Issue>, unchecked: &mut Vec<String
     let Some(&worst) = standing.iter().max_by(|&&a, &&b| values[a].total_cmp(&values[b]).then(b.cmp(&a))) else { return };
     let mut evidence = vec![format!("frame {}: {} of {what}, against a mean frame of {} in {}", frame_of(worst), fmt::ms(values[worst]), fmt::ms(others(worst)), s.scope.label)];
     evidence.push(format!("frames that stand out: {}", list_frames(&standing.iter().map(|&row| frame_of(row)).collect::<Vec<_>>())));
-    let hint = if timeline.index("game_ms").is_some() {
-        "a newer r-engine records each function's work a frame"
-    } else if p.has_kind("work") && p.has_kind("timeline") {
-        "a newer r-engine splits a frame's work between the game's code, the harness's and the engine, and records each function's"
-    } else {
+    let hint = if !p.has_kind("work") {
         "needs work with timeline"
+    } else if splits_sides(timeline) {
+        "a newer r-engine records each function's work a frame"
+    } else {
+        "a newer r-engine splits a frame's work between the game's code, the harness's and the engine, and records each function's"
     };
     let phases = timeline.values("phase").unwrap_or_default();
     if timeline.index("part").is_none() && (0..worst).all(|row| phases[row] != phases[worst]) {
@@ -1804,6 +1813,11 @@ impl<'a> ChargeSplit<'a> {
         self.outcomes.is_some_and(|outcomes| outcomes.get("rehashed").copied().unwrap_or(0.0) > 0.0)
     }
 
+    /// Whether the profile splits the charge
+    fn is_split(&self) -> bool {
+        self.first_touch_us.is_some() && self.outcome_charged_us.is_some() && (!self.rehashed() || self.presized_us.is_some())
+    }
+
     /// What fixing the site saves on the work clock (us), if the profile splits the charge: the charged outcomes, less
     /// what the replacement costs (building the table presized, where the outcome was a rehash). None when the charge is
     /// not split, or the replacement costs more than the outcomes did.
@@ -1921,9 +1935,17 @@ fn cache_price_ms(work_clock: bool, charged: f64, uncharged: f64) -> Option<f64>
 }
 
 /// What a cache issue says its price rests on, or why it has none
-fn cache_unpriced_reason(ms: Option<f64>, work_clock: bool, context_missing: bool) -> &'static str {
+fn cache_unpriced_reason(site: &crate::model::CacheSite, ms: Option<f64>, work_clock: bool, context_missing: bool) -> &'static str {
     if context_missing {
         return "needs per-context site records";
+    }
+    let split = ChargeSplit::of_site(site);
+    if ms.is_none() && work_clock && split.is_split() {
+        return match split.saving_us() {
+            Some(saving) if saving > 0.0 => "in a calling context of it the replacement constructor costs more than the charged outcomes",
+            Some(_) => "the work clock charged none of what its lookups did, and the calibration has no price for it above its noise",
+            None => "the replacement constructor costs more than the charged outcomes: nothing to save on the work clock",
+        };
     }
     match (ms, work_clock) {
         (Some(_), true) => "first touch retained; charged outcomes less the replacement constructor; uncharged estimates shown separately",
@@ -2013,7 +2035,7 @@ fn cache_misses(s: &Scoped, issues: &mut Vec<Issue>) {
         let unpriced = if only_an_estimate {
             "uncharged calibration estimate; no saving from the work clock is recorded"
         } else {
-            cache_unpriced_reason(ms, work_clock, context_missing)
+            cache_unpriced_reason(site, ms, work_clock, context_missing)
         };
         // Every cache fix is a source edit that is not on the allowlist ([`edit_reach`]), so it takes the default bound: all
         // the code's work. (Older profiles price cache misses in host time, which is no work-clock claim, so no bound.)

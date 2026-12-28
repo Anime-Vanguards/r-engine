@@ -205,6 +205,39 @@ pub fn highlight_with(code: &str, theme: &Theme, dim: bool) -> Line<'static> {
     Line::from(spans)
 }
 
+/// Where a line is in the rows shown (a gap is no line)
+fn row_of(rows: &[SrcRow], order: &[usize], line: i64) -> Option<usize> {
+    order.iter().position(|&i| line > 0 && rows[i].line == line)
+}
+
+/// The hottest of the rows shown that ran and pass `keep`, the first of equal ones
+fn hottest(rows: &[SrcRow], order: &[usize], metric: crate::metric::Metric, keep: impl Fn(&SrcRow) -> bool) -> Option<usize> {
+    let heat = |at: usize| rows[order[at]].fig.as_ref().map_or(0.0, |f| metric.line_self(f));
+    (0..order.len()).filter(|&at| rows[order[at]].fig.is_some() && keep(&rows[order[at]])).max_by(|&a, &b| heat(a).total_cmp(&heat(b)).then(b.cmp(&a)))
+}
+
+/// Goes to the function or line picked in another view since the last look at this module: its line, or a function's
+/// hottest one unless the line shown is in it already
+fn follow(app: &mut App, rows: &[SrcRow]) {
+    if app.source.followed == app.focus {
+        return;
+    }
+    app.source.followed = app.focus;
+    let Some(focus) = app.focus else { return };
+    if let Some(line) = focus.line {
+        app.source.line = line;
+        return;
+    }
+    let its = |row: &SrcRow| row.func == Some(focus.func);
+    if rows.iter().any(|row| row.line == app.source.line && its(row)) {
+        return;
+    }
+    let all: Vec<usize> = (0..rows.len()).collect();
+    if let Some(at) = hottest(rows, &all, app.metric, its) {
+        app.source.line = rows[at].line;
+    }
+}
+
 pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     let Some(module) = module(app) else {
         let inner = kit::draw_panel(buf, area, kit::panel(theme, "Source", "", false));
@@ -219,16 +252,10 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     }
     let (source, rows) = rows(app, &module);
     let order = shown(app, &rows);
-    // the selected line: the view's, or the focus's, or the hottest
+    follow(app, &rows);
+    // the selected line: the view's, or the hottest
     let metric = app.metric;
-    let mut selected = order.iter().position(|&i| rows[i].line == app.source.line);
-    if selected.is_none() {
-        selected = order.iter().enumerate().filter(|(_, i)| rows[**i].fig.is_some()).max_by(|a, b| {
-            let va = rows[*a.1].fig.as_ref().map_or(0.0, |f| metric.line_self(f));
-            let vb = rows[*b.1].fig.as_ref().map_or(0.0, |f| metric.line_self(f));
-            va.total_cmp(&vb).then(b.0.cmp(&a.0))
-        }).map(|(at, _)| at);
-    }
+    let selected = row_of(&rows, &order, app.source.line).or_else(|| hottest(&rows, &order, metric, |_| true));
     let detail_height = 5u16;
     let parts = kit::rows(area, &[area.height.saturating_sub(detail_height), detail_height]);
     // (the listing's rows: its panel's inside less the header)
@@ -388,8 +415,13 @@ pub fn key(app: &mut App, key: Key) {
     let (_, rows) = rows(app, &module);
     let order = shown(app, &rows);
     let mut list = app.source.list;
-    list.selected = order.iter().position(|&i| rows[i].line == app.source.line).unwrap_or(list.selected);
+    list.selected = row_of(&rows, &order, app.source.line).unwrap_or(list.selected);
+    let from = list.selected;
     if list.key(key, order.len(), app.page) {
+        // (a gap is passed over: the listing starts and ends on a line)
+        if order.get(list.selected).is_some_and(|&i| rows[i].line < 0) {
+            list.selected = if list.selected > from { list.selected + 1 } else { list.selected - 1 };
+        }
         if let Some(&i) = order.get(list.selected) {
             app.source.line = rows[i].line;
             if let Some(func) = rows[i].func {
@@ -440,8 +472,8 @@ pub fn find(app: &mut App, query: &str, forward: bool, from_start: bool) -> bool
     let Some(module) = module(app) else { return false };
     let (_, rows) = rows(app, &module);
     let order = shown(app, &rows);
-    let at = order.iter().position(|&i| rows[i].line == app.source.line).unwrap_or(0);
-    match super::next_match(order.len(), at, forward, from_start, |i| rows[order[i]].text.to_lowercase().contains(query)) {
+    let at = row_of(&rows, &order, app.source.line).unwrap_or(0);
+    match super::next_match(order.len(), at, forward, from_start, |i| rows[order[i]].line > 0 && rows[order[i]].text.to_lowercase().contains(query)) {
         Some(found) => {
             app.source.line = rows[order[found]].line;
             true

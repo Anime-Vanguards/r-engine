@@ -161,6 +161,8 @@ pub struct FlameState {
     /// The tree the selection belongs to: (profile, metric, scripts only)
     pub built: Option<(usize, Metric, bool)>,
     pub by_name: bool,
+    /// The function last followed here: another one picked elsewhere since is shown, and a phase selected here stays selected
+    pub followed: Option<Focus>,
     /// The width the icicle was last drawn at (the keys walk the nodes that width shows)
     pub width: u16,
 }
@@ -178,6 +180,8 @@ pub struct SourceState {
     pub line: i64,
     /// Lines by heat instead of in file order
     pub hot: bool,
+    /// The function and line last followed here: another one picked elsewhere since is shown
+    pub followed: Option<Focus>,
     pub list: List,
 }
 
@@ -510,6 +514,8 @@ impl App {
                 self.set_view(View::Calls);
             }
             Target::Line(func, line) => {
+                // (a place without a line, native code's say: the function's first)
+                let line = if line >= 0 { line } else { self.profile().funcs[func as usize].line };
                 self.focus = Some(Focus { func, line: Some(line) });
                 self.source.module = Some(self.profile().funcs[func as usize].module.clone());
                 self.source.line = line;
@@ -666,7 +672,10 @@ impl App {
         if self.query.is_empty() {
             return;
         }
-        let found = crate::ui::find(self, forward, from_start);
-        self.status = if found { format!("/{}", self.query) } else { format!("/{}: no match in {}", self.query, self.view.title()) };
+        self.status = match crate::ui::find(self, forward, from_start) {
+            Some(true) => format!("/{}", self.query),
+            Some(false) => format!("/{}: no match in {}", self.query, self.view.title()),
+            None => format!("no search in {}", self.view.title()),
+        };
     }
 }

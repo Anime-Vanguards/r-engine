@@ -13,9 +13,10 @@ use ratatui::{
 
 use super::kit::{self, Item, col, col_fill, col_r};
 use crate::{
-    app::{App, DiffSort, DiffTab, Focus, View},
+    app::{App, DiffSort, DiffTab},
     diff::{self, Pair},
     fmt,
+    issues::Target,
     keys::Key,
     metric::{Metric, Unit},
     theme::{Mark, Theme},
@@ -266,17 +267,10 @@ pub fn key(app: &mut App, key: Key) {
             if app.shown != 1 {
                 app.swap();
             }
-            app.focus = Some(Focus { func, line: row.line });
-            match (app.diff.tab, row.line) {
-                (DiffTab::Functions, _) | (_, None) => {
-                    app.set_view(View::Calls);
-                }
-                (_, Some(line)) => {
-                    app.source.module = None;
-                    app.source.line = line;
-                    app.set_view(View::Source);
-                }
-            }
+            app.follow(&match row.line.filter(|_| app.diff.tab != DiffTab::Functions) {
+                Some(line) => Target::Line(func, line),
+                None => Target::Func(func),
+            });
         }
         _ => {}
     }

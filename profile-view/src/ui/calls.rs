@@ -248,17 +248,21 @@ pub fn copy(app: &App) -> Option<String> {
     }
 }
 
-pub fn find(app: &mut App, query: &str) -> bool {
-    // (a search re-centres on the hottest function whose name matches)
+/// A search re-centres on the hottest function whose name matches; `n` and `N` go on to the next and the previous of them
+pub fn find(app: &mut App, query: &str, forward: bool, from_start: bool) -> bool {
     let p = &app.profiles[app.shown];
-    let hit = ranked(app).into_iter().find(|r| p.funcs[r.func as usize].label().to_lowercase().contains(query)).map(|r| r.func);
-    if let Some(func) = hit {
-        if let Some(current) = center(app) {
-            app.calls.history.push(current);
-        }
+    let ranked = ranked(app);
+    let current = center(app);
+    let at = current.and_then(|func| ranked.iter().position(|r| r.func == func));
+    let matches = |i: usize| p.funcs[ranked[i].func as usize].label().to_lowercase().contains(query);
+    let Some(found) = super::next_match(ranked.len(), at.unwrap_or(0), forward, from_start || at.is_none(), matches) else { return false };
+    let func = ranked[found].func;
+    if current != Some(func) {
+        app.calls.history.extend(current);
         app.calls.list.selected = 0;
-        app.focus = Some(Focus { func, line: None });
-        return true;
     }
-    false
+    if app.focus.is_none_or(|focus| focus.func != func) {
+        app.focus = Some(Focus { func, line: None });
+    }
+    true
 }

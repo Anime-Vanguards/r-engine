@@ -634,7 +634,7 @@ fn what_the_scripts_asked_the_engine_to_do_reads_by_phase() {
 }
 
 /// A profile's JSON changed by `edit`, in a folder of its own
-fn edited(temp: &Temp, name: &str, shape: Shape, edit: impl FnOnce(&mut serde_json::Value)) -> std::path::PathBuf {
+pub fn edited(temp: &Temp, name: &str, shape: Shape, edit: impl FnOnce(&mut serde_json::Value)) -> std::path::PathBuf {
     let dir = write_profile(&temp.path().join(name), shape);
     let path = dir.join("profile.json");
     let mut json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();

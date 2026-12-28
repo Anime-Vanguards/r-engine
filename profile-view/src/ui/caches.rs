@@ -10,8 +10,9 @@ use ratatui::{
 
 use super::kit::{self, Item, col, col_fill, col_r};
 use crate::{
-    app::{App, CacheSort, Focus, View},
+    app::{App, CacheSort},
     fmt,
+    issues::Target,
     keys::Key,
     model::Kind,
     theme::{Mark, Theme},
@@ -119,7 +120,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     } else {
         let cols = [col("op", 11), col_fill("site", 3), col_r("lookups", 11), col_r("hits", 11), col_r("not hit", 10), col("commonest", 12), col_r("missed", 7), col_fill("", 2)];
         let bar_width = kit::widths(&cols, inner.width)[7];
-        let max = order.first().map_or(0.0, |&i| caches.sites[i].missed());
+        let max = order.iter().map(|&i| caches.sites[i].missed()).fold(0.0, f64::max);
         let rows = order
             .iter()
             .map(|&index| {
@@ -185,10 +186,7 @@ pub fn key(app: &mut App, key: Key) {
             let p = &app.profiles[app.shown];
             let Some(site) = order.get(app.caches.list.selected).and_then(|&i| p.raw.luau_caches.as_ref().map(|c| c.sites[i].clone())) else { return };
             if let Some(func) = p.func_of_id(site.function) {
-                app.focus = Some(Focus { func: func as u32, line: Some(site.line) });
-                app.source.module = None;
-                app.source.line = site.line;
-                app.set_view(View::Source);
+                app.follow(&Target::Line(func as u32, site.line));
             }
         }
         _ => {}

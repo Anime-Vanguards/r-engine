@@ -94,10 +94,27 @@ fn a_function_that_waits_on_memory_is_named_from_its_numbers() {
     let series = r_engine_profile_view::ui::timeline::series(p);
     assert!(series.contains(&"hw:load stall share".to_string()) && series.contains(&"hw:L1D miss latency".to_string()), "{series:?}");
     let (values, _, _) = r_engine_profile_view::ui::timeline::values(p, "hw:load stall share").unwrap();
-    assert_eq!(values, vec![0.5, 0.05]);
+    assert_eq!((values.len(), &values[..2]), (120, &[0.5, 0.05][..]), "a value for each of the timeline's rows");
     let mut app = app;
     let overview = screen(&mut app, "1", 240, 48);
     assert!(overview.contains("stalled on loads") && overview.contains("25.0%") && overview.contains("400 cycles"), "{overview}");
+}
+
+/// The counters count whole frames: a frame that a phase mark split into two of the timeline's rows has its value on both,
+/// and the frames after it keep theirs
+#[test]
+fn a_frame_split_at_a_phase_mark_keeps_the_counters_in_line_with_the_timeline() {
+    let temp = Temp::new("hw-split");
+    let dir = write_profile(&temp.path().join("run"), Shape::BEFORE);
+    with_counters(&dir, new_counters(), &[]);
+    crate::issues::edit_json(&dir.join("profile.json"), |json| {
+        let rows = json["timeline"]["rows"].as_array_mut().unwrap();
+        let first = rows[0].clone();
+        rows.insert(0, first);
+    });
+    let app = open(&[&dir]);
+    let (values, frames, _) = r_engine_profile_view::ui::timeline::values(app.profile(), "hw:load stall share").unwrap();
+    assert_eq!((&values[..4], &frames[..4]), (&[0.5, 0.5, 0.05, 0.0][..], &[1.0, 1.0, 2.0, 3.0][..]));
 }
 
 /// A profile from before the rename: its counters, folded files, metric and figures under their names now, and a diff

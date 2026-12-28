@@ -985,6 +985,8 @@ pub struct Profile {
     /// Folded stacks by file stem (`time`, `alloc`, `alloc.counts`, `heap`, `counters.cycles`)
     pub folded: BTreeMap<String, Folded>,
     pub boundary: Option<Boundary>,
+    /// boundary.json is there and could not be read (`raw.warnings` says why)
+    pub boundary_unread: bool,
     /// Lines' own allocations, (function index, line) -> (bytes, count), and whether they cover every stack
     pub line_alloc: FxHashMap<(usize, i64), (f64, f64)>,
     pub line_alloc_complete: bool,
@@ -1051,8 +1053,18 @@ impl Profile {
                 }
             }
         }
-        if let Ok(text) = std::fs::read_to_string(dir.join("boundary.json")) {
-            profile.boundary = serde_json::from_str(&text).ok();
+        let boundary = dir.join("boundary.json");
+        let read = match std::fs::read(&boundary) {
+            Ok(text) => serde_json::from_slice(&text).map(Some).map_err(|error| error.to_string()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.to_string()),
+        };
+        match read {
+            Ok(read) => profile.boundary = read,
+            Err(error) => {
+                profile.boundary_unread = true;
+                profile.raw.warnings.push(format!("{}: {error}", boundary.display()));
+            }
         }
         profile.index();
         Ok(profile)
@@ -1075,6 +1087,7 @@ impl Profile {
             by_frame: FxHashMap::default(),
             folded: BTreeMap::new(),
             boundary: None,
+            boundary_unread: false,
             line_alloc: FxHashMap::default(),
             line_alloc_complete: true,
             lines: BTreeMap::new(),

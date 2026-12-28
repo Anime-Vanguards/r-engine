@@ -11,8 +11,9 @@ use ratatui::{
 
 use super::kit::{self, Item, col, col_fill, col_r};
 use crate::{
-    app::{App, Focus, HeapPane, View},
+    app::{App, HeapPane},
     fmt,
+    issues::Target,
     keys::Key,
     model::{Profile, Snapshot},
     theme::{Mark, Theme},
@@ -26,13 +27,23 @@ fn snapshot_index(app: &App) -> Option<usize> {
     Some(app.heap.snapshot.unwrap_or(snapshots.len() - 1).min(snapshots.len() - 1))
 }
 
+/// A stack's innermost `most` frames, each `Module:line`; one without a line (native code) by its module, one without a
+/// module by its name
+pub(super) fn frame_names(p: &Profile, frames: &[(i64, i64)], most: usize) -> Vec<String> {
+    let name = |&(id, line): &(i64, i64)| {
+        let f = &p.funcs[p.func_of_id(id)?];
+        Some(match (f.module.is_empty(), line >= 0) {
+            (true, _) => f.name.clone(),
+            (false, true) => format!("{}:{line}", f.short),
+            (false, false) => f.short.clone(),
+        })
+    };
+    frames.iter().filter_map(name).take(most).collect()
+}
+
 /// A stack's frames as `Module:line < Module:line`
 fn stack_text(p: &Profile, frames: &[(i64, i64)]) -> String {
-    let parts: Vec<String> = frames.iter().filter_map(|(id, line)| {
-        let func = p.func_of_id(*id)?;
-        let f = &p.funcs[func];
-        Some(if f.module.is_empty() || *line < 0 { if f.module.is_empty() { f.name.clone() } else { f.short.clone() } } else { format!("{}:{line}", f.short) })
-    }).take(6).collect();
+    let parts = frame_names(p, frames, 6);
     if parts.is_empty() { "(engine)".into() } else { parts.join(" < ") }
 }
 
@@ -228,13 +239,10 @@ pub fn key(app: &mut App, key: Key) {
             if app.heap.pane == HeapPane::Stacks {
                 let p = &app.profiles[app.shown];
                 let snapshot = &p.raw.heap.as_ref().unwrap().snapshots[index];
-                if let Some(frames) = snapshot.by_stack.get(app.heap.list.selected).and_then(|row| row.frames.clone()) {
-                    if let Some((func, line)) = frames.iter().find_map(|(id, line)| p.func_of_id(*id).filter(|f| !p.funcs[*f].module.is_empty()).map(|f| (f as u32, *line))) {
-                        app.focus = Some(Focus { func, line: Some(line) });
-                        app.source.module = None;
-                        app.source.line = line;
-                        app.set_view(View::Source);
-                    }
+                if let Some(frames) = snapshot.by_stack.get(app.heap.list.selected).and_then(|row| row.frames.clone())
+                    && let Some((func, line)) = frames.iter().find_map(|(id, line)| p.func_of_id(*id).filter(|f| !p.funcs[*f].module.is_empty()).map(|f| (f as u32, *line)))
+                {
+                    app.follow(&Target::Line(func, line));
                 }
             }
         }

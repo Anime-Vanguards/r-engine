@@ -327,19 +327,19 @@ pub fn copy_text(app: &App) -> Option<String> {
     }
 }
 
-/// `n`, `N` and a search's enter
-pub fn find(app: &mut App, forward: bool, from_start: bool) -> bool {
+/// `n`, `N` and a search's enter: whether a row matched, or None in a view that has no search
+pub fn find(app: &mut App, forward: bool, from_start: bool) -> Option<bool> {
     let query = app.query.to_lowercase();
-    match app.view {
+    Some(match app.view {
         View::Flame => flame::find(app, &query, forward, from_start),
-        View::Calls => calls::find(app, &query),
+        View::Calls => calls::find(app, &query, forward, from_start),
         View::Source => source::find(app, &query, forward, from_start),
         View::Alloc => alloc::find(app, &query, forward, from_start),
         View::Caches => caches::find(app, &query, forward, from_start),
         View::Issues | View::Overview => issues::find(app, &query, forward, from_start),
         View::Diff => diff::find(app, &query, forward, from_start),
-        _ => false,
-    }
+        View::Heap | View::Timeline | View::Compare => return None,
+    })
 }
 
 /// The next index after (or before) `from` in `0..len` whose item matches, wrapping round

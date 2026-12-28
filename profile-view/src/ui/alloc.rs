@@ -11,8 +11,9 @@ use ratatui::{
 
 use super::kit::{self, Item, col_fill, col_r};
 use crate::{
-    app::{AllocSort, App, Focus, View},
+    app::{AllocSort, App, Focus},
     fmt,
+    issues::Target,
     keys::Key,
     metric::Metric,
     model::Kind,
@@ -135,7 +136,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
     ];
     let bar_width = kit::widths(&cols, inner.width)[6];
     let total = if by_count { alloc.objects } else { alloc.bytes };
-    let max = order.first().map_or(0.0, |&i| if by_count { sites[i].count } else { sites[i].bytes });
+    let max = order.iter().map(|&i| if by_count { sites[i].count } else { sites[i].bytes }).fold(0.0, f64::max);
     let rows = order
         .iter()
         .map(|&index| {
@@ -173,11 +174,7 @@ pub fn draw(buf: &mut Buffer, area: Rect, app: &mut App, theme: &Theme) {
         .take(inner.height as usize)
         .map(|&stack_index| {
             let stack = &alloc.by_stack[stack_index];
-            let frames: Vec<String> = stack.frames.iter().flatten().filter_map(|(id, line)| {
-                let func = p.func_of_id(*id)?;
-                let f = &p.funcs[func];
-                Some(if f.module.is_empty() { f.name.clone() } else { format!("{}:{line}", f.short) })
-            }).take(8).collect();
+            let frames = super::heap::frame_names(p, stack.frames.as_deref().unwrap_or(&[]), 8);
             let mut spans = vec![
                 Span::styled(format!("{:>10} ", fmt::bytes(stack.bytes)), Style::new().fg(theme.ink).add_modifier(Modifier::BOLD)),
                 Span::styled(format!("{:>8} ", fmt::compact(stack.count)), Style::new().fg(theme.ink2)),
@@ -217,14 +214,10 @@ pub fn key(app: &mut App, key: Key) {
             app.alloc.list.selected = 0;
         }
         Key::Enter => {
-            if let Some(site) = order.get(app.alloc.list.selected).map(|&i| &sites[i]) {
-                if site.func != ENGINE {
-                    let (func, line) = (site.func, site.line);
-                    app.focus = Some(Focus { func, line: (line >= 0).then_some(line) });
-                    app.source.module = None;
-                    app.source.line = if line >= 0 { line } else { app.profile().funcs[func as usize].line };
-                    app.set_view(View::Source);
-                }
+            if let Some(site) = order.get(app.alloc.list.selected).map(|&i| &sites[i])
+                && site.func != ENGINE
+            {
+                app.follow(&Target::Line(site.func, site.line));
             }
         }
         _ => {}

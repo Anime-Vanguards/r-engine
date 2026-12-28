@@ -88,6 +88,7 @@ fn sync(app: &mut App, tree: &Tree) {
         app.flame.selected = ROOT;
         app.flame.top = 0;
         app.flame.built = Some(key);
+        app.flame.followed = app.focus;
         match app.focus {
             Some(focus) => select_func(app, tree, focus.func),
             // (the run's top: its heaviest phase, the whole run's shape on the screen first; ↓ follows the heaviest
@@ -101,7 +102,11 @@ fn sync(app: &mut App, tree: &Tree) {
         }
         return;
     }
-    // another view picked a function: show its heaviest node
+    // another view picked a function: show its heaviest node (a phase picked here leaves the followed function as it is)
+    if app.flame.followed == app.focus {
+        return;
+    }
+    app.flame.followed = app.focus;
     if let Some(focus) = app.focus {
         let current = match tree.nodes.get(app.flame.selected as usize).map(|n| n.frame) {
             Some(Frame::Func(func)) => Some(func),
@@ -122,14 +127,16 @@ fn select_func(app: &mut App, tree: &Tree, func: u32) {
     if !path.contains(&root) {
         app.flame.zoom.clear();
     }
+    widen(app, tree, node);
+}
+
+/// Zooms to a narrow node's caller, so it and its neighbours fill the width (not when the flame shows that caller already)
+fn widen(app: &mut App, tree: &Tree, node: u32) {
     let root = *app.flame.zoom.last().unwrap_or(&ROOT);
     let share = tree.node(node).total / tree.node(root).total.max(1e-12);
-    if share < 0.02 {
-        // (zoom to the node's caller, so it and its neighbours fill the width)
-        let parent = tree.node(node).parent;
-        if parent != u32::MAX {
-            app.flame.zoom.push(parent);
-        }
+    let parent = tree.node(node).parent;
+    if share < 0.02 && parent != u32::MAX && parent != root {
+        app.flame.zoom.push(parent);
     }
 }
 
@@ -266,8 +273,8 @@ fn visible(app: &App, tree: &Tree, width: u16) -> Vec<Vec<Place>> {
 fn set_selected(app: &mut App, tree: &Tree, node: u32) {
     app.flame.selected = node;
     if let Frame::Func(func) = tree.node(node).frame {
-        let line = None;
-        app.focus = Some(Focus { func, line });
+        app.focus = Some(Focus { func, line: None });
+        app.flame.followed = app.focus;
     }
 }
 
@@ -344,13 +351,7 @@ pub fn find(app: &mut App, query: &str, forward: bool, from_start: bool) -> bool
         }
         app.flame.zoom.pop();
     }
-    let root = *app.flame.zoom.last().unwrap_or(&ROOT);
-    if tree.node(node).total / tree.node(root).total.max(1e-12) < 0.02 {
-        let parent = tree.node(node).parent;
-        if parent != u32::MAX && parent != root {
-            app.flame.zoom.push(parent);
-        }
-    }
+    widen(app, &tree, node);
     set_selected(app, &tree, node);
     true
 }

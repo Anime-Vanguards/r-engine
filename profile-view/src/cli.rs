@@ -149,27 +149,7 @@ pub fn open(paths: &[PathBuf], theme: ThemeKind) -> Result<App, String> {
 /// Applies --view (one view), --metric and --select
 fn apply(app: &mut App, options: &Options, view: Option<View>) -> Result<(), String> {
     if let Some(name) = &options.metric {
-        if app.view == View::Compare && !app.has_profile() {
-            app.compare_view.metric = Some(name.clone());
-        } else if !app.has_profile() {
-            return Err("--metric: no profile loaded".into());
-        } else {
-            let metric = Metric::parse(name, app.profile()).ok_or_else(|| {
-                let p = app.profile();
-                let names: Vec<String> = Metric::available(p).iter().map(|m| m.cli_name(p)).collect();
-                format!("--metric: no metric \"{name}\" in this profile; it has {}", names.join(", "))
-            })?;
-            if !Metric::available(app.profile()).contains(&metric) {
-                return Err(format!("--metric: this profile has no {}", metric.label(app.profile())));
-            }
-            app.set_metric(metric);
-        }
-        // (a comparison's own metrics go by their compare.json key)
-        if let Some(compare) = &app.compare {
-            if compare.measured().iter().any(|m| &m.key == name) {
-                app.compare_view.metric = Some(name.clone());
-            }
-        }
+        pick_metric(app, name)?;
     }
     if let Some(query) = &options.select {
         if !app.select(query) {
@@ -177,14 +157,44 @@ fn apply(app: &mut App, options: &Options, view: Option<View>) -> Result<(), Str
         }
     }
     if let Some(view) = view {
-        if !app.available(view) {
-            return Err(match view {
-                View::Diff => "--view diff needs two profiles".to_string(),
-                View::Compare => "--view compare needs a what-if folder (compare.json)".to_string(),
-                _ => "no profile loaded".to_string(),
-            });
-        }
+        check_view(app, view)?;
         app.view = view;
+    }
+    Ok(())
+}
+
+/// Whether the input has a view `--view` names
+fn check_view(app: &App, view: View) -> Result<(), String> {
+    if app.available(view) {
+        return Ok(());
+    }
+    Err(match view {
+        View::Diff => "--view diff needs two profiles".to_string(),
+        View::Compare => "--view compare needs a what-if folder (compare.json)".to_string(),
+        _ => "no profile loaded".to_string(),
+    })
+}
+
+/// `--metric`: a comparison's own metric by its compare.json key, the open profile's by its name, or both where both have it
+fn pick_metric(app: &mut App, name: &str) -> Result<(), String> {
+    let compared: Vec<String> = app.compare.iter().flat_map(|compare| compare.measured()).map(|m| m.key.clone()).collect();
+    let in_comparison = compared.iter().any(|key| key == name);
+    if in_comparison {
+        app.compare_view.metric = Some(name.to_string());
+    }
+    if !app.has_profile() {
+        return if in_comparison { Ok(()) } else { Err(format!("--metric: no metric \"{name}\" in this comparison; it has {}", compared.join(", "))) };
+    }
+    let p = app.profile();
+    let available = Metric::available(p);
+    match Metric::parse(name, p) {
+        Some(metric) if available.contains(&metric) => app.set_metric(metric),
+        _ if in_comparison => {}
+        Some(metric) => return Err(format!("--metric: this profile has no {}", metric.label(p))),
+        None => {
+            let names: Vec<String> = compared.into_iter().chain(available.iter().map(|m| m.cli_name(p))).collect();
+            return Err(format!("--metric: no metric \"{name}\" in this profile; it has {}", names.join(", ")));
+        }
     }
     Ok(())
 }
@@ -302,6 +312,10 @@ fn render_inner(args: &[String]) -> Result<Vec<String>, String> {
     apply(&mut app, &options, wanted.first().copied().flatten())?;
     if let Some(script) = &options.keys {
         play(&mut app, script, cols, rows)?;
+    }
+    // (every view is checked before the first is written)
+    for view in wanted.iter().skip(1).flatten() {
+        check_view(&app, *view)?;
     }
     let mut font = (format == Format::Png && !to_stdout).then(|| export::CellFont::new(options.scale));
     for (index, view) in wanted.iter().enumerate() {

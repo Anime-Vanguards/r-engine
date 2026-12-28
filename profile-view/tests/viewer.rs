@@ -15,5 +15,8 @@ mod counters;
 #[path = "viewer/issues.rs"]
 mod issues;
 
+#[path = "viewer/keys.rs"]
+mod keys;
+
 #[path = "viewer/views.rs"]
 mod views;
