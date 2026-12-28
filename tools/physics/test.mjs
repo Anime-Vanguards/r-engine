@@ -1646,6 +1646,9 @@ test("takes a Studio play test recorded make a fixture that names its recording 
 	// (a recording needs the birth witness on every take)
 	for (const missing of [{ birth: undefined }, { mode: undefined }, { clockId: undefined }, { nativeSession: undefined }, { birth: { server: { ...witness, version: 1 } } }])
 		assert.throws(() => recordedFixture(s, [take(1), { ...take(2), ...missing }], recording), /take 2 has no birth witness/);
+	// (Roblox slows its physics on a busy computer: the frames keep their time and the witness stays behind)
+	const slow = { ...witness, samples: witness.samples.split(" ").map((sample, i) => sample.replace(/^[^,]+/, String(i / 16))).join(" ") };
+	assert.throws(() => recordedFixture(s, [take(1), { ...take(2), birth: { server: slow } }], recording), /Roblox slowed its physics in take 2 \(server\): 1 of 8 ticks/);
 	assert.equal(isRecorded({ ...truth, recordingSha256: undefined }), false);
 	// (our own automation tool's takes say so in the fixture: the marker and the automation/ folder go together)
 	const tool = { ...recording, recording: "automation/" + recording.recording, recordedWith: "studio-automation" };

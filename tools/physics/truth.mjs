@@ -213,6 +213,11 @@ export function recordedFixture(s, captures, { recording, sha256, studio: build,
 			total += dt[f];
 			if (total < (f + 1) / 60 - 1 / 480) throw new Error(`${s.name}: take ${i + 1}'s ${side} PH${f + 1} ended at ${total} s of simulated time, before ${f + 1}/60 s`);
 		}
+		// (a computer that can't keep up makes Roblox slow its physics down, Workspace:GetPhysicsThrottling: the frames report their time and most bodies stand
+		// still in them. The witness moves along x at 15 studs/s, 1/16 stud a tick, and may trail the frames by one)
+		const { ph0, samples } = raw.birth[side], last = String(samples ?? "").split(" ").at(-1).split(",")[0];
+		const moved = Math.round((Number(last) - ph0.p[0]) * 16), due = Math.round(total * 240);
+		if (last && moved < due - 4) throw new Error(`${s.name}: Roblox slowed its physics in take ${i + 1} (${side}): ${moved} of ${due} ticks of 1/240 s were simulated: take it again on a quieter computer`);
 	}
 	const truth = { ...fixture(s, captures, true, build, true), recording, ...(recordedWith ? { recordedWith } : {}), recordingSha256: sha256 };
 	if (!isRecorded(truth)) throw new Error(`${s.name}: the recorded fixture is incomplete`);
