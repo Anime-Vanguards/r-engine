@@ -7295,6 +7295,21 @@ fn model_pivots_follow_studio() {
         assert(M:GetPivot().Position == Vector3.new(30, 100, 0) and M.WorldPivot.Position == Vector3.new(0, 200, 0), "primary")
         M.PrimaryPart = nil
         assert(M:GetPivot().Position == Vector3.new(0, 200, 0), "primary cleared")
+        -- (what hangs from a model hangs from the pivot GetPivot gives: turned as the part that covers the most ground, unset or set)
+        for _, Turn in { 0, 30, 75 } do
+            local L = Instance.new("Model")
+            local Small = Instance.new("Part"); Small.Size = Vector3.new(1, 1, 1); Small.CFrame = CFrame.new(14, 9, 3); Small.Parent = L
+            local Main = Instance.new("Part"); Main.Size = Vector3.new(12, 1, 6)
+            Main.CFrame = CFrame.new(10, 5, 0) * CFrame.Angles(0, math.rad(Turn), 0); Main.Parent = L
+            local Hung = Instance.new("Attachment"); Hung.CFrame = CFrame.new(0, 1, 2); Hung.Parent = L
+            L.Parent = workspace
+            local Wanted = L:GetPivot() * Hung.CFrame
+            assert(Hung.WorldCFrame:FuzzyEq(Wanted, 1e-4), `hung from a model turned {Turn}: {Hung.WorldCFrame}, not {Wanted}`)
+            L:PivotTo(CFrame.new(3, 2, 1) * CFrame.Angles(0.2, 0.3, 0.4))
+            Wanted = L:GetPivot() * Hung.CFrame
+            assert(Hung.WorldCFrame:FuzzyEq(Wanted, 1e-4), `after PivotTo: {Hung.WorldCFrame}, not {Wanted}`)
+            L:Destroy()
+        end
         local S = Instance.new("Model"); S.WorldPivot = CFrame.new()
         local SI = Instance.new("Model"); SI.WorldPivot = CFrame.new(10, 0, 0); SI.Parent = S
         local SP = Instance.new("Part"); SP.CFrame = CFrame.new(10, 0, 0); SP.Parent = SI

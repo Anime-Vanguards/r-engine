@@ -8,9 +8,8 @@
 //! an answer that is not a number somewhere: which of two such values a sum keeps, and so its sign, is the compiler's choice.
 
 
-use lune_roblox::datatypes::types::float32::{self as f32m, Rot, Vec3};
+use lune_roblox::datatypes::types::float32::Vec3;
 use mlua::prelude::*;
-use rbx_dom_weak::types::{self as dom, Variant};
 
 use crate::{
     Engine, InstanceId, NameId, State,
@@ -18,6 +17,10 @@ use crate::{
     reflection::class_flags,
     value::Value,
 };
+
+#[doc(hidden)]
+pub use r_engine_engine::world::model_bounds::in_engine;
+use in_engine::{Frame, Part, bounds, loose_pivot};
 
 
 /// Whether the native versions run (`R_ENGINE_NATIVE_MODEL_BOUNDS`, on unless 0)
@@ -67,56 +70,6 @@ pub fn vector(v: Vec3) -> LuaValue {
     LuaValue::Vector(mlua::Vector::new(v[0], v[1], v[2]))
 }
 
-/// A CFrame as the scripts' arithmetic takes it: its position and its rotation by rows
-#[derive(Clone, Copy)]
-#[doc(hidden)]
-pub struct Frame {
-    position: Vec3,
-    rotation: Rot,
-}
-
-impl Frame {
-    const IDENTITY: Frame = Frame { position: [0.0; 3], rotation: f32m::IDENTITY };
-
-    fn of(value: Option<&Value>) -> Option<Frame> {
-        let Some(Value::Dom(variant)) = value else { return None };
-        let Variant::CFrame(v) = &**variant else { return None };
-        let row = |r: &dom::Vector3| [r.x, r.y, r.z];
-        let o = &v.orientation;
-        Some(Frame { position: row(&v.position), rotation: [row(&o.x), row(&o.y), row(&o.z)] })
-    }
-
-    #[doc(hidden)]
-    pub fn to_lua(self, lua: &Lua) -> LuaResult<LuaValue> {
-        let row = |r: Vec3| dom::Vector3::new(r[0], r[1], r[2]);
-        let [x, y, z] = self.rotation;
-        let frame = dom::CFrame::new(row(self.position), dom::Matrix3::new(row(x), row(y), row(z)));
-        crate::lua::convert::dom_to_lua(lua, &Variant::CFrame(frame))
-    }
-
-    fn is_number(&self) -> bool {
-        !self.position.iter().chain(self.rotation.iter().flatten()).any(|value| value.is_nan())
-    }
-
-    /// `self * other` (lune_roblox cframe.rs)
-    fn times(&self, other: &Frame) -> Frame {
-        Frame { position: self.point(other.position), rotation: f32m::mat_mul(&self.rotation, &other.rotation) }
-    }
-
-    /// `self * point`
-    fn point(&self, v: Vec3) -> Vec3 {
-        let (p, rv) = (self.position, f32m::mat_vec(&self.rotation, v));
-        [rv[0] + p[0], rv[1] + p[1], rv[2] + p[2]]
-    }
-
-    /// `self:Inverse()`
-    fn inverse(&self) -> Frame {
-        let (p, t) = (self.position, f32m::transpose(&self.rotation));
-        let position = [0, 1, 2].map(|i| 0.0 - ((t[i][0] * p[0] + t[i][1] * p[1]) + t[i][2] * p[2]));
-        Frame { position, rotation: t }
-    }
-}
-
 struct Names {
     cframe: NameId,
     size: NameId,
@@ -148,11 +101,6 @@ fn ask(engine: &Engine, id: InstanceId) {
     touched.touch(id.index, instance.class, instance.serial);
 }
 
-struct Part {
-    frame: Frame,
-    size: Vec3,
-}
-
 /// The parts of `root`'s tree (`root` too) in the order the Luau visits them: an instance, then its children's trees. A lazily
 /// imported instance's children are made as it comes to them.
 fn parts(engine: &Engine, names: &Names, root: InstanceId) -> Option<Vec<Part>> {
@@ -179,57 +127,6 @@ fn parts(engine: &Engine, names: &Names, root: InstanceId) -> Option<Vec<Part>> 
         stack.extend(engine.state.borrow().dom.at(id).children.iter().rev());
     }
     Some(parts)
-}
-
-/// services.luau `PartBounds`: the box of `parts` along `basis`'s axes, its centre's frame and its size; None of no part
-fn bounds(parts: &[Part], basis: &Frame) -> Option<(Frame, Vec3)> {
-    let into = basis.inverse();
-    let mut reach: Option<(Vec3, Vec3)> = None;
-    for part in parts {
-        let transform = into.times(&part.frame);
-        let half = part.size.map(|side| side / 2.0);
-        for x in [-1.0, 1.0] {
-            for y in [-1.0, 1.0] {
-                for z in [-1.0, 1.0] {
-                    let point = transform.point([half[0] * x, half[1] * y, half[2] * z]);
-                    match &mut reach {
-                        None => reach = Some((point, point)),
-                        // (Vector3:Min and Max: the argument's component where it is less or greater, else the one held, so a first
-                        // corner that is not a number stays)
-                        Some((min, max)) => {
-                            for axis in 0..3 {
-                                if point[axis] < min[axis] {
-                                    min[axis] = point[axis];
-                                }
-                                if point[axis] > max[axis] {
-                                    max[axis] = point[axis];
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    let (min, max) = reach?;
-    let centre = Frame { position: [0, 1, 2].map(|i| (min[i] + max[i]) / 2.0), rotation: f32m::IDENTITY };
-    Some((basis.times(&centre), [0, 1, 2].map(|i| max[i] - min[i])))
-}
-
-/// services.luau `R.PivotBasis`: the frame of the part covering the most ground, the first of equals (in doubles, as Luau's numbers)
-fn basis(parts: &[Part]) -> Option<Frame> {
-    let (mut best, mut most) = (None, -1.0f64);
-    for Part { frame, size } in parts {
-        let along = |row: Vec3| {
-            let side = |i: usize| f64::from(row[i]).abs() * f64::from(size[i]);
-            side(0) + side(1) + side(2)
-        };
-        let ground = along(frame.rotation[0]) * along(frame.rotation[2]);
-        if ground > most {
-            (best, most) = (Some(*frame), ground);
-        }
-    }
-    best
 }
 
 /// A model's own pivot: its PrimaryPart's, else the one it stores. `Some(None)`: neither, so it is its box's centre.
@@ -296,11 +193,6 @@ pub fn pivot(engine: &Engine, id: InstanceId) -> Option<Frame> {
         loose_pivot(&parts(engine, &names, id)?)
     };
     pivot.is_number().then_some(pivot)
-}
-
-/// The pivot of a model that has none of its own: its box's centre, the box taken along its widest part's axes
-fn loose_pivot(parts: &[Part]) -> Frame {
-    bounds(parts, &basis(parts).unwrap_or(Frame::IDENTITY)).map_or(Frame::IDENTITY, |(centre, _)| centre)
 }
 
 /// services.luau `GetBoundingBoxInner` of a Model: the box's centre and size, about the model's pivot

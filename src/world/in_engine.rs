@@ -1,8 +1,8 @@
 //! What the crate `engine` has of `world`, which itself is in `world`
 
 use super::*;
+use super::model_bounds::in_engine as model_bounds;
 use glam::Affine3A;
-use glam::Vec3;
 use rbx_dom_weak::types::Variant;
 
 #[doc(hidden)]
@@ -93,8 +93,8 @@ fn holder(state: &State, engine: &Engine, id: InstanceId) -> Holder {
     Holder::Top(Affine3A::IDENTITY)
 }
 
-/// Model:GetPivot as lua/services.luau has it: the PrimaryPart's pivot, else the stored
-/// WorldPivotData, else the centre of its parts' world-axis bounds (the identity without parts).
+/// Model:GetPivot as lua/services.luau has it: the PrimaryPart's pivot, else the stored WorldPivotData, else the centre of its parts'
+/// box along the axes of the part that covers the most ground, turned as that part is (the identity without parts).
 #[doc(hidden)]
 pub fn model_pivot(state: &State, engine: &Engine, model: InstanceId) -> Affine3A {
     let reflection = &engine.reflection;
@@ -108,24 +108,20 @@ pub fn model_pivot(state: &State, engine: &Engine, model: InstanceId) -> Affine3
         return frame::affine_of(Some(stored));
     }
     let (Some(size_name), cframe) = (name(engine, "Size"), cframe_name(engine)) else { return Affine3A::IDENTITY };
-    let mut bounds: Option<(Vec3, Vec3)> = None;
+    // (in the order Model:GetPivot comes to them: the first of the parts that cover the most ground turns the box)
+    let mut parts = Vec::new();
     let mut stack = vec![model];
     while let Some(node) = stack.pop() {
         if reflection.is_a(state.dom.at(node).class, "BasePart") {
-            let transform = frame::affine_of(state.dom.raw_get(node, cframe));
-            let half = match state.dom.raw_get(node, size_name) {
-                Some(Value::Vector3(size)) => Vec3::new(size.x, size.y, size.z) / 2.0,
-                _ => Vec3::ZERO,
+            let size = match state.dom.raw_get(node, size_name) {
+                Some(Value::Vector3(size)) => [size.x, size.y, size.z],
+                _ => [0.0; 3],
             };
-            for corner in 0..8 {
-                let sign = Vec3::new(if corner & 1 == 0 { -1.0 } else { 1.0 }, if corner & 2 == 0 { -1.0 } else { 1.0 }, if corner & 4 == 0 { -1.0 } else { 1.0 });
-                let point = transform.transform_point3(half * sign);
-                bounds = Some(bounds.map_or((point, point), |(low, high)| (low.min(point), high.max(point))));
-            }
+            parts.push(model_bounds::Part { frame: model_bounds::Frame::of(state.dom.raw_get(node, cframe)).unwrap_or(model_bounds::Frame::IDENTITY), size });
         }
-        stack.extend(state.dom.children_of(node).iter().copied());
+        stack.extend(state.dom.children_of(node).iter().rev().copied());
     }
-    bounds.map_or(Affine3A::IDENTITY, |(low, high)| Affine3A::from_translation((low + high) / 2.0))
+    model_bounds::loose_pivot(&parts).to_affine()
 }
 
 /// Bone.TransformedCFrame: CFrame * Transform, relative to its parent.

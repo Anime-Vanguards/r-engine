@@ -937,6 +937,11 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::ownership::in_kinds::Packet;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::ownership::in_kinds::SERVER_WRITE_HOLD;
     }
+    pub mod model_bounds {
+        #[doc(hidden)]
+        pub mod in_engine;
+        #[allow(unused_imports)] pub(crate) use crate::world::frame;
+    }
     pub mod part_sensor {
         #[doc(hidden)]
         pub mod in_engine;
