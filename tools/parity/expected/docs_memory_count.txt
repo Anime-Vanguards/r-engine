@@ -1,3 +1,5 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 1 of 1 lines all 2 sessions print alike; recording automation/client/docs_memory_count/2026-12-28-105208-698590
+# captured: 2026-12-28
 # source: docs https://create.roblox.com/docs/reference/engine/globals/LuaGlobals
-# written: 2026-12-17, from creator-docs 998990ac2260ba40f9225b432e02d05d9015d739
 grows 4,096 KB of strings true 64

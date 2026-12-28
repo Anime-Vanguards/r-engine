@@ -1,4 +1,4 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), two sessions agree; recording automation/server/docs_memory_count/20261220T043658Z-edba
-# captured: 2026-12-20
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 1 of 1 lines all 2 sessions print alike; recording automation/server/docs_memory_count/2026-12-28-105208-3b6911
+# captured: 2026-12-28
 grows 4,096 KB of strings true 64
