@@ -83,16 +83,17 @@ pub struct Config {
 }
 
 /// `--profile boundary [--profile-out <file>] [--profile-top <n>] [--profile-phase <name>]`, or the environment variable
-/// `R_INTERFACE_BOUNDARY_PROFILE=<file>`. None when neither is given.
-pub fn parse(args: &[String]) -> Option<Config> {
+/// `R_INTERFACE_BOUNDARY_PROFILE=<file>`. None when neither is given; an option's value that cannot be read is an error.
+pub fn parse(args: &[String]) -> Result<Option<Config>, String> {
     let value = |key: &str| args.iter().position(|arg| arg == key).and_then(|index| args.get(index + 1)).cloned();
     let flag = args.windows(2).any(|pair| pair[0] == "--profile" && pair[1] == "boundary");
     let env = std::env::var_os("R_INTERFACE_BOUNDARY_PROFILE").filter(|path| !path.is_empty());
     if !flag && env.is_none() {
-        return None;
+        return Ok(None);
     }
+    let top = value("--profile-top").map_or(Ok(30), |top| top.parse()).map_err(|_| "--profile-top: not a count".to_string())?;
     let out = value("--profile-out").map(PathBuf::from).or_else(|| env.map(PathBuf::from)).unwrap_or_else(|| crate::default_output_path("r-engine-boundary.json"));
-    Some(Config { out, top: value("--profile-top").and_then(|top| top.parse().ok()).unwrap_or(30), phase: value("--profile-phase") })
+    Ok(Some(Config { out, top, phase: value("--profile-phase") }))
 }
 
 thread_local! {

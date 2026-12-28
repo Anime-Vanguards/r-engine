@@ -685,7 +685,8 @@ impl Done {
 /// threads while the engine starts and mounts ([`modules::Prefetch`]; the list is kept in the
 /// state dir, `record/<key>.txt`, after each run).
 pub fn execute(args: &RecordArgs, host: &Host, record: bool) -> Result<(Done, Emulator), String> {
-    execute_with(args, host, record, false)
+    let (done, emulator) = execute_with(args, host, record, false)?;
+    Ok((timing_checked(args, host, record, done), emulator))
 }
 
 /// [`execute`]; with `spool`, the output lines go to a temporary file as they come instead of being
@@ -706,14 +707,16 @@ pub fn execute_with(args: &RecordArgs, host: &Host, record: bool, spool: bool) -
     finished(&emulator, &history);
     // (a profile reads the VM while it still runs)
     crate::profiler::collect(&emulator.lua);
-    Ok((timing_checked(args, host, record, done), emulator))
+    Ok((done, emulator))
 }
 
-/// `done`, with the timing check it asked for (`--timing-check`), whether its run started here or was prepared ahead
-/// (record/prepare.rs). A recording with a host, Context.HostCall's, talks to it once: the check's probes would record it again,
-/// each talking to the host as the recording did, so they are skipped, said in the summary's `timing` and the status line
-/// ([`record_done`]).
-pub(crate) fn timing_checked(args: &RecordArgs, host: &Host, record: bool, done: Done) -> Done {
+/// What a recording ended with, its timing check run ([`check_timing`]) when it asked for one, whether the run started here or was
+/// prepared ahead (record/prepare.rs). The check records the harness
+/// again: a caller that profiles the recording calls this once its profile is written, or the probes would be booked into it.
+/// (A recording with a host, Context.HostCall's, talks to it once: the check's probes would record it again, each talking to
+/// the host as the recording did, so they are skipped, said in the summary's `timing` and the status line.)
+#[doc(hidden)]
+pub fn timing_checked(args: &RecordArgs, host: &Host, record: bool, done: Done) -> Done {
     if record && args.timing_check && args.clock_probe.is_none() && !crate::hostcall::configured() {
         check_timing(args, host, done)
     } else {

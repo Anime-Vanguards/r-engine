@@ -1121,7 +1121,10 @@ pub fn cli(args: &[String]) -> i32 {
         eprintln!("r-engine profile diff: {error}");
         return 2;
     }
-    let top = value("--top").and_then(|top| top.parse().ok()).unwrap_or(20);
+    let Ok(top) = value("--top").map_or(Ok(20), |top| top.parse()) else {
+        eprintln!("r-engine profile diff: --top: not a count");
+        return 2;
+    };
     let (before, after) = match (load(Path::new(before_dir)), load(Path::new(after_dir))) {
         (Ok(before), Ok(after)) => (before, after),
         (Err(error), _) | (_, Err(error)) => {
@@ -1258,7 +1261,7 @@ const DIFF = /*DIFF_DATA*/null;
 		s.style.borderRadius = delta < 0 ? "4px 0 0 4px" : "0 4px 4px 0"; wrap.append(s); wrap.title = quiet ? "measured: no verdict from one run each" : (delta < 0 ? "less" : "more") + " after"; return wrap; };
 	const change = (b, a) => Math.abs(b) < 1e-12 ? (Math.abs(a) < 1e-12 ? "same" : "new") : ((a - b) / b * 100 >= 0 ? "+" : "") + ((a - b) / b * 100).toFixed(1) + " %";
 	const section = (title, headers, rows) => { const body = document.getElementById("body"); body.append(el("h2", "", title)); const t = el("table", ""); const h = el("tr", ""); headers.forEach((x, i) => h.append(el("th", i === 0 ? "text" : "", x))); t.append(h); rows.forEach((r) => { const tr = el("tr", ""); r.forEach((c, i) => tr.append(el("td", i === 0 ? "text" : "", c))); t.append(tr); }); body.append(el("div", "card", t)); };
-	const show = (unit, v) => unit === "bytes" ? bytes(v) : unit === "ms" ? num(v, 3) + " ms" : num(v);
+	const show = (unit, v) => unit === "bytes" ? bytes(v) : unit === "ms" ? num(v, 3) + " ms" : unit === "ratio" ? num(v, 2) : unit === "share" ? num(v * 100, 1) + " %" : num(v);
 	const figures = D.figures || [];
 	section("Headline", ["figure", "before", "after", "change", ""], figures.map((f) => [f.name, show(f.unit, f.before), show(f.unit, f.after), (f.exact === false ? "~" : "") + change(f.before, f.after), bar(f.before, f.after, Math.max(Math.abs(f.before), Math.abs(f.after)), f.exact === false)]));
 	const fs = D.functions || []; const fscale = Math.max(1e-9, ...fs.map((f) => Math.abs(f.after.self_work_ms - f.before.self_work_ms)));

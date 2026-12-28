@@ -1093,7 +1093,7 @@ fn a_timing_check_probes_faster_and_slower_clients() {
             args.push("--timing-check".into());
         }
         let parsed = super::run::parse(&args, true).expect("arguments");
-        let (done, emulator) = super::run::execute_with(&parsed, &host, true, false).expect("record");
+        let (done, emulator) = super::run::execute(&parsed, &host, true).expect("record");
         drop(emulator);
         (done, out)
     };
@@ -1168,7 +1168,7 @@ fn a_timing_check_says_whether_a_recording_hinges_on_sub_frame_timing() {
             .map(|s| s.to_string())
             .collect();
         let parsed = super::run::parse(&args, true).expect("arguments");
-        let (done, emulator) = super::run::execute_with(&parsed, &host, true, false).expect("record");
+        let (done, emulator) = super::run::execute(&parsed, &host, true).expect("record");
         drop(emulator);
         let written: Json = serde_json::from_str(&std::fs::read_to_string(out.join("timing.json")).unwrap()).unwrap();
         assert_eq!(written, done.summary["timing"]);

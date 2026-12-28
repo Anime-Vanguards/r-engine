@@ -102,7 +102,9 @@ impl JobProfile {
             config.beside_other_runs = true;
             let out = config.out.clone();
             (Form::Suite(config), Some(out))
-        } else if let Some(mut config) = profiler::profile_value(&args).filter(|kind| kind == "boundary").and_then(|_| crate::boundary::parse(&args)) {
+        } else if profiler::profile_value(&args).is_some_and(|kind| kind == "boundary")
+            && let Some(mut config) = crate::boundary::parse(&args)?
+        {
             if !named {
                 config.out = crate::default_output_path("r-engine-boundary").join(format!("{}.json", file_name(id)));
             }

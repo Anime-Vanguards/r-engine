@@ -2726,3 +2726,41 @@ fn a_skipped_cpu_pass_is_noted_in_its_own_sessions_profile_alone() {
     own.note_cpu_pass_skipped("this session's reason");
     assert!(profile(&config, own).contains("(no cpu pass of its own: this session's reason)"));
 }
+
+/// `--top` and `--profile-top` take a count: anything else is refused, never the default
+#[test]
+fn a_profiles_row_count_is_a_number_or_an_error() {
+    let words = |words: &[&str]| words.iter().map(|word| word.to_string()).collect::<Vec<String>>();
+    assert_eq!(profiler::diff::cli(&words(&["a", "b", "--top", "abc"])), 2);
+    let boundary = |top: &str| crate::boundary::parse(&words(&["--profile", "boundary", "--profile-top", top]));
+    assert_eq!(boundary("7").unwrap().unwrap().top, 7);
+    assert_eq!(boundary("abc").unwrap_err(), "--profile-top: not a count");
+    assert!(crate::boundary::parse(&words(&["--profile-top", "abc"])).unwrap().is_none(), "not a boundary profile's");
+}
+
+/// `r-engine record --timing-check --profile work`: the profile is the recording's alone, the same with the check as without
+#[test]
+fn a_timing_checks_probes_are_not_in_the_profile() {
+    let root = crate::test_temp::Temp::new("profile-timing-check");
+    std::fs::create_dir_all(root.join("none")).unwrap();
+    std::fs::create_dir_all(root.join("harness")).unwrap();
+    let harness = root.join("harness").join("Steady.luau");
+    std::fs::write(&harness, "return function(Context)\n\tlocal Part = Instance.new('Part') Part.Parent = workspace\n\tfor Index = 1, 10 do\n\t\tfor _ = 1, 200 do Part.Transparency = (Index % 10) / 10 end\n\t\ttask.wait()\n\tend\nend").unwrap();
+    let profile = |name: &str, check: bool| {
+        let (out, profile) = (root.join(name), root.join(format!("{name}-profile")));
+        let mut args: Vec<String> = ["--harness", &harness.to_string_lossy(), "--out", &out.to_string_lossy(), "--roots", &root.join("none").to_string_lossy(), "--seconds", "0.3", "--fps", "60", "--profile", "work,timeline", "--profile-out", &profile.to_string_lossy()]
+            .iter()
+            .map(|word| word.to_string())
+            .collect();
+        if check {
+            args.push("--timing-check".into());
+        }
+        assert_eq!(crate::record::run::cli_in_process(&args, &crate::launch::Host::default(), true), 0, "{name}");
+        assert_eq!(out.join("timing.json").exists(), check);
+        let text = std::fs::read_to_string(profile.join("profile.json")).unwrap_or_else(|error| panic!("{name}: {error}"));
+        serde_json::from_str::<serde_json::Value>(&text).unwrap()
+    };
+    let (plain, checked) = (profile("plain", false), profile("checked", true));
+    let work = |profile: &serde_json::Value| profile["work"]["total_ms"].as_f64().unwrap_or_else(|| panic!("{}", profile["work"]));
+    assert!(work(&plain) > 0.0 && (work(&checked) / work(&plain) - 1.0).abs() < 0.001, "{} ms with the check, {} ms without", work(&checked), work(&plain));
+}

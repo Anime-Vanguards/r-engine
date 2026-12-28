@@ -132,8 +132,13 @@ fn run_cli(args: &[String], host: &Host, record: bool, options: CliOptions) -> i
         if crate::profiler::phases_requested(&args) {
             crate::timing::begin(std::time::Instant::now());
         }
-        if let Some(config) = crate::boundary::parse(&args) {
-            crate::boundary::begin(config);
+        match crate::boundary::parse(&args) {
+            Ok(Some(config)) => crate::boundary::begin(config),
+            Ok(None) => {}
+            Err(error) => {
+                eprintln!("{} {command}: {error}", host.name);
+                return 2;
+            }
         }
     }
     let session = suite.map(crate::profiler::Session::begin);
@@ -157,11 +162,11 @@ fn run_cli(args: &[String], host: &Host, record: bool, options: CliOptions) -> i
             crate::animation::source::stop(&emulator.engine);
             drop(emulator);
         }
-        Ok(done)
+        Ok((done, args))
     });
     drop(luau_profile);
     if let Some(session) = session {
-        ended(&mut profiled_run, result.as_ref().ok());
+        ended(&mut profiled_run, result.as_ref().ok().map(|(done, _)| done));
         match session.finish(profiled_run) {
             Ok(summary) => {
                 if options.print {
@@ -180,12 +185,15 @@ fn run_cli(args: &[String], host: &Host, record: bool, options: CliOptions) -> i
     {
         eprintln!("{report}");
     }
+    let phases = crate::timing::finish();
     match result {
-        Ok(done) => {
+        Ok((done, args)) => {
+            // (every profile of the run is written by now: the timing check's probe runs are not the run's)
+            let done = timing_checked(&args, host, record, done);
             if options.print {
                 eprintln!("{}", done.line);
             }
-            if let Some(profile) = crate::timing::finish()
+            if let Some(profile) = phases
                 && options.print
             {
                 eprintln!("{profile}");
@@ -204,7 +212,7 @@ fn run_cli(args: &[String], host: &Host, record: bool, options: CliOptions) -> i
             }
         }
         Err(error) => {
-            if let Some(profile) = crate::timing::finish()
+            if let Some(profile) = phases
                 && options.print
             {
                 eprintln!("{profile}");

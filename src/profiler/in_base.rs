@@ -181,6 +181,11 @@ pub fn cpu_pass(args: &[String], command: &str, folder: &std::path::Path) -> Res
             index += 2;
             continue;
         }
+        // (the check records again: once, in the run itself)
+        if arg == "--timing-check" {
+            index += 1;
+            continue;
+        }
         if OUTPUTS.contains(&arg.as_str()) {
             child.push(arg.clone());
             child.push(folder.join("out").to_string_lossy().into_owned());
