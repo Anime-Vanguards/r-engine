@@ -1,0 +1,63 @@
+stillNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+fitsNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+exactNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+nearNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+tallNone: window 138.00 90.00 canvas 150.00 300.00 | Whole 0.00 0.00 150.00 300.00
+wideNone: window 150.00 78.00 canvas 300.00 90.00 | Whole 0.00 0.00 300.00 90.00
+bothNone: window 138.00 78.00 canvas 300.00 300.00 | Whole 0.00 0.00 300.00 300.00
+autoYFitsNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+autoYNearNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 84.00
+autoYTallNone: window 138.00 90.00 canvas 150.00 200.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 200.00
+autoXFitsNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+autoXWideNone: window 150.00 78.00 canvas 200.00 90.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 200.00 40.00
+autoXYFitsNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+autoXYBothNone: window 138.00 78.00 canvas 200.00 200.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 200.00 200.00
+downOnlyFitsNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+downOnlyTallNone: window 138.00 90.00 canvas 150.00 300.00 | Whole 0.00 0.00 150.00 300.00
+acrossOnlyFitsNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+leftFitsNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+leftTallNone: window 138.00 90.00 canvas 150.00 300.00 | Whole 0.00 0.00 150.00 300.00
+onlyXTallNone: window 150.00 90.00 canvas 150.00 300.00 | Whole 0.00 0.00 150.00 300.00
+borderFitsNone: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+stillBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+fitsBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+exactBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+nearBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+tallBar: window 138.00 90.00 canvas 138.00 300.00 | Whole 0.00 0.00 138.00 300.00
+wideBar: window 150.00 78.00 canvas 300.00 78.00 | Whole 0.00 0.00 300.00 78.00
+bothBar: window 138.00 78.00 canvas 300.00 300.00 | Whole 0.00 0.00 300.00 300.00
+autoYFitsBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+autoYNearBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 84.00
+autoYTallBar: window 138.00 90.00 canvas 138.00 200.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 200.00
+autoXFitsBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+autoXWideBar: window 150.00 78.00 canvas 200.00 78.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 200.00 40.00
+autoXYFitsBar: window 138.00 78.00 canvas 162.00 102.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+autoXYBothBar: window 138.00 78.00 canvas 212.00 212.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 200.00 200.00
+downOnlyFitsBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+downOnlyTallBar: window 138.00 90.00 canvas 138.00 300.00 | Whole 0.00 0.00 138.00 300.00
+acrossOnlyFitsBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+leftFitsBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+leftTallBar: window 138.00 90.00 canvas 138.00 300.00 | Whole 12.00 0.00 138.00 300.00
+onlyXTallBar: window 150.00 90.00 canvas 150.00 300.00 | Whole 0.00 0.00 150.00 300.00
+borderFitsBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+stillAlways: window 150.00 90.00 canvas 138.00 78.00 | Whole 0.00 0.00 138.00 78.00
+fitsAlways: window 150.00 90.00 canvas 138.00 78.00 | Whole 0.00 0.00 138.00 78.00
+exactAlways: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 150.00 90.00
+nearAlways: window 150.00 90.00 canvas 142.00 82.00 | Whole 0.00 0.00 142.00 82.00
+tallAlways: window 138.00 90.00 canvas 138.00 300.00 | Whole 0.00 0.00 138.00 300.00
+wideAlways: window 150.00 78.00 canvas 300.00 78.00 | Whole 0.00 0.00 300.00 78.00
+bothAlways: window 138.00 78.00 canvas 300.00 300.00 | Whole 0.00 0.00 300.00 300.00
+autoYFitsAlways: window 138.00 90.00 canvas 138.00 102.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+autoYNearAlways: window 138.00 90.00 canvas 138.00 102.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 84.00
+autoYTallAlways: window 138.00 90.00 canvas 138.00 212.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 200.00
+autoXFitsAlways: window 150.00 78.00 canvas 162.00 78.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+autoXWideAlways: window 150.00 78.00 canvas 212.00 78.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 200.00 40.00
+autoXYFitsAlways: window 138.00 78.00 canvas 162.00 102.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+autoXYBothAlways: window 138.00 78.00 canvas 212.00 212.00 | Whole 0.00 0.00 150.00 90.00 | Held 0.00 0.00 200.00 200.00
+downOnlyFitsAlways: window 150.00 90.00 canvas 138.00 90.00 | Whole 0.00 0.00 138.00 90.00
+downOnlyTallAlways: window 138.00 90.00 canvas 138.00 300.00 | Whole 0.00 0.00 138.00 300.00
+acrossOnlyFitsAlways: window 150.00 90.00 canvas 150.00 78.00 | Whole 0.00 0.00 150.00 78.00
+leftFitsAlways: window 150.00 90.00 canvas 138.00 78.00 | Whole 12.00 0.00 138.00 78.00
+leftTallAlways: window 138.00 90.00 canvas 138.00 300.00 | Whole 12.00 0.00 138.00 300.00
+onlyXTallAlways: window 150.00 90.00 canvas 138.00 300.00 | Whole 0.00 0.00 138.00 300.00
+borderFitsAlways: window 150.00 90.00 canvas 135.00 75.00 | Whole 0.00 0.00 135.00 75.00

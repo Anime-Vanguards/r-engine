@@ -1,0 +1,372 @@
+wholeTallYNone: window 138.00 90.00 canvas 150.00 200.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 200.00
+wholeWholeYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 150.00 90.00
+wholeSmallYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 40.00
+halfTallYNone: window 138.00 90.00 canvas 150.00 200.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 50.00 200.00
+halfPastYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 75.00 135.00
+halfPlacedYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 75.00 45.00 75.00 45.00 | Deep 75.00 45.00 100.00 80.00
+boxTallYNone: window 138.00 90.00 canvas 150.00 200.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+boxPlacedYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 40.00 40.00 | Deep 70.00 70.00 50.00 60.00
+boxWholeYNone: window 138.00 90.00 canvas 150.00 180.00 | Held 0.00 0.00 200.00 120.00 | Deep 0.00 0.00 300.00 180.00
+grownYNone: window 138.00 90.00 canvas 150.00 200.00 | Held 0.00 0.00 150.00 200.00 | Deep 0.00 0.00 170.00 200.00
+grownWordsYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 72.00 | Words 0.00 0.00 150.00 72.00
+grownBothYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 142.00 72.00 | Words 0.00 0.00 142.00 72.00
+wordsYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+wordsPartYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 75.00 90.00
+wordsBothYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 142.00 72.00
+wordsDeepYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 75.00 45.00 | Words 0.00 0.00 75.00 36.00
+listTallYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 200.00
+listHalfYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 170.00 200.00
+listBoxYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+listWordsYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+listWordsBothYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 142.00 72.00
+ownWideYNone: window 138.00 78.00 canvas 300.00 90.00 | Held 0.00 0.00 150.00 90.00
+ownPastWideYNone: window 150.00 78.00 canvas 300.00 90.00 | Held 330.00 120.00 50.00 40.00
+ownWordsWideYNone: window 150.00 78.00 canvas 300.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownListWideYNone: window 138.00 78.00 canvas 300.00 100.00 | Held 0.00 0.00 300.00 100.00
+ownListWordsWideYNone: window 150.00 78.00 canvas 300.00 90.00 | Words 0.00 0.00 300.00 72.00
+ownPadsWideYNone: window 138.00 78.00 canvas 300.00 98.00 | Held 324.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsWideYNone: window 138.00 78.00 canvas 300.00 95.00 | Held 324.00 129.50 50.00 40.00 | Whole 30.00 9.50 150.00 90.00
+ownTallYNone: window 138.00 90.00 canvas 150.00 110.00 | Held 0.00 0.00 150.00 90.00
+ownPastTallYNone: window 138.00 90.00 canvas 150.00 180.00 | Held 180.00 120.00 50.00 40.00
+ownWordsTallYNone: window 138.00 90.00 canvas 150.00 110.00 | Words 0.00 0.00 150.00 72.00
+ownListTallYNone: window 138.00 90.00 canvas 150.00 110.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsTallYNone: window 138.00 90.00 canvas 150.00 110.00 | Words 0.00 0.00 150.00 72.00
+ownPadsTallYNone: window 138.00 90.00 canvas 150.00 188.00 | Held 174.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsTallYNone: window 138.00 90.00 canvas 150.00 185.00 | Held 174.00 138.50 50.00 40.00 | Whole 15.00 18.50 150.00 90.00
+ownNearYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00
+ownPastNearYNone: window 138.00 78.00 canvas 150.00 148.00 | Held 180.00 120.00 50.00 40.00
+ownWordsNearYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownListNearYNone: window 138.00 78.00 canvas 150.00 100.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsNearYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownPadsNearYNone: window 138.00 78.00 canvas 150.00 156.00 | Held 174.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsNearYNone: window 138.00 78.00 canvas 150.00 153.00 | Held 174.00 135.30 50.00 40.00 | Whole 15.00 15.30 150.00 90.00
+ownUnderYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00
+ownPastUnderYNone: window 138.00 90.00 canvas 150.00 147.00 | Held 180.00 120.00 50.00 40.00
+ownWordsUnderYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownListUnderYNone: window 138.00 90.00 canvas 150.00 100.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsUnderYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownPadsUnderYNone: window 138.00 90.00 canvas 150.00 155.00 | Held 174.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsUnderYNone: window 138.00 90.00 canvas 150.00 152.00 | Held 174.00 135.20 50.00 40.00 | Whole 15.00 15.20 150.00 90.00
+ownPartYNone: window 138.00 90.00 canvas 150.00 102.20 | Held 0.00 0.00 150.00 90.00
+ownPastPartYNone: window 138.00 90.00 canvas 150.00 172.20 | Held 180.00 120.00 50.00 40.00
+ownWordsPartYNone: window 138.00 90.00 canvas 150.00 102.20 | Words 0.00 0.00 150.00 72.00
+ownListPartYNone: window 138.00 90.00 canvas 150.00 102.20 | Held 0.00 0.00 150.00 100.00
+ownListWordsPartYNone: window 138.00 90.00 canvas 150.00 102.20 | Words 0.00 0.00 150.00 72.00
+ownPadsPartYNone: window 138.00 90.00 canvas 150.00 180.20 | Held 174.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsPartYNone: window 138.00 90.00 canvas 150.00 177.20 | Held 174.00 137.72 50.00 40.00 | Whole 15.00 17.72 150.00 90.00
+wrapsYNone: window 150.00 90.00 canvas 150.00 90.00 | Row 0.00 0.00 70.00 30.00 | Row 70.00 0.00 70.00 30.00 | Row 0.00 30.00 70.00 30.00 | Row 70.00 30.00 70.00 30.00
+wholeTallXYNone: window 138.00 90.00 canvas 150.00 200.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 200.00
+wholeWholeXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 150.00 90.00
+wholeSmallXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 40.00
+halfTallXYNone: window 138.00 90.00 canvas 150.00 200.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 50.00 200.00
+halfPastXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 75.00 135.00
+halfPlacedXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 75.00 45.00 75.00 45.00 | Deep 75.00 45.00 100.00 80.00
+boxTallXYNone: window 138.00 78.00 canvas 170.00 200.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+boxPlacedXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 40.00 40.00 | Deep 70.00 70.00 50.00 60.00
+boxWholeXYNone: window 138.00 78.00 canvas 300.00 180.00 | Held 0.00 0.00 200.00 120.00 | Deep 0.00 0.00 300.00 180.00
+grownXYNone: window 138.00 78.00 canvas 170.00 200.00 | Held 0.00 0.00 150.00 200.00 | Deep 0.00 0.00 170.00 200.00
+grownWordsXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 72.00 | Words 0.00 0.00 150.00 72.00
+grownBothXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 142.00 72.00 | Words 0.00 0.00 142.00 72.00
+wordsXYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+wordsPartXYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 75.00 90.00
+wordsBothXYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 142.00 72.00
+wordsDeepXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 75.00 45.00 | Words 0.00 0.00 75.00 36.00
+listTallXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 200.00
+listHalfXYNone: window 150.00 78.00 canvas 170.00 90.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 170.00 200.00
+listBoxXYNone: window 150.00 78.00 canvas 170.00 90.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+listWordsXYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+listWordsBothXYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 142.00 72.00
+ownWideXYNone: window 138.00 78.00 canvas 300.00 90.00 | Held 0.00 0.00 150.00 90.00
+ownPastWideXYNone: window 150.00 78.00 canvas 380.00 90.00 | Held 180.00 120.00 50.00 40.00
+ownWordsWideXYNone: window 150.00 78.00 canvas 300.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownListWideXYNone: window 138.00 78.00 canvas 300.00 100.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsWideXYNone: window 150.00 78.00 canvas 300.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownPadsWideXYNone: window 138.00 78.00 canvas 390.00 98.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsWideXYNone: window 138.00 78.00 canvas 386.00 95.00 | Held 218.60 129.50 50.00 40.00 | Whole 38.60 9.50 150.00 90.00
+ownTallXYNone: window 138.00 78.00 canvas 150.00 110.00 | Held 0.00 0.00 150.00 90.00
+ownPastTallXYNone: window 138.00 90.00 canvas 150.00 180.00 | Held 180.00 120.00 50.00 40.00
+ownWordsTallXYNone: window 138.00 78.00 canvas 150.00 110.00 | Words 0.00 0.00 150.00 72.00
+ownListTallXYNone: window 138.00 78.00 canvas 150.00 110.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsTallXYNone: window 138.00 78.00 canvas 150.00 110.00 | Words 0.00 0.00 150.00 72.00
+ownPadsTallXYNone: window 138.00 78.00 canvas 160.00 188.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsTallXYNone: window 138.00 78.00 canvas 156.00 185.00 | Held 195.60 138.50 50.00 40.00 | Whole 15.60 18.50 150.00 90.00
+ownNearXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00
+ownPastNearXYNone: window 138.00 78.00 canvas 218.00 148.00 | Held 180.00 120.00 50.00 40.00
+ownWordsNearXYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownListNearXYNone: window 138.00 78.00 canvas 150.00 100.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsNearXYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownPadsNearXYNone: window 138.00 78.00 canvas 228.00 156.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsNearXYNone: window 138.00 78.00 canvas 224.00 153.00 | Held 202.40 135.30 50.00 40.00 | Whole 22.40 15.30 150.00 90.00
+ownUnderXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00
+ownPastUnderXYNone: window 138.00 78.00 canvas 217.00 147.00 | Held 180.00 120.00 50.00 40.00
+ownWordsUnderXYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownListUnderXYNone: window 138.00 78.00 canvas 150.00 100.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsUnderXYNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownPadsUnderXYNone: window 138.00 78.00 canvas 227.00 155.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsUnderXYNone: window 138.00 78.00 canvas 223.00 152.00 | Held 202.30 135.20 50.00 40.00 | Whole 22.30 15.20 150.00 90.00
+ownPartXYNone: window 138.00 78.00 canvas 150.00 102.20 | Held 0.00 0.00 150.00 90.00
+ownPastPartXYNone: window 138.00 78.00 canvas 195.20 172.20 | Held 180.00 120.00 50.00 40.00
+ownWordsPartXYNone: window 138.00 78.00 canvas 150.00 102.20 | Words 0.00 0.00 150.00 72.00
+ownListPartXYNone: window 138.00 78.00 canvas 150.00 102.20 | Held 0.00 0.00 150.00 100.00
+ownListWordsPartXYNone: window 138.00 78.00 canvas 150.00 102.20 | Words 0.00 0.00 150.00 72.00
+ownPadsPartXYNone: window 138.00 78.00 canvas 205.20 180.20 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsPartXYNone: window 138.00 78.00 canvas 201.20 177.20 | Held 200.12 137.72 50.00 40.00 | Whole 20.12 17.72 150.00 90.00
+wrapsXYNone: window 150.00 90.00 canvas 150.00 90.00 | Row 0.00 0.00 70.00 30.00 | Row 70.00 0.00 70.00 30.00 | Row 0.00 30.00 70.00 30.00 | Row 70.00 30.00 70.00 30.00
+wholeTallYBar: window 138.00 90.00 canvas 138.00 200.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 200.00
+wholeWholeYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 150.00 90.00
+wholeSmallYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 40.00
+halfTallYBar: window 138.00 90.00 canvas 138.00 200.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 50.00 200.00
+halfPastYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 75.00 135.00
+halfPlacedYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 75.00 45.00 75.00 45.00 | Deep 75.00 45.00 100.00 80.00
+boxTallYBar: window 138.00 90.00 canvas 138.00 200.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+boxPlacedYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 40.00 40.00 | Deep 70.00 70.00 50.00 60.00
+boxWholeYBar: window 138.00 90.00 canvas 138.00 180.00 | Held 0.00 0.00 200.00 120.00 | Deep 0.00 0.00 300.00 180.00
+grownYBar: window 138.00 90.00 canvas 138.00 200.00 | Held 0.00 0.00 150.00 200.00 | Deep 0.00 0.00 170.00 200.00
+grownWordsYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Words 0.00 0.00 150.00 90.00
+grownBothYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 120.00 90.00 | Words 0.00 0.00 120.00 90.00
+wordsYBar: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 90.00
+wordsPartYBar: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 75.00 90.00
+wordsBothYBar: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 120.00 90.00
+wordsDeepYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 75.00 45.00 | Words 0.00 0.00 75.00 36.00
+listTallYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 200.00
+listHalfYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 170.00 200.00
+listBoxYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+listWordsYBar: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 90.00
+listWordsBothYBar: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 120.00 90.00
+ownWideYBar: window 138.00 78.00 canvas 300.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastWideYBar: window 138.00 78.00 canvas 300.00 82.00 | Held 330.00 120.00 50.00 40.00
+ownWordsWideYBar: window 138.00 78.00 canvas 300.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownListWideYBar: window 138.00 78.00 canvas 300.00 112.00 | Held 0.00 0.00 300.00 100.00
+ownListWordsWideYBar: window 138.00 78.00 canvas 300.00 84.00 | Words 0.00 0.00 300.00 72.00
+ownPadsWideYBar: window 138.00 78.00 canvas 300.00 110.00 | Held 324.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsWideYBar: window 138.00 78.00 canvas 300.00 107.00 | Held 324.00 130.70 50.00 40.00 | Whole 30.00 10.70 150.00 90.00
+ownTallYBar: window 138.00 90.00 canvas 138.00 110.00 | Held 0.00 0.00 150.00 90.00
+ownPastTallYBar: window 138.00 90.00 canvas 138.00 180.00 | Held 168.00 120.00 50.00 40.00
+ownWordsTallYBar: window 138.00 90.00 canvas 138.00 110.00 | Words 0.00 0.00 150.00 90.00
+ownListTallYBar: window 138.00 90.00 canvas 138.00 110.00 | Held 0.00 0.00 138.00 100.00
+ownListWordsTallYBar: window 138.00 90.00 canvas 138.00 110.00 | Words 0.00 0.00 138.00 90.00
+ownPadsTallYBar: window 138.00 90.00 canvas 138.00 188.00 | Held 162.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsTallYBar: window 138.00 90.00 canvas 138.00 185.00 | Held 162.00 138.50 50.00 40.00 | Whole 13.80 18.50 150.00 90.00
+ownNearYBar: window 138.00 78.00 canvas 138.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastNearYBar: window 138.00 78.00 canvas 138.00 160.00 | Held 168.00 120.00 50.00 40.00
+ownWordsNearYBar: window 138.00 78.00 canvas 138.00 102.00 | Words 0.00 0.00 150.00 90.00
+ownListNearYBar: window 138.00 78.00 canvas 138.00 112.00 | Held 0.00 0.00 138.00 100.00
+ownListWordsNearYBar: window 138.00 78.00 canvas 138.00 102.00 | Words 0.00 0.00 138.00 90.00
+ownPadsNearYBar: window 138.00 78.00 canvas 138.00 168.00 | Held 162.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsNearYBar: window 138.00 78.00 canvas 138.00 165.00 | Held 162.00 136.50 50.00 40.00 | Whole 13.80 16.50 150.00 90.00
+ownUnderYBar: window 138.00 90.00 canvas 138.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastUnderYBar: window 138.00 90.00 canvas 138.00 159.00 | Held 168.00 120.00 50.00 40.00
+ownWordsUnderYBar: window 138.00 90.00 canvas 138.00 102.00 | Words 0.00 0.00 150.00 90.00
+ownListUnderYBar: window 138.00 90.00 canvas 138.00 112.00 | Held 0.00 0.00 138.00 100.00
+ownListWordsUnderYBar: window 138.00 90.00 canvas 138.00 102.00 | Words 0.00 0.00 138.00 90.00
+ownPadsUnderYBar: window 138.00 90.00 canvas 138.00 167.00 | Held 162.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsUnderYBar: window 138.00 90.00 canvas 138.00 164.00 | Held 162.00 136.40 50.00 40.00 | Whole 13.80 16.40 150.00 90.00
+ownPartYBar: window 138.00 90.00 canvas 138.00 102.20 | Held 0.00 0.00 150.00 90.00
+ownPastPartYBar: window 138.00 90.00 canvas 138.00 172.20 | Held 168.00 120.00 50.00 40.00
+ownWordsPartYBar: window 138.00 90.00 canvas 138.00 102.20 | Words 0.00 0.00 150.00 90.00
+ownListPartYBar: window 138.00 90.00 canvas 138.00 102.20 | Held 0.00 0.00 138.00 100.00
+ownListWordsPartYBar: window 138.00 90.00 canvas 138.00 102.20 | Words 0.00 0.00 138.00 90.00
+ownPadsPartYBar: window 138.00 90.00 canvas 138.00 180.20 | Held 162.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsPartYBar: window 138.00 90.00 canvas 138.00 177.20 | Held 162.00 137.72 50.00 40.00 | Whole 13.80 17.72 150.00 90.00
+wrapsYBar: window 138.00 90.00 canvas 138.00 120.00 | Row 0.00 0.00 70.00 30.00 | Row 0.00 30.00 70.00 30.00 | Row 0.00 60.00 70.00 30.00 | Row 0.00 90.00 70.00 30.00
+wholeTallXYBar: window 138.00 90.00 canvas 138.00 212.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 200.00
+wholeWholeXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 150.00 90.00
+wholeSmallXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 40.00
+halfTallXYBar: window 138.00 90.00 canvas 138.00 212.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 50.00 200.00
+halfPastXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 75.00 135.00
+halfPlacedXYBar: window 138.00 90.00 canvas 138.00 92.00 | Held 75.00 45.00 75.00 45.00 | Deep 75.00 45.00 100.00 80.00
+boxTallXYBar: window 138.00 78.00 canvas 182.00 212.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+boxPlacedXYBar: window 138.00 90.00 canvas 138.00 102.00 | Held 0.00 0.00 40.00 40.00 | Deep 70.00 70.00 50.00 60.00
+boxWholeXYBar: window 138.00 78.00 canvas 312.00 192.00 | Held 0.00 0.00 200.00 120.00 | Deep 0.00 0.00 300.00 180.00
+grownXYBar: window 138.00 78.00 canvas 182.00 212.00 | Held 0.00 0.00 150.00 200.00 | Deep 0.00 0.00 170.00 200.00
+grownWordsXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 72.00 | Words 0.00 0.00 150.00 72.00
+grownBothXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 120.00 72.00 | Words 0.00 0.00 120.00 72.00
+wordsXYBar: window 138.00 78.00 canvas 162.00 84.00 | Words 0.00 0.00 150.00 72.00
+wordsPartXYBar: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 75.00 72.00
+wordsBothXYBar: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 120.00 72.00
+wordsDeepXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 75.00 45.00 | Words 0.00 0.00 75.00 36.00
+listTallXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 200.00
+listHalfXYBar: window 150.00 78.00 canvas 182.00 78.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 170.00 200.00
+listBoxXYBar: window 150.00 78.00 canvas 182.00 78.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+listWordsXYBar: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+listWordsBothXYBar: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 120.00 72.00
+ownWideXYBar: window 138.00 78.00 canvas 300.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastWideXYBar: window 138.00 78.00 canvas 392.00 82.00 | Held 180.00 120.00 50.00 40.00
+ownWordsWideXYBar: window 138.00 78.00 canvas 300.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownListWideXYBar: window 138.00 78.00 canvas 300.00 112.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsWideXYBar: window 138.00 78.00 canvas 300.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownPadsWideXYBar: window 138.00 78.00 canvas 402.00 110.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsWideXYBar: window 138.00 78.00 canvas 398.00 107.00 | Held 219.80 130.70 50.00 40.00 | Whole 39.80 10.70 150.00 90.00
+ownTallXYBar: window 138.00 78.00 canvas 162.00 110.00 | Held 0.00 0.00 150.00 90.00
+ownPastTallXYBar: window 138.00 90.00 canvas 138.00 192.00 | Held 180.00 120.00 50.00 40.00
+ownWordsTallXYBar: window 138.00 78.00 canvas 162.00 110.00 | Words 0.00 0.00 150.00 72.00
+ownListTallXYBar: window 138.00 78.00 canvas 150.00 112.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsTallXYBar: window 138.00 78.00 canvas 150.00 110.00 | Words 0.00 0.00 150.00 72.00
+ownPadsTallXYBar: window 138.00 78.00 canvas 172.00 200.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsTallXYBar: window 138.00 78.00 canvas 168.00 197.00 | Held 196.80 139.70 50.00 40.00 | Whole 16.80 19.70 150.00 90.00
+ownNearXYBar: window 138.00 78.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastNearXYBar: window 138.00 78.00 canvas 230.00 160.00 | Held 180.00 120.00 50.00 40.00
+ownWordsNearXYBar: window 138.00 78.00 canvas 162.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownListNearXYBar: window 138.00 78.00 canvas 150.00 112.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsNearXYBar: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownPadsNearXYBar: window 138.00 78.00 canvas 240.00 168.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsNearXYBar: window 138.00 78.00 canvas 236.00 165.00 | Held 203.60 136.50 50.00 40.00 | Whole 23.60 16.50 150.00 90.00
+ownUnderXYBar: window 138.00 78.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastUnderXYBar: window 138.00 78.00 canvas 229.00 159.00 | Held 180.00 120.00 50.00 40.00
+ownWordsUnderXYBar: window 138.00 78.00 canvas 162.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownListUnderXYBar: window 138.00 78.00 canvas 150.00 112.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsUnderXYBar: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 72.00
+ownPadsUnderXYBar: window 138.00 78.00 canvas 239.00 167.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsUnderXYBar: window 138.00 78.00 canvas 235.00 164.00 | Held 203.50 136.40 50.00 40.00 | Whole 23.50 16.40 150.00 90.00
+ownPartXYBar: window 138.00 78.00 canvas 162.00 102.20 | Held 0.00 0.00 150.00 90.00
+ownPastPartXYBar: window 138.00 78.00 canvas 207.20 184.20 | Held 180.00 120.00 50.00 40.00
+ownWordsPartXYBar: window 138.00 78.00 canvas 162.00 102.20 | Words 0.00 0.00 150.00 72.00
+ownListPartXYBar: window 138.00 78.00 canvas 150.00 112.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsPartXYBar: window 138.00 78.00 canvas 150.00 102.20 | Words 0.00 0.00 150.00 72.00
+ownPadsPartXYBar: window 138.00 78.00 canvas 217.20 192.20 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsPartXYBar: window 138.00 78.00 canvas 213.20 189.20 | Held 201.32 138.92 50.00 40.00 | Whole 21.32 18.92 150.00 90.00
+wrapsXYBar: window 138.00 90.00 canvas 138.00 132.00 | Row 0.00 0.00 70.00 30.00 | Row 70.00 0.00 70.00 30.00 | Row 0.00 30.00 70.00 30.00 | Row 70.00 30.00 70.00 30.00
+wholeTallYAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 200.00
+wholeWholeYAlways: window 150.00 90.00 canvas 138.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 150.00 90.00
+wholeSmallYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 40.00
+halfTallYAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 50.00 200.00
+halfPastYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 75.00 135.00
+halfPlacedYAlways: window 138.00 90.00 canvas 138.00 92.00 | Held 69.00 45.00 75.00 45.00 | Deep 69.00 45.00 100.00 80.00
+boxTallYAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+boxPlacedYAlways: window 138.00 90.00 canvas 138.00 102.00 | Held 0.00 0.00 40.00 40.00 | Deep 70.00 70.00 50.00 60.00
+boxWholeYAlways: window 138.00 90.00 canvas 138.00 192.00 | Held 0.00 0.00 200.00 120.00 | Deep 0.00 0.00 300.00 180.00
+grownYAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 0.00 0.00 150.00 200.00 | Deep 0.00 0.00 170.00 200.00
+grownWordsYAlways: window 150.00 90.00 canvas 138.00 84.00 | Held 0.00 0.00 150.00 72.00 | Words 0.00 0.00 150.00 72.00
+grownBothYAlways: window 150.00 90.00 canvas 138.00 84.00 | Held 0.00 0.00 120.00 72.00 | Words 0.00 0.00 120.00 72.00
+wordsYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 150.00 72.00
+wordsPartYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 75.00 72.00
+wordsBothYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 120.00 72.00
+wordsDeepYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 75.00 45.00 | Words 0.00 0.00 75.00 36.00
+listTallYAlways: window 150.00 90.00 canvas 138.00 90.00 | Held 0.00 0.00 138.00 90.00 | Deep 0.00 0.00 50.00 200.00
+listHalfYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 69.00 45.00 | Deep 0.00 0.00 170.00 200.00
+listBoxYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+listWordsYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 138.00 72.00
+listWordsBothYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 120.00 72.00
+ownWideYAlways: window 138.00 78.00 canvas 300.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastWideYAlways: window 138.00 78.00 canvas 300.00 82.00 | Held 330.00 120.00 50.00 40.00
+ownWordsWideYAlways: window 138.00 78.00 canvas 300.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownListWideYAlways: window 138.00 78.00 canvas 300.00 112.00 | Held 0.00 0.00 300.00 100.00
+ownListWordsWideYAlways: window 138.00 78.00 canvas 300.00 84.00 | Words 0.00 0.00 300.00 72.00
+ownPadsWideYAlways: window 138.00 78.00 canvas 300.00 110.00 | Held 324.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsWideYAlways: window 138.00 78.00 canvas 300.00 107.00 | Held 324.00 130.70 50.00 40.00 | Whole 30.00 10.70 150.00 90.00
+ownTallYAlways: window 138.00 90.00 canvas 138.00 110.00 | Held 0.00 0.00 150.00 90.00
+ownPastTallYAlways: window 138.00 90.00 canvas 138.00 192.00 | Held 168.00 120.00 50.00 40.00
+ownWordsTallYAlways: window 138.00 90.00 canvas 138.00 110.00 | Words 0.00 0.00 150.00 72.00
+ownListTallYAlways: window 138.00 90.00 canvas 138.00 112.00 | Held 0.00 0.00 138.00 100.00
+ownListWordsTallYAlways: window 138.00 90.00 canvas 138.00 110.00 | Words 0.00 0.00 138.00 72.00
+ownPadsTallYAlways: window 138.00 90.00 canvas 138.00 200.00 | Held 162.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsTallYAlways: window 138.00 90.00 canvas 138.00 197.00 | Held 162.00 139.70 50.00 40.00 | Whole 13.80 19.70 150.00 90.00
+ownNearYAlways: window 138.00 78.00 canvas 138.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastNearYAlways: window 138.00 78.00 canvas 138.00 160.00 | Held 168.00 120.00 50.00 40.00
+ownWordsNearYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownListNearYAlways: window 138.00 78.00 canvas 138.00 112.00 | Held 0.00 0.00 138.00 100.00
+ownListWordsNearYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 138.00 72.00
+ownPadsNearYAlways: window 138.00 78.00 canvas 138.00 168.00 | Held 162.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsNearYAlways: window 138.00 78.00 canvas 138.00 165.00 | Held 162.00 136.50 50.00 40.00 | Whole 13.80 16.50 150.00 90.00
+ownUnderYAlways: window 138.00 90.00 canvas 138.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastUnderYAlways: window 138.00 90.00 canvas 138.00 159.00 | Held 168.00 120.00 50.00 40.00
+ownWordsUnderYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownListUnderYAlways: window 138.00 90.00 canvas 138.00 112.00 | Held 0.00 0.00 138.00 100.00
+ownListWordsUnderYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 138.00 72.00
+ownPadsUnderYAlways: window 138.00 90.00 canvas 138.00 167.00 | Held 162.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsUnderYAlways: window 138.00 90.00 canvas 138.00 164.00 | Held 162.00 136.40 50.00 40.00 | Whole 13.80 16.40 150.00 90.00
+ownPartYAlways: window 138.00 90.00 canvas 138.00 102.20 | Held 0.00 0.00 150.00 90.00
+ownPastPartYAlways: window 138.00 90.00 canvas 138.00 184.20 | Held 168.00 120.00 50.00 40.00
+ownWordsPartYAlways: window 138.00 90.00 canvas 138.00 102.20 | Words 0.00 0.00 150.00 72.00
+ownListPartYAlways: window 138.00 90.00 canvas 138.00 112.00 | Held 0.00 0.00 138.00 100.00
+ownListWordsPartYAlways: window 138.00 90.00 canvas 138.00 102.20 | Words 0.00 0.00 138.00 72.00
+ownPadsPartYAlways: window 138.00 90.00 canvas 138.00 192.20 | Held 162.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsPartYAlways: window 138.00 90.00 canvas 138.00 189.20 | Held 162.00 138.92 50.00 40.00 | Whole 13.80 18.92 150.00 90.00
+wrapsYAlways: window 138.00 90.00 canvas 138.00 132.00 | Row 0.00 0.00 70.00 30.00 | Row 0.00 30.00 70.00 30.00 | Row 0.00 60.00 70.00 30.00 | Row 0.00 90.00 70.00 30.00
+wholeTallXYAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 200.00
+wholeWholeXYAlways: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 150.00 90.00
+wholeSmallXYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 40.00
+halfTallXYAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 50.00 200.00
+halfPastXYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 75.00 135.00
+halfPlacedXYAlways: window 138.00 90.00 canvas 138.00 92.00 | Held 75.00 45.00 75.00 45.00 | Deep 75.00 45.00 100.00 80.00
+boxTallXYAlways: window 138.00 78.00 canvas 182.00 212.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+boxPlacedXYAlways: window 138.00 90.00 canvas 138.00 102.00 | Held 0.00 0.00 40.00 40.00 | Deep 70.00 70.00 50.00 60.00
+boxWholeXYAlways: window 138.00 78.00 canvas 312.00 192.00 | Held 0.00 0.00 200.00 120.00 | Deep 0.00 0.00 300.00 180.00
+grownXYAlways: window 138.00 78.00 canvas 182.00 212.00 | Held 0.00 0.00 150.00 200.00 | Deep 0.00 0.00 170.00 200.00
+grownWordsXYAlways: window 150.00 90.00 canvas 150.00 84.00 | Held 0.00 0.00 150.00 72.00 | Words 0.00 0.00 150.00 72.00
+grownBothXYAlways: window 150.00 90.00 canvas 138.00 84.00 | Held 0.00 0.00 120.00 72.00 | Words 0.00 0.00 120.00 72.00
+wordsXYAlways: window 138.00 78.00 canvas 162.00 84.00 | Words 0.00 0.00 150.00 72.00
+wordsPartXYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 75.00 72.00
+wordsBothXYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 120.00 72.00
+wordsDeepXYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 75.00 45.00 | Words 0.00 0.00 75.00 36.00
+listTallXYAlways: window 150.00 90.00 canvas 138.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 0.00 0.00 50.00 200.00
+listHalfXYAlways: window 150.00 78.00 canvas 182.00 78.00 | Held 0.00 0.00 75.00 45.00 | Deep 0.00 0.00 170.00 200.00
+listBoxXYAlways: window 150.00 78.00 canvas 182.00 78.00 | Held 0.00 0.00 40.00 40.00 | Deep 0.00 0.00 170.00 200.00
+listWordsXYAlways: window 150.00 90.00 canvas 150.00 84.00 | Words 0.00 0.00 150.00 72.00
+listWordsBothXYAlways: window 150.00 90.00 canvas 138.00 84.00 | Words 0.00 0.00 120.00 72.00
+ownWideXYAlways: window 138.00 78.00 canvas 300.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastWideXYAlways: window 138.00 78.00 canvas 392.00 82.00 | Held 180.00 120.00 50.00 40.00
+ownWordsWideXYAlways: window 138.00 78.00 canvas 300.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownListWideXYAlways: window 138.00 78.00 canvas 300.00 112.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsWideXYAlways: window 138.00 78.00 canvas 300.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownPadsWideXYAlways: window 138.00 78.00 canvas 402.00 110.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsWideXYAlways: window 138.00 78.00 canvas 398.00 107.00 | Held 219.80 130.70 50.00 40.00 | Whole 39.80 10.70 150.00 90.00
+ownTallXYAlways: window 138.00 78.00 canvas 162.00 110.00 | Held 0.00 0.00 150.00 90.00
+ownPastTallXYAlways: window 138.00 90.00 canvas 138.00 192.00 | Held 180.00 120.00 50.00 40.00
+ownWordsTallXYAlways: window 138.00 78.00 canvas 162.00 110.00 | Words 0.00 0.00 150.00 72.00
+ownListTallXYAlways: window 138.00 78.00 canvas 150.00 112.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsTallXYAlways: window 138.00 78.00 canvas 150.00 110.00 | Words 0.00 0.00 150.00 72.00
+ownPadsTallXYAlways: window 138.00 78.00 canvas 172.00 200.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsTallXYAlways: window 138.00 78.00 canvas 168.00 197.00 | Held 196.80 139.70 50.00 40.00 | Whole 16.80 19.70 150.00 90.00
+ownNearXYAlways: window 138.00 78.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastNearXYAlways: window 138.00 78.00 canvas 230.00 160.00 | Held 180.00 120.00 50.00 40.00
+ownWordsNearXYAlways: window 138.00 78.00 canvas 162.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownListNearXYAlways: window 138.00 78.00 canvas 150.00 112.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsNearXYAlways: window 150.00 90.00 canvas 150.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownPadsNearXYAlways: window 138.00 78.00 canvas 240.00 168.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsNearXYAlways: window 138.00 78.00 canvas 236.00 165.00 | Held 203.60 136.50 50.00 40.00 | Whole 23.60 16.50 150.00 90.00
+ownUnderXYAlways: window 138.00 78.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+ownPastUnderXYAlways: window 138.00 78.00 canvas 229.00 159.00 | Held 180.00 120.00 50.00 40.00
+ownWordsUnderXYAlways: window 138.00 78.00 canvas 162.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownListUnderXYAlways: window 138.00 78.00 canvas 150.00 112.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsUnderXYAlways: window 150.00 90.00 canvas 150.00 84.00 | Words 0.00 0.00 150.00 72.00
+ownPadsUnderXYAlways: window 138.00 78.00 canvas 239.00 167.00 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsUnderXYAlways: window 138.00 78.00 canvas 235.00 164.00 | Held 203.50 136.40 50.00 40.00 | Whole 23.50 16.40 150.00 90.00
+ownPartXYAlways: window 138.00 78.00 canvas 162.00 102.20 | Held 0.00 0.00 150.00 90.00
+ownPastPartXYAlways: window 138.00 78.00 canvas 207.20 184.20 | Held 180.00 120.00 50.00 40.00
+ownWordsPartXYAlways: window 138.00 78.00 canvas 162.00 102.20 | Words 0.00 0.00 150.00 72.00
+ownListPartXYAlways: window 138.00 78.00 canvas 150.00 112.00 | Held 0.00 0.00 150.00 100.00
+ownListWordsPartXYAlways: window 138.00 78.00 canvas 150.00 102.20 | Words 0.00 0.00 150.00 72.00
+ownPadsPartXYAlways: window 138.00 78.00 canvas 217.20 192.20 | Held 184.00 123.00 50.00 40.00 | Whole 4.00 3.00 150.00 90.00
+ownScaledPadsPartXYAlways: window 138.00 78.00 canvas 213.20 189.20 | Held 201.32 138.92 50.00 40.00 | Whole 21.32 18.92 150.00 90.00
+wrapsXYAlways: window 138.00 90.00 canvas 138.00 132.00 | Row 0.00 0.00 70.00 30.00 | Row 70.00 0.00 70.00 30.00 | Row 0.00 30.00 70.00 30.00 | Row 70.00 30.00 70.00 30.00
+scaledHalfNone: window 75.00 45.00 canvas 75.00 45.00 | Held 0.00 0.00 25.00 42.00
+scaledPastHalfNone: window 75.00 45.00 canvas 75.00 45.00 | Held 90.00 60.00 25.00 20.00
+scaledOwnHalfNone: window 69.00 39.00 canvas 85.00 90.00 | Held 100.00 60.00 25.00 20.00
+scaledWordsHalfNone: window 75.00 45.00 canvas 75.00 45.00 | Words 0.00 0.00 75.00 36.00
+scaledListHalfNone: window 69.00 39.00 canvas 75.00 65.50 | Held 0.00 0.00 75.00 25.00 | Words 0.00 29.50 75.00 36.00
+scaledHalfBar: window 75.00 45.00 canvas 75.00 45.00 | Held 0.00 0.00 25.00 42.00
+scaledPastHalfBar: window 75.00 45.00 canvas 75.00 45.00 | Held 90.00 60.00 25.00 20.00
+scaledOwnHalfBar: window 69.00 39.00 canvas 85.00 96.00 | Held 100.00 60.00 25.00 20.00
+scaledWordsHalfBar: window 75.00 45.00 canvas 75.00 45.00 | Words 0.00 0.00 75.00 45.00
+scaledListHalfBar: window 69.00 39.00 canvas 75.00 71.50 | Held 0.00 0.00 75.00 25.00 | Words 0.00 29.50 75.00 36.00
+scaledHalfAlways: window 67.50 45.00 canvas 67.50 48.00 | Held 0.00 0.00 25.00 42.00
+scaledPastHalfAlways: window 75.00 45.00 canvas 69.00 41.00 | Held 84.00 60.00 25.00 20.00
+scaledOwnHalfAlways: window 69.00 39.00 canvas 85.00 96.00 | Held 100.00 60.00 25.00 20.00
+scaledWordsHalfAlways: window 75.00 45.00 canvas 69.00 42.00 | Words 0.00 0.00 75.00 36.00
+scaledListHalfAlways: window 69.00 39.00 canvas 75.00 71.50 | Held 0.00 0.00 75.00 25.00 | Words 0.00 29.50 75.00 36.00
+scaledMoreNone: window 225.00 135.00 canvas 225.00 135.00 | Held 0.00 0.00 75.00 126.00
+scaledPastMoreNone: window 225.00 135.00 canvas 225.00 135.00 | Held 270.00 180.00 75.00 60.00
+scaledOwnMoreNone: window 207.00 117.00 canvas 255.00 270.00 | Held 300.00 180.00 75.00 60.00
+scaledWordsMoreNone: window 225.00 135.00 canvas 225.00 135.00 | Words 0.00 0.00 225.00 108.00
+scaledListMoreNone: window 207.00 117.00 canvas 315.00 196.50 | Held 0.00 0.00 225.00 75.00 | Words 0.00 88.50 225.00 108.00
+scaledMoreBar: window 225.00 135.00 canvas 225.00 135.00 | Held 0.00 0.00 75.00 126.00
+scaledPastMoreBar: window 225.00 135.00 canvas 225.00 135.00 | Held 270.00 180.00 75.00 60.00
+scaledOwnMoreBar: window 207.00 117.00 canvas 255.00 288.00 | Held 300.00 180.00 75.00 60.00
+scaledWordsMoreBar: window 225.00 135.00 canvas 225.00 135.00 | Words 0.00 0.00 225.00 108.00
+scaledListMoreBar: window 207.00 117.00 canvas 328.50 214.50 | Held 0.00 0.00 225.00 75.00 | Words 0.00 88.50 225.00 108.00
+scaledMoreAlways: window 202.50 135.00 canvas 202.50 144.00 | Held 0.00 0.00 75.00 126.00
+scaledPastMoreAlways: window 225.00 135.00 canvas 207.00 123.00 | Held 252.00 180.00 75.00 60.00
+scaledOwnMoreAlways: window 207.00 117.00 canvas 255.00 288.00 | Held 300.00 180.00 75.00 60.00
+scaledWordsMoreAlways: window 225.00 135.00 canvas 207.00 126.00 | Words 0.00 0.00 225.00 108.00
+scaledListMoreAlways: window 207.00 117.00 canvas 328.50 214.50 | Held 0.00 0.00 225.00 75.00 | Words 0.00 88.50 225.00 108.00

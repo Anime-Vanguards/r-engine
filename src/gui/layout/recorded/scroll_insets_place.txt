@@ -1,0 +1,108 @@
+pastYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+shortYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 130.00 70.00 50.00 40.00
+halfYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 75.00 45.00 150.00 90.00
+anchoredYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 125.00 75.00 50.00 40.00
+pastTallYNone: window 138.00 90.00 canvas 150.00 200.00 | Held 180.00 120.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+pastWideYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00 | Wide 0.00 0.00 300.00 20.00
+pastCanvasYNone: window 138.00 78.00 canvas 170.00 180.00 | Held 200.00 120.00 50.00 40.00
+pastBothYNone: window 138.00 78.00 canvas 300.00 370.00 | Held 330.00 120.00 50.00 40.00
+pastPadsYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 174.00 123.00 50.00 40.00
+scaledYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 120.00 72.00 75.00 45.00
+insideYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 180.00 120.00 50.00 40.00
+borderYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+pastXNone: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+shortXNone: window 150.00 90.00 canvas 150.00 90.00 | Held 130.00 70.00 50.00 40.00
+halfXNone: window 150.00 90.00 canvas 150.00 90.00 | Held 75.00 45.00 150.00 90.00
+anchoredXNone: window 150.00 90.00 canvas 150.00 90.00 | Held 125.00 75.00 50.00 40.00
+pastTallXNone: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+pastWideXNone: window 150.00 78.00 canvas 300.00 90.00 | Held 180.00 120.00 50.00 40.00 | Wide 0.00 0.00 300.00 20.00
+pastCanvasXNone: window 138.00 78.00 canvas 250.00 110.00 | Held 180.00 140.00 50.00 40.00
+pastBothXNone: window 138.00 78.00 canvas 380.00 300.00 | Held 180.00 330.00 50.00 40.00
+pastPadsXNone: window 150.00 90.00 canvas 150.00 90.00 | Held 184.00 115.00 50.00 40.00
+scaledXNone: window 150.00 90.00 canvas 150.00 90.00 | Held 120.00 72.00 75.00 45.00
+insideXNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 180.00 120.00 50.00 40.00
+borderXNone: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+pastXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+shortXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 130.00 70.00 50.00 40.00
+halfXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 75.00 45.00 150.00 90.00
+anchoredXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 125.00 75.00 50.00 40.00
+pastTallXYNone: window 138.00 90.00 canvas 150.00 200.00 | Held 180.00 120.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+pastWideXYNone: window 150.00 78.00 canvas 300.00 90.00 | Held 180.00 120.00 50.00 40.00 | Wide 0.00 0.00 300.00 20.00
+pastCanvasXYNone: window 138.00 78.00 canvas 250.00 180.00 | Held 180.00 120.00 50.00 40.00
+pastBothXYNone: window 138.00 78.00 canvas 380.00 370.00 | Held 180.00 120.00 50.00 40.00
+pastPadsXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 184.00 123.00 50.00 40.00
+scaledXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 120.00 72.00 75.00 45.00
+insideXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 180.00 120.00 50.00 40.00
+borderXYNone: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+pastYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+shortYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 130.00 70.00 50.00 40.00
+halfYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 75.00 45.00 150.00 90.00
+anchoredYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 125.00 75.00 50.00 40.00
+pastTallYBar: window 138.00 90.00 canvas 138.00 200.00 | Held 168.00 120.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+pastWideYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00 | Wide 0.00 0.00 300.00 20.00
+pastCanvasYBar: window 138.00 78.00 canvas 170.00 192.00 | Held 200.00 120.00 50.00 40.00
+pastBothYBar: window 138.00 78.00 canvas 300.00 382.00 | Held 330.00 120.00 50.00 40.00
+pastPadsYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 174.00 123.00 50.00 40.00
+scaledYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 120.00 72.00 75.00 45.00
+insideYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 180.00 120.00 50.00 40.00
+borderYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+pastXBar: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+shortXBar: window 150.00 90.00 canvas 150.00 90.00 | Held 130.00 70.00 50.00 40.00
+halfXBar: window 150.00 90.00 canvas 150.00 90.00 | Held 75.00 45.00 150.00 90.00
+anchoredXBar: window 150.00 90.00 canvas 150.00 90.00 | Held 125.00 75.00 50.00 40.00
+pastTallXBar: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+pastWideXBar: window 150.00 78.00 canvas 300.00 78.00 | Held 180.00 108.00 50.00 40.00 | Wide 0.00 0.00 300.00 20.00
+pastCanvasXBar: window 138.00 78.00 canvas 262.00 110.00 | Held 180.00 140.00 50.00 40.00
+pastBothXBar: window 138.00 78.00 canvas 392.00 300.00 | Held 180.00 330.00 50.00 40.00
+pastPadsXBar: window 150.00 90.00 canvas 150.00 90.00 | Held 184.00 115.00 50.00 40.00
+scaledXBar: window 150.00 90.00 canvas 150.00 90.00 | Held 120.00 72.00 75.00 45.00
+insideXBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 180.00 120.00 50.00 40.00
+borderXBar: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+pastXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+shortXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 130.00 70.00 50.00 40.00
+halfXYBar: window 138.00 78.00 canvas 162.00 102.00 | Held 75.00 45.00 150.00 90.00
+anchoredXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 125.00 75.00 50.00 40.00
+pastTallXYBar: window 138.00 90.00 canvas 138.00 212.00 | Held 180.00 120.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+pastWideXYBar: window 138.00 78.00 canvas 312.00 82.00 | Held 180.00 120.00 50.00 40.00 | Wide 0.00 0.00 300.00 20.00
+pastCanvasXYBar: window 138.00 78.00 canvas 262.00 192.00 | Held 180.00 120.00 50.00 40.00
+pastBothXYBar: window 138.00 78.00 canvas 392.00 382.00 | Held 180.00 120.00 50.00 40.00
+pastPadsXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 184.00 123.00 50.00 40.00
+scaledXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 120.00 72.00 75.00 45.00
+insideXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 150.00 90.00 | Deep 180.00 120.00 50.00 40.00
+borderXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 180.00 120.00 50.00 40.00
+pastYAlways: window 150.00 90.00 canvas 138.00 82.00 | Held 168.00 120.00 50.00 40.00
+shortYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 118.00 70.00 50.00 40.00
+halfYAlways: window 138.00 90.00 canvas 138.00 102.00 | Held 69.00 45.00 150.00 90.00
+anchoredYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 113.00 75.00 50.00 40.00
+pastTallYAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 168.00 120.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+pastWideYAlways: window 150.00 90.00 canvas 138.00 82.00 | Held 168.00 120.00 50.00 40.00 | Wide 0.00 0.00 300.00 20.00
+pastCanvasYAlways: window 138.00 78.00 canvas 170.00 192.00 | Held 200.00 120.00 50.00 40.00
+pastBothYAlways: window 138.00 78.00 canvas 300.00 382.00 | Held 330.00 120.00 50.00 40.00
+pastPadsYAlways: window 150.00 90.00 canvas 138.00 90.00 | Held 162.00 123.00 50.00 40.00
+scaledYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 110.40 72.00 75.00 45.00
+insideYAlways: window 150.00 90.00 canvas 138.00 82.00 | Held 0.00 0.00 150.00 90.00 | Deep 180.00 120.00 50.00 40.00
+borderYAlways: window 150.00 90.00 canvas 135.00 82.00 | Held 165.00 120.00 50.00 40.00
+pastXAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 180.00 108.00 50.00 40.00
+shortXAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 130.00 58.00 50.00 40.00
+halfXAlways: window 150.00 78.00 canvas 162.00 78.00 | Held 75.00 39.00 150.00 90.00
+anchoredXAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 125.00 63.00 50.00 40.00
+pastTallXAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 180.00 108.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+pastWideXAlways: window 150.00 78.00 canvas 312.00 78.00 | Held 180.00 108.00 50.00 40.00 | Wide 0.00 0.00 300.00 20.00
+pastCanvasXAlways: window 138.00 78.00 canvas 262.00 110.00 | Held 180.00 140.00 50.00 40.00
+pastBothXAlways: window 138.00 78.00 canvas 392.00 300.00 | Held 180.00 330.00 50.00 40.00
+pastPadsXAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 184.00 103.00 50.00 40.00
+scaledXAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 120.00 62.40 75.00 45.00
+insideXAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 150.00 90.00 | Deep 180.00 120.00 50.00 40.00
+borderXAlways: window 150.00 90.00 canvas 135.00 75.00 | Held 180.00 105.00 50.00 40.00
+pastXYAlways: window 150.00 90.00 canvas 138.00 82.00 | Held 180.00 120.00 50.00 40.00
+shortXYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 130.00 70.00 50.00 40.00
+halfXYAlways: window 138.00 78.00 canvas 162.00 102.00 | Held 75.00 45.00 150.00 90.00
+anchoredXYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 125.00 75.00 50.00 40.00
+pastTallXYAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 180.00 120.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+pastWideXYAlways: window 138.00 78.00 canvas 312.00 82.00 | Held 180.00 120.00 50.00 40.00 | Wide 0.00 0.00 300.00 20.00
+pastCanvasXYAlways: window 138.00 78.00 canvas 262.00 192.00 | Held 180.00 120.00 50.00 40.00
+pastBothXYAlways: window 138.00 78.00 canvas 392.00 382.00 | Held 180.00 120.00 50.00 40.00
+pastPadsXYAlways: window 150.00 90.00 canvas 138.00 90.00 | Held 184.00 123.00 50.00 40.00
+scaledXYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 120.00 72.00 75.00 45.00
+insideXYAlways: window 150.00 90.00 canvas 138.00 82.00 | Held 0.00 0.00 150.00 90.00 | Deep 180.00 120.00 50.00 40.00
+borderXYAlways: window 150.00 90.00 canvas 135.00 82.00 | Held 180.00 120.00 50.00 40.00

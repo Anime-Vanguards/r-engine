@@ -1,0 +1,84 @@
+wordsBoxPlainDownBar: window 150.00 44.00 canvas 150.00 44.00 | Words 0.00 0.00 150.00 36.00
+lowPlainDownBar: window 138.00 90.00 canvas 138.00 95.00 | Shaped 0.00 0.00 150.00 95.00
+lowMorePlainDownBar: window 138.00 90.00 canvas 138.00 120.00 | Shaped 0.00 0.00 150.00 120.00
+lowFitsPlainDownBar: window 150.00 90.00 canvas 150.00 90.00 | Shaped 0.00 0.00 150.00 85.00
+cellsPlainDownBar: window 138.00 90.00 canvas 138.00 175.00 | Cell1 0.00 0.00 70.00 40.00 | Cell2 0.00 45.00 70.00 40.00 | Cell3 0.00 90.00 70.00 40.00 | Cell4 0.00 135.00 70.00 40.00
+laterFitsPlainDownBar: window 138.00 90.00 canvas 138.00 200.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 54.00 | Words 0.00 0.00 150.00 54.00
+wordsListDownBar: window 138.00 90.00 canvas 138.00 108.00 | Words 0.00 0.00 138.00 54.00 | Words 0.00 54.00 138.00 54.00
+wordsBoxListDownBar: window 150.00 44.00 canvas 150.00 44.00 | Words 0.00 0.00 150.00 36.00
+lowListDownBar: window 150.00 90.00 canvas 150.00 90.00 | Shaped 0.00 0.00 150.00 95.00
+lowMoreListDownBar: window 138.00 90.00 canvas 138.00 110.40 | Shaped 0.00 -0.00 138.00 110.40
+lowFitsListDownBar: window 150.00 90.00 canvas 150.00 90.00 | Shaped 0.00 0.00 150.00 85.00
+laterFitsListDownBar: window 138.00 90.00 canvas 138.00 308.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 200.00 138.00 54.00 | Words 0.00 254.00 138.00 54.00
+wordsBoxPlainBothBar: window 150.00 44.00 canvas 150.00 44.00 | Words 0.00 0.00 150.00 36.00
+lowPlainBothBar: window 138.00 90.00 canvas 138.00 95.00 | Shaped 0.00 0.00 150.00 95.00
+lowMorePlainBothBar: window 138.00 90.00 canvas 138.00 120.00 | Shaped 0.00 0.00 150.00 120.00
+lowFitsPlainBothBar: window 150.00 90.00 canvas 150.00 90.00 | Shaped 0.00 0.00 150.00 85.00
+cellsPlainBothBar: window 138.00 90.00 canvas 138.00 175.00 | Cell1 0.00 0.00 70.00 40.00 | Cell2 0.00 45.00 70.00 40.00 | Cell3 0.00 90.00 70.00 40.00 | Cell4 0.00 135.00 70.00 40.00
+laterFitsPlainBothBar: window 138.00 90.00 canvas 138.00 200.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 54.00 | Words 0.00 0.00 150.00 54.00
+wordsListBothBar: window 138.00 90.00 canvas 138.00 108.00 | Words 0.00 0.00 138.00 54.00 | Words 0.00 54.00 138.00 54.00
+wordsBoxListBothBar: window 150.00 44.00 canvas 150.00 44.00 | Words 0.00 0.00 150.00 36.00
+lowListBothBar: window 150.00 90.00 canvas 150.00 90.00 | Shaped 0.00 0.00 150.00 95.00
+lowMoreListBothBar: window 138.00 90.00 canvas 138.00 110.40 | Shaped 0.00 -0.00 138.00 110.40
+lowFitsListBothBar: window 150.00 90.00 canvas 150.00 90.00 | Shaped 0.00 0.00 150.00 85.00
+laterFitsListBothBar: window 138.00 90.00 canvas 138.00 308.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 200.00 138.00 54.00 | Words 0.00 254.00 138.00 54.00
+wordsBoxPlainDownAlways: window 150.00 44.00 canvas 138.00 44.00 | Words 0.00 0.00 150.00 36.00
+lowPlainDownAlways: window 138.00 90.00 canvas 138.00 95.00 | Shaped 0.00 0.00 150.00 95.00
+lowMorePlainDownAlways: window 138.00 90.00 canvas 138.00 120.00 | Shaped 0.00 0.00 150.00 120.00
+lowFitsPlainDownAlways: window 150.00 90.00 canvas 138.00 90.00 | Shaped 0.00 0.00 150.00 85.00
+cellsPlainDownAlways: window 138.00 90.00 canvas 138.00 175.00 | Cell1 0.00 0.00 70.00 40.00 | Cell2 0.00 45.00 70.00 40.00 | Cell3 0.00 90.00 70.00 40.00 | Cell4 0.00 135.00 70.00 40.00
+laterFitsPlainDownAlways: window 138.00 90.00 canvas 138.00 200.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 54.00 | Words 0.00 0.00 150.00 54.00
+wordsListDownAlways: window 138.00 90.00 canvas 138.00 108.00 | Words 0.00 0.00 138.00 54.00 | Words 0.00 54.00 138.00 54.00
+wordsBoxListDownAlways: window 150.00 44.00 canvas 138.00 44.00 | Words 0.00 0.00 138.00 36.00
+lowListDownAlways: window 150.00 90.00 canvas 138.00 90.00 | Shaped 0.00 0.00 138.00 87.40
+lowMoreListDownAlways: window 138.00 90.00 canvas 138.00 110.40 | Shaped 0.00 -0.00 138.00 110.40
+lowFitsListDownAlways: window 150.00 90.00 canvas 138.00 90.00 | Shaped 0.00 0.00 138.00 78.20
+laterFitsListDownAlways: window 138.00 90.00 canvas 138.00 308.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 200.00 138.00 54.00 | Words 0.00 254.00 138.00 54.00
+wordsBoxPlainBothAlways: window 150.00 44.00 canvas 138.00 32.00 | Words 0.00 0.00 150.00 18.00
+lowPlainBothAlways: window 138.00 90.00 canvas 138.00 107.00 | Shaped 0.00 0.00 150.00 95.00
+lowMorePlainBothAlways: window 138.00 90.00 canvas 138.00 132.00 | Shaped 0.00 0.00 150.00 120.00
+lowFitsPlainBothAlways: window 138.00 90.00 canvas 138.00 97.00 | Shaped 0.00 0.00 150.00 85.00
+cellsPlainBothAlways: window 138.00 90.00 canvas 138.00 187.00 | Cell1 0.00 0.00 70.00 40.00 | Cell2 0.00 45.00 70.00 40.00 | Cell3 0.00 90.00 70.00 40.00 | Cell4 0.00 135.00 70.00 40.00
+laterFitsPlainBothAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 54.00 | Words 0.00 0.00 150.00 54.00
+wordsListBothAlways: window 138.00 90.00 canvas 138.00 120.00 | Words 0.00 0.00 138.00 54.00 | Words 0.00 54.00 138.00 54.00
+wordsBoxListBothAlways: window 150.00 44.00 canvas 138.00 32.00 | Words 0.00 0.00 138.00 18.00
+lowListBothAlways: window 138.00 90.00 canvas 138.00 99.40 | Shaped 0.00 0.00 138.00 87.40
+lowMoreListBothAlways: window 138.00 90.00 canvas 138.00 122.40 | Shaped 0.00 -0.00 138.00 110.40
+lowFitsListBothAlways: window 138.00 90.00 canvas 138.00 90.20 | Shaped 0.00 0.00 138.00 78.20
+laterFitsListBothAlways: window 138.00 90.00 canvas 138.00 320.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 200.00 138.00 54.00 | Words 0.00 254.00 138.00 54.00
+wordsBoxPlainDownNone: window 150.00 44.00 canvas 150.00 44.00 | Words 0.00 0.00 150.00 36.00
+lowPlainDownNone: window 138.00 90.00 canvas 150.00 95.00 | Shaped 0.00 0.00 150.00 95.00
+lowMorePlainDownNone: window 138.00 90.00 canvas 150.00 120.00 | Shaped 0.00 0.00 150.00 120.00
+lowFitsPlainDownNone: window 150.00 90.00 canvas 150.00 90.00 | Shaped 0.00 0.00 150.00 85.00
+cellsPlainDownNone: window 150.00 90.00 canvas 150.00 90.00 | Cell1 0.00 0.00 70.00 40.00 | Cell2 75.00 0.00 70.00 40.00 | Cell3 0.00 45.00 70.00 40.00 | Cell4 75.00 45.00 70.00 40.00
+laterFitsPlainDownNone: window 138.00 90.00 canvas 150.00 200.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 36.00 | Words 0.00 0.00 150.00 36.00
+wordsListDownNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 36.00 | Words 0.00 36.00 150.00 36.00
+wordsBoxListDownNone: window 150.00 44.00 canvas 150.00 44.00 | Words 0.00 0.00 150.00 36.00
+lowListDownNone: window 138.00 90.00 canvas 150.00 95.00 | Shaped 0.00 0.00 150.00 95.00
+lowMoreListDownNone: window 138.00 90.00 canvas 150.00 120.00 | Shaped 0.00 0.00 150.00 120.00
+lowFitsListDownNone: window 150.00 90.00 canvas 150.00 90.00 | Shaped 0.00 0.00 150.00 85.00
+laterFitsListDownNone: window 138.00 90.00 canvas 150.00 272.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 200.00 150.00 36.00 | Words 0.00 236.00 150.00 36.00
+wordsBoxPlainBothNone: window 150.00 44.00 canvas 150.00 44.00 | Words 0.00 0.00 150.00 36.00
+lowPlainBothNone: window 138.00 90.00 canvas 150.00 95.00 | Shaped 0.00 0.00 150.00 95.00
+lowMorePlainBothNone: window 138.00 90.00 canvas 150.00 120.00 | Shaped 0.00 0.00 150.00 120.00
+lowFitsPlainBothNone: window 150.00 90.00 canvas 150.00 90.00 | Shaped 0.00 0.00 150.00 85.00
+cellsPlainBothNone: window 150.00 90.00 canvas 150.00 90.00 | Cell1 0.00 0.00 70.00 40.00 | Cell2 75.00 0.00 70.00 40.00 | Cell3 0.00 45.00 70.00 40.00 | Cell4 75.00 45.00 70.00 40.00
+laterFitsPlainBothNone: window 138.00 90.00 canvas 150.00 200.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 36.00 | Words 0.00 0.00 150.00 36.00
+wordsListBothNone: window 150.00 90.00 canvas 150.00 90.00 | Words 0.00 0.00 150.00 36.00 | Words 0.00 36.00 150.00 36.00
+wordsBoxListBothNone: window 150.00 44.00 canvas 150.00 44.00 | Words 0.00 0.00 150.00 36.00
+lowListBothNone: window 138.00 90.00 canvas 150.00 95.00 | Shaped 0.00 0.00 150.00 95.00
+lowMoreListBothNone: window 138.00 90.00 canvas 150.00 120.00 | Shaped 0.00 0.00 150.00 120.00
+lowFitsListBothNone: window 150.00 90.00 canvas 150.00 90.00 | Shaped 0.00 0.00 150.00 85.00
+laterFitsListBothNone: window 138.00 90.00 canvas 150.00 272.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 200.00 150.00 36.00 | Words 0.00 236.00 150.00 36.00
+laterFitsPlainDownBar after: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 54.00 | Words 0.00 0.00 150.00 54.00
+laterFitsListDownBar after: window 138.00 90.00 canvas 138.00 108.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 138.00 54.00 | Words 0.00 54.00 138.00 54.00
+laterFitsPlainBothBar after: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 54.00 | Words 0.00 0.00 150.00 54.00
+laterFitsListBothBar after: window 138.00 90.00 canvas 138.00 108.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 138.00 54.00 | Words 0.00 54.00 138.00 54.00
+laterFitsPlainDownAlways after: window 150.00 90.00 canvas 138.00 90.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 54.00 | Words 0.00 0.00 150.00 54.00
+laterFitsListDownAlways after: window 138.00 90.00 canvas 138.00 108.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 138.00 54.00 | Words 0.00 54.00 138.00 54.00
+laterFitsPlainBothAlways after: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 54.00 | Words 0.00 0.00 150.00 54.00
+laterFitsListBothAlways after: window 138.00 90.00 canvas 138.00 120.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 138.00 54.00 | Words 0.00 54.00 138.00 54.00
+laterFitsPlainDownNone after: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 36.00 | Words 0.00 0.00 150.00 36.00
+laterFitsListDownNone after: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 36.00 | Words 0.00 36.00 150.00 36.00
+laterFitsPlainBothNone after: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 36.00 | Words 0.00 0.00 150.00 36.00
+laterFitsListBothNone after: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 20.00 200.00 | Words 0.00 0.00 150.00 36.00 | Words 0.00 36.00 150.00 36.00

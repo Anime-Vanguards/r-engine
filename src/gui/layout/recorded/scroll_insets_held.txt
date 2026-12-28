@@ -1,0 +1,82 @@
+fitsBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+nearBar: window 138.00 78.00 canvas 154.00 96.00 | Held 0.00 0.00 142.00 84.00
+nearDownBar: window 138.00 90.00 canvas 138.00 96.00 | Held 0.00 0.00 50.00 84.00
+nearAcrossBar: window 150.00 78.00 canvas 154.00 78.00 | Held 0.00 0.00 142.00 40.00
+edgeBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 138.00 78.00
+wideOnlyBar: window 150.00 78.00 canvas 162.00 78.00 | Held 0.00 0.00 150.00 40.00
+tallOnlyBar: window 138.00 90.00 canvas 138.00 102.00 | Held 0.00 0.00 50.00 90.00
+partBar: window 138.00 78.00 canvas 154.50 97.50 | Held 0.00 0.00 142.50 85.50
+wholeDownBar: window 138.00 78.00 canvas 162.00 90.00 | Held 0.00 0.00 150.00 90.00
+wholeAcrossBar: window 138.00 78.00 canvas 150.00 102.00 | Held 0.00 0.00 150.00 90.00
+wholeBorderBar: window 135.00 75.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+wholeXBar: window 150.00 78.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+wholeYBar: window 138.00 90.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+wholeCanvasBar: window 138.00 78.00 canvas 142.00 102.00 | Held 0.00 0.00 150.00 90.00
+wholePadBar: window 138.00 78.00 canvas 172.00 110.00 | Held 4.00 3.00 150.00 90.00
+tallPadBar: window 138.00 90.00 canvas 138.00 208.00 | Whole 13.80 3.00 150.00 90.00 | Held 13.80 3.00 50.00 200.00
+deepBar: window 150.00 90.00 canvas 150.00 90.00 | Whole 0.00 0.00 135.00 45.00 | Held 0.00 0.00 135.00 135.00
+atEndYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 100.00 50.00 50.00 40.00
+atEndYTallBar: window 138.00 90.00 canvas 138.00 200.00 | Held 88.00 50.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+atEndXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 100.00 50.00 50.00 40.00
+atEndXYTallBar: window 138.00 90.00 canvas 138.00 212.00 | Held 100.00 50.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+atMidYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 50.00 25.00 50.00 40.00
+atMidYTallBar: window 138.00 90.00 canvas 138.00 200.00 | Held 44.00 25.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+atMidXYBar: window 150.00 90.00 canvas 150.00 90.00 | Held 50.00 25.00 50.00 40.00
+atMidXYTallBar: window 138.00 90.00 canvas 138.00 212.00 | Held 50.00 25.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+listFewBar: window 150.00 90.00 canvas 150.00 90.00 | Row1 0.00 0.00 150.00 41.00
+listBothFewBar: window 150.00 90.00 canvas 150.00 90.00 | Row1 0.00 0.00 150.00 41.00
+listNearBar: window 150.00 90.00 canvas 150.00 90.00 | Row1 0.00 0.00 150.00 41.00 | Row2 0.00 43.00 150.00 41.00
+listBothNearBar: window 138.00 78.00 canvas 150.00 96.00 | Row1 0.00 0.00 150.00 41.00 | Row2 0.00 43.00 150.00 41.00
+listManyBar: window 138.00 90.00 canvas 138.00 213.00 | Row1 0.00 0.00 138.00 41.00 | Row2 0.00 43.00 138.00 41.00 | Row3 0.00 86.00 138.00 41.00 | Row4 0.00 129.00 138.00 41.00 | Row5 0.00 172.00 138.00 41.00
+listBothManyBar: window 138.00 78.00 canvas 150.00 225.00 | Row1 0.00 0.00 150.00 41.00 | Row2 0.00 43.00 150.00 41.00 | Row3 0.00 86.00 150.00 41.00 | Row4 0.00 129.00 150.00 41.00 | Row5 0.00 172.00 150.00 41.00
+listWholeBar: window 150.00 90.00 canvas 150.00 90.00 | Row 0.00 0.00 150.00 90.00
+listWholeBothBar: window 150.00 90.00 canvas 150.00 90.00 | Row 0.00 0.00 150.00 90.00
+laterWholeBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+laterSmallBar: window 138.00 78.00 canvas 212.00 212.00 | Held 0.00 0.00 200.00 200.00
+laterBigBar: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 50.00 40.00
+laterGoneBar: window 138.00 78.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+fitsAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 50.00 40.00
+nearAlways: window 138.00 78.00 canvas 154.00 96.00 | Held 0.00 0.00 142.00 84.00
+nearDownAlways: window 138.00 90.00 canvas 138.00 96.00 | Held 0.00 0.00 50.00 84.00
+nearAcrossAlways: window 150.00 78.00 canvas 154.00 78.00 | Held 0.00 0.00 142.00 40.00
+edgeAlways: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 138.00 78.00
+wideOnlyAlways: window 150.00 78.00 canvas 162.00 78.00 | Held 0.00 0.00 150.00 40.00
+tallOnlyAlways: window 138.00 90.00 canvas 138.00 102.00 | Held 0.00 0.00 50.00 90.00
+partAlways: window 138.00 78.00 canvas 154.50 97.50 | Held 0.00 0.00 142.50 85.50
+wholeDownAlways: window 138.00 78.00 canvas 162.00 90.00 | Held 0.00 0.00 150.00 90.00
+wholeAcrossAlways: window 138.00 78.00 canvas 150.00 102.00 | Held 0.00 0.00 150.00 90.00
+wholeBorderAlways: window 135.00 75.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+wholeXAlways: window 150.00 78.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+wholeYAlways: window 138.00 90.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+wholeCanvasAlways: window 138.00 78.00 canvas 142.00 102.00 | Held 0.00 0.00 150.00 90.00
+wholePadAlways: window 138.00 78.00 canvas 172.00 110.00 | Held 4.00 3.00 150.00 90.00
+tallPadAlways: window 138.00 90.00 canvas 138.00 220.00 | Whole 13.80 3.00 150.00 90.00 | Held 13.80 3.00 50.00 200.00
+deepAlways: window 150.00 90.00 canvas 138.00 78.00 | Whole 0.00 0.00 135.00 45.00 | Held 0.00 0.00 135.00 135.00
+atEndYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 88.00 50.00 50.00 40.00
+atEndYTallAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 88.00 50.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+atEndXYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 100.00 50.00 50.00 40.00
+atEndXYTallAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 100.00 50.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+atMidYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 44.00 25.00 50.00 40.00
+atMidYTallAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 44.00 25.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+atMidXYAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 50.00 25.00 50.00 40.00
+atMidXYTallAlways: window 138.00 90.00 canvas 138.00 212.00 | Held 50.00 25.00 50.00 40.00 | Tall 0.00 0.00 20.00 200.00
+listFewAlways: window 150.00 90.00 canvas 138.00 78.00 | Row1 0.00 0.00 138.00 41.00
+listBothFewAlways: window 150.00 90.00 canvas 150.00 78.00 | Row1 0.00 0.00 150.00 41.00
+listNearAlways: window 138.00 90.00 canvas 138.00 96.00 | Row1 0.00 0.00 138.00 41.00 | Row2 0.00 43.00 138.00 41.00
+listBothNearAlways: window 138.00 78.00 canvas 150.00 96.00 | Row1 0.00 0.00 150.00 41.00 | Row2 0.00 43.00 150.00 41.00
+listManyAlways: window 138.00 90.00 canvas 138.00 225.00 | Row1 0.00 0.00 138.00 41.00 | Row2 0.00 43.00 138.00 41.00 | Row3 0.00 86.00 138.00 41.00 | Row4 0.00 129.00 138.00 41.00 | Row5 0.00 172.00 138.00 41.00
+listBothManyAlways: window 138.00 78.00 canvas 150.00 225.00 | Row1 0.00 0.00 150.00 41.00 | Row2 0.00 43.00 150.00 41.00 | Row3 0.00 86.00 150.00 41.00 | Row4 0.00 129.00 150.00 41.00 | Row5 0.00 172.00 150.00 41.00
+listWholeAlways: window 150.00 90.00 canvas 138.00 90.00 | Row 0.00 0.00 138.00 90.00
+listWholeBothAlways: window 150.00 90.00 canvas 150.00 90.00 | Row 0.00 0.00 150.00 90.00
+laterWholeAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 50.00 40.00
+laterSmallAlways: window 138.00 78.00 canvas 212.00 212.00 | Held 0.00 0.00 200.00 200.00
+laterBigAlways: window 150.00 90.00 canvas 138.00 78.00 | Held 0.00 0.00 50.00 40.00
+laterGoneAlways: window 138.00 78.00 canvas 162.00 102.00 | Held 0.00 0.00 150.00 90.00
+laterWholeBar after: window 138.00 78.00 canvas 162.00 102.00 | Held 0.00 0.00 50.00 40.00 | Whole 0.00 0.00 150.00 90.00
+laterSmallBar after: window 138.00 78.00 canvas 154.00 96.00 | Held 0.00 0.00 142.00 84.00
+laterBigBar after: window 138.00 78.00 canvas 154.00 96.00 | Held 0.00 0.00 142.00 84.00
+laterGoneBar after: window 150.00 90.00 canvas 150.00 90.00 | Held 0.00 0.00 130.00 70.00
+laterWholeAlways after: window 138.00 78.00 canvas 162.00 102.00 | Held 0.00 0.00 50.00 40.00 | Whole 0.00 0.00 150.00 90.00
+laterSmallAlways after: window 138.00 78.00 canvas 154.00 96.00 | Held 0.00 0.00 142.00 84.00
+laterBigAlways after: window 138.00 78.00 canvas 154.00 96.00 | Held 0.00 0.00 142.00 84.00
+laterGoneAlways after: window 150.00 90.00 canvas 142.00 82.00 | Held 0.00 0.00 130.00 70.00

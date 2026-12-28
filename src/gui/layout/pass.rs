@@ -1429,8 +1429,18 @@ impl<'a> Pass<'a> {
                     let units = parent_record.scale;
                     let room = parent_record.available.unwrap_or(parent_record.content.w) / units;
                     let space_h = parent_record.available_h.unwrap_or(parent_record.content.h) / units;
-                    let (far, _) = pass.scaled_text(child, room, parent_record.content.h / units, space_h, units);
+                    let (far, ..) = pass.scaled_text(child, room, parent_record.content.h / units, space_h, units);
                     edge_x = lmax(edge_x, start_x + far * (units / scale));
+                }
+                // (and one of a fixed width under a UIScale, at any depth: layout_folders sizedDeep*)
+                if !top && !only_grids && child_x && child_size[0] == 0.0 && pass.is_text_object(child) && pass.text_past_box(child, parent_record.scale) {
+                    let units = parent_record.scale;
+                    let listed = pass.layout_object(parent).map(|list| pass.code(styled::resolve(pass.state, list), pass.l.ids.n.FillDirection) == E::HORIZONTAL);
+                    if listed != Some(true) {
+                        let space_h = parent_record.available_h.unwrap_or(parent_record.content.h) / units;
+                        let (far, _, wide) = pass.scaled_text(child, parent_record.content.w / units, parent_record.content.h / units, space_h, units);
+                        edge_x = lmax(edge_x, start_x + if listed.is_none() { far } else { wide } * (units / scale));
+                    }
                 }
                 // (a container with a scaled width that is automatic on Y counts as high as the room makes it, not as high as the
                 // frame's own Size does: layout_rooms boxTallWide, gridTall, 36 of 288 px and 25 of 70; see LayoutChildren)
@@ -1558,9 +1568,16 @@ impl<'a> Pass<'a> {
         (edge_x + pad_right * ratio, edge_y + pad_bottom * ratio)
     }
 
-    /// How far the text of a label with a scaled width reaches in a frame automatic on X with `room_w` px of room, and how high it
-    /// is there (local units of the frame; `space_h`: the height it can grow into).
-    fn scaled_text(&mut self, id: InstanceId, room_w: f64, parent_h: f64, space_h: f64, scale: f64) -> (f64, f64) {
+    /// Whether the text of a label with a width of its own, automatic on Y, can count wider than its box in a frame automatic on X of
+    /// `scale`: under a UIScale above 1, its own or one around it (see [`Self::scaled_text`]). Studio 0.751, layout_folders sized*:
+    /// one that isn't automatic (sizedBox*) counts its box.
+    fn text_past_box(&self, id: InstanceId, scale: f64) -> bool {
+        self.code(id, self.l.ids.n.AutomaticSize) == E::Y && self.udim2(id, self.l.ids.n.Size)[0] == 0.0 && self.own_scale(id) * scale > 1.0
+    }
+
+    /// How far the text of a label with a scaled width reaches in a frame automatic on X with `room_w` px of room, how high it
+    /// is there, and how wide it counts (local units of the frame; `space_h`: the height it can grow into).
+    fn scaled_text(&mut self, id: InstanceId, room_w: f64, parent_h: f64, space_h: f64, scale: f64) -> (f64, f64, f64) {
         let n = self.l.ids.n;
         let size = self.udim2(id, n.Size);
         let position = self.udim2(id, n.Position);
@@ -1574,10 +1591,12 @@ impl<'a> Pass<'a> {
         let box_h = if auto_y { lmax((space_h - position[3]) / own_scale, base_h) } else { base_h };
         let wrap_w = if wrapped && !auto_y { lmax(size[1], 0.0) } else { box_w };
         let info = self.layout_text(id, wrap_w, box_h, scale * own_scale, false);
-        // Measured (Studio 0.751, layout_rooms_scaled): the text counts by its px on the screen, as if they were the frame's own
-        // units: 271 px of text in a frame of UIScale 1.5 make it 271 wide there, so 406.5 px.
-        let text_w = info.absolute_x * own_scale;
-        (position[1] + if wrapped { text_w } else { lmin(text_w, box_w * own_scale) }, lmax(base_h, info.bounds_y))
+        // Measured (Studio 0.751, layout_rooms_scaled, layout_folders sized*): the text counts by its px on the screen, as if they were the
+        // frame's own units: 271 px of text in a frame of UIScale 1.5 make it 271 wide there, so 406.5 px. An unwrapped one's end at its box:
+        // 80 units of scale 1.5 count 120 px x 1.5. Its AnchorPoint takes its share of that width.
+        let text_w = if wrapped { info.absolute_x } else { lmin(info.absolute_x, box_w * own_scale * scale) } * own_scale;
+        let anchor = clamp(self.vec2(id, n.AnchorPoint).unwrap_or((0.0, 0.0)).0, 0.0, 1.0);
+        (position[1] + (1.0 - anchor) * text_w, lmax(base_h, info.bounds_y), text_w)
     }
 
     /// Fast path of [`Self::compute_size`] for objects already known to have AutomaticSize None/Empty.
@@ -1663,10 +1682,6 @@ impl<'a> Pass<'a> {
 
             // Measured: UIPadding scale components do not count towards the automatic size.
             let (pad_left, pad_right, pad_top, pad_bottom) = self.padding_offsets(id);
-            let inner_width = lmax(measure_width - pad_left - pad_right, 0.0);
-            let inner_height = lmax(measure_height - pad_top - pad_bottom, 0.0);
-            // (a flex item measured again has the size its list gave it, though its own Size is larger: layout_shrink basedWide)
-            let own_room = |axis: u8, inner: f64| if given.is_some_and(|(main, _)| main == axis) { 0.0 } else { inner };
             // (what it holds is measured in what its Size makes of its parent's room, on the axis that isn't automatic: see
             // LayoutChildren)
             let sized_in_room = (room_w.is_some() || room_h.is_some()).then(|| {
@@ -1674,16 +1689,29 @@ impl<'a> Pass<'a> {
                 self.apply_size_constraint(id, w, h)
             });
             let given_on = |axis: u8| given.is_some_and(|(main, _)| main == axis);
-            let room_x = sized_in_room.filter(|_| !auto_x && room_w.is_some() && !given_on(E::X)).map(|(w, _)| lmax(w - pad_left - pad_right, 0.0));
-            let room_y = sized_in_room.filter(|_| !auto_y && room_h.is_some() && !given_on(E::Y)).map(|(_, h)| lmax(h - pad_top - pad_bottom, 0.0));
+            // Measured (Studio 0.751, layout_folders pad*, tradePart*): what it holds has the room less the whole padding, whose scale
+            // counts against what the object's Size makes of its parent's room: text in a 100 px wide label with a 0.2 PaddingLeft wraps
+            // in 80 px, and in an automatic one of that Size with 200 px of room in 180. The object itself grows by the offsets alone.
+            let (full_left, full_right, full_top, full_bottom) = {
+                let (w, h) = sized_in_room.unwrap_or((width, height));
+                self.padding(id, if given_on(E::X) { width } else { w }, if given_on(E::Y) { height } else { h })
+            };
+            let (full_w_pads, full_h_pads) = (full_left + full_right, full_top + full_bottom);
+            let inner_width = lmax(measure_width - full_w_pads, 0.0);
+            let inner_height = lmax(measure_height - full_h_pads, 0.0);
+            let room_x = sized_in_room.filter(|_| !auto_x && room_w.is_some() && !given_on(E::X)).map(|(w, _)| lmax(w - full_w_pads, 0.0));
+            let room_y = sized_in_room.filter(|_| !auto_y && room_h.is_some() && !given_on(E::Y)).map(|(_, h)| lmax(h - full_h_pads, 0.0));
             let (mut cap_w, mut cap_h) = (INF, INF);
             self.size_constraints(id, |_, max| {
                 cap_w = lmin(cap_w, max.0);
                 cap_h = lmin(cap_h, max.1);
             });
+            // Measured (Studio 0.751, layout_outer thinWords*, layout_folders trade*): that room is its holder's, whatever its own Size, and
+            // less than nothing where the padding takes more than there is: in a holder with no height, a 0.1 gap in a (1, 0.9) list with
+            // 25 + 25 px of padding is 0.1 x 0.9 x -50 = -4.5 px, and a (1, 0.5) item beside a 60 px one counts -25.
             let mut inner_available = if auto_x {
                 match available {
-                    Some(available) => lmax(lmin(available, cap_w) - pad_left - pad_right, own_room(E::X, inner_width)),
+                    Some(available) => lmin(available, cap_w) - full_w_pads,
                     None => INF,
                 }
             } else {
@@ -1691,7 +1719,7 @@ impl<'a> Pass<'a> {
             };
             let mut inner_available_h = if auto_y {
                 match available_h {
-                    Some(available_h) => lmax(lmin(available_h, cap_h) - pad_top - pad_bottom, own_room(E::Y, inner_height)),
+                    Some(available_h) => lmin(available_h, cap_h) - full_h_pads,
                     None => INF,
                 }
             } else {
@@ -1711,12 +1739,12 @@ impl<'a> Pass<'a> {
                     max_h = lmin(max_h, max.1);
                 });
                 if auto_y {
-                    let room = lmin(available_h.unwrap_or(INF), max_h);
+                    let room = lmax(lmin(available_h.unwrap_or(INF), max_h), 0.0);
                     let (_, grow_h) = self.apply_aspect_ratio(id, width, room, parent_w, parent_h);
                     inner_available_h = lmax(grow_h - pad_top - pad_bottom, 0.0);
                     grow = Some((None, Some(inner_available_h)));
                 } else {
-                    let room = lmin(available.unwrap_or(INF), max_w);
+                    let room = lmax(lmin(available.unwrap_or(INF), max_w), 0.0);
                     let (grow_w, _) = self.apply_aspect_ratio(id, room, height, parent_w, parent_h);
                     inner_available = lmax(grow_w - pad_left - pad_right, 0.0);
                     grow = Some((Some(inner_available), None));
@@ -1729,11 +1757,11 @@ impl<'a> Pass<'a> {
                 // parent, then the object takes the text's width.
                 let mut text_available = inner_available;
                 if auto_x && let Some(available) = available {
-                    text_available = lmax(available / self.own_scale(id) - pad_left - pad_right, inner_width);
+                    text_available = lmax(available / self.own_scale(id) - full_w_pads, inner_width);
                 }
                 let mut text_available_h = inner_available_h;
                 if auto_y && let Some(available_h) = available_h {
-                    text_available_h = lmax(available_h / self.own_scale(id) - pad_top - pad_bottom, inner_height);
+                    text_available_h = lmax(available_h / self.own_scale(id) - full_h_pads, inner_height);
                 }
                 // Measured (Studio invalidation probes): an unwrapped, untruncated, unscaled label keeps
                 // the width it was measured at until one of its text properties changes.
@@ -1761,7 +1789,7 @@ impl<'a> Pass<'a> {
                         // fits the room it has, not its box: "Hi there" (53.33 px) in a (0.5, 30) label 50 px wide
                         // with 40 px of room keeps 53.33 (TextBounds too), laid out in a box that wide.
                         let room = match available {
-                            Some(available) if auto_x && sticky_key.is_some() => lmax(available / self.own_scale(id) - pad_left - pad_right, 0.0),
+                            Some(available) if auto_x && sticky_key.is_some() => lmax(available / self.own_scale(id) - full_w_pads, 0.0),
                             _ => INF,
                         };
                         let measure_at = if auto_x { lmin(text_available, room) } else { inner_width };
@@ -1811,7 +1839,7 @@ impl<'a> Pass<'a> {
                 // AutomaticSize Y frame is 30 wide and 100 tall (one glyph per line, capped by the 100 px it may
                 // grow into) with TextBounds 28 x 60; in a 20 px frame 40 x 80.
                 if auto_x && auto_y && self.is_true(id, n.TextWrapped) && let Some(available) = available {
-                    let room = lmax(available / self.own_scale(id) - pad_left - pad_right, 0.0);
+                    let room = lmax(available / self.own_scale(id) - full_w_pads, 0.0);
                     if room < text_available {
                         let height_basis = text_available_h;
                         let narrow = self.layout_text(id, room, height_basis, scale, false);
@@ -1857,11 +1885,14 @@ impl<'a> Pass<'a> {
                         let child_automatic = self.code(child, n.AutomaticSize);
                         if child_size[0] != 0.0 && !child_auto_x {
                             let space_h = if auto_y { inner_available_h } else { inner_height };
-                            let (far, height) = self.scaled_text(child, inner_available, inner_height, space_h, scale);
+                            let (far, height, _) = self.scaled_text(child, inner_available, inner_height, space_h, scale);
                             text_extent = lmax(text_extent, far);
                             if child_automatic == E::Y {
                                 carry.set(child, CarryEntry { height: Some(height), width: None });
                             }
+                        } else if self.text_past_box(child, scale) {
+                            let space_h = if auto_y { inner_available_h } else { inner_height };
+                            text_extent = lmax(text_extent, self.scaled_text(child, inner_available, inner_height, space_h, scale).0);
                         }
                     }
                 }
@@ -1870,8 +1901,13 @@ impl<'a> Pass<'a> {
                 // Measured (round 3, list rows): text items with a scale width keep what the measure
                 // against the available width gave them.
                 let children = self.gui_children(id);
+                let down = flow.is_some_and(|list| self.code(styled::resolve(self.state, list), self.l.ids.n.FillDirection) != E::HORIZONTAL && !self.list_has_flex(id, list));
                 for &child in &children {
                     if self.visible(child) && self.is_text_object(child) {
+                        if down && self.text_past_box(child, scale) {
+                            let space_h = if auto_y { inner_available_h } else { inner_height };
+                            text_extent = lmax(text_extent, self.scaled_text(child, inner_available, inner_height, space_h, scale).2);
+                        }
                         let n = self.l.ids.n;
                         let child_size = self.udim2(child, n.Size);
                         let child_automatic = self.code(child, n.AutomaticSize);
@@ -1892,7 +1928,7 @@ impl<'a> Pass<'a> {
                                 let item = self.compute_size(child, SizeArgs {
                                     intrinsic: None,
                                     given: None,
-                                    parent_w: inner_available,
+                                    parent_w: lmax(inner_available, 0.0),
                                     parent_h: inner_height,
                                     scale: scale * child_scale,
                                     available: Some(inner_available),
@@ -1902,7 +1938,7 @@ impl<'a> Pass<'a> {
                                     room_w: None,
                                     room_h: None,
                                     gap_room: None,
-                                    full_w: Some(inner_available),
+                                    full_w: Some(lmax(inner_available, 0.0)),
                                     full_h: Some(inner_height),
                                 });
                                 carry.set(child, CarryEntry { height: None, width: Some(item.w) });
@@ -1933,15 +1969,14 @@ impl<'a> Pass<'a> {
                     max_w = lmin(max_w, max.0);
                     max_h = lmin(max_h, max.1);
                 });
-                let (base_left, base_right, base_top, base_bottom) = self.padding(id, width, height);
                 let basis = |scale_part: f64, offset: f64, grow: Option<f64>, cap: f64, pads: f64| -> Option<f64> {
                     let grow = grow.filter(|v| *v < INF)?;
-                    let space = lmax(lmin(grow, cap) - pads, 0.0);
-                    Some(lmax(f32r(f32r(scale_part * space) + offset), 0.0))
+                    let basis = f32r(f32r(scale_part * (lmin(grow, cap) - pads)) + offset);
+                    Some(if list { basis } else { lmax(basis, 0.0) })
                 };
                 (
-                    if auto_x { basis(size[0], size[1], available, max_w, base_left + base_right) } else { None },
-                    if auto_y { basis(size[2], size[3], available_h, max_h, base_top + base_bottom) } else { None },
+                    if auto_x { basis(size[0], size[1], available, max_w, full_w_pads) } else { None },
+                    if auto_y { basis(size[2], size[3], available_h, max_h, full_h_pads) } else { None },
                 )
             };
             // (measured again in the size its list gave it, an item is no wider for its own Size: one of 500 px shrunk to 360 holds a
@@ -2021,14 +2056,17 @@ impl<'a> Pass<'a> {
             } else {
                 self.layout_children_with_basis(id, &empty, true, None, intrinsic)
             };
+            if text_extent > 0.0 {
+                offset_x = lmax(offset_x, text_extent);
+            }
             if flow_aspect {
                 natural_x = offset_x;
                 natural_y = offset_y;
             }
             if flow.is_none() {
                 // Descendants below the children (plain containers): sized against the available size.
-                let deep_w = if !auto_x { inner_width } else if inner_available < INF { inner_available } else { 0.0 };
-                let deep_h = if !auto_y { inner_height } else if inner_available_h < INF { inner_available_h } else { 0.0 };
+                let deep_w = if !auto_x { inner_width } else if inner_available < INF { lmax(inner_available, 0.0) } else { 0.0 };
+                let deep_h = if !auto_y { inner_height } else if inner_available_h < INF { lmax(inner_available_h, 0.0) } else { 0.0 };
                 let mut deep = probe(deep_w, deep_h, None, None);
                 if auto_x || aspect_x {
                     deep.cold_mut().size_w = Some(deep.content.w);
@@ -2057,9 +2095,6 @@ impl<'a> Pass<'a> {
                 }
                 if auto_y {
                     offset_y = lmax(offset_y, deep_y);
-                }
-                if text_extent > 0.0 {
-                    offset_x = lmax(offset_x, text_extent);
                 }
                 // Measured (Studio 0.751, layout_grid, layout_grid2): an automatic flex item first counts the grids it holds
                 // in no room, where each has a cell to a line, and then in the size that gave: of 60 px cells 5 px
@@ -2208,7 +2243,15 @@ impl<'a> Pass<'a> {
             stable_w = constrained_w;
             stable_h = constrained_h;
 
-            let mut second = probe(lmax(box_w - pad_left - pad_right, 0.0), lmax(box_h - pad_top - pad_bottom, 0.0), child_measure_w, child_measure_h);
+            // (in its box less the whole padding too: 125 px less a 0.2 PaddingLeft hold one 60 px cell to a line, layout_folders padGridBoth)
+            let (second_w, second_h) = if aspect_holder {
+                (box_w - pad_left - pad_right, box_h - pad_top - pad_bottom)
+            } else {
+                let (capped_w, capped_h) = self.apply_size_constraint(id, box_w, box_h);
+                let (left, right, top, bottom) = self.padding(id, capped_w, capped_h);
+                (box_w - left - right, box_h - top - bottom)
+            };
+            let mut second = probe(lmax(second_w, 0.0), lmax(second_h, 0.0), child_measure_w, child_measure_h);
             second.w = box_w * scale;
             second.h = box_h * scale;
             if let Some((basis_w, basis_h)) = basis {
@@ -2711,20 +2754,10 @@ impl<'a> Pass<'a> {
         let horizontal_alignment = self.code(layout_ref, n.HorizontalAlignment);
         let vertical_alignment = self.code(layout_ref, n.VerticalAlignment);
         let (padding_scale, padding_offset) = self.udim(layout_ref, n.Padding);
-        let mut wraps = self.is_true(layout_ref, n.Wraps);
+        let wraps = self.is_true(layout_ref, n.Wraps);
         let horizontal_flex = self.code(layout_ref, n.HorizontalFlex);
         let vertical_flex = self.code(layout_ref, n.VerticalFlex);
         let layout_line_alignment = self.code(layout_ref, n.ItemLineAlignment);
-
-        // Measured (layout-probe-invisible2): a list does not wrap along an automatic axis of its
-        // container.
-        if wraps && let Some(container) = self.part_parent(layout) {
-            let automatic = self.code(container, n.AutomaticSize);
-            let automatic_main = if horizontal { automatic == E::X || automatic == E::XY } else { automatic == E::Y || automatic == E::XY };
-            if automatic_main {
-                wraps = false;
-            }
-        }
 
         let scale = parent.scale;
         // Measured (layout-probe-autolistgap): an AutomaticSize container lays its list out in its
@@ -2755,6 +2788,10 @@ impl<'a> Pass<'a> {
             None => (false, false),
         };
 
+        // Measured (Studio 0.751, layout_folders padWraps*): along an automatic axis of its container a list wraps in the room the
+        // container has (four 60 px items in 200 px make it 180 wide), and then in the box that gave.
+        let first = main_measured && parent.align_start.is_none() && (if horizontal { parent.sizing_w } else { parent.sizing_h }) == Some(0.0);
+        let wrap_at = if first { (if horizontal { parent.available } else { parent.available_h }).map_or(INF, |v| v / scale) } else { main_size };
         // Lines (wrapping uses the unflexed sizes)
         let ListScratch { lines, mains, grow, shrink, crosses, limits, firsts, .. } = scratch;
         lines.clear();
@@ -2764,7 +2801,7 @@ impl<'a> Pass<'a> {
             let line = lines.last_mut().unwrap();
             let count = line.end - line.start;
             let mut needed = if count > 0 { line.main + gap + item_main } else { item_main };
-            if wraps && count > 0 && needed > main_size + 1e-6 {
+            if wraps && count > 0 && needed > wrap_at + 1e-3 {
                 lines.push(Line { start: index, end: index, main: 0.0, cross: 0.0, sum: 0.0, used: 0.0 });
                 needed = item_main;
             }
@@ -2856,6 +2893,11 @@ impl<'a> Pass<'a> {
         } else if cross_start.is_none() {
             cross_start = Some(aligned_start(cross_alignment, cross_size, cross_sum + (line_count - 1.0) * gap));
         }
+        // Measured (Studio 0.751, layout_outer listPast*, gridPast*): what an automatic frame counts of a list or grid that reaches past its
+        // box starts no further out than the box: a 260 px item centred in a 160 px box counts 260, not 210.
+        let counts = parent.align_start.is_some();
+        let from_edge = |start: f64| if counts { lmax(start, 0.0) } else { start };
+        cross_start = cross_start.map(from_edge);
         // Measuring the descendants of an AutomaticSize frame (DescendantExtent): the block alignment
         // counts as 0 on the measured axes, like scale positions.
         let (main_zero, cross_zero) = match parent.align_start {
@@ -2905,7 +2947,7 @@ impl<'a> Pass<'a> {
             // (the space between items in float32 too: Studio 0.751, recording ui-layout/flex/2026-12-16-115239-42c11f,
             // Wrap330's second line at f32(125 / 3) steps, 441.666687 and 538.333374)
             let mut between = f32r(between);
-            let mut start = start.map_or_else(|| aligned_start_f32(main_alignment, main_size, line.used), f32r);
+            let mut start = from_edge(start.map_or_else(|| aligned_start_f32(main_alignment, main_size, line.used), f32r));
             if main_zero {
                 start = 0.0;
                 // (what an automatic frame counts of its items isn't spread either)
@@ -2937,8 +2979,8 @@ impl<'a> Pass<'a> {
                 }
                 let cross_at = if one_step && alignment == default_line_alignment && alignment != E::STRETCH {
                     match alignment {
-                        E::CENTER => f32r(f32r(cross_size - item_cross) * 0.5),
-                        E::END => f32r(cross_size - item_cross),
+                        E::CENTER => from_edge(f32r(f32r(cross_size - item_cross) * 0.5)),
+                        E::END => from_edge(f32r(cross_size - item_cross)),
                         _ => 0.0,
                     }
                 } else {
@@ -3030,13 +3072,10 @@ impl<'a> Pass<'a> {
         let vertical_alignment = self.code(layout_ref, n.VerticalAlignment);
         let mut start_x = aligned_start_f32(horizontal_alignment, content_w, grid_w);
         let mut start_y = aligned_start_f32(vertical_alignment, content_h, grid_h);
+        // (what reaches past the box counts from its near edge: see `list_layout`)
         if let Some((x, y)) = parent.align_start {
-            if x {
-                start_x = 0.0;
-            }
-            if y {
-                start_y = 0.0;
-            }
+            start_x = if x { 0.0 } else { lmax(start_x, 0.0) };
+            start_y = if y { 0.0 } else { lmax(start_y, 0.0) };
         }
 
         let corner = self.code(layout_ref, n.StartCorner);
@@ -3386,7 +3425,10 @@ impl<'a> Pass<'a> {
             None => {}
         }
         // (the first measure of a frame automatic on both axes)
-        let empty = measure && layout.is_none() && record.align_start.is_none() && record.measuring == Some((true, true)) && record.sizing_w == Some(0.0) && record.sizing_h == Some(0.0);
+        // (`canvas`: that of an automatic canvas, along these axes)
+        let canvas = record.measuring.filter(|_| measure && class == self.l.ids.c.ScrollingFrame && record.align_start.is_none());
+        let empty = measure && layout.is_none() && record.align_start.is_none() && record.measuring == Some((true, true))
+            && (canvas.is_some() || (record.sizing_w == Some(0.0) && record.sizing_h == Some(0.0)));
         let (mut extent_x, mut extent_y): (f64, f64) = (0.0, 0.0);
 
         let count = items.len();
@@ -3501,7 +3543,13 @@ impl<'a> Pass<'a> {
                 }
                 self.resolve_size_auto(child, automatic, args)
             } else {
-                let mut sized = self.compute_size_non_auto(child, basis_w, basis_h);
+                let (own_w, own_h) = if canvas.is_some() && layout.is_none() && self.has_gui_children(child) {
+                    // (one that holds children counts by them there: see `layout_scrolling`)
+                    (record.item_w.map_or(basis_w, |v| v / scale), record.item_h.map_or(basis_h, |v| v / scale))
+                } else {
+                    (basis_w, basis_h)
+                };
+                let mut sized = self.compute_size_non_auto(child, own_w, own_h);
                 if (room_w.is_some() || room_h.is_some()) && self.has_gui_children(child) {
                     let (space_w, space_h) = (room_w.unwrap_or(basis_w), room_h.unwrap_or(basis_h));
                     let (w, h) = self.base_size(child, space_w, space_h);
@@ -3573,13 +3621,26 @@ impl<'a> Pass<'a> {
             // Measured (Studio 0.751, layout_words paddedHalf, boxed): an automatic parent measures an automatic child at the
             // size it asks for, before the child's children end up past it: inside 10 + 20 px of padding a frame 73
             // wide that text halfway in extends to 109.5 leaves its parent 109.5, not 139.5.
+            // (in a list its scaled Size counts along the list alone: a (1, 0) row of 114 px in a vertical one of 200 px makes it 114,
+            // Studio 0.751, layout_outer whole*, layout_folders full*; text keeps it, fullText*. What a MaxSize of 90 cut counts 90
+            // there though it ends up 114, fullCap*)
             if measure && is_automatic {
-                let asked = if layout.is_none() { sized.counted } else { sized.stable };
-                if record.sizing_w == Some(0.0) {
+                let in_list = layout.is_some_and(|list| list.class(self.state) == self.l.ids.c.UIListLayout);
+                let along = layout.filter(|_| in_list && !self.is_text_object(child)).map(|list| self.code(styled::resolve(self.state, list), self.l.ids.n.FillDirection) == E::HORIZONTAL);
+                let asked = (
+                    if layout.is_none() || along == Some(false) { sized.counted.0 } else { sized.stable.0 },
+                    if layout.is_none() || along == Some(true) { sized.counted.1 } else { sized.stable.1 },
+                );
+                let measured = record.measuring.filter(|_| in_list && record.align_start.is_none() && intrinsic.is_none()).unwrap_or((false, false));
+                if record.sizing_w == Some(0.0) || canvas.is_some_and(|axes| axes.0) {
                     entry.w = lmin(entry.w, asked.0);
+                } else if measured.0 {
+                    entry.w = lmin(entry.w, sized.stable.0);
                 }
-                if record.sizing_h == Some(0.0) {
+                if record.sizing_h == Some(0.0) || canvas.is_some_and(|axes| axes.1) {
                     entry.h = lmin(entry.h, asked.1);
+                } else if measured.1 {
+                    entry.h = lmin(entry.h, sized.stable.1);
                 }
             }
             // Measured (fixtures/layout-autosize-constraint.luau): an automatic parent measures a child its
@@ -3624,8 +3685,15 @@ impl<'a> Pass<'a> {
             // in 250 contributes 250 with Shrink and 266 without it.
             if (measure_width || measure_height) && visible && self.has_gui_children(child) && self.class(child) != self.l.ids.c.ScrollingFrame {
                 let size = self.udim2(child, self.l.ids.n.Size);
-                let x = measure_width && size[0] != 0.0 && automatic != E::X && automatic != E::XY;
-                let y = measure_height && size[2] != 0.0 && automatic != E::Y && automatic != E::XY;
+                let across = (measure_width && automatic != E::X && automatic != E::XY, measure_height && automatic != E::Y && automatic != E::XY);
+                let (x, y) = (across.0 && size[0] != 0.0, across.1 && size[2] != 0.0);
+                // Measured (Studio 0.751, layout_outer listListedPast*, layout_folders sizedDeepDown*): one of a fixed size counts that or
+                // what it holds, along the list its size alone: 260 x 90 in a 160 x 50 box makes a vertical list 260 x 50.
+                if across.0 && !x {
+                    entry.w = lmax(entry.w, self.list_item_extent(id, record, child, &entry, true));
+                } else if across.1 && !y {
+                    entry.h = lmax(entry.h, self.list_item_extent(id, record, child, &entry, false));
+                }
                 // (in an automatic flex item a plain row counts by its box too: a (1, 0) box around a 70 px label
                 // is 400 of 400 px, pin_tie; and one with a grid, layout_grid)
                 let boxed = |axis: u8| intrinsic.is_some_and(|(main, _)| main == axis) && (self.layout_object(child).is_none() || self.is_grid(child));
@@ -4381,146 +4449,170 @@ impl<'a> Pass<'a> {
 
         let has_flow = self.layout_object(id).is_some();
 
-        let (mut window_w, mut window_h) = (frame_w, frame_h);
-        let (mut min_w, mut min_h);
         let (mut content_w, mut content_h) = (raw_w, raw_h);
-        let (mut need_vertical, mut need_horizontal) = (false, false);
-        let (mut show_vertical, mut show_horizontal) = (false, false);
         let mut carried: Option<usize> = None;
         let (_, sizes_x, sizes_y) = self.automatic_axes(id);
         let (mut canvas_room_w, mut canvas_room_h) = (frame_w, frame_h);
-        for _ in 0..4 {
-            // Measured: the canvas is at least the frame size, or the window size on an inset axis.
-            let (inset_w, inset_h) = (if always_x { frame_w - gutter } else { window_w }, if always_y { frame_h - gutter } else { window_h });
-            min_w = if inset_x { inset_w } else { frame_w };
-            min_h = if inset_y { inset_h } else { frame_h };
-            content_w = raw_w;
-            content_h = raw_h;
-            if auto_x || auto_y {
-                // Measured (layout-probe-autocanvas*): an automatic axis is max(CanvasSize, content
-                // extent + UIPadding offsets).
-                // Measured (round 9, layout-probe-autocanvas6/7): on an inset automatic axis whose
-                // cross bar is shown the measure works in the frame less the bar's thickness (not its
-                // BorderSizePixel, not the window), the UIPadding still resolved against the frame,
-                // and the canvas is that extent plus the thickness: max(CanvasSize, extent + UIPadding
-                // offsets + thickness).
-                let cut_w = if inset_x && inset_w < frame_w { thickness } else { 0.0 };
-                let cut_h = if inset_y && inset_h < frame_h { thickness } else { 0.0 };
-                let measure_w = if auto_x { frame_w - cut_w } else { min_w };
-                let measure_h = if auto_y { frame_h - cut_h } else { min_h };
-                let (canvas_base_w, canvas_base_h) = (lmax(raw_w, measure_w), lmax(raw_h, measure_h));
-                let (frame_left, frame_right, frame_top, frame_bottom) = self.padding(id, frame_w / scale, frame_h / scale);
-                let (canvas_left, canvas_right, canvas_top, canvas_bottom) = self.padding(id, canvas_base_w / scale, canvas_base_h / scale);
-                let (offset_left, offset_right, offset_top, offset_bottom) = self.padding_offsets(id);
-                let mut probe = record.clone();
-                probe.set_cold(None, |cold| &mut cold.sizing_w);
-                probe.set_cold(None, |cold| &mut cold.sizing_h);
-                probe.set_cold(None, |cold| &mut cold.available);
-                probe.set_cold(None, |cold| &mut cold.available_h);
-                probe.set_cold(None, |cold| &mut cold.measure_w);
-                probe.set_cold(None, |cold| &mut cold.measure_h);
-                probe.local_w = Opt::NONE;
-                probe.local_h = Opt::NONE;
-                probe.set_cold(None, |cold| &mut cold.local_sizing_w);
-                probe.set_cold(None, |cold| &mut cold.local_sizing_h);
-                probe.local_outer_w = Opt::NONE;
-                probe.local_outer_h = Opt::NONE;
-                probe.local_space_w = Opt::NONE;
-                probe.local_space_h = Opt::NONE;
-                let padded_w = lmax(canvas_base_w - (canvas_left + canvas_right) * scale, 0.0);
-                let padded_h = lmax(canvas_base_h - (canvas_top + canvas_bottom) * scale, 0.0);
-                let (box_w, box_h);
-                if has_flow {
-                    box_w = if auto_x { lmax(measure_w - (frame_left + frame_right) * scale, 0.0) } else { padded_w };
-                    box_h = if auto_y { lmax(measure_h - (frame_top + frame_bottom) * scale, 0.0) } else { padded_h };
-                    // Measured (round 9, layout-probe-autocanvas4/5/6, a leaderboard window): the
-                    // list Padding's scale resolves against the frame's own Size UDim applied to that
-                    // measure box, Size.Scale * box + Size.Offset (float32, local units), not against
-                    // the frame: a 0.912-scale frame 214.72 px high measures its 0.03 gaps against
-                    // 195.83 (canvas 323.499, the rows are still placed 6.44 apart). With an offset
-                    // Size this is the frame, as the earlier probes had it.
-                    let size = self.udim2(id, n.Size);
-                    let basis = |scale_part: f64, offset: f64, measured: f64| f32r(f32r(scale_part * f32r(measured / scale)) + offset) * scale;
-                    probe.set_cold(if auto_x { Some(basis(size[0], size[1], box_w)) } else { None }, |cold| &mut cold.gap_w);
-                    probe.set_cold(if auto_y { Some(basis(size[2], size[3], box_h)) } else { None }, |cold| &mut cold.gap_h);
-                } else {
-                    box_w = if auto_x { canvas_base_w } else { padded_w };
-                    box_h = if auto_y { canvas_base_h } else { padded_h };
-                    // Measured (round 3): along a non-automatic axis the measure sizes plain children
-                    // against the padded canvas; only the final placement uses the frame.
-                    probe.set_cold(if auto_x { Some(measure_w) } else { None }, |cold| &mut cold.size_w);
-                    probe.set_cold(if auto_y { Some(measure_h) } else { None }, |cold| &mut cold.size_h);
-                }
-                // Measured (Studio 0.751, layout_canvas, layout_canvas_room): an automatic canvas has the frame less its padding for room,
-                // whatever its content or CanvasSize: wrapped text automatic on Y in a 60 px window is three 18 px lines high, not
-                // eight, at any place and depth (rich or unwrapped text has all of its lines), and in a 100 px wide one with a
-                // 180 px CanvasSize it wraps in 100. The gaps of a list in an automatic frame there count against that room.
-                // (in an automatic frame it is the room of the ScrollingFrame, a (0.5, 0) one 100 of 200 px though it ends up 60 wide:
-                // layout_rooms_scaled canvasAuto; one with an automatic size has the room that was measured in, its padding off)
-                let room = |available: Option<f64>, automatic: bool, measured: f64, cut: f64, pads: f64| match available.filter(|room| *room < INF) {
-                    Some(room) if automatic => room,
-                    Some(room) => lmax(room - cut - pads * scale, 0.0),
-                    None => lmax(measured - pads * scale, 0.0),
-                };
-                canvas_room_w = room(record.available, sizes_x, measure_w, cut_w, frame_left + frame_right);
-                canvas_room_h = room(record.available_h, sizes_y, measure_h, cut_h, frame_top + frame_bottom);
-                probe.set_cold(if auto_x { Some(canvas_room_w) } else { None }, |cold| &mut cold.available);
-                probe.set_cold(if auto_y { Some(canvas_room_h) } else { None }, |cold| &mut cold.available_h);
-                probe.content = Rect { x: 0.0, y: 0.0, w: box_w, h: box_h };
-                // (kept per frame across passes: a memoized object's descendants are not measured again)
-                let captured = match self.l.carry_stores.get(id) {
-                    Some(&index) => index,
-                    None => {
-                        self.l.carry_maps.push(FxHashMap::default());
-                        let index = self.l.carry_maps.len() - 1;
-                        self.l.carry_stores.set(id, index);
-                        index
-                    }
-                };
-                let outer_capture = self.l.carry_capture;
-                self.l.carry_capture = Some(captured);
-                let (extent_x, extent_y) = self.layout_children(id, &probe, true, None);
-                self.l.carry_capture = outer_capture;
-                carried = Some(captured);
-                // Measured (Studio 0.747, layout-probe-autocanvas5 and constraint probes):
-                // UISizeConstraint and UIAspectRatioConstraint on the ScrollingFrame constrain the
-                // measured extent before UIPadding offsets and any inset scrollbar thickness are
-                // added (ScaleWithParentSize clamps against the frame's own local box).
-                let (extent_x, extent_y) = self.apply_size_constraint(id, extent_x, extent_y);
-                let (extent_x, extent_y) = self.apply_aspect_ratio(id, extent_x, extent_y, frame_w / scale, frame_h / scale);
+        if auto_x || auto_y {
+            // Measured (Studio 0.751, recordings scroll_insets*): an automatic canvas is measured once, before its bars are known.
+            // Along an automatic axis `Always` takes the bar's thickness (not its border) off the room and adds it to the canvas. So
+            // does `ScrollBar` where both axes are automatic; where the other isn't, it takes it off when the CanvasSize there is
+            // larger than the frame, and adds it when that CanvasSize has a positive offset, 1 px or 200, whether or not the bar
+            // shows in the end.
+            let bar = |always: bool, inset: bool, other_auto: bool, larger: bool, offset: f64| {
+                let taken = always || (inset && (other_auto || larger));
+                let added = always || (inset && (other_auto || offset >= 1.0));
+                (if taken { thickness } else { 0.0 }, if added { thickness } else { 0.0 })
+            };
+            // (the other axis has the frame less its bar for room, shown or not, however large its CanvasSize is)
+            let (cut_w, added_w) = if auto_x {
+                bar(always_x, inset_x, auto_y, raw_h > frame_h + 1e-6, canvas_size[3])
+            } else {
+                (if inset_x { gutter } else { 0.0 }, 0.0)
+            };
+            let (cut_h, added_h) = if auto_y {
+                bar(always_y, inset_y, auto_x, raw_w > frame_w + 1e-6, canvas_size[1])
+            } else {
+                (if inset_y { gutter } else { 0.0 }, 0.0)
+            };
+            let (measure_w, measure_h) = (frame_w - cut_w, frame_h - cut_h);
+            let (canvas_base_w, canvas_base_h) = (lmax(raw_w, measure_w), lmax(raw_h, measure_h));
+            let (frame_left, frame_right, frame_top, frame_bottom) = self.padding(id, frame_w / scale, frame_h / scale);
+            let (canvas_left, canvas_right, canvas_top, canvas_bottom) = self.padding(id, canvas_base_w / scale, canvas_base_h / scale);
+            let (offset_left, offset_right, offset_top, offset_bottom) = self.padding_offsets(id);
+            let mut probe = record.clone();
+            probe.set_cold(None, |cold| &mut cold.sizing_w);
+            probe.set_cold(None, |cold| &mut cold.sizing_h);
+            probe.set_cold(None, |cold| &mut cold.available);
+            probe.set_cold(None, |cold| &mut cold.available_h);
+            probe.set_cold(None, |cold| &mut cold.measure_w);
+            probe.set_cold(None, |cold| &mut cold.measure_h);
+            probe.local_w = Opt::NONE;
+            probe.local_h = Opt::NONE;
+            probe.set_cold(None, |cold| &mut cold.local_sizing_w);
+            probe.set_cold(None, |cold| &mut cold.local_sizing_h);
+            probe.local_outer_w = Opt::NONE;
+            probe.local_outer_h = Opt::NONE;
+            probe.local_space_w = Opt::NONE;
+            probe.local_space_h = Opt::NONE;
+            // (what an automatic frame counts of its children, it counts here: containers by what they hold, a list's items across it
+            // without their scaled sizes)
+            probe.cold_mut().measuring = Some((auto_x, auto_y));
+            let (pads_w, pads_h) = (
+                if auto_x { frame_left + frame_right } else { canvas_left + canvas_right },
+                if auto_y { frame_top + frame_bottom } else { canvas_top + canvas_bottom },
+            );
+            let (box_w, box_h);
+            if has_flow {
+                box_w = lmax(measure_w - pads_w * scale, 0.0);
+                box_h = lmax(measure_h - pads_h * scale, 0.0);
+                // Measured (round 9, layout-probe-autocanvas4/5/6, a leaderboard window): the
+                // list Padding's scale resolves against the frame's own Size UDim applied to that
+                // measure box, Size.Scale * box + Size.Offset (float32, local units), not against
+                // the frame: a 0.912-scale frame 214.72 px high measures its 0.03 gaps against
+                // 195.83 (canvas 323.499, the rows are still placed 6.44 apart). With an offset
+                // Size this is the frame, as the earlier probes had it.
+                let size = self.udim2(id, n.Size);
+                let basis = |scale_part: f64, offset: f64, measured: f64| f32r(f32r(scale_part * f32r(measured / scale)) + offset) * scale;
+                probe.set_cold(if auto_x { Some(basis(size[0], size[1], box_w)) } else { None }, |cold| &mut cold.gap_w);
+                probe.set_cold(if auto_y { Some(basis(size[2], size[3], box_h)) } else { None }, |cold| &mut cold.gap_h);
+                probe.set_cold(if auto_x { Some(box_w) } else { None }, |cold| &mut cold.item_w);
+                probe.set_cold(if auto_y { Some(box_h) } else { None }, |cold| &mut cold.item_h);
+            } else {
+                box_w = lmax(canvas_base_w - pads_w * scale, 0.0);
+                box_h = lmax(canvas_base_h - pads_h * scale, 0.0);
+                // Plain children size against the frame on both axes, whatever the canvas and its bars. Along an automatic axis their
+                // scaled Position counts against the CanvasSize itself, 0 without one, and so does the box of one that holds children.
+                let cold = probe.cold_mut();
+                (cold.size_w, cold.size_h) = (Some(frame_w), Some(frame_h));
+                (cold.item_w, cold.item_h) = (Some(if auto_x { raw_w } else { frame_w }), Some(if auto_y { raw_h } else { frame_h }));
                 if auto_x {
-                    content_w = lmax(raw_w, (extent_x + offset_left + offset_right) * scale + cut_w);
+                    (cold.sizing_w, cold.local_sizing_w) = (Some(raw_w), Some(raw_w / scale));
                 }
                 if auto_y {
-                    content_h = lmax(raw_h, (extent_y + offset_top + offset_bottom) * scale + cut_h);
+                    (cold.sizing_h, cold.local_sizing_h) = (Some(raw_h), Some(raw_h / scale));
                 }
             }
-
-            // Measured: bars are decided on the unclamped canvas (canvas > frame); a visible bar makes
-            // the other axis need its bar when canvas >= frame - thickness (non-strict).
-            need_vertical = content_h > frame_h + 1e-6;
-            need_horizontal = content_w > frame_w + 1e-6;
-            for _ in 0..2 {
-                need_vertical = need_vertical || (need_horizontal && content_h >= frame_h - gutter - 1e-6);
-                need_horizontal = need_horizontal || (need_vertical && content_w >= frame_w - gutter - 1e-6);
+            // Measured (Studio 0.751, layout_canvas, layout_canvas_room): an automatic canvas has the frame less its padding for room,
+            // whatever its content or CanvasSize: wrapped text automatic on Y in a 60 px window is three 18 px lines high, not
+            // eight, at any place and depth (rich or unwrapped text has all of its lines), and in a 100 px wide one with a
+            // 180 px CanvasSize it wraps in 100. The gaps of a list in an automatic frame there count against that room.
+            // (in an automatic frame it is the room of the ScrollingFrame, a (0.5, 0) one 100 of 200 px though it ends up 60 wide:
+            // layout_rooms_scaled canvasAuto; one with an automatic size has the room that was measured in, its padding off)
+            let room = |available: Option<f64>, automatic: bool, measured: f64, cut: f64, pads: f64| match available.filter(|room| *room < INF) {
+                Some(room) if automatic => room,
+                Some(room) => lmax(room - cut - pads * scale, 0.0),
+                None => lmax(measured - pads * scale, 0.0),
+            };
+            canvas_room_w = room(record.available, sizes_x, measure_w, cut_w, pads_w);
+            canvas_room_h = room(record.available_h, sizes_y, measure_h, cut_h, pads_h);
+            probe.cold_mut().available = Some(canvas_room_w);
+            probe.cold_mut().available_h = Some(canvas_room_h);
+            probe.content = Rect { x: 0.0, y: 0.0, w: box_w, h: box_h };
+            // (kept per frame across passes: a memoized object's descendants are not measured again)
+            let captured = match self.l.carry_stores.get(id) {
+                Some(&index) => index,
+                None => {
+                    self.l.carry_maps.push(FxHashMap::default());
+                    let index = self.l.carry_maps.len() - 1;
+                    self.l.carry_stores.set(id, index);
+                    index
+                }
+            };
+            let outer_capture = self.l.carry_capture;
+            self.l.carry_capture = Some(captured);
+            let (mut extent_x, mut extent_y) = self.layout_children(id, &probe, true, None);
+            self.l.carry_capture = None;
+            if !has_flow {
+                // (what the boxes in the canvas hold counts as in an automatic frame, in the room of the canvas)
+                if auto_x {
+                    probe.content.w = lmax(canvas_room_w, 0.0);
+                }
+                if auto_y {
+                    probe.content.h = lmax(canvas_room_h, 0.0);
+                }
+                let content = probe.content;
+                let cold = probe.cold_mut();
+                if auto_x {
+                    (cold.size_w, cold.item_w) = (Some(content.w), Some(content.w));
+                }
+                if auto_y {
+                    (cold.size_h, cold.item_h) = (Some(content.h), Some(content.h));
+                }
+                let (deep_x, deep_y) = self.descendant_extent(id, &probe, auto_x, auto_y, (auto_x, auto_y), None);
+                extent_x = lmax(extent_x, deep_x);
+                extent_y = lmax(extent_y, deep_y);
             }
-            show_vertical = need_vertical && direction != E::X;
-            show_horizontal = need_horizontal && direction != E::Y;
-
-            let new_w = frame_w - if show_vertical { gutter } else { 0.0 };
-            let new_h = frame_h - if show_horizontal { gutter } else { 0.0 };
-            if new_w == window_w && new_h == window_h {
-                break;
+            self.l.carry_capture = outer_capture;
+            carried = Some(captured);
+            // Measured (Studio 0.747, layout-probe-autocanvas5 and constraint probes):
+            // UISizeConstraint and UIAspectRatioConstraint on the ScrollingFrame constrain the
+            // measured extent before UIPadding offsets and any inset scrollbar thickness are
+            // added (ScaleWithParentSize clamps against the frame's own local box).
+            let (extent_x, extent_y) = self.apply_size_constraint(id, extent_x, extent_y);
+            let (extent_x, extent_y) = self.apply_aspect_ratio(id, extent_x, extent_y, frame_w / scale, frame_h / scale);
+            if auto_x {
+                content_w = lmax(raw_w, (extent_x + offset_left + offset_right) * scale + added_w);
             }
-            window_w = new_w;
-            window_h = new_h;
+            if auto_y {
+                content_h = lmax(raw_h, (extent_y + offset_top + offset_bottom) * scale + added_h);
+            }
         }
-        // Measured (round 9, layout-probe-autocanvas7): the final placement on an automatic axis uses
-        // the frame even when that axis is inset (list gaps, item scale sizes, anchored children).
-        let (inset_w, inset_h) = (if always_x { frame_w - gutter } else { window_w }, if always_y { frame_h - gutter } else { window_h });
-        min_w = if inset_x && !auto_x { inset_w } else { frame_w };
-        min_h = if inset_y && !auto_y { inset_h } else { frame_h };
 
+        // Measured: bars are decided on the unclamped canvas (canvas > frame); a visible bar makes
+        // the other axis need its bar when canvas >= frame - thickness (non-strict).
+        let mut need_vertical = content_h > frame_h + 1e-6;
+        let mut need_horizontal = content_w > frame_w + 1e-6;
+        for _ in 0..2 {
+            need_vertical = need_vertical || (need_horizontal && content_h >= frame_h - gutter - 1e-6);
+            need_horizontal = need_horizontal || (need_vertical && content_w >= frame_w - gutter - 1e-6);
+        }
+        let show_vertical = need_vertical && direction != E::X;
+        let show_horizontal = need_horizontal && direction != E::Y;
+        let window_w = frame_w - if show_vertical { gutter } else { 0.0 };
+        let window_h = frame_h - if show_horizontal { gutter } else { 0.0 };
+        // Measured: the canvas is at least the frame, or the window on an inset axis (less the bar under Always, shown or not).
+        let (inset_w, inset_h) = (if always_x { frame_w - gutter } else { window_w }, if always_y { frame_h - gutter } else { window_h });
         let canvas_w = lmax(content_w, if inset_x { inset_w } else { frame_w });
         let canvas_h = lmax(content_h, if inset_y { inset_h } else { frame_h });
 
@@ -4634,11 +4726,13 @@ impl<'a> Pass<'a> {
         canvas_record.local_outer_h = Opt::NONE;
         canvas_record.local_space_w = Opt::NONE;
         canvas_record.local_space_h = Opt::NONE;
+        // Measured (round 9, layout-probe-autocanvas7): the final placement on an automatic axis uses
+        // the frame even when that axis is inset (list gaps, item scale sizes, anchored children).
         canvas_record.content = Rect {
             x: origin_x,
             y: origin_y,
-            w: if auto_x { min_w } else { lmax(canvas_w - (pad_left + pad_right) * scale, 0.0) },
-            h: if auto_y { min_h } else { lmax(canvas_h - (pad_top + pad_bottom) * scale, 0.0) },
+            w: if auto_x { frame_w } else { lmax(canvas_w - (pad_left + pad_right) * scale, 0.0) },
+            h: if auto_y { frame_h } else { lmax(canvas_h - (pad_top + pad_bottom) * scale, 0.0) },
         };
         // (children of a canvas size against it in float32 local units, as the frame's size and scroll make it: canvas_basis)
         // Measured (the window sweep's inset frames, a 0.747 client at 1x and 1.5x: every (1, 0, 1, 0) child, 2,240 of 2,240): an
@@ -4662,15 +4756,12 @@ impl<'a> Pass<'a> {
             basis_input(auto_x, local_frame_w, canvas_local_w, pad_left, pad_right),
             basis_input(auto_y, local_frame_h, canvas_local_h, pad_top, pad_bottom),
         ]);
-        if (auto_x || auto_y) && !has_flow {
-            canvas_record.cold_mut().size_w = Some(min_w);
-            canvas_record.cold_mut().size_h = Some(min_h);
-        }
-        if auto_x {
-            canvas_record.cold_mut().available = Some(canvas_room_w);
-        }
-        if auto_y {
-            canvas_record.cold_mut().available_h = Some(canvas_room_h);
+        if auto_x || auto_y {
+            let cold = canvas_record.cold_mut();
+            if !has_flow {
+                (cold.size_w, cold.size_h) = (Some(frame_w), Some(frame_h));
+            }
+            (cold.available, cold.available_h) = (Some(canvas_room_w), Some(canvas_room_h));
         }
         // Measured (round 3, a clipped list of AutomaticSize cards): the automatic sizes the canvas measure gave its
         // descendants stay for the final placement.

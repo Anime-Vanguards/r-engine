@@ -1830,10 +1830,11 @@ fn the_switches_of_robloxs_menus_are_kept() {
 }
 
 /// ItemLineAlignment.Automatic: "If HorizontalFlex or VerticalFlex is enabled for the UIListLayout cross-direction, Stretch will
-/// be used for that direction": each cross flex but None stretches an item to its line
+/// be used for that direction". Fill alone does that, and the items of a list that uses another keep their size (Studio
+/// 0.751.0.7511587, recording automation/client/rui_layout_flexed/2026-12-28-100120-634e5a, *Between*)
 #[test]
-fn automatic_line_alignment_stretches_with_any_cross_flex() {
-    documented(
+fn automatic_line_alignment_stretches_with_fill_across() {
+    recorded(
         r#"
         for _, Flex in { Enum.UIFlexAlignment.SpaceBetween, Enum.UIFlexAlignment.SpaceAround, Enum.UIFlexAlignment.SpaceEvenly, Enum.UIFlexAlignment.Fill } do
             local Box = Instance.new("Frame")
@@ -1852,11 +1853,7 @@ fn automatic_line_alignment_stretches_with_any_cross_flex() {
             Tall.Size = UDim2.fromOffset(50, 40)
             Tall.LayoutOrder = 2
             Tall.Parent = Box
-            if Flex == Enum.UIFlexAlignment.Fill then
-                assert(Short.AbsoluteSize.Y == 200, `{Flex}: {Short.AbsoluteSize}`)
-            else
-                assert(Short.AbsoluteSize.Y == 40, `{Flex}: {Short.AbsoluteSize}`)
-            end
+            assert(Short.AbsoluteSize.Y == (if Flex == Enum.UIFlexAlignment.Fill then 200 else 20), `{Flex}: {Short.AbsoluteSize}`)
             Layout.VerticalFlex = Enum.UIFlexAlignment.None
             assert(Short.AbsoluteSize.Y == 20, `None after {Flex}: {Short.AbsoluteSize}`)
             Box:Destroy()
@@ -2730,9 +2727,16 @@ fn automatic_list_flex_bases() {
 
 /// The boxes a recorded script prints, against Roblox's (`expected`: a line per case, printed once along each axis).
 fn same_boxes(script: &str, expected: &str, times: usize) {
+    same_boxes_but(script, expected, "", times);
+}
+
+/// The same with the cases `left` names (a line each) still different: one that matches now has to leave that list.
+fn same_boxes_but(script: &str, expected: &str, left: &str, times: usize) {
     let expected: Vec<(&str, &str)> = expected.lines().map(|line| line.split_once(if line.contains(": ") { ": " } else { " " }).unwrap()).collect();
+    let left: std::collections::HashSet<&str> = left.lines().collect();
     let printed = run(&format!("return function(Target)\nlocal Gui = Target\n{script}\nend"), 1.0, 0.1);
     let mut wrong = Vec::new();
+    let mut matched = Vec::new();
     let mut seen = 0;
     for line in &printed {
         let line = line.split_once(": ").unwrap().1;
@@ -2741,11 +2745,14 @@ fn same_boxes(script: &str, expected: &str, times: usize) {
         let boxes = boxes.replace(" -0.00", " 0.00");
         let Some((_, want)) = expected.iter().find(|(case, _)| *case == name) else { continue };
         seen += 1;
-        if boxes != want.replace(" -0.00", " 0.00") {
-            wrong.push(format!("{name}\n  Roblox {want}\n  here   {boxes}"));
+        match (boxes == want.replace(" -0.00", " 0.00"), left.contains(name)) {
+            (false, false) => wrong.push(format!("{name}\n  Roblox {want}\n  here   {boxes}")),
+            (true, true) => matched.push(name.to_string()),
+            _ => {}
         }
     }
     assert!(wrong.is_empty(), "{} of {} differ:\n{}", wrong.len(), expected.len() * times, wrong.join("\n"));
+    assert!(matched.is_empty(), "{} of the {} that differed match now, take them off that list:\n{}", matched.len(), left.len(), matched.join("\n"));
     assert_eq!(seen, expected.len() * times, "{printed:?}");
 }
 
@@ -2801,7 +2808,7 @@ fn a_grid_in_an_automatic_flex_item_counts_from_a_cell_to_a_line() {
     let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_grids.luau"));
     same_boxes(script, include_str!("recorded/auto_grids.txt"), 2);
     let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_grids_more.luau"));
-    same_boxes(script, include_str!("recorded/auto_grids_more.txt"), 2);
+    same_boxes_but(script, include_str!("recorded/auto_grids_more.txt"), include_str!("recorded/auto_grids_more.left.txt"), 2);
 }
 
 /// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_shrink/2026-12-28-045040-041716 and
@@ -2852,7 +2859,7 @@ fn what_is_below_a_scaled_box_has_its_share_of_the_room() {
 #[test]
 fn labels_grids_and_limits_below_a_scaled_box() {
     let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_rooms_more.luau"));
-    same_boxes(script, include_str!("recorded/auto_rooms_more.txt"), 1);
+    same_boxes_but(script, include_str!("recorded/auto_rooms_more.txt"), include_str!("recorded/auto_rooms_more.left.txt"), 1);
 }
 
 #[test]
@@ -2880,8 +2887,28 @@ fn an_automatic_canvas_has_its_frame_for_room() {
     same_boxes(script, include_str!("recorded/auto_canvas_room.txt"), 1);
 }
 
-/// An invisible item with a UIFlexItem is 0 x 0, as any in a list with flex (Studio 0.751, recording
-/// ui-layout/visible-in-layouts/2026-12-17, FlexGrowHidden.C1)
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_scroll_inset/2026-12-28-062344-45fd7b, rui_scroll_inset2/2026-12-28-091938-d4ad13,
+/// rui_scroll_inset3/2026-12-28-092102-2d46e3 and rui_scroll_inset4/2026-12-28-092721-2f7bbd. When a scroll bar's inset takes room from the
+/// window and the canvas.
+#[test]
+fn scroll_bar_insets_take_room_where_their_bar_scrolls() {
+    same_boxes(include_str!("recorded/scroll_insets.luau"), include_str!("recorded/scroll_insets.txt"), 1);
+    same_boxes(include_str!("recorded/scroll_insets_held.luau"), include_str!("recorded/scroll_insets_held.txt"), 1);
+    same_boxes(include_str!("recorded/scroll_insets_flow.luau"), include_str!("recorded/scroll_insets_flow.txt"), 1);
+    same_boxes(include_str!("recorded/scroll_insets_place.luau"), include_str!("recorded/scroll_insets_place.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_scroll_inset5/2026-12-28-093906-b30ea8, rui_scroll_inset6/2026-12-28-094210-e1bd63 and
+/// rui_scroll_inset7/2026-12-28-094709-5ebb3e. The same around what an automatic canvas holds.
+#[test]
+fn scroll_bar_insets_of_automatic_canvases() {
+    same_boxes_but(include_str!("recorded/scroll_insets_grown.luau"), include_str!("recorded/scroll_insets_grown.txt"), include_str!("recorded/scroll_insets_grown.left.txt"), 1);
+    same_boxes(include_str!("recorded/scroll_insets_folders.luau"), include_str!("recorded/scroll_insets_folders.txt"), 1);
+    same_boxes(include_str!("recorded/scroll_insets_words.luau"), include_str!("recorded/scroll_insets_words.txt"), 1);
+}
+
+/// An invisible item with a UIFlexItem is 0 x 0, as any in a list with flex (Studio 0.751, recordings
+/// ui-layout/visible-in-layouts/2026-12-17, FlexGrowHidden.C1, and automation/client/rui_layout_flexed/2026-12-28-100120-634e5a)
 #[test]
 fn an_invisible_flex_item_has_no_size() {
     recorded(
@@ -2894,7 +2921,9 @@ fn an_invisible_flex_item_has_no_size() {
         Instance.new("UIFlexItem").Parent = Hidden
         Hidden.Visible, Plain.Visible = false, false
         Is(Hidden.AbsoluteSize, 0, 0, "with a UIFlexItem")
-        Is(Plain.AbsoluteSize, 60, 30, "without")"#,
+        Is(Plain.AbsoluteSize, 0, 0, "beside it")
+        Hidden:Destroy()
+        Is(Plain.AbsoluteSize, 60, 30, "in a list without any")"#,
     );
 }
 
