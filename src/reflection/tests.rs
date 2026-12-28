@@ -185,10 +185,9 @@ fn loads_dump_and_supplement() {
     assert!(reflection.font_enum_faces.contains_key("Gotham"));
 }
 
-/// A dump that lists a property [`PROPERTY_SUPPLEMENT`] adds gives its default too: [`default_supplement`]'s gives way, and
-/// stays for the properties the dump still lacks.
+/// A dump that gives a default [`default_supplement`] has a row for is followed: the row gives way, and the others stay.
 #[test]
-fn a_dump_that_lists_a_supplemented_property_gives_its_default() {
+fn a_dumps_default_replaces_the_supplements() {
     let dump = br#"{"version": "x", "enums": [], "classes": [{"name": "Player", "superclass": "Instance", "serialized": true,
             "properties": [{"name": "Presence", "type": {"script": "boolean", "engine": "bool"}, "serialized": true}],
             "defaults": {"Presence": true}}]}"#;

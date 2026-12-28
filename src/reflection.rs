@@ -1070,7 +1070,7 @@ const EVENT_SUPPLEMENT: &[(&str, &[&str])] = &[
 // (0.7, 0.7, 0.72), where rbx-dom has 1.98125, Soft, false and none (Roblox 0.747, a Rojo-built place of each kind, its server at
 // its script's first line and its client at a ReplicatedFirst script's first line, at Loaded and 60 frames on, two sessions alike;
 // the rest of rbx-dom's Lighting is what they read: docs/engine.md "Lighting a place does not save").
-// A default of a [`PROPERTY_SUPPLEMENT`] row that the dump or rbx-dom lists already is theirs (apply_supplements skips it).
+// A default the dump gives is the dump's: its row here gives way ([`Reflection::supplemented_defaults`]).
 
 /// Defaults Roblox's documentation states (create.roblox.com/docs, creator-docs 922ac3d7; 998990ac for the 0.751 rows) where the dump
 /// records another or, for a property it lacks, none; they replace the dump's: (class, property, enum, item).
@@ -1588,11 +1588,13 @@ impl Reflection {
         let (mut reflection, mut superclass_names) = built?;
 
         let timer = crate::timing::start("reflection: rbx-dom supplement, aliases");
+        // (before rbx-dom's defaults join the dump's, which some of these replace)
+        let defaults = reflection.supplemented_defaults();
         // rbx-dom supplement (LoadLuneSupplement)
         if let Ok(database) = rbx_db {
             reflection.load_lune_supplement(database, &mut superclass_names);
         }
-        reflection.apply_supplements(&superclass_names);
+        reflection.apply_supplements(&superclass_names, defaults);
         reflection.link_aliases();
         timer.stop();
         reflection.well_known = KClass::ALL.iter().map(|class| reflection.class_id(class.name())).collect();
@@ -1735,16 +1737,21 @@ impl Reflection {
         superclass_names
     }
 
+    /// The rows of [`default_supplement`] the classes loaded so far, the dump's, give no default for.
+    fn supplemented_defaults(&self) -> Vec<(&'static str, &'static str, Variant)> {
+        let given = |class: &str, name: &str| {
+            let defaults = self.class_ids.get(class).and_then(|&id| self.classes[id as usize].raw_defaults.as_ref());
+            defaults.zip(self.name_id(name)).is_some_and(|(defaults, name)| defaults.contains_key(&name))
+        };
+        default_supplement().into_iter().filter(|(class, name, _)| !given(class, name)).collect()
+    }
+
     #[inline(never)]
-    fn apply_supplements(&mut self, superclass_names: &[Option<String>]) {
-        // (the rows a dump or rbx-dom lists already: their defaults are that source's, not [`default_supplement`]'s)
-        let mut listed: Vec<(&str, &str)> = Vec::new();
+    fn apply_supplements(&mut self, superclass_names: &[Option<String>], defaults: Vec<(&'static str, &'static str, Variant)>) {
         for (class, name, script_type, engine_type, scriptable, serialized) in PROPERTY_SUPPLEMENT {
             if let Some(&id) = self.class_ids.get(*class) {
                 let known = self.classes[id as usize].own_properties.iter().any(|&index| self.names[self.properties[index as usize].name as usize].as_ref() == *name);
-                if known {
-                    listed.push((class, name));
-                } else {
+                if !known {
                     // an enum property names its enum where the others name their engine type
                     let (engine_type, enum_name) = if *script_type == "EnumItem" { ("Enum", Some(*engine_type)) } else { (*engine_type, None) };
                     let read_only = READ_ONLY_SUPPLEMENT.contains(&(*class, *name));
@@ -1787,10 +1794,7 @@ impl Reflection {
                 }
             }
         }
-        for (class, name, value) in default_supplement() {
-            if listed.contains(&(class, name)) {
-                continue;
-            }
+        for (class, name, value) in defaults {
             if let Some(&id) = self.class_ids.get(class) {
                 let name = self.intern(name);
                 self.classes[id as usize].raw_defaults.get_or_insert_with(FxHashMap::default).insert(name, RawDefault::Dom(value));
