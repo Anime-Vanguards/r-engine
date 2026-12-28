@@ -410,11 +410,27 @@ fn end_entered(state: &mut State, reflection: &Reflection, names: &Names, wire: 
     }
 }
 
-/// Every wire in the DataModel before anything looked (a mount's, a loopback client's copies): worked out quietly
-fn sweep(state: &mut State, reflection: &Reflection) {
+/// A loopback client's copies of the server's DataModel came in with no hook run (loopback/replicate.rs join
+/// and copy_into): the next look takes them in ([`sweep`]).
+#[doc(hidden)]
+pub fn joined(state: &mut State) {
+    if let Some(audio) = audio_mut(state) {
+        (audio.swept, audio.near_stale) = (false, true);
+    }
+}
+
+/// Every wire and player in the DataModel before anything looked (a mount's, a loopback client's copies): the wires worked out
+/// quietly, the players as ones that came into it now
+fn sweep(state: &mut State, engine: &Engine) {
+    let reflection = &engine.reflection;
     let Some(names) = audio(state).filter(|audio| !audio.swept).map(|audio| audio.names.clone()) else { return };
     if let Some(audio) = audio_mut(state) {
         audio.swept = true;
+    }
+    for player in all_of(state, names.player) {
+        if in_data_model(state, player) {
+            player_moved(state, engine, &names, player, true);
+        }
     }
     for wire in all_of(state, names.wire) {
         if audio(state).is_some_and(|audio| audio.wires.contains_key(&wire)) || !in_data_model(state, wire) {
@@ -456,7 +472,7 @@ fn set_pin(lua: &Lua, engine: &Rc<Engine>, wire: InstanceId, name: NameId, value
 /// Stores a wire's write and fires what it does, then the property's own Changed
 fn written(engine: &Rc<Engine>, state: &mut State, wire: InstanceId, name: NameId, value: Value) {
     let reflection = &engine.reflection;
-    sweep(state, reflection);
+    sweep(state, engine);
     let Some(names) = audio(state).map(|audio| audio.names.clone()) else { return };
     let before = ends_of(state, &names, wire);
     if !core::raw_set_silent(state, reflection, wire, name, value) {
@@ -483,7 +499,7 @@ fn moved(state: &mut State, engine: &Engine, id: InstanceId) {
         return;
     }
     let reflection = &engine.reflection;
-    sweep(state, reflection);
+    sweep(state, engine);
     let leaf = state.dom.at(id).children.is_empty();
     let under = |state: &State, node: InstanceId| node == id || (!leaf && state.dom.is_descendant_of(node, id));
     let inside = in_data_model(state, id);
@@ -764,10 +780,22 @@ fn ask_load(engine: &Engine, state: &mut State, names: &Names, id: InstanceId) {
         kept.load = Load::Due;
         put_player(state, id, kept);
         finish_load(engine, state, names, id, Some(length));
-        return;
+    } else {
+        kept.load = Load::Due;
+        put_player(state, id, kept);
     }
-    kept.load = Load::Due;
-    put_player(state, id, kept);
+    // (one that plays and had nothing to play goes on from where it is)
+    if is_playing(state, names, id) {
+        set_advancing(state, names, id, true);
+    }
+}
+
+/// Nothing is there to play (its asset did not load, or it has none now): the playhead stays where it is, IsPlaying as it was
+fn hold_still(state: &mut State, reflection: &Reflection, names: &Names, id: InstanceId) {
+    if player(state, id).advancing {
+        hold_position(state, reflection, names, id);
+        set_advancing(state, names, id, false);
+    }
 }
 
 /// The load completes (`found`: the asset's length): IsReady and TimeLength, or both Changed with nothing loaded
@@ -785,6 +813,7 @@ fn finish_load(engine: &Engine, state: &mut State, names: &Names, id: InstanceId
         None => {
             kept.load = Load::Failed;
             put_player(state, id, kept);
+            hold_still(state, reflection, names, id);
             core::fire_computed_changed(state, reflection, id, names.is_ready);
             core::fire_computed_changed(state, reflection, id, names.time_length);
         }
@@ -816,10 +845,7 @@ fn player_moved(state: &mut State, engine: &Engine, names: &Names, id: InstanceI
             set_advancing(state, names, id, true);
         }
     } else {
-        if player(state, id).advancing {
-            hold_position(state, reflection, names, id);
-            set_advancing(state, names, id, false);
-        }
+        hold_still(state, reflection, names, id);
         let mut kept = player(state, id);
         kept.load = Load::Idle;
         put_player(state, id, kept);
@@ -878,10 +904,7 @@ fn stop_now(engine: &Engine, state: &mut State, names: &Names, id: InstanceId) {
         return;
     }
     let reflection = &engine.reflection;
-    if player(state, id).advancing {
-        hold_position(state, reflection, names, id);
-        set_advancing(state, names, id, false);
-    }
+    hold_still(state, reflection, names, id);
     let hooks = engine.hooks.borrow();
     core::raw_set(state, reflection, &hooks, id, names.is_playing, Value::Bool(false));
 }
@@ -956,6 +979,9 @@ fn set_asset(engine: &Rc<Engine>, id: InstanceId, uri: Str) {
     if kept.inside && (auto || is_playing(state, &names, id)) {
         ask_load(engine, state, &names, id);
     }
+    if player(state, id).load == Load::Idle {
+        hold_still(state, reflection, &names, id);
+    }
 }
 
 /// The frame's audio step (services/mod.rs, beside the sound step): what waited for it, the players' loads, ends, loops and
@@ -980,7 +1006,7 @@ pub fn step(engine: &Rc<Engine>) -> bool {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let reflection = &engine.reflection;
-    sweep(state, reflection);
+    sweep(state, engine);
     let Some(names) = audio(state).map(|audio| audio.names.clone()) else { return false };
     let mut fired = false;
     // what waited: Changed("Connected") and the other ends' WiringChanged
@@ -1080,7 +1106,7 @@ pub fn due(engine: &Engine) -> bool {
         || !audio.players.is_empty()
         || state.dom.tracked_count(names.emitter) > 0
         || state.dom.tracked_count(names.listener) > 0
-        || (!audio.swept && state.dom.tracked_count(names.wire) > 0)
+        || (!audio.swept && (state.dom.tracked_count(names.wire) > 0 || state.dom.tracked_count(names.player) > 0))
 }
 
 // What a recording hears
@@ -1095,7 +1121,8 @@ pub struct GraphVoice {
     #[doc(hidden)]
     pub flat: Option<f64>,
     /// Each ear's share of the source over its paths through an AudioEmitter heard by an AudioListener: each path's gains times
-    /// the share its emitter and listener give ([`rules::ear_shares`]); None: no such path
+    /// the share its last emitter and listener give ([`rules::ear_shares`]) and what each listener before them heard
+    /// ([`route_layers`]); None: no such path
     #[doc(hidden)]
     pub ears: Option<[f64; 2]>,
     /// The classes of the effects on its paths that change the sound (not bypassed), in class order
@@ -1165,8 +1192,8 @@ pub const MAX_ROUTE_DEPTH: usize = 64;
 #[doc(hidden)]
 pub enum RouteNode { Output, Sink, Pass, Fader(f64), Emitter }
 
-/// Per-node gains at one depth: flat paths and paths past an emitter-listener pair (combined fader gain for any later emitter,
-/// plus each ear's share). None: absent; Some(0): silent.
+/// Per-node gains at one depth: flat paths, and paths past an emitter-listener pair (their level, what the listener heard times
+/// the faders since, which a later emitter sends on, and each ear's share). None: absent; Some(0): silent.
 #[derive(Clone, Copy, Default)]
 struct Signal { flat: Option<f64>, spatial: Option<(f64, [f64; 2])> }
 
@@ -1180,8 +1207,12 @@ impl Signal {
     }
 }
 
-/// Depth-layered walk over depths `0..=MAX_ROUTE_DEPTH` in deterministic first-encounter order;
-/// layers narrower than 16 scan linearly without a hash table, wider layers index slots in O(1).
+/// What reaches the outputs from `root`: the flat paths' gain, and each ear's share of the paths through emitters. The sound goes
+/// from emitters to listeners in rounds: each round is a depth-layered walk along the wires, depths `0..=MAX_ROUTE_DEPTH` in
+/// deterministic first-encounter order, that sums what reaches each emitter, and the emitters it reached first send that on
+/// together at the next. An emitter sends it once, so a microphone that hears its own loudspeaker adds nothing (a client's echo
+/// of it comes later than the sound the log places here), and there are no more rounds than emitters. Layers narrower than 16
+/// scan linearly without a hash table, wider ones index slots in O(1).
 #[doc(hidden)]
 pub fn route_layers<'a, N: Copy + Eq + std::hash::Hash + 'static>(
     root: N,
@@ -1192,6 +1223,8 @@ pub fn route_layers<'a, N: Copy + Eq + std::hash::Hash + 'static>(
     use std::collections::hash_map::Entry;
     let mut total = Signal::default();
     let (mut cur, mut next) = (vec![(root, Signal { flat: Some(1.0), spatial: None })], Vec::new());
+    // (the emitters reached, with what each sends on: those up to `sent` have)
+    let (mut reached, mut sent): (Vec<(N, f64)>, usize) = (Vec::new(), 0);
     let mut index: FxHashMap<N, usize> = FxHashMap::default();
     let push = |layer: &mut Vec<(N, Signal)>, index: &mut FxHashMap<N, usize>, node: N, signal: Signal| {
         if !index.is_empty() {
@@ -1209,33 +1242,44 @@ pub fn route_layers<'a, N: Copy + Eq + std::hash::Hash + 'static>(
             layer.push((node, signal));
         }
     };
-    for depth in 0..=MAX_ROUTE_DEPTH {
-        if cur.is_empty() { break; }
-        for &(node, signal) in &cur {
-            let mut signal = signal;
-            match classify(node) {
-                RouteNode::Output => { total.add(signal); continue; }
-                RouteNode::Sink => continue,
-                RouteNode::Emitter => {
-                    if depth < MAX_ROUTE_DEPTH {
+    loop {
+        for depth in 0..=MAX_ROUTE_DEPTH {
+            if cur.is_empty() { break; }
+            for &(node, signal) in &cur {
+                let mut signal = signal;
+                match classify(node) {
+                    RouteNode::Output => { total.add(signal); continue; }
+                    RouteNode::Sink => continue,
+                    RouteNode::Emitter => {
                         let gain = signal.flat.unwrap_or(0.0) + signal.spatial.map_or(0.0, |(g, _)| g);
-                        emit(node, &mut |listener, [l, r]| push(&mut next, &mut index, listener, Signal { flat: None, spatial: Some((gain, [gain * l, gain * r])) }));
+                        match reached.iter().position(|entry| entry.0 == node) {
+                            None => reached.push((node, gain)),
+                            Some(slot) if slot >= sent => reached[slot].1 += gain,
+                            Some(_) => {}
+                        }
+                        continue;
                     }
-                    continue;
+                    RouteNode::Fader(vol) => {
+                        if let Some(g) = &mut signal.flat { *g *= vol; }
+                        if let Some((g, [l, r])) = &mut signal.spatial { *g *= vol; *l *= vol; *r *= vol; }
+                    }
+                    RouteNode::Pass => {}
                 }
-                RouteNode::Fader(vol) => {
-                    if let Some(g) = &mut signal.flat { *g *= vol; }
-                    if let Some((g, [l, r])) = &mut signal.spatial { *g *= vol; *l *= vol; *r *= vol; }
+                if depth < MAX_ROUTE_DEPTH {
+                    for &to in next_of(node) { push(&mut next, &mut index, to, signal); }
                 }
-                RouteNode::Pass => {}
             }
-            if depth < MAX_ROUTE_DEPTH {
-                for &to in next_of(node) { push(&mut next, &mut index, to, signal); }
-            }
+            cur.clear();
+            index.clear();
+            std::mem::swap(&mut cur, &mut next);
         }
-        cur.clear();
+        if sent == reached.len() { break; }
+        for &(emitter, gain) in &reached[sent..] {
+            // (the ears' shares are the audibility times an equal-power pan, so the root of their squares is what the listener heard)
+            emit(emitter, &mut |listener, [l, r]| push(&mut cur, &mut index, listener, Signal { flat: None, spatial: Some((gain * l.hypot(r), [gain * l, gain * r])) }));
+        }
+        sent = reached.len();
         index.clear();
-        std::mem::swap(&mut cur, &mut next);
     }
     (total.flat, total.spatial.map(|(_, ears)| ears))
 }
@@ -1413,7 +1457,7 @@ pub(crate) fn install(engine: &Rc<Engine>) {
                 };
                 let found = {
                     let mut state = engine.state.borrow_mut();
-                    sweep(&mut state, &engine.reflection);
+                    sweep(&mut state, engine);
                     listed(&state, id, pin.as_ref())
                 };
                 instances(lua, engine, &found)
@@ -1426,7 +1470,7 @@ pub(crate) fn install(engine: &Rc<Engine>) {
     }
     behaviors.add_getter(wire, names.connected, getter(|_, engine, id| {
         let mut state = engine.state.borrow_mut();
-        sweep(&mut state, &engine.reflection);
+        sweep(&mut state, engine);
         // (from the graph, not the stored value: a clone of a connected wire reads false until it connects itself)
         Ok(LuaValue::Boolean(audio(&state).and_then(|audio| audio.wires.get(&id)).is_some_and(|wiring| wiring.connected)))
     }));

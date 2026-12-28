@@ -41,7 +41,7 @@ pub struct Audio {
     pub next_action: i64,
     #[doc(hidden)]
     pub actions: Vec<Action>,
-    /// The wires in the DataModel before anything looked were worked out quietly ([`sweep`])
+    /// The wires and players in the DataModel before anything looked were taken in ([`sweep`])
     #[doc(hidden)]
     pub swept: bool,
     /// Every wire, player, emitter and listener, every wire's ends, and all their ancestors: a move of anything else changes nothing

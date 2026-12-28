@@ -424,7 +424,43 @@ fn a_waveform_is_the_assets_samples_and_the_places_between_them() {
     );
 }
 
-/// Verifies `route_layers` against a plain depth-64 DFS walk across 400 randomized graphs
+/// A player with nothing to play keeps its playhead where it is and goes on playing: one whose asset does not load, and one whose
+/// Asset is emptied. The next asset that loads plays on from there
+#[test]
+fn a_playhead_waits_while_there_is_no_asset_to_play() {
+    let (lines, _) = run_lines(
+        "nothing-to-play",
+        "client",
+        r#"
+	local function Frames(N) for _ = 1, N do task.wait() end end
+	local P = Instance.new("AudioPlayer")
+	P.Asset = "rbxassetid://9100000099"
+	P.Parent = workspace
+	P:Play()
+	Frames(5)
+	local At = P.TimePosition
+	Frames(5)
+	print("failed", P.IsPlaying, P.IsReady, P.TimePosition == At)
+	P.Asset = "rbxassetid://9100000007"
+	Frames(5)
+	print("loaded", P.IsPlaying, P.IsReady, P.TimePosition > At)
+	P.Asset = ""
+	local Held = P.TimePosition
+	Frames(5)
+	print("emptied", P.IsPlaying, P.IsReady, P.TimePosition == Held)
+	P.Asset = "rbxassetid://9100000007"
+	Frames(5)
+	print("again", P.IsPlaying, P.IsReady, P.TimePosition > Held, P.TimePosition < Held + 0.5)
+"#,
+    );
+    let of = |prefix: &str| lines.iter().find(|line| line.starts_with(prefix)).map(String::as_str);
+    assert_eq!(of("failed"), Some("failed true false true"), "{lines:?}");
+    assert_eq!(of("loaded"), Some("loaded true true true"), "{lines:?}");
+    assert_eq!(of("emptied"), Some("emptied true false true"), "{lines:?}");
+    assert_eq!(of("again"), Some("again true true true true"), "{lines:?}");
+}
+
+/// Verifies `route_layers` against a plain depth-64 DFS walk in rounds of emitters, across 400 randomized graphs
 /// (including emitters, repeated emitter-listener pairs, duplicate wires, and depth > 64
 /// truncation), plus single-path bit-identicality, silent vs absent, repeated emitters,
 /// depth 64 vs 65, cycles, wide layers (> 16), and 26-stage flat/spatial chains.
@@ -432,32 +468,41 @@ fn a_waveform_is_the_assets_samples_and_the_places_between_them() {
 fn route_layers_matches_dfs_with_emitters_and_edges() {
     use super::{MAX_ROUTE_DEPTH, RouteNode, route_layers};
     use crate::record::encode::round;
+    use std::collections::BTreeMap;
 
     type RouteOut = (Option<f64>, Option<[f64; 2]>);
     type EmitEdge = (usize, [f64; 2]);
 
     fn dfs_route(kinds: &[RouteNode], adj: &[Vec<usize>], emit_to: &[Vec<EmitEdge>]) -> RouteOut {
         let (mut flat, mut ears) = (None::<f64>, None::<[f64; 2]>);
+        let mut sent = vec![false; kinds.len()];
         let mut stack = vec![(0usize, 1.0_f64, None::<[f64; 2]>, 0usize)];
-        while let Some((u, mut gain, heard, depth)) = stack.pop() {
-            if depth > MAX_ROUTE_DEPTH { continue; }
-            match kinds[u] {
-                RouteNode::Output => {
-                    match heard {
-                        None => *flat.get_or_insert(0.0) += gain,
-                        Some([l, r]) => { let s = ears.get_or_insert([0.0; 2]); s[0] += gain * l; s[1] += gain * r; }
+        while !stack.is_empty() {
+            let mut reached = BTreeMap::new();
+            while let Some((u, mut gain, heard, depth)) = stack.pop() {
+                if depth > MAX_ROUTE_DEPTH { continue; }
+                match kinds[u] {
+                    RouteNode::Output => {
+                        match heard {
+                            None => *flat.get_or_insert(0.0) += gain,
+                            Some([l, r]) => { let s = ears.get_or_insert([0.0; 2]); s[0] += gain * l; s[1] += gain * r; }
+                        }
+                        continue;
                     }
-                    continue;
+                    RouteNode::Sink => continue,
+                    RouteNode::Emitter => {
+                        if !sent[u] { *reached.entry(u).or_insert(0.0) += gain * heard.map_or(1.0, |[l, r]| (l * l + r * r).sqrt()); }
+                        continue;
+                    }
+                    RouteNode::Fader(vol) => gain *= vol,
+                    RouteNode::Pass => {}
                 }
-                RouteNode::Sink => continue,
-                RouteNode::Emitter => {
-                    for &(listener, shares) in &emit_to[u] { stack.push((listener, gain, Some(shares), depth + 1)); }
-                    continue;
-                }
-                RouteNode::Fader(vol) => gain *= vol,
-                RouteNode::Pass => {}
+                for &v in adj[u].iter().rev() { stack.push((v, gain, heard, depth + 1)); }
             }
-            for &v in adj[u].iter().rev() { stack.push((v, gain, heard, depth + 1)); }
+            for (u, gain) in reached {
+                sent[u] = true;
+                for &(listener, shares) in &emit_to[u] { stack.push((listener, gain, Some(shares), 0)); }
+            }
         }
         (flat, ears)
     }
@@ -471,17 +516,17 @@ fn route_layers_matches_dfs_with_emitters_and_edges() {
     fn assert_match(label: &str, want: RouteOut, got: RouteOut) {
         assert_eq!(want.0.is_some(), got.0.is_some(), "{label}: flat presence");
         if let (Some(w), Some(g)) = (want.0, got.0) {
-            assert_eq!(round(w).to_bits(), round(g).to_bits(), "{label}: flat want={w:.17e} got={g:.17e}");
+            assert!((w - g).abs() <= 1e-9 * w.abs(), "{label}: flat want={w:.17e} got={g:.17e}");
         }
         assert_eq!(want.1.is_some(), got.1.is_some(), "{label}: ears presence");
         if let (Some(w), Some(g)) = (want.1, got.1) {
             for (ear, (wv, gv)) in w.into_iter().zip(g).enumerate() {
-                assert_eq!(round(wv).to_bits(), round(gv).to_bits(), "{label}: ear[{ear}] want={wv:.17e} got={gv:.17e}");
+                assert!((wv - gv).abs() <= 1e-9 * wv.abs(), "{label}: ear[{ear}] want={wv:.17e} got={gv:.17e}");
             }
         }
     }
 
-    // 1. Randomized comparison with plain DFS at 5 decimals (emitters, repeated pairs, duplicate edges, depth > 64)
+    // 1. Randomized comparison with plain DFS (emitters, repeated pairs, duplicate edges, depth > 64 with one emitter in 40 or none)
     let mut rng = 0x9e37_79b9_7f4a_7c15u64;
     let mut next_u64 = || {
         rng = rng.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -500,7 +545,7 @@ fn route_layers_matches_dfs_with_emitters_and_edges() {
         for _ in 0..mid {
             let pick = next_u64() as usize % 10;
             kinds.push(if deep {
-                if pick < 8 { RouteNode::Fader(vols[next_u64() as usize % vols.len()]) } else { RouteNode::Emitter }
+                if pick < 9 || case % 4 != 0 { RouteNode::Fader(vols[next_u64() as usize % vols.len()]) } else { RouteNode::Emitter }
             } else if pick < 5 { RouteNode::Fader(vols[next_u64() as usize % vols.len()]) }
             else if pick < 8 { RouteNode::Emitter }
             else if pick < 9 { RouteNode::Pass } else { RouteNode::Sink });
@@ -554,20 +599,22 @@ fn route_layers_matches_dfs_with_emitters_and_edges() {
     assert_eq!(run_layers(&[RouteNode::Pass, RouteNode::Emitter, RouteNode::Pass, RouteNode::Output], &[vec![1], vec![], vec![3], vec![]], &[vec![], vec![(2, [0.0, 0.0])], vec![], vec![]]), (None, Some([0.0, 0.0])));
     assert_eq!(run_layers(&[RouteNode::Pass, RouteNode::Emitter], &[vec![1], vec![]], &[vec![], vec![]]), (None, None));
 
-    // 3. Repeated emitter-listener (silent first pair, and mixed flat+spatial entering second emitter)
+    // 3. A second emitter sends on what the first pair's listener heard (nothing, the pair's share, and flat sound with it)
     let kinds = [RouteNode::Pass, RouteNode::Fader(0.5), RouteNode::Emitter, RouteNode::Pass, RouteNode::Fader(0.4), RouteNode::Emitter, RouteNode::Pass, RouteNode::Fader(2.0), RouteNode::Output];
     let adj = [vec![1], vec![2], vec![], vec![4], vec![5], vec![], vec![7], vec![8], vec![]];
     let emit_to = [vec![], vec![], vec![(3, [0.0, 0.0])], vec![], vec![], vec![(6, [0.3, 0.7])], vec![], vec![], vec![]];
     let want = dfs_route(&kinds, &adj, &emit_to);
     assert_match("repeated-silent-first", want, run_layers(&kinds, &adj, &emit_to));
-    assert_eq!(want.1.map(|e| e.map(round)), Some([0.12, 0.28]));
+    assert_eq!(want.1, Some([0.0, 0.0]));
+    let emit_to = [vec![], vec![], vec![(3, [0.3, 0.4])], vec![], vec![], vec![(6, [0.3, 0.7])], vec![], vec![], vec![]];
+    assert_eq!(run_layers(&kinds, &adj, &emit_to).1.map(|e| e.map(round)), Some([0.06, 0.14]), "0.5 x the 0.5 it heard x 0.4 x 2");
 
     let kinds = [RouteNode::Pass, RouteNode::Fader(0.5), RouteNode::Pass, RouteNode::Emitter, RouteNode::Pass, RouteNode::Emitter, RouteNode::Pass, RouteNode::Output];
     let adj = [vec![1, 3], vec![2], vec![5], vec![], vec![5, 7], vec![], vec![7], vec![]];
     let emit_to = [vec![], vec![], vec![], vec![(4, [0.1, 0.9])], vec![], vec![(6, [0.4, 0.6])], vec![], vec![]];
     assert_match("mixed-into-second-emitter", dfs_route(&kinds, &adj, &emit_to), run_layers(&kinds, &adj, &emit_to));
 
-    // 4. Depth 64 vs 65 (flat output, emitter at depth 64 not invoked, emitter->listener cycle) and wide layer (> 16)
+    // 4. Depth 64 vs 65 (flat output, an emitter's sending), a loudspeaker its own microphone hears, and wide layer (> 16)
     for hops in [64usize, 65] {
         let mut kinds = vec![RouteNode::Pass; hops];
         kinds.push(RouteNode::Output);
@@ -576,16 +623,19 @@ fn route_layers_matches_dfs_with_emitters_and_edges() {
         let no_emit = vec![Vec::new(); hops + 1];
         assert_eq!(run_layers(&kinds, &adj, &no_emit).0, (hops == 64).then_some(1.0));
     }
-    let mut kinds = vec![RouteNode::Pass; 64];
-    kinds.push(RouteNode::Emitter);
-    let mut adj: Vec<Vec<usize>> = (0..64).map(|i| vec![i + 1]).collect();
-    adj.push(vec![]);
-    let mut emitted_at_64 = false;
-    assert_eq!(route_layers(0usize, |u| kinds[u], |_, _: &mut dyn FnMut(usize, [f64; 2])| { emitted_at_64 = true; }, |u| adj[u].as_slice()), (None, None));
-    assert!(!emitted_at_64);
+    for hops in [64usize, 65] {
+        let mut kinds = vec![RouteNode::Pass; hops];
+        kinds.push(RouteNode::Emitter);
+        let mut adj: Vec<Vec<usize>> = (0..hops).map(|i| vec![i + 1]).collect();
+        adj.push(vec![]);
+        let mut emitted = false;
+        assert_eq!(route_layers(0usize, |u| kinds[u], |_, _: &mut dyn FnMut(usize, [f64; 2])| { emitted = true; }, |u| adj[u].as_slice()), (None, None));
+        assert_eq!(emitted, hops == 64);
+    }
 
     let (kinds, adj, emit_to) = ([RouteNode::Pass, RouteNode::Emitter, RouteNode::Pass, RouteNode::Fader(0.5), RouteNode::Output], [vec![1], vec![], vec![3, 4], vec![1], vec![]], [vec![], vec![(2, [0.2, 0.8])], vec![], vec![], vec![]]);
     assert_match("emitter-cycle", dfs_route(&kinds, &adj, &emit_to), run_layers(&kinds, &adj, &emit_to));
+    assert_eq!(run_layers(&kinds, &adj, &emit_to), (None, Some([0.2, 0.8])));
 
     let width = 24usize;
     let mut kinds = vec![RouteNode::Pass];

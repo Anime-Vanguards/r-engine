@@ -784,6 +784,7 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
             crate::styles::attached(&mut state, service_copy);
         }
         crate::world::sound::joined(&mut state);
+        crate::services::audio::joined(&mut state);
         bridge.stats.borrow_mut().created += created;
     }
     if copy.migrated != Default::default()
@@ -1214,6 +1215,7 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
         crate::styles::attached(&mut client_state, copy);
     }
     crate::world::sound::joined(&mut client_state);
+    crate::services::audio::joined(&mut client_state);
     bridge.stats.borrow_mut().created += created;
 }
 

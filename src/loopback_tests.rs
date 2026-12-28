@@ -3026,6 +3026,42 @@ return {
     }
 }
 
+/// An AudioPlayer saved in a place loads and auto-plays as one a script made does, and its wire connects, on both sides of a
+/// loopback run
+#[test]
+fn a_places_audio_players_load_and_play() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let dir = scratch("place-audio");
+    crate::test_harness::cache_tones(&dir, &[("two_44k_mono.ogg", 9100000007)]);
+    let out = InstanceBuilder::new("AudioDeviceOutput").with_name("Out");
+    let music = InstanceBuilder::new("AudioPlayer").with_name("Music").with_property("AudioContent", rbx_dom_weak::types::Content::from_uri("rbxassetid://9100000007")).with_property("AutoPlay", true);
+    let wire = InstanceBuilder::new("Wire").with_property("SourceInstance", music.referent()).with_property("TargetInstance", out.referent());
+    let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("Workspace").with_children([out, music.with_child(wire)])));
+    let place = dir.join("place.rbxl");
+    rbx_binary::to_writer(std::fs::File::create(&place).unwrap(), &dom, dom.root().children()).unwrap();
+    let harness = dir.join("Audio.luau");
+    std::fs::write(
+        &harness,
+        r#"
+local function Look(Side)
+	return function()
+		local Music = workspace:WaitForChild("Music")
+		for _ = 1, 20 do task.wait() end
+		print(Side, Music.IsReady, Music.IsPlaying, Music.TimePosition > 0, Music.Wire.Connected)
+	end
+end
+return { Server = Look("server"), Client = Look("client") }
+"#,
+    )
+    .unwrap();
+    let words: Vec<String> =
+        ["--harness", &harness.to_string_lossy(), "--repo", &dir.to_string_lossy(), "--offline", "--snapshot", &place.to_string_lossy(), "--seconds", "1", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+    let read = lines(&run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap());
+    for side in ["server", "client"] {
+        assert!(has(&read, &format!("{side} print: {side} true true true true")), "{read:?}");
+    }
+}
+
 /// The materials a recording leaves drawn as its takes or its file are applied in order: each override that names another than its
 /// own material, and each MaterialVariant in the scene as `name/base material@StudsPerTile`
 #[derive(Default)]

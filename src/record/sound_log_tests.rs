@@ -1070,6 +1070,44 @@ print("aud2 " .. E:GetAudibilityFor(L))
     near(number(&rows[2], "timePosition"), 0.5, "ends at the asset's end");
 }
 
+/// A microphone's sound that goes into a second speaker is as loud there as the microphone hears it, and the microphone hearing that
+/// speaker too adds nothing.
+#[test]
+fn a_relayed_sound_is_as_loud_as_its_microphone_hears_it() {
+    let events = record_graph(
+        "graph-relay",
+        r#"
+local Out = Node("AudioDeviceOutput", "Out", game:GetService("SoundService"))
+local function At(Class, Name, Z)
+	return Node(Class, Name, Node("Part", Name .. "Part", workspace, { Anchored = true, CFrame = CFrame.new(0, 0, Z) }))
+end
+local Singer, Microphone = At("AudioEmitter", "Singer", 0), At("AudioListener", "Microphone", 20)
+local Speaker, Ear = At("AudioEmitter", "Speaker", 200), At("AudioListener", "Ear", 208)
+local A = Player(TWO, "Song")
+Wire(A, Singer)
+Wire(Microphone, Speaker)
+Wire(Ear, Out)
+A:Play()
+Frames(2)
+print("near " .. Singer:GetAudibilityFor(Microphone))
+print("far " .. Singer:GetAudibilityFor(Ear))
+print("relay " .. Speaker:GetAudibilityFor(Ear))
+"#,
+        0.3,
+    );
+    let rows = rows(&events);
+    assert_eq!(brief(&rows), ["play 1 Song"]);
+    let audibility = |prefix: &str| -> f64 {
+        let line = events["output"].as_array().unwrap().iter().find(|line| line["message"].as_str().unwrap().starts_with(prefix)).unwrap();
+        line["message"].as_str().unwrap()[prefix.len()..].parse().unwrap()
+    };
+    let level = audibility("far ") + audibility("near ") * audibility("relay ");
+    assert!(level > 0.0 && level < 1.0, "{level}");
+    for ear in 0..2 {
+        near(rows[0]["ears"][ear].as_f64().unwrap(), level * std::f64::consts::FRAC_1_SQRT_2, "centred");
+    }
+}
+
 /// A player heard both flat and through an emitter is two voices, which add, and a
 /// bypassed effect is not named.
 #[test]
