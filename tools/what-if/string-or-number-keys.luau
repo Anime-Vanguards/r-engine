@@ -3,13 +3,12 @@
 -- r-engine profile try tools/what-if/string-or-number-keys.luau
 
 local function order(n)
-	-- (a fixed, scattered order of lookups)
+	-- (every id four times, in a fixed scattered order)
 	local ids = table.create(n * 4)
-	local id = 1
 	for i = 1, n * 4 do
-		id = (id * 7919 + 13) % n + 1
-		ids[i] = id
+		ids[i] = i % n + 1
 	end
+	Random.new(7919):Shuffle(ids)
 	return ids
 end
 
