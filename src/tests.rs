@@ -18904,6 +18904,49 @@ fn a_text_box_a_host_gives_the_focus_has_its_caret() {
     assert!(taken.iter().any(|line| line.ends_with("false")) && moved.iter().any(|line| line.ends_with("true")), "{taken:?} {moved:?}");
 }
 
+/// UserInputService.JumpRequest fires as the Jump of the player's own Humanoid comes on, with no arguments: not as it goes off, for
+/// another character's, or while the player has none (Studio 0.751, a play test's client:
+/// tools/parity/probes/loopback/jump_request_writes.luau).
+#[test]
+fn a_jump_request_is_the_players_own_jump() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, local_player: true, ..Options::default() });
+    let output = run(
+        &lua,
+        &engine,
+        r##"
+        local Player = game:GetService("Players").LocalPlayer
+        local Requests = 0
+        game:GetService("UserInputService").JumpRequest:Connect(function(...)
+            assert(select("#", ...) == 0)
+            Requests += 1
+        end)
+        local function Rig()
+            local Model = Instance.new("Model")
+            local Humanoid = Instance.new("Humanoid")
+            Humanoid.Parent = Model
+            Model.Parent = workspace
+            return Model, Humanoid
+        end
+        local Character, Humanoid = Rig()
+        local _, Other = Rig()
+        Player.Character = Character
+        local function Jump(Whose, On)
+            Whose.Jump = On
+            task.wait(0.1)
+            return Requests
+        end
+        assert(Jump(Humanoid, true) == 1, "a jump")
+        assert(Jump(Humanoid, false) == 1, "none")
+        assert(Jump(Humanoid, true) == 2, "the next")
+        assert(Jump(Other, true) == 2, "another character's")
+        Jump(Humanoid, false)
+        Player.Character = nil
+        assert(Jump(Humanoid, true) == 2, "no character")
+        "##,
+    );
+    assert!(!output.iter().any(|line| line.starts_with("error")), "{output:?}");
+}
+
 /// A signal no script holds goes with the first collection after it was let go, as a client's does (Studio 0.751, a client and a
 /// server: tools/parity/probes/lifetime.luau), though its instance stays; the next read makes one that connects and fires, and one a
 /// script holds stays the same value through collections.

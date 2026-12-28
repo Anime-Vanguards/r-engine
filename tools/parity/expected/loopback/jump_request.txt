@@ -1,0 +1,15 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 12 of 13 lines all 3 sessions print alike; recording automation/paired/ri2_jump_request/2026-12-28-124508-af431e
+# captured: 2026-12-28
+server: server done
+client: control scripts true
+client: tap: fires once, a frame 0.0
+client: held, 3 frames on: fires more than once, a frame 0.1
+client: released: fires none, a frame 0.0
+client: sunk: fires none, a frame 0.0
+client: typed: fires none, a frame 0.0
+client: jump property: fires once, a frame 0.2
+client: jump property off: fires none, a frame 0.0
+client: no character: fires none, a frame 0.0
+client: platform stand: fires once, a frame 0.1
+client: disabled state: fires once, a frame 0.1

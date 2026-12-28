@@ -1,0 +1,17 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), 3 sessions agree; recording automation/paired/jump_request_writes/2026-12-28-193407-b8721f
+# captured: 2026-12-28
+server: server done
+client: on: fires 1, arguments 0
+client: on twice: fires 1, arguments 0
+client: on and off: fires 1, arguments 0
+client: on, off, on: fires 2, arguments 0
+client: off: fires 0, arguments 0
+client: jumping state: fires 0, arguments 0
+client: anchored: fires 1, arguments 0
+client: another model: fires 0, arguments 0
+client: own model as the character: fires 0, arguments 0
+client: own model, not in the Workspace: fires 0, arguments 0
+client: no character: fires 1, arguments 0
+client: Jump came to the client true
+client: server: fires 1, arguments 0

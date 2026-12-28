@@ -1,0 +1,20 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 17 of 17 lines all 3 sessions print alike; recording automation/paired/jump_request_whose/2026-12-28-203945-ac4f26
+# captured: 2026-12-28
+server: server done
+client: the character: fires 1
+client: ServerKept: fires 0
+client: ServerGiven: fires 0
+client: a client's model with a root: fires 0
+client: that model as the character: fires 0
+client: the first character then: fires 1
+client: the first character, none set: fires 1
+client: that model, none set: fires 0
+client: a client's model without a root: fires 0
+client: that one as the character: fires 0
+client: a client's copy: fires 0
+client: the copy as the character: fires 0
+client: the first character again: fires 1
+client: the copy, no longer the character: fires 0
+client: the character out of the Workspace: fires 0
+client: the character back in it: fires 1

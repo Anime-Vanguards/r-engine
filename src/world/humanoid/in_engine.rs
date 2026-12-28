@@ -131,6 +131,9 @@ pub struct Humanoids {
     /// The roots of the walks under way, and their Humanoids
     #[doc(hidden)]
     pub walking: Vec<(InstanceId, InstanceId)>,
+    /// The character a loopback client's server last gave its player: a write of Character by the client leaves it (`jump_requested`)
+    #[doc(hidden)]
+    pub given: Option<InstanceId>,
 }
 
 /// The project mounts until this is dropped, however its mount ends: what comes into the Workspace meanwhile is a tree half made.

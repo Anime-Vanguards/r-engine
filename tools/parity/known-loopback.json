@@ -137,6 +137,28 @@
 			"why": "physics: two parts that overlap once their joint is gone are pushed apart by another distance"
 		}
 	],
+	"jump_request": [
+		{
+			"line": "client: control scripts true",
+			"why": "r-engine's client has no PlayerModule: a host brings the control scripts"
+		},
+		{
+			"line": "client: tap: fires once, a frame 0.0",
+			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard nor control scripts"
+		},
+		{
+			"line": "client: held, 3 frames on: fires more than once, a frame 0.1",
+			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard nor control scripts"
+		},
+		{
+			"line": "client: platform stand: fires once, a frame 0.1",
+			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard nor control scripts"
+		},
+		{
+			"line": "client: disabled state: fires once, a frame 0.1",
+			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard nor control scripts"
+		}
+	],
 	"textbox_no_caret": [
 		{
 			"line": "client: 2 -1 text X: before \"abc\" 4 -1 focused true true lost 0 | set \"abc\" 2 -1 focused true true lost 0 | later \"abc\" 2 -1 focused true true lost 0 | key \"aXbc\" 3 -1 focused true true lost 0",
