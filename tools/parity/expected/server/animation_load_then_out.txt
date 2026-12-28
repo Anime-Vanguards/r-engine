@@ -1,0 +1,10 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 7 of 10 lines all 2 sessions print alike; recording automation/server/animation_load_then_out/2026-12-28-060043-5347ac
+# captured: 2026-12-28
+asset, out in the frame of the load | here for a rig that stays true | here outside true, time 0 | back true | 3 frames on true, moves true, plays true
+asset, out two frames later (waited true) | here for a rig that stays true | here outside true, time 0 | back true | 3 frames on true, moves true, plays true
+KeyframeSequence, taken out at once | 0 | by Heartbeat 2 2 2 | time 0
+KeyframeSequence, taken in and out | 0 | by Heartbeat 2 2 2 | time 0
+CurveAnimation, stays | 0 | by Heartbeat 1 1 1 | time runs
+CurveAnimation, taken out at once | 0 | by Heartbeat 1 1 1 | time 0
+CurveAnimation, taken in and out | 0 | by Heartbeat 1 1 1 | time 0

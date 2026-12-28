@@ -178,11 +178,8 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
         (animation_uri(&state, names, animation), state.dom.at(animation).name.clone())
     };
 
-    let unplaced = source::is_registered(engine, &uri) && !source::is_active(&uri) && {
-        let state = engine.state.borrow();
-        placement(&state, &engine.reflection, names, animator) == Placement::Outside
-            && state.dom.get(animator).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED))
-    };
+    let asked = asks(&engine.state.borrow(), &engine.reflection, names, animator);
+    let unplaced = !asked && source::is_registered(engine, &uri) && !source::is_active(&uri);
     // (a rig outside the DataModel loads nothing yet, so it takes the copy that is played as it comes in)
     let played_copy = if unplaced { None } else { source::played_copy(engine, &uri) };
     // (an `active://` id that is none, or names no registered clip, raises here)
@@ -287,6 +284,7 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
         stale: false,
         written: None,
         late: false,
+        asked,
         set_looped: false,
         set_priority: false,
         playing: false,
@@ -712,11 +710,13 @@ fn arrive(engine: &Rc<Engine>, shared: &Shared, names: &Names, here: impl Fn(&Pe
         let state = engine.state.borrow();
         animations.pending.retain(|id| {
             let Some(track) = animations.tracks.get_mut(id) else { return false };
+            // (an animator outside the DataModel asks for no asset: [`placement`]. What was asked for in it comes, though the rig was taken
+            // out since: tools/parity/probes/animation_load_then_out.luau)
+            track.asked = track.asked || asks(&state, &engine.reflection, names, track.animator);
             if !track.pending.as_ref().is_some_and(&here) {
                 return track.pending.is_some();
             }
-            // (an asset arrives for an animator in the DataModel only: [`placement`])
-            if placement(&state, &engine.reflection, names, track.animator) == Placement::Outside && state.dom.get(track.animator).is_some_and(|instance| !instance.has(crate::dom::flags::DESTROYED)) {
+            if !track.asked {
                 return true;
             }
             let Some(Pending::At(_, clip) | Pending::Registered(clip)) = track.pending.take() else { return false };
@@ -752,7 +752,7 @@ fn due(pending: &Pending, now: f64) -> bool {
 /// then such a track reads as one whose asset is on its way: Length 0, not Looped, Priority Action, and played backwards it starts
 /// from 0, so one that is not looped ends as its clip comes. The step after these handlers poses it (a Studio 0.751 play test's client
 /// and server: tools/parity/probes/animation_registered_arrival.luau). An edit session fires no PreAnimation: the clip is there by the
-/// next Heartbeat, which [`arrivals`] gives (measured there with the same clips, read each Heartbeat).
+/// next Heartbeat, which [`arrivals`] gives, and a StepAnimations before it poses nothing (Studio 0.751: curve_golden/registered_edit.txt).
 pub fn registered_arrivals(engine: &Rc<Engine>) {
     let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
     if !shared.borrow().pending.is_empty() {

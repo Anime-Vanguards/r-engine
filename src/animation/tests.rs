@@ -566,6 +566,58 @@ fn a_registered_clip_waits_for_a_rig_outside_the_datamodel() {
     );
 }
 
+/// A registered clip comes to a rig that was taken out of the DataModel in the frame of the load, and nothing plays there until the rig is
+/// back (tools/parity/probes/animation_late_clips.luau, animation_load_then_out.luau).
+#[test]
+fn a_registered_clip_comes_to_a_rig_taken_out_right_after_the_load() {
+    check(
+        r#"
+        local Model, Animator = Rig()
+        local Track = Animator:LoadAnimation(Sequence({ {0, 0}, {1, 1} }, true))
+        Track:Play(0)
+        Model.Parent = nil
+        assert(Track.Length == 0, "not in the frame of the load")
+        task.wait()
+        task.wait()
+        assert(Track.Length > 0 and Track.IsPlaying and Track.TimePosition == 0, `outside: {Track.Length} at {Track.TimePosition}`)
+        Model.Parent = workspace
+        task.wait()
+        task.wait()
+        assert(Track.TimePosition > 0, "back")
+        "#,
+        1.0,
+    );
+}
+
+/// A copy AnimationClipProvider gives out and a script writes to while a track still waits for the clip changes nothing the track reads
+/// until the clip arrives, which is then the copy as it is.
+#[test]
+fn a_waiting_tracks_length_stays_0_while_its_copy_is_written_to() {
+    check(
+        r#"
+        local Clips = game:GetService("AnimationClipProvider")
+        local Clip, Root, Torso, Arm, Position = Instance.new("CurveAnimation"), Instance.new("Folder"), Instance.new("Folder"), Instance.new("Folder"), Instance.new("Vector3Curve")
+        Root.Name, Torso.Name, Arm.Name, Position.Name, Clip.Loop = "HumanoidRootPart", "Torso", "Right Arm", "Position", true
+        Position:X():InsertKey(FloatCurveKey.new(2, 1, Enum.KeyInterpolationMode.Linear))
+        Position.Parent, Arm.Parent, Torso.Parent, Root.Parent = Arm, Torso, Root, Clip
+        local Animation = Instance.new("Animation")
+        Animation.AnimationId = Clips:RegisterAnimationClip(Clip)
+        local _, Animator = Rig()
+        local Track, Written
+        task.spawn(function()
+            local Copy = Clips:GetAnimationClipAsync(Animation.AnimationId)
+            Copy.HumanoidRootPart.Torso["Right Arm"].Position:X():InsertKey(FloatCurveKey.new(5, 3, Enum.KeyInterpolationMode.Linear))
+            Written = `{Track.Length} {Track.Looped} {Track.Priority.Name}`
+        end)
+        game:GetService("RunService").PreSimulation:Once(function() Track = Animator:LoadAnimation(Animation) end)
+        for _ = 1, 4 do task.wait() end
+        assert(Written == "0 false Action", Written)
+        assert(Track.Length == 5 and Track.Looped, `here: {Track.Length}`)
+        "#,
+        1.0,
+    );
+}
+
 /// What a script does to a track before its registered clip is there counts as it comes, and one loaded in a PreAnimation handler
 /// poses the rig a frame after one whose clip was loaded before (tools/parity/probes/animation_registered_arrival.luau).
 #[test]
@@ -1386,6 +1438,43 @@ fn an_asset_arrives_after_its_first_fetch() {
         assert(os.clock() - Start < 0.05, "a fetched asset's preload is one frame")
         "#,
         2.0,
+    );
+}
+
+/// An asset asked for by a rig in the DataModel comes although the rig was taken out since, and nothing plays there until the rig is back; a
+/// rig outside asks for none (tools/parity/probes/animation_load_then_out.luau, animation_late_clips.luau).
+#[test]
+fn an_asset_comes_to_a_rig_taken_out_since_the_load() {
+    let directory = crate::test_temp::Temp::new("animation-out");
+    write_sequence(&directory.join("4646.rbxm"));
+    let (lua, engine) = start("play");
+    enable(&engine, Loading { directories: vec![directory.clone()], download: false });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Animation = Instance.new("Animation")
+        Animation.AnimationId = "rbxassetid://4646"
+        local function Loaded(Parent)
+            local Model, Animator = Rig()
+            Model.Parent = Parent
+            local Track = Animator:LoadAnimation(Animation)
+            Track:Play(0)
+            return Model, Track
+        end
+        local Model, Track = Loaded(workspace)
+        local Outside, Waits = Loaded(nil)
+        Model.Parent = nil
+        assert(Track.Length == 0, "on its way")
+        task.wait(0.6)
+        assert(near(Track.Length, 0.8) and Track.IsPlaying and Track.TimePosition == 0, `outside: {Track.Length} at {Track.TimePosition}`)
+        assert(Waits.Length == 0, "never asked for")
+        Model.Parent, Outside.Parent = workspace, workspace
+        task.wait(0.1)
+        assert(Track.TimePosition > 0, "back")
+        assert(near(Waits.Length, 0.8) and Waits.TimePosition > 0, "asked for as its rig came in")
+        "#,
+        1.0,
     );
 }
 

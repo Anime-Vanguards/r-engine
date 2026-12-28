@@ -1,0 +1,20 @@
+KeyframeSequence, loaded: length 0.000 looped false Action playing true time 0.000 weight 0.000 x 0.000
+KeyframeSequence, stepped at once: length 0.000 looped false Action playing true time 0.000 weight 0.000 x 0.000
+KeyframeSequence, next Heartbeat: length 2.000 looped true Movement playing true time 0.000 weight 0.000 x 0.000
+KeyframeSequence, stepped: length 2.000 looped true Movement playing true time 0.100 weight 1.000 x 3.000
+KeyframeSequence, a second track: length 2.000 looped true Movement playing true time 0.000 weight 0.000 x 3.000
+KeyframeSequence, the second stepped: length 2.000 looped true Movement playing true time 0.100 weight 1.000 x 3.000
+KeyframeSequence, in a WorldModel without a parent: length 2.000 looped true Movement playing true time 0.100 weight 1.000 x 3.000
+KeyframeSequence, that WorldModel in ReplicatedStorage: length 2.000 looped true Movement playing true time 0.200 weight 1.000 x 3.000
+KeyframeSequence, the rig in ReplicatedStorage: length 2.000 looped true Movement playing true time 0.200 weight 1.000 x 3.000
+KeyframeSequence, back in the Workspace: length 2.000 looped true Movement playing true time 0.300 weight 1.000 x 3.000
+CurveAnimation, loaded: length 0.000 looped false Action playing true time 0.000 weight 0.000 x 0.000
+CurveAnimation, stepped at once: length 0.000 looped false Action playing true time 0.000 weight 0.000 x 0.000
+CurveAnimation, next Heartbeat: length 2.000 looped true Movement playing true time 0.000 weight 0.000 x 0.000
+CurveAnimation, stepped: length 2.000 looped true Movement playing true time 0.100 weight 1.000 x 3.000
+CurveAnimation, a second track: length 2.000 looped true Movement playing true time 0.000 weight 0.000 x 3.000
+CurveAnimation, the second stepped: length 2.000 looped true Movement playing true time 0.100 weight 1.000 x 3.000
+CurveAnimation, in a WorldModel without a parent: length 2.000 looped true Movement playing true time 0.100 weight 1.000 x 3.000
+CurveAnimation, that WorldModel in ReplicatedStorage: length 2.000 looped true Movement playing true time 0.200 weight 1.000 x 3.000
+CurveAnimation, the rig in ReplicatedStorage: length 2.000 looped true Movement playing true time 0.200 weight 1.000 x 3.000
+CurveAnimation, back in the Workspace: length 2.000 looped true Movement playing true time 0.300 weight 1.000 x 3.000

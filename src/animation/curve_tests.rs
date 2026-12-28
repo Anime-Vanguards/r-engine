@@ -165,6 +165,13 @@ fn clips_at_the_edges_match_studio() {
     assert_golden(&golden_in("edit", include_str!("curve_golden/playback_clips.luau"), 60.0), include_str!("curve_golden/playback_clips.txt"), 0.0);
 }
 
+/// The first track of a registered clip gets it by the next Heartbeat of an edit session, a second one at once; and StepAnimations steps a
+/// rig under a WorldModel in the DataModel, not one outside it or elsewhere in it.
+#[test]
+fn registered_clips_in_an_edit_session_match_studio() {
+    assert_golden(&golden_in("edit", include_str!("curve_golden/registered_edit.luau"), 60.0), include_str!("curve_golden/registered_edit.txt"), 0.0);
+}
+
 /// StepAnimations moves nothing of a destroyed Animator, of a model outside the world or of a rig no joint holds together.
 #[test]
 fn unstepped_tracks_match_studio() {
