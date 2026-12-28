@@ -2959,6 +2959,22 @@ fn mixed_automatic_frames() {
     same_boxes_but(include_str!("recorded/auto_mixed_grown.luau"), include_str!("recorded/auto_mixed_grown.txt"), include_str!("recorded/auto_mixed_grown.left.txt"), 1);
 }
 
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_odd4/2026-12-28-110455-873caf,
+/// rui_layout_odd6/2026-12-28-114529-db71cd and rui_layout_odd7/2026-12-28-114907-caf73b. What boxes count that hold something
+/// larger or that a limit or a ratio cut.
+#[test]
+fn boxes_that_hold_something_larger() {
+    same_boxes_but(include_str!("recorded/auto_held.luau"), include_str!("recorded/auto_held.txt"), include_str!("recorded/auto_held.left.txt"), 1);
+    same_boxes_but(include_str!("recorded/auto_past.luau"), include_str!("recorded/auto_past.txt"), include_str!("recorded/auto_past.left.txt"), 1);
+    same_boxes_but(include_str!("recorded/auto_cut.luau"), include_str!("recorded/auto_cut.txt"), include_str!("recorded/auto_cut.left.txt"), 1);
+}
+
+/// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_odd5/2026-12-28-111110-815004. Ratios on automatic objects.
+#[test]
+fn ratios_of_automatic_objects() {
+    same_boxes_but(include_str!("recorded/auto_ratios.luau"), include_str!("recorded/auto_ratios.txt"), include_str!("recorded/auto_ratios.left.txt"), 1);
+}
+
 /// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_cells/2026-12-28-113125-0dbbc4. Limits and ratios in a grid's cells.
 #[test]
 fn limits_and_ratios_in_the_cells_of_a_grid() {

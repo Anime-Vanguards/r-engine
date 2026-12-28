@@ -134,6 +134,15 @@ fn start_at(record: &mut Record, start: f64) {
     }
 }
 
+/// [`start_at`] along X (`start_x`).
+fn start_across(record: &mut Record, start: f64) {
+    if let Some(mut place) = record.place() {
+        place[4] = f32r(start * record.scale);
+        record.set_place(Some(place));
+        record.content.x = f32r(record.x + place[4]);
+    }
+}
+
 /// Positions a record inside its parent from its placement terms, its content origin and its
 /// rotation transforms (Locate). Measured (layout-probe-f32): the engine works in float32 and stores
 /// the centre; AbsolutePosition reads back through it.
@@ -1297,7 +1306,7 @@ impl<'a> Pass<'a> {
     /// AnchorPoint. One a constraint makes larger than its cell (a MinSize, a ScaleWithParentSize ratio) takes a block of cells
     /// (`grid_blocks`): the second size, what it takes. A MinSize above the cell on either axis is its size on both: with (0, 30) an
     /// item of a 60 x 20 cell is 0 x 30, with (110, 0) one of a 100 x 80 cell 110 x 0. A ratio starts from the cell clamped on each
-    /// axis, and its block from that MinSize (Studio 0.751, recording automation/client/rui_layout_cells/2026-12-28).
+    /// axis, and its block from that MinSize (Studio 0.751, recording automation/client/rui_layout_cells/2026-12-28-113125-0dbbc4).
     fn grid_item_size(&self, id: InstanceId, cell: (f64, f64), parent_w: f64, parent_h: f64) -> ((f64, f64), (f64, f64)) {
         let aspect = self.aspect_ratio(id).is_some();
         if !aspect && !self.has_size_constraint(id) {
@@ -1392,7 +1401,7 @@ impl<'a> Pass<'a> {
 
     #[inline]
     /// BaseSize of an automatic object: on an automatic axis an offset below 0 counts for nothing. A (1, -500) box in 200 px is 200
-    /// wide (Studio 0.751, recording automation/client/rui_layout_odd2/2026-12-28).
+    /// wide (Studio 0.751, recording automation/client/rui_layout_odd2/2026-12-28-104245-9c7683).
     /// `listed`: not in an automatic list, which counts it: a (1, -20) label is 270 px of a 290 px room (Studio 0.747,
     /// layout-autotext-matrix list_X_s1m; a (0.5, -20) frame 130 of 300, recording
     /// automation/client/rui_layout_fuzz2/2026-12-28-112455-5498e8).
@@ -1450,6 +1459,13 @@ impl<'a> Pass<'a> {
                     return;
                 }
                 let nested = pass.has_gui_children(child);
+                // (the height of a label's text in the box's whole share of the room: fitted into 144 px it is 138 high, though the label ends
+                // up 68.6, rui_layout_odd3, DeepShare YXscaled2)
+                if let Some(text_h) = child_record.text_down && only != Some(true) && !top && axis_y && parent_record.align_start.is_some_and(|(_, y)| y)
+                    && !matches!(lists, Some((_, Below::EmptyGrids | Below::Grids))) && pass.layout_object(parent).is_none()
+                {
+                    edge_y = lmax(edge_y, start_y + pass.text_foot(child, text_h) * (parent_record.scale / scale));
+                }
                 if only.is_some_and(|leaf| leaf == nested) {
                     return;
                 }
@@ -1488,6 +1504,18 @@ impl<'a> Pass<'a> {
                     }
                     return;
                 }
+                // Measured (Studio 0.751, recording automation/client/rui_layout_odd7/2026-12-28-114907-caf73b, Held): along a list an item counts by its box
+                // alone, whatever it holds, and so does what is in a grid's cell: 45 + 5 + 30 px around a 90 x 70 box count 80 x 70 in a
+                // row, and three 20 px cells 70 x 12.
+                let flow = if top { None } else { pass.layout_object(parent) };
+                let (own_x, own_y) = match flow {
+                    Some(flow) if flow.class(pass.state) == pass.l.ids.c.UIListLayout => {
+                        let horizontal = pass.code(styled::resolve(pass.state, flow), pass.l.ids.n.FillDirection) == E::HORIZONTAL;
+                        (horizontal, !horizontal)
+                    }
+                    Some(flow) if flow.class(pass.state) == pass.l.ids.c.UIGridLayout => (true, true),
+                    _ => (false, false),
+                };
                 if only_grids {
                     // (a grid inside a list counts with that list)
                     if !grid && pass.layout_object(child).is_some() {
@@ -1499,10 +1527,10 @@ impl<'a> Pass<'a> {
                     }
                 } else if !top {
                     // A scale-sized container counts by what it holds (visited below), not by its box
-                    if !(nested && child_x && child_size[0] != 0.0) {
+                    if own_x || !(nested && child_x && child_size[0] != 0.0) {
                         edge_x = lmax(edge_x, (child_record.x + child_record.w - origin_x) / scale);
                     }
-                    if !(nested && child_y && child_size[2] != 0.0) {
+                    if own_y || !(nested && child_y && child_size[2] != 0.0) {
                         edge_y = lmax(edge_y, (child_record.y + child_record.h - origin_y) / scale);
                     }
                 }
@@ -1519,9 +1547,6 @@ impl<'a> Pass<'a> {
                     let space_h = parent_record.available_h.unwrap_or(parent_record.content.h) / units;
                     let (far, ..) = pass.scaled_text(child, room, parent_record.content.h / units, space_h, units, true);
                     edge_x = lmax(edge_x, start_x + far * (units / scale));
-                }
-                if let Some(text_h) = child_record.text_down && !top && !only_grids && child_y && parent_record.align_start.is_some_and(|(_, y)| y) && pass.layout_object(parent).is_none() {
-                    edge_y = lmax(edge_y, start_y + pass.text_foot(child, text_h) * (parent_record.scale / scale));
                 }
                 // (and one of a fixed width under a UIScale, at any depth: layout_folders sizedDeep*)
                 if !top && !only_grids && child_x && child_size[0] == 0.0 && pass.is_text_object(child) && pass.text_past_box(child, parent_record.scale) {
@@ -1629,10 +1654,32 @@ impl<'a> Pass<'a> {
                     leaf
                 });
                 let (held_x, held_y) = pass.extent_visit(top_id, child, &inner, leaf_record.as_ref(), child_x, child_y, origin, leaf_axes, lists);
-                if child_x && left_out != Some(E::X) {
+                // Measured (Studio 0.751, recording automation/client/rui_layout_odd6/2026-12-28-114529-db71cd): a box that holds something larger counts as
+                // one of that size, which its own AnchorPoint places: a 40 px box at its frame's right edge by an AnchorPoint of 1 counts
+                // nothing, whatever it holds, and one in the middle half of the 90 px it holds, 45, not 20 px less. Across a list it counts
+                // from the list's near edge, wherever the list aligns it: 90 beside a 70 px one in a centred column, not 105.
+                let (mut held_x, mut held_y) = (held_x, held_y);
+                if !only_grids && nested {
+                    // (its padding counts whole where its box is smaller: 24 px between 5 + 4 px count 33 in one of no height, rui_layout_odd7;
+                    // one that holds nothing counts by its box, whatever its padding: fixtures/layout-autosize-constraint.luau, fn_pad_s10)
+                    let (left, _, top_pad, _) = pass.padding_offsets(child);
+                    let units = inner.scale / scale;
+                    held_x += lmax((child_record.x - inner.content.x) / scale + left * units, 0.0);
+                    held_y += lmax((child_record.y - inner.content.y) / scale + top_pad * units, 0.0);
+                    let (near_x, near_y) = ((child_record.x - origin_x) / scale, (child_record.y - origin_y) / scale);
+                    if own_x != own_y {
+                        held_x -= near_x - start_x;
+                        held_y -= near_y - start_y;
+                    } else if !own_x {
+                        let anchor = pass.vec2(child, pass.l.ids.n.AnchorPoint).unwrap_or((0.0, 0.0));
+                        held_x -= anchor.0 * (held_x - near_x - child_record.w / scale);
+                        held_y -= anchor.1 * (held_y - near_y - child_record.h / scale);
+                    }
+                }
+                if child_x && !own_x && left_out != Some(E::X) {
                     edge_x = lmax(edge_x, held_x);
                 }
-                if child_y && left_out != Some(E::Y) {
+                if child_y && !own_y && left_out != Some(E::Y) {
                     edge_y = lmax(edge_y, held_y);
                 }
             };
@@ -1691,7 +1738,7 @@ impl<'a> Pass<'a> {
         let (pads_x, pads_y) = (pad_left + pad_right, pad_top + pad_bottom);
         let base_h = size[2] * parent_h + if auto_y { lmax(size[3], 0.0) } else { size[3] };
         // (its UISizeConstraint keeps the box it wraps and fits in, its padding is no room for it: Studio 0.751, recordings
-        // automation/client/rui_layout_odd2/2026-12-28, Size XYYleast*, and rui_layout_odd3, Pads)
+        // automation/client/rui_layout_odd2/2026-12-28-104245-9c7683, Size XYYleast*, and rui_layout_odd3, Pads)
         let (box_w, _) = self.apply_size_constraint(id, lmax(size[0] * room_w + size[1], 0.0), base_h);
         let (_, most_h) = self.apply_size_constraint(id, box_w, INF);
         let anchor = self.vec2(id, n.AnchorPoint).unwrap_or((0.0, 0.0));
@@ -1718,7 +1765,7 @@ impl<'a> Pass<'a> {
 
     /// How high the text of a label automatic on X alone with a scaled height counts in a frame automatic on Y (the frame's units; None for
     /// any other object): its box is its Size's share of what that makes of the frame. By its px on the screen, as widths do in
-    /// `scaled_text`. (Studio 0.751, recordings automation/client/rui_layout_odd2/2026-12-28, Words Y*X*, and rui_layout_odd3, Pads YX*:
+    /// `scaled_text`. (Studio 0.751, recordings automation/client/rui_layout_odd2/2026-12-28-104245-9c7683, Words Y*X*, and rui_layout_odd3, Pads YX*:
     /// four lines of 14 px in a (0.5, 0.6) label with 3 + 5 px of padding make a frame 40 px high 64, and the label 38.4)
     fn text_down(&self, id: InstanceId, sized: &Sized) -> Option<f64> {
         let n = self.l.ids.n;
@@ -1758,6 +1805,8 @@ impl<'a> Pass<'a> {
             grow: None,
             basis: None,
             start_y: None,
+            start_x: None,
+            kept: None,
             first: None,
             grids: false,
             stable: (INF, INF),
@@ -1781,12 +1830,15 @@ impl<'a> Pass<'a> {
         // 80 x 80, with or without padding, a (1, 1) one is 120 x 80 (Studio 0.751, recordings
         // automation/client/rui_layout_asked/2026-12-28-101100-96edeb and rui_layout_around/2026-12-28-102425-ee292d).
         if let Some(full_width) = full_w && !self.has_gui_children(id) {
-            let (full_width, full_height) = self.automatic_base(id, listed, full_width, full_h.unwrap_or(parent_h));
+            let full_height = full_h.unwrap_or(parent_h);
+            let (full, plain) = (self.automatic_base(id, listed, full_width, full_height), self.automatic_base(id, (true, true), full_width, full_height));
+            // (an offset below 0 counts for nothing against the content box only: of a frame whose content box is 100 px and whose Size asks
+            // for 120, a (1, -10) object is 110 wide and a (1, -30) one 100, recording automation/client/rui_layout_fuzz2/2026-12-28-112455-5498e8)
             if auto_x {
-                width = full_width;
+                width = if full_width > parent_w { lmax(width, plain.0) } else { full.0 };
             }
             if auto_y {
-                height = full_height;
+                height = if full_height > parent_h { lmax(height, plain.1) } else { full.1 };
             }
         }
         (width, height) = self.apply_size_constraint(id, width, height);
@@ -1808,7 +1860,8 @@ impl<'a> Pass<'a> {
         let mut measured_bounds = None;
         let mut grow = None;
         let mut basis = None;
-        let mut start_y = None;
+        let (mut start_x, mut start_y) = (None, None);
+        let mut kept = None;
         let mut first = None;
         let mut grids = false;
         let (mut stable, mut counted) = ((INF, INF), (INF, INF));
@@ -1892,6 +1945,21 @@ impl<'a> Pass<'a> {
                     let (grow_w, _) = self.apply_aspect_ratio(id, room, height, parent_w, parent_h);
                     inner_available = lmax(grow_w - pad_left - pad_right, 0.0);
                     grow = Some((Some(inner_available), None));
+                }
+            } else if aspect_holder && auto_x && !self.is_text_object(id) && !self.aspect_scales_with_parent(id) {
+                // Measured (Studio 0.751, recording automation/client/rui_layout_odd7/2026-12-28-114907-caf73b, Room): one automatic on both axes has the
+                // box its ratio makes of the whole room, capped by its MaxSize, less its padding: in 400 x 300 px one of ratio 1 with
+                // 10 + 6 and 8 + 4 px of padding offers 284 x 288, and wrapped text in half of one of ratio 0.5 has 75 px.
+                let (mut most_w, mut most_h) = (available.unwrap_or(INF), available_h.unwrap_or(INF));
+                self.size_constraints(id, |_, max| {
+                    most_w = lmin(most_w, max.0);
+                    most_h = lmin(most_h, max.1);
+                });
+                let ratio = self.aspect_ratio(id).unwrap_or(1.0);
+                let room_w = lmin(lmax(most_w, 0.0), lmax(most_h, 0.0) * ratio);
+                if room_w < INF {
+                    (inner_available, inner_available_h) = (lmax(room_w - pad_left - pad_right, 0.0), lmax(room_w / ratio - pad_top - pad_bottom, 0.0));
+                    grow = Some((Some(inner_available), Some(inner_available_h)));
                 }
             }
             let (mut content_width, mut content_height) = (0.0, 0.0);
@@ -2070,10 +2138,10 @@ impl<'a> Pass<'a> {
                         let n = self.l.ids.n;
                         let child_size = self.udim2(child, n.Size);
                         let child_automatic = self.code(child, n.AutomaticSize);
-                        // Measured (Studio 0.751, recording automation/client/rui_layout_odd3/2026-12-28, List): the height too, whatever the
+                        // Measured (Studio 0.751, recording automation/client/rui_layout_odd3/2026-12-28-104629-267f5f, List): the height too, whatever the
                         // text and either way the list runs: a (0.5, 0.6) label in a list with 300 px of room stays 180 high.
                         let keeps_h = high && child_size[2] != 0.0 && matches!(child_automatic, E::Y | E::XY);
-                        let least_h = if keeps_h { inner_available_h } else { inner_height };
+                        let least_h = if high && child_size[2] != 0.0 { inner_available_h } else { inner_height };
                         if (wide && child_size[0] != 0.0 || keeps_h) && child_automatic != E::NONE && child_automatic != E::EMPTY {
                             let child_scale = self.own_scale(child);
                             if wide && child_size[0] != 0.0 && child_automatic == E::Y && (!keeps_h || self.is_true(child, n.TextWrapped)) {
@@ -2101,7 +2169,7 @@ impl<'a> Pass<'a> {
                                     room_w: None,
                                     room_h: None,
                                     gap_room: None,
-                                    listed: (false, false),
+                                    listed: (auto_x, auto_y),
                                     full_w: Some(lmax(room_w, 0.0)),
                                     full_h: Some(least_h),
                                 });
@@ -2340,6 +2408,13 @@ impl<'a> Pass<'a> {
                 let held_y = if auto_y { lmax(content_height, offset_y) } else { lmax(content_height, natural_y) };
                 let (kept_w, kept_h) = self.apply_aspect_ratio(id, held_x, held_y, parent_w, parent_h);
                 let (pad_x, pad_y) = (pad_left + pad_right, pad_top + pad_bottom);
+                {
+                    // (a MaxSize cuts what it holds inside the padding there: 40 x 40 at ratio 2 in 30 x 30 px with 6 + 6 and 5 + 4 px counts
+                    // 42 x 24, rui_layout_odd7, Cut ratioCap*)
+                    let (w, h) = self.apply_size_constraint(id, kept_w, kept_h);
+                    let (w, h) = if w != kept_w || h != kept_h { self.apply_aspect_ratio(id, w, h, parent_w, parent_h) } else { (w, h) };
+                    kept = Some((w + pad_x, h + pad_y));
+                }
                 let (grown_w, grown_h) = (lmax(width, if auto_x { kept_w + pad_x } else { kept_w }), lmax(height, if auto_y { kept_h + pad_y } else { kept_h }));
                 let (whole_w, whole_h) = self.apply_aspect_ratio(id, grown_w, grown_h, parent_w, parent_h);
                 let (capped_w, capped_h) = self.apply_size_constraint(id, whole_w, whole_h);
@@ -2358,11 +2433,15 @@ impl<'a> Pass<'a> {
                 if flow.is_none() {
                     let basis_w = lmax(box_w - pad_x, lmin(kept_w, box_w));
                     let basis_h = lmax(box_h - pad_y, lmin(kept_h, box_h));
-                    // Measured (fixtures/layout-autosize-aspect11.luau, Studio 0.747): automatic on both axes, a box shorter than its top and
-                    // bottom padding starts its children where a plain frame's start, at its height less the bottom padding, and gives a
-                    // scaled one twice what it lacks besides: 60 x 30 with 20 + 20 px gives 30 + 2 x 10 = 50.
-                    if auto_x && auto_y && pad_y > box_h {
-                        start_y = Some(box_h - pad_bottom);
+                    // Measured (fixtures/layout-autosize-aspect11.luau, Studio 0.747): a box shorter than its top and bottom padding starts its
+                    // children where a plain frame's start, at its height less the bottom padding, and, automatic on both axes, gives a
+                    // scaled one twice what it lacks besides: 60 x 30 with 20 + 20 px gives 30 + 2 x 10 = 50. So across: one of no width with
+                    // 6 + 6 px starts them 6 px to its left (recording automation/client/rui_layout_odd7/2026-12-28-114907-caf73b, Cut ratioPadX).
+                    if auto_y && pad_y > fitted_h {
+                        start_y = Some(fitted_h - pad_bottom);
+                    }
+                    if auto_x && pad_x > fitted_w {
+                        start_x = Some(fitted_w - pad_right);
                     }
                     let lack = if auto_x && auto_y { 2.0 * lmax(pad_y - box_h, 0.0) } else { 0.0 };
                     basis = Some((auto_x.then_some(basis_w), auto_y.then_some(basis_h + lack)));
@@ -2405,6 +2484,9 @@ impl<'a> Pass<'a> {
             // 20 down, with 10 + 30 px at the top
             if let Some(start) = start_y {
                 second.content.y = start * scale;
+            }
+            if let Some(start) = start_x {
+                second.content.x = start * scale;
             }
             // Measured (fixtures/layout-autolist-scalepad.luau): the second pass resolves a scale list Padding against
             // the box less the whole padding, its scale resolved against the constrained box (a 0.1 scale top pad
@@ -2512,7 +2594,10 @@ impl<'a> Pass<'a> {
                 // 150 is 54, not 120, and a (0.8, 20) one around 10 px is 20.
                 let size = self.udim2(id, self.l.ids.n.Size);
                 let (least_w, least_h) = self.apply_size_constraint(id, lmax(lmax(size[1], 0.0), asked_w), lmax(lmax(size[3], 0.0), asked_h));
-                counted = (if auto_x { least_w } else { stable_w }, if auto_y { least_h } else { stable_h });
+                // (one that holds nothing counts whole: a (1, 1) one in a 120 x 80 box with 5 + 9 px of padding makes the frame around the box
+                // 134 wide, recording automation/client/rui_layout_around/2026-12-28-102425-ee292d, pad*)
+                let holds = self.has_gui_children(id);
+                counted = (if auto_x && holds { least_w } else { stable_w }, if auto_y && holds { least_h } else { stable_h });
             }
             width = if auto_x { lmax(stable_w, extent_x) } else { stable_w };
             height = if auto_y { lmax(stable_h, extent_y) } else { stable_h };
@@ -2534,11 +2619,18 @@ impl<'a> Pass<'a> {
             }
             base_w = if let Some((E::X, held)) = held_box { held } else { across_w.unwrap_or(box_w) };
             base_h = if let Some((E::Y, held)) = held_box { held } else { across_h.unwrap_or(box_h) };
-            held_w = if auto_x && asked_w > width { Some(asked_w) } else { None };
-            held_h = if auto_y && asked_h > height { Some(asked_h) } else { None };
+            let limited = self.has_size_constraint(id);
+            held_w = match kept {
+                Some((kept_w, _)) => auto_x.then_some(kept_w),
+                None => (auto_x && (limited || asked_w > width)).then_some(asked_w),
+            };
+            held_h = match kept {
+                Some((_, kept_h)) => auto_y.then_some(kept_h),
+                None => (auto_y && (limited || asked_h > height)).then_some(asked_h),
+            };
         }
 
-        Sized { w: width, h: height, text_box, base_w, base_h, measure_w: child_measure_w, measure_h: child_measure_h, held_w, held_h, bounds: measured_bounds, grow, basis, start_y, first, grids, stable, counted }
+        Sized { w: width, h: height, text_box, base_w, base_h, measure_w: child_measure_w, measure_h: child_measure_h, held_w, held_h, bounds: measured_bounds, grow, basis, start_y, start_x, kept, first, grids, stable, counted }
     }
 
     /// ComputeSize, memoized for AutomaticSize objects: a result stays valid while the object's
@@ -2649,7 +2741,7 @@ impl<'a> Pass<'a> {
         // Measured (layout-probe-negcontent): padding wider than the object leaves the content box
         // between the two padded edges, [W - right, left], |W - left - right| wide.
         // (of a size below 0 the box that reaches back is padded: one of -30 with 4 + 6 px of padding holds 20 from -26, Studio 0.751,
-        // recording automation/client/rui_layout_odd2/2026-12-28)
+        // recording automation/client/rui_layout_odd2/2026-12-28-104245-9c7683)
         let raw_w = f32r(f32r(unscaled_w.abs() - pad_left) - pad_right);
         let raw_h = f32r(f32r(unscaled_h.abs() - pad_top) - pad_bottom);
         let (content_w, content_h) = (raw_w.abs(), raw_h.abs());
@@ -2907,6 +2999,9 @@ impl<'a> Pass<'a> {
         }
         let origin = (probe.x, probe.y, probe.scale);
         let (w, h) = self.extent_visit(parent, child, &probe, leaves.as_ref(), x, !x, origin, (plain && x, plain && !x), None);
+        // (its padding counts whole where the box is smaller: 24 px between 5 + 4 px count 33 in one of no height, layout_odd7 Cut)
+        let (left, _, top, _) = self.padding_offsets(child);
+        let (w, h) = (w + lmax((probe.x - probe.content.x) / probe.scale + left, 0.0), h + lmax((probe.y - probe.content.y) / probe.scale + top, 0.0));
         // (with nothing past its own offset a plain row counts that: a (1, 130) row around a box at its right edge)
         let offset = if plain { size[if x { 1 } else { 3 }] } else { 0.0 };
         lmax(if x { w } else { h }, offset)
@@ -3234,6 +3329,11 @@ impl<'a> Pass<'a> {
                     }
                 }
                 let item_cross = sizes[index][cross_index];
+                // (what a scaled box in an automatic frame holds counts from the list's near edge, wherever the list aligns it: 40 px at the end
+                // of a column beside a (0.95, 0) box that holds 60 px count 40, rui_layout_odd6, Past main*Share*)
+                if cross_zero && counts {
+                    alignment = E::START;
+                }
                 if alignment == E::CENTER {
                     cross = f32r(f32r(line.cross - item_cross) * 0.5);
                 } else if alignment == E::END {
@@ -3654,23 +3754,45 @@ impl<'a> Pass<'a> {
         // is larger; for a list's or a grid's items the box, and none for canvases.
         let (mut full_w, mut full_h) = (None, None);
         let mut class = self.class(id);
+        let mut owner = id;
         if class == self.l.ids.c.Folder && let Some(holder) = self.l.gui_holder(self.state, self.reflection, Some(id)) {
             class = self.class(holder);
+            owner = holder;
         }
         if class != self.l.ids.c.ScrollingFrame && self.reflection.class(class).is_a(self.l.ids.c.GuiObject) {
             full_w = Some(record.local_outer_w.unwrap_or(record.w / scale));
             full_h = Some(record.local_outer_h.unwrap_or(record.h / scale));
+            // Measured (Studio 0.751, recordings automation/client/rui_layout_asked/2026-12-28-101100-96edeb, *Listed, and
+            // rui_screens_all): in a list the content box: a (1, 0) label is 1152 px of a 1200 px frame with 24 + 24 px of padding.
+            // Where a grid's cell or a list's stretch made the frame's box that is what counts, not what its constraints left of it: in a
+            // 105 x 80 cell with 5 + 9 px of padding a (1, 1) one is 91 wide, though a ratio makes the frame 80 x 80.
             if layout.is_some() {
-                if let Some(item_w) = record.item_w {
-                    full_w = Some(item_w / scale);
-                }
-                if let Some(item_h) = record.item_h {
-                    full_h = Some(item_h / scale);
+                let whole = record.whole.unwrap_or_default();
+                full_w = Some(record.item_w.map(|w| w / scale).or(whole.0).unwrap_or(content_w));
+                full_h = Some(record.item_h.map(|h| h / scale).or(whole.1).unwrap_or(content_h));
+                // (in a box with a share of an automatic frame's room it keeps what the first measure gave it there: a (0.5, 0.6) label
+                // in a list in a (1, 0.8) box with 300 px of room is 144 high, though the box ends up 139.2. rui_layout_odd4, Below *down)
+                if let Some((leaf_w, leaf_h)) = record.leaf {
+                    full_w = full_w.map(|w| if let (Some(_), Some(room)) = (leaf_w, record.available) { lmax(w, room / scale) } else { w });
+                    full_h = full_h.map(|h| if let (Some(_), Some(room)) = (leaf_h, record.available_h) { lmax(h, room / scale) } else { h });
                 }
             }
         }
+        // Measured (Studio 0.751, recordings automation/client/rui_layout_automatic/2026-12-28-100120-2e614a, cellScale* and ratioScale*,
+        // rui_layout_asked/2026-12-28-101100-96edeb and rui_layout_fuzz2/2026-12-28-112455-5498e8): what the object's Size makes of its own
+        // content box, or that box where it is larger. In a (0.5, 0.5) frame that a grid's cell makes 100 wide a (1, 0) one is 100, in a 120 px
+        // frame in a 105 px cell 120, and in a (1.2, 45) one of 97.5 px a (0.25, 7) one is 0.25 x 162 + 7 = 47.5.
         if layout.is_none() && self.reflection.class(class).is_a(self.l.ids.c.GuiObject) {
             let (own_w, own_h) = record.asked.unwrap_or((record.local_outer_w.unwrap_or(record.w / scale), record.local_outer_h.unwrap_or(record.h / scale)));
+            // (in the measure of what a box holds `extent_visit` has done that already)
+            let done = (record.align_start.is_some() && record.size_w.is_some(), record.align_start.is_some() && record.size_h.is_some());
+            // (an automatic axis of that object counts its content box alone)
+            let (_, grown_x, grown_y) = self.automatic_axes(owner);
+            let (made_w, made_h) = self.base_size(owner, basis_w, basis_h);
+            let (made_w, made_h) = (if grown_x { basis_w } else { made_w }, if grown_y { basis_h } else { made_h });
+            let (leaf_w, leaf_h) = record.leaf.unwrap_or_default();
+            let made = |asked: f64, made: f64, leaf: Option<f64>, done: bool| if done { asked } else { lmax(made, leaf.unwrap_or(0.0)) };
+            let (own_w, own_h) = (made(own_w, made_w, leaf_w, done.0), made(own_h, made_h, leaf_h, done.1));
             (full_w, full_h) = (Some(lmax(own_w, basis_w)), Some(lmax(own_h, basis_h)));
         }
         // Measured (Studio 0.751, layout_rooms, layout_rooms_more, layout_rooms_scaled): below a scaled box, automatic objects
@@ -3754,6 +3876,9 @@ impl<'a> Pass<'a> {
             let is_automatic = automatic != E::EMPTY && automatic != E::NONE;
             let visible = self.visible(child);
             let holds = self.has_gui_children(child);
+            // (what a Folder beside a list's items holds sizes against the box, not the list's room: a (1, 20) button in a Folder leaves an
+            // automatic row 74 px high, recording rui_screens_all)
+            let (basis_w, basis_h) = if layout.is_some() && self.parent(child) != Some(id) { (content_w, content_h) } else { (basis_w, basis_h) };
             let mut asked = None;
             let sized = if is_automatic {
                 let position = self.udim2(child, n_position);
@@ -3814,13 +3939,6 @@ impl<'a> Pass<'a> {
                         available_h = room(basis_h);
                     }
                 }
-                // Measured (Studio 0.751, recordings automation/client/rui_layout_odd2/2026-12-28, Size *deeper*, and rui_layout_odd3, Deep*):
-                // automatic text in a scaled box keeps what the first measure gave it there: in a (1, 0.8) box of 96.16 px, in a frame
-                // with 300 px of room, a (0.5, 0.6) label is 0.6 x 0.8 x 0.8 x 300 = 115.2 high.
-                let (full_w, full_h) = match record.leaf.filter(|_| layout.is_none() && self.is_text_object(child)) {
-                    Some((w, h)) => (w.map_or(full_w, |w| Some(lmax(w, full_w.unwrap_or(w)))), h.map_or(full_h, |h| Some(lmax(h, full_h.unwrap_or(h))))),
-                    None => (full_w, full_h),
-                };
                 let args = SizeArgs {
                     given: None,
                     intrinsic: if intrinsic_x || intrinsic_y { Some((axis, 0.0)) } else if layout.is_none() { inherited } else { None },
@@ -3917,6 +4035,8 @@ impl<'a> Pass<'a> {
                 grow: sized.grow,
                 basis: sized.basis,
                 start_y: sized.start_y,
+                start_x: sized.start_x,
+                across: None,
                 first: sized.first,
                 grids: sized.grids,
                 asked,
@@ -3946,11 +4066,23 @@ impl<'a> Pass<'a> {
             // MaxSize cut at the size the child's content asked for (a 30 px capped frame holding 24 px inside
             // 6 + 6 px of padding makes its AutomaticSize X parent 36 wide).
             if let (true, Some((measuring_x, measuring_y))) = (measure, record.measuring) {
-                if let (true, Some(held)) = (measuring_x, sized.held_w) {
-                    entry.w = lmax(entry.w, held);
-                }
-                if let (true, Some(held)) = (measuring_y, sized.held_h) {
-                    entry.h = lmax(entry.h, held);
+                // (across a list without flex; along it an item counts as its constraints leave it: one of 40 px that a MaxSize of 30 cuts,
+                // with 6 + 6 px of padding, counts 42 across and 30 along, and one of ratio 2 and no height 40 across and nothing along,
+                // Studio 0.751, recording automation/client/rui_layout_odd7/2026-12-28-114907-caf73b, Cut)
+                match layout.filter(|list| list.class(self.state) == self.l.ids.c.UIListLayout && !self.list_has_flex(id, *list)) {
+                    Some(list) => {
+                        let horizontal = self.code(styled::resolve(self.state, list), self.l.ids.n.FillDirection) == E::HORIZONTAL;
+                        let (measuring, held, kept) = if horizontal { (measuring_y, sized.held_h, sized.kept.map(|kept| kept.1)) } else { (measuring_x, sized.held_w, sized.kept.map(|kept| kept.0)) };
+                        entry.across = held.or(kept).filter(|_| measuring);
+                    }
+                    None => {
+                        if let (true, Some(held)) = (measuring_x, sized.held_w) {
+                            entry.w = lmax(entry.w, held);
+                        }
+                        if let (true, Some(held)) = (measuring_y, sized.held_h) {
+                            entry.h = lmax(entry.h, held);
+                        }
+                    }
                 }
             }
             // Measured (Studio 0.751, layout_items gridRow*, layout_after rowHalf, rowSeventyEight): a list without flex counts
@@ -3991,9 +4123,19 @@ impl<'a> Pass<'a> {
                 // (a grid's lines count above)
                 let grid = self.is_grid(child);
                 if across.0 && !x && !grid {
-                    entry.w = lmax(entry.w, self.list_item_extent(id, record, child, &entry, true));
+                    let extent = self.list_item_extent(id, record, child, &entry, true);
+                    if is_automatic {
+                        entry.across = Some(lmax(entry.across.unwrap_or(0.0), extent));
+                    } else {
+                        entry.w = lmax(entry.w, extent);
+                    }
                 } else if across.1 && !y && !grid {
-                    entry.h = lmax(entry.h, self.list_item_extent(id, record, child, &entry, false));
+                    let extent = self.list_item_extent(id, record, child, &entry, false);
+                    if is_automatic {
+                        entry.across = Some(lmax(entry.across.unwrap_or(0.0), extent));
+                    } else {
+                        entry.h = lmax(entry.h, extent);
+                    }
                 }
                 // (in an automatic flex item a plain row counts by its box too: a (1, 0) box around a 70 px label
                 // is 400 of 400 px, pin_tie; and one with a grid, layout_grid)
@@ -4177,6 +4319,31 @@ impl<'a> Pass<'a> {
                         (entry.w, entry.h) = (w, h);
                     }
                 }
+                // Measured (Studio 0.751, recording automation/client/rui_layout_flexed2/2026-12-28-101101-14e8db, ratioAuto*, ratioText*,
+                // limitAuto*): a flexible list has an automatic item in the size its ratio or its limits give it, as one that isn't automatic,
+                // and what it holds past that doesn't push it: around a 65 x 30 box one of ratio 1.5 is 45 x 30, and 180 x 120 stretched to 120.
+                if flex_list {
+                    for &position in &flow_positions {
+                        let (item, entry) = (items[position], resolved[position]);
+                        if !entry.is_automatic {
+                            continue;
+                        }
+                        let ratio = self.aspect_ratio(item).is_some() && !self.aspect_scales_with_parent(item);
+                        if ratio {
+                            let fit = |(w, h): (f64, f64)| self.apply_aspect_ratio(item, w, h, basis_w, basis_h);
+                            let own = fit((entry.base_w, entry.base_h));
+                            let limited = self.apply_size_constraint(item, own.0, own.1);
+                            let (w, h) = if limited == own { own } else { fit(limited) };
+                            let entry = &mut resolved[position];
+                            (entry.w, entry.h, entry.base_w, entry.base_h) = (w, h, w, h);
+                            (entry.start_x, entry.start_y) = (None, None);
+                        } else if self.has_size_constraint(item) {
+                            let (w, h) = self.apply_size_constraint(item, entry.w, entry.h);
+                            let entry = &mut resolved[position];
+                            (entry.w, entry.h) = (w, h);
+                        }
+                    }
+                }
                 // Measured (Studio 0.751, recording automation/client/rui_layout_odd3, Grows): an automatic item takes the room its constraint
                 // and its ratio leave it, though what it holds makes it larger: one of 185 x 99 and ratio 2.1575 that a 120 px box makes 120
                 // high counts 85.75 there, and one with a MaxSize of 45 counts 45.
@@ -4186,7 +4353,12 @@ impl<'a> Pass<'a> {
                         return (entry.w, entry.h);
                     }
                     let (w, h) = self.apply_size_constraint(items[position], entry.w, entry.h);
-                    self.apply_aspect_ratio(items[position], w, h, basis_w, basis_h)
+                    let (w, h) = self.apply_aspect_ratio(items[position], w, h, basis_w, basis_h);
+                    match entry.across {
+                        Some(across) if horizontal_fill => (w, lmax(h, across)),
+                        Some(across) => (lmax(w, across), h),
+                        None => (w, h),
+                    }
                 }).collect();
                 // (the items' sizes in this frame's local units, their own UIScale included)
                 let mut local_sizes = std::mem::take(&mut self.l.list_scratch.sizes);
@@ -4215,12 +4387,12 @@ impl<'a> Pass<'a> {
                 let mut list_scratch = std::mem::take(&mut self.l.list_scratch.list);
                 list_scratch.firsts.clear();
                 list_scratch.shapes.clear();
-                // (automatic items keep what ComputeSize makes of their ratio)
-                let shaped = |position: usize| !resolved[position].is_automatic && self.aspect_ratio(items[position]).is_some();
+                let shaped = |position: usize| self.aspect_ratio(items[position]).is_some_and(|_| !resolved[position].is_automatic || !self.aspect_scales_with_parent(items[position]));
                 if flex_list && flow_positions.iter().any(|&position| shaped(position)) {
                     list_scratch.shapes.extend(flow_positions.iter().map(|&position| {
                         shaped(position).then(|| {
-                            let (width, height) = self.base_size(items[position], basis_w, basis_h);
+                            let entry = &resolved[position];
+                            let (width, height) = if entry.is_automatic { (entry.w, entry.h) } else { self.base_size(items[position], basis_w, basis_h) };
                             if horizontal_fill { height } else { width }
                         })
                     }));
@@ -4247,6 +4419,9 @@ impl<'a> Pass<'a> {
                         let Ok(at) = flexed.binary_search_by_key(&position, |item| item.0) else { continue };
                         let (_, automatic, args) = flexed[at];
                         let entry = resolved[position];
+                        if self.aspect_ratio(items[position]).is_some_and(|_| !self.aspect_scales_with_parent(items[position])) {
+                            continue;
+                        }
                         let given = local_sizes[flow_at][main] / entry.own_scale;
                         let measured = if horizontal_fill { entry.w } else { entry.h };
                         let shrank = given < measured - 1e-9;
@@ -4265,13 +4440,14 @@ impl<'a> Pass<'a> {
                             local_sizes[flow_at][main] = asked * entry.own_scale;
                             moved = true;
                         }
+                        let (again_w, again_h) = self.apply_size_constraint(items[position], again.w, again.h);
                         let entry = &mut resolved[position];
                         if horizontal_fill {
-                            moved |= entry.h != again.h;
-                            (entry.h, entry.base_h) = (again.h, again.base_h);
+                            moved |= entry.h != again_h;
+                            (entry.h, entry.base_h) = (again_h, again.base_h);
                         } else {
-                            moved |= entry.w != again.w;
-                            (entry.w, entry.base_w) = (again.w, again.base_w);
+                            moved |= entry.w != again_w;
+                            (entry.w, entry.base_w) = (again_w, again.base_w);
                         }
                     }
                     inside.sort_unstable_by_key(|item| item.0);
@@ -4416,6 +4592,10 @@ impl<'a> Pass<'a> {
                     let leaf = |part: f64, offset: f64, room: Option<f64>| room.filter(|room| part != 0.0 && *room < INF).map(|room| lmax(part * room + offset, 0.0));
                     let leaf = (leaf(size[0], size[1], grow_w), leaf(size[2], size[3], grow_h));
                     if leaf != (None, None) {
+                        // Measured (Studio 0.751, recordings automation/client/rui_layout_odd2/2026-12-28-104245-9c7683, Size *deeper*,
+                        // rui_layout_odd3, Deep*, and rui_layout_odd4, Below): what is automatic and holds nothing in a scaled box keeps what the
+                        // first measure gave it there: in a (1, 0.8) box of 96.16 px, in a frame with 300 px of room, a (0.5, 0.6)
+                        // label is 0.6 x 0.8 x 0.8 x 300 = 115.2 high.
                         child_record.cold_mut().leaf = Some(leaf);
                     }
                 }
@@ -4434,6 +4614,13 @@ impl<'a> Pass<'a> {
                     child_record.cold_mut().sizing_h = Some(f32r(basis_h * child_record.scale));
                 }
             }
+            if let Some(start) = entry.start_x {
+                start_across(&mut child_record, start);
+                if let Some((Some(basis_w), _)) = entry.basis {
+                    child_record.cold_mut().local_sizing_w = Some(basis_w);
+                    child_record.cold_mut().sizing_w = Some(f32r(basis_w * child_record.scale));
+                }
+            }
             if let Some(rects) = &cell_rects {
                 child_record.set_cold(rects[index].clone(), |cold| &mut cold.cells);
             }
@@ -4441,8 +4628,13 @@ impl<'a> Pass<'a> {
             // rui_layout_asked/2026-12-28-101100-96edeb): what is automatic in a grid's item, at any depth, has the whole cell for its room, less
             // the padding's offsets, though a constraint makes the item smaller: in a 105 x 80 cell that a ratio of 1 leaves 80 x 80 a (1, 1)
             // frame around a (1, 0.5) one is 105 wide. In an item its list shrank across itself it has what the item's Size asks for.
-            if let Some((asked_w, asked_h)) = entry.asked {
+            // (and what a childless one is a share of is the cell too, not the item's own Size: rui_screens_all)
+            if let Some(asked) = entry.asked {
                 let unit = child_record.scale;
+                let (asked_w, asked_h) = match cell.filter(|_| !entry.is_automatic && forced_size.is_some()) {
+                    Some((w, h)) => (w / entry.own_scale, h / entry.own_scale),
+                    None => asked,
+                };
                 if !entry.is_automatic && forced_size.is_some() {
                     let (left, right, top, bottom) = self.padding_offsets(child);
                     let (room_w, room_h) = match (cell, stretches) {
@@ -4451,11 +4643,17 @@ impl<'a> Pass<'a> {
                         (_, Some(E::Y)) if asked_h > height => (None, Some(asked_h)),
                         _ => (None, None),
                     };
+                    let mut whole = (None, None);
                     if let Some(room) = room_w.map(|w| lmax(w - left - right, 0.0) * unit).filter(|w| (w - child_record.content.w).abs() > 1e-3) {
                         child_record.cold_mut().available = Some(room);
+                        whole.0 = Some(room / unit);
                     }
                     if let Some(room) = room_h.map(|h| lmax(h - top - bottom, 0.0) * unit).filter(|h| (h - child_record.content.h).abs() > 1e-3) {
                         child_record.cold_mut().available_h = Some(room);
+                        whole.1 = Some(room / unit);
+                    }
+                    if whole != (None, None) {
+                        child_record.cold_mut().whole = Some(whole);
                     }
                 }
                 let differs = |own: f64, size: f64, content: f64| lmax(own, content) != lmax(size, content);
@@ -4481,7 +4679,7 @@ impl<'a> Pass<'a> {
                     (if axis == E::X { automatic == E::X && size[2] != 0.0 } else { automatic == E::Y && size[0] != 0.0 })
                         && !self.is_text_object(child) && self.has_gui_children(child) && self.class(child) != self.l.ids.c.ScrollingFrame
                 };
-                // Measured (Studio 0.751, recordings automation/client/rui_layout_odd2/2026-12-28, Edge, and rui_layout_odd, Grown): a box with a
+                // Measured (Studio 0.751, recordings automation/client/rui_layout_odd2/2026-12-28-104245-9c7683, Edge, and rui_layout_odd, Grown): a box with a
                 // scaled size that holds something, hidden or not, counts in the first measure of an automatic frame by what it holds alone,
                 // and by its own box once the frame has its size: a (1, 20) one in a frame of 180 px ends 200 wide with a box in it, and the
                 // frame too, and 220 with nothing.
@@ -5521,6 +5719,13 @@ impl<'a> Pass<'a> {
                 if let Some((_, Some(basis_h))) = sized.basis {
                     record.cold_mut().local_sizing_h = Some(basis_h);
                     record.cold_mut().sizing_h = Some(f32r(basis_h * record.scale));
+                }
+            }
+            if let Some(start) = sized.start_x {
+                start_across(&mut record, start);
+                if let Some((Some(basis_w), _)) = sized.basis {
+                    record.cold_mut().local_sizing_w = Some(basis_w);
+                    record.cold_mut().sizing_w = Some(f32r(basis_w * record.scale));
                 }
             }
             // Measured (fixtures/layout-canvas-unparented.luau U_*, a 0.747 client): a ScrollingFrame with no GUI above it

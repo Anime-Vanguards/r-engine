@@ -205,6 +205,9 @@ pub struct RecordCold {
     /// What a scaled box in an automatic object makes of the room it was first measured in, twice over (local units; None on an axis
     /// that has no such room): the least its automatic text counts its Size against (pass.rs `layout_children`)
     pub leaf: Option<(Option<f64>, Option<f64>)>,
+    /// What the automatic items of the object's own list size against where that isn't its content box: the grid cell or the Size its
+    /// own parent's layout took it from, less its padding (local units).
+    pub whole: Option<(Option<f64>, Option<f64>)>,
     /// How high the text of a label counts for a frame automatic on Y (pass.rs `text_down`)
     pub text_down: Option<f64>,
 }
@@ -242,6 +245,7 @@ impl RecordCold {
         gap_room: None,
         asked: None,
         leaf: None,
+        whole: None,
         text_down: None,
     };
 
@@ -271,6 +275,7 @@ impl RecordCold {
             && a.boxed == b.boxed
             && a.asked == b.asked
             && a.leaf == b.leaf
+            && a.whole == b.whole
             && a.text_down == b.text_down
             && same_cells(&a.cells, &b.cells)
     }

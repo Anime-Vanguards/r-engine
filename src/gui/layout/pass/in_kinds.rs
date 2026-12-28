@@ -103,6 +103,11 @@ pub struct Resolved {
     #[doc(hidden)]
     pub start_y: Option<f64>,
     #[doc(hidden)]
+    pub start_x: Option<f64>,
+    /// What it counts across an automatic list where that is more than its constraints leave it; see LayoutChildren.
+    #[doc(hidden)]
+    pub across: Option<f64>,
+    #[doc(hidden)]
     pub first: Option<f64>,
     #[doc(hidden)]
     pub grids: bool,

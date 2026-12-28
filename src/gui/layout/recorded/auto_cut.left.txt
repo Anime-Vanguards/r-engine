@@ -1,0 +1,4 @@
+Cut rowAuto capPadSizedX
+Room 0.5boxparent both
+Room 2.87boxpads both
+Room 2.87nonepads both

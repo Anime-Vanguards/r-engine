@@ -160,6 +160,13 @@ pub struct Sized {
     /// shorter than its top and bottom padding: the box less the bottom padding (local units); see ComputeSize.
     #[doc(hidden)]
     pub start_y: Option<f64>,
+    /// The same along X.
+    #[doc(hidden)]
+    pub start_x: Option<f64>,
+    /// What an object with a UIAspectRatioConstraint counts across an automatic list: what it holds in its ratio, plus its padding
+    /// offsets; see ComputeSize.
+    #[doc(hidden)]
+    pub kept: Option<(f64, f64)>,
     /// A plain automatic flex item's size on its list's main axis as its first measure gives it, before its children
     /// extended it: what the list shrinks, and what the children of a shrunk item lay out in; see ComputeSize.
     #[doc(hidden)]
