@@ -646,9 +646,6 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
         for child in obsolete {
             crate::lua::instance::set_parent(engine, child, None).ok();
         }
-        for warning in plan.warnings() {
-            engine.warn(warning.clone());
-        }
         // (and the file is the whole subtree: the snapshot, which can be older than the place, adds nothing below it)
         let roots = plan.instantiate(engine, Some(parent));
         for (name, kids) in carried {

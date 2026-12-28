@@ -7081,6 +7081,24 @@ fn place_content_replaces_a_snapshot_placeholder_with_the_stored_instance() {
     );
 }
 
+/// What converting a model file noted is reported once for each instance of it made, place content included; a file that cannot be
+/// opened is reported with the system's reason (a folder here: reading it fails everywhere)
+#[test]
+fn a_model_files_notes_are_reported_once_and_so_is_one_that_does_not_open() {
+    let dir = crate::test_temp::Temp::new("model-notes");
+    let content = "data/place-content/Lobby/ReplicatedStorage/Odd.rbxmx";
+    crate::test_harness::write(&dir, content, r#"<roblox version="4"><Item class="NoSuchClassAnywhere" referent="R0"><Properties><string name="Name">Odd</string></Properties></Item></roblox>"#);
+    let engine = Engine::new(Options { repo: dir.to_path_buf(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    assert_eq!(super::project::mount_place_content(&engine, "Lobby.json"), 1);
+    let warned = |text: &str| engine.state.borrow().output.entries.iter().filter(|entry| entry.message.contains(text)).count();
+    assert_eq!(warned("NoSuchClassAnywhere"), 1);
+    std::fs::create_dir_all(dir.join("Closed.rbxm")).unwrap();
+    assert!(super::project::mounted_plan(&engine, &dir.join("Closed.rbxm").to_string_lossy()).is_none());
+    assert_eq!(warned("Closed.rbxm: "), 1);
+}
+
 /// An enum property refuses what it cannot read with a playing client's and a server's texts (Studio 0.744,
 /// tools/parity/probes/enum_assignment.luau): nil and other types "EnumItem, number, or string expected", a value no item
 /// has "Invalid value", truncated and unquoted for a number or a numeric string.

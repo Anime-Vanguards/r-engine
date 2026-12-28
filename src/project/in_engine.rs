@@ -1687,7 +1687,7 @@ pub fn warn_notes(engine: &Engine, path: &str, notes: &[String]) {
 /// A mounted model file converted: read, decoded and converted, or, in a process that keeps compiled
 /// modules (a service), the plan kept for the file while its size and modification time are unchanged
 /// (a sim mounts the same bundle file run after run; one whose reading noted something is read again, so each run
-/// reports it). None when it does not read or decode.
+/// reports it). None, reported, when it does not read or decode.
 #[doc(hidden)]
 pub fn mounted_plan(engine: &Engine, path: &str) -> Option<std::sync::Arc<ModelPlan>> {
     type Entry = (crate::files::Stamp, std::sync::Arc<ModelPlan>);
@@ -1715,7 +1715,13 @@ pub fn mounted_plan(engine: &Engine, path: &str) -> Option<std::sync::Arc<ModelP
             return Some(plan);
         }
     }
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            engine.warn(format!("{path}: {error}; not mounted"));
+            return None;
+        }
+    };
     let (dom, noted) = decode_model_file(engine, path, &bytes)?;
     let plan = std::sync::Arc::new(ModelPlan::new(&engine.reflection, &dom, dom.root().children()));
     if let (true, Some(stamp), false) = (keep, stamp, noted) {

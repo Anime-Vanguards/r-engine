@@ -530,6 +530,7 @@ pub mod project {
     pub use r_engine_engine::project::in_engine::materialize;
     pub use r_engine_engine::project::in_engine::mount_children;
     pub use r_engine_engine::project::in_engine::mount_stand_in_packages;
+    #[doc(hidden)] pub use r_engine_engine::project::in_engine::mounted_plan;
     pub use r_engine_engine::project::in_engine::placeholder_used;
     #[doc(hidden)] pub use r_engine_engine::project::in_engine::rename;
     pub use r_engine_engine::project::in_engine::repo_path;
