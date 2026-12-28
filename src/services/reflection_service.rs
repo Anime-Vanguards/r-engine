@@ -34,18 +34,8 @@ use super::reflection_data::{self as data, Caps, Class, Data, Display, Parameter
 use super::{Behaviors, StringParam, method, strings, values};
 use crate::{
     Engine,
-    lua::{Args, Flow, raise, typeof_value},
+    lua::{Args, Flow, arguments::cast_name, raise},
 };
-
-/// A value's name in a failed cast ("Unable to cast double to Dictionary"), as the engine names it.
-fn cast_name(engine: &Engine, value: &LuaValue) -> String {
-    match value {
-        LuaValue::Number(_) | LuaValue::Integer(_) => "double".into(),
-        LuaValue::Boolean(_) => "bool".into(),
-        LuaValue::Table(table) if table.raw_len() > 0 => "Array".into(),
-        other => typeof_value(engine, other),
-    }
-}
 
 /// The filter argument at `index`: nil or a dictionary (measured: a number "Unable to cast double to Dictionary", `{ "BasePart" }` and
 /// `{ 1, IsA = "BasePart" }` "Unable to cast Array to Dictionary"), its fields not read yet.

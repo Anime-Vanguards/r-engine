@@ -57,7 +57,7 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use super::{Behaviors, FIRST, MethodFn, QUIET_FIRST, StringParam, cast_strings, method, values};
+use super::{Behaviors, FIRST, MethodFn, QUIET_FIRST, StringParam, bool_param, cast_strings, method, values};
 use crate::{
     Engine, InstanceId, State, cost,
     lua::{Args, Flow, Ret, enum_item_value, instance_value, none, raise, types::LEnumItem},
@@ -165,24 +165,6 @@ fn text_argument(lua: &Lua, engine: &Engine, args: &Args, params: &[StringParam]
     Ok(args.string(1).map_or_else(|| Str::new(b""), |text| Str::new(&text.as_bytes())))
 }
 
-/// Text of a true or false, in any case
-fn is_text(text: &LuaString, word: &[u8]) -> bool {
-    text.as_bytes().eq_ignore_ascii_case(word)
-}
-
-/// The touch button flag: a bool, a number (true unless 0), "true" or "false" in any case
-fn bool_argument(engine: &Engine, value: &LuaValue, at: usize) -> Result<bool, Flow> {
-    match value {
-        LuaValue::Nil => raise(format!("Argument {at} missing or nil")),
-        LuaValue::Boolean(on) => Ok(*on),
-        LuaValue::Number(number) => Ok(*number != 0.0),
-        LuaValue::Integer(number) => Ok(*number != 0),
-        LuaValue::String(text) if is_text(text, b"true") => Ok(true),
-        LuaValue::String(text) if is_text(text, b"false") => Ok(false),
-        other => raise(format!("Unable to cast {} to bool", cast_name(engine, other))),
-    }
-}
-
 /// The function: a function, or what casts to none (a newproxy, an Enum, a thread)
 fn function_argument(engine: &Engine, value: &LuaValue, at: usize) -> Result<Option<LuaFunction>, Flow> {
     match value {
@@ -212,7 +194,7 @@ fn hotkey(engine: &Engine, names: &Names, value: &LuaValue) -> Option<Input> {
 /// BindAction (`at_priority` false) and BindActionAtPriority
 fn bind(lua: &Lua, engine: &Rc<Engine>, names: &Names, args: &Args, at_priority: bool) -> Ret {
     let priority = if at_priority { int_argument(lua, engine, args.get(4), 4)? } else { names.medium_priority };
-    let touch = bool_argument(engine, args.get(3), 3)?;
+    let touch = bool_param(engine, args.get(3), 3)?;
     let function = function_argument(engine, args.get(2), 2)?;
     let name = name_argument(lua, engine, args)?;
     if engine.options.server() {

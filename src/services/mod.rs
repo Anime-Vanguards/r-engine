@@ -1911,8 +1911,8 @@ pub fn udim2_argument(engine: &Engine, value: &LuaValue, index: usize) -> Result
     }
 }
 
-/// A method's bool argument at `index`: a boolean, or a number (true unless 0); nil raises "Argument n missing or nil", anything
-/// else "Unable to cast <value> to bool" (a string too).
+/// A method's bool argument at `index`: a boolean, a number (true unless 0), or "true" or "false" in any case; nil raises
+/// "Argument n missing or nil", anything else "Unable to cast <value> to bool" (another string too).
 #[doc(hidden)]
 pub fn bool_param(engine: &Engine, value: &LuaValue, index: usize) -> Result<bool, Flow> {
     match value {
@@ -1920,10 +1920,14 @@ pub fn bool_param(engine: &Engine, value: &LuaValue, index: usize) -> Result<boo
         LuaValue::Boolean(on) => Ok(*on),
         LuaValue::Number(number) => Ok(*number != 0.0),
         LuaValue::Integer(number) => Ok(*number != 0),
-        LuaValue::String(_) => raise("Unable to cast string to bool"),
+        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"true") => Ok(true),
+        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"false") => Ok(false),
         other => raise(format!("Unable to cast {} to bool", cast_name(engine, other))),
     }
 }
+
+#[doc(hidden)]
+pub use r_engine_script::world::camera::in_script::number_param;
 
 #[inline(never)]
 #[doc(hidden)]
@@ -2056,25 +2060,10 @@ pub fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection
     if let (Some(debris), Some(n)) = (class(reflection, "Debris"), name(reflection, "AddItem")) {
         behaviors.add_method(debris, n, method(|lua, engine, _, args| {
             // Measured in a playing client (Studio 0.744, tools/parity/probes/lifetime.luau): an item that is no Instance
-            // raises "Unable to cast value to Object" (nil is ignored), a lifetime that is no number "Unable to cast string to
-            // double". The engine's timer step destroys the item, one of 0 or less at the next (scheduler.rs add_debris)
-            let item = match args.get(1) {
-                LuaValue::Nil => None,
-                _ => match args.instance(1) {
-                    Some(id) => Some(id),
-                    None => return raise("Unable to cast value to Object"),
-                },
-            };
-            let lifetime = match args.get(2) {
-                LuaValue::Number(lifetime) => *lifetime,
-                LuaValue::Integer(lifetime) => *lifetime as f64,
-                LuaValue::Nil => 10.0,
-                val @ LuaValue::String(_) => match lua.coerce_number(val.clone())? {
-                    Some(lifetime) => lifetime,
-                    None => return raise("Unable to cast string to double"),
-                },
-                _ => 10.0,
-            };
+            // raises "Unable to cast value to Object", a lifetime that is no number "Unable to cast string to double" (both at the
+            // arguments' check), and what casts to no Instance (nil, a newproxy, a thread, an Enum) is ignored. The engine's timer step destroys the item, one of 0 or less at the next (scheduler.rs add_debris)
+            let item = args.instance(1);
+            let lifetime = if args.get(2).is_nil() { 10.0 } else { number_param(engine, args.get(2), 2, "double")? };
             if let Some(item) = item {
                 super::lua::refs::admit(engine, super::lua::refs::Hold::Work, "AddItem")?;
                 // (the scheduler keeps the item alive, lua/raw.rs collection, until Debris destroys it)

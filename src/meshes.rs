@@ -1868,20 +1868,6 @@ fn vector3_arg(engine: &Engine, args: &Args, at: usize) -> Result<Vec3, Flow> {
     }
 }
 
-/// A float argument as a client casts one: a number, a numeric string, a boolean as 1 or 0; nil "Argument <at> missing or
-/// nil", another string "Unable to cast string to float", anything else "Unable to cast <type> to float".
-fn float_arg(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<f32, Flow> {
-    let value = args.get(at);
-    match value {
-        LuaValue::Nil => Err(err(format!("Argument {at} missing or nil"))),
-        LuaValue::Integer(n) => Ok(*n as f32),
-        LuaValue::Number(n) => Ok(*n as f32),
-        LuaValue::Boolean(on) => Ok(f32::from(u8::from(*on))),
-        LuaValue::String(_) => lua.coerce_number(value.clone()).ok().flatten().map(|n| n as f32).ok_or_else(|| err("Unable to cast string to float")),
-        other => Err(err(format!("Unable to cast {} to float", crate::services::tween::cast_name(engine, other)))),
-    }
-}
-
 /// A bool argument as a client casts one: a boolean, a number (not 0 is true); nil "Argument <at> missing or nil", anything
 /// else "Unable to cast <type> to bool" (measured: a string is refused).
 fn bool_arg(engine: &Engine, args: &Args, at: usize) -> Result<bool, Flow> {
@@ -3463,7 +3449,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     // FindVerticesWithinSphere(center, radius): the vertices whose squared distance is at most the radius squared (a negative
     // radius as its size), in listing order (measured in a 0.747 client)
     add("FindVerticesWithinSphere", method(|lua, engine, id, args| {
-        let radius = float_arg(lua, engine, args, 2)?;
+        let radius = r_engine_script::world::camera::in_script::number_param(engine, args.get(2), 2, "float")? as f32;
         let center = vector3_arg(engine, args, 1)?;
         let ids = with_mesh(engine, id, false, |m| {
             let reach = radius * radius;
@@ -3524,7 +3510,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
     // MergeVertices(tolerance): Mesh::merge_vertices (allowed on a fixed-size mesh, measured)
     add("MergeVertices", method(|lua, engine, id, args| {
-        let tolerance = float_arg(lua, engine, args, 1)?;
+        let tolerance = r_engine_script::world::camera::in_script::number_param(engine, args.get(1), 1, "float")? as f32;
         let map = with_mesh(engine, id, true, |m| Ok(m.merge_vertices(tolerance)))?;
         engine.state.borrow().sched.charge(map.1 as f64 * crate::cost::REMOVE_UNUSED_VERTEX);
         let out = lua.create_table()?;

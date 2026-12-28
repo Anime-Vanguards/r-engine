@@ -108,21 +108,6 @@ pub fn unsupported_style(engine: &Engine, style: EnumItemId, function: &str) -> 
         .then(|| format!("{function} does not support Enum.EasingStyle.Spring or Enum.EasingStyle.Bezier"))
 }
 
-/// A method's float argument at `at`: a number, or a string that reads as one ("Unable to cast string to float" otherwise).
-#[doc(hidden)]
-pub fn float_arg(lua: &Lua, engine: &Engine, args: &super::Args, at: usize) -> Result<f64, Flow> {
-    match args.get(at) {
-        LuaValue::Nil => raise(format!("Argument {at} missing or nil")),
-        LuaValue::Number(number) => Ok(*number),
-        LuaValue::Integer(number) => Ok(*number as f64),
-        value @ LuaValue::String(_) => match lua.coerce_number(value.clone())? {
-            Some(number) => Ok(number),
-            None => raise("Unable to cast string to float"),
-        },
-        other => raise(format!("Unable to cast {} to float", cast_name(engine, other))),
-    }
-}
-
 /// The Time, DelayTime, RepeatCount and Reverses a string for a TweenInfo gives (tools/parity/probes/studio_tween_info_strings.luau:
 /// 67 strings): its numbers in that order, with spaces between them, read as a C++ stream reads a float, a float, a whole number and
 /// a flag. One that is no number reads 0 and ends the reading ("2 5 true 0.25" is a Time of 2 and a DelayTime of 5, "2,3" a Time
@@ -613,6 +598,10 @@ pub fn call_back(engine: &Engine, tweens: &Shared, tween: InstanceId, status: &s
     engine.state.borrow_mut().sched.defer(JobTarget::Thread(thread), vec![status]);
 }
 
+/// The shortest smoothTime that smooths: a shorter one is at the target at once, and then a deltaTime of 0 or less changes nothing
+/// (tools/parity/probes/cast_words.luau)
+const SHORTEST_SMOOTH_TIME: f64 = 1e-4_f32 as f64;
+
 /// TweenService:SmoothDamp's decay (Unity's critically damped smoothing in float32).
 fn smooth_damp_decay(smooth_time: f64, dt: f64) -> (f64, f64) {
     let omega = f32r(2.0 / smooth_time);
@@ -625,12 +614,19 @@ fn smooth_damp_decay(smooth_time: f64, dt: f64) -> (f64, f64) {
 pub fn smooth_damp_number(current: f64, target: f64, velocity: f64, smooth_time: f64, max_speed: f64, dt: f64) -> (f64, f64) {
     let (current, target, velocity, smooth_time, max_speed, dt) =
         (f32r(current), f32r(target), f32r(velocity), f32r(smooth_time), f32r(max_speed), f32r(dt));
-    if smooth_time <= 0.0 {
+    if smooth_time < SHORTEST_SMOOTH_TIME {
         return (target, 0.0);
+    }
+    if dt <= 0.0 {
+        return (current, velocity);
     }
     let (omega, decay) = smooth_damp_decay(smooth_time, dt);
     let max_change = f32r(max_speed * smooth_time);
-    let change = f32r(current - target).clamp(-max_change, max_change);
+    // (from below, then from above, and a not-a-number holds nothing: a limit below 0 gives itself whichever way the target is,
+    // tools/parity/probes/cast_words.luau; f64::clamp panics at both)
+    let change = f32r(current - target);
+    let change = if change < -max_change { -max_change } else { change };
+    let change = if change > max_change { max_change } else { change };
     let moved = f32r(current - change);
     let temp = f32r(f32r(velocity + f32r(omega * change)) * dt);
     let mut new_velocity = f32r(f32r(velocity - f32r(omega * temp)) * decay);
@@ -646,8 +642,11 @@ pub fn smooth_damp_number(current: f64, target: f64, velocity: f64, smooth_time:
 pub fn smooth_damp_vector(current: &[f64], target: &[f64], velocity: &[f64], smooth_time: f64, max_speed: f64, dt: f64) -> (Vec<f64>, Vec<f64>) {
     let count = current.len();
     let (smooth_time, max_speed, dt) = (f32r(smooth_time), f32r(max_speed), f32r(dt));
-    if smooth_time <= 0.0 {
+    if smooth_time < SHORTEST_SMOOTH_TIME {
         return (target.to_vec(), vec![0.0; count]);
+    }
+    if dt <= 0.0 {
+        return (current.to_vec(), velocity.to_vec());
     }
     let (omega, decay) = smooth_damp_decay(smooth_time, dt);
     let mut change: Vec<f64> = (0..count).map(|i| f32r(f32r(current[i]) - f32r(target[i]))).collect();

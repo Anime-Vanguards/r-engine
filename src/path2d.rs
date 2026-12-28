@@ -25,7 +25,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::{
     ClassId, Engine, Extension, InstanceId, NameId, Reflection, State,
     instance as core,
-    lua::{Args, Flow, convert, none, raise, typeof_value, values},
+    lua::{Args, Flow, convert, none, raise, values}, world::camera::cast_name,
     services::{Behaviors, getter, method},
     value::{Str, Value},
 };
@@ -583,16 +583,6 @@ pub fn curve(engine: &Rc<Engine>, path: InstanceId) -> Option<Curve> {
 
 const INVALID_PARENT: &str = "Attempting to use Path2D with invalid parent";
 
-/// A value's name in a failed cast ("Unable to cast double to Array").
-fn cast_name(engine: &Engine, value: &LuaValue) -> String {
-    match value {
-        LuaValue::Number(_) | LuaValue::Integer(_) => "double".into(),
-        LuaValue::Boolean(_) => "bool".into(),
-        LuaValue::UserData(_) if crate::lua::raw::instance_id(value).is_some() => "Object".into(),
-        other => typeof_value(engine, other),
-    }
-}
-
 /// An index argument as Roblox casts a value to int: a number rounds half away from zero (what is not an int32,
 /// infinity and NaN included, is the least one), a string reads as a number, true is 1.
 fn index_arg(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i32, Flow> {
@@ -609,19 +599,6 @@ fn index_arg(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i32, 
     };
     let rounded = number.round();
     Ok(if rounded >= i32::MIN as f64 && rounded <= i32::MAX as f64 { rounded as i32 } else { i32::MIN })
-}
-
-fn float_arg(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<f32, Flow> {
-    match args.get(at) {
-        LuaValue::Nil => raise(format!("Argument {at} missing or nil")),
-        LuaValue::Number(number) => Ok(*number as f32),
-        LuaValue::Integer(number) => Ok(*number as f32),
-        value @ LuaValue::String(_) => match lua.coerce_number(value.clone())? {
-            Some(number) => Ok(number as f32),
-            None => raise("Unable to cast string to float"),
-        },
-        other => raise(format!("Unable to cast {} to float", cast_name(engine, other))),
-    }
 }
 
 /// A script's Path2DControlPoint (the prelude keeps its fields in `Path2DPoints`).
@@ -910,7 +887,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         ("GetTangentOnCurveArcLength", true, true),
     ] {
         add(name, method(move |lua, engine, path, args| {
-            let t = float_arg(lua, engine, args, 1)?;
+            let t = r_engine_script::world::camera::in_script::number_param(engine, args.get(1), 1, "float")? as f32;
             let curve = queried(engine, path, Some(name))?;
             let located = if by_length { curve.locate_by_length(t) } else { curve.locate(t) };
             let Some((index, local)) = located else {

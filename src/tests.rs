@@ -1311,6 +1311,47 @@ fn an_instance_handle_holds_an_instance_or_none_as_a_client_does() {
     );
 }
 
+/// A value has one name in every method's "Unable to cast <value> to <type>", the one a 0.751 client and server give it
+/// (tools/parity/expected/argument_checks.txt), whichever service casts it
+#[test]
+fn a_failed_cast_names_its_value_alike_in_every_service() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local StarterGui, Physics, Reflection, Tweens = game:GetService("StarterGui"), game:GetService("PhysicsService"), game:GetService("ReflectionService"), game:GetService("TweenService")
+        local Path, Curve = Instance.new("Path2D"), Instance.new("FloatCurve")
+        Physics:RegisterCollisionGroup("G")
+        local Values = { CFrame.new(), Rect.new(), workspace.Changed, print, workspace, Enum.Material.Plastic, Enum.Material, newproxy(), coroutine.create(print) }
+        for _, Value in Values do
+            local Names, Seen = {}, {}
+            for _, Call in {
+                function() StarterGui:SetCoreGuiEnabled(Value, true) end,
+                function() StarterGui:SetCoreGuiEnabled("Chat", Value) end,
+                function() workspace:FindFirstChild("x", Value) end,
+                function() Physics:CollisionGroupSetCollidable("G", "G", Value) end,
+                function() Reflection:GetClasses(Value) end,
+                function() Tweens:Create(Instance.new("Part"), Value, {}) end,
+                function() Path:SetControlPoints(Value) end,
+                function() Curve:GetValueAtTime(Value) end,
+            } do
+                local Ok, Problem = pcall(Call)
+                local Name = if Ok then "ran" else string.match(Problem, "Unable to cast (.-) to ") or Problem
+                if not Seen[Name] then
+                    Seen[Name] = true
+                    table.insert(Names, Name)
+                end
+            end
+            print(table.concat(Names, " "))
+        end
+        -- (what casts to no instance is none to Debris)
+        for _, Value in { newproxy(), Enum.Material, coroutine.create(print) } do game:GetService("Debris"):AddItem(Value, 1) end
+        "#,
+    );
+    assert_eq!(lines(&engine), ["print: CoordinateFrame", "print: Rect2D", "print: EventInstance", "print: Function", "print: Instance", "print: Material", "print: null", "print: null", "print: null"]);
+}
+
 /// An Object parameter given a value that is not an Instance, as a playing client casts it (Studio 0.748, a client and a
 /// server alike: tools/parity/probes/object_parameter_casts.luau): Instance.new's parent raises Luau's argument error naming the
 /// value's typeof, at the calling line, after the class name's check; IsDescendantOf and IsAncestorOf take nil, a thread, an
@@ -17735,6 +17776,21 @@ fn spring_and_bezier_are_easing_styles_nothing_plays() {
         fails("Unable to cast double to EasingStyle", TweenService.GetValue, TweenService, 0.5, 13, 0)
         fails("Unable to cast EasingDirection to EasingStyle", TweenService.GetValue, TweenService, 0.5, Enum.EasingDirection.In, Enum.EasingDirection.In)
         fails("Unable to cast string to float", TweenService.GetValue, TweenService, "x", Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+        -- a float parameter's cast (tools/parity/expected/argument_checks.txt): true is 1, text is read up to where its number ends
+        assert(TweenService:GetValue(true, "Quad", "In") == 1 and TweenService:GetValue("0.5x", "Quad", "In") == 0.25)
+        local function Damped(...) return (TweenService:SmoothDamp(0, 10, 0, ...)) end
+        assert(Damped("0.5", nil, 0.1) == Damped(0.5, nil, 0.1) and Damped(true, nil, 0.1) == Damped(1, nil, 0.1))
+        assert(Damped(0.5, "1", 0.1) == Damped(0.5, 1, 0.1) and Damped(0.5, "1", 0.1) ~= Damped(0.5, nil, 0.1))
+        assert(Damped(0.5, nil, "0.1") == Damped(0.5, nil, 0.1) and Damped(0.5, nil, "0.1") ~= Damped(0.5))
+        -- a limit below 0 holds a number to it from both sides and turns a vector around, no number at all holds nothing
+        assert(Damped(0.5, -4, 0.1) == Damped(0.5, 4, 0.1) and Damped(0.5, 0 / 0, 0.1) == Damped(0.5, nil, 0.1) and Damped(0.5, 4, 0.1) ~= Damped(0.5, nil, 0.1))
+        assert(Damped(0 / 0, 4, 0.1) ~= Damped(0 / 0, 4, 0.1) and Damped(-1, 4, 0.1) == 10 and Damped(0.5, -math.huge, 0.1) ~= Damped(0.5, -math.huge, 0.1))
+        local function Turned(Limit) return (TweenService:SmoothDamp(Vector3.zero, Vector3.xAxis * 10, Vector3.zero, 0.5, Limit, 0.1)).X end
+        assert(Turned(-4) == -Turned(4) and Turned(4) == Damped(0.5, 4, 0.1))
+        -- the target is cast to the current value's type, a velocity of another is none
+        fails("Unable to cast Vector2 to Vector3", TweenService.SmoothDamp, TweenService, Vector3.one, Vector2.one, Vector3.zero, 0.5, 4, 0.1)
+        fails("Unable to cast Vector3 to float", TweenService.SmoothDamp, TweenService, 1, Vector3.one, 0, 0.5, 4, 0.1)
+        assert(TweenService:SmoothDamp(Vector3.one, Vector3.zero, Vector2.one, 0.5, 4, 0.1) == TweenService:SmoothDamp(Vector3.one, Vector3.zero, Vector3.zero, 0.5, 4, 0.1))
         assert(TweenService:GetValue(0.5, "Quad", "In") == 0.25 and TweenService:GetValue(0.5, 3, 0) == 0.25)
 
         local Layout = Instance.new("UIPageLayout")
@@ -22108,6 +22164,11 @@ fn service_answers_follow_a_clients_casts_and_rules() {
         SG:SetCoreGuiEnabled(Enum.CoreGuiType.Health, 1)
         print("all", SG:GetCoreGuiEnabled(Enum.CoreGuiType.Health), SG:GetCoreGuiEnabled(Enum.CoreGuiType.Backpack), SG:GetCoreGuiEnabled(Enum.CoreGuiType.All))
         print("casts", Try(SG.SetCoreGuiEnabled, SG, 99, false), Try(SG.SetCoreGuiEnabled, SG, Enum.CoreGuiType.Chat, "x"), Try(SG.SetCoreGuiEnabled, SG, Enum.Material.Plastic, true), Try(SG.GetCoreGuiEnabled, SG))
+        SG:SetCoreGuiEnabled("Chat", "False")
+        local Off = SG:GetCoreGuiEnabled("Chat")
+        SG:SetCoreGuiEnabled("Chat", "true")
+        print("words", Off, SG:GetCoreGuiEnabled("Chat"))
+        SG:SetCoreGuiEnabled("Chat", false)
         print("core", Try(SG.GetCore, SG, "Nope"), Try(SG.SetCore, SG, "Nope", 1), Try(SG.GetCore, SG, "ChatActive"))
         local Players = game:GetService("Players")
         print("user", Try(Players.GetPlayerByUserId, Players, "x"), Try(Players.GetPlayerByUserId, Players, {}), Try(Players.GetPlayerByUserId, Players, Enum.Material.Plastic), Players:GetPlayerByUserId(tostring(Players.LocalPlayer.UserId)) == Players.LocalPlayer)
@@ -22129,10 +22190,11 @@ fn service_answers_follow_a_clients_casts_and_rules() {
             "print: chat false false true",
             "print: all true false false",
             "print: casts Unable to cast double to CoreGuiType Unable to cast string to bool Unable to cast Material to CoreGuiType Argument 1 missing or nil",
+            "print: words false true",
             "print: core GetCore: Nope has not been registered by the CoreScripts SetCore: Nope has not been registered by the CoreScripts true",
             "print: user Unable to cast string to User Unable to cast Array to User Unable to cast Material to User true",
             "print: url 0%2E1%2D0%5F%7Ea",
-            "print: query Test:15: invalid argument #2 (string expected, got boolean) Test:15: missing argument #2 (string expected) Test:15: invalid argument #2 to 'QueryDescendants' (string expected, got boolean) 0",
+            "print: query Test:20: invalid argument #2 (string expected, got boolean) Test:20: missing argument #2 (string expected) Test:20: invalid argument #2 to 'QueryDescendants' (string expected, got boolean) 0",
             "warn: RunService:UnbindFromRenderStep removed different functions with same reference name shared 3 times.",
             "print: content Unable to cast double to ContentId Unable to cast bool to ContentId Failure None",
             "print: caps The current thread cannot write 'RunContext' (lacking capability PluginOrOpenCloud) The current thread cannot read 'LevelOfDetail' (lacking capability PluginOrOpenCloud) The current thread cannot connect 'ErrorDetailed' (lacking capability RobloxScript)",

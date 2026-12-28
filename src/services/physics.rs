@@ -112,8 +112,8 @@ use std::{
 
 use mlua::prelude::*;
 
-use super::{Behaviors, MethodFn, method, values};
-use crate::{Engine, InstanceId, NameId, State, lua::{Args, Flow, convert, none, raise, typeof_value}, value::Value};
+use super::{Behaviors, MethodFn, bool_param, method, values};
+use crate::{Engine, InstanceId, NameId, State, lua::{Args, Flow, convert, none, raise}, value::Value, world::camera::cast_name};
 
 #[doc(hidden)]
 pub use r_engine_kinds::services::physics::in_kinds;
@@ -148,39 +148,12 @@ pub fn wrote_id(engine: &Engine, name: NameId) -> bool {
     engine.physics.get().is_some_and(|groups| name == groups.group && groups.wrote_id.get())
 }
 
-/// A value's name in a failed cast, as these methods name it (measured: Array, Function, buffer, Instance, Vector3, and an
-/// EnumItem's enum: "Material").
-fn cast_name(engine: &Engine, value: &LuaValue) -> String {
-    match value {
-        LuaValue::Table(table) => if table.raw_len() > 0 || table.is_empty() { "Array" } else { "Dictionary" }.into(),
-        LuaValue::Function(_) => "Function".into(),
-        LuaValue::UserData(ud) => match ud.borrow::<crate::lua::types::LEnumItem>() {
-            Ok(item) => engine.reflection.enum_item_type_name(item.0).to_string(),
-            Err(_) => typeof_value(engine, value),
-        },
-        other => typeof_value(engine, other),
-    }
-}
-
 /// A group name argument (1 is the first after self): any value but nil, read as a client reads a string parameter (warned about
 /// and cast to text: convert::string_param).
 fn name_arg(lua: &Lua, engine: &Engine, args: &Args, index: usize) -> Result<Vec<u8>, Flow> {
     match args.get(index) {
         LuaValue::Nil => raise(format!("Argument {index} missing or nil")),
         value => Ok(convert::string_param(lua, engine, value, index, true)?),
-    }
-}
-
-/// CollisionGroupSetCollidable's flag: a boolean, a number (0 is false) or "true" / "false" in any case.
-fn bool_arg(engine: &Engine, args: &Args, index: usize) -> Result<bool, Flow> {
-    match args.get(index) {
-        LuaValue::Nil => raise(format!("Argument {index} missing or nil")),
-        LuaValue::Boolean(flag) => Ok(*flag),
-        LuaValue::Number(number) => Ok(*number != 0.0),
-        LuaValue::Integer(number) => Ok(*number != 0),
-        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"true") => Ok(true),
-        LuaValue::String(text) if text.as_bytes().eq_ignore_ascii_case(b"false") => Ok(false),
-        other => raise(format!("Unable to cast {} to bool", cast_name(engine, other))),
     }
 }
 
@@ -469,7 +442,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }));
     let shared = groups.clone();
     add("CollisionGroupSetCollidable", method(move |lua, engine, id, args| {
-        let collidable = bool_arg(engine, args, 3)?;
+        let collidable = bool_param(engine, args.get(3), 3)?;
         let second = name_arg(lua, engine, args, 2)?;
         let first = name_arg(lua, engine, args, 1)?;
         let world = shared.world(engine, id);

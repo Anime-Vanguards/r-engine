@@ -6,11 +6,13 @@ use crate::lua::instance::assign;
 use crate::lua::instance::script_set_property_planned;
 use crate::lua::none;
 use crate::scheduler::Phase;
+use crate::world::camera::cast_name;
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
 use super::super::Behaviors;
 use super::super::method;
+use super::super::number_param;
 
 /// Writes the owned properties at `alpha`, or at the end of an iteration. Destroyed targets keep
 /// being written, like Studio's.
@@ -308,7 +310,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         // by item, name or value, raises "TweenService:GetValue does not support Enum.EasingStyle.Spring or
         // Enum.EasingStyle.Bezier"; a direction that casts to nothing raises first)
         behaviors.add_method(service, name, method(|lua, engine, _, args| {
-            let alpha = float_arg(lua, engine, args, 1)?;
+            let alpha = number_param(engine, args.get(1), 1, "float")?;
             let style = enum_arg(lua, engine, args, 2, "EasingStyle")?;
             let direction = enum_arg(lua, engine, args, 3, "EasingDirection")?;
             if let Some(message) = unsupported_style(engine, style, "TweenService:GetValue") {
@@ -321,9 +323,9 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }
     if let Some(name) = n("SmoothDamp") {
         behaviors.add_method(service, name, method(|lua, engine, _, args| {
-            let speed = args.number(5).unwrap_or(f64::INFINITY);
-            let delta = args.number(6).unwrap_or_else(|| engine.state.borrow().sched.frame_duration);
-            let smooth_time = args.number(4).unwrap_or(0.0);
+            let delta = if args.get(6).is_nil() { engine.state.borrow().sched.frame_duration } else { number_param(engine, args.get(6), 6, "float")? };
+            let speed = if args.get(5).is_nil() { f64::INFINITY } else { number_param(engine, args.get(5), 5, "float")? };
+            let smooth_time = number_param(engine, args.get(4), 4, "float")?;
             let (current, target, velocity) = (convert::from_lua(args.get(1)), convert::from_lua(args.get(2)), convert::from_lua(args.get(3)));
             let parts = |v: &Value| -> Option<Vec<f64>> {
                 match v {
@@ -332,15 +334,20 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     _ => None,
                 }
             };
+            // (the target is cast to the current value's type, a velocity of another type is none: tools/parity/probes/cast_words.luau)
+            let no_target = |kind: &str| raise(format!("Unable to cast {} to {kind}", cast_name(engine, args.get(2))));
             match &current {
                 Value::Number(c) => {
-                    let (output, speed_out) = smooth_damp_number(*c, target.as_number().unwrap_or(0.0), velocity.as_number().unwrap_or(0.0), smooth_time, speed, delta);
+                    let target = number_param(engine, args.get(2), 2, "float")?;
+                    let rate = if let Value::Bool(on) = velocity { f64::from(u8::from(on)) } else { velocity.as_number().unwrap_or(0.0) };
+                    let (output, speed_out) = smooth_damp_number(*c, target, rate, smooth_time, speed, delta);
                     Ok(values([LuaValue::Number(output), LuaValue::Number(speed_out)]))
                 }
                 Value::Vector2(_) | Value::Vector3(_) => {
                     let c = parts(&current).unwrap();
-                    let t = parts(&target).unwrap_or_else(|| vec![0.0; c.len()]);
-                    let v = parts(&velocity).unwrap_or_else(|| vec![0.0; c.len()]);
+                    let like = |v: &Value| parts(v).filter(|v| v.len() == c.len());
+                    let Some(t) = like(&target) else { return no_target(if c.len() == 2 { "Vector2" } else { "Vector3" }) };
+                    let v = like(&velocity).unwrap_or_else(|| vec![0.0; c.len()]);
                     let (moved, speeds) = smooth_damp_vector(&c, &t, &v, smooth_time, speed, delta);
                     let make = |p: &[f64]| -> Value {
                         if p.len() == 2 {
@@ -356,7 +363,13 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 // velocity's turn is the first row of its rotation, in radians a second about X, Y and Z, so CFrame.identity is one
                 // about X; its other two rows come back as they went in: 78 steps of tools/parity/probes/studio_smooth_damp_cframe.luau)
                 Value::Dom(_) if crate::world::cframe_of(&current).is_some() => {
-                    let frame = |value: &Value| crate::world::cframe_of(value).unwrap_or(glam::Affine3A::IDENTITY);
+                    if crate::world::cframe_of(&target).is_none() {
+                        return no_target("CoordinateFrame");
+                    }
+                    if crate::world::cframe_of(&target).is_none() {
+                        return no_target("CoordinateFrame");
+                    }
+                    let frame = |value: &Value| crate::world::cframe_of(value).unwrap_or(glam::Affine3A::ZERO);
                     let (from, to, rate) = (frame(&current), frame(&target), frame(&velocity));
                     let turn = |frame: &glam::Affine3A| glam::Quat::from_mat3a(&frame.matrix3).normalize();
                     let list = |v: glam::Vec3| [v.x as f64, v.y as f64, v.z as f64];

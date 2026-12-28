@@ -115,14 +115,8 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
                     LuaValue::Function(callback) => Some(callback.clone()),
                     other => return raise(format!("Unable to cast {} to Function", tween::cast_name(engine, other))),
                 };
-                let overrides = match args.get(after + 3) {
-                    LuaValue::Nil => false,
-                    LuaValue::Boolean(on) => *on,
-                    LuaValue::Number(number) => *number != 0.0,
-                    LuaValue::Integer(number) => *number != 0,
-                    other => return raise(format!("Unable to cast {} to bool", tween::cast_name(engine, other))),
-                };
-                let time = if args.get(after + 2).is_nil() { None } else { Some(tween::float_arg(lua, engine, args, after + 2)?) };
+                let overrides = !args.get(after + 3).is_nil() && bool_param(engine, args.get(after + 3), after + 3)?;
+                let time = if args.get(after + 2).is_nil() { None } else { Some(number_param(engine, args.get(after + 2), after + 2, "float")?) };
                 let style = if args.get(after + 1).is_nil() { None } else { Some(tween::enum_arg(lua, engine, args, after + 1, "EasingStyle")?) };
                 let direction = if args.get(after).is_nil() { None } else { Some(tween::enum_arg(lua, engine, args, after, "EasingDirection")?) };
                 let mut ends = Vec::with_capacity(fields.len());

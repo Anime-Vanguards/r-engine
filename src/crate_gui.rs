@@ -541,6 +541,7 @@ pub mod world {
     }
     pub mod camera {
         pub use r_engine_anim::world::camera::in_anim;
+        #[allow(unused_imports)] pub(crate) use r_engine_script::world::camera::in_script::cast_name;
         pub use r_engine_world::world::camera::*;
     }
     pub mod camera_moves {

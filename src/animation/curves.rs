@@ -55,22 +55,11 @@ use crate::{
     services::{Behaviors, method}, value::{Str, Value},
 };
 
-
-/// A script value's name in "Unable to cast X to Y".
 #[doc(hidden)]
-pub fn cast_name(engine: &Engine, value: &LuaValue) -> String {
-    match value {
-        LuaValue::Table(table) => if table.raw_len() > 0 || table.is_empty() { "Array" } else { "Dictionary" }.into(),
-        other => match typeof_value(engine, other).as_str() {
-            "number" => "double".into(),
-            "boolean" => "bool".into(),
-            other => other.into(),
-        },
-    }
-}
+pub use r_engine_script::world::camera::in_script::cast_name;
 
-/// Argument `index` (1 is the first after self) as a number of kind `kind` ("float", "int").
-fn number_arg(lua: &Lua, engine: &Engine, args: &Args, index: usize, kind: &str) -> Result<f64, Flow> {
+/// Argument `index` (1 is the first after self) as an int's number.
+fn number_arg(lua: &Lua, engine: &Engine, args: &Args, index: usize) -> Result<f64, Flow> {
     let value = args.get(index);
     match value {
         LuaValue::Nil => raise(format!("Argument {index} missing or nil")),
@@ -79,21 +68,21 @@ fn number_arg(lua: &Lua, engine: &Engine, args: &Args, index: usize, kind: &str)
         LuaValue::Boolean(flag) => Ok(*flag as u8 as f64),
         LuaValue::String(_) => match lua.coerce_number(value.clone()).ok().flatten() {
             Some(number) => Ok(number),
-            None => raise(format!("Unable to cast string to {kind}")),
+            None => raise("Unable to cast string to int"),
         },
-        other => raise(format!("Unable to cast {} to {kind}", cast_name(engine, other))),
+        other => raise(format!("Unable to cast {} to int", cast_name(engine, other))),
     }
 }
 
 #[doc(hidden)]
-pub fn time_arg(lua: &Lua, engine: &Engine, args: &Args, index: usize) -> Result<f32, Flow> {
-    number_arg(lua, engine, args, index, "float").map(|time| time as f32)
+pub fn time_arg(_: &Lua, engine: &Engine, args: &Args, index: usize) -> Result<f32, Flow> {
+    r_engine_script::world::camera::in_script::number_param(engine, args.get(index), index, "float").map(|time| time as f32)
 }
 
 #[doc(hidden)]
 pub fn index_arg(lua: &Lua, engine: &Engine, args: &Args, index: usize) -> Result<i64, Flow> {
     // (measured: 1.5 is index 2 and 0.4 index 0)
-    number_arg(lua, engine, args, index, "int").map(|number| if number.is_finite() { number.round() as i64 } else { 0 })
+    number_arg(lua, engine, args, index).map(|number| if number.is_finite() { number.round() as i64 } else { 0 })
 }
 
 /// RemoveKeyAtIndex's range: the start (from 1) and the count (1 when not given).
