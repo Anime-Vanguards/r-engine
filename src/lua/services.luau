@@ -5607,23 +5607,38 @@ Method("AssetService", "GetGamePlacesAsync", function()
 	}
 end)
 
--- TeleportService:Teleport from a Studio play test's client: refused there, as an error line and no error, with the events of a
--- failed teleport: OnTeleport (Failed, the place, "") and TeleportInitFailed (the player, Failure, the reason, the place, new
--- options) (0.751: studio_web_answers). A running game's client is not measured: the stand-in's.
+-- A teleport a Studio play test's client asks for itself: refused there, as an error line and no error, with the events of a failed
+-- teleport: OnTeleport (Failed, the place, "") and TeleportInitFailed (the player, Failure, the reason, the place, new options, which
+-- name the server TeleportToPlaceInstance was given); its server hears TeleportInitFailed too, for place 0 and without options, and no
+-- OnTeleport (0.751: studio_web_answers and parity/play_probe_122/2026-12-28-011200-8ad8f3). A running game's client is not measured:
+-- the stand-in's.
 do
-	local Stand = R.Unemulated("TeleportService", "Teleport")
 	local Reason = "Only teleports sent by the server are supported during play testing"
-	Method("TeleportService", "Teleport", function(Self, PlaceId, ...)
-		local RunService = game:GetService("RunService")
-		local Player = game:GetService("Players").LocalPlayer
-		if RunService:IsServer() or not RunService:IsStudio() or not Player then
-			return Stand(Self, PlaceId, ...)
-		end
-		R.LogLine("error", `raiseTeleportInitFailedEvent: Teleport failed because {Reason} (Failure)`, nil)
-		R.LogLine("error", Reason, nil)
-		R.FireEvent(Player, "OnTeleport", Enum.TeleportState.Failed, PlaceId, "")
-		R.FireEvent(Self, "TeleportInitFailed", Player, Enum.TeleportResult.Failure, Reason, PlaceId, Instance.new("TeleportOptions"))
-	end)
+	-- (over the link, on the server: loopback/remotes.rs service_arrived)
+	R.TeleportArrived = function(Player)
+		R.FireEvent(game:GetService("TeleportService"), "TeleportInitFailed", Player, Enum.TeleportResult.Failure, Reason, 0, nil)
+	end
+	for _, Name in { "Teleport", "TeleportToPlaceInstance", "TeleportToSpawnByName" } do
+		local Stand = R.Unemulated("TeleportService", Name)
+		Method("TeleportService", Name, function(Self, PlaceId, ...)
+			local RunService = game:GetService("RunService")
+			local Player = game:GetService("Players").LocalPlayer
+			if RunService:IsServer() or not RunService:IsStudio() or not Player then
+				return Stand(Self, PlaceId, ...)
+			end
+			R.LogLine("error", `raiseTeleportInitFailedEvent: Teleport failed because {Reason} (Failure)`, nil)
+			R.LogLine("error", Reason, nil)
+			R.FireEvent(Player, "OnTeleport", Enum.TeleportState.Failed, PlaceId, "")
+			local Options = Instance.new("TeleportOptions")
+			if Name == "TeleportToPlaceInstance" then
+				Options.ServerInstanceId = (...)
+			end
+			R.FireEvent(Self, "TeleportInitFailed", Player, Enum.TeleportResult.Failure, Reason, PlaceId, Options)
+			if R.SendChat then
+				R.SendChat(Player)
+			end
+		end)
+	end
 end
 
 -- Humanoid:ApplyAvatarRulesAsync given a table that names no rules category raises at once, as a Studio 0.751 play test's client does

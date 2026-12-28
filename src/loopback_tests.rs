@@ -5760,6 +5760,57 @@ return {
     assert_eq!(crate::lua::light_keys::fallbacks(), before, "light userdata keys first used after registration closed:\n{}", keys.join("\n\n"));
 }
 
+/// A teleport a play test's client asks for itself fails without an error, whichever method asks: its player's OnTeleport and the
+/// client's TeleportInitFailed fire, and the server hears TeleportInitFailed alone, for place 0 and without options (Studio 0.751.0.7511587:
+/// parity/play_probe_122/2026-12-28-011200-8ad8f3)
+#[test]
+fn a_clients_own_teleport_fails_on_both_sides() {
+    let summary = run_pair(
+        "client-teleports",
+        r##"
+local TeleportService = game:GetService("TeleportService")
+local Players = game:GetService("Players")
+local function Hear(Player)
+	TeleportService.TeleportInitFailed:Connect(function(Who, Result, Message, PlaceId, Options)
+		print("TeleportInitFailed", Who == Player, Result.Name, Message, PlaceId, if Options then `to "{Options.ServerInstanceId}"` else "no options")
+	end)
+	Player.OnTeleport:Connect(function(State, PlaceId)
+		print("OnTeleport", State.Name, PlaceId)
+	end)
+end
+return {
+	Server = function(Context)
+		Hear(Context.Player)
+	end,
+	Client = function(Context)
+		Hear(Players.LocalPlayer)
+		task.wait(0.2)
+		print("asked", pcall(TeleportService.Teleport, TeleportService, 11))
+		print("asked", pcall(TeleportService.TeleportToPlaceInstance, TeleportService, 12, "00000000-0000-0000-0000-000000000000"))
+		print("asked", pcall(TeleportService.TeleportToSpawnByName, TeleportService, 13, "Start"))
+		task.wait(0.5)
+		print("@done")
+	end,
+}
+"##,
+        None,
+        &[],
+    );
+    let lines = lines(&summary);
+    let heard = |side: &str| lines.iter().filter_map(|line| line.strip_prefix(side)).filter(|line| line.contains("eleport") || line.starts_with("asked")).map(str::to_string).collect::<Vec<_>>();
+    let failed = |place: u32, options: &str| format!("TeleportInitFailed true Failure Only teleports sent by the server are supported during play testing {place} {options}");
+    assert_eq!(heard("server print: "), [0; 3].map(|place| failed(place, "no options")), "{lines:?}");
+    let mut client = heard("client print: ");
+    client.sort();
+    let named = "to \"00000000-0000-0000-0000-000000000000\"";
+    let mut expected: Vec<String> = [(11, "to \"\""), (12, named), (13, "to \"\"")]
+        .into_iter()
+        .flat_map(|(place, options)| [failed(place, options), format!("OnTeleport Failed {place}"), "asked true".to_string()])
+        .collect();
+    expected.sort();
+    assert_eq!(client, expected, "{lines:?}");
+}
+
 /// A kicked loopback client hears the server until its connection closes (the first server frame that starts more than a second
 /// after the call), then nothing: never its own leave (no PlayerRemoving, its player still in Players, its character still set),
 /// as a real kicked client heard (services/players.rs kick). It used to see its leave at the next resumption point and go on

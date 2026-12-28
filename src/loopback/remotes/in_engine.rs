@@ -45,6 +45,9 @@ pub struct Remotes {
     /// The MarketplaceService class: a message to it is a prompt's, or a player's answer to one (lua/prompts.luau R.PromptArrived)
     #[doc(hidden)]
     pub prompts: Cell<Option<crate::ClassId>>,
+    /// The Player class: a message to one is a teleport its own client asked for, which failed (services.luau R.TeleportArrived)
+    #[doc(hidden)]
+    pub teleports: Cell<Option<crate::ClassId>>,
 }
 
 impl Remotes {

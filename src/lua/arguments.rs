@@ -75,7 +75,7 @@ pub const CHECKED_STAND_INS: &[(&str, &str)] = &[
     ("Players", "GetUserThumbnailAsync"),
     ("PolicyService", "GetPolicyInfoForPlayerAsync"),
     ("SocialService", "CanSendCallInviteAsync"), ("SocialService", "CanSendGameInviteAsync"), ("SocialService", "GetPartyAsync"),
-    ("TeleportService", "Teleport"),
+    ("TeleportService", "Teleport"), ("TeleportService", "TeleportToPlaceInstance"), ("TeleportService", "TeleportToSpawnByName"),
     ("TextChatService", "CanUserChatAsync"), ("TextChatService", "CanUsersChatAsync"), ("TextChatService", "CanUsersDirectChatAsync"),
     ("TextFilterResult", "GetChatForUserAsync"), ("TextFilterResult", "GetNonChatStringForUserAsync"),
     ("TextService", "FilterAndTranslateStringAsync"), ("TextService", "FilterStringAsync"),

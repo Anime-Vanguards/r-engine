@@ -89,6 +89,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
         endpoint.remotes.callback_id.set(name(callback_name(side)));
         endpoint.remotes.text_channel.set(reflection.class_id("TextChannel"));
         endpoint.remotes.prompts.set(reflection.class_id("MarketplaceService"));
+        endpoint.remotes.teleports.set(reflection.class_id("Player"));
     }
     let classes: Vec<_> = ["RemoteEvent", "UnreliableRemoteEvent"].iter().filter_map(|class| reflection.class_id(class).map(|id| (*class == "UnreliableRemoteEvent", id))).collect();
     let mut behaviors = engine.behaviors.borrow_mut();
@@ -176,7 +177,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
 
 /// services.luau's R.SendChat(channel, player, ...): a TextChannel's message over the link, a client's to its server (`player` nil) or
 /// a server's to `player`'s client, as a remote event's arguments go. [`service_arrived`] takes it on the other side. A prompt's message
-/// goes the same way, over MarketplaceService (lua/prompts.luau).
+/// goes the same way, over MarketplaceService (lua/prompts.luau), and a client's failed teleport over its Player (services.luau).
 fn install_chat(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     let send = crate::lua::lua_fn(lua, move |lua, args: LuaMultiValue| {
@@ -189,8 +190,16 @@ fn install_chat(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     lua.named_registry_value::<LuaTable>(crate::lua::stubs::STUBS)?.raw_set("SendChat", send)
 }
 
-/// A TextChannel's message (services.luau R.ChatArrived) or a prompt's (prompts.luau R.PromptArrived) at the receive point: on the server
-/// after the player who sent it. A side whose profile has no prompts takes none
+/// What takes a message sent over an instance of `class` (R.SendChat): a TextChannel's (services.luau R.ChatArrived), a prompt's
+/// (prompts.luau R.PromptArrived) or a client's failed teleport (services.luau R.TeleportArrived); None for a remote's
+fn service_function(endpoint: &Endpoint, class: crate::ClassId) -> Option<&'static str> {
+    let Remotes { text_channel, prompts, teleports, .. } = &endpoint.remotes;
+    let functions = [(text_channel, "ChatArrived"), (prompts, "PromptArrived"), (teleports, "TeleportArrived")];
+    functions.into_iter().find_map(|(of, function)| (of.get() == Some(class)).then_some(function))
+}
+
+/// A message to a [`service_function`] at the receive point: on the server after the player who sent it. A side whose profile has no
+/// prompts takes none
 fn service_arrived(lua: &Lua, engine: &Rc<Engine>, function: &str, channel: InstanceId, values: &[Value]) -> LuaResult<()> {
     let stubs = lua.named_registry_value::<LuaTable>(crate::lua::stubs::STUBS)?;
     let Some(arrived) = stubs.raw_get::<Option<LuaFunction>>(function)? else { return Ok(()) };
@@ -332,11 +341,8 @@ pub fn deliver_event(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, br
     for arg in args.into_vec() {
         values.push(wire::delivered(lua, engine, arg, &map)?);
     }
-    if endpoint.remotes.text_channel.get() == Some(class) {
-        return service_arrived(lua, engine, "ChatArrived", remote, &values);
-    }
-    if endpoint.remotes.prompts.get() == Some(class) {
-        return service_arrived(lua, engine, "PromptArrived", remote, &values);
+    if let Some(function) = service_function(endpoint, class) {
+        return service_arrived(lua, engine, function, remote, &values);
     }
     dispatch_event(engine, endpoint, remote, values)
 }
@@ -354,11 +360,8 @@ pub(super) fn deliver_event_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<En
     for arg in args {
         values.push(wire::delivered_ref(lua, engine, arg, &map)?);
     }
-    if endpoint.remotes.text_channel.get() == Some(class) {
-        return service_arrived(lua, engine, "ChatArrived", remote, &values);
-    }
-    if endpoint.remotes.prompts.get() == Some(class) {
-        return service_arrived(lua, engine, "PromptArrived", remote, &values);
+    if let Some(function) = service_function(endpoint, class) {
+        return service_arrived(lua, engine, function, remote, &values);
     }
     dispatch_event(engine, endpoint, remote, values)
 }
