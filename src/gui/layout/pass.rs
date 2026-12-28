@@ -1056,7 +1056,10 @@ impl<'a> Pass<'a> {
         let n_position = self.l.ids.n.AbsolutePosition;
         let value = Value::Vector2(rbx_dom_weak::types::Vector2::new(x as f32, y as f32));
         if stays == Some(true) {
-            core::raw_set_silent(self.state, self.reflection, id, n_position, value);
+            // (the place it has already isn't written again: every write counts, `Instance::props_written`)
+            if !matches!(self.raw(id, n_position), Some(Value::Vector2(held)) if held.x == x as f32 && held.y == y as f32) {
+                core::raw_set_silent(self.state, self.reflection, id, n_position, value);
+            }
         } else if !self.set_vector(id, n_position, x, y) && stays == Some(false) {
             core::notify_changed(self.state, self.reflection, self.hooks, id, n_position, Some(value));
         }

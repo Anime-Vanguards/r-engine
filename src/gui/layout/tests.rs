@@ -1661,6 +1661,44 @@ fn a_change_moves_the_subtree_stamp_of_its_screen_gui_only() {
     assert_eq!(b1, b0, "another ScreenGui's stamp stays");
 }
 
+/// A frame given another Size where it stands stores its new box alone: its AbsolutePosition isn't written again, which would
+/// count as a change to whoever compares what an instance stores (`Instance::props_written`).
+#[test]
+fn a_resized_frame_that_stays_stores_no_place() {
+    let (lua, engine) = start(1.0);
+    let env = test_script::environment(&lua, &engine);
+    let exec = |source: &str| lua.load(source).set_environment(env.clone()).exec().expect("script");
+    exec(
+        r#"
+        local Gui = Instance.new("ScreenGui")
+        local Box = Instance.new("Frame")
+        Box.Name = "Resized"
+        Box.Size = UDim2.fromOffset(200, 100)
+        Box.Parent = Gui
+        Gui.Parent = game:GetService("CoreGui")
+        assert(Box.AbsoluteSize == Vector2.new(200, 100) and Box.AbsolutePosition == Vector2.zero)
+        "#,
+    );
+    let id = crate::lua::instance::find_first_child(&engine, engine.world().game, Some(b"Resized"), true).expect("named");
+    let place = engine.reflection.name_id("AbsolutePosition").expect("a name");
+    let stored = || {
+        let state = engine.state.borrow();
+        let instance = state.dom.at(id);
+        (instance.stored(place).is_some(), instance.props_written())
+    };
+    let (held, writes) = stored();
+    exec(
+        r#"
+        local Box = game:GetService("CoreGui"):FindFirstChild("Resized", true)
+        Box.Size = UDim2.fromOffset(201, 100)
+        assert(Box.AbsoluteSize == Vector2.new(201, 100) and Box.AbsolutePosition == Vector2.zero)
+        "#,
+    );
+    let (still, after) = stored();
+    assert_eq!(still, held, "the place it has is not stored again");
+    assert_eq!(after.wrapping_sub(writes), 2, "Size and AbsoluteSize");
+}
+
 /// Runs `source` (statements, which may wait) to its end
 fn documented(source: &str) {
     let lines = run(&format!("return function(Target)\ntask.spawn(function()\n{source}\nprint('done')\nend)\nend"), 1.0, 3.0);
