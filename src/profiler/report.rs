@@ -674,24 +674,20 @@ fn inlined_model(vm: &vm::Results, model: &mut Model) {
     }
 }
 
-/// Stack samples (innermost first) folded into per-function and per-line self and total figures
-fn add_samples(model: &mut Model, stack: &[memory::Frame], weight: f64, field: fn(&mut Figures, bool) -> &mut f64, line_field: fn(&mut LineFigures, bool) -> &mut f64, luau_self: bool) {
-    // self: the innermost frame (or, for allocations, the innermost Luau frame: the line that called a C function)
-    let innermost = if luau_self { stack.iter().find(|frame| frame.0 >= 0).or(stack.first()) } else { stack.first() };
-    if let Some(&(function, line)) = innermost {
+/// An allocation's stack (innermost first) folded into per-function self and total figures, and into the allocating line's own (a
+/// line has no total: the lines that only call it allocate nothing themselves)
+fn add_samples(model: &mut Model, stack: &[memory::Frame], weight: f64, field: fn(&mut Figures, bool) -> &mut f64, line_field: fn(&mut LineFigures) -> &mut f64) {
+    // self: the innermost Luau frame, the line that called a C function
+    if let Some(&(function, line)) = stack.iter().find(|frame| frame.0 >= 0).or(stack.first()) {
         *field(model.functions.entry(function).or_default(), true) += weight;
         if function >= 0 {
-            *line_field(model.lines.entry((function, line)).or_default(), true) += weight;
+            *line_field(model.lines.entry((function, line)).or_default()) += weight;
         }
     }
     let mut seen_functions: FxHashSet<i32> = FxHashSet::default();
-    let mut seen_lines: FxHashSet<(i32, i32)> = FxHashSet::default();
-    for &(function, line) in stack {
+    for &(function, _) in stack {
         if seen_functions.insert(function) {
             *field(model.functions.entry(function).or_default(), false) += weight;
-        }
-        if function >= 0 && seen_lines.insert((function, line)) {
-            *line_field(model.lines.entry((function, line)).or_default(), false) += weight;
         }
     }
 }
@@ -2455,8 +2451,8 @@ pub fn write(input: &Input) -> Result<String, String> {
     if let Some(allocations) = input.allocations {
         for (&(_, stack, _), amount) in &allocations.by_stack {
             let frames = &allocations.stacks.stacks[stack as usize];
-            add_samples(&mut model, frames, amount.bytes, |f, own| if own { &mut f.self_alloc } else { &mut f.total_alloc }, |l, _| &mut l.alloc, true);
-            add_samples(&mut model, frames, amount.count, |f, own| if own { &mut f.self_allocs } else { &mut f.total_allocs }, |l, _| &mut l.allocs, true);
+            add_samples(&mut model, frames, amount.bytes, |f, own| if own { &mut f.self_alloc } else { &mut f.total_alloc }, |l| &mut l.alloc);
+            add_samples(&mut model, frames, amount.count, |f, own| if own { &mut f.self_allocs } else { &mut f.total_allocs }, |l| &mut l.allocs);
         }
     }
 

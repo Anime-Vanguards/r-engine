@@ -357,6 +357,13 @@ fn allocations_are_typed_and_found_by_their_stack() {
     };
     assert_eq!(at("tables", 4, "table"), 500.0);
     assert_eq!(at("strings", 9, "string"), 300.0);
+    // a line's figure is what the line itself allocates, once: all that `tables` allocates is line 4's, and none of it the line's
+    // that calls `tables`
+    let own = |name: &str, line: i64| json["lines"].as_array().unwrap().iter().find(|row| row["function"].as_i64() == Some(id_of(name)) && row["line"].as_i64() == Some(line)).and_then(|row| row["alloc_bytes"].as_f64());
+    let stack_bytes: f64 = stacks.iter().filter(|row| row["frames"][0][0].as_i64() == Some(id_of("tables")) && row["frames"][0][1].as_i64() == Some(4)).map(|row| row["bytes"].as_f64().unwrap()).sum();
+    assert!(stack_bytes > 0.0);
+    assert_eq!(own("tables", 4), Some(stack_bytes));
+    assert!(json["lines"].as_array().unwrap().iter().filter(|row| row["line"].as_i64() == Some(17)).all(|row| row["alloc_bytes"].as_f64().unwrap_or(0.0) < stack_bytes));
 }
 
 /// A transformed image draw allocates nothing a pixel: a 256x256 DrawImageTransformed (each of its pixels' bilinear sample
