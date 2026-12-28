@@ -1,0 +1,14 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), 3 sessions agree; recording automation/paired/textbox_caret_taken/2026-12-28-194736-2a622d
+# captured: 2026-12-28
+server: server done
+client: nothing: before abc 4 -1 true Box | taken abc -1 -1 false none | then abc -1 -1 false none | later abc -1 -1 false none | then
+client: caret back: before abc 4 -1 true Box | taken abc -1 -1 false none | then abc 2 -1 true Box | later abc 2 -1 true Box | then
+client: caret at 0: before abc 4 -1 true Box | taken abc -1 -1 false none | then abc 1 -1 true Box | later abc 1 -1 true Box | then
+client: captured again: before abc 4 -1 true Box | taken abc -1 -1 false none | then abc 4 -1 true Box | later abc 4 -1 true Box | then, Box Focused, service Focused Box
+client: released: before abc 4 -1 true Box | taken abc -1 -1 false none | then abc -1 -1 false none | later abc -1 -1 false none | then
+client: released, submitted: before abc 4 -1 true Box | taken abc -1 -1 false none | then abc -1 -1 false none | later abc -1 -1 false none | then
+client: another box: before abc 4 -1 true Box | taken abc -1 -1 false none | then abc -1 -1 false Other | later abc -1 -1 false Other | then, Other Focused, service Focused Other
+client: text changed: before abc 4 -1 true Box | taken abc -1 -1 false none | then abcdef -1 -1 false none | later abcdef -1 -1 false none | then
+client: selection start: before abc 4 -1 true Box | taken abc -1 -1 false none | then abc -1 2 false none | later abc -1 2 false none | then
+client: out of the text: before abc 4 -1 true Box | taken abc 1 4 true Box | then abc 4 1 true Box | later abc 4 1 true Box | then

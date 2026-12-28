@@ -18815,6 +18815,95 @@ fn a_script_takes_and_releases_a_text_boxes_focus() {
     );
 }
 
+/// A focused TextBox whose caret a script takes (CursorPosition -1) reads as not focused, with no event, and as focused once it has a
+/// caret again; both of its places are kept in the text (Studio 0.751, a play test's client:
+/// tools/parity/probes/loopback/textbox_no_caret.luau, whose cases without a key these are).
+#[test]
+fn a_text_box_without_its_caret_reads_as_not_focused() {
+    assert_script(
+        r##"
+        local Input = game:GetService("UserInputService")
+        for _, Case in {
+            { 2, -1, "2 -1 true" }, { -1, -1, "-1 -1 false" }, { -1, 2, "-1 2 false" }, { 2, 9, "2 4 true" }, { 3, -5, "3 1 true" },
+        } do
+            local Box = Instance.new("TextBox")
+            Box.Text, Box.ClearTextOnFocus = "abc", false
+            local Lost = 0
+            Box.FocusLost:Connect(function() Lost += 1 end)
+            local function At()
+                assert((Input:GetFocusedTextBox() == Box) == Box:IsFocused())
+                return `{Box.CursorPosition} {Box.SelectionStart} {Box:IsFocused()}`
+            end
+            Box:CaptureFocus()
+            assert(At() == "4 -1 true", At())
+            Box.CursorPosition = Case[1]
+            Box.SelectionStart = Case[2]
+            assert(At() == Case[3], At())
+            task.wait(0.1)
+            assert(At() == Case[3] and Lost == 0, `{At()}, lost {Lost}`)
+            Box:ReleaseFocus()
+            Box:Destroy()
+        end
+        "##,
+    );
+}
+
+/// What a script does next with a focused TextBox whose caret it took: its release does nothing, another box takes the focus with no
+/// FocusLost, its own CaptureFocus fires Focused again, and a caret written back gives the focus back silently (Studio 0.751, a play
+/// test's client: tools/parity/probes/loopback/textbox_caret_taken.luau).
+#[test]
+fn a_text_box_whose_caret_was_taken_has_no_focus_to_lose() {
+    assert_script(
+        r##"
+        local Input = game:GetService("UserInputService")
+        local function Case(Then, Reads, Events)
+            local Log = {}
+            local function Made(Name)
+                local Box = Instance.new("TextBox")
+                Box.Name, Box.Text, Box.ClearTextOnFocus = Name, "abc", false
+                Box.Focused:Connect(function() table.insert(Log, Name .. " Focused") end)
+                Box.FocusLost:Connect(function() table.insert(Log, Name .. " FocusLost") end)
+                return Box
+            end
+            local Box, Other = Made("Box"), Made("Other")
+            Box:CaptureFocus()
+            task.wait(0.1)
+            table.clear(Log)
+            Box.CursorPosition = -1
+            Then(Box, Other)
+            local Found = Input:GetFocusedTextBox()
+            local Now = `{Box.CursorPosition} {Box:IsFocused()} {if Found then Found.Name else "none"}`
+            task.wait(0.1)
+            assert(Now == Reads and table.concat(Log, ", ") == Events, `{Now} | {table.concat(Log, ", ")}, not {Reads} | {Events}`)
+            Box:Destroy()
+            Other:Destroy()
+        end
+        Case(function(Box) Box.CursorPosition = 2 end, "2 true Box", "")
+        Case(function(Box) Box:CaptureFocus() end, "4 true Box", "Box Focused")
+        Case(function(Box) Box:ReleaseFocus(true) end, "-1 false none", "")
+        Case(function(_, Other) Other:CaptureFocus() end, "-1 false Other", "Other Focused")
+        Case(function(Box) Box.Text = "abcdef" end, "-1 false none", "")
+        "##,
+    );
+}
+
+/// An input layer that moves the focus itself (gui::layout::set_focused_box), to a box whose caret a script took too, gives it a caret:
+/// the box reads as focused.
+#[test]
+fn a_text_box_a_host_gives_the_focus_has_its_caret() {
+    let (lua, engine) = start();
+    let boxes = r##"
+        local Box = workspace:FindFirstChild("Box", true) or Instance.new("TextBox")
+        Box.Name, Box.Parent = "Box", workspace
+    "##;
+    let taken = run(&lua, &engine, &format!("{boxes} Box:CaptureFocus() Box.CursorPosition = -1 print(Box:IsFocused())"));
+    let id = engine.state.borrow().focused_text_box;
+    assert!(id.is_some());
+    r_engine::gui::layout::set_focused_box(&engine, id);
+    let moved = run(&lua, &engine, &format!("{boxes} print(Box:IsFocused())"));
+    assert!(taken.iter().any(|line| line.ends_with("false")) && moved.iter().any(|line| line.ends_with("true")), "{taken:?} {moved:?}");
+}
+
 /// A signal no script holds goes with the first collection after it was let go, as a client's does (Studio 0.751, a client and a
 /// server: tools/parity/probes/lifetime.luau), though its instance stays; the next read makes one that connects and fires, and one a
 /// script holds stays the same value through collections.

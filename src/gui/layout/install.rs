@@ -363,9 +363,13 @@ pub(super) fn pages_shown(engine: &Engine, layout: InstanceId) -> Vec<InstanceId
     with_pass(engine, |pass| pass.pages_shown(layout)).unwrap_or_default()
 }
 
-/// The TextBox that has the focus, or none: it shows its text with its RichText tags (documented, TextBox.RichText)
+/// The TextBox that has the focus, or none, with its caret: it shows its text with its RichText tags (documented, TextBox.RichText)
 pub fn set_focused_box(engine: &Engine, id: Option<InstanceId>) {
-    let old = std::mem::replace(&mut engine.state.borrow_mut().focused_text_box, id);
+    let old = {
+        let mut state = engine.state.borrow_mut();
+        state.caret_taken = false;
+        std::mem::replace(&mut state.focused_text_box, id)
+    };
     if old != id {
         for id in [old, id].into_iter().flatten() {
             if engine.state.borrow().dom.get(id).is_some() {

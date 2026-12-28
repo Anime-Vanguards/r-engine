@@ -107,6 +107,8 @@ pub struct State {
     pub styled_write: bool,
     /// The TextBox that has the focus (gui::layout::set_focused_box): it shows its text with the RichText tags
     pub focused_text_box: Option<InstanceId>,
+    /// A script took that box's caret (services/text_focus.rs): for scripts it has no focus, until a caret or the focus comes anew
+    pub caret_taken: bool,
     /// With [`State::styled_write`]: the class of the pseudo-instance (styles::pseudo) whose value the pass changed, the property
     /// hooks given the instance it belongs to and the pseudo-instance's property (`Parent` where the pseudo-instance was made or went)
     pub styled_pseudo: Option<ClassId>,
@@ -549,6 +551,7 @@ impl Engine {
                 item_changed: None,
                 styled_write: false,
                 focused_text_box: None,
+                caret_taken: false,
                 styled_pseudo: None,
                 ancestry_signals: 0,
                 scripts: Default::default(),

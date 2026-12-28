@@ -10,6 +10,11 @@
 //!
 //! A write of either is kept between 1 and one past the Text's last byte, at the start of the character it falls in; -1 stays as it
 //! is, and a shorter Text pulls both in ([`placed`]).
+//!
+//! A CursorPosition of -1 takes the caret of the box that has the focus, and with it the focus as scripts know it, with no event
+//! (Studio 0.751, tools/parity/probes/loopback/textbox_no_caret.luau, textbox_caret_taken.luau): ReleaseFocus does nothing, another
+//! box's CaptureFocus fires no FocusLost on it, and its own fires Focused again. A caret written back, or an input layer's key, gives
+//! the focus back with no event.
 
 use std::rc::Rc;
 
@@ -55,9 +60,9 @@ impl Names {
     }
 }
 
-/// The box that has the focus; a destroyed or collected one has lost it
+/// The box that has the focus; a destroyed or collected one has lost it, and one whose caret a script took has none
 fn focused(state: &State) -> Option<InstanceId> {
-    state.focused_text_box.filter(|&id| state.dom.get(id).is_some_and(|instance| !instance.has(flags::DESTROYED)))
+    state.focused_text_box.filter(|&id| !state.caret_taken && state.dom.get(id).is_some_and(|instance| !instance.has(flags::DESTROYED)))
 }
 
 fn fire_service(engine: &Engine, event: NameId, text_box: InstanceId) {
@@ -131,6 +136,9 @@ fn install_caret(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Rc<Name
                 Value::Number(number) => Value::Number(placed_in(&engine.state.borrow(), &names, id, number)),
                 value => value,
             };
+            if name == names.cursor && engine.state.borrow().focused_text_box == Some(id) {
+                engine.state.borrow_mut().caret_taken = value.as_number() == Some(-1.0);
+            }
             set_property(engine, id, name, value);
             Ok(())
         }));
