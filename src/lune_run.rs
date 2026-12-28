@@ -332,10 +332,14 @@ impl BatchFsCache {
 
     #[doc(hidden)]
     pub fn invalidate_if_repo_path(&self, raw_path: &str) {
-        let norm = normalize_path(raw_path);
-        if is_inside_repo(&norm) {
-            self.disabled.store(true, Ordering::Release);
+        if touches_repo(raw_path) {
+            self.disable();
         }
+    }
+
+    /// Every read goes to the disk from now on: a job may have changed what an earlier one read
+    fn disable(&self) {
+        self.disabled.store(true, Ordering::Release);
     }
 
     fn stat(&self, norm: &str, raw_path: &str) -> CachedStat {
@@ -522,9 +526,11 @@ fn apply_codegen(lua: &Lua, func: &LuaFunction, enabled: bool) {
 // Path normalization & sound read-set tracer (matches tools/lune-trace.luau)
 
 #[derive(Default)]
-struct TraceState {
+#[doc(hidden)]
+pub struct TraceState {
     enabled: bool,
-    cacheable: bool,
+    #[doc(hidden)]
+    pub cacheable: bool,
     files: FxHashSet<String>,
     dirs: FxHashSet<String>,
     stats: FxHashMap<String, &'static str>,
@@ -533,7 +539,8 @@ struct TraceState {
 }
 
 impl TraceState {
-    fn new(enabled: bool) -> Self {
+    #[doc(hidden)]
+    pub fn new(enabled: bool) -> Self {
         Self {
             enabled,
             cacheable: true,
@@ -585,7 +592,8 @@ impl TraceState {
         self.env.entry(key.to_string()).or_insert(value);
     }
 
-    fn taint(&mut self) {
+    #[doc(hidden)]
+    pub fn taint(&mut self) {
         if self.enabled {
             self.cacheable = false;
         }
@@ -693,6 +701,18 @@ pub fn is_inside_repo(normalized: &str) -> bool {
     true
 }
 
+/// Whether a write to `raw_path`, relative or absolute, can change what a path [`is_inside_repo`] reads: the working folder,
+/// what is in it, or a folder that holds it
+fn touches_repo(raw_path: &str) -> bool {
+    let absolute = |path: &Path| {
+        let path = normalize_path(&std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()).to_string_lossy());
+        if cfg!(windows) { path.to_lowercase() } else { path }
+    };
+    let holds = |folder: &str, path: &str| path.strip_prefix(folder.trim_end_matches('/')).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
+    let (written, repo) = (absolute(Path::new(raw_path)), absolute(Path::new(".")));
+    holds(&repo, &written) || holds(&written, &repo)
+}
+
 #[doc(hidden)]
 pub fn parse_immutable_git_show(program: &str, args: &[String]) -> Option<String> {
     if program != "git" {
@@ -715,61 +735,74 @@ pub fn parse_immutable_git_show(program: &str, args: &[String]) -> Option<String
 
 // Output sink & per-VM runtime state
 
+/// The most a batch's job keeps of its output; past it, the start is cut
+const MAX_CAPTURE: usize = 512 * 1024;
+
 #[doc(hidden)]
 pub struct OutputSink {
     capture: bool,
-    buf: RefCell<String>,
-}
-
-fn ceil_char_boundary(s: &str, mut idx: usize) -> usize {
-    if idx >= s.len() {
-        return s.len();
-    }
-    while idx < s.len() && !s.is_char_boundary(idx) {
-        idx += 1;
-    }
-    idx
+    #[doc(hidden)]
+    pub buf: RefCell<Vec<u8>>,
+    /// The start of a captured output was dropped, which [`OutputSink::take`] says
+    cut: Cell<bool>,
 }
 
 impl OutputSink {
-    fn new(capture: bool) -> Self {
+    #[doc(hidden)]
+    pub fn new(capture: bool) -> Self {
         Self {
             capture,
-            buf: RefCell::new(String::new()),
+            buf: RefCell::new(Vec::new()),
+            cut: Cell::new(false),
         }
     }
 
-    fn write_stdout(&self, text: &str) {
+    /// Writes bytes as they are (a Luau string need not be UTF-8)
+    #[doc(hidden)]
+    pub fn write_stdout(&self, bytes: impl AsRef<[u8]>) {
+        let bytes = bytes.as_ref();
         if self.capture {
-            self.append(text);
+            self.append(bytes);
         } else {
             let mut out = std::io::stdout().lock();
-            let _ = out.write_all(text.as_bytes());
+            let _ = out.write_all(bytes);
         }
     }
 
-    fn write_stderr(&self, text: &str) {
+    fn write_stderr(&self, bytes: impl AsRef<[u8]>) {
+        let bytes = bytes.as_ref();
         if self.capture {
-            self.append(text);
+            self.append(bytes);
         } else {
             let mut err = std::io::stderr().lock();
-            let _ = err.write_all(text.as_bytes());
+            let _ = err.write_all(bytes);
         }
     }
 
-    fn append(&self, text: &str) {
-        const MAX_CAPTURE: usize = 512 * 1024;
+    fn append(&self, bytes: &[u8]) {
         let mut buf = self.buf.borrow_mut();
-        buf.push_str(text);
+        buf.extend_from_slice(bytes);
         if buf.len() > MAX_CAPTURE {
-            let cut = buf.len() - MAX_CAPTURE / 2;
-            let boundary = ceil_char_boundary(&buf, cut);
-            buf.drain(..boundary);
+            let mut cut = buf.len() - MAX_CAPTURE / 2;
+            // (not inside a character)
+            while buf.get(cut).is_some_and(|byte| byte & 0xC0 == 0x80) {
+                cut += 1;
+            }
+            buf.drain(..cut);
+            self.cut.set(true);
         }
     }
 
-    fn take(&self) -> String {
-        std::mem::take(&mut *self.buf.borrow_mut())
+    /// What was captured, as text; its first line says so when the start was dropped
+    #[doc(hidden)]
+    pub fn take(&self) -> String {
+        let bytes = std::mem::take(&mut *self.buf.borrow_mut());
+        let text = String::from_utf8_lossy(&bytes);
+        if self.cut.get() {
+            format!("[r-engine lune: the output passed {} KiB, its start was cut]\n{text}", MAX_CAPTURE / 1024)
+        } else {
+            text.into_owned()
+        }
     }
 }
 
@@ -831,7 +864,9 @@ impl TimerQueue {
 struct TaskQueue {
     deferred: VecDeque<(LuaThread, Vec<LuaValue>)>,
     timers: TimerQueue,
-    cancelled: FxHashSet<*const c_void>,
+    /// The threads that cancelled themselves, or one that resumed them, while they ran (`task.cancel` closes any other): the next
+    /// time one is due it is passed over. Held, so no later thread takes the address of one that ended since.
+    cancelled: FxHashMap<*const c_void, LuaThread>,
 }
 
 impl TaskQueue {
@@ -839,7 +874,7 @@ impl TaskQueue {
         Self {
             deferred: VecDeque::new(),
             timers: TimerQueue::default(),
-            cancelled: FxHashSet::default(),
+            cancelled: FxHashMap::default(),
         }
     }
 }
@@ -860,6 +895,11 @@ struct LuneRuntime {
     bytecode_loads: RefCell<FxHashMap<u64, u32>>,
     pub args: Vec<String>,
     cwd: String,
+    /// What the script set in `process.env` (None: removed), by [`env_key`]: its own reads and the programs it starts see it, the
+    /// process's other jobs do not
+    env: RefCell<FxHashMap<String, (String, Option<String>)>>,
+    /// The programs `process.create` started
+    children: RefCell<Vec<Rc<RefCell<std::process::Child>>>>,
 }
 
 impl LuneRuntime {
@@ -872,22 +912,49 @@ impl LuneRuntime {
         (norm, kind)
     }
 
+    /// Reads a file, for the trace too
     fn cached_read_file(&self, raw_path: &str) -> std::io::Result<(String, Arc<[u8]>)> {
         let norm = normalize_path(raw_path);
-        let bytes = match &self.fs_cache {
-            Some(c) => c.read_file(&norm, raw_path)?,
-            None => Arc::from(fs::read(raw_path)?.as_slice()),
+        let read = match &self.fs_cache {
+            Some(c) => c.read_file(&norm, raw_path),
+            None => fs::read(raw_path).map(|bytes| Arc::from(bytes.as_slice())),
         };
-        Ok((norm, bytes))
+        match read {
+            Ok(bytes) => {
+                self.trace.borrow_mut().record_file_read_norm(&norm);
+                Ok((norm, bytes))
+            }
+            Err(error) => Err(self.read_failed(raw_path, CachedStat::File, error)),
+        }
     }
 
-    fn cached_read_dir(&self, raw_path: &str) -> std::io::Result<(String, Arc<[String]>)> {
+    /// Lists a folder, for the trace too
+    fn cached_read_dir(&self, raw_path: &str) -> std::io::Result<Arc<[String]>> {
         let norm = normalize_path(raw_path);
-        let entries = match &self.fs_cache {
-            Some(c) => c.read_dir(&norm, raw_path)?,
-            None => Arc::from(os_read_dir(raw_path)?.into_boxed_slice()),
+        let read = match &self.fs_cache {
+            Some(c) => c.read_dir(&norm, raw_path),
+            None => os_read_dir(raw_path).map(|entries| Arc::from(entries.into_boxed_slice())),
         };
-        Ok((norm, entries))
+        match read {
+            Ok(entries) => {
+                self.trace.borrow_mut().record_dir_read_norm(&norm);
+                Ok(entries)
+            }
+            Err(error) => Err(self.read_failed(raw_path, CachedStat::Dir, error)),
+        }
+    }
+
+    /// A read of `raw_path` as `wanted` that failed: a result that rests on it holds while the path is still missing, or of the other
+    /// kind; for any other reason (no access) there is nothing the trace could name
+    fn read_failed(&self, raw_path: &str, wanted: CachedStat, error: std::io::Error) -> std::io::Error {
+        let (norm, kind) = self.cached_stat(raw_path);
+        let mut trace = self.trace.borrow_mut();
+        if kind.as_str() == wanted.as_str() {
+            trace.taint();
+        } else {
+            trace.record_stat_known(norm, kind);
+        }
+        error
     }
 
     /// Runs a thread of the task library until it yields or ends. Every task is resumed here, so an error nothing caught is always
@@ -907,13 +974,23 @@ impl LuneRuntime {
     }
 
     fn uncaught(&self, err: &LuaError) {
-        self.output.write_stderr(&format!("{err}\n"));
+        self.output.write_stderr(format!("{err}\n"));
         self.errored.set(true);
     }
 
     /// The run's exit code: the one `process.exit` was given, else 1 after an error nothing caught, else 0.
     fn code(&self) -> i32 {
         self.exit_code.get().unwrap_or(i32::from(self.errored.get()))
+    }
+
+    /// The run is over: what `process.create` started and still runs ends with it
+    fn end_children(&self) {
+        for child in self.children.borrow_mut().drain(..) {
+            let mut child = child.borrow_mut();
+            if matches!(child.try_wait(), Ok(None)) && child.kill().is_ok() {
+                let _ = child.wait();
+            }
+        }
     }
 
     /// A write to `path`: the script's result can't be cached, nor the batch's reads if it is in the repository
@@ -1337,10 +1414,9 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     m.raw_set(
         "readFile",
         crate::lua::lua_fn(lua, move |lua, path: String| {
-            let (norm, bytes) = r
+            let (_, bytes) = r
                 .cached_read_file(&path)
                 .map_err(|e| LuaError::runtime(format!("fs.readFile({path}): {e}")))?;
-            r.trace.borrow_mut().record_file_read_norm(&norm);
             lua.create_string(&*bytes)
         })?,
     )?;
@@ -1349,10 +1425,9 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     m.raw_set(
         "readDir",
         crate::lua::lua_fn(lua, move |lua, path: String| {
-            let (norm, entries) = r
+            let entries = r
                 .cached_read_dir(&path)
                 .map_err(|e| LuaError::runtime(format!("fs.readDir({path}): {e}")))?;
-            r.trace.borrow_mut().record_dir_read_norm(&norm);
             let tbl = lua.create_table_with_capacity(entries.len(), 0)?;
             for (idx, name) in entries.iter().enumerate() {
                 tbl.raw_set(idx + 1, name.as_str())?;
@@ -1390,6 +1465,8 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
             let tbl = lua.create_table()?;
             match meta {
                 Ok(meta) => {
+                    // (its times and its read-only flag, which the trace does not hold)
+                    r.trace.borrow_mut().taint();
                     tbl.raw_set("exists", true)?;
                     let kind = if meta.is_file() {
                         LuaValue::String(lua.create_string("file")?)
@@ -1504,13 +1581,22 @@ fn build_fs_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
 
 // @lune/process
 
-fn output_of(cmd: &mut Command, program: &str) -> LuaResult<CachedProcessOutput> {
-    let output = cmd
-        .stdin(Stdio::null())
+/// Runs a program to its end, `stdin` written to its standard input
+fn output_of(cmd: &mut Command, program: &str, stdin: Option<Vec<u8>>) -> LuaResult<CachedProcessOutput> {
+    let failed = |e: std::io::Error| LuaError::runtime(format!("process({program}): {e}"));
+    let mut child = cmd
+        .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .output()
-        .map_err(|e| LuaError::runtime(format!("process({program}): {e}")))?;
+        .spawn()
+        .map_err(failed)?;
+    if let Some((bytes, mut pipe)) = stdin.zip(child.stdin.take()) {
+        // (beside the reading of its output, which the program may wait on; one that reads no input ends the write)
+        std::thread::spawn(move || {
+            let _ = pipe.write_all(&bytes);
+        });
+    }
+    let output = child.wait_with_output().map_err(failed)?;
     Ok(CachedProcessOutput {
         ok: output.status.success(),
         code: output.status.code().unwrap_or(1),
@@ -1525,7 +1611,7 @@ fn run_subprocess(
     args: &[String],
     options: Option<&LuaTable>,
 ) -> LuaResult<CachedProcessOutput> {
-    let git_spec = if options.is_none() {
+    let git_spec = if options.is_none() && rt.env.borrow().is_empty() {
         parse_immutable_git_show(program, args)
     } else {
         None
@@ -1544,57 +1630,243 @@ fn run_subprocess(
         {
             return Ok(hit.clone());
         }
-        let cached = output_of(Command::new(program).args(args), program)?;
+        let cached = output_of(Command::new(program).args(args), program, None)?;
         if let Ok(mut guard) = cache.write() {
             guard.insert(spec.clone(), cached.clone());
         }
         return Ok(cached);
     }
 
-    rt.trace.borrow_mut().taint();
-    let use_shell = match options.map(|opts| opts.get::<LuaValue>("shell")) {
-        Some(Ok(LuaValue::Boolean(b))) => b,
-        Some(Ok(LuaValue::String(_))) => true,
-        _ => false,
+    let mut cmd = command(rt, program, args, options)?;
+    let stdin = match option(options, "stdin")? {
+        LuaValue::Nil => None,
+        text @ (LuaValue::String(_) | LuaValue::Buffer(_)) => Some(bytes_from_lua(&text)?),
+        other => return Err(wrong_option("stdin", "string or buffer", &other)),
     };
-    let mut cmd = if use_shell {
-        #[cfg(windows)]
-        {
-            let mut c = Command::new("cmd");
+    let (stdout, stderr) = (Captured::of(options, "stdout")?, Captured::of(options, "stderr")?);
+    let mut output = output_of(&mut cmd, program, stdin)?;
+    output.stdout = stdout.pass(output.stdout, |bytes| rt.output.write_stdout(bytes));
+    output.stderr = stderr.pass(output.stderr, |bytes| rt.output.write_stderr(bytes));
+    Ok(output)
+}
+
+/// An option of `process.exec` or `process.create`, Nil without one
+fn option(options: Option<&LuaTable>, name: &str) -> LuaResult<LuaValue> {
+    options.map_or(Ok(LuaValue::Nil), |options| options.get(name))
+}
+
+fn wrong_option(name: &str, expected: &str, got: &LuaValue) -> LuaError {
+    LuaError::runtime(format!("Invalid type for option '{name}' - expected {expected}, got '{}'", got.type_name()))
+}
+
+/// Lune's kinds of `stdio`, for one of a program's outputs. What a script's own output gets of it comes once the program has ended.
+#[derive(Clone, Copy)]
+enum Captured {
+    /// In the result
+    Default,
+    /// In the result and in the script's own output
+    Forward,
+    /// In the script's own output alone
+    Inherit,
+    /// Dropped
+    None,
+}
+
+impl Captured {
+    fn of(options: Option<&LuaTable>, stream: &str) -> LuaResult<Self> {
+        let kind = match option(options, "stdio")? {
+            LuaValue::Table(streams) => streams.get(stream)?,
+            kind => kind,
+        };
+        match &kind {
+            LuaValue::Nil => Ok(Self::Default),
+            LuaValue::String(name) => match &*name.to_str()? {
+                "default" => Ok(Self::Default),
+                "forward" => Ok(Self::Forward),
+                "inherit" => Ok(Self::Inherit),
+                "none" => Ok(Self::None),
+                other => Err(LuaError::runtime(format!("Invalid value for option 'stdio' - '{other}' is not default, forward, inherit or none"))),
+            },
+            other => Err(wrong_option("stdio", "string or table", other)),
+        }
+    }
+
+    fn pass(self, bytes: Arc<[u8]>, print: impl FnOnce(&[u8])) -> Arc<[u8]> {
+        if matches!(self, Self::Forward | Self::Inherit) {
+            print(&bytes);
+        }
+        if matches!(self, Self::Default | Self::Forward) { bytes } else { Arc::from([]) }
+    }
+}
+
+/// The command of a `process.exec` or `process.create`, its `shell`, `cwd` and `env` applied. What it does is unknown: the script's
+/// result can't be cached, nor the batch's reads.
+fn command(rt: &LuneRuntime, program: &str, args: &[String], options: Option<&LuaTable>) -> LuaResult<Command> {
+    rt.trace.borrow_mut().taint();
+    if let Some(cache) = &rt.fs_cache {
+        cache.disable();
+    }
+    let shell = match option(options, "shell")? {
+        LuaValue::Nil | LuaValue::Boolean(false) => None,
+        LuaValue::Boolean(true) => Some(if cfg!(windows) { "cmd".to_string() } else { "sh".to_string() }),
+        LuaValue::String(name) => Some(name.to_str()?.to_string()),
+        other => return Err(wrong_option("shell", "string or boolean", &other)),
+    };
+    let mut cmd = match shell {
+        None => {
+            let mut c = Command::new(program);
+            c.args(args);
+            c
+        }
+        Some(shell) if matches!(shell.to_ascii_lowercase().as_str(), "cmd" | "cmd.exe") => {
+            let mut c = Command::new(shell);
             c.arg("/C").arg(program).args(args);
             c
         }
-        #[cfg(not(windows))]
-        {
-            let mut c = Command::new("sh");
+        Some(shell) => {
             let mut full = program.to_string();
             for a in args {
                 full.push(' ');
                 full.push_str(a);
             }
+            let mut c = Command::new(shell);
             c.arg("-c").arg(full);
             c
         }
-    } else {
-        let mut c = Command::new(program);
-        c.args(args);
-        c
     };
-
-    if let Some(opts) = options {
-        if let Ok(Some(cwd)) = opts.get::<Option<String>>("cwd") {
-            cmd.current_dir(cwd);
+    match option(options, "cwd")? {
+        LuaValue::Nil => {}
+        LuaValue::String(cwd) => {
+            cmd.current_dir(&*cwd.to_str()?);
         }
-        if let Ok(Some(env_tbl)) = opts.get::<Option<LuaTable>>("env") {
-            for pair in env_tbl.pairs::<String, String>() {
-                if let Ok((k, v)) = pair {
-                    cmd.env(k, v);
-                }
+        other => return Err(wrong_option("cwd", "string", &other)),
+    }
+    // (the script's own process.env first)
+    for (name, value) in rt.env.borrow().values() {
+        match value {
+            Some(value) => cmd.env(name, value),
+            None => cmd.env_remove(name),
+        };
+    }
+    match option(options, "env")? {
+        LuaValue::Nil => {}
+        LuaValue::Table(env) => {
+            for pair in env.pairs::<String, String>() {
+                let (name, value) = pair?;
+                cmd.env(name, value);
             }
         }
+        other => return Err(wrong_option("env", "table", &other)),
+    }
+    Ok(cmd)
+}
+
+/// What a program that runs beside the script ([`create_process`]) writes to one of its outputs, read on a thread of its own so
+/// the program never waits for the script to read it: the bytes not read yet, and whether it is closed
+struct ChildOutput(Mutex<(Vec<u8>, bool)>);
+
+impl ChildOutput {
+    fn of(mut pipe: impl std::io::Read + Send + 'static) -> Arc<Self> {
+        let output = Arc::new(Self(Mutex::new((Vec::new(), false))));
+        let written = output.clone();
+        std::thread::spawn(move || {
+            let mut chunk = [0u8; 8192];
+            loop {
+                match pipe.read(&mut chunk) {
+                    Ok(0) => break,
+                    Ok(count) => written.0.lock().unwrap().0.extend_from_slice(&chunk[..count]),
+                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(_) => break,
+                }
+            }
+            written.0.lock().unwrap().1 = true;
+        });
+        output
     }
 
-    output_of(&mut cmd, program)
+    /// Its reader as a script has it: `read` gives what is there, at most `size` bytes, and nil at the end; `readToEnd` all of it
+    fn reader(self: Arc<Self>, lua: &Lua, waiting: &LuaFunction) -> LuaResult<LuaTable> {
+        let reader = lua.create_table()?;
+        let output = self.clone();
+        let read = crate::lua::lua_fn(lua, move |lua, (_, size): (LuaValue, Option<usize>)| {
+            let mut state = output.0.lock().unwrap();
+            if state.0.is_empty() {
+                return Ok((state.1, LuaValue::Nil));
+            }
+            let count = size.unwrap_or(usize::MAX).min(state.0.len());
+            let bytes: Vec<u8> = state.0.drain(..count).collect();
+            Ok((true, LuaValue::String(lua.create_string(&bytes)?)))
+        })?;
+        reader.raw_set("read", waiting.call::<LuaFunction>(read)?)?;
+        let read_to_end = crate::lua::lua_fn(lua, move |lua, _: LuaMultiValue| {
+            let mut state = self.0.lock().unwrap();
+            if !state.1 {
+                return Ok((false, LuaValue::Nil));
+            }
+            let bytes = std::mem::take(&mut state.0);
+            Ok((true, LuaValue::String(lua.create_string(&bytes)?)))
+        })?;
+        reader.raw_set("readToEnd", waiting.call::<LuaFunction>(read_to_end)?)?;
+        Ok(reader)
+    }
+}
+
+/// `process.create`: a program that runs beside the script. A call that waits for it (`status`, a read) lets the script's other
+/// tasks run; it is ended with the run at the latest ([`LuneRuntime::end_children`]).
+fn create_process(lua: &Lua, rt: &Rc<LuneRuntime>, waiting: &LuaFunction, program: &str, args: &[String], options: Option<&LuaTable>) -> LuaResult<LuaTable> {
+    let mut running = command(rt, program, args, options)?
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| LuaError::runtime(format!("process({program}): {e}")))?;
+    let table = lua.create_table()?;
+    table.raw_set("pid", running.id())?;
+    if let Some(pipe) = running.stdout.take() {
+        table.raw_set("stdout", ChildOutput::of(pipe).reader(lua, waiting)?)?;
+    }
+    if let Some(pipe) = running.stderr.take() {
+        table.raw_set("stderr", ChildOutput::of(pipe).reader(lua, waiting)?)?;
+    }
+    let stdin = lua.create_table()?;
+    let pipe = Rc::new(RefCell::new(running.stdin.take()));
+    let writes = pipe.clone();
+    stdin.raw_set(
+        "write",
+        crate::lua::lua_fn(lua, move |_, (_, data): (LuaValue, LuaValue)| {
+            let bytes = bytes_from_lua(&data)?;
+            match writes.borrow_mut().as_mut() {
+                Some(pipe) => pipe.write_all(&bytes).and_then(|()| pipe.flush()).map_err(LuaError::external),
+                None => Err(LuaError::runtime("stdin is closed")),
+            }
+        })?,
+    )?;
+    stdin.raw_set(
+        "close",
+        crate::lua::lua_fn(lua, move |_, _: LuaMultiValue| {
+            pipe.borrow_mut().take();
+            Ok(())
+        })?,
+    )?;
+    table.raw_set("stdin", stdin)?;
+    let child = Rc::new(RefCell::new(running));
+    rt.children.borrow_mut().push(child.clone());
+    let ended = child.clone();
+    let status = crate::lua::lua_fn(lua, move |lua, _: LuaMultiValue| {
+        let Some(status) = ended.borrow_mut().try_wait().map_err(LuaError::external)? else {
+            return Ok((false, LuaValue::Nil));
+        };
+        let result = lua.create_table_with_capacity(0, 2)?;
+        result.raw_set("ok", status.success())?;
+        result.raw_set("code", status.code().unwrap_or(1))?;
+        Ok((true, LuaValue::Table(result)))
+    })?;
+    table.raw_set("status", waiting.call::<LuaFunction>(status)?)?;
+    table.raw_set(
+        "kill",
+        crate::lua::lua_fn(lua, move |_, _: LuaMultiValue| child.borrow_mut().kill().map_err(LuaError::external))?,
+    )?;
+    Ok(table)
 }
 
 fn parse_string_args(val: Option<LuaValue>) -> LuaResult<Vec<String>> {
@@ -1612,6 +1884,11 @@ fn parse_string_args(val: Option<LuaValue>) -> LuaResult<Vec<String>> {
             other.type_name()
         ))),
     }
+}
+
+/// What two spellings of one environment variable share: Windows does not tell their case apart
+fn env_key(name: &str) -> String {
+    if cfg!(windows) { name.to_uppercase() } else { name.to_string() }
 }
 
 fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
@@ -1657,8 +1934,12 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
             match key {
                 LuaValue::String(s) => {
                     let k = s.to_str()?;
-                    let val = std::env::var(&*k).ok();
-                    r.trace.borrow_mut().record_env(&k, val.clone());
+                    let set = r.env.borrow().get(&env_key(&k)).map(|(_, value)| value.clone());
+                    let val = set.unwrap_or_else(|| {
+                        let value = std::env::var(&*k).ok();
+                        r.trace.borrow_mut().record_env(&k, value.clone());
+                        value
+                    });
                     match val {
                         Some(v) => Ok(LuaValue::String(lua.create_string(&v)?)),
                         None => Ok(LuaValue::Nil),
@@ -1674,8 +1955,13 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
     let r = rt.clone();
     env_mt.raw_set(
         "__newindex",
-        crate::lua::lua_fn(lua, move |_, (_, _key, _val): (LuaValue, LuaValue, LuaValue)| -> LuaResult<()> {
+        crate::lua::lua_fn(lua, move |_, (_, name, value): (LuaValue, String, Option<String>)| -> LuaResult<()> {
             r.trace.borrow_mut().taint();
+            // (what the system refuses, which Lune refuses too)
+            if name.is_empty() || name.contains(['=', '\0']) || value.as_ref().is_some_and(|value| value.contains('\0')) {
+                return Err(LuaError::runtime(format!("process.env: '{name}' cannot be set: a name is not empty and holds no '=', and neither holds a NUL character")));
+            }
+            r.env.borrow_mut().insert(env_key(&name), (name, value));
             Ok(())
         })?,
     )?;
@@ -1685,8 +1971,12 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
         crate::lua::lua_fn(lua, move |lua, _: LuaValue| -> LuaResult<LuaMultiValue> {
             r.trace.borrow_mut().taint();
             let snapshot = lua.create_table()?;
-            for (k, v) in std::env::vars() {
+            let set = r.env.borrow();
+            for (k, v) in std::env::vars().filter(|(k, _)| !set.contains_key(&env_key(k))) {
                 snapshot.raw_set(k, v)?;
+            }
+            for (k, v) in set.values() {
+                snapshot.raw_set(k.as_str(), v.as_deref())?;
             }
             let next_fn: LuaFunction = lua.globals().get("next")?;
             let mut out = LuaMultiValue::new();
@@ -1702,9 +1992,12 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
     let r = rt.clone();
     m.raw_set(
         "exit",
-        crate::lua::lua_fn(lua, move |_, code: Option<i32>| -> LuaResult<()> {
-            let code = code.unwrap_or(0);
+        crate::lua::lua_fn(lua, move |lua, code: Option<i32>| -> LuaResult<()> {
+            let code = r.exit_code.get().or(code).unwrap_or(0);
             r.exit_code.set(Some(code));
+            // (the script never runs on after it, as in Lune: a pcall that catches the error gets no further than its next call or
+            // loop, where the interrupt raises it again)
+            lua.set_interrupt(move |_| Err(LuaError::external(ExitSignal(code))));
             Err(LuaError::external(ExitSignal(code)))
         })?,
     )?;
@@ -1725,63 +2018,32 @@ fn build_process_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> 
     m.raw_set("exec", exec_fn.clone())?;
     m.raw_set("spawn", exec_fn)?;
 
+    // (waiting(poll): a function that asks poll, given its own arguments, until its first result is true, and returns the second)
+    let waiting_factory: LuaFunction = lua
+        .load(
+            r#"
+            local wait = ...
+            return function(poll)
+                return function(...)
+                    local ready, value = poll(...)
+                    while not ready do
+                        wait(0.002)
+                        ready, value = poll(...)
+                    end
+                    return value
+                end
+            end
+            "#,
+        )
+        .into_function()?;
+    let waiting: LuaFunction = waiting_factory.call(wait_function(lua, rt)?)?;
     let r = rt.clone();
     m.raw_set(
         "create",
         crate::lua::lua_fn(lua, 
             move |lua, (program, args, opts): (String, Option<LuaValue>, Option<LuaTable>)| {
                 let argv = parse_string_args(args)?;
-                let out = run_subprocess(&r, &program, &argv, opts.as_ref())?;
-
-                let make_reader = |bytes: Arc<[u8]>| -> LuaResult<LuaTable> {
-                    let reader = lua.create_table()?;
-                    let pos = Rc::new(Cell::new(0usize));
-                    let b = bytes.clone();
-                    let p = pos.clone();
-                    reader.raw_set(
-                        "readToEnd",
-                        crate::lua::lua_fn(lua, move |lua, _: LuaMultiValue| {
-                            let start = p.get().min(b.len());
-                            p.set(b.len());
-                            lua.create_string(&b[start..])
-                        })?,
-                    )?;
-                    let b = bytes;
-                    let p = pos;
-                    reader.raw_set(
-                        "read",
-                        crate::lua::lua_fn(lua, move |lua, (_, size): (LuaValue, Option<usize>)| {
-                            let start = p.get().min(b.len());
-                            if start >= b.len() {
-                                return Ok(LuaValue::Nil);
-                            }
-                            let end = match size {
-                                Some(n) => (start + n).min(b.len()),
-                                None => b.len(),
-                            };
-                            p.set(end);
-                            Ok(LuaValue::String(lua.create_string(&b[start..end])?))
-                        })?,
-                    )?;
-                    Ok(reader)
-                };
-
-                let child = lua.create_table()?;
-                child.raw_set("stdout", make_reader(out.stdout)?)?;
-                child.raw_set("stderr", make_reader(out.stderr)?)?;
-                let ok = out.ok;
-                let code = out.code;
-                child.raw_set(
-                    "status",
-                    crate::lua::lua_fn(lua, move |lua, _: LuaMultiValue| {
-                        let st = lua.create_table_with_capacity(0, 2)?;
-                        st.raw_set("ok", ok)?;
-                        st.raw_set("code", code)?;
-                        Ok(st)
-                    })?,
-                )?;
-                child.raw_set("kill", crate::lua::lua_fn(lua, |_, _: LuaMultiValue| Ok(()))?)?;
-                Ok(child)
+                create_process(lua, &r, &waiting, &program, &argv, opts.as_ref())
             },
         )?,
     )?;
@@ -2168,7 +2430,7 @@ fn build_stdio_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     m.raw_set(
         "write",
         crate::lua::lua_fn(lua, move |_, text: LuaString| {
-            r.output.write_stdout(&text.to_string_lossy());
+            r.output.write_stdout(text.as_bytes());
             Ok(())
         })?,
     )?;
@@ -2176,7 +2438,7 @@ fn build_stdio_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
     m.raw_set(
         "ewrite",
         crate::lua::lua_fn(lua, move |_, text: LuaString| {
-            r.output.write_stderr(&text.to_string_lossy());
+            r.output.write_stderr(text.as_bytes());
             Ok(())
         })?,
     )?;
@@ -2197,6 +2459,34 @@ fn to_thread(lua: &Lua, val: LuaValue, fn_name: &str) -> LuaResult<LuaThread> {
             other.type_name()
         ))),
     }
+}
+
+/// When a wait of `secs` from `now` is over. None: never within what a clock counts (`math.huge`), so nothing is queued and the
+/// thread stays as one that yielded: the run does not wait for it.
+fn due(now: Instant, secs: f64) -> Option<Instant> {
+    now.checked_add(Duration::try_from_secs_f64(secs).ok()?)
+}
+
+/// `task.wait`
+fn wait_function(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaFunction> {
+    let r = rt.clone();
+    let register_wait = crate::lua::lua_fn(lua, move |_, (thread, secs): (LuaThread, Option<f64>)| {
+        let now = Instant::now();
+        if let Some(deadline) = due(now, secs.unwrap_or(0.0).max(0.0)) {
+            r.tasks.borrow_mut().timers.push(TimerEntry {
+                deadline,
+                started: now,
+                thread,
+                args: Vec::new(),
+                is_wait: true,
+            });
+        }
+        Ok(())
+    })?;
+    let wait_factory: LuaFunction = lua
+        .load("local reg = ...; return function(secs) reg(coroutine.running(), secs); return coroutine.yield() end")
+        .into_function()?;
+    wait_factory.call(register_wait)
 }
 
 fn build_task_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
@@ -2250,43 +2540,40 @@ fn build_task_module(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaTable> {
             let thread = to_thread(lua, target, "delay")?;
             let now = Instant::now();
             let rest: Vec<LuaValue> = args.into_iter().collect();
-            r.tasks.borrow_mut().timers.push(TimerEntry {
-                deadline: now + Duration::from_secs_f64(secs),
-                started: now,
-                thread: thread.clone(),
-                args: rest,
-                is_wait: false,
-            });
+            if let Some(deadline) = due(now, secs) {
+                r.tasks.borrow_mut().timers.push(TimerEntry {
+                    deadline,
+                    started: now,
+                    thread: thread.clone(),
+                    args: rest,
+                    is_wait: false,
+                });
+            }
             Ok(thread)
         })?,
     )?;
 
-    let r = rt.clone();
-    let register_wait = crate::lua::lua_fn(lua, move |_, (thread, secs): (LuaThread, Option<f64>)| {
-        let secs = secs.unwrap_or(0.0).max(0.0);
-        let now = Instant::now();
-        r.tasks.borrow_mut().timers.push(TimerEntry {
-            deadline: now + Duration::from_secs_f64(secs),
-            started: now,
-            thread,
-            args: Vec::new(),
-            is_wait: true,
-        });
-        Ok(())
-    })?;
-    let wait_factory: LuaFunction = lua
-        .load("local reg = ...; return function(secs) reg(coroutine.running(), secs); return coroutine.yield() end")
-        .into_function()?;
-    let wait_fn: LuaFunction = wait_factory.call(register_wait)?;
-    m.raw_set("wait", wait_fn)?;
+    m.raw_set("wait", wait_function(lua, rt)?)?;
 
     let r = rt.clone();
     let cancel_mark = crate::lua::lua_fn(lua, move |_, thread: LuaThread| {
-        r.tasks.borrow_mut().cancelled.insert(thread.to_pointer());
+        r.tasks.borrow_mut().cancelled.insert(thread.to_pointer(), thread);
         Ok(())
     })?;
     let cancel_factory: LuaFunction = lua
-        .load("local mark = ...; return function(th) mark(th); if coroutine.status(th) == 'suspended' then pcall(coroutine.close, th) end end")
+        .load(
+            r#"
+            local mark = ...
+            return function(th)
+                local status = coroutine.status(th)
+                if status == "suspended" then
+                    pcall(coroutine.close, th)
+                elseif status ~= "dead" then
+                    mark(th)
+                end
+            end
+            "#,
+        )
         .into_function()?;
     let cancel_fn: LuaFunction = cancel_factory.call(cancel_mark)?;
     m.raw_set("cancel", cancel_fn)?;
@@ -2302,7 +2589,7 @@ fn drain_tasks(rt: &LuneRuntime) -> LuaResult<()> {
         }
         let next_deferred = rt.tasks.borrow_mut().deferred.pop_front();
         if let Some((thread, args)) = next_deferred {
-            let cancelled = rt.tasks.borrow_mut().cancelled.remove(&thread.to_pointer());
+            let cancelled = rt.tasks.borrow_mut().cancelled.remove(&thread.to_pointer()).is_some();
             if !cancelled {
                 rt.run_thread(&thread, LuaMultiValue::from_vec(args))?;
             }
@@ -2312,7 +2599,7 @@ fn drain_tasks(rt: &LuneRuntime) -> LuaResult<()> {
         let Some(timer) = next_timer else {
             break;
         };
-        let cancelled = rt.tasks.borrow_mut().cancelled.remove(&timer.thread.to_pointer());
+        let cancelled = rt.tasks.borrow_mut().cancelled.remove(&timer.thread.to_pointer()).is_some();
         if cancelled || timer.thread.status() != LuaThreadStatus::Resumable {
             continue;
         }
@@ -2334,48 +2621,111 @@ fn drain_tasks(rt: &LuneRuntime) -> LuaResult<()> {
 
 // Module loading & require resolution
 
-fn sanitize_for_wrapper(source: &str) -> String {
-    let mut out = source.replace("\r\n", "\n");
-    if out.contains("export") {
-        let mut replaced = String::with_capacity(out.len());
-        let mut line_start = true;
-        let bytes = out.as_bytes();
-        let mut i = 0;
-        while i < bytes.len() {
-            if line_start {
-                let ws_start = i;
-                while i < bytes.len() && (bytes[i] == b' ' || bytes[i] == b'\t') {
-                    i += 1;
-                }
-                replaced.push_str(&out[ws_start..i]);
-                if out[i..].starts_with("export") {
-                    let after_export = i + 6;
-                    let mut j = after_export;
-                    while j < bytes.len() && (bytes[j] == b' ' || bytes[j] == b'\t') {
-                        j += 1;
-                    }
-                    if j > after_export
-                        && out[j..].starts_with("type")
-                        && bytes.get(j + 4).is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_')
-                    {
-                        replaced.push_str("      ");
-                        i = after_export;
-                    }
-                }
-                line_start = false;
-            }
-            if i < bytes.len() {
-                let ch_end = ceil_char_boundary(&out, i + 1);
-                if bytes[i] == b'\n' {
-                    line_start = true;
-                }
-                replaced.push_str(&out[i..ch_end]);
-                i = ch_end;
-            }
-        }
-        out = replaced;
+/// `source` as it compiles inside a function, where `export type` is refused: the `export` of one that begins a line is blanked.
+/// Strings and comments stay as they are.
+#[doc(hidden)]
+pub fn sanitize_for_wrapper(source: &str) -> String {
+    let source = source.replace("\r\n", "\n");
+    if !source.contains("export") {
+        return source;
     }
-    out
+    let mut out = source.into_bytes();
+    let mut line_start = true;
+    // the braces open here: true for one that holds an interpolated string's expression
+    let mut braces: Vec<bool> = Vec::new();
+    let mut at = 0;
+    while at < out.len() {
+        let byte = out[at];
+        if byte == b'\n' {
+            line_start = true;
+            at += 1;
+            continue;
+        }
+        if byte == b' ' || byte == b'\t' {
+            at += 1;
+            continue;
+        }
+        if std::mem::take(&mut line_start) && exports_type(&out[at..]) {
+            out[at..at + EXPORT.len()].fill(b' ');
+            at += EXPORT.len();
+            continue;
+        }
+        let interpolated = match byte {
+            b'{' => {
+                braces.push(false);
+                false
+            }
+            b'}' => braces.pop() == Some(true),
+            b'`' => true,
+            _ => false,
+        };
+        at = if interpolated {
+            let (end, expression) = interpolated_end(&out, at + 1);
+            if expression {
+                braces.push(true);
+            }
+            end
+        } else if byte == b'"' || byte == b'\'' {
+            quoted_end(&out, at + 1, byte)
+        } else if out[at..].starts_with(b"--") {
+            let text = at + 2;
+            long_end(&out, text).unwrap_or_else(|| out[text..].iter().position(|&byte| byte == b'\n').map_or(out.len(), |line| text + line))
+        } else {
+            long_end(&out, at).unwrap_or(at + 1)
+        };
+    }
+    String::from_utf8(out).expect("only whole ASCII words were blanked")
+}
+
+const EXPORT: &[u8] = b"export";
+
+/// Whether `code` begins with `export type`
+fn exports_type(code: &[u8]) -> bool {
+    let Some(rest) = code.strip_prefix(EXPORT) else { return false };
+    let name = rest.trim_ascii_start();
+    name.len() < rest.len() && !rest[..rest.len() - name.len()].contains(&b'\n') && name.strip_prefix(b"type").is_some_and(|after| after.first().is_none_or(|byte| !byte.is_ascii_alphanumeric() && *byte != b'_'))
+}
+
+/// Where the long bracket (`[[`, `[=[`) at `at` ends; None when there is none
+fn long_end(code: &[u8], at: usize) -> Option<usize> {
+    let rest = code.get(at..)?.strip_prefix(b"[")?;
+    let level = rest.iter().take_while(|&&byte| byte == b'=').count();
+    if rest.get(level) != Some(&b'[') {
+        return None;
+    }
+    let close: Vec<u8> = [b"]".as_slice(), &b"=".repeat(level), b"]"].concat();
+    let text = at + level + 2;
+    Some(code[text..].windows(close.len()).position(|bytes| bytes == close).map_or(code.len(), |end| text + end + close.len()))
+}
+
+/// Where the string whose text begins at `at` ends (at a line's end, where it is malformed)
+fn quoted_end(code: &[u8], mut at: usize, quote: u8) -> usize {
+    while let Some(&byte) = code.get(at) {
+        match byte {
+            // (`\z` takes the space after it along, lines too)
+            b'\\' if code.get(at + 1) == Some(&b'z') => at += 2 + code[at + 2..].iter().take_while(|byte| byte.is_ascii_whitespace()).count(),
+            b'\\' => at += 2,
+            b'\n' => return at,
+            _ if byte == quote => return at + 1,
+            _ => at += 1,
+        }
+    }
+    code.len()
+}
+
+/// Where the part of an interpolated string that begins at `at` ends, and whether an expression follows it
+fn interpolated_end(code: &[u8], mut at: usize) -> (usize, bool) {
+    while let Some(&byte) = code.get(at) {
+        match byte {
+            // (`\u{...}` is no expression)
+            b'\\' if code[at..].starts_with(b"\\u{") => at += 3,
+            b'\\' => at += 2,
+            b'`' => return (at + 1, false),
+            b'{' => return (at + 1, true),
+            _ => at += 1,
+        }
+    }
+    (code.len(), false)
 }
 
 fn module_bases(module_path: &str) -> (String, String) {
@@ -2465,7 +2815,6 @@ fn load_file_chunk(lua: &Lua, rt: &Rc<LuneRuntime>, file_path: &str) -> LuaResul
     let (norm, raw_bytes) = rt
         .cached_read_file(file_path)
         .map_err(|e| LuaError::runtime(format!("cannot read '{file_path}': {e}")))?;
-    rt.trace.borrow_mut().record_file_read_norm(&norm);
     compile_chunk(lua, rt, &norm, &String::from_utf8_lossy(&raw_bytes))
 }
 
@@ -2534,7 +2883,8 @@ pub struct RunOutcome {
     pub code: i32,
     #[doc(hidden)]
     pub output: String,
-    trace: Option<Json>,
+    #[doc(hidden)]
+    pub trace: Option<Json>,
 }
 
 fn format_print_args(lua: &Lua, args: &LuaMultiValue) -> String {
@@ -2583,6 +2933,8 @@ pub fn run_one(
         bytecode_loads: RefCell::new(FxHashMap::default()),
         args,
         cwd,
+        env: RefCell::new(FxHashMap::default()),
+        children: RefCell::new(Vec::new()),
     });
 
     let lua = Lua::new();
@@ -2626,7 +2978,7 @@ pub fn run_one(
         globals.raw_set(
             "print",
             crate::lua::lua_fn(&lua, move |lua, args: LuaMultiValue| {
-                r.output.write_stdout(&format_print_args(lua, &args));
+                r.output.write_stdout(format_print_args(lua, &args));
                 Ok(())
             })?,
         )?;
@@ -2634,7 +2986,7 @@ pub fn run_one(
         globals.raw_set(
             "warn",
             crate::lua::lua_fn(&lua, move |lua, args: LuaMultiValue| {
-                r.output.write_stderr(&format_print_args(lua, &args));
+                r.output.write_stderr(format_print_args(lua, &args));
                 Ok(())
             })?,
         )?;
@@ -2665,7 +3017,7 @@ pub fn run_one(
 
     let code = match setup_result {
         Err(err) => {
-            rt.output.write_stderr(&format!("r-engine lune setup error: {err}\n"));
+            rt.output.write_stderr(format!("r-engine lune setup error: {err}\n"));
             1
         }
         Ok(()) => {
@@ -2683,6 +3035,8 @@ pub fn run_one(
             rt.code()
         }
     };
+
+    rt.end_children();
 
     let trace = if trace_enabled {
         Some(rt.trace.borrow().to_json(code == 0))

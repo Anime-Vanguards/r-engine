@@ -460,3 +460,211 @@ fn batch_fs_cache_disables_on_in_repo_write() {
     cache.invalidate_if_repo_path("tools/some_file.luau");
     assert!(cache.disabled.load(Ordering::Acquire), "in-repo write must disable cache");
 }
+
+/// Runs `source` as a script with the libraries its cases use, in a folder of its own: its code and output
+fn run_case(name: &str, source: &str) -> RunOutcome {
+    let dir = std::env::temp_dir().join(format!("r-engine-lune-{name}-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("script.luau");
+    fs::write(&script, format!("local task, process, stdio, fs, serde = require('@lune/task'), require('@lune/process'), require('@lune/stdio'), require('@lune/fs'), require('@lune/serde')\n{source}\n")).unwrap();
+    let out = run_one(&script.to_string_lossy(), Vec::new(), true, true, None);
+    let _ = fs::remove_dir_all(&dir);
+    out
+}
+
+/// A cancelled thread that ended leaves nothing behind that a later thread at its address would meet; one that cancels itself while
+/// it runs goes no further than its next wait
+#[test]
+fn a_cancelled_thread_is_the_only_one_cancelled() {
+    let out = run_case(
+        "cancel",
+        r#"
+        for _ = 1, 3000 do
+            local Done = coroutine.create(function() end)
+            coroutine.resume(Done)
+            task.cancel(Done)
+        end
+        collectgarbage("collect")
+        collectgarbage("collect")
+        local Ran = 0
+        for _ = 1, 3000 do
+            task.defer(function() Ran += 1 end)
+        end
+        task.cancel(task.defer(function() Ran += 100000 end))
+        task.cancel(task.delay(0, function() Ran += 100000 end))
+        task.spawn(function()
+            task.cancel(coroutine.running())
+            Ran += 0.5
+            task.wait()
+            Ran += 100000
+        end)
+        task.wait(0.05)
+        print(Ran)
+        "#,
+    );
+    assert_eq!((out.code, out.output.trim()), (0, "3000.5"));
+}
+
+/// A wait or delay past what a clock counts is for ever, as one of `math.huge` says: no panic, and the run ends with its other tasks
+#[test]
+fn a_wait_for_ever_waits_and_the_run_ends() {
+    let out = run_case(
+        "forever",
+        "task.delay(math.huge, print, 'never') task.delay(1e300, print, 'never') task.spawn(function() task.wait(math.huge) print('never') end) task.wait(0/0) task.wait(0.01) print('end') task.wait(math.huge) print('never')",
+    );
+    assert_eq!((out.code, out.output.trim()), (0, "end"));
+}
+
+/// process.exit never comes back to the script, whatever catches its error, and the first code stands
+#[test]
+fn process_exit_is_not_caught() {
+    for (source, code) in [
+        ("local Ok = pcall(function() process.exit(0) end) if not Ok then process.exit(1) end", 0),
+        ("pcall(process.exit, 3) print('after')", 3),
+        ("coroutine.resume(coroutine.create(function() process.exit(4) end)) print('after') process.exit(5)", 4),
+        ("xpcall(process.exit, function() print('handler') end, 6) for _ = 1, 10 do print('after') end", 6),
+        ("task.defer(print, 'after') pcall(process.exit, 7) while true do end", 7),
+    ] {
+        let out = run_case("exit", source);
+        assert_eq!((out.code, out.output.as_str()), (code, ""), "{source}");
+    }
+}
+
+/// `export type` is blanked where it is code, never inside a string or a comment
+#[test]
+fn an_export_in_a_string_or_comment_stays() {
+    let source = "export type A = number\n  export  type B<T> = { T }\nlocal S = [[\nexport type C = 1\n]] local Q = 'a\\\nexport type D'\n--[=[\nexport type E\n]=]\nlocal I = `{ {\n1 } }\nexport type F {\"`\"}\\u{41}`\nexport type G = {}\nexport typeof = 1\nlocal exported = 2";
+    let wanted = source.replacen("export type A", "       type A", 1).replacen("export  type B", "        type B", 1).replacen("export type G", "       type G", 1);
+    assert_eq!(sanitize_for_wrapper(source), wanted);
+    let continued = "local s = 'a\\z\n  export type'\nexport type T = number";
+    assert_eq!(sanitize_for_wrapper(continued), "local s = 'a\\z\n  export type'\n       type T = number");
+    let out = run_case("export", "export type A = number\nlocal Text = [[\nexport type B = string\n]]\nprint(#Text, (string.gsub(Text, '%s+$', '')))");
+    assert_eq!((out.code, out.output.trim()), (0, "23\texport type B = string"));
+}
+
+/// What a script writes to `process.env` is there for it and the programs it starts, and for no other job of the process
+#[test]
+fn a_script_sets_its_own_environment() {
+    let print_it = if cfg!(windows) { "process.exec('cmd', {'/C', 'echo %R_ENGINE_LUNE_TEST%'})" } else { "process.exec('sh', {'-c', 'echo $R_ENGINE_LUNE_TEST'})" };
+    let out = run_case(
+        "env",
+        &format!(
+            "print(process.env.R_ENGINE_LUNE_TEST) process.env.R_ENGINE_LUNE_TEST = 'mine' print(process.env.R_ENGINE_LUNE_TEST) stdio.write({print_it}.stdout)
+             local Found for Name, Value in process.env do if Name == 'R_ENGINE_LUNE_TEST' then Found = Value end end print(Found)
+             process.env.R_ENGINE_LUNE_TEST = nil print(process.env.R_ENGINE_LUNE_TEST, (pcall(function() process.env['a=b'] = '1' end)))"
+        ),
+    );
+    assert_eq!(out.output.split_whitespace().collect::<Vec<_>>(), ["nil", "mine", "mine", "mine", "nil", "false"], "{}", out.output);
+    assert_eq!(std::env::var_os("R_ENGINE_LUNE_TEST"), None);
+}
+
+/// stdio.write takes a string's bytes, UTF-8 or not; an output past what a job keeps says that its start is gone
+#[test]
+fn output_is_bytes_and_a_cut_one_says_so() {
+    let sink = OutputSink::new(true);
+    sink.write_stdout(b"\xE2\x82");
+    sink.write_stdout(b"\xAC\xFF");
+    assert_eq!(*sink.buf.borrow(), b"\xE2\x82\xAC\xFF");
+    assert_eq!(sink.take(), "\u{20AC}\u{FFFD}");
+    let out = run_case("cut", "print('first') for _ = 1, 700 do print(string.rep('x', 1023)) end print('last')");
+    assert!(out.output.starts_with("[r-engine lune: the output passed 512 KiB, its start was cut]\n"), "{}", &out.output[..100]);
+    assert!(!out.output.contains("first") && out.output.ends_with("last\n") && out.output.len() < 600 * 1024);
+}
+
+/// process.exec's options are Lune's: the input a program reads, where its output goes, and an error for a value of a wrong type
+#[test]
+fn exec_takes_lunes_options() {
+    // (an odd number of bytes: Windows' sort takes a short even one for UTF-16)
+    let sort = "process.exec('sort', {}, { stdin = 'bb\\naaa\\n'";
+    let out = run_case(
+        "exec",
+        &format!(
+            "local function Lines(Out) return table.concat(string.split((string.gsub(Out, '%s+', ' ')), ' '), ',') end
+             print(Lines({sort} }}).stdout), Lines({sort}, stdio = 'none' }}).stdout), Lines({sort}, stdio = {{ stderr = 'inherit' }} }}).stdout))
+             print(Lines({sort}, stdio = 'inherit' }}).stdout))
+             print(Lines({sort}, stdio = 'forward' }}).stdout))
+             for Name, Value in {{ stdin = 5, stdio = 'no such kind', shell = 5, cwd = {{}}, env = 'x' }} do
+                 local Ok, Message = pcall(process.exec, 'sort', {{}}, {{ [Name] = Value }})
+                 print(Ok, string.find(tostring(Message), `option '{{Name}}'`, 1, true) ~= nil)
+             end"
+        ),
+    );
+    assert_eq!(out.code, 0, "{}", out.output);
+    let lines: Vec<&str> = out.output.lines().map(str::trim_end).collect();
+    assert_eq!(lines[..8], ["aaa,bb,\t\taaa,bb,", "aaa", "bb", "", "aaa", "bb", "aaa,bb,", "false\ttrue"], "{lines:?}");
+    assert!(lines[8..].iter().all(|line| *line == "false\ttrue") && lines.len() == 12, "{lines:?}");
+}
+
+/// process.create gives the program while it runs: it takes input, answers, and ends when it is told to, the script's other tasks
+/// going on meanwhile; one still running when the script ends goes with it
+#[test]
+fn a_created_process_runs_beside_the_script() {
+    let (sort, forever) = if cfg!(windows) { ("'sort', {}", "'ping', {'-n', '60', '127.0.0.1'}") } else { ("'sort', {}", "'sleep', {'60'}") };
+    let started = Instant::now();
+    let out = run_case(
+        "create",
+        &format!(
+            "local Ticks = 0 task.spawn(function() while true do task.wait(0.005) Ticks += 1 if Ticks > 100000 then break end end end)
+             local Sort = process.create({sort})
+             Sort.stdin:write('bb\\n') Sort.stdin:write('aaa\\n') Sort.stdin:close()
+             local Status = Sort.status()
+             print(Status.ok, Status.code, (string.gsub(Sort.stdout:readToEnd(), '%s+', ' ')), Sort.stdout:read())
+             local Forever = process.create({forever})
+             task.delay(0.1, Forever.kill)
+             print(Forever.status().ok, Ticks > 0, type(Forever.pid))
+             process.create({forever})
+             process.exit(0)"
+        ),
+    );
+    assert_eq!((out.code, out.output.trim()), (0, "true\t0\taaa bb \tnil\nfalse\ttrue\tnumber"), "{}", out.output);
+    assert!(started.elapsed() < Duration::from_secs(30), "the program left running was waited for");
+}
+
+/// The trace holds a read that failed as well, and a result that rests on a file's times cannot be cached
+#[test]
+fn a_failed_read_is_in_the_trace() {
+    let trace = |source: &str| run_case("trace", source).trace.expect("a trace");
+    // (the scripts themselves lie outside the working folder, so `cacheable` is false for all: the sets are what a caller reads)
+    let read = trace("pcall(fs.readFile, 'no/such/file.txt') pcall(fs.readDir, 'no/such/folder') pcall(fs.readFile, '.')");
+    assert_eq!(read["stats"], json!({ "no/such/file.txt": "missing", "no/such/folder": "missing", ".": "dir" }), "{read}");
+    let mut state = TraceState::new(true);
+    assert!(state.cacheable);
+    state.taint();
+    assert!(!state.cacheable);
+}
+
+/// The batch's shared reads end with any write that may reach the working folder, however it is named, and with a program that was run
+#[test]
+fn batch_reads_end_with_an_absolute_write_or_a_program() {
+    let here = std::env::current_dir().unwrap();
+    let writes = |path: &str| {
+        let cache = BatchFsCache::new();
+        cache.invalidate_if_repo_path(path);
+        cache.disabled.load(Ordering::Acquire)
+    };
+    let name = here.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(writes(&here.join("tools/x").to_string_lossy()) && writes(&format!("../{name}/x")) && writes(&here.to_string_lossy()) && writes(".."));
+    assert!(!writes(&here.with_file_name(format!("{name}-other")).join("x").to_string_lossy()) && !writes("../elsewhere-x/y"));
+    #[cfg(windows)]
+    assert!(writes(&here.join("x").to_string_lossy().to_uppercase()));
+    let dir = crate::test_temp::Temp::new("lune-batch-exec");
+    let script = dir.join("script.luau");
+    fs::write(&script, "require('@lune/process').exec('sort', {})").unwrap();
+    let cache = std::sync::Arc::new(BatchFsCache::new());
+    let out = run_one(&script.to_string_lossy(), Vec::new(), true, false, Some(cache.clone()));
+    assert!(out.code == 0 && cache.disabled.load(Ordering::Acquire), "{}", out.output);
+}
+
+/// serde.decode refuses the malformed JSON Lune's serde_json refuses
+#[test]
+fn json_is_as_strict_as_serde_json() {
+    let nested = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+    let cases = [
+        r#""\u+041""#.to_string(), r#""\u004""#.into(), r#""\uD83D""#.into(), r#""\uD83Dx""#.into(), r#""\uD83D\n""#.into(), r#""\uD83DA""#.into(), r#""\uDE00""#.into(), r#""\uD83D\uDE00""#.into(),
+        "\"a\tb\"".into(), "\"a\nb\"".into(), "\"a\u{1f}\"".into(), "\"a\u{7f}\"".into(), r#""\u0000\u00e9""#.into(), nested(127), nested(128), nested(127).replace("[]", "[1]"),
+    ];
+    for text in &cases {
+        let ours = crate::lune_json::decode(text).ok();
+        assert_eq!(ours, serde_json::from_str::<Json>(text).ok(), "{text}");
+    }
+}

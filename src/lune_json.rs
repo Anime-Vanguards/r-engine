@@ -85,7 +85,8 @@ impl Parser<'_> {
     }
 
     fn value(&mut self, depth: usize) -> Result<Json, String> {
-        if depth > 128 {
+        // (serde_json's limit: 127 arrays and objects within each other)
+        if depth >= 127 && matches!(self.peek(), Some(b'{' | b'[')) {
             return Err(self.error("recursion limit exceeded"));
         }
         match self.peek() {
@@ -149,8 +150,10 @@ impl Parser<'_> {
 
     fn hex4(&mut self) -> Result<u32, String> {
         let digits = self.bytes.get(self.index..self.index + 4).ok_or_else(|| self.error("bad escape"))?;
-        let text = std::str::from_utf8(digits).map_err(|_| self.error("bad escape"))?;
-        let value = u32::from_str_radix(text, 16).map_err(|_| self.error("bad escape"))?;
+        let mut value = 0;
+        for &digit in digits {
+            value = value * 16 + (digit as char).to_digit(16).ok_or_else(|| self.error("bad escape"))?;
+        }
         self.index += 4;
         Ok(value)
     }
@@ -180,18 +183,23 @@ impl Parser<'_> {
                         b't' => out.push(b'\t'),
                         b'u' => {
                             let mut code = self.hex4()?;
-                            if (0xD800..0xDC00).contains(&code) && self.bytes[self.index..].starts_with(b"\\u") {
-                                self.index += 2;
+                            if (0xD800..0xDC00).contains(&code) {
+                                self.expect(b"\\u")?;
                                 let low = self.hex4()?;
-                                code = 0x10000 + ((code - 0xD800) << 10) + (low.wrapping_sub(0xDC00) & 0x3FF);
+                                if !(0xDC00..0xE000).contains(&low) {
+                                    return Err(self.error("lone leading surrogate"));
+                                }
+                                code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
                             }
-                            let character = char::from_u32(code).unwrap_or('\u{FFFD}');
+                            // (None: a trailing surrogate alone)
+                            let character = char::from_u32(code).ok_or_else(|| self.error("lone trailing surrogate"))?;
                             let mut buffer = [0u8; 4];
                             out.extend_from_slice(character.encode_utf8(&mut buffer).as_bytes());
                         }
                         _ => return Err(self.error("bad escape")),
                     }
                 }
+                0..0x20 => return Err(self.error("control character in a string")),
                 other => out.push(other),
             }
         }
