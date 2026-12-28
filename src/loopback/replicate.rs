@@ -186,6 +186,18 @@ fn containers(engine: &Engine) -> Vec<(&'static str, InstanceId)> {
     CONTAINERS.iter().filter_map(|&name| crate::services::find_service(engine, game, name).map(|id| (name, id))).collect()
 }
 
+/// [`containers`] at a client's join, every one of them: both sides hold them from the start (services/starting.rs), so one that no
+/// script has asked for yet is made now, silently. The join pairs a client's with the server's once: one made after it had no pair, and
+/// what the server put in it, and a message over it either way (a prompt's answer over MarketplaceService), was lost.
+fn joined_containers(server: &Engine) -> Vec<(&'static str, InstanceId)> {
+    CONTAINERS.iter().filter_map(|&name| crate::services::starting::held(server, name).map(|id| (name, id))).collect()
+}
+
+/// A joining client's own of the container `name`
+fn container_copy(client: &Engine, name: &str) -> Result<InstanceId, String> {
+    crate::services::starting::held(client, name).ok_or_else(|| format!("the client cannot make {name}"))
+}
+
 /// Makes what waits below `root` that only the server can make and the join is to copy: a lazily imported plan's levels
 /// not made yet (a level made later is made without the engine's hooks, so nothing would send it). A manifest bundle that
 /// waits to import stays waiting (project.rs `bundle_waits`: the join copies its placeholder, and the server imports it when
@@ -243,7 +255,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
         // (what both sides hold from the start and the server sends, as it has it now: services/starting.rs)
         crate::services::starting::share(server, joiner.client);
     }
-    let services = containers(server);
+    let services = joined_containers(server);
     for &(_, service) in &services {
         // (what only the server can make, made now: a lazily imported plan's instances; a bundle that waits to import stays
         // waiting, and the Studio snapshot's placeholders stay lazy: lazy.rs)
@@ -252,10 +264,9 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     // each client's services, made where it has none (with no state borrowed: services run code as they are made)
     let mut pairs_of = Vec::with_capacity(joining.len());
     for joiner in joining {
-        let game = joiner.client.world().game;
         let mut pairs = Vec::with_capacity(services.len());
         for &(name, service) in &services {
-            let copy = crate::services::get_service(joiner.client, game, name).map_err(|_| format!("the client cannot make {name}"))?;
+            let copy = container_copy(joiner.client, name)?;
             pairs.push((name, service, copy));
         }
         pairs_of.push(pairs);
@@ -358,14 +369,13 @@ pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
     let server_end = server.loopback().ok_or("not a loopback server")?;
     let filter = server_end.bridge.filter.borrow().clone().ok_or("the session has not joined")?;
     crate::services::starting::share(server, joiner.client);
-    let services = containers(server);
+    let services = joined_containers(server);
     for &(_, service) in &services {
         make_lazy_regions(server, service, &filter.withheld);
     }
-    let game = joiner.client.world().game;
     let mut pairs = Vec::with_capacity(services.len());
     for &(name, service) in &services {
-        let copy = crate::services::get_service(joiner.client, game, name).map_err(|_| format!("the client cannot make {name}"))?;
+        let copy = container_copy(joiner.client, name)?;
         pairs.push((name, service, copy));
     }
     {
@@ -597,7 +607,7 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
     let filter = Rc::new(Filter::of_server(server));
     let players = filter.players;
     let shared_starting = crate::services::starting::share_server(server);
-    let services = containers(server);
+    let services = joined_containers(server);
     for &(_, service) in &services {
         crate::timing::time("loopback: join: make the server's lazy regions", || make_lazy_regions(server, service, &filter.withheld));
     }
@@ -716,7 +726,7 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
     let names: Vec<&'static str> = copy.containers.iter().map(|(name, ..)| *name).collect();
     let mut pairs = Vec::with_capacity(copy.containers.len());
     for (name, _, _, _) in &copy.containers {
-        pairs.push(crate::services::get_service(client, game, name).map_err(|_| format!("the client cannot make {name}"))?);
+        pairs.push(container_copy(client, name)?);
     }
     {
         let state = client.state.borrow();

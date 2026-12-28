@@ -7292,6 +7292,129 @@ return {
     assert!(has(&lines, "client print: added red other green"), "{lines:?}");
 }
 
+/// Both sides hold MarketplaceService from the start, so a server that first asks for it with the player already in the game hears how
+/// each of the player's purchase prompts closed, its own and the client's, one the client opened before that too
+#[test]
+fn a_server_that_first_uses_marketplace_service_after_the_join_hears_every_prompt() {
+    let summary = run_pair(
+        "late-market",
+        r##"
+local Players = game:GetService("Players")
+return {
+	Server = function(Context)
+		local Player = Context.Player
+		task.wait(0.3)
+		local Market = game:GetService("MarketplaceService")
+		for _, Name in { "PromptPurchase", "PromptGamePassPurchase", "PromptBundlePurchase", "PromptProductPurchase", "PromptPremiumPurchase", "PromptSubscriptionPurchase", "PromptRobloxSubscriptionPurchase", "PromptBulkPurchase" } do
+			Market[Name .. "Finished"]:Connect(function(_, Id, Done)
+				print("closed", Name, if type(Id) == "table" or typeof(Id) == "EnumItem" then "bulk" else Id, if type(Done) == "table" then #Done.Items else Done)
+			end)
+		end
+		Players.UserSubscriptionStatusChanged:Connect(function(_, Id)
+			print("changed", Id)
+		end)
+		Market.ProcessReceipt = function(Info)
+			print("receipt", Info.ProductId)
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+		Market:PromptPurchase(Player, 11)
+		Market:PromptGamePassPurchase(Player, 12)
+		Market:PromptBundlePurchase(Player, 13)
+		Market:PromptProductPurchase(Player, 14)
+		Market:PromptPremiumPurchase(Player)
+		Market:PromptSubscriptionPurchase(Player, "EXP-15")
+		Market:PromptCancelSubscription(Player, "EXP-16")
+		Market:PromptRobloxSubscriptionPurchase(Player)
+		Market:PromptBulkPurchase(Player, { { Type = Enum.MarketplaceProductType.AvatarAsset, Id = "17" } }, {})
+		task.wait(1.2)
+		print("owns", Market:UserOwnsGamePassAsync(Player.UserId, 12), Market:UserOwnsGamePassAsync(Player.UserId, 21), Player.MembershipType.Name)
+	end,
+	Client = function()
+		game:GetService("MarketplaceService"):PromptGamePassPurchase(Players.LocalPlayer, 21)
+		task.wait(1.8)
+	end,
+}
+"##,
+        None,
+        &["--client-profile", r#"{"prompts":{"accepts":"all"}}"#],
+    );
+    let lines = lines(&summary);
+    for wanted in [
+        "closed PromptPurchase 11 true",
+        "closed PromptGamePassPurchase 12 true",
+        "closed PromptBundlePurchase 13 true",
+        "closed PromptProductPurchase 14 true",
+        "receipt 14",
+        "closed PromptPremiumPurchase nil nil",
+        "closed PromptSubscriptionPurchase EXP-15 true",
+        "changed EXP-15",
+        "changed EXP-16",
+        "closed PromptRobloxSubscriptionPurchase true nil",
+        "closed PromptBulkPurchase bulk 1",
+        "closed PromptGamePassPurchase 21 true",
+        "owns true true Premium",
+    ] {
+        assert!(has(&lines, &format!("server print: {wanted}")), "{wanted}: {lines:?}");
+    }
+}
+
+/// What a server puts in a service it first asks for with the player already in the game reaches the client, in every service whose
+/// children replicate after the join (Studio 0.751: tools/parity/expected/loopback/replicated_services.txt, MarkerAfterJoin), and a
+/// remote in one of them carries the client's events
+#[test]
+fn a_service_first_used_after_the_join_replicates() {
+    let harness = r##"
+local Names = {
+	"Workspace", "ReplicatedStorage", "Lighting", "Players", "StarterGui", "StarterPack", "StarterPlayer", "Teams", "SoundService", "Chat",
+	"TextChatService", "LocalizationService", "MaterialService", "TestService", "InsertService", "MarketplaceService", "ProximityPromptService", "PolicyService",
+}
+return {
+	Server = function()
+		task.wait(0.3)
+		for _, Name in Names do
+			local Remote = Instance.new("RemoteEvent")
+			Remote.Name = "Late"
+			Remote.OnServerEvent:Connect(function(Player)
+				print("heard", Name, Player.UserId)
+			end)
+			Remote.Parent = game:GetService(Name)
+		end
+		task.wait(1.5)
+	end,
+	Client = function()
+		task.wait(1)
+		for _, Name in Names do
+			local Remote = game:GetService(Name):FindFirstChild("Late")
+			if Remote then
+				Remote:FireServer()
+			else
+				print("missing", Name)
+			end
+		end
+		task.wait(0.6)
+	end,
+}
+"##;
+    let names = [
+        "Workspace", "ReplicatedStorage", "Lighting", "Players", "StarterGui", "StarterPack", "StarterPlayer", "Teams", "SoundService", "Chat", "TextChatService",
+        "LocalizationService", "MaterialService", "TestService", "InsertService", "MarketplaceService", "ProximityPromptService", "PolicyService",
+    ];
+    // (a client alone, two that join at the start, and one that joins in progress)
+    let runs: [(&str, &[&str], &[i64]); 3] = [
+        ("late-services", &["--client-profile", r#"{"identity":{"userId":91}}"#], &[91]),
+        ("late-services-two", &["--client-profile", r#"[{"identity":{"userId":91}},{"identity":{"userId":92}}]"#], &[91, 92]),
+        ("late-services-roster", &["--client-profile", r#"[{"identity":{"userId":91}},{"identity":{"userId":92},"joinAt":0.6}]"#], &[91, 92]),
+    ];
+    for (run, flags, users) in runs {
+        let lines = lines(&run_pair(run, harness, None, &[flags, &["--seconds", "3"]].concat()));
+        for name in names {
+            for user in users {
+                assert!(has(&lines, &format!("server print: heard {name} {user}")), "{run}, {name}, {user}: {lines:?}");
+            }
+        }
+    }
+}
+
 /// A tool its client equips right after a RemoteFunction answers it (its thread runs while the client takes its server's messages) is
 /// its own equip: the server has it in the character too
 #[test]

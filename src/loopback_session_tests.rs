@@ -2291,8 +2291,6 @@ fn a_later_clients_own_profile_answers_its_group_prompt() {
         "late-group",
         r##"
 local Players, Groups = game:GetService("Players"), game:GetService("GroupService")
--- (a prompt's answer goes to the server over MarketplaceService, which both sides have from the join only where the server has made it)
-game:GetService("MarketplaceService")
 return {
     Server = function()
         task.wait(1.7)

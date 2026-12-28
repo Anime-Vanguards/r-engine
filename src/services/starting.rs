@@ -305,6 +305,12 @@ fn service(state: &mut State, reflection: &Reflection, game: InstanceId, name: &
     Some(made)
 }
 
+/// The DataModel's service `name`, which the side holds from the start: made now, silently, when nothing looked for it yet. None for a
+/// name that is no service.
+pub fn held(engine: &Engine, name: &str) -> Option<InstanceId> {
+    service(&mut engine.state.borrow_mut(), &engine.reflection, engine.world().game, name)
+}
+
 /// A loopback join, before the server's containers are copied: the server's starting children that its client has too are made, so
 /// the copy pairs them, and the client makes none of its own. (Under a place's hierarchy snapshot each side makes the
 /// snapshot's, paired as those are: loopback/lazy.rs.)
