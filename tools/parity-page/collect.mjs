@@ -762,7 +762,11 @@ export function physicsScenarios(root = join(ROOT, PHYSICS, 'scenarios')) {
 export function physicsRecorded(name) {
 	const rel = `${PHYSICS}/expected/${name}.json`;
 	if (!existsSync(join(ROOT, rel))) return false;
-	const truth = read(join(ROOT, rel));
+	return recordedBy(read(join(ROOT, rel)), name);
+}
+
+// The same of one file's contents
+export function recordedBy(truth, name) {
 	if (typeof truth.recording !== 'string' || !/^[0-9a-f]{64}$/.test(truth.recordingSha256 ?? '')) return false;
 	if (truth.recordedWith === undefined) return truth.recording.startsWith(`physics/${name}/`) && 'studio';
 	return truth.recordedWith === 'studio-automation' && truth.recording.startsWith(`automation/physics/${name}/`) && 'automation';

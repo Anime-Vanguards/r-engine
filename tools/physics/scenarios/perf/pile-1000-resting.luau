@@ -1,6 +1,5 @@
 -- physics: frames=650 context=server tags=perf,pile,sleep perf perf-from=451 studio-version=0.747
 -- Set 1000 boxes in two resting layers and measure the largest awake count across the timing window.
-game:GetService("Players").CharacterAutoLoads = false
 
 PH.part({
 	Name = "Floor",
@@ -10,6 +9,9 @@ PH.part({
 	CustomPhysicalProperties = PhysicalProperties.new(1, 0.65, 0, 1, 1),
 })
 
+-- they are made a hundred a frame before the run and come in five a frame, all by frame 200, so the first ones rest before the last come in:
+-- 1,000 awake at once take frames longer than a step may be
+local outside = Instance.new("Folder")
 local boxes = table.create(1000)
 for i = 1, 1000 do
 	local index = i - 1
@@ -21,8 +23,14 @@ for i = 1, 1000 do
 		Name = "Box" .. i, Size = Vector3.new(2, 2, 2),
 		CFrame = CFrame.new((col - 9.5) * 2.05, 1 + layer * 2, (row - 12) * 2.05),
 		CustomPhysicalProperties = PhysicalProperties.new(1, 0.65, 0, 1, 1),
-	})
+	}, outside)
 	boxes[i] = box
+	if i % 100 == 0 then game:GetService("RunService").Heartbeat:Wait() end
+end
+for frame = 1, 200 do
+	PH.at(frame, function()
+		for i = frame * 5 - 4, frame * 5 do boxes[i].Parent = workspace end
+	end)
 end
 for _, i in { 1, 333, 666, 1000 } do PH.trace(boxes[i]) end
 

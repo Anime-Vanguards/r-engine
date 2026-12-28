@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { unmeasuredReason, askedBy, caseSources, checkHeld, coverageGroups, declaredMembers, documentedGaps, NETWORKING as LISTED_NETWORKING, markedProbes, networkingCategory, networkingGroups, PHYSICS_PROBES as LISTED_PHYSICS, physicsBoard, physicsProbeGroups, probeMarker, withMarkedProbes, physicsCategory, physicsRecorded, physicsScenarios, probeGroup, probeStatuses, readDocumented, recording, headerSource, scriptsCategory, unrecordedProbes, probeReason } from './collect.mjs';
+import { unmeasuredReason, askedBy, caseSources, checkHeld, coverageGroups, declaredMembers, documentedGaps, NETWORKING as LISTED_NETWORKING, markedProbes, networkingCategory, networkingGroups, PHYSICS_PROBES as LISTED_PHYSICS, physicsBoard, physicsProbeGroups, probeMarker, withMarkedProbes, physicsCategory, physicsRecorded, recordedBy, physicsScenarios, probeGroup, probeStatuses, readDocumented, recording, headerSource, scriptsCategory, unrecordedProbes, probeReason } from './collect.mjs';
 import { readReference, scriptable } from './members.mjs';
 import { renderSite, validate, validateResults } from './render.mjs';
 import { hidesState } from './states.mjs';
@@ -464,7 +464,8 @@ test('every scenario in the repository is a physics case, scored by CI or not', 
 	const names = physicsScenarios();
 	assert.ok(names.length > 700 && names.includes('seed/ball-drop') && names.every((n) => n.includes('/')), `${names.length} scenarios`);
 	assert.equal(physicsRecorded('seed/ball-drop'), 'automation');
-	assert.equal(physicsRecorded('perf/pile-3000'), false);
+	const take = { recording: 'automation/physics/perf/pile-3000/one', recordingSha256: 'a'.repeat(64), recordedWith: 'studio-automation' };
+	assert.deepEqual([take, { ...take, recordedWith: 'a simulator' }, { ...take, recording: undefined }, { ...take, recordedWith: undefined }].map((t) => recordedBy(t, 'perf/pile-3000')), ['automation', false, false, false]);
 	assert.equal(physicsRecorded('no/such-scene'), false);
 });
 
