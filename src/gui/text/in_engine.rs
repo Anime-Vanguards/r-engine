@@ -15,9 +15,9 @@ pub trait TextLayouter {
 
 /// r-engine's [`TextLayouter`]: the text measured with the open font files' tables (crate::text_measure), as
 /// TextService:GetTextSize measures it: laid out in device px at floor(size x DPI), so TextBounds are a client's for the faces it
-/// has tables of. TextScaled takes the largest whole size whose text fits the box; a UITextSizeConstraint bounds the size;
-/// LineHeight spaces the lines apart; rich text is measured as the text its markup shows. Truncation leaves TextBounds as they
-/// are.
+/// has tables of. TextScaled takes the largest whole size whose text fits the box with every word whole, no more than 100 px on
+/// screen; a UITextSizeConstraint bounds the size; LineHeight spaces the lines apart; rich text is measured as the text its markup
+/// shows. Truncation leaves TextBounds as they are.
 pub struct StudioText;
 
 impl TextLayouter for StudioText {
@@ -31,7 +31,9 @@ impl TextLayouter for StudioText {
         let box_h = f32r(height * scale);
         let limit = if wrapped { box_w } else { f64::INFINITY };
         let line_height = if object.line_height > 0.0 { object.line_height } else { 1.0 };
-        // (LineHeight spaces the lines apart, the last one as tall as the text: three lines of 16 at 1.5 are 64, measured)
+        // (LineHeight spaces the lines apart, the last one as tall as the text, in float32: three lines of 16 at 1.5 are 64, and three of
+        // 15 at 1.08 are 47.4 at 1x, recordings automation/client/rui_layout_spaced/2026-12-28-130558-82d0cd and rui_screens_all_10)
+        let pitch = |line: f64| if line_height == 1.0 { line } else { f32r(line * line_height) };
         let measure = |size: f64| {
             let (w, h, run) = crate::text_measure::measure_runs(face, &text, size, limit, dpi);
             if line_height == 1.0 {
@@ -39,16 +41,24 @@ impl TextLayouter for StudioText {
             }
             let line = crate::text_measure::line_height(face, size, dpi);
             let lines = if line > 0.0 { (h / line).round() } else { 0.0 };
-            (w, if lines > 0.0 { line + (lines - 1.0) * (line * line_height + 1e-6).floor() } else { h }, run)
+            (w, if lines > 0.0 { f32r(line + (lines - 1.0) * pitch(line)) } else { h }, run)
         };
         let bounded = object.constraint.map(|constraint| (lmax(constraint.min_text_size.floor(), 1.0), lmax(constraint.max_text_size.floor(), 1.0)));
         // (the size in logical px the text is laid out at: floor(TextSize x UIScale), TextScaled's pick, or a constraint's bound)
         let effective = if object.scaled {
             let low = bounded.map_or_else(|| lmax((f32r(scale) + 1e-9).floor(), 1.0), |(low, _)| low);
-            let high = bounded.map_or_else(|| lmax((f32r(100.0 * scale) + 1e-9).floor(), 1.0), |(low, high)| lmax(high, low));
+            // (no more than 100 px on screen under any UIScale: "Secret" in one of 1.5 in a frame without a size is 100 px high and not
+            // 150, recordings automation/client/rui_layout_odd2/2026-12-28-104245-9c7683 and ui-text/text-scaled-legacy-max)
+            let most = (100.0 / face.size + 1e-9).floor();
+            let high = lmax(bounded.map_or(most, |(_, high)| high.min(most)), low);
+            // (and breaks no word: "Secret" in a label 100 px wide that is automatic on Y is one line 46 px high, "Two words here" three
+            // of 48, recording automation/client/rui_layout_odd/2026-12-28-103713-94bb81)
+            let words_fit = |size: f64| {
+                !wrapped || text.split([' ', '\t', '\n']).all(|word| crate::text_measure::measure_runs(face, word, size, f64::INFINITY, dpi).0 <= box_w + 1e-6)
+            };
             let fits = |size: f64| {
                 let (w, h, _) = measure(size);
-                w <= box_w + 1e-6 && h <= box_h + 1e-6
+                w <= box_w + 1e-6 && h <= box_h + 1e-6 && words_fit(size)
             };
             let picked = largest_fitting(low, lmax(high, low), fits);
             if picked < 3.0 && bounded.is_none() { 1.0 } else { picked }
@@ -66,7 +76,7 @@ impl TextLayouter for StudioText {
         // 18 px Legacy in a 120 x 24 label one 27 px line (tools/parity/probes/gui_server.luau). Rich text keeps its lines.
         let shown_y = if wrapped && !object.rich && exact_y > box_h {
             let line = crate::text_measure::line_height(face, effective, dpi);
-            let step = if line_height == 1.0 { line } else { (line * line_height + 1e-6).floor() };
+            let step = pitch(line);
             if line > 0.0 && step > 0.0 {
                 let slack = lmax(1e-6, box_h * 4.0 * f64::from(f32::EPSILON));
                 let lines = ((exact_y - line) / step).round() + 1.0;
@@ -78,7 +88,9 @@ impl TextLayouter for StudioText {
         } else {
             exact_y
         };
-        let (absolute_x, absolute_y) = (text_bounds(exact_x), text_bounds(shown_y));
+        // (at device scale 1 a fraction stays, as in a BillboardGui below)
+        let whole = |px: f64| if dpi == 1.0 { f32r(px) } else { text_bounds(px) };
+        let (absolute_x, absolute_y) = (whole(exact_x), whole(shown_y));
         let text_size = if object.scaled || bounded.is_some() { effective / scale } else { object.text_size };
         let measured = TextMeasure {
             text_size,

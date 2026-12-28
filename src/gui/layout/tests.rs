@@ -2987,6 +2987,27 @@ fn limits_and_ratios_in_the_cells_of_a_grid() {
     same_boxes_but(include_str!("recorded/grid_limits.luau"), include_str!("recorded/grid_limits.txt"), include_str!("recorded/grid_limits.left.txt"), 1);
 }
 
+/// Studio 0.751.0.7511587, two clients each: automation/client/rui_layout_spaced/2026-12-28-130558-82d0cd (drawn at 1.5x) and
+/// rui_layout_spacedauto/2026-12-28-135240-5bddec (at 1x, sizes only). LineHeight spaces lines apart by a fraction of a pixel, and at
+/// 1x a label automatic on Y is as high. (The widths of the Rich ones aren't compared: `StudioText` measures bold runs as regular ones.)
+#[test]
+fn lines_apart_by_a_line_height() {
+    let heights = |values: &str| values.split(' ').skip(1).step_by(2).map(str::to_string).collect::<Vec<_>>();
+    let mut wrong: Vec<String> = Vec::new();
+    for (recorded, pixel_scale) in [(include_str!("recorded/spaced_lines.txt"), 1.5), (include_str!("recorded/spaced_lines_1x.txt"), 1.0)] {
+        let script = include_str!("recorded/spaced_lines.luau");
+        let printed = run(&format!("return function(Target)\nlocal Gui = Target\n{script}\nend"), pixel_scale, 0.2);
+        let here: std::collections::HashMap<&str, &str> = printed.iter().filter_map(|line| line.split_once(": ")?.1.split_once(": ")).collect();
+        let found = recorded
+            .lines()
+            .map(|line| line.split_once(": ").unwrap())
+            .filter(|(name, want)| !here.get(name).is_some_and(|got| got.starts_with(want) || name.ends_with("Rich") && heights(got).starts_with(&heights(want))))
+            .map(|(name, want)| format!("{name} at {pixel_scale}x\n  Roblox {want}\n  here   {}", here.get(name).unwrap_or(&"nothing")));
+        wrong.extend(found);
+    }
+    assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
+}
+
 /// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_twice/2026-12-28-095549-bd28d9 (scaleThree, scaleBack). Of
 /// several UIScales in an object the first counts alone.
 #[test]

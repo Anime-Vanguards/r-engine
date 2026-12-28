@@ -144,7 +144,7 @@ impl TextMeasure {
 
 /// TextBounds (and TextService's sizes) from the laid-out text's logical size: rounded up to a whole logical px.
 /// Measured (a Roblox 0.747 client): every TextBounds is the unrounded value rounded up (1.5x: 480/480 labels at UIScale 0.625 .. 1.25, 2640/2640
-/// Montserrat / FredokaOne values; 2x and 3x likewise; 1x is already whole), and AutomaticSize takes the rounded value;
+/// Montserrat / FredokaOne values; 2x and 3x likewise; at 1x a width is already whole and a LineHeight's fraction stays), and AutomaticSize takes the rounded value;
 /// line breaks, TextScaled's size and TextFits still use the unrounded one.
 pub fn text_bounds(exact: f64) -> f64 {
     exact.ceil()
