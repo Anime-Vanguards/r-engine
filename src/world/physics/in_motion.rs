@@ -1192,6 +1192,7 @@ impl PhysicsInMotion for Physics {
             for id in connection.bodies {
                 if !b.live(id) || !b.meta[id].prepared { continue; }
                 let m = &mut b.meta[id];
+                m.rest.jointed = true;
                 // The articulated tip took four fine birth intervals alongside a free witness
                 // advancing six or seven. Both single and multi-link hinged controls share this start.
                 let hinge_birth = m.first && body != partner && Some(obj.class) == self.names.hinge;
@@ -1398,8 +1399,6 @@ impl PhysicsInMotion for Physics {
                     if !b.meta[id].near { continue; }
                     let clock = b.meta[id].clock();
                     let Some((stride, dt)) = tick.duration(clock) else { continue };
-                    // Keep the last drive sample between this body's physical steps.
-                    if b.meta[id].through == 0 { b.meta[id].settling_turn = false; }
                     // A late pair catches up only the physical intervals that actually began
                     // before this slice. A shifted 60 Hz body may have none.
                     if b.meta[id].through < substep {

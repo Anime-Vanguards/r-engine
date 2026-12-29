@@ -1,6 +1,7 @@
 use glam::{Mat3, Quat};
 use super::super::rows::Row;
 use super::{Pair, Rows, angle, position};
+use super::super::sleep::{ANGLE_TOLERANCE, POSITION_TOLERANCE};
 
 #[doc(hidden)]
 pub use r_engine_solver::world::physics::constraints::drive::in_solver;
@@ -120,13 +121,13 @@ impl Coordinate {
     pub fn drive(&self, pair: &Pair, drive: Drive, limits: Option<Limits>, rows: &mut Rows<'_>) {
         let mut row = self.row;
         let speed = pair.velocity(&row);
-        let (command, effort) = match drive {
-            Drive::Free => (0.0, 0.0),
+        let (command, effort, driven) = match drive {
+            Drive::Free => (0.0, 0.0, false),
             Drive::Motor { velocity, effort, acceleration } => {
                 // Studio 0.747, driven-joints: a 1.5 acceleration cap gave 1.49999
                 // in both units. Two free cubes share a 4 rad/s command as -2,+2.
                 let delta = acceleration * pair.dt;
-                (speed + (velocity - speed).clamp(-delta, delta), effort)
+                (speed + (velocity - speed).clamp(-delta, delta), effort, velocity != 0.0)
             }
             Drive::Servo { goal, effort, speed: maximum, response } => {
                 let error = match limits {
@@ -134,7 +135,7 @@ impl Coordinate {
                     None if self.angular => wrapped(goal - self.value),
                     None => goal - self.value,
                 };
-                (servo_command(pair, speed, error, maximum, response), effort)
+                (servo_command(pair, speed, error, maximum, response), effort, error.abs() > if self.angular { ANGLE_TOLERANCE } else { POSITION_TOLERANCE })
             }
         };
         if effort > 0.0 {
@@ -142,6 +143,7 @@ impl Coordinate {
             row.min_impulse = -budget;
             row.max_impulse = budget;
             row.target = command;
+            row.driven = driven;
             rows.push(row);
         }
         if let Some(bounds) = limits { bounds.emit(self, pair, rows); }

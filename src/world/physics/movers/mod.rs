@@ -62,12 +62,22 @@ impl Drive {
     }
 
     fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>, pair: Pair, dt: f32, flight: &mut Flight) -> bool {
-        match self {
-            Self::Velocity(v) => v.emit(step, rows, pair, dt),
+        let first = rows.len();
+        let driven = match self {
+            Self::Velocity(v) => {
+                v.emit(step, rows, pair, dt);
+                rows[first..].iter().any(|row| row.target != 0.0)
+            }
             Self::Alignment(a) => a.emit(step, rows, pair, dt),
             Self::Gyro(g) => g.emit(step, rows, pair, dt),
-            Self::Force(f) => f.emit(rows, pair, dt),
+            Self::Force(f) => {
+                f.emit(rows, pair, dt);
+                false
+            }
             Self::Rocket(r) => return r.emit(step, rows, pair, dt, flight),
+        };
+        if driven {
+            for row in &mut rows[first..] { row.driven = true; }
         }
         false
     }

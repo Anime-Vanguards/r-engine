@@ -85,6 +85,7 @@ impl Rope {
             let budget = winch.force * pair.dt;
             if budget > 0.0 && along.value > self.length {
                 let mut row = along.row;
+                row.driven = (winch.target - along.value).abs() > super::super::sleep::POSITION_TOLERANCE;
                 row.target = servo_command(pair, pair.velocity(&row), winch.target - along.value, winch.speed, winch.response);
                 row.min_impulse = -budget;
                 row.max_impulse = 0.0;

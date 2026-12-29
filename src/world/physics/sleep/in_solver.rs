@@ -11,7 +11,19 @@ pub struct Rest {
     pub awake: f32,
     #[doc(hidden)]
     pub quiet: f32,
-    /// The running average of its spin, in studs/s at the corner of its box.
+    /// The running average of its spin (rad/s about each world axis) times the reach of its box's corner, in studs/s.
     #[doc(hidden)]
-    pub spin: f32,
+    pub spin: glam::Vec3,
+    /// Seconds the last step it was tested after took.
+    #[doc(hidden)]
+    pub step: f32,
+    /// Seconds until what last touched or held it is forgotten, if no step says so again.
+    #[doc(hidden)]
+    pub tied: f32,
+    /// Whether a joint or a mover names it this frame, though none may push it.
+    #[doc(hidden)]
+    pub jointed: bool,
+    /// A motor asked for motion or a servo was still short of its goal this frame.
+    #[doc(hidden)]
+    pub driven: bool,
 }

@@ -76,8 +76,6 @@ pub struct Assembly {
     #[doc(hidden)]
     pub constrained: bool,
     #[doc(hidden)]
-    pub settling_turn: bool,
-    #[doc(hidden)]
     pub held: bool,
     #[doc(hidden)]
     pub reframe: bool,
@@ -423,7 +421,7 @@ impl Bodies {
             root, mass: body.mass, joint_pose_scale: if inverse_mass > 0.0 { body.mass.powf(0.7) } else { 1.0 },
             valid, invalid_rotation: false, settled: false, visual_parts: 0, world, parts: parts.clone(), shapes: shapes.clone(),
             first, anchored, has_deferred: false, refresh: true, prepared: false, near: false, pair_epoch: 0, stride: 1, driven_rate: Default::default(), rate_change, min_edge: f32::INFINITY, through: 0, flight_end: 0, contact: false, constrained: false, held: false,
-            reframe: false, changed: false, settling_turn: false, rest, recheck, resized_asleep: false, radius: 0.0,
+            reframe: false, changed: false, rest, recheck, resized_asleep: false, radius: 0.0,
             last_pose_dt: 0.0, flight_shape: super::FlightShape::Other, flight_drift: Default::default(), early_half_step, start: body.centre, start_rot: Quat::IDENTITY, last_linear: Vec3::ZERO, last_spin: Vec3::ZERO, board: None, board_flight: None,
             predicted: Motion { linear: Vec3::ZERO, omega: Vec3::ZERO, moved: Vec3::ZERO, single_position: None, turn: Quat::IDENTITY, centre: None },
         });

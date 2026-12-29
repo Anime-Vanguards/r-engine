@@ -16,9 +16,22 @@ const BALL_CORNER: f32 = 1.732_050_8;
 // after 32 frames and one of 0.485 only once it has slowed to 0.42, a glider given a spin of 1.2 sleeps 5 frames later, and a
 // block that spun at 12 for two seconds and is slowed to 0.05 stays awake 1.13 s more (Studio 0.751, automation/client/zz_rim_start,
 // zz_rim_high and zz_land_sleep; this time puts 93 such stops within 3 frames of the recordings on average).
+// It is the spin itself that is averaged, with its direction, and how fast it changes has no limit (Studio 0.751,
+// studio_physics_align_orientation_large): cubes of 2 and 8 studs pushed at up to 1.4 studs/s² there, free, on a floor or on a
+// hinge, sleep after 0.52 s though they still speed up, and at 1.6 they never do. Cubes of 10 to 40 studs that a soft
+// AlignOrientation shakes to and fro at 0.5 to 1.4 studs/s sleep after 1.5 to 2.2 s.
 const SPIN_AVERAGE_TIME: f32 = 0.245;
 // A body that nothing touches or holds needs that long awake, but only its last five frames quiet (the same recordings).
 const FREE_SPELL: f32 = 19.0 / 240.0;
+// Studio 0.751, zz_movers_limit: a motor or a distant goal lets a part sleep at 0.015 studs/s but not 0.02,
+// and at a corner speed of 0.0173 but not 0.026. Weak drives give the same cutoffs with the spin averaged.
+// zz_movers_near: at response 5 a part stopped within 0.010 studs or about 0.002 radians of the goal,
+// still moving faster than those limits during the preceding half second. Approximate arrival by those distances.
+const DRIVEN_SCALE: f32 = 1.0 / 20.0;
+pub(super) const POSITION_TOLERANCE: f32 = 0.01;
+pub(super) const ANGLE_TOLERANCE: f32 = 0.002;
+// Four ticks of 240 Hz, and a little for the rounding of the frames' lengths.
+const LONGEST_STEP: f32 = 4.2 / 240.0;
 
 #[derive(Default)]
 #[doc(hidden)]
@@ -158,39 +171,45 @@ impl Sleep {
             let m = &mut bodies.meta[id];
             let (v, w) = (bodies.velocity.linear[id], bodies.velocity.spin[id]);
             let dv = (v - m.last_linear).length();
-            let dw = (w - m.last_spin).length() * m.radius;
             // Studio 0.747 unsupported-drift, two client takes: 0.2 studs/s and 0.2 rad/s
             // stopped at frame 34 after release at frame 3, with either CanCollide value.
             let free_rest = gravity == Vec3::ZERO;
-            let free = free_rest && !m.contact && !m.constrained;
             let corner = if matches!(m.flight_shape, super::FlightShape::Ball) { m.radius * BALL_CORNER } else { m.radius };
-            let spin = w.length() * corner;
             m.rest.awake += dt;
-            m.rest.spin += (spin - m.rest.spin) * share;
-            // A 60 Hz body can go three 240 Hz frames without a contact or drive sample.
-            // Keep its quiet time but wait for the next solve before sleeping its island. One let go to be looked at again (recheck: a new
-            // gravity or size) has no such frames: its quiet time is from before, and it may be starting to fall.
-            if m.settling_turn && !m.recheck && m.pair_epoch == bodies.pair_epoch && m.through == 0 && !m.held && dv == 0.0 && dw == 0.0 {
+            m.rest.spin += (w * corner - m.rest.spin) * share;
+            // A body that steps at 60 Hz has frames without a step of its own, and what touches or holds it isn't sampled in them: it is
+            // not free there. They count as quiet when the step before them was, and its island waits for the next one. One let go to be
+            // looked at again (recheck: a new gravity or size) has no such frames: its quiet time is from before, and it may be
+            // starting to fall.
+            let driven = std::mem::take(&mut m.rest.driven);
+            let jointed = std::mem::take(&mut m.rest.jointed);
+            m.rest.tied = if m.contact || m.constrained || jointed { LONGEST_STEP } else if m.through == 0 { m.rest.tied - dt } else { 0.0 };
+            let free = free_rest && m.rest.tied <= 0.0;
+            if m.through == 0 && !m.contact && !m.constrained && m.rest.tied > 0.0 && !m.recheck && !m.held && dv < ACCELERATION * dt {
                 if m.rest.quiet > 0.0 { m.rest.quiet += dt; }
                 let root = islands.root(id);
                 islands.quiet[root] = false;
                 continue;
             }
-            // (what touches a floor or hangs in a joint waits the whole time once either speed is low: with a hinge, a ball socket and on a
+            // (what touches a floor or hangs in a joint waits the whole time once its average is low: with a hinge, a ball socket and on a
             // floor without friction a new spin of 0.43 to 0.48 sleeps after 32 frames too, and one of 0.5 only once it has slowed: Studio
-            // 0.751, automation/client/zz_rim_held. One slowed from a fast spin waits 0.4 to 1.1 s for its average there, not followed)
-            let spin = if free { m.rest.spin } else { m.rest.spin.min(spin) };
+            // 0.751, automation/client/zz_rim_held. A block a drive turns slowly to its goal still turns 0.6 s after its corner is under
+            // 0.42 studs/s: studio_physics_align_orientation_small_turns)
             let balanced = !m.recheck || (bodies.pos[id] - m.start).length_squared() <= (LINEAR * dt).powi(2);
-            // Studio 0.751, studio_physics_align_orientation_sleep: both reaction partners and
-            // the supported cubes stop. A reversal can rock a cube on its floor, changing the
-            // centre speed along with the rim speed. Allow only that small contact response.
-            // Not of a body let go to be looked at again: a drive that no longer holds it lets it tip as slowly as a last turn.
-            let turn = m.constrained && m.settling_turn && !m.recheck;
-            let rocking = turn && m.contact && dv <= dw + ACCELERATION * dt;
+            // The change is a whole step's, however short the frame it falls in. What lies on a floor keeps a last trace of the gravity of
+            // its step, so between a step of four ticks and one of a single tick it changes by the longer one's. Only the straight speed
+            // has such a limit: a spin may grow or turn round as fast as it likes while its average is low (SPIN_AVERAGE_TIME).
+            let step = dt.max(m.clock().stride as f32 / 240.0);
+            let longer = step.max(std::mem::replace(&mut m.rest.step, step));
             let rest = balanced && !m.held && (m.contact || m.constrained || free_rest) && v.length_squared() < LINEAR * LINEAR
-                && spin < RIM && (dv < ACCELERATION * dt || rocking) && (dw < ACCELERATION * dt || turn);
+                && m.rest.spin.length() < RIM && dv < ACCELERATION * longer;
             m.rest.quiet = if rest { m.rest.quiet + dt } else { 0.0 };
             let root = islands.root(id);
+            // A drive can delay sleep at the end of the quiet spell. It need not restart the clock on arrival.
+            if driven && (v.length_squared() >= (LINEAR * DRIVEN_SCALE).powi(2) || m.rest.spin.length_squared() >= (RIM * DRIVEN_SCALE).powi(2)) {
+                islands.quiet[root] = false;
+                continue;
+            }
             islands.quiet[root] &= if free { m.rest.awake >= FREE_QUIET_TIME && m.rest.quiet >= FREE_SPELL }
                 else { m.rest.quiet >= if m.contact { CONTACT_QUIET_TIME } else { FREE_QUIET_TIME } };
         }

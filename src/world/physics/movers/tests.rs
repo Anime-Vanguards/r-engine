@@ -1166,3 +1166,120 @@ fn a_plank_its_soft_alignment_no_longer_holds_tips_out_of_its_sleep() {
         ]);
     }
 }
+
+/// A spin has no limit on how fast it may change while its running average is low (Studio 0.751, zz_align_start and zz_align_frames: cubes
+/// pushed at up to 1.4 studs/s² at the corner sleep after 0.52 s, free, on a floor or on a hinge, and never at 1.6), and a big cube that its
+/// soft alignment shakes to and fro sleeps too (studio_physics_align_orientation_large)
+#[test]
+fn a_spin_that_changes_sleeps_while_its_average_is_low() {
+    let scene = r#"
+        workspace.Gravity = 0
+        local smooth = PhysicalProperties.new(1,0,0,100,1)
+        local function cube(name, size, at, anchored)
+            local p = Instance.new("Part")
+            p.Name, p.Size, p.Position, p.CustomPhysicalProperties, p.CanCollide, p.Anchored, p.Parent = name, size, at, smooth, anchored, anchored, workspace
+            return p
+        end
+        for i, rim in { 0.5, 1.2, 1.8, 3 } do
+            for j, kind in { "free", "floor", "hinge" } do
+                local at = Vector3.new(30*i,200,30*j)
+                local p = cube(`{kind} {rim}`, Vector3.one*2, at, false)
+                local t = Instance.new("Torque")
+                t.Attachment0, t.RelativeTo = Instance.new("Attachment",p), Enum.ActuatorRelativeTo.World
+                t.Torque, t.Parent = Vector3.yAxis*rim/math.sqrt(3)*p.AssemblyMass*4/6, p
+                if kind == "floor" then
+                    p.CanCollide = true
+                    cube("base", Vector3.new(8,2,8), at-2*Vector3.yAxis, true)
+                    local f = Instance.new("VectorForce")
+                    f.Attachment0, f.RelativeTo, f.ApplyAtCenterOfMass = t.Attachment0, Enum.ActuatorRelativeTo.World, true
+                    f.Force, f.Parent = -Vector3.yAxis*50*p.AssemblyMass, p
+                elseif kind == "hinge" then
+                    local base = cube("base", Vector3.one, at-5*Vector3.yAxis, true)
+                    local h = Instance.new("HingeConstraint")
+                    h.Attachment0, h.Attachment1 = Instance.new("Attachment",base), Instance.new("Attachment",p)
+                    h.Attachment0.Position, h.Attachment0.Axis, h.Attachment1.Axis, h.Parent = 5*Vector3.yAxis, Vector3.yAxis, Vector3.yAxis, base
+                end
+            end
+        end
+        for i, response in { 80, 150 } do
+            local p = cube(`shaken {response}`, Vector3.one*40, Vector3.new(100*i,400,0), false)
+            local c = Instance.new("AlignOrientation")
+            c.Attachment0, c.MaxTorque, c.Responsiveness = Instance.new("Attachment",p), math.huge, response
+            c.Mode, c.CFrame, c.Parent = Enum.OrientationAlignmentMode.OneAttachment, CFrame.Angles(0.4,0.8,-0.3), p
+        end
+    "#;
+    let still = r#"
+        for _, p in workspace:GetChildren() do
+            if p:IsA("BasePart") and not p.Anchored then
+                local rim = tonumber(string.match(p.Name, "^%a+ ([%d.]+)$"))
+                local sleeps = rim < 1.5 or string.find(p.Name, "shaken") ~= nil
+                assert((p.AssemblyAngularVelocity == Vector3.zero) == sleeps, `{p.Name}: {p.AssemblyAngularVelocity}`)
+            end
+        end
+    "#;
+    for rate in [60.0, 144.0, 240.0] { play_frames(rate, &[(scene, 3.0), (still, 0.0)]); }
+}
+
+/// Studio 0.751, zz_movers_limit: a drive can keep a slowly moving cube awake. For turns the size matters too.
+#[test]
+fn driven_cubes_sleep_only_at_low_linear_and_corner_speeds() {
+    let scene = r#"
+        workspace.Gravity = 0
+        local function cube(name, side)
+            local p = Instance.new("Part")
+            p.Name, p.Size, p.CanCollide = name, Vector3.one * side, false
+            p.Position, p.Parent = Vector3.new(0,300,0), workspace
+            return p
+        end
+        for _, case in { {"slow", 2, 0.01}, {"large", 10, 0.01}, {"fast", 2, 0.015} } do
+            local p = cube(case[1], case[2])
+            local motor = Instance.new("BodyAngularVelocity")
+            motor.AngularVelocity, motor.MaxTorque, motor.P, motor.Parent = Vector3.yAxis * case[3], Vector3.one * 1e9, 1e6, p
+        end
+        for _, case in { {"creep", 0.015}, {"cruise", 0.02} } do
+            local p = cube(case[1], 2)
+            local motor = Instance.new("LinearVelocity")
+            motor.Attachment0, motor.RelativeTo = Instance.new("Attachment", p), Enum.ActuatorRelativeTo.World
+            motor.VectorVelocity, motor.MaxForce, motor.Parent = Vector3.yAxis * case[2], math.huge, p
+        end
+    "#;
+    let check = r#"
+        assert(workspace.slow.AssemblyAngularVelocity == Vector3.zero)
+        assert(workspace.large.AssemblyAngularVelocity.Y > 0.009)
+        assert(workspace.fast.AssemblyAngularVelocity.Y > 0.014)
+        assert(workspace.creep.AssemblyLinearVelocity == Vector3.zero)
+        assert(workspace.cruise.AssemblyLinearVelocity.Y > 0.019)
+    "#;
+    for rate in [60.0, 144.0, 240.0] { play_frames(rate, &[(scene, 3.0), (check, 0.0)]); }
+}
+
+/// Keep the floor tests clear of the avatar landing at the origin. At 144 Hz a 60 Hz body changes speed
+/// in just one frame of several, and has no contact sample in the others.
+#[test]
+fn boxes_and_balls_come_to_rest_at_every_frame_rate() {
+    let scene = r#"
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(200,4,60), Vector3.new(0,-2,0), workspace
+        for i, case in { { "laid", 2 }, { "dropped", 12 }, { "ball", 12 } } do
+            local p = Instance.new("Part")
+            p.Name, p.Size, p.Position = case[1], Vector3.one*4, Vector3.new(20*i-80,case[2],0)
+            if case[1] == "ball" then p.Shape = Enum.PartType.Ball end
+            p.Parent = workspace
+        end
+        for i, case in { { "tilted", Vector3.one*4, CFrame.Angles(0.5,0.3,0.7) }, { "plank", Vector3.new(12,1,3), CFrame.Angles(0,0,1.2) } } do
+            local p = Instance.new("Part")
+            p.Name, p.Size, p.CFrame, p.Parent = case[1], case[2], CFrame.new(20*i,10,0)*case[3], workspace
+        end
+    "#;
+    let still = |rate: f64| format!(r#"
+        local moving = {{}}
+        for _, p in workspace:GetChildren() do
+            if p:IsA("BasePart") then
+                local v, w = p.AssemblyLinearVelocity, p.AssemblyAngularVelocity
+                if v ~= Vector3.zero or w ~= Vector3.zero then table.insert(moving, `{{p.Name}} {{v}} and {{w}}, at {{p.Position}}`) end
+            end
+        end
+        assert(#moving == 0, `at {rate} Hz: {{table.concat(moving, "; ")}}`)
+    "#);
+    for rate in [60.0, 90.0, 144.0, 240.0] { play_frames(rate, &[(scene, 3.0), (&still(rate), 0.0)]); }
+}

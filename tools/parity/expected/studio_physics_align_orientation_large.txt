@@ -1,0 +1,28 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 25 of 25 lines all 3 sessions print alike; recording automation/client/studio_physics_align_orientation_large/2026-12-29-040135-b310d5
+# captured: 2026-12-29
+10 studs, Responsiveness 150 still true 
+20 studs, Responsiveness 100 still true 
+20 studs, Responsiveness 150 still true 
+20 studs, Responsiveness 200 still true 
+40 studs, Responsiveness 80 still true 
+40 studs, Responsiveness 120 still false 
+40 studs, Responsiveness 150 still true 
+40 studs, Responsiveness 200 still true 
+100 studs, Responsiveness 150 still false 
+pair pushed at 0.2 still true other true
+free pushed at 0.2 still true 
+floor pushed at 0.2 still true 
+hinge pushed at 0.2 still true 
+pair pushed at 0.5 still true other true
+free pushed at 0.5 still true 
+floor pushed at 0.5 still true 
+hinge pushed at 0.5 still true 
+pair pushed at 1.2 still true other true
+free pushed at 1.2 still true 
+floor pushed at 1.2 still true 
+hinge pushed at 1.2 still true 
+pair pushed at 2 still false other false
+free pushed at 2 still false 
+floor pushed at 2 still false 
+hinge pushed at 2 still false 

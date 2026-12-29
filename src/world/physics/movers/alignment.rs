@@ -1,5 +1,6 @@
 use glam::{Mat3, Vec3};
 use super::super::rows::{Row, Step};
+use super::super::sleep::{ANGLE_TOLERANCE, POSITION_TOLERANCE};
 use super::axes::{columns, At, Axes, Frame, Limit, Pair};
 use super::{Kind, properties::Props};
 
@@ -69,7 +70,7 @@ impl Alignment {
         if let (Some(last), Some(impulse)) = (previous.twist_impulse, &mut self.twist_impulse) { *impulse = last; }
     }
 
-    pub fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>, pair: Pair, dt: f32) {
+    pub fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>, pair: Pair, dt: f32) -> bool {
         let mut a = pair.driven;
         let target = pair.reference.filter(|_| self.two);
         let (error, at, mut basis, dimensions, sign) = match self.goal {
@@ -87,7 +88,7 @@ impl Alignment {
                 } else {
                     let x = a.pose.rot.x_axis.normalize_or_zero();
                     let aim = if kind == AlignType::LookAt { target.map_or(look_at, |b| b.pose.pos) - a.pose.pos } else { goal.x_axis };
-                    let Some(y) = aim.try_normalize() else { return };
+                    let Some(y) = aim.try_normalize() else { return false };
                     let axis = x.cross(y);
                     let angle = axis.length().atan2(x.dot(y));
                     let normal = axis.try_normalize().unwrap_or(a.pose.rot.y_axis);
@@ -109,10 +110,10 @@ impl Alignment {
         if dimensions == 3 && !basis.is_finite() { basis = Mat3::IDENTITY; }
         let axes = columns(basis);
         if self.rigid {
-            if !error.is_finite() { return; }
+            if !error.is_finite() { return false; }
             if matches!(self.goal, Goal::Position { .. }) {
                 rigid_position(rows, motion, error, dt);
-                return;
+                return false;
             }
             // Studio 0.747 alignment: a rigid 30-degree goal advanced at 12.54808 rad/s
             // in the pose channel, while the reported angular velocity stayed zero.
@@ -122,14 +123,15 @@ impl Alignment {
                 row.position_target = Some(axis.dot(correction));
                 rows.push(row);
             }
-            return;
+            return false;
         }
+        let tolerance = if matches!(self.goal, Goal::Position { .. }) { POSITION_TOLERANCE } else { ANGLE_TOLERANCE };
+        let driven = error.length_squared() > tolerance * tolerance;
         let relative = motion.relative_speed();
         // At R = 150 and 200, two physical steps per frame predicted the measured
         // position acceleration to 0.00034% and 0.00009% RMS in the held-out take.
         let ticks = ((dt * 240.0).round() as usize).max(1);
         let full_turn = matches!(self.goal, Goal::Orientation { kind: AlignType::All, .. });
-        let mut settling_turn = false;
         let wanted = if matches!(at, At::LineOfSight(_)) {
             // Studio 0.747 control-edge-cases: one P,D update per physical step predicts
             // the 36 held-out Adaptive intervals to 0.000112 rad/s². Four Fixed steps
@@ -144,8 +146,6 @@ impl Alignment {
             // Z goals of 0.000999 and 0.00101 turned about +X and +Z respectively. Approximate the
             // switch at 0.001. Below it, world +X tilts by half the error (Z/X = -0.0004 for 0.0008 about Y).
             let angle = error.length();
-            // Allow a correction to cross the switch by up to one small turn on its return swing.
-            settling_turn = angle <= 2.0 * SMALL_TURN;
             // (a spin that isn't finite goes on to the controller, whose rows the limit then leaves out)
             if angle < 0.01_f32.to_radians() && relative.is_finite() {
                 Vec3::ZERO
@@ -163,7 +163,7 @@ impl Alignment {
             let axes = if radial == Vec3::ZERO { axes } else { position_axes(radial) };
             let speed = radial.dot(wanted).clamp(-self.speed, self.speed);
             Limit::PerAxis(Vec3::splat(force)).drive(step, rows, motion, &axes, Vec3::X * speed, dt);
-            return;
+            return driven;
         }
         let command = if matches!(at, At::Angular) && dimensions == 2 {
             Vec3::X * basis.x_axis.dot(wanted).clamp(-self.speed, self.speed)
@@ -178,10 +178,9 @@ impl Alignment {
             Limit::PerAxis(Vec3::splat(torque)).drive(step, rows, motion, &axes[..2], command, dt);
             if rows.len() == first + 2 { Self::emit_twist(previous, rows, motion, axes[2]); }
         } else {
-            let first = rows.len();
             self.limit.drive(step, rows, motion, &axes[..dimensions], command, dt);
-            if settling_turn && let Some(row) = rows.get_mut(first) { row.settling_turn = true; }
         }
+        driven
     }
 
     fn emit_twist(previous: f32, rows: &mut Vec<Row>, motion: Axes, axis: Vec3) {
@@ -218,7 +217,7 @@ impl Gyro {
         Self { goal: props.cframe().matrix3.into(), max_acceleration: props.vector(k.max_torque).max(Vec3::ZERO), p, d, first_start: true }
     }
 
-    pub fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>, pair: Pair, dt: f32) {
+    pub fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>, pair: Pair, dt: f32) -> bool {
         let a = pair.driven;
         let to_local = a.pose.rot.transpose();
         let goal = to_local * self.goal;
@@ -239,5 +238,6 @@ impl Gyro {
         let world_delta = a.pose.rot * increment;
         let impulse = step.angular_impulse(a.body, world_delta);
         Axes { pair, at: At::Angular, reaction: false }.apply(rows, impulse);
+        error.length_squared() > ANGLE_TOLERANCE * ANGLE_TOLERANCE
     }
 }

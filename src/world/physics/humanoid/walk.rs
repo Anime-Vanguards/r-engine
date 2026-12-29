@@ -668,7 +668,6 @@ fn commit_one(b: &mut Bodies, r: &mut Rig, w: &Walk, through: usize, number: u64
     m.held = false;
     m.near = true;
     m.constrained = true;
-    m.settling_turn = false;
     m.stride = 1;
     m.through = through;
     m.last_pose_dt = H;

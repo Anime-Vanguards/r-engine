@@ -1649,6 +1649,16 @@
 			"why": "a scaled R15 Humanoid that comes back to a model with another Humanoid: Studio makes the HeadWeld of an accessory that meets no attachment anew, at the same place; r-engine keeps it, as it joins accessories to a model's first Humanoid alone"
 		}
 	],
+	"studio_physics_align_orientation_large": [
+		{
+			"line": "40 studs, Responsiveness 120 still false ",
+			"why": "shaken to and fro at its goal at about 1.2 studs/s at the corner: in Studio it never sleeps, though smaller cubes and the same one at 80 and 150 do. The running average of its spin with its direction is low, so r-engine puts it to sleep; what keeps it awake in Studio is not known"
+		},
+		{
+			"line": "100 studs, Responsiveness 150 still false ",
+			"why": "as the line above, at 1 to 4 studs/s"
+		}
+	],
 	"studio_physics_controller_turn_limit": [
 		{
 			"line": "from -165: -1",

@@ -3450,10 +3450,10 @@ impl Solver {
                 continue;
             }
             let Some((_, dt)) = tick.pair(bodies, [a, b]) else { continue };
-            bodies.meta[a].constrained = true;
-            bodies.meta[b].constrained = true;
-            bodies.meta[a].settling_turn |= row.settling_turn;
-            bodies.meta[b].settling_turn |= row.settling_turn && row.jacobian[1].angular != Vec3::ZERO;
+            for id in [a, b] {
+                bodies.meta[id].constrained = true;
+                bodies.meta[id].rest.driven |= row.driven;
+            }
             if bodies.inv_mass[a] > 0.0 && bodies.inv_mass[b] > 0.0 { islands.join(a, b); }
             let mut constraint = *row;
             if a == b {
@@ -3690,10 +3690,10 @@ impl Solver {
                 if rd != d {
                     break;
                 }
-                bodies.meta[ra].constrained = true;
-                bodies.meta[rb].constrained = true;
-                bodies.meta[ra].settling_turn |= row.settling_turn;
-                bodies.meta[rb].settling_turn |= row.settling_turn && row.jacobian[1].angular != Vec3::ZERO;
+                for id in [ra, rb] {
+                    bodies.meta[id].constrained = true;
+                    bodies.meta[id].rest.driven |= row.driven;
+                }
                 let (jl, ja, static_lin, static_ang, static_mode) = if ra == rb {
                     let [first, second] = row.jacobian;
                     (first.linear + second.linear, first.angular + second.angular, 0.0, 0.0, 0u8)
