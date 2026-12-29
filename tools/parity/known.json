@@ -255,24 +255,6 @@
 			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
 		}
 	],
-	"studio_leg_correction": [
-		{
-			"line": "motor-none-short-LeftFoot 1 0.225000009 1 / 1 0.300000012 1 / -0.5 -2.84999657 0",
-			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
-		},
-		{
-			"line": "constraint-all-restored-LeftFoot 1 0.360000432 1 / 1 0.300000012 1 / -0.5 -4.83000183 0",
-			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
-		},
-		{
-			"line": "constraint-all-restored-RightLowerLeg 1 1.25 1 / 1 1.25 1 / 0.5 -3.71250153 0",
-			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
-		},
-		{
-			"line": "constraint-all-restored-RightFoot 1 0.300000012 1 / 1 0.300000012 1 / 0.5 -4.87500381 0",
-			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
-		}
-	],
 	"text_family_faces": [
 		{
 			"line": "BuilderExtended Thin Normal 20: 245 20 | 48: 576 48",

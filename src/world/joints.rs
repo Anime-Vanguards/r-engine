@@ -1290,6 +1290,24 @@ pub fn carry(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &
     placed
 }
 
+/// A moving rig's pose before a resize changes its attachments. Carrying each part by the same world displacement
+/// can leave a limb a float step away from where the joints now put it. Finish the last step from the root, leaving
+/// any pose still waiting for the next step alone (Studio 0.751, studio_leg_correction, client and server).
+#[doc(hidden)]
+pub fn place_before_resize(state: &mut State, reflection: &Reflection, hooks: &Hooks, root: InstanceId) {
+    if !state.gravity.moved(root) || state.joints.components.get(&root).is_some_and(|c| c.settled.get()) {
+        return;
+    }
+    let Some((setup, tree)) = tree_for_frames(state, reflection, root) else { return };
+    let Some((assembly, _, 0)) = tree.of(root) else { return };
+    if anchored(state, &setup, root) || assembly.nodes.iter().any(|node| {
+        state.joints.unread.is_late(node.part) || node.parent.as_ref().is_some_and(|edge| state.joints.pending_place(edge.joint).is_some())
+    }) {
+        return;
+    }
+    settle_with_skip(state, reflection, hooks, &setup, assembly, Settling { tolerant: true, skip_place_memo: false, stepped: true });
+}
+
 /// Publish a free assembly's corrected rotation about its centre of mass.
 /// As on a motor step no Changed or network write follows.
 #[doc(hidden)]

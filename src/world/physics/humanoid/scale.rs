@@ -199,6 +199,15 @@ fn size(lua: &Lua, engine: &Engine, h: InstanceId, initial: bool) {
     if !sizes || (!initial && crate::loopback::is_copy(engine, h)) { return; }
     if initial || holds(engine, &engine.state.borrow(), h) {
         hold(engine, h);
+        if !initial {
+            let mut state = engine.state.borrow_mut();
+            if crate::world::humanoid::in_its_world(engine, &state, h)
+                && engine.reflection.name_id("AutomaticScalingEnabled").is_some_and(|key| state.dom.boolean(h, key) != Some(false))
+                && let Some(root) = crate::world::humanoid::root_part(&state, &engine.reflection, h)
+            {
+                crate::world::joints::place_before_resize(&mut state, &engine.reflection, &engine.hooks.borrow(), root);
+            }
+        }
     }
     let _entering = initial.then(|| Entering::new(engine, h));
     if let Err(error) = crate::lua::stubs::resize_humanoid(lua, engine, h, initial) {

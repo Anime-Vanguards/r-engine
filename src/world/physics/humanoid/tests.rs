@@ -2879,6 +2879,63 @@ fn humanoid_with_scale_values_falls_over_a_root_without_its_attachment() {
     "#);
 }
 
+/// A falling limb crosses 32 studs, where float32 spacing changes. Its last applied joint frames still place it
+/// during the resize, even when the motor belongs to the parent or the new attachment is waiting for a step.
+#[test]
+fn humanoid_resize_uses_the_moving_rigs_last_pose() {
+    for context in [RunContext::Client, RunContext::Server] {
+        let (engine, lua) = scene(context);
+        run(&lua, &engine, r#"
+            local post = game:GetService("RunService").PostSimulation
+            for _, attached in {false, true} do
+                local model = Instance.new("Model")
+                local function part(name, y)
+                    local p = Instance.new("Part")
+                    p.Name, p.Size, p.CanCollide = name, Vector3.one, false
+                    p.Position, p.Parent = Vector3.new(0, y, 0), model
+                    return p
+                end
+                local root = part("HumanoidRootPart", 33.25)
+                root.RootPriority = 127
+                local lower = part("LowerTorso", 32)
+                local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+                a.Name, b.Name = "RootRigAttachment", "RootRigAttachment"
+                a.Position, b.Position = Vector3.new(0, -0.85, 0), Vector3.new(0, 0.27, 0)
+                a.Parent, b.Parent = root, lower
+                local offset = a.CFrame * b.CFrame:Inverse()
+                if attached then
+                    local joint = Instance.new("AnimationConstraint")
+                    joint.Name, joint.IsKinematic = "Root", true
+                    joint.Attachment0, joint.Attachment1, joint.Parent = a, b, lower
+                else
+                    local joint = Instance.new("Motor6D")
+                    joint.Name, joint.C0, joint.C1 = "Root", a.CFrame, b.CFrame
+                    joint.Part0, joint.Part1, joint.Parent = root, lower, root
+                end
+                local h = Instance.new("Humanoid")
+                h.RigType, h.RequiresNeck, h.EvaluateStateMachine = Enum.HumanoidRigType.R15, false, false
+                h.Parent, model.PrimaryPart, model.Parent = model, root, workspace
+                local scale = Instance.new("NumberValue")
+                scale.Name, scale.Value, scale.Parent = "BodyHeightScale", 1, h
+                root.AssemblyLinearVelocity = Vector3.new(0, -20, 0)
+                for _ = 1, 8 do post:Wait() if root.Position.Y < 33 then break end end
+                local before = root.CFrame
+                scale.Value = 1.5
+                local expected = (before * offset).Position.Y
+                assert(before.Y < 33 and root.CFrame == before)
+                assert(lower.Position.Y == expected, string.format("at resize %.9g, expected %.9g", lower.Position.Y, expected))
+                scale.Value = 1.25
+                assert(lower.Position.Y == expected, "a second resize must leave the pending attachment for the step")
+                if attached then
+                    post:Wait()
+                    assert(math.abs(lower.Position.Y - (root.CFrame * (a.CFrame * b.CFrame:Inverse())).Y) < 1e-5)
+                end
+                model:Destroy()
+            end
+        "#);
+    }
+}
+
 /// A rig with scales is resized inside the write that brings it into the Workspace: offsets written before it are gone, those written
 /// after it stay (Studio 0.751: tools/parity/probes/rig_entry_offsets.luau).
 #[test]
