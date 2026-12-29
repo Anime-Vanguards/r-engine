@@ -49,10 +49,11 @@ enum Asset {
 /// and not for the Folder holding them or an Animation without one.
 ///
 /// A server never ends an image's fetch (Studio 0.751, `studio_preload_files`): true when an item names an image there, and its report
-/// holds what else it names.
+/// holds what else it names. The last result marks a list of registered clips on a playing client. Each callback has
+/// its own thread, and the already successful clips report before the others (Studio 0.751).
 #[doc(hidden)]
-pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) -> (Option<f64>, Vec<Preloaded>, bool) {
-    let Some((_, names)) = extension(engine).state.borrow().clone() else { return (Some(0.0), vec![None; items.len()], false) };
+pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) -> (Option<f64>, Vec<Preloaded>, bool, bool) {
+    let Some((_, names)) = extension(engine).state.borrow().clone() else { return (Some(0.0), vec![None; items.len()], false, false) };
     let server = engine.options.server();
     let uris = {
         let state = engine.state.borrow();
@@ -110,6 +111,7 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
     let now = engine.state.borrow().sched.now;
     let mut wait: f64 = 0.0;
     let (mut fetching, mut never) = (false, false);
+    let mut registered = again && !server && !engine.options.edit_mode();
     let mut reports = Vec::with_capacity(uris.len());
     for held in uris {
         let Some(held) = held else {
@@ -167,11 +169,12 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
                 // yields to the next task resumption on a playing client (Studio 0.751).
                 wait = wait.max(f64::MIN_POSITIVE);
             }
+            registered &= !fetched && loads && matches!(asset, Asset::Animation(_));
             report.push((uri.to_owned(), loads));
         }
         reports.push(Some(report));
     }
-    ((!fetching).then_some(wait), reports, never)
+    ((!fetching).then_some(wait), reports, never, registered && wait > 0.0 && !fetching)
 }
 
 fn load(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {

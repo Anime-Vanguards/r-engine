@@ -1200,6 +1200,56 @@ fn local_models_and_shared_cache_supply_the_exact_selected_clip() {
 }
 
 #[test]
+fn preload_does_not_wait_for_a_registered_animation_callback_to_finish() {
+    check(
+        r#"
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local Caller = coroutine.running()
+        for _ = 1, 2 do
+            local Started, Finished = false, false
+            Content:PreloadAsync({A}, function(Id, Status)
+                Started = coroutine.running() ~= Caller and Id == A.AnimationId and Status == Enum.AssetFetchStatus.Success
+                task.wait(0.05)
+                Finished = true
+            end)
+            assert(Started and not Finished)
+            task.wait(0.1)
+            assert(Finished)
+        end
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn preload_reports_ready_clips_before_the_next_task_step() {
+    check(
+        r#"
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local B = Sequence({ {0, 1}, {1, 0} })
+        local function Check(Items, Ready)
+            task.wait()
+            local Start, Deferred, Reports = os.clock(), false, 0
+            task.defer(function() Deferred = true end)
+            Content:PreloadAsync(Items, function(Id, Status)
+                assert(Deferred and Status == Enum.AssetFetchStatus.Success)
+                assert((os.clock() - Start < 0.005) == (Ready[Id] == true), "callback phase")
+                Reports += 1
+            end)
+            assert(os.clock() - Start > 0.005 and Reports == #Items, "return phase")
+        end
+        Check({A, A}, {})
+        Check({A, A}, {[A.AnimationId] = true})
+        Check({B, A, B}, {[A.AnimationId] = true})
+        Check({A, B}, {[A.AnimationId] = true, [B.AnimationId] = true})
+        "#,
+        1.0,
+    );
+}
+
+#[test]
 fn preload_of_registered_animations_yields_even_when_already_loaded() {
     check(
         r#"

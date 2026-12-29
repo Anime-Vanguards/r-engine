@@ -1256,7 +1256,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     r.set(
         "PreloadAssets",
-        super::lua_fn(lua, move |lua, (items, again): (LuaTable, Option<bool>)| {
+        super::lua_fn(lua, move |lua, (items, again, report_early): (LuaTable, Option<bool>, Option<bool>)| {
             let mut ids = Vec::new();
             for (index, item) in items.sequence_values::<LuaValue>().enumerate() {
                 let item = item?;
@@ -1267,17 +1267,28 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 }
             }
             let (indices, items): (Vec<_>, Vec<_>) = ids.into_iter().unzip();
-            let (wait, reports, never) = crate::animation::preload_items(&e, &items, again.unwrap_or(true));
+            let (wait, reports, never, separate) = crate::animation::preload_items(&e, &items, again.unwrap_or(true));
             let found = lua.create_table()?;
+            let mut ready = None;
             for (index, report) in indices.into_iter().zip(reports) {
                 let Some(report) = report else { continue };
                 let list = lua.create_table()?;
                 for (uri, loads) in report {
-                    list.raw_push(lua.create_sequence_from([LuaValue::String(lua.create_string(&uri)?), LuaValue::Boolean(loads)])?)?;
+                    let entry = lua.create_sequence_from([LuaValue::String(lua.create_string(&uri)?), LuaValue::Boolean(loads)])?;
+                    // FinishPreload publishes success. Classify the entire list before running any callback, including duplicates.
+                    if separate && report_early == Some(true) && crate::services::content_provider::status(&e, &uri) == "Success" {
+                        let queue = match &ready {
+                            Some(queue) => queue,
+                            None => ready.insert(lua.create_table()?),
+                        };
+                        queue.raw_push(entry)?;
+                    } else {
+                        list.raw_push(entry)?;
+                    }
                 }
                 found.raw_set(index, list)?;
             }
-            Ok((wait, found, never))
+            Ok((wait, found, never, ready, separate))
         })?,
     )?;
     if engine.state.borrow().editable.is_some() {

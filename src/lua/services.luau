@@ -1220,11 +1220,19 @@ local ContentIdArg -- ContentProvider (ContentIdArg, a method's ContentId argume
 -- Poll live downloads before waiting out any first-fetch latency. Publish the final status even without
 -- a callback, before the callback can query it.
 Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
-	local Wait, Assets, Never = R.PreloadAssets(Items)
+	local Wait, Assets, Never, Ready, Separate = R.PreloadAssets(Items, true, Callback and coroutine.isyieldable())
 	if Never and not coroutine.isyieldable() then error("thread is not yieldable", 0) end
 	while Wait == nil and coroutine.isyieldable() do
 		task.wait()
 		Wait, Assets, Never = R.PreloadAssets(Items, false)
+	end
+	if Ready then
+		task.defer(coroutine.running())
+		coroutine.yield()
+		for _, Entry in Ready do
+			R.FinishPreload(Entry[1], true)
+			task.spawn(Callback, Entry[1], EnumItem("AssetFetchStatus", "Success"))
+		end
 	end
 	if Wait and Wait > 0 then
 		task.wait(Wait)
@@ -1237,7 +1245,10 @@ Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
 		for _, Entry in Held do
 			R.FinishPreload(Entry[1], Entry[2])
 			local Final = if Entry[2] then "Success" else "Failure"
-			if Callback then Callback(Entry[1], EnumItem("AssetFetchStatus", Final)) end
+			if Callback then
+				local Status = EnumItem("AssetFetchStatus", Final)
+				if Separate then task.spawn(Callback, Entry[1], Status) else Callback(Entry[1], Status) end
+			end
 		end
 	end
 	if Never then coroutine.yield() end -- (a server never ends an image's fetch: no callback, no status; studio_preload_files.luau)
