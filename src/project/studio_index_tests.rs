@@ -348,6 +348,42 @@ fn kept_read_json_does_not_cache_failed_parses() {
 }
 
 #[test]
+fn a_playing_place_with_no_saved_signal_behavior_fires_inside_new() {
+    let place = decode_scene(br#"<roblox version="4">
+        <Item class="Workspace" referent="RBX0"><Properties><string name="Name">Workspace</string></Properties></Item>
+    </roblox>"#).unwrap();
+    for planned in [false, true] {
+        let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap();
+        let em = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+        let engine = &em.engine;
+        let game = engine.world().game;
+        if planned {
+            SnapshotPlan::from_dom(&engine.reflection, &place, true).instantiate(engine, game);
+        } else {
+            instantiate_snapshot(engine, game, &place);
+        }
+        let call = em.run("Signals", r#"
+            local f = Instance.new("Folder")
+            f.ChildAdded:Once(function() print("child") end)
+            Instance.new("Folder", f)
+            print("returned")
+        "#).unwrap();
+        assert!(call.is_finished().unwrap());
+        let lines: Vec<_> = em.output().into_iter().filter(|line| line.kind == "print").map(|line| line.message).collect();
+        assert_eq!(lines, ["child", "returned"], "planned={planned}");
+        let deferred = decode_scene(br#"<roblox version="4">
+            <Item class="Workspace" referent="RBX0"><Properties><token name="SignalBehavior2">2</token></Properties></Item>
+        </roblox>"#).unwrap();
+        instantiate_snapshot(engine, game, &deferred);
+        instantiate_snapshot(engine, game, &place);
+        let state = engine.state.borrow();
+        let name = engine.reflection.name_id("SignalBehavior").unwrap();
+        let item = engine.reflection.enum_item("SignalBehavior", "Deferred").unwrap();
+        assert!(matches!(state.dom.at(engine.world().workspace).stored(name), Some(crate::value::Value::EnumItem(id)) if *id == item));
+    }
+}
+
+#[test]
 fn a_renamed_workspace_gives_edit_its_saved_signal_behavior() {
     // The same Deferred token as tools/parity/places/bare.rbxlx, with a different service name.
     let place = decode_scene(br#"<roblox version="4">

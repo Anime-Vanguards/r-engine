@@ -1959,13 +1959,18 @@ fn mount_lighting(engine: &Engine, target: InstanceId, plan: &ModelPlan) {
 }
 
 /// The place file's SignalBehavior2 is Workspace.SignalBehavior in the decoded model (tools/parity/places/bare.rbxlx).
-/// The scheduler reads the same property a project's Workspace sets, once the place has loaded.
+/// A saved Workspace without that field behaves like Default in play too (0.751, both sides). Keep
+/// an explicit setting from an earlier mount. The scheduler reads the property once the place has loaded.
 fn mount_signals(engine: &Engine, workspace: InstanceId, plan: &ModelPlan) {
     let reflection = &engine.reflection;
-    if let Some(name) = reflection.name_id("SignalBehavior")
-        && let Some(item) = plan.root_enum(name)
-    {
-        core::raw_set_silent(&mut engine.state.borrow_mut(), reflection, workspace, name, Value::EnumItem(item));
+    let Some(name) = reflection.name_id("SignalBehavior") else { return };
+    let mut state = engine.state.borrow_mut();
+    let saved = plan.root_enum(name);
+    if saved.is_none() && state.dom.at(workspace).stored(name).is_some() {
+        return;
+    }
+    if let Some(item) = saved.or_else(|| reflection.enum_item("SignalBehavior", "Default")) {
+        core::raw_set_silent(&mut state, reflection, workspace, name, Value::EnumItem(item));
     }
 }
 
