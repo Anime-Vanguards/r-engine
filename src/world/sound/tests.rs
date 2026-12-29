@@ -741,7 +741,7 @@ Say("region-ended", S.IsPlaying, S.TimePosition)
     ]);
 }
 
-/// A Sound's writes cost what a 0.747 client and server spend, each charged once (cost.rs SOUND_TIME_POSITION_WRITE, sound_write,
+/// A Sound's writes are each charged once (Studio 0.751 for an unloaded Sound on the server, 0.747 otherwise, cost.rs sound_write,
 /// numeric_string): a TimePosition write a seek whatever it stores, more when it changes and more again for a Sound heard (playing and
 /// loaded); a PlaybackSpeed write quiet unless it changes (held at 20, NaN); a TimePosition of NaN quiet; Volume, Looped and the
 /// regions dearer when heard, the roll-off distances and PlaybackRegionsEnabled not; a numeric string the parse's price more.
@@ -835,13 +835,16 @@ Rows(U, "unloaded")
         for state in ["heard", "paused", "stopped", "unloaded"] {
             let heard = state == "heard";
             let at = |row: &str| format!("{state}/{row}");
-            let tp = ns(if heard { SOUND_TIME_POSITION_HEARD[side] } else { SOUND_TIME_POSITION_CHANGED[side] }) - quiet;
+            // Studio 0.751 server with no client, in multiples of a quiet write (cost.rs unloaded_sound_write).
+            let unloaded = server && state == "unloaded";
+            let held = if unloaded { 6.4 * quiet } else { ns(SOUND_TIME_POSITION_WRITE[side]) } - quiet;
+            let tp = if unloaded { 10.0 * quiet } else { ns(if heard { SOUND_TIME_POSITION_HEARD[side] } else { SOUND_TIME_POSITION_CHANGED[side] }) } - quiet;
             near(&at("tp"), tp);
-            near(&at("tp held"), ns(SOUND_TIME_POSITION_WRITE[side]) - quiet);
+            near(&at("tp held"), held);
             near(&at("tp nan"), 0.0);
             near(&at("tp text"), tp + text("TimePosition"));
-            near(&at("tp held text"), ns(SOUND_TIME_POSITION_WRITE[side]) - quiet + text("TimePosition"));
-            let speed = ns(if heard { SOUND_SPEED_HEARD[side] } else { SOUND_SPEED_CHANGED[side] }) - quiet;
+            near(&at("tp held text"), held + text("TimePosition"));
+            let speed = if unloaded { 6.0 * quiet } else { ns(if heard { SOUND_SPEED_HEARD[side] } else { SOUND_SPEED_CHANGED[side] }) } - quiet;
             near(&at("speed"), speed);
             near(&at("speed text"), speed + text("PlaybackSpeed"));
             for held in ["speed held", "speed past 20", "speed nan"] {
@@ -862,6 +865,60 @@ Rows(U, "unloaded")
             // with no client in this run)
             let replicated = if server { ns(REPLICATED_WRITE[0]) } else { 0.0 };
             near(&at("name"), ns(name_write("Sound", true).unwrap()) + replicated - quiet);
+        }
+    }
+}
+
+/// Studio 0.751, sound_setter_samples and sound_setter_samples_solo. A Sound moved between containers changes price
+/// immediately, including for a seek to its current position, which does not fire Changed.
+#[test]
+fn sound_writes_follow_the_unloaded_sound_and_the_servers_clients() {
+    let rows = r#"
+Frames(1) -- the work clock starts advancing on the first frame
+local S = Instance.new("Sound")
+local function Each(Call)
+	Call()
+	Call()
+	local Start = os.clock()
+	for _ = 1, 100 do Call() end
+	return (os.clock() - Start) / 200
+end
+local function Row(Label, Parent)
+	S.Parent = Parent
+	local Quiet = Each(function() S.Volume = 0.5 S.Volume = 0.5 end)
+	local Held = Each(function() S.TimePosition = 3 S.TimePosition = 3 end)
+	local Seek = Each(function() S.TimePosition = 3 S.TimePosition = 4 end)
+	local Speed = Each(function() S.PlaybackSpeed = 1 S.PlaybackSpeed = 2 end)
+	Say(Label, string.format("%.1f %.1f %.1f", (Held - Quiet) * 1e9, (Seek - Quiet) * 1e9, (Speed - Quiet) * 1e9))
+end
+Row("private", game:GetService("ServerStorage"))
+Row("shared", workspace)
+Row("detached", nil)
+"#;
+    let solo = lines_of("unloaded-solo", "server", rows);
+    let joined = lines_of("unloaded-joined", "loopback", &format!(r#"
+return {{
+	Server = function()
+		game:GetService("Players").PlayerAdded:Wait()
+		Frames(2)
+		{rows}
+	end,
+	Client = function()
+		Frames(10)
+		print("@done")
+	end,
+}}
+"#));
+    // Nanoseconds over a quiet write, allowing the same 1 ns of loop overhead as the setter test above.
+    for (lines, prefix, shared) in [(&solo, "", [297.0, 495.0, 275.0]), (&joined, "server: ", [506.0, 748.0, 335.5])] {
+        for (label, expected) in [("private", [269.5, 374.0, 77.0]), ("shared", shared), ("detached", [5.5, 27.5, 22.0])] {
+            let start = format!("{prefix}{label} ");
+            let row = lines.iter().find_map(|line| line.strip_prefix(&start)).unwrap_or_else(|| panic!("no {start} in {lines:#?}"));
+            let got: Vec<f64> = row.split_whitespace().map(|n| n.parse().unwrap()).collect();
+            assert_eq!(got.len(), expected.len());
+            for (price, want) in got.iter().zip(expected) {
+                assert!((price - want).abs() <= 1.0, "{start}got {price} ns, expected {want} ns in {lines:#?}");
+            }
         }
     }
 }

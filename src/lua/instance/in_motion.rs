@@ -242,7 +242,16 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
         let (changed, sound_price) = if character {
             (crate::services::players::write_character(engine, id, value), None)
         } else {
-            let (changed, price) = crate::world::sound::script_write(engine, id, name, sound.unwrap());
+            let (time, to) = sound.unwrap();
+            let (changed, mut price) = crate::world::sound::script_write(engine, id, name, (time, to));
+            if engine.options.server() && (time || changed) && !to.is_nan() {
+                let state = engine.state.borrow();
+                if crate::world::sound::fast_is_loaded(&state, id) != Some(true) {
+                    let replicated = crate::loopback::replicate::in_lualib::replication(engine, &state, id);
+                    let inside = replicated.is_some() || crate::world::sound::in_data_model(&state, engine.world().game, id);
+                    price = crate::cost::unloaded_sound_write(time, changed, replicated, inside);
+                }
+            }
             (changed, Some(price))
         };
         let state = engine.state.borrow();

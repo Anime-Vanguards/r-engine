@@ -3592,6 +3592,22 @@ pub const SOUND_TIME_POSITION_HEARD: [f64; 2] = [0.55e-6, 0.96e-6];
 pub const SOUND_SPEED_CHANGED: [f64; 2] = [0.125e-6, 0.37e-6];
 pub const SOUND_SPEED_HEARD: [f64; 2] = [0.18e-6, 0.43e-6];
 
+/// Server Script writes to an unloaded Sound, in multiples of a held Volume write. Studio 0.751.0.7511587, three sessions
+/// with no client and three with one, median of 31 samples less an empty loop. In the Workspace, playing, paused or stopped,
+/// a held seek cost 6.09-6.77 with nobody connected and 10.07-10.66 with a client. Changing speed cost 5.85-6.09 and
+/// 6.83-7.21. Outside the DataModel even a seek costs little. The columns are held seek, changed seek and changed speed.
+/// These are whole prices, including replication. A held speed and NaN keep the quiet price in script_write.
+#[doc(hidden)]
+pub fn unloaded_sound_write(time: bool, changed: bool, replicated: Option<bool>, inside: bool) -> f64 {
+    let [held, seek, speed] = match replicated {
+        Some(false) => [6.4, 10.0, 6.0],
+        Some(true) => [10.2, 14.6, 7.1],
+        None if inside => [5.9, 7.8, 2.4],
+        None => [1.1, 1.5, 1.4],
+    };
+    WRITE_QUIET * if !time { speed } else if changed { seek } else { held }
+}
+
 /// A script's write of another of a Sound's members that changes it (world/sound.rs write_price; one that changes nothing is
 /// [`WRITE_QUIET`] on either side), `[client, server]` in us, measured as [`SOUND_TIME_POSITION_WRITE`] (four sessions of each): Volume
 /// 0.088-0.094 and 0.25-0.28, heard 0.19-0.20 and 0.36-0.40; Looped 0.083-0.089 and 0.24-0.28, heard 0.26-0.27 and 0.45-0.49;
@@ -3671,8 +3687,8 @@ pub fn replicated_write(reflection: &Reflection, class: ClassId, property: &str,
 }
 
 /// Whether a member's write is priced by its measurement on each side, whole: a Sound's TimePosition and PlaybackSpeed
-/// ([`SOUND_TIME_POSITION_WRITE`]) and [`sound_write`]'s members, and [`measured_write`]'s. Neither where the instance is nor a
-/// replication moves it.
+/// ([`SOUND_TIME_POSITION_WRITE`], [`unloaded_sound_write`]) and [`sound_write`]'s members, and [`measured_write`]'s. The generic
+/// place and replication charges do not apply.
 pub fn measured_whole(class: &str, property: &str) -> bool {
     (class == "Sound" && (matches!(property, "TimePosition" | "PlaybackSpeed") || sound_write(property, false, true).is_some()))
         || measured_write(class, property, true).is_some()

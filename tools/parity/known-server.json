@@ -255,20 +255,6 @@
 			"why": "an UpDirection a hundredth off straight up: Studio's AirController doesn't turn its root to a new FacingDirection for two seconds, r-engine's does; not fitted"
 		}
 	],
-	"sound_write_price": [
-		{
-			"line": "playing PlaybackSpeed write cheaper than a TimePosition write of the value it holds by 1.7 quiet writes false",
-			"why": "a PlaybackSpeed write on a server costs Roblox more than r-engine: not 1.7 quiet writes under a TimePosition write of the value it holds (recorded 2026-12-28)"
-		},
-		{
-			"line": "paused PlaybackSpeed write cheaper than a TimePosition write of the value it holds by 1.7 quiet writes false",
-			"why": "a PlaybackSpeed write on a server costs Roblox more than r-engine: not 1.7 quiet writes under a TimePosition write of the value it holds (recorded 2026-12-28)"
-		},
-		{
-			"line": "stopped PlaybackSpeed write cheaper than a TimePosition write of the value it holds by 1.7 quiet writes false",
-			"why": "a PlaybackSpeed write on a server costs Roblox more than r-engine: not 1.7 quiet writes under a TimePosition write of the value it holds (recorded 2026-12-28)"
-		}
-	],
 	"weld_model_moves_more": [
 		{
 			"line": "held to A and D: PivotTo as it is stands 0 0 | 0 6 | 0 12 | 0 18  A: J1; B: J1 J3; C: J2 J3; D: J2",
