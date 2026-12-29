@@ -80,35 +80,53 @@ impl Ranks {
     }
 
     /// Studio 0.751, clients_order and clients_join_lists (two sessions each): a marker and a whole subtree added
-    /// at each PlayerAdded both follow the earlier players, latest first. Mixed lists have a different order.
+    /// at each PlayerAdded both follow the earlier players, latest first. A list with setup entries keeps entry order here.
     #[doc(hidden)]
     pub fn order_admissions(&self, parent: InstanceId, keyed: &mut [(u64, InstanceId)]) {
         // The newest batch still has its original subtree order. In the preceding batch, contiguous
         // siblings come across in runs, last run first. Adjacent pairs approximate the measured runs
         // (Studio 0.751, join-siblings, join-subtrees and join-cohorts). The first can be a singleton.
         // Leave the list alone if a later change broke up the tree or replaced any of its children.
+        let [earlier @ .., previous, latest] = self.admissions.as_slice() else { return };
         let rank = self.of(parent);
-        if let [.., previous, _] = self.admissions.as_slice()
-            && keyed.len() > 1
+        if keyed.len() > 1
             && previous.contains(&rank)
             && self.incoming.get(&rank) == Some(&keyed.len())
             && keyed.iter().enumerate().all(|(i, &(key, _))| key == rank + 1 + i as u64)
         {
-            let first = ((rank - previous.start) % 2) as usize;
-            for pair in keyed[first..].chunks_exact_mut(2) {
-                pair.reverse();
-            }
-            keyed.reverse();
+            Self::reverse_runs(keyed, previous.start);
             return;
         }
-        if let Some(latest) = self.admissions.last()
-            && keyed.last().is_some_and(|(key, _)| latest.contains(key))
-        {
-            let at = keyed.partition_point(|(key, _)| *key < latest.start);
-            if at != 0 && keyed[..at].iter().all(|(key, _)| self.admissions.iter().any(|batch| batch.contains(key))) {
-                keyed.rotate_left(at);
-            }
+
+        // Direct siblings show the same runs (join-siblings, join-cohorts). Approximate each
+        // admission as closing a batch: a change since the preceding handlers travels with
+        // the next batch, and changes since the latest handlers stay at the end. In the
+        // recordings those changes can also interleave with a run (join-delays).
+        let end = keyed.partition_point(|(key, _)| *key < latest.end);
+        if end == 0 || !latest.contains(&keyed[end - 1].0) || !self.admissions.iter().any(|batch| batch.contains(&keyed[0].0)) {
+            return;
         }
+        let at = keyed[..end].partition_point(|(key, _)| *key < previous.end);
+        if at == 0 {
+            return;
+        }
+        let from = earlier.last().map_or(previous.start, |batch| batch.end);
+        let start = keyed[..at].partition_point(|(key, _)| *key < from);
+        let older = &mut keyed[start..at];
+        let first = older.partition_point(|(key, _)| *key < previous.start);
+        if first < older.len() && older[first..].windows(2).all(|pair| pair[0].0 + 1 == pair[1].0) {
+            Self::reverse_runs(&mut older[first..], previous.start);
+            older.rotate_left(first);
+        }
+        keyed[..end].rotate_left(at);
+    }
+
+    fn reverse_runs(keyed: &mut [(u64, InstanceId)], start: u64) {
+        let first = usize::from((keyed[0].0 - start).is_multiple_of(2));
+        for pair in keyed[first..].chunks_exact_mut(2) {
+            pair.reverse();
+        }
+        keyed.reverse();
     }
 
     #[inline]

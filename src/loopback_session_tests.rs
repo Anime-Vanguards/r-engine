@@ -2233,6 +2233,59 @@ return {
     }
 }
 
+/// In two sessions each of join-siblings and clients_join_lists (Studio 0.751), the preceding
+/// admission's direct siblings arrive in runs. A write between arrivals can lead the next batch.
+#[test]
+fn late_roster_client_copies_direct_siblings_in_runs() {
+    let harness = r##"
+local Players = game:GetService("Players")
+local Storage = game:GetService("ReplicatedStorage")
+local function Add(Parent, Name)
+	local Item = Instance.new("Folder")
+	Item.Name = Name
+	Item.Parent = Parent
+	return Item
+end
+return {
+	Server = function()
+		Players.CharacterAutoLoads = false
+		local List = Add(Storage, "List")
+		local Trees = Add(Storage, "Trees")
+		Players.PlayerAdded:Connect(function(Player)
+			for _, Suffix in {"a", "b", "c"} do Add(List, Player.Name .. Suffix) end
+			local Tree = Add(nil, Player.Name)
+			for Index = 1, 3 do Add(Tree, tostring(Index)) end
+			Tree.Parent = Trees
+			if DELAYED then
+				task.delay(0.1, function() Add(List, Player.Name) end)
+			end
+		end)
+	end,
+	Client = function()
+		local List = Storage:WaitForChild("List")
+		while #List:GetChildren() < (if DELAYED then 16 else 12) do task.wait() end
+		local Names = {}
+		for _, Item in List:GetChildren() do table.insert(Names, Item.Name) end
+		print(table.concat(Names, " "))
+	end,
+}
+"##;
+    let roster = r#"[{"identity":{"userId":11,"name":"D"}},{"identity":{"userId":22,"name":"C"},"joinAt":0.9},
+        {"identity":{"userId":7,"name":"A"},"joinAt":0.6},{"identity":{"userId":25,"name":"B"},"joinAt":0.3}]"#;
+    for (delayed, early, middle, late) in [
+        ("false", "Da Db Dc Ba Bb Bc Aa Ab Ac Ca Cb Cc", "Ba Bb Bc Db Dc Da Aa Ab Ac Ca Cb Cc", "Aa Ab Ac Da Db Dc Bb Bc Ba Ca Cb Cc"),
+        ("true", "Da Db Dc D Ba Bb Bc B Aa Ab Ac A Ca Cb Cc C", "D Ba Bb Bc Db Dc Da B Aa Ab Ac A Ca Cb Cc C", "B Aa Ab Ac Da Db Dc Bb Bc Ba D A Ca Cb Cc C"),
+    ] {
+        let body = harness.replace("DELAYED", delayed);
+        let summary = run_pair("admission-siblings", &body, None, &["--client-profile", roster]);
+        let lines = lines(&summary);
+        assert_eq!(summary["status"], "ok", "{lines:#?}");
+        for (user, expected) in [(11, early), (25, early), (7, middle), (22, late)] {
+            assert!(has(&lines, &format!("client[{user}] print: {expected}")), "{lines:#?}");
+        }
+    }
+}
+
 /// A list built at PlayerAdded follows the earlier admissions, latest first (clients_order and clients_join_lists).
 /// The roster, ids and names have different orders. Changes after the snapshot still append on every client.
 #[test]
