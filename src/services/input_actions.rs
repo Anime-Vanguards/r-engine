@@ -227,8 +227,11 @@ struct InputActions {
     /// The inputs that moved ([`deliver_motion`]), by KeyCode
     motions: RefCell<Vec<Motion>>,
     /// The actions' events while one input changes several ([`in_order`])
-    told: RefCell<Option<Vec<(InstanceId, NameId, Vec<Value>)>>>,
+    told: RefCell<Option<Vec<Told>>>,
 }
+
+/// An action's event that waits for the others of its input ([`in_order`]): the action, the event and its arguments
+type Told = (InstanceId, NameId, Vec<Value>);
 
 /// A movement's pixels in the frame it last came in, and the (action, binding) pairs it set
 struct Motion {
