@@ -1,7 +1,8 @@
 # source: docs https://create.roblox.com/docs/reference/engine/enums/SignalBehavior
 # source: docs https://create.roblox.com/docs/scripting/events/deferred
+# docs conflict: The pages imply ChildAdded waits for the next resumption point. With Workspace.SignalBehavior saved as AncestryDeferred, Studio 0.751.0.7511587 ran the server handler before the next statement (recording studio-automation r3-cost/results/checked/signals183/signals183-SBAncestryDeferred-1 through -3, 2026-12-29). With Deferred it waited.
 server: a BindableEvent's handler when Fire returns: true
 server: a property's handler when the write returns: true
-server: ChildAdded's handler when the parent is set: false
+server: ChildAdded's handler when the parent is set: true
 server: after a task.wait(): true true true
 server: an event fired in a handler: first starts, second, first ends
