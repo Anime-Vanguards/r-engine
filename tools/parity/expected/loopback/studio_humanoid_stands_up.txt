@@ -1,0 +1,80 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording studio_humanoid_stands_up-2026-12-29
+# frame time: server / client, over 240 Heartbeats at each session's start: 92.1 fps (mean 10.9 ms, sd 1.5 ms, 6.4-19.8 ms) / 103.1 fps (mean 9.7 ms, sd 1.8 ms, 5.0-13.8 ms), 136.7 fps (mean 7.3 ms, sd 9.3 ms, 0.0-67.0 ms) / 236.7 fps (mean 4.2 ms, sd 1.9 ms, 0.0-9.1 ms), 98.4 fps (mean 10.2 ms, sd 1.9 ms, 7.1-24.1 ms) / 101.6 fps (mean 9.8 ms, sd 0.9 ms, 7.6-13.9 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-29
+server: R15, Sit for 0.1 s, standing: sank true, passes its height false, stands true, walks on false
+server: R15, Sit for 0.5 s, standing: sank true, passes its height false, stands true, walks on false
+server: R15, Sit for 2 s, standing: sank true, passes its height false, stands true, walks on false
+server: R15, Sit for 0.5 s, walking: sank true, passes its height false, stands true, walks on true
+server: R15, PlatformStand for 0.1 s, standing: sank true, passes its height false, stands true, walks on false
+server: R15, PlatformStand for 0.5 s, standing: sank true, passes its height false, stands true, walks on false
+server: R15, PlatformStand for 2 s, standing: sank true, passes its height false, stands true, walks on false
+server: R15, PlatformStand for 0.5 s, walking: sank true, passes its height false, stands true, walks on true
+server: R15, gravity 196.2, 0.06 below: passes its height from a speed under the edge false, over it true
+server: R15, gravity 196.2, 0.12 below: passes its height from a speed under the edge false, over it true
+server: R15, gravity 70, 0.06 below: passes its height from a speed under the edge false, over it true
+server: R15, gravity 70, 0.12 below: passes its height from a speed under the edge false, over it true
+server: R15, gravity 70, 0.06 below, a mover elsewhere: passes its height from a speed under the edge false, over it true
+server: R15, gravity 70, 0.06 below, a wall 0.02 before it: passes its height from a speed under the edge false, over it true
+server: R15, HipHeight 0 more: rises as if thrown up to 0.05 of its height below it
+server: R15, HipHeight 1 more: rises as if thrown up to 0.05 of its height below it
+server: R15, HipHeight 3 more: rises as if thrown up to 0.05 of its height below it
+server: R15, gravity 5, 0.2 over its height: down in 0.15 s true
+server: R15, gravity 40, 0.8 below: passes its height true, by over 0.25 false
+server: R6, Sit for 0.1 s, standing: sank true, passes its height false, stands true, walks on false
+server: R6, Sit for 0.5 s, standing: sank true, passes its height false, stands true, walks on false
+server: R6, Sit for 2 s, standing: sank true, passes its height false, stands true, walks on false
+server: R6, Sit for 0.5 s, walking: sank true, passes its height false, stands true, walks on true
+server: R6, PlatformStand for 0.1 s, standing: sank true, passes its height false, stands true, walks on false
+server: R6, PlatformStand for 0.5 s, standing: sank true, passes its height false, stands true, walks on false
+server: R6, PlatformStand for 2 s, standing: sank true, passes its height false, stands true, walks on false
+server: R6, PlatformStand for 0.5 s, walking: sank true, passes its height false, stands true, walks on true
+server: R6, gravity 196.2, 0.06 below: passes its height from a speed under the edge false, over it true
+server: R6, gravity 196.2, 0.12 below: passes its height from a speed under the edge false, over it true
+server: R6, gravity 70, 0.06 below: passes its height from a speed under the edge false, over it true
+server: R6, gravity 70, 0.12 below: passes its height from a speed under the edge false, over it true
+server: R6, gravity 70, 0.06 below, a mover elsewhere: passes its height from a speed under the edge false, over it true
+server: R6, gravity 70, 0.06 below, a wall 0.02 before it: passes its height from a speed under the edge false, over it true
+server: R6, HipHeight 0 more: rises as if thrown up to 0.05 of its height below it
+server: R6, HipHeight 1 more: rises as if thrown up to 0.05 of its height below it
+server: R6, HipHeight 3 more: rises as if thrown up to 0.05 of its height below it
+server: R6, gravity 5, 0.2 over its height: down in 0.15 s true
+server: R6, gravity 40, 0.8 below: passes its height true, by over 0.25 false
+client: R15, Sit for 0.1 s, standing: sank true, passes its height false, stands true, walks on false
+client: R15, Sit for 0.5 s, standing: sank true, passes its height false, stands true, walks on false
+client: R15, Sit for 2 s, standing: sank true, passes its height false, stands true, walks on false
+client: R15, Sit for 0.5 s, walking: sank true, passes its height false, stands true, walks on true
+client: R15, PlatformStand for 0.1 s, standing: sank true, passes its height false, stands true, walks on false
+client: R15, PlatformStand for 0.5 s, standing: sank true, passes its height false, stands true, walks on false
+client: R15, PlatformStand for 2 s, standing: sank true, passes its height false, stands true, walks on false
+client: R15, PlatformStand for 0.5 s, walking: sank true, passes its height false, stands true, walks on true
+client: R15, gravity 196.2, 0.06 below: passes its height from a speed under the edge false, over it true
+client: R15, gravity 196.2, 0.12 below: passes its height from a speed under the edge false, over it true
+client: R15, gravity 70, 0.06 below: passes its height from a speed under the edge false, over it true
+client: R15, gravity 70, 0.12 below: passes its height from a speed under the edge false, over it true
+client: R15, gravity 70, 0.06 below, a mover elsewhere: passes its height from a speed under the edge false, over it true
+client: R15, gravity 70, 0.06 below, a wall 0.02 before it: passes its height from a speed under the edge false, over it true
+client: R15, HipHeight 0 more: rises as if thrown up to 0.05 of its height below it
+client: R15, HipHeight 1 more: rises as if thrown up to 0.05 of its height below it
+client: R15, HipHeight 3 more: rises as if thrown up to 0.05 of its height below it
+client: R15, gravity 5, 0.2 over its height: down in 0.15 s true
+client: R15, gravity 40, 0.8 below: passes its height true, by over 0.25 false
+client: R6, Sit for 0.1 s, standing: sank true, passes its height false, stands true, walks on false
+client: R6, Sit for 0.5 s, standing: sank true, passes its height false, stands true, walks on false
+client: R6, Sit for 2 s, standing: sank true, passes its height false, stands true, walks on false
+client: R6, Sit for 0.5 s, walking: sank true, passes its height false, stands true, walks on true
+client: R6, PlatformStand for 0.1 s, standing: sank true, passes its height false, stands true, walks on false
+client: R6, PlatformStand for 0.5 s, standing: sank true, passes its height false, stands true, walks on false
+client: R6, PlatformStand for 2 s, standing: sank true, passes its height false, stands true, walks on false
+client: R6, PlatformStand for 0.5 s, walking: sank true, passes its height false, stands true, walks on true
+client: R6, gravity 196.2, 0.06 below: passes its height from a speed under the edge false, over it true
+client: R6, gravity 196.2, 0.12 below: passes its height from a speed under the edge false, over it true
+client: R6, gravity 70, 0.06 below: passes its height from a speed under the edge false, over it true
+client: R6, gravity 70, 0.12 below: passes its height from a speed under the edge false, over it true
+client: R6, gravity 70, 0.06 below, a mover elsewhere: passes its height from a speed under the edge false, over it true
+client: R6, gravity 70, 0.06 below, a wall 0.02 before it: passes its height from a speed under the edge false, over it true
+client: R6, HipHeight 0 more: rises as if thrown up to 0.05 of its height below it
+client: R6, HipHeight 1 more: rises as if thrown up to 0.05 of its height below it
+client: R6, HipHeight 3 more: rises as if thrown up to 0.05 of its height below it
+client: R6, gravity 5, 0.2 over its height: down in 0.15 s true
+client: R6, gravity 40, 0.8 below: passes its height true, by over 0.25 false

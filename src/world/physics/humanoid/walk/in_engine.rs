@@ -44,6 +44,9 @@ pub struct Batch {
     pub stepping: Vec<bool>,
     #[doc(hidden)]
     pub frames: usize,
+    /// How often `check` held a walker's own calculation against the ordinary step's result.
+    #[doc(hidden)]
+    pub checked: usize,
     #[doc(hidden)]
     pub reads: Option<(crate::InstanceId, crate::NameId, Vec<glam::Affine3A>)>,
 }

@@ -11,6 +11,16 @@ pub fn support_speed(error: f32, relative: f32, dt: f32) -> f32 {
 #[doc(hidden)]
 pub fn spring_acceleration(error: f32, relative: f32) -> f32 { 3000.0 * error - 110.0 * relative }
 
+/// The speed a tick on of a character `error` studs below its standing height, `target` studs above the floor. The spring brakes a rise
+/// harder than gravity does, but not in the last twentieth of that height when the speed it leaves would carry the character there
+/// all the same: then the character just coasts. (`depth` is where it is now, `error` what the spring has, held for two ticks at a time
+/// for a player's own character.) (Studio 0.751: the ticks in motion/tests.rs, tools/parity/probes/loopback/studio_humanoid_stands_up.luau)
+#[doc(hidden)]
+pub fn rising_speed(error: f32, depth: f32, velocity: f32, target: f32, gravity: f32, dt: f32) -> f32 {
+    let speed = support_speed(error, velocity, dt);
+    if depth < 0.05 * target && speed * speed > 2.0 * gravity * depth { speed.max(velocity - gravity * dt) } else { speed }
+}
+
 /// What a Humanoid does in each of two ticks while a mover acts on its character (`pushed_change`).
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
