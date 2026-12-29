@@ -306,7 +306,7 @@ pub struct Bridge {
     pub stats: RefCell<Stats>,
     /// Which properties replicate (made at the join)
     pub filter: RefCell<Option<std::rc::Rc<super::replicate::Filter>>>,
-    /// When each server instance came into the replicated containers, until the join's copy (the order it lists them in)
+    /// When each server instance came into the replicated containers, until the last join's copy
     pub ranks: RefCell<super::replicate::Ranks>,
     /// The client engine (the server's way to it: a bundle the server imports goes to the client's copy at once, lazy.rs)
     pub client: RefCell<std::rc::Weak<crate::Engine>>,

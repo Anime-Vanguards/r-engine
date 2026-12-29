@@ -31,7 +31,8 @@
 //! - Order: each side keeps its lists as a client does (dom.rs Children: out of a list of more than 20 the last child takes a
 //!   taken one's place), so the server's changes leave the client's lists in the server's order; but the join's copy lists
 //!   each list in the order its children came into the containers ([`Ranks`]: tools/parity/probes/loopback/child_order.luau), a
-//!   later client's Players the players before its own the last first ([`push_players`]).
+//!   later client's Players the players before its own the last first ([`push_players`]), and lists built at those joins
+//!   the latest batch first ([`push_joined`]).
 //!
 //! The client applies them at its receive point through the engine's setters, so its events fire, deferred, as for a
 //! script's change; a physics move arrives without Changed. Of what the client does, only its own tools' moves and grips reach the
@@ -107,7 +108,7 @@ fn in_containers(state: &State, reflection: &Reflection, game: InstanceId, class
 }
 
 /// Starts the server's [`Ranks`] (a loopback pair's link): what the containers hold now is ranked in the server's order, and a
-/// hook ranks each instance that comes into them until the join's copy.
+/// hook ranks each instance that comes into them until the last join's copy.
 pub fn install_ranks(server: &Rc<Engine>, bridge: &Rc<Bridge>) {
     let game = server.world().game;
     let classes: Vec<ClassId> = CONTAINERS.iter().filter_map(|&name| server.reflection.class_id(name)).collect();
@@ -145,6 +146,7 @@ pub fn install_ranks(server: &Rc<Engine>, bridge: &Rc<Bridge>) {
 /// scratch.
 fn push_joined<P: Copy>(state: &State, ranks: &Ranks, node: InstanceId, copy: P, keyed: &mut Vec<(u64, InstanceId)>, stack: &mut Vec<(InstanceId, P)>) {
     rank_children(state, ranks, node, keyed);
+    ranks.order_admissions(keyed);
     stack.extend(keyed.iter().rev().map(|&(_, child)| (child, copy)));
 }
 
@@ -152,8 +154,7 @@ fn push_joined<P: Copy>(state: &State, ranks: &Ranks, node: InstanceId, copy: P,
 /// before its own are listed with the last of them first, then the others in the order they came (measured, Studio 0.747, sessions
 /// of four real clients joined one after another, two takes alike: clients 2 to 4 listed 2,1 / 3,2,1 / 4,3,1,2, their own first and
 /// a later player after them; tools/parity/probes/loopback/clients_order.luau, clients_join_lists.luau. Measured up to three players
-/// before a client; the other lists a later client is sent come in an order of the session's join stream that follows no rule of
-/// the list, which a roster joining at one boundary does not have: clients_join_lists.luau, known-loopback.json)
+/// before a client. For lists made at those joins see [`push_joined`].)
 #[allow(clippy::too_many_arguments)]
 fn push_players<P: Copy>(state: &State, ranks: &Ranks, players: InstanceId, copy: P, own: InstanceId, keyed: &mut Vec<(u64, InstanceId)>, stack: &mut Vec<(InstanceId, P)>) {
     rank_children(state, ranks, players, keyed);
@@ -279,14 +280,18 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
         *joiner.bridge.before_join.borrow_mut() = held;
     }
     let copying = crate::timing::start("loopback: join: copy");
-    // (each list in the order its children came into the containers: Ranks, which stop here)
-    let ranks = std::mem::take(&mut *joining[0].server_bridge.ranks.borrow_mut());
+    let order = &joining[0].server_bridge.ranks;
+    let mut ranks = std::mem::take(&mut *order.borrow_mut());
     // (the players' PlayerGuis: each client is sent its own alone)
     let guis = player_guis(server);
     let server_end = server.loopback();
     for (joiner, pairs) in joining.iter().zip(&pairs_of) {
         let private = hidden_at_join(server, &filter, joiner.server_bridge, &guis, joiner.server_player);
         copy_into(server, server_end.as_deref(), joiner, pairs, &ranks, &filter, &private);
+    }
+    if server_end.as_ref().is_some_and(|end| end.links.borrow().len() > joining.len()) {
+        ranks.after_join(true);
+        *order.borrow_mut() = ranks;
     }
     // (a place file's LightingStyle and PrioritizeLightingQuality, which a client takes from its Technology where the file has no
     // migration marker: project.rs migrate_place_lighting; Compatibility's effects come over with the server's Lighting, so no
@@ -363,7 +368,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
 /// A roster's client that joins a session in progress (loopback/mod.rs `join_late`): the copy [`join`] gives a client, of the
 /// server's replicated containers as they are now (its player, already in Players, paired with its local player), into a session
 /// whose changes replicate already: the containers stay marked and the hooks stay, the client's bridge takes the session's filter
-/// and its own forgetting of freed instances. Each list is in the server's order (the ranks stopped at the session's join). What
+/// and its own forgetting of freed instances. The server keeps entry ranks until the last client has its copy. What
 /// the session's hidden table held for the client's bit from before (a client that had not joined lacked nothing yet) goes first.
 pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
     let server_end = server.loopback().ok_or("not a loopback server")?;
@@ -386,7 +391,7 @@ pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
     server_end.hidden.borrow_mut().forget_bit(joiner.bridge.bit.get());
     let guis = player_guis(server);
     let private = hidden_at_join(server, &filter, joiner.server_bridge, &guis, joiner.server_player);
-    copy_into(server, Some(&server_end), joiner, &pairs, &Ranks::default(), &filter, &private);
+    copy_into(server, Some(&server_end), joiner, &pairs, &server_end.bridge.ranks.borrow(), &filter, &private);
     let migrated = server.state.borrow().project.migrated_lighting.for_client();
     if migrated != Default::default()
         && let Some(&(_, _, copy)) = pairs.iter().find(|&&(name, _, _)| name == "Lighting")

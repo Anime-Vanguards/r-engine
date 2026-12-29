@@ -448,6 +448,7 @@ fn join_late(here: &Emulator, link: &Link, due: u64) -> Result<(), String> {
             }
         }
     }
+    link.server_bridge.ranks.borrow_mut().after_join(link.late.get() != 0);
     Ok(())
 }
 
@@ -996,6 +997,9 @@ fn step_both(lua: &Lua, client: &Rc<Engine>, server: Option<Option<f64>>, durati
         duration,
     );
     link.step_here(here, duration)?;
+    if link.late.get() != 0 {
+        link.server_bridge.ranks.borrow_mut().finish_admission();
+    }
     // (the roster's clients whose join time this frame reached: their players come in before the frame's changes go out)
     let late = late_due(link, here.engine.state.borrow().sched.now);
     if late != 0 {

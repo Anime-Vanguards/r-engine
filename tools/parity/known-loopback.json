@@ -15,52 +15,38 @@
 			"why": "the real engine's player is signed in to no account, so the web refuses each question about its friends (HTTP 401 or 403); r-engine answers as for a player with no friends (false, empty lists), or from the client profile's friends"
 		}
 	],
-	"clients_order": [
-		{
-			"line": "client3: players 3,2,1,4 children 3,2,1,4 joins J2,J1,J3,J4",
-			"why": "the real session's clients joined one after another, as r-engine's do here (ten seconds apart, the probe's joinAt): a later client is sent what came in before it with its join, in an order of the session's join stream (clients_join_lists), where r-engine sends each list in the order it came in. The players' order matches: r-engine lists a later client's earlier players with the last first"
-		},
-		{
-			"line": "client4: players 4,3,1,2 children 4,3,1,2 joins J3,J1,J2,J4",
-			"why": "the real session's clients joined one after another, as r-engine's do here (ten seconds apart, the probe's joinAt): a later client is sent what came in before it with its join, in an order of the session's join stream (clients_join_lists), where r-engine sends each list in the order it came in. The players' order matches: r-engine lists a later client's earlier players with the last first"
-		}
-	],
 	"clients_join_lists": [
 		{
 			"line": "client3: joins K1,J2a,J2b,J2c,J1b,J1c,J1a,K2,J3a,J3b,J3c,K3,J4a,J4b,J4c,K4",
-			"why": "the real session's clients joined one after another, as r-engine's do here (ten seconds apart, the probe's joinAt): a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike and a third gave client 4 another `long` line, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
 		},
 		{
 			"line": "client3: nest N2,N1,N3,N4 N2:n1,n2,n3 N1:n2,n3,n1 N3:n1,n2,n3 N4:n1,n2,n3",
-			"why": "the real session's clients joined one after another, as r-engine's do here (ten seconds apart, the probe's joinAt): a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike and a third gave client 4 another `long` line, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
 		},
 		{
 			"line": "client2: before B6,B1,B2,B3,B4,B5",
-			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
 		},
 		{
 			"line": "client2: long L18,L19,L20,L21,L22,L2,L12,L13,L14,L15,L16,L17,L6,L7,L8,L9,L10,L11,L1,L3,L4,L5",
-			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
-		},
-		{
-			"line": "client3: long L1,L3,L4,L5,L6,L7,L8,L9,L10,L11,L12,L13,L14,L15,L16,L17,L18,L19,L20,L21,L22,L2",
-			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
 		},
 		{
 			"line": "client4: before B6,B1,B2,B3,B4,B5",
-			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
 		},
 		{
 			"line": "client4: long L12,L13,L14,L15,L16,L17,L6,L7,L8,L9,L10,L11,L18,L19,L1,L3,L4,L5,L20,L21,L22,L2",
-			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
 		},
 		{
 			"line": "client4: joins K2,J3a,J3b,J3c,J1a,J1b,J1c,J2b,J2c,J2a,K1,K3,J4a,J4b,J4c,K4",
-			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
 		},
 		{
 			"line": "client4: nest N3,N1,N2,N4 N3:n1,n2,n3 N1:n1,n2,n3 N2:n2,n3,n1 N4:n1,n2,n3",
-			"why": "a client that joins after another is sent what came in before it in an order of the session's join stream: two sessions gave these lines alike, but no rule of the list does (a list of six made before any join read B1 to B6 on the third client and B2 to B6, B1 on the second and fourth, nothing in it changed); r-engine sends every client each list in the order its children came in, as the first client is sent it (child_order)"
+			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
 		}
 	],
 	"player_chatted_legacy": [

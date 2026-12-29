@@ -36,7 +36,7 @@ impl Withheld {
     }
 }
 
-/// When each server instance came into the replicated containers, from the link to the join's copy: the order a joining client
+/// When each server instance came into the replicated containers, from the link to the last join's copy: the order a joining client
 /// is sent each list in (Studio 0.747, client and server: tools/parity/probes/loopback/child_order.luau). The server keeps its
 /// lists as a client does (dom.rs Children), but the copy lists a list's children in the order they came into the containers:
 /// one taken out closes its gap there, one that leaves the containers and comes back goes last, one moved to another list in
@@ -50,12 +50,47 @@ pub struct Ranks {
     #[doc(hidden)]
     pub by_slot: Vec<u64>,
     next: u64,
-    /// Ranking (from the link to the join's copy)
+    /// Ranks given out between each join's copy and the end of the next server step (the deferred PlayerAdded handlers).
+    admissions: Vec<std::ops::Range<u64>>,
+    /// Ranking (from the link to the last join's copy)
     #[doc(hidden)]
     pub on: bool,
 }
 
 impl Ranks {
+    /// Start one batch for all clients admitted together. The final join has no later reader.
+    #[doc(hidden)]
+    pub fn after_join(&mut self, more: bool) {
+        if more {
+            self.admissions.push(self.next + 1..u64::MAX);
+        } else {
+            *self = Self::default();
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn finish_admission(&mut self) {
+        if let Some(batch) = self.admissions.last_mut()
+            && batch.end == u64::MAX
+        {
+            batch.end = self.next + 1;
+        }
+    }
+
+    /// Studio 0.751, clients_order and clients_join_lists (two sessions each): a marker and a whole subtree added
+    /// at each PlayerAdded both follow the earlier players, latest first. Mixed lists have a different order.
+    #[doc(hidden)]
+    pub fn order_admissions(&self, keyed: &mut [(u64, InstanceId)]) {
+        if let Some(latest) = self.admissions.last()
+            && keyed.last().is_some_and(|(key, _)| latest.contains(key))
+        {
+            let at = keyed.partition_point(|(key, _)| *key < latest.start);
+            if at != 0 && keyed[..at].iter().all(|(key, _)| self.admissions.iter().any(|batch| batch.contains(key))) {
+                keyed.rotate_left(at);
+            }
+        }
+    }
+
     #[inline]
     #[doc(hidden)]
     pub fn of(&self, id: InstanceId) -> u64 {

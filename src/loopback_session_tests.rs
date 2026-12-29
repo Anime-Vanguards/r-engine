@@ -2178,6 +2178,60 @@ fn a_roster_client_with_a_join_time_joins_the_session_in_progress() {
     assert!(!lines.iter().any(|line| line.contains("never joined")), "{lines:#?}");
 }
 
+/// A list built at PlayerAdded follows the earlier admissions, latest first (clients_order and clients_join_lists).
+/// The roster, ids and names have different orders. Changes after the snapshot still append on every client.
+#[test]
+fn a_late_roster_client_lists_the_latest_admission_first() {
+    let harness = r##"
+local Players = game:GetService("Players")
+local Storage = game:GetService("ReplicatedStorage")
+local function Add(Parent, Name)
+	local Child = Instance.new("Folder")
+	Child.Name = Name
+	Child.Parent = Parent
+	return Child
+end
+local function Names(Parent)
+	local Out = {}
+	for _, Child in Parent:GetChildren() do
+		table.insert(Out, Child.Name)
+	end
+	return table.concat(Out)
+end
+return {
+	Server = function()
+		Players.CharacterAutoLoads = false
+		local Marks = Add(Storage, "Marks")
+		local Mixed = Add(Storage, "Mixed")
+		Add(Mixed, "_")
+		local List = Add(Storage, "List")
+		for I = 1, 23 do Add(List, tostring(I)) end
+		local First = List["1"]
+		First.Parent = nil
+		First.Parent = List
+		Players.PlayerAdded:Connect(function(Player)
+			Add(Marks, Player.Name)
+			Add(Mixed, Player.Name)
+		end)
+	end,
+	Client = function()
+		local List = Storage.List:GetChildren()
+		while #Storage.Marks:GetChildren() < 4 do task.wait() end
+		print(Names(Storage.Marks), Names(Storage.Mixed))
+		assert(List[1].Name == "2" and List[#List].Name == "1", "entry order")
+	end,
+}
+"##;
+    let roster = r#"[{"identity":{"userId":70,"name":"D"}},{"identity":{"userId":3,"name":"B"},"joinAt":0.9},
+        {"identity":{"userId":44,"name":"A"},"joinAt":0.3},{"identity":{"userId":9,"name":"C"},"joinAt":0.6}]"#;
+    let summary = run_pair("late-order", harness, None, &["--client-profile", roster]);
+    let lines = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{lines:#?}");
+    for (user, expected) in [(70, "DACB"), (44, "DACB"), (9, "ADCB"), (3, "CDAB")] {
+        assert!(has(&lines, &format!("client[{user}] print: {expected} _DACB")), "{lines:#?}");
+    }
+}
+
 /// With a harness, a roster client that joins later runs the harness's `Client` part when it joins, as one at the start does when
 /// the session starts; a join time the run never reaches says so, and nothing of that client runs
 #[test]
