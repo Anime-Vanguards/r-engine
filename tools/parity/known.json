@@ -1,10 +1,4 @@
 {
-	"animation_clips": [
-		{
-			"line": "copies of 8 yields ",
-			"why": "AnimationClipProvider:GetAnimationClipAsync of a CurveAnimation asset that a track loaded before returns at once on a client and a server (a KeyframeSequence asset's first call still yields); r-engine yields once; open as ANIM-CURVE-CLIP-NO-YIELD"
-		}
-	],
 	"camera_float_steps": [
 		{
 			"line": "write start 19 22.680875778198242 10.754839897155762",

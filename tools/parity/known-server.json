@@ -1,10 +1,4 @@
 {
-	"animation_clips": [
-		{
-			"line": "copies of 8 yields ",
-			"why": "AnimationClipProvider:GetAnimationClipAsync of a CurveAnimation asset that a track loaded before returns at once on a client and a server (a KeyframeSequence asset's first call still yields); r-engine yields once; open as ANIM-CURVE-CLIP-NO-YIELD"
-		}
-	],
 	"arg_checks": [
 		{
 			"line": "loaders-logged [ContentId: rbxassetid://1 failed due to: Request asset was not found] [ContentId: rbxassetid://1 failed due to: Request asset was not found]",

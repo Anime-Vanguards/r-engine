@@ -499,6 +499,38 @@ fn a_registered_clips_first_track_takes_it_a_frame_later() {
     );
 }
 
+#[test]
+fn a_loaded_registered_curve_gives_its_first_provider_copy_without_yielding() {
+    check(
+        r#"
+        local Clips = game:GetService("AnimationClipProvider")
+        local _, Animator = Rig()
+        local Original, Position = Instance.new("CurveAnimation"), Instance.new("Vector3Curve")
+        local Root, Torso, Arm = Instance.new("Folder"), Instance.new("Folder"), Instance.new("Folder")
+        Root.Name, Torso.Name, Arm.Name, Position.Name = "HumanoidRootPart", "Torso", "Right Arm", "Position"
+        Position.Parent, Arm.Parent, Torso.Parent, Root.Parent = Arm, Torso, Root, Original
+        for _, Time in { 0, 2 } do Position:X():InsertKey(FloatCurveKey.new(Time, 1, Enum.KeyInterpolationMode.Linear)) end
+        local Curve = Instance.new("Animation")
+        Curve.AnimationId = Clips:RegisterAnimationClip(Original)
+        local Keys = Sequence({ { 0, 0 }, { 1, 1 } })
+        local A, B = Animator:LoadAnimation(Curve), Animator:LoadAnimation(Keys)
+        task.wait() task.wait()
+        assert(A.Length == 2 and B.Length == 1, `loaded curve {A.Length}, sequence {B.Length}`)
+        local function Get(Animation, ShouldYield)
+            local Yielded = false
+            task.defer(function() Yielded = true end)
+            local Copy = Clips:GetAnimationClipAsync(Animation.AnimationId)
+            assert(Yielded == ShouldYield, Copy.ClassName)
+            return Copy
+        end
+        local First = Get(Curve, false)
+        assert(First ~= Original and First:IsA("CurveAnimation") and Get(Curve, false) == First)
+        assert(Get(Keys, true) == Get(Keys, false))
+        "#,
+        1.0,
+    );
+}
+
 /// A track of a rig outside the DataModel loads its registered clip as the rig comes in: at once when the clip is loaded, or when
 /// AnimationClipProvider has given a copy out, which it then plays with its edits; else at the next PreAnimation
 /// (tools/parity/probes/animation_registered_unplaced.luau).

@@ -769,6 +769,16 @@ pub fn is_loaded(engine: &Engine, uri: &str) -> bool {
     is_active(uri) || loader(engine).borrow().loaded.contains(uri.trim())
 }
 
+/// A registered curve that has finished loading is available to AnimationClipProvider immediately,
+/// even on its first request for a copy. A loaded KeyframeSequence still yields for that first copy
+/// (Studio 0.751, animation_clips on the client and server).
+#[doc(hidden)]
+pub fn loaded_curve(engine: &Engine, uri: &str) -> bool {
+    let slot = loader(engine).borrow();
+    let key = uri.trim();
+    slot.loaded.contains(key) && matches!(slot.snapshots.get(key), Some(Some(clip)) if clip.curve)
+}
+
 /// Whether `uri` is an id of AnimationClipProvider:RegisterActiveAnimationClip
 #[doc(hidden)]
 pub fn is_active(uri: &str) -> bool {

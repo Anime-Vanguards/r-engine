@@ -1215,12 +1215,14 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         })?,
     )?;
     // AnimationClipProvider:GetAnimationClipAsync's clip, else nil and the error, or false for an id that never answers; with
-    // `kept`, the copy it gave before or nil
+    // `kept`, return a previous copy or make the first copy of an already loaded curve without waiting.
     let e = engine.clone();
     r.set(
         "AnimationClip",
         super::lua_fn(lua, move |lua, (uri, kept): (String, Option<bool>)| match kept {
-            Some(true) => Ok((crate::animation::source::earlier_copy(&e, &uri, false).map_or(Ok(LuaValue::Nil), |copy| instance_value(lua, &e, copy))?, None)),
+            Some(true) if !crate::animation::source::loaded_curve(&e, &uri) => {
+                Ok((crate::animation::source::earlier_copy(&e, &uri, false).map_or(Ok(LuaValue::Nil), |copy| instance_value(lua, &e, copy))?, None))
+            }
             _ => match crate::animation::source::animation_clip(&e, &uri) {
                 Ok(clip) => Ok((instance_value(lua, &e, clip)?, None)),
                 Err(error) if error == crate::animation::source::NEVER => Ok((LuaValue::Boolean(false), None)),
