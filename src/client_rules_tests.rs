@@ -316,11 +316,11 @@ fn the_mouse_wheel_drives_its_actions_for_a_frame() {
         "#,
         0.2,
     );
-    assert_eq!(lines.first().map(String::as_str), Some("print: read -120 60 false"), "{lines:?}");
+    assert_eq!(lines.first().map(String::as_str), Some("print: read -119.99999237060547 59.999996185302734 false"), "{lines:?}");
     assert_eq!(lines.last().map(String::as_str), Some("print: later 0 true"), "{lines:?}");
     let mut events: Vec<&str> = lines[1..lines.len() - 1].iter().map(String::as_str).collect();
     events.sort();
-    assert_eq!(events, ["print: Back -0", "print: Back 60", "print: One -120", "print: One 0"], "{lines:?}");
+    assert_eq!(events, ["print: Back -0", "print: Back 59.999996185302734", "print: One -119.99999237060547", "print: One 0"], "{lines:?}");
 }
 
 /// What a client stores (tools/parity/probes/cframe_stores.luau): an Attachment's CFrame as an Axis then a SecondaryAxis write,

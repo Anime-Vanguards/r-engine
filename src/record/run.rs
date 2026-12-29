@@ -103,7 +103,8 @@ pub struct RecordArgs {
     pub receive_buffer: bool,
     /// `--host-clock` (`run`): the harness's Context has HostElapsedSeconds, the machine's own clock
     pub host_clock: bool,
-    /// `--mouse`: the harness's Context has Pointer and Button, the player's mouse over the 3D world (world/interact.rs)
+    /// `--mouse`: the harness's Context has Pointer and Button, the player's mouse over the 3D world (world/interact.rs), and Key, Stick,
+    /// Wheel and GuiButton, what InputActions hear (services/input_actions.rs)
     pub mouse: bool,
 }
 
@@ -2464,7 +2465,9 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // Context.Pointer(X, Y) and Context.Button(Name, Down), in a run with `--mouse` alone (a parity probe whose line says `mouse`): the
     // player's mouse moves to (X, Y) of the viewport, GetMouseLocation's pixels (nil: off the world), and MouseButton1 or MouseButton2
     // goes down or up there, as a host replaying a person's input gives them (world/interact.rs `pointer`, `button`): ClickDetectors
-    // hear them. Nothing takes the press first. Without the flag nothing is made for them, as for HostElapsedSeconds.
+    // hear them. Nothing takes the press first. Context.Key(KeyCode, Down), Context.Stick(KeyCode, X, Y), Context.Wheel(Notches) and
+    // Context.GuiButton(Button, Down) are what InputActions hear of a keyboard, a gamepad, the wheel and a pressed GuiButton
+    // (services/input_actions.rs `deliver` and the rest). Without the flag nothing is made for them, as for HostElapsedSeconds.
     if checkpoint.mouse.get() {
         let e = engine.clone();
         context.set(
@@ -2484,6 +2487,45 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
                     _ => return Err(LuaError::runtime(format!("Context.Button: MouseButton1 or MouseButton2 expected, got {name}"))),
                 };
                 crate::world::interact::button(&e, right, down, false);
+                Ok(())
+            })?,
+        )?;
+        use crate::services::input_actions;
+        let key_code = |engine: &Engine, name: &str, value: &LuaValue| {
+            crate::lua::types::enum_item_of(value)
+                .filter(|&item| engine.reflection.enum_id("KeyCode") == Some(engine.reflection.enum_item_info(item).enum_type))
+                .ok_or_else(|| LuaError::runtime(format!("Context.{name}: a KeyCode expected")))
+        };
+        let e = engine.clone();
+        context.set(
+            "Key",
+            crate::lua::lua_fn(lua, move |_, (key, down): (LuaValue, bool)| {
+                input_actions::deliver(&e, key_code(&e, "Key", &key)?, down);
+                Ok(())
+            })?,
+        )?;
+        let e = engine.clone();
+        context.set(
+            "Stick",
+            crate::lua::lua_fn(lua, move |_, (stick, x, y): (LuaValue, f32, f32)| {
+                input_actions::deliver_stick(&e, key_code(&e, "Stick", &stick)?, [x, y]);
+                Ok(())
+            })?,
+        )?;
+        let e = engine.clone();
+        context.set(
+            "Wheel",
+            crate::lua::lua_fn(lua, move |_, notches: f64| {
+                input_actions::deliver_wheel(&e, notches);
+                Ok(())
+            })?,
+        )?;
+        let e = engine.clone();
+        context.set(
+            "GuiButton",
+            crate::lua::lua_fn(lua, move |_, (button, down): (LuaValue, bool)| {
+                let button = crate::lua::raw::instance_id(&button).ok_or_else(|| LuaError::runtime("Context.GuiButton: a GuiButton expected"))?;
+                input_actions::deliver_button(&e, button, down);
                 Ok(())
             })?,
         )?;

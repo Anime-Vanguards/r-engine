@@ -39,7 +39,8 @@
 //! - The mouse wheel ([`deliver_wheel`], measured with VirtualInputManager:SendMouseWheelEvent at identity 8, two sessions): a
 //!   Direction1D action bound to KeyCode.MouseWheel reads 60 x Scale x the frame's notches (forward positive: one notch 60, two
 //!   back in a frame -120, Scale 2 gives 120, Scale -0.5 gives -30), StateChanged alone, and goes back to 60 x Scale x 0 (-0
-//!   for a negative Scale) at the first frame the wheel does not turn, before its PreRender: it holds through the frame's
+//!   for a negative Scale; the 60 is one over a sixtieth of a second in float32, 59.999996185302734: tools/parity/probes/loopback/
+//!   input_action_modifiers.luau) at the first frame the wheel does not turn, before its PreRender: it holds through the frame's
 //!   Heartbeat, and a notch the next frame keeps it. A Bool or Direction2D action bound to the wheel gets nothing; contexts,
 //!   priorities and Sink act as for a key; a modifier held does not stop a binding without one. Wheel input a GUI takes
 //!   (over a ScrollingFrame) reaches no action: a host does not deliver it.
@@ -52,6 +53,10 @@
 //! - From Roblox's reference, not measured: a GuiButton drives the Bool bindings whose UIButton it is and gates those whose
 //!   UIModifier it is ([`deliver_button`]); a thumbstick drives Direction2D ([`deliver_stick`]) and a pointer
 //!   ViewportPosition ([`deliver_position`]); PreferredBinding follows UserInputService.PreferredInput.
+//! - Recorded (Studio 0.751, tools/parity/probes/loopback/input_action_modifiers.luau): a modifier key or a UIModifier going up ends what
+//!   its binding holds of a stick, a stick's direction or a key, and going down again while the input is still held starts nothing; the
+//!   wheel answers a binding only while its modifier is down, and none while a GuiButton is held down; the actions one input changes
+//!   are told in the order they lie in the DataModel.
 
 use std::{
     cell::{OnceCell, RefCell},
@@ -221,6 +226,8 @@ struct InputActions {
     amounts: RefCell<Vec<(EnumItemId, f32)>>,
     /// The inputs that moved ([`deliver_motion`]), by KeyCode
     motions: RefCell<Vec<Motion>>,
+    /// The actions' events while one input changes several ([`in_order`])
+    told: RefCell<Option<Vec<(InstanceId, NameId, Vec<Value>)>>>,
 }
 
 /// A movement's pixels in the frame it last came in, and the (action, binding) pairs it set
@@ -375,14 +382,34 @@ fn set_state(state: &mut State, input: &InputActions, names: &Names, action: Ins
     } else {
         input.states.borrow_mut().insert(action, new);
     }
+    let mut tell = |event: NameId, args: Vec<Value>| match &mut *input.told.borrow_mut() {
+        Some(told) => told.push((action, event, args)),
+        None => core::fire_event(state, action, event, args),
+    };
     if let (ActionState::Bool(was), ActionState::Bool(now)) = (old, new) {
         if now && !was {
-            core::fire_event(state, action, names.pressed, Vec::new());
+            tell(names.pressed, Vec::new());
         } else if was && !now {
-            core::fire_event(state, action, names.released, Vec::new());
+            tell(names.released, Vec::new());
         }
     }
-    core::fire_event(state, action, names.state_changed, vec![new.value()]);
+    tell(names.state_changed, vec![new.value()]);
+}
+
+/// The events of the actions `change` changes, told in the order a press reaches the actions in: one input that changes several (a
+/// stick that is a stick and its directions, a modifier going up) tells them as they lie in the DataModel, whichever was held first
+/// (tools/parity/probes/loopback/input_action_modifiers.luau, and with its actions made the other way round).
+fn in_order(state: &mut State, input: &InputActions, names: &Names, change: impl FnOnce(&mut State)) {
+    *input.told.borrow_mut() = Some(Vec::new());
+    change(state);
+    let mut told = input.told.borrow_mut().take().unwrap_or_default();
+    if told.iter().any(|(action, ..)| *action != told[0].0) {
+        let order: Vec<InstanceId> = reachable(state, input, names).into_iter().flat_map(|(_, actions)| actions).collect();
+        told.sort_by_key(|(action, ..)| order.iter().position(|at| at == action).unwrap_or(order.len()));
+    }
+    for (action, event, args) in told {
+        core::fire_event(state, action, event, args);
+    }
 }
 
 /// `action` back to its type's default (its device holds forgotten), with the events a change gives.
@@ -626,20 +653,21 @@ pub fn deliver(engine: &Engine, key: EnumItemId, down: bool) {
         press(&mut state, input, &names, key);
     } else if !input.holds.borrow().is_empty() {
         let mut state = engine.state.borrow_mut();
-        release(&mut state, input, &names, key);
+        in_order(&mut state, input, &names, |state| release(state, input, &names, key));
     }
 }
 
 /// The mouse wheel turned `notches` notches in this frame (an InputObject's Position.Z, forward positive): the Direction1D actions
 /// bound to KeyCode.MouseWheel take 60 x Scale x notches, as a client gives it (the module's comment), and go back at the first
 /// frame the wheel does not turn in. A host calls it as it calls [`deliver`], after UserInputService.InputChanged, and not for
-/// wheel input a GUI takes.
+/// wheel input a GUI takes. While a GuiButton is held down the wheel reaches no action, one without a modifier included and with the
+/// pointer off the button too (tools/parity/probes/loopback/input_action_modifiers.luau).
 pub fn deliver_wheel(engine: &Engine, notches: f64) {
     let Some(names) = names(engine) else { return };
     let Some(wheel) = names.mouse_wheel else { return };
     let input = extension(engine);
     let mut state = engine.state.borrow_mut();
-    if state.dom.count_of_class(names.action) == 0 {
+    if state.dom.count_of_class(names.action) == 0 || !input.buttons.borrow().is_empty() {
         return;
     }
     input.wheel_frame.set(Some(state.sched.frame));
@@ -647,7 +675,9 @@ pub fn deliver_wheel(engine: &Engine, notches: f64) {
         if kind != Kind::Direction1D || key(state, binding, names.key_code) != Some(wheel) || !modifiers_down(state, input, &names, binding) {
             return false;
         }
-        let value = 60.0 * number(state, binding, names.scale, 1.0) * notches as f32;
+        // (the notches over a sixtieth of a second in float32: one notch reads 59.999996185302734, tools/parity/probes/loopback/
+        // input_action_modifiers.luau)
+        let value = number(state, binding, names.scale, 1.0) * notches as f32 / (1.0f32 / 60.0);
         {
             let mut held = input.wheel.borrow_mut();
             held.retain(|&(_, b)| b != binding);
@@ -815,12 +845,14 @@ pub fn deliver_button(engine: &Engine, button: InstanceId, down: bool) {
     }
     if !down {
         let held: Vec<(InstanceId, InstanceId, Option<InstanceId>)> = input.holds.borrow().iter().map(|hold| (hold.action, hold.binding, hold.button)).collect();
-        for (action, binding, by) in held {
-            let alive = state.dom.get(action).is_some() && state.dom.get(binding).is_some();
-            if alive && (by == Some(button) || state.dom.raw_get(binding, names.ui_modifier).and_then(Value::as_instance) == Some(button)) {
-                let_go(&mut state, input, &names, action, binding);
+        in_order(&mut state, input, &names, |state| {
+            for (action, binding, by) in held {
+                let alive = state.dom.get(action).is_some() && state.dom.get(binding).is_some();
+                if alive && (by == Some(button) || state.dom.raw_get(binding, names.ui_modifier).and_then(Value::as_instance) == Some(button)) {
+                    let_go(state, input, &names, action, binding);
+                }
             }
-        }
+        });
         return;
     }
     walk(&mut state, input, &names, |state, action, kind, binding| {
@@ -844,22 +876,26 @@ pub fn deliver_stick(engine: &Engine, stick: EnumItemId, at: [f32; 2]) {
     if state.dom.count_of_class(names.action) == 0 {
         return;
     }
+    in_order(&mut state, input, &names, |state| stick_moved(state, input, &names, stick, at));
+}
+
+fn stick_moved(state: &mut State, input: &InputActions, names: &Names, stick: EnumItemId, at: [f32; 2]) {
     if let Some(&(_, ways)) = names.sticks.iter().find(|(code, _)| *code == stick) {
         for (way, amount) in ways.into_iter().zip([at[1], -at[1], -at[0], at[0]]) {
-            stick_way(&mut state, input, &names, way, amount.clamp(0.0, 1.0));
+            stick_way(state, input, names, way, amount.clamp(0.0, 1.0));
         }
     }
     if at == [0.0, 0.0] {
         let held: Vec<(InstanceId, InstanceId)> = input.holds.borrow().iter().filter(|hold| hold.keys.contains(&stick)).map(|hold| (hold.action, hold.binding)).collect();
         for (action, binding) in held {
             if state.dom.get(action).is_some() && state.dom.get(binding).is_some() {
-                let_go(&mut state, input, &names, action, binding);
+                let_go(state, input, names, action, binding);
             }
         }
         return;
     }
-    walk(&mut state, input, &names, |state, action, kind, binding| {
-        if kind != Kind::Direction2D || key(state, binding, names.key_code) != Some(stick) || !modifiers_down(state, input, &names, binding) {
+    walk(state, input, names, |state, action, kind, binding| {
+        if kind != Kind::Direction2D || key(state, binding, names.key_code) != Some(stick) || !modifiers_down(state, input, names, binding) {
             return false;
         }
         let each = match state.dom.raw_get(binding, names.vector2_scale) {
@@ -868,7 +904,7 @@ pub fn deliver_stick(engine: &Engine, stick: EnumItemId, at: [f32; 2]) {
         };
         let scale = number(state, binding, names.scale, 1.0);
         hold(input, action, binding, vec![stick], None);
-        set_state(state, input, &names, action, kind, ActionState::Vector2([at[0] * each[0] * scale, at[1] * each[1] * scale]));
+        set_state(state, input, names, action, kind, ActionState::Vector2([at[0] * each[0] * scale, at[1] * each[1] * scale]));
         true
     });
 }

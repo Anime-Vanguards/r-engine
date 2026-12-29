@@ -1325,7 +1325,7 @@ fn a_ui_modifier_gates_its_binding() {
         Press(Button, true)
         Push("Thumbstick1", 0, 1)
         assert(Action:GetState() == Vector2.yAxis)
-        -- r-engine's own reading: the modifier's release ends what it held, as a key modifier's does
+        -- the modifier's release ends what it held, as a key modifier's does (tools/parity/probes/loopback/input_action_modifiers.luau)
         Press(Button, false)
         assert(Action:GetState() == Vector2.zero)
         -- a key modifier let go before the stick comes back ends it too
@@ -1337,7 +1337,7 @@ fn a_ui_modifier_gates_its_binding() {
         assert(Action:GetState() == Vector2.zero, tostring(Action:GetState()))
         Push("Thumbstick1", 0, 0)
         assert(Action:GetState() == Vector2.zero)
-        -- and the wheel turns nothing while its button is up
+        -- and the wheel turns nothing while its button is up, nor anything while a button is held down
         local Turn, Notch = Instance.new("InputAction", Context), Instance.new("InputBinding")
         Notch.KeyCode, Notch.UIModifier, Notch.Parent = Enum.KeyCode.MouseWheel, Button, Turn
         Turn.Type = Enum.InputActionType.Direction1D
@@ -1345,7 +1345,11 @@ fn a_ui_modifier_gates_its_binding() {
         assert(Turn:GetState() == 0, tostring(Turn:GetState()))
         Press(Button, true)
         Wheel(1)
-        assert(Turn:GetState() == 60, tostring(Turn:GetState()))
+        assert(Turn:GetState() == 0, tostring(Turn:GetState()))
+        Press(Button, false)
+        Notch.UIModifier = nil
+        Wheel(1)
+        assert(math.abs(Turn:GetState() - 60) < 1e-5, tostring(Turn:GetState()))
         "##;
     assert_eq!(run_with_hands(client(), source, 1.0, true), NOTHING);
 }

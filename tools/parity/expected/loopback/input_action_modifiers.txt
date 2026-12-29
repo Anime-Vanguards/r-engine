@@ -1,0 +1,35 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), 3 sessions agree; recording automation/paired/input_action_modifiers/2026-12-29-025525-6dd43e
+# captured: 2026-12-29
+client: stick right, no modifier: nothing told; held none
+client: modifier down, stick held: nothing told; held none
+client: stick up: stick=(0, 1); held stick (0, 1)
+client: stick right: stick=(1, 0) way=true; held stick (1, 0), way true
+client: modifier up, stick held: stick=(0, 0) way=false; held none
+client: stick up, modifier up: nothing told; held none
+client: modifier down again, stick held: nothing told; held none
+client: stick at rest: nothing told; held none
+client: stick right, modifier down: stick=(1, 0) way=true; held stick (1, 0), way true
+client: modifier up again: stick=(0, 0) way=false; held none
+client: stick at rest, modifier up: nothing told; held none
+client: key down, no modifier: nothing told; held none
+client: key's modifier down: nothing told; held none
+client: key up: nothing told; held none
+client: key down, modifier down: key=true; held key true
+client: key's modifier up: key=false; held none
+client: key up, modifier up: nothing told; held none
+client: wheel, no modifier: anywheel=59.999996185302734 anywheel=0; held none
+client: wheel's modifier down: nothing told; held none
+client: wheel, modifier down: wheel=59.999996185302734 anywheel=59.999996185302734 wheel=0 anywheel=0; held none
+client: wheel's modifier up: nothing told; held none
+client: ui stick right, button up: nothing told; held none
+client: ui key down, button up: nothing told; held none
+client: button down, both held: nothing told; held none
+client: ui key up: nothing told; held none
+client: ui key down: uikey=true; held uikey true
+client: ui stick up: uistick=(0, 1); held uistick (0, 1), uikey true
+client: wheel, button down: nothing told; held uistick (0, 1), uikey true
+client: button up, both held: uistick=(0, 0) uikey=false; held none
+client: ui stick right, button up again: nothing told; held none
+client: ui key up, button up: nothing told; held none
+client: ui stick at rest: nothing told; held none
