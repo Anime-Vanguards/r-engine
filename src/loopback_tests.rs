@@ -2265,6 +2265,72 @@ return {
     }
 }
 
+/// A terminal pose may outlive its client copy. Inspect the receive queue before physics or
+/// the later ownership check can hide a wrong association.
+#[test]
+fn a_fallen_pose_requires_the_same_grant_and_client_generation() {
+    use crate::loopback::{Bridge, Side};
+    use crate::world::ownership::{Motion, Packet, in_kinds::Grant, receive};
+    use crate::{Engine, InstanceId, Options, RunContext};
+    use glam::{Affine3A, Vec3};
+
+    let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Server, local_player: false, ..Options::default() }).unwrap();
+    let link = Bridge::new(1);
+    let id = |index| InstanceId { index, generation: 1 };
+    let (player, body, other, old) = (id(1), id(2), id(3), id(4));
+    let reused = InstanceId { generation: 2, ..old };
+    link.player.set(Some((player, id(5))));
+    link.joined.set(true);
+    {
+        let mut ids = link.ids.borrow_mut();
+        ids.pair_both(body, old);
+        ids.forget_client(old);
+        ids.pair_both(other, reused);
+        let mut state = engine.state.borrow_mut();
+        state.ownership.receive_buffer = true;
+        state.ownership.grants.insert(body, Grant { player, serial: 8 });
+        state.ownership.grants.insert(other, Grant { player, serial: 9 });
+    }
+    let motion = Motion { frame: Affine3A::from_translation(Vec3::new(0.0, -510.0, 0.0)), linear: Vec3::ZERO, angular: Vec3::ZERO, state: None };
+    let deliver = |serial, fallen| receive(&engine, &link, Side::Server, &Packet::Pose { root: old, serial, motion, fallen });
+    deliver(7, Some(body)); // A prior grant to the same player.
+    deliver(9, Some(other)); // Right grant, wrong generation of the client slot.
+    deliver(8, None); // An ordinary pose has no recovery hint.
+    assert!(engine.state.borrow().ownership.buffered.is_empty());
+
+    deliver(8, Some(body));
+    let state = engine.state.borrow();
+    assert_eq!(state.ownership.buffered.len(), 1);
+    assert_eq!(state.ownership.buffered[&body].poses.len(), 1);
+}
+
+/// The same fall must reach the server when no script keeps a reference to the character's parts.
+#[test]
+fn keyboard_lifecycle_falling_character_respawns_without_part_references() {
+    let harness = r#"
+local Players = game:GetService("Players")
+local function Watch(Player)
+    local First = Player.Character or Player.CharacterAdded:Wait()
+    print("replaced", Player.CharacterAdded:Wait() ~= First)
+end
+return {
+    Server = function(Context)
+        Players.RespawnTime = 0.5
+        Context.Player.CanLoadCharacterAppearance = false
+        Watch(Players.PlayerAdded:Wait())
+    end,
+    Client = function() Watch(Players.LocalPlayer) end,
+}"#;
+    for delivery in [&[][..], &["--latency", "6"], &["--receive-buffer"]] {
+        let args = [&["--physics", "on", "--seconds", "5"][..], delivery].concat();
+        let summary = run_pair("fallen-unread", harness, None, &args);
+        let output = lines(&summary);
+        for side in ["client", "server"] {
+            assert!(has(&output, &format!("{side} print: replaced true")), "{delivery:?} {output:?}");
+        }
+    }
+}
+
 /// A player's falling character loses its parts on both sides, dies in the Workspace and
 /// respawns on the server's clock (Studio 0.751, automation/paired/keyboard_fall_respawn).
 #[test]

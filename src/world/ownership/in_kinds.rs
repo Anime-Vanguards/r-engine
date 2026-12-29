@@ -51,7 +51,8 @@ pub struct Motion {
 #[derive(Clone)]
 pub enum Packet {
     Grant { root: InstanceId, serial: Option<u64>, motion: Option<Motion> },
-    Pose { root: InstanceId, serial: u64, motion: Motion },
+    /// The last pose of a falling assembly also names its server copy, before the client can collect the root.
+    Pose { root: InstanceId, serial: u64, motion: Motion, fallen: Option<InstanceId> },
     Walk { humanoid: InstanceId, direction: Vec3, strength: f32 },
     /// A client to the server: its own character jumped off its seat
     LeaveSeat { humanoid: InstanceId },

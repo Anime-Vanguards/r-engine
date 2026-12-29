@@ -510,7 +510,8 @@ pub(crate) fn send_fallen(engine: &Engine, parts: &[InstanceId]) {
     for &root in parts {
         if let Some(&serial) = state.ownership.local.get(&root)
             && let Some(motion) = snapshot(&state, engine, root, None) {
-            send(&endpoint.bridge, Side::Client, Packet::Pose { root, serial, motion });
+            let fallen = endpoint.bridge.ids.borrow().to_server.get(root);
+            send(&endpoint.bridge, Side::Client, Packet::Pose { root, serial, motion, fallen });
         }
     }
 }
@@ -533,7 +534,7 @@ pub(crate) fn finish_step(engine: &Engine) {
         }
         let Some(current) = snapshot(&state, engine, root, humanoids.get(&root).copied()) else { continue };
         if state.ownership.last.get(&root) != Some(&current) {
-            send(&endpoint.bridge, Side::Client, Packet::Pose { root, serial, motion: current });
+            send(&endpoint.bridge, Side::Client, Packet::Pose { root, serial, motion: current, fallen: None });
             state.ownership.last.insert(root, current);
         }
     }
@@ -616,8 +617,12 @@ pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
     let Some((player, _)) = bridge.player.get() else { return };
     let ids = bridge.ids.borrow();
     match *msg {
-        Packet::Pose { root, serial, motion } => {
-            let Some(root) = ids.to_server.get(root) else { return };
+        Packet::Pose { root, serial, motion, fallen } => {
+            // Collection forgets the client's mapping while the final pose is in flight.
+            // The server still has its half of the same pair until it frees or replaces the copy.
+            let Some(root) = ids.to_server.get(root).or_else(|| {
+                fallen.filter(|&body| ids.to_client.get(body) == Some(root) && state.ownership.granted(body) == Some((player, serial)))
+            }) else { return };
             let mut motion = motion;
             motion.state = motion.state.and_then(|(h, to)| Some((ids.to_server.get(h)?, to)));
             // (`--receive-buffer`: the pose shows SERVER_DELAY frames on, if the player still owns the body then)
