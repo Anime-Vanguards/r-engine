@@ -222,8 +222,17 @@ fn reparent(
             let (carried_work, nested_parts, count, has_part) = carried(state, reflection, &mut touched, id, old_parent, new_parent, kept, placed_now);
             (crate::cost::REPARENTED + carried_work, nested_parts, count, has_part, None)
         } else {
-            let (count, nested, has_part) = walk_loose(state, &mut touched, id, placed_now);
+            let (count, nested, has_part, gui) = walk_loose(state, reflection, &mut touched, id, placed_now);
+            let gui_work = if gui.objects == 0 {
+                0.0
+            } else {
+                use crate::reflection::class_flags::{GUI_OBJECT, LAYER_COLLECTOR};
+                let flags = |node: InstanceId| reflection.class(state.dom.at(node).class).flags;
+                let screen = |chain: &[InstanceId]| chain.iter().any(|&node| flags(node) & LAYER_COLLECTOR != 0);
+                gui.work(new_parent.is_some_and(|node| flags(node) & GUI_OBJECT != 0), screen(&old_chain), screen(&new_chain))
+            };
             let branch = crate::cost::REPARENTED_LOOSE
+                + gui_work
                 + count as f64 * crate::cost::REPARENTED_LOOSE_INSTANCE
                 + crate::cost::nested(crate::cost::REPARENTED_LOOSE_NESTED, nested);
             (branch, nested[1], count, has_part, None)

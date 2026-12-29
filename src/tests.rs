@@ -8429,7 +8429,7 @@ const MOVE_HELPERS: &str = r#"
 /// client's move of a Model between two Folders of ReplicatedStorage grows by 0.075 us a part, by 0.90 and 0.20 more for each part it
 /// takes into or out of the Workspace (its world, and what the client draws), by 0.70 for each it takes into or out of a WorldModel's
 /// world, and by 1.85 for each GUI object; a WorldModel keeps its parts' world, so moving one into the Workspace adds only what is
-/// drawn. Outside the DataModel a move pays 0.047 an instance. Each move paid a flat 0.51 us (0.15 outside) whatever it carried.
+/// drawn. Outside the DataModel a move pays 0.047 a part. Each move paid a flat 0.51 us (0.15 outside) whatever it carried.
 #[test]
 fn a_move_pays_for_the_instances_it_carries_and_the_worlds_they_change() {
     let (lua, engine) = start();
@@ -8467,6 +8467,40 @@ fn a_move_pays_for_the_instances_it_carries_and_the_worlds_they_change() {
         Within("100 Frames more", Move(Gui, A, B) - Move(EmptyGui, A, B), 184.9, 185.1)
         local LooseA, LooseB = Instance.new("Folder"), Instance.new("Folder")
         Within("1,000 parts more outside the DataModel", Move(Parts, LooseA, LooseB) - Move(Empty, LooseA, LooseB), 46.9, 47.1)
+        "#
+        ),
+    );
+}
+
+/// A playing client's loose Frames move more cheaply in rows than in one flat list. Keep the same depth and number of parents.
+#[test]
+fn a_move_outside_the_game_counts_gui_siblings_within_each_parent() {
+    let (lua, engine) = start();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        &format!(
+            r#"{MOVE_HELPERS}
+        local function Rows(Class, Flat)
+            local Root = Instance.new("Folder")
+            for I = 1, 10 do
+                local Row = Instance.new("Frame")
+                Row.Parent = Root
+                for _ = 1, (if not Flat then 10 elseif I == 1 then 100 else 0) do
+                    Instance.new(Class).Parent = Row
+                end
+            end
+            return Root
+        end
+        local A, B = Instance.new("Folder"), Instance.new("Folder")
+        local Flat, Grid = Rows("Frame", true), Rows("Frame", false)
+        Within("9,000 more sibling visits", Move(Flat, A, B) - Move(Grid, A, B), 22.49, 22.51)
+        Within("only GUI objects", Move(Rows("UIGradient", true), A, B) - Move(Rows("UIGradient", false), A, B), -0.01, 0.01)
+        local X, Y = Instance.new("ScreenGui"), Instance.new("ScreenGui")
+        Within("between screens", Move(Grid, X, Y) - Move(Grid, A, B), 72.59, 72.61)
+        A.Parent, B.Parent = RS, RS
+        Within("inside the game", Move(Flat, A, B) - Move(Grid, A, B), -0.01, 0.01)
         "#
         ),
     );

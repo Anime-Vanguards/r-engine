@@ -2664,6 +2664,34 @@ pub const REPARENTED_GUI_OBJECT: f64 = 1.85e-6;
 pub const REPARENTED_LAYER_COLLECTOR: f64 = 0.48e-6;
 pub const REPARENTED_SOUND: f64 = 0.63e-6;
 pub const REPARENTED_LOOSE_INSTANCE: f64 = 0.047e-6;
+
+/// Extra work when moving a GUI tree outside the DataModel. A playing Studio 0.751 client moved a Frame of 1,024 Frames
+/// under a loose Folder in 3.2 ms, but took 0.88 ms with eight to a row. At 128 Frames it took 100 us flat, and 163 into
+/// a ScreenGui. Count pairs only within each set of GUI siblings, excluding layout components and the destination's children.
+/// See docs/engine.md "Moves and ancestor reads" for the smaller trees and the limits of these prices.
+#[derive(Default)]
+pub struct LooseGui {
+    pub objects: usize,
+    pub under_gui: usize,
+    pub siblings: u64,
+}
+
+impl LooseGui {
+    pub fn work(&self, parent_gui: bool, left_screen: bool, joined_screen: bool) -> f64 {
+        let mut per_object = 0.25e-6;
+        if parent_gui {
+            per_object += 0.20e-6;
+        }
+        if left_screen {
+            per_object += 0.16e-6;
+        }
+        if joined_screen {
+            per_object += 0.50e-6;
+        }
+        self.objects as f64 * per_object + self.under_gui as f64 * 0.20e-6 + self.siblings as f64 * 2.5e-9
+    }
+}
+
 /// How a carried instance's price grows with its depth ([`reparented`]). The same client moved a Folder of 1,000 Folders between two
 /// Folders at the bottom of a chain D deep in ReplicatedStorage: 69 us at D = 1, 1,858 at 300, 6,001 at 1,000, so 6.0 ns an instance
 /// for each ancestor kept. A chain of N Folders (each in the one before) moved between two Folders of ReplicatedStorage: 22 us at

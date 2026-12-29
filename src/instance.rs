@@ -769,61 +769,59 @@ pub fn carried(
     (work + crate::cost::nested(crate::cost::REPARENTED_NESTED, nested), nested[1], count, has_part)
 }
 
-/// How many instances a subtree outside the DataModel holds, itself included, and the levels they sit below it past the first,
-/// summed for its other instances and its parts (cost.rs nested, REPARENTED_LOOSE_NESTED: a flat subtree has none).
+/// Count the carried instances, their levels below the first and GUI siblings in one walk outside the DataModel.
 #[doc(hidden)]
 pub fn walk_loose(
     state: &State,
+    reflection: &Reflection,
     touched: &mut crate::cost::Touched,
     id: InstanceId,
     placed_now: Option<bool>,
-) -> (usize, [usize; 2], bool) {
+) -> (usize, [usize; 2], bool, crate::cost::LooseGui) {
+    use crate::cost::ColdKind;
+    use crate::reflection::class_flags::GUI_OBJECT;
+    let is_gui = |class| reflection.class(class).flags & GUI_OBJECT != 0;
     let root = state.dom.at(id);
-    let root_part = touched.kind(root.class) == crate::cost::ColdKind::Part;
+    let kind = touched.kind(root.class);
+    let mut has_part = kind == ColdKind::Part;
+    let mut gui = crate::cost::LooseGui { objects: usize::from(kind == ColdKind::Gui && is_gui(root.class)), ..Default::default() };
     if let Some(now_placed) = placed_now {
         touched.set_entered(id.index, now_placed);
     }
-    if root.children.is_empty() {
-        return (1, [0, 0], root_part);
+    let mut count = 1usize;
+    let mut nested = [0usize; 2];
+    if !root.children.is_empty() {
+        with_scratch(&MOVE_WALK, |walk| {
+            walk.push((id, 0usize));
+            while let Some((node, depth)) = walk.pop() {
+                let instance = state.dom.at(node);
+                let mut objects = 0usize;
+                count += instance.children.len();
+                for &child in instance.children.iter() {
+                    let child_inst = state.dom.at(child);
+                    let kind = touched.kind(child_inst.class);
+                    let part = kind == ColdKind::Part;
+                    has_part |= part;
+                    nested[usize::from(part)] += depth;
+                    objects += usize::from(kind == ColdKind::Gui && is_gui(child_inst.class));
+                    if let Some(now_placed) = placed_now {
+                        touched.set_entered(child.index, now_placed);
+                    }
+                    if !child_inst.children.is_empty() {
+                        walk.push((child, depth + 1));
+                    }
+                }
+                if objects > 0 {
+                    gui.objects += objects;
+                    gui.siblings += objects as u64 * (objects - 1) as u64;
+                    if is_gui(instance.class) {
+                        gui.under_gui += objects;
+                    }
+                }
+            }
+        });
     }
-    let (mut count, mut nested, mut has_part) = (1usize, [0usize; 2], root_part);
-    with_scratch(&MOVE_WALK, |walk| {
-        for &child in root.children.iter() {
-            let child_inst = state.dom.at(child);
-            let part = touched.kind(child_inst.class) == crate::cost::ColdKind::Part;
-            has_part |= part;
-            if let Some(now_placed) = placed_now {
-                touched.set_entered(child.index, now_placed);
-            }
-            if child_inst.children.is_empty() {
-                count += 1;
-            } else {
-                walk.push((child, 1usize));
-            }
-        }
-        while let Some((node, depth)) = walk.pop() {
-            let instance = state.dom.at(node);
-            let part = touched.kind(instance.class) == crate::cost::ColdKind::Part;
-            count += 1;
-            nested[usize::from(part)] += depth - 1;
-            let child_depth = depth + 1;
-            for &child in instance.children.iter() {
-                let child_inst = state.dom.at(child);
-                let cpart = touched.kind(child_inst.class) == crate::cost::ColdKind::Part;
-                has_part |= cpart;
-                if let Some(now_placed) = placed_now {
-                    touched.set_entered(child.index, now_placed);
-                }
-                if child_inst.children.is_empty() {
-                    count += 1;
-                    nested[usize::from(cpart)] += depth;
-                } else {
-                    walk.push((child, child_depth));
-                }
-            }
-        }
-    });
-    (count, nested, has_part)
+    (count, nested, has_part, gui)
 }
 
 /// `from` and its ancestors, nearest first.
