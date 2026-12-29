@@ -1043,12 +1043,6 @@
 			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		}
 	],
-	"text_face_load": [
-		{
-			"line": "Legacy readings of neither face: true",
-			"why": "for its first frames Roblox lays a Legacy label out in a face that is neither Legacy nor SourceSans (112 x 108 at scale 1); r-engine never does (recorded 2026-12-28)"
-		}
-	],
 	"billboard_model_pivot": [
 		{
 			"line": "found in the view's corner too true",

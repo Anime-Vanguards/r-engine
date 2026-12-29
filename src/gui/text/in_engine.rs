@@ -23,6 +23,17 @@ pub struct StudioText;
 impl TextLayouter for StudioText {
     fn layout_text(&self, engine: &Engine, object: &TextObject, width: f64, height: f64, scale: f64, dpi: f64, auto_width: bool) -> TextMeasure {
         let face = crate::text_measure::face_sized(object.family, object.weight, object.style);
+        ResolvedText(face).layout_text(engine, object, width, height, scale, dpi, auto_width)
+    }
+}
+
+/// The built-in layouter with the face chosen by a playing client's font cache.
+#[doc(hidden)]
+pub struct ResolvedText(pub crate::text_measure::Sized);
+
+impl TextLayouter for ResolvedText {
+    fn layout_text(&self, engine: &Engine, object: &TextObject, width: f64, height: f64, scale: f64, dpi: f64, auto_width: bool) -> TextMeasure {
+        let face = self.0;
         let text = String::from_utf8_lossy(&crate::gui::rich_text::in_kinds::shown(&engine.reflection, object.text, object.rich)).into_owned();
         let wrapped = object.wrapped && !auto_width;
         // (logical px at the UIScale'd size, as a client measures: the box in float32)

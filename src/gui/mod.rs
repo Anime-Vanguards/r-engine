@@ -109,9 +109,11 @@ fn wake_server(engine: &Engine) {
 pub fn set_text_layouter(engine: &Engine, layouter: Rc<dyn text::TextLayouter>) {
     *engine.gui.text.borrow_mut() = layouter;
     // (a layer's install comes before anything is laid out: nothing to lay out again)
-    let laid_out = engine.layout().borrow().as_ref().is_some_and(|layout| layout.counts().0 > 0);
-    if laid_out {
-        layout::invalidate(engine);
+    if let Some(layout) = engine.layout().borrow_mut().as_mut() {
+        layout.host_text = true;
+        if layout.counts().0 > 0 {
+            layout.invalidate();
+        }
     }
 }
 

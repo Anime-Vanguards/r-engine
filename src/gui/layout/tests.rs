@@ -76,6 +76,106 @@ fn run_in(source: &str, pixel_scale: f64, until: f64, viewport: Option<(f64, f64
     lines
 }
 
+/// Studio 0.751, gui_starter_signals. The template's first layout publishes the bounds once.
+#[test]
+fn font_face_cache_does_not_reflow_starter_gui_templates() {
+    let (lua, engine) = test_script::start(Options { mode: "play".into(), pixel_scale: 1.5, ..Options::default() });
+    let source = r#"
+        local gui = Instance.new("ScreenGui")
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.fromOffset(200, 80)
+        label.Text = "sample"
+        label.Parent = gui
+        local count = 0
+        label:GetPropertyChangedSignal("TextBounds"):Connect(function() count += 1 end)
+        gui.Parent = game:GetService("StarterGui")
+        task.wait()
+        task.wait()
+        assert(count == 1, tostring(count))
+    "#;
+    test_script::run_script(&lua, &engine, source, 0.1);
+}
+
+/// Studio 0.751, automation/client/font_first_layout/20261229T155946 and font_layout_reads/20261229T160249.
+/// Completion time varies. Check the first layout and the settled one, including an automatic label.
+#[test]
+fn font_face_cache_remeasures_cold_labels_and_shares_with_text_service() {
+    let (lua, engine) = test_script::start(Options { mode: "play".into(), pixel_scale: 1.5, ..Options::default() });
+    let source = r#"
+        local gui = Instance.new("ScreenGui")
+        gui.Parent = game:GetService("Players").LocalPlayer.PlayerGui
+        local service = game:GetService("TextService")
+        local p = Instance.new("GetTextBoundsParams")
+        p.Text = "Hello"
+        local function label(font, text, size, width)
+            local l = Instance.new("TextLabel")
+            l.Font = font
+            l.Text, l.TextSize = text, size
+            l.Size = UDim2.fromOffset(width or 0, width and 300 or 0)
+            l.TextWrapped = width ~= nil
+            if not width then l.AutomaticSize = Enum.AutomaticSize.XY end
+            l.Parent = gui
+            return l
+        end
+        task.wait()
+        local legacy = Enum.Font.Legacy
+        local a = label(legacy, "Green Yellow blue!", 21, 113)
+        local fixed = label(legacy, "Quails 391", 16, 250)
+        fixed.TextWrapped = false
+        local b = label(legacy, "Some text here", 18)
+        local c = label(Enum.Font.Bangers, "Quails 391", 16, 250)
+        task.wait()
+        assert(a.TextBounds == Vector2.new(69, 94), tostring(a.TextBounds))
+        assert(fixed.TextBounds == Vector2.new(85, 24), tostring(fixed.TextBounds))
+        assert(b.AbsoluteSize == Vector2.new(136, 27), tostring(b.AbsoluteSize))
+        assert(c.TextBounds == Vector2.new(58, 16), tostring(c.TextBounds))
+        for _ = 1, 6 do task.wait() end
+        assert(a.TextBounds == Vector2.new(80, 94), tostring(a.TextBounds))
+        assert(fixed.TextBounds == Vector2.new(103, 24), tostring(fixed.TextBounds))
+        assert(b.AbsoluteSize == Vector2.new(162, 27), tostring(b.AbsoluteSize))
+        assert(c.TextBounds == Vector2.new(60, 16), tostring(c.TextBounds))
+        assert(label(legacy, "Quails 391", 16, 250).TextBounds == Vector2.new(103, 24))
+        local mt = setmetatable({}, {__index = function() return service:GetTextBoundsAsync(p) end})
+        p.Font = Font.fromEnum(legacy)
+        p.Text = "Quails 391"
+        assert(mt.bounds == Vector2.new(128, 30))
+        p.Text = "Hello"
+        p.Font = Font.fromEnum(Enum.Font.FredokaOne)
+        assert(service:GetTextBoundsAsync(p) == Vector2.new(43, 20))
+        assert(label(Enum.Font.FredokaOne, "Hello", 20, 250).TextBounds == Vector2.new(43, 20))
+    "#;
+    test_script::run_script(&lua, &engine, source, 0.3);
+}
+
+/// The first session of parity-server/text_bounds/2026-12-17-101909-6029a2 and
+/// parity/text_bounds/2026-12-18-181522-d3b939. Later sessions also had Creepster loaded.
+#[test]
+fn font_face_cache_distinguishes_server_and_client_first_requests() {
+    for context in [crate::RunContext::Server, crate::RunContext::Client] {
+        let (lua, engine) = test_script::start_as(context);
+        let source = r#"
+            local service = game:GetService("TextService")
+            local p = Instance.new("GetTextBoundsParams")
+            p.Text = "Hello"
+            local mt = setmetatable({}, {__index = function() return service:GetTextBoundsAsync(p) end})
+            local function read() return mt.bounds end
+            p.Font = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Heavy)
+            local ok, answer = pcall(read)
+            if game:GetService("RunService"):IsServer() then
+                assert(ok and answer == Vector2.new(40, 20), tostring(answer))
+            else
+                assert(not ok and answer == "thread is not yieldable", tostring(answer))
+            end
+            p.Font = Font.fromEnum(Enum.Font.Creepster)
+            local cold, message = pcall(read)
+            assert(not cold and message == "thread is not yieldable", tostring(message))
+            task.wait()
+            assert(read() == Vector2.new(35, 20))
+        "#;
+        test_script::run_script(&lua, &engine, source, 0.1);
+    }
+}
+
 /// AbsolutePosition is measured from below the top-bar inset, as in a playing Roblox client (Studio 0.744, a 58 px
 /// inset: an IgnoreGuiInset ScreenGui reads (0, -58) and its frame at offset (10, 20) reads (10, -38); a ScreenGui
 /// below the inset reads (0, 0) and the frame (10, 20)); sizes are as drawn.

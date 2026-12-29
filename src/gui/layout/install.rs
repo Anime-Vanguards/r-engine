@@ -174,7 +174,7 @@ pub fn query_layout(engine: &Engine, query: ClassId) {
 
 /// Lays out every displayed root whose tree changed (the per-frame pass).
 pub fn update_all(engine: &Engine) {
-    let pending = signals_pending(engine);
+    let pending = signals_pending(engine) || crate::text_measure::in_gui::pending_faces(engine);
     if pending {
         crate::gui::wake(engine);
     }
@@ -194,6 +194,7 @@ pub fn update_all(engine: &Engine) {
         if let Some(index) = &mut pass.state.layout_signals {
             index.dirty = false;
         }
+        crate::text_measure::in_gui::finish_faces(engine, pass.l, pass.state);
         let roots = pass.frame_roots(game, &nested);
         let mut ran = false;
         for root in roots {
@@ -249,7 +250,7 @@ fn signals_pending(engine: &Engine) -> bool {
 /// (scheduler.rs `frame_idle`).
 #[doc(hidden)]
 pub fn frame_pass_idle(engine: &Engine) -> bool {
-    if signals_pending(engine) { return false; }
+    if signals_pending(engine) || crate::text_measure::in_gui::pending_faces(engine) { return false; }
     let Ok(guard) = engine.layout().try_borrow() else { return false };
     let Some(layout) = guard.as_ref() else { return true };
     let (game, structure_version) = frame_pass_key(engine);

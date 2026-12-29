@@ -61,21 +61,75 @@ pub fn face(engine: &Engine, font: &FontValue) -> Face {
     face_named(&named, &reflection.enum_item_info(font.weight).name, &reflection.enum_item_info(font.style).name)
 }
 
-/// The faces a playing client has loaded: the Enum.Font faces it starts with (a call from a metamethod, which cannot yield, measured
-/// them; every other face raised "thread is not yieldable"), then those calls loaded.
-struct LoadedFaces(RefCell<HashSet<String>>);
+/// One cache per DataModel. A first layout starts a load for all labels using the resolved face.
+struct LoadedFaces {
+    ready: RefCell<HashSet<String>>,
+    waiting: RefCell<HashMap<String, HashSet<crate::InstanceId>>>,
+}
 
 impl crate::Extension for LoadedFaces {}
 
-const LOADED_AT_START: &[&str] = &["SourceSans", "SourceSansBold", "SourceSansItalic", "SourceSansLight", "SourceSansSemibold", "Arial", "ArialBold", "Arimo", "ArimoBold"];
+// First non-yielding requests in Studio 0.751, excluding faces the script itself had already requested.
+// automation/client/font_client_ready/20261229T160533 (two bare clients), parity/text_bounds/2026-12-18-181522-d3b939
+// and parity-server/text_bounds/2026-12-17-101909-6029a2 (intersection of three play tests on each side).
+const SOURCE_SANS: &[&str] = &["SourceSans", "SourceSansBold", "SourceSansItalic", "SourceSansLight", "SourceSansSemibold"];
+const PLAY_UI: &[&str] = &["Arial", "Arimo", "BuilderSans", "BuilderSansBold", "BuilderSansExtraBold", "BuilderSansMedium", "Code", "Gotham", "GothamMedium", "Legacy"];
+const SERVER: &[&str] = &["ArimoBold", "GothamBlack", "GothamBold"];
+
+fn loaded_faces(engine: &Engine) -> &LoadedFaces {
+    engine.extension_or_insert_with(|| {
+        let faces = &engine.reflection.font_enum_faces;
+        let server = engine.options.server();
+        let ui = server || engine.options.profile.device.topbar_inset() > 0.0;
+        let names = SOURCE_SANS.iter().chain(if ui { PLAY_UI } else { &[] }).chain(if server { SERVER } else { &[] });
+        let mut ready: HashSet<_> = names.filter_map(|name| faces.get(*name)).map(|(family, weight, style)| face_named(family, weight, style).load).collect();
+        if server {
+            // The one measured initial face without an Enum.Font item. Heavy Italic is a different load.
+            ready.insert(face_named("rbxasset://fonts/families/SourceSansPro.json", "Heavy", "Normal").load);
+        }
+        LoadedFaces { ready: RefCell::new(ready), waiting: RefCell::default() }
+    })
+}
 
 /// Marks the face `load` loaded; whether it was already.
 fn loaded(engine: &Engine, load: &str) -> bool {
-    let faces = engine.extension_or_insert_with(|| {
-        let faces = &engine.reflection.font_enum_faces;
-        LoadedFaces(RefCell::new(LOADED_AT_START.iter().filter_map(|name| faces.get(*name)).map(|(family, weight, style)| format!("{family} {weight} {style}")).collect()))
-    });
-    !faces.0.borrow_mut().insert(load.to_string())
+    !loaded_faces(engine).ready.borrow_mut().insert(load.to_string())
+}
+
+/// Studio 0.751, automation/client/font_first_layout/20261229T155946: all four labels of each cold face
+/// use SourceSans advances at the requested family's scale. Once loaded, later labels and TextService share it.
+pub(crate) fn client_face(engine: &Engine, id: crate::InstanceId, family: &str, weight: f64, style: &str) -> Option<Sized> {
+    let weight = WEIGHTS[((weight / 100.0).round().clamp(1.0, 9.0) as usize) - 1];
+    let style = if style.eq_ignore_ascii_case("italic") { "Italic" } else { "Normal" };
+    let face = face_named(family, weight, style);
+    let mut sized = face.sized.ok()?;
+    if face.exact && family_file(family).is_some() {
+        let faces = loaded_faces(engine);
+        if !faces.ready.borrow().contains(&face.load) {
+            faces.waiting.borrow_mut().entry(face.load).or_default().insert(id);
+            sized.table = fonts().source_sans;
+        }
+    }
+    Some(sized)
+}
+
+pub(crate) fn pending_faces(engine: &Engine) -> bool {
+    engine.extension::<LoadedFaces>().is_some_and(|faces| !faces.waiting.borrow().is_empty())
+}
+
+/// Load time varies. Complete the preceding pass's requests at the next frame layout, even on a quiet frame.
+pub(crate) fn finish_faces(engine: &Engine, layout: &mut crate::gui::layout::Layout, state: &crate::State) {
+    let Some(faces) = engine.extension::<LoadedFaces>() else { return };
+    for (load, labels) in faces.waiting.borrow_mut().drain() {
+        faces.ready.borrow_mut().insert(load);
+        for id in labels {
+            if state.dom.get(id).is_some() {
+                layout.sticky.take(id);
+                layout.fresh_texts.remove(&id);
+                layout.mark_changed(state, id);
+            }
+        }
+    }
 }
 
 /// The text objects a server laid out while their face was loading: the face and the text they were laid out with.
@@ -88,8 +142,7 @@ impl crate::Extension for LoadingLabels {}
 /// measures as SourceSans, and stays so until its text or face changes, though the load it started is done (a later label
 /// measures in the face). Studio 0.751, a play test's server, 3 new sessions alike (recording
 /// parity-server/text_face_load/2026-12-17-143303-ca5e3a): a wrapped 18 px Michroma pangram in 120 px reads SourceSans's
-/// 116 x 54 for 120 frames, 105 x 72 once a "." is added, and a second label 102 x 72. A client's labels are unmeasured
-/// (its own UI loads faces of its own), so a client lays them out in their face.
+/// 116 x 54 for 120 frames, 105 x 72 once a "." is added, and a second label 102 x 72.
 pub fn laid_out_loading(engine: &Engine, id: crate::dom::InstanceId, family: &str, weight: f64, style: &str, text: &[u8]) -> bool {
     if !engine.options.server() {
         return false;
@@ -105,10 +158,7 @@ pub fn laid_out_loading(engine: &Engine, id: crate::dom::InstanceId, family: &st
         return true;
     }
     labels.0.borrow_mut().remove(&id);
-    // (a face with no file a client has measures as SourceSans already; Legacy, a label's default, a server has from its start:
-    // text_face_load's Legacy label and gui_server's labels measure in it at once)
-    let legacy = engine.reflection.font_enum_faces.get("Legacy").map(|(family, weight, style)| format!("{family} {weight} {style}"));
-    if face.sized.is_err() || legacy.as_deref() == Some(face.load.as_str()) || loaded(engine, &face.load) {
+    if face.sized.is_err() || loaded(engine, &face.load) {
         return false;
     }
     labels.0.borrow_mut().insert(id, (face.load, text.to_vec()));

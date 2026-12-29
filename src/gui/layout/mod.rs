@@ -221,6 +221,9 @@ pub struct Layout {
     pub fresh_texts: FxHashMap<InstanceId, FreshText>,
     /// A server's layout (gui::install): an 800 x 600 screen, only what its scripts read
     pub server: bool,
+    /// A host supplied a text layouter with its own fonts.
+    #[doc(hidden)]
+    pub host_text: bool,
     /// The LayerCollectors a server's scripts' reads laid out, laid out again at every frame while in the DataModel
     /// ([`Layout::read_on_server`])
     server_roots: Vec<InstanceId>,
@@ -306,6 +309,7 @@ impl Layout {
             held_bounds: FxHashMap::default(),
             fresh_texts: FxHashMap::default(),
             server,
+            host_text: false,
             server_roots: Vec::new(),
             kept: FxHashMap::default(),
             kept_screens: FxHashMap::default(),

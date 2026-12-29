@@ -131,12 +131,6 @@
 			"why": "where the body stands or falls when the line is read, against the root's own height in the world: r-engine's humanoid floor physics, which lane ENG-FLOOR works on; the leg lengths, pivots and HipHeight beside it match"
 		}
 	],
-	"text_bounds": [
-		{
-			"line": "SourceSansPro Heavy from a metamethod: ",
-			"why": "whether a face is already loaded when a script starts depends on the session's font cache, not on a rule: this server recording (3 sessions) had SourceSansPro Heavy loaded (ok 40 20), a client's cold first session raises as r-engine does and its warm ones have many more faces loaded (Studio 0.751 at scale 1.5, parity/text_bounds/2026-12-18-181522-d3b939); r-engine keeps one fixed start list; open as TEXT-METRICS-751 (start faces)"
-		}
-	],
 	"text_bounds_cloud": [
 		{
 			"line": "first call returned: ",

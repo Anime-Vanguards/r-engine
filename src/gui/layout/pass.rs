@@ -1140,6 +1140,12 @@ impl<'a> Pass<'a> {
         }
         // (only TextScaled text has a billboard rule of its own: the root is looked up for it alone)
         object.billboard = object.scaled && self.in_billboard(id);
+        // A StarterGui template has no rendered load transition (gui_starter_signals).
+        if !self.l.server && !self.l.edit_mode && !self.loose && !self.l.host_text && !self.in_starter_gui(id)
+            && let Some(face) = crate::text_measure::in_gui::client_face(self.engine, id, object.family, object.weight, object.style)
+        {
+            return Rc::new(crate::gui::text::in_engine::ResolvedText(face).layout_text(self.engine, &object, width, height, scale, dpi, auto_width));
+        }
         Rc::new(self.text.layout_text(self.engine, &object, width, height, scale, dpi, auto_width))
     }
 

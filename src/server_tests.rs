@@ -80,6 +80,12 @@ fn a_server_measures_text_as_a_client_at_scale_one_does() {
         print("label", Label.TextBounds, Label.TextFits, Label.TextSize)
         task.wait()
         print("a frame later", Label.TextBounds, Label.TextFits)
+        -- The bare client first measures in SourceSans at Legacy's size. Studio 0.751,
+        -- automation/client/font_layout_reads_1x/20261229T161035, both sessions.
+        local width = if game:GetService("RunService"):IsServer() then 165 else 139
+        assert(Auto.AbsoluteSize == Vector2.new(width, 27) and Auto.TextBounds == Auto.AbsoluteSize)
+        task.wait()
+        task.wait()
         print("automatic", Auto.AbsoluteSize, Auto.TextBounds)
         "#;
     let prints = |lines: Vec<String>| lines.into_iter().filter(|line| line.starts_with("print: ")).collect::<Vec<_>>();
@@ -90,7 +96,8 @@ fn a_server_measures_text_as_a_client_at_scale_one_does() {
     assert!(has(&server, "print: label 6, 12 true 8"), "{server:?}");
     assert!(has(&server, "print: a frame later 6, 12 true"), "{server:?}");
     assert!(has(&server, "print: nil false Argument 1 missing or nil"), "{server:?}");
-    assert!(!server.iter().any(|line| line.contains("size 0, 0") || line.contains("automatic 0, 0")), "{server:?}");
+    assert!(has(&server, "print: automatic 165, 27 165, 27"), "{server:?}");
+    assert!(!server.iter().any(|line| line.contains("size 0, 0")), "{server:?}");
     assert!(server.iter().any(|line| line.starts_with("print: bounds true ")), "{server:?}");
 }
 
