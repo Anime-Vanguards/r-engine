@@ -69,7 +69,7 @@ pub use in_kinds::{Hidden, To, Unresolved};
 pub use in_kinds::stays_on_server;
 pub(crate) use in_engine::{HiddenTable, Views, mark};
 use in_engine::attributes_of;
-pub use in_engine::{Change, Filter, Held, Ranks, Withheld};
+pub use in_engine::{Change, Filter, Held, Log, Ranks, Withheld};
 pub(crate) use in_services::take_import;
 use in_services::{
     RefLists, attribute_ref, copy_values, fill_copy, flag_sent, node_of, replicated_props,
@@ -489,7 +489,7 @@ pub struct JoinCopy {
 /// The server's changes are logged from now on, the Terrain's too
 fn start_log(server: &Engine) {
     let mut state = server.state.borrow_mut();
-    state.loopback_log = Some(Vec::new());
+    state.loopback_log = Some(Log::default());
     state.joints.loose = Some(Default::default());
     state.terrain.replicate();
 }
@@ -1360,14 +1360,11 @@ pub(super) fn flush_and_seal(server: &Engine, bridge: &Bridge) -> bool {
     for id in held {
         state.dom.unpin(id);
     }
-    // Reuse the log's allocation across frames (capped so a one-off burst does not linger)
+    // Reuse the log's allocation across frames
     if let Some(slot) = state.loopback_log.as_mut()
         && slot.is_empty()
     {
         log.clear();
-        if log.capacity() > 4096 {
-            log.shrink_to(256);
-        }
         *slot = log;
     }
     // (said a frame later: the client's handlers run first, with its part back where it stood)
@@ -1390,7 +1387,7 @@ pub(super) fn flush_and_seal(server: &Engine, bridge: &Bridge) -> bool {
 
 /// [`flush_and_seal`]'s work on the frame's `log` (drained): whether a session's messages were routed, else the messages for a lone
 /// client (none when it hears nothing)
-fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<Change>) -> (bool, Option<Vec<Msg>>) {
+fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log) -> (bool, Option<Vec<Msg>>) {
     // (the collision groups as they are now, if they changed since the last flush: sent in the place of the first change)
     let mut groups = crate::services::physics::flushed(server);
     // (a session of several clients: the frame's messages are made once, then each goes to the clients whose view it is in,
@@ -1472,7 +1469,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
     let mut standing: FxHashSet<InstanceId> = FxHashSet::default();
     {
         let mut lone_views = views_guard.as_mut().and_then(|guard| guard.as_deref_mut());
-        let mut iter = log.drain(..);
+        let mut iter = log.drain();
         while let Some(change) = iter.next() {
             match change {
                 Change::Focus => {}
@@ -1516,11 +1513,15 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Vec<
                     }
                     out.push(message);
                 }
-                Change::Mesh(id) => {
+                Change::Mesh(id, count) => {
                     if sent_and_replicated(state, id) && !whole.contains(&id)
                         && lone_views.as_deref_mut().is_none_or(|views| views.mask(state, id) != 0)
                         && let Some(binding) = crate::meshes_collision::binding(state, id) {
-                        out.push(Msg::Mesh { id, binding });
+                        // seal counts one message per slot. The shared route counts applications per view below.
+                        if count > 1 && session.is_none() {
+                            bridge.stats.borrow_mut().messages[Side::Server.index()] += (count - 1) as u64;
+                        }
+                        out.push(Msg::Mesh { id, binding, count });
                     }
                 }
                 Change::CollisionGroups => {
@@ -1721,13 +1722,14 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
         if mask == 0 {
             return;
         }
-        let (created, writes) = match &message {
-            Msg::Tree { nodes, .. } => (nodes.len() as u64, 0),
-            Msg::Prop { .. } => (0, 1),
-            _ => (0, 0),
+        let (count, created, writes) = match &message {
+            Msg::Tree { nodes, .. } => (1, nodes.len() as u64, 0),
+            Msg::Prop { .. } => (1, 0, 1),
+            Msg::Mesh { count, .. } => (*count, 0, 0),
+            _ => (1, 0, 0),
         };
         if mask == live {
-            all_count += 1;
+            all_count += count;
             all_created += created;
             all_writes += writes;
         } else {
@@ -1740,7 +1742,7 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
                 let slot = bits.trailing_zeros() as usize;
                 bits &= bits - 1;
                 let entry = &mut per[slot];
-                entry.0 += 1;
+                entry.0 += count;
                 entry.1 += created;
                 entry.2 += writes;
             }
@@ -1988,7 +1990,7 @@ fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filt
 /// replicated property (a changed one's Changed fires, before the AncestryChanged of the entry), and the server's attributes in
 /// place of the copy's, the client's own gone, with no AttributeChanged
 fn whole_state(state: &State, reflection: &Reflection, filter: &Filter, id: InstanceId, out: &mut Vec<Msg>) {
-    if let Some(binding) = crate::meshes_collision::binding(state, id) { out.push(Msg::Mesh { id, binding }); }
+    if let Some(binding) = crate::meshes_collision::binding(state, id) { out.push(Msg::Mesh { id, binding, count: 1 }); }
     let class = state.dom.at(id).class;
     for (name, value) in state.dom.at(id).props().iter() {
         if filter.replicates(reflection, class, name)
@@ -2402,7 +2404,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             crate::services::physics::apply_snapshot(client, *snapshot);
         }
         Msg::Terrain(changes) => client.state.borrow_mut().terrain.receive(&changes),
-        Msg::Mesh { id, binding } => {
+        Msg::Mesh { id, binding, .. } => {
             if let Some(copy) = live(id) { crate::meshes_collision::receive(&mut client.state.borrow_mut(), copy, binding); }
         }
         Msg::WorldGroups { id, snapshot } => {
@@ -2728,7 +2730,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             crate::services::physics::apply_snapshot(client, (**snapshot).clone());
         }
         Msg::Terrain(changes) => client.state.borrow_mut().terrain.receive(changes),
-        Msg::Mesh { id, binding } => {
+        Msg::Mesh { id, binding, .. } => {
             if let Some(copy) = live(*id) { crate::meshes_collision::receive(&mut client.state.borrow_mut(), copy, binding.clone()); }
         }
         Msg::WorldGroups { id, snapshot } => {

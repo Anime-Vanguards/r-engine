@@ -199,6 +199,6 @@ pub fn apply(state: &mut State, source: InstanceId, target: InstanceId) {
         let source = meshes.source(state, source).unwrap_or_else(|| meshes.empty.get_or_init(|| Source::new(Input::Empty)).clone());
         meshes.put(target, source);
         changed(state, target);
-        if let Some(log) = &mut state.loopback_log { log.push(crate::loopback::replicate::Change::Mesh(target)); }
+        if let Some(log) = &mut state.loopback_log { log.push(crate::loopback::replicate::Change::Mesh(target, 1)); }
     }
 }

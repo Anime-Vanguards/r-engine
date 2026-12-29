@@ -76,18 +76,21 @@ pub(in crate::world) fn attach(engine: &Engine, seat: InstanceId, humanoid: Inst
     instance::raw_set_silent(&mut state, reflection, weld, n.part0, Value::Instance(seat));
     instance::raw_set_silent(&mut state, reflection, weld, n.part1, Value::Instance(root));
     let hooks = engine.hooks.borrow();
-    let logged = replicate::logged(&state);
-    if instance::set_parent(&mut state, reflection, &hooks, weld, Some(seat)).is_err() { return; }
-    instance::raw_set(&mut state, reflection, &hooks, seat, n.occupant, Value::Instance(humanoid));
-    instance::raw_set(&mut state, reflection, &hooks, humanoid, n.seat_part, Value::Instance(seat));
-    instance::raw_set(&mut state, reflection, &hooks, humanoid, n.sit, Value::Bool(true));
     // (a client hears Sit, Occupant, SeatPart, then the SeatWeld: Studio 0.747, tools/parity/probes/loopback/seat_replication.luau)
-    replicate::reorder(&mut state, logged, &[
+    let heard = [
         (humanoid, Some(n.sit)),
         (seat, Some(n.occupant)),
         (humanoid, Some(n.seat_part)),
         (weld, None),
-    ]);
+    ];
+    let seated = replicate::in_order(&mut state, &heard, |state| {
+        if instance::set_parent(state, reflection, &hooks, weld, Some(seat)).is_err() { return false; }
+        instance::raw_set(state, reflection, &hooks, seat, n.occupant, Value::Instance(humanoid));
+        instance::raw_set(state, reflection, &hooks, humanoid, n.seat_part, Value::Instance(seat));
+        instance::raw_set(state, reflection, &hooks, humanoid, n.sit, Value::Bool(true));
+        true
+    });
+    if !seated { return; }
     state.humanoids.seats.as_mut().unwrap().mounted.push(Mount { seat, humanoid, root, weld, leaving: false });
 }
 
@@ -115,17 +118,18 @@ pub(in crate::world) fn advance(engine: &Engine) {
         seats.cooldowns.push((m.seat, m.humanoid, now + 3.0));
         let reflection = &engine.reflection;
         let hooks = engine.hooks.borrow();
-        let logged = replicate::logged(&state);
-        if state.dom.get(m.humanoid).is_some() { instance::raw_set(&mut state, reflection, &hooks, m.humanoid, n.seat_part, Value::Nil); }
-        if state.dom.get(m.seat).is_some() { instance::raw_set(&mut state, reflection, &hooks, m.seat, n.occupant, Value::Nil); }
-        if state.dom.get(m.weld).is_some() { crate::services::players::destroy_tree(&mut state, reflection, &hooks, m.weld); }
-        if state.dom.get(m.humanoid).is_some() { instance::raw_set(&mut state, reflection, &hooks, m.humanoid, n.sit, Value::Bool(false)); }
         // (a client standing up hears SeatPart, Sit, then the weld's removal and Occupant: the same probe, left by Jump)
-        replicate::reorder(&mut state, logged, &[
+        let heard = [
             (m.humanoid, Some(n.seat_part)),
             (m.humanoid, Some(n.sit)),
             (m.weld, None),
             (m.seat, Some(n.occupant)),
-        ]);
+        ];
+        replicate::in_order(&mut state, &heard, |state| {
+            if state.dom.get(m.humanoid).is_some() { instance::raw_set(state, reflection, &hooks, m.humanoid, n.seat_part, Value::Nil); }
+            if state.dom.get(m.seat).is_some() { instance::raw_set(state, reflection, &hooks, m.seat, n.occupant, Value::Nil); }
+            if state.dom.get(m.weld).is_some() { crate::services::players::destroy_tree(state, reflection, &hooks, m.weld); }
+            if state.dom.get(m.humanoid).is_some() { instance::raw_set(state, reflection, &hooks, m.humanoid, n.sit, Value::Bool(false)); }
+        });
     }
 }

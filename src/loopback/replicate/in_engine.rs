@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::loopback::replicate::streaming::Streaming;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
 
 /// What of the server's containers never reaches a client, with all below it: what [`stays_on_server`], and instances of the
@@ -103,11 +103,139 @@ pub enum Change {
     /// A WorldModel's own collision groups changed (services/physics.rs): logged at their first change since the last flush,
     /// which sends them as they then are in this place, once however often they changed
     WorldGroups(InstanceId),
-    Mesh(InstanceId),
+    /// Applications of the same final mesh binding, counted together between moves and messages.
+    Mesh(InstanceId, usize),
     /// A joint of this part placed it and went in the frame before (world/joints/unread.rs `Loose`): the parts of its assembly are sent
     /// as they stand, with no Changed, after everything else of the frame (loopback/weld_places_carried.luau: a second part that hangs
     /// from the freed one)
     Stands(InstanceId),
+}
+
+const COMPACT_AT: usize = 8192;
+
+/// A server frame's changes in first-write order. Ordinary frames just append. A longer frame drops repeats in
+/// batches, leaving room for at least as many new changes as it kept before it scans again.
+pub struct Log {
+    changes: Vec<Change>,
+    limit: usize,
+}
+
+/// Where a run of changes the engine puts in another order began, and the log's limit before it ([`Log::hold`])
+#[doc(hidden)]
+pub struct Hold {
+    mark: usize,
+    limit: usize,
+}
+
+impl Default for Log {
+    fn default() -> Log {
+        Log { changes: Vec::new(), limit: COMPACT_AT }
+    }
+}
+
+impl std::ops::Deref for Log {
+    type Target = [Change];
+
+    #[inline]
+    fn deref(&self) -> &[Change] {
+        &self.changes
+    }
+}
+
+impl Extend<Change> for Log {
+    fn extend<T: IntoIterator<Item = Change>>(&mut self, changes: T) {
+        for change in changes {
+            self.push(change);
+        }
+    }
+}
+
+impl Log {
+    #[inline]
+    pub fn push(&mut self, change: Change) {
+        if self.changes.len() >= self.limit {
+            self.compact();
+        }
+        self.changes.push(change);
+    }
+
+    /// The flush reads final values at the first write, including a mesh's final binding. A new copy takes
+    /// those values with its tree. Each move and message has its own effect, even between two identical writes.
+    /// The terrain and collision groups already log only their first change.
+    #[cold]
+    #[inline(never)]
+    fn compact(&mut self) {
+        let mut written: FxHashSet<(InstanceId, NameId)> = FxHashSet::default();
+        let mut attributed: FxHashSet<(InstanceId, Str)> = FxHashSet::default();
+        let mut tagged: FxHashSet<(InstanceId, Str)> = FxHashSet::default();
+        let mut stands: FxHashSet<InstanceId> = FxHashSet::default();
+        let mut focused = false;
+        // A mesh sends its binding each time. Between moves and messages the same clients take the same
+        // binding, so keep its first position and the number of applications for the link's message count.
+        let mut meshes = FxHashMap::default();
+        let mut start = 0;
+        let mut kept = 0;
+        self.changes.retain(|change| {
+            let keep = match change {
+                // (keep the first quiet flag, subject to the same owner_writes override at flush)
+                Change::Prop(id, name, _) => written.insert((*id, *name)),
+                Change::Attr(id, name) => attributed.insert((*id, name.clone())),
+                Change::Tag(id, tag) => tagged.insert((*id, tag.clone())),
+                Change::Stands(id) => stands.insert(*id),
+                Change::Focus => !std::mem::replace(&mut focused, true),
+                Change::Mesh(id, count) => {
+                    let (at, total) = meshes.entry((start, *id)).or_insert((kept, 0usize));
+                    *total += count;
+                    *at == kept
+                }
+                Change::Moved { .. } | Change::Message(..) => {
+                    start = kept + 1;
+                    true
+                }
+                Change::CollisionGroups | Change::Terrain | Change::WorldGroups(_) => true,
+            };
+            kept += usize::from(keep);
+            keep
+        });
+        for (at, total) in meshes.into_values() {
+            if let Change::Mesh(_, count) = &mut self.changes[at] {
+                *count = total;
+            }
+        }
+        self.limit = (self.changes.len() * 2).max(COMPACT_AT);
+    }
+
+    /// The changes in their order, taken out
+    #[doc(hidden)]
+    pub fn drain(&mut self) -> std::vec::Drain<'_, Change> {
+        self.changes.drain(..)
+    }
+
+    /// Reuse the allocation next frame unless this frame had a large burst.
+    #[doc(hidden)]
+    pub fn clear(&mut self) {
+        self.changes.clear();
+        if self.changes.capacity() > 4096 {
+            self.changes.shrink_to(256);
+        }
+        self.limit = COMPACT_AT;
+    }
+
+    /// No compaction from here to [`Log::release`]: a repeat matters while what is logged now is put in another order
+    #[doc(hidden)]
+    pub fn hold(&mut self) -> Hold {
+        if self.changes.len() >= self.limit {
+            self.compact();
+        }
+        Hold { mark: self.changes.len(), limit: std::mem::replace(&mut self.limit, usize::MAX) }
+    }
+
+    /// Restores compaction and returns just the changes made since the mark.
+    #[doc(hidden)]
+    pub fn release(&mut self, hold: Hold) -> &mut [Change] {
+        self.limit = hold.limit;
+        &mut self.changes[hold.mark..]
+    }
 }
 
 /// Logs a property the engine wrote on the server with no hook run, for the clients to hear of with no Changed.

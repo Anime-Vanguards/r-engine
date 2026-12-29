@@ -7515,3 +7515,125 @@ return {
         assert!(has(&lines, wanted), "{wanted}: {lines:?}");
     }
 }
+
+/// A long run of writes in one resumption takes a bounded number of places in the server's log.
+#[test]
+fn repeated_writes_in_one_frame_share_the_log() {
+    use crate::{Options, RunContext, mount::ProjectSpec, test_script};
+    let options = Options { mode: "play".into(), run_context: RunContext::Loopback, ..Options::default() };
+    let client = linked(false, &options, &ProjectSpec::default());
+    run::begin_server(&client.lua, &client.engine, None, 1.0 / 60.0, 600).unwrap();
+    client.engine.with_server(|lua, server| {
+        let env = test_script::environment(lua, server);
+        let logged = |source: &str| {
+            test_script::begin(lua, server, source, env.clone());
+            std::mem::take(server.state.borrow_mut().loopback_log.as_mut().unwrap()).len()
+        };
+        logged(r#"V = Instance.new("IntValue", workspace)"#);
+        for source in [
+            "for I = 1, 20000 do V.Value = I end",
+            "for I = 1, 20000 do V:SetAttribute('Count', I) end",
+            "for _ = 1, 10000 do V:AddTag('Here') V:RemoveTag('Here') end",
+        ] {
+            let count = logged(source);
+            assert!((1..=8192).contains(&count), "{count} entries after running {source}");
+        }
+    }).unwrap();
+}
+
+/// The first write keeps its place across two compactions. Every move and each remote reaches the client in order.
+#[test]
+fn repeated_writes_keep_their_place_among_moves_and_remotes() {
+    let summary = run_pair(
+        "many-writes",
+        r##"
+return {
+	Server = function()
+		local V = Instance.new("IntValue")
+		V.Name, V.Parent = "Count", workspace
+		local Other = Instance.new("Folder", workspace)
+		local Event = Instance.new("RemoteEvent", workspace)
+		task.wait(0.3)
+		Event:FireAllClients("before")
+		V.Value = 1
+		V.Parent = Other
+		Event:FireAllClients("middle")
+		for I = 2, 20000 do V.Value = I end
+		V.Parent = workspace
+		Event:FireAllClients("after")
+		V.Value = 20001
+	end,
+	Client = function()
+		local V = workspace.Count
+		local Seen = {}
+		local function Note(What) table.insert(Seen, tostring(What)) end
+		V.Changed:Connect(Note)
+		V.AncestryChanged:Connect(function(_, Parent) Note(Parent) end)
+		workspace.RemoteEvent.OnClientEvent:Connect(Note)
+		task.wait(0.6)
+		print("seen", table.concat(Seen, " "))
+		print("@done")
+	end,
+}
+"##,
+        None,
+        &[],
+    );
+    let lines = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{lines:?}");
+    assert!(has(&lines, "client print: seen before 20001 Folder middle Workspace after"), "{lines:?}");
+}
+
+/// A batch reordered for a seat can cross the compaction boundary. Its first write after reordering decides quiet,
+/// and a property also written before the batch stays where it was.
+#[test]
+fn a_reordered_batch_keeps_its_mark_and_the_first_writes_quiet_flag() {
+    use crate::loopback::replicate::{Change, Log, in_motion::in_order};
+    let (_lua, engine) = crate::test_script::start(crate::Options::default());
+    let mut state = engine.state.borrow_mut();
+    let id = engine.world().workspace;
+    let mut log = Log::default();
+    log.push(Change::Prop(id, 1, true));
+    log.extend((0..8190).map(|_| Change::Mesh(id, 1)));
+    state.loopback_log = Some(log);
+    in_order(&mut state, &[(id, Some(1)), (id, Some(2))], |state| {
+        let log = state.loopback_log.as_mut().unwrap();
+        log.push(Change::Prop(id, 2, false));
+        log.push(Change::Prop(id, 1, false));
+        log.push(Change::Prop(id, 2, true));
+        log.push(Change::Focus);
+    });
+    let log = state.loopback_log.as_mut().unwrap();
+    log.push(Change::Stands(id));
+    assert!(matches!(&log[..], [
+        Change::Prop(_, 1, true), Change::Mesh(_, 8190), Change::Prop(_, 2, true), Change::Focus, Change::Stands(_),
+    ]));
+}
+
+/// A repeated mesh binding is stored together but still counted once per application on the link.
+#[test]
+fn repeated_mesh_applications_keep_their_message_count() {
+    let summary = run_pair(
+        "many-meshes",
+        r##"
+return {
+	Server = function()
+		local V = Instance.new("MeshPart")
+		V.Anchored = true
+		V.Parent = workspace
+		local From = Instance.new("MeshPart")
+		task.wait(0.3)
+		for I = 1, 20000 do V:ApplyMesh(From) end
+	end,
+	Client = function()
+		task.wait(0.6)
+		print("@done")
+	end,
+}
+"##,
+        None,
+        &["--physics", "on"],
+    );
+    assert_eq!(summary["status"], "ok", "{summary}");
+    assert_eq!(summary["loopback"]["toClient"]["messages"], 20001, "{summary}");
+}

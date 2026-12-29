@@ -136,6 +136,7 @@ pub mod loopback {
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::Filter;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::Held;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::HiddenTable;
+        #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::Log;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::Ranks;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::Views;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::Withheld;

@@ -230,12 +230,12 @@ pub mod loopback {
         pub use r_engine_lualib::loopback::replicate::in_lualib;
         #[doc(hidden)]
         pub mod in_motion;
-        #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_motion::logged;
-        #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_motion::reorder;
+        #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_motion::in_order;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::loopback::replicate::in_engine::Change;
+        #[allow(unused_imports)] pub(crate) use r_engine_engine::loopback::replicate::in_engine::Log;
         pub use r_engine_engine::loopback::replicate::streaming;
         pub use r_engine_services::loopback::replicate::in_services;
     }

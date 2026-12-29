@@ -21000,7 +21000,7 @@ fn a_world_models_frame_of_group_changes_is_sent_once_and_says_whether_it_was_to
     use crate::loopback::replicate::Change;
     use crate::services::physics;
     let (lua, engine) = start_with(Options { run_context: RunContext::Server, ..Options::default() });
-    engine.state.borrow_mut().loopback_log = Some(Vec::new());
+    engine.state.borrow_mut().loopback_log = Some(Default::default());
     run(
         &lua,
         &engine,
@@ -21028,7 +21028,7 @@ fn a_world_models_frame_of_group_changes_is_sent_once_and_says_whether_it_was_to
     let whole = physics::sent_models(&engine, [model].into_iter());
     assert!(whole.len() == 1 && whole[0].0 == 0 && !whole[0].1.touched, "sent whole, unchanged since: its snapshot decides alone");
 
-    engine.state.borrow_mut().loopback_log = Some(Vec::new());
+    engine.state.borrow_mut().loopback_log = Some(Default::default());
     run(&lua, &engine, r#"workspace.WorldModel:RegisterCollisionGroup("C")"#);
     assert_eq!(markers(&engine), [model], "the next change logs a marker again");
     let with_tree = physics::sent_models(&engine, [model].into_iter());
@@ -21059,7 +21059,7 @@ fn a_burst_of_world_model_group_changes_leaves_the_loopback_flush_no_work_after_
     use crate::loopback::replicate::Change;
     use crate::services::physics;
     let (lua, engine) = start_with(Options { run_context: RunContext::Server, ..Options::default() });
-    engine.state.borrow_mut().loopback_log = Some(Vec::new());
+    engine.state.borrow_mut().loopback_log = Some(Default::default());
     run(
         &lua,
         &engine,
@@ -21287,7 +21287,7 @@ fn a_frames_collision_group_changes_log_one_snapshot_on_a_loopback_server() {
     use super::RunContext;
     use crate::loopback::{bridge::Msg, replicate::Change};
     let (lua, engine) = start_with(Options { run_context: RunContext::Server, ..Options::default() });
-    engine.state.borrow_mut().loopback_log = Some(Vec::new());
+    engine.state.borrow_mut().loopback_log = Some(Default::default());
     let logged = |engine: &Engine| engine.state.borrow().loopback_log.as_ref().unwrap().iter().filter(|change| matches!(change, Change::CollisionGroups | Change::Message(Msg::CollisionGroups(_), _))).count();
     run(
         &lua,

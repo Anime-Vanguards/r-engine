@@ -45,7 +45,8 @@ pub enum Msg {
     /// fires no Changed
     Prop { id: InstanceId, name: NameId, value: Value, quiet: bool },
     /// ApplyMesh replaced the collision geometry without necessarily changing a visible property.
-    Mesh { id: InstanceId, binding: crate::meshes_collision::Binding },
+    /// Counted once per application on the server, even when several share a binding.
+    Mesh { id: InstanceId, binding: crate::meshes_collision::Binding, count: usize },
     /// An attribute's value when its batch was sealed (nil: removed)
     Attr { id: InstanceId, name: Str, value: Value },
     /// A copy coming back into the containers: the instance's attributes, in place of the copy's, with no event (replicate.rs

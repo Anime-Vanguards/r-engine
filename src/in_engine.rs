@@ -88,7 +88,7 @@ pub struct State {
     pub videos: services::video_frame::Videos,
     /// A loopback run's server: what changed this frame in the replicated containers, with its remote messages in their
     /// places (loopback/replicate.rs; None in every other engine)
-    pub loopback_log: Option<Vec<loopback::replicate::Change>>,
+    pub loopback_log: Option<loopback::replicate::Log>,
     /// A loopback run's client: its copies' properties that name a server instance it lacks (loopback/replicate.rs)
     pub unresolved: loopback::replicate::Unresolved,
     /// An Attachment whose last whole turn (a write of its CFrame, Orientation, Rotation or WorldCFrame) took no Y column of its own
