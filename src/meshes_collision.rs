@@ -145,6 +145,12 @@ impl Mass {
             Some(Bounds::Local { min, max }) => (min * scale, max * scale),
             None => return (volume * density, tensor * density, centre),
         };
+        Self::within_bounds((volume, tensor, centre), density, min, max)
+    }
+
+    /// Apply the collision volume limit to the mesh's unit-density mass properties, then its material density.
+    #[doc(hidden)]
+    pub fn within_bounds((volume, tensor, centre): (f32, Mat3, Vec3), density: f32, min: Vec3, max: Vec3) -> (f32, Mat3, Vec3) {
         // The 0.747 sheet measurements give 0.018009 for a 6-by-3 plane and 0.036018 for its
         // 0.001-thick Box. The padding is in studs after scaling, including at a Size of five.
         let padding = Vec3::splat(0.001);

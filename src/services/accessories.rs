@@ -13,9 +13,9 @@
 //!   each one the place saves there, before a script's first line (loopback/accessory_rigs_saved.luau, accessory_rigs_saved_more.luau). A
 //!   body scaled as it comes in joins them once it is resized, with those a Size handler added meanwhile
 //!   (loopback/rig_resize_accessories.luau). An edit session joins as a server does (the first probe, run in one), but leaves a saved
-//!   character without scales as it is (not measured). Out of the Workspace nothing is joined. An instance a loopback client takes from
-//!   its server is not joined again: its server's joint comes with it (Studio's client joins that of a character that came in later
-//!   beside it: accessory_rigs_saved_more.luau).
+//!   character without scales as it is (not measured). Out of the Workspace nothing is joined. A loopback client takes its server's
+//!   joints with a character it first sees in the Workspace. One it sees moved there from storage it joins locally as well
+//!   (loopback/accessory_rigs_saved_more.luau).
 //! - **The Handle.** The accessory's child named Handle that is a BasePart; without one nothing happens. A server's Accessory (not
 //!   a plain Accoutrement) that comes in gets an `OriginalSize` Vector3Value in its Handle holding the Handle's Size (kept when there is one), in a Folder that
 //!   holds a Humanoid too, and with nothing to join it to; one that comes in with its character gets it where that sizes it.
@@ -240,8 +240,10 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
         }
         return;
     }
-    // (a loopback client's copies come with their server's joints)
-    if state.collection.tools.receiving() {
+    // A new copy comes with the server's joints. A character already on the client when its server moves it into the
+    // Workspace joins its accessories locally too (loopback/accessory_rigs_saved_more.luau).
+    let receiving = state.collection.tools.receiving();
+    if receiving && (was_placed || !placed || !within(old_chain) || is_a(state, reflection, id, names.humanoid)) {
         return;
     }
     if state.collection.accessories.server && !state.dom.at(id).has(crate::dom::flags::DESTROYED) {
@@ -392,7 +394,7 @@ pub(crate) fn saved(engine: &crate::Engine, humanoids: &[InstanceId]) {
     let mut found: Vec<(InstanceId, InstanceId)> = humanoids
         .iter()
         .filter(|&&humanoid| !crate::world::physics::humanoid::scale::in_services::scaled(state, humanoid))
-        .filter_map(|&humanoid| Some((worn(engine, state, &names, humanoid, false).filter(|(_, held)| !held.is_empty())?.0, humanoid)))
+        .filter_map(|&humanoid| Some((worn(engine, state, &names, humanoid, false, false).filter(|(_, held)| !held.is_empty())?.0, humanoid)))
         .collect();
     found.sort_by_key(|&(holder, _)| state.dom.at(holder).serial);
     let hooks = engine.hooks.borrow();
@@ -525,18 +527,19 @@ fn untouchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names:
     }
 }
 
-/// The model Humanoid `humanoid` is the one of and the accessories it holds, with `copies` also those a loopback client took from its
-/// server; none while there is no accessory anywhere
-fn worn(engine: &crate::Engine, state: &State, names: &Names, humanoid: InstanceId, copies: bool) -> Option<(InstanceId, Vec<InstanceId>)> {
+/// The Humanoid's model and the accessories it holds, including a loopback client's copies as the character comes in.
+fn worn(engine: &crate::Engine, state: &State, names: &Names, humanoid: InstanceId, entering: bool, resized: bool) -> Option<(InstanceId, Vec<InstanceId>)> {
     let reflection = &engine.reflection;
     if names.kinds.iter().flatten().all(|&kind| state.dom.tracked_count(kind) == 0) {
         return None;
     }
     let holder = state.dom.get(humanoid)?.parent?;
-    if !is_a(state, reflection, holder, names.model) || humanoid_of(state, reflection, names, holder) != Some(humanoid) {
+    // Each scaled R15 coming in joins its accessories, even beside another Humanoid (humanoid_out_and_in_kinds.luau).
+    let rejoins = entering && resized && is_r15(state, names, humanoid);
+    if !is_a(state, reflection, holder, names.model) || !rejoins && humanoid_of(state, reflection, names, holder) != Some(humanoid) {
         return None;
     }
-    let held = held_by(state, reflection, names, holder).filter(|&child| copies || !crate::loopback::is_copy(engine, child));
+    let held = held_by(state, reflection, names, holder).filter(|&child| entering || !crate::loopback::is_copy(engine, child));
     Some((holder, held.collect()))
 }
 
@@ -546,13 +549,14 @@ fn worn(engine: &crate::Engine, state: &State, names: &Names, humanoid: Instance
 /// in joins them by the scales it brought, whatever a Size handler did to them or to its AutomaticScalingEnabled meanwhile
 /// (loopback/rig_resize_accessories.luau)
 #[doc(hidden)]
-pub fn scaled(engine: &crate::Engine, humanoid: InstanceId, brought: Option<Brought>, enabled: bool) {
+pub fn scaled(engine: &crate::Engine, humanoid: InstanceId, brought: Option<Brought>, enabled: bool, resized: bool) {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let reflection = &engine.reflection;
     let Some(names) = state.collection.accessories.names else { return };
     // (a client that brings a character of its server's in joins its accessories too: loopback/live_body_scale_copies.luau)
-    let Some((holder, held)) = worn(engine, state, &names, humanoid, brought.is_some()) else { return };
+    let sized = resized && brought.is_some_and(|brought| brought.scales.is_some());
+    let Some((holder, held)) = worn(engine, state, &names, humanoid, brought.is_some(), sized) else { return };
     if held.is_empty() || brought.is_none() && (!scales_itself(state, &names, humanoid) || !enabled && !is_r15(state, &names, humanoid)) {
         return;
     }
@@ -581,7 +585,7 @@ pub fn fit(engine: &crate::Engine, humanoid: InstanceId) {
     let state = &mut *state;
     let reflection = &engine.reflection;
     let Some(names) = state.collection.accessories.names.filter(|_| !state.humanoids.scales.entering.contains(&humanoid)) else { return };
-    let Some((holder, held)) = worn(engine, state, &names, humanoid, false) else { return };
+    let Some((holder, held)) = worn(engine, state, &names, humanoid, false, false) else { return };
     let hooks = engine.hooks.borrow();
     let _muted = Muted::raise(&state.sched.muted);
     let (welds, scales) = (welded(state, reflection, &names, holder), read_scales(state, &names, humanoid));
@@ -911,6 +915,9 @@ fn original_size(state: &mut State, reflection: &Reflection, hooks: &Hooks, name
         return vector_of(state, kept, names.value).unwrap_or(dom::Vector3::new(0.0, 0.0, 0.0));
     }
     let size = vector_of(state, handle, names.size).unwrap_or(dom::Vector3::new(1.0, 1.0, 1.0));
+    // On a replicated move, resize before taking the weld's offsets, but let the server send the OriginalSize child
+    // (loopback/accessory_rigs_saved_more.luau).
+    if state.collection.tools.receiving() { return size; }
     let kept = core::create_named(state, reflection, names.vector3_value, "OriginalSize");
     core::raw_set_silent(state, reflection, kept, names.value, Value::Vector3(size));
     let _ = core::set_parent(state, reflection, hooks, kept, Some(handle));

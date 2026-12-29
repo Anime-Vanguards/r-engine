@@ -1071,6 +1071,33 @@ fn a_replaced_body_part_takes_the_bodys_scale() {
     assert_eq!(missing, NOTHING);
 }
 
+/// After replacing a foot the other leg's pivots move only when the correction is large enough (studio_scale_to_kept).
+#[test]
+fn a_replaced_foot_levels_the_legs_at_the_current_scale() {
+    let missing = run(
+        Options { physics: true, ..client() },
+        r##"
+        for _, scale in { 1, 2 } do
+            local model = game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+            local foot = model.LeftFoot:Clone()
+            for _, item in foot:GetDescendants() do
+                if item:IsA("JointInstance") or item:IsA("Constraint") or item:IsA("Vector3Value") then item:Destroy() end
+            end
+            model.HumanoidRootPart.Anchored, model.Parent = true, workspace
+            model:ScaleTo(scale)
+            model.Head.Size = Vector3.one
+            assert(model.Humanoid:ReplaceBodyPartR15(Enum.BodyPartR15.LeftFoot, foot))
+            assert(model.Head.Size == Vector3.one)
+            local height = model.Humanoid.HipHeight
+            assert(height == (if scale == 1 then 2.1924231052398682 else 4.403302192687988), tostring(height))
+            model:Destroy()
+        end
+        "##,
+        0.2,
+    );
+    assert_eq!(missing, NOTHING);
+}
+
 /// A scale value written before the body comes into the Workspace sizes it there, an anchored body too (Studio 0.751, client and
 /// server: studio_scale_to_kept "head").
 #[test]

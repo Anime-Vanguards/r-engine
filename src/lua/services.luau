@@ -4934,7 +4934,8 @@ Method("Humanoid", "ReplaceBodyPartR15", function(Self, BodyPart, Part)
 	end
 	Part.CFrame = Old.CFrame
 	Part.Parent = Model
-	R.Rigs().SizeReplaced(Self, Part, Old)
+	local Rigs = R.Rigs()
+	local AdjustHeight = Rigs.SizeReplaced(Self, Part, Old)
 	for _, Joint in Model:GetDescendants() do
 		if Joint:IsA("AnimationConstraint") then
 			-- (an upgraded rig's joint: from the old part's attachment to the new one's of that name)
@@ -4969,6 +4970,7 @@ Method("Humanoid", "ReplaceBodyPartR15", function(Self, BodyPart, Part)
 		Model.PrimaryPart = Part
 	end
 	Old:Destroy()
+	if AdjustHeight then Rigs.ChangeHeight(Self, false, true) end
 	return true
 end)
 

@@ -184,7 +184,7 @@ pub(in crate::world) fn apply(lua: &Lua, engine: &Engine) {
             state.dom.get(h).is_some() && state.dom.is_descendant_of(h, engine.world().workspace)
         };
         if placed && (asked.join != Join::None || brought.is_some()) {
-            crate::services::accessories::scaled(engine, h, brought, asked.join == Join::Enabled);
+            crate::services::accessories::scaled(engine, h, brought, asked.join == Join::Enabled, !passed);
         }
     }
 }

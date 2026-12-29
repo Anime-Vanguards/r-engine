@@ -181,6 +181,11 @@ pub(crate) fn unsaved_mass(state: &State, part: InstanceId, mesh_id: Option<Name
         && (physical / made).is_finite()
     {
         volume = made.element_product() * (physical / made).element_product();
+        // A body's meshes have no saved moments here, but their box still limits their mass below 0.05 studs
+        // (live_body_scale_ends, the wrist and ankle torques at height 0.1). An empty MeshPart stays a primitive.
+        if size != physical && matches!(mesh_id.and_then(|name| state.dom.raw_get(part, name)), Some(Value::String(uri)) if !uri.is_empty()) {
+            return Mass::within_bounds((volume, tensor, centre), density, -size * 0.5, size * 0.5);
+        }
     }
     (volume * density, tensor * density, centre)
 }

@@ -1173,26 +1173,6 @@
 			"why": "the box meets the slab's edge along its whole side, so every point of that side is a contact: Studio reports one 0.44 studs along it, r-engine its middle. The part, the distance and the place across the edge match"
 		}
 	],
-	"studio_scale_to_kept": [
-		{
-			"line": "replace LeftFoot at 2 without originals: hip 4.4033021926879883",
-			"why": "another foot at twice the height raises Studio's HipHeight a little; at scale 1 it does not, and one recording does not tell the rule. HipHeight stays as it was here, and the call reports itself"
-		}
-	],
-	"live_body_scale_ends": [
-		{
-			"line": "friction, AnimationConstraints, height 0.1 ",
-			"why": "the MaxFrictionTorque of a hand and a foot thinner than 0.05 studs: it goes by the part's Mass, and r-engine holds no mesh of a description's body, so it weighs those as boxes, which are never thinner than that"
-		},
-		{
-			"line": "friction, AnimationConstraints and a torso of density 5, height 0.1 ",
-			"why": "the MaxFrictionTorque of a hand and a foot thinner than 0.05 studs: it goes by the part's Mass, and r-engine holds no mesh of a description's body, so it weighs those as boxes, which are never thinner than that"
-		},
-		{
-			"line": "before, back at 1, ",
-			"why": "Model:ScaleTo keeps a scale value held at 0.01 as the number it wrote, and gives that back: Studio does so too, but not once the body has come into the Workspace again in between (from the 0.01 then, to 1)"
-		}
-	],
 	"studio_terrain_casts": [
 		{
 			"line": "big sphere from 7 down ",
@@ -1471,12 +1451,6 @@
 		{
 			"line": "blob 0.00 0.00 -1.00 14 ",
 			"why": "a vertex where several materials meet has another of them than Studio's for some rays of this row, and with it another split of the quad"
-		}
-	],
-	"humanoid_out_and_in_kinds": [
-		{
-			"line": "R15 scaled, beside another | back | LooseHat 1.250 0.625 1.875, original 1.000 0.500 1.500, collides false | new HeadWeld",
-			"why": "a scaled R15 Humanoid that comes back to a model with another Humanoid: Studio makes the HeadWeld of an accessory that meets no attachment anew, at the same place; r-engine keeps it, as it joins accessories to a model's first Humanoid alone"
 		}
 	],
 	"studio_physics_align_orientation_large": [

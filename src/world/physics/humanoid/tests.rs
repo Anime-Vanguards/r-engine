@@ -3462,6 +3462,20 @@ fn humanoid_scales_at_their_ends() {
             height.Value = 0 / 0
             assert(height.Value ~= height.Value, "NaN stays")
             model:Destroy()
+            -- Returning to the Workspace starts ScaleTo over from a held scale. Staying there keeps the original.
+            for _, outside in { false, true } do
+                local body = Instance.new("Model")
+                part("HumanoidRootPart", Vector3.one, body)
+                local _, scale = person(body, 0.7)
+                body.Parent = workspace
+                if outside then body.Parent = nil end
+                body:ScaleTo(0.01)
+                near(scale.Value, 0.01, "the held scale")
+                body.Parent = workspace
+                body:ScaleTo(1)
+                near(scale.Value, if outside then 1 else 0.7, "the scale at 1")
+                body:Destroy()
+            end
             -- a body that comes in with an accessory: with no scale value nothing is sized (and a client joins nothing), with one the Handle is too
             for _, value in { false, 2 } do
                 local model = Instance.new("Model")
@@ -3497,6 +3511,14 @@ fn humanoid_scales_at_their_ends() {
             near(waist.MaxFrictionTorque, usual, "as it comes")
             rig.Humanoid.BodyHeightScale.Value = 2
             assert(math.abs(waist.MaxFrictionTorque - 2 * usual) < 1e-3, `at height 2: {waist.MaxFrictionTorque}`)
+            rig.Humanoid.BodyHeightScale.Value = 0.1
+            local hand, foot = rig.RightHand, rig.RightFoot
+            assert(string.format("%.3f", hand.RightWristBallSocket.MaxFrictionTorque) == "1.673")
+            assert(string.format("%.3f", foot.RightAnkleBallSocket.MaxFrictionTorque) == "2.611")
+            for _, limb in {hand, foot} do
+                local box = limb.Size + Vector3.one * 0.001
+                near(limb.Mass, box.X * box.Y * box.Z * 0.7, limb.Name)
+            end
             torso.Waist:Destroy()
             waist.MaxFrictionTorque = 100
             local motor = Instance.new("Motor6D")

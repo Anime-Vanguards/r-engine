@@ -3169,6 +3169,29 @@ fn a_humanoid_out_of_its_character_takes_the_accessories_joints() {
     }
 }
 
+/// A scaled R15 coming back beside another Humanoid replaces the weld, keeping a matching constraint
+/// (humanoid_out_and_in_kinds.luau).
+#[test]
+fn a_returning_r15_rejoins_accessories_beside_another_humanoid() {
+    let script = WORN.to_owned() + r#"
+        local Model = Rig()
+        local Person = Model.Humanoid
+        local Handle = Dress(Model)
+        Dress(Model).HatAttachment.Name = "Loose"
+        Person:Clone().Parent = Model
+        Model.Parent = workspace
+        local Weld, Joint = Model.Head.HeadWeld, Handle.AccessoryRigidConstraint
+        Person.Parent = nil
+        print("out", Weld.Parent == Model.Head, Joint.Parent == Handle)
+        Person.Parent = Model
+        print("back", Weld.Parent == nil, Model.Head.HeadWeld ~= Weld, Handle.AccessoryRigidConstraint == Joint)
+    "#;
+    for context in [RunContext::Client, RunContext::Server] {
+        let lines = run(context, &script, 0.1);
+        assert!(has(&lines, "print: out true true") && has(&lines, "print: back true true true"), "{lines:?}");
+    }
+}
+
 /// An attachment inside the HeadWeld that goes as an accessory is joined isn't what the accessory meets.
 #[test]
 fn an_accessory_meets_no_attachment_inside_the_weld_it_loses() {

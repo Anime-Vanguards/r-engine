@@ -107,6 +107,14 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> LuaResult<()
         let freed = kept.clone();
         hooks.instance_freed.push(Box::new(move |_, id| freed.borrow_mut().forget(id)));
     }
+    let reset = kept.clone();
+    stubs.raw_set(
+        "ForgetScale",
+        lua_fn(lua, move |_, instance: LuaValue| {
+            reset.borrow_mut().forget(instance_of(&instance)?);
+            Ok(())
+        })?,
+    )?;
     let values = kept.clone();
     stubs.raw_set(
         "AtScaleOne",

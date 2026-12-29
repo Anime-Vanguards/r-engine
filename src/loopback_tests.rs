@@ -137,6 +137,55 @@ return {
     assert!(has(&output, "client print: @done") && summary["status"] == "ok", "{output:#?}");
 }
 
+/// On a move from storage the client joins accessories beside the server's joints. The initial copy comes joined
+/// (loopback/accessory_rigs_saved_more.luau).
+#[test]
+fn a_client_joins_accessories_on_a_rig_moved_from_storage() {
+    let harness = r##"
+local function Count(model)
+    local count = 0
+    local handle = model.Hat.Handle
+    local originals = 0
+    for _, child in handle:GetChildren() do
+        if child.Name == "OriginalSize" then originals += 1 end
+        if child:IsA("Weld") and child.Part1 == model.Head then
+            assert(child.C0.X == 0.375, tostring(child.C0))
+            count += 1
+        end
+    end
+    assert(originals == 1, tostring(originals))
+    return count
+end
+return {
+    Server = function()
+        local model, head, person = Instance.new("Model"), Instance.new("Part"), Instance.new("Humanoid")
+        head.Name, head.Anchored, head.Parent = "Head", true, model
+        person.RigType, person.Parent = Enum.HumanoidRigType.R6, model
+        local hat, handle = Instance.new("Accessory"), Instance.new("Part")
+        handle.Name, handle.Anchored, handle.Parent = "Handle", true, hat
+        hat.Name, hat.Parent = "Hat", model
+        local scale = Instance.new("NumberValue")
+        scale.Name, scale.Value, scale.Parent = "HeadScale", 1.5, person
+        local mine, theirs = Instance.new("Attachment"), Instance.new("Attachment")
+        mine.Name, mine.Position, mine.Parent = "HatAttachment", Vector3.new(0.25, 0, 0), handle
+        theirs.Name, theirs.Parent = "HatAttachment", head
+        local placed = model:Clone()
+        placed.Name, placed.Parent = "Placed", workspace
+        model.Name, model.Parent = "Stored", game:GetService("ReplicatedStorage")
+        task.wait(0.5)
+        model.Parent = workspace
+        print("welds", Count(placed), Count(model))
+    end,
+    Client = function()
+        task.wait(1)
+        print("welds", Count(workspace.Placed), Count(workspace.Stored))
+    end,
+}
+"##;
+    let lines = lines(&run_pair("accessory-move", harness, None, &["--physics", "on"]));
+    assert!(has(&lines, "server print: welds 1 1") && has(&lines, "client print: welds 1 2"), "{lines:?}");
+}
+
 /// What a server's write to a part its joints hold is to its client: a CFrame write the root's move, a Position write nothing, or where
 /// WeldConstraints hold it their new offsets, which place the client's parts, and its Changed; the C0 and C1 it rewrites stay the server's
 /// own (Roblox 0.751: tools/parity/probes/loopback/weld_writes_heard.luau, weld_writes_told.luau).

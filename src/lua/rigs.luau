@@ -911,9 +911,14 @@ local function JointFrame(Attachment)
 	local Frame = RawGet(Attachment, "CFrame")
 	return if Finite(Frame.Position) and Finite(Frame.RightVector) and Finite(Frame.UpVector) and Finite(Frame.LookVector) then Frame else CFrame.identity
 end
-local function UpdateMotorOffsets(Model, Live)
+local function SupportsBody(Part)
+	local Kind = KindOf(Part.Name)
+	return Kind == "Foot" or Kind == "LowerTorso" or Kind == "LowerLeg" or Kind == "UpperLeg" or Part.Name == "HumanoidRootPart"
+end
+local function UpdateMotorOffsets(Model, Live, StandingOnly)
 	for _, Joint in Model:GetDescendants() do
 		if Joint:IsA("Motor6D") and Joint.Part0 and Joint.Part1 and (not Live or Joint.Parent == Joint.Part1) then
+			if StandingOnly and not SupportsBody(Joint.Part1) then continue end
 			local A0, A1 = Joint.Part0:FindFirstChild(Joint.Name .. "RigAttachment"), Joint.Part1:FindFirstChild(Joint.Name .. "RigAttachment")
 			if A0 and A1 and (not Live or (A0:IsA("Attachment") and A1:IsA("Attachment"))) then
 				RawSet(Joint, "C0", JointFrame(A0), not Live)
@@ -985,10 +990,13 @@ end
 -- - Without a HumanoidRootPart the joints and HipHeight stay. The root's own pivot stays for a move of less than 0.0032 studs, and
 --   HipHeight is never past 2048. That pivot keeps the X and Z it has, unlike any other attachment on the root (live_root_attachments).
 -- - Only a Model holds a body, and a Tool and the Workspace are Models: a Humanoid in a Folder, a Part or an Accessory sizes nothing.
-local function LiveScales(Humanoid)
+local function LiveScales(Humanoid, Entering)
 	local function Read(Name, Missing, Least, Most, NotNumber)
 		local Setting = Humanoid:FindFirstChild(Name)
 		if not Setting or not Setting:IsA("NumberValue") then return Missing end
+		-- A value held at its minimum starts its next ScaleTo from there if the rig came back into the Workspace
+		-- in between (live_body_scale_ends "before" and "there").
+		if Entering and Least > 0 and Setting.Value <= Least then R.ForgetScale(Setting) end
 		return if Setting.Value == Setting.Value then math.clamp(Setting.Value, Least, Most) else NotNumber
 	end
 	local HeadScale = Read("HeadScale", 1, 0.01, math.huge, 0 / 0)
@@ -1041,15 +1049,15 @@ local function SizeLimb(Limb, Stretch, Left)
 end
 -- Returns whether its scales ask for another size of a part (its accessories' Handles go with it then, and not at a look that changes
 -- nothing: services/accessories.rs fit).
-function Rigs.ChangeHeight(Humanoid)
+function Rigs.ChangeHeight(Humanoid, Entering, StandingOnly)
 	if Humanoid.RigType ~= Enum.HumanoidRigType.R15 or not Humanoid.AutomaticScalingEnabled then return end
 	local Model = Humanoid.Parent
 	if not Model or not Model:IsA("Model") then return end
-	local Scales, Limbs = LiveScales(Humanoid), {}
+	local Scales, Limbs = LiveScales(Humanoid, Entering), {}
 	local Root = Model:FindFirstChild("HumanoidRootPart")
 	if Root and not Root:IsA("BasePart") then Root = nil end
 	for _, Part in Model:GetChildren() do
-		if Part:IsA("BasePart") then table.insert(Limbs, LiveLimb(Part, Scales)) end
+		if Part:IsA("BasePart") and (not StandingOnly or SupportsBody(Part)) then table.insert(Limbs, LiveLimb(Part, Scales)) end
 	end
 	local Lower = Root and BoundChild(Model, Root, "LowerTorso", "Root")
 	local TorsoPivot = RigAttachment(Lower, "Root")
@@ -1073,7 +1081,7 @@ function Rigs.ChangeHeight(Humanoid)
 		local P = RawGet(RootPivot, "CFrame").Position
 		if Unless(P.Y, Y) ~= P.Y then MoveTo(RootPivot, V(P.X, Y, P.Z), true) end
 	end
-	UpdateMotorOffsets(Model, true)
+	UpdateMotorOffsets(Model, true, StandingOnly)
 	-- scaling-joint-owner and hip-levels: either child-owned leg can supply the
 	-- height. A child-owned root on its own gave zero HipHeight.
 	-- A height that differs from the one it has by float noise is not written: a body of HipHeight 2 whose legs come to 1.99999857 keeps
@@ -1347,13 +1355,10 @@ end
 function Rigs.SizeReplaced(Humanoid, Part, Old)
 	local Setting = Humanoid:FindFirstChild("BodyHeightScale")
 	if not Setting or not Setting:IsA("NumberValue") or not Humanoid.AutomaticScalingEnabled then return end
-	local Kind, Scales = KindOf(Part.Name), LiveScales(Humanoid)
-	SizeLimb(LiveLimb(Part, Scales))
-	local Height = Scales.Body.Y
-	-- (another foot at twice the height raised HipHeight by a rule its one recording doesn't tell; at 1 it stayed)
-	if Height ~= 1 and Part.Size.Y ~= Old.Size.Y and (Kind == nil or Kind == "Foot" or Kind == "LowerTorso" or string.find(Kind, "Leg", 1, true)) then
-		Missing("Humanoid", "ReplaceBodyPartR15 (HipHeight with a leg of another height)")
-	end
+	SizeLimb(LiveLimb(Part, LiveScales(Humanoid)))
+	-- Once its joints lead to the replacement, even the legs out again. The small pivots left alone by SizeLimb
+	-- make the difference between the unchanged HipHeight at scale 1 and the rise at 2 (studio_scale_to_kept).
+	return Part.Size.Y ~= Old.Size.Y and SupportsBody(Part)
 end
 
 -- ApplyDescriptionReset(Async)'s body: each R15 part but the HumanoidRootPart is destroyed and a default one put in its place, one
