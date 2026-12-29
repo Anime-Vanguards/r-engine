@@ -5,21 +5,19 @@
 //! - Every cell that is not empty is solid, one filled to a 256th too, but Water. The surface crosses the line from a solid cell's centre to an empty
 //!   neighbour's at the solid cell's occupancy: over a full cell it lies half a cell above the cell's top, over a half full one at its top.
 //! - Each cube of 8 centres the surface passes through has one vertex, the mean of the crossings on its edges (a lone full cell
-//!   reaches 4/3 stud from its centre on each side), and the material of its fullest cell, the lower index of equals.
+//!   reaches 4/3 stud from its centre on each side), and the material chosen in pairs by occupancy (see vertex).
 //! - A Brick or WoodPlanks vertex lies in the middle of its cube, so those two keep the cells' own faces.
 //! - Water has the same surface towards the air, 2 studs lower, with the ground's cells counted in: it ends halfway to a shore's. It has
 //!   none towards the ground.
-//! - Each pair of a solid cell and an empty neighbour has a quad between the 4 vertices around it, split where the two vertices
-//!   beside its first have one material, else from its first to its third.
+//! - Each pair of a solid cell and an empty neighbour has a quad between the 4 vertices around it, split from the second
+//!   to the fourth when both of those and at least one other share a material, otherwise from the first to the third.
 //! - A ray that ends or starts on the surface to the bit meets it (one that ends or starts so on a part's top does not).
-//! - A ray meets a face from outside only, and reads the material of the corner nearest to where it does (the largest barycentric weight).
+//! - A ray meets a face from outside only, and reads the material of the corner nearest to the hit in space.
 //! - A cast shape meets the same triangles, also from outside only, and each by itself: one it touches at the start lets it through, while
 //!   those further on still stop it (tools/parity/probes/studio_terrain_casts.luau).
 //!
-//! Not matched: Studio roughens some materials (Rock, Slate, Basalt, CrackedLava, Ice and Cobblestone read up to a stud lower than this),
-//! and which material a vertex has where several meet: of the 1,202 rays that hit the probe's blob of random cells, 123 read another
-//! material, and 60 another height, where the split of a quad follows from it. In Studio a ray meets a change of the cells only after
-//! the next PostSimulation; here it does at once.
+//! Not matched: Studio roughens some materials (Rock, Slate, Basalt, CrackedLava, Ice and Cobblestone read up to a stud lower than this).
+//! Play-mode casts see the last simulation step (world/terrain.rs), while ReadVoxels sees edits immediately.
 use glam::{DVec3, I64Vec3, IVec3, Vec3};
 
 use super::terrain::{CELL, CHUNK, Cell, Voxels};
@@ -48,6 +46,16 @@ pub struct Face {
 }
 
 impl Face {
+    // Studio's ray distances round with the vertices in world-space float32 (studio_terrain_surface, from -X
+    // and +Z). At the ends of the grid even the cell centre would lose precision, so keep its local offsets.
+    fn triangle(&self, at: DVec3, i: usize) -> [DVec3; 3] {
+        let exact = at.as_vec3().as_dvec3() == at;
+        [0, i, i + 1].map(|j| {
+            let world = at + self.corners[j].as_dvec3();
+            if exact { world.as_vec3().as_dvec3() } else { world }
+        })
+    }
+
     pub fn corners(&self) -> &[Vec3] {
         &self.corners[..self.len]
     }
@@ -68,15 +76,18 @@ fn vertex(voxels: &Voxels, cube: I64Vec3, wet: bool) -> (Vec3, u8) {
     let offset = |i: usize| IVec3::new(i as i32 >> 2, i as i32 >> 1 & 1, i as i32 & 1);
     let cells: [Cell; 8] = std::array::from_fn(|i| voxels.at(cube + offset(i).as_i64vec3()));
     let (mut sum, mut crossings) = (Vec3::ZERO, 0);
-    let mut fullest = Cell::default();
+    let mut votes = [(0u8, 0u16); 8];
+    let mut count = 0;
     let filled = |cell| solid(cell) || wet && water(cell);
-    for (i, &cell) in cells.iter().enumerate() {
+    // Round each XY square in turn, skipping empty cells before pairing (Studio 0.751, rays at 968
+    // mixed corners and the six sides of studio_terrain_surface). Bits from high to low are X, Y, Z.
+    for i in [0, 4, 6, 2, 1, 5, 7, 3] {
+        let cell = cells[i];
         if !filled(cell) {
             continue;
         }
-        if cell.steps() > fullest.steps() || cell.steps() == fullest.steps() && cell.material < fullest.material {
-            fullest = cell;
-        }
+        votes[count] = (cell.material, cell.steps());
+        count += 1;
         for bit in [4, 2, 1] {
             if !filled(cells[i ^ bit]) {
                 let from = offset(i).as_vec3();
@@ -85,9 +96,28 @@ fn vertex(voxels: &Voxels, cube: I64Vec3, wet: bool) -> (Vec3, u8) {
             }
         }
     }
-    let base = voxels.slot(fullest.material).map_or(fullest.material, |slot| slot.base);
+    // Like materials add, otherwise the fuller one wins (lower slot on a tie). An odd last vote
+    // carries over to the next round. Even eight full cells fit in a u16.
+    while count > 1 {
+        for i in 0..count / 2 {
+            let ((a, left), (b, right)) = (votes[i * 2], votes[i * 2 + 1]);
+            votes[i] = if a == b {
+                (a, left + right)
+            } else if left > right || left == right && a < b {
+                (a, left)
+            } else {
+                (b, right)
+            };
+        }
+        if count % 2 == 1 {
+            votes[count / 2] = votes[count - 1];
+        }
+        count = count.div_ceil(2);
+    }
+    let material = votes[0].0;
+    let base = voxels.slot(material).map_or(material, |slot| slot.base);
     let at = if BLOCKY.contains(&base) || crossings == 0 { Vec3::splat(0.5) } else { sum / crossings as f32 };
-    (at * CELL, if wet { WATER } else { fullest.material })
+    (at * CELL, if wet { WATER } else { material })
 }
 
 /// The faces between a cell and its empty neighbour along `axis` on the side of `sign`, about the cell's [`centre`]
@@ -99,7 +129,7 @@ pub fn between(voxels: &Voxels, cell: I64Vec3, axis: usize, sign: i32, wet: bool
         let (at, material) = vertex(voxels, cube, wet);
         (at + (cube - cell).as_vec3() * CELL, material)
     });
-    if quad[1].1 == quad[3].1 {
+    if quad[1].1 == quad[3].1 && (quad[0].1 == quad[1].1 || quad[2].1 == quad[1].1) {
         quad.rotate_left(1);
     }
     if sign < 0 {
@@ -194,9 +224,9 @@ pub fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore_water:
                 }
                 between(voxels, low, axis, sign, wet, |face| {
                     for i in 1..face.len - 1 {
-                        let corners = [0, i, i + 1].map(|i| at + face.corners[i].as_dvec3());
+                        let corners = face.triangle(at, i);
                         if let Some((time, normal, point)) = meet(corners, best.map_or(1.0, |(time, ..)| time)) {
-                            best = Some((time, normal, point, face.materials[nearest(weights(point, corners), i)]));
+                            best = Some((time, normal, point, face.materials[nearest(point, corners, i)]));
                         }
                     }
                 });
@@ -244,13 +274,14 @@ fn cast(voxels: &Voxels, origin: DVec3, direction: DVec3, wet: bool) -> Option<(
                     if solid(beside) || wet && water(beside) {
                         continue;
                     }
-                    let origin = origin - (cell.as_dvec3() + 0.5) * f64::from(CELL);
+                    let at = (cell.as_dvec3() + 0.5) * f64::from(CELL);
                     between(voxels, cell, axis, sign, wet, |face| {
                         for i in 1..face.len - 1 {
-                            if let Some((time, normal, weights)) = meet(origin, direction, [0, i, i + 1].map(|i| face.corners[i].as_dvec3()))
+                            let corners = face.triangle(at, i);
+                            if let Some((time, normal, point)) = meet(origin, direction, corners)
                                 && best.is_none_or(|(best, ..)| time < best)
                             {
-                                best = Some((time, normal, face.materials[nearest(weights, i)]));
+                                best = Some((time, normal, face.materials[nearest(point, corners, i)]));
                             }
                         }
                     });
@@ -289,8 +320,8 @@ thread_local! {
     pub static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// Where a ray meets a triangle's outer side: the share of `direction`, the normal, and the corners' weights there
-fn meet(origin: DVec3, direction: DVec3, [a, b, c]: [DVec3; 3]) -> Option<(f64, DVec3, [f64; 3])> {
+/// Where a ray meets a triangle's outer side: the share of `direction`, the normal, and the point of contact
+fn meet(origin: DVec3, direction: DVec3, [a, b, c]: [DVec3; 3]) -> Option<(f64, DVec3, DVec3)> {
     let normal = (b - a).cross(c - a);
     let into = normal.dot(direction);
     if into >= 0.0 {
@@ -301,9 +332,10 @@ fn meet(origin: DVec3, direction: DVec3, [a, b, c]: [DVec3; 3]) -> Option<(f64, 
         return None;
     }
     let time = time.clamp(0.0, 1.0);
-    let weights = weights(origin + direction * time, [a, b, c]);
+    let point = origin + direction * time;
+    let weights = weights(point, [a, b, c]);
     // (corners are f32: a ray through an edge meets one of its two faces)
-    weights.iter().all(|&weight| weight >= -1e-6).then(|| (time, normal.normalize(), weights))
+    weights.iter().all(|&weight| weight >= -1e-6).then(|| (time, normal.normalize(), point))
 }
 
 /// The barycentric weights of a point on a triangle's plane
@@ -315,9 +347,10 @@ fn weights(at: DVec3, [a, b, c]: [DVec3; 3]) -> [f64; 3] {
     [1.0 - second - third, second, third]
 }
 
-/// Which corner of a face a point is nearest to, by its weights in the triangle of the face's corners 0, `i` and `i + 1`
-fn nearest(weights: [f64; 3], i: usize) -> usize {
-    if weights[0] >= weights[1] && weights[0] >= weights[2] { 0 } else if weights[1] >= weights[2] { i } else { i + 1 }
+/// The closest corner of this triangle in space. On an uneven surface it need not have the largest barycentric weight.
+fn nearest(point: DVec3, corners: [DVec3; 3], i: usize) -> usize {
+    let [a, b, c] = corners.map(|corner| point.distance_squared(corner));
+    if a <= b && a <= c { 0 } else if b <= c { i } else { i + 1 }
 }
 
 /// Visits the unit cubes from `from` along `along`, each with when the ray enters and leaves it, between two shares of `along`, while

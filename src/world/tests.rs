@@ -13629,6 +13629,7 @@ fn a_cast_that_hits_the_ground_pays_for_its_way_there() {
         r##"
         local V = Vector3.new
         workspace.Terrain:FillBlock(CFrame.new(0, -4, 0), V(64, 8, 64), Enum.Material.Grass)
+        game:GetService("RunService").PostSimulation:Wait()
         -- (a power of two along, so that a part's distance and the ground's round alike)
         local From, Beside, Down = V(0.3, 12, 0.3), V(500.3, 12, 0.3), V(0, -1024, 0)
         local Slab, Pile, Caster, Ball = Instance.new("Part"), Instance.new("Folder"), Instance.new("Part"), Instance.new("Part")

@@ -275,6 +275,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             skipped: Some(Rc::new(move |engine, _| {
                 let mut state = engine.state.borrow_mut();
                 let now = state.sched.time();
+                state.terrain.step_surface();
                 skipped_bindings.borrow_mut().steps = steps_due(now);
                 state.sched.game_time = Some(now);
             })),
@@ -319,6 +320,8 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             let point = super::super::scheduler::quiet_point(engine);
             // (a client's character sounds' frame, before Stepped's handlers: world/character_sounds.rs)
             crate::world::character_sounds::step(engine, delta);
+            // A play-mode terrain edit is visible to casts by PreSimulation, even with physics disabled.
+            engine.state.borrow_mut().terrain.step_surface();
             // (PreSimulation's handlers are those it has as Stepped fires: one a Stepped handler connects runs from the next frame; Roblox
             // 0.751, a client and a server: tools/parity/probes/frame_event_connects.luau)
             if !frame_events_idle(engine, &[K::Stepped as NameId]) {

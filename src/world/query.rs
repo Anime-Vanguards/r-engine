@@ -1569,7 +1569,7 @@ struct Ground {
 
 /// Whether a cast in `world` can meet the Terrain at all
 fn has_ground(engine: &Engine, world: InstanceId) -> bool {
-    world == engine.world().workspace && !engine.state.borrow().terrain.is_empty()
+    world == engine.world().workspace && !engine.state.borrow().terrain.surface().is_empty()
 }
 
 /// Where `find` says a cast in `world` meets the Terrain, which its filter may leave out (measured:
@@ -1606,7 +1606,7 @@ fn count_ground(ground: Option<Ground>, hit: Option<f32>, (met, admitted, walks)
 /// The Terrain's surface where a ray meets it
 fn on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Ground> {
     met_ground(engine, world, filter, |state, part| {
-        let (time, normal, material) = super::terrain::ray(&state.terrain, origin, direction, filter.ignore_water)?;
+        let (time, normal, material) = super::terrain::ray(state.terrain.surface(), origin, direction, filter.ignore_water)?;
         // (rounded as a part's is, so that one level with the ground is as far away to the bit)
         let distance = direction.length() * time as f32;
         let position = (origin.as_dvec3() + direction.as_dvec3() * time).as_vec3();
@@ -1630,7 +1630,7 @@ fn shape_on_terrain(engine: &Engine, world: InstanceId, filter: &Filter, moving:
             };
             normal.dot(along) < growth
         };
-        let found = super::terrain::sweep(&state.terrain, center - reach, center + reach, direction, filter.ignore_water, |corners, before| match moving {
+        let found = super::terrain::sweep(state.terrain.surface(), center - reach, center + reach, direction, filter.ignore_water, |corners, before| match moving {
             _ if !meets(corners) => None,
             Growing::Sphere(center, radius) => convex::sweep_sphere_triangle(center.as_dvec3(), along, f64::from(*radius), f64::from(*radius) * gradient, corners).filter(|(time, ..)| *time < before),
             Growing::Shape(shapes) => {

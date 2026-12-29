@@ -106,6 +106,9 @@ fn store(engine: &Engine) -> std::cell::RefMut<'_, Voxels> {
 pub fn edit<T>(engine: &Engine, write: impl FnOnce(&mut Voxels) -> T) -> T {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
+    if !engine.options.edit_mode() {
+        state.terrain.begin_edit();
+    }
     let done = write(&mut state.terrain);
     if let Some(log) = state.loopback_log.as_mut()
         && state.terrain.first_change()

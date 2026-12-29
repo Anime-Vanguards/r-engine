@@ -62,6 +62,44 @@ fn a_lone_cell_keeps_its_measured_size() {
     faces(&voxels, I64Vec3::ZERO, |_, _| panic!("Water has a surface"));
 }
 
+/// The mixed cells in studio_terrain_surface.luau. The nearest corner can have less weight than the other
+/// two, and the choice of diagonal on an uneven quad changes the distance as well as the material.
+#[test]
+fn rays_on_mixed_ground_read_the_nearest_corner() {
+    let mut voxels = Voxels::default();
+    let materials = ["Grass", "Sand", "Mud", "Ground"].map(index);
+    let mut seed = 7u32;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        seed
+    };
+    for x in 100..106 {
+        for y in 20..26 {
+            for z in 100..106 {
+                let material = materials[(next() % 4) as usize];
+                let empty = next() % 5 < 2;
+                let steps = 2 + next() % 255;
+                if !empty {
+                    voxels.set(IVec3::new(x, y, z), Cell::of(material, steps as u16));
+                }
+            }
+        }
+    }
+    for (from, along, distance, material) in [
+        (Vec3::new(434.0, 82.0, 409.9), Vec3::NEG_X, "14.21", "Sand"),
+        (Vec3::new(434.0, 85.2, 416.3), Vec3::NEG_X, "11.80", "Grass"),
+        (Vec3::new(434.0, 88.4, 413.1), Vec3::NEG_X, "10.45", "Ground"),
+        (Vec3::new(390.0, 85.2, 416.3), Vec3::X, "18.08", "Grass"),
+        (Vec3::new(418.0, 89.9, 434.0), Vec3::NEG_Z, "10.36", "Grass"),
+    ] {
+        let (time, _, found) = ray(&voxels, from, along * 44.0, true).unwrap();
+        assert_eq!(format!("{:.2}", time as f32 * 44.0), distance, "{from}");
+        assert_eq!(found, index(material), "{from}");
+    }
+}
+
 /// One cell two million studs out, inside a box of 30 trillion chunks
 #[test]
 fn a_sweep_looks_at_the_chunks_that_hold_cells_alone() {
@@ -86,6 +124,7 @@ fn a_sweep_looks_at_the_chunks_that_hold_cells_alone() {
     crate::lua::start(&vm, &engine).unwrap();
     crate::world::tests::run(&vm, &engine, r#"
             workspace.Terrain:FillBlock(CFrame.new(2000002, 2, 2), Vector3.one * 4, Enum.Material.Grass)
+            game:GetService("RunService").PostSimulation:Wait()
             local grow = RaycastParams.new()
             grow.SizeGradient = 1000000
             assert(workspace:Spherecast(Vector3.zero, 1, -Vector3.yAxis, grow) == nil)
@@ -146,6 +185,7 @@ fn rays_meet_the_ground_and_its_water_from_outside() {
             local V, M, terrain = Vector3.new, Enum.Material, workspace.Terrain
             terrain:FillBlock(CFrame.new(0, -4, 0), V(64, 8, 64), M.Sand)
             terrain:FillBlock(CFrame.new(-16, 4, 0), V(32, 8, 64), M.Water)
+            game:GetService("RunService").PostSimulation:Wait()
             local dry, without = RaycastParams.new(), RaycastParams.new()
             dry.IgnoreWater, without.FilterDescendantsInstances = true, { terrain }
             local function met(result, y, material)
@@ -163,6 +203,7 @@ fn rays_meet_the_ground_and_its_water_from_outside() {
             assert(workspace:Raycast(V(1e30, 50, 0), V(0, -100, 0)) == nil, "past every cell")
             -- on the ground to the bit at either end, short of it and past it: on Sand its top lies on the side of a cube, on Brick in the middle
             terrain:FillBlock(CFrame.new(100, -4, 0), V(64, 8, 64), M.Brick)
+            game:GetService("RunService").PostSimulation:Wait()
             for x, top in { [15.7] = 2, [100.3] = 0 } do
                 for past, hit in { [-0.01] = false, [-1 / 1024] = false, [0] = true, [1 / 1024] = true, [0.01] = true } do
                     local ends = workspace:Raycast(V(x, top + 10, 0.3), V(0, -10 - past, 0))
@@ -191,6 +232,32 @@ fn rays_meet_the_ground_and_its_water_from_outside() {
         "#);
 }
 
+/// A cast in the same frame as the write still sees the preceding surface (studio_terrain_surface,
+/// "flat at once"). Edits between steps change the readable cells without replacing that surface.
+#[test]
+fn casts_use_the_last_simulated_terrain() {
+    let (vm, engine) = crate::world::tests::start_play();
+    crate::world::tests::run(&vm, &engine, r#"
+        local terrain, pre = workspace.Terrain, game:GetService("RunService").PreSimulation
+        local v, m = Vector3.new, Enum.Material
+        local from, down = v(0, 20, 0), v(0, -40, 0)
+        terrain:FillBlock(CFrame.new(0, 2, 0), v(32, 4, 32), m.Grass)
+        assert(terrain:CountCells() > 0 and not workspace:Raycast(from, down))
+        pre:Wait()
+        assert(workspace:Raycast(from, down).Material == m.Grass)
+        task.wait()
+        terrain:Clear()
+        terrain:FillBlock(CFrame.new(0, 2, 0), v(32, 4, 32), m.Sand)
+        assert(workspace:Spherecast(from, 1, down).Material == m.Grass)
+        task.wait()
+        assert(workspace:Spherecast(from, 1, down).Material == m.Sand)
+        terrain:Clear()
+        assert(terrain:CountCells() == 0 and workspace:Raycast(from, down).Material == m.Sand)
+        task.wait()
+        assert(not workspace:Raycast(from, down))
+    "#);
+}
+
 /// studio_terrain_casts.luau: over a slab with the ground at 6 and its end at x 64, where a sphere, a box and a wedge stop
 #[test]
 fn cast_shapes_stop_on_the_ground() {
@@ -200,6 +267,7 @@ fn cast_shapes_stop_on_the_ground() {
     crate::world::tests::run(&vm, &engine, r#"
             local V, M, terrain = Vector3.new, Enum.Material, workspace.Terrain
             terrain:FillBlock(CFrame.new(32, 2, 32), V(64, 4, 64), M.Grass)
+            game:GetService("RunService").PostSimulation:Wait()
             local down = V(0, -80, 0)
             local function met(result, distance, normal, at)
                 assert(result and result.Instance == terrain and result.Material == M.Grass, tostring(result))
@@ -213,6 +281,12 @@ fn cast_shapes_stop_on_the_ground() {
             met(workspace:Spherecast(V(65.3, 40, 31.7), 1.5, down), 35.25167, V(0.86666, 0.49889, 0), V(64, 4, 31.7))
             assert(workspace:Spherecast(V(66.3, 40, 31.7), 1.5, down) == nil, "beside the slab")
             met(workspace:Spherecast(V(33.3, 7, 31.7), 1.5, V(0, -40, 0)), 0.25167, V(0.86660, 0.49900, 0), V(32, 6, 31.7))
+            -- The sphere starts across the plane and first touches the corner of another triangle.
+            local corner = workspace:Spherecast(V(33.3, 7, 31.7), 4, V(0, -40, 0))
+            assert((corner.Normal - V(0.32499543, 0.19691524, 0.92498773)).Magnitude < 2e-6, tostring(corner.Normal))
+            -- At the side of the slab the sphere meets an edge, although it starts nearest a different corner.
+            local edge = workspace:Spherecast(V(67.3, 40, 31.7), 4, down)
+            assert(string.format("%.2f", edge.Normal.X) == "0.83", tostring(edge.Normal))
             local size, turn = V(2, 1, 3), CFrame.Angles(math.rad(20), math.rad(35), math.rad(50))
             met(workspace:Blockcast(CFrame.new(over), size, down), 33.5, up, V(33.53333, 6, 30.97143))
             met(workspace:Blockcast(turn + over, size, down), 32.50693, up, V(33.94757, 6, 32.62271))
@@ -238,9 +312,11 @@ fn cast_shapes_stop_on_the_ground() {
             met(workspace:Blockcast(turn + over, size, down), 32.50693, up, V(33.94757, 6, 32.62271))
             met(workspace:Raycast(over, down), 34, up)
             terrain:FillBlock(CFrame.new(32, 8, 32), V(64, 8, 64), M.Water)
+            game:GetService("RunService").PostSimulation:Wait()
             assert(workspace:Spherecast(over, 1.5, down).Material == M.Water)
             -- (a negative side, over a Brick top at 4 with a part's top at 3 under it)
             terrain:FillBlock(CFrame.new(132, 2, 32), V(64, 4, 64), M.Brick)
+            game:GetService("RunService").PostSimulation:Wait()
             lid.Position = V(132, 2, 32)
             local result = workspace:Blockcast(CFrame.new(132, 10, 32), V(2, -4, 2), V(0, -10, 0))
             assert(result.Instance == terrain and math.abs(result.Distance - 4) < 1e-5, `{result.Instance} at {result.Distance}`)

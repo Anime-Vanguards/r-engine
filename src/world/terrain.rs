@@ -107,6 +107,7 @@ pub const CHUNK_CELLS: usize = (CHUNK * CHUNK * CHUNK) as usize;
 pub type Cells = Arc<[Cell; CHUNK_CELLS]>;
 
 #[doc(hidden)]
+#[derive(Clone)]
 pub struct Chunk {
     #[doc(hidden)]
     pub cells: Cells,
@@ -147,6 +148,8 @@ pub struct Voxels {
     blocks: FxHashSet<IVec3>,
     /// On a loopback server, what its clients have not heard of ([`Voxels::replicate`])
     pending: Option<Box<Pending>>,
+    /// The surface visible to casts until the simulation steps after a script edit.
+    before_step: Option<Box<Voxels>>,
 }
 
 /// A loopback server's cells and slots as its clients last heard of them, where they changed since
@@ -277,6 +280,30 @@ fn block_count(cells: &[Cell; CHUNK_CELLS], block: usize) -> u32 {
 }
 
 impl Voxels {
+    /// Play-mode casts see a change on the next step (studio_terrain_surface.luau, "flat at once").
+    /// Share the cell arrays until written. No regions, change logs or other bookkeeping are needed for casts.
+    #[doc(hidden)]
+    pub fn begin_edit(&mut self) {
+        if self.before_step.is_none() {
+            self.before_step = Some(Box::new(Self {
+                chunks: self.chunks.clone(),
+                filled: self.filled,
+                slots: self.slots.clone(),
+                ..Self::default()
+            }));
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn surface(&self) -> &Self {
+        self.before_step.as_deref().unwrap_or(self)
+    }
+
+    #[doc(hidden)]
+    pub fn step_surface(&mut self) {
+        self.before_step = None;
+    }
+
     pub fn get(&self, cell: IVec3) -> Cell {
         let (chunk, at) = split(cell);
         self.chunks.get(&chunk).map_or(Cell::EMPTY, |chunk| chunk.cells[at])

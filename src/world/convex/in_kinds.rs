@@ -19,6 +19,7 @@ pub fn sweep_sphere_triangle(o: DVec3, d: DVec3, radius: f64, growth: f64, corne
         return None;
     }
     let mut best = 1.0;
+    let mut feature = None;
     // (when `from + along t` is as long as the radius is then)
     let mut round = |from: DVec3, along: DVec3, meets: &dyn Fn(f64) -> bool| {
         let (a, b, c) = (along.length_squared() - growth * growth, from.dot(along) - radius * growth, from.length_squared() - radius * radius);
@@ -26,6 +27,7 @@ pub fn sweep_sphere_triangle(o: DVec3, d: DVec3, radius: f64, growth: f64, corne
         for t in if a == 0.0 { [-c / (2.0 * b); 2] } else { [(-b - root) / a, (-b + root) / a] } {
             if t > 0.0 && t < best && radius + growth * t >= 0.0 && meets(t) {
                 best = t;
+                feature = Some((from, along));
             }
         }
     };
@@ -38,8 +40,42 @@ pub fn sweep_sphere_triangle(o: DVec3, d: DVec3, radius: f64, growth: f64, corne
     let t = (radius - side.dot(o - corners[0])) / (side.dot(d) - growth);
     if t > 0.0 && t < best && inside_face(&corners, &[0, 1, 2], n, o + d * t - side * (radius + growth * t)) {
         best = t;
+        feature = None;
+    }
+    if best >= 1.0 {
+        return None;
     }
     let center = o + d * best;
     let touch = closest(center);
-    (best < 1.0).then(|| (best, (center - touch).normalize_or(side), touch))
+    let mut normal = (center - touch).normalize_or(side);
+    // A terrain sphere cast reports the last separating normal as it approaches an edge or corner,
+    // before contact (Studio 0.751, studio_terrain_casts and sphere casts across a grid of flat cells).
+    // Keep the analytic hit above. Advance against that feature's tangent planes until the gap
+    // closes in float32. For an edge, from and along already exclude motion along the edge.
+    if let Some((from, along)) = feature {
+        let mut time = 0.0;
+        for _ in 0..32 {
+            let offset = from + along * time;
+            let distance = offset.length();
+            let size = radius + growth * time;
+            if distance <= size || distance as f32 == size as f32 {
+                break;
+            }
+            let axis = offset / distance;
+            let speed = growth - along.dot(axis);
+            if speed <= 0.0 {
+                break;
+            }
+            let next = time + (distance - size) / speed;
+            if next <= time {
+                break;
+            }
+            normal = axis;
+            if next >= best {
+                break;
+            }
+            time = next;
+        }
+    }
+    Some((best, normal, touch))
 }
