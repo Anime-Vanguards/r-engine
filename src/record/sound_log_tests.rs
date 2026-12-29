@@ -1071,7 +1071,8 @@ print("aud2 " .. E:GetAudibilityFor(L))
 }
 
 /// A microphone's sound that goes into a second speaker is as loud there as the microphone hears it, and the microphone hearing that
-/// speaker too adds nothing.
+/// speaker too adds nothing. A Studio 0.751 client's AudioAnalyzers read the same (PeakLevel over the player's, each ear at the root of
+/// a half): 0.354 at a microphone that hears 0.5 and 0.141 at an ear that hears its speaker at 0.4; docs/engine.md, "Spatial"
 #[test]
 fn a_relayed_sound_is_as_loud_as_its_microphone_hears_it() {
     let events = record_graph(

@@ -1,0 +1,31 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 28 of 28 lines all 2 sessions print alike; recording automation/server/audio_player_failed/2026-12-29-030226-edc987
+# captured: 2026-12-29
+a missing asset, new: playing false, ready false, length 0, playhead 0, still
+a missing asset, placed at 0.25: playing false, ready false, length 0, playhead the place, still
+a missing asset, played: playing true, ready false, length 0, playhead the place, still
+a missing asset, later: playing true, ready false, length 0, playhead the place, still
+a missing asset, stopped: playing false, ready false, length 0, playhead the place, still
+the long sound, before a missing asset: playing true, ready true, length 2.48, playhead past it, moves on
+a missing asset at once: playing true, ready false, playhead kept true
+a missing asset in the long one's place: playing true, ready false, length 0, playhead the place, still
+the long one again after a missing asset: playing true, ready true, length 2.48, playhead past it, moves on
+a missing asset again: playing true, ready false, length 0, playhead the place, still
+a second into the short sound after a missing asset: playing false, ready true, length 0.34000000000000002, playhead 0, still, ended
+a missing asset in the stopped one's place: playing false, ready false, length 0, playhead the place, still
+the long one back after a missing asset: playing false, ready true, length 2.48, playhead the place, still
+then played: playing true, ready true, length 2.48, playhead past it, moves on
+no asset, new: playing false, ready false, length 0, playhead 0, still
+no asset, placed at 0.25: playing false, ready false, length 0, playhead the place, still
+no asset, played: playing true, ready false, length 0, playhead the place, still
+no asset, later: playing true, ready false, length 0, playhead the place, still
+no asset, stopped: playing false, ready false, length 0, playhead the place, still
+the long sound, before no asset: playing true, ready true, length 2.48, playhead past it, moves on
+no asset at once: playing true, ready false, playhead kept true
+no asset in the long one's place: playing true, ready false, length 0, playhead the place, still
+the long one again after no asset: playing true, ready true, length 2.48, playhead past it, moves on
+no asset again: playing true, ready false, length 0, playhead the place, still
+a second into the short sound after no asset: playing false, ready true, length 0.34000000000000002, playhead 0, still, ended
+no asset in the stopped one's place: playing false, ready false, length 0, playhead the place, still
+the long one back after no asset: playing false, ready true, length 2.48, playhead the place, still
+then played: playing true, ready true, length 2.48, playhead past it, moves on

@@ -42,7 +42,8 @@
 //! - **AudioPlayer.** It loads its asset (Asset, AssetId and AudioContent are one value) while in the DataModel, AutoLoad or asked to
 //!   play: IsReady and TimeLength at the next audio step, at once when a Sound in the DataModel holds the id loaded (a client's: a Studio
 //!   0.751 play test's server waits for the step then too, recording parity-server/audio_player/2026-12-18-054359-9203ef); an asset that does
-//!   not load fires Changed for both and stays unready. A new asset unloads it (Changed IsReady and TimeLength whatever they held,
+//!   not load fires Changed for both and stays unready. One that plays with its asset not there, failed or emptied, keeps IsPlaying and holds
+//!   TimePosition where it was, and a good asset plays on from there (Studio 0.751, audio_player_failed.luau). A new asset unloads it (Changed IsReady and TimeLength whatever they held,
 //!   then AssetId, Asset and AudioContent; a client's IsReady comes back at once for an asset it loaded a moment before); leaving the DataModel unloads it quietly and fires Changed("IsPlaying"). Play() sets
 //!   IsPlaying and plays on from TimePosition (from its region's start, read so at the next step), heard from the call while the
 //!   asset loads; Stop() clears it and keeps TimePosition; both answer nil. TimePosition advances by the game time times
@@ -832,7 +833,8 @@ fn finish_load(engine: &Engine, state: &mut State, names: &Names, id: InstanceId
         None => {
             kept.load = Load::Failed;
             put_player(state, id, kept);
-            hold_still(state, reflection, names, id);
+            // (TimePosition is still what it was as it played on or its asset changed: the playhead has not moved)
+            set_advancing(state, names, id, false);
             core::fire_computed_changed(state, reflection, id, names.is_ready);
             core::fire_computed_changed(state, reflection, id, names.time_length);
         }

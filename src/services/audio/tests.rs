@@ -425,7 +425,7 @@ fn a_waveform_is_the_assets_samples_and_the_places_between_them() {
 }
 
 /// A player with nothing to play keeps its playhead where it is and goes on playing: one whose asset does not load, and one whose
-/// Asset is emptied. The next asset that loads plays on from there
+/// Asset is emptied. The next asset that loads plays on from there (tools/parity/probes/audio_player_failed.luau)
 #[test]
 fn a_playhead_waits_while_there_is_no_asset_to_play() {
     let (lines, _) = run_lines(
@@ -436,11 +436,12 @@ fn a_playhead_waits_while_there_is_no_asset_to_play() {
 	local P = Instance.new("AudioPlayer")
 	P.Asset = "rbxassetid://9100000099"
 	P.Parent = workspace
+	P.TimePosition = 0.25
 	P:Play()
 	Frames(5)
 	local At = P.TimePosition
 	Frames(5)
-	print("failed", P.IsPlaying, P.IsReady, P.TimePosition == At)
+	print("failed", P.IsPlaying, P.IsReady, At, P.TimePosition)
 	P.Asset = "rbxassetid://9100000007"
 	Frames(5)
 	print("loaded", P.IsPlaying, P.IsReady, P.TimePosition > At)
@@ -454,7 +455,7 @@ fn a_playhead_waits_while_there_is_no_asset_to_play() {
 "#,
     );
     let of = |prefix: &str| lines.iter().find(|line| line.starts_with(prefix)).map(String::as_str);
-    assert_eq!(of("failed"), Some("failed true false true"), "{lines:?}");
+    assert_eq!(of("failed"), Some("failed true false 0.25 0.25"), "{lines:?}");
     assert_eq!(of("loaded"), Some("loaded true true true"), "{lines:?}");
     assert_eq!(of("emptied"), Some("emptied true false true"), "{lines:?}");
     assert_eq!(of("again"), Some("again true true true true"), "{lines:?}");
