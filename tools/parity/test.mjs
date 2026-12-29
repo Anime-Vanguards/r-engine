@@ -318,8 +318,19 @@ test("a sources probe runs at a game script's identity in the templates' place, 
 
 const rEngine = process.env.R_ENGINE_TEST_BINARY;
 
+// The release smoke checks the whole checkout for writes while these tests run the checkout's binary.
+function redirectState(root) {
+	const previous = process.env.R_INTERFACE_STATE_DIR;
+	process.env.R_INTERFACE_STATE_DIR = path.join(root, "state");
+	return () => {
+		if (previous === undefined) delete process.env.R_INTERFACE_STATE_DIR;
+		else process.env.R_INTERFACE_STATE_DIR = previous;
+	};
+}
+
 test("paired keyboard input commits text only at an editable caret and preserves its byte offsets", { skip: !rEngine }, t => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-keys-"));
+	t.after(redirectState(root));
 	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 	const run = rEngineRunLoopback("textbox_no_caret", root);
 	assert.ok(run.args.includes("--mouse"));
@@ -354,19 +365,18 @@ end }`;
 	const [result] = runBatch(rEngine, [run]);
 	assert.deepEqual(result.errors, []);
 	assert.deepEqual(result.lines, ["áéd 5 -1", "áéd 5 -1", "áéd -1 -1"]);
+	assert.ok(fs.readdirSync(path.join(root, "state", "record")).length > 0, "the keyboard probe's module list belongs in its own state folder");
 });
 
 test("the templates' place holds what the sources probes make now (node tools/parity/sources.mjs)", { skip: rEngine ? false : "R_ENGINE_TEST_BINARY names no r-engine" }, () => {
-	const state = process.env.R_INTERFACE_STATE_DIR;
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-sources-test-"));
-	process.env.R_INTERFACE_STATE_DIR = path.join(root, "state");
+	const restoreState = redirectState(root);
 	try {
 		const { text, problems } = sourcesProject(rEngine);
 		assert.deepEqual(problems, []);
 		assert.equal(fs.readFileSync(SOURCES_PROJECT, "utf8").replace(/\r\n/g, "\n"), text, "run node tools/parity/sources.mjs");
 	} finally {
-		if (state === undefined) delete process.env.R_INTERFACE_STATE_DIR;
-		else process.env.R_INTERFACE_STATE_DIR = state;
+		restoreState();
 		fs.rmSync(root, { recursive: true, force: true });
 	}
 });
@@ -389,9 +399,7 @@ test("probes read from one batch as from a process each, and the batch writes no
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-test-"));
 	const [batchScratch, aloneScratch] = [path.join(root, "batch"), path.join(root, "alone")];
 	for (const folder of [batchScratch, aloneScratch]) fs.mkdirSync(folder);
-	// (the runs' state, kept out of the checkout the binary is in)
-	const state = process.env.R_INTERFACE_STATE_DIR;
-	process.env.R_INTERFACE_STATE_DIR = path.join(root, "state");
+	const restoreState = redirectState(root);
 	try {
 		// The first probe with each option that changes a run's arguments, and three with none. (Not the script timeout's:
 		// its probe spends 17 s in timeouts, and tests/parity.rs holds it, as a batch's job, to what a client printed.)
@@ -489,8 +497,7 @@ test("probes read from one batch as from a process each, and the batch writes no
 			else process.env.R_ENGINE_RUN_TIMEOUT_MS = prevAlone;
 		}
 	} finally {
-		if (state === undefined) delete process.env.R_INTERFACE_STATE_DIR;
-		else process.env.R_INTERFACE_STATE_DIR = state;
+		restoreState();
 		fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 	}
 });
