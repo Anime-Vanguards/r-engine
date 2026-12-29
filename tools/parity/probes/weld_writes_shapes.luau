@@ -1,3 +1,4 @@
+-- parity: physics=on
 -- weld_writes.luau for other shapes of assembly: a loop, two welds between the same parts, a star, two anchored parts, a root chosen by
 -- RootPriority, a longer chain, and models that hold a part of the assembly or parts that nothing joins. Which parts and joints say
 -- Changed, where the parts stand at once and two frames later, and what the joints hold then.

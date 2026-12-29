@@ -655,7 +655,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let moves = match kind.as_deref() {
                 Some("part") => Moves::Part,
                 Some("each") => Moves::Each,
-                Some("to") => Moves::To,
+                Some("to") => Moves::To { rejoin: false },
+                Some("move") => Moves::To { rejoin: true },
                 Some("roots") => Moves::Roots,
                 _ => Moves::Model,
             };

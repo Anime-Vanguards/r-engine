@@ -239,7 +239,18 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             }) else {
                 return Ok(());
             };
+            // The playing client's camera reads the world at RenderPriority.Camera.
+            // A Scriptable camera leaves placements unread (weld_places_bindings.luau).
+            let mut camera_pending = !engine.options.edit_mode();
             for step in snapshot.iter() {
+                if camera_pending && step.priority >= 200 {
+                    camera_pending = false;
+                    if !engine.state.borrow().joints.unread.is_clear()
+                        && crate::world::camera::current(engine).is_some_and(|id| !crate::world::camera::scriptable(engine, id))
+                    {
+                        crate::world::joints::unread::all_read(engine);
+                    }
+                }
                 // Unbound by an earlier callback of this render step: skipped
                 if step.live.get() {
                     // (a binding's call, booked to it: cost.rs RENDER_STEP_DISPATCH)

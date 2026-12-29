@@ -796,6 +796,11 @@ fn fly(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Setup,
         body_of(state, setup, &assembly)
     });
     let (motion, _, _) = free_flight(input, body, g, dt);
+    if component.len() > 1 && motion.turn == Quat::IDENTITY
+        && let Some(root) = joints::root_part(state, reflection, part)
+    {
+        joints::in_world::settle_rotation(state, reflection, hooks, root, (dt * 240.0).round().max(1.0) as usize);
+    }
     publish(state, reflection, hooks, setup, component, part, motion);
 }
 

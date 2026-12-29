@@ -259,3 +259,161 @@ fn cached_edges_and_deferred_broadphase_track_all_mutations() {
             "#,
     );
 }
+
+/// Studio 0.752, joined_part_digits.luau. Rotation correction moves the root about
+/// the centre of mass before a held part's CFrame is written back.
+#[test]
+fn a_free_weld_settles_about_its_centre_before_a_cframe_write() {
+    let (lua, engine) = crate::world::tests::start_play();
+    crate::world::tests::run(&lua, &engine, r#"
+        workspace.Gravity = 0
+        local root, tip = Instance.new("Part"), Instance.new("Part")
+        root.Size, tip.Size = Vector3.new(2, 4, 6), Vector3.one
+        root.CanCollide, tip.CanCollide = false, false
+        root.CFrame, tip.CFrame = CFrame.Angles(0.3, 0.5, 0.7), CFrame.new(2, 1, 0)
+        root.Parent, tip.Parent = workspace, workspace
+        local joint = Instance.new("Weld")
+        joint.Part0, joint.Part1 = root, tip
+        joint.C0, joint.Parent = root.CFrame:ToObjectSpace(tip.CFrame), root
+        assert(root.Position == Vector3.zero)
+        shared.Root, shared.Tip = root, tip
+    "#);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    crate::world::tests::run(&lua, &engine, r#"
+        assert(shared.Root.Position == Vector3.new(0, 0, 2^-30), tostring(shared.Root.Position))
+        shared.Tip.CFrame = shared.Tip.CFrame
+        assert(shared.Tip.Position == Vector3.new(2, 1, -1.39698386e-8), tostring(shared.Tip.Position))
+    "#);
+}
+
+/// Studio 0.751, weld_writes_steps.luau. Products are compared as float32 vectors.
+#[test]
+fn a_reversed_motor_and_a_chain_of_welds_place_each_part_from_its_parent() {
+    let (lua, engine) = crate::world::tests::start_play();
+    crate::world::tests::run(&lua, &engine, r#"
+        local function Chain(kind, origin)
+            local model = Instance.new("Model")
+            local at = CFrame.new(origin) * CFrame.Angles(0.3, 0.5, 0.7)
+            local parts = {}
+            for i = 1, 3 do
+                local part = Instance.new("Part")
+                part.Size = Vector3.one * (if i == 1 then 4 else 2)
+                part.Anchored, part.CanCollide, part.CFrame, part.Parent = i == 1, false, at, model
+                parts[i] = part
+                at *= CFrame.new(0.7, 2.9, 1.3) * CFrame.Angles(0.2, -0.6, 0.9)
+            end
+            for i = 1, 2 do
+                local joint = Instance.new(kind)
+                joint.Part0, joint.Part1 = parts[i], parts[i + 1]
+                if joint:IsA("JointInstance") then
+                    joint.C0 = CFrame.new(0.37, 1.91, -2.3) * CFrame.Angles(-1.1, 0.2, 0.4)
+                    joint.C1 = CFrame.new(-0.6, 0.45, 0.8) * CFrame.Angles(0.9, -0.3, 0.1)
+                end
+                if kind == "Motor6D" then
+                    joint.Part0, joint.Part1 = parts[i + 1], parts[i]
+                    joint.Transform = CFrame.new(0.05, -0.11, 0.07) * CFrame.Angles(0.25, 0.1, -0.35)
+                end
+                joint.Parent = model
+            end
+            model.Parent = workspace
+            return parts
+        end
+        shared.Motor = Chain("Motor6D", Vector3.new(41.2345657, 100.765404, 156.789993))
+        local held = Chain("WeldConstraint", Vector3.new(41.2345657, 100.765404, 196.789993))
+        assert(held[3].CFrame.RightVector == Vector3.new(-0.533873737, 0.0322276056, 0.844949722), "second offset")
+        local back = Chain("WeldConstraint", Vector3.new(761.234558, 100.765404, 196.789993))
+        local start = back[2].Position
+        local _ = back[3].CFrame
+        back[2].Position = Vector3.new(-7.654321, 93.21, 5.4321)
+        back[2].Position = start
+        assert(back[3].Position == Vector3.new(758.120117, 102.499214, 201.256912), tostring(back[3].Position))
+        local welded = Chain("Weld", Vector3.new(241.234573, 100.765404, 36.7900009))
+        welded[2].Position = Vector3.new(-7.654321, 93.21, 5.4321)
+        assert(welded[3].Position == Vector3.new(-6.4808569, 91.920517, 3.69814897), "rewritten offset")
+    "#);
+    step_transforms(&engine);
+    crate::world::tests::run(&lua, &engine, r#"
+        assert(shared.Motor[2].CFrame.RightVector == Vector3.new(0.986968994, 0.156850442, 0.0359186828), "reverse motor")
+    "#);
+}
+
+#[test]
+fn entering_parts_list_constraints_first_and_parallel_welds_read_the_previous_move() {
+    let (lua, engine) = crate::world::tests::start_play();
+    crate::world::tests::run(&lua, &engine, r#"
+        local model, outside = Instance.new("Model"), Instance.new("Folder")
+        local a, b = Instance.new("Part"), Instance.new("Part")
+        a.Anchored, a.Parent = true, model
+        b.Position, b.Parent = Vector3.new(0, 0, 6), model
+        local function join(kind)
+            local j = Instance.new(kind)
+            j.Part0, j.Part1 = a, b
+            if kind == "Weld" then j.C0 = CFrame.new(0, 0, 6) end
+            j.Parent = outside
+            return j
+        end
+        local constraint = join("WeldConstraint")
+        local first, second = join("Weld"), join("Weld")
+        outside.Parent = workspace
+        model.Parent = workspace
+        assert(a:GetJoints()[1] == constraint)
+        model.Parent = nil
+        constraint:Destroy()
+        model.Parent = workspace
+        a.Position = Vector3.new(0, 0, 4)
+        assert(second.C0.Z == 2 and first.C0.Z == -2 and b.Position.Z == 6)
+    "#);
+}
+
+#[test]
+fn the_camera_reads_unplaced_parts_between_render_bindings_unless_scriptable() {
+    let (lua, engine) = crate::world::tests::start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    crate::world::tests::run(&lua, &engine, r#"
+        local run = game:GetService("RunService")
+        local a, b, joint
+        run:BindToRenderStep("join", Enum.RenderPriority.Camera.Value - 1, function()
+            a, b, joint = Instance.new("Part"), Instance.new("Part"), Instance.new("Weld")
+            a.Size, b.Size = Vector3.one * 4, Vector3.one * 2
+            a.CanCollide, b.CanCollide = false, false
+            b.Position = Vector3.new(0, 0, 13)
+            a.Parent, b.Parent = workspace, workspace
+            joint.Part0, joint.Part1, joint.C0, joint.Parent = a, b, CFrame.new(0, 0, 3), a
+        end)
+        run:BindToRenderStep("release", Enum.RenderPriority.Camera.Value + 1, function()
+            a.CFrame += Vector3.zAxis * 100
+            joint.Enabled = false
+            shared.Z = b.Position.Z
+        end)
+    "#);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    crate::world::tests::run(&lua, &engine, "assert(shared.Z == 103) workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable");
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    crate::world::tests::run(&lua, &engine, "assert(shared.Z == 13)");
+}
+
+#[test]
+fn pivot_to_reports_the_part_where_the_hinge_enters_the_model() {
+    let (lua, engine) = crate::world::tests::start_play();
+    crate::world::tests::run(&lua, &engine, r#"
+        local model = Instance.new("Model")
+        local anchor, first, last = Instance.new("Part"), Instance.new("Part"), Instance.new("Part")
+        anchor.Anchored, anchor.Parent = true, workspace
+        first.Parent, last.Parent = model, model
+        first.CanCollide, last.CanCollide = false, false
+        local hinge = Instance.new("HingeConstraint")
+        hinge.Attachment0 = Instance.new("Attachment", anchor)
+        hinge.Attachment1 = Instance.new("Attachment", first)
+        hinge.Parent = anchor
+        local weld = Instance.new("Weld")
+        weld.Part0, weld.Part1, weld.C0, weld.Parent = first, last, CFrame.new(0, 0, 6), model
+        model.Parent = workspace
+        assert(first.AssemblyRootPart == first)
+        shared.Moved = ""
+        first:GetPropertyChangedSignal("CFrame"):Connect(function() shared.Moved ..= "first" end)
+        last:GetPropertyChangedSignal("CFrame"):Connect(function() shared.Moved ..= "last" end)
+        model:PivotTo(model:GetPivot() + Vector3.zAxis * 4)
+    "#);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    crate::world::tests::run(&lua, &engine, "assert(shared.Moved == 'first', shared.Moved)");
+}

@@ -561,7 +561,7 @@ pub fn stored_cframe(reflection: &crate::reflection::Reflection, class: crate::r
     if !finite(cframe) {
         return Some(dom::CFrame::new(dom::Vector3::new(0.0, 0.0, 0.0), dom::Matrix3::identity()));
     }
-    rotation_stored(cframe, |rows| crate::world::frame::orthonormalized_within(rows, JOINT_TOLERANCE))
+    rotation_stored(cframe, |rows| crate::world::frame::orthonormalized_within(rows, crate::world::frame::in_project::JOINT_TOLERANCE))
 }
 
 /// A part's CFrame as [`stored_cframe`] stores it: its rotation orthonormalized past its tolerance (world::frame::stored_rotation);
@@ -590,13 +590,6 @@ pub fn finite(cframe: &rbx_dom_weak::types::CFrame) -> bool {
     let (p, o) = (&cframe.position, &cframe.orientation);
     [p.x, p.y, p.z, o.x.x, o.x.y, o.x.z, o.y.x, o.y.y, o.y.z, o.z.x, o.z.y, o.z.z].iter().all(|value| value.is_finite())
 }
-
-/// How far a joint's C0 / C1 may be off orthonormal (an entry of RᵀR - I) before a write orthonormalizes it, with the same float32
-/// Gram-Schmidt a part's CFrame gets past 1e-5 (world::frame::stored_rotation). Measured on a 0.747 playing client and server
-/// (tools/parity/probes/joint_c0_tolerance.luau, captured twice on each side): kept with entries up to 4.8e-7 (a scale of 2.5e-7,
-/// a column leaning 5e-7), orthonormalized from 5.07e-7 (a column leaning 5.5e-7); cframe_writes.luau's 27 C0 writes, their
-/// residues of 1e-13 included, then match to the bit.
-const JOINT_TOLERANCE: f32 = 5e-7;
 
 /// Computes the static write plan for `(class, name)` on `engine` (called once per `(ClassId, NameId)` on cache miss).
 #[doc(hidden)]

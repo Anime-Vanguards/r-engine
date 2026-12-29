@@ -1194,7 +1194,10 @@ fn moves(setup: &Setup, reflection: &Reflection, class: ClassId) -> bool {
 fn across(state: &State, reflection: &Reflection, setup: &Setup, joint: InstanceId, from: InstanceId) -> Affine3A {
     let class = state.dom.at(joint).class;
     let forward = match setup.kind(class) {
-        Kind::WeldConstraint => frame::affine_of(state.dom.raw_get(joint, setup.cframe0)),
+        Kind::WeldConstraint => {
+            let offset = frame::affine_of(state.dom.raw_get(joint, setup.cframe0));
+            return in_kinds::joint_offset(if reference(state, joint, setup.part0) == Some(from) { offset } else { inverse(&offset) });
+        }
         Kind::Attached => return attached_across(state, setup, joint, from),
         _ => {
             let c0 = frame::affine_of(state.dom.raw_get(joint, setup.c0));
@@ -1205,11 +1208,17 @@ fn across(state: &State, reflection: &Reflection, setup: &Setup, joint: Instance
             };
             match legacy_angle(state, reflection, setup, joint) {
                 // (from Part1's side the angle turns Part0 the same way: Part0 = Part1 * C1 * Rz(angle) * C0:Inverse(), measured)
+                Some(angle) if is_motor6d(state, reflection, setup, joint) && reference(state, joint, setup.part0) != Some(from) => {
+                    return c1 * turn_z(angle) * inverse(&transform) * inverse(&c0);
+                }
                 Some(angle) if reference(state, joint, setup.part0) != Some(from) => {
                     return inverse(&(c0 * turn_z(-angle) * transform * inverse(&c1)));
                 }
                 Some(angle) => c0 * turn_z(angle) * transform * inverse(&c1),
-                // (a Motor6D's reverse is its forward's inverse: only the joints without a Transform were measured)
+                // (weld_writes_steps.luau: compose from Part1 in this order, down to the last float step)
+                None if is_motor6d(state, reflection, setup, joint) && reference(state, joint, setup.part0) != Some(from) => {
+                    return c1 * inverse(&transform) * inverse(&c0);
+                }
                 None if transform == Affine3A::IDENTITY && reference(state, joint, setup.part0) != Some(from) && !moves(setup, reflection, class) => {
                     return backward(&c0, &c1);
                 }
@@ -1279,6 +1288,27 @@ pub fn carry(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &
         }
     }
     placed
+}
+
+/// Publish a free assembly's corrected rotation about its centre of mass.
+/// As on a motor step no Changed or network write follows.
+#[doc(hidden)]
+pub fn publish_rotation(state: &mut State, reflection: &Reflection, hooks: &Hooks, root: InstanceId, rotation: glam::Mat3A) {
+    let Some((setup, tree)) = tree_for_frames(state, reflection, root) else { return };
+    let Some((assembly, _, 0)) = tree.of(root) else { return };
+    if assembly.nodes.iter().any(|node| state.joints.unread.is_late(node.part)) {
+        return;
+    }
+    let (_, centre, _) = in_engine::local_centre(state, &setup, assembly, |_, _| {});
+    let before = cframe_of(state, &setup, root);
+    let position = before.transform_point3(centre) - rotation * centre;
+    if !position.is_finite() {
+        return;
+    }
+    let at = Affine3A { matrix3: rotation, translation: position.into() };
+    let mut placing = Raised::new(state, |joints| &mut joints.placing);
+    core::raw_set_unsignalled(&mut placing, reflection, hooks, root, setup.cframe, frame::cframe_value(&at));
+    settle_with_skip(&mut placing, reflection, hooks, &setup, assembly, Settling { tolerant: true, skip_place_memo: false, stepped: true });
 }
 
 /// How [`settle_with_skip`] places an assembly's parts.
@@ -2510,11 +2540,10 @@ pub fn root_moved(state: &State, setup: &Setup, root: InstanceId, before: &Affin
     frame::stored_transform(&(*target * inverse(before) * cframe_of(state, setup, root)))
 }
 
-/// Whether a write of the CFrame that a held part has, `at`, moves its assembly's `root` ([`root_moved`]): an anchored one, by what
-/// `at` * `at`:Inverse() is off.
+/// Whether composing a held part's CFrame with its own inverse can move the root.
 #[doc(hidden)]
-pub fn moves_where_it_is(state: &State, setup: &Setup, root: InstanceId, at: &Affine3A) -> bool {
-    anchored(state, setup, root) && *at * inverse(at) != Affine3A::IDENTITY
+pub fn moves_where_it_is(at: &Affine3A) -> bool {
+    *at * inverse(at) != Affine3A::IDENTITY
 }
 
 /// A part's CFrame was set, its assembly's root: the rest follows from it through the joints (as Roblox derives an assembly's parts
@@ -2655,11 +2684,12 @@ pub fn moved_home(state: &mut State, reflection: &Reflection, hooks: &Hooks, id:
             moved.push(node);
         }
     }
-    // (a WeldConstraint that links its parts for the first time holds them as they stand now, before this write places any)
-    for &(joint, _) in &started {
-        if setup.kind(state.dom.at(joint).class) == Kind::WeldConstraint && !weld_valid(state, &setup, joint) {
-            derive_weld(state, reflection, &setup, joint);
-        }
+    // A single link can join a kept component without a new tree. For several,
+    // assemblies_of takes the offsets in tree order as it joins the parts.
+    if let &[(joint, _)] = started.as_slice()
+        && setup.kind(state.dom.at(joint).class) == Kind::WeldConstraint && !weld_valid(state, &setup, joint)
+    {
+        derive_weld(state, reflection, &setup, joint);
     }
     // (the lists of active joints, as a client takes the subtree up: none when it carries no joint and no part a joint names, the
     // joints the dom logged then catching up at the next read, ensure_scanned)
@@ -3035,15 +3065,14 @@ pub fn rewrite(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup:
     };
     // (no client is told of it, and takes the parts along where they hang: loopback/weld_writes_told.luau)
     let mut placing = Raised::new(state, |joints| &mut joints.placing);
-    core::raw_set_unsignalled(&mut placing, reflection, hooks, joint, side, frame::cframe_value(&value));
+    core::raw_set_unsignalled(&mut placing, reflection, hooks, joint, side, frame::cframe_value(&in_kinds::joint_offset(value)));
     true
 }
 
 /// The parts of `found` that `part` is still linked to when its joints `off` are switched off, on their own.
 #[doc(hidden)]
-pub fn without(found: &Component, part: InstanceId, off: &[InstanceId]) -> Component {
+pub fn without(found: &Component, part: InstanceId, off: &FxHashSet<InstanceId>) -> Component {
     let all = found.links.borrow();
-    let off: FxHashSet<InstanceId> = off.iter().copied().collect();
     let mut links: FxHashMap<InstanceId, Vec<(InstanceId, InstanceId)>> = FxHashMap::default();
     let mut left = vec![part];
     while let Some(at) = left.pop() {

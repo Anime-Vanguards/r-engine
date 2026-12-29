@@ -61,30 +61,6 @@
 			"why": "Roblox's AlwaysOn walker ends more than 0.01 studs from the first of six; cause not worked out (recorded 2026-12-28)"
 		}
 	],
-	"weld_model_moves_told": [
-		{
-			"line": "client: Weld: move said J1 Parent, C moved, M WorldPivot, Inner WorldPivot",
-			"why": "a client told of a move by its server also hears that B moved, which Roblox's client doesn't say"
-		},
-		{
-			"line": "client: Weld: MoveTo said J1 Parent, C moved, M WorldPivot, Inner WorldPivot",
-			"why": "a client told of a move by its server also hears that B moved, which Roblox's client doesn't say"
-		},
-		{
-			"line": "client: WeldConstraint: MoveTo said J1 Enabled, C moved, M WorldPivot, Inner WorldPivot",
-			"why": "a client told of a move by its server also hears that B moved, which Roblox's client doesn't say"
-		}
-	],
-	"weld_places_told": [
-		{
-			"line": "server: Weld, there: the part written and out: 4.900 17.000",
-			"why": "physics: two parts that overlap once their joint is gone are pushed apart by another distance"
-		},
-		{
-			"line": "server: Motor6D, there: the part written and out: 2.950 17.000",
-			"why": "physics: two parts that overlap once their joint is gone are pushed apart by another distance"
-		}
-	],
 	"jump_request": [
 		{
 			"line": "client: control scripts true",

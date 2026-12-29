@@ -725,7 +725,8 @@ pub enum Moves {
     /// moved says
     Each,
     /// MoveTo: as [`Moves::Each`], and a part that is where it was says so too
-    To,
+    /// Model:move also rejoins the parts to those outside before the client sees the move.
+    To { rejoin: bool },
     /// ScaleTo: the roots among the parts move, and say `CFrame` alone
     Roots,
 }
@@ -2138,7 +2139,7 @@ pub fn assemblies_of(state: &mut State, reflection: &Reflection, setup: &Setup, 
     let mut keep = flipped.is_none();
 
     // A WeldConstraint that never took its parts' relative CFrame takes it now
-    let welds: Vec<InstanceId> = found
+    let welds: FxHashSet<InstanceId> = found
         .links
         .borrow()
         .values()
@@ -2148,12 +2149,7 @@ pub fn assemblies_of(state: &mut State, reflection: &Reflection, setup: &Setup, 
         .collect();
     if derive || welds.is_empty() {
         found.derived.set(true);
-    }
-    if derive {
-        for weld in welds {
-            derive_weld(state, reflection, setup, weld);
-        }
-    } else if !welds.is_empty() {
+    } else {
         keep = false;
     }
 
@@ -2221,6 +2217,9 @@ pub fn assemblies_of(state: &mut State, reflection: &Reflection, setup: &Setup, 
     for (part, links) in links.iter() {
         let Some(&(assembly, _)) = place.get(part) else { continue };
         across[assembly as usize] += links.iter().filter(|(_, other)| place.get(other).map(|&(at, _)| at) != Some(assembly)).count() as u32;
+    }
+    if derive && !welds.is_empty() {
+        derive_welds(state, reflection, setup, &list, welds, &FxHashMap::default());
     }
     let tree = Rc::new(Assemblies { list, place, across });
     if keep {
@@ -2374,6 +2373,16 @@ pub fn assembly_parts(state: &mut State, reflection: &Reflection, part: Instance
 /// and inertia of 70 assemblies of one to five blocks). The world velocity offset starts at the root part's own centre of mass.
 #[doc(hidden)]
 pub fn centre_from_joint_frames(
+    state: &State, setup: &Setup, assembly: &Assembly, member: impl FnMut(glam::Vec3, f32),
+) -> (f32, glam::Vec3, glam::Vec3) {
+    let (mass, centre, offset) = local_centre(state, setup, assembly, member);
+    let root = cframe_of(state, setup, assembly.nodes[0].part);
+    (mass, root.transform_point3(centre), root.transform_vector3(offset))
+}
+
+/// The same reduction before the root takes its centre into world space.
+#[doc(hidden)]
+pub fn local_centre(
     state: &State, setup: &Setup, assembly: &Assembly, mut member: impl FnMut(glam::Vec3, f32),
 ) -> (f32, glam::Vec3, glam::Vec3) {
     let mut compound = state.joints.compound.borrow_mut();
@@ -2385,9 +2394,7 @@ pub fn centre_from_joint_frames(
         compound.push(node.parent_frame(state, setup), own.0, mass, sibling_order(state, setup, node.part));
         member(own.0, mass);
     }
-    let (mass, centre, offset) = compound.reduce();
-    let root = cframe_of(state, setup, assembly.nodes[0].part);
-    (mass, root.transform_point3(centre), root.transform_vector3(offset))
+    compound.reduce()
 }
 
 /// Works out again the stale centres of mass of `found` read since its last move, up to [`REFRESHED_CENTRES`] of them, from the
@@ -2582,16 +2589,47 @@ pub fn weld_valid(state: &State, setup: &Setup, weld: InstanceId) -> bool {
     state.dom.number(weld, setup.weld_state).is_some_and(|value| (value as i64) & 2 != 0)
 }
 
+/// Take the offsets of the WeldConstraints that just joined or were switched back on.
+#[doc(hidden)]
+pub fn derive_welds(state: &mut State, reflection: &Reflection, setup: &Setup, list: &[Assembly], mut welds: FxHashSet<InstanceId>,
+    detached: &FxHashMap<InstanceId, Affine3A>) {
+    // Each new WeldConstraint reads where the preceding one has placed its parent,
+    // including the last digits of the product (weld_writes_steps.luau).
+    let mut placed = FxHashMap::default();
+    for assembly in list {
+        for node in &assembly.nodes {
+            let Some(edge) = &node.parent else { continue };
+            if edge.kind != EdgeKind::WeldConstraint || !welds.remove(&edge.joint) {
+                continue;
+            }
+            let parent = assembly.nodes[edge.parent].part;
+            let start = placed.get(&parent).copied().unwrap_or_else(|| cframe_of(state, setup, parent));
+            let end = detached.get(&node.part).copied().unwrap_or_else(|| cframe_of(state, setup, node.part));
+            let offset = if edge.forward { inverse(&start) * end } else { inverse(&end) * start };
+            store_weld(state, reflection, setup, edge.joint, [parent, node.part], offset);
+            placed.insert(node.part, start * across_edge(state, setup, edge));
+        }
+    }
+    // Links outside the tree also keep an offset for when they take hold.
+    for weld in welds {
+        derive_weld(state, reflection, setup, weld);
+    }
+}
+
 /// A WeldConstraint takes its parts' relative CFrame (CFrame0 = Part0:ToObjectSpace(Part1.CFrame),
 /// and State 3, or 2 while disabled: Studio's files hold State 3 with that CFrame0, and State 1
 /// (enabled, no offset yet) with the identity).
 #[doc(hidden)]
 pub fn derive_weld(state: &mut State, reflection: &Reflection, setup: &Setup, weld: InstanceId) {
     let [Some(part0), Some(part1)] = parts_of(state, setup, weld) else { return };
-    for part in [part0, part1] {
+    let offset = inverse(&cframe_of(state, setup, part0)) * cframe_of(state, setup, part1);
+    store_weld(state, reflection, setup, weld, [part0, part1], offset);
+}
+
+fn store_weld(state: &mut State, reflection: &Reflection, setup: &Setup, weld: InstanceId, parts: [InstanceId; 2], offset: Affine3A) {
+    for part in parts {
         state.joints.unread.take(part);
     }
-    let offset = inverse(&cframe_of(state, setup, part0)) * cframe_of(state, setup, part1);
     let enabled = state.dom.boolean(weld, setup.enabled) != Some(false);
     if core::raw_set_silent(state, reflection, weld, setup.cframe0, frame::cframe_value(&offset)) {
         crate::loopback::replicate::tell_quietly(state, weld, setup.cframe0);
@@ -2607,7 +2645,7 @@ pub fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
     match edge.kind {
         EdgeKind::WeldConstraint => {
             let forward = frame::affine_of(state.dom.raw_get(edge.joint, setup.cframe0));
-            if edge.forward { forward } else { inverse(&forward) }
+            in_kinds::joint_offset(if edge.forward { forward } else { inverse(&forward) })
         }
         EdgeKind::Attached => {
             let c01_ver = state.joints.c01_version;
@@ -2656,7 +2694,7 @@ pub fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
             let c01_ver = state.joints.c01_version;
             let direct_ver = state.dom.direct_version;
             // (a Weld's kind from its Part1's side: [`backward`], C0 and C1 swapped in the cache)
-            let swapped = !edge.forward && edge.kind == EdgeKind::RigidJoint;
+            let swapped = !edge.forward && matches!(edge.kind, EdgeKind::RigidJoint | EdgeKind::Motor6D);
             let (c0, inv_c1) = match edge.cache.get() {
                 EdgeCache::Joint { c0, inv_c1, c01_ver: cv, direct_ver: dv }
                     if cv == c01_ver && dv == direct_ver =>
@@ -2676,23 +2714,13 @@ pub fn across_edge(state: &State, setup: &Setup, edge: &Edge) -> Affine3A {
             match edge.kind {
                 EdgeKind::Motor6D => {
                     let transform = motor_pose(state, setup, edge.joint);
-                    if state.joints.is_transformed(edge.joint) {
-                        let forward = c0 * transform * inv_c1;
-                        return if edge.forward { forward } else { inverse(&forward) };
+                    let transform = if edge.forward { transform } else { inverse(&transform) };
+                    if !state.joints.is_transformed(edge.joint)
+                        && let Some(angle) = setup.current_angle.and_then(|name| state.dom.number(edge.joint, name)).map(|v| v as f32).filter(|&a| a != 0.0)
+                    {
+                        return c0 * turn_z(angle) * transform * inv_c1;
                     }
-                    let angle = setup
-                        .current_angle
-                        .and_then(|name| state.dom.number(edge.joint, name))
-                        .map(|v| v as f32)
-                        .filter(|&a| a != 0.0);
-                    match angle {
-                        Some(angle) if !edge.forward => inverse(&(c0 * turn_z(-angle) * transform * inv_c1)),
-                        Some(angle) => c0 * turn_z(angle) * transform * inv_c1,
-                        None => {
-                            let forward = c0 * transform * inv_c1;
-                            if edge.forward { forward } else { inverse(&forward) }
-                        }
-                    }
+                    c0 * transform * inv_c1
                 }
                 EdgeKind::LegacyMotor => {
                     let angle = setup

@@ -1553,8 +1553,13 @@ impl PhysicsInMotion for Physics {
             } else {
                 if motion.turn != Quat::IDENTITY {
                     m.settled = false;
-                } else if !m.settled && !m.anchored && !m.constrained && parts.len() == 1 && !self.sleep.sleeping(id) {
-                    m.settled = gravity::settle_rotation(state, setup, m.root, (dt * 240.0).round().max(1.0) as usize);
+                } else if !m.settled && !m.anchored && !m.constrained && !self.sleep.sleeping(id) {
+                    let ticks = (dt * 240.0).round().max(1.0) as usize;
+                    m.settled = if parts.len() == 1 {
+                        gravity::settle_rotation(state, setup, m.root, ticks)
+                    } else {
+                        joints::in_world::settle_rotation(state, &engine.reflection, &hooks, m.root, ticks)
+                    };
                 }
                 publication.publish(state, &engine.reflection, &hooks, setup, (m.root, parts), motion);
             }

@@ -1840,7 +1840,7 @@ end
 -- the bit), raised clear of what can collide (world/lift.rs: a part ends a few float32 steps above what it stands on). A model whose pivot is unset then stores its new box's pivot moved once more
 -- (the old pivot plus twice the move, measured: the box moves with the parts, then the move is added), and so does each model in it, after it; a stored pivot moves once;
 -- a PrimaryPart's moves with it, and the model's own stays. Of a model that is in the DataModel but in no world only the last half of its parts move, the last first (none of one, one of three), and no pivot (weld_model_moves_stored.luau). Nothing for a model outside the DataModel or with no parts. Priced as PivotTo (not measured). The joints to parts outside it leave the world first, and its WeldConstraints to them are off from then on (weld_writes_shapes.luau, weld_model_moves.luau, weld_model_moves_after.luau). Whether it moved the model.
-R.MoveModel = Priced(function(Self, Position)
+R.MoveModel = Priced(function(Self, Position, Rejoin)
 	local Parts, Others, Models = {}, 0, {}
 	for _, Descendant in Self:GetDescendants() do
 		if Descendant:IsA("BasePart") then
@@ -1861,7 +1861,7 @@ R.MoveModel = Priced(function(Self, Position)
 	if Raised then
 		Delta = Vector3.new(Delta.X, Raised, Delta.Z)
 	end
-	Together("to", function()
+	Together(if Rejoin then "move" else "to", function()
 		for At = 1, if World then #Parts else #Parts // 2 do
 			local Index = if World then At else #Parts + 1 - At local Part = Parts[Index] local Moved = RawGet(Part, "CFrame") + Delta
 			Part.CFrame = if Heights then Moved.Rotation + Vector3.new(Moved.X, Heights[Index], Moved.Z) else Moved
@@ -1886,7 +1886,7 @@ R.TranslateModel = Priced(function(Self, Offset)
 	R.ReadPlaces(Self) Charge(Cost.PivotBase + Moved * (if Self:IsDescendantOf(workspace) then Cost.PivotPart else Cost.PivotLoose) + (#Descendants - Moved) * Cost.PivotDescendant)
 end)
 Method("Model", "move", function(Self, Position) -- (MoveTo, then its parts are joined to those outside it that they touch: weld_model_moves_free.luau)
-	if Self:IsDescendantOf(game) and R.MoveModel(Self, Position) then R.JoinMoved(Self) end
+	if Self:IsDescendantOf(game) and R.MoveModel(Self, Position, true) then R.JoinMoved(Self) end
 end)
 -- The old box methods: GetModelCFrame is GetBoundingBox's CFrame, GetModelSize its size (an empty model's the identity and zero)
 Method("Model", "GetModelCFrame", Priced(function(Self)

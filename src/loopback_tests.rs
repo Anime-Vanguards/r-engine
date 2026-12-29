@@ -7653,6 +7653,54 @@ fn repeated_writes_in_one_frame_share_the_log() {
     }).unwrap();
 }
 
+/// A server's MoveTo frees an assembly. Its client hears the new root and carries
+/// the other part with it (Studio 0.751, loopback/weld_model_moves_told.luau).
+#[test]
+fn moving_a_model_off_a_weld_reports_the_new_root_to_the_client() {
+    let harness = r##"
+return {
+    Server = function()
+        workspace.Gravity = 0
+        local folder, model, inner = Instance.new("Folder"), Instance.new("Model"), Instance.new("Model")
+        inner.Name, inner.Parent = "Inner", model
+        local a, b, c = Instance.new("Part"), Instance.new("Part"), Instance.new("Part")
+        a.Anchored, a.Parent = true, folder
+        b.Name, b.Size, b.Position, b.Parent = "B", Vector3.one * 2, Vector3.zAxis * 6, model
+        c.Name, c.Size, c.Position, c.Parent = "C", Vector3.one * 2, Vector3.zAxis * 12, inner
+        local j, k = Instance.new("$outside"), Instance.new("Weld")
+        if j:IsA("Weld") then j.C0 = CFrame.new(0, 0, 6) end
+        j.Part0, j.Part1, j.Parent = a, b, folder
+        k.Part0, k.Part1, k.C0, k.Parent = b, c, CFrame.new(0, 0, 6), model
+        model.Parent = folder
+        folder.Parent = workspace
+        task.wait(0.3)
+        model:$method(model:GetPivot().Position + Vector3.zAxis * 4)
+    end,
+    Client = function()
+        local model = workspace:WaitForChild("Folder").Model
+        local b, c = model.B, model.Inner.C
+        local heard = {}
+        for _, part in {b, c} do
+            part:GetPropertyChangedSignal("CFrame"):Connect(function() table.insert(heard, part.Name) end)
+        end
+        task.wait(0.6)
+        print("moved", table.concat(heard), b.Position.Z, c.Position.Z)
+        print("@done")
+    end,
+}
+"##;
+    let check = |name, outside: &str, method: &str, expected| {
+        let script = harness.replace("$outside", outside).replace("$method", method);
+        let summary = run_pair(name, &script, None, &[]);
+        let lines = lines(&summary);
+        assert_eq!(summary["status"], "ok", "{lines:?}");
+        assert!(has(&lines, expected), "{lines:?}");
+    };
+    check("move-welded-model", "Weld", "MoveTo", "client print: moved C 10 16");
+    check("move-constrained-model", "WeldConstraint", "MoveTo", "client print: moved C 10 16");
+    check("move-and-reconnect", "WeldConstraint", "move", "client print: moved CB 10 16");
+}
+
 /// The first write keeps its place across two compactions. Every move and each remote reaches the client in order.
 #[test]
 fn repeated_writes_keep_their_place_among_moves_and_remotes() {

@@ -175,6 +175,27 @@ pub fn install(engine: &Rc<Engine>) {
     }
 }
 
+/// A free assembly without spin settles like a single free part. Keep its centre
+/// fixed when placing the root and its followers (joined_part_digits.luau).
+#[doc(hidden)]
+pub fn settle_rotation(state: &mut State, reflection: &Reflection, hooks: &Hooks, root: InstanceId, ticks: usize) -> bool {
+    let Some(setup) = setup_of(state) else { return true };
+    let mut at = frame::from_affine(&cframe_of(state, &setup, root));
+    let before = at.orientation;
+    let mut settled = false;
+    for _ in 0..ticks {
+        let next = frame::settled(&at.orientation);
+        settled = next == at.orientation;
+        if settled { break; }
+        at.orientation = next;
+    }
+    if before == at.orientation { return true; }
+    let rotation = frame::to_affine(&at).matrix3;
+    if !rotation.is_finite() { return true; }
+    publish_rotation(state, reflection, hooks, root, rotation);
+    settled
+}
+
 /// Read a free weld's cached scalar mass without charging a script for a property read.
 #[doc(hidden)]
 pub fn solver_mass(state: &mut State, reflection: &Reflection, root: InstanceId, gravity: &super::super::gravity::Setup) -> Option<f32> {
@@ -231,11 +252,8 @@ pub fn property_changed(state: &mut State, reflection: &Reflection, hooks: &Hook
 /// (unread.rs). BulkMoveTo, and a client that is told such a part's CFrame, say that the part changed and move nothing. In a batch the
 /// write waits ([`move_roots`]).
 ///
-/// A part written the CFrame it has, `at`, below an anchored root moves the root too, to (`at` * `at`:Inverse()) * its CFrame: that
-/// product is off by the last digits of what it multiplies, so a root at 620 studs moves by 1e-4 (Studio 0.752, a play test's client:
-/// tools/parity/probes/joined_part_digits.luau "tip written", 29 of 30 anchored pairs). A root written its own CFrame stays, and so
-/// does one that isn't anchored, but for a last digit beside the origin and in one pair of 13 away from it, which starts from the
-/// simulation's own rounding.
+/// Even a write of a held part's own CFrame moves the root by the rounding of the product with its inverse.
+/// A free assembly starts from its last published rotation (Studio 0.752, joined_part_digits.luau).
 ///
 /// Whether the write changed anything; None when the part is written itself, on its own or its assembly's root.
 ///
@@ -255,8 +273,7 @@ pub(crate) fn place_written(state: &mut State, reflection: &Reflection, hooks: &
     }
     let root = root_part(state, reflection, part).filter(|&root| root != part)?;
     let before = cframe_of(state, &setup, part);
-    // (one that is written where it is already moves an anchored root by what the product is off, and no other root)
-    if before == target && (state.joints.bulk > 0 || state.ownership.writing_replica_property || !moves_where_it_is(state, &setup, root, &before)) {
+    if before == target && (state.joints.bulk > 0 || state.ownership.writing_replica_property || !moves_where_it_is(&before)) {
         return None;
     }
     if state.ownership.writing_replica_property {
@@ -320,8 +337,8 @@ pub fn reparented(state: &mut State, reflection: &Reflection, hooks: &Hooks, id:
 /// each Weld or Motor6D gets the C0 (as its Part0) or C1 (as its Part1) that puts the part where it is written, with no Changed, one at
 /// a time in the order the part's list holds them ([`Joints::listed`], as BasePart:GetJoints gives them; a WeldConstraint switched off
 /// leaves its place there to the last and comes back at the end). The one toward the root moves the part, and those that hang from it
-/// along. So a part whose joint comes before that one stays where it is, and one whose joint comes after is taken along by a joint
-/// that stays as it is. The assembly's root is itself moved last. A joint posed by a Transform or an angle gets its C0 or C1 as if it
+/// along. A later joint takes its offset from there, including the rounding of the move. The assembly's root is itself moved last.
+/// A joint posed by a Transform or an angle gets its C0 or C1 as if it
 /// had none, and then places its parts with it ([`rewrite`]).
 ///
 /// The part says that it changed only as the root of that assembly, or on its own. The work clock charges each joint rewritten and, for
@@ -374,31 +391,56 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
             state.joints.unread.take(at);
         }
     };
+    // A WeldConstraint that lets go again before its child was read takes
+    // the child's last independent frame, not the rounded product of its links.
+    let mut detached = FxHashMap::default();
+    for &(joint, other) in &links {
+        if kind(state, joint) == Kind::WeldConstraint
+            && let Some((assembly, _, index)) = whole.of(other)
+            && assembly.nodes[index].parent.as_ref().is_some_and(|edge| edge.joint == joint)
+        {
+            let at = state.joints.unread.take(other).unwrap_or_else(|| cframe_of(state, &setup, other));
+            detached.insert(other, at);
+        }
+    }
     read(state);
 
-    let tree = if welds.is_empty() { whole.clone() } else { assemblies_of(state, reflection, &setup, &without(&found, part, &welds), part, None, true) };
+    let off = welds.iter().copied().collect();
+    let tree = if welds.is_empty() { whole.clone() } else { assemblies_of(state, reflection, &setup, &without(&found, part, &off), part, None, true) };
     let Some((assembly, _, node)) = tree.of(part) else { return };
     let above = assembly.nodes[node].parent.as_ref().map(|edge| edge.joint);
-    let posed_above = above.is_some_and(|joint| posed(state, reflection, &setup, joint));
-    let hung: FxHashSet<InstanceId> = assembly.nodes.iter().filter_map(|other| other.parent.as_ref()).filter(|edge| edge.parent == node).map(|edge| edge.joint).collect();
+    // When the welds let go, a branch can hang the other way round. Read its new
+    // place before taking the offsets again (weld_writes_steps.luau, A.Position).
+    if !welds.is_empty() {
+        detached.retain(|other, _| !tree.place.contains_key(other));
+        let mut seen: FxHashSet<_> = tree.place.keys().copied().collect();
+        for &(_, other) in &links {
+            if seen.contains(&other) || found.links.borrow().get(&other).is_none_or(|edges| edges.len() < 2) {
+                continue;
+            }
+            let branch = assemblies_of(state, reflection, &setup, &without(&found, other, &off), other, None, true);
+            seen.extend(branch.place.keys().copied());
+            detached.retain(|other, _| branch.of(*other).is_none_or(|(_, _, index)| index == 0));
+            for piece in &branch.list {
+                settle(state, reflection, hooks, &setup, piece, true);
+            }
+        }
+    }
     for &weld in &welds {
         state.joints.detach_listed(weld);
     }
     let mut rewritten = welds.len();
-    let mut carries = false;
-    for joint in in_order(state) {
-        // (after the joint toward the root, one that a part hangs by has it where the written part took it: it is as it was, unless that
-        // joint's pose took the part on from where it was written. A hand below an arm that goes 5 studs too far goes 5 farther than the
-        // arm: studio_transform_pending_writes.luau)
-        if carries && !posed_above && hung.contains(&joint) {
-            rewritten += 1;
-            continue;
-        }
+    let order = in_order(state);
+    // A later joint to the same part reads where the first put it (weld_writes_shapes.luau).
+    let mut neighbours = FxHashSet::default();
+    let repeated: FxHashSet<_> = links.iter().filter_map(|&(_, other)| (!neighbours.insert(other)).then_some(other)).collect();
+    let shared: FxHashSet<_> = assembly.nodes.iter().filter(|other| repeated.contains(&other.part))
+        .filter_map(|other| other.parent.as_ref()).filter(|edge| edge.parent == node).map(|edge| edge.joint).collect();
+    for joint in order {
         let rewrote = rewrite(state, reflection, hooks, &setup, joint, part, target);
         rewritten += usize::from(rewrote);
-        if rewrote && Some(joint) == above {
+        if rewrote && (Some(joint) == above || shared.contains(&joint)) {
             settle(state, reflection, hooks, &setup, assembly, true);
-            carries = true;
         }
     }
     if above.is_none() {
@@ -407,13 +449,20 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
     }
     // (those that a MoveTo switched off come first: weld_model_moves_last.luau)
     take_up_at(state, reflection, hooks, part);
+    if !welds.is_empty() {
+        in_engine::derive_welds(state, reflection, &setup, &whole.list, off, &detached);
+    }
     for &weld in &welds {
-        derive_weld(state, reflection, &setup, weld);
         refresh_attached(state, reflection, &setup, weld, None);
         core::fire_computed_changed(state, reflection, weld, setup.enabled);
     }
     settle_from_roots(state, reflection, hooks, &setup, &[part]);
     read(state);
+    for (other, before) in detached {
+        if before != cframe_of(state, &setup, other) {
+            state.joints.unread.keep(other, before);
+        }
+    }
     // (no client is told of the joints' new C0 and C1: once one of them goes, the server says where its parts stand,
     // loopback/weld_places_carried.luau)
     state.joints.joint_placed(part);
@@ -490,6 +539,15 @@ pub fn move_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
     let moves = state.joints.batch_moves;
     let written = std::mem::take(&mut state.joints.batch_writes);
     let last: FxHashMap<InstanceId, usize> = written.iter().enumerate().map(|(rank, write)| (write.part, rank)).collect();
+    let to = matches!(moves, Moves::To { .. });
+    let mut rejoining = FxHashSet::default();
+    if state.joints.loose.is_some() && matches!(moves, Moves::To { rejoin: true }) {
+        for &(_, weld) in &state.joints.let_go {
+            if alive(state, weld) {
+                rejoining.extend(parts_of(state, &setup, weld).into_iter().flatten());
+            }
+        }
+    }
     let mut moved: FxHashSet<InstanceId> = FxHashSet::default();
     {
         let mut quiet = Raised::new(state, |joints| &mut joints.quiet);
@@ -501,10 +559,17 @@ pub fn move_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
             let root = root_part(&mut quiet, reflection, write.part).unwrap_or(write.part);
             let held = root != write.part;
             let kept = write.before == write.target;
-            if moves == Moves::To && (held || kept) || moves == Moves::Each && held && !kept {
-                core::say_changed(&mut quiet, reflection, hooks, write.part, setup.cframe);
+            if to && (held || kept) || moves == Moves::Each && held && !kept {
+                // The client carries a held part with the root, unless Model:move immediately
+                // reattaches it to an outside part (loopback/weld_model_moves_told.luau).
+                if to && held && last.contains_key(&root) && !rejoining.contains(&write.part) {
+                    let mut placing = Raised::new(&mut quiet, |joints| &mut joints.placing);
+                    core::say_changed(&mut placing, reflection, hooks, write.part, setup.cframe);
+                } else {
+                    core::say_changed(&mut quiet, reflection, hooks, write.part, setup.cframe);
+                }
             }
-            if held && matches!(moves, Moves::Each | Moves::To | Moves::Roots) {
+            if held && matches!(moves, Moves::Each | Moves::To { .. } | Moves::Roots) {
                 continue;
             }
             if !moved.insert(root) {
@@ -516,7 +581,14 @@ pub fn move_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
             };
             let alone = matches!(moves, Moves::Model | Moves::Roots);
             let mut said = Raised::new(&mut quiet, if alone { |joints| &mut joints.said_alone } else { |joints| &mut joints.quiet });
-            core::raw_set(&mut said, reflection, hooks, root, setup.cframe, frame::cframe_value(&target));
+            // PivotTo names the root shown by the mechanism, even when a hinge enters this
+            // assembly at a different part from the one that places it (weld_model_moves_more.luau).
+            let shown = if moves == Moves::Model { shown_root(&mut said, reflection, root).unwrap_or(root) } else { root };
+            if shown == root {
+                core::raw_set(&mut said, reflection, hooks, root, setup.cframe, frame::cframe_value(&target));
+            } else if core::raw_set_unsignalled(&mut said, reflection, hooks, root, setup.cframe, frame::cframe_value(&target)) {
+                core::notify_changed_events(&mut said, reflection, hooks, shown, setup.cframe, None);
+            }
         }
         for (_, model, pivot) in pivots {
             store(&mut quiet, model, pivot);

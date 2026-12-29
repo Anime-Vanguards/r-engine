@@ -46,6 +46,11 @@ pub(crate) fn return_order(state: &State, setup: &Setup, part: InstanceId, joint
         }
         return;
     }
+    // A subtree entering a world registers its parts' external WeldConstraints
+    // before their JointInstances (weld_model_moves_more.luau).
+    if joints.len() > 1 && joints.iter().any(|&id| setup.kind(state.dom.at(id).class) == Kind::WeldConstraint) {
+        joints.sort_by_key(|&id| setup.kind(state.dom.at(id).class) != Kind::WeldConstraint);
+    }
     let mut at = 0;
     for i in 0..joints.len() {
         let joint = joints[i];

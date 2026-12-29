@@ -1,4 +1,4 @@
--- parity: loopback
+-- parity: loopback physics=on
 -- What a client is told of where a loose part stands when its server joined, moved and freed it in one frame and something read the part's
 -- place in between, so that it stays where the joint put it (weld_places_same_frame, weld_places_heard: the client puts the part back
 -- first). Also with a joint that both sides have had for long.

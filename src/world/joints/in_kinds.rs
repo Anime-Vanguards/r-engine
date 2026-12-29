@@ -574,6 +574,18 @@ pub struct Centre {
 #[doc(hidden)]
 pub const REFRESHED_CENTRES: usize = 8;
 
+/// A joint offset computed from world frames has the same rotation tolerance as a C0 or C1 write.
+/// For a WeldConstraint it applies in the direction the part hangs (weld_writes_steps.luau).
+#[doc(hidden)]
+pub fn joint_offset(offset: Affine3A) -> Affine3A {
+    use crate::world::frame::in_project::{JOINT_TOLERANCE, orthonormalized_within};
+    let m = offset.matrix3;
+    let rows = [[m.x_axis.x, m.y_axis.x, m.z_axis.x], [m.x_axis.y, m.y_axis.y, m.z_axis.y], [m.x_axis.z, m.y_axis.z, m.z_axis.z]];
+    let r = orthonormalized_within(rows, JOINT_TOLERANCE);
+    let column = |c: usize| glam::Vec3A::new(r[0][c], r[1][c], r[2][c]);
+    Affine3A { matrix3: glam::Mat3A::from_cols(column(0), column(1), column(2)), ..offset }
+}
+
 /// The inverse of a rigid transform (rotation transposed, as Roblox inverts CFrames).
 #[doc(hidden)]
 pub fn inverse(transform: &Affine3A) -> Affine3A {
