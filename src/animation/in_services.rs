@@ -162,6 +162,10 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
                     content_provider::set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
                     wait = wait.max(remaining);
                 }
+            } else if loads && !server && !engine.options.edit_mode() && matches!(asset, Asset::Animation(_)) {
+                // A registered clip has no download. Even a repeat PreloadAsync of its Animation
+                // yields to the next task resumption on a playing client (Studio 0.751).
+                wait = wait.max(f64::MIN_POSITIVE);
             }
             report.push((uri.to_owned(), loads));
         }

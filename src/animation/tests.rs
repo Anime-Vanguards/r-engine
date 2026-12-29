@@ -1200,6 +1200,35 @@ fn local_models_and_shared_cache_supply_the_exact_selected_clip() {
 }
 
 #[test]
+fn preload_of_registered_animations_yields_even_when_already_loaded() {
+    check(
+        r#"
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local Twin = A:Clone()
+        local Blank = Instance.new("Animation")
+        for _, Items in { {}, {Blank}, {A}, {A, Twin}, {A, A} } do
+            local Fetch = Items[1] == A
+            local Deferred, Reports = false, 0
+            task.defer(function() Deferred = true end)
+            Content:PreloadAsync(Items, function(Id, Status)
+                assert(Id == A.AnimationId and Status == Enum.AssetFetchStatus.Success)
+                assert(Content:GetAssetFetchStatus(Id) == Status)
+                Reports += 1
+            end)
+            assert(Deferred == Fetch, "only calls with a clip yield")
+            assert(Reports == (if Fetch then #Items else 0))
+        end
+        local Deferred = false
+        task.defer(function() Deferred = true end)
+        Content:PreloadAsync({ Twin })
+        assert(Deferred, "the wait does not require a callback")
+        "#,
+        1.0,
+    );
+}
+
+#[test]
 fn preload_and_playback_share_asset_status() {
     let directory = crate::test_temp::Temp::new("fetch-status");
     write_sequence(&directory.join("3434.rbxm"));
