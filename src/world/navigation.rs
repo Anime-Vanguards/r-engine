@@ -5,15 +5,11 @@
 //!
 //! - **Where an agent stands:** on the top of a part whose CanCollide is on, or of the Terrain's cells, with AgentRadius "horizontal
 //!   space" and AgentHeight "vertical space" free of such parts. The parts of a character (a Model with a Humanoid) are no obstacles
-//!   (own: an agent is one itself). The horizontal space is not the radius itself: a Studio 0.751 play test lets an AgentRadius r
-//!   through a gap twice [`Map::clearance`] wide (tools/parity/probes/studio_pathfinding_door_widths.luau and
-//!   studio_pathfinding_door_fine.luau: doors 2 to 16 studs wide against radii 0.5 to 12, all 285 answers; a client and a server
-//!   alike), so a radius up to 6 passes a 2-stud door. The width alone is not the whole rule: doors exactly that wide, moved along
-//!   the wall or in a thicker one, differ in 3 of studio_pathfinding_door_heldout.luau's 30 cases, recorded after the fit. What a
-//!   door lets through turns on where it stands in the world, with radii of 7 to 11 (our own automation tool's server, 109 walls): one
-//!   4 studs wide centred on z = 0 stops radii past 8, centred on 1.25 to 2 none, on 2.25 to 4 all of them, and a route that needs no
-//!   turn passes at every radius. Its route turns AgentRadius + 0.5 studs from the door's corner, through the wall beside it, so
-//!   its answer comes from the polygons its map has there and not from the room beside the agent; a grid search does not follow it.
+//!   (own: an agent is one itself). The box test uses [`clearance_of`], fitted to 285 door widths and radii on a Studio 0.751
+//!   client (studio_pathfinding_door_widths and studio_pathfinding_door_fine). At a 64-stud tile corner an opening's two edges
+//!   and the floor on either side also count (studio_pathfinding_door_heldout and Studio 0.751 measurements with our automation
+//!   tool: both axes, translations by 64, 128 and 256 studs, floor lengths 46 to 140 and 44 radius searches within 0.002 studs).
+//!   [`Map::opening_width`] estimates whether the agent can turn through it. The route itself still follows the grid.
 //! - **How it moves:** it walks to a place beside it at most [`STEP`] higher or lower (own). With AgentCanJump it jumps up or down
 //!   [`JUMP_HEIGHT`] studs and across a gap of [`JUMP_REACH`] (own: what a default character can), which the search "attempts to avoid"
 //!   ([`JUMP_COST`]). With AgentCanClimb it climbs a TrussPart, at the cost "Climb", 1 by default. A PathfindingLink takes it from one
@@ -115,6 +111,7 @@ struct Map<'a> {
     /// Where cell (0, 0) is, and a cell's side
     origin: Vec3,
     cell: f32,
+    finish: Vec3,
     low: f32,
     high: f32,
     step: f32,
@@ -141,6 +138,7 @@ impl<'a> Map<'a> {
             agent,
             world,
             origin: start,
+            finish,
             cell,
             low: (start.y.min(finish.y) - RISE).max(-LIMIT),
             high: (start.y.max(finish.y) + RISE).min(LIMIT),
@@ -191,13 +189,88 @@ impl<'a> Map<'a> {
     }
 
     /// The half width the agent needs free beside it ([`clearance_of`])
-    fn clearance(&self) -> f32 {
-        clearance_of(self.agent.radius)
+    fn clearance(&self, at: Vec3, top: f32) -> f32 {
+        let half = clearance_of(self.agent.radius).max(0.05);
+        self.opening_width(at, top).map_or(half, |width| half.min(width * 0.5))
+    }
+
+    /// Space through an opening across a navigation tile corner. A pair of aligned boxes splits a flat floor into two
+    /// approaches. Other layouts, including another obstacle in the opening, keep the ordinary box test.
+    fn opening_width(&self, at: Vec3, top: f32) -> Option<f32> {
+        if self.near.len() < 3 || self.agent.radius <= 1.0 {
+            return None;
+        }
+        let seam = (at / 64.0).round() * 64.0;
+        let mut floor = None;
+        let mut walls = [None; 2];
+        for (_, solid) in &self.near {
+            let (center, reach) = query::world_reach(solid);
+            let (low, high) = (center - reach, center + reach);
+            if high.y < at.y - 1e-3 || low.y >= top {
+                continue;
+            }
+            let m = solid.frame.matrix3;
+            if !matches!(solid.shape, Shape::Box(_)) || (m.x_axis.abs() + m.y_axis.abs() + m.z_axis.abs()).max_element() > 1.00001 {
+                return None;
+            }
+            if (high.y - at.y).abs() <= 1e-3 {
+                if floor.replace((low, high)).is_some() {
+                    return None;
+                }
+            } else if high.y > at.y + self.step {
+                *walls.iter_mut().find(|wall| wall.is_none())? = Some((low, high));
+            }
+        }
+        let (base, end) = floor?;
+        let [(mut lo, mut hi), (mut other_lo, mut other_hi)] = [walls[0]?, walls[1]?];
+        let along = if lo.x == other_lo.x && hi.x == other_hi.x { 2 } else if lo.z == other_lo.z && hi.z == other_hi.z { 0 } else { return None };
+        let across = 2 - along;
+        if lo[along] > other_lo[along] {
+            std::mem::swap(&mut lo, &mut other_lo);
+            std::mem::swap(&mut hi, &mut other_hi);
+        }
+        let x = seam[across];
+        let z = seam[along];
+        if lo[across] >= x || hi[across] <= x || hi[along] > z || other_lo[along] < z || lo[along] > base[along] || other_hi[along] < end[along] {
+            return None;
+        }
+        let mut far = (z - hi[along]).floor();
+        let mut near = (other_lo[along] - z).floor();
+        let start = self.origin[along] - z;
+        let finish = self.finish[along] - z;
+        if start * finish < 0.0 || (self.origin[across] - x) * (self.finish[across] - x) >= 0.0 {
+            return None;
+        }
+        if start + finish < 0.0 {
+            std::mem::swap(&mut far, &mut near);
+        }
+        let width = far + near;
+        if width < 2.0 * self.cell {
+            return None;
+        }
+        // The turning limit uses the distance from the middle of the approach to the nearer corner, plus the
+        // opening on the other side of the seam. The full span also admits a diameter up to half its length.
+        let span = (x - base[across]).min(end[across] - x).floor();
+        let depth = (x - lo[across]).max(hi[across] - x).ceil();
+        let run = span - depth;
+        if run <= 0.0 {
+            return None;
+        }
+        let diameter = (far + near.hypot(run * 0.5)).max(span * 0.5);
+        let straight = |point: Vec3| (point[along] - z).abs() * run <= near * (span - (point[across] - x).abs());
+        if near > 0.0 && far > 0.0 && self.agent.radius * 2.0 > diameter && !(straight(self.origin) && straight(self.finish)) {
+            return Some(0.0);
+        }
+        Some((width / (2.0 * self.cell)).floor() * (2.0 * self.cell))
     }
 
     /// Whether the obstacles of [`Map::near`] leave the agent its space over a floor at `y`, up to `top`
     fn room(&self, x: f32, z: f32, y: f32, top: f32) -> bool {
-        let (low, width) = (y + self.step, (self.clearance() * 2.0).max(0.1));
+        let low = y + self.step;
+        let width = self.clearance(Vec3::new(x, y, z), top) * 2.0;
+        if width == 0.0 {
+            return false;
+        }
         let size = Vec3::new(width, (top - low).max(0.05), width);
         let frame = Affine3A::from_translation(Vec3::new(x, low + size.y * 0.5, z));
         !self.near.iter().any(|(_, solid)| query::overlaps_box_by(solid, &frame, size, 1e-3))
@@ -705,7 +778,7 @@ fn modifiers(engine: &Engine) -> (Vec<Region>, Vec<Link>) {
 }
 
 /// The half width an agent of AgentRadius `radius` needs free beside it: max(min(r, 1), round(1.5 r - 10)), halves rounded up (a fit
-/// of a Studio 0.751 play test's 285 answers, which a door's place and its wall's thickness break at the edge: module notes)
+/// of a Studio 0.751 play test's 285 answers). Openings at tile corners also use the floor and wall extents (module notes).
 #[doc(hidden)]
 pub fn clearance_of(radius: f32) -> f32 {
     radius.min(1.0).max((1.5 * radius - 10.0 + 0.5).floor())
@@ -760,8 +833,11 @@ impl Map<'_> {
     /// Whether an agent can still be at a point of its route (`near_wall`: with only its middle free)
     fn open(&mut self, at: Vec3, near_wall: bool) -> bool {
         let agent = self.agent;
-        let clearance = self.clearance();
         self.gather(at.x, at.z, agent.radius.max(0.05));
+        let clearance = self.clearance(at, at.y + agent.height);
+        if !near_wall && clearance == 0.0 {
+            return false;
+        }
         let width = if near_wall { 0.2 } else { (clearance * 2.0 - self.cell).max(0.1) };
         let low = at.y + self.step;
         let size = Vec3::new(width, (at.y + agent.height - low).max(0.05), width);

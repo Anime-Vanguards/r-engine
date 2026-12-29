@@ -207,20 +207,6 @@
 			"why": "the last number is the root part's height above the floor while the body falls and settles, which is simulated motion: one line (rebuilt-summary sample 0) reads 1.804, 1.712 and 1.893 in the three sessions of parity-server/studio_scaling_metadata/2026-12-20-085624-1cda39"
 		}
 	],
-	"studio_pathfinding_door_heldout": [
-		{
-			"line": "case offset w8 o0.5 t2 r9 Success",
-			"why": "a door exactly as wide as navigation.rs's fitted rule asks, moved along the wall or in a thicker one: Studio's answer turns on the door's place and the wall's thickness too, which the rule (width alone) and r-engine's 1-stud cells do not follow. Recorded after the rule was fitted, as its check; the rule is open"
-		},
-		{
-			"line": "case offset w4 o1 t2 r8 NoPath",
-			"why": "a door exactly as wide as navigation.rs's fitted rule asks, moved along the wall or in a thicker one: Studio's answer turns on the door's place and the wall's thickness too, which the rule (width alone) and r-engine's 1-stud cells do not follow. Recorded after the rule was fitted, as its check; the rule is open"
-		},
-		{
-			"line": "case thick w4 o0 t6 r8 NoPath",
-			"why": "a door exactly as wide as navigation.rs's fitted rule asks, moved along the wall or in a thicker one: Studio's answer turns on the door's place and the wall's thickness too, which the rule (width alone) and r-engine's 1-stud cells do not follow. Recorded after the rule was fitted, as its check; the rule is open"
-		}
-	],
 	"service_access": [
 		{
 			"line": "DataStoreService | nil | inst DataStoreService/DataStoreService",

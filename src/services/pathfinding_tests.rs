@@ -365,6 +365,49 @@ fn an_open_floor_gives_a_straight_route() {
     }
 }
 
+/// Studio 0.751 (our automation tool, two sessions each): a turn depends on both sides of the gap, the depth of the wall
+/// and the length of the floor. The same geometry repeats at the next tile corner and with X and Z exchanged.
+#[test]
+fn turns_through_an_opening_at_a_tile_corner() {
+    for options in [play(), server()] {
+        let (lines, missing) = run(
+            options,
+            &format!("{SCENE}{}", r##"
+            local function Check(Width, Offset, Depth, Radius, Pass, Length, Swap)
+                local function Axes(X, Y, Z)
+                    return if Swap then Vector3.new(Z, Y, X) else Vector3.new(X, Y, Z)
+                end
+                local Origin = if Swap then Vector3.new(0, 0, 64) else Vector3.zero
+                Floor.Size = Axes(Length, 2, 60)
+                Floor.Position = Origin - Vector3.yAxis
+                local Left, Right = Offset - Width/2, Offset + Width/2
+                local L = Part(Axes(Depth, 20, Left + 30), Origin + Axes(0, 10, (Left - 30)/2))
+                local R = Part(Axes(Depth, 20, 30 - Right), Origin + Axes(0, 10, (Right + 30)/2))
+                local Path, Points = Compute({ AgentRadius = Radius }, Origin + Axes(-20, 3, 15), Origin + Axes(20, 3, 15))
+                assert(Path.Status == (if Pass then Enum.PathStatus.Success else Enum.PathStatus.NoPath),
+                    `{Width} {Offset} {Depth} {Radius} {Length} {Path.Status}`)
+                assert((#Points > 0) == Pass)
+                L:Destroy()
+                R:Destroy()
+            end
+            Check(4, 0, 2, 8, true, 60)
+            Check(4, 1, 2, 8, false, 60)
+            Check(4, 0, 6, 8, false, 60)
+            Check(8, 0.5, 2, 9, true, 60)
+            Check(8, 0.5, 2, 9.5, false, 60)
+            Check(4, 0, 2, 8, false, 54)
+            Check(4, 0, 2, 9, true, 68)
+            Check(8, 0, 2, 9.5, true, 60, true)
+            Check(8, 0, 2, 10, false, 60, true)
+            print("done")
+            "##),
+            5.0,
+        );
+        done(&lines);
+        assert!(missing.is_empty(), "{missing:?}");
+    }
+}
+
 /// Points inside a solid block are taken onto its top, where the route runs (Studio 0.751, the docs_path probe: Success, with four
 /// waypoints for points 11.3 studs apart).
 #[test]
