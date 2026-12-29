@@ -324,19 +324,21 @@ fn grip_of(grip: &Affine3A, across: Vec3, made: impl Fn(Vec3) -> (Vec3, Vec3, Ve
 
 /// A LinearVelocity's PrimaryTangentAxis and SecondaryTangentAxis with the first one written: it is made one long, and the second is
 /// turned square to it as an Attachment's is ([`square_to`]); one that squares to nothing and not-a-number leave both, an infinity makes
-/// both not a number (Studio 0.751, tools/parity/probes/studio_property_corners.luau, but for some last digits).
+/// both not a number. Both tangent writes make the input unit once before the same two normalizations as an Attachment
+/// (Studio 0.751, tools/parity/probes/studio_property_corners.luau, shortest, digits and successive writes).
 pub fn with_tangent([first, second]: [Vec3; 2], written: Vec3) -> [Vec3; 2] {
     if written.dot(written) < f32::MIN_POSITIVE || written.is_nan() {
         return [first, second];
     }
-    let x = unit(written);
+    let x = unit_twice(unit(written));
     if x.is_nan() { [Vec3::NAN; 2] } else { [x, square_to(x, first, second)] }
 }
 
 /// [`with_tangent`] for the second one: along the first, or not finite, it leaves what it was.
 pub fn with_second_tangent([first, second]: [Vec3; 2], written: Vec3) -> [Vec3; 2] {
     if !written.is_finite() || first.cross(written).length() < AXIS_MIN { return [first, second]; }
-    [first, unit_twice(written - first.dot(written) * first)]
+    let direction = unit(written);
+    [first, unit_twice(direction - first.dot(direction) * first)]
 }
 
 pub fn with_translation(transform: &Affine3A, position: Vec3) -> Affine3A {

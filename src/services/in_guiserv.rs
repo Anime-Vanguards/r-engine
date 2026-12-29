@@ -228,6 +228,20 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
             Ok(())
         }));
     }
+    // At its upper end Puffiness ignores NaN. Below it even a second NaN is a change
+    // (Studio 0.751, studio_property_corners.luau and mover_views_1229).
+    if let (Some(layer), Some(name)) = (class(&reflection, "WrapLayer"), n("Puffiness")) {
+        behaviors.add_setter(layer, name, Rc::new(move |lua, engine, id, value| {
+            let Some(info) = engine.reflection.class_property(layer, name) else { return Ok(()) };
+            let value = convert::coerce(lua, engine, info, &value)?;
+            if matches!(value, Value::Number(number) if number.is_nan())
+                && matches!(engine.state.borrow().dom.raw_get(id, name), Some(Value::Number(1.0))) {
+                return Ok(());
+            }
+            set_property(engine, id, name, value);
+            Ok(())
+        }));
+    }
     // InputBinding.ReleasedThreshold reads its PressedThreshold at most: what was written is kept, and read again once a higher
     // PressedThreshold allows it (Studio 0.751, a play test's client and server: with 0.5 and 0.2, a PressedThreshold of 0.1 reads 0.1
     // and 0.1, then one of 0.8 reads 0.8 and 0.2, a ReleasedThreshold of 0.9 then 0.8, and only the threshold written fires Changed;

@@ -176,6 +176,7 @@ pub fn created_from<I: Iterator<Item = [Vec3; 3]>>(engine: &Engine, state: &Stat
         Some("Box") => Fidelity::Box,
         Some("Hull") => Fidelity::Hull,
         Some("PreciseConvexDecomposition") => Fidelity::Precise,
+        Some("Tunable") => Fidelity::Tunable,
         _ => Fidelity::Default,
     };
     let key = (Rc::<str>::from(key), fidelity);

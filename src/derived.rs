@@ -81,6 +81,9 @@ pub struct DerivedViews {
     /// An Attachment's CFrame change events ([`AttachmentEvents`])
     #[doc(hidden)]
     pub attachment: Option<Rc<AttachmentEvents>>,
+    /// A torsion spring's LimitsEnabled change announces MaxAngle through Changed alone.
+    #[doc(hidden)]
+    pub torsion_limits: Option<(ClassId, NameId, NameId)>,
     #[doc(hidden)]
     pub description: Option<Rc<DescriptionParts>>,
 }

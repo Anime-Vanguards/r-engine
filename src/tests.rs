@@ -18008,6 +18008,113 @@ fn gui_tween_methods_cast_refuse_and_need_the_data_model() {
     );
 }
 
+#[test]
+fn property_views_goal_writes_and_resets_announce_the_written_names() {
+    for physics in [false, true] {
+        let (lua, engine) = start_with(Options { physics, ..Options::default() });
+        run(&lua, &engine, r#"
+            local goal = Instance.new("AlignOrientation")
+            local events = {}
+            goal.Changed:Connect(function(name) table.insert(events, name) end)
+            goal:GetPropertyChangedSignal("SecondaryAxis"):Connect(function() table.insert(events, "signal") end)
+            local function expect(names)
+                task.wait()
+                assert(table.concat(events, " ") == names, table.concat(events, " "))
+                table.clear(events)
+            end
+            local whole = "PrimaryAxis SecondaryAxis signal CFrame LookAtPosition"
+            goal.CFrame = CFrame.new(2, 3, 4)
+            expect(whole)
+            goal.PrimaryAxis = Vector3.zAxis
+            expect("PrimaryAxis SecondaryAxis signal CFrame")
+            assert(goal:IsPropertyModified("PrimaryAxis") and goal:IsPropertyModified("LookAtPosition"))
+            goal:ResetPropertyToDefault("LookAtPosition")
+            expect("LookAtPosition CFrame")
+            assert(goal.CFrame.Position == Vector3.zero and goal.CFrame.RightVector == Vector3.zAxis)
+            goal:ResetPropertyToDefault("PrimaryAxis")
+            expect("PrimaryAxis SecondaryAxis signal CFrame")
+            assert(not goal:IsPropertyModified("CFrame"))
+            goal.SecondaryAxis = Vector3.zAxis
+            expect("SecondaryAxis signal CFrame")
+            goal:ResetPropertyToDefault("CFrame")
+            expect(whole)
+            goal:ResetPropertyToDefault("PrimaryAxis")
+            goal:ResetPropertyToDefault("CFrame")
+            expect("")
+        "#);
+    }
+}
+
+#[test]
+fn property_views_spring_limit_aliases_keep_the_angle_and_announce_it_only_on_changed() {
+    assert_script(r#"
+        local spring, events = Instance.new("TorsionSpringConstraint"), {}
+        spring.MaxAngle = 80
+        spring.Changed:Connect(function(name) table.insert(events, name) end)
+        spring:GetPropertyChangedSignal("MaxAngle"):Connect(function() table.insert(events, "angle") end)
+        spring:GetPropertyChangedSignal("LimitsEnabled"):Connect(function() table.insert(events, "limits") end)
+        spring.LimitEnabled = true
+        spring.LimitsEnabled = true
+        spring:ResetPropertyToDefault("LimitsEnabled")
+        spring:ResetPropertyToDefault("LimitEnabled")
+        task.wait()
+        assert(not spring.LimitEnabled and not spring:IsPropertyModified("LimitsEnabled") and spring.MaxAngle == 80)
+        assert(table.concat(events, " ") == "MaxAngle LimitsEnabled limits MaxAngle LimitsEnabled limits")
+    "#);
+}
+
+#[test]
+fn property_views_direction_precision_and_puffiness_at_the_upper_limit() {
+    assert_script(r#"
+        local drive = Instance.new("LinearVelocity")
+        drive.PrimaryTangentAxis = Vector3.new(1, 1, 0)
+        assert(drive.PrimaryTangentAxis == Vector3.new(0.707106829, 0.707106829, 0))
+        drive.PrimaryTangentAxis = Vector3.xAxis
+        drive.SecondaryTangentAxis = Vector3.new(1, 2, 3)
+        assert(drive.SecondaryTangentAxis == Vector3.new(0, 0.554700196, 0.832050264))
+        drive.PrimaryTangentAxis = Vector3.new(0, 0, 0.0009)
+        assert(drive.PrimaryTangentAxis == Vector3.zAxis)
+        local drag = Instance.new("UIDragDetector")
+        drag.DragAxis = Vector2.new(0, -0.011)
+        assert(drag.DragAxis == Vector2.new(0, -1))
+        local part = Instance.new("Part")
+        part.Orientation = Vector3.new(15, 40, -25)
+        local point = Instance.new("Attachment", part)
+        point.Orientation = Vector3.new(33.3, -71.9, 145.2)
+        local frame = CFrame.fromMatrix(Vector3.zero, point.WorldAxis, point.WorldSecondaryAxis, point.WorldAxis:Cross(point.WorldSecondaryAxis))
+        local x = frame:ToOrientation()
+        assert(math.abs(point.WorldOrientation.X - math.deg(x)) < 0.000002)
+        local layer = Instance.new("WrapLayer")
+        layer.Puffiness = 0/0
+        assert(layer.Puffiness == 1)
+        layer.Puffiness = 0.75
+        layer.Puffiness = 0/0
+        assert(layer.Puffiness ~= layer.Puffiness)
+        layer.Puffiness = 2
+        layer.Puffiness = 0/0
+        assert(layer.Puffiness == 1)
+    "#);
+}
+
+#[test]
+fn property_views_created_mesh_retains_tunable_fidelity() {
+    let (lua, engine) = start_with(Options { physics: true, ..Options::default() });
+    run(&lua, &engine, r#"
+        local assets = game:GetService("AssetService")
+        local mesh = assets:CreateEditableMesh()
+        local a, b = mesh:AddVertex(Vector3.zero), mesh:AddVertex(Vector3.xAxis)
+        local c, d = mesh:AddVertex(Vector3.yAxis), mesh:AddVertex(Vector3.zAxis)
+        mesh:AddTriangle(a, c, b)
+        mesh:AddTriangle(a, b, d)
+        mesh:AddTriangle(a, d, c)
+        mesh:AddTriangle(b, c, d)
+        for _, fidelity in {Enum.CollisionFidelity.Tunable, Enum.CollisionFidelity.Default, Enum.CollisionFidelity.Tunable} do
+            local part = assets:CreateMeshPartAsync(Content.fromObject(mesh), {CollisionFidelity = fidelity})
+            assert(part.CollisionFidelity == fidelity and part:Clone().CollisionFidelity == fidelity)
+        end
+    "#);
+}
+
 /// ViewportFrame.LightDirection too short to point anywhere is its default, by a write, a tween and a style
 /// (tools/parity/probes/light_direction.luau).
 #[test]

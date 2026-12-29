@@ -9,7 +9,13 @@ use super::{Bounds, Moments, Piece};
 
 #[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
 #[doc(hidden)]
-pub enum Fidelity { Box, Hull, Default, Precise }
+pub enum Fidelity {
+    Box,
+    Hull,
+    Default,
+    Precise,
+    Tunable,
+}
 
 /// [`Created::parts`]
 #[derive(Clone, Debug)]
@@ -53,6 +59,7 @@ impl Created {
             Fidelity::Box | Fidelity::Hull => "Hull",
             Fidelity::Default => "Default",
             Fidelity::Precise => "PreciseConvexDecomposition",
+            Fidelity::Tunable => "Tunable",
         }
     }
 
@@ -197,7 +204,7 @@ impl Created {
         match self.fidelity {
             Fidelity::Box => None,
             Fidelity::Hull => Some(Piece::new(&self.points).into_iter().collect()),
-            Fidelity::Default | Fidelity::Precise => {
+            Fidelity::Default | Fidelity::Precise | Fidelity::Tunable => {
                 let mut pieces = Vec::new();
                 for component in self.topology() {
                     let mut vertices: Vec<_> = component.faces.iter().flat_map(|&f| self.faces[f]).collect();
@@ -205,9 +212,13 @@ impl Created {
                     vertices.dedup();
                     let points: Vec<_> = vertices.into_iter().map(|v| self.points[v]).collect();
                     let hull = Piece::new(&points);
-                    if let Some(piece) = hull.filter(|piece| self.fills_hull(component, piece)) {
+                    let gap = hull.as_ref().map_or(1.0, |piece| self.hull_gap(component, piece));
+                    // The default tuning bridges smaller cavities. Use the hull of each connected
+                    // solid until more than a fifth of it would be empty (isolated_channels_1229).
+                    let bridge = self.fidelity == Fidelity::Tunable && component.closed && gap <= 0.2;
+                    if let Some(piece) = hull.filter(|_| gap <= 1e-7 || bridge) {
                         pieces.push(piece);
-                    } else if let Some(prisms) = self.extruded_pieces(component, &points) {
+                    } else if let Some(prisms) = self.extruded_pieces(component, &points, gap) {
                         pieces.extend(prisms);
                     } else if let Some(tetrahedra) = self.star_pieces(component, &points) {
                         pieces.extend(tetrahedra);
@@ -222,7 +233,7 @@ impl Created {
 
     /// Extruding the triangles of one cap preserves the solid arms and the empty corner of the
     /// measured L prism. A side face of an extrusion projects to a line in the cap plane.
-    fn extruded_pieces(&self, component: &Component, vertices: &[Vec3]) -> Option<Vec<Piece>> {
+    fn extruded_pieces(&self, component: &Component, vertices: &[Vec3], gap: f64) -> Option<Vec<Piece>> {
         if !component.closed { return None; }
         let min = vertices.iter().copied().reduce(Vec3::min)?;
         let max = vertices.iter().copied().reduce(Vec3::max)?;
@@ -235,6 +246,10 @@ impl Created {
                 is_cap([a, b, c]) || (b.as_dvec3() - a.as_dvec3()).cross(c.as_dvec3() - a.as_dvec3())[axis] == 0.0
             });
             if !straight { continue; }
+            if self.fidelity == Fidelity::Default {
+                let caps = component.faces.iter().map(|&f| face_points(f)).filter(|cap| cap[0][axis] == min[axis] && is_cap(*cap));
+                if let Some(pieces) = coarse_prisms(caps, axis, min, max, gap) { return Some(pieces); }
+            }
             let mut pieces = Vec::new();
             for &f in &component.faces {
                 let cap = face_points(f);
@@ -300,10 +315,11 @@ impl Created {
         None
     }
 
-    fn fills_hull(&self, component: &Component, piece: &Piece) -> bool {
+    /// Fraction of the hull's volume (area for a sheet) missing from the original mesh.
+    fn hull_gap(&self, component: &Component, piece: &Piece) -> f64 {
         let hull = &piece.hull;
         let planar = hull.faces().len() == 2;
-        if !planar && !component.closed { return false; }
+        if !planar && !component.closed { return 1.0; }
         let origin = hull.vertices()[0].as_dvec3();
         let normal = hull.normals()[0];
         let measure = |a: DVec3, b: DVec3, c: DVec3| {
@@ -321,6 +337,71 @@ impl Created {
             let a = vertex(face[0]);
             for edge in face[1..].windows(2) { full += measure(a, vertex(edge[0]), vertex(edge[1])); }
         }
-        (actual.abs() - full.abs()).abs() <= full.abs() * 1e-7
+        if full == 0.0 { return 1.0; }
+        (actual.abs() - full.abs()).abs() / full.abs()
     }
+}
+
+/// Default uses a coarse decomposition. Approximate it with hulls of cells cut through the middle
+/// of the extrusion's cap. On eight channel sections (Studio 0.751, isolated_channels_1229), rays
+/// saw ramps up to both lips, only the negative lip or neither as the missing fraction grew.
+/// One cell per sixteenth of missing volume fits those transitions, with a two-cell minimum
+/// and at most a 2 by 2 grid. Other concavities keep their triangle prisms.
+fn coarse_prisms(caps: impl Iterator<Item = [Vec3; 3]>, axis: usize, min: Vec3, max: Vec3, gap: f64) -> Option<Vec<Piece>> {
+    let mid = (min + max) * 0.5;
+    let span = max - min;
+    let (a, b) = ((axis + 1) % 3, (axis + 2) % 3);
+    let (wide, narrow) = if span[a] >= span[b] { (a, b) } else { (b, a) };
+    let mut cells: [Vec<Vec3>; 4] = Default::default();
+    let mut low = [f32::INFINITY; 3];
+    let mut high = [f32::NEG_INFINITY; 3];
+    for cap in caps {
+        for side in 0..2 {
+            let half = clip_cap(&cap, wide, mid[wide], side == 1);
+            if half.len() < 3 { continue; }
+            for p in &half {
+                let i = if p[wide] == mid[wide] { 2 } else { side };
+                low[i] = low[i].min(p[narrow]);
+                high[i] = high[i].max(p[narrow]);
+            }
+            let start = side * 2;
+            if gap > (3 - side) as f64 / 16.0 {
+                for part in 0..2 {
+                    cells[start + part].extend(clip_cap(&half, narrow, mid[narrow], part == 1));
+                }
+            } else {
+                cells[start].extend(half);
+            }
+        }
+    }
+    // The bisector must pass through an open recess with material on both sides.
+    if low[2] > high[2] || (high[2] >= high[0].min(high[1]) && low[2] <= low[0].max(low[1])) { return None; }
+    let mut pieces = Vec::new();
+    for mut cell in cells {
+        if cell.is_empty() { continue; }
+        for i in 0..cell.len() {
+            let mut p = cell[i];
+            p[axis] = max[axis];
+            cell.push(p);
+        }
+        let piece = Piece::new(&cell)?;
+        if piece.hull.faces().len() <= 2 { return None; }
+        pieces.push(piece);
+    }
+    (!pieces.is_empty()).then_some(pieces)
+}
+
+fn clip_cap(polygon: &[Vec3], axis: usize, cut: f32, positive: bool) -> Vec<Vec3> {
+    let mut clipped = Vec::with_capacity(polygon.len() + 1);
+    let mut a = polygon[polygon.len() - 1];
+    for &b in polygon {
+        if (a[axis] < cut && b[axis] > cut) || (a[axis] > cut && b[axis] < cut) {
+            let mut at = a.lerp(b, (cut - a[axis]) / (b[axis] - a[axis]));
+            at[axis] = cut;
+            clipped.push(at);
+        }
+        if b[axis] == cut || (b[axis] > cut) == positive { clipped.push(b); }
+        a = b;
+    }
+    clipped
 }

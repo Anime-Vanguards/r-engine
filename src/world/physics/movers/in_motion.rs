@@ -4,11 +4,15 @@ use super::*;
 use crate::in_engine::Engine;
 use std::rc::Rc;
 
+/// These properties keep the same values and views even without a running simulation.
+pub(crate) fn install_properties(engine: &Rc<Engine>) {
+    install_orientation(engine);
+    install_tangents(engine);
+}
+
 pub(crate) fn install(engine: &Rc<Engine>) {
     let Some(movers) = registry::install(engine) else { return };
     install_reads(engine, &movers);
-    install_orientation(engine);
-    install_tangents(engine);
     if let Some(owner) = engine.reflection.class_id("RocketPropulsion") {
         let mut behaviors = engine.behaviors.borrow_mut();
         for (name, on) in [("Fire", true), ("fire", true), ("Abort", false)] {

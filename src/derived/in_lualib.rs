@@ -220,6 +220,9 @@ pub fn install(engine: &Rc<Engine>) {
         }
     });
     derive(&mut views, "TorsionSpringConstraint", "LimitEnabled", "LimitsEnabled", ViewEvents::None, identity, write);
+    if let (Some(class), Some(limits), Some(angle)) = (reflection.class_id("TorsionSpringConstraint"), limits, name_of("MaxAngle")) {
+        views.torsion_limits = Some((class, limits, angle));
+    }
 
     // Measured (Studio 2026-10-16): Model.WorldPivot is the stored WorldPivotData (what files and
     // clones carry), identity while unset; Model:GetPivot reads the same store (lua/services.luau).

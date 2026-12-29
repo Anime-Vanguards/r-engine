@@ -550,6 +550,15 @@ pub fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: 
         fire_changed_only(state, reflection, id, events.world_cframe);
         return;
     }
+    if let Some((goal, first, second)) = state.goal_view && goal == id {
+        state.goal_view = None;
+        fire_changed(state, reflection, id, first);
+        if let Some(second) = second {
+            fire_changed(state, reflection, id, second);
+        }
+        fire_changed(state, reflection, id, name);
+        return;
+    }
     // (a part that a model's PivotTo or ScaleTo moves, or BulkMoveTo with FireCFrameChanged: world/joints.rs)
     if state.joints.said_alone > 0 {
         fire_changed(state, reflection, id, name);
@@ -564,6 +573,11 @@ pub fn notify_changed_events(state: &mut State, reflection: &Reflection, hooks: 
         return;
     }
     let companions = hooks.derived.companions_for(reflection, state.dom.at(id).class, name);
+    // Both names for LimitsEnabled do this, on a write or a reset. MaxAngle itself stays
+    // unchanged and its property signal stays silent (Studio 0.751, reset_views.luau and mover_views_1229).
+    if let Some((spring, limits, angle)) = hooks.derived.torsion_limits && name == limits && class == spring {
+        fire_changed_only(state, reflection, id, angle);
+    }
     let (before, after) = super::derived::changed_views(state, reflection, hooks, id, name, old, companions.as_deref());
     let name = hooks.derived.renamed.iter().find(|&&(stored, _)| stored == name).map_or(name, |&(_, shown)| shown);
     if let Some(companions) = &companions {

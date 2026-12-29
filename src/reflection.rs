@@ -590,7 +590,11 @@ impl Limits {
             Limits::UnitTwice if square >= f32::MIN_POSITIVE => unit(unit(given)),
             // (1e-18 long is too short, 1e-10 is not)
             Limits::Pointed => if square > 1e-30 { unit(given) } else { [1.0, 0.0, 0.0] },
-            Limits::PointedFrom(least) => if square < least { [1.0, 0.0, 0.0] } else { unit(given) },
+            Limits::PointedFrom(least) if square < least => [1.0, 0.0, 0.0],
+            // A cardinal DragAxis is exactly one long, even when multiplying by the reciprocal
+            // length would leave it a float step short (studio_property_corners.luau).
+            Limits::PointedFrom(_) if square.is_finite() && (x == 0.0 || y == 0.0) => given.map(|axis| axis / square.sqrt()),
+            Limits::PointedFrom(_) => unit(given),
             Limits::Short if square > 1.0 => unit(given),
             _ => given,
         }

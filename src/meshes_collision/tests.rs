@@ -462,13 +462,57 @@ fn two_authored_blocks_keep_their_visual_mass_at_each_fidelity() {
             triangles.push([corners[a], corners[c], corners[d]]);
         }
     }
-    for (fidelity, count) in [(Fidelity::Box, None), (Fidelity::Hull, Some(1)), (Fidelity::Default, Some(2)), (Fidelity::Precise, Some(2))] {
+    for (fidelity, count) in [
+        (Fidelity::Box, None),
+        (Fidelity::Hull, Some(1)),
+        (Fidelity::Default, Some(2)),
+        (Fidelity::Precise, Some(2)),
+        (Fidelity::Tunable, Some(2)),
+    ] {
         let shape = Created::new(triangles.iter().copied(), fidelity);
         let (mass, inertia, centre) = shape.moments().unwrap().scaled(Vec3::ONE);
         assert_eq!(mass, 9.5);
         assert!(centre.abs_diff_eq(Vec3::new(-1.289474, -0.302632, -0.263158), 1e-6));
         assert!(inertia.x_axis.abs_diff_eq(Vec3::new(10.55537, -7.105263, -8.526316), 1e-5));
         assert_eq!(shape.pieces().map(|pieces| pieces.len()), count);
+    }
+}
+
+#[test]
+fn extruded_channels_keep_distinct_collision_surfaces() {
+    // The channel in studio_collision_fidelity_tunable, with the extrusion along X and a second,
+    // wider opening. The contact sites sample the slopes measured in isolated_channels_1229.
+    for width in [1.0, 1.5] {
+        let outline = [(-5., -2.), (5., -2.), (3., 2.), (width, 2.), (width, -1.), (-width, -1.), (-width, 2.), (-3., 2.)];
+        let cap = |x| outline.map(|(y, z)| Vec3::new(x, y, z));
+        let (front, back) = (cap(3.0), cap(-3.0));
+        let mut faces = Vec::new();
+        for i in 0..outline.len() {
+            let j = (i + 1) % outline.len();
+            faces.push([front[i], back[i], back[j]]);
+            faces.push([front[i], back[j], front[j]]);
+        }
+        for [a, b, c] in [[0, 1, 4], [0, 4, 5], [1, 2, 3], [1, 3, 4], [0, 5, 6], [0, 6, 7]] {
+            faces.push([front[a], front[b], front[c]]);
+            faces.push([back[a], back[c], back[b]]);
+        }
+        for fidelity in [Fidelity::Default, Fidelity::Precise, Fidelity::Tunable] {
+            let shape = Created::new(faces.iter().copied(), fidelity);
+            let pieces = shape.pieces().unwrap();
+            let filled = |y, z| {
+                let pose = Pose { pos: Vec3::new(0.0, y, z), ..Pose::IDENTITY };
+                pieces.iter().any(|piece| {
+                    let hull = Shape::Hull { hull: piece.hull.clone(), scale: Vec3::ONE };
+                    crate::world::physics::collide::proximity(&Shape::Ball { r: 0.02 }, &pose, DVec3::ZERO, &hull, &Pose::IDENTITY)
+                        .is_some_and(|p| p.distance <= 0.0)
+                })
+            };
+            let bridged = fidelity == Fidelity::Tunable && width == 1.0;
+            assert_eq!(filled(0.0, 1.0), bridged);
+            assert_eq!(filled(-0.5, 0.0), bridged || (width == 1.0 && fidelity == Fidelity::Default));
+            assert_eq!(filled(0.5, -0.8), bridged || fidelity == Fidelity::Default);
+            assert!(!filled(4.5, 1.0));
+        }
     }
 }
 

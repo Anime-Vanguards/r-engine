@@ -22,7 +22,9 @@ pub fn install(engine: &Rc<Engine>) {
     cframe_view(engine, "Attachment", "SecondaryAxis", read_secondary_axis, write_secondary_axis, false);
     world_member(engine, "WorldCFrame", read_cframe, Some(write_cframe));
     world_member(engine, "WorldPosition", read_position, Some(write_position));
-    world_member(engine, "WorldOrientation", read_orientation, Some(write_orientation));
+    // WorldOrientation takes the cross of the two world axes as its third column. Turning the local
+    // third column gives different last digits under a rotated part (studio_property_corners.luau).
+    world_member(engine, "WorldOrientation", |t| frame::vector_value(frame::orientation(&frame::goal_rotation(t))), Some(write_orientation));
     world_member(engine, "WorldRotation", read_rotation, None);
     world_member(engine, "WorldAxis", read_axis, Some(write_axis));
     world_member(engine, "WorldSecondaryAxis", read_secondary_axis, Some(write_secondary_axis));
@@ -214,6 +216,7 @@ pub fn install(engine: &Rc<Engine>) {
     joints::install(engine);
     gravity::install(engine);
     let sensor = part_sensor::install(engine);
+    physics::movers::in_motion::install_properties(engine);
     if engine.options.physics && !engine.options.edit_mode() {
         let before = engine.hooks.borrow().named_property_hook_count();
         physics::install(engine, sensor);

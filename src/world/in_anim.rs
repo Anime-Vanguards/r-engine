@@ -47,6 +47,16 @@ pub fn grip_view(engine: &Rc<Engine>, view: &str, read: fn(&Affine3A) -> Vec3, w
 #[doc(hidden)]
 pub fn cframe_view(engine: &Rc<Engine>, class_name: &str, view: &str, read: fn(&Affine3A) -> Value, write: fn(&Affine3A, &Value) -> Option<Affine3A>, alone: bool) {
     let cframe = cframe_name(engine);
+    // A whole goal change reports both axes before CFrame, then the position. A write through a
+    // view names only that view (and SecondaryAxis for PrimaryAxis) before CFrame, even on reset
+    // (Studio 0.751, second_name_events.luau and mover_views_1229).
+    let (events, goal) = if class_name == "AlignOrientation" {
+        let events = if view == "LookAtPosition" { ViewEvents::EveryAfter } else { ViewEvents::EveryBefore };
+        let second = if view == "PrimaryAxis" { name(engine, "SecondaryAxis") } else { None };
+        (events, name(engine, view).map(|first| (first, second)))
+    } else {
+        (ViewEvents::After, None)
+    };
     let read: ReadFn = Rc::new(move |value| read(&frame::affine_of(value)));
     let write: WriteFn = Rc::new(move |state, reflection, hooks, id, value| {
         let current = frame::affine_of(state.dom.raw_get(id, cframe));
@@ -58,13 +68,17 @@ pub fn cframe_view(engine: &Rc<Engine>, class_name: &str, view: &str, read: fn(&
                 next = Affine3A::from_translation(Vec3::new(0.0, -1_000_000.0, 0.0));
             }
             joints::move_alone(state, reflection, hooks, id, cframe, &next);
+        } else if let Some((first, second)) = goal {
+            state.goal_view = Some((id, first, second));
+            core::raw_set(state, reflection, hooks, id, cframe, frame::cframe_value(&next));
+            state.goal_view = None;
         } else {
             // (an earlier whole turn's mark, where nobody listened then: this write names every axis)
             state.secondary_refused = None;
             core::raw_set(state, reflection, hooks, id, cframe, frame::cframe_value(&next));
         }
     });
-    derived::add_view(engine, class_name, view, "CFrame", ViewEvents::After, read, write);
+    derived::add_view(engine, class_name, view, "CFrame", events, read, write);
 }
 
 /// An Attachment's Orientation or Rotation: the frame `write` gives, stored as a CFrame write stores it (frame::attachment_store)

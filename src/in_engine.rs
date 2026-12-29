@@ -95,6 +95,9 @@ pub struct State {
     /// (world::frame::attachment_store), with the CFrame that write stored: that write's Changed events leave SecondaryAxis and
     /// WorldSecondaryAxis out (instance.rs notify_changed_events)
     pub secondary_refused: Option<(InstanceId, rbx_dom_weak::types::CFrame)>,
+    /// An AlignOrientation goal being written by a view, and the names it announces before CFrame.
+    #[doc(hidden)]
+    pub goal_view: Option<(InstanceId, NameId, Option<NameId>)>,
     /// The models with the players Model:AddPersistentPlayer named, in order (a server's: world/parts.rs)
     pub persistent_players: FxHashMap<InstanceId, Vec<InstanceId>>,
     /// A physics move is being stored (instance::raw_set_unsignalled): its property hooks see it as one
@@ -546,6 +549,7 @@ impl Engine {
                 loopback_log: None,
                 unresolved: Default::default(),
                 secondary_refused: None,
+                goal_view: None,
                 persistent_players: FxHashMap::default(),
                 quiet_write: false,
                 item_changed: None,

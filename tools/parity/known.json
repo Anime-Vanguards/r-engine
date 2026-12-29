@@ -241,24 +241,6 @@
 			"why": "At this angle the overlap boundary differs by one in the fifth decimal place, in both query directions. The stopping point of the cylinder support search is approximate."
 		}
 	],
-	"reset_views": [
-		{
-			"line": "TorsionSpringConstraint LimitEnabled/LimitsEnabled, LimitEnabled written, LimitEnabled reset: modified true true, ok, reads false false as new, modified false false, events C:MaxAngle C:LimitsEnabled S:LimitsEnabled",
-			"why": "a client also fires Changed for MaxAngle when a TorsionSpringConstraint's LimitsEnabled changes, before LimitsEnabled's own events; r-engine fires LimitsEnabled's alone (whether MaxAngle's own signal fires too isn't recorded)"
-		},
-		{
-			"line": "TorsionSpringConstraint LimitEnabled/LimitsEnabled, LimitEnabled written, LimitsEnabled reset: modified true true, ok, reads false false as new, modified false false, events C:MaxAngle C:LimitsEnabled S:LimitsEnabled",
-			"why": "a client also fires Changed for MaxAngle when a TorsionSpringConstraint's LimitsEnabled changes, before LimitsEnabled's own events; r-engine fires LimitsEnabled's alone (whether MaxAngle's own signal fires too isn't recorded)"
-		},
-		{
-			"line": "TorsionSpringConstraint LimitEnabled/LimitsEnabled, LimitsEnabled written, LimitEnabled reset: modified true true, ok, reads false false as new, modified false false, events C:MaxAngle C:LimitsEnabled S:LimitsEnabled",
-			"why": "a client also fires Changed for MaxAngle when a TorsionSpringConstraint's LimitsEnabled changes, before LimitsEnabled's own events; r-engine fires LimitsEnabled's alone (whether MaxAngle's own signal fires too isn't recorded)"
-		},
-		{
-			"line": "TorsionSpringConstraint LimitEnabled/LimitsEnabled, LimitsEnabled written, LimitsEnabled reset: modified true true, ok, reads false false as new, modified false false, events C:MaxAngle C:LimitsEnabled S:LimitsEnabled",
-			"why": "a client also fires Changed for MaxAngle when a TorsionSpringConstraint's LimitsEnabled changes, before LimitsEnabled's own events; r-engine fires LimitsEnabled's alone (whether MaxAngle's own signal fires too isn't recorded)"
-		}
-	],
 	"studio_humanoid_standing": [
 		{
 			"line": "mixed hip 0, starts standing: ",
@@ -999,54 +981,6 @@
 			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
 		}
 	],
-	"studio_property_corners": [
-		{
-			"line": "LinearVelocity.PrimaryTangentAxis held ",
-			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
-		},
-		{
-			"line": "LinearVelocity.SecondaryTangentAxis held ",
-			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
-		},
-		{
-			"line": "row LinearVelocity PrimaryTangentAxis: 0.707106829 ",
-			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
-		},
-		{
-			"line": "row LinearVelocity SecondaryTangentAxis: ",
-			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
-		},
-		{
-			"line": "row LinearVelocity PrimaryTangentAxis: 1 0 0 , 0 1 0 | SecondaryTangentAxis: 1 0 0 , 0 0 1 | PrimaryTangentAxis: 0 0.0995037332 ",
-			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
-		},
-		{
-			"line": "shortest LinearVelocity.PrimaryTangentAxis ",
-			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
-		},
-		{
-			"line": "digits LinearVelocity.PrimaryTangentAxis ",
-			"why": "the last digits of some directions: Studio's inverse square root there is an approximate one"
-		},
-		{
-			"line": "shortest UIDragDetector.DragAxis ",
-			"why": "the last digit of one length: 0.011 up reads 0.99999994 for 1"
-		},
-		{
-			"line": "row Attachment Orientation: ",
-			"why": "the last digits of a frame written through a turned parent's"
-		},
-		{
-			"line": "WrapLayer.Puffiness ",
-			"why": "not-a-number written to a new one is stored; Studio's reads 1, and one that was written before stores it too"
-		}
-	],
-	"studio_property_limits_rest": [
-		{
-			"line": "WrapLayer.Puffiness ",
-			"why": "not-a-number is stored; Studio reads 1"
-		}
-	],
 	"joined_part_digits": [
 		{
 			"line": "Weld 1 turned first a frame later 0 0 9.31322575e-10 1.99999988 1 6.05359674e-08",
@@ -1243,20 +1177,6 @@
 		{
 			"line": "replace LeftFoot at 2 without originals: hip 4.4033021926879883",
 			"why": "another foot at twice the height raises Studio's HipHeight a little; at scale 1 it does not, and one recording does not tell the rule. HipHeight stays as it was here, and the call reports itself"
-		}
-	],
-	"second_name_events": [
-		{
-			"line": "AlignOrientation by CFrame: ",
-			"why": "an AlignOrientation's LookAtPosition, PrimaryAxis and SecondaryAxis are its CFrame seen another way only in a run with physics; without it each keeps a value of its own"
-		},
-		{
-			"line": "AlignOrientation by LookAtPosition: ",
-			"why": "an AlignOrientation's LookAtPosition, PrimaryAxis and SecondaryAxis are its CFrame seen another way only in a run with physics; without it each keeps a value of its own"
-		},
-		{
-			"line": "AlignOrientation by PrimaryAxis: ",
-			"why": "an AlignOrientation's LookAtPosition, PrimaryAxis and SecondaryAxis are its CFrame seen another way only in a run with physics; without it each keeps a value of its own"
 		}
 	],
 	"live_body_scale_ends": [
@@ -1585,20 +1505,6 @@
 		{
 			"line": "from -179: -1",
 			"why": "a root that looks nearly straight away from FacingDirection: Studio turns one that looks 165 degrees or more to its right (160 not) the longer way round, r-engine the shorter; the angle where that begins is not measured"
-		}
-	],
-	"studio_collision_fidelity_tunable": [
-		{
-			"line": "Tunable made ok Enum.CollisionFidelity.Tunable",
-			"why": "CollisionFidelity.Tunable is taken as Default, and a Default union settles in its notch where Roblox's rests half a stud higher (recorded 2026-12-28)"
-		},
-		{
-			"line": "Tunable over the notch stays on top 102.5 - over the slope slides off",
-			"why": "CollisionFidelity.Tunable is taken as Default, and a Default union settles in its notch where Roblox's rests half a stud higher (recorded 2026-12-28)"
-		},
-		{
-			"line": "Default over the notch elsewhere 100.0 - over the slope slides off",
-			"why": "CollisionFidelity.Tunable is taken as Default, and a Default union settles in its notch where Roblox's rests half a stud higher (recorded 2026-12-28)"
 		}
 	],
 	"studio_stepping_adaptive": [
