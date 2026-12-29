@@ -907,22 +907,45 @@ fn sweep_growing_sphere(solid: &Solid, center: Vec3, radius: f32, gradient: f32,
     None
 }
 
+/// A scaled Blockcast's preliminary path test takes the larger signed size on each axis. A negative side therefore
+/// contributes its smaller absolute extent, even though its offset moves in the actual cast. A client's cutoff is the
+/// part's filed box expanded by 2% (Studio 0.751, automation/client/extent_cutoff/20261229T160118).
+fn within_block_path(solid: &Solid, origin: Vec3, direction: Vec3, extent: Vec3) -> bool {
+    let Some((lo, hi)) = grid::filed_box(&solid.frame, solid.half_extents() * 2.0) else { return true };
+    let half = (hi - lo) * 0.51 + extent;
+    let from = origin - frame::translation(&solid.frame);
+    from.abs().cmple(half).all() || ray_box(from, direction, half).is_some()
+}
+
 /// The closest hit of a shape that grows or shrinks on the way; a MeshPart or union is its bounding box. What meets the cast's
 /// swept box costs the work clock as one part met.
-fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Growing, direction: Vec3, except: Option<InstanceId>) -> Option<Hit> {
+fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Growing, direction: Vec3, except: Option<InstanceId>, block: Option<(&Affine3A, Vec3)>) -> Option<Hit> {
     let index = take_in_of(engine, world)?;
     let ground = shape_on_terrain(engine, world, filter, moving, direction);
     let gradient = filter.gradient;
     let (center, extent) = moving.reach(gradient);
+    let block = block.filter(|_| filter.margin == 0.0).map(|(frame, size)| {
+        let bounds = if size.min_element() < 0.0 {
+            box_extent(frame, size.max(size * (1.0 + gradient))).map(|half| (frame::translation(frame), half))
+        } else {
+            None
+        };
+        (Caster::growing_block(&unit_frame(frame), size), Path::of(direction), bounds)
+    });
     let hit = walk_box(engine, index, center.min(center + direction) - extent, center.max(center + direction) + extent, grid::ANCHORED, |near, _| {
         let state = engine.state.borrow();
         let mut best: Option<Hit> = None;
         for (part, entry) in near {
             if except == Some(*part) { continue; }
-            let found = match moving {
-                Growing::Sphere(center, radius) => sweep_growing_sphere(&entry.solid, *center, *radius, gradient, direction)
+            let found = match (moving, &block) {
+                (_, Some((caster, path, bounds))) => {
+                    let solid = &entry.solid;
+                    if bounds.is_some_and(|(origin, half)| !within_block_path(solid, origin, direction, half)) { continue; }
+                    caster.meets_scaled(&solid.frame, &solid.cast_corners(), path, gradient).map(|touch| (touch.time, touch.normal, touch.position))
+                }
+                (Growing::Sphere(center, radius), None) => sweep_growing_sphere(&entry.solid, *center, *radius, gradient, direction)
                     .map(|(t, normal)| (t, normal, *center + direction * t - normal * (radius * (1.0 + gradient * t)))),
-                Growing::Shape(shapes) => {
+                (Growing::Shape(shapes), None) => {
                     let [shape, own] = &**shapes;
                     let other = entry.solid.polytope();
                     convex::sweep_growing(shape, own, f64::from(gradient), direction, &other).map(|(t, normal)| {
@@ -1496,7 +1519,7 @@ fn cast_and_count(engine: &Engine, world: InstanceId, filter: &Filter, direction
 /// A Spherecast's hit, charged as a client's cast is ([`cast_and_count`], [`charge_cast`]); a Raycast with a Margin casts one too.
 fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3, radius: f32, direction: Vec3) -> Option<Hit> {
     if filter.gradient != 0.0 {
-        return cast_growing(engine, world, filter, &Growing::Sphere(center, radius), direction, None);
+        return cast_growing(engine, world, filter, &Growing::Sphere(center, radius), direction, None, None);
     }
     let swept = (center.min(center + direction) - Vec3::splat(radius), center.max(center + direction) + Vec3::splat(radius));
     let enter = |entry: &Entry, extra: f32| ray_solid(&entry.solid, center, direction, radius + extra).map(|(t, _)| t);
@@ -1890,7 +1913,7 @@ pub fn install(engine: &Rc<Engine>) {
         let shape = |size: Vec3| convex::Polytope::of_box(&unit_frame(&frame), size.max(Vec3::ZERO) * 0.5).shifted(size.min(Vec3::ZERO).as_dvec3() * 0.5);
         let growing = || Growing::Shape(Box::new([shape(size), shape(own)]));
         if filter.gradient != 0.0 {
-            let hit = cast_growing(engine, world, &filter, &growing(), direction, None);
+            let hit = cast_growing(engine, world, &filter, &growing(), direction, None, Some((&frame, size)));
             keep_filter(engine, filter);
             return hit_values(lua, engine, hit);
         }
@@ -1965,7 +1988,7 @@ pub fn install(engine: &Rc<Engine>) {
         };
         if filter.gradient != 0.0 {
             charge_query(engine, crate::cost::SHAPECAST_CALL);
-            let hit = cast_growing(engine, world, &filter, &growing(), direction, Some(part));
+            let hit = cast_growing(engine, world, &filter, &growing(), direction, Some(part), None);
             keep_filter(engine, filter);
             return hit_values(lua, engine, hit);
         }

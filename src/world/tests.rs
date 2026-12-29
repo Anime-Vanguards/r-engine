@@ -786,6 +786,54 @@ fn casts_meet_a_parts_edges_as_a_client_does() {
     );
 }
 
+/// Studio 0.751 client, two takes each of extent_growth and extent_cutoff. The contact need not be the middle of
+/// the edge. For a flat box the preliminary path test can rule out a hit that its moving corners alone would give.
+#[test]
+fn growing_blockcast_keeps_the_contact_on_the_moving_edge() {
+    check(r#"
+        local V = Vector3.new
+        local Slab = Instance.new("Part")
+        Slab.Anchored, Slab.Size, Slab.Position, Slab.Parent = true, V(32, 2, 32), V(128, 64, 128), workspace
+        local Params = RaycastParams.new()
+        local function Across(Y, Height, Gradient)
+            Params.SizeGradient = Gradient
+            return workspace:Blockcast(CFrame.new(98, 64 + Y, 128), V(1, Height, 1), V(60, 0, 0), Params)
+        end
+        local function Check(Hit, Distance, Point, Normal)
+            assert(Hit and Hit.Instance == Slab and math.abs(Hit.Distance - Distance) < 0.0001)
+            assert((Hit.Position - Point).Magnitude < 0.0001, tostring(Hit.Position))
+            assert((Hit.Normal - Normal).Magnitude < 0.0001, tostring(Hit.Normal))
+        end
+        -- At the smaller gradient the previous simplex is already within the measured stopping distance.
+        Check(Across(2.5, -5, 0.0006), 13.4999323, V(112, 64, 127.999985), V(-1, 0, 0))
+        Check(Across(2.5, -5, 0.0007), 13.4999208, V(112, 63.999607, 128), V(-1, 0, 0))
+        Check(Across(2.5, 2, 1), 30, V(128, 65, 128.716415), V(0, 1, 0))
+        Check(Across(2.5, -5, -0.5), 13.556485, V(112, 64.282425, 128.443512), V(-1, 0, 0))
+        -- A flat box crosses either side of the slab. The last corner can be part of the contact face
+        -- even when the centre lies exactly on it (extent_inverse, two client takes).
+        for _, Side in { V(1, 0, 0), V(0, 0, 1) } do
+            for _, Sign in { -1, 1 } do
+                local Normal = Side * Sign
+                local From = CFrame.new(Slab.Position + Normal * 30 + V(0, 2.5, 0))
+                local function Flat(Gradient, Distance, Height)
+                    Params.SizeGradient = Gradient
+                    local Hit = workspace:Blockcast(From, V(1, -5, 1), -Normal * 60, Params)
+                    Check(Hit, Distance, Slab.Position + Normal * 16 + V(0, Height, 0), Normal)
+                end
+                Flat(0.001, 13.4998875, if Sign > 0 then -0.00045013 else -0.00056076)
+                Flat(0.25, 13.4719334, -0.14033127)
+                Flat(0.5, 13.4439831, -0.28008270)
+                Flat(1, 13.3884296, -0.55784988)
+            end
+        end
+        assert(Across(2.5, -2, 1) == nil)
+        assert(Across(2.75, -5, -0.5) == nil)
+        assert(Across(2.325, -2, 2) ~= nil and Across(2.327, -2, 2) == nil)
+        Slab.Size = V(32, 8, 32)
+        assert(Across(5.385, -2, 2) ~= nil and Across(5.387, -2, 2) == nil)
+    "#);
+}
+
 /// Two cubes with one top: a Blockcast and a Spherecast go on past their first hit along the path it cut, so the second cube is hit
 /// where its own cast there stops a rounding earlier (Studio 0.751, client and server: tools/parity/probes/cast_shapes.luau "tie").
 #[test]

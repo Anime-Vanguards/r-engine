@@ -951,20 +951,6 @@
 			"why": "an image or a mesh named by an asset id loads here as soon as the id is well formed (r-engine downloads neither); Studio fails one that no asset has"
 		}
 	],
-	"block_negative_growing": [
-		{
-			"line": "past the top size 1, 2, 1 gradient 1 Slab 30.0000 pos 300.0000 91.0000 300.7164",
-			"why": "the box meets the slab's edge along its whole side, so every point of that side is a contact: Studio reports one 0.72 studs along it, r-engine its middle. The part, the distance and the place across the edge match"
-		},
-		{
-			"line": "past the top size 1, -2, 1 gradient 1 nil",
-			"why": "the negative side makes the box a flat sheet that sinks as it grows: it reaches the slab's top after 30 of the 60 studs and is under it until it is past the slab. Studio reports no hit, r-engine the slab at 30 studs"
-		},
-		{
-			"line": "past the top size 1, -5, 1 gradient -0.5 Slab 13.5565 pos 284.0000 90.2824 300.4435",
-			"why": "the box meets the slab's edge along its whole side, so every point of that side is a contact: Studio reports one 0.44 studs along it, r-engine its middle. The part, the distance and the place across the edge match"
-		}
-	],
 	"studio_terrain_casts": [
 		{
 			"line": "box over a part level with the ground ",

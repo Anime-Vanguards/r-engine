@@ -157,6 +157,14 @@ impl Caster {
         Caster { centre: Vec3::from(frame.translation), radius: 0.0, corners: Some(corners), reach }
     }
 
+    /// Keep a negative side's offset in the corners so SizeGradient scales it about the original centre.
+    pub(super) fn growing_block(frame: &Affine3A, size: Vec3) -> Caster {
+        let mut corners = Corners::of_box(size.max(Vec3::ZERO) * 0.5);
+        let offset = size.min(Vec3::ZERO) * 0.5;
+        corners.at = corners.at.map(|corner| corner + offset);
+        Self::shape(frame, &corners)
+    }
+
     /// Whether `path` stays clear of all within `reach` of `centre`, as it does of most parts near it
     #[doc(hidden)]
     pub fn clears(&self, centre: Vec3, reach: f32, path: &Path) -> bool {
@@ -172,12 +180,20 @@ impl Caster {
     /// touches only at the start or the end
     #[doc(hidden)]
     pub fn meets(&self, frame: &Affine3A, target: &Corners, path: &Path) -> Option<Touch> {
+        self.meets_scaled(frame, target, path, 0.0)
+    }
+
+    pub(super) fn meets_scaled(&self, frame: &Affine3A, target: &Corners, path: &Path, gradient: f32) -> Option<Touch> {
         let (axes, centre) = (axes(frame), Vec3::from(frame.translation));
         let mine = self.corners.map(|corners| Corners { at: corners.at.map(|corner| into(&axes, corner)), ..corners });
         // (a shape's frame is multiplied by the part's inverse, which rounds the two centres' products apart; a ball's is not)
         let from = if mine.is_some() { into(&axes, self.centre) - into(&axes, centre) } else { into(&axes, self.centre - centre) };
         let way = into(&axes, path.along) * path.length;
-        let contact = cast(mine.as_ref(), self.radius, target, from, way)?;
+        let contact = if gradient == 0.0 {
+            cast::<false>(mine.as_ref(), self.radius, target, from, way, 0.0)
+        } else {
+            cast::<true>(mine.as_ref(), self.radius, target, from, way, gradient)
+        }?;
         let length = if mine.is_some() { way.length() } else { path.length };
         // (+ 0: no negative zero in a component, which a client's normal does not hold)
         Some(Touch { time: contact.time, distance: contact.time * length, normal: out_of(&axes, contact.normal) + Vec3::ZERO, position: centre + out_of(&axes, contact.at) })
@@ -206,29 +222,35 @@ struct Contact {
 }
 
 /// The cast itself, in the target's frame: `caster`'s corners about its centre at `from` (none for a ball of `radius`)
-fn cast(caster: Option<&Corners>, radius: f32, target: &Corners, from: Vec3, path: Vec3) -> Option<Contact> {
+fn cast<const GROW: bool>(caster: Option<&Corners>, radius: f32, target: &Corners, from: Vec3, path: Vec3, gradient: f32) -> Option<Contact> {
     // the target's furthest corner along `v` and, less the caster's furthest against it, the corner of the two shapes' difference
     let mut last = None;
     let mut pair = |v: Vec3| {
         let corner = target.furthest(target.met, v, last);
         last = target.gives_way.then_some(corner);
         let on = target.at[usize::from(corner)];
-        (caster.map_or(on, |caster| on - caster.at[usize::from(caster.furthest(caster.cast, -v, None))]), on)
+        let mine = caster.map_or(Vec3::ZERO, |caster| caster.at[usize::from(caster.furthest(caster.cast, -v, None))]);
+        (on, mine)
     };
-    let mut v = from - pair(-path).0;
+    let (on, mine) = pair(-path);
+    let mut v = from - (on - mine);
     let (mut x, mut time, mut facing) = (from, 0.0f32, None);
-    let mut simplex = Simplex::default();
+    let mut simplex = Simplex::<GROW>::default();
+    // With growth, the last step can be seen as a flat box moves across a face (extent_tiny, Studio 0.751).
+    let touching = if GROW { f32::EPSILON.sqrt() } else { TOUCHING };
     for _ in 0..STEPS {
         let length = v.length();
-        if length.is_nan() || length <= TOUCHING {
+        if length.is_nan() || length <= touching {
             break;
         }
-        let (corner, on) = pair(v);
+        let (on, mine) = pair(v);
+        let mut corner = if GROW { on - mine * (1.0 + gradient * time) } else { on - mine };
         let unit = v / length;
         let gap = unit.dot(x - corner) - radius;
         let moved = gap > 0.0;
         if moved {
-            let speed = unit.dot(path);
+            // The supporting plane moves with the caster's corner. Its velocity includes that corner's growth.
+            let speed = unit.dot(if GROW { path + mine * gradient } else { path });
             if speed >= 0.0 {
                 return None;
             }
@@ -238,18 +260,29 @@ fn cast(caster: Option<&Corners>, radius: f32, target: &Corners, from: Vec3, pat
             }
             facing = Some(v);
             x = from + path * time;
+            if GROW {
+                // All pairs must describe the same instant, including the ones retained from earlier steps.
+                let scale = 1.0 + gradient * time;
+                for i in 0..simplex.count {
+                    simplex.corner[i] = simplex.on[i] - simplex.mine[i] * scale;
+                }
+                corner = on - mine * scale;
+            }
         }
         let known = simplex.corners().contains(&corner);
         if known && !moved {
             break;
         }
         if !known {
-            simplex.push(corner, on);
+            simplex.push(corner, on, mine);
         }
         if !simplex.reduce(x) {
-            // (four corners in a plane, or around x: the last one goes, and the others' weights are found again for where x is now)
+            // (no usable tetrahedron: drop the last corner and find the others' weights again for where x is now)
             simplex.count -= 1;
             simplex.reduce(x);
+        }
+        if GROW && simplex.count == 4 {
+            break; // The four corners contain x, with its weights already found.
         }
         v = simplex.away(x);
     }
@@ -259,32 +292,35 @@ fn cast(caster: Option<&Corners>, radius: f32, target: &Corners, from: Vec3, pat
 
 /// The corners found so far that hold the nearest point: of the two shapes' difference, the target's own, and their weights
 #[derive(Default)]
-struct Simplex {
+struct Simplex<const GROW: bool> {
     corner: [Vec3; 4],
+    mine: [Vec3; 4],
     on: [Vec3; 4],
     weight: [f32; 4],
     count: usize,
 }
 
-impl Simplex {
+impl<const GROW: bool> Simplex<GROW> {
     fn corners(&self) -> &[Vec3] {
         &self.corner[..self.count]
     }
 
-    fn push(&mut self, corner: Vec3, on: Vec3) {
+    fn push(&mut self, corner: Vec3, on: Vec3, mine: Vec3) {
+        if GROW {
+            self.mine[self.count] = mine;
+        }
         (self.corner[self.count], self.on[self.count]) = (corner, on);
         self.count += 1;
     }
 
-    /// Keeps the corners whose hull holds its point nearest to `x`, with their weights; false, nothing changed, for four corners in
-    /// a plane or around `x`
+    /// Keeps the nearest point's corners and weights. False leaves the simplex unchanged (see `of_tetrahedron`).
     fn reduce(&mut self, x: Vec3) -> bool {
         let away = self.corner.map(|corner| x - corner);
         let nearest = match self.count {
             1 => Nearest { weight: [1.0, 0.0, 0.0, 0.0], holds: [true, false, false, false] },
             2 => of_segment(away[0], away[1]),
             3 => of_triangle([away[0], away[1], away[2]], [0, 1, 2]),
-            _ => match of_tetrahedron(&away) {
+            _ => match of_tetrahedron::<GROW>(&away) {
                 Some(nearest) => nearest,
                 None => return false,
             },
@@ -292,6 +328,9 @@ impl Simplex {
         let mut kept = 0;
         for i in 0..self.count {
             if nearest.holds[i] {
+                if GROW {
+                    self.mine[kept] = self.mine[i];
+                }
                 (self.corner[kept], self.on[kept], self.weight[kept]) = (self.corner[i], self.on[i], nearest.weight[i]);
                 kept += 1;
             }
@@ -384,19 +423,24 @@ fn of_triangle([a, b, c]: [Vec3; 3], [i, j, k]: [usize; 3]) -> Nearest {
     Nearest::on([i, j, k], [1.0 - t - u, t, u])
 }
 
-/// None when the four corners lie in a plane or around `x`
-fn of_tetrahedron(away: &[Vec3; 4]) -> Option<Nearest> {
+/// None for a flat tetrahedron, or for a fixed-size cast surrounded by the four corners.
+fn of_tetrahedron<const GROW: bool>(away: &[Vec3; 4]) -> Option<Nearest> {
     const FLAT: f32 = 1e-8;
     let mut best: Option<(f32, Nearest)> = None;
     let sides = [([0, 1, 2], 3), ([0, 2, 3], 1), ([0, 3, 1], 2), ([1, 3, 2], 0)].map(|(face, other): ([usize; 3], usize)| {
         let [a, b, c] = face.map(|corner| away[corner]);
         let normal = (a - b).cross(a - c);
-        (face, a.dot(normal), (a - away[other]).dot(normal))
+        (face, other, a.dot(normal), (a - away[other]).dot(normal))
     });
-    if sides.iter().any(|(_, _, inner)| inner * inner < FLAT) {
+    if sides.iter().any(|(_, _, _, inner)| inner * inner < FLAT) {
         return None;
     }
-    for (face, outer, inner) in sides {
+    // A scaled simplex can land right on a face containing the newest corner. Dropping that corner would put
+    // the witness off the part. Each weight is the distance to the opposite face divided by the corner's height.
+    if GROW && sides.iter().all(|&(_, _, outer, inner)| outer * inner >= 0.0) {
+        return Some(Nearest::on(sides.map(|(_, other, _, _)| other), sides.map(|(_, _, outer, inner)| outer / inner)));
+    }
+    for (face, _, outer, inner) in sides {
         if outer * inner < 0.0 {
             let corners = face.map(|corner| away[corner]);
             let nearest = of_triangle(corners, face);
