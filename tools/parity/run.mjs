@@ -161,6 +161,13 @@ export function loopbackProject(name) {
 	return probe.match(/--\s*parity:[^\r\n]*\bproject=([a-z-]+)/)?.[1] ?? null;
 }
 
+// Whether a paired probe runs in the place file places/bare.rbxlx ("-- parity: loopback place=bare"), for what an engine makes of a place
+// file as it opens it: a run with no place file has none of that
+export function loopbackBarePlace(name) {
+	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
+	return /--\s*parity:[^\r\n]*\bplace=bare\b/.test(probe);
+}
+
 // How many seconds of game time a paired probe may take: 120, or its parity line's "seconds=<n>"
 export function loopbackSeconds(name) {
 	const probe = fs.readFileSync(path.join(PROBES_LOOPBACK, `${name}.luau`), "utf8");
@@ -463,6 +470,7 @@ export function rEngineRunLoopback(name, scratch) {
 	else if (loopbackProject(name)) place = ["--rojo", path.join(HERE, "places", `${loopbackProject(name)}.project.json`)];
 	else if (name === "character_spawn") place = ["--rojo", BASEPLATE];
 	else place = ["--roots", emptyRoot(scratch)];
+	if (loopbackBarePlace(name)) place.push("--snapshot", BARE_PLACE);
 	return { harness, text, seconds: loopbackSeconds(name), args: [...place, "--seconds", String(loopbackSeconds(name)), "--run-context", "loopback", ...roster, ...physics, ...mouse, "--animations", `${ANIMATIONS};${CLIPS}`] };
 }
 

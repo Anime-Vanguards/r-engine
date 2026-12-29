@@ -1,0 +1,12 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 9 of 9 lines all 3 sessions print alike; recording automation/paired/player_presence/2026-12-29-023702-4fbb8f
+# captured: 2026-12-29
+server: already in the game 0
+server: at PlayerAdded Enum.PlayerPresence.Connected, Enum.PlayerDeviceTrustLevel.Pending
+server: then no change
+server: three seconds on Enum.PlayerPresence.Connected, Enum.PlayerDeviceTrustLevel.Pending
+server: lighting style Enum.LightingStyle.Soft
+client: at the client's first script Enum.PlayerPresence.Connected
+client: then no change
+client: three seconds on Enum.PlayerPresence.Connected, Enum.PlayerDeviceTrustLevel.Pending
+client: lighting style Enum.LightingStyle.Soft
