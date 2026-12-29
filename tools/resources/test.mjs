@@ -229,6 +229,21 @@ test("history prints a table per workload, oldest first, marking steps of more t
 	fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test("history reads the folders inside a folder, and a run kept both as a file and as a history line once", () => {
+	const dir = temp("history-folders");
+	const run = (day, commit, bytes) => ({ date: `2026-01-0${day}T00:00:00.000Z`, commit, platform: "win32-x64", workloads: { cold: { ioWriteBytes: bytes } } });
+	for (const [name, record] of [["1", run(1, "aaaaaaaaa", 100 << 20)], ["2", run(2, "bbbbbbbbb", 110 << 20)]]) {
+		fs.mkdirSync(path.join(dir, name));
+		fs.writeFileSync(path.join(dir, name, "history.jsonl"), `${JSON.stringify(record)}\n`);
+		fs.writeFileSync(path.join(dir, name, "run.json"), JSON.stringify({ ...record, workloads: { cold: { metrics: record.workloads.cold, runs: [] } } }));
+	}
+	const printed = spawnSync(process.execPath, [path.join(HERE, "history.mjs"), dir, "--metric", "ioWriteBytes"], { encoding: "utf8" });
+	assert.equal(printed.status, 0, printed.stderr);
+	const rows = printed.stdout.trim().split("\n").slice(2);
+	assert.deepEqual(rows.map(row => row.slice(18, 25)), ["aaaaaaa", "bbbbbbb"]);
+	fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test("baseline.json names only workloads and metrics that exist, and covers the ci suite on Windows", () => {
 	const baseline = readBaseline(path.join(HERE, "baseline.json"));
 	const ids = new Set(workloads({ args: {} }).map(workload => workload.id));
