@@ -875,6 +875,82 @@ fn humanoid_above_its_target_pulls_only_when_the_spring_can_stop_its_rise() {
     "#));
 }
 
+/// A character 0.06 studs below its height at a gravity of 70, with a mover on another part of the world or a wall beside it as without. The
+/// numbers are motion::rising_speed's, calculated for four ticks: from 4.085 studs/s up it coasts, to 0.00407 below and 2.9183 studs/s; from
+/// 3.8471 the spring brakes it, to 0.02701 and 1.2983. The recording of tools/parity/probes/loopback/studio_humanoid_rise.luau has both at
+/// tick 4 with fewer digits: -0.004/2.92 and -0.027/1.30.
+#[test]
+fn humanoid_rises_alike_whatever_else_moves_or_stands_beside_it() {
+    for edit in [
+        "",
+        r#"local other = part(workspace, "Other", Vector3.new(2, 2, 2), Vector3.new(0, 200, 60), false)
+           local mover = Instance.new("BodyVelocity")
+           mover.Velocity, mover.MaxForce, mover.Parent = Vector3.new(0, 0.1, 0), Vector3.one * 1e6, other"#,
+        r#"local wall = part(workspace, "Wall", Vector3.new(4, 12, 2), root.Position + Vector3.new(0, 3, -1.52), true)
+           wall.Anchored = true"#,
+    ] {
+        check(RunContext::Server, &format!(r#"
+            workspace.Gravity = 70
+            {edit}
+            frames(20)
+            local stand = root.Position.Y
+            for _, case in {{ {{ 4.085, 0.00407, 2.9183 }}, {{ 3.8471, 0.02701, 1.2983 }} }} do
+                root.CFrame += Vector3.new(0, stand - 0.06 - root.Position.Y, 0)
+                root.AssemblyLinearVelocity = Vector3.new(0, case[1], 0)
+                frames(1)
+                local depth, speed = stand - root.Position.Y, root.AssemblyLinearVelocity.Y
+                assert(math.abs(depth - case[2]) < 0.00003 and math.abs(speed - case[3]) < 0.0002, case[1] .. ": " .. depth .. " " .. speed)
+                frames(30)
+            end
+        "#));
+    }
+}
+
+/// The walkers that step on their own rise as the others do. `check` works a frame out both ways and compares them to the bit, and `checked`
+/// counts the comparisons. A frame counts here where the walkers' old rule, the spring alone, would end it at another speed: the ordinary step
+/// then has the coasting speed of motion::rising_speed, and the walker was compared with that.
+#[test]
+fn walking_batch_rises_as_the_ordinary_step_does() {
+    use super::motion::{rising_speed, support_speed};
+    let h = 1.0 / 240.0;
+    let (engine, lua) = scene(RunContext::Server);
+    run(&lua, &engine, &format!("{RIG}\nshared.rig = {{ h, root, frames }}\nframes(75)"));
+    let cf = engine.reflection.name_id("CFrame").unwrap();
+    let handle = engine.state.borrow().humanoids.control.clone().unwrap();
+    handle.borrow_mut().walkers.check = true;
+    for (gravity, depth) in [(10.0f32, 0.3f32), (24.0, 0.3), (40.0, 0.5)] {
+        run(&lua, &engine, &format!(r#"
+            local h, root, frames = unpack(shared.rig)
+            workspace.Gravity = {gravity}
+            h:Move(Vector3.xAxis)
+            frames(20)
+            h:Move(Vector3.zAxis)
+            frames(4)
+            root.CFrame += Vector3.new(0, 3 - {depth} - root.Position.Y, 0)
+        "#));
+        let mut compared = 0;
+        for frame in 1..=6 {
+            let (start, checked) = {
+                let state = engine.state.borrow();
+                let control = handle.borrow();
+                let r = &control.rigs[0];
+                let up = state.physics.as_ref().unwrap().bodies.velocity.linear[r.binding.body.unwrap()].y;
+                ((3.0 - state.dom.part_frame(r.drive.root, cf).translation.y, up), control.walkers.checked)
+            };
+            crate::scheduler::step(&lua, &engine, None).unwrap();
+            let after = |rule: &dyn Fn(f32, f32) -> f32| (0..4).fold(start, |(d, v), _| { let v = rule(d, v); (d - v * h, v) });
+            let (_, now) = after(&|d, v| rising_speed(d, d, v, 3.0, gravity, h));
+            let (_, old) = after(&|d, v| support_speed(d, v, h));
+            let control = handle.borrow();
+            if control.walkers.checked == checked || (now - old).abs() < 0.05 { continue; }
+            compared += 1;
+            let up = control.rigs[0].support_speed.unwrap();
+            assert!((up - now).abs() < 0.001, "gravity {gravity}, frame {frame} from {start:?}: {up}, the rule {now}, the spring alone {old}");
+        }
+        assert!(compared > 0, "gravity {gravity}: no walker was compared in a frame where it coasts");
+    }
+}
+
 #[test]
 fn humanoid_large_height_rise_uses_the_standing_spring_through_settling() {
     let (engine, lua) = scene(RunContext::Server);

@@ -287,10 +287,14 @@ impl rows::Source for Motors {
             // suspension can brake the upward speed it applied on its preceding tick.
             let lowering = r.lowering.is_some() && floor.map(|s| s.part) == r.lowering && lift < 0.0 && !r.launch_pending;
             if !lowering { r.lowering = None; }
+            // (a server's character stands on a still, level floor as a player's own does, whatever else moves in the world or stands
+            // beside it: studio_humanoid_stands_up)
+            let still_floor = isolated_floor || !fixed && drive.state == RUNNING && drive.can_support && sensed && !r.launch_pending && !r.saw_air
+                && !r.touchdown_brake && floor.is_some_and(|s| s.normal == Vec3::Y && step.inverse_mass(s.body) == 0.0 && step.velocities(s.body) == (Vec3::ZERO, Vec3::ZERO));
             // A supported rider raised above the target can coast or be pulled
             // back on this tick. The direct-write and lowered-floor controls
             // agree. Larger HipHeight changes keep their existing suspension.
-            let above_target = (isolated_floor || ledge) && sensed && lift < 0.0;
+            let above_target = (still_floor || ledge) && sensed && lift < 0.0;
             let lowering = if above_target { motion::pulls_down(lift, drive_relative.y, drive.clearance, step.dt) } else { lowering };
             // In walking/other both roots kept ground traction while a side
             // contact gave them small positive vertical speeds. A loaded spring
@@ -302,7 +306,7 @@ impl rows::Source for Motors {
             // state-transitions/disable-Landed sensed Brick in Freefall and fell
             // below 1.7 studs of clearance. The other two disabled-state controls
             // settled at three studs in Running or Landed on the same catch floor.
-            let suspended = if above_target { lowering } else {
+            let suspended = if above_target { lowering } else if still_floor && !ledge && lift >= 0.0 { true } else {
                 drive.can_support && floor.is_some() && (lift >= -motion::SUPPORT_SLOP || lowering || retained && loaded) && !r.launch_pending && drive.state != JUMPING
                     && (loaded || drive_relative.y <= motion::REST_SPEED || r.support_speed.is_some_and(|last| drive_relative.y <= last + motion::REST_SPEED) || lowering && r.onset)
             };
@@ -451,10 +455,10 @@ impl rows::Source for Motors {
                 } else if r.touchdown_brake && lift >= 0.0 {
                     motion::touchdown_speed(lift, v, step.dt)
                 } else {
-                    let speed = motion::support_speed(lift, v, step.dt);
-                    // yaw-height-cadence: after a 0.20-stud rise at g=24, upward speed
-                    // lost at most 0.4 per four ticks, even while the floor was sensed.
-                    if isolated_floor && !ledge && lift >= 0.0 { speed.max(v - drive.gravity * step.dt) } else { speed }
+                    // yaw-height-cadence: with 0.20 more HipHeight at g=24 the character
+                    // coasts from 0.13 studs below its new height on, 0.4 lost per four ticks.
+                    if still_floor && !ledge && lift >= 0.0 { motion::rising_speed(lift, lift + support_y - pose.pos.y, v, drive.clearance, drive.gravity, step.dt) }
+                    else { motion::support_speed(lift, v, step.dt) }
                 };
                 let target = if let Some(change) = pushed_change {
                     drive_relative.y + change.y

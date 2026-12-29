@@ -315,7 +315,7 @@ impl Step<'_> {
             w.relative = v;
             w.offset = point - b.pos[floor];
         }
-        w.support = motion::support_speed(lift, v.y, H);
+        w.support = motion::rising_speed(lift, lift, v.y, d.clearance, d.gravity, H);
         let planar = v.with_y(0.0);
         let target = if planar == desired { planar } else { motion::drive_speed(planar, desired, acceleration, H) };
         w.linear += self.frame.gravity * H;
@@ -499,6 +499,7 @@ pub(in crate::world::physics) fn finish(state: &State, b: &mut Bodies, frame: Fr
         if batch.check {
             for runner in &batch.results {
                 check_motion(b, &rigs[runner.index], &runner.motion, state.sched.frame);
+                batch.checked += 1;
             }
         } else {
             commit(b, batch, rigs, frame, state.sched.frame);

@@ -170,3 +170,37 @@ fn feet_with_a_negative_friction_give_nothing() {
     let speed = Vec3::X * 3.0;
     assert_eq!(drive_speed(speed, Vec3::ZERO, -500.0, 1.0 / 240.0), speed);
 }
+
+/// Studio's own readings of a character of the server's that rises to its standing height, R15 and R6, at every fourth tick of 1/240 s: the
+/// recording of tools/parity/probes/loopback/studio_humanoid_rise.luau, whose header has the build, the settings and the frame rates.
+#[test]
+fn a_rising_humanoid_brakes_or_coasts_as_studios_does() {
+    let h = 1.0 / 240.0;
+    let (mut read, mut coasts, mut brakes) = (0, 0, 0);
+    let recording = include_str!("../../../../../tools/parity/expected/loopback/studio_humanoid_rise.txt");
+    'cases: for line in recording.lines().filter(|line| line.contains(" below, ")) {
+        // "server: R15, gravity 24, height 3.1924, 0.06000 below, 1.6960 up: 4 -0.035/1.28, 8 ...": tick, height over the standing one / speed
+        let numbers: Vec<f32> = line.split(|c: char| !c.is_ascii_digit() && !".-".contains(c)).filter_map(|n| n.parse().ok()).collect();
+        let [_, gravity, height, mut depth, mut speed, ref readings @ ..] = numbers[..] else { panic!("{line}") };
+        for (k, reading) in readings.chunks_exact(3).enumerate() {
+            assert_eq!(reading[0], 4.0 * (k + 1) as f32, "{line}");
+            let (mut spring, mut coasting) = ((depth, speed), (depth, speed));
+            for _ in 0..4 {
+                // (what the character does over its height is not this rule's)
+                if depth < 0.0 { continue 'cases; }
+                speed = rising_speed(depth, depth, speed, height, gravity, h);
+                depth -= speed * h;
+                spring.1 = support_speed(spring.0, spring.1, h);
+                spring.0 -= spring.1 * h;
+                coasting.1 = support_speed(coasting.0, coasting.1, h).max(coasting.1 - gravity * h);
+                coasting.0 -= coasting.1 * h;
+            }
+            assert!((depth + reading[1]).abs() < 0.0006 && (speed - reading[2]).abs() < 0.006, "tick {}: {depth} below, {speed} up; {line}", reading[0]);
+            read += 1;
+            coasts += usize::from((speed - spring.1).abs() > 0.05);
+            brakes += usize::from((speed - coasting.1).abs() > 0.05);
+        }
+    }
+    // (so many readings tell the rule from a spring that always brakes, and so many from one that lets go as soon as gravity brakes less)
+    assert_eq!((read, coasts, brakes), (150, 44, 62));
+}

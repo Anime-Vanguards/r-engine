@@ -1,7 +1,6 @@
 //! What the crate `services` has of `world::physics::humanoid::walk`, which itself is in `motion`
 
 use super::*;
-use crate::world::physics::humanoid::motion::in_services::SUPPORT_SLOP;
 use glam::Mat3;
 use glam::Vec3;
 use super::super::climb;
@@ -52,6 +51,7 @@ impl RunnerInServices for Runner {
         let lift = point.y + self.drive.clearance - p.y;
         let speed = self.motion.linear.y;
         let retained = speed <= REST_SPEED || speed <= self.motion.support + REST_SPEED;
-        (retained && lift >= -SUPPORT_SLOP && p.y - point.y <= self.drive.material_reach(true)).then_some((point, lift))
+        // (above its height the ordinary tick works out whether it is pulled down or falls)
+        (retained && lift >= 0.0 && p.y - point.y <= self.drive.material_reach(true)).then_some((point, lift))
     }
 }
