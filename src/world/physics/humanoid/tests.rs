@@ -2863,6 +2863,57 @@ fn humanoid_seat_weld_and_release_follow_authority() {
     check(RunContext::Client, case);
 }
 
+/// A Humanoid sits on the seat's top, whatever the seat's height: R6 by its assembly's root part, R15 by its left hip and thigh
+/// (tools/parity/probes/loopback/studio_seat_weld.luau).
+#[test]
+fn a_humanoid_sits_as_high_as_its_seat_and_its_body_say() {
+    check(RunContext::Server, r#"
+        local up = CFrame.new(0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0)
+        local function sits(what, height, low, turn)
+            local seat = Instance.new("Seat")
+            seat.Anchored, seat.Size, seat.CFrame, seat.Parent = true, Vector3.new(3, height, 3), CFrame.new(12, 5, 0), workspace
+            seat:Sit(h)
+            local weld = seat:FindFirstChild("SeatWeld")
+            assert(weld, what .. ": no weld")
+            assert(math.abs(weld.C0.Y - height / 2) < 1e-4 and math.abs(weld.C1.Y + low) < 1e-4, `{what}: {weld.C0.Y} {weld.C1.Y}`)
+            assert(weld.C0.Rotation == up and weld.C1.Rotation == (turn or up), what .. ": the weld's axes")
+            frames(2)
+            assert(math.abs(root.Position.Y - seat.Position.Y - height / 2 - low) < 0.01, `{what}: the root at {root.Position.Y}`)
+            seat:Destroy()
+            frames(2)
+        end
+        local function limb(name, size, marks, priority)
+            local part = Instance.new("Part")
+            part.Name, part.Size, part.CanCollide, part.Massless, part.CFrame = name, size, false, not priority, root.CFrame
+            part.RootPriority = priority or 0
+            for mark, position in marks do
+                local attachment = Instance.new("Attachment")
+                attachment.Name, attachment.Position, attachment.Parent = mark, position, part
+            end
+            local weld = Instance.new("Weld")
+            weld.Part0, weld.Part1, weld.Parent = root, part, part
+            part.Parent = root.Parent
+            return part
+        end
+        h.RigType, h.RequiresNeck, h.AutomaticScalingEnabled = Enum.HumanoidRigType.R6, false, false
+        root.RootPriority = 100
+        for _, height in { 0.4, 1, 5 } do sits("R6 on " .. height, height, root.Size.Y / 2 + 0.5) end
+        local long = limb("Long Leg", Vector3.new(1, 5, 1), {}, 101)
+        assert(root.AssemblyRootPart == long)
+        sits("R6 with a long leg as its assembly's root", 1, 3)
+        long:Destroy()
+        h.RigType = Enum.HumanoidRigType.R15
+        sits("R15 without its hip and thigh", 2, 0)
+        limb("LowerTorso", Vector3.new(2, 0.4, 1), { RootRigAttachment = Vector3.new(0, -0.2, 0), LeftHipRigAttachment = Vector3.new(-0.5, -0.25, 0) })
+        limb("LeftUpperLeg", Vector3.new(1, 1.4, 0.8), { LeftHipRigAttachment = Vector3.new(0, 0.5, 0.05) })
+        local attachment = Instance.new("Attachment")
+        attachment.Name, attachment.Position, attachment.Parent = "RootRigAttachment", Vector3.new(0, -0.9, 0), root
+        sits("R15", 2, 1.3)
+        attachment.Position = Vector3.new(0, math.huge, 0)
+        sits("R15 with an attachment at infinity", 2, 0, CFrame.identity)
+    "#);
+}
+
 /// Which bodies stand with nothing of theirs that collides: tools/parity/probes/studio_humanoid_standing.luau, as Studio recorded it.
 #[test]
 fn humanoid_stands_by_its_floor_search_and_not_by_what_collides() {
