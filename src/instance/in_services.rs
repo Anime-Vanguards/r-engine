@@ -198,6 +198,7 @@ fn reparent(
         };
         let placed_changed = was_placed != now_placed;
         let placed_now = placed_changed.then_some(now_placed);
+        let mut first = touched.first_parent(!inside_before && !inside_after);
         let (branch, nested_parts, count, has_part, sound_start) = if inside_before != inside_after {
             let root = state.dom.at(id);
             if root.children.is_empty() {
@@ -223,13 +224,17 @@ fn reparent(
             (crate::cost::REPARENTED + carried_work, nested_parts, count, has_part, None)
         } else {
             let (count, nested, has_part, gui) = walk_loose(state, reflection, &mut touched, id, placed_now);
-            let gui_work = if gui.objects == 0 {
+            let gui_work = if gui.objects == 0 && !touched.path_cold(crate::cost::Path::LooseScreen) {
                 0.0
             } else {
                 use crate::reflection::class_flags::{GUI_OBJECT, LAYER_COLLECTOR};
                 let flags = |node: InstanceId| reflection.class(state.dom.at(node).class).flags;
                 let screen = |chain: &[InstanceId]| chain.iter().any(|&node| flags(node) & LAYER_COLLECTOR != 0);
-                gui.work(new_parent.is_some_and(|node| flags(node) & GUI_OBJECT != 0), screen(&old_chain), screen(&new_chain))
+                let joined = screen(&new_chain);
+                if joined {
+                    first += touched.first_path(crate::cost::Path::LooseScreen);
+                }
+                gui.work(new_parent.is_some_and(|node| flags(node) & GUI_OBJECT != 0), screen(&old_chain), joined)
             };
             let branch = crate::cost::REPARENTED_LOOSE
                 + gui_work
@@ -239,7 +244,6 @@ fn reparent(
         };
         // (parts taken into or out of the Workspace, for how deep they sit below the moved instance: cost.rs PLACED_NESTED_PART)
         let work = branch + chains + if placed_changed { nested_parts as f64 * crate::cost::PLACED_NESTED_PART[usize::from(was_placed)] } else { 0.0 };
-        let mut first = 0.0;
         if placed_changed && now_placed {
             touched.count(|ops| ops.entered += count as u64);
             first += touched.first_path(crate::cost::Path::Enter);

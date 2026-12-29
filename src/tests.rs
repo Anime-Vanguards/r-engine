@@ -8472,6 +8472,42 @@ fn a_move_pays_for_the_instances_it_carries_and_the_worlds_they_change() {
     );
 }
 
+#[test]
+fn a_move_outside_the_game_pays_for_the_first_parent_write_of_the_frame() {
+    let (lua, engine) = start();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        _G.A, _G.B, _G.C = Instance.new("Folder"), Instance.new("Folder"), Instance.new("Folder")
+        _G.Folder, _G.Screen = Instance.new("Folder"), Instance.new("ScreenGui")
+    "#);
+    for in_game in [false, true, false] {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(
+            &lua,
+            &engine,
+            &format!(
+                r#"
+                local A, B, C = _G.A, _G.B, _G.C
+                local Host, Screen = _G.Folder, _G.Screen
+                local function Move(Folder, Target)
+                    local Before = os.clock()
+                    Folder.Parent = Target
+                    return (os.clock() - Before) * 1e6
+                end
+                local Storage = game:GetService("ReplicatedStorage")
+                if {in_game} then Move(C, Storage) end
+                local First = Move(A, Host)
+                local Again = Move(B, Host)
+                assert(Again < 1 and (if {in_game} then First < 1 else First > 10 and First < 14), First)
+                local On = Move(A, Screen)
+                assert(On > 7 and On < 11 and Move(B, Screen) < 1, On)
+                A.Parent, B.Parent, C.Parent = nil, nil, nil
+                "#
+            ),
+        );
+    }
+}
+
 /// A playing client's loose Frames move more cheaply in rows than in one flat list. Keep the same depth and number of parents.
 #[test]
 fn a_move_outside_the_game_counts_gui_siblings_within_each_parent() {

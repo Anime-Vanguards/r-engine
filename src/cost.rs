@@ -222,9 +222,16 @@ pub enum Path {
     /// A profiler label's first opening in the frame, by its name ([`Touched::label`])
     Label = 14,
     MemoryLabel = 15,
+    LooseParent = 16,
+    LooseScreen = 17,
 }
-const PATHS: usize = 16;
-pub const PATH_FIRST: [f64; PATHS] = [25.0e-6, 10.0e-6, 13.5e-6, ENTER_PART_FIRST, 16.0e-6, 28.0e-6, 9.5e-6, 4.4e-6, 6.6e-6, 3.6e-6, 2.4e-6, 6.5e-6, 5.5e-6, 2.4e-6, LABEL_FIRST, MEMORY_LABEL_FIRST];
+const PATHS: usize = 18;
+// Studio 0.751, three runs on a playing client. The first Parent write between loose Folders in a frame took
+// 12.9 us and the next 1.3, the first into a loose ScreenGui 21.5 or 10.2 after a Folder. See docs/engine.md.
+pub const PATH_FIRST: [f64; PATHS] = [
+    25.0e-6, 10.0e-6, 13.5e-6, ENTER_PART_FIRST, 16.0e-6, 28.0e-6, 9.5e-6, 4.4e-6, 6.6e-6, 3.6e-6, 2.4e-6, 6.5e-6,
+    5.5e-6, 2.4e-6, LABEL_FIRST, MEMORY_LABEL_FIRST, 11.6e-6, 8.5e-6,
+];
 /// What the first part entering the Workspace in a frame adds to [`Path::Enter`]'s (a part 26 us, a folder 13.5)
 pub const ENTER_PART_FIRST: f64 = 12.5e-6;
 
@@ -1172,6 +1179,17 @@ impl Touched {
         } else {
             *stamp = self.frame;
             self.cold(PATH_FIRST[path as usize], ColdKey::Path(path))
+        }
+    }
+
+    /// A Parent change involving the DataModel warms the same path. Its own price already covers that work.
+    #[inline]
+    pub fn first_parent(&mut self, loose: bool) -> f64 {
+        if loose {
+            self.first_path(Path::LooseParent)
+        } else {
+            self.paths[Path::LooseParent as usize] = self.frame;
+            0.0
         }
     }
 
