@@ -257,6 +257,13 @@ fn apply_pose(engine: &Engine, state: &mut State, player: InstanceId, root: Inst
     state.ownership.from_player = Some(player);
     gravity::receive_motion(engine, state, root, motion.frame, motion.linear, motion.angular);
     state.ownership.from_player = None;
+    // A held body does not step here. Test the accepted pose against the server's own fall plane
+    // and take out the server's assembly in its normal removal pass.
+    if let Some(scene) = &state.physics
+        && scene.fallen.height(state, engine.world().workspace).is_some_and(|height| motion.frame.translation.y < height) {
+        let parts = joints::assembly_parts(state, &engine.reflection, root);
+        state.physics.as_mut().expect("installed physics state").fallen.parts.extend_from_slice(&parts);
+    }
     if let Some((h, to)) = motion.state
         && let Some(part) = super::humanoid::root_part(state, &engine.reflection, h)
         && joints::grid_root(state, &engine.reflection, part) == root {
@@ -492,6 +499,20 @@ fn carried(state: &mut State, engine: &Engine, bodies: &FxHashMap<InstanceId, u6
         found.insert(body, h);
     }
     found
+}
+
+/// The last pose of a falling assembly must leave before the parts do. By finish_step
+/// the root is outside the Workspace, and the server would keep the previous pose forever.
+pub(crate) fn send_fallen(engine: &Engine, parts: &[InstanceId]) {
+    let Some(endpoint) = engine.loopback() else { return };
+    if endpoint.side != Side::Client { return; }
+    let state = engine.state.borrow();
+    for &root in parts {
+        if let Some(&serial) = state.ownership.local.get(&root)
+            && let Some(motion) = snapshot(&state, engine, root, None) {
+            send(&endpoint.bridge, Side::Client, Packet::Pose { root, serial, motion });
+        }
+    }
 }
 
 pub(crate) fn finish_step(engine: &Engine) {

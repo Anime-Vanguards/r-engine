@@ -657,7 +657,9 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     let clients = loopback_clients(probe);
     let harness = scratch.join(format!("{name}.luau"));
     let done = if clients > 1 { "if P.client == 1 then __LoopbackRealPrint(\"@done\") end" } else { "__LoopbackRealPrint(\"@done\")" };
-    std::fs::write(&harness, format!("return {{\n\tServer = function(Context)\n{server}\nend,\n\tClient = function(Context)\n{client}\n{done}\nend,\n}}\n")).unwrap();
+    let keys = parity_words(probe).any(|word| word == "keys");
+    let keyboard = if keys { include_str!("../tools/parity/keys.luau") } else { "" };
+    std::fs::write(&harness, format!("return {{\n\tServer = function(Context)\n{server}\nend,\n\tClient = function(Context)\n{keyboard}{client}\n{done}\nend,\n}}\n")).unwrap();
     let mut args = vec![
         "--harness".to_string(), harness.to_string_lossy().into_owned(),
         // ("seconds=<n>": how much game time it may take)
@@ -678,11 +680,14 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     if clients == 1 && undrawn_clients(name) {
         args.extend(["--client-profile".to_string(), UNDRAWN_PROFILE.to_string()]);
     }
-    if has("physics=on") {
+    if keys {
+        args.extend(["--client-profile".to_string(), r#"{"playerScripts":true}"#.to_string()]);
+    }
+    if keys || has("physics=on") {
         args.extend(["--physics".to_string(), "on".to_string()]);
     }
     // ("mouse": it moves the player's mouse)
-    if has("mouse") {
+    if keys || has("mouse") {
         args.push("--mouse".to_string());
     }
     // (a project of its own in place of the empty roots. "joints=off": the place's StarterPlayer.AvatarJointUpgrade Disabled;

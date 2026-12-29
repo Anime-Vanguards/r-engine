@@ -318,6 +318,44 @@ test("a sources probe runs at a game script's identity in the templates' place, 
 
 const rEngine = process.env.R_ENGINE_TEST_BINARY;
 
+test("paired keyboard input commits text only at an editable caret and preserves its byte offsets", { skip: !rEngine }, t => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-keys-"));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	const run = rEngineRunLoopback("textbox_no_caret", root);
+	assert.ok(run.args.includes("--mouse"));
+	assert.equal(run.args[run.args.indexOf("--physics") + 1], "on");
+	const profiles = run.args.flatMap((arg, i) => arg === "--client-profile" ? [JSON.parse(run.args[i + 1])] : []);
+	assert.deepEqual(profiles, [{ device: { draws: false } }, { playerScripts: true }]);
+	const driver = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "keys.luau"), "utf8");
+	assert.ok(run.text.includes(driver));
+	assert.ok(!rEngineRunLoopback("input_action_modifiers", root).text.includes(driver));
+	run.text = `return { Server = function() end, Client = function(Context)
+${driver}
+	local Gui = Instance.new("ScreenGui", game.Players.LocalPlayer.PlayerGui)
+	local Box = Instance.new("TextBox", Gui)
+	Box.ClearTextOnFocus, Box.Text = false, "ábcd"
+	Box:CaptureFocus()
+	local function Type(S)
+		local Request = Instance.new("Folder")
+		Request.Name = "ParityKey\\t1\\ttext\\t" .. S
+		Request.Parent = game:GetService("ReplicatedStorage")
+		repeat task.wait() until Request.Name == "ParityKeyDone"
+		Request:Destroy()
+		print(Box.Text, Box.CursorPosition, Box.SelectionStart)
+	end
+	Box.CursorPosition, Box.SelectionStart = 5, 3
+	Type("é")
+	Box.TextEditable = false
+	Type("z")
+	Box.TextEditable, Box.CursorPosition = true, -1
+	Type("w")
+	print("@done")
+end }`;
+	const [result] = runBatch(rEngine, [run]);
+	assert.deepEqual(result.errors, []);
+	assert.deepEqual(result.lines, ["áéd 5 -1", "áéd 5 -1", "áéd -1 -1"]);
+});
+
 test("the templates' place holds what the sources probes make now (node tools/parity/sources.mjs)", { skip: rEngine ? false : "R_ENGINE_TEST_BINARY names no r-engine" }, () => {
 	const state = process.env.R_INTERFACE_STATE_DIR;
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "r-engine-parity-sources-test-"));

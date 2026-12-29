@@ -171,6 +171,61 @@ fn a_session_gets_the_default_player_scripts() {
     assert!(!lines.iter().any(|line| line.starts_with("server print: animate") || line.starts_with("server print: loader")), "{lines:?}");
 }
 
+/// The harness's keyboard, with the player scripts requested, goes through the client's actual bindings
+/// even without an install. The focused box or a higher binding can take it before a movement control.
+#[test]
+fn harness_keyboard_reaches_controls_and_edits_the_focused_box() {
+    let harness = r#"return {
+    Server = function() end,
+    Client = function(Context)
+        local UIS, CAS = game:GetService("UserInputService"), game:GetService("ContextActionService")
+        local K = Enum.KeyCode
+        local Began, Ended, Jumps = {}, {}, 0
+        UIS.InputBegan:Connect(function(Input, Used)
+            assert(Input.UserInputType == Enum.UserInputType.Keyboard)
+            table.insert(Began, {Input, Used})
+        end)
+        UIS.InputEnded:Connect(function(Input) table.insert(Ended, Input) end)
+        CAS:BindAction("Jump", function(_, State, Input)
+            if State == Enum.UserInputState.Cancel then return end
+            assert(Input.KeyCode == K.Space and State == Input.UserInputState)
+            if State == Enum.UserInputState.Begin then Jumps += 1 end
+            return Enum.ContextActionResult.Pass
+        end, false, Enum.PlayerActions.CharacterJump)
+        local function Press(Key)
+            Context.Key(Key, true)
+            task.wait()
+            Context.Key(Key, false)
+            task.wait()
+            assert(#Began == #Ended and Ended[#Ended] == Began[#Began][1])
+            return Began[#Began][2]
+        end
+        assert(not Press(K.Space) and Jumps == 1)
+        CAS:BindActionAtPriority("Block", function() return Enum.ContextActionResult.Sink end, false, 5000, K.Space)
+        assert(Press(K.Space) and Jumps == 1)
+        CAS:UnbindAction("Block")
+        local Gui = Instance.new("ScreenGui", game.Players.LocalPlayer.PlayerGui)
+        local Box = Instance.new("TextBox", Gui)
+        Box.ClearTextOnFocus, Box.Text = false, "café"
+        Box:CaptureFocus()
+        assert(Press(K.Space) and Jumps == 1)
+        Box.CursorPosition = -1
+        assert(not Box:IsFocused() and Press(K.Left))
+        assert(Box.CursorPosition == 4 and UIS:GetFocusedTextBox() == Box)
+        Box.CursorPosition = -1
+        assert(Press(K.Backspace) and Box.Text == "caf" and Box.CursorPosition == 4)
+        Box.SelectionStart = 2
+        assert(Press(K.Delete) and Box.Text == "c" and Box.SelectionStart == -1)
+        Gui:Destroy()
+        assert(not Press(K.Space) and Jumps == 2)
+        print("keyboard done")
+    end,
+}"#;
+    let summary = crate::loopback_tests::run_pair("keys", harness, None, &["--mouse", "--client-profile", r#"{"playerScripts":true}"#]);
+    let output = lines(&summary);
+    assert!(summary["errors"] == 0 && has(&output, "client print: keyboard done"), "{output:?}");
+}
+
 /// A place's own child of a default's name, of any class, keeps that default out (measured: a ModuleScript PlayerModule, a
 /// Folder PlayerScriptsLoader); its own Animate keeps the character's default code out
 #[test]

@@ -760,7 +760,10 @@ fn decide(state: &mut State, reflection: &Reflection, names: &Names, id: Instanc
             }
         }
         return match sent {
-            Some(sent) if sent != kept.state && frame.root.is_some() && kept.enabled(sent) => Next::Go(sent),
+            // After a fall the parts are gone by the time the server's death reaches the client
+            // (Studio 0.751, automation/paired/keyboard_fall_respawn). Only movement needs a root.
+            Some(sent) if sent != kept.state && (frame.root.is_some() || sent == DEAD && !frame.server && health <= 0.0)
+                && kept.enabled(sent) => Next::Go(sent),
             Some(RUNNING) | None if fresh && kept.state == RUNNING => Next::Start,
             _ => Next::Stay,
         };

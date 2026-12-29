@@ -17,6 +17,7 @@ pub fn below_height(bodies: &Bodies, body: usize, height: f32) -> bool {
 /// Falling parts and empty ancestor Models leave the Workspace through the normal
 /// parent setter, so retained instances and ancestry listeners see the transition.
 pub(crate) fn remove_fallen(engine: &Engine, parts: &[InstanceId]) {
+    crate::world::ownership::send_fallen(engine, parts);
     let reflection = &engine.reflection;
     let (Some(model), Some(base)) = (reflection.class_id("Model"), reflection.class_id("BasePart")) else { return };
     let workspace = engine.world().workspace;
@@ -35,6 +36,9 @@ pub(crate) fn remove_fallen(engine: &Engine, parts: &[InstanceId]) {
             ancestor = obj.parent;
             if !reflection.class(obj.class).is_a(model) { continue; }
             if !state.dom.descendants_where(node, |child| reflection.class(child.class).is_a(base)).is_empty() { break; }
+            // Studio 0.751, automation/paired/keyboard_fall_respawn: the parts leave, but
+            // the player's model stays in Workspace through Died until the next character.
+            if crate::services::players::of_character(&state, node).is_some() { break; }
             drop(state);
             let _ = crate::lua::instance::set_parent(engine, node, None);
         }

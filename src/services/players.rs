@@ -409,7 +409,8 @@ pub fn set_character(state: &mut State, reflection: &Reflection, hooks: &Hooks, 
         // those first, Immediate and Deferred alike, its character's scripts 0 to 3 frames on; parity-backlog probe/r-interface-U16)
         crate::scripts::character_changed(state, player, Some(added));
     }
-    if spawning && spawn == Spawn::Spawn && added.is_some_and(|added| super::in_data_model(state, added)) {
+    let replicated_spawn = state.ownership.writing_replica_property && state.collection.departures.local == Some(player);
+    if (spawning && spawn == Spawn::Spawn || replicated_spawn) && added.is_some_and(|added| super::in_data_model(state, added)) {
         reset_player_gui(state, reflection, hooks, player);
     }
     core::notify_changed(state, reflection, hooks, player, names.character, previous);
@@ -531,6 +532,9 @@ pub fn reset_player_gui(state: &mut State, reflection: &Reflection, hooks: &Hook
     let Some(names) = state.collection.departures.names else { return };
     let (Some(spawn), Some(class), Some(game)) = (names.spawn, names.player_gui, state.collection.game) else { return };
     let Some(gui) = state.dom.find_child_of_class(player, class) else { return };
+    // On the player's client the server sends the replacements for its own children. Only
+    // local ones need removing here (Studio 0.751, automation/paired/keyboard_focus_lifetime).
+    let client = state.collection.departures.loopback_client;
     let resets = |state: &State, id: InstanceId| state.dom.boolean(id, spawn.reset_on_spawn).unwrap_or(true);
     let first = !state.collection.departures.spawned.contains(&player);
     if first {
@@ -539,12 +543,12 @@ pub fn reset_player_gui(state: &mut State, reflection: &Reflection, hooks: &Hook
     let muted = Muted::raise(&state.sched.muted);
     if !first {
         for child in state.dom.at(gui).children.to_vec().into_iter().rev() {
-            if resets(state, child) {
+            if (!client || state.dom.at(child).has(flags::SCRIPT_CREATED)) && resets(state, child) {
                 destroy_tree(state, reflection, hooks, child);
             }
         }
     }
-    if let Some(starter) = state.dom.find_child_of_class(game, spawn.starter_gui) {
+    if !client && let Some(starter) = state.dom.find_child_of_class(game, spawn.starter_gui) {
         for template in state.dom.at(starter).children.to_vec() {
             if !first && !resets(state, template) {
                 continue;

@@ -107,108 +107,42 @@
 			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard nor control scripts"
 		}
 	],
-	"textbox_no_caret": [
-		{
-			"line": "client: 2 -1 text X: before \"abc\" 4 -1 focused true true lost 0 | set \"abc\" 2 -1 focused true true lost 0 | later \"abc\" 2 -1 focused true true lost 0 | key \"aXbc\" 3 -1 focused true true lost 0",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: -1 -1 Delete: before \"abc\" 4 -1 focused true true lost 0 | set \"abc\" -1 -1 focused false false lost 0 | later \"abc\" -1 -1 focused false false lost 0 | key \"abc\" 4 -1 focused true true lost 0",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: -1 -1 Backspace: before \"abc\" 4 -1 focused true true lost 0 | set \"abc\" -1 -1 focused false false lost 0 | later \"abc\" -1 -1 focused false false lost 0 | key \"ab\" 3 -1 focused true true lost 0",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: -1 -1 Left: before \"abc\" 4 -1 focused true true lost 0 | set \"abc\" -1 -1 focused false false lost 0 | later \"abc\" -1 -1 focused false false lost 0 | key \"abc\" 3 -1 focused true true lost 0",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: -1 2 Delete: before \"abc\" 4 -1 focused true true lost 0 | set \"abc\" -1 2 focused false false lost 0 | later \"abc\" -1 2 focused false false lost 0 | key \"abc\" 4 -1 focused true true lost 0",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: 2 9 Delete: before \"abc\" 4 -1 focused true true lost 0 | set \"abc\" 2 4 focused true true lost 0 | later \"abc\" 2 4 focused true true lost 0 | key \"a\" 2 -1 focused true true lost 0",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: 3 -5 Delete: before \"abc\" 4 -1 focused true true lost 0 | set \"abc\" 3 1 focused true true lost 0 | later \"abc\" 3 1 focused true true lost 0 | key \"c\" 1 -1 focused true true lost 0",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		}
-	],
 	"textbox_caret": [
 		{
-			"line": "client: cursor -1 start -1: \"abc\" -1 -1 unfocused | Delete \"abc\" 4 -1",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: cursor -1 start -1: \"abc\" -1 -1 unfocused | BackSpace \"ab\" 3 -1",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: cursor -1 start -1: \"abc\" -1 -1 unfocused | Left \"abc\" 3 -1",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: cursor -1 start -1: \"abc\" -1 -1 unfocused | Right \"abc\" 4 -1",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: cursor -1 start -1: \"abc\" -1 -1 unfocused | Home \"abc\" 1 -1",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: cursor -1 start -1: \"abc\" -1 -1 unfocused | End \"abc\" 4 -1",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
-			"line": "client: cursor -5 start -1: \"abc\" 1 -1 | text X \"Xabc\" 2 -1",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard"
-		},
-		{
 			"line": "client: cursor 3 start -5: \"abc\" 3 1 unfocused | Left \"abc\" 3 1 unfocused",
-			"why": "the recording's box no longer took the focus by then, after some thirty captures and releases with key presses between; a new box each time does (textbox_no_caret)"
+			"why": "With offline player scripts the character respawns later than in the recording. The focused text box therefore sees a different part of the keyboard sequence before the screen resets."
 		},
 		{
 			"line": "client: cursor 3 start -5: \"abc\" 3 1 unfocused | Right \"abc\" 3 1 unfocused",
-			"why": "the recording's box no longer took the focus by then, after some thirty captures and releases with key presses between; a new box each time does (textbox_no_caret)"
+			"why": "With offline player scripts the character respawns later than in the recording. The focused text box therefore sees a different part of the keyboard sequence before the screen resets."
 		},
 		{
 			"line": "client: cursor 3 start -5: \"abc\" 3 1 unfocused | Home \"abc\" 3 1 unfocused",
-			"why": "the recording's box no longer took the focus by then, after some thirty captures and releases with key presses between; a new box each time does (textbox_no_caret)"
+			"why": "With offline player scripts the character respawns later than in the recording. The focused text box therefore sees a different part of the keyboard sequence before the screen resets."
 		},
 		{
 			"line": "client: cursor 3 start -5: \"abc\" 3 1 unfocused | End \"abc\" 3 1 unfocused",
-			"why": "the recording's box no longer took the focus by then, after some thirty captures and releases with key presses between; a new box each time does (textbox_no_caret)"
+			"why": "With offline player scripts the character respawns later than in the recording. The focused text box therefore sees a different part of the keyboard sequence before the screen resets."
 		},
 		{
 			"line": "client: cursor 2 start 9: \"abc\" 2 4 unfocused | text X \"abc\" 2 4 unfocused",
-			"why": "the recording's box no longer took the focus by then, after some thirty captures and releases with key presses between; a new box each time does (textbox_no_caret)"
+			"why": "With offline player scripts the character respawns later than in the recording. The focused text box therefore sees a different part of the keyboard sequence before the screen resets."
 		},
 		{
 			"line": "client: cursor 2 start 9: \"abc\" 2 4 unfocused | Delete \"abc\" 2 4 unfocused",
-			"why": "the recording's box no longer took the focus by then, after some thirty captures and releases with key presses between; a new box each time does (textbox_no_caret)"
+			"why": "With offline player scripts the character respawns later than in the recording. The focused text box therefore sees a different part of the keyboard sequence before the screen resets."
 		},
 		{
 			"line": "client: cursor 2 start 9: \"abc\" 2 4 unfocused | BackSpace \"abc\" 2 4 unfocused",
-			"why": "the recording's box no longer took the focus by then, after some thirty captures and releases with key presses between; a new box each time does (textbox_no_caret)"
+			"why": "With offline player scripts the character respawns later than in the recording. The focused text box therefore sees a different part of the keyboard sequence before the screen resets."
 		},
 		{
 			"line": "client: cursor 2 start 9: \"abc\" 2 4 unfocused | Left \"abc\" 2 4 unfocused",
-			"why": "the recording's box no longer took the focus by then, after some thirty captures and releases with key presses between; a new box each time does (textbox_no_caret)"
+			"why": "With offline player scripts the character respawns later than in the recording. The focused text box therefore sees a different part of the keyboard sequence before the screen resets."
 		},
 		{
 			"line": "client: cursor 2 start 9: \"abc\" 2 4 unfocused | Right \"abc\" 2 4 unfocused",
-			"why": "the recording's box no longer took the focus by then, after some thirty captures and releases with key presses between; a new box each time does (textbox_no_caret)"
-		},
-		{
-			"line": "client: cursor 2 start 9: \"abc\" 2 4 unfocused | Home \"abc\" 2 4 unfocused",
-			"why": "the recording's box no longer took the focus by then, after some thirty captures and releases with key presses between; a new box each time does (textbox_no_caret)"
-		},
-		{
-			"line": "client: cursor 2 start 9: \"abc\" 2 4 unfocused | End \"abc\" 2 4 unfocused",
-			"why": "the recording's box no longer took the focus by then, after some thirty captures and releases with key presses between; a new box each time does (textbox_no_caret)"
+			"why": "With offline player scripts the character respawns later than in the recording. The focused text box therefore sees a different part of the keyboard sequence before the screen resets."
 		}
 	]
 }

@@ -56,6 +56,7 @@ use crate::{
 pub use r_engine_kinds::record::run::in_kinds;
 pub use in_kinds::RUN_STACK;
 use crate::emulator::in_motion::EmulatorInMotion as _;
+mod keyboard;
 
 #[derive(Debug, Clone)]
 pub struct RecordArgs {
@@ -2465,7 +2466,8 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
     // Context.Pointer(X, Y) and Context.Button(Name, Down), in a run with `--mouse` alone (a parity probe whose line says `mouse`): the
     // player's mouse moves to (X, Y) of the viewport, GetMouseLocation's pixels (nil: off the world), and MouseButton1 or MouseButton2
     // goes down or up there, as a host replaying a person's input gives them (world/interact.rs `pointer`, `button`): ClickDetectors
-    // hear them. Nothing takes the press first. Context.Key(KeyCode, Down), Context.Stick(KeyCode, X, Y), Context.Wheel(Notches) and
+    // hear them. With player scripts, keyboard keys go through the client's controls too (keyboard.rs).
+    // Context.Key(KeyCode, Down), Context.Stick(KeyCode, X, Y), Context.Wheel(Notches) and
     // Context.GuiButton(Button, Down) are what InputActions hear of a keyboard, a gamepad, the wheel and a pressed GuiButton
     // (services/input_actions.rs `deliver` and the rest). Without the flag nothing is made for them, as for HostElapsedSeconds.
     if checkpoint.mouse.get() {
@@ -2497,10 +2499,15 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
                 .ok_or_else(|| LuaError::runtime(format!("Context.{name}: a KeyCode expected")))
         };
         let e = engine.clone();
+        let keyboard = keyboard::Keyboard::new(engine);
         context.set(
             "Key",
-            crate::lua::lua_fn(lua, move |_, (key, down): (LuaValue, bool)| {
-                input_actions::deliver(&e, key_code(&e, "Key", &key)?, down);
+            crate::lua::lua_fn(lua, move |lua, (key, down): (LuaValue, bool)| {
+                let code = key_code(&e, "Key", &key)?;
+                if let Some(keys) = &keyboard && !keys.gamepad(code) {
+                    return keys.deliver(lua, &e, code, down);
+                }
+                input_actions::deliver(&e, code, down);
                 Ok(())
             })?,
         )?;

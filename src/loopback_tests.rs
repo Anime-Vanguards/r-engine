@@ -2234,6 +2234,37 @@ print("order", Me:GetAttribute("Seq"))
     assert!(lines.iter().any(|line| line.starts_with("client print: order ") && line.ends_with("AS2AS3")), "{lines:?}");
 }
 
+/// A player's falling character loses its parts on both sides, dies in the Workspace and
+/// respawns on the server's clock (Studio 0.751, automation/paired/keyboard_fall_respawn).
+#[test]
+fn keyboard_lifecycle_falling_character_respawns_on_both_sides() {
+    let summary = run_pair("fallen-character", r#"
+local Players = game:GetService("Players")
+local function Watch(Player)
+    local First = Player.Character or Player.CharacterAdded:Wait()
+    local Humanoid = First:WaitForChild("Humanoid")
+    local Root = First:WaitForChild("HumanoidRootPart")
+    Humanoid.Died:Wait()
+    local At = time()
+    print("fell", Root.Parent == nil, First.Parent == workspace, Player.Character == First)
+    local Next = Player.CharacterAdded:Wait()
+    print("respawn", Next ~= First, time() - At >= 0.4)
+end
+return {
+    Server = function(Context)
+        Players.RespawnTime = 0.5
+        Context.Player.CanLoadCharacterAppearance = false
+        Watch(Players.PlayerAdded:Wait())
+    end,
+    Client = function() Watch(Players.LocalPlayer) end,
+}"#, None, &["--physics", "on", "--seconds", "5"]);
+    let output = lines(&summary);
+    for side in ["client", "server"] {
+        assert!(has(&output, &format!("{side} print: fell true true true")), "{output:?}");
+        assert!(has(&output, &format!("{side} print: respawn true true")), "{output:?}");
+    }
+}
+
 /// A loopback client's PlayerGui gets StarterGui's guis from its server's spawn only, each once, as a client does: before the
 /// spawn FindFirstChild finds none and WaitForChild waits for the spawn's copy; a respawn copies again only the guis that
 /// reset on spawn, in place of the old ones. Before, a lookup before the spawn copied the gui on the client too (the copy a
@@ -2287,6 +2318,38 @@ print("respawn", Names(), Hud.Parent)
     assert_eq!(summary["status"], "ok", "{lines:?}");
     let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("client print: ")).collect();
     assert_eq!(printed, ["before the spawn nil nil nil", "waited for the spawn true", "first spawn Hud,Keep", "respawn Hud,Keep nil"], "{lines:?}");
+}
+
+/// Client-made GUI children survive the first spawn. Only the ones that reset are destroyed
+/// on respawn (Studio 0.751, automation/paired/keyboard_fall_respawn).
+#[test]
+fn keyboard_lifecycle_respawn_resets_local_guis() {
+    let summary = run_pair("local-reset", r#"
+return {
+    Server = function(Context)
+        Context.Player.CanLoadCharacterAppearance = false
+        game.Players.PlayerAdded:Wait()
+        task.wait(0.5)
+        Context.Player:LoadCharacter()
+    end,
+    Client = function()
+        local Player = game.Players.LocalPlayer
+        local Gui = Player.PlayerGui
+        local Before = Instance.new("Folder", Gui)
+        Player.CharacterAdded:Wait()
+        print("first", Before.Parent == Gui)
+        local Reset = Instance.new("ScreenGui", Gui)
+        local Keep = Instance.new("ScreenGui", Gui)
+        Keep.ResetOnSpawn = false
+        local Box = Instance.new("TextBox", Reset)
+        Box:CaptureFocus()
+        Player.CharacterAdded:Wait()
+        task.wait()
+        print("next", Before.Parent == nil, Reset.Parent == nil, Keep.Parent == Gui, Box.Parent == nil, Box:IsFocused())
+    end,
+}"#, None, &[]);
+    let output = lines(&summary);
+    assert!(has(&output, "client print: first true") && has(&output, "client print: next true true true true false"), "{output:?}");
 }
 
 /// A respawn's new character reaches a loopback client before the PlayerGui's new copies of the guis that reset on spawn, as on a
