@@ -5,16 +5,6 @@
 			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"query_part_overlap": [
-		{
-			"line": "Cylinder 6, 1, 1 tilted 1: 2.77527, from the floor 2.77527",
-			"why": "At this angle the overlap boundary differs by one in the fifth decimal place, in both query directions. The stopping point of the cylinder support search is approximate."
-		},
-		{
-			"line": "Cylinder 6, 1, 1 turned three ways: 2.02840, from the floor 2.02840",
-			"why": "At this angle the overlap boundary differs by one in the fifth decimal place, in both query directions. The stopping point of the cylinder support search is approximate."
-		}
-	],
 	"studio_humanoid_standing": [
 		{
 			"line": "mixed hip 0, starts standing: walks, fell through, Freefall",

@@ -1,11 +1,11 @@
 //! Whether a part that is round without being a sphere (a Cylinder) overlaps another: the distance between two convex shapes, each
-//! given by its farthest point along a direction (the algorithm of Gilbert, Johnson and Keerthi, in doubles).
+//! given by its farthest point along a direction (the algorithm of Gilbert, Johnson and Keerthi, with a double-precision simplex).
 //!
 //! A client's cylinder has a rounded rim ([`RIM`]), measured by how far Model:MoveTo raises one off a floor, tilted from 0.05 to 1.5
 //! and rolled about its axis (Studio 0.751, tools/parity/probes/model_move_lift_cylinder.luau): on its side or its end it is as high as its
 //! size says, between them lower than a sharp-edged cylinder, by what a rim of that radius takes away.
 
-use glam::DVec3;
+use glam::{DMat3, DVec3, Vec3};
 
 use super::convex::Polytope;
 
@@ -66,7 +66,51 @@ impl Rounded<'_> {
 
 /// Whether two shapes overlap by more than `by` studs (by no more than their margins together: deeper than that, their cores meet)
 pub fn overlap(a: &Rounded, b: &Rounded, by: f64) -> bool {
+    let (round, other) = if matches!(a, Rounded::Flat(_)) { (b, a) } else { (a, b) };
+    if let (&Rounded::Cylinder { center, axis, half_length, radius, margin }, Rounded::Flat(shape)) = (round, other)
+        && shape.vertices().len() == 8
+    {
+        let rim = RIM.min(shape.half.min_element());
+        let extent = shape.half - rim;
+        let threshold = (margin + rim - by).max(1e-9);
+        let [x, y, z] = shape.axes;
+        let basis = DMat3::from_cols(x, y, z);
+        let corner = |world: DVec3| {
+            let positive = (basis.transpose() * world).cmpge(DVec3::ZERO);
+            basis * DVec3::select(positive, extent, -extent)
+        };
+        // A core that collapses to a point, segment or disk at part precision has no
+        // thickness to spare when projecting large box corners (400-stud floor).
+        if (half_length.min(radius) + margin) as f32 == margin as f32 {
+            let support = |v: DVec3| round.farthest(-v) - (shape.center + corner(v));
+            return search(support(DVec3::Y), support) < threshold;
+        }
+        return cylinder_box(center - shape.center, axis, half_length, radius, corner) < threshold;
+    }
     distance(a, b) < (a.margin() + b.margin() - by).max(1e-9)
+}
+
+/// A box meeting a cylinder also has a rounded rim (Studio 0.751, GetPartsInPart with the
+/// cylinder over an edge). Inset only the eight-corner box, not wedges or triangles.
+/// The cylinder frame follows its axis and world up, so a roll leaves the answer unchanged.
+/// Round the support coordinates to part precision before reducing the simplex. Both the
+/// floor width and the tilt affect the last overlapping position (query_part_overlap).
+fn cylinder_box(offset: DVec3, axis: DVec3, half_length: f64, radius: f64, corner: impl Fn(DVec3) -> DVec3) -> f64 {
+    let side = axis.cross(DVec3::Y).normalize_or(DVec3::Z);
+    let up = side.cross(axis);
+    let frame = DMat3::from_cols(axis, up.as_vec3().as_dvec3(), side.as_vec3().as_dvec3());
+    let local = |v: Vec3| (frame.transpose() * v.as_dvec3()).as_vec3();
+    let delta = local(offset.as_vec3());
+    let support = |v: DVec3, world: DVec3| {
+        let point = corner(world);
+        let end = if v.x >= 0.0 { -half_length } else { half_length };
+        let radial = DVec3::new(0.0, -v.y, -v.z).normalize_or_zero() * radius;
+        let cap = Vec3::new(end as f32, radial.y as f32, radial.z as f32);
+        (cap + (delta - local(point.as_vec3()))).as_dvec3()
+    };
+    // Use world up directly for the first corner so a round trip cannot break a tie.
+    let first = support(local(Vec3::Y).as_dvec3(), DVec3::Y);
+    search(first, |v| support(v, (frame * v).as_vec3().as_dvec3()))
 }
 
 /// How far the cores of `a` and `b` are apart, 0 where they meet
@@ -75,14 +119,17 @@ fn distance(a: &Rounded, b: &Rounded) -> f64 {
     // whichever was queried. Between cylinders start downwards on the candidate
     // (query_part_overlap, the two cylinders turned about different axes).
     let up = if matches!(a, Rounded::Flat(_)) { DVec3::NEG_Y } else { DVec3::Y };
-    let mut nearest = a.farthest(-up) - b.farthest(up);
+    search(a.farthest(-up) - b.farthest(up), |v| a.farthest(-v) - b.farthest(v))
+}
+
+fn search(mut nearest: DVec3, support: impl Fn(DVec3) -> DVec3) -> f64 {
     let mut simplex = Simplex { points: [nearest; 4], count: 1 };
     for _ in 0..64 {
         let square = nearest.length_squared();
         if square < 1e-24 {
             return 0.0;
         }
-        let point = a.farthest(-nearest) - b.farthest(nearest);
+        let point = support(nearest);
         if square - nearest.dot(point) <= 1e-12 * square
             || simplex.points[..simplex.count].iter().any(|p| p.distance_squared(point) < SAME_POINT * SAME_POINT) {
             break;

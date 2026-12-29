@@ -2071,9 +2071,21 @@ pub fn install(engine: &Rc<Engine>) {
         let extent = extent.map(|extent| extent + Vec3::splat(PART_QUERY_GROWTH));
         // (its own fitted prices cover its walk: QUERY_PART_EXACT, QUERY_PART_SIZE; not measured apart; each part met as its own
         // shape, a wedge's too: overlaps_part)
-        let parts = overlapping(engine, world, filter, center, extent, false, |_, s| {
+        // The cylinder-box search normalizes the axis in double precision. Using the
+        // float-normalized grid frame first moves the cutoff (query_part_overlap).
+        let cylinder = |state: &State, mut solid: Solid| {
+            let frame = frame::affine_of(state.dom.raw_get(solid.part, cframe_name(engine)));
+            solid.frame.matrix3.x_axis = frame.matrix3.x_axis;
+            solid
+        };
+        let exact = if matches!(query.shape, Shape::Cylinder(..)) { cylinder(&engine.state.borrow(), query) } else { query };
+        let parts = overlapping(engine, world, filter, center, extent, false, |state, s| {
             if s.part == part { return false; }
-            overlaps_part(s, &query)
+            match (s.shape, query.shape) {
+                (Shape::Cylinder(..), Shape::Box(_) | Shape::Truss(_)) => overlaps_part(&cylinder(state, *s), &query),
+                (Shape::Box(_) | Shape::Truss(_), Shape::Cylinder(..)) => overlaps_part(s, &exact),
+                _ => overlaps_part(s, &query),
+            }
         });
         // (its own work grows with the query part's box: cost.rs QUERY_PART_SIZE)
         let box_size = query.half_extents() * 2.0;

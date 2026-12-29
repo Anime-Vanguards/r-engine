@@ -231,16 +231,6 @@
 			"why": "the Studio that recorded it has its own rendering settings saved (quality level 21, VR mode on, frame rate manager off); r-engine reads a new install's, which an earlier recording showed"
 		}
 	],
-	"query_part_overlap": [
-		{
-			"line": "Cylinder 6, 1, 1 tilted 1: 2.77527, from the floor 2.77527",
-			"why": "At this angle the overlap boundary differs by one in the fifth decimal place, in both query directions. The stopping point of the cylinder support search is approximate."
-		},
-		{
-			"line": "Cylinder 6, 1, 1 turned three ways: 2.02840, from the floor 2.02840",
-			"why": "At this angle the overlap boundary differs by one in the fifth decimal place, in both query directions. The stopping point of the cylinder support search is approximate."
-		}
-	],
 	"studio_humanoid_standing": [
 		{
 			"line": "mixed hip 0, starts standing: walks, fell through, Freefall",
