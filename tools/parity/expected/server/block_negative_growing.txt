@@ -1,0 +1,58 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), 2 sessions agree; recording automation/server/block_negative_growing/2026-12-29-171950-762920
+# captured: 2026-12-29
+down size 1, 2, 1 gradient 0 Slab 9.0000 pos 300.0000 91.0000 300.0000
+down size 1, 2, 1 gradient 0.001 Slab 8.9995 pos 300.0000 91.0000 300.0000
+down size 1, 2, 1 gradient 0.5 Slab 8.7805 pos 300.0000 91.0000 300.0000
+down size 1, 2, 1 gradient 1 Slab 8.5714 pos 300.0000 91.0000 300.0000
+down size 1, 2, 1 gradient -0.5 Slab 9.2308 pos 300.0000 91.0000 300.0000
+down size 1, -2, 1 gradient 0 Slab 9.0000 pos 300.0000 91.0000 300.0000
+down size 1, -2, 1 gradient 0.001 Slab 8.9995 pos 300.0000 91.0000 300.0000
+down size 1, -2, 1 gradient 0.5 Slab 8.7805 pos 300.0000 91.0000 300.0000
+down size 1, -2, 1 gradient 1 Slab 8.5714 pos 300.0000 91.0000 300.0000
+down size 1, -2, 1 gradient -0.5 Slab 9.2308 pos 300.0000 91.0000 300.0000
+down size 1, -4, 1 gradient 0 Slab 8.0000 pos 300.0000 91.0000 300.0000
+down size 1, -4, 1 gradient 0.001 Slab 7.9992 pos 300.0000 91.0000 300.0000
+down size 1, -4, 1 gradient 0.5 Slab 7.6190 pos 300.0000 91.0000 300.0000
+down size 1, -4, 1 gradient 1 Slab 7.2727 pos 300.0000 91.0000 300.0000
+down size 1, -4, 1 gradient -0.5 Slab 8.4211 pos 300.0000 91.0000 300.0000
+down size -2, 2, 1 gradient 0 Slab 9.0000 pos 299.0000 91.0000 300.0000
+down size -2, 2, 1 gradient 0.001 Slab 8.9995 pos 298.9995 91.0000 300.0000
+down size -2, 2, 1 gradient 0.5 Slab 8.7805 pos 298.7805 91.0000 300.0000
+down size -2, 2, 1 gradient 1 Slab 8.5714 pos 298.5714 91.0000 300.0000
+down size -2, 2, 1 gradient -0.5 Slab 9.2308 pos 299.2308 91.0000 300.0000
+down size -2, -2, -2 gradient 0 Slab 9.0000 pos 299.0000 91.0000 299.0000
+down size -2, -2, -2 gradient 0.001 Slab 8.9995 pos 298.9995 91.0000 298.9995
+down size -2, -2, -2 gradient 0.5 Slab 8.7805 pos 298.7805 91.0000 298.7805
+down size -2, -2, -2 gradient 1 Slab 8.5714 pos 298.5714 91.0000 298.5714
+down size -2, -2, -2 gradient -0.5 Slab 9.2308 pos 299.2308 91.0000 299.2308
+side size 2, 1, 1 gradient 0 Wall 8.0000 pos 399.0000 90.0000 300.0000
+side size 2, 1, 1 gradient 0.001 Wall 7.9996 pos 399.0000 90.0000 300.0000
+side size 2, 1, 1 gradient 0.5 Wall 7.8049 pos 399.0000 90.0000 300.0000
+side size 2, 1, 1 gradient 1 Wall 7.6190 pos 399.0000 90.0000 300.0000
+side size 2, 1, 1 gradient -0.5 Wall 8.2051 pos 399.0000 90.0000 300.0000
+side size -2, 1, 1 gradient 0 Wall 10.0000 pos 399.0000 90.0000 300.0000
+side size -2, 1, 1 gradient 0.001 Wall 10.0005 pos 399.0000 90.0000 300.0000
+side size -2, 1, 1 gradient 0.5 Wall 10.2564 pos 399.0000 90.0000 300.0000
+side size -2, 1, 1 gradient 1 Wall 10.5263 pos 399.0000 90.0000 300.0000
+side size -2, 1, 1 gradient -0.5 Wall 9.7561 pos 399.0000 90.0000 300.0000
+side size 1, -2, 1 gradient 0 Wall 8.5000 pos 399.0000 89.0000 300.0000
+side size 1, -2, 1 gradient 0.001 Wall 8.4998 pos 399.0000 88.9996 300.0000
+side size 1, -2, 1 gradient 0.5 Wall 8.3951 pos 399.0000 88.7901 300.0000
+side size 1, -2, 1 gradient 1 Wall 8.2927 pos 399.0000 88.5854 300.0000
+side size 1, -2, 1 gradient -0.5 Wall 8.6076 pos 399.0000 89.2152 300.0000
+past the top size 1, 2, 1 gradient 0 nil
+past the top size 1, 2, 1 gradient 0.001 nil
+past the top size 1, 2, 1 gradient 0.5 nil
+past the top size 1, 2, 1 gradient 1 Slab 30.0000 pos 300.0000 91.0000 300.7164
+past the top size 1, 2, 1 gradient -0.5 nil
+past the top size 1, -2, 1 gradient 0 nil
+past the top size 1, -2, 1 gradient 0.001 nil
+past the top size 1, -2, 1 gradient 0.5 nil
+past the top size 1, -2, 1 gradient 1 nil
+past the top size 1, -2, 1 gradient -0.5 nil
+past the top size 1, -5, 1 gradient 0 Slab 13.5000 pos 284.0000 90.0000 300.0000
+past the top size 1, -5, 1 gradient 0.001 Slab 13.4999 pos 284.0000 89.9994 300.0000
+past the top size 1, -5, 1 gradient 0.5 Slab 13.4440 pos 284.0000 89.7199 300.0000
+past the top size 1, -5, 1 gradient 1 Slab 13.3884 pos 284.0000 89.4421 300.0000
+past the top size 1, -5, 1 gradient -0.5 Slab 13.5565 pos 284.0000 90.2824 300.4435
