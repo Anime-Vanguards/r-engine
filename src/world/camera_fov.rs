@@ -86,6 +86,21 @@ struct Names {
     max_axis: NameId,
 }
 
+/// Stores `radians` as the camera's field of view. Other radians are told of also where FieldOfView reads the same number as before (40.4,
+/// then 40.40000534057617: Changed for each of the three members again, and a ViewportFrame looks through the new ones: Studio 0.751, a
+/// play test's client).
+#[doc(hidden)]
+pub fn keep(state: &mut State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, camera: InstanceId, fov: NameId, radians: f32) {
+    let degrees = radians * 180.0 / PI;
+    state.cameras.radians.insert(camera, (degrees.to_bits(), radians));
+    let read = Value::Number(f64::from(degrees));
+    if !core::raw_set(state, reflection, hooks, camera, fov, read.clone()) {
+        // (a change all the same for what asks whether the write made one: its price and a profile, lua/instance/in_motion.rs)
+        state.dom.bump_version_of(camera, fov);
+        core::notify_changed(state, reflection, hooks, camera, fov, Some(read));
+    }
+}
+
 /// Stores the radians a view's write computed: its own Changed, then FieldOfView's (and the third view's, from the hook).
 fn store(engine: &Engine, names: &Names, camera: InstanceId, view: NameId, radians: f32) {
     let radians = if radians.is_nan() { radians } else { radians.clamp(PI / 180.0, 120.0 * PI / 180.0) };
@@ -94,11 +109,9 @@ fn store(engine: &Engine, names: &Names, camera: InstanceId, view: NameId, radia
     if self::radians(&state, names.fov, camera).to_bits() == radians.to_bits() {
         return;
     }
-    let degrees = radians * 180.0 / PI;
     core::fire_computed_changed(&mut state, &engine.reflection, camera, view);
-    state.cameras.radians.insert(camera, (degrees.to_bits(), radians));
     state.cameras.writing_view = Some(view);
-    core::raw_set(&mut state, &engine.reflection, &hooks, camera, names.fov, Value::Number(f64::from(degrees)));
+    keep(&mut state, &engine.reflection, &hooks, camera, names.fov, radians);
     state.cameras.writing_view = None;
 }
 

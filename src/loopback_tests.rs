@@ -4117,6 +4117,189 @@ return {
     assert!(wrong.is_empty(), "{wrong:?}");
 }
 
+/// A client draws a server's ViewportFrame through the server's camera, which it has no copy of (CurrentCamera reads nil there), and
+/// follows it; a file's frame, which holds a view and no CurrentCamera, and the clones of either side keep theirs. A camera the client
+/// gives the frame is its own: the server's writes to CurrentCamera leave it, and the frame has what either side gave it last, the server
+/// only the property of the view that changed, the client's camera both with any change of its own. A frame back from ServerStorage takes the server's view, and its Changed names none of it (Studio 0.751).
+#[test]
+fn a_viewport_frames_view_reaches_the_clients_recording() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{CFrame, Matrix3, Variant, Vector3}};
+    let dir = scratch("viewport-view");
+    let saved = dir.join("Saved.rbxm");
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let root = dom.root_ref();
+    let frame = dom.insert(
+        root,
+        InstanceBuilder::new("ViewportFrame")
+            .with_name("Saved")
+            .with_property("CameraCFrame", CFrame::new(Vector3::new(2.0, 3.0, 4.0), Matrix3::identity()))
+            .with_property("CameraFieldOfView", 0.5f32),
+    );
+    let mut bytes = Vec::new();
+    rbx_binary::to_writer(&mut bytes, &dom, &[frame]).unwrap();
+    std::fs::write(&saved, bytes).unwrap();
+    let harness = dir.join("Views.luau");
+    std::fs::write(
+        &harness,
+        r##"
+local Storage = game:GetService("ReplicatedStorage")
+return {
+	Server = function(Context)
+		local Board = Instance.new("Part")
+		Board.Name = "Board"
+		Board.Anchored = true
+		local Gui = Instance.new("SurfaceGui")
+		Gui.Name = "Gui"
+		Gui.Parent = Board
+		Board.Parent = workspace
+		local function Make(Name)
+			local Frame = Instance.new("ViewportFrame")
+			Frame.Name = Name
+			local Camera = Instance.new("Camera")
+			Camera.CFrame = CFrame.new(0, 0, 12)
+			Camera.FieldOfView = 40
+			Camera.Parent = Frame
+			Frame.CurrentCamera = Camera
+			Frame.Parent = Gui
+			return Frame, Camera
+		end
+		local Early, EarlyCamera = Make("Early")
+		local Nil = Make("Nil")
+		local _, BothCamera = Make("Both")
+		local Mine = Make("Mine")
+		local _, PlaceCamera = Make("Place")
+		local Back, BackCamera = Make("Back")
+		local Bare, Again = Instance.new("ViewportFrame"), Instance.new("ViewportFrame")
+		Bare.Name, Again.Name = "Bare", "Again"
+		Bare.Parent, Again.Parent = Gui, Gui
+		local Changed = {}
+		for _, Name in { "Angle", "Focus", "Parent", "Same" } do
+			local _, Camera = Make(Name)
+			table.insert(Changed, Camera)
+		end
+		local EarlyClone = Early:Clone()
+		EarlyClone.Name = "EarlyClone"
+		EarlyClone.Parent = Gui
+		Storage.Saved:Clone().Parent = Gui
+		game:GetService("Players").PlayerAdded:Wait()
+		task.wait(0.1)
+		local _, LateCamera = Make("Late")
+		task.wait(0.2)
+		EarlyCamera.CFrame = CFrame.new(6, 8, 16)
+		LateCamera.FieldOfView = 60
+		BothCamera.CFrame = CFrame.new(6, 8, 16)
+		PlaceCamera.CFrame = CFrame.new(6, 8, 16)
+		for _, Camera in Changed do
+			Camera.CFrame = CFrame.new(6, 8, 16)
+			Camera.FieldOfView = 50
+		end
+		Nil.CurrentCamera = nil
+		Mine.CurrentCamera = nil
+		for _, Frame in { Back, Bare, Again } do
+			Frame.Parent = game:GetService("ServerStorage")
+		end
+		task.wait(0.1)
+		BackCamera.CFrame = CFrame.new(6, 8, 16)
+		for _, Frame in { Back, Bare, Again } do
+			Frame.Parent = Gui
+		end
+	end,
+	Client = function(Context)
+		local Gui = workspace:WaitForChild("Board"):WaitForChild("Gui")
+		local Early = Gui:WaitForChild("Early")
+		assert(Early.CurrentCamera == nil)
+		local Own = Early:Clone()
+		Own.Name = "ClientClone"
+		Own.Parent = Gui
+		local function Give(Name)
+			local Camera = Instance.new("Camera")
+			Camera.CFrame = CFrame.new(1, 2, 3)
+			Camera.FieldOfView = 60
+			Gui:WaitForChild(Name).CurrentCamera = Camera
+			return Camera
+		end
+		local Both, Mine = Give("Both"), Give("Mine")
+		Give("Place")
+		local Back, Bare, Again = Give("Back"), Give("Bare"), Give("Again")
+		local Angle, Focus, Parent, Same = Give("Angle"), Give("Focus"), Give("Parent"), Give("Same")
+		local Named = {}
+		for _, Name in { "Back", "Bare" } do
+			Gui[Name].Changed:Connect(function(Property)
+				table.insert(Named, `{Name}.{Property}`)
+			end)
+		end
+		task.wait(0.5)
+		table.sort(Named)
+		assert(table.concat(Named, " ") == "Back.Parent Back.Parent Bare.Parent Bare.Parent", table.concat(Named, " "))
+		assert(Gui.Back.CurrentCamera == Back and Gui.Bare.CurrentCamera == Bare and Gui.Again.CurrentCamera == Again, "a frame back has the client's")
+		Again.FieldOfView = 30
+		assert(Gui.Both.CurrentCamera == Both and Gui.Mine.CurrentCamera == Mine, "the client's own cameras stay")
+		Both.CFrame = CFrame.new(-1, -2, -3)
+		Angle.FieldOfView = 30
+		Focus.Focus = CFrame.new(4, 4, 4)
+		Parent.Parent = Gui
+		Same.CFrame = CFrame.new(1, 2, 3)
+		Same.FieldOfView = 60
+	end,
+}
+"##,
+    )
+    .unwrap();
+    let empty = dir.join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let out = dir.join("out");
+    let mount = format!("ReplicatedStorage/Saved={}", saved.to_string_lossy());
+    let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &empty.to_string_lossy(), "--seconds", "0.8", "--run-context", "loopback", "--out", &out.to_string_lossy(), "--mount", &mount]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let summary = run::record(&run::parse(&words, true).unwrap(), &Host::default()).unwrap();
+    assert_eq!(summary["status"], "ok", "{summary}");
+    let scene = rbx_binary::from_reader(std::fs::read(out.join("scene.rbxm")).unwrap().as_slice()).unwrap();
+    let playback: serde_json::Value = serde_json::from_slice(&std::fs::read(out.join("playback.json")).unwrap()).unwrap();
+    // each frame's view as it appears, and what the playback last sets of it
+    let view = |name: &str| {
+        let frame = scene.descendants().find(|instance| instance.name == name && instance.class == "ViewportFrame").unwrap_or_else(|| panic!("{name} recorded"));
+        let (Some(Variant::CFrame(cframe)), Some(&Variant::Float32(fov))) =
+            (frame.properties.get(&rbx_dom_weak::ustr("CameraCFrame")), frame.properties.get(&rbx_dom_weak::ustr("CameraFieldOfView")))
+        else {
+            panic!("{name} holds no view")
+        };
+        let target = format!("Board.Gui.{name}");
+        let last = |property: &str| {
+            let sets = playback["actions"].as_array().unwrap().iter().filter(|a| a["target"] == target.as_str() && !a["set"][property].is_null()).map(|a| (a["at"].as_f64().unwrap(), a["set"][property].clone()));
+            let keys = playback["tweens"].as_array().unwrap().iter().filter(|t| t["target"] == target.as_str() && t["property"] == property);
+            let keys = keys.flat_map(|t| t["keys"].as_array().unwrap().iter().map(|key| (key["at"].as_f64().unwrap(), key["value"].clone())));
+            sets.chain(keys).max_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, value)| value)
+        };
+        let place = last("CameraCFrame").map_or([cframe.position.x, cframe.position.y, cframe.position.z], |value| [0usize, 1, 2].map(|axis| value[axis].as_f64().unwrap() as f32));
+        // (degrees, as far as playback.json's five decimals tell)
+        let degrees = |radians: f64| (radians.to_degrees() * 1e3).round() / 1e3;
+        ([cframe.position.x, cframe.position.y, cframe.position.z], degrees(f64::from(fov)), place, degrees(last("CameraFieldOfView").map_or(f64::from(fov), |value| value.as_f64().unwrap())))
+    };
+    let (start, wide, narrow) = ([0.0, 0.0, 12.0], 70.0, 40.0);
+    for (name, expected) in [
+        ("Early", (start, narrow, [6.0, 8.0, 16.0], narrow)),
+        ("EarlyClone", (start, narrow, start, narrow)),
+        ("ClientClone", (start, narrow, start, narrow)),
+        ("Late", (start, narrow, start, 60.0)),
+        ("Nil", (start, narrow, [0.0; 3], wide)),
+        ("Both", ([1.0, 2.0, 3.0], 60.0, [-1.0, -2.0, -3.0], 60.0)),
+        ("Mine", ([1.0, 2.0, 3.0], 60.0, [0.0; 3], wide)),
+        ("Place", ([1.0, 2.0, 3.0], 60.0, [6.0, 8.0, 16.0], 60.0)),
+        ("Back", ([1.0, 2.0, 3.0], 60.0, [6.0, 8.0, 16.0], narrow)),
+        ("Bare", ([1.0, 2.0, 3.0], 60.0, [0.0; 3], wide)),
+        ("Again", ([1.0, 2.0, 3.0], 60.0, [1.0, 2.0, 3.0], 30.0)),
+        ("Angle", ([1.0, 2.0, 3.0], 60.0, [1.0, 2.0, 3.0], 30.0)),
+        ("Focus", ([1.0, 2.0, 3.0], 60.0, [1.0, 2.0, 3.0], 60.0)),
+        ("Parent", ([1.0, 2.0, 3.0], 60.0, [1.0, 2.0, 3.0], 60.0)),
+        ("Same", ([1.0, 2.0, 3.0], 60.0, [6.0, 8.0, 16.0], 50.0)),
+        ("Saved", ([2.0, 3.0, 4.0], 28.648, [2.0, 3.0, 4.0], 28.648)),
+    ] {
+        assert_eq!(view(name), expected, "{name}: {playback}");
+    }
+}
+
 /// CollisionGroups replicate from server to client at join and on later register/rename/unregister/collidable mutations,
 /// and Players.PlayerAdded fires before Players.ChildAdded for a joining player (with Team already assigned).
 #[test]

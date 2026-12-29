@@ -8,7 +8,11 @@ use rustc_hash::FxHashMap;
 /// after the join): every one arrives but LocalTransparencyModifier. rbx-dom's NotReplicated tag of a property is not used (a class's
 /// is: [`stays_on_server`]): it marks a property not sent as itself (a script's Enabled, sent as Disabled; a part's Color, Size and Position; a Decal's ColorMap, sent as
 /// its Texture), whose value arrives all the same. A Workspace's CurrentCamera is each side's own, and its InsertPoint stays where
-/// it was written (measured, Studio 0.751: tools/parity/probes/loopback/world_not_replicated.luau); Parent is the hierarchy's. A player's Team each side works
+/// it was written (measured, Studio 0.751: tools/parity/probes/loopback/world_not_replicated.luau); Parent is the hierarchy's. A ViewportFrame's
+/// CurrentCamera is each side's own too, while the view it draws through replicates: a server that gives its frame another camera or nil
+/// leaves the one a client's script gave the copy, and each property of the view is whichever side's was written last. The server's arrive one
+/// by one, as each changed there, while any change of the client's own camera gives the frame both again (Studio 0.751:
+/// tools/parity/probes/loopback/viewport_current_camera.luau; world/camera.rs `viewed` and `camera_changed`). A player's Team each side works
 /// out from its TeamColor, Neutral and that side's teams (services/teams.rs; loopback/team_links.luau: the client's events
 /// are those of the TeamColor and Neutral it receives). A joint's Transform (a Motor6D's, an AnimationConstraint's, a Bone's: the
 /// classes that have one) stays on the side that wrote it, either way, and so does where it puts the parts: each side's Animator
@@ -16,11 +20,12 @@ use rustc_hash::FxHashMap;
 /// Transform written on either side reads the identity on the others, the part it moves at rest there;
 /// tools/parity/probes/loopback/animation_replication.luau; animation/mod.rs receive).
 #[doc(hidden)]
-pub const NOT_REPLICATED: [(Option<&str>, &str); 5] = [
+pub const NOT_REPLICATED: [(Option<&str>, &str); 6] = [
     (None, "LocalTransparencyModifier"),
     (None, "Transform"),
     (Some("Workspace"), "CurrentCamera"),
     (Some("Workspace"), "InsertPoint"),
+    (Some("ViewportFrame"), "CurrentCamera"),
     (Some("Player"), "Team"),
 ];
 

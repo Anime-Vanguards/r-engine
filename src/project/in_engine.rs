@@ -1599,7 +1599,9 @@ pub(crate) fn note_rojo_ref(state: &mut State, instance: InstanceId) {
 /// top `id`, unless it has a string `Rojo_Id` attribute, which wins; each `Rojo_Target_<Property>` attribute naming the id of one
 /// instance sets that Ref property to it. An id no instance or two have sets nothing, nor does a property the class lacks or
 /// `Name`; a value that is no string is reported as Rojo warns of it; a property that is no Ref is reported in rbx_binary's words,
-/// as Rojo refuses the build. The attributes stay. Nothing to do (the usual case) costs a check of two empty lists.
+/// as Rojo refuses the build. A ViewportFrame's CurrentCamera stays nil, as in the model files read here (plan/in_project.rs): Rojo writes it to the
+/// place, and Studio reads nothing of it (Studio 0.751 with a place Rojo 7.8.0 built, in Edit mode and on a play test's server and client).
+/// The attributes stay. Nothing to do (the usual case) costs a check of two empty lists.
 pub fn resolve_rojo_refs(engine: &Engine) {
     let (ids, holders) = {
         let mut state = engine.state.borrow_mut();
@@ -1653,7 +1655,7 @@ pub fn resolve_rojo_refs(engine: &Engine) {
                 let Some(&Some(target)) = by_id.get(id.to_str_lossy().as_ref()) else { continue };
                 let class = state.dom.at(holder).class;
                 let Some(info) = reflection.name_id(property).and_then(|name| reflection.class_property(class, name)) else { continue };
-                if property == "Name" {
+                if property == "Name" || property == "CurrentCamera" && &*reflection.class(class).name == "ViewportFrame" {
                     continue;
                 }
                 if info.instance_type.is_none() {

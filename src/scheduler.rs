@@ -716,6 +716,20 @@ impl Scheduler {
         self.watch_charge(seconds);
     }
 
+    /// [`Self::charge_priced`] for what a change cost beyond the price of the write or call that made it, which may be recorded only after
+    /// the change: a profile adds it to that one (boundary.rs add_change_cost), or to the whole call the engine's Luau prices itself. The
+    /// tally counts it either way: that price doesn't hold it.
+    pub fn charge_change(&self, seconds: f64) {
+        crate::cost::tally_charge(seconds);
+        if self.is_muted() {
+            return self.charge_priced(seconds);
+        }
+        crate::boundary::charged(seconds);
+        crate::boundary::add_change_cost(seconds, self.resume_depth > 0);
+        self.work.set(self.work.get() + seconds);
+        self.watch_charge(seconds);
+    }
+
     /// The work charged since the last take: the engine calls' and the VM's own since then, in the clock's seconds (a timing
     /// check's factor on it: [`Scheduler::price_scale`]; the totals, work_total, stay without it).
     fn take_work(&mut self) -> f64 {

@@ -101,6 +101,12 @@ pub fn install(engine: &Rc<Engine>) {
     if let Some(name) = engine.reflection.name_id("NearPlaneZ") {
         behaviors.add_getter(camera, name, Rc::new(|_, engine, id| Ok(LuaValue::Number(-f64::from(near_plane(engine, id))))));
     }
+    let name = |name: &str| engine.reflection.name_id(name);
+    if let (Some(frame), Some(fov), Some(kept_cframe), Some(kept_fov)) =
+        (engine.reflection.class_id("ViewportFrame"), name("FieldOfView"), name("CameraCFrame"), name("CameraFieldOfView"))
+    {
+        engine.state.borrow_mut().cameras.view_names = Some(in_kinds::ViewNames { frame, camera, cframe: cframe_name(engine), fov, kept_cframe, kept_fov });
+    }
     // FieldOfView stays within 1 to 120 degrees, and a NaN written leaves it as it was (measured on a new camera and the
     // CurrentCamera: 0.5, -0, 1e-40 and -inf read 1, 120.5 and inf 120, a string that is no number 1 as it reads 0; a tween
     // past 120 ends at 120, and writing 200 at 120 fires no Changed)
@@ -119,9 +125,7 @@ pub fn install(engine: &Rc<Engine>) {
                     // camera_fov.rs)
                     let radians = degrees.clamp(1.0, 120.0) as f32 * std::f32::consts::PI / 180.0;
                     if super::super::camera_fov::radians(&engine.state.borrow(), name, id).to_bits() != radians.to_bits() {
-                        let read = radians * 180.0 / std::f32::consts::PI;
-                        engine.state.borrow_mut().cameras.radians.insert(id, (read.to_bits(), radians));
-                        crate::lua::instance::set_property(engine, id, name, Value::Number(f64::from(read)));
+                        super::super::camera_fov::keep(&mut engine.state.borrow_mut(), &engine.reflection, &engine.hooks.borrow(), id, name, radians);
                     }
                 }
                 Ok(())

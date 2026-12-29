@@ -68,6 +68,18 @@ fn tally(key: String, seconds: f64) {
     });
 }
 
+/// Ends [`enable_tally`]: for a test, whose process runs others.
+#[doc(hidden)]
+pub fn disable_tally() {
+    TALLY_ON.store(false, Ordering::Relaxed);
+}
+
+/// The seconds of every charge counted on this thread so far, without the property writes, which are among them already
+#[doc(hidden)]
+pub fn tallied() -> f64 {
+    TALLY.with(|table| table.borrow().iter().filter(|(key, _)| key.starts_with("charge ")).map(|(_, (_, seconds))| seconds).sum())
+}
+
 pub fn dump_tally() {
     if !TALLY_ON.load(Ordering::Relaxed) {
         return;
@@ -3622,6 +3634,18 @@ fn camera_write(property: &str, placed: bool) -> Option<f64> {
         ("FieldOfView", false) => 0.12e-6,
         _ => return None,
     })
+}
+
+/// What a change of a Camera costs beyond the write's own price for each ViewportFrame that looks through it (world/camera.rs
+/// camera_changed): one that takes another view ([`VIEW_TAKEN`]) and one whose view stays as it is, as with a Focus written
+/// ([`VIEW_KEPT`]). Studio 0.751, a play test's client and server, two sessions each: os.clock around 199 to 2,000 writes of another
+/// value each to a Camera out of the Workspace with 0 to 1,000 frames, the median of nine: CFrame 0.072 to 0.084 us a frame from
+/// 100 frames on, FieldOfView 0.077 to 0.108, Focus 0.011 to 0.016. At 10,000 frames the first two cost 0.17 to 0.22 a frame, which
+/// isn't priced.
+pub const VIEW_TAKEN: f64 = 0.085e-6;
+pub const VIEW_KEPT: f64 = 0.013e-6;
+pub fn views_followed(taken: usize, kept: usize) -> f64 {
+    taken as f64 * VIEW_TAKEN + kept as f64 * VIEW_KEPT
 }
 
 /// A script's write of a Sound's TimePosition or PlaybackSpeed (world/sound.rs script_write), `[client, server]` (index by

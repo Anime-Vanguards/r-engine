@@ -453,6 +453,8 @@ The number goes up by one with a change that makes a renderer draw what a record
 | none (version 1) | A character's body parts may not hold the colours of its `BodyColors`: draw them in the `BodyColors`' colours. |
 | `2` | Each body part's `Color` is what was last written to it, by a `BodyColors` or a script: draw that, and don't read the `BodyColors`. |
 
+A `ViewportFrame`'s `CameraFieldOfView`, in the scene and in the playback, is in radians, as in a file, and a place file's own frames always were. Recordings of a `CurrentCamera`'s view made before that hold degrees, under the same number. A camera's `FieldOfView` is 1 to 120 degrees, so a renderer tells most of them apart: a value above 2.0944 (120 degrees in radians) is degrees, any other radians. An old recording of a camera at 1 to 2.0944 degrees can't be told from a new one and is read as radians: 1 draws as 57.3 degrees and 2 as 114.6. Record it again to draw it right.
+
 ### The sound log (`events.json` `sounds`)
 
 The sound log says what a mixer needs to play a recording's sounds back: a row for each change of what a Sound plays, written when the change happens, with everything it plays from then on. `events.json` holds `"soundVersion": 2`. A file without `soundVersion` is version 1: rows of `event` `play` (a `Play`, `Resume` or `PlayLocalSound` call) or `stop` (`Stop` or `Pause`) with `time, frame, event, local, sound, soundId, volume, playbackSpeed`, read when the frame was sampled.

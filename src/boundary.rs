@@ -397,6 +397,11 @@ struct Access {
     crossing: Option<((u32, u32), bool, bool)>,
     /// what the reads and writes nested in it charged (seconds), not its own
     nested: f64,
+    /// what its change cost beyond its price (seconds), for the crossing it records once it's done ([`add_change_cost`])
+    ahead: f64,
+    /// whether a call was recorded since it began: a change that comes now is that call's (an access whose write raised stays here until
+    /// the frame ends)
+    passed: bool,
 }
 
 /// A property read or write begins: what the VM's call counters read now, so its end can book what its own C and host
@@ -409,7 +414,7 @@ pub fn access_begin(state: *mut ffi::lua_State) {
     }
     let counters = unsafe { &*crate::cost::lua_workcounters(state) };
     let at = (counters.ccalls, counters.hostcalls, counters.hostnanos);
-    with(|recorder| recorder.accesses.push(Access { at, crossing: None, nested: 0.0 }));
+    with(|recorder| recorder.accesses.push(Access { at, crossing: None, nested: 0.0, ahead: 0.0, passed: false }));
 }
 
 /// A property read or write ends: when the crossing it recorded was a repeat read or an unchanged write, what the script's
@@ -584,6 +589,23 @@ pub fn add_cost(seconds: f64) {
     });
 }
 
+/// What a change cost beyond the price of what made it (the ViewportFrames that follow a camera), added to that crossing: a property's
+/// write is recorded once it's done, so the write under way gets it then; a method and a Parent's write are recorded before the change,
+/// and the last crossing is theirs. With no script running (`running`) the change is the engine's own, a tween's step, and no crossing's.
+#[inline]
+pub fn add_change_cost(seconds: f64, running: bool) {
+    let mut last = running;
+    with(|recorder| {
+        if let Some(access) = recorder.accesses.last_mut().filter(|access| access.crossing.is_none() && !access.passed) {
+            access.ahead += seconds;
+            last = false;
+        }
+    });
+    if last {
+        add_cost(seconds);
+    }
+}
+
 /// Called from the VM interrupt (a call, return or loop edge): books the datatype operations the VM counted since the
 /// last safepoint to the call site that safepoint was at, then notes this one.
 ///
@@ -649,7 +671,14 @@ impl Recorder {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn count_n(&mut self, kind: Kind, site: u32, member: u32, times: u64, cost: f64, changed: bool) {
+    fn count_n(&mut self, kind: Kind, site: u32, member: u32, times: u64, mut cost: f64, changed: bool) {
+        if let Some(access) = self.accesses.last_mut().filter(|access| access.crossing.is_none()) {
+            match kind {
+                Kind::Get | Kind::Set => cost += std::mem::take(&mut access.ahead),
+                Kind::Method | Kind::Event | Kind::Create => access.passed = true,
+                Kind::Datatype => {}
+            }
+        }
         let phase = &mut self.phases[self.current];
         let stat = phase.stats.entry((site, member)).or_default();
         stat.count += times;
@@ -662,8 +691,11 @@ impl Recorder {
             stat.unchanged_cost += cost;
         }
         let unchanged = kind == Kind::Set && !changed;
-        self.last = Some((site, member));
-        self.last_saved = (false, unchanged);
+        // (what the VM counted up to a safepoint is no crossing: the call before it is still the one that costs more, add_cost)
+        if kind != Kind::Datatype {
+            self.last = Some((site, member));
+            self.last_saved = (false, unchanged);
+        }
         if matches!(kind, Kind::Get | Kind::Set)
             && let Some(access) = self.accesses.last_mut().filter(|access| access.crossing.is_none())
         {

@@ -3,6 +3,7 @@
 use super::*;
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
+use std::collections::BTreeSet;
 
 /// What cameras hold beyond their properties (`State::cameras`): the roll SetRoll gave a camera, float32. A CFrame write keeps
 /// it; CameraType leaving Scriptable drops it (measured: Fixed and back to Scriptable reads 0). Also the field of view a
@@ -38,6 +39,15 @@ pub struct Cameras {
     /// An Interpolate step is writing CFrame and Focus (not a script's write)
     #[doc(hidden)]
     pub stepping: bool,
+    /// The ViewportFrames each camera is the CurrentCamera of (camera.rs `viewed`)
+    #[doc(hidden)]
+    pub views: FxHashMap<InstanceId, BTreeSet<InstanceId>>,
+    /// The list camera.rs `camera_changed` goes through them with, empty between its runs
+    #[doc(hidden)]
+    pub followers: Vec<InstanceId>,
+    /// What those are followed by, once the cameras are installed
+    #[doc(hidden)]
+    pub view_names: Option<ViewNames>,
     /// The stack the hierarchy hook walks a moved subtree with, kept between its runs (camera_moves.rs)
     #[doc(hidden)]
     pub walk: Vec<(InstanceId, Option<InstanceId>)>,
@@ -46,10 +56,29 @@ pub struct Cameras {
     pub walked: Vec<(InstanceId, Option<InstanceId>)>,
 }
 
+/// A ViewportFrame's class and a Camera's, what the view is taken from (the Camera's CFrame and FieldOfView) and where the frame keeps it
+/// (CameraCFrame and CameraFieldOfView)
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct ViewNames {
+    pub frame: ClassId,
+    pub camera: ClassId,
+    pub cframe: NameId,
+    pub fov: NameId,
+    pub kept_cframe: NameId,
+    pub kept_fov: NameId,
+}
+
 impl Cameras {
     #[inline]
     #[doc(hidden)]
     pub fn has_active_tweens(&self) -> bool {
         !self.stepping && !self.tweens.is_empty()
+    }
+
+    /// Whether `name` is where a ViewportFrame keeps its view
+    #[doc(hidden)]
+    pub fn is_view(&self, name: NameId) -> bool {
+        self.view_names.is_some_and(|names| name == names.kept_cframe || name == names.kept_fov)
     }
 }

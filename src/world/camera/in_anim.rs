@@ -51,5 +51,6 @@ pub fn install_methods(engine: &Rc<Engine>, add: &mut impl FnMut(&str, super::su
         state.cameras.tweens.remove(&id);
         state.cameras.screened.remove(&id);
         state.cameras.near.remove(&id);
+        view_freed(state, id);
     }));
 }

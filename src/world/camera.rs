@@ -333,6 +333,108 @@ pub fn current(engine: &Engine) -> Option<InstanceId> {
 #[doc(hidden)]
 pub const AFTER_NIL: (f32, f32) = (0.62469506, 0.7808688);
 
+/// `name` of `id` changed (instance/in_world.rs notify_changed_hooks), `old` its value before. A ViewportFrame keeps the view it draws
+/// its world through in itself, in CameraCFrame and CameraFieldOfView (radians, float32), which no script reaches: its CurrentCamera's
+/// from the write of that on, each change of the camera at once, wherever the camera is, until the camera is destroyed ([`view_ended`]), and
+/// a new frame's once CurrentCamera is written nil. So what has no CurrentCamera of its own keeps the view all the same: a clone, a file, and on a client a server's frame, which
+/// follows the server's camera. A nil written where CurrentCamera is nil already changes no view, and no Changed tells of a view (measured,
+/// Studio 0.751, an edit session and a play test's client: what SerializeInstancesAsync writes of frames never given a camera, given one,
+/// one that moved, one that was destroyed, nil, and of their clones; tools/parity/probes/loopback/viewport_current_camera.luau).
+#[inline]
+#[doc(hidden)]
+pub fn viewed(state: &mut crate::State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
+    if name == K::CurrentCamera as NameId {
+        camera_given(state, reflection, hooks, id, old);
+    } else if !state.cameras.views.is_empty() && state.cameras.view_names.is_some_and(|names| names.camera == state.dom.at(id).class) {
+        camera_changed(state, reflection, hooks, id);
+    }
+}
+
+/// A property of `camera` changed, whichever: each frame that looks through it takes both parts of its view, also the part that stayed as it
+/// was. That shows on a client, where the server's writes to the frame's view may have come in between (Studio 0.751, a play test's client,
+/// two sessions of what SerializeInstancesAsync writes: after the server's CFrame and FieldOfView came, the client's own camera given
+/// another FieldOfView, Focus, Name or Parent brings back its CFrame and FieldOfView; a value it holds, a child or its Folder's move
+/// don't. An attribute or a tag does too there, not here). The script pays for each frame (cost.rs views_followed).
+#[inline(never)]
+fn camera_changed(state: &mut crate::State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, camera: InstanceId) {
+    let cameras = &mut state.cameras;
+    let Some(followers) = cameras.views.get(&camera) else { return };
+    // (those that follow it now, in a list whose room is kept between changes)
+    let mut frames = std::mem::take(&mut cameras.followers);
+    frames.extend(followers.iter().copied());
+    let taken = frames.iter().filter(|&&frame| keep_view(state, reflection, hooks, frame, Some(camera))).count();
+    let work = crate::cost::views_followed(taken, frames.len() - taken);
+    frames.clear();
+    state.cameras.followers = frames;
+    // (PivotTo's too, whose own price doesn't hold the frames)
+    state.sched.charge_change(work);
+}
+
+#[inline(never)]
+fn camera_given(state: &mut crate::State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, frame: InstanceId, old: Option<&Value>) {
+    if state.cameras.view_names.is_none_or(|names| names.frame != state.dom.at(frame).class) {
+        return;
+    }
+    if let Some(old) = old.and_then(Value::as_instance) {
+        unfollow(state, old, frame);
+    }
+    let camera = state.dom.raw_get(frame, K::CurrentCamera as NameId).and_then(Value::as_instance).filter(|&camera| state.dom.get(camera).is_some());
+    if let Some(camera) = camera {
+        state.cameras.views.entry(camera).or_default().insert(frame);
+    }
+    keep_view(state, reflection, hooks, frame, camera);
+}
+
+/// Stores `camera`'s view in `frame`, a new ViewportFrame's without one. Returns whether the frame had another.
+fn keep_view(state: &mut crate::State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, frame: InstanceId, camera: Option<InstanceId>) -> bool {
+    let Some(names) = state.cameras.view_names else { return false };
+    let kept = match camera {
+        Some(camera) => {
+            let fov = super::camera_fov::radians(state, names.fov, camera);
+            [(names.kept_cframe, state.dom.raw_get(camera, names.cframe).cloned()), (names.kept_fov, Some(Value::Number(f64::from(fov))))]
+        }
+        None => [names.kept_cframe, names.kept_fov].map(|name| (name, state.dom.defaults.get(names.frame, name).cloned())),
+    };
+    let mut other = false;
+    for (name, value) in kept {
+        if let Some(value) = value {
+            other |= core::raw_set_unsignalled(state, reflection, hooks, frame, name, value);
+        }
+    }
+    other
+}
+
+fn unfollow(state: &mut crate::State, camera: InstanceId, frame: InstanceId) {
+    if let Some(frames) = state.cameras.views.get_mut(&camera) {
+        frames.remove(&frame);
+        if frames.is_empty() {
+            state.cameras.views.remove(&camera);
+        }
+    }
+}
+
+/// `id` was destroyed: the frames whose CurrentCamera it is keep it and the view it had, and follow it no more, as Destroy ends every
+/// connection to a camera. One given a camera destroyed before follows it, and so does one whose camera only left its parent (measured with
+/// the same).
+#[inline]
+#[doc(hidden)]
+pub fn view_ended(state: &mut crate::State, id: InstanceId) {
+    if !state.cameras.views.is_empty() {
+        state.cameras.views.remove(&id);
+    }
+}
+
+/// `id` is about to be freed: a camera nothing looks through any more, or a ViewportFrame that followed one
+#[doc(hidden)]
+pub fn view_freed(state: &mut crate::State, id: InstanceId) {
+    if state.cameras.views.is_empty() || state.cameras.views.remove(&id).is_some() {
+        return;
+    }
+    if let Some(&Value::Instance(camera)) = state.dom.at(id).stored(K::CurrentCamera as NameId) {
+        unfollow(state, camera, id);
+    }
+}
+
 /// Whether the CurrentCamera is in the Workspace: [`settle_current`] has nothing to do
 #[doc(hidden)]
 pub fn settled(engine: &Engine) -> bool {

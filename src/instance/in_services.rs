@@ -551,5 +551,6 @@ pub fn finish_destroy(state: &mut State, id: InstanceId) {
     if retired {
         state.sched.defer(JobTarget::DisconnectAll(id), Vec::new());
     }
+    super::super::world::camera::view_ended(state, id);
     super::super::services::collections::destroyed(state, id);
 }
