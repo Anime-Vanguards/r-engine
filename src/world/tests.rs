@@ -3384,6 +3384,8 @@ fn a_part_leaving_every_world_pays_for_the_joints_it_takes_out_of_their_lists() 
             return Spent
         end
         -- (within 0.1 us: the Luau around the write varies by a few ns between scenes)
+        -- Begin every case at a Heartbeat so its part spends a full frame in the Workspace.
+        task.wait()
         local Alone, Disabled, Out = Leaving(0, "one"), Leaving(1000, "disabled"), Leaving(1000, "out")
         assert(math.abs(Disabled - Alone) < 1e-7 and math.abs(Out - Alone) < 1e-7, string.format("%.4g disabled, %.4g out of the DataModel, %.4g alone", Disabled, Out, Alone))
         local One, Many = Leaving(1000, "one"), Leaving(1000, "many")
@@ -15212,6 +15214,8 @@ fn a_parts_changes_and_moves_pay_for_the_levels_above_it() {
         -- (the second difference over chains of 10, 20 and 30 parts leaves the levels' prices alone: 100 levels' worth)
         local function Second(To) return Move(30, To) - 2 * Move(20, To) + Move(10, To) end
         Is("chains of parts into the Workspace", Second(workspace), {chain_in:e})
+        -- Without this wait only the first chain can leave in the frame it entered.
+        task.wait()
         Is("chains of parts out of the Workspace", Second(nil), {chain_out:e})
         "##,
             f100 = folders(100, 0),
