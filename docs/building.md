@@ -73,13 +73,14 @@ cargo test --release         # Runs engine, VM, and process-guard tests
 cargo test --profile iter <name>  # Quicker test iteration: release semantics, own crates at opt-level 1
 ```
 
-The library is a chain of 21 crates (`crates/r-engine-*`, listed in [layout.md](layout.md#crates)), so no compiler process needs much memory and an edit rebuilds only the crate it is in and those that depend on it. `cargo check -p r-engine-world` checks one of them and what it stands on.
+The [library crates](layout.md#crates) let Cargo check independent parts in parallel and reuse them across edits. For example, `cargo check --locked -p r-engine-sound` checks sound and its dependencies without building animation or GUI. Check the finished library with `cargo check --locked -p r-engine --lib` to include the services that tie them together.
 
 The library is compiled once, for the program and for its tests, which are crates of their own: `crates/r-engine-tests-*`, each a root `src/crate_tests_*.rs` that declares the test files beside the modules they test. `cargo test --profile iter -p r-engine-tests-world <name>` builds the library and that one crate; `cargo test <name>` builds them all and finds the test wherever it is.
 
 For a change to curve keys, rotations or clip sampling, run `cargo test --profile iter --locked -p r-engine-test-animation --lib animation::`.
-This optional target compiles the engine's math files directly with `glam`. The engine runs the same tests along with its loading, scripting and playback checks.
-Use `cargo test --profile iter --locked -p r-engine-tests-sim -p r-engine-tests-in-world animation::` for those checks. The release suite remains unchanged.
+The explicit `--lib` selects the standalone target even with `test = false`. It compiles the engine's math files directly with `glam`.
+The regular suite skips this target because it already runs the same 19 tests alongside the loading, scripting and playback checks.
+Run those together with `cargo test --profile iter --locked -p r-engine-tests-sim -p r-engine-tests-in-world animation::`.
 
 The patched Luau VM (`vendor/luau0-src`), `vendor/mlua-sys`, `vendor/ustr`, and Lune's Roblox datatypes (`vendor/lune-roblox`, `vendor/lune-utils`) are vendored in-tree from pinned upstream archives plus `patches/`. Never edit `vendor/` directly; edit `patches/` and run `node tools/vendor.mjs` (verify with `node tools/vendor.mjs --check`). The archives are downloaded into `.cache/vendor/` and checked against their SHA-256; a download that fails on the network or with HTTP 5xx or 429 is tried again after 2, 4 and 8 s, while any other HTTP error and a checksum mismatch fail at once.
 

@@ -93,6 +93,12 @@ pub mod refs {
     pub use crate::lua::refs::in_engine::{admit, at_capacity};
 }
 #[doc(hidden)]
+pub mod shared_table {
+    #[doc(hidden)]
+    pub mod in_engine;
+    pub use in_engine::engine_work;
+}
+#[doc(hidden)]
 pub mod stand_ins;
 pub mod stubs {
     #[doc(hidden)]

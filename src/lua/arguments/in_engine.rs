@@ -5,6 +5,7 @@ use crate::in_engine::Engine;
 use lune_roblox::datatypes::types as lune;
 use mlua::prelude::*;
 use super::super::Flow;
+use super::super::convert;
 use super::super::raise;
 use super::super::typeof_value;
 
@@ -40,6 +41,33 @@ pub fn is_datatype(engine: &Engine, value: &LuaValue, of: &str) -> bool {
         _ => None,
     };
     quick.unwrap_or_else(|| typeof_value(engine, value) == of)
+}
+
+/// The vector a client takes a text for ([`Text::Parts`]): `COUNT` numbers or more between commas or semicolons, each what its part
+/// starts with, else 0
+#[doc(hidden)]
+pub fn numbers_text<const COUNT: usize>(text: &[u8]) -> Option<[f32; COUNT]> {
+    if !Text::Parts(COUNT).takes(text) {
+        return None;
+    }
+    let mut parts = text.split(|byte| matches!(byte, b',' | b';')).map(|part| convert::in_luacore::leading_number(part).unwrap_or(0.0) as f32);
+    Some(std::array::from_fn(|_| parts.next().unwrap_or(0.0)))
+}
+
+/// The colour a client takes a text for ([`Text::Color`]): three numbers ("1, 2, 3", measured), or six hex digits after "#" or "0x"
+/// (not measured: each pair a byte)
+#[doc(hidden)]
+pub fn color_text(text: &[u8]) -> Option<[f32; 3]> {
+    if !Text::Color.takes(text) {
+        return None;
+    }
+    match text.strip_prefix(b"#").or_else(|| text.strip_prefix(b"0x")).filter(|digits| digits.len() == 6) {
+        Some(digits) => Some([0, 2, 4].map(|at| {
+            let byte = std::str::from_utf8(&digits[at..at + 2]).ok().and_then(|pair| u8::from_str_radix(pair, 16).ok()).unwrap_or(0);
+            f32::from(byte) / 255.0
+        })),
+        None => numbers_text(text),
+    }
 }
 
 /// Methods of `Kind` that need what only this crate and those above it have

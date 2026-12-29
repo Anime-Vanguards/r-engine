@@ -100,6 +100,10 @@ pub(crate) use in_engine::copy_read;
 use in_engine::WeakGetter;
 pub use in_engine::{Observer, Sounds};
 
+#[doc(hidden)]
+pub mod playback;
+pub use playback::{play, resume};
+
 /// Which of Sound's default getters `lua/raw.rs` can answer directly in C without falling back through mlua.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[doc(hidden)]

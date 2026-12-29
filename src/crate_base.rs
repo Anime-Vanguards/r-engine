@@ -145,8 +145,6 @@ pub mod signal {
     #[allow(unused_imports)] pub(crate) use crate::value::Str;
 }
 pub mod sort;
-pub mod sound_length;
-pub mod sound_wave;
 #[doc(hidden)]
 pub mod testing;
 pub mod timing;

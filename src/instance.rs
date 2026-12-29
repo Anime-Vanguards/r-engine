@@ -13,7 +13,10 @@ use super::{
 #[doc(hidden)]
 pub use r_engine_base::instance::in_base;
 #[doc(hidden)]
-pub use r_engine_luacore::instance::in_luacore;
+pub mod in_luacore {
+    pub use r_engine_luacore::instance::in_luacore::*;
+    pub use super::in_kinds::{CopyStep, NEW_PERMITS, NEW_REFUSALS};
+}
 #[doc(hidden)]
 pub use r_engine_kinds::instance::in_kinds;
 pub use in_base::{UNCOPIED, UNSAVED};

@@ -58,7 +58,7 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::world::camera::in_kinds;
 #[doc(hidden)]
-pub use r_engine_script::world::camera::in_script;
+pub use r_engine_engine::world::camera::in_engine as in_script;
 #[doc(hidden)]
 pub use r_engine_physics::world::camera::in_physics;
 pub use in_kinds::Cameras;

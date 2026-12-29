@@ -1,4 +1,4 @@
-//! What the crate `kinds` has of `fetches`, which itself is in `anim`
+//! What the crate `kinds` has of `fetches`, which itself is in `engine`
 
 use std::path::Path;
 

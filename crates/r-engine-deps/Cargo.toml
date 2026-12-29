@@ -1,5 +1,5 @@
-# Every outside crate with all the features r-engine turns on, and nothing else: all of r-engine's crates depend on it, so a build
-# of one of them alone takes the outside crates with the same features and finds them built. A new dependency goes here too.
+# Warm the full library's outside dependencies and feature set together. Individual engine crates
+# name only what they use, so checking one on its own does not build the rest.
 [package]
 name = "r-engine-deps"
 version.workspace = true

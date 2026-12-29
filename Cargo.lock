@@ -1313,7 +1313,6 @@ dependencies = [
  "mlua-sys",
  "png",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-kinds",
  "r-engine-luacore",
@@ -1321,31 +1320,25 @@ dependencies = [
  "r-engine-project",
  "r-engine-script",
  "r-engine-solver",
- "r-engine-sound",
  "r-engine-world",
  "r-object-mesh",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
  "serde",
  "serde_json",
- "toml",
 ]
 
 [[package]]
 name = "r-engine-base"
 version = "0.40.0"
 dependencies = [
- "base64",
  "cc",
  "chrono",
- "dhat",
  "glam",
  "lune-roblox",
- "mimalloc",
  "mlua",
  "mlua-sys",
- "png",
- "r-engine-deps",
+ "num-traits",
  "rayon",
  "rbx_dom_weak",
  "rbx_reflection",
@@ -1354,8 +1347,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "symphonia",
- "toml",
  "zstd",
 ]
 
@@ -1402,18 +1393,15 @@ dependencies = [
  "mlua",
  "mlua-sys",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-kinds",
  "r-engine-luacore",
  "r-engine-project",
  "r-engine-solver",
  "rayon",
- "rbx_binary",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
  "serde_json",
  "symphonia",
- "toml",
 ]
 
 [[package]]
@@ -1424,9 +1412,7 @@ dependencies = [
  "lune-roblox",
  "mlua",
  "mlua-sys",
- "r-engine-anim",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-kinds",
  "r-engine-luacore",
@@ -1434,11 +1420,9 @@ dependencies = [
  "r-engine-project",
  "r-engine-script",
  "r-engine-solver",
- "r-engine-sound",
  "r-engine-world",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
- "toml",
 ]
 
 [[package]]
@@ -1451,7 +1435,6 @@ dependencies = [
  "mlua-sys",
  "r-engine-anim",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-gui",
  "r-engine-kinds",
@@ -1463,7 +1446,6 @@ dependencies = [
  "r-engine-world",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
- "toml",
 ]
 
 [[package]]
@@ -1471,13 +1453,12 @@ name = "r-engine-kinds"
 version = "0.40.0"
 dependencies = [
  "base64",
+ "bytemuck",
  "glam",
  "lune-roblox",
  "mlua",
  "mlua-sys",
  "r-engine-base",
- "r-engine-deps",
- "r-engine-luacore",
  "r-engine-project",
  "r-engine-solver",
  "rayon",
@@ -1486,7 +1467,6 @@ dependencies = [
  "rustybuzz",
  "serde",
  "serde_json",
- "toml",
  "zstd",
 ]
 
@@ -1498,10 +1478,8 @@ dependencies = [
  "mlua",
  "mlua-sys",
  "r-engine-base",
- "r-engine-deps",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
- "toml",
 ]
 
 [[package]]
@@ -1514,10 +1492,8 @@ dependencies = [
  "mlua-sys",
  "r-engine-anim",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-gui",
- "r-engine-guiserv",
  "r-engine-kinds",
  "r-engine-luacore",
  "r-engine-project",
@@ -1528,7 +1504,6 @@ dependencies = [
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
  "serde_json",
- "toml",
 ]
 
 [[package]]
@@ -1541,7 +1516,6 @@ dependencies = [
  "mlua-sys",
  "r-engine-anim",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-gui",
  "r-engine-guiserv",
@@ -1557,9 +1531,7 @@ dependencies = [
  "r-engine-world",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
- "serde",
  "serde_json",
- "toml",
 ]
 
 [[package]]
@@ -1571,16 +1543,13 @@ dependencies = [
  "mlua",
  "mlua-sys",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-kinds",
  "r-engine-luacore",
  "r-engine-project",
- "r-engine-script",
  "r-engine-solver",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
- "toml",
  "zstd",
 ]
 
@@ -1602,10 +1571,7 @@ version = "0.40.0"
 dependencies = [
  "mlua-sys",
  "r-engine-base",
- "r-engine-deps",
- "serde",
  "serde_json",
- "toml",
 ]
 
 [[package]]
@@ -1617,7 +1583,6 @@ dependencies = [
  "mlua",
  "mlua-sys",
  "r-engine-base",
- "r-engine-deps",
  "r-object-archive",
  "rayon",
  "rbx_binary",
@@ -1641,10 +1606,8 @@ dependencies = [
  "glam",
  "mlua",
  "mlua-sys",
- "png",
  "r-engine-anim",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-gui",
  "r-engine-guiserv",
@@ -1668,20 +1631,17 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "toml",
 ]
 
 [[package]]
 name = "r-engine-script"
 version = "0.40.0"
 dependencies = [
- "base64",
  "chrono",
  "lune-roblox",
  "mlua",
  "mlua-sys",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-kinds",
  "r-engine-luacore",
@@ -1689,9 +1649,7 @@ dependencies = [
  "rayon",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
- "serde",
  "serde_json",
- "toml",
 ]
 
 [[package]]
@@ -1703,10 +1661,8 @@ dependencies = [
  "lune-roblox",
  "mlua",
  "mlua-sys",
- "png",
  "r-engine-anim",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-gui",
  "r-engine-kinds",
@@ -1723,8 +1679,6 @@ dependencies = [
  "rustc-hash 2.1.3",
  "serde",
  "serde_json",
- "sha2",
- "toml",
  "zstd",
 ]
 
@@ -1735,10 +1689,8 @@ dependencies = [
  "glam",
  "mlua-sys",
  "r-engine-base",
- "r-engine-deps",
  "rayon",
  "rustc-hash 2.1.3",
- "toml",
 ]
 
 [[package]]
@@ -1750,7 +1702,6 @@ dependencies = [
  "mlua",
  "mlua-sys",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-kinds",
  "r-engine-luacore",
@@ -1761,7 +1712,7 @@ dependencies = [
  "r-engine-world",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
- "toml",
+ "symphonia",
 ]
 
 [[package]]
@@ -1773,7 +1724,6 @@ dependencies = [
  "mlua-sys",
  "r-engine-anim",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-gui",
  "r-engine-guiserv",
@@ -1791,7 +1741,6 @@ dependencies = [
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
  "serde_json",
- "toml",
  "zstd",
 ]
 
@@ -1971,25 +1920,19 @@ dependencies = [
 name = "r-engine-top"
 version = "0.40.0"
 dependencies = [
- "dhat",
  "lune-roblox",
- "mimalloc",
  "mlua",
  "mlua-sys",
  "r-engine-anim",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-kinds",
  "r-engine-luacore",
- "r-engine-motion",
  "r-engine-profiler",
  "r-engine-project",
- "r-engine-record",
  "r-engine-script",
  "r-engine-services",
  "r-object-archive",
- "rayon",
  "rbx_dom_weak",
  "rbx_reflection",
  "rbx_reflection_database",
@@ -1998,7 +1941,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "toml",
  "zstd",
 ]
 
@@ -2011,17 +1953,14 @@ dependencies = [
  "mlua",
  "mlua-sys",
  "r-engine-base",
- "r-engine-deps",
  "r-engine-engine",
  "r-engine-kinds",
  "r-engine-luacore",
  "r-engine-physics",
  "r-engine-project",
- "r-engine-script",
  "r-engine-solver",
  "rbx_dom_weak",
  "rustc-hash 2.1.3",
- "toml",
 ]
 
 [[package]]

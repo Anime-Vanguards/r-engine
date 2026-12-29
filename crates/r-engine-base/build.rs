@@ -4,6 +4,7 @@
 fn main() {
     let root = std::path::Path::new("../..");
     println!("cargo:rerun-if-changed=../../src/vm_assert.cpp");
+    println!("cargo:rerun-if-changed=../../vendor/luau0-src/luau/Common/include/Luau/Common.h");
     cc::Build::new()
         .cpp(true)
         .std("c++17")

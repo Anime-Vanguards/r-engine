@@ -53,14 +53,12 @@ pub mod editable {
 }
 pub mod emulator {
     pub use r_engine_engine::emulator::*;
-    pub use r_engine_motion::emulator::in_motion;
-    pub use r_engine_motion::emulator::in_motion::EmulatorInMotion;
     pub use r_engine_services::emulator::in_services;
     pub use r_engine_services::emulator::in_services::EmulatorInServices;
 }
 pub use r_engine_base::env_track;
 pub mod fetches {
-    pub use r_engine_anim::fetches::*;
+    pub use r_engine_engine::fetches::*;
     pub use r_engine_services::fetches::in_services;
     pub use r_engine_services::fetches::in_services::give;
     pub use r_engine_services::fetches::in_services::take;
@@ -130,39 +128,30 @@ pub mod instance {
     pub use r_engine_services::instance::in_services::set_parent;
 }
 pub mod launch {
-    pub use r_engine_motion::launch::*;
+    pub use r_engine_project::launch::in_project::{Args, split_equals};
 }
 pub mod loopback {
     pub mod bridge {
         pub use r_engine_engine::loopback::bridge::*;
     }
-    pub mod copier {
-        pub use r_engine_motion::loopback::copier::*;
-    }
     pub use r_engine_engine::loopback::in_engine;
     pub use r_engine_kinds::loopback::in_kinds;
-    pub use r_engine_motion::loopback::in_motion;
     pub use r_engine_services::loopback::in_services;
     pub mod lazy {
-        pub use r_engine_motion::loopback::lazy::in_motion;
-        pub use r_engine_motion::loopback::lazy::in_motion::pair_sent;
         pub use r_engine_services::loopback::lazy::*;
     }
     pub mod regions {
         pub use r_engine_kinds::loopback::regions::in_kinds;
-        pub use r_engine_motion::loopback::regions::in_motion;
     }
     pub mod remotes {
         pub use r_engine_engine::loopback::remotes::in_engine;
         pub use r_engine_kinds::loopback::remotes::in_kinds;
-        pub use r_engine_motion::loopback::remotes::in_motion;
     }
     pub mod replicate {
         pub use r_engine_anim::loopback::replicate::in_anim;
         pub use r_engine_engine::loopback::replicate::in_engine;
         pub use r_engine_engine::loopback::replicate::streaming;
         pub use r_engine_kinds::loopback::replicate::in_kinds;
-        pub use r_engine_motion::loopback::replicate::in_motion;
         pub use r_engine_services::loopback::replicate::in_services;
     }
     pub mod sendable {
@@ -172,9 +161,6 @@ pub mod loopback {
     }
     pub mod thread {
         pub use r_engine_engine::loopback::thread::*;
-    }
-    pub mod wire {
-        pub use r_engine_motion::loopback::wire::*;
     }
 }
 pub mod lua {
@@ -223,8 +209,6 @@ pub mod lua {
     pub mod globals {
         pub use r_engine_engine::lua::globals::in_engine;
         pub use r_engine_kinds::lua::globals::in_kinds;
-        pub use r_engine_motion::lua::globals::in_motion;
-        pub use r_engine_motion::lua::globals::in_motion::start;
         pub use r_engine_script::lua::globals::in_script;
         pub use r_engine_services::lua::globals::in_services;
     }
@@ -232,11 +216,6 @@ pub mod lua {
     pub mod instance {
         pub use r_engine_anim::lua::instance::in_anim;
         pub use r_engine_luacore::lua::instance::in_luacore;
-        pub use r_engine_motion::lua::instance::in_motion;
-        pub use r_engine_motion::lua::instance::in_motion::assign;
-        pub use r_engine_motion::lua::instance::in_motion::register;
-        pub use r_engine_motion::lua::instance::in_motion::script_set_property;
-        pub use r_engine_motion::lua::instance::in_motion::script_set_property_planned;
         pub use r_engine_services::lua::instance::in_services;
         pub use r_engine_services::lua::instance::write_flags;
     }
@@ -279,9 +258,6 @@ pub mod lua {
     pub use r_engine_script::lua::normalize;
     pub mod raw {
         pub use r_engine_engine::lua::raw::*;
-        pub use r_engine_motion::lua::raw::in_motion;
-        pub use r_engine_motion::lua::raw::in_motion::install;
-        pub use r_engine_motion::lua::raw::in_motion::set_metatable;
         pub use r_engine_services::lua::raw::in_services;
         pub use r_engine_services::lua::raw::in_services::instance_new_function;
         pub use r_engine_services::lua::raw::in_services::remember_index_function;
@@ -311,13 +287,8 @@ pub mod lua {
         pub use r_engine_script::lua::stand_ins::in_script::SWITCHED_OFF;
         pub use r_engine_script::lua::stand_ins::in_script::StandInInScript;
     }
-    pub mod stubs {
-        pub use r_engine_motion::lua::stubs::*;
-    }
     pub use r_engine_script::lua::thread_safety;
     pub mod types {
-        pub use r_engine_motion::lua::types::in_motion;
-        pub use r_engine_motion::lua::types::in_motion::register;
         pub use r_engine_script::lua::types::*;
         pub use r_engine_services::lua::types::in_services;
     }
@@ -333,7 +304,6 @@ pub mod lua {
         pub use r_engine_services::lua::vms::in_services;
         pub use r_engine_services::lua::vms::in_services::studio_globals;
     }
-    pub use r_engine_motion::lua::globals::in_motion::start;
     pub use r_engine_services::lua::cfunction::over_rust as named;
     pub use r_engine_services::lua::in_services::library_function;
     pub use r_engine_services::lua::in_services::wrapped;
@@ -367,9 +337,6 @@ pub mod meshes_collision {
     pub use r_engine_engine::meshes_collision::in_engine::receive;
 }
 pub use r_engine_base::microprofile;
-pub mod mount {
-    pub use r_engine_motion::mount::*;
-}
 pub mod output {
     pub use r_engine_base::output::*;
     pub use r_engine_engine::output::in_engine;
@@ -509,20 +476,6 @@ pub mod project {
     pub use r_engine_services::project::in_services::mount_place_content;
     pub use r_engine_services::project::in_services::mount_subtree;
 }
-pub mod record {
-    pub use r_engine_record::record::*;
-    pub mod run {
-        pub use r_engine_record::record::run::*;
-        #[doc(hidden)]
-        pub mod in_top;
-        #[allow(unused_imports)] pub(crate) use crate::launch;
-        #[allow(unused_imports)] pub(crate) use crate::project;
-        pub use crate::record::run::in_top::batch_cli;
-        pub use crate::record::run::in_top::cli;
-        pub use crate::record::run::in_top::cli_in_process;
-        #[allow(unused_imports)] pub(crate) use r_engine_motion::launch::Host;
-    }
-}
 pub mod reflection {
     pub use r_engine_base::reflection::*;
     pub use r_engine_engine::reflection::in_engine;
@@ -546,7 +499,10 @@ pub mod scripts {
     pub use r_engine_services::scripts::in_services::start_now;
 }
 #[cfg(feature = "cli")]
-pub mod serve;
+pub mod serve {
+    // Lune also uses the token formatter. The service itself needs recording.
+    pub mod token;
+}
 pub mod services {
     pub use r_engine_services::services::*;
     pub mod audio {
@@ -560,7 +516,6 @@ pub mod services {
         pub use r_engine_kinds::services::context_actions::in_kinds;
         pub use r_engine_services::services::context_actions::in_services;
     }
-    pub use r_engine_motion::services::in_motion;
     pub mod localization {
         pub use r_engine_engine::services::localization::in_engine;
         pub use r_engine_kinds::services::localization::in_kinds;
@@ -572,7 +527,6 @@ pub mod services {
     pub mod players {
         pub use r_engine_engine::services::players::in_engine;
         pub use r_engine_kinds::services::players::in_kinds;
-        pub use r_engine_motion::services::players::in_motion;
     }
     pub mod query {
         pub use r_engine_services::services::query::*;
@@ -596,10 +550,7 @@ pub mod services {
     pub mod tween {
         pub use r_engine_anim::services::tween::in_anim;
         pub use r_engine_kinds::services::tween::in_kinds;
-        pub use r_engine_motion::services::tween::in_motion;
-        pub use r_engine_motion::services::tween::in_motion::install;
     }
-    pub use r_engine_motion::services::in_motion::install;
 }
 pub mod signal {
     pub use r_engine_engine::signal::*;
@@ -608,13 +559,6 @@ pub mod sort {
     pub use r_engine_base::sort::*;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
-}
-pub use r_engine_base::sound_length;
-pub mod sound_wave {
-    pub use r_engine_base::sound_wave::*;
-    pub use r_engine_engine::sound_wave::in_engine;
-    pub use r_engine_engine::sound_wave::in_engine::WaveInEngine;
-    pub use r_engine_engine::sound_wave::in_engine::mono;
 }
 pub mod styles {
     pub mod cast {
@@ -695,7 +639,7 @@ pub mod world {
         pub use r_engine_kinds::world::convex::in_kinds::sweep_sphere_triangle;
     }
     pub mod csg {
-        pub use r_engine_anim::world::csg::in_anim;
+        pub use r_engine_services::world::csg::in_services as in_anim;
     }
     pub mod default_listener {
         pub use r_engine_services::world::default_listener::*;
@@ -706,16 +650,9 @@ pub mod world {
         pub use r_engine_kinds::world::frame::in_kinds;
         pub use r_engine_project::world::frame::in_project;
     }
-    pub mod gravity {
-        pub use r_engine_motion::world::gravity::*;
-    }
-    pub mod humanoid {
-        pub use r_engine_motion::world::humanoid::*;
-    }
     pub use r_engine_anim::world::in_anim;
     pub use r_engine_engine::world::in_engine;
     pub use r_engine_kinds::world::in_kinds;
-    pub use r_engine_motion::world::in_motion;
     pub mod interact {
         pub use r_engine_kinds::world::interact::in_kinds;
         pub use r_engine_services::world::interact::in_services;
@@ -747,9 +684,6 @@ pub mod world {
     pub mod navigation {
         pub use r_engine_kinds::world::navigation::in_kinds;
     }
-    pub mod ownership {
-        pub use r_engine_motion::world::ownership::*;
-    }
     pub mod part_sensor {
         pub use r_engine_anim::world::part_sensor::in_anim;
         pub use r_engine_engine::world::part_sensor::in_engine;
@@ -758,8 +692,6 @@ pub mod world {
     pub mod parts {
         pub use r_engine_anim::world::parts::in_anim;
         pub use r_engine_engine::world::parts::in_engine;
-        pub use r_engine_motion::world::parts::in_motion;
-        pub use r_engine_motion::world::parts::in_motion::install;
         pub use r_engine_services::world::parts::in_services;
     }
     pub mod physics {
@@ -780,22 +712,13 @@ pub mod world {
             pub use r_engine_engine::world::physics::constraints::inputs;
             pub use r_engine_engine::world::physics::constraints::torsion;
         }
-        pub mod controllers {
-            pub use r_engine_motion::world::physics::controllers::*;
-        }
         pub mod endpoint {
             pub use r_engine_engine::world::physics::endpoint::in_engine;
         }
-        pub mod events {
-            pub use r_engine_motion::world::physics::events::*;
-        }
         pub mod fallen {
             pub use r_engine_engine::world::physics::fallen::*;
-            pub use r_engine_motion::world::physics::fallen::in_motion;
-            pub use r_engine_motion::world::physics::fallen::in_motion::below_height;
         }
         pub mod humanoid {
-            pub use r_engine_motion::world::physics::humanoid::*;
             pub mod activity {
                 pub use r_engine_engine::world::physics::humanoid::activity::*;
             }
@@ -809,30 +732,18 @@ pub mod world {
             }
             pub mod motion {
                 pub use r_engine_kinds::world::physics::humanoid::motion::*;
-                pub use r_engine_motion::world::physics::humanoid::motion::in_motion;
-                pub use r_engine_motion::world::physics::humanoid::motion::in_motion::AIR_ACCELERATION;
-                pub use r_engine_motion::world::physics::humanoid::motion::in_motion::clearance;
-                pub use r_engine_motion::world::physics::humanoid::motion::in_motion::drive_speed;
-                pub use r_engine_motion::world::physics::humanoid::motion::in_motion::launch_falls_short;
-                pub use r_engine_motion::world::physics::humanoid::motion::in_motion::launch_speed;
-                pub use r_engine_motion::world::physics::humanoid::motion::in_motion::pushed_change;
-                pub use r_engine_motion::world::physics::humanoid::motion::in_motion::touchdown_speed;
-                pub use r_engine_motion::world::physics::humanoid::motion::in_motion::walk_velocity;
                 pub use r_engine_services::world::physics::humanoid::motion::in_services;
             }
             pub mod steady {
                 pub use r_engine_kinds::world::physics::humanoid::steady::*;
-                pub use r_engine_motion::world::physics::humanoid::steady::in_motion;
                 pub use r_engine_services::world::physics::humanoid::steady::in_services;
             }
             pub mod translation {
                 pub use r_engine_engine::world::physics::humanoid::translation::*;
-                pub use r_engine_motion::world::physics::humanoid::translation::in_motion;
                 pub use r_engine_services::world::physics::humanoid::translation::in_services;
                 pub use r_engine_services::world::physics::humanoid::translation::in_services::GroupsInServices;
             }
         }
-        pub use r_engine_motion::world::physics::in_motion;
         pub use r_engine_services::world::physics::in_services;
         pub mod movers {
             pub use r_engine_engine::world::physics::movers::*;
@@ -840,14 +751,12 @@ pub mod world {
                 pub use r_engine_engine::world::physics::movers::axes::in_engine;
                 pub use r_engine_kinds::world::physics::movers::axes::*;
             }
-            pub use r_engine_motion::world::physics::movers::in_motion;
             pub mod properties {
                 pub use r_engine_engine::world::physics::movers::properties::in_engine;
                 pub use r_engine_kinds::world::physics::movers::properties::*;
             }
             pub mod registry {
                 pub use r_engine_engine::world::physics::movers::registry::*;
-                pub use r_engine_motion::world::physics::movers::registry::in_motion;
             }
         }
         pub mod rows {
@@ -867,42 +776,18 @@ pub mod world {
             pub use r_engine_kinds::world::physics::skateboard::in_kinds;
             pub use r_engine_kinds::world::physics::skateboard::in_kinds::Names;
         }
-        pub mod summaries {
-            pub use r_engine_motion::world::physics::summaries::*;
-        }
         pub mod terrain {
             pub use r_engine_engine::world::physics::terrain::*;
-            pub use r_engine_motion::world::physics::terrain::in_motion;
-            pub use r_engine_motion::world::physics::terrain::in_motion::GRASS;
-            pub use r_engine_motion::world::physics::terrain::in_motion::GroundInMotion;
-            pub use r_engine_motion::world::physics::terrain::in_motion::REACH;
-            pub use r_engine_motion::world::physics::terrain::in_motion::RangesInMotion;
-            pub use r_engine_motion::world::physics::terrain::in_motion::UNIT;
-            pub use r_engine_motion::world::physics::terrain::in_motion::UNITS;
-            pub use r_engine_motion::world::physics::terrain::in_motion::rectangles;
-            pub use r_engine_motion::world::physics::terrain::in_motion::unit;
         }
-        pub use r_engine_motion::world::physics::in_motion::angular_stride;
-        pub use r_engine_motion::world::physics::in_motion::birth_ticks;
-        pub use r_engine_motion::world::physics::in_motion::on_mobile_support;
-        pub use r_engine_motion::world::physics::in_motion::set_test_clock;
-        pub use r_engine_motion::world::physics::in_motion::step;
     }
     pub mod query {
         pub use r_engine_engine::world::query::in_engine;
         pub use r_engine_kinds::world::query::in_kinds;
     }
-    pub mod sound {
-        pub use r_engine_anim::world::sound::in_anim;
-        pub use r_engine_anim::world::sound::in_anim::play;
-        pub use r_engine_anim::world::sound::in_anim::resume;
-        pub use r_engine_engine::world::sound::in_engine;
-        pub use r_engine_kinds::world::sound::in_kinds;
-        pub use r_engine_services::world::sound::in_services;
-    }
+    pub use r_engine_services::world::sound;
     pub mod terrain {
-        pub use r_engine_anim::world::terrain::in_anim;
-        pub use r_engine_anim::world::terrain::in_anim::install;
+        pub use r_engine_services::world::terrain::in_services as in_anim;
+        pub use r_engine_services::world::terrain::in_services::install;
         pub use r_engine_kinds::world::terrain::*;
     }
     pub mod terrain_cells {
@@ -914,16 +799,8 @@ pub mod world {
         pub use r_engine_anim::world::terrain_colors::in_anim::install;
     }
     pub use r_engine_kinds::world::wireframe;
-    pub use r_engine_motion::world::in_motion::install;
 }
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::BEFORE_EXIT;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::checkout_of;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::default_output_path;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::default_repo;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::is_standalone_binary;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::require_standalone_state;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::service_source;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::set_default_repo;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::try_state_dir;
-#[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
-#[allow(unused_imports)] pub(crate) use r_engine_engine::emulator::Emulator;

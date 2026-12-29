@@ -815,6 +815,14 @@ function postJson(stateDir, port, endpoint, data) {
 	});
 }
 
+// Ask the project reader where it looks for the list of bundles.
+function bundleListPath(root) {
+	const source = fs.readFileSync(new URL("../src/project.rs", import.meta.url), "utf8");
+	const declaration = source.match(/^pub const ASSET_MANIFEST: &str = "([^"]+)"/m);
+	assert.ok(declaration, "missing ASSET_MANIFEST in project.rs");
+	return path.join(root, declaration[1]);
+}
+
 // Manual services use the same key and worker resolution as clients, including --repo and --warm.
 for (const stateFlag of [false, true]) check(`a manual service is found by standalone run and warm clients with an input repo, stateFlag=${stateFlag}`, async ({ root, env, rEngine, project, requests, executable }) => {
 	const caller = project("caller");
@@ -822,10 +830,9 @@ for (const stateFlag of [false, true]) check(`a manual service is found by stand
 	const inputs = path.join(root, "inputs");
 	fs.mkdirSync(inputs);
 	useRelativeWorker(env);
-	const source = fs.readFileSync(new URL("../src/project/model_assets.rs", import.meta.url), "utf8");
 	// a relative path: the client's folder, not the service's state dir, must receive the dump
 	env.R_INTERFACE_ENGINE_DUMP = "dump.txt";
-	const manifest = path.join(caller, source.match(/^pub const MANIFEST: &str = "([^"]+)"/m)[1]);
+	const manifest = bundleListPath(caller);
 	fs.mkdirSync(path.dirname(manifest), { recursive: true });
 	const stateArgs = stateFlag ? ["--state-dir", path.relative(caller, env.R_INTERFACE_STATE_DIR)] : [];
 	const serviceEnv = { ...env };
@@ -884,8 +891,7 @@ async function bundleRepliesLoad({ root, env, rEngine, project, requests }, { ca
 	}
 
 	// the project pins one bundle in its manifest, whose path differs between this tree and the public export
-	const source = fs.readFileSync(new URL("../src/project/model_assets.rs", import.meta.url), "utf8");
-	const manifest = path.join(directory, source.match(/^pub const MANIFEST: &str = "([^"]+)"/m)[1]);
+	const manifest = bundleListPath(directory);
 	fs.mkdirSync(path.dirname(manifest), { recursive: true });
 	fs.writeFileSync(manifest, 'return {\n\t["Models/Props"] = { AssetId = 4001, Version = 1 },\n}');
 	fs.writeFileSync(path.join(directory, "Harness.luau"), 'return function() assert(game.ReplicatedStorage.Bundles.Models.Props.ClassName == "KeyframeSequence") print("worker bundle ok") end');

@@ -118,6 +118,7 @@ fn host_closure(lua: &Lua, callback: ffi::lua_CFunction) -> mlua::Result<Functio
 #[test]
 fn every_registered_callback_and_the_appended_trampoline_stay_host_work() -> mlua::Result<()> {
     let lua = Lua::new();
+    #[cfg(feature = "jit")]
     lua.enable_jit(false);
     let callbacks = callbacks();
     let mut addresses: Vec<usize> = callbacks.iter().map(|callback| *callback as usize).collect();

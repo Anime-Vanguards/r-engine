@@ -26,8 +26,50 @@ use crate::{Engine, content_id::AssetRef};
 
 #[doc(hidden)]
 pub use r_engine_kinds::fetches::in_kinds;
-pub(crate) use in_kinds::Prepare;
 pub use in_kinds::Download;
+#[doc(hidden)]
+pub use in_kinds::Prepare;
+
+/// Where an engine looks for local assets and whether it downloads missing ones.
+#[derive(Clone, Debug, Default)]
+pub struct Loading {
+    /// Directories of pre-fetched animations, model libraries and JSON maps (searched in order)
+    pub directories: Vec<PathBuf>,
+    /// Download what the directories and the cache lack (through the asset worker)
+    pub download: bool,
+}
+
+/// Shared by the asset loaders even in a run without live fetches.
+#[derive(Default)]
+pub(crate) struct Downloads {
+    loading: Option<Loading>,
+    worker: Option<Box<Downloader>>,
+}
+
+/// Called by `animation::source::enable_cold` as it clears the clip bindings. Keep the worker across changes of folders.
+#[doc(hidden)]
+pub fn set_loading(engine: &Engine, loading: Loading) {
+    engine.downloads.borrow_mut().loading = Some(loading);
+}
+
+#[doc(hidden)]
+pub fn loading(engine: &Engine) -> Option<Loading> {
+    engine.downloads.borrow().loading.clone()
+}
+
+/// The first `<stem>.<extension>` in the folders given to `--animations`, in search order.
+#[doc(hidden)]
+pub fn given_file(engine: &Engine, stem: &str, extensions: &[&str]) -> Option<PathBuf> {
+    let slot = engine.downloads.borrow();
+    let directories = &slot.loading.as_ref()?.directories;
+    directories.iter().find_map(|directory| extensions.iter().map(|extension| directory.join(format!("{stem}.{extension}"))).find(|file| file.is_file()))
+}
+
+/// Stop the synchronous worker. Another request can start one with the same loading settings.
+#[doc(hidden)]
+pub fn stop(engine: &Engine) {
+    engine.downloads.borrow_mut().worker = None;
+}
 
 /// How many files download at once, each through an asset worker of its own
 const FETCHERS: usize = 4;
@@ -164,7 +206,8 @@ pub fn live(engine: &Engine) -> bool {
 }
 
 /// The name a cached file arrives under ([`Arrival::file`]): its folder and its own name, the same in every state dir
-pub(crate) fn name_of(cached: &Path) -> String {
+#[doc(hidden)]
+pub fn name_of(cached: &Path) -> String {
     let file = cached.file_name().unwrap_or_default().to_string_lossy();
     match cached.parent().and_then(Path::file_name) {
         Some(folder) => format!("{}/{file}", folder.to_string_lossy()),
@@ -206,7 +249,7 @@ pub fn have(engine: &Engine, wanted: &Wanted, prepare: impl FnOnce() -> Option<P
     let Some(live) = slot.as_mut().and_then(|slot| slot.as_mut()).filter(|live| live.begun) else {
         drop(slot);
         if !there(process_fetchers()) {
-            crate::animation::source::fetch(engine, wanted.uri, wanted.asset, wanted.cache, wanted.cached)?;
+            fetch(engine, wanted.uri, wanted.asset, wanted.cache, wanted.cached)?;
         }
         return Ok(Have::Here);
     };
@@ -223,7 +266,7 @@ pub fn have(engine: &Engine, wanted: &Wanted, prepare: impl FnOnce() -> Option<P
     if asked_then != Some(true) && there(&fetchers) {
         return Ok(Have::Here);
     }
-    if !crate::animation::source::downloads(engine) {
+    if !downloads(engine) {
         return Err(format!("{}: this run downloads no assets", wanted.uri));
     }
     let fetch = if live.replay.is_some() && there(&fetchers) {
@@ -364,15 +407,77 @@ fn serve(fetchers: &Fetchers) {
     }
 }
 
+/// Whether this run downloads assets
+fn downloads(engine: &Engine) -> bool {
+    engine.downloads.borrow().loading.as_ref().is_some_and(|loading| loading.download)
+}
+
+/// Downloads `asset`, which content id `uri` names, into `cached`, waiting for it as [`have`] does without live fetches.
+fn fetch(engine: &Engine, uri: &str, asset: AssetRef, cache: &Path, cached: &Path) -> Result<(), String> {
+    if !downloads(engine) {
+        return Err(format!("{uri}: this run downloads no assets"));
+    }
+    // A host can call back into the engine. Borrow the worker only on the other path.
+    if let Some(download) = engine.asset_download() {
+        return crate::timing::time("animations: download", || by_host(&*download, &asset.worker_uri(), cache, cached));
+    }
+    let mut downloads = engine.downloads.borrow_mut();
+    let downloader = downloads.worker.get_or_insert_with(|| Box::new(Downloader::new(&engine.options.repo, engine.options.offline)));
+    crate::timing::time("animations: download", || downloader.download(&engine.options.repo, &asset.worker_uri(), cache, cached))
+}
+
+/// What downloads asset files into the state dir's caches: an asset worker, started at its first download
+struct Downloader {
+    #[cfg(feature = "bundles")]
+    worker: crate::project::model_assets::AssetWorker,
+}
+
+impl Downloader {
+    #[cfg(feature = "bundles")]
+    fn new(repo: &Path, offline: bool) -> Self {
+        Self { worker: crate::project::model_assets::AssetWorker::new(repo, offline) }
+    }
+
+    #[cfg(not(feature = "bundles"))]
+    fn new(_: &Path, _: bool) -> Self {
+        Self {}
+    }
+
+    /// Downloads the asset of `uri` into `cached`, in folder `cache`. The worker is asked for it by its numbers alone
+    /// ([`AssetRef::worker_uri`]), never by a script's text.
+    #[cfg(feature = "bundles")]
+    fn download(&mut self, repo: &Path, uri: &str, cache: &Path, cached: &Path) -> Result<(), String> {
+        // Standalone only: the worker runs in the state dir and is sent an absolute path, so compare with its reply and copy
+        // to that same path. A host's `cached` stays as it passed it, as before standalone binaries.
+        let absolute_cached = if crate::is_standalone(repo) { Some(crate::project::model_assets::absolute_path(cached)?) } else { None };
+        let cached = absolute_cached.as_deref().unwrap_or(cached);
+        std::fs::create_dir_all(cache).map_err(|error| format!("{}: {error}", cache.display()))?;
+        let file = self.worker.fetch_asset(uri, cached)?;
+        // A standalone worker can name the file it wrote by a link or another spelling of the same path (a state dir behind a
+        // link, say). Copying a file onto itself would truncate it, so compare identity, not only the path text.
+        let is_standalone = absolute_cached.is_some();
+        let worker_wrote_it_there = file == cached || (is_standalone && crate::files::same_file(&file, cached));
+        if !worker_wrote_it_there {
+            std::fs::copy(&file, cached).map_err(|error| format!("{}: {error}", cached.display()))?;
+        }
+        Ok(())
+    }
+
+    #[cfg(not(feature = "bundles"))]
+    fn download(&mut self, _: &Path, uri: &str, _: &Path, _: &Path) -> Result<(), String> {
+        Err(format!("{uri}: this build downloads no assets"))
+    }
+}
+
 /// An asset worker, and the repo and the offline switch it was started for
-type Worker = Option<(PathBuf, bool, crate::animation::source::Downloader)>;
+type Worker = Option<(PathBuf, bool, Downloader)>;
 
 fn download(worker: &mut Worker, request: Request) -> Result<(), String> {
     match &request.download {
         Some(download) => by_host(&**download, &request.uri, &request.cache, &request.cached)?,
         None => {
             if worker.as_ref().is_none_or(|(repo, offline, _)| *repo != request.repo || *offline != request.offline) {
-                *worker = Some((request.repo.clone(), request.offline, crate::animation::source::Downloader::new(&request.repo, request.offline)));
+                *worker = Some((request.repo.clone(), request.offline, Downloader::new(&request.repo, request.offline)));
             }
             let (_, _, downloader) = worker.as_mut().expect("made above");
             downloader.download(&request.repo, &request.uri, &request.cache, &request.cached)?;
@@ -385,7 +490,7 @@ fn download(worker: &mut Worker, request: Request) -> Result<(), String> {
 }
 
 /// Has a host's `download` ([`Engine::set_asset_download`]) write asset `uri` into `cached`, in folder `cache`.
-pub(crate) fn by_host(download: &Download, uri: &str, cache: &Path, cached: &Path) -> Result<(), String> {
+fn by_host(download: &Download, uri: &str, cache: &Path, cached: &Path) -> Result<(), String> {
     std::fs::create_dir_all(cache).map_err(|error| format!("{}: {error}", cache.display()))?;
     download(uri, cached)
 }

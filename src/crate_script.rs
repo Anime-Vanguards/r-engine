@@ -88,6 +88,11 @@ pub mod loopback {
     pub mod bridge {
         pub use r_engine_engine::loopback::bridge::*;
     }
+    pub mod copier {
+        #[doc(hidden)]
+        pub mod in_script;
+        pub(crate) use in_script::rebuild_table;
+    }
     pub use r_engine_engine::loopback::in_engine;
     pub use r_engine_kinds::loopback::in_kinds;
     pub mod lazy {
@@ -117,6 +122,10 @@ pub mod loopback {
     }
     pub mod wire {
         pub use r_engine_kinds::loopback::wire::in_kinds;
+        #[doc(hidden)]
+        pub mod in_script;
+        pub(crate) use in_kinds::Wire;
+        pub(crate) use in_script::{Delivered, rebuilt};
     }
 }
 pub mod lua {
@@ -135,16 +144,7 @@ pub mod lua {
         pub use r_engine_engine::lua::arguments::in_engine::is_datatype;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::arguments::in_engine::null;
     }
-    pub mod bindable {
-        pub use r_engine_kinds::lua::bindable::in_kinds;
-        #[doc(hidden)]
-        pub mod in_script;
-        #[allow(unused_imports)] pub(crate) use crate::lua::bindable::in_script::Copied;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::lua::bindable::in_kinds::Key;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::lua::bindable::in_kinds::Sent;
-    }
+    pub mod bindable;
     pub mod builtins;
     pub mod cfunction {
         pub use r_engine_engine::lua::cfunction::in_engine;
@@ -152,6 +152,12 @@ pub mod lua {
         pub use r_engine_luacore::lua::cfunction::in_luacore;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::cfunction::in_luacore::Kind;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::cfunction::in_luacore::extra;
+    }
+    pub mod convert {
+        pub use r_engine_engine::lua::convert::*;
+        #[doc(hidden)]
+        pub mod in_script;
+        pub use in_script::to_lua;
     }
     pub mod curve_keys {
         #[doc(hidden)]
@@ -197,6 +203,13 @@ pub mod lua {
         pub use r_engine_luacore::lua::refs::*;
     }
     pub mod secret;
+    #[doc(hidden)]
+    pub mod shared_table {
+        pub use r_engine_engine::lua::shared_table::*;
+        #[doc(hidden)]
+        pub mod in_script;
+        pub(crate) use in_script::{LSharedTable, fresh_handle, mark_value};
+    }
     pub mod sides;
     pub mod stand_ins {
         pub use r_engine_engine::lua::stand_ins::*;
@@ -474,13 +487,6 @@ pub mod sort {
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
 }
-pub use r_engine_base::sound_length;
-pub mod sound_wave {
-    pub use r_engine_base::sound_wave::*;
-    pub use r_engine_engine::sound_wave::in_engine;
-    pub use r_engine_engine::sound_wave::in_engine::WaveInEngine;
-    pub use r_engine_engine::sound_wave::in_engine::mono;
-}
 pub mod styles {
     pub mod cast {
         pub use r_engine_kinds::styles::cast::in_kinds;
@@ -532,9 +538,8 @@ pub mod world {
     pub mod camera {
         pub use r_engine_kinds::world::camera::in_kinds;
         #[doc(hidden)]
-        pub mod in_script;
+        pub use r_engine_engine::world::camera::in_engine as in_script;
         #[allow(unused_imports)] pub(crate) use crate::world::camera::in_script::cast_name;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     }
     pub mod camera_moves {
         pub use r_engine_kinds::world::camera_moves::in_kinds;

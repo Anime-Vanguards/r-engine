@@ -25,8 +25,6 @@ pub use r_engine_anim::lua::instance::in_anim;
 #[doc(hidden)]
 pub use r_engine_services::lua::instance::in_services;
 #[doc(hidden)]
-pub use r_engine_guiserv::lua::instance::in_guiserv;
-#[doc(hidden)]
 pub use in_luacore::WritePlan;
 pub use in_sound::set_property;
 pub(crate) use in_anim::read_property;

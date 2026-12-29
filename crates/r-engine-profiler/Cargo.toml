@@ -16,19 +16,16 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["r-engine-deps/jit", "r-engine-base/jit"]
-bundles = ["r-engine-deps/bundles", "r-engine-base/bundles"]
-meshes = ["r-engine-deps/meshes", "r-engine-base/meshes"]
-cli = ["r-engine-deps/cli", "r-engine-base/cli"]
-dhat-heap = ["r-engine-deps/dhat-heap", "r-engine-base/dhat-heap"]
+jit = ["r-engine-base/jit"]
+bundles = ["r-engine-base/bundles"]
+meshes = ["r-engine-base/meshes"]
+cli = ["r-engine-base/cli"]
+dhat-heap = ["r-engine-base/dhat-heap"]
 
 [dependencies]
-r-engine-deps = { path = "../r-engine-deps", default-features = false }
 r-engine-base = { path = "../r-engine-base", default-features = false }
 
-serde = { workspace = true }
 serde_json = { workspace = true }
-toml = { workspace = true }
 
 [dev-dependencies]
 mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }

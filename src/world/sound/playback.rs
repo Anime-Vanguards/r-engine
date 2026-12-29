@@ -1,7 +1,6 @@
-//! What the crate `anim` has of `world::sound`, which itself is in `sound`
+//! Asset lookup, playback commands and the sound step.
 
 use super::*;
-use std::rc::Rc;
 
 /// Reads the asset's length of a Sound in the DataModel that nothing asked of before: it has been loaded since before any script ran
 /// ([`state_of`]). A file read or a download, once an id an engine, outside any state borrow. Any other Sound costs a look.
@@ -94,7 +93,7 @@ pub fn length_of(engine: &Engine, uri: &Str) -> Option<Result<f64, String>> {
             return crate::sound_length::of_file(&file).map(crate::sound_length::Length::seconds);
         }
         let asset = crate::content_id::asset(&text).ok_or_else(|| "not an asset id".to_string())?;
-        if let Some(given) = crate::animation::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
+        if let Some(given) = crate::fetches::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
             return crate::sound_length::of_file(&given).map(crate::sound_length::Length::seconds);
         }
         let cached = cache.join(asset.file_stem());
@@ -140,7 +139,7 @@ pub fn asset_file(engine: &Engine, uri: &Str) -> Option<std::path::PathBuf> {
         return [Some(folder.join(name)), other].into_iter().flatten().find(|file| file.is_file());
     }
     let asset = crate::content_id::asset(&text)?;
-    if let Some(given) = crate::animation::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
+    if let Some(given) = crate::fetches::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
         return Some(given);
     }
     let cache = engine.state.borrow_mut().sounds.sounds_dir.get_or_insert_with(|| crate::state_dir(&engine.options.repo).join("sounds")).clone();

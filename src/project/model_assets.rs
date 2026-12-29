@@ -80,9 +80,7 @@ pub enum BundleShape {
 #[doc(hidden)]
 pub const LOOSE: &str = "_Loose";
 
-/// Where a project folder keeps its asset manifest: a Luau module returning a table with one bundle a
-/// line, `["<key>"] = { AssetId = <id>, Version = <version>, ... },`
-pub const MANIFEST: &str = "asset-manifest.luau";
+pub use super::ASSET_MANIFEST as MANIFEST;
 
 /// The warning of a bundle mount whose roots have no manifest
 pub const NO_MANIFEST: &str = "modelAssets: no project folder above the roots holds the asset manifest";

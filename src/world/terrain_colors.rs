@@ -70,7 +70,7 @@ pub fn color(args: &Args) -> Result<Color3, Flow> {
         return Ok(color);
     }
     let LuaValue::String(text) = value else { return raise("Argument 2 missing or nil") };
-    let [r, g, b] = crate::lua::arguments::in_script::color_text(&text.as_bytes()).unwrap_or_default();
+    let [r, g, b] = crate::lua::arguments::in_engine::color_text(&text.as_bytes()).unwrap_or_default();
     Ok(Color3::new(r, g, b))
 }
 

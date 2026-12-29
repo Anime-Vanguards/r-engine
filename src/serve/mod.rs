@@ -26,7 +26,7 @@
 
 pub mod client;
 pub mod http;
-pub mod token;
+pub use r_engine_top::serve::token;
 
 use std::{
     collections::VecDeque,

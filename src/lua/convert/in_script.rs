@@ -1,6 +1,7 @@
-//! What the crate `anim` has of `lua::convert`, which itself is in `engine`
+//! What the crate `script` has of `lua::convert`, which itself is in `engine`
 
-use super::*;
+use super::dom_to_lua;
+use crate::{Engine, lua::types::{LContent, LFont}, value::Value};
 use lune_roblox::datatypes::create as lune_create;
 use lune_roblox::datatypes::types as lune;
 use mlua::prelude::*;

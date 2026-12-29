@@ -910,6 +910,10 @@ const DATA_ROOTS_PREFIX: &str = "";
 /// The Studio names of mounted files whose names a file system cannot hold, at a project's folder
 /// ([`apply_studio_names`])
 pub const STUDIO_NAME_MAP: &str = "studio-name-map.json";
+/// Where a project folder keeps its asset manifest: a Luau module returning a table with one bundle a
+/// line, `["<key>"] = { AssetId = <id>, Version = <version>, ... },`
+#[doc(hidden)]
+pub const ASSET_MANIFEST: &str = "asset-manifest.luau";
 
 /// A place's Studio hierarchy snapshot (`<project>/<SNAPSHOTS_DIR>/<Place>.json`), parsed once
 /// per process and file modification time.

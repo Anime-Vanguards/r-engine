@@ -84,7 +84,8 @@ pub mod emulator {
 }
 pub use r_engine_base::env_track;
 pub mod fetches {
-    pub use r_engine_anim::fetches::*;
+    #[doc(hidden)] pub use r_engine_engine::fetches::in_kinds;
+    pub use r_engine_engine::fetches::{Arrival, Download, Fetch, Fetchers, Fetches, Have, Known, Live, Mode, Wanted, asked, begin, have, live, prepare, prepared};
     #[doc(hidden)] pub use r_engine_services::fetches::in_services;
     pub use r_engine_services::fetches::in_services::give;
     pub use r_engine_services::fetches::in_services::take;
@@ -231,6 +232,7 @@ pub mod lua {
     #[doc(hidden)] pub use r_engine_services::lua::in_services;
     pub mod instance {
         pub use r_engine_lualib::lua::instance::*;
+        #[doc(hidden)] pub use r_engine_guiserv::lua::instance::in_guiserv;
         #[doc(hidden)] pub use r_engine_motion::lua::instance::in_motion;
         #[doc(hidden)]
         pub mod write_flags {
@@ -564,10 +566,8 @@ pub mod record {
     pub use r_engine_record::record::*;
     pub mod run {
         pub use r_engine_record::record::run::*;
-        #[doc(hidden)] pub use r_engine_top::record::run::in_top;
-        pub use r_engine_top::record::run::in_top::batch_cli;
-        pub use r_engine_top::record::run::in_top::cli;
-        pub use r_engine_top::record::run::in_top::cli_in_process;
+        #[doc(hidden)] pub mod in_top;
+        pub use in_top::{batch_cli, cli, cli_in_process};
     }
 }
 pub mod reflection {
@@ -601,7 +601,7 @@ pub mod scripts {
     pub use r_engine_services::scripts::in_services::run_start;
     pub use r_engine_services::scripts::in_services::start_now;
 }
-#[cfg(feature = "cli")] pub use r_engine_top::serve;
+#[cfg(feature = "cli")] pub mod serve;
 pub mod services {
     pub use r_engine_services::services::*;
     pub mod audio {
@@ -644,13 +644,8 @@ pub mod services {
 pub mod signal {
     pub use r_engine_engine::signal::*;
 }
-pub use r_engine_base::sound_length;
-pub mod sound_wave {
-    pub use r_engine_base::sound_wave::*;
-    #[doc(hidden)] pub use r_engine_engine::sound_wave::in_engine;
-    #[doc(hidden)] pub use r_engine_engine::sound_wave::in_engine::WaveInEngine;
-    pub use r_engine_engine::sound_wave::in_engine::mono;
-}
+pub use r_engine_sound::sound_length;
+pub use r_engine_engine::sound_wave;
 pub use r_engine_base::video_info;
 pub mod styles {
     pub use r_engine_gui::styles::*;
@@ -740,7 +735,7 @@ pub mod world {
     }
     #[doc(hidden)]
     pub mod csg {
-        pub use r_engine_anim::world::csg::in_anim;
+        pub use r_engine_services::world::csg::in_services as in_anim;
         pub use r_engine_sound::world::csg::*;
     }
     #[doc(hidden)]
@@ -974,16 +969,14 @@ pub mod world {
     }
     #[doc(hidden)] pub use r_engine_sound::world::region;
     pub mod sound {
-        #[doc(hidden)] pub use r_engine_anim::world::sound::in_anim;
-        pub use r_engine_anim::world::sound::in_anim::play;
-        pub use r_engine_anim::world::sound::in_anim::resume;
+        #[doc(hidden)] pub use r_engine_sound::world::sound::playback as in_anim;
         #[doc(hidden)] pub use r_engine_guiserv::world::sound::in_guiserv;
         #[doc(hidden)] pub use r_engine_services::world::sound::in_services;
         pub use r_engine_sound::world::sound::*;
     }
     pub mod terrain {
-        #[doc(hidden)] pub use r_engine_anim::world::terrain::in_anim;
-        pub use r_engine_anim::world::terrain::in_anim::install;
+        #[doc(hidden)] pub use r_engine_services::world::terrain::in_services as in_anim;
+        pub use r_engine_services::world::terrain::in_services::install;
         pub use r_engine_kinds::world::terrain::*;
         #[doc(hidden)] pub use r_engine_physics::world::terrain::in_physics;
         #[doc(hidden)] pub use r_engine_physics::world::terrain::in_physics::MATERIALS;
@@ -1084,6 +1077,9 @@ pub use in_engine::Layer;
 pub use in_engine::State;
 #[doc(hidden)] pub use r_engine_anim::in_anim;
 #[doc(hidden)] pub use r_engine_base::in_base;
+use in_base::require_standalone_state;
+#[cfg(feature = "cli")]
+use in_base::{is_standalone_binary, service_source, try_state_dir};
 #[doc(hidden)] pub use r_engine_engine::in_engine;
 
 /// The engine's data, compiled in: Studio's ReflectionService dump (`data/reflection.json`,

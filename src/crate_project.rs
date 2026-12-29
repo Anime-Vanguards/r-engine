@@ -138,8 +138,6 @@ pub mod sort {
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
 }
-pub use r_engine_base::sound_length;
-pub use r_engine_base::sound_wave;
 pub use r_engine_base::testing;
 pub use r_engine_base::timing;
 pub mod trace {

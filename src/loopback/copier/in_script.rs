@@ -1,6 +1,6 @@
-//! What the crate `anim` has of `loopback::copier`, which itself is in `motion`
+//! What the crate `script` has of `loopback::copier`, which itself is in `motion`
 
-use super::*;
+use crate::{Engine, InstanceId, loopback::wire::in_kinds::{Key, Wire}};
 use mlua::ffi;
 use mlua::prelude::*;
 use std::ffi::c_int;

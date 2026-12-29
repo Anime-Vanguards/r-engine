@@ -34,9 +34,7 @@ pub mod editable {
 }
 pub use r_engine_base::env_track;
 pub use r_engine_engine::emulator;
-pub mod fetches {
-    pub use r_engine_kinds::fetches::in_kinds;
-}
+pub use r_engine_engine::fetches;
 pub use r_engine_base::files;
 pub mod gui {
     pub mod features {
@@ -180,13 +178,10 @@ pub mod lua {
     pub mod instance {
         pub use r_engine_luacore::lua::instance::in_luacore;
         #[doc(hidden)]
-        pub mod in_sound;
-        #[allow(unused_imports)] pub(crate) use crate::instance as core;
+        pub mod in_sound {
+            pub use r_engine_world::instance::in_world::set_property;
+        }
         #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_sound::set_property;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     }
     pub use r_engine_script::lua::leaks;
     pub use r_engine_script::lua::light_keys;
@@ -255,7 +250,7 @@ pub mod luau_profile {
 pub use r_engine_base::lune_json;
 pub mod meshes {
     #[doc(hidden)]
-    pub mod in_sound;
+    pub use r_engine_kinds::meshes::in_kinds as in_sound;
     #[allow(unused_imports)] pub(crate) use crate::meshes::in_sound::UvTriangles;
 }
 pub mod meshes_collision {
@@ -297,6 +292,7 @@ pub mod path2d {
 }
 pub mod player_scripts {
     pub use r_engine_kinds::player_scripts::in_kinds;
+    pub(crate) use in_kinds::install;
 }
 pub use r_engine_base::profile;
 pub mod profiler {
@@ -504,13 +500,7 @@ pub mod signal {
     pub use r_engine_engine::signal::*;
 }
 pub use r_engine_base::sort;
-pub use r_engine_base::sound_length;
-pub mod sound_wave {
-    pub use r_engine_base::sound_wave::*;
-    pub use r_engine_engine::sound_wave::in_engine;
-    pub use r_engine_engine::sound_wave::in_engine::WaveInEngine;
-    pub use r_engine_engine::sound_wave::in_engine::mono;
-}
+pub mod sound_length;
 pub mod styles {
     pub mod cast {
         pub use r_engine_kinds::styles::cast::in_kinds;
@@ -812,6 +802,7 @@ pub mod world {
 }
 #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::ScriptError;
+pub(crate) use r_engine_base::in_base::state_dir;
 #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
 #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
 #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;

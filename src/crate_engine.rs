@@ -27,11 +27,7 @@ pub mod dom;
 pub mod editable;
 pub mod emulator;
 pub use r_engine_base::env_track;
-pub mod fetches {
-    pub use r_engine_kinds::fetches::in_kinds;
-    #[allow(unused_imports)] pub(crate) use r_engine_kinds::fetches::in_kinds::Download;
-    #[allow(unused_imports)] pub(crate) use r_engine_kinds::fetches::in_kinds::Prepare;
-}
+pub mod fetches;
 pub use r_engine_base::files;
 pub mod gui {
     pub mod features {
@@ -253,14 +249,14 @@ pub mod profiler;
 pub mod project {
     pub use r_engine_project::project::*;
     #[doc(hidden)]
+    pub mod conversion_digest;
+    #[doc(hidden)]
     pub mod in_engine;
     pub use r_engine_kinds::project::in_kinds;
     #[cfg(feature = "bundles")]
     pub mod model_assets {
         pub use r_engine_project::project::model_assets::*;
-        /// Isolated in its own leaf module so changing `OUT_DIR/conversion_digest.rs` only dirties one
-        /// tiny codegen unit instead of propagating through `model_assets` via ThinLTO.
-        pub mod conversion_digest;
+        pub use super::conversion_digest;
         #[doc(hidden)]
         pub mod in_engine;
         #[allow(unused_imports)] pub(crate) use crate::dom::flags;
@@ -614,22 +610,7 @@ pub mod sort {
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
 }
-pub use r_engine_base::sound_length;
-pub mod sound_wave {
-    pub use r_engine_base::sound_wave::*;
-    #[doc(hidden)]
-    pub mod in_engine;
-    pub use crate::sound_wave::in_engine::WaveInEngine;
-    pub use crate::sound_wave::in_engine::mono;
-    #[allow(unused_imports)] pub(crate) use std::io::Cursor;
-    #[allow(unused_imports)] pub(crate) use symphonia::core::codecs::CodecParameters;
-    #[allow(unused_imports)] pub(crate) use symphonia::core::codecs::audio::AudioDecoderOptions;
-    #[allow(unused_imports)] pub(crate) use symphonia::core::formats::FormatOptions;
-    #[allow(unused_imports)] pub(crate) use symphonia::core::formats::probe::Hint;
-    #[allow(unused_imports)] pub(crate) use symphonia::core::io::MediaSourceStream;
-    #[allow(unused_imports)] pub(crate) use symphonia::core::io::MediaSourceStreamOptions;
-    #[allow(unused_imports)] pub(crate) use symphonia::core::meta::MetadataOptions;
-}
+pub mod sound_wave;
 pub mod styles {
     pub mod cast {
         pub use r_engine_kinds::styles::cast::in_kinds;
@@ -729,6 +710,8 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_solver::world::grid::Filing;
     }
     pub mod camera {
+        #[doc(hidden)]
+        pub mod in_engine;
         pub use r_engine_kinds::world::camera::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::camera::in_kinds::Cameras;
     }
@@ -1034,6 +1017,7 @@ pub mod world {
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::Watch;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::World;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::client_error_text;
+#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::is_standalone;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::script_error_trace;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::stack_frames;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::state_dir;

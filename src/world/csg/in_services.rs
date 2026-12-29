@@ -1,9 +1,9 @@
-//! What the crate `anim` has of `world::csg`, which itself is in `sound`
+//! Solid modelling methods join the model operations to the engine's mesh loader.
 
 use super::*;
 use crate::lua::Args;
 use crate::lua::Ret;
-use crate::services::in_anim::method;
+use crate::services::in_engine::method;
 use crate::services::in_engine::Behaviors;
 use mlua::prelude::*;
 use std::rc::Rc;

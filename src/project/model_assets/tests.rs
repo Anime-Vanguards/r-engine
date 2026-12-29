@@ -1085,6 +1085,57 @@ fn a_catalog_reply_has_its_bundles_and_a_manifest_is_read_past_a_bad_byte() {
     assert_eq!(Manifest::read(&project).unwrap().entries.len(), 1);
 }
 
+#[allow(dead_code)]
+#[path = "../../../build/digest.rs"]
+mod build_digest;
+
+#[test]
+fn conversion_digest_exceptions_still_belong_to_tests() {
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    for file in build_digest::TEST_MODULES {
+        let source = std::fs::read_to_string(root.join(file)).unwrap();
+        assert!(source.lines().any(|line| line.trim() == "#[test]"), "review digest exclusion for {file}");
+    }
+    let curves = std::fs::read_to_string(root.join("src/animation/curve_tests.rs")).unwrap();
+    for name in build_digest::CURVE_GOLDENS {
+        for extension in ["luau", "txt"] {
+            let file = format!("curve_golden/{name}.{extension}");
+            assert!(curves.contains(&format!("include_str!(\"{file}\")")), "review digest exclusion for {file}");
+        }
+    }
+}
+
+#[test]
+fn conversion_digest_keeps_new_inputs_and_ignores_only_known_tests() {
+    let root = scratch("digest-inputs");
+    let write = |name: &str, bytes: &[u8]| {
+        let file = root.join(name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, bytes).unwrap();
+    };
+    let material = || build_digest::material_at(root.path(), &[("src/project", ""), ("src/animation", "")], &["engine", "anim"]);
+    write("src/project/plan.rs", b"one\r\n");
+    let original = material();
+    assert_eq!(original.as_slice(), b"src/project/plan.rs\0one\n\0");
+    for file in ["src/project/plan/tests.rs", "src/project/root_listing_tests.rs", "src/animation/curve_tests.rs",
+                 "src/animation/curve_golden/keys.luau", "src/animation/curve_golden/keys.txt"] {
+        write(file, b"before");
+        assert_eq!(material(), original);
+        write(file, b"after");
+        assert_eq!(material(), original);
+    }
+    for file in ["src/project/new/tests.rs", "src/project/parser_tests.rs", "src/animation/curve_golden/new.txt", "src/animation/curve_golden/new/keys.txt",
+                 "src/animation/curve_golden/keys.rs", "src/animation/keys.rs", "src/project/plan/in_engine.rs"] {
+        write(file, b"before");
+        let added = material();
+        assert_ne!(added, original, "{file}");
+        write(file, b"after");
+        assert_ne!(material(), added, "{file}");
+        std::fs::remove_file(root.join(file)).unwrap();
+        assert_eq!(material(), original, "{file}");
+    }
+}
+
 /// `R_ENGINE_CONVERSION_DIGEST` included from `OUT_DIR/conversion_digest.rs` matches `build/digest.rs`'s
 /// FNV-1a digest over `INPUTS` and keys `<bundle>.plan` identically.
 #[test]
@@ -1137,7 +1188,11 @@ fn conversion_digest_matches_build_script_and_keys_plans() {
     list.dedup();
     let mut material = Vec::new();
     for file in &list {
-        let relative = file.strip_prefix(root).unwrap_or(file).to_string_lossy().replace('\\', "/");
+        let relative = file.strip_prefix(root).unwrap_or(file);
+        if build_digest::TEST_MODULES.iter().any(|name| relative == Path::new(name)) {
+            continue;
+        }
+        let relative = relative.to_string_lossy().replace('\\', "/");
         let bytes = std::fs::read(file).unwrap_or_default();
         material.extend_from_slice(relative.as_bytes());
         material.push(0);

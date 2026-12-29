@@ -236,19 +236,6 @@ pub struct Gc {
     pub dead_pixels: usize,
 }
 
-/// A parent change the anchor table has not seen yet.
-#[derive(Clone, Copy)]
-#[doc(hidden)]
-pub struct Moved {
-    #[doc(hidden)]
-    pub id: InstanceId,
-    /// The DataModel membership of the subtree changed: re-anchor the whole subtree
-    #[doc(hidden)]
-    pub subtree: bool,
-    #[doc(hidden)]
-    pub unparented: bool,
-}
-
 /// Registry references (for C) of the Luau tables and functions the fast path uses.
 #[derive(Default, Clone, Copy)]
 #[doc(hidden)]

@@ -1,8 +1,7 @@
-//! What the crate `anim` has of `loopback::wire`, which itself is in `motion`
+//! What the crate `script` has of `loopback::wire`, which itself is in `motion`
 
-use super::*;
-use crate::dom::in_base::InstanceId;
-use crate::value::Value;
+use super::in_kinds::{Key, Wire};
+use crate::{Engine, InstanceId, value::Value};
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;

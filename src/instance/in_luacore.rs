@@ -65,47 +65,6 @@ pub const REFUSED_WRITES: &[(&str, &str, &str)] = &[
 /// name: tools/parity/probes/instance_new_refusals.luau); every other service is "Unable to create an Instance of type".
 const MADE_SERVICES: &[&str] = &["HeightmapImporterService", "MemoryStoreService", "ProximityPromptService", "TestService", "VirtualInputManager"];
 
-/// Classes whose making needs capabilities a script may lack, with them: the class's New permit (data/reflection-security.json), for
-/// the three services its GetService permit. A client's `Instance.new` raises "The current thread cannot create 'Breakpoint' (lacking
-/// capability RobloxScript)" for code that lacks one, naming the first it lacks (measured likewise, a game script's set; a plugin's
-/// code, r-engine's edit run context, holds Plugin). Player's (WritePlayer) is refused at identity 4 too, before the parent argument is
-/// looked at (measured likewise, the command bar's identity: tools/parity/probes/player_new.luau): a play run's harness lets players
-/// in with Context.Join (record/run.rs). The edit run context still makes one (Studio's edit mode is not measured).
-#[doc(hidden)]
-pub const NEW_PERMITS: &[(&str, &str)] = &[
-    ("AvatarAbilityRules", "RobloxScript"),
-    ("Breakpoint", "RobloxScript"),
-    ("CSGDictionaryService", "RobloxEngine"),
-    ("CustomLog", "InternalTest"),
-    ("DebuggerWatch", "LocalUser"),
-    ("ExplorerFilter", "RobloxScript"),
-    ("FlyweightService", "RobloxEngine"),
-    ("FollowRotationBoneBehavior", "InternalTest"),
-    ("FollowTwistBoneBehavior", "InternalTest"),
-    ("Noise", "RobloxScript"),
-    ("NonReplicatedCSGDictionaryService", "RobloxEngine"),
-    ("Player", "WritePlayer"),
-    ("PluginAction", "Plugin"),
-    ("PluginCapabilities", "Plugin"),
-    ("RTAnimationTracker", "RobloxScript"),
-    ("RealtimeMedia", "InternalTest"),
-    ("RelativeGui", "RobloxScript | UI"),
-    ("StandalonePluginScripts", "Plugin"),
-    ("StateMachineDefinition", "RobloxScript"),
-    ("StudioAttachment", "RobloxScript"),
-    ("StudioCallout", "RobloxScript"),
-    ("TrackerStreamAnimation", "RobloxScript"),
-    ("VideoDeviceInput", "RobloxScript"),
-];
-
-/// Classes a client's `Instance.new` refuses with words of their own (measured likewise)
-#[doc(hidden)]
-pub const NEW_REFUSALS: &[(&str, &str)] = &[
-    ("AuroraScript", "This type can not be instantiated"),
-    ("InternalSyncItem", "Internal Permission is required for this feature."),
-    ("ParabolaAdornment", "ParabolaAdornment may only be instantiated by CoreScripts at this time"),
-];
-
 /// Whether `Instance.new` makes instances of `class`, capabilities aside ([`new_refusal`]); it and `Instance.fromExisting` raise "Unable to
 /// create an Instance of type" of any other
 pub fn makes(reflection: &Reflection, class: ClassId) -> bool {
@@ -124,14 +83,6 @@ pub fn is_value_object(reflection: &Reflection, class: ClassId) -> bool {
 /// Cap on retained capacity for thread-local walk stacks.
 #[doc(hidden)]
 pub const SCRATCH_CAP: usize = 4096;
-
-#[doc(hidden)]
-pub enum CopyStep {
-    /// Copy the instance, then its subtree under the copy of the second (none for the root)
-    Copy(InstanceId, Option<InstanceId>),
-    /// Attach the copy to its parent's copy, its subtree made
-    Attach(InstanceId, InstanceId),
-}
 
 #[inline]
 #[doc(hidden)]

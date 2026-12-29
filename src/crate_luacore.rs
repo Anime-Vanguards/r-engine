@@ -145,8 +145,6 @@ pub mod signal {
     pub use r_engine_base::signal::in_base;
 }
 pub use r_engine_base::sort;
-pub use r_engine_base::sound_length;
-pub use r_engine_base::sound_wave;
 pub use r_engine_base::testing;
 pub use r_engine_base::timing;
 pub mod trace {

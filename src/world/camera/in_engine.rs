@@ -1,11 +1,7 @@
-//! What the crate `script` has of `world::camera`, which itself is in `world`
+//! What the crate `engine` has of `world::camera`, which itself is in `world`
 
-use super::*;
-use crate::lua::typeof_value;
-use crate::lua::types::LEnumItem;
+use crate::{Engine, lua::{Flow, instance_id, raise, typeof_value, types::LEnumItem}};
 use mlua::prelude::*;
-use r_engine_luacore::lua::in_luacore::{Flow, raise};
-use crate::lua::instance_id;
 
 /// What a value is called in a cast error, as a client names it: a number "double", a boolean "bool", a table "Array" (empty or
 /// with an array part) or "Dictionary", an Instance "Instance", an EnumItem its enum ("Unable to cast KeyCode to float"), a CFrame

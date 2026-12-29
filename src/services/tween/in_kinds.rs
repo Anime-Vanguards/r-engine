@@ -1,7 +1,7 @@
 //! What the crate `kinds` has of `services::tween`, which itself is in `guiserv`
 
 use super::*;
-use crate::lua::instance::in_luacore::WritePlan;
+use crate::lua::raw::in_base::WritePlan;
 use crate::reflection::ClassId;
 use crate::reflection::EngineType;
 use crate::reflection::ScriptType;

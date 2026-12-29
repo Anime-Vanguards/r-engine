@@ -1996,7 +1996,7 @@ pub fn snapshot_plan_path(engine: &Engine, path: &Path) -> Option<PathBuf> {
     let state = crate::try_state_dir(&engine.options.repo).ok()?;
     let mut material = snapshot_plan_norm(path);
     material.push('\0');
-    material.push_str(model_assets::conversion_digest());
+    material.push_str(conversion_digest::get());
     let digest = crate::lua::modules::store::sha256(material.as_bytes());
     let mut hex = String::with_capacity(16);
     for byte in &digest[..8] {
@@ -2007,7 +2007,7 @@ pub fn snapshot_plan_path(engine: &Engine, path: &Path) -> Option<PathBuf> {
 }
 
 fn snapshot_plan_key(path: &Path, stamp: crate::files::Stamp) -> Vec<u8> {
-    format!("snapshot {}|{}|{}|{}", model_assets::conversion_digest(), snapshot_plan_norm(path), stamp.len, stamp.modified).into_bytes()
+    format!("snapshot {}|{}|{}|{}", conversion_digest::get(), snapshot_plan_norm(path), stamp.len, stamp.modified).into_bytes()
 }
 
 /// A place saves a service under its instance name, but GetService identifies it by class. A renamed

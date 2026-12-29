@@ -123,7 +123,6 @@ use crate::{
 };
 use clip::{Clip, Tree, priority_rank};
 pub use source::{Loading, enable};
-pub(crate) use source::given_file;
 
 #[doc(hidden)]
 pub use r_engine_kinds::animation::in_kinds;

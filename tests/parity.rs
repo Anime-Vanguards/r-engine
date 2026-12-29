@@ -15,10 +15,11 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::services::query::ClassFilterInWorld as _;
 #[allow(unused_imports)]
 use r_engine::world::physics::terrain::RangesInMotion as _;
+use std::path::{Path, PathBuf};
+#[cfg(feature = "cli")]
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     io::{BufRead, BufReader, Write},
-    path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
         Arc, Mutex, Weak,
@@ -30,6 +31,7 @@ use std::{
 
 /// What one probe printed against the real engine's lines: the expected lines, in order, and the ones r-engine did not
 /// print (known differences included), each with the line r-engine printed in its place ([`differences`]).
+#[cfg(feature = "cli")]
 struct Row {
     name: String,
     expected: Vec<String>,
@@ -40,6 +42,7 @@ struct Row {
 /// (tools/parity-page): per probe `{name, total, missing, lines, differ}`, where `total` and `missing` count the
 /// expected lines and those r-engine did not print, `lines` are the expected lines and `differ` lists the missing ones as
 /// `[index, r-engine's line or null]`. Without the variable nothing is written.
+#[cfg(feature = "cli")]
 fn record(set: &str, rows: &[Row]) {
     let Some(dir) = std::env::var_os("R_ENGINE_PARITY_RECORDS") else { return };
     let rows: Vec<serde_json::Value> = rows
@@ -64,9 +67,11 @@ fn scratch_dir(label: &str) -> crate::test_temp::Temp {
 }
 
 /// The wall-clock cap of a probe's second run, alone, after it hit its 60 s cap in the batch ([`run_batch`])
+#[cfg(feature = "cli")]
 const RETRY_WALL_SECONDS: &str = "600";
 
 /// Who waits for which job's result, by the id the job went out with
+#[cfg(feature = "cli")]
 type Waiting = HashMap<String, Sender<serde_json::Value>>;
 
 /// The process the tests' probes run in: one `r-engine run --batch-stream` for all the tests that run at the same time, with one
@@ -75,6 +80,7 @@ type Waiting = HashMap<String, Sender<serde_json::Value>>;
 ///
 /// The first test that asks starts it ([`Probes::shared`]), and it ends when the last one that holds it is done. The tests on the real
 /// animation assets have one of their own, as those keep this machine's own asset worker ([`r_engine`]).
+#[cfg(feature = "cli")]
 struct Probes {
     /// Its state folder (R_INTERFACE_STATE_DIR)
     state: crate::test_temp::Temp,
@@ -89,6 +95,7 @@ struct Probes {
     readers: Vec<JoinHandle<()>>,
 }
 
+#[cfg(feature = "cli")]
 impl Probes {
     fn shared(stand_ins: bool) -> Arc<Probes> {
         static SHARED: [Mutex<Weak<Probes>>; 2] = [const { Mutex::new(Weak::new()) }; 2];
@@ -175,6 +182,7 @@ impl Probes {
     }
 }
 
+#[cfg(feature = "cli")]
 impl Drop for Probes {
     fn drop(&mut self) {
         // (the end of its input ends it)
@@ -187,6 +195,7 @@ impl Drop for Probes {
 }
 
 /// The built `r-engine` with `state` as its state folder. `stand_ins`: its jobs play the stand-in clips, not the real animation assets
+#[cfg(feature = "cli")]
 fn r_engine(state: &Path, stand_ins: bool) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_r-engine"));
     // (the work clock alone times the probes' scripts: run.mjs runEnvironment)
@@ -206,6 +215,7 @@ fn r_engine(state: &Path, stand_ins: bool) -> Command {
 /// CPUs shared with other builds while every probe of the batch runs at once) a busy probe such as `timeout_points` got so
 /// little of a CPU that its 60 s of wall time ran out at its frame 119. Such a probe runs once more, alone, under a cap of
 /// [`RETRY_WALL_SECONDS`]; one that hangs still fails, on that run.
+#[cfg(feature = "cli")]
 fn run_batch(probes: &Probes, scratch: &Path, jobs: &[serde_json::Value]) -> Vec<serde_json::Value> {
     let mut results = probes.run(jobs);
     let capped: Vec<usize> = (0..results.len()).filter(|&index| results[index]["code"].as_i64() == Some(124)).collect();
@@ -253,6 +263,7 @@ fn a_batch_starts_its_probes_with_a_script_timeout_first() {
 }
 
 /// The results of `jobs` run one after another, in a `r-engine run --batch` process of their own
+#[cfg(feature = "cli")]
 fn run_alone(probes: &Probes, scratch: &Path, jobs: &[serde_json::Value]) -> Vec<serde_json::Value> {
     let batch_file = scratch.join("batch.json");
     std::fs::write(&batch_file, serde_json::to_string(&serde_json::json!({ "workers": 1, "jobs": jobs })).unwrap()).unwrap();
@@ -263,6 +274,7 @@ fn run_alone(probes: &Probes, scratch: &Path, jobs: &[serde_json::Value]) -> Vec
     report["results"].as_array().unwrap_or_else(|| panic!("batch missing results: {report}")).clone()
 }
 
+#[cfg(feature = "cli")]
 fn printed_lines(summary: &serde_json::Value) -> Vec<String> {
     let mut lines = Vec::new();
     for entry in summary["output"].as_array().map(Vec::as_slice).unwrap_or_default() {
@@ -293,6 +305,7 @@ fn animations_arg(real_assets: bool) -> String {
 }
 
 /// The asset ids tools/parity/animations stands in for (its `<id>.rbxmx` files)
+#[cfg(feature = "cli")]
 fn stand_in_ids() -> Vec<String> {
     let mut ids: Vec<String> = std::fs::read_dir(animations_dir())
         .unwrap()
@@ -303,6 +316,7 @@ fn stand_in_ids() -> Vec<String> {
 }
 
 /// The text both engines run (tools/parity/run.mjs `body`).
+#[cfg(feature = "cli")]
 fn body(prelude: &str, probe: &str) -> String {
     format!(
         "{prelude}\nP.base = debug.info(1, \"l\") local __ParityOk, __ParityError = pcall(function()\n{probe}\nend)\nif not __ParityOk then\n\tprint(\"probe-error \" .. P.err(__ParityError))\nend\n"
@@ -311,6 +325,7 @@ fn body(prelude: &str, probe: &str) -> String {
 
 /// An expected file's lines, less those a header "# not compared: <start>" names by their start (run.mjs `readExpected`). Extra lines
 /// r-engine prints are no difference here, so a line left out of the expected ones is not compared.
+#[cfg(feature = "cli")]
 fn expected_lines(text: &str) -> Vec<String> {
     let text = text.replace("\r\n", "\n");
     let skip: Vec<&str> = text.lines().filter_map(|line| line.strip_prefix("# not compared: ")).filter(|start| !start.is_empty()).collect();
@@ -356,6 +371,7 @@ fn a_probes_own_frames_are_named_as_its_capture_names_them() {
 
 /// A probe's row: its `expected` lines and the ones not in `actual`; each of those that the set's `known` list does not allow
 /// goes to `failures`
+#[cfg(feature = "cli")]
 fn judge(name: &str, known: &serde_json::Value, expected: Vec<String>, actual: &[String], failures: &mut Vec<String>) -> Row {
     let allowed: HashSet<&str> =
         known[name].as_array().map(|list| list.iter().filter_map(|entry| entry["line"].as_str()).collect()).unwrap_or_default();
@@ -455,6 +471,7 @@ fn undrawn_client(name: &str) -> bool {
 }
 
 /// Whether a paired probe's expected file was (run.mjs `undrawnClients`)
+#[cfg(feature = "cli")]
 fn undrawn_clients(name: &str) -> bool {
     std::fs::read_to_string(parity_dir().join("expected").join("loopback").join(format!("{name}.txt"))).is_ok_and(|text| {
         text.lines().any(|line| {
@@ -594,9 +611,11 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
 }
 
 /// Each side's print collects its lines (tools/parity/run.mjs LOOPBACK_COLLECT: the same text)
+#[cfg(feature = "cli")]
 const LOOPBACK_COLLECT: &str = "local __LoopbackLines, __LoopbackRealPrint = {}, print\nlocal function print(...)\n\tlocal Parts = table.pack(...)\n\tfor Index = 1, Parts.n do\n\t\tParts[Index] = tostring(Parts[Index])\n\tend\n\ttable.insert(__LoopbackLines, table.concat(Parts, \" \", 1, Parts.n))\nend";
 
 /// The options of a paired probe: the words of its first `-- parity:` line (tools/parity/run.mjs's `loopback*` functions)
+#[cfg(feature = "cli")]
 fn parity_words(probe: &str) -> impl Iterator<Item = &str> {
     probe
         .lines()
@@ -607,12 +626,14 @@ fn parity_words(probe: &str) -> impl Iterator<Item = &str> {
 
 /// How many real clients a paired probe's session has (tools/parity/run.mjs `loopbackClients`): its parity line's `clients=<n>`,
 /// else one
+#[cfg(feature = "cli")]
 fn loopback_clients(probe: &str) -> usize {
     parity_words(probe).find_map(|word| word.strip_prefix("clients=")).and_then(|count| count.parse().ok()).unwrap_or(1)
 }
 
 /// A roster of `clients` real clients as the real session has them (tools/parity/run.mjs `loopbackRoster`): users 1 to n, each
 /// named Player, joining ten seconds after the one before
+#[cfg(feature = "cli")]
 fn loopback_roster(clients: usize, undrawn: bool) -> String {
     let entries: Vec<String> = (1..=clients)
         .map(|user| {
@@ -626,6 +647,7 @@ fn loopback_roster(clients: usize, undrawn: bool) -> String {
 
 /// One side of a paired probe (tools/parity/run.mjs `loopbackText`): the file with the other side's lines blanked, wrapped so
 /// the client prints both sides' lines at the end (loopback.luau)
+#[cfg(feature = "cli")]
 fn loopback_text(prelude: &str, helpers: &str, probe: &str, side: &str) -> String {
     let mut section = "both";
     let kept: Vec<&str> = probe
@@ -653,6 +675,7 @@ fn loopback_text(prelude: &str, helpers: &str, probe: &str, side: &str) -> Strin
 
 /// A paired probe's batch job for `r-engine run --run-context loopback`, with what its parity line asks (several real clients: a
 /// roster of them, client 1 ending the run once it printed every side's lines)
+#[cfg(feature = "cli")]
 fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, server: &str, client: &str) -> serde_json::Value {
     let clients = loopback_clients(probe);
     let harness = scratch.join(format!("{name}.luau"));
@@ -717,6 +740,7 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
 
 /// The paired probes (probes/loopback): a server and its client in one play session, as a real play session's two sides ran
 /// them, r-engine with --run-context loopback. Every probe has its captured output.
+#[cfg(feature = "cli")]
 #[test]
 fn paired_probes_print_what_a_real_server_and_client_printed() {
     let dir = parity_dir();
@@ -760,12 +784,14 @@ fn paired_probes_print_what_a_real_server_and_client_printed() {
     assert!(failures.is_empty(), "{} new differences from the real engine (node tools/parity/run.mjs --loopback --diff):\n{}", failures.len(), failures.join("\n"));
 }
 
+#[cfg(feature = "cli")]
 #[test]
 fn probes_print_what_the_real_engine_printed() {
     check(false, false);
 }
 
 /// The probes run as a server's script (a Studio 0.744 play session's server), r-engine with --run-context server
+#[cfg(feature = "cli")]
 #[test]
 fn probes_print_on_a_server_what_a_real_server_printed() {
     check(true, false);
@@ -775,6 +801,7 @@ fn probes_print_on_a_server_what_a_real_server_printed() {
 /// on a client and on a server, where this machine fetches it (the download worker wrote it into the run's cache): what
 /// keeps each stand-in true to its asset. Where it is not fetched (no worker or no network, as on a CI runner) such a probe
 /// is not compared, and the test says so on stderr.
+#[cfg(feature = "cli")]
 #[test]
 fn probes_print_with_the_real_animation_assets_what_they_print_with_the_stand_ins() {
     check(false, true);
@@ -783,6 +810,7 @@ fn probes_print_with_the_real_animation_assets_what_they_print_with_the_stand_in
 
 /// A probe whose run [`check`] waits for: its expected lines, the script its capture ran it as ([`probe_script`]) and the animation
 /// assets it loads that have stand-ins
+#[cfg(feature = "cli")]
 struct Queued<'a> {
     name: &'a str,
     expected: Vec<String>,
@@ -792,6 +820,7 @@ struct Queued<'a> {
 
 /// Runs the probes with a captured output and fails on any expected line r-engine does not print that the known list does not
 /// allow: with the stand-in animation clips, or (`real_assets`) only the probes that name a stand-in's id, without them.
+#[cfg(feature = "cli")]
 fn check(server: bool, real_assets: bool) {
     let dir = parity_dir();
     let prelude = std::fs::read_to_string(dir.join("prelude.luau")).unwrap();

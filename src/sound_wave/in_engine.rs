@@ -1,4 +1,4 @@
-//! What the crate `engine` has of `sound_wave`, which itself is in `base`
+//! Sequential decoding for playback and waveform queries.
 
 use super::*;
 
@@ -9,7 +9,6 @@ pub fn mono(bytes: Vec<u8>) -> Result<(Vec<f32>, u32), String> {
     Ok((wave.samples, wave.rate))
 }
 
-/// Methods of `Wave` that need what only this crate and those above it have
 #[doc(hidden)]
 pub trait WaveInEngine: ::core::marker::Sized {
     /// Decodes on until there are `count` samples, or to the end. A packet that does not decode is left out, as a player skips it.

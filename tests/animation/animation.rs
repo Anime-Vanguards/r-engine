@@ -6,14 +6,14 @@
 mod sort;
 
 #[path = "../../src/animation"]
-pub mod animation {
-    mod arc_cosine;
+mod math {
+    pub mod arc_cosine;
     #[path = "keys.rs"]
     pub mod curve;
     pub mod sampling;
-    mod sine;
+    pub mod sine;
     pub mod turns;
-
-    #[path = "curve_value_tests.rs"]
-    mod curve_tests;
 }
+
+#[path = "../../src/standalone_animation.rs"]
+pub mod animation;

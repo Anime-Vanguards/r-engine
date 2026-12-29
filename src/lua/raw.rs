@@ -32,7 +32,10 @@ use crate::{ClassId, Engine, InstanceId, K, NameId, State, dom::flags, instance 
 #[doc(hidden)]
 pub use r_engine_base::lua::raw::in_base;
 #[doc(hidden)]
-pub use r_engine_luacore::lua::raw::in_luacore;
+pub mod in_luacore {
+    pub use r_engine_luacore::lua::raw::in_luacore::*;
+    pub use super::in_kinds::Moved;
+}
 #[doc(hidden)]
 pub use r_engine_kinds::lua::raw::in_kinds;
 pub use in_base::INSTANCE_TAG;

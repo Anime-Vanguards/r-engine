@@ -69,7 +69,7 @@ pub mod emulator {
 }
 pub use r_engine_base::env_track;
 pub mod fetches {
-    pub use r_engine_anim::fetches::*;
+    pub use r_engine_engine::fetches::*;
     pub use r_engine_services::fetches::in_services;
     pub use r_engine_services::fetches::in_services::give;
     pub use r_engine_services::fetches::in_services::take;
@@ -606,13 +606,6 @@ pub mod sort {
     pub use r_engine_base::sort::*;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
 }
-pub use r_engine_base::sound_length;
-pub mod sound_wave {
-    pub use r_engine_base::sound_wave::*;
-    pub use r_engine_engine::sound_wave::in_engine;
-    pub use r_engine_engine::sound_wave::in_engine::WaveInEngine;
-    pub use r_engine_engine::sound_wave::in_engine::mono;
-}
 pub mod styles {
     pub use r_engine_gui::styles::*;
     pub use r_engine_services::styles::in_services;
@@ -688,7 +681,7 @@ pub mod world {
         pub use r_engine_kinds::world::convex::in_kinds::sweep_sphere_triangle;
     }
     pub mod csg {
-        pub use r_engine_anim::world::csg::in_anim;
+        pub use r_engine_services::world::csg::in_services as in_anim;
         pub use r_engine_sound::world::csg::*;
     }
     pub mod default_listener {
@@ -906,17 +899,15 @@ pub mod world {
     }
     pub use r_engine_sound::world::region;
     pub mod sound {
-        pub use r_engine_anim::world::sound::in_anim;
-        pub use r_engine_anim::world::sound::in_anim::play;
-        pub use r_engine_anim::world::sound::in_anim::resume;
-        #[allow(unused_imports)] pub(crate) use r_engine_anim::world::sound::in_anim::step;
+        pub use r_engine_sound::world::sound::playback as in_anim;
+        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::sound::playback::step;
         pub use r_engine_guiserv::world::sound::in_guiserv;
         pub use r_engine_services::world::sound::in_services;
         pub use r_engine_sound::world::sound::*;
     }
     pub mod terrain {
-        pub use r_engine_anim::world::terrain::in_anim;
-        pub use r_engine_anim::world::terrain::in_anim::install;
+        pub use r_engine_services::world::terrain::in_services as in_anim;
+        pub use r_engine_services::world::terrain::in_services::install;
         pub use r_engine_kinds::world::terrain::*;
         pub use r_engine_physics::world::terrain::in_physics;
         pub use r_engine_physics::world::terrain::in_physics::MATERIALS;

@@ -549,7 +549,7 @@ pub fn anchor_paths() -> [&'static str; 7] {
         project::DATA_ROOTS_FILE,
         project::PLACES_FILE,
         project::STUDIO_NAME_MAP,
-        project::model_assets::MANIFEST,
+        project::ASSET_MANIFEST,
     ]
 }
 

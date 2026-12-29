@@ -113,11 +113,59 @@ test("planted and standalone run as single jobs without leftover shard matrix co
 	}
 });
 
+let metadata;
+function workspace() {
+	return metadata ??= JSON.parse(command("cargo", ["metadata", "--no-deps", "--format-version", "1", "--locked"]));
+}
+
+test("building one library crate skips r-engine-deps and crates that can build alongside it", () => {
+	const packages = new Map(workspace().packages.map(pkg => [pkg.name, pkg]));
+	function excludes(start, forbidden) {
+		assert.ok(packages.has(start), `missing workspace crate ${start}`);
+		// Iterating a Map visits the paths we add as we go. Cargo gives the package's name even for a
+		// renamed dependency. Include optional and target-specific edges so the check covers every build.
+		const paths = new Map([[start, start]]);
+		for (const [name, route] of paths) {
+			for (const dep of packages.get(name).dependencies) {
+				if (dep.kind === "dev" || !packages.has(dep.name) || paths.has(dep.name)) continue;
+				const next = `${route} -> ${dep.name}`;
+				assert.ok(!forbidden.includes(dep.name), `unexpected build dependency: ${next}`);
+				paths.set(dep.name, next);
+			}
+		}
+	}
+	function independent(...names) {
+		const group = names.map(name => `r-engine-${name}`);
+		for (const start of group) excludes(start, group);
+	}
+
+	// The root warms all outside dependencies together. Checking one of its library crates should build only what it uses.
+	const root = packages.get("r-engine");
+	assert.ok(root.dependencies.some(dep => dep.kind === null && dep.name === "r-engine-deps" && !dep.optional), "missing dependency warm-up at the root");
+	for (const { name, kind } of root.dependencies) {
+		if (kind === null && packages.has(name) && name !== "r-engine-deps") excludes(name, ["r-engine-deps"]);
+	}
+
+	// World can depend on physics. Likewise motion, sync and record can depend on one another in build order.
+	independent("luacore", "kinds");
+	independent("script", "physics");
+	independent("script", "world");
+	independent("sound", "anim", "gui");
+	independent("lualib", "guiserv");
+	for (const name of ["motion", "sync", "record"]) independent("top", name);
+});
+
+test("the standalone animation math tests need only glam, including build and dev dependencies", () => {
+	const animation = workspace().packages.find(pkg => pkg.name === "r-engine-test-animation");
+	assert.ok(animation, "missing standalone animation tests");
+	assert.deepEqual(new Set(animation.dependencies.map(dep => dep.name)), new Set(["glam"]));
+});
+
 // The runner knows a test binary by its package and its file's name, and cargo names the file after the target alone.
 // A binary, example or bench of the same package with the same name would read as the same: core would skip its tests,
 // and the job of its own, which asks cargo for the test target, would never run them.
 test("each test binary with a job of its own is a test target, and the only target of that name in its package", () => {
-	const { packages } = JSON.parse(command("cargo", ["metadata", "--no-deps", "--format-version", "1", "--locked"]));
+	const { packages } = workspace();
 	for (const { packageName, target } of Object.values(OWN_JOBS)) {
 		const targets = packages.find(candidate => candidate.name === packageName)?.targets ?? [];
 		// in a file's name cargo writes a hyphen of the target's name as an underscore
@@ -375,7 +423,7 @@ test("only main stores the compile and vendored archive caches, and sccache neve
 });
 
 test("every workspace manifest enters both CI and release cache keys, and Part 2 stores the shared CI caches", () => {
-	const { packages, workspace_root: workspaceRoot } = JSON.parse(command("cargo", ["metadata", "--no-deps", "--format-version", "1", "--locked"]));
+	const { packages, workspace_root: workspaceRoot } = workspace();
 	const manifests = packages.map(pkg => path.relative(workspaceRoot, pkg.manifest_path).replaceAll("\\", "/"));
 	const releaseKeyLine = RELEASE_WORKFLOW.split(/\r?\n/).find(line => line.includes("tools/release/build-cache.mjs "));
 	assert.ok(releaseKeyLine, "release.yml calls build-cache.mjs");

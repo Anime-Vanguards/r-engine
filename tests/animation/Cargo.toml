@@ -6,6 +6,9 @@ publish = false
 
 [lib]
 path = "animation.rs"
+# Select with -p r-engine-test-animation --lib. The ordinary workspace run already
+# covers these tests in r-engine-tests-sim and r-engine-tests-in-world.
+test = false
 doctest = false
 
 [dependencies]

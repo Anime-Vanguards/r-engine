@@ -7,12 +7,59 @@ use std::{
     path::{Path, PathBuf},
 };
 
+// Only modules owned by crate_tests_in_rest, crate_tests_sim and crate_tests_in_world. An unfamiliar file
+// (even another tests.rs) counts until we know what uses it. Keep the directory watches for new files.
+pub(crate) const TEST_MODULES: &[&str] = &[
+    "src/project/data_files/tests.rs",
+    "src/project/ignore_paths/tests.rs",
+    "src/project/json_model/tests.rs",
+    "src/project/localization_csv/tests.rs",
+    "src/project/model_assets/tests.rs",
+    "src/project/plan/codec/tests.rs",
+    "src/project/plan/store/tests.rs",
+    "src/project/plan/tests.rs",
+    "src/project/received/tests.rs",
+    "src/project/root_listing_tests.rs",
+    "src/project/studio_index_tests.rs",
+    "src/animation/arc_cosine/tests.rs",
+    "src/animation/curve_tests.rs",
+    "src/animation/curve_value_tests.rs",
+    "src/animation/sampling/tests.rs",
+    "src/animation/sine/tests.rs",
+    "src/animation/tests.rs",
+    "src/animation/turns/tests.rs",
+];
+
+// Each pair is included by animation/curve_tests.rs alone.
+pub(crate) const CURVE_GOLDENS: &[&str] = &[
+    "active", "arrivals", "channels", "curves", "face_controls", "float_curve", "keys", "markers",
+    "playback_blend", "playback_clips", "playback_deltas", "playback_poses", "playback_rotations", "playback_steps",
+    "playback_weights", "registered", "registered_edit", "sequence_poses", "sequence_steps", "tangents", "unstepped",
+];
+
+fn test_only(relative: &Path) -> bool {
+    TEST_MODULES.iter().any(|name| relative == Path::new(name)) || relative.strip_prefix("src/animation/curve_golden").ok()
+        .and_then(Path::to_str)
+        .and_then(|file| file.strip_suffix(".luau").or_else(|| file.strip_suffix(".txt")))
+        .is_some_and(|name| CURVE_GOLDENS.contains(&name))
+}
+
 /// Every file of `inputs`: its name, then its bytes. An input is a path from the repository's root, where a folder stands for
-/// all files below it, and the crate that has the file itself ("": none). A module's file stands for its parts in other crates
-/// as well (`src/value.rs`: `src/value/in_*.rs`). What is in a crate that isn't one of `crates` is left out: the crate that
-/// asks can't run it.
+/// all files below it except known test inputs, and the crate that has the file itself ("": none). A module's file stands
+/// for its parts in other crates as well (`src/value.rs`: `src/value/in_*.rs`). What is in a crate that isn't one of
+/// `crates` is left out: the crate that asks can't run it.
 pub fn material(inputs: &[(&str, &str)], crates: &[&str]) -> Vec<u8> {
-    let root = root();
+    // A crate root can declare a new part (e.g. src/value/in_engine.rs) without changing the module's own file.
+    // Watch the declarations so we look for parts again, without digesting the roots or watching all of src/.
+    if inputs.iter().any(|(input, _)| input.ends_with(".rs")) {
+        for name in crates {
+            println!("cargo:rerun-if-changed=../../src/crate_{name}.rs");
+        }
+    }
+    material_at(&root(), inputs, crates)
+}
+
+pub(crate) fn material_at(root: &Path, inputs: &[(&str, &str)], crates: &[&str]) -> Vec<u8> {
     let mut list = Vec::new();
     for (input, home) in inputs {
         if home.is_empty() || crates.contains(home) {
@@ -38,7 +85,11 @@ pub fn material(inputs: &[(&str, &str)], crates: &[&str]) -> Vec<u8> {
         if part.is_some_and(|name| !crates.contains(&name)) {
             continue;
         }
-        let relative = file.strip_prefix(&root).unwrap_or(file).to_string_lossy().replace('\\', "/");
+        let relative = file.strip_prefix(root).unwrap_or(file);
+        if test_only(relative) {
+            continue;
+        }
+        let relative = relative.to_string_lossy().replace('\\', "/");
         let bytes = fs::read(file).unwrap_or_default();
         material.extend_from_slice(relative.as_bytes());
         material.push(0);

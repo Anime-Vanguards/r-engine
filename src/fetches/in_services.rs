@@ -1,4 +1,4 @@
-//! What the crate `services` has of `fetches`, which itself is in `anim`
+//! What the crate `services` has of `fetches`, which itself is in `engine`
 
 use super::*;
 

@@ -40,6 +40,7 @@ pub use r_engine_base::launch::in_base;
 #[doc(hidden)]
 pub use r_engine_project::launch::in_project;
 pub use in_base::absolute;
+pub use in_project::{Args, parse, split_equals};
 #[doc(hidden)]
 pub use in_project::{
     absolute_path_list, environment_name, path_variables, resolve_path_variable, worker_environment,
@@ -53,145 +54,6 @@ pub fn unemulated_variable(value: Option<&str>) -> Result<crate::UnemulatedMode,
         None => Ok(crate::UnemulatedMode::Report),
         Some(value) => crate::UnemulatedMode::parse(value).ok_or_else(|| format!("R_ENGINE_UNEMULATED must be report or error, not {value:?}")),
     }
-}
-
-/// The engine options of a command line.
-#[derive(Default, Debug, Clone)]
-pub struct Args {
-    pub offline: bool,
-    pub roots: Vec<String>,
-    pub project: Option<String>,
-    pub place: Option<String>,
-    pub viewport: Option<(f64, f64)>,
-    pub scale: Option<f64>,
-    pub mode: Option<String>,
-    pub physics: Option<bool>,
-    /// `--unemulated report|error` ([`crate::Options::unemulated`])
-    pub unemulated: Option<crate::UnemulatedMode>,
-    pub run_context: Option<String>,
-    pub studio: Option<bool>,
-    /// `--http-enabled true|false` ([`Options::http_enabled`])
-    pub http_enabled: Option<bool>,
-    /// `--identity <2|4|5>`: the script identity the harness's own code runs at, and in a play run at 4 or 5 its VM, the Studio VM
-    /// ([`Options::identity`])
-    pub identity: Option<u8>,
-    pub load_module: bool,
-    pub load_string: bool,
-    pub native: bool,
-    pub player: Option<String>,
-    pub device: Option<String>,
-    pub place_id: Option<f64>,
-    pub streaming: Option<f64>,
-    pub camera: Option<(f64, f64)>,
-    pub rotation_clipping: Option<String>,
-    pub snapshots: Vec<String>,
-    pub snapshot_dir: Option<String>,
-    pub no_snapshots: bool,
-    pub verbose: bool,
-    pub repo: Option<String>,
-    pub mounts: Vec<project::Mount>,
-    /// `--rojo <file.project.json>`: a Rojo project file whose tree is mounted (read by [`prepare`])
-    pub rojo: Option<String>,
-    /// `--rojo-at Service/Name`: where a `--rojo` tree that is not a DataModel mounts
-    pub rojo_at: Option<String>,
-    /// `--client-profile <preset|file.json|{json}>`, repeatable: the client profile's layers, later over earlier
-    /// ([`client_profile`])
-    pub client_profiles: Vec<String>,
-}
-
-fn size(key: &str, text: &str) -> Result<(f64, f64), String> {
-    let (w, h) = text.split_once(['x', 'X']).ok_or_else(|| format!("{key} needs WxH"))?;
-    let number = |text: &str| text.parse::<f64>().map_err(|_| format!("{key}: not a number"));
-    Ok((number(w)?, number(h)?))
-}
-
-impl Args {
-    /// Takes `key` (with the argument after it, `value`) when it is an engine option: the number of
-    /// arguments it used (1 for a flag, 2 for an option with a value), None for other keys.
-    pub fn accept(&mut self, key: &str, value: Option<&String>) -> Result<Option<usize>, String> {
-        let need = || value.cloned().ok_or_else(|| format!("{key} needs a value"));
-        let number = |text: String| text.parse::<f64>().map_err(|_| format!("{key}: not a number"));
-        match key {
-            "--offline" => self.offline = true,
-            "--verbose" => self.verbose = true,
-            "--no-snapshots" => self.no_snapshots = true,
-            "--load-module" => self.load_module = true,
-            "--load-string" => self.load_string = true,
-            "--native" => self.native = true,
-            "--roots" => self.roots = need()?.split(';').filter(|r| !r.is_empty()).map(str::to_string).collect(),
-            "--project" => self.project = Some(need()?),
-            "--place" => self.place = Some(need()?),
-            "--viewport" => self.viewport = Some(size(key, &need()?)?),
-            "--camera" => self.camera = Some(size(key, &need()?)?),
-            "--scale" => self.scale = Some(number(need()?)?),
-            "--mode" => self.mode = Some(need()?),
-            "--physics" => self.physics = Some(match need()?.as_str() {
-                "on" => true,
-                "off" => false,
-                _ => return Err("--physics must be on or off".into()),
-            }),
-            "--unemulated" => self.unemulated = Some(crate::UnemulatedMode::parse(&need()?).ok_or("--unemulated must be report or error")?),
-            "--run-context" => self.run_context = Some(need()?),
-            "--studio" => {
-                self.studio = Some(match need()?.as_str() {
-                    "true" => true,
-                    "false" => false,
-                    _ => return Err("--studio must be true or false".into()),
-                })
-            }
-            "--http-enabled" => {
-                self.http_enabled = Some(match need()?.as_str() {
-                    "true" => true,
-                    "false" => false,
-                    _ => return Err("--http-enabled must be true or false".into()),
-                })
-            }
-            "--identity" => {
-                self.identity = Some(match need()?.as_str() {
-                    "2" => 2,
-                    "4" => 4,
-                    "5" => 5,
-                    _ => return Err("--identity must be 2 (a game script's, the default), 4 (the command bar's) or 5 (a plugin's)".into()),
-                })
-            }
-            "--player" => self.player = Some(need()?),
-            "--device" => self.device = Some(need()?),
-            "--place-id" => self.place_id = Some(number(need()?)?),
-            "--streaming" => self.streaming = Some(number(need()?)?),
-            "--rotation-clipping" => self.rotation_clipping = Some(need()?),
-            "--snapshot" => self.snapshots.push(need()?),
-            "--snapshot-dir" => self.snapshot_dir = Some(need()?),
-            "--repo" => self.repo = Some(need()?),
-            "--mount" => self.mounts.push(project::Mount::parse(&need()?, false)?),
-            "--instance" => self.mounts.push(project::Mount::parse(&need()?, true)?),
-            "--rojo" => self.rojo = Some(need()?),
-            "--rojo-at" => self.rojo_at = Some(need()?),
-            "--client-profile" => self.client_profiles.push(need()?),
-            _ => return Ok(None),
-        }
-        Ok(Some(if matches!(key, "--offline" | "--verbose" | "--no-snapshots" | "--load-module" | "--load-string" | "--native") { 1 } else { 2 }))
-    }
-}
-
-/// `args` with every `--key=value` as `--key` `value` (the first `=` splits; values may hold more), so
-/// both spellings parse alike: callers join values that start with "-" (a negative number) to their key.
-pub fn split_equals(args: &[String]) -> Vec<String> {
-    args.iter()
-        .flat_map(|arg| match arg.strip_prefix("--").and_then(|rest| rest.split_once('=')) {
-            Some((key, value)) if !key.is_empty() => vec![format!("--{key}"), value.to_string()],
-            _ => vec![arg.clone()],
-        })
-        .collect()
-}
-
-/// The engine options of `args`; other arguments are skipped one at a time.
-pub fn parse(args: &[String]) -> Result<Args, String> {
-    let mut result = Args::default();
-    let mut index = 0;
-    while index < args.len() {
-        index += result.accept(&args[index], args.get(index + 1))?.unwrap_or(1);
-    }
-    Ok(result)
 }
 
 /// What a run needs from its arguments: the engine options, project roots, snapshot directory and
@@ -397,7 +259,7 @@ pub fn client_profiles(args: &Args, place_roots: &[String]) -> Result<(crate::cl
                 Ok(number) => json!(number),
                 Err(_) => continue,
             },
-            "R_INTERFACE_CAMERA" => match size(name, &value) {
+            "R_INTERFACE_CAMERA" => match in_project::size(name, &value) {
                 Ok((w, h)) => json!([w, h]),
                 Err(_) => continue,
             },

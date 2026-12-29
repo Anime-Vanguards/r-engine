@@ -119,10 +119,6 @@ pub mod instance {
     #[doc(hidden)]
     pub mod in_kinds;
     #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-    pub use r_engine_luacore::instance::in_luacore;
-    #[allow(unused_imports)] pub(crate) use r_engine_luacore::instance::in_luacore::CopyStep;
-    #[allow(unused_imports)] pub(crate) use r_engine_luacore::instance::in_luacore::NEW_PERMITS;
-    #[allow(unused_imports)] pub(crate) use r_engine_luacore::instance::in_luacore::NEW_REFUSALS;
 }
 pub mod launch {
     pub use r_engine_base::launch::in_base;
@@ -185,7 +181,6 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
     }
     pub mod arguments {
-        pub use r_engine_luacore::lua::arguments::*;
         #[doc(hidden)]
         pub mod in_kinds;
         #[allow(unused_imports)] pub(crate) use crate::lua::arguments::in_kinds::copy_price;
@@ -194,15 +189,6 @@ pub mod lua {
         #[doc(hidden)]
         pub mod in_kinds;
         #[allow(unused_imports)] pub(crate) use crate::lua::bindable::in_kinds::Sent;
-    }
-    pub mod capabilities {
-        pub use r_engine_luacore::lua::capabilities::in_luacore;
-    }
-    pub mod cfunction {
-        pub use r_engine_luacore::lua::cfunction::in_luacore;
-    }
-    pub mod convert {
-        pub use r_engine_luacore::lua::convert::in_luacore;
     }
     pub mod float_mode {
         #[doc(hidden)]
@@ -217,14 +203,7 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use crate::lua::globals::in_kinds::PRELUDE;
         #[allow(unused_imports)] pub(crate) use crate::lua::globals::in_kinds::VECTOR3;
     }
-    pub mod holders {
-        pub use r_engine_luacore::lua::holders::in_luacore;
-    }
     pub use r_engine_base::lua::in_base;
-    pub use r_engine_luacore::lua::in_luacore;
-    pub mod instance {
-        pub use r_engine_luacore::lua::instance::in_luacore;
-    }
     pub mod modules {
         pub mod aliases {
             #[doc(hidden)]
@@ -255,10 +234,7 @@ pub mod lua {
         #[doc(hidden)]
         pub mod in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        pub use r_engine_luacore::lua::raw::in_luacore;
-        #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::raw::in_luacore::Moved;
     }
-    pub use r_engine_luacore::lua::refs;
     pub mod stubs {
         #[doc(hidden)]
         pub mod in_kinds;
@@ -283,11 +259,14 @@ pub mod lua {
         #[doc(hidden)]
         pub mod in_kinds;
         #[allow(unused_imports)] pub(crate) use crate::lua::vms::in_kinds::Vm;
-        pub use r_engine_luacore::lua::vms::in_luacore;
     }
 }
 pub use r_engine_base::luau_profile;
 pub use r_engine_base::lune_json;
+pub mod meshes {
+    #[doc(hidden)]
+    pub mod in_kinds;
+}
 pub mod meshes_collision;
 pub use r_engine_base::microprofile;
 pub mod mount {
@@ -352,10 +331,6 @@ pub mod scheduler {
     #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::Job;
     #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::pin_hour;
     #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::pinned_hour;
-    pub use r_engine_luacore::scheduler::in_luacore;
-}
-pub mod scripts {
-    pub use r_engine_luacore::scripts::in_luacore;
 }
 pub mod services {
     pub mod accessories {
@@ -396,7 +371,6 @@ pub mod services {
     }
     #[doc(hidden)]
     pub mod in_kinds;
-    pub use r_engine_luacore::services::in_luacore;
     pub mod localization {
         #[doc(hidden)]
         pub mod in_kinds;
@@ -481,8 +455,6 @@ pub mod sort {
     pub use r_engine_base::sort::*;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by;
 }
-pub use r_engine_base::sound_length;
-pub use r_engine_base::sound_wave;
 pub mod styles {
     pub mod cast {
         #[doc(hidden)]

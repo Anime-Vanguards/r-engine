@@ -2944,6 +2944,7 @@ pub fn run_one(
     // Disable implicit JIT on every lua.load() call so throwaway luau.load chunks with custom
     // environments do not pay x86-64 codegen cost; entry files and codegenEnabled=true chunks
     // explicitly invoke apply_codegen().
+    #[cfg(feature = "jit")]
     lua.enable_jit(false);
     unsafe {
         let _ = lua.exec_raw::<()>((), |state| {

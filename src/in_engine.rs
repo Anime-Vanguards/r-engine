@@ -432,6 +432,7 @@ pub struct Engine {
     #[cfg(feature = "bundles")]
     bundles: RefCell<Option<Box<dyn project::model_assets::BundleSource>>>,
     asset_download: RefCell<Option<std::sync::Arc<fetches::Download>>>,
+    pub(crate) downloads: RefCell<fetches::Downloads>,
     pub(crate) member_cache: RefCell<FxHashMap<(ClassId, NameId), instance::Member>>,
     #[doc(hidden)]
     pub world: Cell<Option<World>>,
@@ -572,6 +573,7 @@ impl Engine {
             #[cfg(feature = "bundles")]
             bundles: RefCell::new(None),
             asset_download: RefCell::new(None),
+            downloads: Default::default(),
             member_cache: RefCell::new(FxHashMap::default()),
             world: Cell::new(None),
             loopback: RefCell::new(None),
@@ -701,6 +703,7 @@ impl Engine {
         for extension in self.extensions.iter().filter_map(OnceCell::get) {
             extension.teardown();
         }
+        drop(self.downloads.take());
         self.gui.teardown();
         drop(std::mem::take(&mut *self.member_cache.borrow_mut()));
         let signals = std::mem::take(&mut self.state.borrow_mut().signals);

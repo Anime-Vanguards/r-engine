@@ -53,7 +53,7 @@ use crate::{Engine, value::Value};
 #[doc(hidden)]
 pub use r_engine_kinds::lua::bindable::in_kinds;
 #[doc(hidden)]
-pub use r_engine_script::lua::bindable::in_script;
+pub mod in_script;
 pub use in_kinds::{Key, Sent};
 pub(crate) use in_script::key_name;
 use in_script::{buffer_bytes, push_bridged_checked};

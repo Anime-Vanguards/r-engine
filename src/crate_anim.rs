@@ -40,7 +40,7 @@ pub mod editable {
 }
 pub use r_engine_base::env_track;
 pub use r_engine_engine::emulator;
-pub mod fetches;
+pub use r_engine_engine::fetches;
 pub use r_engine_base::files;
 pub mod gui {
     pub mod features {
@@ -90,7 +90,6 @@ pub use r_engine_base::in_base;
 pub use r_engine_engine::in_engine;
 pub mod instance {
     pub use r_engine_engine::instance::*;
-    pub use r_engine_sound::instance::in_sound;
     pub use r_engine_world::instance::in_world;
     pub use r_engine_world::instance::in_world::notify_changed;
     pub use r_engine_world::instance::in_world::raw_set;
@@ -105,12 +104,7 @@ pub mod loopback {
     }
     pub mod copier {
         #[doc(hidden)]
-        pub mod in_anim;
-        #[allow(unused_imports)] pub(crate) use crate::loopback::copier::in_anim::rebuild_table;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::wire::in_kinds::Key;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::wire::in_kinds::Wire;
+        pub use r_engine_script::loopback::copier::in_script as in_anim;
     }
     pub use r_engine_engine::loopback::in_engine;
     pub use r_engine_kinds::loopback::in_kinds;
@@ -124,7 +118,6 @@ pub mod loopback {
     pub mod remotes {
         pub use r_engine_engine::loopback::remotes::in_engine;
         pub use r_engine_kinds::loopback::remotes::in_kinds;
-        pub use r_engine_sound::loopback::remotes::in_sound;
     }
     pub mod replicate {
         #[doc(hidden)]
@@ -151,13 +144,8 @@ pub mod loopback {
     }
     pub mod wire {
         #[doc(hidden)]
-        pub mod in_anim;
-        #[allow(unused_imports)] pub(crate) use crate::loopback::wire::in_anim::Delivered;
-        #[allow(unused_imports)] pub(crate) use crate::loopback::wire::in_anim::rebuilt;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+        pub use r_engine_script::loopback::wire::in_script as in_anim;
         pub use r_engine_kinds::loopback::wire::in_kinds;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::wire::in_kinds::Key;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::wire::in_kinds::Wire;
     }
     #[allow(unused_imports)] pub(crate) use r_engine_engine::loopback::in_engine::Endpoint;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::in_kinds::Side;
@@ -192,7 +180,7 @@ pub mod lua {
         pub use r_engine_script::lua::arguments::in_script::signature;
         #[allow(unused_imports)] pub(crate) use r_engine_script::lua::arguments::in_script::whole;
     }
-    pub mod bindable;
+    pub use r_engine_script::lua::bindable;
     pub use r_engine_script::lua::builtins;
     pub mod cfunction {
         pub use r_engine_engine::lua::cfunction::in_engine;
@@ -202,12 +190,8 @@ pub mod lua {
     pub mod convert {
         pub use r_engine_engine::lua::convert::*;
         #[doc(hidden)]
-        pub mod in_anim;
-        pub use crate::lua::convert::in_anim::to_lua;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::types::in_engine::LContent;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::lua::types::in_kinds::LFont;
+        pub use r_engine_script::lua::convert::in_script as in_anim;
+        pub use r_engine_script::lua::convert::to_lua;
     }
     pub mod curve_keys {
         #[doc(hidden)]
@@ -240,8 +224,7 @@ pub mod lua {
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::Flow;
         pub use r_engine_luacore::lua::instance::in_luacore;
-        pub use r_engine_sound::lua::instance::in_sound;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::lua::instance::in_sound::set_property;
+        #[allow(unused_imports)] pub(crate) use r_engine_world::instance::in_world::set_property;
     }
     pub use r_engine_script::lua::leaks;
     pub use r_engine_script::lua::light_keys;
@@ -273,14 +256,7 @@ pub mod lua {
     pub use r_engine_script::lua::secret;
     pub mod shared_table {
         #[doc(hidden)]
-        pub mod in_anim;
-        #[allow(unused_imports)] pub(crate) use crate::cost;
-        #[allow(unused_imports)] pub(crate) use crate::lua::shared_table::in_anim::LSharedTable;
-        #[allow(unused_imports)] pub(crate) use crate::lua::shared_table::in_anim::engine_work;
-        #[allow(unused_imports)] pub(crate) use crate::lua::shared_table::in_anim::fresh_handle;
-        #[allow(unused_imports)] pub(crate) use crate::lua::shared_table::in_anim::mark_value;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
+        pub use r_engine_script::lua::shared_table::in_script as in_anim;
     }
     pub use r_engine_script::lua::sides;
     pub mod stand_ins {
@@ -300,7 +276,6 @@ pub mod lua {
     }
     pub mod stubs {
         pub use r_engine_kinds::lua::stubs::in_kinds;
-        pub use r_engine_sound::lua::stubs::in_sound;
     }
     pub use r_engine_script::lua::thread_safety;
     pub mod types {
@@ -582,7 +557,6 @@ pub mod services {
     pub mod tools {
         pub use r_engine_engine::services::tools::in_engine;
         pub use r_engine_kinds::services::tools::in_kinds;
-        pub use r_engine_sound::services::tools::in_sound;
     }
     pub mod tween {
         #[doc(hidden)]
@@ -620,13 +594,6 @@ pub mod sort {
     pub use r_engine_base::sort::*;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
-}
-pub use r_engine_base::sound_length;
-pub mod sound_wave {
-    pub use r_engine_base::sound_wave::*;
-    pub use r_engine_engine::sound_wave::in_engine;
-    pub use r_engine_engine::sound_wave::in_engine::WaveInEngine;
-    pub use r_engine_engine::sound_wave::in_engine::mono;
 }
 pub mod styles {
     pub mod cast {
@@ -705,24 +672,10 @@ pub mod world {
         pub use r_engine_world::world::character_mood::in_world;
         #[allow(unused_imports)] pub(crate) use r_engine_world::world::character_mood::in_world::is_default;
     }
-    pub mod character_sounds {
-        pub use r_engine_sound::world::character_sounds::*;
-    }
     pub mod convex {
         pub use r_engine_kinds::world::convex::in_kinds;
         pub use r_engine_kinds::world::convex::in_kinds::sweep_sphere_triangle;
         pub use r_engine_solver::world::convex::*;
-    }
-    pub mod csg {
-        pub use r_engine_sound::world::csg::*;
-        #[doc(hidden)]
-        pub mod in_anim;
-        #[allow(unused_imports)] pub(crate) use crate::world::csg::in_anim::install;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
-        #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::Flow;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::meshes::in_sound::UvTriangles;
     }
     pub mod default_listener {
         pub use r_engine_kinds::world::default_listener::in_kinds;
@@ -752,9 +705,6 @@ pub mod world {
     }
     #[doc(hidden)]
     pub mod in_anim;
-    pub mod interact {
-        pub use r_engine_sound::world::interact::*;
-    }
     pub mod joints {
         pub use r_engine_physics::world::joints::*;
         pub use r_engine_world::world::joints::in_world;
@@ -776,9 +726,6 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::query;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::instance_value;
-    }
-    pub mod navigation {
-        pub use r_engine_sound::world::navigation::*;
     }
     pub mod ownership {
         pub use r_engine_engine::world::ownership::in_engine;
@@ -902,64 +849,8 @@ pub mod world {
     pub mod query {
         pub use r_engine_physics::world::query::*;
     }
-    pub use r_engine_sound::world::region;
-    pub mod sound {
-        pub use r_engine_sound::world::sound::*;
-        #[doc(hidden)]
-        pub mod in_anim;
-        #[allow(unused_imports)] pub(crate) use crate::instance as core;
-        #[allow(unused_imports)] pub(crate) use crate::world::sound::in_anim::asset_file;
-        #[allow(unused_imports)] pub(crate) use crate::world::sound::in_anim::length_of;
-        pub use crate::world::sound::in_anim::play;
-        pub use crate::world::sound::in_anim::resume;
-        #[allow(unused_imports)] pub(crate) use crate::world::sound::in_anim::state_of;
-        #[allow(unused_imports)] pub(crate) use crate::world::sound::in_anim::step;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
-    }
     pub mod terrain {
         pub use r_engine_kinds::world::terrain::*;
-        #[doc(hidden)]
-        pub mod in_anim;
-        pub use crate::world::terrain::in_anim::install;
-        #[allow(unused_imports)] pub(crate) use glam::IVec3;
-        #[allow(unused_imports)] pub(crate) use glam::Vec3;
-        pub use r_engine_physics::world::terrain::in_physics;
-        pub use r_engine_physics::world::terrain::in_physics::MATERIALS;
-        pub use r_engine_sound::world::terrain::in_sound;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::CHANNELS;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::Channel;
-        pub use r_engine_sound::world::terrain::in_sound::GRASS;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::MOST_FILLED;
-        pub use r_engine_sound::world::terrain::in_sound::MOST_READ;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::Materials;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::SLOTS;
-        pub use r_engine_sound::world::terrain::in_sound::VoxelsInSound;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::aligned_region;
-        pub use r_engine_sound::world::terrain::in_sound::channel_occupancy;
-        pub use r_engine_sound::world::terrain::in_sound::channel_steps;
-        pub use r_engine_sound::world::terrain::in_sound::checked_region;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::chunk_guard;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::copy_region;
-        pub use r_engine_sound::world::terrain::in_sound::crater;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::edit;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::extents;
-        pub use r_engine_sound::world::terrain::in_sound::fill_guard;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::paste_region;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::read_voxels;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::region_cells;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::region_of;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::room_guard;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::split_cell;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::typed;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::variant_exists;
-        pub use r_engine_sound::world::terrain::in_sound::version;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::writable_slot;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::write_voxel_channels;
-        #[allow(unused_imports)] pub(crate) use r_engine_sound::world::terrain::in_sound::write_voxels;
-        pub use r_engine_sound::world::terrain::in_sound::written_steps;
     }
     pub mod terrain_cells {
         pub use r_engine_world::world::terrain_cells::*;
@@ -979,7 +870,6 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     }
     pub mod terrain_saved {
-        pub use r_engine_sound::world::terrain_saved::in_sound;
         pub use r_engine_world::world::terrain_saved::*;
     }
     pub mod terrain_surface {

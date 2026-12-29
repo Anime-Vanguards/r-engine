@@ -13,6 +13,12 @@ use symphonia::core::{
     meta::MetadataOptions,
 };
 
+#[doc(hidden)]
+pub mod in_engine;
+#[doc(hidden)]
+pub use in_engine::WaveInEngine;
+pub use in_engine::mono;
+
 
 /// A sound's samples on one channel, as far as they were asked for: a playing Sound's are decoded as it plays them (a track of 200 s
 /// takes about half a second to decode, and 35 MB)

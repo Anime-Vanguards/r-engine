@@ -1,4 +1,4 @@
-//! What the crate `anim` has of `world::terrain`, which itself is in `kinds`
+//! Terrain methods installed by the services layer.
 
 use super::*;
 use crate::in_engine::Engine;
@@ -72,7 +72,7 @@ fn read_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args: 
 /// "for baseMaterial in MaterialService", in a Studio 0.751 play test's words (client and server: studio_terrain_camera_edges)
 fn set_material_slot(lua: &Lua, engine: &Engine, materials: &Materials, terrain: crate::InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
     let index = writable_slot(lua, engine, args, "set")?;
-    let item = crate::services::tween::enum_arg(lua, engine, args, 2, "Material")?;
+    let item = crate::services::tween::in_anim::enum_arg(lua, engine, args, 2, "Material")?;
     let base = match materials.index.get(&item) {
         Some(&base) if base != AIR && base != WATER => base,
         Some(_) => return raise("Custom air and water slots cannot be set"),
@@ -101,7 +101,7 @@ pub fn install(engine: &Rc<Engine>) {
     let material = {
         let materials = materials.clone();
         move |lua: &Lua, engine: &Engine, args: &Args, at: usize| -> Result<u8, Flow> {
-            Ok(materials.cell(crate::services::tween::enum_arg(lua, engine, args, at, "Material")?))
+            Ok(materials.cell(crate::services::tween::in_anim::enum_arg(lua, engine, args, at, "Material")?))
         }
     };
     let cframe = |engine: &Engine, args: &Args, at| typed(engine, args, at, "CoordinateFrame", cframe_arg);

@@ -17,20 +17,20 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-deps/jit"]
-bundles = ["dep:sha2", "r-engine-deps/bundles"]
-meshes = ["r-engine-deps/meshes"]
-cli = ["dep:mimalloc", "dep:sha2", "r-engine-deps/cli"]
-dhat-heap = ["dep:dhat", "r-engine-deps/dhat-heap"]
+jit = ["mlua/luau-jit"]
+bundles = ["dep:sha2"]
+meshes = []
+cli = []
+dhat-heap = []
 
 [dependencies]
-r-engine-deps = { path = "../r-engine-deps", default-features = false }
-
 chrono = { workspace = true }
 glam = { workspace = true }
 lune-roblox = { workspace = true }
 mlua = { workspace = true }
-png = { workspace = true }
+# Symphonia uses num-complex with i128. Match that feature here so a focused build and a full
+# build reuse the same mlua, Lune and model readers without bringing the audio codecs into Base.
+num-traits = { version = "0.2.19", default-features = false, features = ["i128"] }
 rayon = { workspace = true }
 rbx_dom_weak = { workspace = true }
 rbx_reflection = { workspace = true }
@@ -40,11 +40,6 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 zstd = { workspace = true }
 sha2 = { workspace = true, optional = true }
-mimalloc = { workspace = true, optional = true }
-dhat = { workspace = true, optional = true }
-toml = { workspace = true }
-symphonia = { workspace = true }
-base64 = { workspace = true }
 
 [dev-dependencies]
 mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }

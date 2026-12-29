@@ -46,12 +46,12 @@ use std::{
     cell::RefCell,
     collections::BTreeMap,
     hash::{Hash, Hasher},
-    path::{Path, PathBuf},
+    path::PathBuf,
     rc::Rc,
     sync::Arc,
 };
 #[cfg(feature = "meshes")]
-use std::sync::{Mutex, OnceLock};
+use std::{path::Path, sync::{Mutex, OnceLock}};
 
 use glam::Vec3;
 use mlua::prelude::*;
@@ -67,8 +67,8 @@ use crate::{
 };
 
 #[doc(hidden)]
-pub use r_engine_sound::meshes::in_sound;
-pub(crate) use in_sound::UvTriangles;
+pub use r_engine_kinds::meshes::in_kinds as in_sound;
+use in_sound::UvTriangles;
 
 #[doc(hidden)]
 pub const VERTEX: u64 = 1;
@@ -1564,7 +1564,8 @@ fn load_asset(_: &Engine, uri: &str) -> Result<Arc<Mesh>, String> {
 
 /// The [`UvTriangles`] of the mesh a MeshPart's MeshId names, for solid modelling (world/csg.rs): the snapshot CreateMeshPartAsync
 /// wrote, a local file or an asset already here; none when it is not here yet or cannot be read
-pub(crate) fn uv_triangles(engine: &Engine, uri: &str) -> Option<UvTriangles> {
+#[doc(hidden)]
+pub fn uv_triangles(engine: &Engine, uri: &str) -> Option<UvTriangles> {
     let mesh = load_asset(engine, uri).ok()?;
     let triangles: Vec<_> = mesh.uv_triangles().collect();
     (!triangles.is_empty()).then(|| (triangles, mesh.size()))

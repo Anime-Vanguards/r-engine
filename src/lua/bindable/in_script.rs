@@ -1,8 +1,7 @@
-//! What the crate `script` has of `lua::bindable`, which itself is in `anim`
+//! Copy limits, prices and callback threads for `lua::bindable`.
 
 use super::*;
 use mlua::ffi;
-use mlua::prelude::*;
 use std::rc::Rc;
 use super::super::Flow;
 use super::super::raise;

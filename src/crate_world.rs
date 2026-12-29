@@ -158,90 +158,9 @@ pub mod loopback {
 }
 pub mod lua {
     pub use r_engine_engine::lua::*;
-    pub mod actors {
-        pub use r_engine_script::lua::actors::*;
-    }
-    pub mod arguments {
-        pub use r_engine_engine::lua::arguments::in_engine;
-        pub use r_engine_engine::lua::arguments::in_engine::is_datatype;
-        pub use r_engine_kinds::lua::arguments::in_kinds;
-        pub use r_engine_luacore::lua::arguments::*;
-        pub use r_engine_script::lua::arguments::in_script;
-        pub use r_engine_script::lua::arguments::in_script::Signature;
-        pub use r_engine_script::lua::arguments::in_script::signature;
-    }
-    pub mod bindable {
-        pub use r_engine_kinds::lua::bindable::in_kinds;
-        pub use r_engine_script::lua::bindable::in_script;
-    }
-    pub use r_engine_script::lua::builtins;
-    pub mod cfunction {
-        pub use r_engine_engine::lua::cfunction::in_engine;
-        pub use r_engine_luacore::lua::cfunction::in_luacore;
-    }
-    pub mod curve_keys {
-        pub use r_engine_script::lua::curve_keys::in_script;
-    }
-    pub mod float_mode {
-        pub use r_engine_script::lua::float_mode::*;
-    }
-    pub mod globals {
-        pub use r_engine_engine::lua::globals::in_engine;
-        pub use r_engine_kinds::lua::globals::in_kinds;
-        pub use r_engine_script::lua::globals::in_script;
-    }
-    pub mod instance {
-        pub use r_engine_luacore::lua::instance::in_luacore;
-    }
-    pub use r_engine_script::lua::leaks;
-    pub use r_engine_script::lua::light_keys;
-    pub mod listed_members {
-        pub use r_engine_script::lua::listed_members::in_script;
-    }
-    pub use r_engine_script::lua::loading;
-    pub mod modules {
-        pub use r_engine_script::lua::modules::*;
-        pub mod store {
-            pub use r_engine_kinds::lua::modules::store::*;
-            pub use r_engine_script::lua::modules::store::in_script;
-            pub use r_engine_script::lua::modules::store::in_script::bjson_to_json;
-            pub use r_engine_script::lua::modules::store::in_script::bjson_to_lua;
-            pub use r_engine_script::lua::modules::store::in_script::derived_store;
-            pub use r_engine_script::lua::modules::store::in_script::flush_all_now;
-            pub use r_engine_script::lua::modules::store::in_script::for_engine;
-            pub use r_engine_script::lua::modules::store::in_script::set_deferred_flush;
-            pub use r_engine_script::lua::modules::store::in_script::set_suppress_per_run_flush;
-        }
-    }
-    pub use r_engine_script::lua::normalize;
-    pub mod refs {
-        pub use r_engine_engine::lua::refs::in_engine;
-        pub use r_engine_engine::lua::refs::in_engine::admit;
-        pub use r_engine_engine::lua::refs::in_engine::at_capacity;
-        pub use r_engine_luacore::lua::refs::*;
-    }
-    pub use r_engine_script::lua::secret;
-    pub use r_engine_script::lua::sides;
-    pub mod stand_ins {
-        pub use r_engine_engine::lua::stand_ins::*;
-        pub use r_engine_script::lua::stand_ins::in_script;
-        pub use r_engine_script::lua::stand_ins::in_script::AT_ONCE;
-        pub use r_engine_script::lua::stand_ins::in_script::SWITCHED_OFF;
-        pub use r_engine_script::lua::stand_ins::in_script::StandInInScript;
-    }
-    pub mod stubs {
-        pub use r_engine_kinds::lua::stubs::in_kinds;
-    }
-    pub use r_engine_script::lua::thread_safety;
     pub mod types {
-        pub use r_engine_script::lua::types::*;
-    }
-    pub mod users {
-        pub use r_engine_script::lua::users::*;
-    }
-    pub use r_engine_script::lua::vector_methods;
-    pub mod vms {
-        pub use r_engine_script::lua::vms::*;
+        pub use r_engine_engine::lua::types::*;
+        pub use r_engine_kinds::lua::types::in_kinds::LSignal;
     }
 }
 pub mod luau_profile {
@@ -408,8 +327,6 @@ pub use r_engine_project::rojo;
 pub mod scheduler {
     pub use r_engine_engine::scheduler::*;
     pub use r_engine_physics::scheduler::in_physics;
-    pub use r_engine_script::scheduler::in_script;
-    pub use r_engine_script::scheduler::in_script::use_recorded_clock;
 }
 pub mod scripts {
     pub use r_engine_engine::scripts::*;
@@ -449,7 +366,6 @@ pub mod services {
     pub use r_engine_engine::services::in_engine;
     pub use r_engine_kinds::services::in_kinds;
     pub use r_engine_luacore::services::in_luacore;
-    pub use r_engine_script::services::in_script;
     pub mod localization {
         pub use r_engine_engine::services::localization::in_engine;
         pub use r_engine_kinds::services::localization::in_kinds;
@@ -516,13 +432,6 @@ pub mod signal {
 pub mod sort {
     pub use r_engine_base::sort::*;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by;
-}
-pub use r_engine_base::sound_length;
-pub mod sound_wave {
-    pub use r_engine_base::sound_wave::*;
-    pub use r_engine_engine::sound_wave::in_engine;
-    pub use r_engine_engine::sound_wave::in_engine::WaveInEngine;
-    pub use r_engine_engine::sound_wave::in_engine::mono;
 }
 pub mod styles {
     pub mod cast {

@@ -1,6 +1,9 @@
-//! What the crate `top` has of `record::run`, which itself is in `record`
+//! The recording commands that use both the recorder and the profiler.
 
 use super::*;
+use crate::launch::{self, Host};
+#[cfg(feature = "bundles")]
+use crate::project;
 use crate::record::batch_profile::{Form, JobDone, JobProfile, JobRun};
 
 /// Why a run with a host has no `cpu` pass

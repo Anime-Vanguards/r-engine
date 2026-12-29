@@ -1,10 +1,13 @@
-//! What the crate `anim` has of `lua::shared_table`, which itself is in `lualib`
+//! What the crate `script` has of `lua::shared_table`, which itself is in `lualib`
 
-use super::*;
+use crate::value::Value;
 use mlua::prelude::*;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
+
+#[doc(hidden)]
+pub use r_engine_engine::lua::shared_table::engine_work;
 
 /// A SharedTable as a script holds it: a handle to its contents, a new one each time the table reaches a script ([`handle`]).
 pub struct LSharedTable(#[doc(hidden)] pub Rc<Shared>);
@@ -319,8 +322,8 @@ pub struct PoolSlot {
     pub id: u32,
     #[doc(hidden)]
     pub released: Rc<RefCell<Vec<u32>>>,
-    /// What a read making a new object of it costs ([`load`]: cost.rs [`cost::SHARED_MADE_VALUE`] or
-    /// [`cost::SHARED_MADE_WIDE_VALUE`]; a loop's step pays [`cost::SHARED_LOOP_MADE_VALUE`] for any)
+    /// What a read making a new object of it costs ([`load`]: cost.rs [`crate::cost::SHARED_MADE_VALUE`] or
+    /// [`crate::cost::SHARED_MADE_WIDE_VALUE`]; a loop's step pays [`crate::cost::SHARED_LOOP_MADE_VALUE`] for any)
     #[doc(hidden)]
     pub made: f64,
 }
@@ -360,29 +363,4 @@ pub fn mark_value(value: &LuaValue) {
     {
         held.0.mark();
     }
-}
-
-/// Runs `work`, a call of the engine's own into the VM (a TweenInfo's copy locking its metatable through a C call, a prelude
-/// proxy's copy calling into the prelude), taking back what the VM's counters priced of it as the script's work (cost.rs
-/// [`cost::luau`]). They count it when the script's own frame made the call that copies, a loop's step or update (its old
-/// value and its result), and not under the prelude's wrapper a read or a write runs in; a client's copy makes no such calls, so
-/// the price of what is copied is its caller's alone (measured: a loop's step over TweenInfos or Path2DControlPoints cost a
-/// client what one over CFrames does, cost.rs [`cost::SHARED_LOOP_MADE_VALUE`], where the VM's count put 0.012 and 0.015 us on
-/// r-engine's).
-#[doc(hidden)]
-pub fn engine_work<T>(engine: &Engine, work: impl FnOnce() -> LuaResult<T>) -> LuaResult<T> {
-    let counters = engine.state.borrow().sched.vm_counters;
-    // SAFETY: the VM's own counters, alive as long as the VM, which is running this call
-    let priced = || counters.map_or(0.0, |counters| cost::luau(unsafe { &*counters }));
-    let before = priced();
-    let result = work();
-    let counted = priced() - before;
-    if counted != 0.0 {
-        let state = engine.state.borrow();
-        state.sched.charge(-counted);
-        if !state.sched.is_muted() {
-            crate::boundary::add_cost(-counted);
-        }
-    }
-    result
 }

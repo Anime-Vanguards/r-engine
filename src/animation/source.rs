@@ -47,20 +47,11 @@ use crate::{
     project::ModelPlan,
 };
 
-
-/// How an engine loads keyframes ([`enable`]).
-#[derive(Clone, Debug, Default)]
-pub struct Loading {
-    /// Directories of pre-fetched animations, model libraries and JSON maps (searched in order)
-    pub directories: Vec<PathBuf>,
-    /// Download what the directories and the cache lack (through the asset worker)
-    pub download: bool,
-}
+pub use crate::fetches::Loading;
 
 #[derive(Default)]
 #[doc(hidden)]
 pub struct Loader {
-    loading: Option<Loading>,
     bindings: FxHashMap<PathBuf, Result<Arc<models::Bindings>, String>>,
     /// The ids of clips registered in this engine (RegisterKeyframeSequence, RegisterAnimationClip)
     #[doc(hidden)]
@@ -96,7 +87,6 @@ pub struct Loader {
     fetches: FxHashMap<String, f64>,
     /// Ids already warned about
     warned: Vec<String>,
-    worker: Option<Downloader>,
 }
 
 #[doc(hidden)]
@@ -117,17 +107,9 @@ pub fn enable(engine: &Engine, loading: Loading) {
 #[doc(hidden)]
 pub fn enable_cold(engine: &Engine, loading: Loading) {
     let mut slot = loader(engine).borrow_mut();
-    slot.loading = Some(loading);
+    crate::fetches::set_loading(engine, loading);
     slot.bindings.clear();
     slot.resolved_files.clear();
-}
-
-/// `<stem>.<extension>` in the first of the `--animations` folders that has one: a sound given ahead as a clip is (world/sound.rs
-/// length_of)
-pub(crate) fn given_file(engine: &Engine, stem: &str, extensions: &[&str]) -> Option<PathBuf> {
-    let slot = loader(engine).borrow();
-    let directories = &slot.loading.as_ref()?.directories;
-    directories.iter().find_map(|directory| extensions.iter().map(|extension| directory.join(format!("{stem}.{extension}"))).find(|file| file.is_file()))
 }
 
 /// [`warm`]: `R_ENGINE_CLIP_WARM=0` turns it off, and with it a decode's wait for the same file's decode on another thread
@@ -463,7 +445,7 @@ fn locate_unnoted(engine: &Engine, uri: &str, again: bool) -> Result<Found, Stri
     }
     // (an id a client cannot read raises its error whether or not this engine loads files: content_id::animation)
     let id = content_id::animation(uri)?;
-    let Some(loading) = slot.borrow().loading.clone() else { return Ok(Found::Nothing) };
+    let Some(loading) = crate::fetches::loading(engine) else { return Ok(Found::Nothing) };
     let Some(id) = id else { return Err(format!("{uri}: names no asset")) };
     if let Some(found) = local_clip(engine, &loading, id)? {
         return Ok(found);
@@ -495,7 +477,7 @@ pub fn known_animation(engine: &Engine, uri: &str) -> bool {
         return true;
     }
     let Ok(Some(id)) = content_id::animation(uri) else { return false };
-    let Some(loading) = loader(engine).borrow().loading.clone() else { return false };
+    let Some(loading) = crate::fetches::loading(engine) else { return false };
     if !matches!(local_clip(engine, &loading, id), Ok(None)) {
         return true;
     }
@@ -877,68 +859,6 @@ pub fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
     !is_registered(engine, uri) && matches!(locate_unnoted(engine, uri, again), Ok(Found::Fetching(_)))
 }
 
-/// Whether this run downloads assets
-pub(crate) fn downloads(engine: &Engine) -> bool {
-    loader(engine).borrow().loading.as_ref().is_some_and(|loading| loading.download)
-}
-
-/// Downloads `asset`, which content id `uri` names, into `cached` the way keyframes download (the same switch and
-/// worker), the call waiting for it: what [`crate::fetches::have`] does in a run without live fetches.
-pub(crate) fn fetch(engine: &Engine, uri: &str, asset: AssetRef, cache: &Path, cached: &Path) -> Result<(), String> {
-    if !downloads(engine) {
-        return Err(format!("{uri}: this run downloads no assets"));
-    }
-    if let Some(download) = engine.asset_download() {
-        return crate::timing::time("animations: download", || crate::fetches::by_host(&*download, &asset.worker_uri(), cache, cached));
-    }
-    let mut loader = loader(engine).borrow_mut();
-    let downloader = loader.worker.get_or_insert_with(|| Downloader::new(&engine.options.repo, engine.options.offline));
-    crate::timing::time("animations: download", || downloader.download(&engine.options.repo, &asset.worker_uri(), cache, cached))
-}
-
-/// What downloads asset files into the state dir's caches: an asset worker, started at its first download
-pub(crate) struct Downloader {
-    #[cfg(feature = "bundles")]
-    worker: crate::project::model_assets::AssetWorker,
-}
-
-impl Downloader {
-    #[cfg(feature = "bundles")]
-    pub(crate) fn new(repo: &Path, offline: bool) -> Self {
-        Self { worker: crate::project::model_assets::AssetWorker::new(repo, offline) }
-    }
-
-    #[cfg(not(feature = "bundles"))]
-    pub(crate) fn new(_: &Path, _: bool) -> Self {
-        Self {}
-    }
-
-    /// Downloads the asset of `uri` into `cached`, in folder `cache`. The worker is asked for it by its numbers alone
-    /// ([`AssetRef::worker_uri`]), never by a script's text.
-    #[cfg(feature = "bundles")]
-    pub(crate) fn download(&mut self, repo: &Path, uri: &str, cache: &Path, cached: &Path) -> Result<(), String> {
-        // Standalone only: the worker runs in the state dir and is sent an absolute path, so compare with its reply and copy
-        // to that same path. A host's `cached` stays as it passed it, as before standalone binaries.
-        let absolute_cached = if crate::is_standalone(repo) { Some(crate::project::model_assets::absolute_path(cached)?) } else { None };
-        let cached = absolute_cached.as_deref().unwrap_or(cached);
-        std::fs::create_dir_all(cache).map_err(|error| format!("{}: {error}", cache.display()))?;
-        let file = self.worker.fetch_asset(uri, cached)?;
-        // A standalone worker can name the file it wrote by a link or another spelling of the same path (a state dir behind a
-        // link, say). Copying a file onto itself would truncate it, so compare identity, not only the path text.
-        let is_standalone = absolute_cached.is_some();
-        let worker_wrote_it_there = file == cached || (is_standalone && crate::files::same_file(&file, cached));
-        if !worker_wrote_it_there {
-            std::fs::copy(&file, cached).map_err(|error| format!("{}: {error}", cached.display()))?;
-        }
-        Ok(())
-    }
-
-    #[cfg(not(feature = "bundles"))]
-    pub(crate) fn download(&mut self, _: &Path, uri: &str, _: &Path, _: &Path) -> Result<(), String> {
-        Err(format!("{uri}: this build downloads no assets"))
-    }
-}
-
 /// Whether `uri`'s failure is new to this engine (warn once).
 #[doc(hidden)]
 pub fn first_failure(engine: &Engine, uri: &str) -> bool {
@@ -952,7 +872,5 @@ pub fn first_failure(engine: &Engine, uri: &str) -> bool {
 
 /// Stops the download worker (a process that exits next: record::run::release).
 pub fn stop(engine: &Engine) {
-    if let Some(found) = engine.extension::<super::AnimationExtension>() {
-        found.loader.borrow_mut().worker = None;
-    }
+    crate::fetches::stop(engine);
 }

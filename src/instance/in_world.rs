@@ -2,6 +2,13 @@
 
 use super::*;
 
+/// RawSet with notifications (signals queue; hooks run) on an engine handle.
+pub fn set_property(engine: &crate::Engine, id: InstanceId, name: NameId, value: Value) -> bool {
+    let hooks = engine.hooks.borrow();
+    let mut state = engine.state.borrow_mut();
+    raw_set(&mut state, &engine.reflection, &hooks, id, name, value)
+}
+
 /// RawSet: stores a value and fires change notifications when it differs.
 pub fn raw_set(
     state: &mut State,

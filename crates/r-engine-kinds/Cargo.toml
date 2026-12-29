@@ -17,16 +17,14 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-deps/jit", "r-engine-base/jit", "r-engine-luacore/jit", "r-engine-project/jit", "r-engine-solver/jit"]
-bundles = ["r-engine-deps/bundles", "r-engine-base/bundles", "r-engine-luacore/bundles", "r-engine-project/bundles", "r-engine-solver/bundles"]
-meshes = ["r-engine-deps/meshes", "r-engine-base/meshes", "r-engine-luacore/meshes", "r-engine-project/meshes", "r-engine-solver/meshes"]
-cli = ["r-engine-deps/cli", "r-engine-base/cli", "r-engine-luacore/cli", "r-engine-project/cli", "r-engine-solver/cli"]
-dhat-heap = ["r-engine-deps/dhat-heap", "r-engine-base/dhat-heap", "r-engine-luacore/dhat-heap", "r-engine-project/dhat-heap", "r-engine-solver/dhat-heap"]
+jit = ["mlua/luau-jit", "r-engine-base/jit", "r-engine-project/jit", "r-engine-solver/jit"]
+bundles = ["r-engine-base/bundles", "r-engine-project/bundles", "r-engine-solver/bundles"]
+meshes = ["dep:bytemuck", "r-engine-base/meshes", "r-engine-project/meshes", "r-engine-solver/meshes"]
+cli = ["r-engine-base/cli", "r-engine-project/cli", "r-engine-solver/cli"]
+dhat-heap = ["r-engine-base/dhat-heap", "r-engine-project/dhat-heap", "r-engine-solver/dhat-heap"]
 
 [dependencies]
-r-engine-deps = { path = "../r-engine-deps", default-features = false }
 r-engine-base = { path = "../r-engine-base", default-features = false }
-r-engine-luacore = { path = "../r-engine-luacore", default-features = false }
 r-engine-project = { path = "../r-engine-project", default-features = false }
 r-engine-solver = { path = "../r-engine-solver", default-features = false }
 
@@ -37,9 +35,11 @@ rayon = { workspace = true }
 rbx_dom_weak = { workspace = true }
 rustc-hash = { workspace = true }
 rustybuzz = { workspace = true }
+# Keep the features draco-core gives Rustybuzz's bytemuck when meshes are on. Otherwise a focused
+# build and a full build compile two copies of Rustybuzz and the audio codecs.
+bytemuck = { version = "1.24.0", features = ["derive"], optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-toml = { workspace = true }
 zstd = { workspace = true }
 base64 = { workspace = true }
 

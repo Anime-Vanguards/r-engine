@@ -30,6 +30,7 @@ fn immutable_git_show_parser() {
 fn testing_clock_does_not_scan_the_queue_for_each_timer() -> LuaResult<()> {
     // Count VM interrupts (including loop back edges), not wall time. The clock needs none of the project libraries.
     let lua = Lua::new();
+    #[cfg(feature = "jit")]
     lua.enable_jit(false);
     lua.globals().set("require", lua.create_function(|_, _: String| Ok(()))?)?;
     let testing: LuaTable = lua.load(include_str!("../lune_run/testing.luau")).eval()?;

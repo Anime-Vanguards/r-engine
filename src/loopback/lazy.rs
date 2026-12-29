@@ -16,8 +16,10 @@
 
 
 
-use super::{Endpoint, Side, bridge::Msg};
-use crate::{Engine, InstanceId, dom::flags};
+use super::{Endpoint, Side};
+use crate::{Engine, InstanceId};
+#[cfg(feature = "bundles")]
+use {super::bridge::Msg, crate::dom::flags};
 
 #[doc(hidden)]
 pub use r_engine_kinds::loopback::lazy::in_kinds;

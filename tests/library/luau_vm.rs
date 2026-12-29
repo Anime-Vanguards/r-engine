@@ -13,7 +13,20 @@ const TABLE_FIND: &str = include_str!("../luau/table_find.luau");
 const NATIVE_BUILTINS: &str = include_str!("../luau/native_builtins.luau");
 
 fn codegen_supported() -> bool {
+    #[cfg(feature = "jit")]
     unsafe { mlua::ffi::luau_codegen_supported() != 0 }
+    #[cfg(not(feature = "jit"))]
+    { false }
+}
+
+/// A fresh interpreter, then a fresh VM with native code when both the build and CPU support it.
+fn vms() -> impl Iterator<Item = (bool, Lua)> {
+    std::iter::once(false).chain(codegen_supported().then_some(true)).map(|jit| {
+        let lua = Lua::new();
+        #[cfg(feature = "jit")]
+        lua.enable_jit(jit);
+        (jit, lua)
+    })
 }
 
 /// table.find fast path: holes, start index bounds, identity, __eq, and a frozen 191232-case hash
@@ -21,9 +34,7 @@ fn codegen_supported() -> bool {
 /// when the CPU supports it.
 #[test]
 fn table_find_fast_path() -> Result<()> {
-    for jit in [false, true] {
-        let lua = Lua::new();
-        lua.enable_jit(jit);
+    for (_, lua) in vms() {
         lua.load(TABLE_FIND).set_name("table_find").exec()?;
     }
     Ok(())
@@ -36,9 +47,7 @@ fn table_find_fast_path() -> Result<()> {
 /// CPU supports it.
 #[test]
 fn release_747_library_and_type_tags_follow_the_client() -> Result<()> {
-    for jit in [false, true] {
-        let lua = Lua::new();
-        lua.enable_jit(jit && codegen_supported());
+    for (_, lua) in vms() {
         let report: String = lua
             .load(
                 r#"
@@ -68,9 +77,7 @@ fn release_747_library_and_type_tags_follow_the_client() -> Result<()> {
 /// in native code when the CPU supports it.
 #[test]
 fn release_749_errors_follow_the_client_and_while_local_does_not_parse() -> Result<()> {
-    for jit in [false, true] {
-        let lua = Lua::new();
-        lua.enable_jit(jit && codegen_supported());
+    for (_, lua) in vms() {
         let report: String = lua
             .load(
                 r#"
@@ -89,9 +96,7 @@ fn release_749_errors_follow_the_client_and_while_local_does_not_parse() -> Resu
 /// A wrapped coroutine that finishes with a finalizer waiting raises.
 #[test]
 fn release_750_wrapped_coroutine_refuses_finalizers() -> Result<()> {
-    for jit in [false, true] {
-        let lua = Lua::new();
-        lua.enable_jit(jit && codegen_supported());
+    for (_, lua) in vms() {
         lua.load(r#"
             local run = coroutine.wrap(function()
                 coroutine.finally(coroutine.running(), function() end)
@@ -109,9 +114,7 @@ fn release_750_wrapped_coroutine_refuses_finalizers() -> Result<()> {
 /// native code when the CPU supports it.
 #[test]
 fn c_functions_stop_at_luaus_8000_stack_slots() -> Result<()> {
-    for jit in [false, true] {
-        let lua = Lua::new();
-        lua.enable_jit(jit && codegen_supported());
+    for (jit, lua) in vms() {
         let report: String = lua
             .load(r##"
                 local Big = table.create(9000, 0)
@@ -189,6 +192,7 @@ fn fresh_environment(lua: &Lua, custom: &Table) -> Result<Table> {
 }
 
 /// Global names reachable from `table` and its `__index` chain.
+#[cfg(feature = "jit")]
 fn collect_names(table: &Table, names: &mut std::collections::BTreeSet<String>, depth: usize) -> Result<()> {
     if depth > 16 {
         return Err(mlua::Error::runtime("environment chain too deep"));
@@ -226,6 +230,7 @@ fn install_host(lua: &Lua) -> Result<()> {
             let custom: Table = options.get("environment")?;
             assert!(!options.get::<bool>("injectGlobals")?, "harness supports injectGlobals=false only");
             let environment = fresh_environment(lua, &custom)?;
+            #[cfg(feature = "jit")]
             lua.enable_jit(false);
             lua.load(bytecode.as_bytes().to_vec())
                 .set_name(options.get::<String>("debugName")?)
@@ -233,6 +238,7 @@ fn install_host(lua: &Lua) -> Result<()> {
                 .into_function()
         })?,
     )?;
+    #[cfg(feature = "jit")]
     if codegen_supported() {
         luau.set(
             "loadNative",
@@ -306,6 +312,7 @@ fn native_builtins_guarded_fast_paths() -> Result<()> {
 #[test]
 fn an_interpreted_iterator_yields_and_const_declares_a_local() -> Result<()> {
     let lua = Lua::new();
+    #[cfg(feature = "jit")]
     lua.enable_jit(false);
     let result: String = lua
         .load(
@@ -346,9 +353,7 @@ fn an_interpreted_iterator_yields_and_const_declares_a_local() -> Result<()> {
 /// same answers interpreted, natively compiled and through a plain C call (a table's field, never a fast call).
 #[test]
 fn math_number_classifiers_answer_as_luau_does() -> Result<()> {
-    for jit in [false, true] {
-        let lua = Lua::new();
-        lua.enable_jit(jit && codegen_supported());
+    for (jit, lua) in vms() {
         let result: String = lua
             .load(
                 r##"
@@ -421,9 +426,7 @@ fn the_float_mode_flushes_subnormal_results_inside_the_interpreter_only() -> Res
     "#;
     let flushes = cfg!(target_arch = "x86_64");
     let subnormal_f32 = (1e-39_f32) as f64;
-    for jit in [false, true] {
-        let lua = Lua::new();
-        lua.enable_jit(jit && codegen_supported());
+    for (jit, lua) in vms() {
         let state = lua.current_thread().state();
         lua.globals().set("HostProduct", lua.create_function(|_, x: f64| Ok(std::hint::black_box(x) * std::hint::black_box(3.0)))?)?;
         type Probe = (f64, u32, f64, bool, f64, f64, f64, f64);

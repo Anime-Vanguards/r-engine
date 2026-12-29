@@ -16,14 +16,13 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-deps/jit", "r-engine-base/jit", "r-engine-luacore/jit", "r-engine-project/jit", "r-engine-solver/jit", "r-engine-kinds/jit", "r-engine-engine/jit", "r-engine-script/jit", "r-engine-physics/jit", "r-engine-world/jit", "r-engine-sound/jit", "r-engine-anim/jit", "r-engine-gui/jit", "r-engine-services/jit", "r-engine-guiserv/jit", "r-engine-lualib/jit"]
-bundles = ["r-engine-deps/bundles", "r-engine-base/bundles", "r-engine-luacore/bundles", "r-engine-project/bundles", "r-engine-solver/bundles", "r-engine-kinds/bundles", "r-engine-engine/bundles", "r-engine-script/bundles", "r-engine-physics/bundles", "r-engine-world/bundles", "r-engine-sound/bundles", "r-engine-anim/bundles", "r-engine-gui/bundles", "r-engine-services/bundles", "r-engine-guiserv/bundles", "r-engine-lualib/bundles"]
-meshes = ["r-engine-deps/meshes", "r-engine-base/meshes", "r-engine-luacore/meshes", "r-engine-project/meshes", "r-engine-solver/meshes", "r-engine-kinds/meshes", "r-engine-engine/meshes", "r-engine-script/meshes", "r-engine-physics/meshes", "r-engine-world/meshes", "r-engine-sound/meshes", "r-engine-anim/meshes", "r-engine-gui/meshes", "r-engine-services/meshes", "r-engine-guiserv/meshes", "r-engine-lualib/meshes"]
-cli = ["r-engine-deps/cli", "r-engine-base/cli", "r-engine-luacore/cli", "r-engine-project/cli", "r-engine-solver/cli", "r-engine-kinds/cli", "r-engine-engine/cli", "r-engine-script/cli", "r-engine-physics/cli", "r-engine-world/cli", "r-engine-sound/cli", "r-engine-anim/cli", "r-engine-gui/cli", "r-engine-services/cli", "r-engine-guiserv/cli", "r-engine-lualib/cli"]
-dhat-heap = ["r-engine-deps/dhat-heap", "r-engine-base/dhat-heap", "r-engine-luacore/dhat-heap", "r-engine-project/dhat-heap", "r-engine-solver/dhat-heap", "r-engine-kinds/dhat-heap", "r-engine-engine/dhat-heap", "r-engine-script/dhat-heap", "r-engine-physics/dhat-heap", "r-engine-world/dhat-heap", "r-engine-sound/dhat-heap", "r-engine-anim/dhat-heap", "r-engine-gui/dhat-heap", "r-engine-services/dhat-heap", "r-engine-guiserv/dhat-heap", "r-engine-lualib/dhat-heap"]
+jit = ["mlua/luau-jit", "r-engine-base/jit", "r-engine-luacore/jit", "r-engine-project/jit", "r-engine-solver/jit", "r-engine-kinds/jit", "r-engine-engine/jit", "r-engine-script/jit", "r-engine-physics/jit", "r-engine-world/jit", "r-engine-sound/jit", "r-engine-anim/jit", "r-engine-gui/jit", "r-engine-services/jit", "r-engine-guiserv/jit", "r-engine-lualib/jit"]
+bundles = ["r-engine-base/bundles", "r-engine-luacore/bundles", "r-engine-project/bundles", "r-engine-solver/bundles", "r-engine-kinds/bundles", "r-engine-engine/bundles", "r-engine-script/bundles", "r-engine-physics/bundles", "r-engine-world/bundles", "r-engine-sound/bundles", "r-engine-anim/bundles", "r-engine-gui/bundles", "r-engine-services/bundles", "r-engine-guiserv/bundles", "r-engine-lualib/bundles"]
+meshes = ["r-engine-base/meshes", "r-engine-luacore/meshes", "r-engine-project/meshes", "r-engine-solver/meshes", "r-engine-kinds/meshes", "r-engine-engine/meshes", "r-engine-script/meshes", "r-engine-physics/meshes", "r-engine-world/meshes", "r-engine-sound/meshes", "r-engine-anim/meshes", "r-engine-gui/meshes", "r-engine-services/meshes", "r-engine-guiserv/meshes", "r-engine-lualib/meshes"]
+cli = ["r-engine-base/cli", "r-engine-luacore/cli", "r-engine-project/cli", "r-engine-solver/cli", "r-engine-kinds/cli", "r-engine-engine/cli", "r-engine-script/cli", "r-engine-physics/cli", "r-engine-world/cli", "r-engine-sound/cli", "r-engine-anim/cli", "r-engine-gui/cli", "r-engine-services/cli", "r-engine-guiserv/cli", "r-engine-lualib/cli"]
+dhat-heap = ["r-engine-base/dhat-heap", "r-engine-luacore/dhat-heap", "r-engine-project/dhat-heap", "r-engine-solver/dhat-heap", "r-engine-kinds/dhat-heap", "r-engine-engine/dhat-heap", "r-engine-script/dhat-heap", "r-engine-physics/dhat-heap", "r-engine-world/dhat-heap", "r-engine-sound/dhat-heap", "r-engine-anim/dhat-heap", "r-engine-gui/dhat-heap", "r-engine-services/dhat-heap", "r-engine-guiserv/dhat-heap", "r-engine-lualib/dhat-heap"]
 
 [dependencies]
-r-engine-deps = { path = "../r-engine-deps", default-features = false }
 r-engine-base = { path = "../r-engine-base", default-features = false }
 r-engine-luacore = { path = "../r-engine-luacore", default-features = false }
 r-engine-project = { path = "../r-engine-project", default-features = false }
@@ -45,9 +44,7 @@ lune-roblox = { workspace = true }
 mlua = { workspace = true }
 rbx_dom_weak = { workspace = true }
 rustc-hash = { workspace = true }
-serde = { workspace = true }
 serde_json = { workspace = true }
-toml = { workspace = true }
 
 [dev-dependencies]
 mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }

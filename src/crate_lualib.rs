@@ -78,7 +78,7 @@ pub mod emulator {
 }
 pub use r_engine_base::env_track;
 pub mod fetches {
-    pub use r_engine_anim::fetches::*;
+    pub use r_engine_engine::fetches::*;
     pub use r_engine_services::fetches::in_services;
     pub use r_engine_services::fetches::in_services::give;
     pub use r_engine_services::fetches::in_services::take;
@@ -196,7 +196,6 @@ pub mod loopback {
     pub mod replicate {
         pub use r_engine_anim::loopback::replicate::in_anim;
         pub use r_engine_engine::loopback::replicate::in_engine;
-        pub use r_engine_guiserv::loopback::replicate::in_guiserv;
         pub use r_engine_kinds::loopback::replicate::in_kinds;
         #[doc(hidden)]
         pub mod in_lualib;
@@ -609,20 +608,6 @@ pub mod scripts {
 }
 pub mod services {
     pub use r_engine_services::services::*;
-    pub mod audio {
-        pub use r_engine_guiserv::services::audio::*;
-    }
-    pub mod context_actions {
-        pub use r_engine_guiserv::services::context_actions::*;
-    }
-    pub use r_engine_guiserv::services::in_guiserv;
-    pub use r_engine_guiserv::services::input_actions;
-    pub mod localization {
-        pub use r_engine_guiserv::services::localization::*;
-    }
-    pub mod physics {
-        pub use r_engine_guiserv::services::physics::*;
-    }
     pub mod players {
         pub use r_engine_services::services::players::*;
         #[doc(hidden)]
@@ -635,16 +620,7 @@ pub mod services {
         #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::Muted;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     }
-    pub use r_engine_guiserv::services::text_focus;
-    pub mod tools {
-        pub use r_engine_guiserv::services::tools::in_guiserv;
-        pub use r_engine_services::services::tools::*;
-    }
-    pub mod tween {
-        pub use r_engine_guiserv::services::tween::*;
-    }
     #[allow(unused_imports)] pub(crate) use r_engine_anim::services::in_anim::FIRST;
-    pub use r_engine_guiserv::services::in_guiserv::install_gui_behaviors;
 }
 pub mod signal {
     pub use r_engine_engine::signal::*;
@@ -652,13 +628,6 @@ pub mod signal {
 pub mod sort {
     pub use r_engine_base::sort::*;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by;
-}
-pub use r_engine_base::sound_length;
-pub mod sound_wave {
-    pub use r_engine_base::sound_wave::*;
-    pub use r_engine_engine::sound_wave::in_engine;
-    pub use r_engine_engine::sound_wave::in_engine::WaveInEngine;
-    pub use r_engine_engine::sound_wave::in_engine::mono;
 }
 pub mod styles {
     pub use r_engine_gui::styles::*;
@@ -735,7 +704,7 @@ pub mod world {
         pub use r_engine_kinds::world::convex::in_kinds::sweep_sphere_triangle;
     }
     pub mod csg {
-        pub use r_engine_anim::world::csg::in_anim;
+        pub use r_engine_services::world::csg::in_services as in_anim;
         pub use r_engine_sound::world::csg::*;
     }
     pub mod default_listener {
@@ -934,16 +903,13 @@ pub mod world {
     }
     pub use r_engine_sound::world::region;
     pub mod sound {
-        pub use r_engine_anim::world::sound::in_anim;
-        pub use r_engine_anim::world::sound::in_anim::play;
-        pub use r_engine_anim::world::sound::in_anim::resume;
-        pub use r_engine_guiserv::world::sound::in_guiserv;
+        pub use r_engine_sound::world::sound::playback as in_anim;
         pub use r_engine_services::world::sound::in_services;
         pub use r_engine_sound::world::sound::*;
     }
     pub mod terrain {
-        pub use r_engine_anim::world::terrain::in_anim;
-        pub use r_engine_anim::world::terrain::in_anim::install;
+        pub use r_engine_services::world::terrain::in_services as in_anim;
+        pub use r_engine_services::world::terrain::in_services::install;
         pub use r_engine_kinds::world::terrain::*;
         pub use r_engine_sound::world::terrain::in_sound;
         pub use r_engine_sound::world::terrain::in_sound::GRASS;
