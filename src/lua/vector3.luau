@@ -165,23 +165,6 @@ local Library = {
 -- none or nil is "Argument 1 missing or nil", anything else "Unable to cast string to NormalId", without a position
 local EnumItemName, EnumItemType, GetEnumItem = R.EnumItemName, R.EnumItemType, R.GetEnumItem
 
-local function CastName(Value)
-	local Kind = type(Value)
-	if Kind == "number" then
-		return "double"
-	elseif Kind == "boolean" then
-		return "bool"
-	elseif Kind == "table" then
-		return if next(Value) == nil or #Value > 0 then "Array" else "Dictionary"
-	elseif Kind == "function" then
-		return "Function"
-	elseif Kind == "vector" then
-		return "Vector3"
-	end
-	local Type = EnumItemType(Value) or NativeTypeof(Value)
-	return if Type == "CFrame" then "CoordinateFrame" else Type
-end
-
 -- (the items' values, as Roblox's API dump lists them)
 local NormalIdNames = { [0] = "Right", "Top", "Back", "Left", "Bottom", "Front" }
 local AxisNames = { [0] = "X", "Y", "Z" }
@@ -195,7 +178,7 @@ local function EnumArgument(Value, EnumName, Names)
 		elseif type(Value) == "string" and GetEnumItem(EnumName, Value) ~= nil then Value
 		else nil
 	if Name == nil then
-		error(`Unable to cast {CastName(Value)} to {EnumName}`, 0)
+		error(`Unable to cast {R.CastName(Value)} to {EnumName}`, 0)
 	end
 	return Name
 end

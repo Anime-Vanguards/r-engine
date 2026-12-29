@@ -349,6 +349,14 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             })
         }))?,
     )?;
+    // (the name a cast error has for a value: vector3.luau's EnumArgument; services.luau's table has the same one, lua/stubs.rs)
+    r.set(
+        "CastName",
+        super::lua_fn(lua, |lua, value: LuaValue| {
+            let engine = lua.app_data_ref::<Rc<Engine>>().expect("engine").clone();
+            Ok(super::arguments::in_script::cast_name(&engine, &value))
+        })?,
+    )?;
     r.set(
         "GetEnumItem",
         super::lua_fn(lua, |lua, (enum_name, item_name): (String, String)| {
