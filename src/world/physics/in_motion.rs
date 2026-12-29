@@ -154,14 +154,6 @@ pub(crate) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::super::part_
             scene.pending.add(id);
         }
     }));
-    if let Some(can_touch) = r.name_id("CanTouch") {
-        let owner = Rc::downgrade(engine);
-        hooks.add_property_hook_for(&[can_touch], Box::new(move |state, id, _| {
-            if let Some(engine) = owner.upgrade() {
-                let _ = events::sync_interest(&engine, state, id, events::InterestChange::CanTouch);
-            }
-        }));
-    }
     if let Some(exclusion) = exclusion {
         let keys: Vec<_> = ["Part0", "Part1", "Enabled"].into_iter().filter_map(|name| r.name_id(name)).collect();
         hooks.add_property_hook_for(&keys, Box::new(move |state, id, _| {

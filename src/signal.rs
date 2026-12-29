@@ -25,6 +25,9 @@ pub use in_base::SEARCHED_HANDLERS;
 pub struct Signals {
     #[doc(hidden)]
     pub signals: Vec<SignalData>,
+    /// A touch signal's part or Humanoid, even in a run without a physics scene.
+    #[doc(hidden)]
+    pub touch_owners: rustc_hash::FxHashMap<SignalId, crate::InstanceId>,
     free_signals: Vec<SignalId>,
     /// The signals freed since the collector last asked ([`Signals::take_freed`])
     freed: Vec<SignalId>,
@@ -184,6 +187,7 @@ impl Signals {
     pub fn free(&mut self, id: SignalId) {
         self.disconnect_all(id);
         let signal = &mut self.signals[id as usize];
+        if signal.flags & in_base::FLAG_TOUCH != 0 { self.touch_owners.remove(&id); }
         signal.name = Str::default();
         signal.shared = SignalId::MAX;
         signal.flags = 0;

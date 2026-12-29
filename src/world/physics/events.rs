@@ -22,14 +22,14 @@ use in_services::withdraw_part;
 pub mod reports;
 
 pub(crate) fn subscribe(engine: &Engine, state: &mut State, signal: SignalId) -> Result<(), crate::lua::Flow> {
-    if let Some(&part) = state.physics.as_ref().and_then(|scene| scene.events.owners.get(&signal)) {
+    if let Some(&part) = state.signals.touch_owners.get(&signal) {
         sync_interest(engine, state, part, InterestChange::Connect)?;
     }
     Ok(())
 }
 
 pub(crate) fn disconnected(engine: &Engine, state: &mut State, signal: SignalId) {
-    if let Some(&part) = state.physics.as_ref().and_then(|scene| scene.events.owners.get(&signal)) {
+    if let Some(&part) = state.signals.touch_owners.get(&signal) {
         let _ = sync_interest(engine, state, part, InterestChange::Disconnect);
     }
 }
@@ -49,8 +49,17 @@ pub(super) enum InterestChange {
 /// disconnect removes it. Muting keeps the connections. Re-enabling creates a fresh transmitter.
 /// Deleting the child by hand leaves the listeners connected and a second Connect does not replace it.
 pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId, change: InterestChange) -> Result<(), crate::lua::Flow> {
-    let Some(names) = state.physics.as_ref().and_then(|scene| scene.events.names) else { return Ok(()) };
     if state.dom.get(part).is_none() { return Ok(()); }
+    let Some(names) = state.physics.as_ref().and_then(|scene| scene.events.names) else {
+        // The script still sees the listener's child when no contacts are simulated.
+        let Some(names) = TouchNames::resolve(&engine.reflection) else { return Ok(()) };
+        if state.dom.at(part).class == names.humanoid { return Ok(()); }
+        let listening = state.collection.accessories.loose.holds(part) || instance::has_event_handlers(state, part, names.begin)
+            || instance::has_event_handlers(state, part, names.end);
+        if listening && change != InterestChange::CanTouch { return Ok(()); }
+        let enabled = (listening || change == InterestChange::Connect) && state.dom.boolean(part, names.can_touch) != Some(false);
+        return transmitter(engine, state, part, &names, enabled);
+    };
     if state.dom.at(part).class == names.humanoid {
         sync_humanoid(engine, state, &names, part, change);
         return Ok(());
@@ -76,7 +85,10 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
     let watched = enabled || can_touch && limb;
     // (one the part's own listener watches already is no change)
     let limb_watch = limb_changed && !enabled && can_touch;
-    if !changed && !limb_watch && (change != InterestChange::CanTouch || !was_listening) {
+    // The server's listener on a loose Handle shares the part's TouchInterest, but is not a script's contact subscription.
+    let loose = state.collection.accessories.loose.holds(part);
+    let retouch = loose && change == InterestChange::CanTouch;
+    if !changed && !limb_watch && !retouch && (change != InterestChange::CanTouch || !was_listening) {
         state.physics = Some(owned);
         return Ok(());
     }
@@ -125,7 +137,11 @@ pub(super) fn sync_interest(engine: &Engine, state: &mut State, part: InstanceId
         }
     }
     state.physics = Some(owned);
-    if !changed { return Ok(()); }
+    if !changed && !retouch { return Ok(()); }
+    transmitter(engine, state, part, &names, enabled || loose && can_touch)
+}
+
+fn transmitter(engine: &Engine, state: &mut State, part: InstanceId, names: &TouchNames, enabled: bool) -> Result<(), crate::lua::Flow> {
     // (the server takes its own away)
     let child = state.dom.find_child_of_class(part, names.transmitter).filter(|&child| enabled || !crate::loopback::is_copy(engine, child));
     if enabled && child.is_none() {
@@ -225,6 +241,12 @@ pub(super) fn install_touching_parts(engine: &std::rc::Rc<Engine>) {
     let (Some(class), Some(method), Some(collide), Some(touch)) = (reflection.class_id("BasePart"),
         reflection.name_id("GetTouchingParts"), reflection.name_id("CanCollide"), reflection.name_id("CanTouch")) else { return };
     let events: Vec<_> = ["Touched", "TouchEnded"].iter().filter_map(|name| reflection.name_id(name)).collect();
+    let owner = std::rc::Rc::downgrade(engine);
+    engine.hooks.borrow_mut().add_property_hook_for(&[touch], Box::new(move |state, id, _| {
+        if let Some(engine) = owner.upgrade() {
+            let _ = sync_interest(&engine, state, id, InterestChange::CanTouch);
+        }
+    }));
     // (without a physics scene, which keeps the parts listened to, by the part's own listeners)
     let listened = move |state: &State, part: InstanceId| match &state.physics {
         Some(scene) => scene.events.interested.contains(&part),

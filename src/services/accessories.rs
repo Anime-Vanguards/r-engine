@@ -67,8 +67,10 @@
 //!   (accessory_automatic_scaling.luau). Each character's are joined as its own resize ends, also one inside another's, and a reset is a
 //!   write (loopback/rig_resize_accessories.luau).
 //!
-//! Not measured: the TouchInterest of an accessory put into the Workspace that was in no character, and those of an edit session (none
-//! here).
+//!   Studio 0.751, two server and client runs each: a loose accessory's Handle gets one on entering the DataModel, even in storage.
+//!   Only a Model with a Humanoid in the Workspace wears it. Moving that whole model within the DataModel keeps the listener it had.
+//!   A client receives the server's TouchInterest but makes none for a local accessory. See docs/engine.md for the measurements.
+//!   An edit session's TouchInterest was not measured (none here).
 //!
 //! The engine's own step: the call that moved the accessory pays for the move; what is made here is not priced, but a scale's write pays for
 //! the joints it makes again, and one that takes a character or its Humanoid out for those the character loses.
@@ -154,6 +156,7 @@ pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool, 
         joins: server || edit,
         server,
         made: Default::default(),
+        loose: Default::default(),
     };
 }
 
@@ -209,6 +212,8 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
     let Some(workspace) = state.collection.departures.workspace() else { return };
     let (was_placed, placed) = (old_chain.contains(&workspace), new_chain.contains(&workspace));
     let muted = Muted::raise(&state.sched.muted);
+    let game = state.dom.at(workspace).parent;
+    let within = |chain: &[InstanceId]| game.is_some_and(|game| chain.contains(&game));
     if is_a(state, reflection, id, names.accoutrement) {
         if let Some(old) = old.filter(|&old| state.dom.get(old).is_some() && humanoid_of(state, reflection, names, old).is_some()) {
             let handle = handle_of(state, reflection, names, id);
@@ -218,13 +223,6 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
                 && !placed
             {
                 core::raw_set(state, reflection, hooks, handle, names.can_collide, Value::Bool(true));
-            }
-            if let Some(handle) = handle
-                && placed
-                && state.collection.accessories.server
-                && new.is_none_or(|new| humanoid_of(state, reflection, names, new).is_none())
-            {
-                touchable(state, reflection, hooks, names, handle);
             }
         }
         if let Some(new) = new
@@ -236,15 +234,34 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
             // (its size without a scale if the body isn't scaled: a clone of one that had another's goes back to it)
             let scales = scales_of(state, names, humanoid).unwrap_or(UNSCALED);
             join(state, reflection, hooks, names, id, (new, humanoid, &body), (Path::CameIn, Some(scales)));
-            if let Some(handle) = handle_of(state, reflection, names, id) {
-                untouchable(state, reflection, hooks, names, handle);
-            }
+        }
+        if state.collection.accessories.server {
+            listen(state, reflection, hooks, names, id, within(new_chain), placed);
         }
         return;
     }
     // (a loopback client's copies come with their server's joints)
     if state.collection.tools.receiving() {
         return;
+    }
+    if state.collection.accessories.server && !state.dom.at(id).has(crate::dom::flags::DESTROYED) {
+        // A Handle added after its accessory, or taken away from it. Renaming a part alone does neither.
+        if is_a(state, reflection, id, names.base_part) {
+            if state.collection.accessories.loose.holds(id) {
+                untouchable(state, reflection, hooks, names, id);
+            }
+            if let Some(gear) = new.filter(|&parent| is_a(state, reflection, parent, names.accoutrement))
+                && handle_of(state, reflection, names, gear) == Some(id)
+            {
+                listen(state, reflection, hooks, names, gear, within(new_chain), placed);
+            }
+        }
+        if !state.dom.at(id).children.is_empty() && within(old_chain) != within(new_chain) {
+            let held = state.dom.descendants_where(id, |item| names.kinds.contains(&Some(item.class)));
+            for gear in held {
+                listen(state, reflection, hooks, names, gear, within(new_chain), placed);
+            }
+        }
     }
     let joins = state.collection.accessories.joins;
     if is_a(state, reflection, id, names.humanoid) {
@@ -268,8 +285,6 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
     }
     // (a subtree coming into the Workspace: each character in it joins the accessories it holds. One that a server or an edit session takes
     // out of the DataModel loses them, but not one that goes to ReplicatedStorage, and none on a client: accessory_joints_brought.luau)
-    let game = state.dom.at(workspace).parent;
-    let within = |chain: &[InstanceId]| game.is_some_and(|game| chain.contains(&game));
     let out = was_placed && joins && !state.dom.at(id).has(crate::dom::flags::DESTROYED) && !within(new_chain);
     if !out && (!placed || was_placed) || state.dom.at(id).children.is_empty() {
         return;
@@ -455,9 +470,44 @@ fn handle_of(state: &State, reflection: &Reflection, names: &Names, accessory: I
     state.dom.find_child(accessory, b"Handle").filter(|&handle| is_a(state, reflection, handle, names.base_part))
 }
 
+/// The place brings in loose accessories even when it has no Humanoid. A client on its own sees what the server would send.
+pub(crate) fn loose_saved(engine: &crate::Engine) {
+    let state = &mut *engine.state.borrow_mut();
+    let Some(names) = state.collection.accessories.names.filter(|_| arrive_saved(state)) else { return };
+    let Some(workspace) = state.collection.departures.workspace() else { return };
+    let Some(game) = state.dom.at(workspace).parent else { return };
+    let hooks = engine.hooks.borrow();
+    let _muted = Muted::raise(&state.sched.muted);
+    for kind in names.kinds.into_iter().flatten() {
+        if state.dom.tracked_count(kind) == 0 { continue; }
+        for gear in state.dom.instances_of_class(kind) {
+            if state.dom.is_descendant_of(gear, game) && !crate::loopback::is_copy(engine, gear) {
+                let placed = state.dom.is_descendant_of(gear, workspace);
+                listen(state, &engine.reflection, &hooks, &names, gear, true, placed);
+            }
+        }
+    }
+}
+
+/// A server listens to the Handle of an accessory in the DataModel unless a character wears it.
+fn listen(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, gear: InstanceId, inside: bool, placed: bool) {
+    let Some(handle) = handle_of(state, reflection, names, gear) else { return };
+    let worn = placed && state.dom.at(gear).parent.is_some_and(|holder| {
+        is_a(state, reflection, holder, names.model) && humanoid_of(state, reflection, names, holder).is_some()
+    });
+    if inside && !worn {
+        let State { collection, dom, .. } = state;
+        collection.accessories.loose.add(handle, |part| dom.get(part).is_some());
+        touchable(state, reflection, hooks, names, handle);
+    } else {
+        untouchable(state, reflection, hooks, names, handle);
+    }
+}
+
 /// Gives `handle` a TouchInterest, when it has none
 fn touchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, handle: InstanceId) {
     let Some(transmitter) = names.transmitter else { return };
+    if reflection.name_id("CanTouch").is_some_and(|name| state.dom.boolean(handle, name) == Some(false)) { return; }
     if state.dom.find_child_of_class(handle, transmitter).is_none() {
         let made = core::create_named(state, reflection, transmitter, "TouchInterest");
         let _ = core::set_parent(state, reflection, hooks, made, Some(handle));
@@ -466,6 +516,10 @@ fn touchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &
 
 /// Takes `handle`'s TouchInterest away
 fn untouchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names, handle: InstanceId) {
+    state.collection.accessories.loose.forget(handle);
+    if ["Touched", "TouchEnded"].iter().filter_map(|event| reflection.name_id(event)).any(|name| core::has_event_handlers(state, handle, name)) {
+        return;
+    }
     if let Some(had) = names.transmitter.and_then(|transmitter| state.dom.find_child_of_class(handle, transmitter)) {
         super::players::destroy_tree(state, reflection, hooks, had);
     }

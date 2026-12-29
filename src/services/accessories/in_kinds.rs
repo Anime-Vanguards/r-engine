@@ -79,29 +79,37 @@ pub struct Accessories {
     pub server: bool,
     #[doc(hidden)]
     pub made: Made,
+    /// Handles the server listens to, including while CanTouch is false.
+    #[doc(hidden)]
+    pub loose: Made,
 }
 
-/// The Welds the engine joined accessories by: it knows its own from those a clone or a place brings
+/// Instances the engine knows for its own (the Welds it made, the Handles it listens to).
 #[derive(Default)]
 #[doc(hidden)]
 pub struct Made {
-    welds: rustc_hash::FxHashSet<InstanceId>,
+    ids: rustc_hash::FxHashSet<InstanceId>,
     /// As many as there may be before those destroyed since are looked for
     room: usize,
 }
 
 impl Made {
     #[doc(hidden)]
-    pub fn add(&mut self, weld: InstanceId, lives: impl Fn(InstanceId) -> bool) {
-        if self.welds.len() >= self.room {
-            self.welds.retain(|&weld| lives(weld));
-            self.room = (2 * self.welds.len()).max(64);
+    pub fn add(&mut self, id: InstanceId, lives: impl Fn(InstanceId) -> bool) {
+        if self.ids.len() >= self.room {
+            self.ids.retain(|&id| lives(id));
+            self.room = (2 * self.ids.len()).max(64);
         }
-        self.welds.insert(weld);
+        self.ids.insert(id);
     }
 
     #[doc(hidden)]
-    pub fn holds(&self, weld: InstanceId) -> bool {
-        self.welds.contains(&weld)
+    pub fn holds(&self, id: InstanceId) -> bool {
+        self.ids.contains(&id)
+    }
+
+    #[doc(hidden)]
+    pub fn forget(&mut self, id: InstanceId) {
+        self.ids.remove(&id);
     }
 }

@@ -107,7 +107,7 @@ pub mod events {
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::physics::events::in_kinds::{BlastNames, PartPair, TouchNames, TouchPairs, TouchSample, limb_owners, ordered};
     #[allow(unused_imports)]
-    pub(crate) use crate::world::physics::events::in_engine::{Events, Exclusions, signal_created};
+    pub(crate) use crate::world::physics::events::in_engine::{Events, Exclusions};
     #[allow(unused_imports)]
     pub(crate) use r_engine_base::dom::in_base::InstanceId;
     #[allow(unused_imports)]

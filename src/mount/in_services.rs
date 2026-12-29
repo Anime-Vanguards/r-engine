@@ -27,6 +27,7 @@ impl MountingInServices for Mounting {
         }
         if self.rigs.take().is_some() {
             crate::world::physics::humanoid::scale::in_services::rigs_mounted(engine);
+            services::accessories::loose_saved(engine);
         }
         self.phase(engine, "studio hierarchy");
         if let Ok(path) = std::env::var("R_INTERFACE_ENGINE_DUMP") {

@@ -240,7 +240,9 @@ pub fn event_signal(state: &mut State, reflection: &Reflection, id: InstanceId, 
     if name == K::Changed as NameId && let Some(index) = &mut state.layout_signals {
         index.note(reflection, &state.dom, id, name);
     }
-    if state.physics.is_some() { crate::world::physics::events::signal_created(state, id, name, signal); }
+    if state.signals.flags(signal) & crate::signal::in_base::FLAG_TOUCH != 0 {
+        state.signals.touch_owners.insert(signal, id);
+    }
     state
         .dom
         .at_mut(id)

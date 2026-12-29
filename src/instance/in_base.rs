@@ -3,10 +3,11 @@
 
 
 /// Classes whose instances are copied by nothing, as if not Archivable: Clone of one is nil, a clone of what holds one leaves it out,
-/// Instance.fromExisting raises "Unable to create an Instance of type" and ResetPropertyToDefault "cannot be used on" it (measured,
+/// Instance.fromExisting raises "Unable to create an Instance of type" and ResetPropertyToDefault on the first two raises "cannot be used on" it (measured,
 /// Roblox 0.747, a client and a server: tools/parity/probes/pathfinding.luau, a server's text_filter.luau; a Translator's and an
 /// AnimationTrack's fromExisting and ResetPropertyToDefault raise the same there, which is not followed)
-pub const UNCOPIED: &[&str] = &["Path", "TextFilterResult"];
+/// Studio 0.751, both sides: TouchTransmitter reads Archivable true but Clone returns nil and a copy of the part omits it.
+pub const UNCOPIED: &[&str] = &["Path", "TextFilterResult", "TouchTransmitter"];
 
 /// What a clone leaves out of its original's properties, by the class that has them: the clone reads each as a new instance does, and so
 /// do Instance.fromExisting's copy and those of a registered animation clip. No place file holds one (ReflectionService's Serialized is

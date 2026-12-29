@@ -760,7 +760,7 @@ fn property_name_arg(engine: &Engine, id: InstanceId, args: &Args, method: &str)
         "ResetPropertyToDefault" => {
             // (of any property a Path or a TextFilterResult has, read-only ones too: services/pathfinding.rs, text_filter.rs; a name it has
             // no property of raises below)
-            if member.is_some_and(|member| matches!(member, Member::Property { .. })) && engine.reflection.class(class).uncopied {
+            if member.is_some_and(|member| matches!(member, Member::Property { .. })) && matches!(class_name, "Path" | "TextFilterResult") {
                 return raise(format!("ResetPropertyToDefault() cannot be used on {class_name} instances"));
             }
             if let Some(capability) = read_refused.or(write_refused) {

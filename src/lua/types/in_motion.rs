@@ -50,7 +50,7 @@ fn wait_signal(lua: &Lua, engine: &Engine, args: LuaMultiValue) -> Ret {
     super::super::refuse_unyieldable(&thread, super::super::NOT_YIELDABLE_WAIT)?;
     if let Some(id) = signal {
         refs::admit(engine, Hold::Wait, "Wait")?;
-        if flags & crate::signal::FLAG_TOUCH != 0 && engine.options.physics {
+        if flags & crate::signal::FLAG_TOUCH != 0 {
             crate::world::physics::events::subscribe(engine, &mut state, id)?;
         }
         // (an equipped Tool's Equipped resumes a server's at the next resumption point: services/tools.rs)
@@ -152,7 +152,7 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
         let verb = if parallel { "ConnectParallel" } else if once { "Once" } else { "Connect" };
         crate::boundary::record_named(crate::boundary::Kind::Event, "RBXScriptSignal", &format!("{verb}({name})"), crate::cost::CONNECT);
     }
-    if let Some(id) = signal && flags & crate::signal::FLAG_TOUCH != 0 && engine.options.physics {
+    if let Some(id) = signal && flags & crate::signal::FLAG_TOUCH != 0 {
         crate::world::physics::events::subscribe(engine, &mut state, id)?;
     }
     let connection = match signal {
@@ -264,19 +264,17 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let connection_members = lua.create_table()?;
     let disconnect = named(lua, "Disconnect", Library, super::super::create_boxed_void_val(lua, Box::new(|lua, this| {
         let engine = engine_of(lua);
-        if let LuaValue::UserData(ud) = this {
-            if let Ok(connection) = ud.borrow::<LConnection>() {
-                let mut state = engine.state.borrow_mut();
-                state.sched.charge(crate::cost::DISCONNECT);
-                if crate::boundary::active() && !state.sched.is_muted() {
-                    crate::boundary::enter(lua.state());
-                    crate::boundary::record_named(crate::boundary::Kind::Event, "RBXScriptConnection", "Disconnect", crate::cost::DISCONNECT);
-                }
-                let touch = engine.options.physics.then(|| state.signals.connection(connection.0).map(|c| c.signal))
-                    .flatten().filter(|&signal| state.signals.flags(signal) & crate::signal::FLAG_TOUCH != 0);
-                state.signals.disconnect(connection.0);
-                if let Some(signal) = touch { crate::world::physics::events::disconnected(&engine, &mut state, signal); }
+        if let LuaValue::UserData(ud) = this && let Ok(connection) = ud.borrow::<LConnection>() {
+            let mut state = engine.state.borrow_mut();
+            state.sched.charge(crate::cost::DISCONNECT);
+            if crate::boundary::active() && !state.sched.is_muted() {
+                crate::boundary::enter(lua.state());
+                crate::boundary::record_named(crate::boundary::Kind::Event, "RBXScriptConnection", "Disconnect", crate::cost::DISCONNECT);
             }
+            let touch = state.signals.connection(connection.0).map(|c| c.signal)
+                .filter(|&signal| state.signals.flags(signal) & crate::signal::FLAG_TOUCH != 0);
+            state.signals.disconnect(connection.0);
+            if let Some(signal) = touch { crate::world::physics::events::disconnected(&engine, &mut state, signal); }
         }
         Ok(())
     }))?)?;

@@ -2609,6 +2609,67 @@ fn changing_avatar_joint_upgrade_at_runtime_switches_rigs_immediately() {
     assert!(missing_assets[0].contains("Head, HatAccessory"), "{missing_assets:?}");
 }
 
+/// Studio 0.751, loose accessories in storage and on a character, a server and a client twice (docs/engine.md).
+#[test]
+fn a_server_listens_to_the_loose_accessorys_handle() {
+    for side in [RunContext::Server, RunContext::Client] {
+        let lines = run(side, r#"
+            local Server = game:GetService("RunService"):IsServer()
+            local Storage = game:GetService("ReplicatedStorage")
+            for _, Class in { "Accoutrement", "Accessory", "Hat" } do
+                local Model = Instance.new("Model")
+                Instance.new("Humanoid", Model)
+                local Gear = Instance.new(Class, Model)
+                local Handle = Instance.new("Part")
+                Handle.Name, Handle.Anchored, Handle.CanTouch = "Handle", true, false
+                Handle.Parent = Gear
+                local function Check(Part, Loose)
+                    local Interest = Part:FindFirstChildOfClass("TouchTransmitter")
+                    assert((Interest ~= nil) == (Server and Loose), Class)
+                    if Interest then assert(Interest.Name == "TouchInterest" and Interest.Archivable) end
+                end
+                Model.Parent = Storage
+                Check(Handle, false)
+                Handle.CanTouch = true
+                Check(Handle, true)
+                local Copy = Model:Clone()
+                Check(Copy[Class].Handle, false)
+                Copy.Parent = workspace
+                Check(Copy[Class].Handle, false)
+                Model.Parent = workspace
+                Check(Handle, true)
+                Gear.Parent = Copy
+                Check(Handle, false)
+                Gear.Parent = Storage
+                Check(Handle, true)
+                Gear.Parent = nil
+                Check(Handle, false)
+            end
+            print("checked")
+        "#, 0.1);
+        assert!(has(&lines, "print: checked"), "{lines:?}");
+    }
+}
+
+/// Studio 0.751, both roles, an ordinary part's TouchInterest behaves as an accessory's (docs/engine.md).
+#[test]
+fn a_touch_transmitter_is_archivable_but_not_copied() {
+    for side in [RunContext::Server, RunContext::Client] {
+        let lines = run(side, r#"
+            local Part = Instance.new("Part", game:GetService("ReplicatedStorage"))
+            local Connection = Part.Touched:Connect(function() end)
+            local Interest = Part.TouchInterest
+            assert(Interest.Archivable and Interest:Clone() == nil)
+            assert(not Part:Clone():FindFirstChildOfClass("TouchTransmitter"))
+            assert(not pcall(Instance.fromExisting, Interest))
+            Interest:ResetPropertyToDefault("Name")
+            Connection:Disconnect()
+            print("checked")
+        "#, 0.1);
+        assert!(has(&lines, "print: checked"), "{lines:?}");
+    }
+}
+
 /// Humanoid:AddAccessory and an accessory coming into a character in the Workspace (services.luau, services/accessories.rs; measured,
 /// a 0.747 server and client: tools/parity/probes/humanoid_accessories.luau, humanoid_accessory_welds.luau, humanoid_accessory_match.luau).
 /// A server joins it at once: an AccessoryWeld in the Handle from the Handle's attachment to the character's of the same name (the

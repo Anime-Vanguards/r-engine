@@ -31,8 +31,6 @@ pub struct Events {
     #[doc(hidden)]
     pub changed_parts: Vec<InstanceId>,
     #[doc(hidden)]
-    pub owners: FxHashMap<SignalId, InstanceId>,
-    #[doc(hidden)]
     pub interested: FxHashSet<InstanceId>,
     /// The Humanoids whose Touched has a listener ([`sync_humanoid`])
     #[doc(hidden)]
@@ -55,7 +53,7 @@ impl Events {
         Self { names: TouchNames::resolve(r), groups: r.name_id("TouchesUseCollisionGroups"),
             blast: BlastNames::resolve(r), pending_blasts: Vec::new(), armed_blasts: FxHashSet::default(), blast_expiries: VecDeque::new(),
             deferred_touches: false, spent: Vec::new(), changed_parts: Vec::new(),
-            owners: FxHashMap::default(), interested: FxHashSet::default(), humanoids: FxHashSet::default(), limbs: FxHashMap::default(),
+            interested: FxHashSet::default(), humanoids: FxHashSet::default(), limbs: FxHashMap::default(),
             limbs_moved: false, touches: TouchPairs::default(),
             reports: reports::Reports::default() }
     }
@@ -70,12 +68,6 @@ impl Events {
 
     pub fn freed(&mut self, dom: &crate::dom::Dom, part: InstanceId) {
         if self.blast.is_some_and(|names| dom.at(part).class == names.class) { self.armed_blasts.remove(&part); }
-        let Some(names) = self.names else { return };
-        if let Some(signals) = dom.at(part).cold().signals.as_ref() {
-            for signal in [names.begin, names.end].into_iter().filter_map(|name| signals.event(name)) {
-                self.owners.remove(&signal);
-            }
-        }
         self.interested.remove(&part);
         if !self.humanoids.is_empty() && self.humanoids.remove(&part) { self.limbs_moved = true; }
         if !self.limbs.is_empty() { self.limbs.remove(&part); }
@@ -246,13 +238,6 @@ impl Events {
             let limbs = limb_owners(&self.limbs, pair);
             self.deferred_touches |= reports::fire(state, &names, began, pair, ends, limbs, &mut self.spent);
         }
-    }
-}
-
-#[doc(hidden)]
-pub fn signal_created(state: &mut State, part: InstanceId, event: NameId, signal: SignalId) {
-    if let Some(scene) = &mut state.physics && scene.events.names.is_some_and(|n| n.begin == event || n.end == event) {
-        scene.events.owners.insert(signal, part);
     }
 }
 
