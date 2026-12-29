@@ -146,7 +146,8 @@ impl Alignment {
             let angle = error.length();
             // Allow a correction to cross the switch by up to one small turn on its return swing.
             settling_turn = angle <= 2.0 * SMALL_TURN;
-            if angle < 0.01_f32.to_radians() {
+            // (a spin that isn't finite goes on to the controller, whose rows the limit then leaves out)
+            if angle < 0.01_f32.to_radians() && relative.is_finite() {
                 Vec3::ZERO
             } else {
                 let turn = if angle <= SMALL_TURN { (Vec3::X + 0.5 * error.cross(Vec3::X)).normalize() * angle } else { error };

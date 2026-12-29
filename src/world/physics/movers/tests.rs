@@ -1078,3 +1078,91 @@ fn movers_rocket_terminal_thrust_preserves_position_at_invalid_writeback() {
     "#);
 }
 
+/// Runs each script in turn, and after it so many seconds in frames of 1 / `rate`
+fn play_frames(rate: f64, parts: &[(&str, f64)]) {
+    let options = Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, ..Options::default() };
+    let engine = Engine::new(options).unwrap();
+    let lua = mlua::Lua::new();
+    crate::lua::start(&lua, &engine).unwrap();
+    for (source, seconds) in parts {
+        crate::world::tests::run(&lua, &engine, source);
+        for _ in 0..(seconds * rate).round() as usize { crate::scheduler::step(&lua, &engine, Some(1.0 / rate)).unwrap(); }
+    }
+}
+
+/// The last small turns of a soft AlignOrientation end in sleep whatever the frames: at 120 and 240 a second a body has frames without a
+/// physical step of its own between two solves (the cubes of tools/parity/probes/studio_physics_align_orientation_sleep.luau, which
+/// Studio 0.751 has still after six seconds at 60). They stand where the probe has them: at 240 the last cube takes 3 to 14 s elsewhere, by
+/// how its place rounds.
+#[test]
+fn soft_alignments_come_to_rest_at_every_frame_rate() {
+    let scene = |gravity: &str, cases: &str| format!(r#"
+        workspace.Gravity = {gravity}
+        local function cube(size, at, collide, anchored)
+            local p = Instance.new("Part")
+            p.Size, p.Position, p.CustomPhysicalProperties = Vector3.one*size, at, PhysicalProperties.new(1,0.3,0)
+            p.CanCollide, p.Anchored, p.Parent = collide, anchored, workspace
+            return p
+        end
+        for i, case in {{ {cases} }} do
+            local kind, size, response = table.unpack(case)
+            local at = Vector3.new(30*(i-1),200,0)
+            local p = cube(size, at, kind == "floor", false)
+            p.Name = `{{kind}} {{size}} R{{response}}`
+            local c = Instance.new("AlignOrientation")
+            c.Attachment0, c.MaxTorque, c.Responsiveness = Instance.new("Attachment",p), 1e6, response
+            local goal = if kind == "floor" then CFrame.Angles(0,0.8,0) else CFrame.Angles(0.4,0.8,-0.3)
+            if kind == "pair" then
+                local other = cube(size, at+5*Vector3.zAxis, false, false)
+                other.Name = "reaction"
+                c.Attachment1, c.ReactionTorqueEnabled = Instance.new("Attachment",other), true
+                c.Attachment1.CFrame = goal
+            else
+                if kind == "floor" then cube(10, at-6*Vector3.yAxis, true, true) end
+                c.Mode, c.CFrame = Enum.OrientationAlignmentMode.OneAttachment, goal
+            end
+            c.Parent = p
+        end
+    "#);
+    let still = r#"
+        for _, p in workspace:GetChildren() do
+            if p:IsA("BasePart") then assert(p.AssemblyAngularVelocity == Vector3.zero, `{p.Name} still turns: {p.AssemblyAngularVelocity}`) end
+        end
+    "#;
+    let free = scene("0", r#"{"free",2,100}, {"free",2,150}, {"free",2,200}, {"free",10,50}, {"free",10,200}, {"pair",2,50}"#);
+    let floor = scene("196.2", r#"{"floor",2,50}, {"floor",2,200}"#);
+    for rate in [60.0, 120.0, 240.0] {
+        for cubes in [&free, &floor] { play_frames(rate, &[(cubes, 6.0), (still, 0.0)]); }
+    }
+}
+
+/// A plank asleep past a floor's edge, held level by a drive that is just strong enough, tips once gravity grows or the plank gets wider:
+/// a body let go to be looked at again does not sleep on as one whose drive is ending its turn, whose changes of speed have no limit
+#[test]
+fn a_plank_its_soft_alignment_no_longer_holds_tips_out_of_its_sleep() {
+    let planks = r#"
+        workspace.Gravity = 50
+        for i, name in { "gravity", "sized", "kept" } do
+            local floor, p = Instance.new("Part"), Instance.new("Part")
+            floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(20,4,20), Vector3.new(-10,198,40*i), workspace
+            p.Size, p.Position, p.CustomPhysicalProperties = Vector3.new(10,1,2), Vector3.new(1,200.5,40*i), PhysicalProperties.new(1,0.6,0)
+            p.Name, p.Parent = name, workspace
+            local c = Instance.new("AlignOrientation")
+            c.Mode, c.Attachment0 = Enum.OrientationAlignmentMode.OneAttachment, Instance.new("Attachment",p)
+            c.Responsiveness, c.MaxTorque, c.Parent = 50, 1.1*50*p.AssemblyMass, p
+        end
+    "#;
+    let asleep = |name: &str| format!(r#"
+        local p = workspace["{name}"]
+        assert(p.Position.Y > 200.49 and p.AssemblyAngularVelocity == Vector3.zero, `{name} at {{p.Position}}`)
+    "#);
+    let falls = |name: &str| format!(r#"assert(workspace["{name}"].Position.Y < 200.3, `{name} hangs at {{workspace["{name}"].Position}}`)"#);
+    for rate in [60.0, 120.0, 240.0] {
+        play_frames(rate, &[
+            (planks, 3.0),
+            (&format!("{}{}", ["gravity", "sized", "kept"].map(|name| format!("do {} end\n", asleep(name))).concat(), "workspace.sized.Size = Vector3.new(10,1,4)"), 1.0),
+            (&format!("{}\ndo {} end\nworkspace.Gravity = 90", falls("sized"), asleep("kept")), 1.0),
+            (&falls("gravity"), 0.0),
+        ]);
+    }
+}

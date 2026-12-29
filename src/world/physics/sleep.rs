@@ -168,8 +168,9 @@ impl Sleep {
             m.rest.awake += dt;
             m.rest.spin += (spin - m.rest.spin) * share;
             // A 60 Hz body can go three 240 Hz frames without a contact or drive sample.
-            // Keep its quiet time but wait for the next solve before sleeping its island.
-            if m.settling_turn && m.pair_epoch == bodies.pair_epoch && m.through == 0 && !m.held && dv == 0.0 && dw == 0.0 {
+            // Keep its quiet time but wait for the next solve before sleeping its island. One let go to be looked at again (recheck: a new
+            // gravity or size) has no such frames: its quiet time is from before, and it may be starting to fall.
+            if m.settling_turn && !m.recheck && m.pair_epoch == bodies.pair_epoch && m.through == 0 && !m.held && dv == 0.0 && dw == 0.0 {
                 if m.rest.quiet > 0.0 { m.rest.quiet += dt; }
                 let root = islands.root(id);
                 islands.quiet[root] = false;
@@ -183,7 +184,8 @@ impl Sleep {
             // Studio 0.751, studio_physics_align_orientation_sleep: both reaction partners and
             // the supported cubes stop. A reversal can rock a cube on its floor, changing the
             // centre speed along with the rim speed. Allow only that small contact response.
-            let turn = m.constrained && m.settling_turn;
+            // Not of a body let go to be looked at again: a drive that no longer holds it lets it tip as slowly as a last turn.
+            let turn = m.constrained && m.settling_turn && !m.recheck;
             let rocking = turn && m.contact && dv <= dw + ACCELERATION * dt;
             let rest = balanced && !m.held && (m.contact || m.constrained || free_rest) && v.length_squared() < LINEAR * LINEAR
                 && spin < RIM && (dv < ACCELERATION * dt || rocking) && (dw < ACCELERATION * dt || turn);
