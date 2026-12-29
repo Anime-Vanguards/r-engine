@@ -3026,6 +3026,58 @@ return {
     }
 }
 
+/// AutoPlay starts no copy of a server's AudioPlayer on a client: one the server stopped is silent there, whether it came with the join
+/// or later
+#[test]
+fn a_clients_copy_of_an_audio_player_does_not_auto_play() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let dir = scratch("copied-audio");
+    crate::test_harness::cache_tones(&dir, &[("two_44k_mono.ogg", 9100000007)]);
+    let music = InstanceBuilder::new("AudioPlayer").with_name("Music").with_property("AudioContent", rbx_dom_weak::types::Content::from_uri("rbxassetid://9100000007")).with_property("AutoPlay", true);
+    let dom = WeakDom::new(InstanceBuilder::new("DataModel").with_child(InstanceBuilder::new("Workspace").with_child(music)));
+    let place = dir.join("place.rbxl");
+    rbx_binary::to_writer(std::fs::File::create(&place).unwrap(), &dom, dom.root().children()).unwrap();
+    let harness = dir.join("Audio.luau");
+    std::fs::write(
+        &harness,
+        r#"
+local function Look(Side)
+	for _, Name in { "Music", "Late", "Heard" } do
+		local Player = workspace:WaitForChild(Name)
+		for _ = 1, 20 do task.wait() end
+		print(Side, Name, Player.AutoPlay, Player.IsReady, Player.IsPlaying, Player.TimePosition > 0)
+	end
+end
+return {
+	Server = function()
+		workspace.Music:Stop()
+		workspace.Music.TimePosition = 0
+		for _ = 1, 10 do task.wait() end
+		for _, Name in { "Late", "Heard" } do
+			local Player = workspace.Music:Clone()
+			Player.Name = Name
+			Player.Parent = workspace
+			if Name == "Late" then
+				Player:Stop()
+			end
+		end
+		Look("server")
+	end,
+	Client = function() Look("client") end,
+}
+"#,
+    )
+    .unwrap();
+    let words: Vec<String> =
+        ["--harness", &harness.to_string_lossy(), "--repo", &dir.to_string_lossy(), "--offline", "--snapshot", &place.to_string_lossy(), "--seconds", "2", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+    let read = lines(&run::run_only(&run::parse(&words, false).unwrap(), &Host::default()).unwrap());
+    for side in ["server", "client"] {
+        for name in ["Music true true false false", "Late true true false false", "Heard true true true true"] {
+            assert!(has(&read, &format!("{side} print: {side} {name}")), "{side} {name}: {read:?}");
+        }
+    }
+}
+
 /// An AudioPlayer saved in a place loads and auto-plays as one a script made does, and its wire connects, on both sides of a
 /// loopback run
 #[test]

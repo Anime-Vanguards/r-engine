@@ -49,7 +49,7 @@
 //!   PlaybackSpeed while it plays and its asset loads (a read unrounded), reads a write as written; at the end of the played part
 //!   (PlaybackRegion, LoopRegion within it, 0 to 60,000 by default) IsPlaying clears, TimePosition goes to 0 quietly and Ended fires,
 //!   or with Looping it goes round from LoopRegion's start and Looped fires (no arguments either). PlaybackSpeed holds 0 to 20, Volume
-//!   0 to 10, and a NaN write of those or of TimePosition keeps the value. AutoPlay plays it as it comes into the DataModel for the first time.
+//!   0 to 10, and a NaN write of those or of TimePosition keeps the value. AutoPlay plays it as it comes into the DataModel for the first time, but no copy of a server's on its client.
 //! - **Scheduled plays and stops** (a client; a server raises): Play(t) and Stop(t) with t ahead of GetMixerTime() answer an action id
 //!   (one count an engine, from 0); Play(t) plays at once and Stop(t) stops at the first audio step at or past t, unless Cancel(id)
 //!   (true while the action waits, else false) took it back; t not ahead acts at once and answers nil. (A 0.747 client crashed on a
@@ -414,8 +414,27 @@ fn end_entered(state: &mut State, reflection: &Reflection, names: &Names, wire: 
 /// and copy_into): the next look takes them in ([`sweep`]).
 #[doc(hidden)]
 pub fn joined(state: &mut State) {
-    if let Some(audio) = audio_mut(state) {
-        (audio.swept, audio.near_stale) = (false, true);
+    let Some(audio) = audio_mut(state) else { return };
+    (audio.swept, audio.near_stale) = (false, true);
+    let class = audio.names.player;
+    let players: Vec<InstanceId> = all_of(state, class).into_iter().filter(|&id| in_data_model(state, id)).collect();
+    copied(state, &players);
+}
+
+/// Copies of a server's instances that a client is about to take in: AutoPlay starts none of them ("does not apply to AudioPlayers
+/// generated via replication", AudioPlayer.AutoPlay's page). One the server plays comes with its IsPlaying, and plays by that.
+#[doc(hidden)]
+pub fn copied(state: &mut State, copies: &[InstanceId]) {
+    let Some(class) = audio(state).map(|audio| audio.names.player) else { return };
+    if state.dom.tracked_count(class) == 0 {
+        return;
+    }
+    for &id in copies {
+        if state.dom.get(id).is_some_and(|node| node.class == class) {
+            let mut kept = player(state, id);
+            kept.entered = true;
+            put_player(state, id, kept);
+        }
     }
 }
 
@@ -918,6 +937,8 @@ fn mixer_time(clock: f64) -> f64 {
 fn schedule(engine: &Rc<Engine>, id: InstanceId, args: &Args, stop: bool) -> Result<LuaMultiValue, Flow> {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
+    // (one that came with the place started with it: a Stop in the first frame ends that)
+    sweep(state, engine);
     let Some(names) = audio(state).map(|audio| audio.names.clone()) else { return Ok(none()) };
     let at = args.number(1).filter(|_| !args.get(1).is_nil());
     let now = mixer_time(state.sched.clock());
