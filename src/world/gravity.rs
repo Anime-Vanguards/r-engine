@@ -447,7 +447,6 @@ pub fn step(engine: &Engine, delta: f64) {
     }
     if state.gravity.loose.is_empty() || delta <= 0.0 {
         state.gravity.still = state.gravity.loose.is_empty();
-        if delta > 0.0 { state.gravity.impulses.retain(|_| false); }
         return;
     }
     let g = Vec3::new(0.0, -(state.dom.number(workspace, setup.gravity).unwrap_or(196.2) as f32), 0.0);
@@ -516,8 +515,6 @@ pub fn step(engine: &Engine, delta: f64) {
         fly(&mut state, reflection, &hooks, &setup, component, part, g, dt);
     }
     state.gravity.still = gone.is_empty() && !flew;
-    // (an impulse acts at the step after it or not at all: a part that is held then doesn't save them up for when it is let go)
-    state.gravity.impulses.retain(|_| false);
     if !gone.is_empty() {
         let gravity = &mut state.gravity;
         for &part in &gone {
@@ -544,16 +541,6 @@ pub fn step(engine: &Engine, delta: f64) {
     if spheres.capacity() <= 4096 {
         state.gravity.step_spheres = spheres;
     }
-}
-
-/// Drops the impulses given to parts outside the Workspace since the last step of the rigid solver, which moves none of them.
-#[doc(hidden)]
-pub fn drop_impulses_outside(state: &mut State, reflection: &Reflection) {
-    if state.gravity.impulses.is_empty() { return; }
-    let Some(setup) = state.gravity.setup.clone() else { return };
-    let mut impulses = std::mem::take(&mut state.gravity.impulses);
-    impulses.retain(|&part| state.dom.get(part).is_some() && in_workspace(state, reflection, &setup, part));
-    state.gravity.impulses = impulses;
 }
 
 /// A part's volume, as its mass counts it.
