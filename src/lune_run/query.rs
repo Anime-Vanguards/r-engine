@@ -124,7 +124,7 @@ fn compound_matches(lua: &Lua, instance: Instance, compound: &Compound) -> LuaRe
 /// property being compared; an attribute has none.
 fn value_matches(lua: &Lua, actual: &LuaValue, expected: Option<&str>, property: Option<&str>) -> LuaResult<bool> {
     let Some(expected) = expected else {
-        return Ok(!matches!(actual, LuaValue::Nil | LuaValue::Boolean(false)));
+        return Ok(!matches!(actual, LuaValue::Nil));
     };
     let number = || lua.coerce_number(LuaValue::String(lua.create_string(expected)?));
     let kind = match actual {

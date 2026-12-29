@@ -493,7 +493,8 @@ impl Matcher<'_> {
     /// numbers, booleans (by their lower-case names) and enums, and raises for any other type.
     fn value_matches(&self, actual: &LuaValue, expected: Option<&str>, property: Option<&str>) -> LuaResult<bool> {
         let Some(expected) = expected else {
-            return Ok(!matches!(actual, LuaValue::Nil | LuaValue::Boolean(false)));
+            // [$Attribute] tests presence, including a stored false.
+            return Ok(!matches!(actual, LuaValue::Nil));
         };
         Ok(match actual {
             LuaValue::Number(n) => self.lua.coerce_number(LuaValue::String(self.lua.create_string(expected)?))? == Some(*n),

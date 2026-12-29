@@ -10615,6 +10615,7 @@ fn the_rust_query_api_answers_as_query_descendants() {
         X.Anchored = true
         X:SetAttribute("Flag", 2)
         Z:SetAttribute("Flag", true)
+        Z:SetAttribute("Disabled", false)
         Z.Material = Enum.Material.Neon
         Root.Parent = workspace
         "##,
@@ -10626,6 +10627,7 @@ fn the_rust_query_api_answers_as_query_descendants() {
         "Model, Folder, Part", "Part, Model", "Part, Part", "Part, #X", "> Part", ">> Part", "Model > Part:not(#Y)", "Model:not(:has(> Part))",
         "", " ", "*", "Part,", ",Part", "Part >", "#", "Part:bad", "Part)", "[Anchored]", "Part[Size = 1]",
         "Part[Anchored = true]", "Part[Anchored = false]", "[Name = X]", "[$Flag]", "[$Flag = 2]", "[$Flag = true]", "Part[Material = Neon]",
+        "[$Disabled]", "[$Disabled = false]", "Part:not([$Disabled])",
         "Part[Material = Enum.Material.Plastic]", "Model:has(Part[$Flag])", "Model:not(:has(.T))", "Folder:has(> Part[Anchored = true]), #Z",
     ];
     let mut source = String::from("local Root = workspace.QueryRoot\nfor Index, Selector in {");
@@ -10668,6 +10670,9 @@ fn the_rust_query_api_answers_as_query_descendants() {
     let names = |text: &str| Query::parse(text).unwrap().descendants(&lua, &engine, root).unwrap().into_iter().map(name).collect::<Vec<_>>().join(",");
     assert_eq!(names("Part, Part"), "X,Y,Z,X,Y,Z");
     assert_eq!(names("[$Flag]"), "X,Z");
+    assert_eq!(names("[$Disabled]"), "Z");
+    assert_eq!(names("[$Disabled = false]"), "Z");
+    assert_eq!(names("Part:not([$Disabled])"), "X,Y");
     assert_eq!(Query::parse("Part[Anchored = false").unwrap_err().message(), "Expected ']' to complete a property filter");
     assert_eq!(Query::parse("*").unwrap_err().to_string(), "Expected at least one filter");
 }

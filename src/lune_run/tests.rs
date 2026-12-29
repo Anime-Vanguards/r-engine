@@ -414,6 +414,7 @@ arm.Name = "Arm"
 arm.Transparency = 0.5
 arm.Anchored = true
 arm:SetAttribute("Side", "Left")
+arm:SetAttribute("Disabled", false)
 arm:AddTag("Limb")
 arm.Parent = model
 local weld = roblox.Instance.new("Weld")
@@ -440,6 +441,9 @@ for selector, expected in {
     ["Part[Anchored = true]"] = "Arm",
     ["[$Side = Left]"] = "Arm",
     ["[$Side]"] = "Arm",
+    ["[$Disabled]"] = "Arm",
+    ["[$Disabled = false]"] = "Arm",
+    ["Part:not([$Disabled])"] = "Hero",
     ["Weld, #Hero, Weld"] = "Weld Hero Weld",
     [""] = "",
 } do
