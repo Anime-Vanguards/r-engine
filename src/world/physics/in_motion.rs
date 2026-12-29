@@ -1011,8 +1011,11 @@ impl PhysicsInMotion for Physics {
                 })
             } else { None };
             let turning = input.spin != Vec3::ZERO || input.twist != Vec3::ZERO || input.blast_twist != Vec3::ZERO;
-            let single_cut = match m.flight_shape {
+            let swept_cut = match m.flight_shape {
                 FlightShape::Cube { speed_cut } if single.is_some() => Some(Vec3::splat(speed_cut)),
+                // Studio 0.751 adaptive_flight_controls: after launch, a translating weld
+                // still changes rate as it falls, using the combined spans along each axis.
+                FlightShape::WeldedBoxes { launch_cut } if !m.first && !turning && flight.is_none() && m.start_rot == Quat::IDENTITY => Some(launch_cut),
                 _ => None,
             };
             let velocity = input.linear + input.push * b.inv_mass[id];
@@ -1021,7 +1024,7 @@ impl PhysicsInMotion for Physics {
                 let rate = if fixed {
                     // All 410 measured Fixed airborne intervals fit 240 Hz in Studio 0.747 step-flight.
                     Some(240.0)
-                } else if let Some(cut) = single_cut {
+                } else if let Some(cut) = swept_cut {
                     Some(240.0 / swept_box_stride(velocity, cut) as f32)
                 } else if matches!(flight_shape, FlightShape::WeldedBoxes { .. }) && turning {
                     None
@@ -1045,7 +1048,7 @@ impl PhysicsInMotion for Physics {
                     None => g,
                 }
             };
-            let clocked = !fixed && (single_cut.is_some() || launch);
+            let clocked = !fixed && (swept_cut.is_some() || launch);
             let waits = self.flights.rides(id) && !wrote && !m.first && !clocked && single.is_none() && aero_body.is_none()
                 && board.is_none() && m.visual_parts == 0 && parts.len() > 1;
             let waiting = body.filter(|_| waits).and_then(|body| {
@@ -1060,7 +1063,7 @@ impl PhysicsInMotion for Physics {
                 let end = schedule.first + schedule.count;
                 let mut previous_end = m.flight_end;
                 let result = gravity::flight_steps::<true>(input, body, (sample_gravity, steer), single, &mut m.flight_drift, flight, |velocity, _| {
-                    let stride = single_cut.map_or(clock.stride, |cut| swept_box_stride(velocity, cut));
+                    let stride = swept_cut.map_or(clock.stride, |cut| swept_box_stride(velocity, cut));
                     let clock = rows::Clock { stride, ..clock };
                     while tick < end {
                         let at = tick;

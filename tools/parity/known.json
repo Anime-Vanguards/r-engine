@@ -988,85 +988,69 @@
 	"studio_stepping_adaptive": [
 		{
 			"line": "from rest falling slower than 50 60 Hz",
-			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "large falling slower than 50 60 Hz",
-			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "sideways at 20 falling slower than 50 60 Hz",
-			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "spinning at 5 falling slower than 50 60 Hz",
-			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "spinning at 60 falling slower than 50 60 Hz",
-			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "welded pair falling slower than 50 60 Hz",
-			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
-		},
-		{
-			"line": "welded pair falling at 100 to 200 120 Hz",
-			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
-		},
-		{
-			"line": "welded pair falling faster than 260 240 Hz",
-			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "hinged pair falling slower than 50 60 Hz",
-			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "roped pair falling slower than 50 60 Hz",
-			"why": "with adaptive stepping r-engine starts a fall at 240 Hz and settles to 60 Hz, where Roblox starts at 60 Hz, and keeps a welded pair at 60 Hz at every speed, where Roblox goes to 120 and 240 Hz (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		}
 	],
 	"studio_stepping_default": [
 		{
 			"line": "from rest falling slower than 50 60 Hz",
-			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "large falling slower than 50 60 Hz",
-			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "sideways at 20 falling slower than 50 60 Hz",
-			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "spinning at 5 falling slower than 50 60 Hz",
-			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "spinning at 60 falling slower than 50 60 Hz",
-			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "welded pair falling slower than 50 60 Hz",
-			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
-		},
-		{
-			"line": "welded pair falling at 100 to 200 120 Hz",
-			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
-		},
-		{
-			"line": "welded pair falling faster than 260 240 Hz",
-			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "hinged pair falling slower than 50 60 Hz",
-			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		},
 		{
 			"line": "roped pair falling slower than 50 60 Hz",
-			"why": "as studio_stepping_adaptive: Roblox's default steps adaptively (recorded 2026-12-28)"
+			"why": "Startup rates depend on the phase of the first frame. The recorded fall starts at 60 Hz. Here a free fall starts on fine steps before settling to the coarser rate."
 		}
 	],
 	"text_face_load": [

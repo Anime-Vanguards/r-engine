@@ -10106,6 +10106,43 @@ fn rigid_physics_flying_cubes_follow_the_measured_speed_bands() {
 }
 
 #[test]
+fn rigid_physics_welded_boxes_change_rate_with_speed_and_world_extent() {
+    // Studio 0.751 adaptive_flight_controls: both pairs go faster as they fall.
+    // A six-stud vertical span keeps the coarse interval longer than a two-stud span.
+    check_with(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Client, ..Options::default() }, r#"
+        local function pair(x, offset)
+            local function cube(position)
+                local p = Instance.new("Part")
+                p.Size, p.CanCollide, p.Position = Vector3.one * 2, false, position
+                p.Parent = workspace
+                return p
+            end
+            local a = cube(Vector3.new(x, 400, 0))
+            local b = cube(a.Position + offset)
+            local weld = Instance.new("WeldConstraint")
+            weld.Part0, weld.Part1, weld.Parent = a, b, a
+            return a
+        end
+        local flat, tall = pair(0, Vector3.xAxis * 4), pair(20, Vector3.yAxis * 4)
+        local step = game:GetService("RunService").PostSimulation
+        local function check(p, height, speed, hz)
+            local elapsed = (speed - p.AssemblyLinearVelocity.Y) / workspace.Gravity
+            local drop = (workspace.Gravity * (elapsed + 1 / hz) / 2 - speed) * elapsed
+            assert(math.abs(height - p.AssemblyCenterOfMass.Y - drop) < 0.0002, `expected {hz} Hz at {speed}`)
+        end
+        for frame = 1, 85 do
+            local y, v = flat.AssemblyCenterOfMass.Y, flat.AssemblyLinearVelocity.Y
+            local ty, tv = tall.AssemblyCenterOfMass.Y, tall.AssemblyLinearVelocity.Y
+            step:Wait()
+            if frame == 10 or frame == 40 or frame == 85 then
+                check(flat, y, v, if frame == 10 then 60 elseif frame == 40 then 120 else 240)
+                check(tall, ty, tv, if frame == 85 then 120 else 60)
+            end
+        end
+    "#, 2.0);
+}
+
+#[test]
 fn rigid_physics_cube_promotions_can_kick_for_longer_than_the_published_travel() {
     // Independent horizontal travel and gravity impulses in Studio 0.747, each in 1/240 s ticks.
     // The upward-moving cube crosses the same bands later in the same world.
