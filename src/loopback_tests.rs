@@ -2578,6 +2578,8 @@ return {
 /// 0.747 client (r-interface play's GUI/screen guis: "CHAR added; GUI added PlayRespawn"): the server makes them again once the
 /// character is in the Workspace. Before, it made them before placing the character, so the client got the copies first and its
 /// PlayerGui.ChildAdded ran before CharacterAdded.
+/// A local screen leaves before CharacterAdded, and before CharacterRemoving runs when deferred
+/// (Studio 0.751, fall_ownership267 Deferred and battle298 and hub298 with the place default).
 #[test]
 fn a_loopback_clients_character_comes_before_its_reset_guis() {
     let root = scratch("respawn-gui-order");
@@ -2601,8 +2603,20 @@ local Gui = Me:WaitForChild("PlayerGui")
 Gui:WaitForChild("Hud")
 task.wait(0.2)
 local Order = {}
+local Local = Instance.new("ScreenGui")
+Local.Parent = Gui
+local Kept = Instance.new("ScreenGui")
+Kept.ResetOnSpawn = false
+Kept.Parent = Gui
+Me.CharacterRemoving:Connect(function()
+	table.insert(Order, if Local.Parent == Gui then "attached" else "detached")
+end)
+Gui.ChildRemoved:Connect(function(Child)
+	if Child == Local then table.insert(Order, "local removed") end
+	if Child == Kept then table.insert(Order, "persistent removed") end
+end)
 Me.CharacterAdded:Connect(function()
-	table.insert(Order, "CharacterAdded")
+	table.insert(Order, if Local.Parent == nil and Kept.Parent == Gui then "CharacterAdded" else "reset missing")
 end)
 Gui.ChildAdded:Connect(function(Child)
 	table.insert(Order, "gui " .. Child.Name)
@@ -2611,18 +2625,22 @@ task.wait(0.6)
 print(table.concat(Order, ", "))
 "#,
     );
-    write(
-        "default.project.json",
-        r#"{"name": "RespawnGuis", "tree": {"$className": "DataModel",
+    let project = r#"{"name": "RespawnGuis", "tree": {"$className": "DataModel",
             "StarterGui": {"Hud": {"$className": "ScreenGui"}, "Keep": {"$className": "ScreenGui", "$properties": {"ResetOnSpawn": false}}},
             "StarterPlayer": {"StarterPlayerScripts": {"$path": "c/StarterPlayerScripts"}},
-            "ServerScriptService": {"$path": "c/ServerScriptService"}}}"#,
-    );
-    let summary = run_project("--rojo", &root.join("default.project.json"), "2");
-    let lines = lines(&summary);
-    assert_eq!(summary["status"], "ok", "{lines:?}");
-    let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("client print: ")).collect();
-    assert_eq!(printed, ["CharacterAdded, gui Hud"], "{lines:?}");
+            "ServerScriptService": {"$path": "c/ServerScriptService"}}}"#;
+    for (mode, expected) in [("unset", "detached"), ("Default", "attached"), ("Immediate", "attached"), ("Deferred", "detached")] {
+        let mut tree: serde_json::Value = serde_json::from_str(project).unwrap();
+        if mode != "unset" {
+            tree["tree"]["Workspace"] = serde_json::json!({"$className": "Workspace", "$properties": {"SignalBehavior": mode}});
+        }
+        write("default.project.json", &tree.to_string());
+        let summary = run_project("--rojo", &root.join("default.project.json"), "2");
+        let lines = lines(&summary);
+        assert_eq!(summary["status"], "ok", "{lines:?}");
+        let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("client print: ")).collect();
+        assert_eq!(printed, [format!("{expected}, local removed, CharacterAdded, gui Hud")], "{mode}: {lines:?}");
+    }
 }
 
 /// A Rojo project with no harness, each file a Client Script (`C`, `A`, `Inside`; `init` makes its folder one), a LocalScript

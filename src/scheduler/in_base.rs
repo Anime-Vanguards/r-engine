@@ -116,6 +116,8 @@ pub enum JobTarget {
     /// starting it came from (cost.rs kind bits). It sits here and not in [`Job`]: the `Thread` variant is larger and leaves room
     /// for it, where a byte in `Job` would make every queued job bigger (scheduler_tests profiling_does_not_enlarge_queued_jobs).
     Handler { connection: ConnectionId, kind: DispatchKind },
+    /// A replicated local replacement removes resetting screens between the two character events.
+    ResetPlayerGui(InstanceId),
     /// Destroy's deferred signal cleanup
     DisconnectAll(InstanceId),
     /// An Actor's message to one serial binding: when it runs, it queues the binding's handler (lua/actors.rs)

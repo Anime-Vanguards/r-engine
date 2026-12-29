@@ -402,15 +402,23 @@ pub fn set_character(state: &mut State, reflection: &Reflection, hooks: &Hooks, 
     if spawning {
         respawn_backpack(state, reflection, hooks, player);
     }
+    let replicated_spawn = state.ownership.writing_replica_property && state.collection.departures.local == Some(player);
     if let Some(added) = added {
         super::context_actions::character_set(state, player, added);
+        // Immediate CharacterRemoving still sees the screens (battle298 and hub298).
+        // Deferred sees them gone already (fall_ownership267). Reset before CharacterAdded in both.
+        if replicated_spawn && super::in_data_model(state, added) {
+            let replacing = old.is_some() && state.collection.departures.spawned.contains(&player);
+            if !replacing || !state.sched.queue_player_gui_reset(player) {
+                reset_player_gui(state, reflection, hooks, player);
+            }
+        }
         core::fire_event(state, player, names.character_added, vec![Value::Instance(added)]);
         // (a client's LocalScripts in the model it already holds start now, after CharacterAdded's handlers: a 0.747 client runs
         // those first, Immediate and Deferred alike, its character's scripts 0 to 3 frames on; parity-backlog probe/r-interface-U16)
         crate::scripts::character_changed(state, player, Some(added));
     }
-    let replicated_spawn = state.ownership.writing_replica_property && state.collection.departures.local == Some(player);
-    if (spawning && spawn == Spawn::Spawn || replicated_spawn) && added.is_some_and(|added| super::in_data_model(state, added)) {
+    if spawning && spawn == Spawn::Spawn && !replicated_spawn && added.is_some_and(|added| super::in_data_model(state, added)) {
         reset_player_gui(state, reflection, hooks, player);
     }
     core::notify_changed(state, reflection, hooks, player, names.character, previous);

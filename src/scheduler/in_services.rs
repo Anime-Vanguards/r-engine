@@ -122,6 +122,18 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
                 end_handler_sample(sample, &thread);
             }
         }
+        JobTarget::ResetPlayerGui(player) => {
+            {
+                let mut state = engine.state.borrow_mut();
+                if state.collection.departures.local != Some(player) || state.dom.get(player).is_none() {
+                    return Ok(());
+                }
+                crate::services::players::reset_player_gui(&mut state, &engine.reflection, &engine.hooks.borrow(), player);
+            }
+            if engine.state.borrow().sched.has_at_once() {
+                run_at_once(lua, engine)?;
+            }
+        }
         JobTarget::DisconnectAll(id) => {
             super::super::instance::release_retired(&mut engine.state.borrow_mut(), id);
         }

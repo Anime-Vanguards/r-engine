@@ -1064,6 +1064,18 @@ impl Scheduler {
         self.defer_signal(target, args, 0.0, NO_SIGNAL);
     }
 
+    /// Run between the two character events when their handlers run at once.
+    #[doc(hidden)]
+    pub fn queue_player_gui_reset(&mut self, player: InstanceId) -> bool {
+        if self.signal_mode == SignalMode::Deferred {
+            return false;
+        }
+        self.fires_at_once();
+        self.defer(JobTarget::ResetPlayerGui(player), Vec::new());
+        self.fired();
+        true
+    }
+
     /// Holds what is deferred from now (`on`) for a later point, or stops: a server's style pass's signals wait for its Heartbeat
     /// handlers (styles/resolve.rs, heartbeat_timers takes them in)
     #[doc(hidden)]
@@ -2490,7 +2502,7 @@ thread_local! {
 impl Scheduler {
     pub fn visit_instance_refs(&self, visit: &mut dyn FnMut(InstanceId)) {
         for queued in self.deferred.iter().chain(self.held.iter()) {
-            if let JobTarget::DisconnectAll(id) | JobTarget::Collection(id) = queued.job.target {
+            if let JobTarget::DisconnectAll(id) | JobTarget::Collection(id) | JobTarget::ResetPlayerGui(id) = queued.job.target {
                 visit(id);
             }
             for value in &queued.job.args {
