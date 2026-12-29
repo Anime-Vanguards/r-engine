@@ -1,0 +1,22 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 19 of 19 lines all 2 sessions print alike; recording automation/server/part_connected_attachments/2026-12-29-021141-06294e
+# captured: 2026-12-29
+VectorForce | one: hub VectorForce, other none | two: hub VectorForce, other VectorForce | second alone: hub none, other none
+VectorForce RelativeTo Attachment0 | one: hub VectorForce, other none | two: hub VectorForce, other VectorForce | second alone: hub none, other none
+VectorForce RelativeTo Attachment1 | one: hub VectorForce, other none | two: hub VectorForce, other VectorForce | second alone: hub none, other none
+VectorForce RelativeTo World | one: hub VectorForce, other none | two: hub VectorForce, other VectorForce | second alone: hub none, other none
+Torque | one: hub Torque, other none | two: hub Torque, other Torque | second alone: hub none, other none
+Torque RelativeTo Attachment1 | one: hub Torque, other none | two: hub Torque, other Torque | second alone: hub none, other none
+Torque RelativeTo World | one: hub Torque, other none | two: hub Torque, other Torque | second alone: hub none, other none
+LinearVelocity | one: hub LinearVelocity, other none | two: hub LinearVelocity, other none | second alone: hub none, other none
+LinearVelocity RelativeTo Attachment1 | one: hub none, other none | two: hub LinearVelocity, other LinearVelocity | second alone: hub none, other none
+LinearVelocity RelativeTo World | one: hub LinearVelocity, other none | two: hub LinearVelocity, other none | second alone: hub none, other none
+AngularVelocity | one: hub AngularVelocity, other none | two: hub AngularVelocity, other none | second alone: hub none, other none
+AngularVelocity RelativeTo Attachment1 | one: hub AngularVelocity, other none | two: hub AngularVelocity, other AngularVelocity | second alone: hub none, other none
+AngularVelocity RelativeTo World | one: hub AngularVelocity, other none | two: hub AngularVelocity, other none | second alone: hub none, other none
+AlignPosition Mode OneAttachment | one: hub AlignPosition, other none | two: hub AlignPosition, other none | second alone: hub none, other none
+AlignPosition Mode TwoAttachment | one: hub none, other none | two: hub AlignPosition, other AlignPosition | second alone: hub none, other none
+AlignOrientation Mode OneAttachment | one: hub AlignOrientation, other none | two: hub AlignOrientation, other none | second alone: hub none, other none
+AlignOrientation Mode TwoAttachment | one: hub none, other none | two: hub AlignOrientation, other AlignOrientation | second alone: hub none, other none
+LineForce | one: hub none, other none | two: hub LineForce, other LineForce | second alone: hub none, other none
+SpringConstraint | one: hub none, other none | two: hub SpringConstraint, other SpringConstraint | second alone: hub none, other none

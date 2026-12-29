@@ -34,6 +34,9 @@ impl Modes {
             Ends::Pair => false,
             Ends::Force => setup.attachment1.and_then(|name| reference(state, joint, name)).is_none(),
             Ends::Velocity => item(self.relative_to) != self.other,
+            // (relative to an Attachment1 it has not got, an AngularVelocity is at Attachment0's part and a LinearVelocity nowhere:
+            // tools/parity/probes/part_connected_attachments.luau)
+            Ends::Spin => item(self.relative_to) != self.other || setup.attachment1.and_then(|name| reference(state, joint, name)).is_none(),
             Ends::Alignment => item(self.mode).is_some_and(|mode| self.single.contains(&Some(mode))),
         }
     }

@@ -160,6 +160,15 @@ fn an_edit_session_lists_a_constraint_that_needs_one_attachment() {
             assert(listed(hub) == class and listed(other) == class, listed(other))
             align:Destroy()
         end
+        -- a spin relative to an Attachment1 it has not got is at the part it has, a velocity nowhere
+        for class, where in { AngularVelocity = "AngularVelocity", LinearVelocity = "" } do
+            local moved = Instance.new(class)
+            moved.RelativeTo, moved.Attachment0, moved.Parent = Enum.ActuatorRelativeTo.Attachment1, h, hub
+            assert(listed(hub) == where, class .. ": " .. listed(hub))
+            moved.Attachment1 = o
+            assert(listed(hub) == class and listed(other) == class, listed(other))
+            moved:Destroy()
+        end
         -- a force between two attachments is at both parts
         local force = Instance.new("VectorForce")
         force.Attachment0, force.Parent = h, hub

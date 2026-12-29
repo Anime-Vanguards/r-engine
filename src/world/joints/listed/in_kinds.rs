@@ -5,7 +5,7 @@ use rustc_hash::FxHashMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[doc(hidden)]
-pub enum Ends { Pair, Force, Velocity, Alignment }
+pub enum Ends { Pair, Force, Velocity, Spin, Alignment }
 
 #[doc(hidden)]
 pub type Places = [(InstanceId, u32); 2];

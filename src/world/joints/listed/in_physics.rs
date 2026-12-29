@@ -9,7 +9,8 @@ pub fn kind(reflection: &Reflection, class: ClassId) -> Kind {
     if ["Rotate", "RotateP", "RotateV"].iter().any(|name| reflection.is_a(class, name)) { return Kind::Rotate; }
     if !reflection.is_a(class, "Constraint") { return Kind::Other; }
     let ends = if ["VectorForce", "Torque"].iter().any(|name| reflection.is_a(class, name)) { Ends::Force }
-        else if ["AngularVelocity", "LinearVelocity"].iter().any(|name| reflection.is_a(class, name)) { Ends::Velocity }
+        else if reflection.is_a(class, "LinearVelocity") { Ends::Velocity }
+        else if reflection.is_a(class, "AngularVelocity") { Ends::Spin }
         else if ["AlignPosition", "AlignOrientation"].iter().any(|name| reflection.is_a(class, name)) { Ends::Alignment }
         else { Ends::Pair };
     Kind::Solver(ends)
