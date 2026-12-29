@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 820 of 820 lines all 2 sessions print alike; recording automation/server/weld_writes_steps/2026-12-25-013103-53d635
 # captured: 2026-12-25
 Weld, A anchored: as made now A 41.2345657 100.765404 36.7900009 0.671212196 -0.565354168 0.47942555 0.723807454 0.639409006 -0.259343386 -0.159928113 0.521086216 0.838386655

@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 146 of 146 lines all 2 sessions print alike; recording automation/client/weld_model_moves_last/2026-12-25-040158-9094c2
 # captured: 2026-12-25
 PivotTo, no PrimaryPart, inner never set: model -7.30999994 63.1699982 22.8999996 -0.542045474 -0.744674444 0.389418334 0.570971549 0.0136488676 0.820856333 -0.61658591 0.667288303 0.417789668

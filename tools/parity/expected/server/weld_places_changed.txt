@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 82 of 84 lines all 2 sessions print alike; recording automation/server/weld_places_changed/2026-12-25-072702-0ff440
 # captured: 2026-12-25
 held, B.Material, A moved, off: A 100 B 103

@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 9 of 9 lines all 2 sessions print alike; recording automation/server/weld_places_motors_met/2026-12-27-175351-fed5b8
 # captured: 2026-12-27
 Weld, over the new place: the ball rests on it, B 23.0

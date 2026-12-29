@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 402 of 402 lines all 2 sessions print alike; recording automation/server/weld_writes_order/2026-12-25-011715-fdcd4a
 # captured: 2026-12-25
 BC AB: as made said nothing

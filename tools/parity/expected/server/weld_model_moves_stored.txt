@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 58 of 58 lines all 2 sessions print alike; recording automation/server/weld_model_moves_stored/2026-12-25-044919-5d8980
 # captured: 2026-12-25
 MoveTo, 1 part: moved 0 pivot 6 to 6, WorldPivot 6 heard nothing

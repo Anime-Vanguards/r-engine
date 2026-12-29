@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 179 of 180 lines all 2 sessions print alike; recording automation/server/weld_places_motors/2026-12-27-174826-48a5a9
 # captured: 2026-12-27
 Weld, A free: C0, off: A 0.0 B 3.0

@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 375 of 375 lines all 2 sessions print alike; recording automation/server/weld_model_moves_free/2026-12-25-033207-3c5153
 # captured: 2026-12-25
 alike: MoveTo at once false false none

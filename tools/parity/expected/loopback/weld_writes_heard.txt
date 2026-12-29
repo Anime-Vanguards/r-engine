@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 96 of 96 lines all 3 sessions print alike; recording automation/paired/weld_writes_heard/2026-12-25-002933-d2bb6e
 # captured: 2026-12-25
 server: anchored, root: A CFrame, A Position, A AssemblyCenterOfMass, A Orientation, A Rotation | 0.00 4.00 | 0.00 10.00 | 0.00 16.00

@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 187 of 192 lines all 2 sessions print alike; recording automation/server/weld_model_moves_more/2026-12-25-032817-5d85a3
 # captured: 2026-12-25
 held to A and D: PivotTo as it is said nothing

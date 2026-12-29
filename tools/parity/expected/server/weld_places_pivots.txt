@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 17 of 17 lines all 2 sessions print alike; recording automation/server/weld_places_pivots/2026-12-25-075508-3d2c96
 # captured: 2026-12-25
 fixed, a model of A, PrimaryPart A: 100.0 13.0

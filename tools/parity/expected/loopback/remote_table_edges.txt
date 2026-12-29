@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 178 of 178 lines all 3 sessions print alike; recording automation/paired/remote_table_edges/2026-12-25-123506-77e6b8
 # captured: 2026-12-25
 server: sent 10 functions: no warning

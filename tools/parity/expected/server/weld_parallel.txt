@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 165 of 165 lines all 2 sessions print alike; recording automation/server/weld_parallel/2026-12-25-024403-4de1d1
 # captured: 2026-12-25
 made 6 8: put in 0 0 | 0 6 then 0 0 | 0 8

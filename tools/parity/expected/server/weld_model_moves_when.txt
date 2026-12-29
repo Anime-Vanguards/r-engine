@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 29 of 29 lines all 2 sessions print alike; recording automation/server/weld_model_moves_when/2026-12-25-034119-2d7e6d
 # captured: 2026-12-25
 alone 1 | PreAnimation | at once false, told false

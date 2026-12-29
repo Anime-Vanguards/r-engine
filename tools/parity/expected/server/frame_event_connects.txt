@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 20 of 21 lines all 2 sessions print alike; recording automation/server/frame_event_connects/2026-12-25-143558-376382
 # captured: 2026-12-25
 Stepped, connected in PreAnimation's handler: runs in this frame; disconnected there: runs no more

@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 173 of 173 lines all 2 sessions print alike; recording automation/server/weld_model_moves_after/2026-12-25-034437-514cc2
 # captured: 2026-12-25
 nothing at once: false false heard J Enabled false

@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 9 of 9 lines all 3 sessions print alike; recording automation/paired/weld_places_heard/2026-12-24-230203-225f7c
 # captured: 2026-12-24
 client: in and out: +Weld (13.000), -Weld (13.000)

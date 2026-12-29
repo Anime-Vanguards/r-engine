@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 21 of 21 lines all 2 sessions print alike; recording automation/client/frame_event_connects/2026-12-25-143139-b49dec
 # captured: 2026-12-25
 order: PreAnimation Stepped PreSimulation PostSimulation Heartbeat

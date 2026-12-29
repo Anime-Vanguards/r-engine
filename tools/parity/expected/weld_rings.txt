@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 672 of 672 lines all 2 sessions print alike; recording automation/client/weld_rings/2026-12-25-025507-760a4d
 # captured: 2026-12-25
 graph 1: A1, B2, C2 anchored, D2, E2 | CE, BA, CD, ED, BE, EC, CA 

@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 320 of 320 lines all 2 sessions print alike; recording automation/server/weld_rings_ranks/2026-12-25-030510-e7a5eb
 # captured: 2026-12-25
 graph 1: A1 massless, B2 seat, C4 massless, D3 first -5, E1 anchored massless first 0 | AD, AB, DB, EC, DE, DA 

@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 64 of 64 lines all 2 sessions print alike; recording automation/client/weld_cycle_enters/2026-12-25-161428-5dde53
 # captured: 2026-12-25
 Weld, the loop first, made after the others, A anchored, X in the Folder, at once: C 25 X 40 | C 25 X 40 | C 25 X 40

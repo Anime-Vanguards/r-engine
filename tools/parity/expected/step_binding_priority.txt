@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 45 of 45 lines all 2 sessions print alike; recording automation/client/step_binding_priority/2026-12-25-114840-839992
 # captured: 2026-12-25
 BindToSimulation, 0/0: as -2147483648

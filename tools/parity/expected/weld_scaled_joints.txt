@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 72 of 72 lines all 2 sessions print alike; recording automation/client/weld_scaled_joints/2026-12-27-171330-1a8f16
 # captured: 2026-12-27
 Weld, both in: C0 6.0 C1 -4.0 B 10.0 from A

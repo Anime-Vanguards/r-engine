@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 19 of 19 lines all 2 sessions print alike; recording automation/client/render_step_priority/2026-12-25-111453-34b5a5
 # captured: 2026-12-25
 0/0: as -2147483648

@@ -1,3 +1,4 @@
+# recorded-with: studio-automation
 # engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 140 of 140 lines all 3 sessions print alike; recording automation/paired/weld_places_same_frame/2026-12-24-224818-e90a87
 # captured: 2026-12-24
 server: Weld, stays 3.000
