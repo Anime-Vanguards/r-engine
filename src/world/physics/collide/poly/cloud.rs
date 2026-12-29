@@ -62,16 +62,28 @@ fn triangle(p: &[DVec3], mut v: [u32; 3], inside: DVec3) -> Option<Triangle> {
     Some(Triangle { v, n })
 }
 
+/// How far out of a face, in its cloud's box scaled to one, a point is on it
+const TOL: f64 = 2e-8;
+
 impl Hull {
     /// Build one unscaled piece from decoded local vertices. A flat polygon has two sides. Collinear and invalid inputs have no surface.
     pub fn from_points(input: &[Vec3]) -> Option<Self> {
         if input.len() < 3 || input.iter().any(|p| !p.is_finite()) {
             return None;
         }
-        Self::build_cloud(input, false).or_else(|| Self::build_cloud(input, true))
+        Self::build_cloud(input, false, TOL).or_else(|| Self::build_cloud(input, true, TOL))
     }
 
-    fn build_cloud(input: &[Vec3], grid_basis: bool) -> Option<Self> {
+    /// [`Hull::from_points`] of a cloud whose flat faces are flat only as float32 has them, as a solid cut by another's planes has points
+    /// all over its own: a point out of a face by less than a millionth of the cloud's box is on it.
+    pub fn from_rounded_points(input: &[Vec3]) -> Option<Self> {
+        if input.len() < 3 || input.iter().any(|p| !p.is_finite()) {
+            return None;
+        }
+        [1e-6, 1e-5].into_iter().find_map(|tol| Self::build_cloud(input, false, tol).or_else(|| Self::build_cloud(input, true, tol)))
+    }
+
+    fn build_cloud(input: &[Vec3], grid_basis: bool, tol: f64) -> Option<Self> {
         let mut verts = input.to_vec();
         verts.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)).then(a.z.total_cmp(&b.z)));
         verts.dedup();
@@ -91,9 +103,8 @@ impl Hull {
         let c = farthest(&|v| (v - p[0]).cross(e).length_squared());
         let n = e.cross(p[c as usize] - p[0]).try_normalize()?;
         let d = farthest(&|v| n.dot(v - p[0]).abs());
-        const TOL: f64 = 2e-8;
-        if n.dot(p[d as usize] - p[0]).abs() <= TOL {
-            let loop_ids = outline_with_projection(&p, &ids, n, TOL, grid_basis);
+        if n.dot(p[d as usize] - p[0]).abs() <= tol {
+            let loop_ids = outline_with_projection(&p, &ids, n, tol, grid_basis);
             if loop_ids.len() < 3 {
                 return None;
             }
@@ -114,7 +125,7 @@ impl Hull {
             let point = p[i as usize];
             let mut rim = BTreeMap::new();
             faces.retain(|f| {
-                if f.n.dot(point - p[f.v[0] as usize]) <= TOL {
+                if f.n.dot(point - p[f.v[0] as usize]) <= tol {
                     return true;
                 }
                 for j in 0..3 {
@@ -144,12 +155,12 @@ impl Hull {
                 if used[j] || f.n.dot(seed.n) <= 0.0 {
                     continue;
                 }
-                if f.v.iter().all(|&k| seed.n.dot(p[k as usize] - base).abs() <= TOL) {
+                if f.v.iter().all(|&k| seed.n.dot(p[k as usize] - base).abs() <= tol) {
                     used[j] = true;
                     coplanar.extend(f.v);
                 }
             }
-            polygons.push(outline_with_projection(&p, &coplanar, seed.n, TOL, grid_basis));
+            polygons.push(outline_with_projection(&p, &coplanar, seed.n, tol, grid_basis));
         }
         // Remove interior and collinear input samples from the support mapping.
         let mut remap = vec![u32::MAX; verts.len()];

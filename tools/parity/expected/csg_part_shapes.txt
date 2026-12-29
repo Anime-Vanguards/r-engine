@@ -1,0 +1,87 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 84 of 84 lines all 2 sessions print alike; recording automation/client/csg_part_shapes/2026-12-29-023702-bb244e
+# captured: 2026-12-29
+a mirrored part's CFrame 0, 0, 0, -1, 0, 0, 0, 1, 0, 0, 0, 1
+block UnionAsync: error CSG API can only be called from the Server.
+block SubtractAsync: error CSG API can only be called from the Server.
+block IntersectAsync: error CSG API can only be called from the Server.
+block as the main part SubtractAsync: error CSG API can only be called from the Server.
+block closest: 1.5 1.5 0 and 1 1.5 1.5
+mirrored block UnionAsync: error CSG API can only be called from the Server.
+mirrored block SubtractAsync: error CSG API can only be called from the Server.
+mirrored block IntersectAsync: error CSG API can only be called from the Server.
+mirrored block as the main part SubtractAsync: error CSG API can only be called from the Server.
+mirrored block closest: 1.5 1.5 0 and 1 1.5 1.5
+wedge UnionAsync: error CSG API can only be called from the Server.
+wedge SubtractAsync: error CSG API can only be called from the Server.
+wedge IntersectAsync: error CSG API can only be called from the Server.
+wedge as the main part SubtractAsync: error CSG API can only be called from the Server.
+wedge closest: 1.5 1.5 1.5 and 1 1.5 1.5
+mirrored wedge UnionAsync: error CSG API can only be called from the Server.
+mirrored wedge SubtractAsync: error CSG API can only be called from the Server.
+mirrored wedge IntersectAsync: error CSG API can only be called from the Server.
+mirrored wedge as the main part SubtractAsync: error CSG API can only be called from the Server.
+mirrored wedge closest: 1.5 1.5 1.5 and 1 1.5 1.5
+ball UnionAsync: error CSG API can only be called from the Server.
+ball SubtractAsync: error CSG API can only be called from the Server.
+ball IntersectAsync: error CSG API can only be called from the Server.
+ball as the main part SubtractAsync: error CSG API can only be called from the Server.
+ball closest: 0.90000000000000002 1.2 0 and 0.17000000000000001 0.87 1.21
+mirrored ball UnionAsync: error CSG API can only be called from the Server.
+mirrored ball SubtractAsync: error CSG API can only be called from the Server.
+mirrored ball IntersectAsync: error CSG API can only be called from the Server.
+mirrored ball as the main part SubtractAsync: error CSG API can only be called from the Server.
+mirrored ball closest: 0.90000000000000002 1.2 0 and 0.17000000000000001 0.87 1.21
+cylinder UnionAsync: error CSG API can only be called from the Server.
+cylinder SubtractAsync: error CSG API can only be called from the Server.
+cylinder IntersectAsync: error CSG API can only be called from the Server.
+cylinder as the main part SubtractAsync: error CSG API can only be called from the Server.
+cylinder closest: 1.5 1.5 0 and 1 0.87 1.22
+mirrored cylinder UnionAsync: error CSG API can only be called from the Server.
+mirrored cylinder SubtractAsync: error CSG API can only be called from the Server.
+mirrored cylinder IntersectAsync: error CSG API can only be called from the Server.
+mirrored cylinder as the main part SubtractAsync: error CSG API can only be called from the Server.
+mirrored cylinder closest: 1.5 1.5 0 and 1 0.87 1.22
+Seat UnionAsync: error CSG API can only be called from the Server.
+Seat SubtractAsync: error CSG API can only be called from the Server.
+Seat IntersectAsync: error CSG API can only be called from the Server.
+Seat as the main part SubtractAsync: error CSG API can only be called from the Server.
+Seat closest: 1.5 1.5 0 and 1 1.5 1.5
+Seat ball UnionAsync: error CSG API can only be called from the Server.
+Seat ball SubtractAsync: error CSG API can only be called from the Server.
+Seat ball IntersectAsync: error CSG API can only be called from the Server.
+Seat ball as the main part SubtractAsync: error CSG API can only be called from the Server.
+Seat ball closest: 0.90000000000000002 1.2 0 and 0.17000000000000001 0.87 1.21
+Seat cylinder UnionAsync: error CSG API can only be called from the Server.
+Seat cylinder SubtractAsync: error CSG API can only be called from the Server.
+Seat cylinder IntersectAsync: error CSG API can only be called from the Server.
+Seat cylinder as the main part SubtractAsync: error CSG API can only be called from the Server.
+Seat cylinder closest: 1.5 1.5 0 and 1 0.87 1.22
+SpawnLocation ball UnionAsync: error CSG API can only be called from the Server.
+SpawnLocation ball SubtractAsync: error CSG API can only be called from the Server.
+SpawnLocation ball IntersectAsync: error CSG API can only be called from the Server.
+SpawnLocation ball as the main part SubtractAsync: error CSG API can only be called from the Server.
+SpawnLocation ball closest: 0.90000000000000002 1.2 0 and 0.17000000000000001 0.87 1.21
+SpawnLocation cylinder UnionAsync: error CSG API can only be called from the Server.
+SpawnLocation cylinder SubtractAsync: error CSG API can only be called from the Server.
+SpawnLocation cylinder IntersectAsync: error CSG API can only be called from the Server.
+SpawnLocation cylinder as the main part SubtractAsync: error CSG API can only be called from the Server.
+SpawnLocation cylinder closest: 1.5 1.5 0 and 1 0.87 1.22
+SkateboardPlatform ball UnionAsync: error CSG API can only be called from the Server.
+SkateboardPlatform ball SubtractAsync: error CSG API can only be called from the Server.
+SkateboardPlatform ball IntersectAsync: error CSG API can only be called from the Server.
+SkateboardPlatform ball as the main part SubtractAsync: error CSG API can only be called from the Server.
+SkateboardPlatform ball closest: 0.90000000000000002 1.2 0 and 0.17000000000000001 0.87 1.21
+SkateboardPlatform cylinder UnionAsync: error CSG API can only be called from the Server.
+SkateboardPlatform cylinder SubtractAsync: error CSG API can only be called from the Server.
+SkateboardPlatform cylinder IntersectAsync: error CSG API can only be called from the Server.
+SkateboardPlatform cylinder as the main part SubtractAsync: error CSG API can only be called from the Server.
+SkateboardPlatform cylinder closest: 1.5 1.5 0 and 1 0.87 1.22
+mirrored block by GeometryService UnionAsync: size 5.5 4.5 4, tops 2 2 2.5 2.5 2.5 2.5 2.5
+mirrored block by GeometryService SubtractAsync: size 4 4 4, tops 2 2 2 2 - - -
+mirrored block by GeometryService IntersectAsync: size 1.5 2.5 3, tops - - 2 2 - - -
+mirrored block as the main part by GeometryService SubtractAsync: size 3 3 3, tops - - 2.5 2.5 2.5 2.5 2.5
+a plain and a mirrored part SubtractAsync: error CSG API can only be called from the Server.
+a mirrored and a plain part SubtractAsync: error CSG API can only be called from the Server.
+both mirrored SubtractAsync: error CSG API can only be called from the Server.
+a plain part from a mirrored one SubtractAsync: error CSG API can only be called from the Server.

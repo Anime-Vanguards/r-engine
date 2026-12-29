@@ -204,8 +204,8 @@ impl Created {
                     vertices.sort_unstable();
                     vertices.dedup();
                     let points: Vec<_> = vertices.into_iter().map(|v| self.points[v]).collect();
-                    let Some(piece) = Piece::new(&points) else { continue };
-                    if self.fills_hull(component, &piece) {
+                    let hull = Piece::new(&points);
+                    if let Some(piece) = hull.filter(|piece| self.fills_hull(component, piece)) {
                         pieces.push(piece);
                     } else if let Some(prisms) = self.extruded_pieces(component, &points) {
                         pieces.extend(prisms);

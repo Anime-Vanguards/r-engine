@@ -46,13 +46,13 @@ fn run(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, operation: O
         (ids.render, None),
     ];
     let (main, rest) = solids(lua, engine, &ids, id, &others)?;
-    let Some((placed, size, triangles)) = operate(operation, &main, &rest) else {
+    let Some((placed, size, shell)) = operate(operation, &main, &rest) else {
         // (a subtraction that leaves nothing answers nil, no error: a Studio 0.751 server, studio_base_part_edges; the page's
         // "it will fail")
         engine.state.borrow_mut().sched.schedule_call(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Nil]);
         return Err(Flow::Yield);
     };
-    let result = make(engine, &ids, operation, id, (&placed, size), &triangles, &fidelities)?;
+    let result = make(engine, &ids, operation, id, (&placed, size), &shell, &fidelities)?;
     // (the reference's methods yield: the result comes back on the next resumption)
     engine.state.borrow_mut().sched.schedule_call(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Instance(result)]);
     Err(Flow::Yield)
@@ -80,8 +80,8 @@ fn run_service(lua: &Lua, engine: &Rc<Engine>, args: &Args, operation: Operation
         return Err(err("The solid modelling operation made empty geometry"));
     };
     let mut results = Vec::with_capacity(bodies.len());
-    for (size, triangles) in &bodies {
-        results.push(make(engine, &ids, operation, id, (&main.frame, *size), triangles, &fidelities)?);
+    for (size, shell) in &bodies {
+        results.push(make(engine, &ids, operation, id, (&main.frame, *size), shell, &fidelities)?);
     }
     let list = lua.create_table()?;
     for (index, result) in results.into_iter().enumerate() {

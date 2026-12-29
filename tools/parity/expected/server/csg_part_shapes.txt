@@ -1,0 +1,87 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a server our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 84 of 84 lines all 2 sessions print alike; recording automation/server/csg_part_shapes/2026-12-29-023730-d2e96d
+# captured: 2026-12-29
+a mirrored part's CFrame 0, 0, 0, -1, 0, 0, 0, 1, 0, 0, 0, 1
+block UnionAsync: size 5.5 4.5 4, tops 2 2 2.5 2.5 2.5 2.5 2.5
+block SubtractAsync: size 4 4 4, tops 2 2 -0.5 -0.5 - - -
+block IntersectAsync: size 1.5 2.5 3, tops - - 2 2 - - -
+block as the main part SubtractAsync: size 3 3 3, tops - - 2.5 2.5 2.5 2.5 2.5
+block closest: 1.5 1.5 0 and 1 1.5 1.5
+mirrored block UnionAsync: size 5.5 4.5 4, tops 2 2 2.5 2.5 2.5 2.5 2.5
+mirrored block SubtractAsync: size 4 4 4, tops 2 2 2 2 - - -
+mirrored block IntersectAsync: size 1.5 2.5 3, tops - - 2 2 - - -
+mirrored block as the main part SubtractAsync: size 3 3 3, tops - - 2.5 2.5 2.5 2.5 2.5
+mirrored block closest: 1.5 1.5 0 and 1 1.5 1.5
+wedge UnionAsync: size 5.5 4.5 4, tops 2 2 2 2.1000000000000001 1.1000000000000001 2.1000000000000001 -0.29999999999999999
+wedge SubtractAsync: size 4 4 4, tops 2 2 2 -0.5 - - -
+wedge IntersectAsync: size 1.5 2.5 3, tops - - 1.1000000000000001 2 - - -
+wedge as the main part SubtractAsync: size 3 3 3, tops - - - 2.1000000000000001 1.1000000000000001 2.1000000000000001 -0.29999999999999999
+wedge closest: 1.5 1.5 1.5 and 1 1.5 1.5
+mirrored wedge UnionAsync: size 5.5 4.5 4, tops 2 2 2 2.1000000000000001 1.1000000000000001 2.1000000000000001 -0.29999999999999999
+mirrored wedge SubtractAsync: size 4 4 4, tops 2 2 2 2 - - -
+mirrored wedge IntersectAsync: size 1.5 2.5 3, tops - - 1.1000000000000001 2 - - -
+mirrored wedge as the main part SubtractAsync: size 3 3 3, tops - - 1.1000000000000001 2.1000000000000001 1.1000000000000001 2.1000000000000001 -0.29999999999999999
+mirrored wedge closest: 1.5 1.5 1.5 and 1 1.5 1.5
+ball UnionAsync: size 5.5 4.5 4, tops 2 2 2.2999999999999998 2 2.2999999999999998 1.7 -
+ball SubtractAsync: size 4 4 4, tops 2 2 -0.29999999999999999 2 - - -
+ball IntersectAsync: size 1.5 2.5 3, tops - - 2 1.8 - - -
+ball as the main part SubtractAsync: size 2.6099999999999999 3 3, tops - - 2.2999999999999998 - 2.2999999999999998 1.7 -
+ball closest: 0.90000000000000002 1.2 0 and 0.17000000000000001 0.87 1.21
+mirrored ball UnionAsync: size 5.5 4.5 4, tops 2 2 2.2999999999999998 2 2.2999999999999998 1.7 -
+mirrored ball SubtractAsync: size 4 4 4, tops 2 2 2 2 - - -
+mirrored ball IntersectAsync: size 1.5 2.5 3, tops - - 2 1.8 - - -
+mirrored ball as the main part SubtractAsync: size 3 3 3, tops - - 2.2999999999999998 1.8 2.2999999999999998 1.7 -
+mirrored ball closest: 0.90000000000000002 1.2 0 and 0.17000000000000001 0.87 1.21
+cylinder UnionAsync: size 5.5 4.5 4, tops 2 2 2.5 2 2.5 2 1.7
+cylinder SubtractAsync: size 4 4 4, tops 2 2 -0.5 0 - - -
+cylinder IntersectAsync: size 1.5 2.5 3, tops - - 2 2 - - -
+cylinder as the main part SubtractAsync: size 3 3 3, tops - - 2.5 2 2.5 2 1.7
+cylinder closest: 1.5 1.5 0 and 1 0.87 1.22
+mirrored cylinder UnionAsync: size 5.5 4.5 4, tops 2 2 2.5 2 2.5 2 1.7
+mirrored cylinder SubtractAsync: size 4 4 4, tops 2 2 2 2 - - -
+mirrored cylinder IntersectAsync: size 1.5 2.5 3, tops - - 2 2 - - -
+mirrored cylinder as the main part SubtractAsync: size 3 3 3, tops - - 2.5 2 2.5 2 1.7
+mirrored cylinder closest: 1.5 1.5 0 and 1 0.87 1.22
+Seat UnionAsync: size 5.5 4.5 4, tops 2 2 2.5 2.5 2.5 2.5 2.5
+Seat SubtractAsync: size 4 4 4, tops 2 2 -0.5 -0.5 - - -
+Seat IntersectAsync: size 1.5 2.5 3, tops - - 2 2 - - -
+Seat as the main part SubtractAsync: size 3 3 3, tops - - 2.5 2.5 2.5 2.5 2.5
+Seat closest: 1.5 1.5 0 and 1 1.5 1.5
+Seat ball UnionAsync: size 5.5 4.5 4, tops 2 2 2.2999999999999998 2 2.2999999999999998 1.7 -
+Seat ball SubtractAsync: size 4 4 4, tops 2 2 -0.29999999999999999 2 - - -
+Seat ball IntersectAsync: size 1.5 2.5 3, tops - - 2 1.8 - - -
+Seat ball as the main part SubtractAsync: size 2.6099999999999999 3 3, tops - - 2.2999999999999998 - 2.2999999999999998 1.7 -
+Seat ball closest: 0.90000000000000002 1.2 0 and 0.17000000000000001 0.87 1.21
+Seat cylinder UnionAsync: size 5.5 4.5 4, tops 2 2 2.5 2 2.5 2 1.7
+Seat cylinder SubtractAsync: size 4 4 4, tops 2 2 -0.5 0 - - -
+Seat cylinder IntersectAsync: size 1.5 2.5 3, tops - - 2 2 - - -
+Seat cylinder as the main part SubtractAsync: size 3 3 3, tops - - 2.5 2 2.5 2 1.7
+Seat cylinder closest: 1.5 1.5 0 and 1 0.87 1.22
+SpawnLocation ball UnionAsync: size 5.5 4.5 4, tops 2 2 2.2999999999999998 2 2.2999999999999998 1.7 -
+SpawnLocation ball SubtractAsync: size 4 4 4, tops 2 2 -0.29999999999999999 2 - - -
+SpawnLocation ball IntersectAsync: size 1.5 2.5 3, tops - - 2 1.8 - - -
+SpawnLocation ball as the main part SubtractAsync: size 2.6099999999999999 3 3, tops - - 2.2999999999999998 - 2.2999999999999998 1.7 -
+SpawnLocation ball closest: 0.90000000000000002 1.2 0 and 0.17000000000000001 0.87 1.21
+SpawnLocation cylinder UnionAsync: size 5.5 4.5 4, tops 2 2 2.5 2 2.5 2 1.7
+SpawnLocation cylinder SubtractAsync: size 4 4 4, tops 2 2 -0.5 0 - - -
+SpawnLocation cylinder IntersectAsync: size 1.5 2.5 3, tops - - 2 2 - - -
+SpawnLocation cylinder as the main part SubtractAsync: size 3 3 3, tops - - 2.5 2 2.5 2 1.7
+SpawnLocation cylinder closest: 1.5 1.5 0 and 1 0.87 1.22
+SkateboardPlatform ball UnionAsync: size 5.5 4.5 4, tops 2 2 2.2999999999999998 2 2.2999999999999998 1.7 -
+SkateboardPlatform ball SubtractAsync: size 4 4 4, tops 2 2 -0.29999999999999999 2 - - -
+SkateboardPlatform ball IntersectAsync: size 1.5 2.5 3, tops - - 2 1.8 - - -
+SkateboardPlatform ball as the main part SubtractAsync: size 2.6099999999999999 3 3, tops - - 2.2999999999999998 - 2.2999999999999998 1.7 -
+SkateboardPlatform ball closest: 0.90000000000000002 1.2 0 and 0.17000000000000001 0.87 1.21
+SkateboardPlatform cylinder UnionAsync: size 5.5 4.5 4, tops 2 2 2.5 2 2.5 2 1.7
+SkateboardPlatform cylinder SubtractAsync: size 4 4 4, tops 2 2 -0.5 0 - - -
+SkateboardPlatform cylinder IntersectAsync: size 1.5 2.5 3, tops - - 2 2 - - -
+SkateboardPlatform cylinder as the main part SubtractAsync: size 3 3 3, tops - - 2.5 2 2.5 2 1.7
+SkateboardPlatform cylinder closest: 1.5 1.5 0 and 1 0.87 1.22
+mirrored block by GeometryService UnionAsync: size 5.5 4.5 4, tops 2 2 2.5 2.5 2.5 2.5 2.5
+mirrored block by GeometryService SubtractAsync: size 4 4 4, tops 2 2 2 2 - - -
+mirrored block by GeometryService IntersectAsync: size 1.5 2.5 3, tops - - 2 2 - - -
+mirrored block as the main part by GeometryService SubtractAsync: size 3 3 3, tops - - 2.5 2.5 2.5 2.5 2.5
+a plain and a mirrored part SubtractAsync: size 4 4 4, tops 1 2 2 2 - - -
+a mirrored and a plain part SubtractAsync: size 4 4 4, tops 1 2 2 2 - - -
+both mirrored SubtractAsync: size 4 4 4, tops 2 2 -0.5 -0.5 - - -
+a plain part from a mirrored one SubtractAsync: size 4 4 4, tops 2 2 2 2 - - -

@@ -46,7 +46,7 @@ pub struct Piece {
 impl Piece {
     #[doc(hidden)]
     pub fn new(vertices: &[Vec3]) -> Option<Self> {
-        let hull = Hull::from_points(vertices)?;
+        let hull = Hull::from_points(vertices).or_else(|| Hull::from_rounded_points(vertices))?;
         let (min, max) = hull.vertices().iter().fold((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
             |(min, max), &v| (min.min(v), max.max(v)));
         Some(Self { hull: Arc::new(hull), centre: (min + max) * 0.5, half: (max - min) * 0.5 })

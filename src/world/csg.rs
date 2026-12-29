@@ -29,7 +29,7 @@
 
 use std::rc::Rc;
 
-use glam::{Affine3A, DMat3, DVec3, Vec3};
+use glam::{Affine3A, DMat3, DVec3, I64Vec3, Vec3};
 use mlua::prelude::*;
 use rbx_dom_weak::types::Variant;
 use rustc_hash::FxHashMap;
@@ -407,14 +407,29 @@ fn shape_polygons(shape: Shape, half: DVec3, to_world: impl Fn(DVec3) -> DVec3) 
 /// The closed triangle surface of `polygons`: corners within [`WELD`] made one, every corner that lies on another polygon's
 /// edge put into that edge, each polygon then cut into triangles that leave out no corner
 fn triangles(polygons: &[Polygon]) -> Vec<([DVec3; 3], Tag)> {
-    let key = |p: DVec3| ((p.x / WELD).round() as i64, (p.y / WELD).round() as i64, (p.z / WELD).round() as i64);
+    // (cells twice WELD wide: a corner's within WELD are in its own cell or the next one on the side it is nearer to, each way)
+    let cell = |p: DVec3| (p / (2.0 * WELD)).floor().as_i64vec3();
     let mut corners: Vec<DVec3> = Vec::new();
-    let mut index: FxHashMap<(i64, i64, i64), usize> = FxHashMap::default();
+    let mut cells: FxHashMap<I64Vec3, Vec<usize>> = FxHashMap::default();
+    let mut weld = |p: DVec3, corners: &mut Vec<DVec3>| {
+        let (low, high) = (cell(p - WELD), cell(p + WELD));
+        for x in low.x..=high.x {
+            for y in low.y..=high.y {
+                for z in low.z..=high.z {
+                    let near = cells.get(&I64Vec3::new(x, y, z)).and_then(|at| at.iter().find(|&&i| corners[i].distance_squared(p) <= WELD * WELD));
+                    if let Some(&at) = near { return at; }
+                }
+            }
+        }
+        corners.push(p);
+        cells.entry(cell(p)).or_default().push(corners.len() - 1);
+        corners.len() - 1
+    };
     let mut loops: Vec<(Vec<usize>, Tag)> = Vec::with_capacity(polygons.len());
     for polygon in polygons {
         let mut ring: Vec<usize> = Vec::with_capacity(polygon.points.len());
         for &p in &polygon.points {
-            let at = *index.entry(key(p)).or_insert_with(|| { corners.push(p); corners.len() - 1 });
+            let at = weld(p, &mut corners);
             if ring.last() != Some(&at) && ring.first() != Some(&at) { ring.push(at); }
         }
         if ring.len() >= 3 { loops.push((ring, polygon.tag)); }
@@ -424,7 +439,7 @@ fn triangles(polygons: &[Polygon]) -> Vec<([DVec3; 3], Tag)> {
     let mut by_x: Vec<usize> = (0..corners.len()).collect();
     by_x.sort_by(|&i, &j| corners[i].x.total_cmp(&corners[j].x));
     let xs: Vec<f64> = by_x.iter().map(|&i| corners[i].x).collect();
-    let mut out = Vec::new();
+    let mut out: Vec<([usize; 3], Tag)> = Vec::new();
     for (ring, tag) in &loops {
         let mut full: Vec<usize> = Vec::with_capacity(ring.len());
         for (i, &a) in ring.iter().enumerate() {
@@ -447,12 +462,25 @@ fn triangles(polygons: &[Polygon]) -> Vec<([DVec3; 3], Tag)> {
         }
         out.extend(fan(&full, &corners).into_iter().map(|triangle| (triangle, *tag)));
     }
-    out
+    // (a sliver whose corners the weld put on another's, turned the other way: the two bound nothing, and their edges would leave the
+    // surface with more than two sides to an edge, which meshes_collision weighs as a sheet)
+    let mut sides: FxHashMap<[usize; 3], [Vec<usize>; 2]> = FxHashMap::default();
+    for (i, ([a, b, c], _)) in out.iter().enumerate() {
+        let mut key = [*a, *b, *c];
+        key.sort_unstable();
+        let turned = [[*a, *b, *c], [*b, *c, *a], [*c, *a, *b]].contains(&key);
+        sides.entry(key).or_default()[usize::from(turned)].push(i);
+    }
+    let mut kept = vec![true; out.len()];
+    for [one, other] in sides.values() {
+        for (&i, &j) in one.iter().zip(other) { (kept[i], kept[j]) = (false, false); }
+    }
+    out.into_iter().zip(kept).filter(|&(_, kept)| kept).map(|((triangle, tag), _)| (triangle.map(|i| corners[i]), tag)).collect()
 }
 
 /// A convex ring's triangles, corners on its edges kept: ears are cut off one at a time, the largest first, each with an area and
 /// no other corner of the ring on it or in it (so no cut runs along an edge past a corner that lies on it)
-fn fan(ring: &[usize], corners: &[DVec3]) -> Vec<[DVec3; 3]> {
+fn fan(ring: &[usize], corners: &[DVec3]) -> Vec<[usize; 3]> {
     let mut ring = ring.to_vec();
     let mut out = Vec::with_capacity(ring.len().saturating_sub(2));
     let area = |a: usize, b: usize, c: usize| (corners[b] - corners[a]).cross(corners[c] - corners[a]).length();
@@ -472,7 +500,7 @@ fn fan(ring: &[usize], corners: &[DVec3]) -> Vec<[DVec3; 3]> {
             best = Some((size, k));
         }
         let Some((_, k)) = best else { break };
-        out.push([ring[(k + count - 1) % count], ring[k], ring[(k + 1) % count]].map(|i| corners[i]));
+        out.push([ring[(k + count - 1) % count], ring[k], ring[(k + 1) % count]]);
         ring.remove(k);
     }
     out
@@ -623,12 +651,41 @@ fn bounds<'a>(triangles: impl Iterator<Item = &'a ([DVec3; 3], Tag)>) -> (DVec3,
     (low, high)
 }
 
+/// What an operation makes: the triangles of its boundary, and those of the solid that rays and collisions meet where it is another
+/// ([`made`])
+type Made = (Vec<([DVec3; 3], Tag)>, Option<Vec<([DVec3; 3], Tag)>>);
+
+/// `operation` on `main` and `others`; none when it is empty. A part whose CFrame mirrors it takes nothing away from one that isn't
+/// mirrored, nor the other way round: what rays meet, and the result's size, are those of the subtraction without it, whichever of the
+/// methods it is and with other parts beside it, while two mirrored parts subtract as any (a Studio 0.751 server and client,
+/// tools/parity/probes/csg_part_shapes.luau). The boundary keeps the cut, as Roblox's has the triangles of the same subtraction
+/// unmirrored (28 for a block's corner cut by a block); how it is drawn is not recorded. A union and an intersection meet rays as if
+/// neither were mirrored.
+fn made(operation: Operation, main: &Solid, others: &[Solid]) -> Option<Made> {
+    let mirrored = |solid: &Solid| solid.frame.matrix3.determinant() < 0.0;
+    let against = mirrored(main);
+    let triangles = solid_triangles(operation, main, others);
+    if operation != Operation::Subtract || others.iter().all(|other| mirrored(other) == against) {
+        return Some((triangles?, None));
+    }
+    let cutting: Vec<Solid> = others.iter().filter(|other| mirrored(other) == against).cloned().collect();
+    let solid = solid_triangles(operation, main, &cutting)?;
+    Some(match triangles {
+        Some(triangles) => (triangles, Some(solid)),
+        None => (solid, None),
+    })
+}
+
+/// A result's triangles and, where rays meet another solid, that solid's ([`made`])
+#[doc(hidden)]
+pub type Shell = (Tagged, Option<Tagged>);
+
 /// BasePart's methods' result: in `main`'s rotation at the centre of its box (the module's docs): its frame, its size and its
 /// tagged triangles about its centre; none when it is empty
 #[doc(hidden)]
-pub fn operate(operation: Operation, main: &Solid, others: &[Solid]) -> Option<(Affine3A, Vec3, Tagged)> {
-    let triangles = solid_triangles(operation, main, others)?;
-    let (low, high) = bounds(triangles.iter());
+pub fn operate(operation: Operation, main: &Solid, others: &[Solid]) -> Option<(Affine3A, Vec3, Shell)> {
+    let (triangles, solid) = made(operation, main, others)?;
+    let (low, high) = bounds(solid.as_ref().unwrap_or(&triangles).iter());
     let centre = (low + high) * 0.5;
     let size = (high - low).as_vec3();
     if size.min_element() <= 0.0 { return None; }
@@ -636,21 +693,27 @@ pub fn operate(operation: Operation, main: &Solid, others: &[Solid]) -> Option<(
     let rotation = DMat3::from_cols(m.x_axis.as_dvec3(), m.y_axis.as_dvec3(), m.z_axis.as_dvec3());
     let origin = DVec3::from(Vec3::from(main.frame.translation));
     let frame = Affine3A::from_mat3_translation(m.into(), (origin + rotation * centre).as_vec3());
-    let triangles = triangles.into_iter().map(|(t, tag)| (t.map(|p| (p - centre).as_vec3()), tag)).collect();
-    Some((frame, size, triangles))
+    let about = |triangles: Vec<([DVec3; 3], Tag)>| triangles.into_iter().map(|(t, tag)| (t.map(|p| (p - centre).as_vec3()), tag)).collect();
+    Some((frame, size, (about(triangles), solid.map(about))))
 }
 
 /// GeometryService's methods' results: each in `main`'s frame ("All the returned parts are in the coordinate space of the main
 /// part"), with `split` one for each body (triangles joined by their edges), else one: each one's size and tagged triangles about
 /// `main`'s origin; none when it is empty
 #[doc(hidden)]
-pub fn operate_in_place(operation: Operation, main: &Solid, others: &[Solid], split: bool) -> Option<Vec<(Vec3, Tagged)>> {
-    let triangles = solid_triangles(operation, main, others)?;
-    let groups = if split { bodies(&triangles) } else { vec![(0..triangles.len()).collect()] };
+pub fn operate_in_place(operation: Operation, main: &Solid, others: &[Solid], split: bool) -> Option<Vec<(Vec3, Shell)>> {
+    let (triangles, solid) = made(operation, main, others)?;
+    let shape = solid.as_ref().unwrap_or(&triangles);
+    let groups = if split { bodies(shape) } else { vec![(0..shape.len()).collect()] };
+    let whole = groups.len() == 1;
+    let small = |&(t, tag): &([DVec3; 3], Tag)| (t.map(|p| p.as_vec3()), tag);
     let parts: Vec<_> = groups.into_iter().filter_map(|group: Vec<usize>| {
-        let (low, high) = bounds(group.iter().map(|&i| &triangles[i]));
+        let (low, high) = bounds(group.iter().map(|&i| &shape[i]));
         let size = (high - low).as_vec3();
-        (size.min_element() > 0.0).then(|| (size, group.iter().map(|&i| (triangles[i].0.map(|p| p.as_vec3()), triangles[i].1)).collect()))
+        if size.min_element() <= 0.0 { return None; }
+        let body: Tagged = group.iter().map(|&i| small(&shape[i])).collect();
+        // (a boundary that isn't the solid's goes with the one body it is of; of several, each is drawn as its solid)
+        Some((size, if solid.is_some() && whole { (triangles.iter().map(small).collect(), Some(body)) } else { (body, None) }))
     }).collect();
     (!parts.is_empty()).then_some(parts)
 }
@@ -897,9 +960,10 @@ pub fn instances_of(value: &LuaValue) -> Vec<InstanceId> {
 #[doc(hidden)]
 pub type Fidelities = [(NameId, Option<EnumItemId>); 3];
 
-/// A new result of `operation` from `main`, at `placed` and `size`, holding `triangles` (its collision geometry and its mesh)
+/// A new result of `operation` from `main`, at `placed` and `size`, holding `triangles` (its mesh) and `solid` (its collision geometry,
+/// where it isn't the mesh's)
 #[doc(hidden)]
-pub fn make(engine: &Rc<Engine>, ids: &Ids, operation: Operation, main: InstanceId, (placed, size): (&Affine3A, Vec3), triangles: &[([Vec3; 3], Tag)], fidelities: &Fidelities) -> Result<InstanceId, Flow> {
+pub fn make(engine: &Rc<Engine>, ids: &Ids, operation: Operation, main: InstanceId, (placed, size): (&Affine3A, Vec3), (triangles, solid): &Shell, fidelities: &Fidelities) -> Result<InstanceId, Flow> {
     let reflection = &engine.reflection;
     let (class, label) = match operation {
         // (a MeshPart among the parts makes the results MeshParts: a Studio 0.751 server's union of a Part and a new MeshPart,
@@ -944,7 +1008,7 @@ pub fn make(engine: &Rc<Engine>, ids: &Ids, operation: Operation, main: Instance
     ])));
     // (each result's own key: a clone shares its geometry, another result never does)
     let key = format!("solid {}", MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
-    let corners: Vec<[Vec3; 3]> = triangles.iter().map(|(t, _)| *t).collect();
+    let corners: Vec<[Vec3; 3]> = solid.as_ref().unwrap_or(triangles).iter().map(|(t, _)| *t).collect();
     crate::meshes_collision::created_triangles(engine, &state, result, &key, &corners, ids.collision);
     Ok(result)
 }

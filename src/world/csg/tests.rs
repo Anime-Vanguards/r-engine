@@ -46,10 +46,11 @@ fn assert_round(triangles: &[([Vec3; 3], Tag)], out: impl Fn(Vec3) -> Vec3) -> (
     (round, flat)
 }
 
-/// A part whose CFrame mirrors it is a solid as any other: every shape and a mesh, as the main part or as another, gives the volume
-/// it gives unmirrored
+/// The boundary a part whose CFrame mirrors it leaves is the one it leaves unmirrored: every shape and a mesh, as the main part or as
+/// another. Rays meet a subtraction in which one of the two is mirrored as the whole main part (tools/parity/probes/
+/// csg_part_shapes.luau)
 #[test]
-fn a_mirrored_operand_is_a_solid_as_any_other() {
+fn a_mirrored_operand_leaves_the_boundary_it_leaves_unmirrored() {
     let mirror = |solid: &Solid| {
         let mut turned = solid.clone();
         turned.frame.matrix3.x_axis = -turned.frame.matrix3.x_axis;
@@ -58,12 +59,12 @@ fn a_mirrored_operand_is_a_solid_as_any_other() {
     let whole = block(Vec3::ZERO, Vec3::splat(4.0));
     let part = |shape| Solid { shape, frame: Affine3A::from_translation(Vec3::new(2.0, 0.5, 0.25)), size: Vec3::splat(3.0), tag: Tag::default() };
     let three = block(Vec3::ZERO, Vec3::splat(3.0));
-    let (made, triangles) = operate_in_place(Operation::Union, &three, std::slice::from_ref(&three), false).unwrap().remove(0);
+    let (made, (triangles, _)) = operate_in_place(Operation::Union, &three, std::slice::from_ref(&three), false).unwrap().remove(0);
     // (each the same on both sides of its middle along X)
     let mut others = [Shape::Block, Shape::Ball, Shape::Cylinder, Shape::Wedge].map(|shape| part(Solidity::Shape(shape))).to_vec();
     others.push(part(Solidity::Triangles { triangles, made }));
     let total = |operation, main: &Solid, with: &Solid| {
-        operate_in_place(operation, main, std::slice::from_ref(with), false).unwrap().iter().map(|(_, triangles)| volume(triangles)).sum::<f64>()
+        operate_in_place(operation, main, std::slice::from_ref(with), false).unwrap().iter().map(|(_, (triangles, _))| volume(triangles)).sum::<f64>()
     };
     for (index, other) in others.iter().enumerate() {
         for operation in [Operation::Union, Operation::Subtract, Operation::Intersect] {
@@ -75,6 +76,23 @@ fn a_mirrored_operand_is_a_solid_as_any_other() {
                 }
             }
         }
+    }
+    // what rays meet: a mirrored part takes nothing away, a plain one beside it does, and both mirrored are as neither
+    let corner = block(Vec3::new(-2.0, 2.0, 0.0), Vec3::splat(2.0));
+    let solid = |main: &Solid, with: &[Solid]| {
+        let (_, size, (triangles, solid)) = operate(Operation::Subtract, main, with).unwrap();
+        (size, solid.as_ref().map(|solid| volume(solid)), volume(&triangles))
+    };
+    for other in &others {
+        let (size, met, drawn) = solid(&whole, &[mirror(other)]);
+        assert_eq!(size, Vec3::splat(4.0));
+        assert!((met.unwrap() - 64.0).abs() < 1e-3 && drawn < 63.0, "{met:?} {drawn}");
+        let (_, met, _) = solid(&whole, &[corner.clone(), mirror(other)]);
+        assert!((met.unwrap() - 62.0).abs() < 1e-3, "{met:?}");
+        let (size, met, _) = solid(&mirror(other), std::slice::from_ref(&whole));
+        let alone = total(Operation::Union, other, other);
+        assert!((size - Vec3::splat(3.0)).abs().max_element() < 1e-4 && (met.unwrap() - alone).abs() < 1e-2, "{size} {met:?}, not {alone}");
+        assert_eq!(solid(&mirror(&whole), &[mirror(other)]).1, None);
     }
     // (a corner wedge is a third of its box)
     let own = total(Operation::Intersect, &block(Vec3::ZERO, Vec3::splat(40.0)), &mirror(&part(Solidity::Shape(Shape::CornerWedge))));
@@ -91,7 +109,7 @@ fn a_ball_in_a_result_keeps_its_round_normals() {
     let ball = Solid { shape: Solidity::Shape(Shape::Ball), frame: Affine3A::from_translation(at), size: Vec3::splat(5.0), tag: Tag::default() };
     for operation in [Operation::Union, Operation::Subtract, Operation::Intersect] {
         let bodies = operate_in_place(operation, &cube, std::slice::from_ref(&ball), false).unwrap();
-        let (made, triangles) = &bodies[0];
+        let (made, (triangles, _)) = &bodies[0];
         let (round, flat) = assert_round(triangles, |p| p - at);
         assert!(round > 100 && flat > 4, "{operation:?}: {round} {flat}");
         assert_eq!(&mesh_of(&mesh_bytes(triangles)).unwrap(), triangles);
@@ -99,7 +117,7 @@ fn a_ball_in_a_result_keeps_its_round_normals() {
         let frame = Affine3A::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let again = Solid { shape: Solidity::Triangles { triangles: triangles.clone(), made: *made }, frame, size: *made, tag: Tag::default() };
         let cut = operate_in_place(Operation::Intersect, &block(Vec3::ZERO, Vec3::new(20.0, 2.5, 20.0)), &[again], false).unwrap();
-        let (round, _) = assert_round(&cut[0].1, |p| p - frame.transform_point3(at));
+        let (round, _) = assert_round(&cut[0].1.0, |p| p - frame.transform_point3(at));
         assert!(round > 20, "{operation:?} again: {round}");
     }
 }
@@ -109,7 +127,7 @@ fn a_ball_in_a_result_keeps_its_round_normals() {
 #[test]
 fn a_cylinder_in_a_result_keeps_its_parts_ring_and_round_normals() {
     let cylinder = Solid { shape: Solidity::Shape(Shape::Cylinder), frame: Affine3A::IDENTITY, size: Vec3::new(2.0, 3.0, 3.0), tag: Tag::default() };
-    let (_, _, whole) = operate(Operation::Union, &cylinder, &[]).unwrap();
+    let (_, _, (whole, _)) = operate(Operation::Union, &cylinder, &[]).unwrap();
     // (the corners' angles about the axis, in tenths of a degree, -180 as 180)
     let tenths = |degrees: f64| {
         let angle = (degrees * 10.0).round() as i32;
@@ -127,7 +145,7 @@ fn a_cylinder_in_a_result_keeps_its_parts_ring_and_round_normals() {
     let cutter = block(Vec3::new(0.5, 0.7, 0.6), Vec3::splat(1.5));
     for operation in [Operation::Union, Operation::Subtract, Operation::Intersect] {
         let bodies = operate_in_place(operation, &cylinder, std::slice::from_ref(&cutter), false).unwrap();
-        let (round, flat) = assert_round(&bodies[0].1, |p| Vec3::new(0.0, p.y, p.z));
+        let (round, flat) = assert_round(&bodies[0].1.0, |p| Vec3::new(0.0, p.y, p.z));
         assert!(round > 10 && flat > 4, "{operation:?}: {round} {flat}");
     }
 }
@@ -136,29 +154,29 @@ fn a_cylinder_in_a_result_keeps_its_parts_ring_and_round_normals() {
 fn solid_modelling_makes_closed_surfaces_of_the_right_volume() {
     let main = block(Vec3::ZERO, Vec3::splat(4.0));
     let other = block(Vec3::new(2.0, 0.0, 0.0), Vec3::splat(4.0));
-    let (frame, size, union) = operate(Operation::Union, &main, std::slice::from_ref(&other)).unwrap();
+    let (frame, size, (union, _)) = operate(Operation::Union, &main, std::slice::from_ref(&other)).unwrap();
     assert_eq!((frame::translation(&frame), size), (Vec3::new(1.0, 0.0, 0.0), Vec3::new(6.0, 4.0, 4.0)));
     assert!((volume(&union) - 96.0).abs() < 1e-3 && closed(&union), "{}", volume(&union));
-    let (_, size, intersection) = operate(Operation::Intersect, &main, std::slice::from_ref(&other)).unwrap();
+    let (_, size, (intersection, _)) = operate(Operation::Intersect, &main, std::slice::from_ref(&other)).unwrap();
     assert_eq!(size, Vec3::new(2.0, 4.0, 4.0));
     assert!((volume(&intersection) - 32.0).abs() < 1e-3 && closed(&intersection));
-    let (_, size, difference) = operate(Operation::Subtract, &main, std::slice::from_ref(&other)).unwrap();
+    let (_, size, (difference, _)) = operate(Operation::Subtract, &main, std::slice::from_ref(&other)).unwrap();
     assert_eq!(size, Vec3::new(2.0, 4.0, 4.0));
     assert!((volume(&difference) - 32.0).abs() < 1e-3 && closed(&difference));
     // a plate less a plug through it: a closed ring with the plug's volume gone
     let plate = block(Vec3::ZERO, Vec3::new(12.0, 2.0, 12.0));
     let plug = block(Vec3::ZERO, Vec3::splat(4.0));
-    let (_, size, ring) = operate(Operation::Subtract, &plate, std::slice::from_ref(&plug)).unwrap();
+    let (_, size, (ring, _)) = operate(Operation::Subtract, &plate, std::slice::from_ref(&plug)).unwrap();
     assert_eq!(size, Vec3::new(12.0, 2.0, 12.0));
     assert!((volume(&ring) - (288.0 - 32.0)).abs() < 1e-3 && closed(&ring), "{}", volume(&ring));
     // nothing left: no result
     assert!(operate(Operation::Subtract, &main, &[block(Vec3::ZERO, Vec3::splat(8.0))]).is_none());
     // a ball and a cylinder: their facets' volume, close to the round solid's
     let ball = Solid { shape: Solidity::Shape(Shape::Ball), frame: Affine3A::IDENTITY, size: Vec3::splat(2.0), tag: Tag::default() };
-    let (_, _, round) = operate(Operation::Union, &ball, &[]).unwrap();
+    let (_, _, (round, _)) = operate(Operation::Union, &ball, &[]).unwrap();
     assert!((volume(&round) - 4.0 / 3.0 * std::f64::consts::PI).abs() < 0.3 && closed(&round), "{}", volume(&round));
     let cylinder = Solid { shape: Solidity::Shape(Shape::Cylinder), frame: Affine3A::IDENTITY, size: Vec3::new(4.0, 2.0, 2.0), tag: Tag::default() };
-    let (_, size, cut) = operate(Operation::Intersect, &cylinder, &[block(Vec3::new(1.5, 0.0, 0.0), Vec3::new(1.0, 4.0, 4.0))]).unwrap();
+    let (_, size, (cut, _)) = operate(Operation::Intersect, &cylinder, &[block(Vec3::new(1.5, 0.0, 0.0), Vec3::new(1.0, 4.0, 4.0))]).unwrap();
     assert!((size - Vec3::new(1.0, 2.0, 2.0)).length() < 1e-4 && closed(&cut), "{size}");
 }
 
@@ -175,10 +193,10 @@ fn solid_modelling_splits_bodies_and_keeps_each_parts_colour() {
     let one = operate_in_place(Operation::Union, &main, std::slice::from_ref(&apart), false).unwrap();
     assert_eq!((one.len(), one[0].0), (1, Vec3::new(12.0, 2.0, 2.0)));
     // (about the main part's origin: the far box spans x 9 to 11 from it)
-    let far = bodies.iter().flat_map(|(_, t)| t.iter()).filter(|(_, tag)| tag.color == blue.color).flat_map(|(t, _)| t.iter()).map(|p| p.x).fold(f32::MIN, f32::max);
+    let far = bodies.iter().flat_map(|(_, (t, _))| t.iter()).filter(|(_, tag)| tag.color == blue.color).flat_map(|(t, _)| t.iter()).map(|p| p.x).fold(f32::MIN, f32::max);
     assert_eq!(far, 11.0);
     let touching = Solid { tag: blue, ..block(Vec3::new(11.0, 0.0, 0.0), Vec3::splat(2.0)) };
-    let (_, _, union) = operate(Operation::Union, &main, std::slice::from_ref(&touching)).unwrap();
+    let (_, _, (union, _)) = operate(Operation::Union, &main, std::slice::from_ref(&touching)).unwrap();
     assert!(union.iter().any(|(_, tag)| tag.color == red.color) && union.iter().any(|(_, tag)| tag.color == blue.color) && closed(&union));
     // a block's faces: the top's pieces are its Top (NormalId 1, so 2)
     assert!(union.iter().filter(|(t, _)| t.iter().all(|p| p.y == 1.0)).all(|(_, tag)| tag.face == 2));
@@ -210,7 +228,7 @@ fn uv_cube() -> Solid {
 fn a_mesh_results_faces_keep_the_main_meshs_uvs_and_the_others_take_the_origin() {
     let cutter = block(Vec3::new(0.0, 2.0, 1.5), Vec3::new(6.0, 2.0, 3.0));
     let bodies = operate_in_place(Operation::Subtract, &uv_cube(), std::slice::from_ref(&cutter), true).unwrap();
-    let [(_, triangles)] = &bodies[..] else { panic!("one body: {}", bodies.len()) };
+    let [(_, (triangles, _))] = &bodies[..] else { panic!("one body: {}", bodies.len()) };
     let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 1e-4 && (a[1] - b[1]).abs() < 1e-4;
     let at = |v: f32, w: f32| (v - w).abs() < 1e-4;
     let on = |test: &dyn Fn(Vec3) -> bool| -> Vec<&([Vec3; 3], Tag)> { triangles.iter().filter(|(t, _)| t.iter().all(|&p| test(p))).collect() };
@@ -236,6 +254,29 @@ fn a_mesh_results_faces_keep_the_main_meshs_uvs_and_the_others_take_the_origin()
     assert_eq!(&mesh_of(&bytes).unwrap(), triangles);
     // (a part without UVs of its own as the main part: no UVs, version 1)
     let plain = operate_in_place(Operation::Subtract, &block(Vec3::ZERO, Vec3::splat(4.0)), std::slice::from_ref(&cutter), true).unwrap();
-    assert!(plain[0].1.iter().all(|(_, tag)| tag.uv.is_none()));
-    assert_eq!(u32::from_le_bytes(mesh_bytes(&plain[0].1)[8..12].try_into().unwrap()), 1);
+    assert!(plain[0].1.0.iter().all(|(_, tag)| tag.uv.is_none()));
+    assert_eq!(u32::from_le_bytes(mesh_bytes(&plain[0].1.0)[8..12].try_into().unwrap()), 1);
+}
+
+/// Unions and intersections with a ball or a cylinder are closed and hold a convex piece for collision wherever the parts are: float32
+/// positions put their cut faces' points a hair off each other
+#[test]
+fn a_round_part_leaves_a_closed_solid_anywhere() {
+    for x in [0.0, 40.0, 199.9, 600.0, 1234.567] {
+        for (y, z) in [(0.0, 0.0), (300.0, 0.0), (0.0, 0.1), (0.3, 0.1), (300.0, 0.1)] {
+            let at = Vec3::new(x, y, z);
+            for (shape, volumes) in [(Shape::Ball, [71.3214, 57.6484, 6.3516]), (Shape::Cylinder, [75.5960, 54.6585, 9.3415])] {
+                let round = Solid { shape: Solidity::Shape(shape), frame: Affine3A::from_translation(at + Vec3::new(2.0, 1.0, 0.25)), size: Vec3::splat(3.0), tag: Tag::default() };
+                for (operation, volume) in [Operation::Union, Operation::Subtract, Operation::Intersect].into_iter().zip(volumes) {
+                    let (_, _, (triangles, _)) = operate(operation, &block(at, Vec3::splat(4.0)), std::slice::from_ref(&round)).unwrap();
+                    assert!(closed(&triangles), "{operation:?} {shape:?} at {at}");
+                    let made = crate::meshes_collision::created::Created::new(triangles.iter().map(|(t, _)| *t), crate::meshes_collision::created::Fidelity::Hull);
+                    assert_eq!(made.pieces().map(|pieces| pieces.len()), Some(1), "{operation:?} {shape:?} at {at}");
+                    // (its mass: a surface that isn't closed weighs as a sheet)
+                    let whole = made.moments().unwrap().volume;
+                    assert!((whole - volume).abs() < 1e-2, "{operation:?} {shape:?} at {at}: {whole}, not {volume}");
+                }
+            }
+        }
+    }
 }
