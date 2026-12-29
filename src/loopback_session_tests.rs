@@ -2178,6 +2178,61 @@ fn a_roster_client_with_a_join_time_joins_the_session_in_progress() {
     assert!(!lines.iter().any(|line| line.contains("never joined")), "{lines:#?}");
 }
 
+/// Entire trees join as groups. Two sessions per layout in join-subtrees and join-cohorts,
+/// Studio 0.751. Varying the number of siblings added before the tree moves the boundary.
+#[test]
+fn late_roster_client_copies_incoming_trees_in_runs() {
+    let harness = r##"
+local Players = game:GetService("Players")
+local Storage = game:GetService("ReplicatedStorage")
+local function Add(parent, name)
+    local f = Instance.new("Folder")
+    f.Name = name
+    f.Parent = parent
+    return f
+end
+return {
+    Server = function()
+        Players.CharacterAutoLoads = false
+        local direct = Add(Storage, "Direct")
+        local nested = Add(Storage, "Nested")
+        local number = 0
+        Players.PlayerAdded:Connect(function()
+            number += 1
+            for i = 1, PRECEDING do Add(direct, tostring(i)) end
+            local inner = Add(nil, tostring(number))
+            for i = 1, CHILDREN do Add(inner, tostring(i)) end
+            inner.Parent = nested
+        end)
+    end,
+    Client = function()
+        local nested = Storage:WaitForChild("Nested")
+        local seen = {}
+        for i = 1, 4 do
+            local parent = nested:WaitForChild(tostring(i))
+            while #parent:GetChildren() < CHILDREN do task.wait() end
+            local names = {}
+            for _, item in parent:GetChildren() do table.insert(names, item.Name) end
+            table.insert(seen, table.concat(names))
+        end
+        print(table.concat(seen, "/"))
+    end,
+}
+"##;
+    let roster = r#"[{"identity":{"userId":11,"name":"D"}},{"identity":{"userId":25,"name":"B"},"joinAt":0.3},
+        {"identity":{"userId":7,"name":"A"},"joinAt":0.6},{"identity":{"userId":22,"name":"C"},"joinAt":0.9}]"#;
+    for (before, width, original, grouped) in [("3", "3", "123", "231"), ("4", "3", "123", "312"), ("5", "5", "12345", "45231")] {
+        let body = harness.replace("PRECEDING", before).replace("CHILDREN", width);
+        let summary = run_pair("admission-trees", &body, None, &["--client-profile", roster]);
+        let lines = lines(&summary);
+        assert_eq!(summary["status"], "ok", "{lines:#?}");
+        for (user, first, second) in [(11, original, original), (25, original, original), (7, grouped, original), (22, original, grouped)] {
+            let expected = format!("client[{user}] print: {first}/{second}/{original}/{original}");
+            assert!(has(&lines, &expected), "{before} before {width} children: {expected}, {lines:#?}");
+        }
+    }
+}
+
 /// A list built at PlayerAdded follows the earlier admissions, latest first (clients_order and clients_join_lists).
 /// The roster, ids and names have different orders. Changes after the snapshot still append on every client.
 #[test]

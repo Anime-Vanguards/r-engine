@@ -18,35 +18,27 @@
 	"clients_join_lists": [
 		{
 			"line": "client3: joins K1,J2a,J2b,J2c,J1b,J1c,J1a,K2,J3a,J3b,J3c,K3,J4a,J4b,J4c,K4",
-			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
-		},
-		{
-			"line": "client3: nest N2,N1,N3,N4 N2:n1,n2,n3 N1:n2,n3,n1 N3:n1,n2,n3 N4:n1,n2,n3",
-			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
+			"why": "A later client can receive older lists in blocks or interleave delayed additions with those made at PlayerAdded. The engine keeps entry order in these lists."
 		},
 		{
 			"line": "client2: before B6,B1,B2,B3,B4,B5",
-			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
+			"why": "A later client can receive older lists in blocks or interleave delayed additions with those made at PlayerAdded. The engine keeps entry order in these lists."
 		},
 		{
 			"line": "client2: long L18,L19,L20,L21,L22,L2,L12,L13,L14,L15,L16,L17,L6,L7,L8,L9,L10,L11,L1,L3,L4,L5",
-			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
+			"why": "A later client can receive older lists in blocks or interleave delayed additions with those made at PlayerAdded. The engine keeps entry order in these lists."
 		},
 		{
 			"line": "client4: before B6,B1,B2,B3,B4,B5",
-			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
+			"why": "A later client can receive older lists in blocks or interleave delayed additions with those made at PlayerAdded. The engine keeps entry order in these lists."
 		},
 		{
 			"line": "client4: long L12,L13,L14,L15,L16,L17,L6,L7,L8,L9,L10,L11,L18,L19,L1,L3,L4,L5,L20,L21,L22,L2",
-			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
+			"why": "A later client can receive older lists in blocks or interleave delayed additions with those made at PlayerAdded. The engine keeps entry order in these lists."
 		},
 		{
 			"line": "client4: joins K2,J3a,J3b,J3c,J1a,J1b,J1c,J2b,J2c,J2a,K1,K3,J4a,J4b,J4c,K4",
-			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
-		},
-		{
-			"line": "client4: nest N3,N1,N2,N4 N3:n1,n2,n3 N1:n1,n2,n3 N2:n2,n3,n1 N4:n1,n2,n3",
-			"why": "A later client can receive older lists in blocks, interleave delayed additions with those made at PlayerAdded, or receive the children of a tree in another order. The engine keeps entry order in those lists and puts the latest group first for lists made entirely at joins."
+			"why": "A later client can receive older lists in blocks or interleave delayed additions with those made at PlayerAdded. The engine keeps entry order in these lists."
 		}
 	],
 	"player_chatted_legacy": [

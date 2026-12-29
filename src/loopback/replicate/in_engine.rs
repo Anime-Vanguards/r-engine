@@ -52,6 +52,8 @@ pub struct Ranks {
     next: u64,
     /// Ranks given out between each join's copy and the end of the next server step (the deferred PlayerAdded handlers).
     admissions: Vec<std::ops::Range<u64>>,
+    /// Root rank and child count for flat trees parented in one operation during a join.
+    incoming: FxHashMap<u64, usize>,
     /// Ranking (from the link to the last join's copy)
     #[doc(hidden)]
     pub on: bool,
@@ -80,7 +82,25 @@ impl Ranks {
     /// Studio 0.751, clients_order and clients_join_lists (two sessions each): a marker and a whole subtree added
     /// at each PlayerAdded both follow the earlier players, latest first. Mixed lists have a different order.
     #[doc(hidden)]
-    pub fn order_admissions(&self, keyed: &mut [(u64, InstanceId)]) {
+    pub fn order_admissions(&self, parent: InstanceId, keyed: &mut [(u64, InstanceId)]) {
+        // The newest batch still has its original subtree order. In the preceding batch, contiguous
+        // siblings come across in runs, last run first. Adjacent pairs approximate the measured runs
+        // (Studio 0.751, join-siblings, join-subtrees and join-cohorts). The first can be a singleton.
+        // Leave the list alone if a later change broke up the tree or replaced any of its children.
+        let rank = self.of(parent);
+        if let [.., previous, _] = self.admissions.as_slice()
+            && keyed.len() > 1
+            && previous.contains(&rank)
+            && self.incoming.get(&rank) == Some(&keyed.len())
+            && keyed.iter().enumerate().all(|(i, &(key, _))| key == rank + 1 + i as u64)
+        {
+            let first = ((rank - previous.start) % 2) as usize;
+            for pair in keyed[first..].chunks_exact_mut(2) {
+                pair.reverse();
+            }
+            keyed.reverse();
+            return;
+        }
         if let Some(latest) = self.admissions.last()
             && keyed.last().is_some_and(|(key, _)| latest.contains(key))
         {
@@ -100,6 +120,12 @@ impl Ranks {
     /// Ranks `root` and what is below it after every instance ranked so far, in GetDescendants' order
     #[doc(hidden)]
     pub fn rank_tree(&mut self, state: &State, root: InstanceId) {
+        if self.admissions.last().is_some_and(|range| range.end == u64::MAX) {
+            let children = &state.dom.at(root).children;
+            if children.len() > 1 && children.iter().all(|&id| state.dom.at(id).children.is_empty()) {
+                self.incoming.insert(self.next + 1, children.len());
+            }
+        }
         let mut stack = vec![root];
         while let Some(node) = stack.pop() {
             self.next += 1;

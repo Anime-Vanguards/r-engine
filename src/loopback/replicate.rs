@@ -146,7 +146,7 @@ pub fn install_ranks(server: &Rc<Engine>, bridge: &Rc<Bridge>) {
 /// scratch.
 fn push_joined<P: Copy>(state: &State, ranks: &Ranks, node: InstanceId, copy: P, keyed: &mut Vec<(u64, InstanceId)>, stack: &mut Vec<(InstanceId, P)>) {
     rank_children(state, ranks, node, keyed);
-    ranks.order_admissions(keyed);
+    ranks.order_admissions(node, keyed);
     stack.extend(keyed.iter().rev().map(|&(_, child)| (child, copy)));
 }
 
