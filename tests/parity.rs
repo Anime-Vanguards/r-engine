@@ -703,6 +703,10 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     } else {
         args.extend(["--roots".to_string(), empty.to_string_lossy().into_owned()]);
     }
+    // ("place=bare": in a place file that holds a Workspace alone, run.mjs BARE_PLACE)
+    if has("place=bare") {
+        args.extend(["--snapshot".to_string(), parity_dir().join("places").join("bare.rbxlx").to_string_lossy().into_owned()]);
+    }
     serde_json::json!({ "id": name, "args": args })
 }
 
