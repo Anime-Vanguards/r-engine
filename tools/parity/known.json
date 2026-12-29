@@ -383,12 +383,6 @@
 			"why": "after a drop a client's root rests a float step or two off its height, and its support moves it at a tiny constant speed the position rounds away. That speed goes into the rounding that decides whether the launch is made again; r-engine's root stands still there (recordings of 2026-12-27)"
 		}
 	],
-	"studio_physics_constraint_motion": [
-		{
-			"line": "PrimaryAxis then SecondaryAxis: the block ends 0.1 degrees",
-			"why": "Studio's AlignOrientation stops its block a little off the goal: 0.003 to 0.13 degrees at Responsiveness 5 to 200 in a session of our own automation tool, a different amount at each and by no rule we could read from them. r-engine's reaches the goal at Responsiveness 20 and over"
-		}
-	],
 	"studio_hip_root_anchor": [
 		{
 			"line": "long-right-high-tall-torsoInRoot 0 -1.05000305 0 1 0 0 0 1 0 0 0 1",

@@ -1398,6 +1398,8 @@ impl PhysicsInMotion for Physics {
                     if !b.meta[id].near { continue; }
                     let clock = b.meta[id].clock();
                     let Some((stride, dt)) = tick.duration(clock) else { continue };
+                    // Keep the last drive sample between this body's physical steps.
+                    if b.meta[id].through == 0 { b.meta[id].settling_turn = false; }
                     // A late pair catches up only the physical intervals that actually began
                     // before this slice. A shifted 60 Hz body may have none.
                     if b.meta[id].through < substep {

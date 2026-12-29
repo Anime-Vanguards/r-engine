@@ -7,6 +7,8 @@ use super::{Kind, properties::Props};
 pub use r_engine_kinds::world::physics::movers::alignment::in_kinds;
 use in_kinds::{AlignType, Goal, RESPONSE_FLOOR, controller, position_axes, rigid_position, rotation_error};
 
+const SMALL_TURN: f32 = 0.001;
+
 #[doc(hidden)]
 pub struct Alignment {
     goal: Goal,
@@ -126,6 +128,8 @@ impl Alignment {
         // At R = 150 and 200, two physical steps per frame predicted the measured
         // position acceleration to 0.00034% and 0.00009% RMS in the held-out take.
         let ticks = ((dt * 240.0).round() as usize).max(1);
+        let full_turn = matches!(self.goal, Goal::Orientation { kind: AlignType::All, .. });
+        let mut settling_turn = false;
         let wanted = if matches!(at, At::LineOfSight(_)) {
             // Studio 0.747 control-edge-cases: one P,D update per physical step predicts
             // the 36 held-out Adaptive intervals to 0.000112 rad/s². Four Fixed steps
@@ -134,6 +138,21 @@ impl Alignment {
             // update within 4.3e-7 rad/s at PH3–14.
             let transverse = relative - basis.z_axis * basis.z_axis.dot(relative);
             transverse + (self.p * error - self.d * transverse) * dt
+        } else if full_turn {
+            // Studio 0.751, studio_physics_align_orientation_small_turns: at 0.0001 rad a 0.02 rad/s
+            // spin along the goal fell below 1e-6. From rest 0.0001745 stayed still, 0.0001746 turned.
+            // Z goals of 0.000999 and 0.00101 turned about +X and +Z respectively. Approximate the
+            // switch at 0.001. Below it, world +X tilts by half the error (Z/X = -0.0004 for 0.0008 about Y).
+            let angle = error.length();
+            // Allow a correction to cross the switch by up to one small turn on its return swing.
+            settling_turn = angle <= 2.0 * SMALL_TURN;
+            if angle < 0.01_f32.to_radians() {
+                Vec3::ZERO
+            } else {
+                let turn = if angle <= SMALL_TURN { (Vec3::X + 0.5 * error.cross(Vec3::X)).normalize() * angle } else { error };
+                let axis = turn / angle;
+                controller(turn, axis * axis.dot(relative), self.p, self.d, sign, dt / ticks as f32, ticks)
+            }
         } else { controller(error, relative, self.p, self.d, sign, dt / ticks as f32, ticks) };
         if let (Goal::Position { .. }, Limit::Magnitude(force)) = (&self.goal, self.limit) {
             // Studio 0.747 alignment, pos.offset: at frame 40 the radial and transverse
@@ -158,7 +177,9 @@ impl Alignment {
             Limit::PerAxis(Vec3::splat(torque)).drive(step, rows, motion, &axes[..2], command, dt);
             if rows.len() == first + 2 { Self::emit_twist(previous, rows, motion, axes[2]); }
         } else {
+            let first = rows.len();
             self.limit.drive(step, rows, motion, &axes[..dimensions], command, dt);
+            if settling_turn && let Some(row) = rows.get_mut(first) { row.settling_turn = true; }
         }
     }
 

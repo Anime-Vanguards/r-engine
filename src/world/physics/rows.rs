@@ -425,6 +425,9 @@ pub struct Row {
     pub(super) midpoint_axis: u8,
     #[doc(hidden)]
     pub pivot_start: bool,
+    /// The bodies receiving torque can alternate direction near the orientation goal.
+    #[doc(hidden)]
+    pub settling_turn: bool,
     pub min_impulse: f32,
     pub max_impulse: f32,
     pub impulse: f32,
@@ -444,14 +447,14 @@ impl Row {
     /// Constrain one body against the inertial world, including a pure torque row.
     pub fn single(body: BodyId, jacobian: Jacobian, target: f32, limits: [f32; 2]) -> Self {
         Self { bodies: [body, body], mechanism: None, compliance: 0.0, jacobian: [jacobian, Jacobian::default()], target,
-            position_target: None, joint_pose_mass: false, midpoint_axis: 0, pivot_start: false, min_impulse: limits[0], max_impulse: limits[1], impulse: 0.0, magnitude_axes: 1,
+            position_target: None, joint_pose_mass: false, midpoint_axis: 0, pivot_start: false, settling_turn: false, min_impulse: limits[0], max_impulse: limits[1], impulse: 0.0, magnitude_axes: 1,
         }
     }
 
     /// Constrain B's point velocity minus A's along a unit world axis. Offsets are measured from each centre of mass.
     pub fn point(bodies: [BodyId; 2], offsets: [Vec3; 2], axis: Vec3, target: f32, limits: [f32; 2]) -> Self {
         Self { bodies, mechanism: None, compliance: 0.0, jacobian: [Jacobian { linear: -axis, angular: offsets[0].cross(-axis) },
-            Jacobian { linear: axis, angular: offsets[1].cross(axis) }], target, position_target: None, joint_pose_mass: false, midpoint_axis: 0, pivot_start: false,
+            Jacobian { linear: axis, angular: offsets[1].cross(axis) }], target, position_target: None, joint_pose_mass: false, midpoint_axis: 0, pivot_start: false, settling_turn: false,
             min_impulse: limits[0], max_impulse: limits[1], impulse: 0.0, magnitude_axes: 1 }
     }
 
