@@ -1,0 +1,19 @@
+# recorded-with: studio-automation
+# engine: Roblox Studio 0.751.0.7511587, a client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 16 of 16 lines all 2 sessions print alike; recording automation/client/impulse_on_held_parts/2026-12-29-011918-7b15ad
+# captured: 2026-12-29
+anchored, 30 impulses after each call: 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00
+anchored, 30 impulses a frame after the last: 0.00
+anchored, 30 impulses let go: 0.00 then: 0.00 0.00 0.00 0.00 0.00
+anchored, pushed, let go in that frame pushed: 0.00 let go: 0.00 then: 0.00 0.00 0.00 0.00 0.00
+anchored, let go, pushed in that frame let go: 0.00 pushed: 0.00 then: 10.00 10.00 10.00 10.00 10.00
+welded to an anchored part root is the anchored one: true
+welded, 30 impulses after each call: 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00
+welded, 30 impulses a frame after the last: 0.00
+welded, 30 impulses weld destroyed: 0.00 then: 0.00 0.00 0.00 0.00 0.00
+outside, parented in that frame pushed: 0.00 parented: 0.00 then: 0.00 0.00 0.00 0.00 0.00
+outside, parented a frame later pushed: 0.00 a frame later: 0.00 parented: 0.00 then: 0.00 0.00 0.00 0.00 0.00
+free before: 0.00 pushed: 0.00 then: 10.00 10.00 10.00 10.00 10.00
+free, pushed, anchored in that frame a frame later: 0.00 let go: 0.00 then: 0.00 0.00 0.00 0.00 0.00
+free, pushed, taken out in that frame a frame later: 0.00 back: 0.00 then: 10.00 10.00 10.00 10.00 10.00
+against a wall, 30 impulses a frame after the last: 0 CanCollide off, then: 0 0 0 0 0
+against a wall, pushed, CanCollide off in that frame pushed: 0.00 then: 10.00 10.00 10.00 10.00 10.00

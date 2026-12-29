@@ -252,6 +252,7 @@ fn run_server(name: &str, harness: &str, frozen: bool) -> (Vec<String>, u64, u64
     let before = crate::scheduler::SKIPPED.with(std::cell::Cell::get);
     let summary = run::parse(&words, false).and_then(|args: RecordArgs| run::run_only(&args, &Host::default())).unwrap_or_else(|error| panic!("{error}"));
     let skipped = crate::scheduler::SKIPPED.with(std::cell::Cell::get) - before;
+    assert_eq!(summary["errors"], 0, "{name} (frozen {frozen}): {}", summary["output"]);
     let lines = summary["output"].as_array().unwrap().iter().map(|line| format!("{} {} {}", line["time"], line["kind"].as_str().unwrap_or("?"), line["message"].as_str().unwrap_or(""))).collect();
     (lines, summary["frames"].as_u64().unwrap(), skipped)
 }
@@ -557,8 +558,10 @@ return function(Context)
 end
 "#;
 
-/// An impulse queued on a resting part without any DOM write prevents skipping until the part flies and consumes it; splitting at
-/// t = 300 with `skipped > 30_000` also requires both halves (before the impulse and after returning to rest) to skip.
+/// An impulse given to a resting part without any DOM write is used up at the next step (as recorded for a part its collisions hold:
+/// tools/parity/probes/impulse_on_held_parts.luau), so that step isn't skipped: were it, the part
+/// would fly off with the impulse when it is let go a second later. One given to a part let go in the same frame launches it. Splitting
+/// at t = 300 with `skipped > 30_000` also requires both halves (before the impulses and after returning to rest) to skip.
 const IMPULSE_AT_REST: &str = r#"
 return function(Context)
 	local Part = Instance.new("Part")
@@ -575,13 +578,22 @@ return function(Context)
 		Part:ApplyImpulse(Vector3.new(20, 0, 0) * Part.AssemblyMass)
 	end)
 	task.delay(301, function()
-		Snap("pending")
+		Snap("held")
 		assert(Part.Position.X == 0 and Part.Position.Y == 100)
 		Part.CanCollide = false
 	end)
 	task.delay(301.25, function()
+		Snap("dropped")
+		assert(Part.Position.X == 0 and Part.Position.Y < 100)
+		Part.CanCollide = true
+	end)
+	task.delay(302, function()
+		Part:ApplyImpulse(Vector3.new(20, 0, 0) * Part.AssemblyMass)
+		Part.CanCollide = false
+	end)
+	task.delay(302.25, function()
 		Snap("launched")
-		assert(Part.Position.X > 1 and Part.Position.Y < 100)
+		assert(Part.Position.X > 1)
 		Part.CanCollide = true
 	end)
 	task.delay(500, function()
@@ -603,8 +615,8 @@ fn advance_skips_with_stationary_loose_parts() {
     }
 }
 
-/// Frames skip while a loose colliding part is at rest, stop skipping once `ApplyImpulse` queues an impulse on that part without any
-/// DOM write, and skip again once the impulse has been consumed and the part returns to rest.
+/// Frames skip while a loose colliding part is at rest, and again after the step that takes an impulse `ApplyImpulse` gave it: one it was
+/// held through (which doesn't move it when it is let go later) and one that launched it.
 #[test]
 fn advance_skips_before_and_after_impulse_at_rest() {
     let before = r#"
@@ -618,7 +630,7 @@ return function(Context)
 	print("@done")
 end
 "#;
-    let pending = r#"
+    let held = r#"
 return function(Context)
 	local Part = Instance.new("Part")
 	Part.Position = Vector3.new(0, 100, 0)
@@ -627,7 +639,11 @@ return function(Context)
 	Part.Parent = workspace
 	task.wait(0.1)
 	Part:ApplyImpulse(Vector3.new(20, 0, 0) * Part.AssemblyMass)
-	Clocks(string.format("pending %.17g %.9f %.9f", Advance(5), Part.Position.X, Part.Position.Y))
+	Clocks(string.format("held %.17g %.9f %.9f", Advance(5), Part.Position.X, Part.Position.Y))
+	Part.CanCollide = false
+	task.wait(0.25)
+	Clocks(string.format("dropped %.9f %.9f", Part.Position.X, Part.Position.Y))
+	assert(Part.Position.X == 0 and Part.Position.Y < 100)
 	print("@done")
 end
 "#;
@@ -640,7 +656,6 @@ return function(Context)
 	Part.Parent = workspace
 	task.wait(0.1)
 	Part:ApplyImpulse(Vector3.new(20, 0, 0) * Part.AssemblyMass)
-	task.wait(0.1)
 	Part.CanCollide = false
 	task.wait(0.25)
 	assert(Part.Position.X > 1 and Part.Position.Y < 100)
@@ -651,15 +666,11 @@ end
 "#;
     let bound = |harness: &str, to: &str| harness.replacen("return function(Context)\n", &format!("return function(Context)\n\tlocal Advance = {to}\n"), 1);
     for frozen in [true, false] {
-        for (name, harness, expect_skip) in [("impulse-before", before, true), ("impulse-pending", pending, false), ("impulse-after", after, true)] {
+        for (name, harness) in [("impulse-before", before), ("impulse-held", held), ("impulse-after", after)] {
             let (stepped, stepped_frames, none) = run_server(name, &bound(harness, "task.wait"), frozen);
             let (skipping, skipping_frames, skipped) = run_server(name, &bound(harness, "Context.Advance"), frozen);
             assert_eq!(none, 0, "{name}: task.wait skipped frames");
-            if expect_skip {
-                assert!(skipped > 250, "{name} (frozen {frozen}): only {skipped} frames skipped");
-            } else {
-                assert_eq!(skipped, 0, "{name} (frozen {frozen}): skipped {skipped} frames with pending impulse");
-            }
+            assert!(skipped > 250, "{name} (frozen {frozen}): only {skipped} frames skipped");
             assert_eq!(skipping, stepped, "{name} (frozen {frozen})");
             assert_eq!(skipping_frames, stepped_frames, "{name} (frozen {frozen})");
         }

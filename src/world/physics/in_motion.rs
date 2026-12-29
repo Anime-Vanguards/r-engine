@@ -371,6 +371,7 @@ pub fn step(engine: &Engine, delta: f64) -> bool {
     controllers::before_step(engine);
     constraints::reel(engine, delta);
     let (skipped, mut signals_pending) = simulate(engine, delta);
+    if delta > 0.0 { super::super::gravity::drop_held_impulses(&mut engine.state.borrow_mut(), &engine.reflection); }
     humanoid::publish(engine);
     super::super::ownership::finish_step(engine);
     signals_pending |= events::reports::settle(engine);

@@ -65,6 +65,103 @@ fn a_test_script_that_never_ends_fails_its_test() {
     check("while true do task.wait() end");
 }
 
+/// What becomes of an impulse given to a part that is held, as recorded (tools/parity/probes/impulse_on_held_parts.luau, which runs with
+/// physics on): nothing of one given to a part that is anchored, linked to an anchored one or outside the Workspace, even if it is let
+/// go in the same frame, and a part its collisions hold uses it up at the next step. A part taken out of the Workspace after a push flies
+/// with it when it is back; until then the push doesn't keep later steps from being skipped.
+#[test]
+fn a_held_part_does_not_save_its_impulses_up() {
+    let (lua, engine) = start_play();
+    run(
+        &lua,
+        &engine,
+        r#"
+        workspace.Gravity = 0
+        local Spot = 0
+        local function Block(Anchored, CanCollide, Parent)
+            Spot += 1
+            local Part = Instance.new("Part")
+            Part.Size, Part.CFrame, Part.Anchored, Part.CanCollide = Vector3.new(2, 2, 2), CFrame.new(20 * Spot, 100, 0), Anchored, CanCollide
+            Part.Parent = Parent
+            return Part
+        end
+        local function Push(Part) Part:ApplyImpulse(Vector3.xAxis * Part.AssemblyMass * 10) end
+        local function Expect(Label, Part, Speed)
+            task.wait()
+            task.wait()
+            local Found = Part.AssemblyLinearVelocity.X
+            assert(math.abs(Found - Speed) < 0.01, `{Label}: {Found}, not {Speed}`)
+            Part:Destroy()
+        end
+
+        local Part = Block(true, false, workspace)
+        for _ = 1, 30 do Push(Part) task.wait() end
+        Part.Anchored = false
+        Expect("anchored", Part, 0)
+        Part = Block(true, false, workspace)
+        Push(Part)
+        Part.Anchored = false
+        Expect("anchored, let go in that frame", Part, 0)
+        Part = Block(true, false, workspace)
+        Part.Anchored = false
+        Push(Part)
+        Expect("let go, then pushed", Part, 10)
+
+        local Holder = Block(true, false, workspace)
+        Part = Block(false, false, nil)
+        local Weld = Instance.new("Weld")
+        Weld.Part0, Weld.Part1, Weld.Parent = Holder, Part, Holder
+        Part.Parent = workspace
+        for _ = 1, 30 do Push(Part) task.wait() end
+        Weld:Destroy()
+        Expect("welded", Part, 0)
+
+        Part = Block(false, false, nil)
+        Push(Part)
+        Part.Parent = workspace
+        Expect("outside, parented in that frame", Part, 0)
+        Part = Block(false, false, nil)
+        Push(Part)
+        task.wait()
+        Part.Parent = workspace
+        Expect("outside, parented a frame later", Part, 0)
+
+        Part = Block(false, false, workspace)
+        Push(Part)
+        Part.Anchored = true
+        task.wait()
+        Part.Anchored = false
+        Expect("pushed, then anchored", Part, 0)
+        Part = Block(false, false, workspace)
+        Push(Part)
+        Part.Parent = nil
+        task.wait()
+        Part.Parent = workspace
+        Expect("pushed, then taken out", Part, 10)
+
+        Part = Block(false, true, workspace)
+        for _ = 1, 30 do Push(Part) task.wait() end
+        Part.CanCollide = false
+        Expect("held by its collisions", Part, 0)
+        Part = Block(false, true, workspace)
+        Push(Part)
+        Part.CanCollide = false
+        Expect("held by its collisions, let go in that frame", Part, 10)
+        Part = Block(false, false, workspace)
+        Push(Part)
+        Expect("free", Part, 10)
+
+        Holder:Destroy()
+        Part = Block(false, false, workspace)
+        Push(Part)
+        Part.Parent = nil
+        task.wait()
+        task.wait()
+        "#,
+    );
+    assert!(crate::world::gravity::idle(&engine.state.borrow()), "an impulse outside the Workspace keeps the steps from being skipped");
+}
+
 #[test]
 fn part_cframe_views() {
     check(

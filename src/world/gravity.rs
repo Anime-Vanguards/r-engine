@@ -2,7 +2,7 @@
 //! simulation step after it is there, as Roblox's physics moves it (play mode only: edit mode simulates nothing): under
 //! Workspace.Gravity, at the velocity and with the spin a script gives any of its parts (AssemblyLinearVelocity or the legacy
 //! Velocity, AssemblyAngularVelocity or RotVelocity; ApplyImpulse, ApplyImpulseAtPosition and ApplyAngularImpulse take effect
-//! at its next step).
+//! at its next step, unless it can't move when they are called: `takes_impulses`).
 //!
 //! Measured in a playing client (Studio 0.744; notes/macro flyprobe.luau, bodyprobe.luau): each step updates the
 //! velocity, then moves the assembly by it (semi-implicit Euler), four steps of 1/240 s in an assembly's first simulated
@@ -420,11 +420,11 @@ pub(super) fn within_reach(state: &mut State, setup: &Setup, component: &[Instan
 
 /// Whether the simulation step has no part to list, drop or move (scheduler.rs skip_idle). `still` records the last step's result;
 /// `record::run` only asks after a quiet frame, so the next step would find what the last one found (and hold anchored assemblies
-/// where their roots are, unchanged).
+/// where their roots are, unchanged). An impulse waiting on a part that left the Workspace, which the step doesn't list, moves nothing.
 #[doc(hidden)]
 pub fn idle(state: &State) -> bool {
     let gravity = &state.gravity;
-    gravity.setup.is_none() || (gravity.scanned && gravity.impulses.is_empty() && gravity.still)
+    gravity.setup.is_none() || (gravity.scanned && gravity.still && gravity.impulses.keys().all(|part| !gravity.listed.contains(part)))
 }
 
 /// The simulation step: every free assembly falls for `delta` seconds.
@@ -484,6 +484,10 @@ pub fn step(engine: &Engine, delta: f64) {
             || state.dom.boolean(part, setup.anchored) != Some(false)
             || (state.dom.home(part) != Some(workspace) && !in_workspace(&state, reflection, &setup, part))
         {
+            // (a part taken out of the Workspace keeps the impulse it got there for when it is back; an anchored one loses it)
+            if !state.gravity.impulses.is_empty() && state.dom.get(part).is_none_or(|_| state.dom.boolean(part, setup.anchored) != Some(false)) {
+                state.gravity.impulses.remove(&part);
+            }
             gone.push(part);
             continue;
         }
@@ -491,6 +495,7 @@ pub fn step(engine: &Engine, delta: f64) {
         let component = linked.as_slice();
         if matches!(linked, joints::Linked::Alone(_)) {
             if held(&state, reflection, &setup, part, &mut beside_humanoid) {
+                state.gravity.impulses.remove(&part);
                 continue;
             }
         } else {
@@ -501,10 +506,14 @@ pub fn step(engine: &Engine, delta: f64) {
                 }
                 visited[slot] = (epoch, other.generation);
             }
-            if linked.has_anchored() {
-                continue;
-            }
-            if component.iter().any(|&other| state.dom.boolean(other, setup.anchored) != Some(false) || held(&state, reflection, &setup, other, &mut beside_humanoid)) {
+            if linked.has_anchored()
+                || component.iter().any(|&other| state.dom.boolean(other, setup.anchored) != Some(false) || held(&state, reflection, &setup, other, &mut beside_humanoid)) {
+                // (what its collisions or a constraint hold uses an impulse up at the step after it, and saves none for when it is let go)
+                if !state.gravity.impulses.is_empty() {
+                    for other in component {
+                        state.gravity.impulses.remove(other);
+                    }
+                }
                 continue;
             }
         }
@@ -541,6 +550,17 @@ pub fn step(engine: &Engine, delta: f64) {
     if spheres.capacity() <= 4096 {
         state.gravity.step_spheres = spheres;
     }
+}
+
+/// Drops the impulses of parts that were free when they got them, and were anchored or linked to an anchored part before the rigid solver's
+/// step. (One taken out of the Workspace keeps its impulse for when it is back.)
+#[doc(hidden)]
+pub fn drop_held_impulses(state: &mut State, reflection: &Reflection) {
+    if state.gravity.impulses.is_empty() { return; }
+    let Some(setup) = state.gravity.setup.clone() else { return };
+    let mut impulses = std::mem::take(&mut state.gravity.impulses);
+    impulses.retain(|&part| state.dom.get(part).is_some() && !anchored(state, reflection, &setup, part));
+    state.gravity.impulses = impulses;
 }
 
 /// A part's volume, as its mass counts it.
@@ -926,8 +946,21 @@ fn install_body(engine: &Rc<Engine>, setup: &Rc<Setup>) {
     }
 }
 
+/// Whether an impulse given to a part now does anything: not to one that is anchored, linked to an anchored one or outside the Workspace,
+/// even if it is let go, or parented there, later in the same frame (tools/parity/probes/impulse_on_held_parts.luau)
+fn takes_impulses(state: &mut State, reflection: &Reflection, setup: &Setup, part: InstanceId) -> bool {
+    in_workspace(state, reflection, setup, part) && !anchored(state, reflection, setup, part)
+}
+
+/// Whether a part is anchored or linked to one that is
+fn anchored(state: &mut State, reflection: &Reflection, setup: &Setup, part: InstanceId) -> bool {
+    if state.dom.boolean(part, setup.anchored) != Some(false) { return true; }
+    joints::ready(state, reflection);
+    joints::linked_parts_and_anchored_ready(state, reflection, part).has_anchored()
+}
+
 fn pending_impulse<'a>(state: &'a mut State, reflection: &Reflection, setup: &Setup, part: InstanceId) -> Option<&'a mut PendingImpulse> {
-    if state.dom.boolean(part, setup.anchored) != Some(false) { return None; }
+    if !takes_impulses(state, reflection, setup, part) { return None; }
     // A visual excluded from the solver still transmits an impulse to its mobile carrier.
     let target = if state.physics.as_ref().is_some_and(|scene| scene.untracked_visual(&state.dom, part)) {
         let root = joints::grid_root(state, reflection, part);
