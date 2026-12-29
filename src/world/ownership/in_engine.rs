@@ -12,6 +12,9 @@ pub struct Ownership {
     // Bodies given back to automatic ownership this frame, with the owner they keep until the frame's end.
     #[doc(hidden)]
     pub held: FxHashMap<InstanceId, Option<InstanceId>>,
+    // The server accepted a fall handoff. Its old grant keeps the body fixed until frame end.
+    #[doc(hidden)]
+    pub returning: FxHashSet<InstanceId>,
     #[doc(hidden)]
     pub characters: FxHashMap<InstanceId, InstanceId>,
     #[doc(hidden)]
@@ -46,6 +49,9 @@ pub struct Ownership {
     pub transient_velocity: FxHashMap<InstanceId, (Vec3, Vec3)>,
     #[doc(hidden)]
     pub last: FxHashMap<InstanceId, Motion>,
+    // Client: the first crossing under the current grant. Only this pose goes to the server.
+    #[doc(hidden)]
+    pub falling: FxHashMap<InstanceId, (u64, Motion)>,
     /// `--receive-buffer` ([`crate::loopback::Spec`])
     #[doc(hidden)]
     pub receive_buffer: bool,
@@ -71,6 +77,7 @@ impl Ownership {
     // (a body a server write took back reads the server at once; its grant goes at the frame's end)
     #[doc(hidden)]
     pub fn owner(&self, root: InstanceId) -> Option<InstanceId> {
+        if self.returning.contains(&root) { return None; }
         self.manual.get(&root).or_else(|| self.held.get(&root)).copied().unwrap_or_else(|| {
             if self.taken.contains_key(&root) { None } else { self.grants.get(&root).map(|grant| grant.player) }
         })
@@ -79,6 +86,7 @@ impl Ownership {
     /// Server: the player that simulates `root`, and its grant.
     #[doc(hidden)]
     pub fn granted(&self, root: InstanceId) -> Option<(InstanceId, u64)> {
+        if self.returning.contains(&root) { return None; }
         self.grants.get(&root).map(|grant| (grant.player, grant.serial))
     }
 
@@ -90,6 +98,11 @@ impl Ownership {
     /// `simulated`: physics runs, so automatic ownership takes over at the frame's end ([`end_frame`]).
     #[doc(hidden)]
     pub fn set(&mut self, root: InstanceId, mode: Option<Option<InstanceId>>, simulated: bool) {
+        if self.returning.remove(&root) {
+            // Giving the assembly straight back to the same player also needs a fresh grant.
+            self.manual.insert(root, None);
+            self.corrections.insert(root);
+        }
         if let Some(owner) = mode {
             self.held.remove(&root);
             self.manual.insert(root, owner);
@@ -103,8 +116,10 @@ impl Ownership {
     pub fn forget(&mut self, id: InstanceId) {
         self.manual.remove(&id);
         self.held.remove(&id);
+        self.returning.remove(&id);
         self.transient_velocity.remove(&id);
         self.last.remove(&id);
+        self.falling.remove(&id);
         self.local.remove(&id);
         self.corrections.remove(&id);
         self.buffered.remove(&id);
@@ -133,7 +148,7 @@ impl Ownership {
             return;
         }
         let root = joints::grid_root(state, reflection, id);
-        if !state.ownership.grants.contains_key(&root) { return; }
+        if !state.ownership.grants.contains_key(&root) || state.ownership.returning.contains(&root) { return; }
         // (an automatic body goes back to the server for SERVER_WRITE_HOLD frames; a character stays its player's)
         if !state.ownership.manual.contains_key(&root) && !state.ownership.characters.contains_key(&root) {
             let until = state.sched.heartbeat_count + SERVER_WRITE_HOLD;

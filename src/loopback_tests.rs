@@ -2304,6 +2304,131 @@ fn a_fallen_pose_requires_the_same_grant_and_client_generation() {
     assert_eq!(state.ownership.buffered[&body].poses.len(), 1);
 }
 
+/// Studio 0.751, automation/paired/fall_higher295: the server can rescue an explicitly
+/// granted falling part by teleporting it when the client reports its first crossing.
+#[test]
+fn a_fallen_grant_returns_before_the_marker_and_allows_rescue() {
+    let harness = r#"
+local Wire = game:GetService("ReplicatedStorage")
+local Run = game:GetService("RunService")
+return {
+    Server = function()
+        local Player = game:GetService("Players").PlayerAdded:Wait()
+        local Character = Player.Character or Player.CharacterAdded:Wait()
+        local Root = Character:WaitForChild("HumanoidRootPart")
+        Root.Anchored = true
+        Root.CFrame = CFrame.new(0, -380, 0)
+        local Parts = {}
+        for I = 1, 4 do
+            local P = Instance.new("Part")
+            P.Name = "Drop" .. I
+            P.Size = Vector3.new(2, 2, 2)
+            P.CanCollide = false
+            P.Anchored = true
+            P.CFrame = CFrame.new(I * 12, -380, 0)
+            P.Parent = workspace
+            Parts[I] = P
+        end
+        local Event = Instance.new("RemoteEvent")
+        Event.Name = "Crossed"
+        local Seen = 0
+        Event.OnServerEvent:Connect(function(From, I)
+            if From ~= Player then return end
+            if I == 0 then
+                for _, P in Parts do
+                    P.Anchored = false
+                    P:SetNetworkOwner(Player)
+                end
+                return
+            end
+            local P = Parts[I]
+            if P.Parent == workspace and P:GetNetworkOwner() == nil and P.Position.Y >= workspace.FallenPartsDestroyHeight then
+                Seen += 1
+            end
+            if I == 1 then return end
+            if I == 3 then P.Anchored = true end
+            P.CFrame = CFrame.new(I * 12, 300, 0)
+            if I == 4 then P:SetNetworkOwner(Player) end
+        end)
+        Event.Parent = Wire
+        task.wait(2.4)
+        print("returned", Seen, Parts[1].Parent == nil, Parts[2]:GetNetworkOwner() == nil, Parts[3].Anchored, Parts[4]:GetNetworkOwner() == Player)
+    end,
+    Client = function()
+        local Event = Wire:WaitForChild("Crossed")
+        local Parts, Sent = {}, {}
+        for I = 1, 4 do Parts[I] = workspace:WaitForChild("Drop" .. I) end
+        Run.PostSimulation:Connect(function()
+            for I, P in Parts do
+                if P.Parent and P.Position.Y < workspace.FallenPartsDestroyHeight and not Sent[I] then
+                    Sent[I] = true
+                    Event:FireServer(I)
+                end
+            end
+        end)
+        Event:FireServer(0)
+        task.wait(2.4)
+        local B, C, D = Parts[2], Parts[3], Parts[4]
+        print("rescued", Parts[1].Parent == nil, B.Parent == workspace and B.Position.Y > -380,
+            C.Parent == workspace and C.Position.Y == 300, D.Parent == workspace and D.Position.Y > -380 and D.Position.Y < 300)
+    end,
+}"#;
+    for delivery in [&[][..], &["--latency", "6"]] {
+        let args = [&["--physics", "on", "--seconds", "6"][..], delivery].concat();
+        let summary = run_pair("fallen-return", harness, None, &args);
+        let output = lines(&summary);
+        assert!(has(&output, "server print: returned 4 true true true true"), "{delivery:?} {output:?}");
+        assert!(has(&output, "client print: rescued true true true true"), "{delivery:?} {output:?}");
+    }
+}
+
+/// Studio 0.751, automation/paired/fall_crossing285: the player sees two attached
+/// below-plane poses. A longer round trip extends the hold without adding a third.
+#[test]
+fn a_fallen_player_root_holds_the_second_pose_until_removal() {
+    let harness = r#"
+return {
+    Server = function(Context)
+        local Player = game:GetService("Players").PlayerAdded:Wait()
+        local First = Player.Character or Player.CharacterAdded:Wait()
+        local Root = First:WaitForChild("HumanoidRootPart")
+        Root.AncestryChanged:Wait()
+        print("removed", Root.Parent == nil, Root.Position.Y < workspace.FallenPartsDestroyHeight)
+    end,
+    Client = function()
+        local Player = game:GetService("Players").LocalPlayer
+        local First = Player.Character or Player.CharacterAdded:Wait()
+        local Root = First:WaitForChild("HumanoidRootPart")
+        local Last, Velocity
+        local Samples, Poses = 0, 0
+        game:GetService("RunService").PostSimulation:Connect(function()
+            local Y = Root.Position.Y
+            if Root.Parent and Y < workspace.FallenPartsDestroyHeight then
+                Samples += 1
+                local V = Root.AssemblyLinearVelocity.Y
+                if Y ~= Last or V ~= Velocity then
+                    Poses += 1
+                    Last, Velocity = Y, V
+                end
+            end
+        end)
+        Root.AncestryChanged:Wait()
+        print("removed", Root.Parent == nil, Poses, Last == Root.Position.Y, Velocity == Root.AssemblyLinearVelocity.Y)
+        print("held", Samples > 2)
+    end,
+}"#;
+    for delivery in [&[][..], &["--latency", "6"], &["--receive-buffer"]] {
+        let args = [&["--physics", "on", "--seconds", "5"][..], delivery].concat();
+        let summary = run_pair("fallen-held", harness, None, &args);
+        let output = lines(&summary);
+        assert!(has(&output, "server print: removed true true"), "{delivery:?} {output:?}");
+        assert!(has(&output, "client print: removed true 2 true true"), "{delivery:?} {output:?}");
+        if !delivery.is_empty() {
+            assert!(has(&output, "client print: held true"), "{delivery:?} {output:?}");
+        }
+    }
+}
+
 /// The same fall must reach the server when no script keeps a reference to the character's parts.
 #[test]
 fn keyboard_lifecycle_falling_character_respawns_without_part_references() {

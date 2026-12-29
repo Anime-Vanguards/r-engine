@@ -51,6 +51,8 @@ pub struct Motion {
 #[derive(Clone)]
 pub enum Packet {
     Grant { root: InstanceId, serial: Option<u64>, motion: Option<Motion> },
+    /// The owner's first downward crossing. The server decides from its own pose whether to take over.
+    Crossing { root: InstanceId, serial: u64, y: f32 },
     /// The last pose of a falling assembly also names its server copy, before the client can collect the root.
     Pose { root: InstanceId, serial: u64, motion: Motion, fallen: Option<InstanceId> },
     Walk { humanoid: InstanceId, direction: Vec3, strength: f32 },

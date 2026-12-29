@@ -157,8 +157,12 @@ pub fn end_frame(engine: &Engine) {
     {
         let mut state = engine.state.borrow_mut();
         let ownership = &mut state.ownership;
-        if !ownership.deferred && ownership.held.is_empty() && ownership.releasing.is_empty() {
+        if !ownership.deferred && ownership.held.is_empty() && ownership.releasing.is_empty() && ownership.returning.is_empty() {
             return;
+        }
+        for root in ownership.returning.drain() {
+            // Reanchoring may already have cleared the manual assignment.
+            if let Some(owner) = ownership.manual.get_mut(&root) { *owner = None; }
         }
         ownership.held.clear();
     }
@@ -175,6 +179,7 @@ pub fn end_frame(engine: &Engine) {
         state.ownership.incoming.remove(&root);
         if let Some(copy) = ids.to_client.get(root).filter(|&p| state.dom.get(p).is_some()) {
             state.ownership.last.remove(&copy);
+            state.ownership.falling.remove(&copy);
             state.ownership.transient_velocity.remove(&copy);
             state.ownership.local.remove(&copy);
             // (`--receive-buffer`: the server's motion shows CLIENT_HOLD frames on)
@@ -353,6 +358,7 @@ fn assign(engine: &Engine, frame_end: bool) {
                 .collect();
             for root in changed {
                 state.ownership.last.remove(&root);
+                state.ownership.falling.remove(&root);
                 notify(&mut state, root);
             }
         }
@@ -501,6 +507,34 @@ fn carried(state: &mut State, engine: &Engine, bodies: &FxHashMap<InstanceId, u6
     found
 }
 
+/// Studio 0.751, automation/paired/fall_crossing285/2026-12-29-190026-a144d3:
+/// a player-owned root or loose part below the plane moved through one more PostSimulation,
+/// then kept that pose until the server removed it. If the server cannot take over, it
+/// still gets the first crossing after that last local step.
+pub(crate) fn client_fall(engine: &Engine, state: &mut State, root: InstanceId, height: f32) -> bool {
+    let Some(&serial) = state.ownership.local.get(&root) else { return false };
+    let Some(link) = state.ownership.client.as_ref().and_then(std::rc::Weak::upgrade) else { return false };
+    if link.cut.get() || link.left.get() { return false; }
+    let Some(body) = link.ids.borrow().to_server.get(root) else { return false };
+    if state.ownership.incoming.get(&body) != Some(&serial) { return false; }
+    // A revocation already in flight ends local simulation at this frame's end.
+    if state.ownership.releasing.iter().any(|&(id, _)| id == body) { return true; }
+    let Some(current) = snapshot(state, engine, root, None) else { return false };
+    if !current.frame.is_finite() || !current.linear.is_finite() || !current.angular.is_finite()
+        || current.frame.translation.y >= height || current.linear.y >= 0.0 {
+        return false;
+    }
+    if let Some(&(grant, motion)) = state.ownership.falling.get(&root)
+        && grant == serial {
+        send(&link, Side::Client, Packet::Pose { root, serial, motion, fallen: Some(body) });
+        state.ownership.releasing.push((body, Some(root)));
+    } else {
+        send(&link, Side::Client, Packet::Crossing { root, serial, y: current.frame.translation.y });
+        state.ownership.falling.insert(root, (serial, current));
+    }
+    true
+}
+
 /// The last pose of a falling assembly must leave before the parts do. By finish_step
 /// the root is outside the Workspace, and the server would keep the previous pose forever.
 pub(crate) fn send_fallen(engine: &Engine, parts: &[InstanceId]) {
@@ -530,9 +564,18 @@ pub(crate) fn finish_step(engine: &Engine) {
     let humanoids = carried(&mut state, engine, &roots);
     for (&root, &serial) in &roots {
         if state.dom.get(root).is_none() || !state.dom.is_descendant_of(root, engine.world().workspace) || joints::is_anchored(&state, root) {
+            state.ownership.falling.remove(&root);
             continue;
         }
         let Some(current) = snapshot(&state, engine, root, humanoids.get(&root).copied()) else { continue };
+        if state.ownership.falling.contains_key(&root) {
+            // Neither the first crossing nor the client's extra motion is an ordinary pose.
+            if state.physics.as_ref().and_then(|scene| scene.fallen.height(&state, engine.world().workspace))
+                .is_some_and(|height| current.frame.translation.y < height) {
+                continue;
+            }
+            state.ownership.falling.remove(&root);
+        }
         if state.ownership.last.get(&root) != Some(&current) {
             send(&endpoint.bridge, Side::Client, Packet::Pose { root, serial, motion: current, fallen: None });
             state.ownership.last.insert(root, current);
@@ -590,6 +633,7 @@ pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
             state.ownership.incoming.insert(root, serial);
             if let Some(copy) = bridge.ids.borrow().to_client.get(root).filter(|&p| state.dom.get(p).is_some()) {
                 state.ownership.last.remove(&copy);
+                state.ownership.falling.remove(&copy);
                 state.ownership.transient_velocity.remove(&copy);
                 // (`--receive-buffer`: the new owner jumps from its late view to the newest motion that had reached it
                 // CLIENT_TRANSIT frames ago)
@@ -617,6 +661,29 @@ pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
     let Some((player, _)) = bridge.player.get() else { return };
     let ids = bridge.ids.borrow();
     match *msg {
+        Packet::Crossing { root: copy, serial, y } => {
+            // Studio 0.751, automation/paired/fall_higher295/2026-12-29-191907-cf2fc7:
+            // by the first below-plane marker the explicitly assigned body belonged to the server,
+            // still above the plane. Teleporting it then kept it alive and server-owned.
+            let Some(root) = ids.to_server.get(copy) else { return };
+            if ids.to_client.get(root) != Some(copy) || !owns(&state, root, player, serial)
+                || state.ownership.manual.get(&root) != Some(&Some(player))
+                || state.dom.get(root).is_none() || !state.dom.is_descendant_of(root, engine.world().workspace)
+                || joints::root_part(&mut state, &engine.reflection, root) != Some(root)
+                || joints::is_anchored(&state, root) {
+                return;
+            }
+            let Some(plane) = state.physics.as_ref().and_then(|scene| scene.fallen.height(&state, engine.world().workspace)) else { return };
+            if !y.is_finite() || y >= plane { return; }
+            // The grant still fixes the body in the server's simulation this frame. At its
+            // end assign revokes it, so the server steps from its last received pose next frame.
+            if !state.ownership.receive_buffer
+                && let Some(previous) = snapshot(&state, engine, root, None)
+                && previous.frame.is_finite() && previous.linear.is_finite() && previous.angular.is_finite()
+                && previous.frame.translation.y >= plane && previous.linear.y < 0.0 {
+                state.ownership.returning.insert(root);
+            }
+        }
         Packet::Pose { root, serial, motion, fallen } => {
             // Collection forgets the client's mapping while the final pose is in flight.
             // The server still has its half of the same pair until it frees or replaces the copy.

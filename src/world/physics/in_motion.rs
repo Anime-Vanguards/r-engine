@@ -1527,7 +1527,7 @@ impl PhysicsInMotion for Physics {
                 b.meta[id].predicted = Motion { moved: Vec3::ZERO, single_position: None, turn: Quat::IDENTITY, centre: None, linear: Vec3::ZERO, omega: Vec3::ZERO };
                 b.place_shapes(id);
             }
-            let below = height.is_some_and(|height| b.meta[id].world == workspace && !b.meta[id].held && fallen::below_height(b, id, height));
+            let below = height.filter(|&height| b.meta[id].world == workspace && !b.meta[id].held && fallen::below_height(b, id, height));
             let m = &mut b.meta[id];
             m.prepared = false;
             if m.held { continue; }
@@ -1545,7 +1545,6 @@ impl PhysicsInMotion for Physics {
                 linked = joints::assembly_parts(state, &engine.reflection, m.root);
                 &linked[..]
             } else { &b.parts[m.parts.clone()] };
-            if below { self.fallen.parts.extend_from_slice(parts); }
             if m.invalid_rotation {
                 // In events/fall-assembly-root and fall-visual-members each follower kept
                 // its last finite pose and velocities through removal and reparenting.
@@ -1565,6 +1564,10 @@ impl PhysicsInMotion for Physics {
                     };
                 }
                 publication.publish(state, &engine.reflection, &hooks, setup, (m.root, parts), motion);
+            }
+            if let Some(height) = below
+                && (m.invalid_rotation || !super::super::ownership::client_fall(engine, state, m.root, height)) {
+                self.fallen.parts.extend_from_slice(parts);
             }
             if m.first && !m.anchored {
                 self.fallen.departed.remove(&m.root);
