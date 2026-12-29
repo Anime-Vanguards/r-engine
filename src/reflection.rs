@@ -65,9 +65,8 @@ well_known_classes!(
     ValueBase, ObjectValue, GuiBase2d, GuiObject, LayerCollector, ScreenGui, Frame, UIComponent, Sound, ParticleEmitter, Tween,
     ScriptContext,
 );
-pub type NameId = u32;
+pub use r_engine_support::ids::{EnumItemId, NameId};
 pub type EnumId = u32;
-pub type EnumItemId = u32;
 
 /// Declares the pre-interned member names: `K::Size as NameId` is the id of "Size".
 macro_rules! known_names {

@@ -8,6 +8,7 @@ pub const INPUTS: &[(&str, &str)] = &[
     ("Cargo.lock", ""),
     ("data", ""),
     ("src/derived.rs", "engine"),
+    ("src/ids.rs", "support"),
     ("src/lib.rs", "r-engine"),
     ("src/reflection.rs", "base"),
     ("src/value.rs", "base"),

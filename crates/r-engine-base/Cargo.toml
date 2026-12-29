@@ -24,6 +24,8 @@ cli = []
 dhat-heap = []
 
 [dependencies]
+r-engine-support = { path = "../r-engine-support" }
+
 chrono = { workspace = true }
 glam = { workspace = true }
 lune-roblox = { workspace = true }

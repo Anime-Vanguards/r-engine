@@ -1,0 +1,14 @@
+# A part of r-engine's library: its files are in ../../src, and ../../src/crate_support.rs names its modules.
+[package]
+name = "r-engine-support"
+version.workspace = true
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-2.0-or-later"
+publish = false
+
+[lib]
+path = "../../src/crate_support.rs"
+test = false
+bench = false
+doctest = false

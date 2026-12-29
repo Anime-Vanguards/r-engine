@@ -6,14 +6,7 @@ use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use std::rc::Rc;
 
-/// A generational instance handle. `index` addresses the arena slot; `generation` guards a
-/// reused slot: `lua::raw::collect` frees unreachable parentless instances (their slot's
-/// generation is bumped and the slot reused), so `Dom::get` of a stale id is `None`.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
-pub struct InstanceId {
-    pub index: u32,
-    pub generation: u32,
-}
+pub use r_engine_support::ids::InstanceId;
 
 /// The serials of the instances [`Dom::create_starting`] makes start here, past any the run's own numbering reaches.
 pub const STARTING_SERIALS: u32 = 1 << 31;

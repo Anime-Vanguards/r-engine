@@ -6,97 +6,15 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
-pub use r_engine_base::alloc;
-pub use r_engine_base::boundary;
-pub mod census {
-    pub use r_engine_base::census::in_base;
+use r_engine_support::ids::InstanceId;
+use r_engine_support::{env_track, testing};
+
+mod reflection {
+    pub(crate) use r_engine_support::ids::EnumItemId;
 }
-pub use r_engine_base::client_profile;
-pub use r_engine_base::content_id;
-pub use r_engine_base::cost;
-pub use r_engine_base::data;
-pub mod derived {
-    pub use r_engine_base::derived::in_base;
-}
-pub mod dom {
-    pub use r_engine_base::dom::flags;
-    pub use r_engine_base::dom::in_base;
-    pub mod published {
-        pub use r_engine_base::dom::published::in_base;
-    }
-}
-pub mod editable {
-    pub use r_engine_base::editable::in_base;
-}
-pub use r_engine_base::env_track;
-pub use r_engine_base::files;
-pub use r_engine_base::hostcall;
-pub use r_engine_base::in_base;
-pub mod instance {
-    pub use r_engine_base::instance::in_base;
-}
-pub mod launch {
-    pub use r_engine_base::launch::in_base;
-}
-pub mod lua {
-    pub use r_engine_base::lua::in_base;
-    pub mod modules {
-        pub use r_engine_base::lua::modules::in_base;
-        pub mod store {
-            pub use r_engine_base::lua::modules::store::in_base;
-        }
-    }
-    pub mod raw {
-        pub use r_engine_base::lua::raw::in_base;
-    }
-}
-pub use r_engine_base::luau_profile;
-pub use r_engine_base::lune_json;
-pub use r_engine_base::microprofile;
-pub use r_engine_base::output;
-pub use r_engine_base::profile;
-pub mod profiler {
-    pub use r_engine_base::profiler::attribution;
-    pub use r_engine_base::profiler::caches;
-    pub use r_engine_base::profiler::cpu;
-    pub use r_engine_base::profiler::hw;
-    pub use r_engine_base::profiler::in_base;
-    pub use r_engine_base::profiler::memory;
-    pub use r_engine_base::profiler::prices;
-    pub mod report {
-        pub use r_engine_base::profiler::report::in_base;
-    }
-    pub use r_engine_base::profiler::stats;
-    pub use r_engine_base::profiler::time;
-    pub use r_engine_base::profiler::vm;
-}
-pub use r_engine_base::reflection;
-pub mod scheduler {
-    pub use r_engine_base::scheduler::in_base;
-}
-pub mod services {
-    pub mod reflection_data {
-        pub use r_engine_base::services::reflection_data::in_base;
-    }
-}
-pub mod signal {
-    pub use r_engine_base::signal::in_base;
-}
-pub use r_engine_base::sort;
-pub use r_engine_base::testing;
-pub use r_engine_base::timing;
-pub mod trace {
-    pub use r_engine_base::trace::in_base;
-}
-pub use r_engine_base::value;
-pub use r_engine_base::video_info;
-pub use r_engine_base::vm_assert;
-pub use r_engine_base::watchdog;
+
 pub mod world {
     pub mod convex;
-    pub mod frame {
-        pub use r_engine_base::world::frame::in_base;
-    }
     pub mod gravity {
         #[doc(hidden)]
         pub mod in_solver;
@@ -129,7 +47,7 @@ pub mod world {
                 #[doc(hidden)]
                 pub mod in_solver;
                 #[allow(unused_imports)] pub(crate) use crate::world::physics::collide::Pose;
-                #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+                pub(crate) use crate::InstanceId;
             }
             pub mod cylindrical {
                 #[doc(hidden)]
@@ -152,7 +70,7 @@ pub mod world {
             pub mod inputs {
                 #[doc(hidden)]
                 pub mod in_solver;
-                #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+                pub(crate) use r_engine_support::ids::NameId;
             }
             pub mod pivot_pairs;
             pub mod torsion {
@@ -185,4 +103,3 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::physics::in_solver::Substep;
     }
 }
-#[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;

@@ -120,17 +120,20 @@ function workspace() {
 
 test("building one library crate skips r-engine-deps and crates that can build alongside it", () => {
 	const packages = new Map(workspace().packages.map(pkg => [pkg.name, pkg]));
-	function excludes(start, forbidden) {
+	function excludes(start, forbidden, { allTargets = false } = {}) {
 		assert.ok(packages.has(start), `missing workspace crate ${start}`);
 		// Iterating a Map visits the paths we add as we go. Cargo gives the package's name even for a
 		// renamed dependency. Include optional and target-specific edges so the check covers every build.
 		const paths = new Map([[start, start]]);
 		for (const [name, route] of paths) {
 			for (const dep of packages.get(name).dependencies) {
-				if (dep.kind === "dev" || !packages.has(dep.name) || paths.has(dep.name)) continue;
+				// --all-targets builds the selected package's dev dependencies. Its dependencies' tests stay out.
+				if (dep.kind === "dev" && !(allTargets && name === start)) continue;
+				if (paths.has(dep.name)) continue;
 				const next = `${route} -> ${dep.name}`;
 				assert.ok(!forbidden.includes(dep.name), `unexpected build dependency: ${next}`);
-				paths.set(dep.name, next);
+				// --no-deps still names external crates on each workspace edge.
+				if (packages.has(dep.name)) paths.set(dep.name, next);
 			}
 		}
 	}
@@ -146,7 +149,13 @@ test("building one library crate skips r-engine-deps and crates that can build a
 		if (kind === null && packages.has(name) && name !== "r-engine-deps") excludes(name, ["r-engine-deps"]);
 	}
 
+	// A focused check of these crates, including their tests, shouldn't build the VM or warm the full library.
+	const vm = ["r-engine-base", "r-engine-deps", "lune-roblox", "lune-utils", "mlua", "mlua-sys", "luau0-src"];
+	for (const name of ["support", "solver", "profiler"]) excludes(`r-engine-${name}`, vm, { allTargets: true });
+	assert.deepEqual(packages.get("r-engine-support").dependencies, [], "support uses only the standard library");
+
 	// World can depend on physics. Likewise motion, sync and record can depend on one another in build order.
+	independent("base", "solver", "profiler");
 	independent("luacore", "kinds");
 	independent("script", "physics");
 	independent("script", "world");

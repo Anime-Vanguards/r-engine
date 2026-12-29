@@ -6,7 +6,7 @@
 //! and permute the slice in place via a single non-generic byte-swap routine.
 
 #[doc(hidden)]
-pub mod order;
+pub use r_engine_support::sort::order;
 
 pub(crate) use order::{by, by_key};
 

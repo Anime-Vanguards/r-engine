@@ -74,12 +74,13 @@ docs/engine.md         Public engine contract: architecture, rules, and formats
 
 ## Crates
 
-The public crate `r-engine` wires together 20 library crates. Each has a manifest in `crates/` and a root file
+The public crate `r-engine` wires together 21 library crates. Each has a manifest in `crates/` and a root file
 `src/crate_<name>.rs` that names the modules it compiles. Their source stays in the folders above.
 `r-engine-deps` is an empty crate for building the full set of outside libraries with the same features as the public crate.
 The individual library crates can build without it.
 
 ```text
+r-engine-support   instance and reflection IDs, job environment tracking, test mode, sorting by index
 r-engine-base      compiled-in data, reflection, values, costs, file helpers, the watchdog, the profilers' counters
 r-engine-luacore   the lowest part of the Luau API: arguments, method tables, raw access to the VM
 r-engine-project   Rojo mounting, project files, model plans, model assets
@@ -104,6 +105,8 @@ r-engine-top       profile reports, `r-engine serve`, Lune runs
 
 Cargo can build these parts independently once their shared inputs are ready.
 
+- Base, Solver and Profiler share Support. To check the solver or the report writer without building Luau, run
+  `cargo check -p r-engine-solver` or `cargo check -p r-engine-profiler`.
 - Luacore and Kinds both feed Engine. Project and Solver provide types for Kinds.
 - Script can build alongside Physics and World. World uses Physics.
 - Sound, Anim and GUI use Script and World. Services connects the three, including terrain and CSG operations that use meshes.

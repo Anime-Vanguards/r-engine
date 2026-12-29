@@ -55,7 +55,7 @@ pub mod editable {
     pub mod in_base;
     #[allow(unused_imports)] pub(crate) use crate::dom::in_base::InstanceId;
 }
-pub mod env_track;
+pub use r_engine_support::env_track;
 pub mod files;
 pub mod hostcall;
 #[doc(hidden)]
@@ -146,7 +146,7 @@ pub mod signal {
 }
 pub mod sort;
 #[doc(hidden)]
-pub mod testing;
+pub use r_engine_support::testing;
 pub mod timing;
 pub mod trace {
     #[doc(hidden)]

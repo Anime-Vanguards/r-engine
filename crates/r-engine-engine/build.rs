@@ -7,7 +7,7 @@ mod conversion;
 mod digest;
 
 /// This crate and those below it. (What stands above can't take part in a conversion.)
-const CRATES: &[&str] = &["base", "luacore", "project", "solver", "kinds", "engine"];
+const CRATES: &[&str] = &["support", "base", "luacore", "project", "solver", "kinds", "engine"];
 
 fn main() {
     digest::write("conversion_digest.rs", &digest::material(conversion::INPUTS, CRATES));
