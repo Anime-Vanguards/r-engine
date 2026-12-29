@@ -63,6 +63,8 @@ pub fn notify_changed_hooks(state: &mut State, reflection: &Reflection, hooks: &
     }
     hooks.run_property_changed(state, id, name);
     super::super::services::body_colors::property_changed(state, reflection, hooks, id, name);
+    // (a ViewportFrame's view follows its CurrentCamera: world/camera.rs)
+    super::super::world::camera::viewed(state, reflection, hooks, id, name, old.as_ref());
     if name == K::Name as NameId
         && !state.sched.child_waiters_empty()
         && let Some(parent) = state.dom.at(id).parent

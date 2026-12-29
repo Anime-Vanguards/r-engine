@@ -1,0 +1,53 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording viewport_current_camera-2026-12-29
+# frame time: server / client, over 240 Heartbeats at each session's start: 106.9 fps (mean 9.36 ms, sd 7.42 ms, 4.98-60.91 ms) / 77.4 fps (mean 12.93 ms, sd 9.87 ms, 3.99-78.95 ms), 87.8 fps (mean 11.39 ms, sd 2.75 ms, 8.18-32.92 ms) / 92.6 fps (mean 10.79 ms, sd 1.07 ms, 8.97-14.96 ms), 83.4 fps (mean 11.98 ms, sd 2.83 ms, 8.97-37.12 ms) / 88.1 fps (mean 11.35 ms, sd 1.06 ms, 9.26-15.05 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-29
+server: moved, given | Server | Changed: CurrentCamera, Parent
+server: another, given | Server | Changed: CurrentCamera, Parent
+server: nil, given | Server | Changed: CurrentCamera, Parent
+server: nil and back, given | Server | Changed: CurrentCamera, Parent
+server: left alone, given | Server | Changed: CurrentCamera, Parent
+server: away and back, given | Server | Changed: CurrentCamera, Parent
+server: never given one, away and back, given | nil | Changed: Parent
+server: moved, written | Server | Changed: none
+server: another, written | Second | Changed: CurrentCamera
+server: nil, written | nil | Changed: CurrentCamera
+server: nil and back, written | Server | Changed: CurrentCamera, CurrentCamera
+server: left alone, written | Server | Changed: none
+server: away and back, written | Server | Changed: Parent, Parent
+server: never given one, away and back, written | nil | Changed: Parent, Parent
+client: moved, arrived | nil | Changed: none
+client: moved, given | Client | Changed: CurrentCamera
+client: another, arrived | nil | Changed: none
+client: another, given | Client | Changed: CurrentCamera
+client: nil, arrived | nil | Changed: none
+client: nil, given | Client | Changed: CurrentCamera
+client: nil and back, arrived | nil | Changed: none
+client: nil and back, given | Client | Changed: CurrentCamera
+client: left alone, arrived | nil | Changed: none
+client: left alone, given | Client | Changed: CurrentCamera
+client: away and back, arrived | nil | Changed: none
+client: away and back, given | Client | Changed: CurrentCamera
+client: never given one, away and back, arrived | nil | Changed: none
+client: never given one, away and back, given | Client | Changed: CurrentCamera
+client: moved, the server's written | Client | Changed: none
+client: moved, its own moved | Client | Changed: none
+client: moved, nil | nil | Changed: CurrentCamera
+client: another, the server's written | Client | Changed: none
+client: another, its own moved | Client | Changed: none
+client: another, nil | nil | Changed: CurrentCamera
+client: nil, the server's written | Client | Changed: none
+client: nil, its own moved | Client | Changed: none
+client: nil, nil | nil | Changed: CurrentCamera
+client: nil and back, the server's written | Client | Changed: none
+client: nil and back, its own moved | Client | Changed: none
+client: nil and back, nil | nil | Changed: CurrentCamera
+client: left alone, the server's written | Client | Changed: none
+client: left alone, its own moved | Client | Changed: none
+client: left alone, nil | nil | Changed: CurrentCamera
+client: away and back, the server's written | Client | Changed: Parent, Parent
+client: away and back, its own moved | Client | Changed: none
+client: away and back, nil | nil | Changed: CurrentCamera
+client: never given one, away and back, the server's written | Client | Changed: Parent, Parent
+client: never given one, away and back, its own moved | Client | Changed: none
+client: never given one, away and back, nil | nil | Changed: CurrentCamera

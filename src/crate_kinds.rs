@@ -556,6 +556,7 @@ pub mod world {
         #[doc(hidden)]
         pub mod in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
     }
     pub mod camera_moves {

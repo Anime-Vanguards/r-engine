@@ -275,7 +275,12 @@ const VISUAL: &[(&str, &[(&str, Track)])] = {
         ("UIAspectRatioConstraint", &[("AspectRatio", Plain), ("AspectType", Plain), ("DominantAxis", Plain)]),
         ("UITextSizeConstraint", &[("MinTextSize", Plain), ("MaxTextSize", Plain)]),
         ("UIFlexItem", &[("FlexMode", Plain), ("GrowRatio", Plain), ("ShrinkRatio", Plain), ("ItemLineAlignment", Plain)]),
-        ("ViewportFrame", &[("ImageTransparency", Plain), ("ImageColor3", Plain), ("Ambient", Plain), ("LightColor", Plain), ("LightDirection", Plain)]),
+        // (its view as files keep it, which follows its CurrentCamera, a reference no file holds: world/camera.rs `viewed`; a window's is
+        // skewed every frame to look through its face)
+        ("ViewportFrame", &[
+            ("ImageTransparency", Plain), ("ImageColor3", Plain), ("Ambient", Plain), ("LightColor", Plain), ("LightDirection", Plain),
+            ("CameraCFrame", Plain), ("CameraFieldOfView", Plain),
+        ]),
         // a group drawn as one image: its fade and its tint (issue 91: a menu fading in drew frozen at its first value)
         ("CanvasGroup", &[("GroupTransparency", Plain), ("GroupColor3", Plain)]),
         ("Lighting", &[
@@ -1010,7 +1015,6 @@ struct SnapshotPlan {
     is_part: bool,
     is_attachment: bool,
     is_bone: bool,
-    is_viewport: bool,
     is_explosion: bool,
     is_solid: bool,
     tracked: Vec<TrackedProp>,
@@ -1277,9 +1281,6 @@ pub struct Inner {
     screens: FxHashMap<InstanceId, InstanceId>,
     /// Per class: how the walk takes it (SKIPPED, CLOSED)
     walks_by_class: Vec<Option<Walk>>,
-    /// The ViewportFrame records each camera is, or was, the CurrentCamera of (their CameraCFrame and CameraFieldOfView
-    /// follow the one they have: [`follow_camera`]; a window's is skewed every frame to look through its face)
-    viewports: FxHashMap<InstanceId, Vec<usize>>,
     /// Whether the run is a client's (it has a local player): only a client's recording keeps players, teams and switches
     client: bool,
     /// The Players service's Players and the Teams service's Teams the last walk found, by the scene service keeping them
@@ -1416,7 +1417,7 @@ impl Recorder {
                 state.names_of.insert(name, property.into());
             }
         }
-        for property in ["Transparency", "Enabled", "Visible", "CameraCFrame", "CameraFieldOfView"] {
+        for property in ["Transparency", "Enabled", "Visible"] {
             if let Some(name) = engine.reflection.name_id(property) {
                 state.property_names.insert(name, property.to_string());
             }
@@ -1571,7 +1572,6 @@ impl Recorder {
                 && Some(id) != inner.walked_lighting
                 && lighting_class != Some(state.dom.at(id).class)
                 && !inner.by_id.contains_key(&id)
-                && !inner.viewports.contains_key(&id)
                 && inner.terrain_clouds.is_none_or(|c| state.dom.at(id).class != c.clouds)
             {
                 return;
@@ -3129,8 +3129,8 @@ fn every_gui_property() -> bool {
 /// name drawn 118 GUI pixels right of the head). An enum is stepped (no value lies between two of its items), and so is a
 /// font (a FontFace: `encode::to_json`); a value playback cannot set is left out where it is read ([`current`]); a
 /// reference is a reference's, and a Content is its string sibling's view, which the list names where it is drawn. One no
-/// script can read or write (a ViewportFrame's CameraCFrame and CameraFieldOfView: [`follow_camera`]) is left out too: the
-/// instance never holds it, so reading it gives its type's zero.
+/// script can read or write is left out too: the instance never holds it, so reading it gives its type's zero (a ViewportFrame's
+/// CameraCFrame and CameraFieldOfView, which it does hold, are in [`VISUAL`]).
 fn gui_properties(inner: &mut Inner, engine: &Engine, class: ClassId, list: &mut Vec<(NameId, Track, Option<NameId>)>) {
     let reserved = |property: &str| matches!(property, "Parent" | "Name" | "ClassName" | "Tags" | "Attributes" | "Source");
     for (property, data_type) in encode::serialized_properties(class_name(engine, class)) {
@@ -3295,48 +3295,6 @@ fn walk_of(inner: &mut Inner, engine: &Engine, class: ClassId) -> Walk {
             Walk::Open
         }
     })
-}
-
-/// A ViewportFrame's CurrentCamera, when it has one.
-fn viewport_camera(state: &State, engine: &Engine, frame: InstanceId) -> Option<InstanceId> {
-    let name = engine.reflection.name_id("CurrentCamera")?;
-    state.dom.raw_get(frame, name).and_then(Value::as_instance).filter(|&camera| state.dom.get(camera).is_some())
-}
-
-/// A camera as a ViewportFrame saves it: (property, file value, playback value) of CameraCFrame and
-/// CameraFieldOfView (a window's skewed CFrame kept as it is).
-fn camera_values(state: &State, engine: &Engine, camera: InstanceId) -> Vec<(NameId, Variant, Json)> {
-    let mut values = Vec::new();
-    let read = |name: &str| engine.reflection.name_id(name).and_then(|n| state.dom.raw_get(camera, n));
-    if let Some(name) = engine.reflection.name_id("CameraCFrame") {
-        let transform = frame::affine_of(read("CFrame"));
-        values.push((name, Variant::CFrame(frame::from_affine(&transform)), cframe_json(&transform)));
-    }
-    if let (Some(name), Some(fov)) = (engine.reflection.name_id("CameraFieldOfView"), read("FieldOfView").and_then(Value::as_number)) {
-        values.push((name, Variant::Float32(fov as f32), encode::number(fov)));
-    }
-    values
-}
-
-/// A recorded ViewportFrame's camera values as its CurrentCamera has them now: when that camera moves, when the frame is given
-/// another and when the frame comes back (nothing was followed while it was away). A camera it no longer looks through moves
-/// nothing.
-fn follow_camera(inner: &mut Inner, state: &State, engine: &Engine, index: usize) {
-    let Some(camera) = viewport_camera(state, engine, inner.records[index].id) else { return };
-    let frames = inner.viewports.entry(camera).or_default();
-    if !frames.contains(&index) {
-        frames.push(index);
-    }
-    let frame = inner.frame;
-    for (property, _, json) in camera_values(state, engine, camera) {
-        let changed = {
-            let cursor = if inner.fast_paths { inner.stream.as_deref().and_then(|s| s.cursor_of(index)) } else { None };
-            change_with_cursor(&mut inner.records[index], property, Track::Plain, json, frame, cursor)
-        };
-        if changed {
-            inner.mark_touched(index);
-        }
-    }
 }
 
 /// A Camera in the world, outside any GUI (`id` is in the Workspace): not recorded itself, but what is parented to it is drawn
@@ -3761,7 +3719,6 @@ fn snapshot_plan(inner: &mut Inner, engine: &Engine, class: ClassId) -> Arc<Snap
         is_part: is_a(engine, class, "BasePart"),
         is_attachment: is_a(engine, class, "Attachment"),
         is_bone: is_a(engine, class, "Bone"),
-        is_viewport: class_name == "ViewportFrame",
         is_explosion: class_name == "Explosion",
         is_solid: is_a(engine, class, "PartOperation"),
         tracked: tracked_props,
@@ -4405,20 +4362,6 @@ fn appear(inner: &mut Inner, state: &State, engine: &Engine, id: InstanceId, par
             record.file.insert(name, value);
         }
     };
-    // a ViewportFrame's camera as Roblox files keep it: its CameraCFrame and CameraFieldOfView (the
-    // CurrentCamera reference is not saved), followed as the camera moves (sample_changes)
-    if plan.is_viewport {
-        let index = inner.records.len();
-        if let Some(camera) = viewport_camera(state, engine, id) {
-            inner.viewports.entry(camera).or_default().push(index);
-            for (name, variant, json) in camera_values(state, engine, camera) {
-                let key = ustr(engine.reflection.name(name));
-                record.properties.retain(|(property, _)| *property != key);
-                record.properties.push((key, variant));
-                put_file(&mut record, &mut pending_hashes, name, json);
-            }
-        }
-    }
     let face_controls = is_a(engine, class, "FaceControls");
     // the file's values of what is tracked
     for prop in &plan.tracked {
@@ -4683,9 +4626,6 @@ fn resample(inner: &mut Inner, state: &State, engine: &Engine, index: usize) {
                 }
             }
         }
-    }
-    if class_name(engine, class) == "ViewportFrame" {
-        follow_camera(inner, state, engine, index);
     }
 }
 
@@ -5679,26 +5619,10 @@ fn sample_changes(inner: &mut Inner, state: &State, engine: &Rc<Engine>, lightin
     let mut dirty_ids = std::mem::take(&mut inner.dirty_ids);
     dirty_ids.clear();
     let lighting_id = lighting;
-    let has_viewports = !inner.viewports.is_empty();
     let frame_ids = inner.frame_ids;
-    let camera_names = (frame_ids.cframe, engine.reflection.name_id("FieldOfView"), engine.reflection.name_id("CurrentCamera"));
     for (id, name) in dirty {
         if collect_dirty_ids {
             dirty_ids.push(id);
-        }
-        // a moved camera moves the ViewportFrames that look through it; a frame given another camera
-        // looks through that one
-        if has_viewports && (Some(name) == camera_names.0 || Some(name) == camera_names.1) && let Some(frames) = inner.viewports.get(&id).cloned() {
-            for index in frames {
-                if inner.present.get(index).copied().unwrap_or(false) {
-                    follow_camera(inner, state, engine, index);
-                }
-            }
-            continue;
-        }
-        if Some(name) == camera_names.2 && let Some(&index) = inner.by_id.get(&id) {
-            follow_camera(inner, state, engine, index);
-            continue;
         }
         let clouds = inner.terrain_clouds.is_some_and(|found| found.holds(state, id));
         // (a recording that states its light takes the drawn clouds whole: sample_clouds)

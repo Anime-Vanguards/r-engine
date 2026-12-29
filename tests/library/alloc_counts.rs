@@ -1,5 +1,5 @@
 //! Counting-allocator integration tests: loopback pair idle allocations and memory footprint (src/loopback), world
-//! spatial query and BulkMoveTo peak heap bounds (src/world), and a run's peak heap over its `--seconds`
+//! spatial query and BulkMoveTo peak heap bounds and a followed camera's changes (src/world), and a run's peak heap over its `--seconds`
 //! (src/record/run.rs). The suites count their own thread's allocations and live/peak heap bytes through one
 //! thread-local global allocator so the engine test binary links once.
 
@@ -474,6 +474,47 @@ use r_engine::world::physics::terrain::GroundInWorld as _;
         });
         eprintln!("peak heap over a BulkMoveTo of 1,000,000 holes and a part: {peak} B");
         assert!(peak < 100_000, "the move rose the heap {peak} B");
+    }
+
+    /// A camera's changes allocate as much with a hundred ViewportFrames that look through it as with none, whether the frames take
+    /// another view (CFrame, FieldOfView) or keep theirs (Focus), once each has changed before.
+    #[test]
+    fn a_cameras_changes_allocate_nothing_for_the_frames_that_follow_it() {
+        let emulator = Emulator::start(Engine::new(Options { mode: "play".into(), ..Options::default() }).unwrap(), &ProjectSpec::default()).unwrap();
+        run(
+            &emulator,
+            "Setup",
+            r#"
+            local Places = { CFrame.new(1, 2, 3), CFrame.new(4, 5, 6) }
+            local function Followed(Count)
+                local Cam, Frames = Instance.new("Camera"), {}
+                for Index = 1, Count do
+                    Frames[Index] = Instance.new("ViewportFrame")
+                    Frames[Index].CurrentCamera = Cam
+                end
+                return { Cam = Cam, Frames = Frames }
+            end
+            shared.Cameras = { None = Followed(0), Hundred = Followed(100) }
+            function shared.Change(Name, Property)
+                local Cam = shared.Cameras[Name].Cam
+                for Index = 1, 1000 do
+                    Cam[Property] = if Property == "FieldOfView" then 40 + Index % 2 else Places[Index % 2 + 1]
+                end
+            end
+            "#,
+        );
+        emulator.step(1.0 / 60.0).unwrap();
+        for property in ["Focus", "CFrame", "FieldOfView"] {
+            let [none, hundred] = ["None", "Hundred"].map(|name| {
+                let change = format!("shared.Change('{name}', '{property}')");
+                run(&emulator, "Warm", &change);
+                let before = super::allocations();
+                run(&emulator, "Change", &change);
+                super::allocations() - before
+            });
+            eprintln!("allocations over 1,000 changes of a camera's {property}: {none} with no frame, {hundred} with 100");
+            assert!(hundred < none + 50, "1,000 changes of {property}: {none} allocations with no frame, {hundred} with 100");
+        }
     }
 
     /// Plain steady-state reparents inside the Workspace avoid eager ChildRemoved signal argument allocations and reuse

@@ -1540,6 +1540,182 @@ fn a_clients_new_cameras_look_lower_once_a_script_wrote_nil() {
     }
 }
 
+/// A change of a Camera is paid for by each ViewportFrame that looks through it: more for one that takes another view than for one whose
+/// view stays, as with a Focus, and nothing for a write of the value held (cost.rs views_followed).
+#[test]
+fn a_cameras_change_is_charged_for_each_frame_that_looks_through_it() {
+    let (lua, engine) = start_play();
+    let script = r##"
+        task.wait()
+        local function Spent(Count, Write)
+            local Cam = Instance.new("Camera")
+            local Frames = table.create(Count)
+            for Index = 1, Count do
+                Frames[Index] = Instance.new("ViewportFrame")
+                Frames[Index].CurrentCamera = Cam
+            end
+            Write(Cam, 1)
+            task.wait()
+            local Start = os.clock()
+            Write(Cam, 2)
+            local Took = os.clock() - Start
+            assert(#Frames == Count)
+            return Took
+        end
+        local function Check(Name, Price, Write)
+            -- (the first write of its kind costs more)
+            Spent(0, Write)
+            local None = Spent(0, Write)
+            for _, Count in { 10, 1000 } do
+                local Each = (Spent(Count, Write) - None) / Count
+                assert(math.abs(Each - Price) < 1e-9, string.format("%s with %d frames: %.4g a frame, not %.4g", Name, Count, Each, Price))
+            end
+        end
+        Check("CFrame", VIEW_TAKEN, function(Cam, Value) Cam.CFrame = CFrame.new(Value, 0, 0) end)
+        Check("FieldOfView", VIEW_TAKEN, function(Cam, Value) Cam.FieldOfView = 40 + Value end)
+        Check("PivotTo", VIEW_TAKEN, function(Cam, Value) Cam:PivotTo(CFrame.new(Value, 0, 0)) end)
+        Check("Focus", VIEW_KEPT, function(Cam, Value) Cam.Focus = CFrame.new(Value, 0, 0) end)
+        Check("the same CFrame", 0, function(Cam) Cam.CFrame = CFrame.new(1, 0, 0) end)
+    "##
+    .replace("VIEW_TAKEN", &format!("{:e}", crate::cost::VIEW_TAKEN))
+    .replace("VIEW_KEPT", &format!("{:e}", crate::cost::VIEW_KEPT));
+    run(&lua, &engine, &script);
+}
+
+/// What a script's lines cost in a boundary profile (src/boundary.rs), and what its clock and the charge tally (cost.rs enable_tally, which
+/// `source` reads with `__tallied`) said they took: `source` prints those two last, then `steps` frames pass. A line's row: its seconds,
+/// and its writes that changed nothing.
+fn profiled(source: &str, steps: u32) -> (impl Fn(&str, &str) -> (f64, u64), [f64; 2]) {
+    let (lua, engine) = start_play();
+    let tallied = lua.create_function(|_, ()| Ok(crate::cost::tallied())).expect("tallied");
+    engine.lua.borrow().shared.clone().expect("shared globals").raw_set("__tallied", tallied).expect("__tallied");
+    let temp = crate::test_temp::Temp::new("camera-profile");
+    let path = temp.join("data.json");
+    crate::boundary::begin(crate::boundary::Config { out: path.clone(), top: 5, phase: None });
+    crate::luau_profile::install(&lua);
+    run(&lua, &engine, source);
+    for _ in 0..steps {
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    }
+    let text = crate::boundary::finish().expect("report");
+    let report: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("report file")).expect("json");
+    let took = engine.state.borrow().output.entries.last().expect("two times").message.split(' ').map(|time| time.parse().expect("a time")).collect::<Vec<f64>>();
+    // (a run without a frame has its rows by one second)
+    let seconds = Some(report["emulated_seconds"].as_f64().unwrap()).filter(|&seconds| seconds > 0.0).unwrap_or(1.0);
+    let lines = source.lines().map(|line| line.trim().to_string()).collect::<Vec<_>>();
+    let row = move |member: &str, line: &str| {
+        let at = lines.iter().position(|found| found == line).unwrap_or_else(|| panic!("no line {line}")) as i64 + 1;
+        let rows = report["by_site_count"].as_array().unwrap();
+        let row = rows.iter().find(|row| row["member"] == member && row["line"] == at).unwrap_or_else(|| panic!("no {member} at line {at}\n{text}"));
+        (row["cost_ms_per_s"].as_f64().unwrap() * 1e-3 * seconds, row["unchanged_writes"].as_u64().unwrap())
+    };
+    (row, took.try_into().expect("two times"))
+}
+
+/// A profile books what the ViewportFrames that follow a camera cost to the write or call that changed it, whose own crossing is recorded
+/// after the change (a property's write) or before it (Parent, a method, PivotTo in the engine's Luau), and nothing to the operation
+/// before it; the clock takes the same, and so does the charge tally, once. A tween's step, the engine's own, is on no line.
+#[test]
+fn a_profile_books_a_cameras_followers_to_what_changed_it() {
+    use crate::cost::{VIEW_KEPT, VIEW_TAKEN};
+    const BEFORE: &str = "Other.Transparency = 0";
+    let near = |got: f64, want: f64, what: &str| assert!((got - want).abs() < 1e-9, "{what}: {got:.4e} s, not {want:.4e}");
+    // (the script's own work, which the clock takes too, isn't the same to the nanosecond with a thousand frames and with none)
+    let clock = |got: f64, want: f64, what: &str| assert!((got - want).abs() < 5e-7, "{what} on the clock: {got:.4e} s, not {want:.4e}");
+    // (the tally is the thread's, its switch the process's: the tests beside this one count theirs as long as it's on)
+    struct Tally;
+    impl Drop for Tally {
+        fn drop(&mut self) {
+            crate::cost::disable_tally();
+        }
+    }
+    let _tally = Tally;
+    crate::cost::enable_tally();
+    for (member, change, each) in [
+        ("Camera.FieldOfView", "Cam.FieldOfView = 41", VIEW_TAKEN),
+        ("Camera.CFrame", "Cam.CFrame = Place", VIEW_TAKEN),
+        ("Camera.Focus", "Cam.Focus = Place", VIEW_KEPT),
+        ("Instance.Parent", "Cam.Parent = Home", VIEW_KEPT),
+        ("Camera.TiltUnits", "Cam:TiltUnits(1)", VIEW_TAKEN),
+        ("PVInstance.PivotTo", "Cam:PivotTo(Place)", VIEW_TAKEN),
+    ] {
+        let [none, all] = [0, 1000].map(|count| {
+            let source = format!(
+                "local Cam, Other, Home, Place = Instance.new('Camera'), Instance.new('Part'), Instance.new('Folder'), CFrame.new(1, 2, 3)
+                local Frames = {{}}
+                for Index = 1, {count} do
+                    Frames[Index] = Instance.new('ViewportFrame')
+                    Frames[Index].CurrentCamera = Cam
+                end
+                task.wait()
+                local Start, Tallied = os.clock(), __tallied()
+                {BEFORE}
+                {change}
+                print(string.format('%.17g %.17g', os.clock() - Start, __tallied() - Tallied))"
+            );
+            let (row, took) = profiled(&source, 0);
+            let before = row("BasePart.Transparency", BEFORE);
+            assert_eq!(before.1, 1, "{change}: the write before it changes nothing");
+            (before.0, row(member, change), took)
+        });
+        near(all.0, none.0, &format!("the write before {change}"));
+        near(all.1.0 - none.1.0, 1000.0 * each, change);
+        clock(all.2[0] - none.2[0], 1000.0 * each, change);
+        near(all.2[1] - none.2[1], 1000.0 * each, &format!("{change} in the tally"));
+        assert_eq!((none.1.1, all.1.1), (0, 0), "{change} changes the camera");
+    }
+    let [none, all] = [0, 1000].map(|count| {
+        let source = format!(
+            "local Cam, Other = Instance.new('Camera'), Instance.new('Part')
+            Cam.Parent = workspace
+            local Frames = {{}}
+            for Index = 1, {count} do
+                Frames[Index] = Instance.new('ViewportFrame')
+                Frames[Index].CurrentCamera = Cam
+            end
+            game:GetService('TweenService'):Create(Cam, TweenInfo.new(1), {{ FieldOfView = 100 }}):Play()
+            print('0 0')
+            {BEFORE}"
+        );
+        profiled(&source, 3).0("BasePart.Transparency", BEFORE).0
+    });
+    near(all, none, "the last write before a tween's steps");
+}
+
+/// A write of other radians that FieldOfView reads as the same number changes the camera (Changed fires, and a ViewportFrame takes the new
+/// angle): it costs what any other change of it does and a profile counts it as one, with a frame that looks through the camera or none;
+/// the same angle again changes nothing.
+#[test]
+fn a_close_field_of_view_is_a_change_with_and_without_a_frame() {
+    use crate::cost::{VIEW_TAKEN, WRITE_QUIET};
+    let near = |got: f64, want: f64, what: &str| assert!((got - want).abs() < 1e-12, "{what}: {got:.6e} s, not {want:.6e}");
+    let costs = [0, 1].map(|count| {
+        let source = format!(
+            "local Cam = Instance.new('Camera')
+            local Frames = {{}}
+            for Index = 1, {count} do
+                Frames[Index] = Instance.new('ViewportFrame')
+                Frames[Index].CurrentCamera = Cam
+            end
+            Cam.FieldOfView = 50 -- (the frame's first two changes cost more)
+            Cam.FieldOfView = 45
+            Cam.FieldOfView = 40.4
+            Cam.FieldOfView = 40.40000534057617 -- another
+            Cam.FieldOfView = 40.40000534057617 -- the same
+            assert(Cam.FieldOfView == 40.400001525878906)
+            print('0 0')"
+        );
+        let (row, _) = profiled(&source, 0);
+        let [first, close, same] = ["Cam.FieldOfView = 40.4", "Cam.FieldOfView = 40.40000534057617 -- another", "Cam.FieldOfView = 40.40000534057617 -- the same"]
+            .map(|line| row("Camera.FieldOfView", line));
+        assert_eq!((first.1, close.1, same.1), (0, 0, 1), "{count} frames: the writes that changed nothing");
+        near(close.0, first.0, "the close angle");
+        near(same.0, WRITE_QUIET, "the same angle again");
+        close.0
+    });
+    near(costs[1] - costs[0], VIEW_TAKEN, "the frame");
+}
+
 /// A Camera refuses a CFrame write that is not finite or has a rotation entry of 1.2 or more (Studio 0.747, a client and a server:
 /// tools/parity/probes/camera_finite.luau): CFrame and CoordinateFrame keep what they hold and fire nothing, and the write costs
 /// what an unchanged one does; Focus takes anything; PanUnits, TiltUnits and ZoomToExtents leave the CFrame as it was when theirs
@@ -11760,7 +11936,8 @@ fn camera_roll_render_cframe_and_the_legacy_methods() {
 }
 
 /// A camera's FieldOfView stays within 1 to 120 degrees and ignores a NaN written, on a new camera and the CurrentCamera alike, also
-/// at the end of a tween (measured in a playing client, Studio 0.748); a write the limit leaves as it was fires no Changed.
+/// at the end of a tween (measured in a playing client, Studio 0.748); a write the limit leaves as it was fires no Changed. One of another
+/// angle that reads the same number does (Studio 0.751, a play test's client).
 #[test]
 fn camera_field_of_view_stays_within_its_limits() {
     check_running(
@@ -11790,6 +11967,18 @@ fn camera_field_of_view_stays_within_its_limits() {
         Cam.FieldOfView = 60
         task.wait()
         assert(Fired == 1, Fired)
+        local Named = {}
+        local Listening = Cam.Changed:Connect(function(Property)
+            table.insert(Named, Property)
+        end)
+        for _, Angle in { 40.4, 40.40000534057617, 40.40000534057617 } do
+            Cam.FieldOfView = Angle
+            assert(Cam.FieldOfView == 40.400001525878906, Cam.FieldOfView)
+        end
+        task.wait()
+        local Each = "FieldOfView DiagonalFieldOfView MaxAxisFieldOfView"
+        assert(table.concat(Named, " ") == `{Each} {Each}`, table.concat(Named, " "))
+        Listening:Disconnect()
         Cam.FieldOfView = 70
         game:GetService("TweenService"):Create(Cam, TweenInfo.new(0.1), { FieldOfView = 200 }):Play()
         task.wait(0.3)

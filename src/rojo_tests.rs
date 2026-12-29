@@ -968,6 +968,31 @@ fn a_rojo_target_on_a_property_that_is_no_ref_is_reported_in_rojos_words() {
     assert!(lines.iter().any(|line| line == "print: kit true "), "{lines:?}");
 }
 
+/// A ViewportFrame's CurrentCamera is in no place Studio reads: a frame whose project gives it one by a Ref attribute has none, beside an
+/// ObjectValue that has its own
+#[test]
+fn a_rojo_target_gives_a_viewport_frame_no_camera() {
+    let root = scratch("ref-camera");
+    let tree = r#"{"$className": "Folder", "Lens": {"$className": "Camera", "$id": "lens"}, "Frame": {"$className": "ViewportFrame", "$attributes": {"Rojo_Target_CurrentCamera": "lens"}}, "Value": {"$className": "ObjectValue", "$attributes": {"Rojo_Target_Value": "lens"}}}"#;
+    write(
+        &root,
+        &[
+            ("place/default.project.json", &format!(r#"{{"name": "P", "tree": {{"$className": "DataModel", "ReplicatedStorage": {{"Built": {tree}}}}}}}"#)),
+            ("kit/default.project.json", &format!(r#"{{"name": "Kit", "tree": {tree}}}"#)),
+            (
+                "Harness.luau",
+                "return function(Context)\n for _, Views in { game:GetService('ReplicatedStorage').Built, Context.Mount('ReplicatedStorage/Kit', Context.KitPath) } do\n print(Views.Name, Views.Frame.CurrentCamera, Views.Value.Value)\n end\n end",
+            ),
+        ],
+    );
+    let harness = root.join("Harness.luau").to_string_lossy().into_owned();
+    let project = root.join("place/default.project.json").to_string_lossy().into_owned();
+    let context = serde_json::json!({ "KitPath": root.join("kit").to_string_lossy() }).to_string();
+    let (_, lines) = run_words(&["--harness", &harness, "--rojo", &project, "--mode", "edit", "--seconds", "0.05", "--context", &context]);
+    let printed: Vec<&str> = lines.iter().filter_map(|line| line.strip_prefix("print: ")).map(str::trim_end).collect();
+    assert_eq!(printed, ["Built nil Lens", "Kit nil Lens"], "{lines:?}");
+}
+
 /// A character a project writes out as nodes, or as files of their own in a folder, loads as the one built from them does: its BodyColors
 /// writes the parts before it, when the Humanoid is before it too. A harness's Context.Mount does so for what it mounted alone, also into
 /// a service where other characters are. A file with brick colours only gives the BodyColors their Color3s, so a clone and a later write

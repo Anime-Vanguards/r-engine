@@ -1485,7 +1485,7 @@ fn a_player_gui_window_is_recorded_under_its_adornee() {
     );
     instance(&scene, &["Portal", "Window", "ViewportFrame", "WorldModel", "Inside"]);
     let frame = instance(&scene, &["Portal", "Window", "ViewportFrame"]);
-    assert!(matches!(frame.properties.get(&rbx_dom_weak::ustr("CameraFieldOfView")), Some(Variant::Float32(fov)) if *fov == 70.0), "{:?}", frame.properties.get(&rbx_dom_weak::ustr("CameraFieldOfView")));
+    assert!(matches!(frame.properties.get(&rbx_dom_weak::ustr("CameraFieldOfView")), Some(Variant::Float32(fov)) if *fov == 1.2217306), "{:?}", frame.properties.get(&rbx_dom_weak::ustr("CameraFieldOfView")));
     let moves = playback["tweens"].as_array().unwrap().iter().chain(playback["actions"].as_array().unwrap()).filter(|entry| entry["target"] == "Portal.Window.ViewportFrame" && (entry["property"] == "CameraCFrame" || entry["set"]["CameraCFrame"].is_array())).count();
     assert!(moves > 0, "the camera's moves are in the playback: {playback}");
     assert_eq!(playback["play"], true, "a recording of play");
@@ -1655,6 +1655,152 @@ fn what_a_viewport_frames_camera_holds_is_recorded_in_the_frame() {
     assert_eq!(motion.len(), 1, "the spinning icon's motion: {}", playback["motion"]);
 }
 
+/// The views a ViewportFrame draws through over a recording (its CameraCFrame's place, its CameraFieldOfView in degrees), first the one it
+/// appears with in the scene file: `path` its place there.
+fn views(playback: &Json, scene: &rbx_dom_weak::WeakDom, path: &[&str]) -> Vec<([f64; 3], f64)> {
+    // (playback.json's numbers have five decimals)
+    let degrees = |radians: f64| (radians.to_degrees() * 1e3).round() / 1e3;
+    let frame = instance(scene, path);
+    let Some(Variant::CFrame(cframe)) = frame.properties.get(&rbx_dom_weak::ustr("CameraCFrame")) else { panic!("{path:?}: no CameraCFrame") };
+    let Some(Variant::Float32(fov)) = frame.properties.get(&rbx_dom_weak::ustr("CameraFieldOfView")) else { panic!("{path:?}: no CameraFieldOfView") };
+    let mut place = [cframe.position.x as f64, cframe.position.y as f64, cframe.position.z as f64];
+    let mut fov = degrees(*fov as f64);
+    let target = path.join(".");
+    let mut changes: Vec<(f64, &str, Json)> = Vec::new();
+    for tween in find(&playback["tweens"], |t| t["target"] == target.as_str()) {
+        let property = tween["property"].as_str().unwrap();
+        changes.extend(tween["keys"].as_array().unwrap().iter().map(|key| (key["at"].as_f64().unwrap(), property, key["value"].clone())));
+    }
+    for action in find(&playback["actions"], |a| a["target"] == target.as_str() && a["set"].is_object()) {
+        changes.extend(action["set"].as_object().unwrap().iter().map(|(property, value)| (action["at"].as_f64().unwrap(), property.as_str(), value.clone())));
+    }
+    changes.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut poses = vec![(place, fov)];
+    let mut at = f64::MIN;
+    for (time, property, value) in &changes {
+        match *property {
+            "CameraCFrame" => place = [0usize, 1, 2].map(|axis| value[axis].as_f64().unwrap()),
+            "CameraFieldOfView" => fov = degrees(value.as_f64().unwrap()),
+            _ => continue,
+        }
+        // (a frame's changes together are one pose)
+        if *time == at {
+            poses.pop();
+        }
+        at = *time;
+        poses.push((place, fov));
+    }
+    poses.dedup();
+    poses
+}
+
+/// A ViewportFrame keeps the view it draws through itself, in the CameraCFrame and CameraFieldOfView of files (radians): its
+/// CurrentCamera's while it has one, and a clone the view its original had, since a clone's CurrentCamera is nil. Written nil, a frame that
+/// had a camera draws through a new frame's view, and one that had none keeps its own. As Studio 0.751 saves each.
+#[test]
+fn a_viewport_frame_keeps_its_view_without_a_camera() {
+    let (playback, _, scene, _) = record(
+        r#"
+        local Board = Instance.new("Part")
+        Board.Name = "Board"
+        Board.Anchored = true
+        local Gui = Instance.new("SurfaceGui")
+        Gui.Name = "Gui"
+        Gui.Parent = Board
+        local function Make(Name: string)
+            local Frame = Instance.new("ViewportFrame")
+            Frame.Name = Name
+            local Camera = Instance.new("Camera")
+            Camera.Name = "Lens"
+            Camera.CFrame = CFrame.new(0, 0, 12)
+            Camera.FieldOfView = 40
+            Camera.Parent = Frame
+            Frame.CurrentCamera = Camera
+            Frame.Parent = Gui
+            return Frame, Camera
+        end
+        local function Copy(Frame: ViewportFrame, Name: string)
+            local Clone = Frame:Clone()
+            Clone.Name = Name
+            Clone.Parent = Gui
+            assert(Clone.CurrentCamera == nil)
+            return Clone
+        end
+        local function Move(Camera: Camera)
+            Camera.CFrame = CFrame.new(6, 8, 16)
+            Camera.FieldOfView = 60
+        end
+        Instance.new("ViewportFrame", Gui).Name = "Never"
+        local Set, SetCamera = Make("Set")
+        Copy(Copy(Set, "Copy"), "CopyOfCopy")
+        Copy(Set, "CopyNil").CurrentCamera = nil
+        Move(SetCamera)
+        Copy(Set, "LateCopy")
+        local Nil, NilCamera = Make("Nil")
+        Nil.CurrentCamera = nil
+        Move(NilCamera)
+        local Own = Copy(Set, "CopyOwn")
+        local OwnCamera = Own:FindFirstChildOfClass("Camera")
+        Own.CurrentCamera = OwnCamera
+        OwnCamera.CFrame = CFrame.new(1, 2, 3)
+        local OwnNil = Copy(Set, "CopyOwnNil")
+        OwnNil.CurrentCamera = OwnNil:FindFirstChildOfClass("Camera")
+        OwnNil.CurrentCamera = nil
+        local _, Gone = Make("Destroyed")
+        Move(Gone)
+        Gone:Destroy()
+        local Again, GoneBefore = Make("GivenDestroyed")
+        Again.CurrentCamera = nil
+        GoneBefore:Destroy()
+        Again.CurrentCamera = GoneBefore
+        local _, Loose = Make("Unparented")
+        Loose.Parent = nil
+        local _, Fine = Make("Fine")
+        Fine.FieldOfView = 40.4
+        Copy(Gui.Fine, "Rough")
+        Fine.FieldOfView = 40.40000534057617
+        local Shared, First = Make("Shared")
+        local _, Second = Make("SharedToo")
+        Shared.CurrentCamera = Second
+        Board.Parent = workspace
+        task.wait()
+        First.CFrame = CFrame.new(-9, -9, -9)
+        Second.CFrame = CFrame.new(7, 7, 7)
+        Move(NilCamera)
+        SetCamera.CFrame = CFrame.new(4, 5, 6)
+        for _, Camera in {Gone, GoneBefore, Loose} do
+            Camera.CFrame = CFrame.new(3, 3, 3)
+        end
+        "#,
+        6,
+    );
+    let (new, set, moved) = (([0.0; 3], 70.0), ([0.0, 0.0, 12.0], 40.0), ([6.0, 8.0, 16.0], 60.0));
+    for (name, expected) in [
+        ("Never", vec![new]),
+        ("Set", vec![moved, ([4.0, 5.0, 6.0], 60.0)]),
+        ("Copy", vec![set]),
+        ("CopyOfCopy", vec![set]),
+        ("CopyNil", vec![set]),
+        ("LateCopy", vec![moved]),
+        ("Nil", vec![new]),
+        ("CopyOwn", vec![([1.0, 2.0, 3.0], 60.0)]),
+        ("CopyOwnNil", vec![new]),
+        ("Destroyed", vec![moved]),
+        ("GivenDestroyed", vec![set, ([3.0; 3], 40.0)]),
+        ("Unparented", vec![set, ([3.0; 3], 40.0)]),
+        ("Shared", vec![set, ([7.0; 3], 40.0)]),
+        ("SharedToo", vec![set, ([7.0; 3], 40.0)]),
+    ] {
+        assert_eq!(views(&playback, &scene, &["Board", "Gui", name]), expected, "{name}: {playback}");
+    }
+    // (the numbers Studio saves, to the bit; Fine's camera reads the same FieldOfView as when it was copied to Rough)
+    let fov = |name: &str| match instance(&scene, &["Board", "Gui", name]).properties.get(&rbx_dom_weak::ustr("CameraFieldOfView")) {
+        Some(Variant::Float32(fov)) => *fov,
+        other => panic!("{name}: {other:?}"),
+    };
+    assert_eq!([fov("Never"), fov("Copy"), fov("LateCopy"), fov("Rough"), fov("Fine")], [1.2217306, 0.69813174, std::f32::consts::FRAC_PI_3, 0.70511305, 0.7051131]);
+}
+
 /// A ViewportFrame's recorded camera is its CurrentCamera's at every frame: before the camera first moves (the frame's own
 /// CameraCFrame and CameraFieldOfView, which no script can read, were recorded as the identity and 0 there), when the frame comes
 /// back, moved meanwhile or not, and once it is given another camera, whatever the first one does then.
@@ -1707,41 +1853,7 @@ fn a_viewport_frames_recorded_camera_is_its_current_cameras() {
         "#,
         12,
     );
-    // the values a frame's camera takes over the recording, first the one it appears with in the scene file
-    let poses = |window: &str| -> Vec<([f64; 3], f64)> {
-        let frame = instance(&scene, &["Portal", window, "ViewportFrame"]);
-        let Some(Variant::CFrame(cframe)) = frame.properties.get(&rbx_dom_weak::ustr("CameraCFrame")) else { panic!("no CameraCFrame") };
-        let Some(Variant::Float32(fov)) = frame.properties.get(&rbx_dom_weak::ustr("CameraFieldOfView")) else { panic!("no CameraFieldOfView") };
-        let mut place = [cframe.position.x as f64, cframe.position.y as f64, cframe.position.z as f64];
-        let mut fov = *fov as f64;
-        let target = format!("Portal.{window}.ViewportFrame");
-        let mut changes: Vec<(f64, &str, Json)> = Vec::new();
-        for tween in find(&playback["tweens"], |t| t["target"] == target.as_str()) {
-            let property = tween["property"].as_str().unwrap();
-            changes.extend(tween["keys"].as_array().unwrap().iter().map(|key| (key["at"].as_f64().unwrap(), property, key["value"].clone())));
-        }
-        for action in find(&playback["actions"], |a| a["target"] == target.as_str() && a["set"].is_object()) {
-            changes.extend(action["set"].as_object().unwrap().iter().map(|(property, value)| (action["at"].as_f64().unwrap(), property.as_str(), value.clone())));
-        }
-        changes.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let mut poses = vec![(place, fov)];
-        let mut at = f64::MIN;
-        for (time, property, value) in &changes {
-            match *property {
-                "CameraCFrame" => place = [0usize, 1, 2].map(|axis| value[axis].as_f64().unwrap()),
-                "CameraFieldOfView" => fov = value.as_f64().unwrap(),
-                _ => continue,
-            }
-            // (a frame's changes together are one pose)
-            if *time == at {
-                poses.pop();
-            }
-            at = *time;
-            poses.push((place, fov));
-        }
-        poses.dedup();
-        poses
-    };
+    let poses = |window: &str| views(&playback, &scene, &["Portal", window, "ViewportFrame"]);
     let start = ([5.0, 6.0, 7.0], 40.0);
     let moves = poses("Moves");
     assert_eq!((moves[0], *moves.last().unwrap()), (start, ([8.0, 6.0, 7.0], 40.0)), "{playback}");

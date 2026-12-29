@@ -1109,8 +1109,11 @@ pub const ENUM_DEFAULT_SUPPLEMENT: &[(&str, &str, &str, &str)] = &[
 
 /// The others', as rbx-dom's values
 #[doc(hidden)]
-pub fn default_supplement() -> [(&'static str, &'static str, Variant); 6] {
+pub fn default_supplement() -> [(&'static str, &'static str, Variant); 8] {
     [
+        // (what Studio 0.751 saves of a ViewportFrame never given a camera: 70 degrees, in radians)
+        ("ViewportFrame", "CameraCFrame", Variant::CFrame(rbx_dom_weak::types::CFrame::identity())),
+        ("ViewportFrame", "CameraFieldOfView", Variant::Float32(70.0 * std::f32::consts::PI / 180.0)),
         ("Player", "Neutral", Variant::Bool(true)),
         ("Player", "TeamColor", Variant::BrickColor(rbx_dom_weak::types::BrickColor::White)),
         ("Player", "CanLoadCharacterAppearance", Variant::Bool(true)),

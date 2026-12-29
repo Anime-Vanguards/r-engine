@@ -1997,8 +1997,9 @@ fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filt
 
 /// What a client copy coming back into the containers takes of its instance, before it enters (measured, a 0.747 session's
 /// clients, clients_private.luau, an instance back from ServerStorage and from another player's PlayerGui alike): each
-/// replicated property (a changed one's Changed fires, before the AncestryChanged of the entry), and the server's attributes in
-/// place of the copy's, the client's own gone, with no AttributeChanged
+/// replicated property (a changed one's Changed fires, before the AncestryChanged of the entry; a ViewportFrame's view has none:
+/// viewport_current_camera.luau; one the server never gave a camera brings a new frame's view, and the client's CurrentCamera stays: Studio
+/// 0.751, a play test's client, what SerializeInstancesAsync writes of nine frames, eight of them away and back or moved), and the server's attributes in place of the copy's, the client's own gone, with no AttributeChanged
 fn whole_state(state: &State, reflection: &Reflection, filter: &Filter, id: InstanceId, out: &mut Vec<Msg>) {
     if let Some(binding) = crate::meshes_collision::binding(state, id) { out.push(Msg::Mesh { id, binding, count: 1 }); }
     let class = state.dom.at(id).class;
@@ -2006,8 +2007,13 @@ fn whole_state(state: &State, reflection: &Reflection, filter: &Filter, id: Inst
         if filter.replicates(reflection, class, name)
             && let Some(value) = super::wire::portable_property(reflection, class, name, value)
         {
-            out.push(Msg::Prop { id, name, value, quiet: false });
+            out.push(Msg::Prop { id, name, value, quiet: state.cameras.is_view(name) });
         }
+    }
+    // (a view the frame doesn't store is its class's)
+    let view = state.cameras.view_names.filter(|names| names.frame == class).map(|names| [names.kept_cframe, names.kept_fov]);
+    for name in view.into_iter().flatten().filter(|&name| state.dom.at(id).stored(name).is_none()) {
+        out.push(Msg::Prop { id, name, value: late_value(state, reflection, id, name), quiet: true });
     }
     let attributes: Vec<(Str, Value)> = state.dom.at(id).cold().attributes.iter().filter_map(|(name, value)| super::wire::portable_attribute(value).map(|value| (name.clone(), value))).collect();
     out.push(Msg::Attributes { id, attributes });
