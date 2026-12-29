@@ -10585,6 +10585,42 @@ fn render_step_midframe_mutations_edge_priorities_and_release() {
     run(&server_lua, &server_engine, r#"assert(next(_G.WeakServer) == nil, "server unbound closure retained")"#);
 }
 
+#[test]
+fn query_descendants_compares_numbers_and_rejects_unsupported_values() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r##"
+        local Root = Instance.new("Folder")
+        local Part = Instance.new("Part", Root)
+        Part.Material = Enum.Material.Plastic
+        Part:SetAttribute("Count", 17)
+        Part:SetAttribute("Offset", Vector3.zero)
+        Part:SetAttribute("Surface", Enum.Material.Plastic)
+        Instance.new("ObjectValue", Root)
+        local function N(selector)
+            return #Root:QueryDescendants(selector)
+        end
+        assert(N('[$Count=" 17"]') == 1 and N('[$Count=0x11]') == 1 and N('[$Count="1.7e+1"]') == 1)
+        assert(N('[$Missing=nil]') == 0 and N('Part[Transparency=""]') == 1)
+        assert(N('Part[Material=Plastic]') == 1 and N('Part[Material=Enum.Material.Plastic]') == 0)
+        for Selector, Reason in {
+            ['[$Count=]'] = "Expected an attribute value",
+            ['[Transparency=]'] = "Expected a property value",
+            ['[$Count="17 "]'] = "Cannot compare numerical attribute Count to a value '17 '",
+            ['Part[Transparency=none]'] = "Cannot compare numerical property Transparency to a value 'none'",
+            ['[$Offset=zero]'] = "Attribute Offset of type Vector3 is not supported for comparison",
+            ['[$Surface=Plastic]'] = "Attribute Surface of type Enum is not supported for comparison",
+            ['ObjectValue[Value=nil]'] = "Property Value of type RefType is not supported for comparison",
+        } do
+            local Ok, Message = pcall(N, Selector)
+            assert(not Ok and string.find(tostring(Message), Reason, 1, true), Selector .. " got " .. tostring(Message))
+        end
+        "##,
+    );
+}
+
 /// The Rust API (`services::query::Query`) answers as Instance:QueryDescendants does, on the tree and selectors of the test above
 /// (each row measured in Studio) and on property, attribute and enum filters: the same instances in the same order, a selector
 /// list's duplicates kept, the same error text, and `matches` true for exactly the instances `descendants` lists.

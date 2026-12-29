@@ -4,7 +4,7 @@
 use lune_roblox::instance::Instance;
 use mlua::prelude::*;
 
-use crate::services::query::{Compound, Selector, Step, parse_list};
+use crate::services::query::{Compound, Selector, Step, parse_list, value_matches};
 
 /// What `root:QueryDescendants(text)` answers: each selector of the list in turn, its matches in tree order, an instance two
 /// selectors match listed twice. A malformed selector and a property of a type that cannot be compared raise the engine's text.
@@ -96,7 +96,7 @@ fn compound_matches(lua: &Lua, instance: Instance, compound: &Compound) -> LuaRe
                 Err(_) => return Ok(false),
             }
         };
-        if !value_matches(lua, &actual, expected.as_deref(), (!*attribute).then_some(name.as_str()))? {
+        if !value_matches(&actual, name, *attribute, expected.as_deref(), || lua.globals().get::<LuaFunction>("typeof")?.call::<String>(&actual))? {
             return Ok(false);
         }
     }
@@ -118,28 +118,4 @@ fn compound_matches(lua: &Lua, instance: Instance, compound: &Compound) -> LuaRe
         }
     }
     Ok(true)
-}
-
-/// The engine's comparison (services/query.rs `value_matches`), the runner's own `typeof` naming the types. `property` names the
-/// property being compared; an attribute has none.
-fn value_matches(lua: &Lua, actual: &LuaValue, expected: Option<&str>, property: Option<&str>) -> LuaResult<bool> {
-    let Some(expected) = expected else {
-        return Ok(!matches!(actual, LuaValue::Nil));
-    };
-    let number = || lua.coerce_number(LuaValue::String(lua.create_string(expected)?));
-    let kind = match actual {
-        LuaValue::Number(n) => return Ok(number()? == Some(*n)),
-        LuaValue::Integer(n) => return Ok(number()? == Some(*n as f64)),
-        LuaValue::Boolean(b) => return Ok(b.to_string() == expected),
-        LuaValue::String(s) => return Ok(s.as_bytes() == expected.as_bytes()),
-        LuaValue::Nil if property.is_some() => return Ok(false),
-        other => lua.globals().get::<LuaFunction>("typeof")?.call::<String>(other)?,
-    };
-    if let Some(property) = property
-        && kind != "EnumItem"
-    {
-        return Err(LuaError::RuntimeError(format!("Property {property} of type {kind} is not supported for comparison")));
-    }
-    let text = lua.globals().get::<LuaFunction>("tostring")?.call::<String>(actual)?;
-    Ok(text == expected || (kind == "EnumItem" && text.rsplit('.').next() == Some(expected)))
 }

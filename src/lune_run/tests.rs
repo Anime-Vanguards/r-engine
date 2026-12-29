@@ -451,8 +451,14 @@ for selector, expected in {
 end
 arm.Material = roblox.Enum.Material.Neon
 arm.Size = roblox.Vector3.new(1, 2, 3)
-assert(query("Part[Material = Neon]") == "Arm" and query("[Material = Enum.Material.Neon]") == "Arm", "enum filter")
+assert(query("Part[Material = Neon]") == "Arm" and query("[Material = Enum.Material.Neon]") == "", "enum filter")
+arm:SetAttribute("Count", 17)
+arm:SetAttribute("Offset", roblox.Vector3.new(0, 0, 0))
+assert(query('[$Count=" 17"]') == "Arm" and query('[$Count=0x11]') == "Arm")
+assert(query("[$Missing=nil]") == "" and query('Part[Transparency=""]') == "Hero")
 for selector, expected in {
+    ['[$Count="17 "]'] = "Cannot compare numerical attribute Count to a value '17 '",
+    ["[$Offset=zero]"] = "Attribute Offset of type Vector3 is not supported for comparison",
     ["Part >"] = "",
     ["Part)"] = "Unexpected trailing character: ')'",
     ["Part#Arm[Size = 1]"] = "Property Size of type Vector3 is not supported for comparison",

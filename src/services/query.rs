@@ -173,18 +173,19 @@ impl Parser<'_> {
                     }
                     self.position += 1;
                     self.skip_space();
+                    let missing = if attribute { "Expected an attribute value" } else { "Expected a property value" };
                     value = Some(if self.peek() == Some(b'"') {
                         self.position += 1;
                         let quoted = string(self.run(|byte| byte != b'"'));
                         if self.peek() != Some(b'"') {
-                            return Err("Expected a property value".into());
+                            return Err(missing.into());
                         }
                         self.position += 1;
                         quoted
                     } else {
                         let bare = string(self.run(|byte| is_name(byte) || byte == b'.'));
                         if bare.is_empty() {
-                            return Err("Expected a property value".into());
+                            return Err(missing.into());
                         }
                         bare
                     });
@@ -488,38 +489,51 @@ struct Matcher<'a> {
     marks: Option<&'a HasMarks>,
 }
 
-impl Matcher<'_> {
-    /// `property` names the property being compared (an attribute has none): Studio compares strings,
-    /// numbers, booleans (by their lower-case names) and enums, and raises for any other type.
-    fn value_matches(&self, actual: &LuaValue, expected: Option<&str>, property: Option<&str>) -> LuaResult<bool> {
-        let Some(expected) = expected else {
-            // [$Attribute] tests presence, including a stored false.
-            return Ok(!matches!(actual, LuaValue::Nil));
-        };
-        Ok(match actual {
-            LuaValue::Number(n) => self.lua.coerce_number(LuaValue::String(self.lua.create_string(expected)?))? == Some(*n),
-            LuaValue::Integer(n) => self.lua.coerce_number(LuaValue::String(self.lua.create_string(expected)?))? == Some(*n as f64),
-            LuaValue::Boolean(b) => b.to_string() == expected,
-            LuaValue::String(s) => s.as_bytes() == expected.as_bytes(),
-            other => {
-                if typeof_value(self.engine, other) == "EnumItem" {
-                    let LuaValue::UserData(ud) = other else { return Ok(false) };
-                    let item = ud.borrow::<crate::lua::types::LEnumItem>()?.0;
-                    let info = self.engine.reflection.enum_item_info(item);
-                    return Ok(&*info.name == expected || self.engine.reflection.enum_item_path(item) == expected);
+/// Attribute and property comparisons for the engine and the Lune runner. Resolve userdata types
+/// only when a value needs them. Each runtime has its own userdata.
+#[doc(hidden)]
+pub fn value_matches(actual: &LuaValue, name: &str, attribute: bool, expected: Option<&str>, kind: impl FnOnce() -> LuaResult<String>) -> LuaResult<bool> {
+    let Some(expected) = expected else {
+        // [$Attribute] tests presence, including a stored false.
+        return Ok(!matches!(actual, LuaValue::Nil));
+    };
+    let number = || {
+        // A numeric selector reads the whole value. Empty compares as zero, trailing space is an error.
+        if expected.is_empty() {
+            return Ok(0.0);
+        }
+        let source = if attribute { "attribute" } else { "property" };
+        match crate::lua::convert::in_luacore::strtod(expected.as_bytes()) {
+            Some((value, used)) if used == expected.len() => Ok(value),
+            _ => Err(LuaError::runtime(format!("Cannot compare numerical {source} {name} to a value '{expected}'"))),
+        }
+    };
+    match actual {
+        LuaValue::Number(n) => Ok(*n == number()?),
+        LuaValue::Integer(n) => Ok(*n as f64 == number()?),
+        LuaValue::Boolean(b) => Ok(expected == if *b { "true" } else { "false" }),
+        LuaValue::String(s) => Ok(s.as_bytes() == expected.as_bytes()),
+        LuaValue::Nil if attribute => Ok(false),
+        _ => {
+            let kind = kind()?;
+            let ty = match (kind.as_str(), attribute) {
+                ("EnumItem", false) => {
+                    let LuaValue::UserData(item) = actual else { return Ok(false) };
+                    return Ok(item.get::<String>("Name")? == expected);
                 }
-                if let Some(property) = property {
-                    if !matches!(other, LuaValue::Nil) {
-                        return Err(LuaError::runtime(format!("Property {property} of type {} is not supported for comparison", typeof_value(self.engine, other))));
-                    }
-                    return Ok(false);
-                }
-                let tostring: LuaFunction = self.lua.globals().get("tostring")?;
-                tostring.call::<String>(other.clone())? == expected
-            }
-        })
+                ("EnumItem", true) => "Enum",
+                ("Instance", true) => "InstanceRef",
+                ("Instance" | "nil", false) => "RefType",
+                ("CFrame", _) => "CoordinateFrame",
+                (other, _) => other,
+            };
+            let source = if attribute { "Attribute" } else { "Property" };
+            Err(LuaError::runtime(format!("{source} {name} of type {ty} is not supported for comparison")))
+        }
     }
+}
 
+impl Matcher<'_> {
     fn compound_matches(&self, id: InstanceId, compound: &Compound) -> LuaResult<bool> {
         let (class, name_ok, tags_ok) = {
             let state = self.engine.state.borrow();
@@ -545,7 +559,7 @@ impl Matcher<'_> {
                     Err(_) => return Ok(false),
                 }
             };
-            if !self.value_matches(&actual, value.as_deref(), (!*attribute).then_some(name.as_str()))? {
+            if !value_matches(&actual, name, *attribute, value.as_deref(), || Ok(typeof_value(self.engine, &actual)))? {
                 return Ok(false);
             }
         }
@@ -772,6 +786,10 @@ pub fn parse_collection(text: &[u8]) -> Result<Vec<Selector>, String> {
     }
 }
 
+fn comparison_error(message: &str) -> bool {
+    message.starts_with("Property ") || message.starts_with("Attribute ") || message.starts_with("Cannot compare numerical ")
+}
+
 /// Whether `id` has every tag the last step of one of `list`'s selectors asks for
 pub(super) fn tags_match(state: &crate::State, id: InstanceId, list: &[Selector]) -> bool {
     let tags = &state.dom.at(id).cold().tags;
@@ -789,7 +807,7 @@ pub(super) fn collect_once(lua: &Lua, engine: &Rc<Engine>, scope: InstanceId, li
     project::materialize_deep(engine, scope);
     let mut result = match query_descendants(lua, engine, scope, list) {
         Ok((result, _)) => result,
-        Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => return raise(message),
+        Err(LuaError::RuntimeError(message)) if comparison_error(&message) => return raise(message),
         Err(error) => return Err(error.into()),
     };
     let mut seen = rustc_hash::FxHashSet::default();
@@ -843,7 +861,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         match query_descendants(lua, engine, id, &query.selectors) {
             Ok((result, visited)) => Ok((result, visited.filter(|_| !query.has_properties))),
             // (a comparison Studio does not support raises its own text, with no position)
-            Err(LuaError::RuntimeError(message)) if message.starts_with("Property ") => raise(message),
+            Err(LuaError::RuntimeError(message)) if comparison_error(&message) => raise(message),
             Err(error) => Err(error.into()),
         }
     };
