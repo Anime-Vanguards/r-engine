@@ -12,6 +12,10 @@ use super::convex::Polytope;
 /// The radius a cylinder's rim is rounded by, in studs
 pub const RIM: f64 = 0.05;
 
+/// Two support points this close count as one. Inferred from where a cylinder stops on a floor
+/// (model_move_lift_cylinder.luau) and where it ceases to overlap it (query_part_overlap.luau).
+const SAME_POINT: f64 = 0.01;
+
 /// A convex shape, the points within `margin` of its core
 pub enum Rounded<'a> {
     /// A cylinder's core: its centre, its axis (unit), half its length and its radius
@@ -41,14 +45,16 @@ impl Rounded<'_> {
         match self {
             &Rounded::Cylinder { center, axis, half_length, radius, .. } => {
                 let along = d.dot(axis);
-                center + axis * half_length.copysign(along) + (d - axis * along).normalize_or_zero() * radius
+                // In a tie take the negative end and a box's positive corner.
+                let end = if along > 0.0 { half_length } else { -half_length };
+                center + axis * end + (d - axis * along).normalize_or_zero() * radius
             }
             &Rounded::Ball { center, .. } => center,
             Rounded::Flat(shape) => {
                 let mut far = (f64::NEG_INFINITY, DVec3::ZERO);
                 for &vertex in shape.vertices() {
                     let at = vertex.dot(d);
-                    if at > far.0 {
+                    if at >= far.0 {
                         far = (at, vertex);
                     }
                 }
@@ -65,16 +71,20 @@ pub fn overlap(a: &Rounded, b: &Rounded, by: f64) -> bool {
 
 /// How far the cores of `a` and `b` are apart, 0 where they meet
 fn distance(a: &Rounded, b: &Rounded) -> f64 {
-    let mut simplex = Simplex { points: [DVec3::ZERO; 4], count: 0 };
-    let mut nearest = a.farthest(DVec3::Y) - b.farthest(DVec3::NEG_Y);
+    // Take the first support downwards on the round part and upwards on the flat one,
+    // whichever was queried. Between cylinders start downwards on the candidate
+    // (query_part_overlap, the two cylinders turned about different axes).
+    let up = if matches!(a, Rounded::Flat(_)) { DVec3::NEG_Y } else { DVec3::Y };
+    let mut nearest = a.farthest(-up) - b.farthest(up);
+    let mut simplex = Simplex { points: [nearest; 4], count: 1 };
     for _ in 0..64 {
         let square = nearest.length_squared();
         if square < 1e-24 {
             return 0.0;
         }
         let point = a.farthest(-nearest) - b.farthest(nearest);
-        // (no point of the difference is nearer the origin than this by more than a 1e-12th)
-        if square - nearest.dot(point) <= 1e-12 * square || simplex.points[..simplex.count].contains(&point) {
+        if square - nearest.dot(point) <= 1e-12 * square
+            || simplex.points[..simplex.count].iter().any(|p| p.distance_squared(point) < SAME_POINT * SAME_POINT) {
             break;
         }
         simplex.points[simplex.count] = point;

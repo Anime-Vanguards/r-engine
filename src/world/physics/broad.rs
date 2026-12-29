@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use glam::Vec3;
+use crate::world::grid;
 use super::{body::{Bodies, BodyId, Collider, FloorGeometry}, events::Exclusions, parallel, sleep::Sleep};
 
 #[doc(hidden)]
@@ -46,11 +47,29 @@ struct PairFilter<'a> {
     respect_touch_groups: bool,
 }
 
+/// The sweep can meet a part that has no cell in the spatial grid. Such a part makes neither
+/// contacts nor touches (Studio 0.751, grid_limits.luau). Only far out, where the sides of
+/// a filed box can round to the same float, do we need its assembly's filing.
+#[inline]
+fn in_grid(bodies: &Bodies, shape: &Collider) -> bool {
+    if shape.pose.pos.abs().max_element() < (1 << 23) as f32 { return true; }
+    let mut lo = Vec3::splat(f32::INFINITY);
+    let mut hi = Vec3::splat(f32::NEG_INFINITY);
+    for piece in &bodies.shapes[bodies.meta[shape.body].shapes.clone()] {
+        let frame = glam::Affine3A::from_mat3_translation(piece.pose.rot, piece.pose.pos + piece.pose.rot * piece.centre);
+        let Some((min, max)) = grid::filed_box(&frame, piece.half * 2.0) else { return true };
+        lo = lo.min(min);
+        hi = hi.max(max);
+    }
+    grid::Filing::of_box(lo, hi, grid::UNANCHORED, false).is_none_or(|filing| !filing.is_empty())
+}
+
 impl PairFilter<'_> {
     #[inline]
     fn collect<const WATCHED: bool>(&self, a: usize, b: usize, solids: &mut Vec<Pair>, held: &mut Vec<Pair>, touches: &mut Vec<Pair>) -> bool {
         let (sa, sb) = (&self.bodies.shapes[a], &self.bodies.shapes[b]);
         if sa.body == sb.body || self.bodies.meta[sa.body].world != self.bodies.meta[sb.body].world { return false; }
+        if !in_grid(self.bodies, sa) || !in_grid(self.bodies, sb) { return false; }
         let pair = Pair(a.min(b), a.max(b));
         let groups = sa.allows(sb);
         if WATCHED && (sa.interested || sb.interested) && (groups || !self.respect_touch_groups) {
@@ -265,7 +284,8 @@ impl Broad {
                 let mut visit = |other: usize| {
                     let b = &bodies.shapes[other];
                     if a.body != b.body && bodies.meta[body].world == bodies.meta[b.body].world
-                        && (a.interested || b.interested) && (!respect_groups || a.allows(b)) {
+                        && (a.interested || b.interested) && (!respect_groups || a.allows(b))
+                        && in_grid(bodies, a) && in_grid(bodies, b) {
                         self.touch_pairs.push(Pair(own.min(other), own.max(other)));
                     }
                 };

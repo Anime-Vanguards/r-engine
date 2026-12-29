@@ -5,92 +5,14 @@
 			"why": "Studio 0.751 prints this line; r-engine prints no line in its place (recording 2026-12-18; cause not worked out yet)"
 		}
 	],
-	"model_move_lift_cylinder": [
-		{
-			"line": "size 2, 1, 1 rolled 0 0.499956489",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "size 2, 1, 1 rolled 5 0.499956489",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "size 2, 1, 1 rolled 11.25 0.499956489",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "size 2, 1, 1 rolled 15 0.499956489",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "size 2, 1, 1 rolled 22.5 0.499956489",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "size 2, 1, 1 rolled 45 0.499956489",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "tilted 0.75 1.39269304",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "tilted 1 1.36268258",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "size 2, 0.20000000298023224, 0.20000000298023224 tilted 0.5 0.549332768",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "size 2, 0.20000000298023224, 0.20000000298023224 tilted 1 0.876370579",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "size 2, 0.6000000238418579, 0.6000000238418579 tilted 0.25 0.527201831",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "size 2, 4, 2 tilted 1 1.36268258",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "rolled 20 then tilted 1 1.36268258",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		}
-	],
 	"query_part_overlap": [
 		{
-			"line": "Cylinder 0.5, 0.5, 0.5 tilted 0.05: 0.25954, from the floor 0.25954",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "Cylinder 0.5, 0.5, 0.5 tilted 0.5: 0.32119, from the floor 0.32119",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "Cylinder 6, 1, 1 flat: 0.49976, from the floor 0.49976",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "Cylinder 6, 1, 1 tilted 0.05: 0.64663, from the floor 0.64663",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
 			"line": "Cylinder 6, 1, 1 tilted 1: 2.77527, from the floor 2.77527",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "Cylinder 6, 1, 1 rolled 0.4: 0.49976, from the floor 0.49976",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+			"why": "At this angle the overlap boundary differs by one in the fifth decimal place, in both query directions. The stopping point of the cylinder support search is approximate."
 		},
 		{
 			"line": "Cylinder 6, 1, 1 turned three ways: 2.02840, from the floor 2.02840",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
-		},
-		{
-			"line": "two of Cylinder turned three ways: 2.32492",
-			"why": "a client puts this cylinder up to 0.00005 studs lower than its round shape with a rim rounded by 0.05 gives, at some sizes and tilts only, probably where its search for the nearest points ends; r-engine gives the shape's own height"
+			"why": "At this angle the overlap boundary differs by one in the fifth decimal place, in both query directions. The stopping point of the cylinder support search is approximate."
 		}
 	],
 	"reset_views": [
@@ -169,12 +91,6 @@
 		{
 			"line": "WrapLayer.Puffiness ",
 			"why": "not-a-number is stored; Studio reads 1"
-		}
-	],
-	"grid_limits": [
-		{
-			"line": "physics at x 100000000: fell through, Touched never",
-			"why": "r-engine's physics differs: a client's block resting on a floor fires Touched, up to the grid's bound, and falls through the floor past it; r-engine's fires no Touched for it and has no bound"
 		}
 	],
 	"stand_ins": [

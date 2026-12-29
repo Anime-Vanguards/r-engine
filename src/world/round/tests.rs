@@ -2,6 +2,56 @@ use glam::{Affine3A, DVec3, Vec3};
 
 use super::{Polytope, Rounded, overlap};
 
+/// Thin cylinders make the difference between the exact distance and the last distinct support
+/// point visible in both queries (Studio 0.751, query_part_overlap and model_move_lift_cylinder).
+#[test]
+fn cylinder_overlap_and_lift_stop_at_the_last_distinct_support() {
+    let (lua, engine) = crate::world::tests::start();
+    crate::world::tests::run(&lua, &engine, r#"
+        local floor = Instance.new("Part")
+        floor.Size = Vector3.new(20, 2, 20)
+        floor.Anchored = true
+        floor.Position = Vector3.new(0, -1, 0)
+        floor.Parent = workspace
+        local model = Instance.new("Model")
+        local part = Instance.new("Part")
+        part.Shape = Enum.PartType.Cylinder
+        part.Anchored = true
+        part.Parent = model
+        model.PrimaryPart = part
+        model.Parent = workspace
+        local function edge(size, turn, height)
+            part.Size = size
+            for _, delta in { -0.000005, 0.000005 } do
+                part.CFrame = CFrame.new(0, height + delta, 0) * turn
+                assert((workspace:GetPartsInPart(part)[1] == floor) == (delta < 0))
+                assert((workspace:GetPartsInPart(floor)[1] == part) == (delta < 0))
+            end
+        end
+        edge(Vector3.new(6, 1, 1), CFrame.Angles(0.4, 0, 0), 0.49976)
+        edge(Vector3.new(6, 1, 1), CFrame.Angles(0, 0, 0.05), 0.64663)
+        edge(Vector3.one * 0.5, CFrame.Angles(0, 0, 0.5), 0.32119)
+        floor.Position = Vector3.new(0, -2, 0)
+        local function lift(diameter, tilt, height)
+            part.Size = Vector3.new(2, diameter, diameter)
+            part.CFrame = CFrame.new(0, 200, 0) * CFrame.Angles(0, 0, tilt)
+            model:MoveTo(floor.Position)
+            assert(math.abs(part.Position.Y + 1 - height) < 1e-7, tostring(part.Position.Y + 1))
+        end
+        lift(1, 0, 0.499956489)
+        lift(0.6, 0.25, 0.527201831)
+        lift(2, 0.75, 1.39269304)
+        lift(2, 1, 1.36268258)
+        floor.Shape = Enum.PartType.Cylinder
+        floor.Size = Vector3.one * 2
+        floor.CFrame = CFrame.Angles(0, 0, 0.3)
+        for _, delta in { -0.000005, 0.000005 } do
+            part.CFrame = CFrame.new(0, 2.32492 + delta, 0) * CFrame.Angles(0.4, 0.3, 0.5)
+            assert((workspace:GetPartsInPart(part)[1] == floor) == (delta < 0))
+        end
+    "#);
+}
+
 /// A cylinder of a length and a diameter, tilted, is lifted off a floor until its lowest point is as far under its centre as a
 /// client's (tools/parity/probes/model_move_lift_cylinder.luau)
 #[test]

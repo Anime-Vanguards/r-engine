@@ -17,6 +17,41 @@ fn server_engine() -> (Rc<Engine>, mlua::Lua) {
     (engine, vm)
 }
 
+/// The last three drops in grid_limits.luau, plus a larger pair on a coarser level at the same distance.
+#[test]
+fn spatial_grid_limits_apply_to_contacts_and_touches() {
+    let (engine, vm) = server_engine();
+    run(&vm, &engine, r#"
+        shared.Drops = {}
+        for i, x in { 1e6, 5e7, 1e8, -1e8, 1e8 } do
+            local side = if i == 5 then 32 else 2
+            local floor = Instance.new("Part")
+            floor.Anchored = true
+            floor.Size = Vector3.new(8 * side, 1, 8 * side)
+            floor.Position = Vector3.new(x, 1000, i * 500)
+            floor.Parent = workspace
+            local block = Instance.new("Part")
+            block.Size = Vector3.one * side
+            block.Position = floor.Position + Vector3.new(0, 2 + side / 2, 0)
+            block.Parent = workspace
+            local drop = { Block = block, Touched = false, Lands = i <= 2 or i == 5 }
+            block.Touched:Connect(function(other)
+                if other == floor then drop.Touched = true end
+            end)
+            shared.Drops[i] = drop
+        end
+    "#);
+    for _ in 0..60 {
+        crate::scheduler::step(&vm, &engine, Some(1.0 / 60.0)).unwrap();
+    }
+    run(&vm, &engine, r#"
+        for i, drop in shared.Drops do
+            assert((drop.Block.Position.Y > 1000) == drop.Lands, "landing " .. i)
+            assert(drop.Touched == drop.Lands, "touch " .. i)
+        end
+    "#);
+}
+
 #[test]
 fn rigid_physics_free_spin_preserves_a_stationary_centre_of_mass() {
     let engine = Engine::new(Options { physics: true, mode: "play".into(), run_context: RunContext::Client, ..Options::default() }).unwrap();

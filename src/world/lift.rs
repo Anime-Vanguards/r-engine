@@ -21,8 +21,8 @@ const GROWTH: f32 = 1.025;
 const SHALLOW: f32 = 0.01;
 /// The halving ends where the middle is this near the last place that met something, for 1 + its distance down from the raised place
 const NEAR: f32 = 1e-5;
-/// A turned or round part must overlap by more than this to meet another (r-engine's own margin for parts laid flush; blocks along the
-/// world's axes need none)
+/// Margin for parts laid flush. Axis-aligned blocks and the cylinder's support search need none
+/// (model_move_lift_cylinder.luau, 0.75 radian tilt).
 const FLUSH: f32 = 5e-7;
 
 /// Moves `heights` (each part's, and what else goes along) up together until `meets` says they are clear; `meets` is asked whether
@@ -71,6 +71,7 @@ pub fn raise(heights: &mut [f32], mut meets: impl FnMut(&[f32], f32) -> bool) ->
 fn overlap(a: &Solid, b: &Solid, by: f32) -> bool {
     match (upright(a), upright(b)) {
         (Some((a, half_a)), Some((b, half_b))) => ((half_a + half_b) - (a - b).abs()).cmpgt(Vec3::splat(by)).all(),
+        _ if matches!(a.shape, Shape::Cylinder(..)) || matches!(b.shape, Shape::Cylinder(..)) => query::overlaps_by(a, b, by),
         _ => query::overlaps_by(a, b, by.max(FLUSH)),
     }
 }
