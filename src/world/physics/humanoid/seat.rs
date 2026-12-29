@@ -1,7 +1,7 @@
 //! Seat and VehicleSeat attachment on the authoritative server. Studio 0.747
 //! measure-humanoid/seats measures the weld and property signal ordering.
 use std::rc::Rc;
-use glam::{Affine3A, Vec3};
+use glam::{Affine3A, Mat3, Vec3};
 use crate::{Engine, InstanceId, State, instance, loopback::replicate, lua::none, services::method, value::Value};
 use crate::world::{frame, humanoid, joints, parts};
 
@@ -53,6 +53,29 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) {
     }
 }
 
+fn size_of(state: &State, n: &Names, part: InstanceId) -> Vec3 {
+    state.dom.raw_get(part, n.size).and_then(frame::vector_of).unwrap_or(Vec3::ZERO)
+}
+
+/// How far under the middle of its root a Humanoid touches the seat. R15: the height of its left hip, down the rig's attachments, and half
+/// the thigh's depth, as the leg goes forward; of several children with one name the first counts, and what the rig lacks counts nothing.
+/// R6: half the height of its assembly's root part and half a stud; its legs count only where one of them is that part. `HipHeight` plays
+/// no part (Studio 0.751: tools/parity/probes/loopback/studio_seat_weld.luau).
+fn sitting_height(state: &mut State, reflection: &crate::Reflection, n: &Names, humanoid: InstanceId, root: InstanceId) -> f32 {
+    if !humanoid::has_r15(state, humanoid) {
+        let part = joints::grid_root(state, reflection, root);
+        return size_of(state, n, part).y * 0.5 + 0.5;
+    }
+    let child = |parent: InstanceId, name: &[u8], class| state.dom.children_of(parent).iter().copied()
+        .find(|&child| state.dom.at(child).name.as_bytes() == name).filter(|&child| reflection.class(state.dom.at(child).class).is_a(class));
+    let holder = state.dom.at(humanoid).parent;
+    let [torso, thigh] = [b"LowerTorso".as_slice(), b"LeftUpperLeg".as_slice()].map(|name| holder.and_then(|holder| child(holder, name, n.part)));
+    let at = |part: Option<InstanceId>, name: &[u8]| part.and_then(|part| child(part, name, n.attachment))
+        .map_or(Vec3::ZERO, |attachment| frame::affine_of(state.dom.raw_get(attachment, n.cframe)).translation.into());
+    let hip = at(Some(root), b"RootRigAttachment").y - at(torso, b"RootRigAttachment").y + at(torso, b"LeftHipRigAttachment").y;
+    thigh.map_or(Vec3::ZERO, |part| size_of(state, n, part)).z * 0.5 - at(thigh, b"LeftHipRigAttachment").z - hip
+}
+
 pub(in crate::world) fn attach(engine: &Engine, seat: InstanceId, humanoid: InstanceId, touch: bool) {
     if !engine.options.server() { return; }
     let reflection = &engine.reflection;
@@ -71,8 +94,14 @@ pub(in crate::world) fn attach(engine: &Engine, seat: InstanceId, humanoid: Inst
     let world = joints::world_root(&state, reflection, seat);
     if world != Some(engine.world().workspace) || world != joints::world_root(&state, reflection, root) { return; }
     let weld = instance::create_named(&mut state, reflection, n.weld, "SeatWeld");
-    instance::raw_set_silent(&mut state, reflection, weld, n.c0, frame::cframe_value(&Affine3A::from_translation(Vec3::Y * 0.5)));
-    instance::raw_set_silent(&mut state, reflection, weld, n.c1, frame::cframe_value(&Affine3A::from_translation(Vec3::NEG_Y * 1.5)));
+    // (the middle of the seat's top against the point the Humanoid sits on, their Z axes up: the same probe)
+    let top = size_of(&state, &n, seat).y * 0.5;
+    let up = Mat3::from_cols(Vec3::X, Vec3::NEG_Z, Vec3::Y);
+    for (end, y) in [(n.c0, top), (n.c1, -sitting_height(&mut state, reflection, &n, humanoid, root))] {
+        // (a height that isn't finite, as from an attachment at an infinite Y or a NaN Z: no height, and no turn either)
+        let frame = if y.is_finite() { Affine3A::from_mat3_translation(up, Vec3::Y * y) } else { Affine3A::IDENTITY };
+        instance::raw_set_silent(&mut state, reflection, weld, end, frame::cframe_value(&frame));
+    }
     instance::raw_set_silent(&mut state, reflection, weld, n.part0, Value::Instance(seat));
     instance::raw_set_silent(&mut state, reflection, weld, n.part1, Value::Instance(root));
     let hooks = engine.hooks.borrow();
