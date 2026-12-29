@@ -42,7 +42,7 @@ pub(crate) use in_base::{
     DispatchPrice, Ran, Report, SignalMode, pack_outcome_for,
 };
 use in_base::{
-    ANCESTRY_EVENTS, BeatClock, Beside, ChildWaiters, DEBRIS_LIMIT, EngineJob, EngineTimer, FROZEN_EPOCH_MILLIS,
+    BeatClock, Beside, ChildWaiters, DEBRIS_LIMIT, EngineJob, EngineTimer, FROZEN_EPOCH_MILLIS,
     InvokeAnswer, LONGEST_GAME_STEP, ResumeError, RunClock, SHORTEST_STEP, current_hour_millis, default_random_seed,
     json_number, lua_hasfinalizers, lua_pushfinalizerfunction, next_f32, thread_values,
 };
@@ -210,6 +210,12 @@ pub struct Scheduler {
     /// Handlers to run before the call that fired them returns to its script ([`run_at_once`])
     #[doc(hidden)]
     pub at_once: Vec<QueuedJob>,
+    /// With AncestryDeferred a move's handlers start here, after any that run immediately (such as Destroying).
+    #[doc(hidden)]
+    pub ancestry_from: Option<usize>,
+    /// While running a move's handlers, append what they fire to the same queue.
+    #[doc(hidden)]
+    pub running_ancestry: bool,
     holding: bool,
     #[doc(hidden)]
     pub held: Vec<QueuedJob>,
@@ -394,6 +400,8 @@ impl Scheduler {
             signal_mode: SignalMode::default(),
             firing_at_once: false,
             at_once: Vec::new(),
+            ancestry_from: None,
+            running_ancestry: false,
             holding: false,
             held: Vec::new(),
             event_depth: 0,
@@ -1153,17 +1161,12 @@ impl Scheduler {
     }
 
     pub fn has_deferred(&self) -> bool {
-        !self.deferred.is_empty() || !self.at_once.is_empty()
+        !self.deferred.is_empty() || self.has_at_once()
     }
 
-    /// Takes the handlers of the event `name` firing from now as ones to run at once, when the place's SignalBehavior says so;
-    /// until [`Self::fired`].
-    pub(crate) fn fires_at_once(&mut self, name: &[u8]) {
-        self.firing_at_once = match self.signal_mode {
-            SignalMode::Deferred => false,
-            SignalMode::Immediate => true,
-            SignalMode::AncestryDeferred => !ANCESTRY_EVENTS.iter().any(|event| event.as_bytes() == name),
-        };
+    /// Queue the event's handlers for the return from the call when the place's SignalBehavior says so, until [`Self::fired`].
+    pub(crate) fn fires_at_once(&mut self) {
+        self.firing_at_once = self.signal_mode != SignalMode::Deferred;
     }
 
     pub(crate) fn fired(&mut self) {
@@ -1174,7 +1177,7 @@ impl Scheduler {
     #[inline]
     #[doc(hidden)]
     pub fn has_at_once(&self) -> bool {
-        !self.at_once.is_empty()
+        !self.at_once.is_empty() && !self.running_ancestry
     }
 
     /// Queued jobs (diagnostics: census.rs)

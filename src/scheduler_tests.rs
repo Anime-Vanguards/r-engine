@@ -57,6 +57,35 @@ fn number(engine: &Engine, name: &str) -> f64 {
     }
 }
 
+/// A client with AncestryDeferred delivers the move's waiting threads, then its connections and what those fire, all
+/// before the move returns. Outside a move one event runs inside the other.
+#[test]
+fn ancestry_deferred_runs_a_moves_handlers_together_before_the_write_returns() {
+    let (lua, engine) = start();
+    engine.state.borrow_mut().sched.signal_mode = scheduler::in_base::SignalMode::AncestryDeferred;
+    run(&lua, &engine, r#"
+        local a, b = Instance.new("Folder"), Instance.new("Folder")
+        local c = Instance.new("Folder", a)
+        local e = Instance.new("BindableEvent")
+        local t = {}
+        local function log(name) table.insert(t, name) end
+        e.Event:Connect(function() log("event") end)
+        a.ChildRemoved:Connect(function()
+            log("out")
+            e:Fire()
+            log("sent")
+        end)
+        b.ChildAdded:Connect(function() log("in") end)
+        c.Changed:Connect(function(k) log(k) end)
+        task.spawn(function() b.ChildAdded:Wait() log("awake") end)
+        task.spawn(function() a.ChildRemoved:Wait() log("left") end)
+        c.Parent = b
+        log("back")
+        e:Fire()
+        assert(table.concat(t, ",") == "left,awake,out,sent,in,Parent,event,back,event", table.concat(t, ","))
+    "#);
+}
+
 /// tick() and DateTime's local times use the zone's standard time all year: the smaller offset, whichever half of the year has it (a
 /// southern zone's January is its summer)
 #[test]

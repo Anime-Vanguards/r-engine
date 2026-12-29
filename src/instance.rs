@@ -348,7 +348,7 @@ fn fire_costing_from(
         state.sched.charge_kind((handlers.len() - 1) as f64 * crate::cost::EXTRA_HANDLER_QUEUED, crate::cost::kind::STUDIO);
     }
     let last = handlers.len().saturating_sub(1);
-    state.sched.fires_at_once(state.signals.get(signal).name.as_bytes());
+    state.sched.fires_at_once();
     for (index, handler) in handlers.into_iter().enumerate() {
         let (target, thread_price) = match handler {
             // a thread parked in the signal's Wait resumes at a client's measured price, whatever the signal (cost.rs RESUMED_SIGNAL_WAIT)

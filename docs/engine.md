@@ -398,6 +398,7 @@ While a script holds an instance, looking it up again returns the same Luau obje
 
 ## Scheduler, timing, and guards (`src/scheduler.rs`, `src/watchdog.rs`)
 
+- **AncestryDeferred.** On a Parent write the waiting threads wake in event order, then the connections run. A handler that fires another signal queues its callbacks behind those of the move. They all run before the write returns. The group includes `Changed` for Parent and the Parent property signal. A Name write and `Destroying` still deliver their own handlers immediately. With Deferred the events wait for a resumption point.
 ### Frame phase order
 
 **Play mode (`--mode play`, measured in client):**

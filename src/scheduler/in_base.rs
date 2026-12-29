@@ -143,9 +143,9 @@ pub struct Job {
     pub resume_cost: f64,
 }
 
-/// When a fired event's handlers run (Workspace.SignalBehavior, as its enum's page states each item): deferred to the next
-/// resumption point, at once, or at once but for a change in ancestry's. A fresh engine starts Deferred as in Studio's
-/// templates. A mounted Edit place starts Immediate, as does a place that saves Default.
+/// When a fired event's handlers run (Workspace.SignalBehavior): at the next resumption point, at once, or at once
+/// with a move's handlers grouped together. A fresh engine starts Deferred. A mounted place that saves Default
+/// or omits the setting starts Immediate.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[doc(hidden)]
 pub enum SignalMode {
@@ -154,10 +154,6 @@ pub enum SignalMode {
     Immediate,
     AncestryDeferred,
 }
-
-/// The events a change in ancestry fires, which AncestryDeferred still defers
-#[doc(hidden)]
-pub const ANCESTRY_EVENTS: [&str; 5] = ["ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving", "AncestryChanged"];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TimerKind {

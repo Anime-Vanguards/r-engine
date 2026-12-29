@@ -247,6 +247,7 @@ fn reparent(
         crate::boundary::add_cost(first);
     }
     let sv_at_walk = state.dom.structure_version;
+    let before_move = state.sched.at_once.len();
     if let Some(old) = old_parent {
         // (a player leaving Players: its character's step and PlayerRemoving come in among its removal events, where a server
         // and a client put them: services/players.rs)
@@ -351,6 +352,11 @@ fn reparent(
     }
     // (the moved instance's own Changed("Parent") and Parent property signal come last: measured with the others)
     notify_changed_events(state, reflection, hooks, id, K::Parent as NameId, None);
+    // AncestryDeferred groups even a lone Changed("Parent") handler with the move. A Name write runs it immediately.
+    if state.sched.signal_mode == crate::scheduler::in_base::SignalMode::AncestryDeferred && state.sched.at_once.len() > before_move {
+        let first = &mut state.sched.ancestry_from;
+        *first = Some(first.map_or(before_move, |start| start.min(before_move)));
+    }
     if let Some((primary, models)) = released {
         for model in models {
             raw_set(state, reflection, hooks, model, primary, Value::Nil);

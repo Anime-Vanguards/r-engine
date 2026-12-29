@@ -139,10 +139,31 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
 /// do, also inside a call of the engine's that isn't (a character that comes in, a rig resized as it does). None starts once the running
 /// resumption has had its time (watchdog/in_engine.rs `spent`).
 pub(crate) fn run_at_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
-    let (jobs, _unmuted) = {
+    let (mut jobs, ancestry, _unmuted) = {
         let sched = &mut engine.state.borrow_mut().sched;
-        (std::mem::take(&mut sched.at_once), super::in_base::Unmuted::new(&sched.muted))
+        (std::mem::take(&mut sched.at_once), sched.ancestry_from.take(), super::in_base::Unmuted::new(&sched.muted))
     };
+    let Some(first) = ancestry else {
+        return run_handlers(lua, engine, jobs);
+    };
+    run_handlers(lua, engine, jobs.drain(..first))?;
+    // On a move the waiting threads wake in event order before the connections. What the connections fire
+    // waits for the others, including a BindableEvent that would ordinarily run inside Fire.
+    jobs.sort_by_key(|q| !matches!(q.job.target, JobTarget::Thread(_)));
+    engine.state.borrow_mut().sched.running_ancestry = true;
+    loop {
+        let result = run_handlers(lua, engine, jobs);
+        let sched = &mut engine.state.borrow_mut().sched;
+        if result.is_err() || sched.at_once.is_empty() {
+            sched.running_ancestry = false;
+            return result;
+        }
+        sched.ancestry_from = None;
+        jobs = std::mem::take(&mut sched.at_once);
+    }
+}
+
+fn run_handlers(lua: &Lua, engine: &Rc<Engine>, jobs: impl IntoIterator<Item = QueuedJob>) -> LuaResult<()> {
     for queued in jobs {
         let previous = {
             let sched = &mut engine.state.borrow_mut().sched;
