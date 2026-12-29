@@ -243,8 +243,8 @@
 	],
 	"studio_humanoid_standing": [
 		{
-			"line": "mixed hip 0, starts standing: ",
-			"why": "an R15 with a HipHeight of exactly 0 that starts at rest at half its root's height: Studio holds it until it moves off that height by a float step, r-engine drops it at once; both drop one that comes down onto the floor"
+			"line": "mixed hip 0, starts standing: walks, fell through, Freefall",
+			"why": "A mixed rig with zero HipHeight now keeps exact standing contact. When it starts walking and turns it can lose that contact in Studio but stays on the floor here."
 		}
 	],
 	"gui_write_place": [
@@ -254,22 +254,6 @@
 		}
 	],
 	"studio_jump_rest": [
-		{
-			"line": "R6, after a jump: ",
-			"why": "after a drop a client's root rests a float step or two off its height, and its support moves it at a tiny constant speed the position rounds away. That speed goes into the rounding that decides whether the launch is made again; r-engine's root stands still there (recordings of 2026-12-27)"
-		},
-		{
-			"line": "R15, after a jump: ",
-			"why": "after a drop a client's root rests a float step or two off its height, and its support moves it at a tiny constant speed the position rounds away. That speed goes into the rounding that decides whether the launch is made again; r-engine's root stands still there (recordings of 2026-12-27)"
-		},
-		{
-			"line": "on a stair of 1, -0.2 from its edge: ",
-			"why": "after a drop a client's root rests a float step or two off its height, and its support moves it at a tiny constant speed the position rounds away. That speed goes into the rounding that decides whether the launch is made again; r-engine's root stands still there (recordings of 2026-12-27)"
-		},
-		{
-			"line": "on a stair of 1, -0.6 from its edge: ",
-			"why": "after a drop a client's root rests a float step or two off its height, and its support moves it at a tiny constant speed the position rounds away. That speed goes into the rounding that decides whether the launch is made again; r-engine's root stands still there (recordings of 2026-12-27)"
-		},
 		{
 			"line": "on a loose platform: ",
 			"why": "after a drop a client's root rests a float step or two off its height, and its support moves it at a tiny constant speed the position rounds away. That speed goes into the rounding that decides whether the launch is made again; r-engine's root stands still there (recordings of 2026-12-27)"

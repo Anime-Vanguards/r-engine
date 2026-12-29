@@ -2826,6 +2826,11 @@ fn humanoid_stands_by_its_floor_search_and_not_by_what_collides() {
             body("R15", 2, -0.21, 0.79)
             body("R15", 4, -0.41, 1.59)
             body("R15", 1, -0.11, 0.39)
+            -- A root alone can keep exact contact even while turning. A displacement in either direction loses it.
+            body("R15", 2, 0, 1, 1)
+            body("R15", 4, 0, 2, 2)
+            body("R15", 2, 0, 1.00002)
+            body("R15", 2, 0, 0.99998)
             body("R15", 2, 0, 5)
             body("R15", 2, -1, 5)
             local post = game:GetService("RunService").PostSimulation
@@ -4096,6 +4101,34 @@ fn humanoid_launch_that_rounds_short_is_made_again() {
             frames(30)
             jumps("a mover", 60, 0)
         "#);
+    }
+}
+
+/// The same jump from rest, then after a landing at two elevations. The small speed left at the higher one
+/// changes whether the next launch falls short (Studio 0.751, studio_jump_landed and studio_jump_rest).
+#[test]
+fn humanoid_launch_after_landing_keeps_the_springs_residual_speed() {
+    for context in [RunContext::Server, RunContext::Client] {
+        let (engine, lua) = scene(context);
+        run(&lua, &engine, &format!(r#"{RIG}
+            model.Head.Size = Vector3.one
+            h.UseJumpPower, h.JumpPower = true, 50
+            local function jump(expected)
+                local from = root.Position.Y
+                h.Jump = true
+                frames(1)
+                local extra = 6 - ((root.Position.Y - from) * 240 - 4 * root.AssemblyLinearVelocity.Y) / (workspace.Gravity / 240)
+                assert(math.abs(extra - expected) < 0.05, string.format("from %g, %.4f ticks without gravity, expected %d", from, extra, expected))
+                frames(150)
+            end
+            for _, level in {{500, 1000}} do
+                floor.Position = Vector3.new(0, level - 0.5, 0)
+                root.CFrame = CFrame.new(0, level + 3, 0)
+                frames(75)
+                jump(1)
+                jump(if level == 500 then 1 else 0)
+            end
+        "#));
     }
 }
 

@@ -121,6 +121,13 @@ pub fn launch_speed(power_mode: bool, setting: f32, gravity: f32) -> f32 {
     if power_mode { setting.max(0.0) * 1.06 } else { (2.0 * gravity.max(0.0) * setting.max(0.0)).sqrt() }
 }
 
+/// Sleep clears the velocity of a settled body here. After a landing Studio keeps the spring rising against one float
+/// step of height error, its displacement lost to rounding. At root Y 203, 503 and 1003 that gives 0.000416, 0.000832
+/// and 0.001665 studs/s (Studio 0.751, studio_jump_landed, client and server). Solve for zero spring acceleration.
+pub(in crate::world::physics::humanoid) fn settled_rise(y: f32) -> f32 {
+    spring_acceleration(y.next_up() - y, 0.0) / -spring_acceleration(0.0, 1.0)
+}
+
 /// Whether Studio's launch from vertical speed `v` ends below `launch`, by the rounding of its floats alone. The force that gives the
 /// launch speed in one tick against gravity, and the speed it makes, worked out in this order in f32, give all 169 pairs of launch
 /// speed and mass recorded from exact rest (66 of them short), and the end speed of each to the last digit. A shortfall of one step

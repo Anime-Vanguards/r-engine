@@ -82,16 +82,21 @@ impl RigInServices for Rig {
         let front = if climbs { climb::reach(drive.is_r15, true) } else { 0.0 };
         let senses = !matches!(drive.state, PHYSICS | SEATED | PLATFORM_STANDING) && !self.swims()
             && (drive.state != DEAD || self.material_frame != Some(step.state.sched.frame))
-            && drive.seeks_floor();
+            && (drive.seeks_floor() || drive.state == RUNNING);
         let reach = drive.material_reach(true).max(drive.clearance);
         let footprint = Footprint::from_pose(pose, drive.size, reach, front);
-        let observation = if senses && reach > 0.0 {
+        let mut observation = if senses && reach > 0.0 {
             let can_step = drive.state == RUNNING && self.support_speed.is_some();
             let direction = drive.walk.scaled();
             let sample_ledge = drive.state == RUNNING && self.material_frame != Some(step.state.sched.frame);
             footprint.sense(step, body, self.sensor, direction.normalize_or_zero(), can_step, sample_ledge && direction != Vec3::ZERO, sample_ledge)
         } else { floor::Observation::default() };
-        let ladder = if observation.possible_ladder || drive.state == CLIMBING || !senses && climbs {
+        // At zero HipHeight a running R15 can stand on the very bottom of its root. Even one float step above
+        // or below it loses the floor (Studio 0.751, studio_humanoid_standing and support_standing_client).
+        if !drive.seeks_floor() && observation.floor.is_some_and(|s| pose.pos.y - s.height != drive.clearance) {
+            observation = floor::Observation::default();
+        }
+        let ladder = if observation.possible_ladder || drive.state == CLIMBING || (!senses || !drive.seeks_floor()) && climbs {
             let sample_floor = observation.wall_floor.filter(|&y| {
                 let rise = pose.pos.y - y - drive.clearance;
                 !drive.is_r15 && drive.state != FREEFALL && drive.can_support && pose.rot.y_axis.y == 1.0 && rise.abs() <= 0.0001

@@ -17,8 +17,8 @@
 	],
 	"studio_humanoid_standing": [
 		{
-			"line": "mixed hip 0, starts standing: ",
-			"why": "an R15 with a HipHeight of exactly 0 that starts at rest at half its root's height: Studio holds it until it moves off that height by a float step, r-engine drops it at once; both drop one that comes down onto the floor"
+			"line": "mixed hip 0, starts standing: walks, fell through, Freefall",
+			"why": "A mixed rig with zero HipHeight now keeps exact standing contact. When it starts walking and turns it can lose that contact in Studio but stays on the floor here."
 		}
 	],
 	"studio_preload_properties": [

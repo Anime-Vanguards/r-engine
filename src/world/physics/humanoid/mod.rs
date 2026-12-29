@@ -297,7 +297,8 @@ impl rows::Source for Motors {
             // can still push up as it approaches its target. A launch or a large
             // external upward impulse separates the rider from the floor.
             let loaded = motion::spring_acceleration(lift, drive_relative.y) >= -drive.gravity;
-            let retained = r.support_speed.is_some() && floor.is_some_and(|s| Some(s.part) == r.floor_part);
+            let previous_support = r.support_speed;
+            let retained = previous_support.is_some() && floor.is_some_and(|s| Some(s.part) == r.floor_part);
             // state-transitions/disable-Landed sensed Brick in Freefall and fell
             // below 1.7 studs of clearance. The other two disabled-state controls
             // settled at three studs in Running or Landed on the same catch floor.
@@ -504,8 +505,12 @@ impl rows::Source for Motors {
                     r.launch_pending = false;
                     // A launch that ends short of its speed is made again in the next tick, which so has no gravity. How a mover or a floor
                     // that moves as one with the character enters into it isn't measured, nor a jump from a seat or in the air.
+                    let before = if v.y == 0.0 && r.floor_velocity.y == 0.0 && lift > 0.0
+                        && previous_support.is_some_and(|speed| speed > 0.0 && pose.pos.y + speed * step.dt == pose.pos.y) {
+                        motion::in_motion::settled_rise(pose.pos.y)
+                    } else { v.y };
                     let short = retained && incoming.is_none() && !acted.pushed
-                        && motion::launch_falls_short(target, v.y, step.mass(body), drive.gravity, step.dt);
+                        && motion::launch_falls_short(target, before, step.mass(body), drive.gravity, step.dt);
                     r.weightless = short.then(|| step.fine_tick() + 1);
                 }
             } else if r.weightless.take() == Some(step.fine_tick()) {

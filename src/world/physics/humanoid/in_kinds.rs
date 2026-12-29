@@ -72,9 +72,8 @@ impl Drive {
         material_reach(self.is_r15, tracking, self.clearance, self.size.y)
     }
 
-    /// Whether the body looks for a floor at all. An R15 whose HipHeight is exactly 0 never finds the one it drops towards, though a
-    /// thousandth of a stud more or less does (studio_humanoid_standing). Studio also holds one that starts at rest at exactly half its
-    /// root's height, until it moves; here it falls at once.
+    /// Whether the body can pick up a floor at a distance. An R15 with HipHeight 0 can only keep exact contact
+    /// (Rig::observe), though a thousandth of a stud more or less suffices for the ordinary search (studio_humanoid_standing).
     #[doc(hidden)]
     pub fn seeks_floor(self) -> bool {
         !self.is_r15 || self.clearance != self.size.y * 0.5
