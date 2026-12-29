@@ -76,7 +76,7 @@ SIZES = {
 COLD = {"coldtable": 200.0, "coldclosure": 30.0, "coldproto": 240.0, "coldcode": 3.0, "coldcfunc": 330.0, "coldhostfunc": 440.0,
         "rarecfunc": 450.0, "rarehostfunc": 460.0, "rareproto": 700.0, "coldline": 110.0, "coldfew": 55.0, "coldmoved": 2.3}
 LUAU = {"object": 5.99, "stored": 0.079, "rehash": 0.0, "ccall": 5.77, "hostcall": 12.0, "magnitude": 9.0, "unit": 10.0,
-        "vectormethod": 0.0, "slowimport": 7.9, "vmcall": 12.0, **LIBRARY, **SIZES, **COLD}
+        "vectormethod": 0.0, "slowimport": 7.9, "vmcall": 12.0, "concat": 7.05, **LIBRARY, **SIZES, **COLD}
 
 
 def counts(work, key="ops"):
@@ -93,6 +93,8 @@ def classes(work, n, key="ops"):
 def features(work, n):
     """The Luau model's counts of a row other than its instructions, per operation of the row."""
     return {
+        # Fixed CONCAT cost shared by interpreted and native pricing in cost.rs.
+        "concat": sum(counts(work, key).get("CONCAT", 0) for key in ("ops", "nativeops")) / n,
         "numtostr": work.get("numtostr", 0) / n,
         "sortcompare": work.get("sortcompares", 0) / n,
         "sortcall": work.get("sortcalls", 0) / n,

@@ -5168,6 +5168,9 @@ const fn priced(by_class: [f64; 10]) -> [f64; 256] {
         prices[op] = by_class[op_class(op)];
         op += 1;
     }
+    // CONCAT still joins the operands when the result is interned. In the 0.747 client references,
+    // lang.string.concat took 34.91 ns against 27.86 with the existing conversion and byte prices.
+    prices[49] += 7.05;
     prices
 }
 
@@ -5178,7 +5181,7 @@ const fn priced(by_class: [f64; 10]) -> [f64; 256] {
 /// fast call's price here), the 14 held-out rows 22.9 % (the worst a loop that calls a local function, 0.29x). Arithmetic, moves,
 /// jumps and comparisons 0.48 ns; `%` / `//` / `^` 5.5; a keyed table read or write 2.5, a dynamic one 2.2; a call or return 4.9 (a
 /// method call's NAMECALL nothing more: its CALL is the call); a generalized loop's step 2.5; a builtin's fast call 3.8; a global or a resolved import 1.4; an allocation nothing
-/// beyond its object ([`LUAU_OBJECT`]). The prices fitted before, on a Studio playtest client (tools/luau-cost: 1.6 an instruction, 8.5
+/// beyond its object ([`LUAU_OBJECT`]) except the join in CONCAT. The prices fitted before, on a Studio playtest client (tools/luau-cost: 1.6 an instruction, 8.5
 /// a call more, 2.3 a fast call more), read the bench's interpreted rows 0.45-2.1x (a math loop 2.0x, a recursive call 1.9x).
 pub const INTERPRETED_OPS: [f64; 256] = priced([0.48, 5.46, 2.45, 2.20, 0.0, 4.89, 2.54, 3.75, 1.36, 0.0]);
 

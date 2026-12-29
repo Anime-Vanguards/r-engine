@@ -116,6 +116,24 @@ fn a_places_size_sets_what_a_frames_first_uses_cost() {
     }
 }
 
+/// A thousand joins of interned strings, with no new strings or conversions, against a thousand
+/// other instructions of the allocation class. Each joins its operands once in either execution mode.
+#[test]
+fn joining_existing_strings_costs_work_even_without_an_allocation() {
+    let mut c: Box<VmCounters> = Box::new(unsafe { std::mem::zeroed() });
+    for (interpreted, native) in [(1000, 0), (0, 1000), (500, 500)] {
+        c.ops[49] = interpreted;
+        c.nativeops[49] = native;
+        let join = counted(&c);
+        c.ops.swap(49, 53);
+        c.nativeops.swap(49, 53);
+        let extra_us = (join - counted(&c)) * 1e6;
+        assert!((27.86 + extra_us - 34.91).abs() < 0.01, "extra work for 1,000 joins: {extra_us} us");
+        c.ops[53] = 0;
+        c.nativeops[53] = 0;
+    }
+}
+
 /// In a game an instruction whose data is new to the frame costs more: every one it runs, up to as many as it runs for the first time and
 /// 32 for each table it touches first, frame by frame. A loop over the same data pays that once.
 #[test]
