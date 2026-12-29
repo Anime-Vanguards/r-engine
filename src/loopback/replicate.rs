@@ -1672,6 +1672,9 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
     // (the WorldModels whose groups changed but which the client has no copy of: they log a marker again at their next change)
     crate::services::physics::flush_done(server);
     if let (Some(endpoint), Some(links)) = (endpoint, session) {
+        if !attributed.is_empty() || !written.is_empty() {
+            bridge.ranks.borrow_mut().setup_writes(&out);
+        }
         if !visibility.is_empty() {
             // A real move or a freshly created tree already evaluates its current visibility in route.
             let mut covered = FxHashSet::default();

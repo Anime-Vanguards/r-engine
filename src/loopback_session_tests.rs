@@ -2287,10 +2287,13 @@ return {
 }
 
 /// Setup runs cross the parent boundary (Studio 0.751, join-scale and join-split,
-/// two sessions per layout). One child leaves the replicated containers and comes back.
+/// two sessions per layout). A repeated write to the container changes how these runs arrive
+/// later (join-roster and join-marked). Wider runs can stay together, as can the same list
+/// with fewer or more entries per batch (join-geometry and join-emissions, two sessions each).
 #[test]
 fn late_roster_client_copies_setup_runs_across_lists() {
     let harness = r##"
+local Mark, ShortEnd, LongEnd, Additions = SETTINGS
 local Players = game:GetService("Players")
 local Storage = game:GetService("ReplicatedStorage")
 local function Add(Parent, Name)
@@ -2310,21 +2313,30 @@ return {
 		Add(Storage, "One")
 		Add(Storage, "Two")
 		local Short = Add(Storage, "Short")
-		for I = 3, 8 do Add(Short, I) end
+		for I = 3, ShortEnd do Add(Short, I) end
 		local Long = Add(Storage, "Long")
-		Add(Long, 10)
-		local Last = Add(Long, 31)
-		for I = 11, 30 do Add(Long, I) end
+		Add(Long, ShortEnd + 2)
+		local Last = Add(Long, LongEnd)
+		for I = ShortEnd + 3, LongEnd - 1 do Add(Long, I) end
 		Last.Parent = nil
 		Last.Parent = Long
 		local Direct = Add(Storage, "Direct")
 		local Nested = Add(Storage, "Nested")
+		local Count, Sequence = 0, ""
 		Players.PlayerAdded:Connect(function(Player)
-			for I = 1, 3 do Add(Direct, I) end
+			Count += 1
+			local Index = Count
+			for I = 1, Additions do Add(Direct, I) end
 			local Tree = Add(nil, Player.Name)
 			for I = 1, 3 do Add(Tree, I) end
 			Tree.Parent = Nested
-			task.delay(0.1, function() Add(Direct, Player.Name) end)
+			Sequence ..= Index
+			if Mark then Storage:SetAttribute("Sequence", Sequence) end
+			task.delay(0.1, function()
+				Add(Direct, Player.Name)
+				Sequence ..= string.char(96 + Index)
+				if Mark then Storage:SetAttribute("Sequence", Sequence) end
+			end)
 		end)
 	end,
 	Client = function()
@@ -2334,13 +2346,29 @@ return {
 "##;
     let roster = r#"[{"identity":{"userId":41}},{"identity":{"userId":9},"joinAt":0.9},
         {"identity":{"userId":15},"joinAt":0.3},{"identity":{"userId":3},"joinAt":0.6}]"#;
-    let summary = run_pair("setup-runs", harness, None, &["--client-profile", roster]);
-    let lines = lines(&summary);
-    assert_eq!(summary["status"], "ok", "{lines:#?}");
     let original = "3,4,5,6,7,8 10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31";
     let grouped = "8,3,4,5,6,7 26,27,28,29,30,31,20,21,22,23,24,25,14,15,16,17,18,19,10,11,12,13";
-    for (user, expected) in [(41, original), (15, grouped), (3, original), (9, grouped)] {
-        assert!(has(&lines, &format!("client[{user}] print: {expected}")), "{lines:#?}");
+    let split = "8,3,4,5,6,7 20,21,22,23,24,25,14,15,16,17,18,19,26,27,10,11,12,13,28,29,30,31";
+    let plain = "3 5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31";
+    let regular = "3 26,27,28,29,30,31,20,21,22,23,24,25,14,15,16,17,18,19,8,9,10,11,12,13,5,6,7";
+    let pairs = "3 20,21,22,23,24,25,14,15,16,17,18,19,26,27,8,9,10,11,12,13,28,29,5,6,7,30,31";
+    let wide = "3 5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38";
+    let together = "3 33,34,35,36,37,38,26,27,28,29,30,31,32,19,20,21,22,23,24,25,12,13,14,15,16,17,18,5,6,7,8,9,10,11";
+    for (name, settings, original, grouped, last) in [
+        ("setup-runs", "false, 8, 31, 3", original, grouped, split),
+        ("setup-marked", "true, 8, 31, 3", original, grouped, grouped),
+        ("setup-smaller", "false, 3, 31, 2", plain, regular, regular),
+        ("setup-pairs", "false, 3, 31, 3", plain, regular, pairs),
+        ("setup-larger", "false, 3, 31, 4", plain, regular, regular),
+        ("setup-wide", "false, 3, 38, 3", wide, together, together),
+    ] {
+        let script = harness.replace("SETTINGS", settings);
+        let summary = run_pair(name, &script, None, &["--client-profile", roster]);
+        let lines = lines(&summary);
+        assert_eq!(summary["status"], "ok", "{lines:#?}");
+        for (user, expected) in [(41, original), (15, grouped), (3, original), (9, last)] {
+            assert!(has(&lines, &format!("client[{user}] print: {expected}")), "{lines:#?}");
+        }
     }
 }
 

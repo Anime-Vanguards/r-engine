@@ -15,12 +15,6 @@
 			"why": "the real engine's player is signed in to no account, so the web refuses each question about its friends (HTTP 401 or 403); r-engine answers as for a player with no friends (false, empty lists), or from the client profile's friends"
 		}
 	],
-	"clients_join_lists": [
-		{
-			"line": "client4: long L12,L13,L14,L15,L16,L17,L6,L7,L8,L9,L10,L11,L18,L19,L1,L3,L4,L5,L20,L21,L22,L2",
-			"why": "The fourth client received the last six children of the long list in two groups interleaved with earlier children. The engine keeps those six together, as in other recorded sessions."
-		}
-	],
 	"player_chatted_legacy": [
 		{
 			"line": "client: send ok sent",

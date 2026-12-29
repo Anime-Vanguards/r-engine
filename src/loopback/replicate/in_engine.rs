@@ -52,6 +52,9 @@ pub struct Ranks {
     next: u64,
     /// Entries made by server setup before the first player entered the containers.
     setup: std::ops::Range<u64>,
+    /// A later frame added entries between admissions, or sent values for the original tree.
+    between: bool,
+    changed: bool,
     /// Ranks given out between each join's copy and the end of the next server step (the deferred PlayerAdded handlers).
     admissions: Vec<std::ops::Range<u64>>,
     /// Root rank and child count for flat trees parented in one operation during a join.
@@ -117,6 +120,7 @@ impl Ranks {
             if at < limit { at / width } else { limit / width + (at - limit) / 2 }
         };
         let settled = keyed.partition_point(|(key, _)| offset(*key) < limit);
+        let unpaired = writes.clone().any(|batch| !(batch.end - batch.start).saturating_sub(width).is_multiple_of(2));
         let all = keyed.len();
         for end in std::iter::once(settled).chain(writes.map(|_| all)) {
             let entries = &mut keyed[..end];
@@ -124,6 +128,30 @@ impl Ranks {
                 run.reverse();
             }
             entries.reverse();
+        }
+        // With additions between batches and an unmatched entry beyond a run, the run
+        // returning to the front can split into pairs. Interleave them starting two runs
+        // back, counting across parents (join-geometry, join-emissions, join-markers).
+        let front = limit - width;
+        if unpaired && self.between && !self.changed && settled > 1
+            && (front..limit).contains(&offset(keyed[0].0)) && offset(keyed[settled - 1].0) < front
+        {
+            crate::sort::by_key(&mut keyed[..settled], |&(key, _)| {
+                let at = offset(key);
+                if at >= front { (2 + (at - front) / 2, true) } else { ((front - at).div_ceil(width), false) }
+            });
+        }
+    }
+
+    /// A property or attribute update to the original tree changes the later run boundaries.
+    /// Keep the regular groups as an approximation there (join-markers and join-phase).
+    #[doc(hidden)]
+    pub fn setup_writes(&mut self, out: &[Msg]) {
+        if self.on && !self.changed && !self.setup.is_empty() {
+            self.changed = out.iter().any(|message| match message {
+                Msg::Prop { id, .. } | Msg::Attr { id, .. } => self.of(*id) < self.setup.end,
+                _ => false,
+            });
         }
     }
 
@@ -139,10 +167,12 @@ impl Ranks {
 
     #[doc(hidden)]
     pub fn finish_admission(&mut self) {
-        if let Some(batch) = self.admissions.last_mut()
-            && batch.end == u64::MAX
-        {
-            batch.end = self.next + 1;
+        if let Some(batch) = self.admissions.last_mut() {
+            if batch.end == u64::MAX {
+                batch.end = self.next + 1;
+            } else if self.next >= batch.end {
+                self.between = true;
+            }
         }
     }
 
