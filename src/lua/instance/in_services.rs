@@ -995,10 +995,10 @@ pub fn copy(engine: &Engine, id: InstanceId, alone: bool) -> Option<InstanceId> 
             // frame is read cold: cost.rs Path::Clone, first_cloned, clone_cold. The copy is made now, so it is hot.)
             work += touched.first_path(crate::cost::Path::Clone);
             work += touched.cloned_source(id.index, state.dom.at(id).class, Some(root_cold));
-            if !alone && !state.dom.at(id).children.is_empty() {
-                for node in state.dom.descendants(id) {
-                    work += touched.cloned_source(node.index, state.dom.at(node).class, None);
-                }
+            // Price only the sources that copy_tree actually copied. A skipped branch
+            // neither pays for its descendants nor warms them for another call.
+            for &(source, _) in pairs.iter().skip(1) {
+                work += touched.cloned_source(source.index, state.dom.at(source).class, None);
             }
             for &(_, node) in pairs {
                 touched.mark(node.index);

@@ -12066,6 +12066,34 @@ fn an_instance_in_the_workspace_since_an_earlier_frame_costs_more_to_destroy() {
 }
 
 #[test]
+fn clone_leaves_an_omitted_branch_cold_for_later_reads() {
+    let (lua, engine) = start();
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Root = Instance.new("Folder", workspace)
+        Root.Name = "Template"
+        Instance.new("Folder", Root).Name = "Kept"
+        local Skip = Instance.new("Folder", Root)
+        Skip.Name = "Skip"
+        Skip.Archivable = false
+        Instance.new("ParticleEmitter", Skip).Name = "Below"
+        "#,
+    );
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"local Copy = workspace.Template:Clone() assert(Copy.Kept and not Copy:FindFirstChild("Skip"))"#);
+    let state = engine.state.borrow();
+    let root = state.dom.find_child(engine.world().workspace, b"Template").unwrap();
+    let kept = state.dom.find_child(root, b"Kept").unwrap();
+    let skip = state.dom.find_child(root, b"Skip").unwrap();
+    let below = state.dom.find_child(skip, b"Below").unwrap();
+    let mut touched = state.sched.touched.borrow_mut();
+    assert!(!touched.mark(kept.index));
+    assert!(touched.mark(below.index));
+}
+
+#[test]
 fn aged_workspace_clones_pay_at_detach_even_after_an_internal_move() {
     let (lua, engine) = start();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
