@@ -2234,6 +2234,37 @@ print("order", Me:GetAttribute("Seq"))
     assert!(lines.iter().any(|line| line.starts_with("client print: order ") && line.ends_with("AS2AS3")), "{lines:?}");
 }
 
+/// Automatic R15 loads after death, with and without appearance (Studio 0.751, automatic_respawn_waits).
+#[test]
+fn keyboard_lifecycle_automatic_respawn_waits_for_appearance() {
+    let summary = run_pair("automatic-respawn", r#"
+return {
+    Server = function()
+        local Players = game:GetService("Players")
+        local Player = Players.PlayerAdded:Wait()
+        local Character = Player.Character or Player.CharacterAdded:Wait()
+        for _, Case in {{0.5, true}, {1.25, true}, {0.5, false}} do
+            local Humanoid = Character:WaitForChild("Humanoid")
+            Character:WaitForChild("HumanoidRootPart").Anchored = true
+            Players.RespawnTime = Case[1]
+            Player.CanLoadCharacterAppearance = Case[2]
+            task.wait(0.35)
+            local Death
+            Humanoid.Died:Once(function() Death = time() end)
+            Humanoid.Health = 0
+            Character = Player.CharacterAdded:Wait()
+            local Extra = time() - Death - Players.RespawnTime
+            print("respawn", Case[1], Case[2], if Case[2] then Extra >= 0.44 and Extra <= 0.7 else math.abs(Extra) <= 0.02)
+        end
+    end,
+    Client = function() end,
+}"#, None, &["--physics", "on", "--seconds", "12"]);
+    let output = lines(&summary);
+    for expected in ["0.5 true", "1.25 true", "0.5 false"] {
+        assert!(has(&output, &format!("server print: respawn {expected} true")), "{output:?}");
+    }
+}
+
 /// A player's falling character loses its parts on both sides, dies in the Workspace and
 /// respawns on the server's clock (Studio 0.751, automation/paired/keyboard_fall_respawn).
 #[test]

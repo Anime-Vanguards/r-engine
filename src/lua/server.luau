@@ -2455,13 +2455,15 @@ end
 -- (a join's JoinFrames, LoadCharacter 11, LoadCharacterAsync 29; a description's 1 either way). The engine's own load (a join's,
 -- a respawn's) spawns at the start of its last frame (R.WaitFrameStart), so a script waiting for the character with task.wait
 -- finds its CharacterAdded handlers run (measured, the probe above).
+-- Studio 0.751, automatic_respawn_waits: automatic respawns take about half a second beyond RespawnTime
+-- with appearance enabled. The death event arrives a frame into the timer, leaving 30 frames of the wait.
 R.AppearanceWait = function(Player, Kind, Description, JoinFrames)
 	if Description then
 		return 1
 	elseif R.WebAvatarValues and R.WebAvatarValues(Player) then
 		return if Kind == "LoadCharacterAsync" then 29 elseif Kind == "join" then JoinFrames else 11
 	end
-	return if Kind == "join" then 125 else 121
+	return if Kind == "join" then 125 elseif Kind == "auto" then 31 else 121
 end
 R.AppearanceOf = function(Player, R6)
 	local Values = R.WebAvatarValues and R.WebAvatarValues(Player)
