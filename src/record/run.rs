@@ -1683,6 +1683,10 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     let module = mount_harness(engine, &harness, args.harness_text.as_deref())?;
     // (the harness's own modules: their records are its own, lua/modules.rs private_realm)
     modules::mark_harness_tree(engine, module);
+    // The harness and its containers belong to the initial tree. Server setup starts with the script's own writes.
+    if side == Some(crate::loopback::Side::Server) && let Some(server) = engine.loopback() {
+        server.bridge.ranks.borrow_mut().start_setup();
+    }
     let checkpoint = Rc::new(Checkpoint::default());
     checkpoint.park.set(park);
     checkpoint.host_clock.set(args.host_clock);

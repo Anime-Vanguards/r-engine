@@ -50,6 +50,8 @@ pub struct Ranks {
     #[doc(hidden)]
     pub by_slot: Vec<u64>,
     next: u64,
+    /// Entries made by server setup before the first player entered the containers.
+    setup: std::ops::Range<u64>,
     /// Ranks given out between each join's copy and the end of the next server step (the deferred PlayerAdded handlers).
     admissions: Vec<std::ops::Range<u64>>,
     /// Root rank and child count for flat trees parented in one operation during a join.
@@ -60,6 +62,71 @@ pub struct Ranks {
 }
 
 impl Ranks {
+    /// Mark the end of the initial tree, including a harness mounted before the server script runs.
+    #[doc(hidden)]
+    pub fn start_setup(&mut self) {
+        let start = self.next + 1;
+        self.setup = start..start;
+    }
+
+    /// The first player follows setup. A reentry supersedes its earlier rank. Close any
+    /// gaps once, after the initial copy, keeping the order and all later ranks intact.
+    #[doc(hidden)]
+    pub fn finish_setup(&mut self, player: InstanceId) {
+        let start = self.setup.start;
+        let end = self.of(player);
+        if start == 0 || end <= start {
+            return;
+        }
+        let range = start..end;
+        let count = self.by_slot.iter().copied().filter(|rank| range.contains(rank)).count();
+        self.setup.end = start + count as u64;
+        if self.setup.end < end {
+            let mut entries: Vec<_> = self.by_slot.iter_mut().filter(|rank| range.contains(*rank)).collect();
+            entries.sort_unstable_by_key(|rank| **rank);
+            for (i, rank) in entries.into_iter().enumerate() {
+                *rank = start + i as u64;
+            }
+        }
+    }
+
+    /// Studio 0.751, join-scale and join-split. Number the setup entries across parent
+    /// boundaries. The same offset aligns the measured runs of five through eight entries.
+    /// Each new batch of writes takes the settled runs last first. The unfinished suffix
+    /// joins them on the next batch in short runs, as direct siblings do.
+    fn order_setup(&self, parent: u64, keyed: &mut [(u64, InstanceId)]) {
+        // Only model lists closed by a subsequent setup entry. The open tail stays in entry order.
+        if keyed.len() < 2
+            || parent + 1 + keyed.len() as u64 >= self.setup.end
+            || !keyed.iter().enumerate().all(|(i, &(key, _))| key == parent + 1 + i as u64)
+        {
+            return;
+        }
+        let mut writes = self.admissions.iter().filter(|batch| !batch.is_empty());
+        if writes.next().is_none() {
+            return;
+        }
+        const ALIGNMENT: u64 = 58;
+        let size = self.setup.end - self.setup.start;
+        // Estimate the width from the setup population (measurements in docs/engine.md).
+        let width = (size + 60).div_ceil(16);
+        let offset = |key| key - self.setup.start + ALIGNMENT;
+        let limit = (size + ALIGNMENT - 1) / width * width;
+        let group = |key| {
+            let at = offset(key);
+            if at < limit { at / width } else { limit / width + (at - limit) / 2 }
+        };
+        let settled = keyed.partition_point(|(key, _)| offset(*key) < limit);
+        let all = keyed.len();
+        for end in std::iter::once(settled).chain(writes.map(|_| all)) {
+            let entries = &mut keyed[..end];
+            for run in entries.chunk_by_mut(|a, b| group(a.0) == group(b.0)) {
+                run.reverse();
+            }
+            entries.reverse();
+        }
+    }
+
     /// Start one batch for all clients admitted together. The final join has no later reader.
     #[doc(hidden)]
     pub fn after_join(&mut self, more: bool) {
@@ -80,15 +147,20 @@ impl Ranks {
     }
 
     /// Studio 0.751, clients_order and clients_join_lists (two sessions each): a marker and a whole subtree added
-    /// at each PlayerAdded both follow the earlier players, latest first. A list with setup entries keeps entry order here.
+    /// at each PlayerAdded both follow the earlier players, latest first.
     #[doc(hidden)]
     pub fn order_admissions(&self, parent: InstanceId, keyed: &mut [(u64, InstanceId)]) {
+        let rank = self.of(parent);
+        if self.setup.contains(&rank) && keyed.last().is_some_and(|(key, _)| self.setup.contains(key)) {
+            self.order_setup(rank, keyed);
+            return;
+        }
+
         // The newest batch still has its original subtree order. In the preceding batch, contiguous
         // siblings come across in runs, last run first. Adjacent pairs approximate the measured runs
         // (Studio 0.751, join-siblings, join-subtrees and join-cohorts). The first can be a singleton.
         // Leave the list alone if a later change broke up the tree or replaced any of its children.
         let [earlier @ .., previous, latest] = self.admissions.as_slice() else { return };
-        let rank = self.of(parent);
         if keyed.len() > 1
             && previous.contains(&rank)
             && self.incoming.get(&rank) == Some(&keyed.len())

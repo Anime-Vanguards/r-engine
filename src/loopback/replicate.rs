@@ -122,6 +122,7 @@ pub fn install_ranks(server: &Rc<Engine>, bridge: &Rc<Bridge>) {
                 ranks.rank_tree(&state, child);
             }
         }
+        ranks.start_setup();
     }
     let mut hooks = server.hooks.borrow_mut();
     let ranks = bridge.clone();
@@ -290,6 +291,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
         copy_into(server, server_end.as_deref(), joiner, pairs, &ranks, &filter, &private);
     }
     if server_end.as_ref().is_some_and(|end| end.links.borrow().len() > joining.len()) {
+        ranks.finish_setup(joining[0].server_player);
         ranks.after_join(true);
         *order.borrow_mut() = ranks;
     }

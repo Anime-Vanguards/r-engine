@@ -17,20 +17,8 @@
 	],
 	"clients_join_lists": [
 		{
-			"line": "client2: before B6,B1,B2,B3,B4,B5",
-			"why": "A later client can receive older lists in blocks or interleave delayed additions with those made at PlayerAdded. The engine keeps entry order in these lists."
-		},
-		{
-			"line": "client2: long L18,L19,L20,L21,L22,L2,L12,L13,L14,L15,L16,L17,L6,L7,L8,L9,L10,L11,L1,L3,L4,L5",
-			"why": "A later client can receive older lists in blocks or interleave delayed additions with those made at PlayerAdded. The engine keeps entry order in these lists."
-		},
-		{
-			"line": "client4: before B6,B1,B2,B3,B4,B5",
-			"why": "A later client can receive older lists in blocks or interleave delayed additions with those made at PlayerAdded. The engine keeps entry order in these lists."
-		},
-		{
 			"line": "client4: long L12,L13,L14,L15,L16,L17,L6,L7,L8,L9,L10,L11,L18,L19,L1,L3,L4,L5,L20,L21,L22,L2",
-			"why": "A later client can receive older lists in blocks or interleave delayed additions with those made at PlayerAdded. The engine keeps entry order in these lists."
+			"why": "The fourth client received the last six children of the long list in two groups interleaved with earlier children. The engine keeps those six together, as in other recorded sessions."
 		}
 	],
 	"player_chatted_legacy": [
