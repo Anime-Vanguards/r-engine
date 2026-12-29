@@ -12065,6 +12065,64 @@ fn an_instance_in_the_workspace_since_an_earlier_frame_costs_more_to_destroy() {
     assert!((extra - 4.54).abs() < 0.04, "a part a frame old {extra:.3} us dearer to destroy than one parented now, a client 4.4");
 }
 
+#[test]
+fn aged_workspace_clones_pay_at_detach_even_after_an_internal_move() {
+    let (lua, engine) = start();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local source = Instance.new("Folder")
+        for _ = 1, 8 do
+            local part = Instance.new("Part")
+            part.Anchored = true
+            part.Parent = source
+            Instance.new("ParticleEmitter", Instance.new("Attachment", part)).Enabled = false
+        end
+        local left = Instance.new("Folder", workspace)
+        local right = Instance.new("Folder", workspace)
+        local store = game:GetService("ReplicatedStorage")
+        local function copy(parent)
+            local root = source:Clone()
+            root.Parent = parent
+            return root
+        end
+        local old, direct, stored = copy(left), copy(left), copy(store)
+        local function measure(root, destroy)
+            local start = os.clock()
+            if destroy then root:Destroy() else root.Parent = nil end
+            return (os.clock() - start) * 1e6
+        end
+        function _G.CheckExit()
+            old.Parent = right
+            local fresh = copy(right)
+            local loose = old:Clone()
+            for _ = 1, 2 do
+                measure(copy(right), true)
+                measure(copy(right), false)
+                measure(copy(store), false)
+                measure(copy(nil), true)
+            end
+            local leave = measure(old, false) - measure(fresh, false)
+            local destroy = measure(direct, true) - measure(copy(left), true)
+            local released = measure(old, true) - measure(loose, true)
+            local nonlive = measure(stored, false) - measure(copy(store), false)
+            print(string.format("%.3f %.3f %.3f %.3f", leave, destroy, released, nonlive))
+        end
+        "#,
+    );
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let output = run(&lua, &engine, "_G.CheckExit()");
+    let line = output.iter().find_map(|line| line.strip_prefix("print: ")).unwrap();
+    let values: Vec<f64> = line.split_whitespace().map(|n| n.parse().unwrap()).collect();
+    let age = 0.5 + 8.0 * (4.4 + 1.4 + 2.1);
+    assert_eq!(values.len(), 4, "{line}");
+    for (value, expected) in values.iter().zip([age, age, 0.0, 0.0]) {
+        assert!((value - expected).abs() < 1.0, "aged minus fresh in us: {line}");
+    }
+}
+
 /// A lone instance's first touch in a frame (cost.rs COLD_TOUCH_ALONE): parts made one after another, or a few instances apart as an
 /// effect's are in its clones, and touched in that order pay the plain first touch; parts made among other instances pay the lone
 /// price, and a read of their size a second miss (COLD_PLACE). Touched in the frame before, they pay the same.

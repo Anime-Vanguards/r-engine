@@ -33,6 +33,40 @@ fn a_members_extra_charge_runs_once_per_frame_with_or_without_a_profile() {
 }
 
 #[test]
+fn workspace_lifetime_is_paid_once_at_the_first_exit() {
+    let reflection = Reflection::shared().unwrap();
+    let part = reflection.class_id("Part").unwrap();
+    let mut touched = Touched::new(Default::default());
+    touched.set_prices(&reflection);
+    let base = touched.moved(&reflection, part);
+    let live = destroy_live(&reflection, part);
+    touched.begin_frame(1);
+    for id in 1..=4 {
+        assert_eq!(touched.crossing(&reflection, id, part, Some(true)), base);
+    }
+    touched.begin_step();
+    // The render and simulation steps of one frame share the age boundary.
+    assert_eq!(touched.crossing(&reflection, 1, part, Some(false)), base);
+    touched.begin_frame(2);
+    touched.destroyed(0, part); // Warm this class's first destroy.
+    assert_eq!(touched.destroyed(2, part), live);
+    assert_eq!(touched.crossing(&reflection, 2, part, Some(false)), base);
+    assert_eq!(touched.crossing(&reflection, 3, part, Some(false)), base + live);
+    assert_eq!(touched.destroyed(3, part), 0.0);
+    // Re-entry starts a new lifetime. A same-frame return to the pool is free of the age price.
+    touched.crossing(&reflection, 3, part, Some(true));
+    assert_eq!(touched.crossing(&reflection, 3, part, Some(false)), base);
+    touched.crossing(&reflection, 3, part, Some(true));
+    assert_eq!(touched.crossing(&reflection, 4, part, Some(false)), base + live);
+    touched.begin_frame(3);
+    touched.destroyed(0, part);
+    assert_eq!(touched.destroyed(4, part), 0.0);
+    assert_eq!(touched.crossing(&reflection, 3, part, Some(false)), base + live);
+    assert_eq!(touched.crossing(&reflection, 5, part, None), base);
+    assert_eq!(touched.crossing(&reflection, 5, part, Some(false)), base);
+}
+
+#[test]
 fn class_prices_table_matches_scalar_functions_bit_for_bit() {
     let reflection = Reflection::shared().unwrap();
     let table = ClassPrices::build(&reflection);

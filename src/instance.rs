@@ -646,7 +646,7 @@ pub fn fire_changed(state: &mut State, reflection: &Reflection, id: InstanceId, 
 }
 
 /// One preorder walk of a non-leaf subtree crossing the DataModel edge (`inside_before != inside_after`):
-/// sums per-instance `cost::moved` in exact preorder, counts nested depths (`nested`) and instances (`count`),
+/// sums each move and any Workspace exit charge in exact preorder, counts nested depths (`nested`) and instances (`count`),
 /// checks for any `BasePart` (`has_part`), collects descendant `Sound` ids in exact preorder into `sounds`,
 /// and updates `touched.entered` when entering or leaving the Workspace (`placed_now`).
 #[doc(hidden)]
@@ -661,28 +661,22 @@ pub fn walk_crossing(
     let sound_class = state.sounds.sound_class();
     let root = state.dom.at(id);
     let root_part = touched.kind(root.class) == crate::cost::ColdKind::Part;
-    let mut moved_sum = touched.moved(reflection, root.class);
+    let mut moved_sum = touched.crossing(reflection, id.index, root.class, placed_now);
     let mut nested = [0usize; 2];
     let mut count = 1usize;
     let mut has_part = root_part;
-    if let Some(now_placed) = placed_now {
-        touched.set_entered(id.index, now_placed);
-    }
     with_scratch(&MOVE_WALK, |stack| {
         stack.extend(root.children.iter().rev().map(|&child| (child, 1usize)));
         while let Some((node, depth)) = stack.pop() {
             let instance = state.dom.at(node);
             let class = instance.class;
             let part = touched.kind(class) == crate::cost::ColdKind::Part;
-            moved_sum += touched.moved(reflection, class);
+            moved_sum += touched.crossing(reflection, node.index, class, placed_now);
             nested[usize::from(part)] += depth - 1;
             count += 1;
             has_part |= part;
             if class == sound_class {
                 sounds.push(node);
-            }
-            if let Some(now_placed) = placed_now {
-                touched.set_entered(node.index, now_placed);
             }
             if !instance.children.is_empty() {
                 let child_depth = depth + 1;

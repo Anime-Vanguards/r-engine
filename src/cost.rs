@@ -297,7 +297,7 @@ pub fn clone_cold(reflection: &Reflection, class: ClassId) -> f64 {
     }
 }
 
-/// What destroying an instance that has been in the Workspace since an earlier frame adds to [`DESTROYED`] and its leaving: the
+/// What a destroy or detach from the DataModel adds for an instance in the Workspace since an earlier frame: the
 /// engine took it into its render, physics and particle work, which a destroy undoes (castprobe: a template's copy parented two
 /// frames before, destroyed third in a frame, against r-engine's price for the same: a part 6.65 us in all against 2.28, so 4.4 more, a
 /// MeshPart 4.5, an attachment 1.4, a particle emitter 2.1, a beam 0.7, a trail 1.0, a light 2.1, a decal 1.6, a mesh 0.8, a model 1.3,
@@ -1268,14 +1268,32 @@ impl Touched {
         } else {
             self.seen(ColdKey::Destroyed(class));
         }
-        let live = self.entered.get(index as usize).is_some_and(|&entered| entered != 0 && entered >> 1 != self.frame >> 1);
-        if live {
-            price += self.class_price(class, 3);
+        price + self.take_live(index, class)
+    }
+
+    /// A direct Destroy takes this before removing the subtree. Otherwise a Parent change taking it
+    /// out of the DataModel pays it, even when Destroy waits for another frame.
+    #[inline]
+    fn take_live(&mut self, index: u32, class: ClassId) -> f64 {
+        let Some(slot) = self.entered.get_mut(index as usize) else { return 0.0 };
+        let entered = std::mem::take(slot);
+        if entered != 0 && entered >> 1 != self.frame >> 1 { self.class_price(class, 3) } else { 0.0 }
+    }
+
+    /// The per-instance move price at the DataModel edge. On an aged Workspace exit the client
+    /// spends most of the extra time at Parent = nil, even with a delay before Destroy.
+    /// Moves within the DataModel have their own world and placement prices.
+    #[inline]
+    pub fn crossing(&mut self, reflection: &Reflection, index: u32, class: ClassId, placed_now: Option<bool>) -> f64 {
+        let price = self.moved(reflection, class);
+        match placed_now {
+            Some(false) => price + self.take_live(index, class),
+            Some(true) => {
+                self.set_entered(index, true);
+                price
+            }
+            None => price,
         }
-        if let Some(entered) = self.entered.get_mut(index as usize) {
-            *entered = 0;
-        }
-        price
     }
 
     /// The instance in slot `index` entered the Workspace (`inside`) or left it.

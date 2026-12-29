@@ -185,8 +185,8 @@ fn reparent(
     // CollectionState; Studio fires the removed signals with DescendantRemoving, before ChildRemoved
     // and AncestryChanged, and the added ones with DescendantAdded)
     let (was_inside, now_inside) = if state.collection.tagged { (inside_before, inside_after) } else { (false, false) };
-    // (entering the Workspace: the frame's first entry runs the engine's code for it cold, the first part's more (cost.rs Path::Enter,
-    // EnterPart); each instance's entry is noted, so a destroy knows the engine took it into its frame work: destroy_live)
+    // The frame's first entry into the Workspace runs cold, the first part costs more (cost.rs Path::Enter, EnterPart).
+    // The first Destroy or detach pays for undoing an older entry into the Workspace.
     // the work clock (crate::cost): the chains' walks, and Studio's cost of a subtree entering or leaving the DataModel, or of what a
     // move inside it or outside it carries — computed with `touched.entered` and descendant Sound presence in a single subtree walk.
     let chains = crate::cost::reparent_chains(old_chain.len(), new_chain.len(), kept);
@@ -203,10 +203,7 @@ fn reparent(
             let root = state.dom.at(id);
             if root.children.is_empty() {
                 let root_part = touched.kind(root.class) == crate::cost::ColdKind::Part;
-                if let Some(now_placed) = placed_now {
-                    touched.set_entered(id.index, now_placed);
-                }
-                let branch = crate::cost::MOVE_BASE + touched.moved(reflection, root.class);
+                let branch = crate::cost::MOVE_BASE + touched.crossing(reflection, id.index, root.class, placed_now);
                 (branch, 0, 1, root_part, None)
             } else {
                 let (moved_sum, nested, count, has_part, sound_start) = MOVE_SOUNDS.with(|cell| {
