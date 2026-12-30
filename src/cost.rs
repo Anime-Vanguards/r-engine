@@ -5295,7 +5295,8 @@ pub const LUAU_REHASHED: f64 = 0.0;
 pub const LUAU_CCALL: f64 = 5.77;
 /// What os.clock does beyond its C call: it reads the system's timer. The parity bench's `loop.os.clock`, a read a step: 25.0 ns
 /// (Studio 0.744), 27.8 (0.747) and 27.0 (client 0.751, the best of four runs, whose other loops ran 1.05 times the reference), where
-/// r-engine read 12.5.
+/// r-engine read 12.5. The public tick() call reads the same timer at a different epoch. The parity bench's loop.tick
+/// takes 25.2 ns on Studio 0.744 and 28.1 ns on 0.747.
 pub const OS_CLOCK: f64 = 13e-9;
 /// A datatype's operation the engine's Luau serves, client-calibrated on the parity bench's non-held-out datatype rows.
 pub const LUAU_HOSTCALL: f64 = 12.0;

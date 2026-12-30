@@ -1110,7 +1110,15 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     // (the C functions below are named as a client names them, each alias a function of its own: `Wait` is named Wait; measured,
     // Studio 0.747, engine_functions.luau)
     let e = engine.clone();
-    shared.raw_set("tick", named(lua, "tick", Library, super::create_boxed_unit(lua, Box::new(move |_| Ok(LuaValue::Number(e.state.borrow_mut().sched.tick()))))?)?)?;
+    shared.raw_set(
+        "tick",
+        named(lua, "tick", Library, super::create_boxed_unit(lua, Box::new(move |_| {
+            let mut state = e.state.borrow_mut();
+            let tick = state.sched.tick();
+            state.sched.charge(crate::cost::OS_CLOCK);
+            Ok(LuaValue::Number(tick))
+        }))?)?,
+    )?;
     let e = engine.clone();
     let edit = engine.options.edit_mode();
     shared.raw_set(

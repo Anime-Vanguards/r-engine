@@ -13284,6 +13284,31 @@ fn a_large_cold_table_costs_more_the_more_of_it_a_frame_reaches() {
     }
 }
 
+/// The script pays for each tick read. Time the loop with os.clock so rounding the wall time cannot mask the cost.
+#[test]
+fn reading_tick_costs_what_a_clients_does() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let output = run(
+        &lua,
+        &engine,
+        r#"
+        local N = 20000
+        local T0 = os.clock()
+        local Last = 0
+        for _ = 1, N do
+            Last = tick()
+        end
+        local Elapsed = os.clock() - T0
+        assert(Last > 0)
+        print(string.format("%.3f", Elapsed / N * 1e9))
+        "#,
+    );
+    let step = printed_number(&output);
+    assert!((23.0..30.0).contains(&step), "{step} ns a step, a client 25.2-28.1");
+}
+
 /// os.clock reads the system's timer (cost.rs OS_CLOCK): a loop that reads it once a step takes a client 25.0 to 27.8 ns a step.
 #[test]
 fn reading_os_clock_costs_what_a_clients_does() {
