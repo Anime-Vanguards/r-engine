@@ -1219,13 +1219,13 @@ local ContentIdArg -- ContentProvider (ContentIdArg, a method's ContentId argume
 -- Preload each Animation and Sound among the items and their descendants, the images and meshes others name, and direct content ids.
 -- Poll live downloads before waiting out any first-fetch latency. Publish status before notifying callbacks.
 Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
-	local Wait, Assets, Never, Ready, Separate, ResponseFrame = R.PreloadAssets(Items, true, Callback and coroutine.isyieldable())
+	local Wait, Assets, Never, Ready, Separate, ResponseFrame, Image = R.PreloadAssets(Items, true, Callback and coroutine.isyieldable())
 	if Never and not coroutine.isyieldable() then error("thread is not yieldable", 0) end
 	while Wait == nil and coroutine.isyieldable() do
 		task.wait()
 		Wait, Assets, Never = R.PreloadAssets(Items, false)
 	end
-	if ResponseFrame and coroutine.isyieldable() then return R.WaitRegistered(Items, Assets, Callback, Ready, ResponseFrame) end
+	if Image and coroutine.isyieldable() then return R.WaitImage(Assets, Callback, Image) elseif ResponseFrame and coroutine.isyieldable() then return R.WaitRegistered(Items, Assets, Callback, Ready, ResponseFrame) end
 	if Ready then
 		task.defer(coroutine.running())
 		coroutine.yield()
@@ -5675,6 +5675,23 @@ R.ScaleMembers = function(Model, Self, Old, Scale)
 		end
 		R.KeepAtScaleOne(Model, Self, Index, RawGet(Self, Name), First.X, First.Y, if Kind == "Vector2" then 0 else First.Z)
 	end
+end
+
+-- Local image requests publish success before the Heartbeat observer. The callback
+-- follows the observer, then the original caller resumes after the next render.
+R.WaitImage = function(Assets, Callback, Beats)
+	for _ = 1, Beats do task.wait() end
+	for _, List in Assets do
+		for _, Entry in List do R.FinishPreload(Entry[1], true) end
+	end
+	if Callback then
+		task.defer(task.defer, coroutine.running())
+		coroutine.yield()
+		for _, List in Assets do
+			for _, Entry in List do task.spawn(Callback, Entry[1], EnumItem("AssetFetchStatus", "Success")) end
+		end
+	end
+	R.WaitPreload()
 end
 
 -- One response per registered clip. Its notifications survive cancellation of a caller.

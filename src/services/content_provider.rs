@@ -232,6 +232,22 @@ fn content_file(engine: &Engine, path: &str, kind: Kind) -> bool {
     })
 }
 
+/// Studio 0.751 clients, one built-in image per call. Repeated entries for
+/// the same image share the wait. Leave mixed lists and external fetches alone.
+#[doc(hidden)]
+pub fn image_beats(engine: &Engine, assets: &[crate::animation::Preloaded]) -> Option<u32> {
+    let mut entries = assets.iter().flatten().flatten();
+    let (uri, true) = entries.next()? else { return None };
+    if !is_content_file(uri) || !entries.all(|(other, loaded)| *loaded && other == uri) || !loads_as(engine, uri, Kind::Image) {
+        return None;
+    }
+    match status(engine, uri) {
+        "None" => Some(3),
+        "Success" => Some(1),
+        _ => None,
+    }
+}
+
 /// Whether content id `uri` names a file of Roblox's own content folder
 pub(crate) fn is_content_file(uri: &str) -> bool {
     uri.trim().get(..11).is_some_and(|scheme| scheme.eq_ignore_ascii_case("rbxasset://"))

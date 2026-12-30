@@ -11997,6 +11997,47 @@ fn a_frames_first_raycast_costs_its_code_running_cold() {
 }
 
 #[test]
+fn a_local_image_preload_reports_after_heartbeat_and_returns_after_render() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, local_player: true, studio: true, ..Options::default() });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Provider = game:GetService("ContentProvider")
+        local Run = game:GetService("RunService")
+        local Id = "rbxasset://textures/sparkle.png"
+        local Decal = Instance.new("Decal")
+        Decal.Texture = Id
+        local Trace, Status, Caller = "", "", coroutine.running()
+        Run.Heartbeat:Connect(function()
+            Trace ..= "H"
+            Status ..= Provider:GetAssetFetchStatus(Id).Name
+        end)
+        Run.PreRender:Connect(function() Trace ..= "P" end)
+        local function Report(Name, Result)
+            Trace ..= if coroutine.running() ~= Caller and Name == Id and Result == Enum.AssetFetchStatus.Success then "C" else "X"
+        end
+        Run.Heartbeat:Wait()
+        Trace, Status = "", ""
+        Provider:PreloadAsync({Decal}, Report)
+        assert(Trace == "HPHPHPHCP", Trace)
+        assert(Status == "NoneNoneNoneSuccess", Status)
+        Run.Heartbeat:Wait()
+        Trace = ""
+        Provider:PreloadAsync({Id, Id}, Report)
+        assert(Trace == "HPHCCP", Trace)
+        Run.PreRender:Wait()
+        Trace = ""
+        Provider:PreloadAsync({Decal})
+        assert(Trace == "PHP", Trace)
+        Trace = ""
+        Provider:PreloadAsync({Instance.new("Decal")}, Report)
+        assert(Trace == "", Trace)
+        "#,
+    );
+}
+
+#[test]
 fn preload_prepares_the_registered_sequence_once_per_id() {
     use super::RunContext::{Client, Server};
     use crate::animation::{PreloadItem, in_services::preload_items};

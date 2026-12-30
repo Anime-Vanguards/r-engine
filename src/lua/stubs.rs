@@ -1302,6 +1302,11 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let mut loading = Vec::new();
             let later = (report_early == Some(true) && e.options.studio).then_some(&mut loading);
             let (wait, reports, never, separate) = crate::animation::preload_items(&e, &items, again.unwrap_or(true), later);
+            let image = if e.options.studio && !e.options.server() && !e.options.edit_mode() && again != Some(false) && wait == Some(0.0) && !never {
+                crate::services::content_provider::image_beats(&e, &reports)
+            } else {
+                None
+            };
             let found = lua.create_table()?;
             let mut ready = None;
             // Studio 0.751, registered KeyframeSequences. PreAnimation followed 21 of 24 detached
@@ -1340,7 +1345,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             // An earlier provider can resume and issue another request before the old
             // response's callback worker runs. Those requests belong to different frames.
             let response_frame = before_animation.then(|| e.state.borrow().sched.heartbeat_count + 1);
-            Ok((wait, found, never, ready, separate, response_frame))
+            Ok((wait, found, never, ready, separate, response_frame, image))
         })?,
     )?;
     if engine.state.borrow().editable.is_some() {
