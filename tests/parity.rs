@@ -32,10 +32,13 @@ use std::{
 /// What one probe printed against the real engine's lines: the expected lines, in order, and the ones r-engine did not
 /// print (known differences included), each with the line r-engine printed in its place ([`differences`]).
 #[cfg(feature = "cli")]
+#[derive(serde::Serialize)]
 struct Row {
-    name: String,
-    expected: Vec<String>,
     differ: Vec<(usize, Option<String>)>,
+    lines: Vec<String>,
+    missing: usize,
+    name: String,
+    total: usize,
 }
 
 /// Writes what a set of probes printed to `$R_ENGINE_PARITY_RECORDS/probes-<set>.json`, for the parity page
@@ -45,21 +48,9 @@ struct Row {
 #[cfg(feature = "cli")]
 fn record(set: &str, rows: &[Row]) {
     let Some(dir) = std::env::var_os("R_ENGINE_PARITY_RECORDS") else { return };
-    let rows: Vec<serde_json::Value> = rows
-        .iter()
-        .map(|row| {
-            serde_json::json!({
-                "name": row.name,
-                "total": row.expected.len(),
-                "missing": row.differ.len(),
-                "lines": row.expected,
-                "differ": row.differ,
-            })
-        })
-        .collect();
     let dir = PathBuf::from(dir);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join(format!("probes-{set}.json")), serde_json::to_string(&rows).unwrap()).unwrap();
+    std::fs::write(dir.join(format!("probes-{set}.json")), serde_json::to_vec(rows).unwrap()).unwrap();
 }
 
 fn scratch_dir(label: &str) -> crate::test_temp::Temp {
@@ -74,9 +65,8 @@ const RETRY_WALL_SECONDS: &str = "600";
 #[cfg(feature = "cli")]
 type Waiting = HashMap<String, Sender<serde_json::Value>>;
 
-/// The process the tests' probes run in: one `r-engine run --batch-stream` for all the tests that run at the same time, with one
-/// worker per CPU for all of them, so their probes share the compiled caches and no more engines are alive than CPUs can run. (A
-/// `--batch` per test takes a worker per CPU for each: on 32 CPUs three tests had 96 engines alive and held 2.9 GB.)
+/// Concurrent tests share one `r-engine run --batch-stream` process and its compiled caches. A separate batch per test used
+/// 96 engines for three tests on 32 CPUs.
 ///
 /// The first test that asks starts it ([`Probes::shared`]), and it ends when the last one that holds it is done. The tests on the real
 /// animation assets have one of their own, as those keep this machine's own asset worker ([`r_engine`]).
@@ -110,10 +100,12 @@ impl Probes {
 
     fn start(stand_ins: bool) -> Probes {
         let state = scratch_dir("state");
+        // With the full probe set on 32 logical CPUs, 16 workers took the same 17 s with a 1.5 GB peak instead of 2.8 GB.
+        let workers = std::thread::available_parallelism().map_or(1, |n| n.get().min(16));
         // (freed pages go back after 100 ms, not a run's 10 s: each of the workers keeps its own, and on 32 CPUs the 2,171 probes'
         // peak was 1,360 MB with 10 s and 1,090 MB with 100 ms, for 4% more CPU time)
         let mut process = r_engine(&state, stand_ins)
-            .args(["run", "--batch-stream"])
+            .args(["run", "--batch-stream", "--workers", &workers.to_string()])
             .env("MIMALLOC_PURGE_DELAY", "100")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -158,6 +150,7 @@ impl Probes {
         static RUNS: AtomicU64 = AtomicU64::new(0);
         let run = RUNS.fetch_add(1, Ordering::Relaxed);
         let mut results: Vec<Option<Receiver<serde_json::Value>>> = jobs.iter().map(|_| None).collect();
+        let mut line = Vec::new();
         for index in longest_first(jobs) {
             let mut job = jobs[index].clone();
             let id = format!("{run}/{index}");
@@ -167,8 +160,12 @@ impl Probes {
                 waiting.insert(id, asked);
             }
             results[index] = Some(result);
+            // Encode outside the lock and send the whole request in one write to the pipe.
+            line.clear();
+            serde_json::to_writer(&mut line, &job).unwrap();
+            line.push(b'\n');
             // (a write to a process that is gone fails, and the wait for its results below says so)
-            let _ = writeln!(self.jobs.lock().unwrap().as_mut().expect("open until the process ends"), "{job}");
+            let _ = self.jobs.lock().unwrap().as_mut().expect("open until the process ends").write_all(&line);
         }
         let results = results.into_iter().zip(jobs).map(|(result, job)| {
             let mut result = result.expect("every job was sent").recv().unwrap_or_else(|_| {
@@ -258,7 +255,9 @@ fn a_batch_starts_its_probes_with_a_script_timeout_first() {
     assert_eq!(longest_first(&jobs), [1, 3, 0, 2, 4]);
     let scratch = scratch_dir("order");
     let empty = scratch.join("empty");
-    let probe = probe_job(&scratch, &empty, "timeout_points", &std::fs::read_to_string(parity_dir().join("probes").join("timeout_points.luau")).unwrap(), false, true);
+    let source = std::fs::read_to_string(parity_dir().join("probes").join("timeout_points.luau")).unwrap();
+    let capture = std::fs::read_to_string(parity_dir().join("expected").join("timeout_points.txt")).unwrap();
+    let probe = probe_job(&scratch, &empty, "timeout_points", &source, &capture, false, true);
     assert_eq!(longest_first(&[job("a", false), probe]), [1, 0], "timeout_points runs with its script timeout");
 }
 
@@ -381,7 +380,7 @@ fn judge(name: &str, known: &serde_json::Value, expected: Vec<String>, actual: &
             failures.push(format!("{name}: the real engine printed `{line}`"));
         }
     }
-    Row { name: name.to_string(), expected, differ }
+    Row { name: name.to_string(), total: expected.len(), missing: differ.len(), lines: expected, differ }
 }
 
 /// The expected lines a longest common subsequence with `actual` leaves out, by index, each with the line r-engine printed
@@ -389,6 +388,11 @@ fn judge(name: &str, known: &serde_json::Value, expected: Vec<String>, actual: &
 /// (`None` for an expected line past the last of r-engine's there). r-engine's lines past the last expected one in a gap pair
 /// with nothing.
 fn differences(expected: &[String], actual: &[String]) -> Vec<(usize, Option<String>)> {
+    // When every expected line occurs in order, even with extras between, none can be missing from a longest match.
+    let mut printed = actual.iter();
+    if expected.iter().all(|line| printed.by_ref().any(|other| other == line)) {
+        return Vec::new();
+    }
     let (n, m) = (expected.len(), actual.len());
     let mut table = vec![vec![0u32; m + 1]; n + 1];
     for i in (0..n).rev() {
@@ -438,6 +442,8 @@ fn differences_pair_each_lost_line_with_rees_line_in_the_same_gap() {
     // r-engine's extra lines alone are no difference
     assert!(differences(&lines("a b"), &lines("x a y b z")).is_empty());
     assert!(differences(&lines("a b c"), &lines("a b c")).is_empty());
+    assert!(differences(&lines("a b a"), &lines("x a x b a")).is_empty());
+    assert_eq!(differences(&lines("a a b"), &lines("a b")), vec![(1, None)]);
     // two lines swapped: one of them is left out, and r-engine printed it earlier, so nothing pairs with it
     assert_eq!(differences(&lines("a b c d"), &lines("a c b d")), vec![(2, None)]);
     let (expected, actual) = (lines("p q r s t u"), lines("q x r y t u"));
@@ -453,88 +459,82 @@ const HARNESS_FLUSH: &str = "for _, Line in __ParityLines do\n\t__ParityRealPrin
 /// A Studio play test client's frames a second, the step its probes run at (run.mjs STUDIO_PLAY_FPS: recordings
 /// parity/deferred_points/2026-12-16-182428-c29bc9 and parity/audio_player/2026-12-18-054005-58ad5c)
 const STUDIO_PLAY_FPS: &str = "240";
-
-/// Whether a client probe's expected file was recorded in a Studio play test's client (run.mjs `studioPlayClient`)
-fn studio_play_client(name: &str) -> bool {
-    std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt")))
-        .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("a Studio play test's client")))
+/// The capture may have several recording headers. Ignore mentions in printed lines.
+fn engine_headers(capture: &str) -> impl Iterator<Item = &str> {
+    capture.lines().filter(|line| line.starts_with("# engine:"))
 }
 
 /// A client that shows no frames (run.mjs UNDRAWN_PROFILE)
 const UNDRAWN_PROFILE: &str = r#"{"device":{"draws":false}}"#;
 
-/// Whether a client probe's expected file was recorded in a client that showed no frames, unless the probe says otherwise (run.mjs
-/// `undrawnClient`)
-fn undrawn_client(name: &str) -> bool {
-    std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt")))
-        .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("a client our own automation tool ran")))
-}
-
-/// Whether a paired probe's expected file was (run.mjs `undrawnClients`)
+/// Whether the paired probe was recorded on clients that showed no frames (run.mjs `undrawnClients`)
 #[cfg(feature = "cli")]
-fn undrawn_clients(name: &str) -> bool {
-    std::fs::read_to_string(parity_dir().join("expected").join("loopback").join(format!("{name}.txt"))).is_ok_and(|text| {
-        text.lines().any(|line| {
-            let ran = line.split_once("a server and ").map(|(_, rest)| rest.trim_start_matches(|c: char| c.is_ascii_digit()));
-            line.starts_with("# engine:") && ran.is_some_and(|rest| [" client", " clients"].iter().any(|word| rest.strip_prefix(word).is_some_and(|rest| rest.starts_with(" our own automation tool ran"))))
-        })
+fn undrawn_clients(capture: &str) -> bool {
+    engine_headers(capture).any(|line| {
+        let ran = line.split_once("a server and ").map(|(_, rest)| rest.trim_start_matches(|c: char| c.is_ascii_digit()));
+        ran.is_some_and(|rest| [" client", " clients"].iter().any(|word| rest.strip_prefix(word).is_some_and(|rest| rest.starts_with(" our own automation tool ran"))))
     })
 }
 
-/// Whether a rendered client probe's expected file was recorded on a client with no top bar (run.mjs `renderedWithoutTopbar`)
-fn rendered_without_topbar(name: &str) -> bool {
-    std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt")))
-        .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("no top-bar inset")))
-}
-
-/// The device scale a rendered client probe's recording was drawn at (run.mjs `renderedScale`)
-fn rendered_scale(name: &str) -> String {
-    let text = std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt"))).unwrap_or_default();
-    let engine = text.lines().find(|line| line.starts_with("# engine:")).unwrap_or_default();
+/// The device scale in the first recording header (run.mjs `renderedScale`)
+fn rendered_scale(capture: &str, studio_play: bool) -> String {
+    let engine = engine_headers(capture).next().unwrap_or_default();
     let said = engine.split_once("at device scale ").map(|(_, rest)| rest.split(|c: char| !c.is_ascii_digit() && c != '.').next().unwrap_or_default().trim_end_matches('.'));
-    said.filter(|scale| !scale.is_empty()).unwrap_or(if studio_play_client(name) { "1.5" } else { "1" }).to_owned()
+    said.filter(|scale| !scale.is_empty()).unwrap_or(if studio_play { "1.5" } else { "1" }).to_owned()
 }
 
-/// Whether a probe's server expected file was recorded in a Studio play test's server, which steps as fast as its client (run.mjs
-/// `studioPlayServer`)
-fn studio_play_server(name: &str) -> bool {
-    std::fs::read_to_string(parity_dir().join("expected").join("server").join(format!("{name}.txt")))
-        .is_ok_and(|text| text.lines().any(|line| line.starts_with("# engine:") && line.contains("a Studio play test's server")))
-}
-
-/// The recording header of a Studio edit session, for its frame rate and signal setting (run.mjs `studioEditHeader`).
-fn studio_edit(name: &str) -> Option<String> {
-    let text = std::fs::read_to_string(parity_dir().join("expected").join(format!("{name}.txt"))).ok()?;
-    text.lines().find(|line| line.starts_with("# engine:") && line.contains("a Studio edit session's")).map(str::to_owned)
+#[cfg(feature = "cli")]
+#[test]
+fn probe_headers_keep_the_first_scale_and_match_the_recorded_side() {
+    let capture = "said # engine: at device scale 9\n# engine: at device scale 2.25.\n# engine: a Studio play test's client at device scale 3, no top-bar inset";
+    let scratch = scratch_dir("headers");
+    let empty = scratch.join("empty");
+    let rendered = "-- parity: rendered\n-- parity: timeout=0.25";
+    let job = |capture: &str, server: bool| probe_job(&scratch, &empty, "p", rendered, capture, server, true);
+    let args = |job: &serde_json::Value, flag: &str| {
+        job["args"].as_array().unwrap().windows(2).find(|pair| pair[0] == flag).map(|pair| pair[1].as_str().unwrap().to_owned())
+    };
+    let client = job(capture, false);
+    assert_eq!(args(&client, "--scale").as_deref(), Some("2.25"));
+    assert_eq!(args(&client, "--fps").as_deref(), Some(STUDIO_PLAY_FPS));
+    assert_eq!(args(&client, "--script-timeout").as_deref(), Some("0.25"));
+    assert!(args(&client, "--client-profile").unwrap().contains("\"topbarInset\":0"));
+    assert_eq!(args(&job(capture, true), "--fps"), None);
+    assert_eq!(args(&job("# engine: a Studio play test's server", true), "--fps").as_deref(), Some(STUDIO_PLAY_FPS));
+    assert_eq!(args(&job("a Studio play test's client", false), "--scale").as_deref(), Some("1"));
+    assert_eq!(args(&job("# engine: a Studio play test's client", false), "--scale").as_deref(), Some("1.5"));
+    assert!(undrawn_clients("# engine: a server and 2 clients our own automation tool ran"));
+    assert!(!undrawn_clients("a server and 2 clients our own automation tool ran"));
 }
 
 /// The animations a play test's character has loaded before a probe starts (run.mjs CHARACTER_ANIMATIONS)
 const CHARACTER_ANIMATIONS: &str = "507770677,507765644,507771019,507771955,507772104,507776043,507776720,507776879,507777268,507777451,507777623,507767968,507766388,507766666,507765000,507770818,507770453,913376220,2506281703,913384386,913389285,522638767,507768375,522635514,913402848,507770239";
 
-fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: bool, stand_ins: bool) -> serde_json::Value {
+fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, capture: &str, server: bool, stand_ins: bool) -> serde_json::Value {
     let harness = scratch.join(format!("{name}.luau"));
+    let play = if server { "a Studio play test's server" } else { "a Studio play test's client" };
+    let studio_play = engine_headers(capture).any(|line| line.contains(play));
     // (a play test's server had one player in it: run.mjs STUDIO_PLAY_SERVER_JOIN)
-    let join = if server && studio_play_server(name) { " Context.Join()" } else { "" };
+    let join = if server && studio_play { " Context.Join()" } else { "" };
     std::fs::write(&harness, format!("return function(Context){join}\n{HARNESS_PRINT}\n{source}\n{HARNESS_FLUSH}\nend\n")).unwrap();
     // (the server capture's place has ServerScriptService.LoadStringEnabled on;
     // "context=edit" runs it as a plugin's code, in the edit run context: run.mjs runInREngine)
-    let directive = |word: &str| source.lines().any(|line| line.starts_with("-- parity:") && line.split_whitespace().any(|part| part == word));
+    let directives: Vec<_> = source.lines().filter(|line| line.starts_with("-- parity:")).collect();
+    let words = || directives.iter().flat_map(|line| line.split_whitespace());
+    let directive = |word: &str| words().any(|part| part == word);
+    let device = directives.iter().any(|line| line.contains("device="));
     // ("sources": the probe's scripts are clones of the templates places/sources.project.json holds: run.mjs SOURCES_PROJECT)
     let (place_flag, place) = if directive("sources") {
         ("--rojo", parity_dir().join("places").join("sources.project.json"))
-    } else if let Some(project) = source.lines().filter(|line| line.starts_with("-- parity:")).flat_map(str::split_whitespace).find_map(|word| word.strip_prefix("project=")) {
+    } else if let Some(project) = words().find_map(|word| word.strip_prefix("project=")) {
         // ("project=<name>": the place of places/<name>.project.json: run.mjs rEngineRun)
         ("--rojo", parity_dir().join("places").join(format!("{project}.project.json")))
     } else {
         ("--roots", empty.to_path_buf())
     };
     // The Studio play tests and the Edit sessions recorded with Deferred signals use the same place (run.mjs BARE_PLACE).
-    let edit = if !server && directive("context=edit") { studio_edit(name) } else { None };
-    let bare = if server {
-        studio_play_server(name)
-    } else {
-        studio_play_client(name) || edit.as_ref().is_some_and(|header| header.contains("Workspace.SignalBehavior Deferred"))
-    };
+    let edit = if !server && directive("context=edit") { engine_headers(capture).find(|line| line.contains("a Studio edit session's")) } else { None };
+    let bare = studio_play || edit.is_some_and(|header| header.contains("Workspace.SignalBehavior Deferred"));
     let mut args: Vec<String> = vec![
         "--harness".into(),
         harness.to_string_lossy().into_owned(),
@@ -571,13 +571,13 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
         args.extend(["--physics", "on"].map(str::to_owned));
     }
     // ("timeout=<seconds>": the script timeout the capture set with ScriptContext:SetTimeout: run.mjs runInREngine)
-    let timeout = source.lines().filter(|line| line.starts_with("-- parity:")).flat_map(str::split_whitespace).find_map(|part| part.strip_prefix("timeout="));
+    let timeout = words().find_map(|part| part.strip_prefix("timeout="));
     if let Some(seconds) = timeout {
         args.extend(["--script-timeout", seconds, "--max-script-timeouts", "0"].map(str::to_owned));
     }
     // ("topbar": a client with Roblox's top bar, a 58 px inset on a 1280 x 720 screen: run.mjs TOPBAR_PROFILE)
     // (a top-bar probe recorded in a Studio play test's client takes that client's profile below: run.mjs STUDIO_PLAY_PROFILE)
-    if directive("topbar") && !server && !studio_play_client(name) {
+    if directive("topbar") && !server && !studio_play {
         args.extend(["--client-profile".to_owned(), r#"{"device":{"topbarInset":58,"viewport":[1280,720]}}"#.to_owned()]);
     }
     // ("topbar=gamepad": the same for a player who has picked up a gamepad, on an 800 x 600 screen: run.mjs TOPBAR_GAMEPAD_PROFILE)
@@ -590,21 +590,21 @@ fn probe_job(scratch: &Path, empty: &Path, name: &str, source: &str, server: boo
     } else if directive("rendered") && !directive("topbar") && !directive("topbar=gamepad") && !server {
         // ("rendered": a rendered 1920 x 1080 desktop client under a 58 px top-bar inset, or under none where the recording's
         // client had no top bar, at the recording's device scale: run.mjs RENDERED_PROFILE, RENDERED_NO_TOPBAR_PROFILE, renderedScale)
-        let inset = if rendered_without_topbar(name) { 0 } else { 58 };
-        args.extend(["--client-profile".to_owned(), format!(r#"{{"device":{{"topbarInset":{inset},"viewport":[1920,1080]}}}}"#), "--scale".to_owned(), rendered_scale(name)]);
-    } else if !directive("topbar=gamepad") && !source.lines().any(|line| line.starts_with("-- parity:") && line.contains("device=")) && !server && studio_play_client(name) {
+        let inset = if engine_headers(capture).any(|line| line.contains("no top-bar inset")) { 0 } else { 58 };
+        args.extend(["--client-profile".to_owned(), format!(r#"{{"device":{{"topbarInset":{inset},"viewport":[1920,1080]}}}}"#), "--scale".to_owned(), rendered_scale(capture, studio_play)]);
+    } else if !directive("topbar=gamepad") && !device && !server && studio_play {
         // (recorded in a Studio play test's client, whose GUI sits below its top bar's 58 px inset and whose place was never published:
         // run.mjs STUDIO_PLAY_PROFILE)
         args.extend(["--client-profile".to_owned(), format!(r#"{{"device":{{"topbarInset":58}},"game":{{"loadedAnimations":[{CHARACTER_ANIMATIONS}],"published":false}},"localization":{{"systemLocaleId":"en-150"}}}}"#)]);
-    } else if !["topbar", "topbar=gamepad", "context=edit"].into_iter().any(directive) && !source.lines().any(|line| line.starts_with("-- parity:") && line.contains("device=")) && !server && undrawn_client(name) {
+    } else if !["topbar", "topbar=gamepad", "context=edit"].into_iter().any(directive) && !device && !server && engine_headers(capture).any(|line| line.contains("a client our own automation tool ran")) {
         args.extend(["--client-profile".to_owned(), UNDRAWN_PROFILE.to_owned()]);
     }
     // (and that client's frame step, whatever else its profile: STUDIO_PLAY_FPS; a Studio play test server's and an edit session's too)
-    if (!server && (studio_play_client(name) || edit.is_some())) || (server && studio_play_server(name)) {
+    if studio_play || edit.is_some() {
         args.extend(["--fps", STUDIO_PLAY_FPS].map(str::to_owned));
     }
     // (the same place on a play test's server: run.mjs STUDIO_PLAY_SERVER_PROFILE)
-    if server && studio_play_server(name) {
+    if server && studio_play {
         args.extend(["--client-profile".to_owned(), format!(r#"{{"game":{{"loadedAnimations":[{CHARACTER_ANIMATIONS}],"published":false}},"localization":{{"systemLocaleId":"en-150"}}}}"#)]);
     }
     serde_json::json!({ "id": name, "args": args })
@@ -676,7 +676,7 @@ fn loopback_text(prelude: &str, helpers: &str, probe: &str, side: &str) -> Strin
 /// A paired probe's batch job for `r-engine run --run-context loopback`, with what its parity line asks (several real clients: a
 /// roster of them, client 1 ending the run once it printed every side's lines)
 #[cfg(feature = "cli")]
-fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, server: &str, client: &str) -> serde_json::Value {
+fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, server: &str, client: &str, capture: &str) -> serde_json::Value {
     let clients = loopback_clients(probe);
     let harness = scratch.join(format!("{name}.luau"));
     let done = if clients > 1 { "if P.client == 1 then __LoopbackRealPrint(\"@done\") end" } else { "__LoopbackRealPrint(\"@done\")" };
@@ -692,7 +692,7 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
         "--animations".into(), animations_arg(false),
     ];
     if clients > 1 {
-        args.extend(["--client-profile".to_string(), loopback_roster(clients, undrawn_clients(name))]);
+        args.extend(["--client-profile".to_string(), loopback_roster(clients, undrawn_clients(capture))]);
     }
     // ("web": made-up answers of Roblox's web, run.mjs WEB_PROFILE)
     if probe.lines().any(|line| line.starts_with("-- parity:") && line.split_whitespace().any(|word| word == "web")) {
@@ -700,7 +700,7 @@ fn loopback_probe_job(scratch: &Path, empty: &Path, name: &str, probe: &str, ser
     }
     let has = |option: &str| parity_words(probe).any(|word| word == option);
     let named = |option: &str| parity_words(probe).find_map(|word| word.strip_prefix(option));
-    if clients == 1 && undrawn_clients(name) {
+    if clients == 1 && undrawn_clients(capture) {
         args.extend(["--client-profile".to_string(), UNDRAWN_PROFILE.to_string()]);
     }
     if keys {
@@ -760,15 +760,15 @@ fn paired_probes_print_what_a_real_server_and_client_printed() {
     let mut queued: Vec<(&str, Vec<String>)> = Vec::new();
     let mut jobs = Vec::new();
     for name in &names {
-        let Ok(expected) = std::fs::read_to_string(dir.join("expected").join("loopback").join(format!("{name}.txt"))) else {
+        let Ok(capture) = std::fs::read_to_string(dir.join("expected").join("loopback").join(format!("{name}.txt"))) else {
             failures.push(format!("{name}: no captured output (expected/loopback/{name}.txt: run.mjs --loopback --capture {name})"));
             continue;
         };
-        let expected = expected_lines(&expected);
+        let expected = expected_lines(&capture);
         let probe = std::fs::read_to_string(dir.join("probes").join("loopback").join(format!("{name}.luau"))).unwrap();
         let server = loopback_text(&prelude, &helpers, &probe, "server");
         let client = loopback_text(&prelude, &helpers, &probe, "client");
-        jobs.push(loopback_probe_job(&scratch, &empty, name, &probe, &server, &client));
+        jobs.push(loopback_probe_job(&scratch, &empty, name, &probe, &server, &client, &capture));
         queued.push((name.as_str(), expected));
     }
     let results = run_batch(&probes, &scratch, &jobs);
@@ -841,15 +841,15 @@ fn check(server: bool, real_assets: bool) {
     let mut queued: Vec<Queued> = Vec::new();
     let mut jobs = Vec::new();
     for name in &names {
-        let Ok(expected) = std::fs::read_to_string(expected_dir.join(format!("{name}.txt"))) else { continue };
-        let script = probe_script(&expected);
-        let expected = expected_lines(&expected);
+        let Ok(capture) = std::fs::read_to_string(expected_dir.join(format!("{name}.txt"))) else { continue };
+        let script = probe_script(&capture);
+        let expected = expected_lines(&capture);
         let probe = std::fs::read_to_string(dir.join("probes").join(format!("{name}.luau"))).unwrap();
         let assets: Vec<&str> = stand_ins.iter().map(String::as_str).filter(|id| probe.contains(id)).collect();
         if real_assets && assets.is_empty() {
             continue;
         }
-        jobs.push(probe_job(&scratch, &empty, name, &body(&prelude, &probe), server, !real_assets));
+        jobs.push(probe_job(&scratch, &empty, name, &body(&prelude, &probe), &capture, server, !real_assets));
         queued.push(Queued { name, expected, script, assets });
     }
     let results = run_batch(&probes, &scratch, &jobs);
