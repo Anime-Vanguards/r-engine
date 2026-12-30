@@ -1,8 +1,6 @@
 //! The client profile's format: reading, checking, layering, presets and the schema file (client_profile.rs). What scripts
 //! read of a profile is tested in tests.rs (client_profile_*), the command line's layers in launch.rs.
 
-#[allow(unused_imports)]
-use r_engine::world::physics::terrain::RangesInMotion as _;
 use serde_json::{Value as Json, json};
 
 use super::*;

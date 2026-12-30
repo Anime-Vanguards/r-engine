@@ -58,6 +58,7 @@ data/                  Compiled-in Studio reflection dump (reflection.json; tool
                        utf8.nfcnormalize / nfdnormalize read (unicode-normalization.rs; tools/unicode-normalization.mjs)
 vendor/, patches/      Vendored patched Luau VM, mlua-sys, ustr, and Lune datatypes (rebuilt by tools/vendor.mjs)
 tests/animation/       Focused workspace tests for the curve, rotation and sampling files under src/animation/
+tests/base/            Work clock, client profile and value tests against the Base library
 tests/solver/          Focused collision, pivot and clock tests against Solver and Support
 profile-view/          Separate workspace crate & binary (`r-engine-profile-view`) for terminal UI and
                        PNG/SVG/text profile rendering (bundles JetBrains Mono under fonts/)

@@ -160,6 +160,7 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	// World can depend on physics. Likewise motion, sync and record can depend on one another in build order.
 	independent("base", "solver", "profiler");
 	excludes("r-engine-base", ["lune-roblox"], { allTargets: true });
+	excludes("r-engine-test-base", ["r-engine", "r-engine-engine", "r-engine-deps", "lune-roblox"], { allTargets: true });
 	independent("luacore", "kinds");
 	independent("script", "physics");
 	independent("script", "world");
@@ -168,15 +169,17 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	for (const name of ["physics", "world", "services", "guiserv", "lualib", "motion", "sync", "record"]) independent("top", name);
 });
 
-test("the focused solver cases run only when selected", () => {
+test("the focused Base and Solver cases run only when selected", () => {
 	const { packages, workspace_default_members } = workspace();
-	const solver = packages.find(pkg => pkg.name === "r-engine-test-solver");
-	assert.ok(solver, "missing standalone solver tests");
 	// The library job selects every member's lib, the binary job every test of the default members.
-	assert.ok(!workspace_default_members.includes(solver.id));
-	assert.deepEqual(solver.targets.map(target => [target.name, target.kind, target.test]), [["solver", ["test"], false]]);
-	assert.ok(solver.dependencies.every(dep => dep.kind === "dev"));
-	assert.ok(WORKFLOW.includes("cargo check --release --locked -p r-engine-test-solver --test solver"));
+	for (const name of ["base", "solver"]) {
+		const suite = packages.find(pkg => pkg.name === `r-engine-test-${name}`);
+		assert.ok(suite, `missing standalone ${name} tests`);
+		assert.ok(!workspace_default_members.includes(suite.id));
+		assert.deepEqual(suite.targets.map(target => [target.name, target.kind, target.test]), [[name, ["test"], false]]);
+		assert.ok(suite.dependencies.every(dep => dep.kind === "dev"));
+		assert.ok(WORKFLOW.includes(`cargo check --release --locked -p ${suite.name} --test ${name}`));
+	}
 });
 
 test("the standalone animation math tests need only glam, including build and dev dependencies", () => {

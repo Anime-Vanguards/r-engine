@@ -1,0 +1,18 @@
+[package]
+name = "r-engine-test-base"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[test]]
+name = "base"
+path = "../../src/standalone_base.rs"
+# Select with -p r-engine-test-base --test base. The pair and in-rest suites already cover these cases.
+test = false
+
+[dev-dependencies]
+# Keep the VM's assertions on as in the regular test suites.
+mlua-sys = { workspace = true, features = ["luau-asserts"] }
+r-engine-base = { path = "../../crates/r-engine-base" }
+rustc-hash = { workspace = true }
+serde_json = { workspace = true }
