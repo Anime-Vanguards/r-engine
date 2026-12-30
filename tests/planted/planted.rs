@@ -206,7 +206,8 @@ return M"#;
     // table.create is a C call here (upstream Luau keeps its fast call behind a flag that is off), so every frame pays the C call and
     // the frame's first call of a C function (cost.rs LUAU_COLD_CFUNC).
     let expected_subtotal_ms = 0.174917170000;
-    let expected_saving_ms = 0.240075034668;
+    // The edit also removes the plain-table lookup of M.Build, outside table.sort's own subtree.
+    let expected_saving_ms = 0.240075034668 + r_engine::cost::LUAU_FIELD_HIT / 1e6;
 
     let temp = Temp::new("planted-sort-arguments");
     let handler = harness("Probe", "sink=M.Step()");
@@ -483,6 +484,7 @@ return M"#,
 /// A module that reads a table in a loop, the run's body that calls it, and the body after the fix
 struct CacheCase {
     name: &'static str,
+    added_field_hits: u64,
     source: &'static str,
     body: &'static str,
     fixed_body: &'static str,
@@ -493,6 +495,7 @@ fn real_uncharged_cache_outcomes_are_estimates_with_calibration_spreads() {
     let cases = [
         CacheCase {
             name: "absent",
+            added_field_hits: 50000,
             source: r#"local M = {}
 function M.Step(t)
     local z = 0
@@ -507,6 +510,7 @@ return M"#,
         },
         CacheCase {
             name: "metatable",
+            added_field_hits: 20000,
             source: r#"local M = {}
 function M.Step(t)
     local z = 0
@@ -519,6 +523,7 @@ return M"#,
         },
         CacheCase {
             name: "shapes",
+            added_field_hits: 0,
             source: r#"local M = {}
 local tables = {}
 for i = 1, 64 do
@@ -568,9 +573,10 @@ return M"#,
         let cost = estimate.cost_text();
         assert!(cost.contains("estimated") && cost.contains("calibration"));
         assert!(!estimate.advice.contains("nothing elsewhere"));
-        // And fixing it saves no work on the clock
+        // The fixed absent and metatable reads now hit a plain table. Both shapes already hit.
         let saved_ms = code_per_frame(&before) - code_per_frame(&after);
-        assert!(saved_ms.abs() < SAME_MS, "{name}: clock saving {saved_ms}");
+        let added_ms = case.added_field_hits as f64 * r_engine::cost::LUAU_FIELD_HIT / 1e6;
+        assert!((saved_ms + added_ms).abs() < SAME_MS, "{name}: clock saving {saved_ms}, expected -{added_ms}");
         println!("cache {name}: estimated {:.12}, spread [{low_ms:.12}, {high_ms:.12}], clock saving {saved_ms:.12} ms/frame", estimate.uncharged);
         assert_accounted(&before, &found);
     }

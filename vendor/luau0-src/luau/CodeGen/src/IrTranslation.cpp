@@ -2192,6 +2192,8 @@ void translateInstGetTableKS(IrBuilder& build, const Instruction* pc, int pcpos)
     IrOp addrSlotEl = build.inst(IrCmd::GET_SLOT_NODE_ADDR, vb, build.constUint(pcpos), build.vmConst(aux));
 
     build.inst(IrCmd::CHECK_SLOT_MATCH, addrSlotEl, build.vmConst(aux), fallback);
+    if (build.function.workClocked && !build.function.workNative)
+        build.inst(IrCmd::COUNT_FIELD_HIT, vb);
 
     IrOp tvn = build.inst(IrCmd::LOAD_TVALUE, addrSlotEl, build.constInt(offsetof(LuaNode, val)));
     build.inst(IrCmd::STORE_TVALUE, build.vmReg(ra), tvn);

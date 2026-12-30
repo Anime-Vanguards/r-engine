@@ -2723,6 +2723,20 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
         build.setLabel(skipWork);
         break;
     }
+    case IrCmd::COUNT_FIELD_HIT:
+    {
+        ScopedRegX64 globalReg{regs, SizeX64::qword};
+        Label skip;
+        build.cmp(qword[regOp(OP_A(inst)) + offsetof(LuaTable, metatable)], 0);
+        build.jcc(ConditionX64::NotZero, skip);
+        build.mov(globalReg.reg, qword[rState + offsetof(lua_State, global)]);
+        build.cmp(byte[globalReg.reg + offsetof(global_State, workoff)], 0);
+        build.jcc(ConditionX64::NotZero, skip);
+        int32_t offset = int32_t(offsetof(global_State, work) + offsetof(lua_WorkCounters, hostops) + LUA_WORK_FIELDHITS * sizeof(uint64_t));
+        build.inc(qword[globalReg.reg + offset]);
+        build.setLabel(skip);
+        break;
+    }
     case IrCmd::TOUCH_COLD_TABLE:
     {
         Label warm;

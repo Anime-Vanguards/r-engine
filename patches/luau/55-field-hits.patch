@@ -1,0 +1,87 @@
+# Topic: count named field hits on plain tables
+#
+# What it does: count interpreted named reads that find a value in a plain table, even when the slot guess missed.
+# Leave indexed arrays, other receivers and nil results alone. Use the first slot below 53 and move the
+# host's data mark to the unused slot before the place mark.
+#
+# Why upstream lacks it: the work counters are local to this VM.
+
+diff --git a/luau/VM/include/lua.h b/luau/VM/include/lua.h
+--- a/luau/VM/include/lua.h
++++ b/luau/VM/include/lua.h
+@@ -488,11 +488,12 @@
+ #define LUA_WORK_COLDLINES 226 // of a large hash part (64 slots or more) of a table made before the frame, the cache lines a script's lookups by keys other than strings reached first in the frame, beyond the table's first (coldtables)
+ #define LUA_WORK_COLDMOVED 225 // of LUA_WORK_MOVED, the elements of the frame's first table.insert or table.remove that moved 8 or more in a table made before it
+ #define LUA_WORK_COLDFEW 224 // LUA_WORK_COLDLINES of a smaller hash part (8 to 32 slots)
++#define LUA_WORK_FIELDHITS 223 // interpreted GETTABLEKS on a plain table, returning a non-nil value
+ // the first of these slots: a profile books each slot from here up at every step, as it books the scalar counters
+-#define LUA_WORK_FIRSTSLOT 224
++#define LUA_WORK_FIRSTSLOT 223
+ // marks of the host's below them, which the VM counts nothing in and prices none of (lua_profileprices): the instructions so far whose
+ // data was new to the frame they ran in, up to the running frame, and what had run and what there was for it when that one began
+-#define LUA_WORK_DATA 223
++#define LUA_WORK_DATA 219
+ #define LUA_WORK_DATARAN 222
+ #define LUA_WORK_DATAROOM 221
+ // marks `f` as one of the host's own C functions (process-wide): an object a host function makes for a script is part of the
+diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
+--- a/luau/VM/src/lvmexecute.cpp
++++ b/luau/VM/src/lvmexecute.cpp
+@@ -858,6 +858,8 @@
+ 
+                     // fast-path: value is in expected slot
+                     if (LUAU_LIKELY(ttisstring(gkey(n)) && tsvalue(gkey(n)) == tsvalue(kv) && !ttisnil(gval(n))))
+                     {
++                        if (CountWork && !h->metatable)
++                            luaE_fieldhit(L);
+                         setobj2s(L, ra, gval(n));
+                         VM_NEXT();
+@@ -868,6 +870,8 @@
+                         if (res != luaO_nilobject)
+                         {
++                            if (CountWork && !ttisnil(res))
++                                luaE_fieldhit(L);
+                             int cachedslot = gval2slot(h, res);
+                             // save cachedslot to accelerate future lookups; patches currently executing instruction since pc-2 rolls back two pc++
+                             VM_PATCH_C(pc - 2, cachedslot);
+                         }
+diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
+--- a/luau/VM/src/lstate.h
++++ b/luau/VM/src/lstate.h
+@@ -538,6 +538,15 @@
+ #define luaE_workmark(g, mask) ((g)->workdirty |= (mask))
+ #define luaE_workmarkbit(g, bit) ((g)->workdirty |= luaE_workbit(bit))
+ #define luaE_workmarkhostop(g, slot) ((g)->workdirty |= luaE_workhostopbit(slot))
+ 
++inline void luaE_fieldhit(lua_State* L)
++{
++    if (luaE_interpretedinsn(L))
++    {
++        L->global->work.hostops[LUA_WORK_FIELDHITS]++;
++        luaE_workmarkhostop(L->global, LUA_WORK_FIELDHITS);
++    }
++}
++
+ // a script's call of the C closure `ccl` (classified by luaE_cfunctionkind_fast first): a C call (work.ccalls), or for an engine function the
+ // host serves the host call the host's own Luau that stood for it was (work.hostcalls)
+diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
+--- a/luau/VM/src/lprofile.cpp
++++ b/luau/VM/src/lprofile.cpp
+@@ -1452,9 +1452,15 @@
+             if (now[slot] != last[slot])
+             {
+                 double charge = s->prices[slot] * double(int64_t(now[slot] - last[slot]));
+-                rest += charge;
++                // A plain field hit is part of the read even with a perfect slot prediction.
++                // Keep it in the function's dispatch, out of the cache site's removable work.
++                bool field = slot == kHostOpsSlot + LUA_WORK_FIELDHITS;
++                if (field)
++                    dispatch += charge;
++                else
++                    rest += charge;
+                 if (s->splitting)
+-                    addmask(restkinds, s->kinds[slot], charge);
++                    addmask(field ? dispatchkinds : restkinds, s->kinds[slot], charge);
+                 if (s->bitFastPath[bit])
+                     fastwork += charge;
+                 last[slot] = now[slot];

@@ -66,7 +66,7 @@ fn the_kept_part_of_a_vms_counters_prices_as_the_whole() {
     }
     assert!(with_tail > 500 && without > 500, "{with_tail} with counts past the opcodes, {without} without");
     let copied = 2 * ACTIVE_OP_SLOTS + (256 - FIRST_SPECIAL_SLOT) + 23;
-    assert_eq!((std::mem::size_of::<VmCounters>(), copied * 8), (6360, 2008), "what a keep copies of the struct");
+    assert_eq!((std::mem::size_of::<VmCounters>(), copied * 8), (6360, 2016), "what a keep copies of the struct");
 }
 }
 pub mod project {

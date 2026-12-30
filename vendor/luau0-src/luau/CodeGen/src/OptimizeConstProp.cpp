@@ -3497,6 +3497,7 @@ static void constPropInInst(ConstPropState& state, IrBuilder& build, IrFunction&
     case IrCmd::UPDATE_COUNTERS:
     case IrCmd::ADD_WORK_BLOCK:
     case IrCmd::TOUCH_COLD_TABLE:
+    case IrCmd::COUNT_FIELD_HIT:
         break;
     case IrCmd::SETLIST:
         // Find array size information through the pointer stored in the 'B' VM register

@@ -731,7 +731,12 @@ fn the_work_clocks_charges_and_the_uncharged_prices_never_overlap() {
             w.noisy
         );
         assert!(close(w.work - h.work, moved), "{}: the profile's work at the loop is the clock's: {} ms against {moved} ms", case.name, w.work - h.work);
-        assert!(close(charged + body, moved), "{}: every charge the clock made is in a charged figure (or the __index function's row): {charged} + {body} ms against {moved} ms", case.name);
+        // Only the plain-table control pays for a field hit here. The dispatch stays in the function's own work.
+        let hits = match case.name {
+            "absent" | "metatable" | "__index function" => outcomes * crate::cost::LUAU_FIELD_HIT / 1e6,
+            _ => 0.0,
+        };
+        assert!(close(charged + body - hits, moved), "{}: cache, callee and dispatch account for the clock: {charged} + {body} - {hits} ms against {moved} ms", case.name);
         assert!(h.extra.abs() < 1e-12, "{}: hits are priced nothing over hits: {} ms", case.name, h.extra);
         match case.kind {
             Kind::Charged => {

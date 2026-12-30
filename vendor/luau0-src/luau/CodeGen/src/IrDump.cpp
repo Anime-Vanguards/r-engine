@@ -412,6 +412,8 @@ const char* getCmdName(IrCmd cmd)
         return "ADD_WORK_BLOCK";
     case IrCmd::TOUCH_COLD_TABLE:
         return "TOUCH_COLD_TABLE";
+    case IrCmd::COUNT_FIELD_HIT:
+        return "COUNT_FIELD_HIT";
     case IrCmd::BARRIER_OBJ:
         return "BARRIER_OBJ";
     case IrCmd::BARRIER_TABLE_BACK:

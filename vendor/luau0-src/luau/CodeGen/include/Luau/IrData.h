@@ -789,6 +789,9 @@ enum class IrCmd : uint8_t
     // A: pointer (LuaTable)
     // B: int (optional: 1 for that table's metatable, when it has one, instead of the table)
     TOUCH_COLD_TABLE,
+    // Count a predicted named field hit on a plain table
+    // A: pointer (LuaTable)
+    COUNT_FIELD_HIT,
 
     // Handle GC write barrier (forward)
     // A: pointer (GCObject)

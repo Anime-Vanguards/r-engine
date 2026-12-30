@@ -1082,6 +1082,8 @@ const Instruction* executeGETTABLEKS(lua_State* L, const Instruction* pc, StkId 
 
             if (res != luaO_nilobject)
             {
+                if ((cl->l.p->execflags & PEF_WORK_CLOCKED) != 0 && !ttisnil(res))
+                    luaE_fieldhit(L);
                 int cachedslot = gval2slot(h, res);
                 // save cachedslot to accelerate future lookups; patches currently executing instruction since pc-2 rolls back two pc++
                 VM_PATCH_C(pc - 2, cachedslot);

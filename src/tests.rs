@@ -17221,6 +17221,36 @@ fn standalone_state_stays_selected_after_environment_normalization() {
     }
 }
 
+/// GETTABLEKS also reads vectors and Instances. Only a hit on a plain table pays the named-field premium.
+#[test]
+fn field_hits_count_plain_tables_only() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let setup = r#"
+        local function read(t, n)
+            local sum = 0
+            for _ = 1, n do sum += t.X or 1 end
+            return sum
+        end
+    "#;
+    for (value, n) in [
+        ("{X = 1}", 10_000),
+        ("{}", 0),
+        ("setmetatable({X = 1}, {})", 0),
+        ("setmetatable({}, {__index = {X = 1}})", 0),
+        ("Vector3.new(1, 0, 0)", 0),
+        ("{A = 2, B = 3, X = 1}", 10_000),
+    ] {
+        let before = vm_counts(&engine);
+        let output = run(&lua, &engine, &format!("{setup} print(read({value}, 10000))"));
+        let after = vm_counts(&engine);
+        assert_eq!(printed_number(&output), 10000.0, "{value}");
+        let hits = |c: &crate::cost::VmCounters| c.hostops[crate::cost::FIELD_HITS_SLOT];
+        assert_eq!(hits(&after) - hits(&before), n, "{value}");
+    }
+}
+
 /// The VM's work counts so far (a copy: the counters are plain numbers)
 fn vm_counts(engine: &Engine) -> crate::cost::VmCounters {
     let pointer = engine.state.borrow().sched.vm_counters.expect("VM counters");

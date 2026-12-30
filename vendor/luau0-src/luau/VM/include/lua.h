@@ -488,11 +488,12 @@ LUA_API void lua_coldstep(lua_State* L);
 #define LUA_WORK_COLDLINES 226 // of a large hash part (64 slots or more) of a table made before the frame, the cache lines a script's lookups by keys other than strings reached first in the frame, beyond the table's first (coldtables)
 #define LUA_WORK_COLDMOVED 225 // of LUA_WORK_MOVED, the elements of the frame's first table.insert or table.remove that moved 8 or more in a table made before it
 #define LUA_WORK_COLDFEW 224 // LUA_WORK_COLDLINES of a smaller hash part (8 to 32 slots)
+#define LUA_WORK_FIELDHITS 223 // interpreted GETTABLEKS on a plain table, returning a non-nil value
 // the first of these slots: a profile books each slot from here up at every step, as it books the scalar counters
-#define LUA_WORK_FIRSTSLOT 224
+#define LUA_WORK_FIRSTSLOT 223
 // marks of the host's below them, which the VM counts nothing in and prices none of (lua_profileprices): the instructions so far whose
 // data was new to the frame they ran in, up to the running frame, and what had run and what there was for it when that one began
-#define LUA_WORK_DATA 223
+#define LUA_WORK_DATA 219
 #define LUA_WORK_DATARAN 222
 #define LUA_WORK_DATAROOM 221
 // marks `f` as one of the host's own C functions (process-wide): an object a host function makes for a script is part of the

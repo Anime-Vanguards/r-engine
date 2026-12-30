@@ -364,6 +364,7 @@ IrValueKind getCmdValueKind(IrCmd cmd)
     case IrCmd::UPDATE_COUNTERS:
     case IrCmd::ADD_WORK_BLOCK:
     case IrCmd::TOUCH_COLD_TABLE:
+    case IrCmd::COUNT_FIELD_HIT:
     case IrCmd::BARRIER_OBJ:
     case IrCmd::BARRIER_TABLE_BACK:
     case IrCmd::BARRIER_TABLE_FORWARD:

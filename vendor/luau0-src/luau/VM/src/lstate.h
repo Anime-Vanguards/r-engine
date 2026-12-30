@@ -539,6 +539,15 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
 #define luaE_workmarkbit(g, bit) ((g)->workdirty |= luaE_workbit(bit))
 #define luaE_workmarkhostop(g, slot) ((g)->workdirty |= luaE_workhostopbit(slot))
 
+inline void luaE_fieldhit(lua_State* L)
+{
+    if (luaE_interpretedinsn(L))
+    {
+        L->global->work.hostops[LUA_WORK_FIELDHITS]++;
+        luaE_workmarkhostop(L->global, LUA_WORK_FIELDHITS);
+    }
+}
+
 // a script's call of the C closure `ccl` (classified by luaE_cfunctionkind_fast first): a C call (work.ccalls), or for an engine function the
 // host serves the host call the host's own Luau that stood for it was (work.hostcalls)
 #define luaE_workccall(L, ccl) \

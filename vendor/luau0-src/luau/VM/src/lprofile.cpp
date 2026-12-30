@@ -1452,9 +1452,15 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
             if (now[slot] != last[slot])
             {
                 double charge = s->prices[slot] * double(int64_t(now[slot] - last[slot]));
-                rest += charge;
+                // A plain field hit is part of the read even with a perfect slot prediction.
+                // Keep it in the function's dispatch, out of the cache site's removable work.
+                bool field = slot == kHostOpsSlot + LUA_WORK_FIELDHITS;
+                if (field)
+                    dispatch += charge;
+                else
+                    rest += charge;
                 if (s->splitting)
-                    addmask(restkinds, s->kinds[slot], charge);
+                    addmask(field ? dispatchkinds : restkinds, s->kinds[slot], charge);
                 if (s->bitFastPath[bit])
                     fastwork += charge;
                 last[slot] = now[slot];

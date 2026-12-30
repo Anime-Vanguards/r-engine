@@ -380,6 +380,11 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
                 typed_acc += calls.typed_read(Vector2.new(i, -i))
                 calls.typed_write(folder, i)
             end
+            -- The typed fast path falls back for a plain table. Its fields count even when the slot guess changes.
+            for i = 1, 32 do
+                local pair: any = if i % 2 == 0 then {X = i, Y = -i} else {Z = 1, Y = -i, X = i}
+                typed_acc += calls.typed_read(pair)
+            end
 
             -- 4) A float32 subnormal through float32 -> number -> float32: a client script's first run keeps it (the float
             -- mode, lua/float_mode.rs first_run), so the round trip writes it back, 1 and a vector with X not 0 a call
@@ -588,6 +593,8 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
     let (interp, interp_native) = run_mode(Vm::Interpreter);
     assert!(interp.ops.iter().sum::<u64>() > 3_000, "expected substantial script instruction count");
     assert!(interp.coldcode > 20, "expected cold code tracking to be active");
+    let fields = interp.lib_hostops[crate::cost::FIELD_HITS_SLOT - crate::cost::FIRST_SPECIAL_SLOT];
+    assert!(fields >= 200 + 32 * 2, "loop and typed field reads: {fields}");
     let vm_calls = interp.lib_hostops[crate::cost::VM_CALLS_SLOT - crate::cost::FIRST_SPECIAL_SLOT];
     assert_eq!(vm_calls, 40 * 12, "part 5's metamethod and iterator calls, and none of the datatypes' member reads above it");
     assert_eq!(interp_native, [false; 5], "an interpreting VM compiles nothing");

@@ -1,0 +1,106 @@
+# Topic: keep counting field hits as hot scripts move into generated code
+#
+# What it does: count the same plain-table reads as 55 in the x64 work clock, on both fast and fallback paths.
+# The interpreted price follows the execution into generated code. Native modules keep their native prices.
+#
+# Why upstream lacks it: the work clock and the switch to generated code mid-loop are local to this VM.
+
+diff --git a/luau/CodeGen/include/Luau/IrData.h b/luau/CodeGen/include/Luau/IrData.h
+--- a/luau/CodeGen/include/Luau/IrData.h
++++ b/luau/CodeGen/include/Luau/IrData.h
+@@ -789,5 +789,8 @@
+     // A: pointer (LuaTable)
+     // B: int (optional: 1 for that table's metatable, when it has one, instead of the table)
+     TOUCH_COLD_TABLE,
++    // Count a predicted named field hit on a plain table
++    // A: pointer (LuaTable)
++    COUNT_FIELD_HIT,
+ 
+     // Handle GC write barrier (forward)
+diff --git a/luau/CodeGen/src/IrDump.cpp b/luau/CodeGen/src/IrDump.cpp
+--- a/luau/CodeGen/src/IrDump.cpp
++++ b/luau/CodeGen/src/IrDump.cpp
+@@ -412,5 +412,7 @@
+         return "ADD_WORK_BLOCK";
+     case IrCmd::TOUCH_COLD_TABLE:
+         return "TOUCH_COLD_TABLE";
++    case IrCmd::COUNT_FIELD_HIT:
++        return "COUNT_FIELD_HIT";
+     case IrCmd::BARRIER_OBJ:
+         return "BARRIER_OBJ";
+diff --git a/luau/CodeGen/src/IrLoweringA64.cpp b/luau/CodeGen/src/IrLoweringA64.cpp
+--- a/luau/CodeGen/src/IrLoweringA64.cpp
++++ b/luau/CodeGen/src/IrLoweringA64.cpp
+@@ -2947,5 +2947,6 @@
+     }
+     case IrCmd::ADD_WORK_BLOCK:
+     case IrCmd::TOUCH_COLD_TABLE:
++    case IrCmd::COUNT_FIELD_HIT:
+         CODEGEN_ASSERT(!"work-clocked codegen is not implemented for A64");
+         break;
+diff --git a/luau/CodeGen/src/IrUtils.cpp b/luau/CodeGen/src/IrUtils.cpp
+--- a/luau/CodeGen/src/IrUtils.cpp
++++ b/luau/CodeGen/src/IrUtils.cpp
+@@ -364,5 +364,6 @@
+     case IrCmd::UPDATE_COUNTERS:
+     case IrCmd::ADD_WORK_BLOCK:
+     case IrCmd::TOUCH_COLD_TABLE:
++    case IrCmd::COUNT_FIELD_HIT:
+     case IrCmd::BARRIER_OBJ:
+     case IrCmd::BARRIER_TABLE_BACK:
+diff --git a/luau/CodeGen/src/OptimizeConstProp.cpp b/luau/CodeGen/src/OptimizeConstProp.cpp
+--- a/luau/CodeGen/src/OptimizeConstProp.cpp
++++ b/luau/CodeGen/src/OptimizeConstProp.cpp
+@@ -3497,5 +3497,6 @@
+     case IrCmd::UPDATE_COUNTERS:
+     case IrCmd::ADD_WORK_BLOCK:
+     case IrCmd::TOUCH_COLD_TABLE:
++    case IrCmd::COUNT_FIELD_HIT:
+         break;
+     case IrCmd::SETLIST:
+diff --git a/luau/CodeGen/src/IrTranslation.cpp b/luau/CodeGen/src/IrTranslation.cpp
+--- a/luau/CodeGen/src/IrTranslation.cpp
++++ b/luau/CodeGen/src/IrTranslation.cpp
+@@ -2192,5 +2192,7 @@
+     IrOp addrSlotEl = build.inst(IrCmd::GET_SLOT_NODE_ADDR, vb, build.constUint(pcpos), build.vmConst(aux));
+ 
+     build.inst(IrCmd::CHECK_SLOT_MATCH, addrSlotEl, build.vmConst(aux), fallback);
++    if (build.function.workClocked && !build.function.workNative)
++        build.inst(IrCmd::COUNT_FIELD_HIT, vb);
+ 
+     IrOp tvn = build.inst(IrCmd::LOAD_TVALUE, addrSlotEl, build.constInt(offsetof(LuaNode, val)));
+diff --git a/luau/CodeGen/src/IrLoweringX64.cpp b/luau/CodeGen/src/IrLoweringX64.cpp
+--- a/luau/CodeGen/src/IrLoweringX64.cpp
++++ b/luau/CodeGen/src/IrLoweringX64.cpp
+@@ -2723,5 +2723,19 @@
+         build.setLabel(skipWork);
+         break;
+     }
++    case IrCmd::COUNT_FIELD_HIT:
++    {
++        ScopedRegX64 globalReg{regs, SizeX64::qword};
++        Label skip;
++        build.cmp(qword[regOp(OP_A(inst)) + offsetof(LuaTable, metatable)], 0);
++        build.jcc(ConditionX64::NotZero, skip);
++        build.mov(globalReg.reg, qword[rState + offsetof(lua_State, global)]);
++        build.cmp(byte[globalReg.reg + offsetof(global_State, workoff)], 0);
++        build.jcc(ConditionX64::NotZero, skip);
++        int32_t offset = int32_t(offsetof(global_State, work) + offsetof(lua_WorkCounters, hostops) + LUA_WORK_FIELDHITS * sizeof(uint64_t));
++        build.inc(qword[globalReg.reg + offset]);
++        build.setLabel(skip);
++        break;
++    }
+     case IrCmd::TOUCH_COLD_TABLE:
+     {
+diff --git a/luau/CodeGen/src/CodeGenUtils.cpp b/luau/CodeGen/src/CodeGenUtils.cpp
+--- a/luau/CodeGen/src/CodeGenUtils.cpp
++++ b/luau/CodeGen/src/CodeGenUtils.cpp
+@@ -1083,6 +1083,8 @@
+             if (res != luaO_nilobject)
+             {
++                if ((cl->l.p->execflags & PEF_WORK_CLOCKED) != 0 && !ttisnil(res))
++                    luaE_fieldhit(L);
+                 int cachedslot = gval2slot(h, res);
+                 // save cachedslot to accelerate future lookups; patches currently executing instruction since pc-2 rolls back two pc++
+                 VM_PATCH_C(pc - 2, cachedslot);
+             }

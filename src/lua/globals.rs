@@ -925,6 +925,8 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     if crate::env_track::var(crate::env_track::Key::R_ENGINE_WORK_COUNTERS).as_deref() == Some("1") {
         // calibration (cost.rs, tools/cost-parity): the VM's work counters, { ops = {[opcode + 1] = n}, nativeops, allocated, ccalls, ... }
         let e = engine.clone();
+        // Keep adding this counter from charging a new string between the caller's first two snapshots.
+        let field_hits = lua.create_string("fieldhits")?;
         os.raw_set(
             "workcounters",
             super::create_boxed_unit(lua, Box::new(move |lua| {
@@ -1010,6 +1012,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
                 let json = crate::services::json::counts();
                 result.raw_set("jsonbytes", json.bytes as f64)?;
                 result.raw_set("jsonvalues", json.values as f64)?;
+                result.raw_set(&field_hits, counters.hostops[crate::cost::FIELD_HITS_SLOT] as f64)?;
                 Ok(LuaValue::Table(result))
             }))?,
         )?;

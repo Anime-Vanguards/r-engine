@@ -2947,6 +2947,7 @@ void IrLoweringA64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
     }
     case IrCmd::ADD_WORK_BLOCK:
     case IrCmd::TOUCH_COLD_TABLE:
+    case IrCmd::COUNT_FIELD_HIT:
         CODEGEN_ASSERT(!"work-clocked codegen is not implemented for A64");
         break;
     case IrCmd::UPDATE_COUNTERS:

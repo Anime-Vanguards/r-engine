@@ -4424,7 +4424,7 @@ pub struct VmCounters {
 /// A copy of the whole struct is 6,360 bytes, made at every resumption for a price that is asked for only when a
 /// resumption runs long. [`luau`] reads less than a third of it: the opcode slots the VM has opcodes for of `ops` and
 /// `nativeops` ([`ACTIVE_OP_SLOTS`]; the slots past them only when one of them counts, which no VM's do), the hostops no
-/// opcode reaches ([`FIRST_SPECIAL_SLOT`] on) and 23 counts beside them. Those are what is copied, 2,008 bytes, and the
+/// opcode reaches ([`FIRST_SPECIAL_SLOT`] on) and 23 counts beside them. Those are what is copied, 2,016 bytes, and the
 /// price is [`luau`]'s own of them: the same sum of the same numbers.
 pub struct KeptCounters {
     counters: Box<VmCounters>,
@@ -4755,6 +4755,7 @@ pub fn counted(c: &VmCounters) -> f64 {
         + c.hostops[STRCHARS_SLOT] as f64 * LUAU_STRING_CHAR
         + c.hostops[BYTEVALUES_SLOT] as f64 * LUAU_BYTE_VALUE
         + c.hostops[BUFFERS_SLOT] as f64 * LUAU_BUFFER
+        + c.hostops[FIELD_HITS_SLOT] as f64 * LUAU_FIELD_HIT
         + c.hostops[MATCHCLASSES_SLOT] as f64 * LUAU_MATCH_CLASS
         + c.hostops[HASHREHASHED_SLOT] as f64 * LUAU_HASH_REHASHED
         + c.hostops[LARGEBLOCKS_SLOT] as f64 * LUAU_LARGE_BLOCK
@@ -4912,16 +4913,18 @@ pub const RARE_HOSTFUNCS_SLOT: usize = 227;
 pub const COLD_LINES_SLOT: usize = 226;
 pub const COLD_MOVED_SLOT: usize = 225;
 pub const COLD_FEW_SLOT: usize = 224;
+/// Interpreted GETTABLEKS hits on a plain table (patches/luau/55-field-hits.patch and 56-clocked-field-hits.patch).
+pub const FIELD_HITS_SLOT: usize = 223;
 /// How much of a game the place is, in thousandths ([`FirstUses`]): a setting of the engine's ([`place_weight`]) that lies with the
 /// counts it prices, in a slot no opcode reaches and the VM counts nothing in
 pub const PLACE_SLOT: usize = 220;
 /// ... and so do the instructions whose data was new to their frame, up to the running one ([`new_data`]), and the instructions and the
 /// room for them counted when it began
-pub const DATA_SLOT: usize = 223;
+pub const DATA_SLOT: usize = 219;
 pub const DATA_RAN_SLOT: usize = 222;
 pub const DATA_ROOM_SLOT: usize = 221;
 /// The first of hostops' slots that hold something other than an opcode's count (lua.h LUA_WORK_FIRSTSLOT is the first the VM counts in)
-pub const FIRST_SPECIAL_SLOT: usize = PLACE_SLOT;
+pub const FIRST_SPECIAL_SLOT: usize = DATA_SLOT;
 
 /// The engine instructions hostops counted: its opcodes' slots, without the slots that count other work
 pub fn host_instructions(c: &VmCounters) -> u64 {
@@ -5249,6 +5252,10 @@ const fn priced(by_class: [f64; 10]) -> [f64; 256] {
 /// beyond its object ([`LUAU_OBJECT`]) except the join in CONCAT. The prices fitted before, on a Studio playtest client (tools/luau-cost: 1.6 an instruction, 8.5
 /// a call more, 2.3 a fast call more), read the bench's interpreted rows 0.45-2.1x (a math loop 2.0x, a recursive call 1.9x).
 pub const INTERPRETED_OPS: [f64; 256] = priced([0.48, 5.46, 2.45, 2.20, 0.0, 4.89, 2.54, 3.75, 1.36, 0.0]);
+
+/// A named field found on a plain table beyond a numeric index. The extra time per read in matched
+/// loops of 8K and 32K reads in three 0.751 clients was 0.60-0.63 ns. A vector or Instance also uses GETTABLEKS.
+pub const LUAU_FIELD_HIT: f64 = 0.61;
 
 /// Nanoseconds an instruction of a native module costs, by opcode: the same fit on the bench's native rows (fit.py luau --native; the
 /// 20 fit rows within 30.5 % at the median, the worst a dynamic key's loop 0.27x; the 9 held-out rows 39 %, the worst a closure's

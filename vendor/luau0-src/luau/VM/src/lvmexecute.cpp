@@ -859,6 +859,8 @@ reentry:
                     // fast-path: value is in expected slot
                     if (LUAU_LIKELY(ttisstring(gkey(n)) && tsvalue(gkey(n)) == tsvalue(kv) && !ttisnil(gval(n))))
                     {
+                        if (CountWork && !h->metatable)
+                            luaE_fieldhit(L);
                         setobj2s(L, ra, gval(n));
                         VM_NEXT();
                     }
@@ -869,6 +871,8 @@ reentry:
 
                         if (res != luaO_nilobject)
                         {
+                            if (CountWork && !ttisnil(res))
+                                luaE_fieldhit(L);
                             int cachedslot = gval2slot(h, res);
                             // save cachedslot to accelerate future lookups; patches currently executing instruction since pc-2 rolls back two pc++
                             VM_PATCH_C(pc - 2, cachedslot);

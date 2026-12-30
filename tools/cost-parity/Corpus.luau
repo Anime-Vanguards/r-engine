@@ -3109,7 +3109,7 @@ end
 local Counters = (os :: any).workcounters
 local CounterKeys = { "allocated", "ccalls", "tmcalls", "hostcalls", "objects", "stored", "rehashed", "hostnanos", "vectormagnitudes", "vectorunits", "vectormethods",
 	"numtostr", "sortcompares", "sortcalls", "createitems", "cloneitems", "concatitems", "splitparts", "formats", "formatspecs", "newstrings",
-	"slowimports", "coldtables", "coldclosures", "coldprotos", "coldcode", "scanned", "moved", "strbytes", "strscanned", "matchsteps",
+	"slowimports", "fieldhits", "coldtables", "coldclosures", "coldprotos", "coldcode", "scanned", "moved", "strbytes", "strscanned", "matchsteps",
 	"bufbytes", "allocbytes", "libobjects", "casebytes", "utf8bytes", "utf8chars", "strchars", "bytevalues", "buffers", "matchclasses",
 	"hashrehashed", "largeblocks", "largebuffers", "buffreshbytes", "bufbigcopybytes", "bufdramcopybytes", "vmcalls", "coldcfuncs", "coldhostfuncs", "rarecfuncs", "rarehostfuncs", "rareprotos", "coldlines", "coldmoved", "jsonbytes", "jsonvalues" }
 local function counted(Fn, ...)
