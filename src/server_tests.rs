@@ -956,6 +956,48 @@ fn humanoid_description_body_properties_signal_with_their_part() {
     assert!(has(&lines, "print: HeadColor color + Color HeadColor color AssetId Head - Head HeadColor color Parent"), "{lines:?}");
 }
 
+#[test]
+fn description_rigs_replace_animators_without_destroying_them() {
+    for context in [RunContext::Server, RunContext::Client] {
+        let lines = run(
+            context,
+            r#"
+            local Players = game:GetService("Players")
+            for _, Kind in {Enum.HumanoidRigType.R6, Enum.HumanoidRigType.R15} do
+                local Rig = Players:CreateHumanoidModelFromDescriptionAsync(Instance.new("HumanoidDescription"), Kind)
+                local H = Rig.Humanoid
+                local Original = H.Animator
+                local Copy = H:Clone()
+                Original.Name = "Original"
+                H.Parent = Instance.new("Model")
+                local Events = {}
+                H.ChildRemoved:Connect(function(Child) table.insert(Events, "-" .. Child.Name) end)
+                H.ChildAdded:Connect(function(Child) table.insert(Events, "+" .. Child.Name) end)
+                local First = Instance.new("Animator")
+                First.Name = "First"
+                First.Parent = H
+                First.Parent = H
+                local Second = Instance.new("Animator", H)
+                assert(not Original.Parent and not First.Parent and H:FindFirstChildOfClass("Animator") == Second)
+                local Plain = Instance.new("Humanoid")
+                Original.Parent = Plain
+                First.Parent = Plain
+                assert(Original.Parent == Plain and First.Parent == Plain)
+                local Seed = Copy.Animator
+                Original.Parent = Copy
+                assert(Seed.Parent == Copy and Original.Parent == Copy)
+                task.wait()
+                print(Kind.Name, table.concat(Events, ","))
+            end
+            "#,
+            1.0,
+        );
+        for kind in ["R6", "R15"] {
+            assert!(has(&lines, &format!("print: {kind} -Original,+First,-First,+Animator")), "{lines:?}");
+        }
+    }
+}
+
 /// Players:CreateHumanoidModelFromDescription(Async) makes the measured rigs (rigs.luau; tools/parity/probes/loopback/
 /// description_rigs.luau): R6 the default R6 rig (its Head the PrimaryPart, the standard Motor6Ds, Animate and Body Colors), R15
 /// the default R15 body with its AnimationConstraint joints, both named Player; InsertService:LoadAsset, LoadAssetVersion and

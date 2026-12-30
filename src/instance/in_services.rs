@@ -215,6 +215,15 @@ fn reparent(
     if let Some(parent) = new_parent.filter(|&parent| state.dom.at(parent).has(flags::LAZY_PENDING)) {
         super::super::project::materialize_lazy(state, reflection, parent);
     }
+    // A description rig relinquishes its previous Animator before adding the new one. The old object can be reused.
+    if let Some(parent) = new_parent
+        && Some(state.dom.at(parent).class) == reflection.k(crate::reflection::KClass::Humanoid)
+        && state.humanoids.kept.get(&parent).is_some_and(|kept| kept.replaces_animator)
+        && &*reflection.class(state.dom.at(id).class).name == "Animator"
+        && let Some(previous) = state.dom.find_child_of_class(parent, state.dom.at(id).class)
+    {
+        set_parent(state, reflection, hooks, previous, None)?;
+    }
     // The two ancestor chains, nearest first, each up to its root, and how many ancestors they share: chains of one tree meet and go
     // on together to the root, so what they share is a common tail (an ancestor the subtree keeps is told nothing:
     // Root.DescendantAdded / DescendantRemoving stay quiet when a model moves from Root.Units to Root.Other)

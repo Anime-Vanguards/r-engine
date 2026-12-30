@@ -1221,6 +1221,8 @@ function Rigs.FromDescription(Description, R6)
 	else
 		Model, Humanoid, Upgraded, BodyType, Proportion, Width, Height, Depth, HeadScale = DescriptionR15(Description)
 	end
+	-- The returned Humanoid replaces its Animator. Neither a script's clone nor the template owns that behavior.
+	R.DescriptionHumanoid(Humanoid)
 	R.SetParent(Rigs.Animate(R6), Model)
 	if not R6 then
 		AddScale(Humanoid, "BodyTypeScale", BodyType)

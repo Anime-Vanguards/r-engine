@@ -323,6 +323,15 @@ pub fn install_rig_helpers(lua: &Lua, engine: &Rc<Engine>, stubs: &LuaTable) -> 
     stubs.raw_set("ModelLevel", crate::cost::MODEL_LEVEL)?;
     let e = engine.clone();
     stubs.raw_set(
+        "DescriptionHumanoid",
+        super::super::lua_fn(lua, move |_, target: LuaValue| {
+            let id = instance_of(&target)?;
+            e.state.borrow_mut().humanoids.kept.entry(id).or_default().replaces_animator = true;
+            Ok(())
+        })?,
+    )?;
+    let e = engine.clone();
+    stubs.raw_set(
         "DescendantCount",
         super::super::lua_fn(lua, move |_, target: LuaValue| {
             let root = instance_of(&target)?;

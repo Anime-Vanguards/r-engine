@@ -12,6 +12,9 @@ pub const CLIMBING: u8 = 12;
 /// One Humanoid's state machine, kept from its first step or call on.
 #[doc(hidden)]
 pub struct Kept {
+    /// A description rig's Humanoid replaces its Animator, even after moving out of the model.
+    #[doc(hidden)]
+    pub replaces_animator: bool,
     /// It has been in the Workspace, which starts the scaling of its body (humanoid.rs `came`)
     #[doc(hidden)]
     pub came: bool,
@@ -75,7 +78,7 @@ pub struct Kept {
 
 impl Default for Kept {
     fn default() -> Self {
-        Kept { came: false, heard: [None; 6], placed: false, state: RUNNING, fresh: true, owned: false, healthy: [false; 2], asked: None, lived: false, neck: false, necked: false, root: None, joint: None, unevaluated: None, disabled: 0, walk: None, jump: false, jump_sent: false, left_seat: false, moving: false, move_fraction: 1.0 }
+        Kept { replaces_animator: false, came: false, heard: [None; 6], placed: false, state: RUNNING, fresh: true, owned: false, healthy: [false; 2], asked: None, lived: false, neck: false, necked: false, root: None, joint: None, unevaluated: None, disabled: 0, walk: None, jump: false, jump_sent: false, left_seat: false, moving: false, move_fraction: 1.0 }
     }
 }
 
