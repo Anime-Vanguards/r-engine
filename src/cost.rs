@@ -295,6 +295,10 @@ pub fn first_destroyed(reflection: &Reflection, class: ClassId) -> f64 {
 /// copying untouched twins. Keep the existing discount on small copies and on the first 20 reads.
 const WARM_EMITTERS: usize = 20;
 
+/// A playing client's direct Clone of a leaf emitter. Between 80 and 990 copies Studio 0.751
+/// took 3.92 us each against 3.11 here. The gap held across parents and for unparented emitters.
+pub const CLONE_LEAF_EMITTER: f64 = 0.80e-6;
+
 /// What cloning an instance a frame has not touched adds to [`cloned`]: the copy reads every property of a template no code has
 /// touched since an earlier frame (castprobe: a twin template's clone less the same template cloned again, per instance it holds: a
 /// part 1.8 us, a MeshPart 4.0, a particle emitter 1.8, a beam 1.5, a trail 1.7, a decal 1.9, a mesh 0.9, a light 0.5, an
@@ -2832,6 +2836,10 @@ pub const REPARENTED_GUI_OBJECT: f64 = 1.85e-6;
 pub const REPARENTED_LAYER_COLLECTOR: f64 = 0.48e-6;
 pub const REPARENTED_SOUND: f64 = 0.63e-6;
 pub const REPARENTED_LOOSE_INSTANCE: f64 = 0.047e-6;
+
+/// A leaf emitter from nil to a loose Attachment, timed separately from Clone in the same clients
+/// as CLONE_LEAF_EMITTER (0.365 us per placement against 0.167).
+pub const PARENT_LOOSE_EMITTER: f64 = 0.20e-6;
 
 /// Extra work when moving a GUI tree outside the DataModel. A playing Studio 0.751 client moved a Frame of 1,024 Frames
 /// under a loose Folder in 3.2 ms, but took 0.88 ms with eight to a row. At 128 Frames it took 100 us flat, and 163 into

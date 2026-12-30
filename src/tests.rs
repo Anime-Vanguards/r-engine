@@ -12304,6 +12304,78 @@ fn clone_prices_keys_and_nested_poses_only_when_copied() {
 }
 
 #[test]
+fn loose_emitter_prices_apply_to_direct_client_clones_and_mounts_from_nil() {
+    use super::RunContext;
+    for (mode, run_context) in [("play", RunContext::Client), ("play", RunContext::Server), ("edit", RunContext::Edit)] {
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &r#"
+            local Client = @CLIENT@
+            local function Check(Elapsed, Price)
+                assert(math.abs(Elapsed - 32 * Price) < 0.5, Elapsed)
+            end
+            local function Copies(Source, Copy)
+                Copy(Source)
+                local Start = os.clock()
+                for i = 1, 32 do Copy(Source) end
+                return (os.clock() - Start) * 1e6
+            end
+            local Group = Instance.new("Attachment")
+            local Donor = Instance.new("ParticleEmitter", Group)
+            local Free = Instance.new("ParticleEmitter")
+            local Clone = Donor.Clone
+            local Folder = Instance.new("Folder")
+            local Base = Copies(Free, Clone)
+            local Extra = if Client then 0.80 else 0
+            Check(Base - Copies(Folder, Clone), 3.04 + Extra - 0.48)
+            Check(Copies(Free, Instance.fromExisting) - Copies(Folder, Instance.fromExisting), 3.04 - 0.48)
+            Check(Copies(Donor, Clone) - Base, 0)
+            Check(Copies(Group, Clone) - Copies(Instance.new("Attachment"), Clone), 3.04)
+            Group.Parent = game:GetService("ReplicatedStorage")
+            Check(Copies(Donor, Clone) - Base, 0)
+            Donor.Parent = Folder
+            Check(Copies(Donor, Clone) - Base, 0)
+            Instance.new("Folder", Donor).Archivable = false
+            Check(Copies(Donor, Clone) - Base, -Extra)
+
+            local function Mount(Target, Mode)
+                local From = Instance.new("Attachment")
+                local Items = {}
+                for i = 1, 32 do
+                    local Emitter = Instance.new("ParticleEmitter")
+                    if Mode == "move" or Mode == "again" then Emitter.Parent = From end
+                    if Mode == "again" then Emitter.Parent = nil end
+                    if Mode == "branch" then Instance.new("Folder", Emitter) end
+                    Items[i] = Emitter
+                end
+                local Start = os.clock()
+                for i = 1, 32 do Items[i].Parent = Target end
+                return (os.clock() - Start) * 1e6
+            end
+            for _, Mode in {"new", "again", "move", "branch"} do
+                local Extra = Mount(Instance.new("Attachment"), Mode) - Mount(Instance.new("Folder"), Mode)
+                Check(Extra, if Client and (Mode == "new" or Mode == "again") then 0.20 else 0)
+            end
+        "#.replace("@CLIENT@", if run_context == RunContext::Client { "true" } else { "false" }));
+    }
+}
+
+#[test]
+fn internal_emitter_copies_keep_the_class_price() {
+    let (lua, engine) = start();
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let class = engine.reflection.class_id("ParticleEmitter").unwrap();
+    let source = engine.state.borrow_mut().dom.create(&engine.reflection, class);
+    let copy = || engine_lua::instance::clone(&engine, source).unwrap();
+    copy();
+    let work = || engine.state.borrow().sched.work_total();
+    let before = work();
+    copy();
+    let us = (work() - before) * 1e6;
+    assert!((us - 3.04).abs() < 0.01, "{us} us");
+}
+
+#[test]
 fn clone_discounts_the_first_twenty_warm_emitters_in_each_copy() {
     let (lua, engine) = start();
     run(&lua, &engine, r#"

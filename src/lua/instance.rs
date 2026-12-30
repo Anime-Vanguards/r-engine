@@ -31,7 +31,7 @@ pub(crate) use in_anim::read_property;
 pub use in_anim::copied_datatype;
 pub(crate) use in_services::{object_arg, refused_named, stored_cframe, unimplemented_function};
 use in_services::{
-    behavior_method, charge_work, checked, copy, finite, get_member, key_text, lua_method,
+    CopyMode, behavior_method, charge_work, checked, copy, finite, get_member, key_text, lua_method,
     make_starting, part_stored, pays_siblings, permitted, reveal_arguments, stand_in_signature,
 };
 pub use in_services::{class_name, clone, destroy, destroy_leaving, find_first_child, find_first_child_counting, find_first_child_plain, fire_immediate, fire_immediate_costing, full_name, get, materialize, not_a_member_message, pivot_cold, reveal_bundle, set_parent, write_source};
@@ -626,7 +626,7 @@ pub fn charge_parent_kept(engine: &Engine) {
 
 /// Instance.fromExisting's copy ([`core::clone_alone`]): `id` without what is below it, Archivable or not
 pub(crate) fn clone_alone(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
-    copy(engine, id, true)
+    copy(engine, id, CopyMode::FromExisting)
 }
 
 fn name_equals(state: &State, id: InstanceId, name: Option<&[u8]>) -> bool {
@@ -1179,7 +1179,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             "PlayerGui" | "PlayerScripts" | "GetTextBoundsParams" | "ScreenshotHud" | "ClientReplicator" | "ServerReplicator" => return Ok(values([LuaValue::Nil])),
             _ => {}
         }
-        optional_instance(lua, engine, clone(engine, id))
+        optional_instance(lua, engine, copy(engine, id, CopyMode::ScriptClone))
     });
     behaviors.add_method(base, K::Clone as NameId, clone_method.clone());
     behaviors.add_method(base, K::clone as NameId, clone_method);

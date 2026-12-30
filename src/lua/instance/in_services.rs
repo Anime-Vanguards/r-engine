@@ -688,6 +688,11 @@ pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
     WritePlan { price, replicated, flags, part_changes, siblings }
 }
 
+fn client_leaf_emitter(engine: &Engine, instance: &crate::dom::Instance) -> bool {
+    engine.reflection.k(crate::reflection::KClass::ParticleEmitter) == Some(instance.class) && instance.children.is_empty()
+        && !engine.options.server() && !engine.options.edit_mode()
+}
+
 /// An explicit Parent assignment. Engine moves (including cloned starter screens) use set_parent.
 #[doc(hidden)]
 pub fn write_parent(engine: &Engine, id: InstanceId, parent: Option<InstanceId>) -> Result<(), Flow> {
@@ -710,7 +715,7 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
     let leaving = if leaves { super::super::stubs::leaving_events(engine, id) } else { Vec::new() };
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
-    let (moved, is_part, player) = state.dom.get(id).map_or((false, false, None), |instance| {
+    let (part_move, emitter_mount, player) = state.dom.get(id).map_or((false, false, None), |instance| {
         use crate::reflection::class_flags::{BASE_PART, LAYER_COLLECTOR};
         let flags = engine.reflection.class(instance.class).flags;
         let player = if script && flags & LAYER_COLLECTOR != 0 && parent.is_some()
@@ -720,10 +725,15 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
         } else {
             None
         };
-        (instance.parent != parent, flags & BASE_PART != 0, player)
+        let emitter = leaves && instance.parent.is_none() && client_leaf_emitter(engine, instance)
+            && parent.and_then(|p| state.dom.get(p)).is_some_and(|p| engine.reflection.k(crate::reflection::KClass::Attachment) == Some(p.class));
+        (instance.parent != parent && flags & BASE_PART != 0, emitter, player)
     });
     core::in_services::set_parent_for(&mut state, &engine.reflection, &hooks, id, parent, player).map_err(Flow::Error)?;
-    if moved && is_part && state.dom.get(id).is_some() {
+    if emitter_mount {
+        state.sched.charge(crate::cost::PARENT_LOOSE_EMITTER);
+        crate::boundary::add_cost(crate::cost::PARENT_LOOSE_EMITTER);
+    } else if part_move && state.dom.get(id).is_some() {
         let (_, levels) = crate::world::placement(&state.dom, &engine.reflection, engine.world().workspace, id);
         let seconds = if levels > 0 { changed_levels(&state, id, "Parent", false, levels, None, 0) } else { 0.0 };
         if seconds > 0.0 {
@@ -981,11 +991,19 @@ pub fn pivot_cold(engine: &Engine, id: InstanceId) -> f64 {
 
 /// A copy of `id`'s subtree, materializing the subtree first.
 pub fn clone(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
-    copy(engine, id, false)
+    copy(engine, id, CopyMode::Internal)
 }
 
 #[doc(hidden)]
-pub fn copy(engine: &Engine, id: InstanceId, alone: bool) -> Option<InstanceId> {
+pub enum CopyMode {
+    Internal,
+    ScriptClone,
+    FromExisting,
+}
+
+#[doc(hidden)]
+pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceId> {
+    let alone = matches!(mode, CopyMode::FromExisting);
     let root_cold = {
         let state = engine.state.borrow();
         if !alone && matches!(state.dom.raw_get(id, K::Archivable as NameId), Some(Value::Bool(false))) {
@@ -1019,7 +1037,11 @@ pub fn copy(engine: &Engine, id: InstanceId, alone: bool) -> Option<InstanceId> 
             // frame is read cold: cost.rs Path::Clone, first_cloned, clone_cold. The copy is made now, so it is hot.)
             work += touched.first_path(crate::cost::Path::Clone);
             let mut warm_emitters = 0;
-            work += touched.cloned_source(id.index, state.dom.at(id).class, Some(root_cold), &mut warm_emitters);
+            let root = state.dom.at(id);
+            work += touched.cloned_source(id.index, root.class, Some(root_cold), &mut warm_emitters);
+            if matches!(mode, CopyMode::ScriptClone) && client_leaf_emitter(engine, root) {
+                work += crate::cost::CLONE_LEAF_EMITTER;
+            }
             // Price only the sources that copy_tree actually copied. A skipped branch
             // neither pays for its descendants nor warms them for another call.
             for &(source, _) in pairs.iter().skip(1) {
