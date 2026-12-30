@@ -262,8 +262,7 @@ fn an_unemulated_method_answers_a_value_of_its_type() {
 	One:Disconnect()
 	assert(not One.Connected and Two.Connected)
 	-- nothing the type fixes: one nil; a Tuple and nothing: no value
-	-- (a Variant: StudioTestService:GetTestArgs, "1 nil" in tools/parity/expected/stand_ins.txt)
-	Is("nil nil", game:GetService("StudioTestService"):GetTestArgs())
+	Is("nil nil", game:GetService("TestService"):RegisterSuite("Example"))
 	Is("", Terrain:GetWaterCell(1, 1, 1))
 	Is("", Instance.new("VideoPlayer"):Unload())
 	-- switched off in Roblox: no script has its value
@@ -1494,6 +1493,69 @@ end
     assert_eq!(summary["unemulated"][0]["count"], 2, "{summary}");
 }
 
+/// Even with a reference supplied by the host, a game script lacks Plugin. The call checks it before self.
+#[test]
+fn studio_get_user_id_requires_plugin_even_with_a_service_reference() {
+    for side in [crate::RunContext::Client, crate::RunContext::Server] {
+        let (lua, engine) = crate::test_script::start_as(side);
+        let id = crate::services::studio_view::get(&engine, engine.world().game, "StudioService").unwrap();
+        let studio = crate::lua::raw::instance_value(&lua, &engine, id).unwrap();
+        let script = r#"assert(game:GetService("StudioService") == nil)
+local function Refused(Ok, Err)
+	assert(not Ok and string.find(Err, "cannot call 'GetUserId' (lacking capability Plugin)", 1, true), Err)
+end
+Refused(pcall(function() return Studio:GetUserId() end))
+Refused(pcall(Studio.GetUserId))"#;
+        assert!(crate::test_script::run_lines(&lua, &engine, script, 0.0, &[("Studio", studio)]).is_empty());
+    }
+}
+
+#[test]
+fn studio_getters_use_the_runs_profile_and_have_no_test_arguments() {
+    let harness = r##"return function(Context)
+	local function MissingSelf(Method, Name)
+		local Ok, Err = pcall(Method)
+		assert(not Ok and string.find(Err, "Expected ':' not '.' calling member function " .. Name, 1, true), Err)
+	end
+	local Test = game:GetService("StudioTestService")
+	MissingSelf(Test.GetTestArgs, "GetTestArgs")
+	assert(select("#", Test:GetTestArgs()) == 1 and Test.GetTestArgs(Test) == nil)
+	local Studio = game:GetService("StudioService")
+	if not Studio then
+		assert(game:FindService("StudioService") == nil)
+		print("hidden")
+		return
+	end
+	MissingSelf(Studio.GetUserId, "GetUserId")
+	local Id = Studio:GetUserId()
+	assert(typeof(Id) == "number" and Studio.GetUserId(Studio) == Id)
+	local Players = game:GetService("Players")
+	if game:GetService("RunService"):IsServer() then
+		assert(Players.LocalPlayer == nil and #Players:GetPlayers() == 0)
+		local Other = Context.Join({ identity = { userId = 72 } })
+		assert(Other.UserId ~= Id and Studio:getUserId() == Id)
+	else
+		assert(Players.LocalPlayer.UserId == Id)
+	end
+	print(if Id == 1 then "default" elseif Id == 9000000001 then "custom" else "unexpected")
+end"##;
+    for side in ["client", "server"] {
+        for (identity, profile, expected) in [
+            ("2", "default", "hidden"),
+            ("4", "default", "default"),
+            ("4", r#"{"identity":{"userId":9000000001}}"#, "custom"),
+            ("5", "default", "default"),
+        ] {
+            let summary = run_harness("StudioGetters", harness, &[
+                "--mode", "play", "--run-context", side, "--identity", identity, "--client-profile", profile, "--unemulated", "error",
+            ]);
+            assert_eq!(summary["errors"], 0, "{side} {identity}: {summary}");
+            assert!(missing_lines(&summary).is_empty() && summary.get("unemulated").is_none(), "{summary}");
+            assert_eq!(other_lines(&summary), [format!("print: {expected}")], "{summary}");
+        }
+    }
+}
+
 /// A member Roblox's reflection data lists for the class and the engine lacks (StudioService's methods, at a plugin's identity 5,
 /// which holds Plugin) is unemulated: it reads as a function whose call, by `:` or `.`, raises `<Class>.<Member> is not emulated`
 /// under `--unemulated error` with a missing line each, and is recorded otherwise. What the identity may not use answers what a
@@ -1506,10 +1568,10 @@ fn a_listed_member_the_engine_lacks_is_unemulated() {
 		local Ok, Answer = pcall(Call)
 		print(Label, Ok, if Ok then typeof(Answer) else (string.gsub(tostring(Answer), "^.-:%d+: ", "")))
 	end
-	Try("read", function() return Studio.GetUserId end)
-	Try("call", function() return Studio:GetUserId() end)
-	Try("dot", function() return Studio.GetUserId(Studio) end)
-	Try("lower", function() return Studio:getUserId() end)
+	Try("read", function() return Studio.GetClassIcon end)
+	Try("call", function() return Studio:GetClassIcon() end)
+	Try("dot", function() return Studio.GetClassIcon(Studio) end)
+	Try("lower", function() return Studio:getClassIcon() end)
 	Try("refused call", function() return Studio:CopyToClipboard("x") end)
 	Try("refused read", function() return Studio.Secrets end)
 	Try("refused connect", function() return Studio.OnSaveToRoblox:Connect(function() end) end)
@@ -1518,7 +1580,7 @@ fn a_listed_member_the_engine_lacks_is_unemulated() {
 end
 "##;
     let summary = run_harness("Listed", harness, &["--run-context", "server", "--identity", "5", "--unemulated", "error"]);
-    let not_emulated = "StudioService.GetUserId is not emulated";
+    let not_emulated = "StudioService.GetClassIcon is not emulated";
     assert_eq!(other_lines(&summary), [
         "print: read true function".to_string(),
         format!("print: call false {not_emulated}"),
@@ -1533,7 +1595,7 @@ end
     assert_eq!(missing_lines(&summary), [8, 9, 10].map(|line| format!("{not_emulated} @ ReplicatedStorage.RInterfaceFixtures.Listed:{line}")), "{summary}");
     // (recorded, not raised, without the option: the call answers nil)
     let summary = run_harness("ListedReport", r##"return function(Context)
-	print(game:FindService("StudioService"):GetUserId())
+	print(game:FindService("StudioService"):GetClassIcon())
 end
 "##, &["--run-context", "server", "--identity", "5"]);
     assert_eq!(other_lines(&summary), ["print: nil"], "{summary}");

@@ -2082,6 +2082,10 @@ pub fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection
 #[inline(never)]
 #[doc(hidden)]
 pub fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+    // StudioTestService:GetTestArgs returns one nil outside a Studio test launch (Roblox's reference, stand_ins.luau).
+    if let (Some(service), Some(n)) = (class(reflection, "StudioTestService"), name(reflection, "GetTestArgs")) {
+        behaviors.add_method(service, n, constant(|_| Ok(LuaValue::Nil)));
+    }
     let studio_play = options.studio && !options.edit_mode();
     let flags: &[(&str, &str, bool)] = &[
         ("Workspace", "FilteringEnabled", true),

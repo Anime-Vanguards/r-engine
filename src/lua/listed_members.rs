@@ -14,7 +14,8 @@
 //! - a name with a lower-case first letter reads the member, as other members do; a member with no permit for the action
 //!   (a NotScriptable property's Read) is no member to a script.
 //!
-//! So the engine answers what a client raises where the code may not use the member: the read's refusal, a method that refuses its
+//! StudioService:GetUserId answers from the run's profile after the same call checks as every other listed method.
+//! For the remaining members, the engine answers what a client raises where the code may not use the member: the read's refusal, a method that refuses its
 //! call, a signal whose Connect, Once and ConnectParallel refuse (nothing fires it). Where the code may use it, the member is
 //! not emulated ([`Engine::missing`]): the read raises `<Class>.<Member> is not emulated` with `--unemulated error` and is recorded
 //! otherwise, raising what it did; a method there reads as a function whose call is that report, as any other unemulated method's.
@@ -115,8 +116,7 @@ pub fn method_for_call(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &[u8
     }
 }
 
-/// The function a listed method the engine lacks reads as, the same one each read: a call
-/// refused for a capability the calling code lacks, else (with self) the method's unemulated report
+/// Each read gets the same function. The caller's capabilities and receiver are checked on every call.
 fn function(lua: &Lua, engine: &Rc<Engine>, listed: Listed) -> LuaResult<LuaFunction> {
     let key = (listed.declaring, listed.name);
     if let Some(function) = engine.lua.borrow().listed.get(&key) {
@@ -131,6 +131,9 @@ fn function(lua: &Lua, engine: &Rc<Engine>, listed: Listed) -> LuaResult<LuaFunc
         let class = Args::new(args).instance(0).and_then(|id| e.state.borrow().dom.get(id).map(|instance| instance.class));
         if !class.and_then(|class| data.index(&e.reflection.class(class).name)).is_some_and(|class| data.is_a(class, listed.declaring)) {
             return raise(format!("Expected ':' not '.' calling member function {}", listed.name));
+        }
+        if (listed.declaring_name, listed.name) == ("StudioService", "GetUserId") {
+            return Ok(values([LuaValue::Number(e.profile().identity.user_id())]));
         }
         // (the stand-in answer: nil, the data giving no type)
         e.missing(lua, listed.declaring_name, listed.name)?;
