@@ -7,15 +7,15 @@
 #![cfg(not(test))]
 
 use r_engine_anim::meshes;
-use r_engine_base::{env_track, output, reflection, testing, timing, value};
-use r_engine_base::dom::in_base::InstanceId;
-use r_engine_base::reflection::{ClassId, K, NameId, Reflection};
+use r_engine_engine::{env_track, output, reflection, testing, timing, value};
+use r_engine_engine::dom::in_base::InstanceId;
+use r_engine_engine::reflection::{ClassId, K, NameId, Reflection};
 use r_engine_engine::{dom, in_engine::{Engine, State}};
 use r_engine_gui::styles;
-use r_engine_project::project;
+use r_engine_engine::project;
 
 mod derived {
-    pub(crate) use r_engine_base::derived::in_base::VariantNames;
+    pub(crate) use r_engine_engine::derived::in_base::VariantNames;
     pub(crate) use r_engine_engine::derived::variant_material;
 }
 
@@ -30,7 +30,7 @@ mod services {
 }
 
 mod sort {
-    pub(crate) use r_engine_base::sort::{ord, order::{by, by_key}};
+    pub(crate) use r_engine_engine::sort::{ord, order::{by, by_key}};
 }
 
 mod world {

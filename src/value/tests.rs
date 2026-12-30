@@ -56,3 +56,17 @@ fn decodes_dump_defaults() {
     assert!(Value::Number(0.0).same(&Value::Number(-0.0)));
     assert!(!Value::Number(0.0).same(&Value::Bool(false)));
 }
+
+#[test]
+fn project_metadata_and_runtime_defaults_share_one_database() {
+    let metadata = r_engine_base::reflection::Reflection::shared().unwrap();
+    let runtime = Reflection::shared().unwrap();
+    assert!(std::ptr::eq(&*metadata, runtime.metadata()));
+    assert!(std::sync::Arc::ptr_eq(&runtime, &Reflection::shared().unwrap()));
+    let frame = metadata.class_id("Frame").unwrap();
+    let size = Reflection::name_id(&runtime, "Size").unwrap();
+    let value = Reflection::default_value(&runtime, frame, size).unwrap();
+    assert!(value.as_udim2().is_some());
+    #[cfg(target_pointer_width = "64")]
+    assert_eq!(size_of::<Value>(), 24);
+}

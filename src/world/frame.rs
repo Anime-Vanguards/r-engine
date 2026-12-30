@@ -10,9 +10,9 @@ use rbx_dom_weak::types as dom;
 use crate::value::Value;
 
 #[doc(hidden)]
-pub use r_engine_base::world::frame::in_base;
+pub use r_engine_vm::world::frame::in_base;
 #[doc(hidden)]
-pub use r_engine_project::world::frame::in_project;
+pub use r_engine_kinds::world::frame::in_project;
 #[doc(hidden)]
 pub use r_engine_kinds::world::frame::in_kinds;
 #[doc(hidden)]

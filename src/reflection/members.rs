@@ -15,7 +15,6 @@ use super::{
     BEHAVIOR_METHODS, BEHAVIOR_PROPERTIES, ClassId, ClassInfo, DumpEnumItem, EnumId, EnumInfo, EnumItemId, EnumItemInfo, ITEM_ALIASES, NameId,
     PropertyInfo, Reflection, ScriptType, engine_type, list, text,
 };
-use crate::value::Value;
 
 /// Where the reflection's knowledge of a member comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -662,10 +661,10 @@ impl Members {
     }
 }
 
-impl Reflection {
+impl<D> super::Database<D> {
     /// The methods, events and callbacks, built on the first call.
     fn member_store(&self) -> &Members {
-        self.members.get_or_init(|| self.member_source.0.map(|dump| Members::build(self, dump)).unwrap_or_default())
+        self.members.get_or_init(|| self.member_source.0.map(|dump| Members::build(self.metadata(), dump)).unwrap_or_default())
     }
 
     /// Every class, in id order: the dump's in the dump's order (ReflectionService's, by name), then those only rbx-dom
@@ -818,19 +817,6 @@ impl Reflection {
     /// [`Self::member`] by names: `member_by_name("Part", "Anchored")`.
     pub fn member_by_name(&self, class: &str, name: &str) -> Option<ReflectedMember<'_>> {
         self.member(self.class_id(class)?, self.name_id(name)?)
-    }
-
-    /// The value a new instance of `class` reads for property `name` (Studio's default in the dump, rbx-dom's for a class
-    /// the dump does not list, else the zero value of the property's type), as the engine gives it.
-    pub fn default_value(&self, class: ClassId, name: NameId) -> Option<Value> {
-        crate::dom::compute_default(self, class, name)
-    }
-
-    /// A parameter's default as an engine value, where the engine has its datatype (`None` for a table, a RaycastParams
-    /// or OverlapParams, or no default).
-    pub fn parameter_default(&self, parameter: &ParameterInfo) -> Option<Value> {
-        let encoded = parameter.default.as_ref()?;
-        crate::value::decode_default(self, &super::RawDefault::Json(encoded.clone()))
     }
 
     /// The version of rbx-dom's database ([`ClassTags`], [`DomProperty`]): the Roblox release its API dump came from.

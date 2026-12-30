@@ -1,4 +1,4 @@
-//! What the crate `base` has of `derived`, which itself is in `engine`
+//! What the crate `vm` has of `derived`, which itself is in `engine`
 
 use super::*;
 use rbx_dom_weak::types as dom;

@@ -1,0 +1,42 @@
+# A part of r-engine's library: its files are in ../../src, and ../../src/crate_vm.rs names its modules.
+[package]
+name = "r-engine-vm"
+version.workspace = true
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-2.0-or-later"
+publish = false
+build = "build.rs"
+
+[lib]
+path = "../../src/crate_vm.rs"
+# (no tests in here: they are in crates of their own, and a program of this crate alone would miss what the crates above give it)
+test = false
+bench = false
+doctest = false
+
+[features]
+default = ["jit", "bundles", "meshes", "cli"]
+jit = ["mlua/luau-jit", "r-engine-base/jit"]
+bundles = ["r-engine-base/bundles"]
+meshes = ["r-engine-base/meshes"]
+cli = ["r-engine-base/cli"]
+dhat-heap = ["r-engine-base/dhat-heap"]
+
+[dependencies]
+r-engine-base = { path = "../r-engine-base", default-features = false }
+
+chrono = { workspace = true }
+glam = { workspace = true }
+mlua = { workspace = true }
+rbx_dom_weak = { workspace = true }
+rustc-hash = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+zstd = { workspace = true }
+
+[dev-dependencies]
+mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
+
+[build-dependencies]
+cc = "1.5.1"

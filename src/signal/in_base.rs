@@ -1,4 +1,4 @@
-//! What the crate `base` has of `signal`, which itself is in `engine`
+//! What the crate `vm` has of `signal`, which itself is in `engine`
 
 use super::*;
 

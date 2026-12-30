@@ -55,12 +55,12 @@ pub mod boot_pack {
         cook_with_sources(options, r_engine_motion::lua::modules::in_motion::engine_luau_sources())
     }
 }
-pub use r_engine_base::boundary;
+pub use r_engine_vm::boundary;
 pub mod census {
     pub use r_engine_engine::census::*;
 }
-pub use r_engine_base::client_profile;
-pub use r_engine_base::content_id;
+pub use r_engine_project::client_profile;
+pub use r_engine_vm::content_id;
 pub mod cost {
     //! What script work costs in Studio: the seconds os.clock advances by while a script calls the
     //! engine (the work clock, scheduler.rs). Budgeted work (a loop that yields once os.clock moved
@@ -75,7 +75,7 @@ pub mod cost {
     //! (scheduler.rs CLOCK_CALL_ALLOWANCE) still ends a loop that only reads the clock.
 
     pub use r_engine_anim::cost::in_anim::*;
-    pub use r_engine_base::cost::*;
+    pub use r_engine_vm::cost::*;
     pub use r_engine_engine::cost::in_engine::*;
     pub use r_engine_gui::cost::in_gui::*;
     pub use r_engine_guiserv::cost::in_guiserv::*;
@@ -95,7 +95,7 @@ pub mod derived {
     pub use r_engine_engine::derived::*;
     #[doc(hidden)]
     pub mod in_base {
-        pub use r_engine_base::derived::in_base::*;
+        pub use r_engine_vm::derived::in_base::*;
         pub use r_engine_lualib::derived::in_lualib::nearest_brick_color;
     }
     #[doc(hidden)] pub use r_engine_lualib::derived::in_lualib;
@@ -127,7 +127,7 @@ pub mod fetches {
     pub use r_engine_services::fetches::in_services::give;
     pub use r_engine_services::fetches::in_services::take;
 }
-pub use r_engine_base::files;
+pub use r_engine_io::files;
 pub mod gui {
     pub use r_engine_gui::gui::*;
     #[doc(hidden)] pub use r_engine_services::gui::in_services;
@@ -194,7 +194,7 @@ pub mod gui {
     pub use r_engine_services::gui::in_services::install;
 }
 pub use r_engine_anim::images;
-pub use r_engine_base::hostcall;
+pub use r_engine_io::hostcall;
 pub mod instance {
     pub use r_engine_engine::instance::*;
     #[doc(hidden)] pub use r_engine_gui::instance::in_gui;
@@ -398,7 +398,7 @@ pub mod lua {
 }
 #[cfg(feature = "cli")] pub use r_engine_top::lune_run;
 pub mod luau_profile {
-    pub use r_engine_base::luau_profile::*;
+    pub use r_engine_vm::luau_profile::*;
     #[doc(hidden)] pub use r_engine_engine::luau_profile::in_engine;
     pub use r_engine_engine::luau_profile::in_engine::ApiCall;
     pub use r_engine_engine::luau_profile::in_engine::engine_step;
@@ -467,13 +467,13 @@ pub mod meshes_collision {
     pub use r_engine_physics::meshes_collision::in_physics::geometry;
     pub use r_engine_physics::meshes_collision::in_physics::ray_geometry;
 }
-pub use r_engine_base::lune_json;
-pub use r_engine_base::microprofile;
+pub use r_engine_io::lune_json;
+pub use r_engine_vm::microprofile;
 pub mod mount {
     pub use r_engine_motion::mount::*;
 }
 pub mod output {
-    pub use r_engine_base::output::*;
+    pub use r_engine_vm::output::*;
     #[doc(hidden)] pub use r_engine_engine::output::in_engine;
     pub use r_engine_engine::output::in_engine::Output;
 }
@@ -483,18 +483,18 @@ pub mod path2d {
 pub mod player_scripts {
     pub use r_engine_services::player_scripts::*;
 }
-pub use r_engine_base::profile;
+pub use r_engine_vm::profile;
 pub mod profiler {
     pub use r_engine_engine::profiler::*;
     pub mod attribution {
-        pub use r_engine_base::profiler::attribution::*;
+        pub use r_engine_vm::profiler::attribution::*;
         #[doc(hidden)] pub use r_engine_engine::profiler::attribution::in_engine;
     }
     #[doc(hidden)] pub use r_engine_profiler::profiler::json_writer;
     pub use r_engine_top::profiler::diff;
     #[doc(hidden)] pub use r_engine_top::profiler::in_top;
     pub mod memory {
-        pub use r_engine_base::profiler::memory::*;
+        pub use r_engine_vm::profiler::memory::*;
         #[doc(hidden)] pub use r_engine_engine::profiler::memory::in_engine;
         pub use r_engine_engine::profiler::memory::in_engine::resolver;
     }
@@ -508,6 +508,8 @@ pub mod project {
     #[doc(hidden)] pub use r_engine_engine::project::in_engine;
     #[doc(hidden)] pub use r_engine_kinds::project::in_kinds;
     pub use r_engine_project::project::*;
+    pub use r_engine_kinds::project::received;
+    pub use r_engine_engine::project::dom_enum_value;
     #[doc(hidden)] pub use r_engine_services::project::in_services;
     #[cfg(feature = "bundles")]
     pub mod model_assets {
@@ -632,7 +634,7 @@ pub mod record {
     }
 }
 pub mod reflection {
-    pub use r_engine_base::reflection::*;
+    pub use r_engine_vm::reflection::*;
     #[doc(hidden)] pub use r_engine_engine::reflection::in_engine;
 }
 pub use r_engine_project::rojo;
@@ -750,14 +752,14 @@ pub use r_engine_base::timing;
 pub mod trace {
     pub use r_engine_engine::trace::*;
 }
-pub use r_engine_base::value;
-pub use r_engine_base::packed;
+pub use r_engine_vm::value;
+pub use r_engine_vm::packed;
 #[cfg(all(windows, target_pointer_width = "64"))]
 #[doc(hidden)]
-pub use r_engine_base::script_pages;
-pub use r_engine_base::vm_assert;
+pub use r_engine_vm::script_pages;
+pub use r_engine_vm::vm_assert;
 pub mod watchdog {
-    pub use r_engine_base::watchdog::*;
+    pub use r_engine_vm::watchdog::*;
     #[doc(hidden)] pub use r_engine_engine::watchdog::in_engine;
     pub use r_engine_engine::watchdog::in_engine::ScriptTimeout;
     pub use r_engine_engine::watchdog::in_engine::enter;
@@ -1137,7 +1139,7 @@ pub use in_engine::Layer;
 #[doc(hidden)] pub use in_engine::PropertyHook;
 pub use in_engine::State;
 #[doc(hidden)] pub use r_engine_anim::in_anim;
-#[doc(hidden)] pub use r_engine_base::in_base;
+#[doc(hidden)] pub use r_engine_kinds::in_base;
 use in_base::require_standalone_state;
 #[cfg(feature = "cli")]
 use in_base::{is_standalone_binary, service_source, try_state_dir};

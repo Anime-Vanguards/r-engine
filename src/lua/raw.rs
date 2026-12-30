@@ -30,7 +30,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use crate::{ClassId, Engine, InstanceId, K, NameId, State, dom::flags, instance as core, value::Value};
 
 #[doc(hidden)]
-pub use r_engine_base::lua::raw::in_base;
+pub use r_engine_vm::lua::raw::in_base;
 #[doc(hidden)]
 pub mod in_luacore {
     pub use r_engine_luacore::lua::raw::in_luacore::*;

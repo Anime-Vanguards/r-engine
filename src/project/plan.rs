@@ -44,7 +44,15 @@ use crate::{
 };
 
 #[doc(hidden)]
-pub use r_engine_project::project::plan::in_project;
+pub mod in_project {
+    pub use r_engine_project::project::plan::in_project::*;
+    pub use super::in_engine::{Texts, made_or_nil};
+
+    #[doc(hidden)]
+    pub fn plan_val(reflection: &crate::Reflection, text: &mut Text, floats: &mut Vec<f32>, others: &mut Distinct<FlatVariant>, key: &mut Vec<u8>, variant: &super::Variant) -> Option<PlanVal> {
+        decoded_plan_val(reflection, text, floats, others, key, variant)
+    }
+}
 pub(crate) mod in_engine;
 use in_project::{
     ConvertMemo, Converted, Distinct, FlatVariant, NODE_REF, NO_EXTRA, NO_PARENT, Placing, PlanAttribute,
@@ -54,7 +62,6 @@ use in_project::{
 pub use in_project::{Given, Texts, Unmodeled};
 #[doc(hidden)]
 pub use in_project::{PlanNode, PlanVal, Prop, Span, UnmodeledEntry, UnmodeledTable, value_key, variant_key};
-use crate::project::plan::in_engine::TextsInEngine as _;
 
 /// A decoded model converted once (ConvertLune's structure and property values), to be made as
 /// engine instances any number of times on any thread ([`ModelPlan::instantiate`]): a process that

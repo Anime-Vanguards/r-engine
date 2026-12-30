@@ -63,7 +63,7 @@ pub mod modules {
         pub use r_engine_kinds::lua::modules::aliases::in_kinds;
     }
     #[doc(hidden)]
-    pub use r_engine_base::lua::modules::in_base;
+    pub use r_engine_vm::lua::modules::in_base;
     #[doc(hidden)]
     pub mod in_engine;
     #[doc(hidden)]
@@ -83,7 +83,7 @@ pub mod modules {
     #[allow(unused_imports)]
     pub(crate) use r_engine_project::lua::modules::in_project::is_batch_frozen;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::lua::modules::in_base::keeping_between_runs;
+    pub(crate) use r_engine_vm::lua::modules::in_base::keeping_between_runs;
 }
 pub mod raw;
 pub mod refs {
@@ -100,7 +100,7 @@ pub mod shared_table {
 }
 #[doc(hidden)]
 pub mod sides {
-    pub use r_engine_base::in_base::Side;
+    pub use r_engine_kinds::in_base::Side;
 
     #[inline]
     pub fn side(engine: &crate::Engine) -> Option<Side> {
@@ -121,7 +121,7 @@ pub mod types {
     #[doc(hidden)]
     pub use r_engine_kinds::lua::types::in_kinds;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::value::{ContentValue, Str};
+    pub(crate) use r_engine_vm::value::{ContentValue, Str};
     #[allow(unused_imports)]
     pub(crate) use crate::in_engine::Engine;
     #[allow(unused_imports)]
@@ -129,7 +129,7 @@ pub mod types {
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::lua::types::in_kinds::{LEnum, LEnumItem, LFont, LSignal, RandomRegistry};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::signal::in_base::SignalId;
+    pub(crate) use r_engine_vm::signal::in_base::SignalId;
 }
 pub mod users {
     #[doc(hidden)]
@@ -159,7 +159,7 @@ use super::{
 };
 
 #[doc(hidden)]
-pub use r_engine_base::lua::in_base;
+pub use r_engine_vm::lua::in_base;
 #[doc(hidden)]
 pub use r_engine_luacore::lua::in_luacore;
 use in_luacore::ENV_INDEX_CHAIN;

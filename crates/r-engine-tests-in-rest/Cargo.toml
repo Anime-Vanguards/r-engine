@@ -23,6 +23,7 @@ unexpected_cfgs = "deny"
 
 [dev-dependencies]
 r-engine = { path = "../.." }
+r-engine-base = { path = "../r-engine-base" }
 r-engine-test-mode = { path = "../../tests/mode" }
 r-engine-test-help = { path = "../r-engine-test-help" }
 # (the VM's own checks, as every test build of r-engine has them)

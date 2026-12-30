@@ -6,7 +6,7 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
-pub use r_engine_base::alloc;
+pub use r_engine_vm::alloc;
 pub mod animation {
     pub use r_engine_kinds::animation::in_kinds;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::animation::in_kinds::TrackMsg;
@@ -15,25 +15,25 @@ pub mod boot_pack {
     pub use r_engine_kinds::boot_pack::*;
     #[allow(unused_imports)] pub(crate) use r_engine_project::boot_pack::in_project::has_file;
 }
-pub use r_engine_base::boundary;
+pub use r_engine_vm::boundary;
 pub mod census;
-pub use r_engine_base::client_profile;
-pub use r_engine_base::content_id;
+pub use r_engine_project::client_profile;
+pub use r_engine_vm::content_id;
 pub mod cost {
-    pub use r_engine_base::cost::*;
+    pub use r_engine_vm::cost::*;
     #[doc(hidden)]
     pub mod in_engine;
     pub use in_engine::*;
 }
-pub use r_engine_base::data;
+pub use r_engine_vm::data;
 pub mod derived;
 pub mod dom;
 #[doc(hidden)]
 pub mod editable;
 pub mod emulator;
-pub use r_engine_base::env_track;
+pub use r_engine_vm::env_track;
 pub mod fetches;
-pub use r_engine_base::files;
+pub use r_engine_project::files;
 pub mod gui {
     pub mod features {
         pub use r_engine_kinds::gui::features::in_kinds;
@@ -74,15 +74,15 @@ pub mod gui {
     }
     #[allow(unused_imports)] pub(crate) use crate::gui::in_engine::Gui;
     #[allow(unused_imports)] pub(crate) use crate::in_engine::Engine;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
 }
-pub use r_engine_base::hostcall;
-pub use r_engine_base::in_base;
+pub use r_engine_project::hostcall;
+pub use r_engine_kinds::in_base;
 #[doc(hidden)]
 pub mod in_engine;
 pub mod instance;
 pub mod launch {
-    pub use r_engine_base::launch::in_base;
+    pub use r_engine_project::launch::in_base;
     pub use r_engine_project::launch::in_project;
 }
 pub mod loopback {
@@ -99,7 +99,7 @@ pub mod loopback {
         #[allow(unused_imports)] pub(crate) use crate::loopback::lazy::in_engine::materialized;
         #[allow(unused_imports)] pub(crate) use crate::loopback::lazy::in_engine::take_fresh;
         #[allow(unused_imports)] pub(crate) use crate::loopback::lazy::in_engine::take_other;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::in_kinds::Side;
         pub use r_engine_kinds::loopback::lazy::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::lazy::in_kinds::Lazy;
@@ -113,9 +113,9 @@ pub mod loopback {
         pub mod in_engine;
         #[allow(unused_imports)] pub(crate) use crate::loopback::bridge::Bridge;
         #[allow(unused_imports)] pub(crate) use crate::loopback::remotes::in_engine::Remotes;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::signal::in_base::SignalId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::signal::in_base::SignalId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         pub use r_engine_kinds::loopback::remotes::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::remotes::in_kinds::HeldCall;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::remotes::in_kinds::Queue;
@@ -143,13 +143,13 @@ pub mod loopback {
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::Withheld;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::mark;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_engine::tell_quietly;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::K;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Str;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::Hidden;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::NONE_ID;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::NOT_REPLICATED;
@@ -169,7 +169,7 @@ pub mod loopback {
         pub use crate::loopback::sendable::in_engine::Making;
         #[allow(unused_imports)] pub(crate) use crate::loopback::sendable::in_engine::SMsg;
         #[allow(unused_imports)] pub(crate) use crate::loopback::sendable::in_engine::SNode;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::wire::in_kinds::Wire;
     }
     pub mod thread;
@@ -183,13 +183,13 @@ pub mod loopback {
     #[allow(unused_imports)] pub(crate) use crate::loopback::in_engine::Endpoint;
     #[allow(unused_imports)] pub(crate) use crate::loopback::in_engine::Link;
     #[allow(unused_imports)] pub(crate) use crate::loopback::in_engine::release;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::in_kinds::ServerTimes;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::in_kinds::Side;
 }
 pub mod lua;
 pub mod luau_profile {
-    pub use r_engine_base::luau_profile::*;
+    pub use r_engine_vm::luau_profile::*;
     #[doc(hidden)]
     pub mod in_engine;
     pub use crate::luau_profile::in_engine::ApiCall;
@@ -199,7 +199,7 @@ pub mod luau_profile {
     pub use crate::luau_profile::in_engine::mark_frames;
     pub use crate::luau_profile::in_engine::set_phase;
 }
-pub use r_engine_base::lune_json;
+pub use r_engine_project::lune_json;
 pub mod meshes_collision {
     pub use r_engine_kinds::meshes_collision::*;
     #[doc(hidden)]
@@ -221,14 +221,14 @@ pub mod meshes_collision {
     pub use crate::meshes_collision::in_engine::receive;
     #[allow(unused_imports)] pub(crate) use crate::meshes_collision::in_engine::received;
     #[allow(unused_imports)] pub(crate) use crate::meshes_collision::in_engine::unsaved_mass;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::meshes_collision::created::Created;
     #[allow(unused_imports)] pub(crate) use r_engine_project::project::plan::in_project::Unmodeled;
 }
-pub use r_engine_base::microprofile;
+pub use r_engine_vm::microprofile;
 pub mod mount {
     #[doc(hidden)]
     pub mod in_engine;
@@ -240,7 +240,7 @@ pub mod mount {
     #[allow(unused_imports)] pub(crate) use r_engine_project::mount::in_project::ProjectSpec;
 }
 pub mod output {
-    pub use r_engine_base::output::*;
+    pub use r_engine_vm::output::*;
     #[doc(hidden)]
     pub mod in_engine;
     pub use crate::output::in_engine::Output;
@@ -252,10 +252,12 @@ pub mod player_scripts {
     pub use r_engine_kinds::player_scripts::in_kinds;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::player_scripts::in_kinds::Defaults;
 }
-pub use r_engine_base::profile;
+pub use r_engine_vm::profile;
 pub mod profiler;
 pub mod project {
     pub use r_engine_project::project::*;
+    pub use r_engine_kinds::project::received;
+    pub use self::in_engine::dom_enum_value;
     #[doc(hidden)]
     pub mod conversion_digest;
     #[doc(hidden)]
@@ -313,9 +315,9 @@ pub mod project {
         pub use crate::project::model_assets::in_engine::take_aliases;
         pub use crate::project::model_assets::in_engine::warm;
         #[allow(unused_imports)] pub(crate) use crate::project::plan::ModelPlan;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::files::stamp as file_stamp;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_project::files::stamp as file_stamp;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
         #[allow(unused_imports)] pub(crate) use r_engine_project::project::ModelAssetsOverride;
         #[allow(unused_imports)] pub(crate) use r_engine_project::project::decode_model;
         #[allow(unused_imports)] pub(crate) use r_engine_project::project::project_setting;
@@ -395,14 +397,14 @@ pub mod project {
     pub use crate::project::plan::materialize_lazy_subtree;
     pub use crate::project::plan::materialize_region;
     #[allow(unused_imports)] pub(crate) use crate::services;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::KClass;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::K;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::KClass;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Str;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
     pub use r_engine_kinds::project::in_kinds::SPARE_ROOT_LISTINGS;
     #[allow(unused_imports)] pub(crate) use r_engine_project::project::ignore_paths::IgnoreRule;
 }
@@ -418,10 +420,10 @@ pub mod record {
     }
     #[allow(unused_imports)] pub(crate) use crate::in_engine::Engine;
     #[allow(unused_imports)] pub(crate) use crate::record::in_engine::attribute_variant;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
 }
 pub mod reflection {
-    pub use r_engine_base::reflection::*;
+    pub use r_engine_vm::reflection::*;
     #[doc(hidden)]
     pub mod in_engine;
 }
@@ -438,9 +440,9 @@ pub mod services {
         pub mod in_engine;
         #[allow(unused_imports)] pub(crate) use crate::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use crate::services::audio::in_engine::Audio;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
         pub use r_engine_kinds::services::audio::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::audio::in_kinds::Action;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::audio::in_kinds::Curve;
@@ -452,7 +454,7 @@ pub mod services {
     pub mod body_colors {
         #[doc(hidden)]
         pub mod in_engine;
-        pub use r_engine_project::services::body_colors::in_project;
+        pub use r_engine_kinds::services::body_colors::in_project;
     }
     pub mod clock {
         pub use r_engine_kinds::services::clock::in_kinds;
@@ -464,8 +466,8 @@ pub mod services {
         #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
         #[allow(unused_imports)] pub(crate) use crate::services::collections::in_engine::Collections;
         #[allow(unused_imports)] pub(crate) use crate::services::collections::in_engine::visit_instance_refs;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::query::in_kinds::Selector;
     }
     pub mod context_actions {
@@ -473,8 +475,8 @@ pub mod services {
         pub mod in_engine;
         #[allow(unused_imports)] pub(crate) use crate::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use crate::services::context_actions::in_engine::Actions;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::EnumItemId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::EnumItemId;
         pub use r_engine_kinds::services::context_actions::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::context_actions::in_kinds::Binding;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::context_actions::in_kinds::Names;
@@ -493,10 +495,10 @@ pub mod services {
         #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
         #[allow(unused_imports)] pub(crate) use crate::services::localization::in_engine::Automatic;
         #[allow(unused_imports)] pub(crate) use crate::services::localization::in_engine::Localization;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Str;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         pub use r_engine_kinds::services::localization::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::localization::in_kinds::Bytes;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::localization::in_kinds::Entries;
@@ -522,9 +524,9 @@ pub mod services {
         #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
         #[allow(unused_imports)] pub(crate) use crate::services::physics::in_engine::Groups;
         #[allow(unused_imports)] pub(crate) use crate::services::physics::in_engine::query_mask;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         pub use r_engine_kinds::services::physics::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::physics::in_kinds::Owner;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::physics::in_kinds::Registry;
@@ -538,7 +540,7 @@ pub mod services {
         #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
         #[allow(unused_imports)] pub(crate) use crate::services::players::in_engine::kicked_itself;
         #[allow(unused_imports)] pub(crate) use crate::services::players::in_engine::set_world;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
         pub use r_engine_kinds::services::players::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::players::in_kinds::Departures;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::players::in_kinds::Kick;
@@ -548,8 +550,8 @@ pub mod services {
         pub use r_engine_kinds::services::query::in_kinds;
     }
     pub mod reflection_data {
-        pub use r_engine_base::services::reflection_data::in_base;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::services::reflection_data::in_base::caps_of;
+        pub use r_engine_vm::services::reflection_data::in_base;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::services::reflection_data::in_base::caps_of;
         pub use r_engine_kinds::services::reflection_data::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::reflection_data::in_kinds::IDENTITY_4_CAPS;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::reflection_data::in_kinds::PLUGIN_CAPS;
@@ -568,8 +570,8 @@ pub mod services {
         #[doc(hidden)]
         pub mod in_engine;
         #[allow(unused_imports)] pub(crate) use crate::services::tools::in_engine::Tools;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
         pub use r_engine_kinds::services::tools::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::tools::in_kinds::Held;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::tools::in_kinds::Names;
@@ -598,13 +600,13 @@ pub mod services {
     #[allow(unused_imports)] pub(crate) use crate::services::in_engine::in_data_model;
     #[allow(unused_imports)] pub(crate) use crate::services::in_engine::note_tag;
     #[allow(unused_imports)] pub(crate) use crate::services::in_engine::tag_added;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::signal::in_base::SignalId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::signal::in_base::SignalId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Str;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::in_kinds::CoreGuiSwitches;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::in_kinds::GamepadBrand;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::in_kinds::TopBar;
@@ -613,11 +615,7 @@ pub mod services {
     #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::Flow;
 }
 pub mod signal;
-pub mod sort {
-    pub use r_engine_base::sort::*;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
-}
+pub use r_engine_vm::sort;
 pub mod sound_wave;
 pub mod styles {
     pub mod cast {
@@ -641,11 +639,11 @@ pub mod styles {
         #[allow(unused_imports)] pub(crate) use crate::styles::resolve::in_engine::Pass;
         #[allow(unused_imports)] pub(crate) use crate::styles::transition;
         #[allow(unused_imports)] pub(crate) use crate::styles::transition::Running;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Str;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::styles::in_kinds::Names;
         pub use r_engine_kinds::styles::resolve::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::styles::resolve::in_kinds::HeldSignals;
@@ -668,21 +666,21 @@ pub mod styles {
     #[allow(unused_imports)] pub(crate) use crate::styles::in_engine::in_data_model_root;
     #[allow(unused_imports)] pub(crate) use crate::styles::in_engine::pseudo;
     #[allow(unused_imports)] pub(crate) use crate::styles::in_engine::styled;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::styles::in_kinds::Names;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::styles::in_kinds::view;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::styles::pseudo::in_kinds::Pseudo;
 }
-pub use r_engine_base::testing;
-pub use r_engine_base::timing;
+pub use r_engine_vm::testing;
+pub use r_engine_vm::timing;
 pub use r_engine_kinds::text_measure;
 pub mod trace;
-pub use r_engine_base::value;
-pub use r_engine_base::vm_assert;
+pub use r_engine_vm::value;
+pub use r_engine_vm::vm_assert;
 pub mod watchdog {
-    pub use r_engine_base::watchdog::*;
+    pub use r_engine_vm::watchdog::*;
     #[doc(hidden)]
     pub mod in_engine;
     pub use crate::watchdog::in_engine::ScriptTimeout;
@@ -702,10 +700,10 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::broadphase::in_engine::part_moved;
         #[allow(unused_imports)] pub(crate) use crate::world::broadphase::in_engine::stored;
         #[allow(unused_imports)] pub(crate) use crate::world::grid;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::K;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         pub use r_engine_kinds::world::broadphase::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::broadphase::in_kinds::Change;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::broadphase::in_kinds::Entry;
@@ -730,14 +728,14 @@ pub mod world {
         pub mod in_engine;
         #[allow(unused_imports)] pub(crate) use crate::world::camera_state::in_engine::CameraState;
         #[allow(unused_imports)] pub(crate) use crate::world::camera_state::in_engine::CameraStates;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     }
     pub mod character_mood {
         #[doc(hidden)]
         pub mod in_engine;
         #[allow(unused_imports)] pub(crate) use crate::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use crate::world::character_mood::in_engine::Mood;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
         pub use r_engine_kinds::world::character_mood::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::character_mood::in_kinds::Bound;
     }
@@ -746,8 +744,8 @@ pub mod world {
         pub mod in_engine;
         #[allow(unused_imports)] pub(crate) use crate::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use crate::world::character_sounds::in_engine::Characters;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
         pub use r_engine_kinds::world::character_sounds::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::character_sounds::in_kinds::Bound;
     }
@@ -761,17 +759,17 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::default_listener::in_kinds::DefaultListener;
     }
     pub mod frame {
-        pub use r_engine_base::world::frame::in_base;
+        pub use r_engine_vm::world::frame::in_base;
         #[doc(hidden)]
         pub mod in_engine;
         #[allow(unused_imports)] pub(crate) use crate::world::frame::in_engine::goal_rotation;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::world::frame::in_base::from_affine;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::world::frame::in_base::from_affine;
         pub use r_engine_kinds::world::frame::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::frame::in_kinds::affine_of;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::frame::in_kinds::cframe_value;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::frame::in_kinds::to_affine;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::frame::in_kinds::vector_of;
-        pub use r_engine_project::world::frame::in_project;
+        pub use r_engine_kinds::world::frame::in_project;
     }
     pub mod gravity {
         pub use r_engine_kinds::world::gravity::compound;
@@ -789,10 +787,10 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::gravity::in_engine::requested_foci;
         #[allow(unused_imports)] pub(crate) use crate::world::gravity::in_engine::take_motion;
         #[allow(unused_imports)] pub(crate) use crate::world::joints;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::gravity::compound::CompoundMass;
         pub use r_engine_kinds::world::gravity::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::gravity::in_kinds::Dispatch;
@@ -815,10 +813,10 @@ pub mod world {
         #[doc(hidden)]
         pub mod in_engine;
         #[allow(unused_imports)] pub(crate) use crate::world::humanoid::in_engine::Humanoids;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         pub use r_engine_kinds::world::humanoid::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::humanoid::in_kinds::Corpse;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::humanoid::in_kinds::Kept;
@@ -847,8 +845,8 @@ pub mod world {
             #[allow(unused_imports)] pub(crate) use crate::world::joints::unread::in_engine::Loose;
             #[allow(unused_imports)] pub(crate) use crate::world::joints::unread::in_engine::Unread;
             #[allow(unused_imports)] pub(crate) use crate::world::joints::unread::in_engine::read_within;
-            #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-            #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
+            #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+            #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
         }
         #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
         #[allow(unused_imports)] pub(crate) use crate::instance as core;
@@ -875,11 +873,11 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::joints::in_engine::world_root;
         #[allow(unused_imports)] pub(crate) use crate::world::joints::listed::CONSTRAINT;
         #[allow(unused_imports)] pub(crate) use glam::Affine3A;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::Body;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::Edge;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::joints::in_kinds::EdgeCache;
@@ -920,7 +918,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::world::joints;
         #[allow(unused_imports)] pub(crate) use crate::world::ownership::in_engine::Ownership;
         #[allow(unused_imports)] pub(crate) use crate::world::ownership::in_engine::simulates_for_server;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
         pub use r_engine_kinds::world::ownership::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::ownership::in_kinds::Buffered;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::ownership::in_kinds::Grant;
@@ -938,7 +936,7 @@ pub mod world {
         pub mod in_engine;
         #[allow(unused_imports)] pub(crate) use crate::world::part_sensor::in_engine::Names;
         #[allow(unused_imports)] pub(crate) use crate::world::query;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
         pub use r_engine_kinds::world::part_sensor::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::part_sensor::in_kinds::Inputs;
     }
@@ -948,9 +946,9 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
         #[allow(unused_imports)] pub(crate) use crate::world::joints;
         #[allow(unused_imports)] pub(crate) use crate::world::parts::in_engine::no_collision_ends;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
     }
     pub mod physics;
     pub mod query {
@@ -960,9 +958,9 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
         #[allow(unused_imports)] pub(crate) use crate::lua::instance_id;
         #[allow(unused_imports)] pub(crate) use crate::world::query::in_engine::Filter;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::broadphase::in_kinds::Entry;
         pub use r_engine_kinds::world::query::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::query::in_kinds::ShapeNames;
@@ -975,11 +973,11 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
         #[allow(unused_imports)] pub(crate) use crate::world::sound::in_engine::Sounds;
         #[allow(unused_imports)] pub(crate) use crate::world::sound::in_engine::copied;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Str;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         pub use r_engine_kinds::world::sound::in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::sound::in_kinds::Change;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::sound::in_kinds::Listener;
@@ -991,9 +989,9 @@ pub mod world {
     #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
     #[allow(unused_imports)] pub(crate) use crate::world::in_engine::world_cframe;
     #[allow(unused_imports)] pub(crate) use crate::world::in_engine::world_root_of;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::in_kinds::Holder;
     #[allow(unused_imports)] pub(crate) use r_engine_kinds::world::in_kinds::WorldEvent;
     pub use r_engine_kinds::world::terrain;
@@ -1006,36 +1004,36 @@ pub mod world {
 #[allow(unused_imports)] pub(crate) use crate::in_engine::Hooks;
 #[allow(unused_imports)] pub(crate) use crate::in_engine::State;
 #[allow(unused_imports)] pub(crate) use crate::in_engine::log_line;
-#[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::ClockTapeStart;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::EMPTY_PROPERTY_NAME;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::EXTENSIONS;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::Extension;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::HookTable;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::LOG_HISTORY_CAP;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::LogEntry;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::LogLine;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::MotionHooks;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::Options;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::RunContext;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::ScriptError;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::ScriptResult;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::UnemulatedMode;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::Watch;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::World;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::client_error_text;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::is_standalone;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::script_error_trace;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::stack_frames;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::state_dir;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::try_state_dir;
-#[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-#[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
-#[allow(unused_imports)] pub(crate) use r_engine_base::reflection::KClass;
-#[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-#[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
-#[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
-#[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+#[allow(unused_imports)] pub(crate) use r_engine_kinds::in_base::ClockTapeStart;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::EMPTY_PROPERTY_NAME;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::EXTENSIONS;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::Extension;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::HookTable;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::LOG_HISTORY_CAP;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::LogEntry;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::LogLine;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::MotionHooks;
+#[allow(unused_imports)] pub(crate) use r_engine_kinds::in_base::Options;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::RunContext;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::ScriptError;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::ScriptResult;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::UnemulatedMode;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::Watch;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::World;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::client_error_text;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::is_standalone;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::script_error_trace;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::stack_frames;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::state_dir;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::try_state_dir;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::K;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::KClass;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::value::Str;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
 #[allow(unused_imports)] pub(crate) use rustc_hash::FxHashMap;
 #[allow(unused_imports)] pub(crate) use std::any::Any;
 #[allow(unused_imports)] pub(crate) use std::cell::Cell;

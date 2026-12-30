@@ -38,7 +38,7 @@ use serde_json::{Value as Json, json};
 use crate::{Engine, signal::{ConnectionId, Signals}};
 
 #[doc(hidden)]
-pub use r_engine_base::census::in_base;
+pub use r_engine_vm::census::in_base;
 #[doc(hidden)]
 pub use r_engine_kinds::census::in_kinds;
 use in_base::{BEFORE, ENGINE, bump, frames, lua_costatus, thread_function};

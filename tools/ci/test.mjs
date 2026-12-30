@@ -335,16 +335,17 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	}
 
 	// A focused check of these crates, including their tests, shouldn't build the VM or warm the full library.
-	const vm = ["r-engine-base", "r-engine-deps", "lune-roblox", "lune-utils", "mlua", "mlua-sys", "luau0-src"];
+	const vm = ["r-engine-vm", "r-engine-deps", "lune-roblox", "lune-utils", "mlua", "mlua-sys", "luau0-src"];
 	const plan = JSON.parse(fs.readFileSync(new URL("../../split.json", import.meta.url), "utf8"));
 	assert.equal(plan.package, root.name);
-	assert.deepEqual(plan.standaloneChecks, ["r-engine-support", "r-engine-solver", "r-engine-profiler"]);
+	assert.deepEqual(plan.standaloneChecks, ["r-engine-support", "r-engine-base", "r-engine-io", "r-engine-project", "r-engine-run-api", "r-engine-solver", "r-engine-profiler"]);
 	for (const name of [...plan.standaloneChecks, "r-engine-test-mode", "r-engine-test-solver"]) excludes(name, vm, { allTargets: true });
 	assert.deepEqual(packages.get("r-engine-support").dependencies, [], "support uses only the standard library");
 
 	// World can depend on Physics. The recorder and session driver share the run arguments.
-	independent("base", "solver", "profiler");
-	excludes("r-engine-base", ["lune-roblox"], { allTargets: true });
+	independent("base", "io", "solver", "profiler");
+	independent("vm", "io", "solver", "profiler");
+	independent("vm", "project");
 	excludes("r-engine-test-base", ["r-engine", "r-engine-engine", "r-engine-deps", "lune-roblox"], { allTargets: true });
 	independent("luacore", "kinds");
 	independent("script", "physics");
@@ -354,9 +355,24 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	independent("sound", "script");
 	for (const name of ["lualib", "motion", "sync"]) independent("record", name);
 	const direct = name => packages.get("r-engine-" + name).dependencies.filter(dep => dep.kind !== "dev" && packages.has(dep.name)).map(dep => dep.name);
+	for (const name of ["base", "io"]) assert.deepEqual(direct(name), ["r-engine-support"]);
+	assert.deepEqual(direct("vm"), ["r-engine-base"]);
+	assert.deepEqual(direct("project").sort(), ["r-engine-base", "r-engine-io"]);
 	assert.deepEqual(direct("run-api"), ["r-engine-project"]);
 	for (const name of ["project", "solver", "physics"]) assert.ok(!direct("gui").includes("r-engine-" + name), name);
 	for (const name of ["physics", "world", "services", "guiserv", "lualib", "motion", "sync", "record"]) independent("top", name);
+});
+
+test("outside libraries cannot pull Luau into data, IO or project builds", () => {
+	// Unlike metadata --no-deps, tree follows external packages too. Include build scripts, tests,
+	// optional dependencies and all platforms, even on a runner that builds just one target.
+	const selected = ["base", "io", "project", "run-api"].flatMap(name => ["-p", "r-engine-" + name]);
+	const tree = command("cargo", ["tree", "--locked", "--target", "all", "--all-features", ...selected,
+		"--edges", "normal,build,dev", "--prefix", "none", "--format", "{p} {f}"]);
+	assert.doesNotMatch(tree, /^(?:mlua(?:-sys)?|luau0-src|lune-roblox|lune-utils|r-engine-vm) /m);
+	assert.match(tree, /^num-traits .*\bi128\b/m);
+	const base = command("cargo", ["tree", "--locked", "-p", "r-engine-base", "--prefix", "none", "--format", "{p} {f}"]);
+	assert.match(base, /^num-traits \S+ default,i128,std$/m);
 });
 
 test("the production library stays within its direct dependency and build depth budgets", () => {
@@ -374,6 +390,10 @@ test("the production library stays within its direct dependency and build depth 
 		return length;
 	}
 	const longest = depth(plan.package);
+	for (const name of ["base", "io", "vm", "project", "solver", "profiler"]) {
+		const length = depths.get("r-engine-" + name);
+		assert.ok(length <= plan.maxFoundationDepth, name + " depth " + length + " exceeds " + plan.maxFoundationDepth);
+	}
 	assert.ok(!depths.has("r-engine-test-help"));
 	assert.ok(edges <= plan.maxDirectEdges, edges + " direct internal dependencies exceed " + plan.maxDirectEdges);
 	assert.ok(longest <= plan.maxDepth, longest + " packages on the longest production path exceed " + plan.maxDepth);

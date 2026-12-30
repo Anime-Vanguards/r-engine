@@ -1,4 +1,4 @@
-//! What the crate `base` has of `profiler`, which itself is in `engine`
+//! What the crate `vm` has of `profiler`, which itself is in `engine`
 
 use super::*;
 use mlua::ffi::lua_State;

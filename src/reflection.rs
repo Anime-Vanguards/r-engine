@@ -601,27 +601,95 @@ impl Limits {
     }
 }
 
+/// The numeric components a property can refuse, supplied by the stored value.
+#[doc(hidden)]
+pub trait PropertyValue {
+    fn refused_by(&self, property: &PropertyInfo) -> bool;
+}
+
+impl<T: PropertyValue + ?Sized> PropertyValue for &T {
+    #[inline]
+    fn refused_by(&self, property: &PropertyInfo) -> bool {
+        (**self).refused_by(property)
+    }
+}
+
+impl<T: PropertyValue + ?Sized> PropertyValue for &mut T {
+    #[inline]
+    fn refused_by(&self, property: &PropertyInfo) -> bool {
+        (**self).refused_by(property)
+    }
+}
+
+impl<T: PropertyValue + ?Sized> PropertyValue for Box<T> {
+    #[inline]
+    fn refused_by(&self, property: &PropertyInfo) -> bool {
+        (**self).refused_by(property)
+    }
+}
+
+impl<T: PropertyValue + ?Sized> PropertyValue for std::rc::Rc<T> {
+    #[inline]
+    fn refused_by(&self, property: &PropertyInfo) -> bool {
+        (**self).refused_by(property)
+    }
+}
+
+impl<T: PropertyValue + ?Sized> PropertyValue for std::sync::Arc<T> {
+    #[inline]
+    fn refused_by(&self, property: &PropertyInfo) -> bool {
+        (**self).refused_by(property)
+    }
+}
+
+impl<T: PropertyValue + Clone> PropertyValue for std::borrow::Cow<'_, T> {
+    #[inline]
+    fn refused_by(&self, property: &PropertyInfo) -> bool {
+        (**self).refused_by(property)
+    }
+}
+
+impl<T: PropertyValue + ?Sized> PropertyValue for std::cell::Ref<'_, T> {
+    #[inline]
+    fn refused_by(&self, property: &PropertyInfo) -> bool {
+        (**self).refused_by(property)
+    }
+}
+
+impl<T: PropertyValue + ?Sized> PropertyValue for std::cell::RefMut<'_, T> {
+    #[inline]
+    fn refused_by(&self, property: &PropertyInfo) -> bool {
+        (**self).refused_by(property)
+    }
+}
+
+impl<T: PropertyValue + ?Sized> PropertyValue for std::sync::MutexGuard<'_, T> {
+    #[inline]
+    fn refused_by(&self, property: &PropertyInfo) -> bool {
+        (**self).refused_by(property)
+    }
+}
+
+impl<T: PropertyValue + ?Sized> PropertyValue for std::sync::RwLockReadGuard<'_, T> {
+    #[inline]
+    fn refused_by(&self, property: &PropertyInfo) -> bool {
+        (**self).refused_by(property)
+    }
+}
+
+impl<T: PropertyValue + ?Sized> PropertyValue for std::sync::RwLockWriteGuard<'_, T> {
+    #[inline]
+    fn refused_by(&self, property: &PropertyInfo) -> bool {
+        (**self).refused_by(property)
+    }
+}
+
 impl PropertyInfo {
     /// Whether a script's write of `value`, as the property would store it, changes nothing without a word: a number, axis or end it
     /// refuses ([`Refuses`]), or a direction too short to make one long ([`Limits::Unit`]).
     #[inline]
-    pub fn passes_over(&self, value: &crate::value::Value) -> bool {
-        use crate::value::Value;
-        let any = |numbers: &[f32]| self.refuses != Refuses::Nothing && numbers.iter().any(|&number| self.refuses.passes_over(number as f64));
-        match value {
-            Value::Number(number) => self.refuses.passes_over(*number),
-            Value::Vector3(v) => {
-                let square = v.x * v.x + v.y * v.y + v.z * v.z;
-                any(&[v.x, v.y, v.z])
-                    || match self.limits {
-                        Limits::Unit(least) => square < least,
-                        Limits::UnitTwice => square < f32::MIN_POSITIVE,
-                        _ => false,
-                    }
-            }
-            Value::NumberRange(range) => any(&[range.min, range.max]),
-            _ => false,
-        }
+    pub fn passes_over(&self, value: &(impl PropertyValue + ?Sized)) -> bool {
+        value.refused_by(self)
     }
 
     /// The type a client names when it refuses a value for the property ("Unable to assign property Attachment0. Attachment
@@ -817,10 +885,16 @@ pub struct EnumItemInfo {
     pub enum_type: EnumId,
 }
 
-/// The class, member and enum database (module documentation).
+/// The database used by readers that only need metadata.
+pub type Reflection = Database<()>;
+
+/// The class, member and enum database. `D` chooses how to decode a default. It owns no data,
+/// so readers and the runtime can share a single allocation and all the same lazy indexes.
+#[repr(C)]
 #[derive(Debug, Default)]
 #[non_exhaustive]
-pub struct Reflection {
+pub struct Database<D> {
+    defaults: std::marker::PhantomData<fn() -> D>,
     pub version: String,
     pub classes: Vec<ClassInfo>,
     pub properties: Vec<PropertyInfo>,
@@ -1442,7 +1516,29 @@ thread_local! {
     pub static CLASS_ID_LOOKUPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
-impl Reflection {
+/// A runtime that can materialize a value from a recorded default.
+#[doc(hidden)]
+pub trait Defaults: Sized {
+    type Value;
+    fn default_value(database: &Database<Self>, class: ClassId, name: NameId) -> Option<Self::Value>;
+    fn parameter_default(database: &Database<Self>, parameter: &ParameterInfo) -> Option<Self::Value>;
+}
+
+impl<D: Defaults> Database<D> {
+    /// The value a new instance of `class` reads for property `name`.
+    #[inline]
+    pub fn default_value(&self, class: ClassId, name: NameId) -> Option<D::Value> {
+        D::default_value(self, class, name)
+    }
+
+    /// The parameter's default when the runtime supports its datatype.
+    #[inline]
+    pub fn parameter_default(&self, parameter: &ParameterInfo) -> Option<D::Value> {
+        D::parameter_default(self, parameter)
+    }
+}
+
+impl<D> Database<D> {
     /// A number that names this reflection among all the process ever made: what a cache of things derived from a
     /// reflection (class ids, defaults, which directories are services) is keyed by. Its address does not do: a
     /// reflection made after another was dropped may lie where that one lay, and class 12 of one is not class 12 of
@@ -1451,14 +1547,53 @@ impl Reflection {
         self.unique.0
     }
 
+    // SAFETY for both views below: repr(C) fixes the order of every field, and the only
+    // occurrence of D is a zero-sized, alignment-one PhantomData. No data or drop logic
+    // depends on D. Keep the metadata itself independent of the runtime.
+    #[doc(hidden)]
+    #[inline]
+    pub fn metadata(&self) -> &Reflection {
+        unsafe { &*std::ptr::from_ref(self).cast::<Reflection>() }
+    }
+
     /// The compiled-in database (crate::data), loaded once per process.
-    pub fn shared() -> Result<Arc<Reflection>, String> {
+    pub fn shared() -> Result<Arc<Self>, String> {
         static SHARED: OnceLock<Result<Arc<Reflection>, String>> = OnceLock::new();
-        SHARED.get_or_init(|| Self::load().map(Arc::new)).clone()
+        let data = SHARED.get_or_init(|| Reflection::load().map(Arc::new)).clone()?;
+        // SAFETY: identical layout as above. Transfer exactly the reference into_raw produced.
+        Ok(unsafe { Arc::from_raw(Arc::into_raw(data).cast::<Self>()) })
+    }
+
+    fn from_metadata(data: Reflection) -> Self {
+        let Reflection {
+            version, classes, properties, class_ids, names, name_ids, enums, enum_items, enum_ids, font_enum_faces,
+            child_added_alias, changed_alias, members, member_source, known_names, restrictions, well_known, primary_part, unique,
+            defaults: _,
+        } = data;
+        Self {
+            version, classes, properties, class_ids, names, name_ids, enums, enum_items, enum_ids, font_enum_faces,
+            child_added_alias, changed_alias, members, member_source, known_names, restrictions, well_known, primary_part, unique,
+            defaults: std::marker::PhantomData,
+        }
     }
 
     /// The compiled-in database: Studio's dump and the Enum.Font faces of `data/`.
-    pub fn load() -> Result<Reflection, String> {
+    pub fn load() -> Result<Self, String> {
+        Reflection::load_compiled().map(Self::from_metadata)
+    }
+
+    /// Read a ReflectionService dump and build the member index immediately.
+    #[inline(never)]
+    pub fn from_dump(bytes: &[u8], font_enums: Option<&[u8]>) -> Result<Self, String> {
+        let reflection = Reflection::read_dump(bytes, font_enums)?;
+        let _ = reflection.members.set(members::Members::build(&reflection, bytes));
+        Ok(Self::from_metadata(reflection))
+    }
+}
+
+impl Reflection {
+    /// The compiled-in database: Studio's dump and the Enum.Font faces of `data/`.
+    fn load_compiled() -> Result<Reflection, String> {
         let mut reflection = Self::read_dump(crate::data::REFLECTION, Some(crate::data::FONT_ENUMS))?;
         // (its methods', events' and callbacks' info is built from the dump on first use: the engine reads none of it)
         reflection.member_source = DumpSource(Some(crate::data::REFLECTION));
@@ -1487,7 +1622,9 @@ impl Reflection {
             self.restrictions.insert((class, name), Restriction { read: read.map(caps_of), write: write.map(caps_of), named });
         }
     }
+}
 
+impl<D> Database<D> {
     /// What property `name` of `class` (or of a class it derives from) needs to be read and written ([`CAPABILITY_PROPERTIES`]); None
     /// for a property whose permits need nothing a game script lacks, and for any other name.
     pub fn restriction(&self, class: ClassId, name: NameId) -> Option<Restriction> {
@@ -1503,17 +1640,9 @@ impl Reflection {
         }
         None
     }
+}
 
-    /// A database from a ReflectionService dump (the JSON tools/dump-reflection.luau writes) and an
-    /// optional `font-enums.json`. Its methods', events' and callbacks' info ([`MethodInfo`]) is built at once, where the
-    /// compiled-in database ([`Self::load`]) builds it on first use.
-    #[inline(never)]
-    pub fn from_dump(bytes: &[u8], font_enums: Option<&[u8]>) -> Result<Reflection, String> {
-        let reflection = Self::read_dump(bytes, font_enums)?;
-        let _ = reflection.members.set(members::Members::build(&reflection, bytes));
-        Ok(reflection)
-    }
-
+impl Reflection {
     #[inline(never)]
     fn read_dump(bytes: &[u8], font_enums: Option<&[u8]>) -> Result<Reflection, String> {
         // Parse the JSON dump and decode rbx-dom's bundled MessagePack database concurrently on a
@@ -1975,7 +2104,9 @@ impl Reflection {
         self.child_added_alias = self.name_ids.get("childAdded").copied();
         self.changed_alias = self.name_ids.get("changed").copied();
     }
+}
 
+impl<D> Database<D> {
     /// The property a deprecated lower-case property of `class` is ([`Self::link_aliases`]): `brickColor` -> BrickColor; a constrained
     /// value's `ConstrainedValue` -> Value.
     #[inline]
@@ -1991,7 +2122,9 @@ impl Reflection {
         let aliases = &self.classes[class as usize].method_aliases;
         if aliases.is_empty() { None } else { aliases.get(&name).copied() }
     }
+}
 
+impl Reflection {
     /// The class a deprecated lower-case method `alias` of `class` finds the behaviour of its `twin` from: `class` itself, but
     /// where a class below the one that declares the alias declares a member of the twin's name of its own, the declaring
     /// class, whose member the alias stands for. The Workspace's `breakJoints` and `makeJoints` are Model's: a playing client
@@ -2281,7 +2414,9 @@ impl Reflection {
         self.name_ids.insert(name.into(), id);
         id
     }
+}
 
+impl<D> Database<D> {
     /// The id of a member name, if any class knows it.
     #[inline]
     pub fn name_id(&self, name: &str) -> Option<NameId> {

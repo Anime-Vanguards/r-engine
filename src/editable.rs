@@ -5,7 +5,7 @@
 use crate::{ClassId, Engine, InstanceId, State, instance};
 
 #[doc(hidden)]
-pub use r_engine_base::editable::in_base;
+pub use r_engine_kinds::editable::in_base;
 pub(crate) use in_base::{Budget, PIXEL_BYTES};
 
 /// Check before assigning an object id. Report the warning only for calls with a measured diagnostic.

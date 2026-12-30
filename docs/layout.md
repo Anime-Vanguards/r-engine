@@ -58,7 +58,7 @@ data/                  Compiled-in Studio reflection dump (reflection.json; tool
                        utf8.nfcnormalize / nfdnormalize read (unicode-normalization.rs; tools/unicode-normalization.mjs)
 vendor/, patches/      Vendored patched Luau VM, mlua-sys, ustr, and Lune datatypes (rebuilt by tools/vendor.mjs)
 tests/animation/       Focused workspace tests for the curve, rotation and sampling files under src/animation/
-tests/base/            Work clock, client profile and value tests against the Base library
+tests/base/            Work clock, client profile and value tests against Base, Project and VM
 tests/solver/          Focused collision, pivot and clock tests against Solver and Support
 profile-view/          Separate workspace crate & binary (`r-engine-profile-view`) for terminal UI and
                        PNG/SVG/text profile rendering (bundles JetBrains Mono under fonts/)
@@ -77,19 +77,21 @@ docs/engine.md         Public engine contract: architecture, rules, and formats
 
 ## Crates
 
-The public crate `r-engine` wires together 22 library crates. Each has a manifest in `crates/` and a root file
+The public crate `r-engine` wires together 24 library crates. Each has a manifest in `crates/` and a root file
 `src/crate_<name>.rs` that names the modules it compiles. Their source stays in the folders above.
 `r-engine-deps` is an empty crate for building the full set of outside libraries with the same features as the public crate.
 The individual library crates can build without it.
 
 ```text
-r-engine-support   instance and reflection IDs, job environment tracking, test mode, sorting by index
-r-engine-base      compiled-in data, reflection, values, shared clock and VM counters, file helpers, the watchdog, the profilers' counters
+r-engine-support   IDs, process paths, allocation controls, job environment tracking, test mode and sorting
+r-engine-base      compiled-in data, reflection metadata and dump reader, decoded values, phase timers
+r-engine-io        files, stamps, host calls and the Lune JSON codec
+r-engine-vm        stored values, reflection defaults, shared clock, Luau counters, signal queues, scheduler, watchdog and live profiling
 r-engine-luacore   the lowest part of the Luau API: arguments, method tables, raw access to the VM
-r-engine-project   Rojo mounting, project files, model plans, model assets
+r-engine-project   Rojo mounting, client profiles, project files, model plans and model assets
 r-engine-run-api   run arguments and the lazy frame schedule shared by Sync and Record
 r-engine-solver    physics: collision shapes and the constraint solver
-r-engine-kinds     types that the state holds: joints, terrain, GUI layout, tweens, boot packs
+r-engine-kinds     options, Lune colour and rotation conversions, joints, terrain, GUI layout, tweens and boot packs
 r-engine-engine    `Engine`, `State`, the DOM, instances, the scheduler, shared asset downloads, the physics state
 r-engine-script    requires, the VM's threads and actors, datatypes, value copying
 r-engine-physics   joints, the broadphase, spatial queries
@@ -109,10 +111,13 @@ r-engine-top       profile reports, `r-engine serve`, Lune runs
 
 Cargo can build these parts independently once their shared inputs are ready.
 
-- Base, Solver, Profiler and the test switch share Support. To check the solver or the report writer without building Luau, run
-  `cargo check -p r-engine-solver` or `cargo check -p r-engine-profiler`.
-- Base uses Luau directly. The GUI colour conversion that needs `lune-roblox` lives with its callers in Lualib.
-- Luacore and Kinds both feed Engine. Project and Solver provide types for Kinds.
+- Base, IO, Solver, Profiler and the test switch share only Support. None needs Luau. Project uses Base and IO, so
+  `cargo check --locked -p r-engine-run-api` checks project loading and run arguments without building Luau either.
+- VM depends on Base and builds alongside Project. Both use the same reflection database. Base decodes model data
+  in `value/in_base.rs`, and VM materializes the runtime `Value` in `value.rs`. Its `Reflection` adds defaults to
+  the metadata lookups. The modules named `in_base` in earlier releases retain those paths for callers.
+- Luacore and Kinds both feed Engine. Project and Solver provide types for Kinds. Kinds combines project data
+  with VM types and owns the Lune conversions for received models. The GUI colour conversion lives in Lualib.
 - Script can build alongside Physics and World. World uses Physics.
 - Sound uses World. Anim and GUI use Script and World. Services connects the three, including terrain and CSG operations that use meshes.
 - Guiserv and Lualib both feed Motion. Sync uses Motion. Record can build alongside Lualib, Motion and Sync once Guiserv is ready.
@@ -122,7 +127,7 @@ Cargo can build these parts independently once their shared inputs are ready.
   The selector parser in Kinds and typed comparisons in Luacore serve both Lune and Services.
 
 The production graph starts at `r-engine` and includes internal build and normal dependencies, including optional ones.
-`split.json` sets the limits for direct edges and the number of packages on the longest path. Test crates are counted separately.
+`split.json` sets the limits for direct edges, the longest path and the depth of the lower crates. Test crates are counted separately.
 
 Use these rules when adding code.
 

@@ -3,7 +3,7 @@
 use super::*;
 use crate::lua::modules::store::in_project::StoredBytes;
 use crate::project::CachedDataRoot;
-use crate::reflection::Reflection;
+use crate::reflection::Database;
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 use std::path::Path;
@@ -352,7 +352,7 @@ pub fn lookup_dir(path: &str) -> Option<Arc<ScanNode>> {
 }
 
 #[doc(hidden)]
-pub fn lookup_layout_root(root: &str, reflection: &Reflection) -> Option<Vec<(String, Arc<ScanNode>)>> {
+pub fn lookup_layout_root<D>(root: &str, reflection: &Database<D>) -> Option<Vec<(String, Arc<ScanNode>)>> {
     let mut out = lookup_layout_root_dirs(root)?;
     out.retain(|(name, _)| reflection.class_by_name(name).is_some_and(|c| c.service));
     Some(out)

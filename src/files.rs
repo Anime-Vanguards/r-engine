@@ -4,7 +4,8 @@
 //! (a recording's 1146 module checks took ~100 ms); `GetFileAttributesExW` reads the same
 //! attributes from the path.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use crate::paths::{is_standalone, state_dir};
 
 /// What a cache compares: size, modification time (100 ns ticks on Windows, nanoseconds since
 /// the Unix epoch elsewhere) and whether the path is a directory.
@@ -926,4 +927,21 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&temporary, path).inspect_err(|_| {
         let _ = std::fs::remove_file(&temporary);
     })
+}
+
+/// `relative` in the state dir, else the checkout's own `.cache` copy when only that one exists
+/// (read-only data: Studio snapshots).
+pub fn shared_state_path(repo: &Path, relative: &str) -> PathBuf {
+    let own = state_dir(repo).join(relative);
+    note(&own);
+    // a standalone run has no checkout `.cache` to fall back to
+    if is_standalone(repo) {
+        return own;
+    }
+    note(&repo.join(".cache").join(relative));
+    if own.exists() {
+        return own;
+    }
+    let fallback = repo.join(".cache").join(relative);
+    if fallback.exists() { fallback } else { own }
 }

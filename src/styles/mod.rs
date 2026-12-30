@@ -37,17 +37,17 @@ pub mod query {
     #[allow(unused_imports)]
     pub(crate) use crate::styles::query::in_gui::check;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::EnumItemId;
+    pub(crate) use r_engine_engine::reflection::EnumItemId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::styles::query::in_kinds::Held;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_engine::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::styles::in_kinds::Names;
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::in_engine::State;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::value::Value;
+    pub(crate) use r_engine_engine::value::Value;
 }
 #[doc(hidden)]
 pub mod resolve;
@@ -63,7 +63,7 @@ pub mod transition {
     #[allow(unused_imports)]
     pub(crate) use crate::styles::transition::in_gui::pick;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::NameId;
+    pub(crate) use r_engine_engine::reflection::NameId;
 }
 
 

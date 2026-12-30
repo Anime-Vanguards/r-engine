@@ -74,7 +74,7 @@ nearly every file.
 
 ## Layout
 
-The library is 21 crates, `crates/r-engine-*` (docs/layout.md "Crates" has the list and the rules). Every source file is under
+The library is 24 crates, `crates/r-engine-*` (docs/layout.md "Crates" has the list and the rules). Every source file is under
 `src/` where it always was; the package `r-engine` passes on all of their modules under the old paths.
 
 - `src/lib.rs` Engine, Options, State, Hooks, Layer, Extension; `src/launch.rs` command-line options; `src/mount.rs` the

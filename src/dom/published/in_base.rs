@@ -1,4 +1,4 @@
-//! What the crate `base` has of `dom::published`, which itself is in `engine`
+//! What the crate `vm` has of `dom::published`, which itself is in `engine`
 
 use super::*;
 use crate::dom::in_base::MOTION_ASSEMBLY_ANGULAR;

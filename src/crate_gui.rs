@@ -6,10 +6,10 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
-use r_engine_base::{boundary, content_id, env_track, luau_profile, microprofile, profile, reflection, value};
-use r_engine_base::dom::in_base::InstanceId;
-use r_engine_base::in_base::{Extension, Watch, state_dir};
-use r_engine_base::reflection::{ClassId, K, NameId, Reflection};
+use r_engine_engine::{boundary, content_id, env_track, luau_profile, microprofile, profile, reflection, value};
+use r_engine_engine::dom::in_base::InstanceId;
+use r_engine_engine::in_base::{Extension, Watch, state_dir};
+use r_engine_engine::reflection::{ClassId, K, NameId, Reflection};
 use r_engine_engine::{dom, fetches, in_engine, profiler, signal};
 use in_engine::{Engine, Hooks, State};
 use r_engine_world::world;
@@ -25,7 +25,7 @@ pub mod cost {
 
 pub mod instance {
     use crate::{InstanceId, NameId, Reflection, State, value::Str};
-    use r_engine_base::signal::in_base::SignalId;
+    use r_engine_engine::signal::in_base::SignalId;
     pub(crate) use r_engine_engine::instance::*;
     pub(crate) use r_engine_world::instance::in_world::{notify_changed, raw_set};
     pub mod in_gui;

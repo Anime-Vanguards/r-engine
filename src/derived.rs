@@ -18,7 +18,7 @@ use rustc_hash::FxHashMap;
 use super::{ClassId, Hooks, InstanceId, NameId, Reflection, State, instance as core, reflection::K, value::Value};
 
 #[doc(hidden)]
-pub use r_engine_base::derived::in_base;
+pub use r_engine_vm::derived::in_base;
 pub(crate) use in_base::{MATERIAL_PHYSICAL_PROPERTIES, VariantNames, material_variant_physics};
 pub use in_base::{AttachmentEvents, Companions, ReadFn, ViewEvents};
 pub type WriteFn = Rc<dyn Fn(&mut State, &Reflection, &Hooks, InstanceId, Value)>;

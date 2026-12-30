@@ -22,7 +22,7 @@ use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde_json::value::RawValue;
 
 #[doc(hidden)]
-pub use r_engine_base::services::reflection_data::in_base;
+pub use r_engine_vm::services::reflection_data::in_base;
 #[doc(hidden)]
 pub use r_engine_kinds::services::reflection_data::in_kinds;
 #[doc(hidden)]

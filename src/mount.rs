@@ -23,7 +23,14 @@ use super::{
 };
 
 #[doc(hidden)]
-pub use r_engine_project::mount::in_project;
+pub mod in_project {
+    pub use r_engine_project::mount::in_project::*;
+
+    #[doc(hidden)]
+    pub fn lua_error(error: mlua::Error) -> String {
+        error.to_string()
+    }
+}
 #[doc(hidden)]
 pub use r_engine_engine::mount::in_engine;
 #[doc(hidden)]

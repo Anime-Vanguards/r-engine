@@ -21,38 +21,18 @@ pub mod boot_pack {
     #[allow(unused_imports)] pub(crate) use crate::lua::modules::store::in_project::PackBacking;
     #[allow(unused_imports)] pub(crate) use crate::project;
     #[allow(unused_imports)] pub(crate) use crate::project::ScanNode;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::files::FileStamp;
+    #[allow(unused_imports)] pub(crate) use r_engine_io::files::FileStamp;
 }
-pub use r_engine_base::boundary;
-pub mod census {
-    pub use r_engine_base::census::in_base;
-}
-pub use r_engine_base::client_profile;
-pub use r_engine_base::content_id;
-pub use r_engine_base::cost;
-pub use r_engine_base::data;
-pub mod derived {
-    pub use r_engine_base::derived::in_base;
-}
-pub mod dom {
-    pub use r_engine_base::dom::flags;
-    pub use r_engine_base::dom::in_base;
-    pub mod published {
-        pub use r_engine_base::dom::published::in_base;
-    }
-}
-pub mod editable {
-    pub use r_engine_base::editable::in_base;
-}
-pub use r_engine_base::env_track;
-pub use r_engine_base::files;
-pub use r_engine_base::hostcall;
-pub use r_engine_base::in_base;
-pub mod instance {
-    pub use r_engine_base::instance::in_base;
+pub mod client_profile;
+pub use r_engine_io::services;
+pub use r_engine_base::{env_track, reflection, sort, testing, timing, value};
+pub use r_engine_io::{files, hostcall, lune_json, shared_state_path};
+pub mod in_base {
+    pub use r_engine_base::launch::mode::UnemulatedMode;
 }
 pub mod launch {
-    pub use r_engine_base::launch::in_base;
+    pub use r_engine_io::launch::in_base;
+    pub(crate) use in_base::absolute;
     #[doc(hidden)]
     pub mod in_project;
     #[allow(unused_imports)] pub(crate) use crate::launch::in_project::worker_environment;
@@ -63,52 +43,29 @@ pub mod lua {
         pub mod in_project;
         #[allow(unused_imports)] pub(crate) use crate::lua::float_mode::in_project::default_mode;
     }
-    pub use r_engine_base::lua::in_base;
     pub mod modules {
         pub use r_engine_base::lua::modules::in_base;
         #[doc(hidden)]
         pub mod in_project;
         pub mod store {
-            pub use r_engine_base::lua::modules::store::in_base;
+            pub use r_engine_io::lua::modules::store::in_base;
             #[doc(hidden)]
             pub mod in_project;
             #[allow(unused_imports)] pub(crate) use crate::lua::modules::store::in_project::payload_check;
             #[allow(unused_imports)] pub(crate) use crate::project::plan::store::Mapping;
-            #[allow(unused_imports)] pub(crate) use r_engine_base::lua::modules::store::in_base::sha256;
+            #[allow(unused_imports)] pub(crate) use r_engine_io::lua::modules::store::in_base::sha256;
         }
         #[allow(unused_imports)] pub(crate) use crate::lua::modules::in_project::is_batch_frozen;
         #[allow(unused_imports)] pub(crate) use r_engine_base::lua::modules::in_base::keeping_between_runs;
     }
-    pub mod raw {
-        pub use r_engine_base::lua::raw::in_base;
-    }
 }
-pub use r_engine_base::luau_profile;
-pub use r_engine_base::lune_json;
-pub use r_engine_base::microprofile;
 pub mod mount {
     #[doc(hidden)]
     pub mod in_project;
-    #[allow(unused_imports)] pub(crate) use crate::project;
-}
-pub use r_engine_base::output;
-pub use r_engine_base::profile;
-pub mod profiler {
-    pub use r_engine_base::profiler::attribution;
-    pub use r_engine_base::profiler::caches;
-    pub use r_engine_base::profiler::cpu;
-    pub use r_engine_base::profiler::hw;
-    pub use r_engine_base::profiler::in_base;
-    pub use r_engine_base::profiler::memory;
-    pub use r_engine_base::profiler::prices;
-    pub mod report {
-        pub use r_engine_base::profiler::report::in_base;
-    }
-    pub use r_engine_base::profiler::stats;
-    pub use r_engine_base::profiler::time;
-    pub use r_engine_base::profiler::vm;
+    use crate::project;
 }
 pub mod project;
+pub mod rojo;
 pub mod record {
     pub mod encode {
         #[doc(hidden)]
@@ -116,51 +73,13 @@ pub mod record {
         #[allow(unused_imports)] pub(crate) use crate::record::encode::in_project::dom_property;
     }
 }
-pub use r_engine_base::reflection;
-pub mod rojo;
-pub mod scheduler {
-    pub use r_engine_base::scheduler::in_base;
-}
-pub mod services {
-    pub mod body_colors {
-        #[doc(hidden)]
-        pub mod in_project;
-    }
-    pub mod reflection_data {
-        pub use r_engine_base::services::reflection_data::in_base;
-    }
-}
-pub mod signal {
-    pub use r_engine_base::signal::in_base;
-}
-pub mod sort {
-    pub use r_engine_base::sort::*;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
-}
-pub use r_engine_base::testing;
-pub use r_engine_base::timing;
-pub mod trace {
-    pub use r_engine_base::trace::in_base;
-}
-pub use r_engine_base::value;
-pub use r_engine_base::vm_assert;
-pub use r_engine_base::watchdog;
-pub mod world {
-    pub mod frame {
-        pub use r_engine_base::world::frame::in_base;
-        #[doc(hidden)]
-        pub mod in_project;
-        #[allow(unused_imports)] pub(crate) use crate::world::frame::in_project::stored_rotation;
-    }
-}
-#[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::default_repo;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::is_standalone;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::is_standalone_binary;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::standalone_sources;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::state_dir;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::try_state_dir;
+#[allow(unused_imports)] pub(crate) use r_engine_base::ids::InstanceId;
+#[allow(unused_imports)] pub(crate) use r_engine_base::paths::default_repo;
+#[allow(unused_imports)] pub(crate) use r_engine_base::paths::is_standalone;
+#[allow(unused_imports)] pub(crate) use r_engine_base::paths::is_standalone_binary;
+#[allow(unused_imports)] pub(crate) use r_engine_base::paths::standalone_sources;
+#[allow(unused_imports)] pub(crate) use r_engine_base::paths::state_dir;
+#[allow(unused_imports)] pub(crate) use r_engine_base::paths::try_state_dir;
 #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
 #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
 #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;

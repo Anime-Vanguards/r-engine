@@ -1,4 +1,4 @@
-//! What the crate `base` has of `lua::modules::store`, which itself is in `kinds`
+//! What the crate `io` has of `lua::modules::store`, which itself is in `kinds`
 
 
 /// SHA-256 digest of `bytes`. Uses `sha2` when feature `bundles` is enabled and EncodingService's own

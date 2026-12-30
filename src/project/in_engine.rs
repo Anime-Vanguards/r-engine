@@ -2428,3 +2428,9 @@ pub fn find_module_by_path(engine: &Engine, path: &str) -> Option<InstanceId> {
 pub fn repo_path(engine: &Engine, relative: &str) -> PathBuf {
     engine.options.repo.join(relative)
 }
+
+/// The enum item resolved during project loading, as a stored property.
+#[doc(hidden)]
+pub fn dom_enum_value(reflection: &crate::Reflection, class_name: &str, property: &str, item: u32) -> Option<crate::value::Value> {
+    super::dom_enum_item(reflection, class_name, property, item).map(crate::value::Value::EnumItem)
+}

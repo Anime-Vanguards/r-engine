@@ -6,9 +6,9 @@
 //! and permute the slice in place via a single non-generic byte-swap routine.
 
 #[doc(hidden)]
-pub use r_engine_support::sort::order;
+pub mod order;
 
-pub(crate) use order::{by, by_key};
+pub use order::{by, by_key};
 
 /// Sorts `slice` stably in ascending order without monomorphizing `slice::sort` per `T`.
 #[doc(hidden)]

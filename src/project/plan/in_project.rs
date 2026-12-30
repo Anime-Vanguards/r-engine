@@ -1,7 +1,8 @@
 //! What the crate `project` has of `project::plan`, which itself is in `engine`
 
 use super::*;
-use crate::reflection::ScriptType;
+use crate::reflection::{Database, ScriptType};
+use crate::value::{self, Decoded};
 use rbx_dom_weak::WeakDom;
 use rbx_dom_weak::types as dom;
 use rbx_dom_weak::types::Ref;
@@ -482,7 +483,7 @@ pub struct ConvertMemo {
 
 impl ConvertMemo {
     #[doc(hidden)]
-    pub fn plan(&mut self, reflection: &Reflection, class: ClassId, name: rbx_dom_weak::Ustr) -> PropertyPlan {
+    pub fn plan<D>(&mut self, reflection: &Database<D>, class: ClassId, name: rbx_dom_weak::Ustr) -> PropertyPlan {
         *self.plans.entry((class, name)).or_insert_with(|| {
             let text = name.as_str();
             if matches!(text, "Parent" | "ClassName" | "Name" | "Attributes" | "Tags" | "Source") {
@@ -515,15 +516,12 @@ impl ConvertMemo {
     }
 
     #[doc(hidden)]
-    pub fn enum_value(&mut self, reflection: &Reflection, class_name: rbx_dom_weak::Ustr, property: rbx_dom_weak::Ustr, item: u32) -> Option<EnumItemId> {
-        *self.enums.entry((class_name, property, item)).or_insert_with(|| match dom_enum_value(reflection, class_name.as_str(), property.as_str(), item) {
-            Some(Value::EnumItem(item)) => Some(item),
-            _ => None,
-        })
+    pub fn enum_value<D>(&mut self, reflection: &Database<D>, class_name: rbx_dom_weak::Ustr, property: rbx_dom_weak::Ustr, item: u32) -> Option<EnumItemId> {
+        *self.enums.entry((class_name, property, item)).or_insert_with(|| dom_enum_item(reflection, class_name.as_str(), property.as_str(), item))
     }
 
     #[doc(hidden)]
-    pub fn content(&mut self, reflection: &Reflection, class: ClassId) -> Rc<[ContentSibling]> {
+    pub fn content<D>(&mut self, reflection: &Database<D>, class: ClassId) -> Rc<[ContentSibling]> {
         self.content
             .entry(class)
             .or_insert_with(|| {
@@ -555,7 +553,7 @@ impl ConvertMemo {
     }
 
     #[doc(hidden)]
-    pub fn script(&mut self, reflection: &Reflection, class: ClassId) -> bool {
+    pub fn script<D>(&mut self, reflection: &Database<D>, class: ClassId) -> bool {
         *self.scripts.entry(class).or_insert_with(|| reflection.is_a(class, "LuaSourceContainer"))
     }
 }
@@ -825,7 +823,7 @@ pub enum Converted {
 
 /// `variant` as a plan value (what [`value::from_dom`] makes of it, kept without shared pointers).
 #[doc(hidden)]
-pub fn plan_val(reflection: &Reflection, text: &mut Text, floats: &mut Vec<f32>, others: &mut Distinct<FlatVariant>, key: &mut Vec<u8>, variant: &Variant) -> Option<PlanVal> {
+pub fn decoded_plan_val<D>(reflection: &Database<D>, text: &mut Text, floats: &mut Vec<f32>, others: &mut Distinct<FlatVariant>, key: &mut Vec<u8>, variant: &Variant) -> Option<PlanVal> {
     Some(match variant {
         Variant::String(s) => PlanVal::Text(text.add(s.as_bytes())),
         Variant::BinaryString(s) => PlanVal::Text(text.add(s.as_ref())),
@@ -833,34 +831,23 @@ pub fn plan_val(reflection: &Reflection, text: &mut Text, floats: &mut Vec<f32>,
         Variant::Attributes(attributes) => PlanVal::Text(text.add(&value::attribute_bytes(attributes))),
         Variant::ContentId(s) => PlanVal::Text(text.add(s.as_str().as_bytes())),
         Variant::CFrame(c) | Variant::OptionalCFrame(Some(c)) => PlanVal::CFrame(*c),
-        other => match value::from_dom(reflection, other)? {
-            Value::Nil => PlanVal::Nil,
-            Value::Bool(b) => PlanVal::Bool(b),
-            Value::Number(n) => PlanVal::Number(n),
-            Value::EnumItem(item) => PlanVal::EnumItem(item),
-            Value::UDim(u) => PlanVal::UDim(u),
-            Value::UDim2(u) => PlanVal::UDim2(u),
-            Value::Vector2(v) => PlanVal::Vector2(v),
-            Value::Vector3(v) => PlanVal::Vector3(v),
-            Value::Color3(c) => PlanVal::Color3(c),
-            Value::Rect(r) => PlanVal::Rect(r),
-            Value::NumberRange(r) => PlanVal::NumberRange(r),
+        other => match value::from_dom(reflection.metadata(), other)? {
+            Decoded::Bool(b) => PlanVal::Bool(b),
+            Decoded::Number(n) => PlanVal::Number(n),
+            Decoded::EnumItem(item) => PlanVal::EnumItem(item),
+            Decoded::UDim(u) => PlanVal::UDim(u),
+            Decoded::UDim2(u) => PlanVal::UDim2(u),
+            Decoded::Vector2(v) => PlanVal::Vector2(v),
+            Decoded::Vector3(v) => PlanVal::Vector3(v),
+            Decoded::Color3(c) => PlanVal::Color3(c),
+            Decoded::Rect(r) => PlanVal::Rect(r),
+            Decoded::NumberRange(r) => PlanVal::NumberRange(r),
             _ => {
                 let shareable = variant_key(other, key);
                 PlanVal::Other(others.add(shareable.then_some(key.as_slice()), || FlatVariant::new(other, text, floats)))
             }
         },
     })
-}
-
-/// The strings an instantiation made of a plan's text, by span, and the values it made of the plan's
-/// distinct values, by index (each made once).
-#[derive(Default)]
-pub struct Texts {
-    #[doc(hidden)]
-    pub made: FxHashMap<u64, Str>,
-    #[doc(hidden)]
-    pub values: Vec<Option<Value>>,
 }
 
 /// The properties a model file held that the engine does not model (a MeshPart's physics data, ...),
@@ -940,12 +927,6 @@ impl Unmodeled {
             Some((name, value))
         })
     }
-}
-
-/// A reference to a node's instance: nil for a node an import never makes (a loose bundle's root).
-#[doc(hidden)]
-pub fn made_or_nil(id: InstanceId) -> Value {
-    if id == UNMADE { Value::Nil } else { Value::Instance(id) }
 }
 
 #[doc(hidden)]

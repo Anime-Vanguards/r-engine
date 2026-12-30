@@ -1,4 +1,4 @@
-//! What the crate `base` has of `profiler::report`, which itself is in `top`
+//! What the crate `vm` has of `profiler::report`, which itself is in `top`
 
 
 

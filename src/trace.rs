@@ -27,7 +27,7 @@ use rustc_hash::FxHashSet;
 use super::{Engine, InstanceId, NameId, lua::instance_value};
 
 #[doc(hidden)]
-pub use r_engine_base::trace::in_base;
+pub use r_engine_vm::trace::in_base;
 use in_base::{ENABLED, Write, stack};
 pub use in_base::enter;
 

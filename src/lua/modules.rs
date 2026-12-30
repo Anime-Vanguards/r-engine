@@ -24,9 +24,9 @@ pub mod aliases;
 use store::StoredBytes;
 
 #[doc(hidden)]
-pub use r_engine_base::lua::modules::in_base;
+pub use r_engine_vm::lua::modules::in_base;
 #[doc(hidden)]
-pub use r_engine_project::lua::modules::in_project;
+pub use r_engine_engine::lua::modules::in_project;
 #[doc(hidden)]
 pub use r_engine_kinds::lua::modules::in_kinds;
 #[doc(hidden)]

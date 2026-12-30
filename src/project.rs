@@ -14,7 +14,7 @@ use rbx_dom_weak::WeakDom;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{
-    ClassId, InstanceId, NameId, Reflection, reflection::{EnumItemId, KClass}, value::{Str, Value},
+    ClassId, InstanceId, NameId, Reflection, reflection::{Database, EnumItemId, KClass}, value::Str,
 };
 use ignore_paths::IgnoreRule;
 
@@ -37,21 +37,18 @@ pub mod plan {
     #[allow(unused_imports)]
     pub(crate) use crate::project::plan::store::{Array, Mapping, Pod};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::{ClassId, EnumItemId, NameId, Reflection};
+    pub(crate) use r_engine_base::reflection::{ClassId, EnumItemId, NameId};
     #[allow(unused_imports)]
     pub(crate) use crate::project::plan::in_project::{FlatVariant, Span};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_base::ids::InstanceId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::value::{Str, Value};
+    pub(crate) use r_engine_base::value::Str;
     #[allow(unused_imports)]
     pub use crate::project::plan::in_project::Unmodeled;
     #[allow(unused_imports)]
-    pub(crate) use crate::project::dom_enum_value;
-    #[allow(unused_imports)]
-    pub(crate) use crate::value;
+    pub(crate) use crate::project::dom_enum_item;
 }
-pub mod received;
 
 pub use plan::Unmodeled;
 
@@ -769,8 +766,8 @@ pub struct MountCounts {
 impl MountCounts {
     #[inline]
     #[doc(hidden)]
-    pub fn ids(&mut self, reflection: &Reflection) -> MountIds {
-        *self.ids.get_or_insert_with(|| MountIds::new(reflection))
+    pub fn ids<D>(&mut self, reflection: &Database<D>) -> MountIds {
+        *self.ids.get_or_insert_with(|| MountIds::new(reflection.metadata()))
     }
 }
 
@@ -2140,7 +2137,7 @@ impl std::hash::Hash for ChildKey {
 
 #[inline]
 #[doc(hidden)]
-pub fn resolve_mount_class(reflection: &Reflection, class_name: &str) -> Option<ClassId> {
+pub fn resolve_mount_class<D>(reflection: &Database<D>, class_name: &str) -> Option<ClassId> {
     match class_name {
         "Folder" => reflection.k(KClass::Folder),
         "ModuleScript" => reflection.k(KClass::ModuleScript),
@@ -2336,7 +2333,7 @@ pub enum MountTarget {
 
 impl Mount {
     #[doc(hidden)]
-    pub fn starts_with_service(&self, reflection: &Reflection) -> bool {
+    pub fn starts_with_service<D>(&self, reflection: &Database<D>) -> bool {
         reflection.class_by_name(&self.segments[0]).is_some_and(|class| class.service)
     }
 
@@ -2385,7 +2382,8 @@ fn batch_layout_root(root: &str, reflection: &Reflection) -> Vec<(String, std::s
 
 /// Layout root `root`'s service directories, listed: what [`mount_layout_root`] mounts, in its order.
 #[doc(hidden)]
-pub fn scan_layout_root(root: &str, reflection: &Reflection) -> Vec<(String, std::sync::Arc<ScanNode>)> {
+pub fn scan_layout_root<D>(root: &str, reflection: &Database<D>) -> Vec<(String, std::sync::Arc<ScanNode>)> {
+    let reflection = reflection.metadata();
     crate::files::note_listing(Path::new(root));
     if let Some(packed) = crate::boot_pack::lookup_layout_root(root, reflection) {
         return packed;
@@ -2810,7 +2808,7 @@ fn forget_property(db: &mut rbx_reflection::ReflectionDatabase<'static>, class: 
 }
 
 /// The enum the engine's reflection gives `class_name.property`, when it is an enum property.
-pub(crate) fn engine_enum(reflection: &Reflection, class_name: &str, property: &str) -> Option<crate::reflection::EnumId> {
+pub(crate) fn engine_enum<D>(reflection: &Database<D>, class_name: &str, property: &str) -> Option<crate::reflection::EnumId> {
     let class = reflection.class_id(class_name)?;
     reflection.class_property(class, reflection.name_id(property)?)?.enum_type
 }
@@ -2836,15 +2834,15 @@ fn dom_enum_name(class_name: &str, property: &str) -> Option<String> {
 /// InputBinding's Type and PrimaryModifier, KeyCode.MouseWheel), else by rbx-dom's descriptor, as
 /// Lune reads it.
 #[doc(hidden)]
-pub fn dom_enum_value(reflection: &Reflection, class_name: &str, property: &str, item: u32) -> Option<Value> {
+pub fn dom_enum_item<D>(reflection: &Database<D>, class_name: &str, property: &str, item: u32) -> Option<EnumItemId> {
     if let Some(enum_id) = engine_enum(reflection, class_name, property) {
-        return reflection.enums[enum_id as usize].by_value.get(&(item as i64)).copied().map(Value::EnumItem);
+        return reflection.enums[enum_id as usize].by_value.get(&(item as i64)).copied();
     }
     let enum_name = dom_enum_name(class_name, property)?;
     let database = rbx_reflection_database::get().ok()?;
     let descriptor = database.enums.get(enum_name.as_str())?;
     let (item_name, _) = descriptor.items.iter().find(|(_, v)| **v == item)?;
-    reflection.enum_item(&enum_name, item_name).map(Value::EnumItem)
+    reflection.enum_item(&enum_name, item_name)
 }
 
 /// The saved Workspace's settings physics reads from the place: PhysicsSteppingMethod, whether NextGenerationPhysicsSolver is
@@ -2871,14 +2869,14 @@ pub struct WorkspaceStart {
 }
 
 #[doc(hidden)]
-pub fn workspace_stepping(reflection: &Reflection, source: &rbx_dom_weak::Instance) -> WorkspaceStart {
+pub fn workspace_stepping<D>(reflection: &Database<D>, source: &rbx_dom_weak::Instance) -> WorkspaceStart {
     if source.class.as_str() != "Workspace" { return WorkspaceStart::default(); }
     let get = |property: &str| source.properties.get(&rbx_dom_weak::ustr(property));
     let item = |property: &str| match get(property) {
         Some(rbx_dom_weak::types::Variant::Enum(item)) => Some(item.to_u32()),
         _ => None,
     };
-    let enum_item = |property: &str| item(property).and_then(|item| dom_enum_value(reflection, "Workspace", property, item)?.as_enum());
+    let enum_item = |property: &str| item(property).and_then(|item| dom_enum_item(reflection, "Workspace", property, item));
     WorkspaceStart {
         stepping: enum_item("PhysicsSteppingMethod"),
         stream_out: enum_item("StreamOutBehavior"),

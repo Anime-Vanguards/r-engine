@@ -23,11 +23,11 @@ pub mod audio {
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::services::audio::in_engine::Audio;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::ClassId;
+    pub(crate) use r_engine_vm::reflection::ClassId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::in_engine::{Engine, State};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::services::audio::in_kinds::Names;
     #[allow(unused_imports)]
@@ -60,15 +60,15 @@ pub mod context_actions {
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::in_engine::{Engine, State};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::{EnumItemId, Reflection};
+    pub(crate) use r_engine_vm::reflection::{EnumItemId, Reflection};
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::services::context_actions::in_kinds::{Handler, Input, Names};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::lua::types::in_kinds::LEnumItem;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::value::{Str, Value};
+    pub(crate) use r_engine_vm::value::{Str, Value};
     #[allow(unused_imports)]
     pub(crate) use crate::services::context_actions::in_services::{character_set, selection_started, tool_moved};
     #[allow(unused_imports)]
@@ -100,7 +100,7 @@ pub mod physics {
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::services::physics::in_engine::{Groups, charge_on};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::services::physics::in_kinds::{MAX_GROUPS, Owner, Registry, Snapshot};
     #[allow(unused_imports)]

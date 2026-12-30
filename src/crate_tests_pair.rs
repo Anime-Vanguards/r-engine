@@ -18,6 +18,7 @@ fn the_switch_of_the_tests_is_on() {
 pub use ::std::path::PathBuf;
 pub use ::std::sync::Arc;
 pub use r_engine::*;
+pub(crate) mod library_api_tests;
 pub(crate) mod server_tests;
 pub(crate) mod client_profile_script_tests;
 pub(crate) mod request_tests;

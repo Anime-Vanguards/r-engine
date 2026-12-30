@@ -6,7 +6,6 @@ edition = "2024"
 rust-version = "1.90"
 license = "GPL-2.0-or-later"
 publish = false
-build = "build.rs"
 
 [lib]
 path = "../../src/crate_base.rs"
@@ -17,8 +16,8 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit"]
-bundles = ["dep:sha2"]
+jit = []
+bundles = []
 meshes = []
 cli = []
 dhat-heap = []
@@ -26,24 +25,13 @@ dhat-heap = []
 [dependencies]
 r-engine-support = { path = "../r-engine-support" }
 
-chrono = { workspace = true }
 glam = { workspace = true }
-mlua = { workspace = true }
-# Symphonia uses num-complex with i128. Match that feature here so a focused build and a full
-# build agree on num-traits without bringing the audio codecs into Base.
-num-traits = { version = "0.2.19", default-features = false, features = ["i128"] }
-rayon = { workspace = true }
 rbx_dom_weak = { workspace = true }
 rbx_reflection = { workspace = true }
 rbx_reflection_database = { workspace = true }
 rustc-hash = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-zstd = { workspace = true }
-sha2 = { workspace = true, optional = true }
-
-[dev-dependencies]
-mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }
-
-[build-dependencies]
-cc = "1.5.1"
+# Symphonia uses num-complex with i128. Match that feature here so a focused build and a full
+# build agree on num-traits without bringing the audio codecs into Base.
+num-traits = { version = "0.2.19", features = ["i128"] }

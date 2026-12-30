@@ -62,9 +62,9 @@ pub mod controllers {
     #[allow(unused_imports)]
     pub(crate) use r_engine_solver::world::physics::body::BodyId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::{ClassId, NameId};
+    pub(crate) use r_engine_vm::reflection::{ClassId, NameId};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::physics::controllers::in_kinds::{Kind, Turn};
     #[allow(unused_imports)]
@@ -80,7 +80,7 @@ pub mod endpoint {
     #[doc(hidden)]
     pub mod in_engine;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_solver::world::physics::collide::Pose;
 }
@@ -94,7 +94,7 @@ pub mod events {
         pub mod in_engine;
         pub use r_engine_kinds::world::physics::events::reports::in_kinds;
         #[allow(unused_imports)]
-        pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        pub(crate) use r_engine_vm::dom::in_base::InstanceId;
         #[allow(unused_imports)]
         pub(crate) use r_engine_kinds::world::physics::events::in_kinds::PartPair;
         #[allow(unused_imports)]
@@ -109,13 +109,13 @@ pub mod events {
     #[allow(unused_imports)]
     pub(crate) use crate::world::physics::events::in_engine::{Events, Exclusions};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_solver::world::physics::collide::Manifold;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::Reflection;
+    pub(crate) use r_engine_vm::reflection::Reflection;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::signal::in_base::SignalId;
+    pub(crate) use r_engine_vm::signal::in_base::SignalId;
     #[allow(unused_imports)]
     pub(crate) use crate::in_engine::State;
     #[allow(unused_imports)]
@@ -214,9 +214,9 @@ pub mod humanoid {
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::physics::humanoid::in_kinds::{Drive, Feedback, Names, WalkInput};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::EnumItemId;
+    pub(crate) use r_engine_vm::reflection::EnumItemId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_solver::world::physics::collide::Pose;
     #[allow(unused_imports)]
@@ -253,7 +253,7 @@ pub mod rows {
     #[allow(unused_imports)]
     pub(crate) use r_engine_solver::world::physics::body::Bodies;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
 }
 #[doc(hidden)]
 pub mod skateboard {
@@ -280,9 +280,9 @@ pub mod summaries {
     pub mod in_engine;
     pub use r_engine_kinds::world::physics::summaries::in_kinds;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::signal::in_base::SignalId;
+    pub(crate) use r_engine_vm::signal::in_base::SignalId;
     #[allow(unused_imports)]
     pub(crate) use crate::world::physics::summaries::in_engine::Summaries;
     #[allow(unused_imports)]

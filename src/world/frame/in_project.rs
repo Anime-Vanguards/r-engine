@@ -1,4 +1,4 @@
-//! What the crate `project` has of `world::frame`, which itself is in `world`
+//! What the crate `kinds` has of `world::frame`, which itself is in `world`
 
 
 

@@ -14,7 +14,7 @@ use super::dom::ThinVec;
 use super::value::Str;
 
 #[doc(hidden)]
-pub use r_engine_base::signal::in_base;
+pub use r_engine_vm::signal::in_base;
 pub(crate) use in_base::FLAG_CAPABILITY_RESTRICTED;
 use in_base::{live_handler, signal_flags};
 pub use in_base::{ConnectionData, ConnectionId, Handler, SignalData, SignalId};

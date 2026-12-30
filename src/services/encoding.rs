@@ -8,7 +8,7 @@
 //! client spends on what it handles once it answered (cost.rs `hash_algorithm_prices` and after; [`charge`]).
 
 #[doc(hidden)]
-pub use r_engine_base::services::encoding::digest;
+pub use r_engine_project::services::encoding::digest;
 
 use std::rc::Rc;
 

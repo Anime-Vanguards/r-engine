@@ -6,19 +6,19 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
-use r_engine_base::{content_id, files, reflection, sort, value};
-use r_engine_base::dom::in_base::InstanceId;
-use r_engine_base::in_base::{ScriptError, state_dir};
-use r_engine_base::reflection::{ClassId, NameId, Reflection};
+use r_engine_vm::{content_id, reflection, sort, value};
+use r_engine_vm::dom::in_base::InstanceId;
+use r_engine_vm::in_base::{ScriptError, state_dir};
+use r_engine_vm::reflection::{ClassId, NameId, Reflection};
 use r_engine_engine::{dom, fetches, in_engine, scheduler};
 use in_engine::{Engine, State};
 use r_engine_kinds::player_scripts::in_kinds as player_scripts;
-use r_engine_project::project;
+use r_engine_engine::{files, project};
 
 pub mod sound_length;
 
 pub mod cost {
-    pub use r_engine_base::cost::*;
+    pub use r_engine_vm::cost::*;
     #[doc(hidden)]
     pub mod in_sound;
     pub use in_sound::*;

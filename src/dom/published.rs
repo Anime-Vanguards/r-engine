@@ -8,7 +8,7 @@ use rbx_dom_weak::types::Variant;
 use std::cell::OnceCell;
 
 #[doc(hidden)]
-pub use r_engine_base::dom::published::in_base;
+pub use r_engine_vm::dom::published::in_base;
 pub use in_base::Published;
 
 impl Props {

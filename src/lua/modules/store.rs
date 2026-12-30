@@ -39,7 +39,7 @@ use rustc_hash::FxHashMap;
 use crate::project::plan::Mapping;
 
 #[doc(hidden)]
-pub use r_engine_base::lua::modules::store::in_base;
+pub use r_engine_project::lua::modules::store::in_base;
 #[doc(hidden)]
 pub use r_engine_project::lua::modules::store::in_project;
 #[doc(hidden)]

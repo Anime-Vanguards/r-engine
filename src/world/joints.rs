@@ -124,9 +124,9 @@ pub mod listed {
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::joints::listed::in_kinds::Ends;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::Reflection;
+    pub(crate) use r_engine_vm::reflection::Reflection;
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::world::joints::in_engine::Setup;
     #[allow(unused_imports)]

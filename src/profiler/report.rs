@@ -18,7 +18,7 @@ use super::{
 };
 
 #[doc(hidden)]
-pub use r_engine_base::profiler::report::in_base;
+pub use r_engine_vm::profiler::report::in_base;
 #[doc(hidden)]
 pub use r_engine_kinds::profiler::report::in_kinds;
 use in_base::{ENGINE_STEPS, ENGINE_STEP_BASE, OUTSIDE, OUTSIDE_BASE};

@@ -12,7 +12,7 @@ pub const INPUTS: &[(&str, &str)] = &[
     ("src/lib.rs", "r-engine"),
     ("src/reflection.rs", "base"),
     ("src/reflection/members.rs", "base"),
-    ("src/value.rs", "base"),
+    ("src/value.rs", "vm"),
     ("src/project.rs", "project"),
     ("src/project", ""),
     ("src/services/body_colors.rs", "world"),

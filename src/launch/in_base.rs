@@ -1,4 +1,4 @@
-//! What the crate `base` has of `launch`, which itself is in `motion`
+//! What the crate `io` has of `launch`, which itself is in `motion`
 
 use std::path::PathBuf;
 

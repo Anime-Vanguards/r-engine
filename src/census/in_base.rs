@@ -1,4 +1,4 @@
-//! What the crate `base` has of `census`, which itself is in `engine`
+//! What the crate `vm` has of `census`, which itself is in `engine`
 
 use mlua::ffi;
 use rustc_hash::FxHashMap;

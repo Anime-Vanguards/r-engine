@@ -1,9 +1,14 @@
 {
 	"package": "r-engine",
-	"maxDirectEdges": 157,
+	"maxDirectEdges": 152,
 	"maxDepth": 13,
+	"maxFoundationDepth": 3,
 	"standaloneChecks": [
 		"r-engine-support",
+		"r-engine-base",
+		"r-engine-io",
+		"r-engine-project",
+		"r-engine-run-api",
 		"r-engine-solver",
 		"r-engine-profiler"
 	]

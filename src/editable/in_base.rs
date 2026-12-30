@@ -1,4 +1,4 @@
-//! What the crate `base` has of `editable`, which itself is in `engine`
+//! What the crate `kinds` has of `editable`, which itself is in `engine`
 
 use super::*;
 use crate::in_base::Options;

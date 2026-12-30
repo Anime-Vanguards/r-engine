@@ -9,7 +9,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use super::{reflection::{ClassId, K, NameId, Reflection}, value::{Str, Value}};
 
 #[doc(hidden)]
-pub use r_engine_base::dom::in_base;
+pub use r_engine_kinds::dom::in_base;
 pub(crate) use in_base::cframe_bits_eq;
 use in_base::{
     ChildIndex, INDEXED_FROM, NameKey, PLACE_UNKNOWN, STUDIO_NONE, STUDIO_UNKNOWN, UNPINNED_CAP,
@@ -19,7 +19,7 @@ pub use in_base::{Above, Ancestry, Children, Defaults, InstanceId, InstanceSigna
 #[doc(hidden)]
 pub use in_base::{ChildNames, NAME_KEYS_COMPARED, SharedDefaults, assembly_turn, class_defaults, compute_default, shared_defaults, turn_about};
 
-pub use r_engine_base::dom::flags;
+pub use r_engine_vm::dom::flags;
 
 #[derive(Debug)]
 pub struct Instance {

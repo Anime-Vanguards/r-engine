@@ -1,4 +1,4 @@
-//! What the crate `project` has of `services::body_colors`, which itself is in `world`: the parts and colours by name, and a file's colours
+//! What the crate `kinds` has of `services::body_colors`, which itself is in `world`: the parts and colours by name, and a file's colours
 
 use rbx_dom_weak::types as dom;
 

@@ -6,12 +6,12 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
-use r_engine_base::{boundary, cost, testing, timing};
-use r_engine_base::in_base::{default_output_path, default_repo, is_standalone_binary, require_standalone_state};
+use r_engine_vm::{boundary, cost, testing, timing};
+use r_engine_vm::in_base::{default_output_path, default_repo, is_standalone_binary, require_standalone_state};
 #[cfg(feature = "cli")]
-use r_engine_base::{lune_json, reflection};
+use r_engine_vm::reflection;
 #[cfg(feature = "cli")]
-use r_engine_project::project;
+use r_engine_project::{lune_json, project};
 
 mod launch {
     pub(crate) use r_engine_project::launch::in_project::{Args, split_equals};
@@ -29,7 +29,7 @@ pub mod lune_run;
 pub mod profiler {
     pub use r_engine_engine::profiler::*;
     pub mod attribution {
-        pub use r_engine_base::profiler::attribution::*;
+        pub use r_engine_vm::profiler::attribution::*;
         pub use r_engine_engine::profiler::attribution::in_engine;
     }
     pub mod diff;
@@ -37,19 +37,19 @@ pub mod profiler {
     pub mod in_top;
     pub use r_engine_profiler::profiler::json_writer;
     pub mod memory {
-        pub use r_engine_base::profiler::memory::*;
+        pub use r_engine_vm::profiler::memory::*;
         pub use r_engine_engine::profiler::memory::in_engine;
         pub use r_engine_engine::profiler::memory::in_engine::resolver;
     }
     pub mod prices {
-        pub use r_engine_base::profiler::prices::*;
+        pub use r_engine_vm::profiler::prices::*;
         #[allow(unused_imports)] pub(crate) use serde_json::json;
     }
     pub mod report;
     pub mod whatif;
     pub use crate::profiler::in_top::Session;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::profiler::in_base::NEXT_SESSION_ID;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::profiler::in_base::ON;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::profiler::in_base::NEXT_SESSION_ID;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::profiler::in_base::ON;
 }
 
 #[cfg(feature = "cli")]
@@ -60,7 +60,7 @@ pub mod serve {
 
 #[cfg(feature = "cli")]
 mod services {
-    pub(crate) use r_engine_base::services::encoding;
+    pub(crate) use r_engine_project::services::encoding;
     pub(crate) mod query {
         pub(crate) use r_engine_kinds::services::query::in_kinds::{Compound, Selector, Step, parse_list};
         pub(crate) use r_engine_luacore::services::query::in_luacore::value_matches;
@@ -68,5 +68,5 @@ mod services {
 }
 
 mod sort {
-    pub(crate) use r_engine_base::sort::{ord, order::{by, by_key}};
+    pub(crate) use r_engine_vm::sort::{ord, order::{by, by_key}};
 }

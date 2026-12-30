@@ -33,7 +33,7 @@ use super::{
 };
 
 #[doc(hidden)]
-pub use r_engine_base::scheduler::in_base;
+pub use r_engine_vm::scheduler::in_base;
 #[doc(hidden)]
 pub use r_engine_luacore::scheduler::in_luacore;
 #[doc(hidden)]

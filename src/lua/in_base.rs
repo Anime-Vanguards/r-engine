@@ -1,4 +1,4 @@
-//! What the crate `base` has of `lua`, which itself is in `engine`
+//! What the crate `vm` has of `lua`, which itself is in `engine`
 
 
 

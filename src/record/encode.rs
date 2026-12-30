@@ -18,7 +18,7 @@ use crate::{
 };
 
 #[doc(hidden)]
-pub use r_engine_project::record::encode::in_project;
+pub use r_engine_engine::record::encode::in_project;
 pub use in_project::dom_property;
 
 /// A playback number: five decimals, as the recorder this one replaced wrote them (and no negative zero).

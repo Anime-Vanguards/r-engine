@@ -13,7 +13,7 @@ use super::{
 };
 
 #[doc(hidden)]
-pub use r_engine_base::instance::in_base;
+pub use r_engine_vm::instance::in_base;
 #[doc(hidden)]
 pub mod in_luacore {
     pub use r_engine_luacore::instance::in_luacore::*;

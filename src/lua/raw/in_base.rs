@@ -1,4 +1,4 @@
-//! What the crate `base` has of `lua::raw`, which itself is in `engine`
+//! What the crate `vm` has of `lua::raw`, which itself is in `engine`
 
 use std::ffi::c_int;
 

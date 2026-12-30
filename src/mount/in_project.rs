@@ -1,7 +1,6 @@
 //! What the crate `project` has of `mount`, which itself is in `motion`
 
 use super::*;
-use mlua::prelude::*;
 use std::time::Instant;
 
 /// Where the project comes from.
@@ -48,9 +47,4 @@ pub struct Project {
     /// Seconds from the start to the end of the project mount
     pub mount_time: f64,
     pub started: Instant,
-}
-
-#[doc(hidden)]
-pub fn lua_error(error: LuaError) -> String {
-    error.to_string()
 }

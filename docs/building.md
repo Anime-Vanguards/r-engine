@@ -78,8 +78,8 @@ The [library crates](layout.md#crates) let Cargo check independent parts in para
 The library is compiled once, for the program and for its tests, which are crates of their own: `crates/r-engine-tests-*`, each a root `src/crate_tests_*.rs` that declares the test files beside the modules they test. `cargo test --profile iter -p r-engine-tests-world <name>` builds the library and that one crate; `cargo test <name>` builds them all and finds the test wherever it is.
 
 For work clock, client profile and value changes, run `cargo test --profile iter --locked -p r-engine-test-base --test base -- cost:: client_profile:: value::`.
-This runs the same cases as the pair and in-rest suites against the production Base library. It still builds Luau.
-The first run can recompile dependencies with fewer features. Later edits to Base code only rebuild Base and this test target.
+This runs the same cases as the pair and in-rest suites against Base, Project and VM. It builds Luau for the clock and runtime values.
+For the dump reader, file helpers or model data alone, `cargo check --locked -p r-engine-project` checks Base, IO and Project without Luau.
 The `cost::` filter includes the check that saved VM counters give the same price as the full counters.
 Use the regular suites for checks that need a running VM or the rest of the engine.
 

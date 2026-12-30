@@ -51,13 +51,13 @@ pub mod styled {
     pub(crate) use crate::gui::styled::in_gui::resolve;
     pub use crate::gui::styled::in_gui::{part_get, seen_ref_get, PartRef};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::{ClassId, NameId};
+    pub(crate) use r_engine_engine::reflection::{ClassId, NameId};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_engine::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::in_engine::State;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::value::Value;
+    pub(crate) use r_engine_engine::value::Value;
     #[allow(unused_imports)]
     pub(crate) use crate::styles;
 }

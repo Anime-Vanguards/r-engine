@@ -6,7 +6,7 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
-pub use r_engine_base::alloc;
+pub use r_engine_vm::alloc;
 pub mod animation {
     pub use r_engine_anim::animation::*;
     pub mod curves {
@@ -29,21 +29,21 @@ pub mod animation {
     pub use r_engine_services::animation::in_services::install;
     pub use r_engine_services::animation::in_services::step;
 }
-pub use r_engine_base::boundary;
+pub use r_engine_vm::boundary;
 pub use r_engine_kinds::boot_pack;
 pub mod census {
     pub use r_engine_engine::census::*;
 }
-pub use r_engine_base::client_profile;
-pub use r_engine_base::content_id;
+pub use r_engine_engine::client_profile;
+pub use r_engine_vm::content_id;
 pub mod cost {
     pub use r_engine_services::cost::in_services::*;
-    pub use r_engine_base::cost::*;
+    pub use r_engine_vm::cost::*;
     #[doc(hidden)]
     pub mod in_guiserv;
     pub use in_guiserv::*;
 }
-pub use r_engine_base::data;
+pub use r_engine_vm::data;
 pub mod derived {
     pub use r_engine_anim::derived::in_anim;
     pub use r_engine_anim::derived::in_anim::add_view;
@@ -51,7 +51,7 @@ pub mod derived {
     pub use r_engine_world::derived::in_world;
 }
 pub mod dom {
-    #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::clear_map;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::clear_map;
     pub use r_engine_engine::dom::*;
     pub use r_engine_world::dom::in_world;
 }
@@ -63,14 +63,14 @@ pub mod emulator {
     pub use r_engine_services::emulator::in_services;
     pub use r_engine_services::emulator::in_services::EmulatorInServices;
 }
-pub use r_engine_base::env_track;
+pub use r_engine_vm::env_track;
 pub mod fetches {
     pub use r_engine_engine::fetches::*;
     pub use r_engine_services::fetches::in_services;
     pub use r_engine_services::fetches::in_services::give;
     pub use r_engine_services::fetches::in_services::take;
 }
-pub use r_engine_base::files;
+pub use r_engine_engine::files;
 pub mod gui {
     pub use r_engine_gui::gui::*;
     pub use r_engine_services::gui::in_services;
@@ -135,8 +135,8 @@ pub mod gui {
 }
 pub use r_engine_anim::images;
 pub use r_engine_anim::in_anim;
-pub use r_engine_base::hostcall;
-pub use r_engine_base::in_base;
+pub use r_engine_engine::hostcall;
+pub use r_engine_kinds::in_base;
 pub use r_engine_engine::in_engine;
 pub mod instance {
     pub use r_engine_engine::instance::*;
@@ -156,7 +156,7 @@ pub mod instance {
     pub use r_engine_world::instance::in_world::raw_set;
 }
 pub mod launch {
-    pub use r_engine_base::launch::in_base;
+    pub use r_engine_engine::launch::in_base;
 }
 pub mod loopback {
     pub mod bridge {
@@ -187,7 +187,7 @@ pub mod loopback {
         pub mod in_guiserv;
         #[allow(unused_imports)] pub(crate) use crate::dom::flags;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_guiserv::adopt;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::loopback::bridge::Bridge;
         pub use r_engine_engine::loopback::replicate::streaming;
@@ -268,8 +268,8 @@ pub mod lua {
         #[doc(hidden)]
         pub mod in_guiserv;
         #[allow(unused_imports)] pub(crate) use crate::lua::instance::in_guiserv::volume_for;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         pub use r_engine_luacore::lua::instance::in_luacore;
         pub use r_engine_services::lua::instance::in_services;
@@ -375,7 +375,7 @@ pub mod lua {
     pub use r_engine_services::lua::in_services::wrapped;
 }
 pub mod luau_profile {
-    pub use r_engine_base::luau_profile::*;
+    pub use r_engine_vm::luau_profile::*;
     pub use r_engine_engine::luau_profile::in_engine;
     pub use r_engine_engine::luau_profile::in_engine::ApiCall;
     pub use r_engine_engine::luau_profile::in_engine::engine_step;
@@ -384,7 +384,7 @@ pub mod luau_profile {
     pub use r_engine_engine::luau_profile::in_engine::mark_frames;
     pub use r_engine_engine::luau_profile::in_engine::set_phase;
 }
-pub use r_engine_base::lune_json;
+pub use r_engine_engine::lune_json;
 pub mod meshes {
     pub use r_engine_anim::meshes::*;
 }
@@ -410,13 +410,13 @@ pub mod meshes_collision {
     pub use r_engine_physics::meshes_collision::in_physics::geometry;
     pub use r_engine_physics::meshes_collision::in_physics::ray_geometry;
 }
-pub use r_engine_base::microprofile;
+pub use r_engine_vm::microprofile;
 pub mod mount {
     pub use r_engine_engine::mount::in_engine;
     pub use r_engine_services::mount::in_services;
 }
 pub mod output {
-    pub use r_engine_base::output::*;
+    pub use r_engine_vm::output::*;
     pub use r_engine_engine::output::in_engine;
     pub use r_engine_engine::output::in_engine::Output;
 }
@@ -426,20 +426,20 @@ pub mod path2d {
 pub mod player_scripts {
     pub use r_engine_services::player_scripts::*;
 }
-pub use r_engine_base::profile;
+pub use r_engine_vm::profile;
 pub mod profiler {
     pub use r_engine_engine::profiler::*;
     pub mod attribution {
-        pub use r_engine_base::profiler::attribution::*;
+        pub use r_engine_vm::profiler::attribution::*;
         pub use r_engine_engine::profiler::attribution::in_engine;
     }
     pub mod memory {
-        pub use r_engine_base::profiler::memory::*;
+        pub use r_engine_vm::profiler::memory::*;
         pub use r_engine_engine::profiler::memory::in_engine;
         pub use r_engine_engine::profiler::memory::in_engine::resolver;
     }
     pub mod report {
-        pub use r_engine_base::profiler::report::in_base;
+        pub use r_engine_vm::profiler::report::in_base;
         pub use r_engine_kinds::profiler::report::in_kinds;
     }
 }
@@ -544,7 +544,7 @@ pub mod record {
     }
 }
 pub mod reflection {
-    pub use r_engine_base::reflection::*;
+    pub use r_engine_vm::reflection::*;
     pub use r_engine_engine::reflection::in_engine;
 }
 pub mod scheduler {
@@ -585,10 +585,10 @@ pub mod services {
         pub mod in_guiserv;
         #[allow(unused_imports)] pub(crate) use crate::instance as core;
         #[allow(unused_imports)] pub(crate) use crate::services::tools::in_guiserv::clicked;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::scheduler::in_base::Muted;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::scheduler::in_base::Muted;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::loopback::bridge::Msg;
@@ -601,10 +601,10 @@ pub mod services {
     #[allow(unused_imports)] pub(crate) use crate::lua::convert;
     pub use crate::services::in_guiserv::install_gui_behaviors;
     #[allow(unused_imports)] pub(crate) use r_engine_anim::services::in_anim::FIRST;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::value::Value;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::K;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Str;
+    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
     #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::Args;
     #[allow(unused_imports)] pub(crate) use r_engine_luacore::lua::in_luacore::raise;
@@ -614,11 +614,7 @@ pub mod services {
 pub mod signal {
     pub use r_engine_engine::signal::*;
 }
-pub mod sort {
-    pub use r_engine_base::sort::*;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
-}
+pub use r_engine_vm::sort;
 pub use r_engine_engine::sound_wave;
 pub mod styles {
     pub use r_engine_gui::styles::*;
@@ -636,7 +632,7 @@ pub mod styles {
         pub use r_engine_gui::styles::transition::in_gui;
     }
 }
-pub use r_engine_base::testing;
+pub use r_engine_vm::testing;
 pub mod text_measure {
     pub use r_engine_kinds::text_measure::*;
     pub mod cloud {
@@ -653,14 +649,14 @@ pub mod text_measure {
     pub use r_engine_gui::text_measure::in_gui::prepare_cloud_numeric;
     pub use r_engine_gui::text_measure::rich;
 }
-pub use r_engine_base::timing;
+pub use r_engine_vm::timing;
 pub mod trace {
     pub use r_engine_engine::trace::*;
 }
-pub use r_engine_base::value;
-pub use r_engine_base::vm_assert;
+pub use r_engine_vm::value;
+pub use r_engine_vm::vm_assert;
 pub mod watchdog {
-    pub use r_engine_base::watchdog::*;
+    pub use r_engine_vm::watchdog::*;
     pub use r_engine_engine::watchdog::in_engine;
     pub use r_engine_engine::watchdog::in_engine::ScriptTimeout;
     pub use r_engine_engine::watchdog::in_engine::enter;
@@ -901,7 +897,7 @@ pub mod world {
         #[allow(unused_imports)] pub(crate) use r_engine_sound::world::sound::playback::state_of;
         pub use r_engine_services::world::sound::in_services;
 
-        #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
+        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::world::sound::in_engine::DefaultGetters;
         #[allow(unused_imports)] pub(crate) use r_engine_services::world::sound::in_services::loudness;
@@ -950,12 +946,12 @@ pub mod world {
         pub use r_engine_world::world::wireframe::in_world::encoded;
     }
 }
-#[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::Extension;
-#[allow(unused_imports)] pub(crate) use r_engine_base::in_base::ScriptError;
-#[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
-#[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
-#[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
-#[allow(unused_imports)] pub(crate) use r_engine_base::reflection::Reflection;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::Extension;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::in_base::ScriptError;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::K;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
+#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
 #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
 #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;

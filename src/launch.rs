@@ -36,7 +36,7 @@ use std::{path::{Path, PathBuf}, rc::Rc};
 use super::{Engine, Options, RunContext, project};
 
 #[doc(hidden)]
-pub use r_engine_base::launch::in_base;
+pub use r_engine_project::launch::in_base;
 #[doc(hidden)]
 pub use r_engine_project::launch::in_project;
 pub use in_base::absolute;

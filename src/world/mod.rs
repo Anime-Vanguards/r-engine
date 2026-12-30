@@ -34,7 +34,7 @@ pub mod character_mood {
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::character_mood::in_kinds::Bound;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::world::character_mood::in_engine::Names;
 }
@@ -46,9 +46,9 @@ pub mod default_listener {
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::in_engine::Engine;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::value::Value;
+    pub(crate) use r_engine_vm::value::Value;
 }
 #[doc(hidden)]
 pub mod character_sounds {
@@ -84,15 +84,15 @@ pub mod gravity {
     #[doc(hidden)]
     pub mod in_world;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::Reflection;
+    pub(crate) use r_engine_vm::reflection::Reflection;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::gravity::in_kinds::Setup;
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::in_engine::State;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::value::Value;
+    pub(crate) use r_engine_vm::value::Value;
     #[allow(unused_imports)]
     pub(crate) use crate::world::gravity::in_world::{assemblies_changed, part_point};
     #[allow(unused_imports)]
@@ -134,17 +134,17 @@ pub mod joints {
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::world::joints::listed::{CONSTRAINT, Link, inner_links, listed_tree_links, tree_links};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::{ClassId, NameId, Reflection};
+    pub(crate) use r_engine_vm::reflection::{ClassId, NameId, Reflection};
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::in_engine::{Engine, Hooks, State};
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::joints::in_kinds::{Hang, Kind, step};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_engine::world::joints::in_engine::{Moves, Setup, Standing, SurfaceJoint, Written, alive, assemblies_of, cframe_of, component, derive_weld, edges, ensure_scanned, held_transform, hold_transform, is_anchored, is_part, note_turning, parts_of, refresh_attached, refresh_centres, setup_of, touches, world_of, world_root};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::value::Value;
+    pub(crate) use r_engine_vm::value::Value;
     #[allow(unused_imports)]
     pub(crate) use crate::instance as core;
     #[allow(unused_imports)]
@@ -365,7 +365,7 @@ pub mod wireframe {
     pub mod in_world;
     pub use crate::world::wireframe::in_world::encoded;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::dom::in_base::InstanceId;
+    pub(crate) use r_engine_vm::dom::in_base::InstanceId;
 }
 
 

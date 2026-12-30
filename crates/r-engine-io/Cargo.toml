@@ -1,0 +1,31 @@
+# A part of r-engine's library: its files are in ../../src, and ../../src/crate_io.rs names its modules.
+[package]
+name = "r-engine-io"
+version.workspace = true
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-2.0-or-later"
+publish = false
+
+[lib]
+path = "../../src/crate_io.rs"
+# (no tests in here: they are in crates of their own, and a program of this crate alone would miss what the crates above give it)
+test = false
+bench = false
+doctest = false
+
+[features]
+default = ["jit", "bundles", "meshes", "cli"]
+jit = []
+bundles = ["dep:sha2"]
+meshes = []
+cli = []
+dhat-heap = []
+
+[dependencies]
+r-engine-support = { path = "../r-engine-support" }
+
+rayon = { workspace = true }
+rustc-hash = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true, optional = true }

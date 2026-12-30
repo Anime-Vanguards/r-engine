@@ -34,7 +34,7 @@ use mlua::Lua;
 use std::ffi::c_int;
 
 #[doc(hidden)]
-pub use r_engine_project::lua::float_mode::in_project;
+pub use r_engine_engine::lua::float_mode::in_project;
 #[doc(hidden)]
 pub use r_engine_kinds::lua::float_mode::in_kinds;
 use in_project::in_mode;

@@ -26,7 +26,7 @@
 #[doc(hidden)]
 pub use r_engine_engine::services::body_colors::in_engine;
 #[doc(hidden)]
-pub use r_engine_project::services::body_colors::in_project;
+pub use r_engine_kinds::services::body_colors::in_project;
 
 pub use in_engine::{cloned, install, mounting};
 use in_engine::{Names, humanoid_of, is_r15, written};

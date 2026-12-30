@@ -37,41 +37,41 @@
 //! VM counts.
 
 pub mod attribution {
-    pub use r_engine_base::profiler::attribution::*;
+    pub use r_engine_vm::profiler::attribution::*;
     #[doc(hidden)]
     pub mod in_engine;
     #[allow(unused_imports)]
     pub(crate) use crate::profiler::attribution::in_engine::finish;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::reflection::{ClassId, NameId};
+    pub(crate) use r_engine_vm::reflection::{ClassId, NameId};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::cost::MemberUse;
+    pub(crate) use r_engine_vm::cost::MemberUse;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::profiler::vm::Payer;
+    pub(crate) use r_engine_vm::profiler::vm::Payer;
 }
-pub use r_engine_base::profiler::caches;
-pub use r_engine_base::profiler::cpu;
-pub use r_engine_base::profiler::hw;
+pub use r_engine_vm::profiler::caches;
+pub use r_engine_vm::profiler::cpu;
+pub use r_engine_vm::profiler::hw;
 pub mod memory {
-    pub use r_engine_base::profiler::memory::*;
+    pub use r_engine_vm::profiler::memory::*;
     #[doc(hidden)]
     pub mod in_engine;
     pub use crate::profiler::memory::in_engine::resolver;
 }
-pub use r_engine_base::profiler::prices;
+pub use r_engine_vm::profiler::prices;
 pub mod report {
     #[doc(hidden)]
-    pub use r_engine_base::profiler::report::in_base;
+    pub use r_engine_vm::profiler::report::in_base;
     #[doc(hidden)]
     pub use r_engine_kinds::profiler::report::in_kinds;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_base::profiler::report::in_base::{HARNESS_FOLDER, engine_step_function};
+    pub(crate) use r_engine_vm::profiler::report::in_base::{HARNESS_FOLDER, engine_step_function};
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::profiler::report::in_kinds::tool_harness_enabled;
 }
-pub use r_engine_base::profiler::stats;
-pub use r_engine_base::profiler::time;
-pub use r_engine_base::profiler::vm;
+pub use r_engine_vm::profiler::stats;
+pub use r_engine_vm::profiler::time;
+pub use r_engine_vm::profiler::vm;
 
 use std::{cell::{Cell, RefCell}, rc::{Rc, Weak}, time::Instant};
 
@@ -81,7 +81,7 @@ use rustc_hash::FxHashMap;
 use crate::Engine;
 
 #[doc(hidden)]
-pub use r_engine_base::profiler::in_base;
+pub use r_engine_vm::profiler::in_base;
 use in_base::{FrameTotals, NodeWork, instructions};
 pub use in_base::{
     Config, CpuFrame, Kinds, Mark, Row, Run, SiteWork, Source, Totals, active, cpu_pass, phases_requested,

@@ -16,14 +16,14 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-base/jit"]
-bundles = ["r-engine-base/bundles"]
-meshes = ["r-engine-base/meshes"]
-cli = ["r-engine-base/cli"]
-dhat-heap = ["r-engine-base/dhat-heap"]
+jit = ["mlua/luau-jit", "r-engine-vm/jit"]
+bundles = ["r-engine-vm/bundles"]
+meshes = ["r-engine-vm/meshes"]
+cli = ["r-engine-vm/cli"]
+dhat-heap = ["r-engine-vm/dhat-heap"]
 
 [dependencies]
-r-engine-base = { path = "../r-engine-base", default-features = false }
+r-engine-vm = { path = "../r-engine-vm", default-features = false }
 
 lune-roblox = { workspace = true }
 mlua = { workspace = true }
