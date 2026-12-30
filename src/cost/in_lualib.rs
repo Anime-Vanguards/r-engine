@@ -62,3 +62,26 @@ pub fn text_input(bytes: usize, changed: bool) -> f64 {
 pub fn name_input(bytes: usize, changed: bool) -> f64 {
     if bytes < 16 { 0.0 } else if changed { 0.21e-6 } else { 0.17e-6 }
 }
+
+/// GetDescendants pays more for results below the immediate children in a Studio play client (Studio 0.751,
+/// lists856 and lists860, flat and nested trees with the same result counts).
+pub const INDIRECT_DESCENDANT: f64 = 4.54e-9;
+/// The extra cost of a nested list beyond [`super::LISTED`]. Broad trees step up just after a power of two, then
+/// fall back towards the cost per indirect result (Studio 0.751, lists863 and lists871). Use empty slots as
+/// a measure of that step. This models the call, independently of the VM's own table allocations.
+pub fn nested_list(results: usize, indirect: usize) -> f64 {
+    let spare = if results > 64 && indirect > 0 {
+        results.next_power_of_two().saturating_sub(results + indirect)
+    } else {
+        0
+    };
+    indirect as f64 * INDIRECT_DESCENDANT + spare as f64 * 2.24e-9
+}
+
+/// What os.clock does beyond its C call: it reads the system's timer. The parity bench's `loop.os.clock`, a read a step: 25.0 ns
+/// (Studio 0.744), 27.8 (0.747) and 27.0 (client 0.751, the best of four runs, whose other loops ran 1.05 times the reference), where
+/// r-engine read 12.5. The public tick() call reads the same timer at a different epoch. The parity bench's loop.tick
+/// takes 25.2 ns on Studio 0.744 and 28.1 ns on 0.747.
+pub const OS_CLOCK: f64 = 13e-9;
+/// Public time() in client play, beyond its C call. The time value itself stays fixed for the frame.
+pub const FRAME_TIME_READ: f64 = 20e-9;

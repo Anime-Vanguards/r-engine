@@ -98,6 +98,13 @@ test("core skips only the two test binaries with jobs of their own and passes ev
 	}
 });
 
+test("the library part runs directly and only the integration part uses the core runner", () => {
+	const job = jobText("test");
+	assert.match(job, /part: library tests\r?\n +args: --workspace --exclude r-engine --exclude r-engine-test-animation --lib\r?$/m);
+	assert.match(job, /part: integration tests and binaries\r?\n +args: >-\r?\n +--bins --test '\*'\r?\n +--config ".*runner=\['node','\$entry','core'\]"/);
+	assert.match(job, /^ +cargo test --release --locked --no-fail-fast \$\{\{ matrix\.args \}\}\r?$/m);
+});
+
 test("the workflow has jobs for both test binaries that core skips", () => {
 	const modes = [...WORKFLOW.matchAll(/runner=\['node','\$entry','(\w+)'/g)].map(match => match[1]);
 	assert.deepEqual(modes.sort(), ["core", ...Object.keys(OWN_JOBS)].sort());

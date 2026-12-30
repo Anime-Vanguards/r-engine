@@ -1763,20 +1763,6 @@ pub const DESTROYED_PART: f64 = 0.22e-6;
 /// One element of a list a method returns (the parity bench: GetChildren of 20 0.34 us,
 /// GetDescendants of 110 1.94 us; EditableMesh GetFaces and GetColors 0.01-0.02 us an id in a Studio capture)
 pub const LISTED: f64 = 0.0135e-6;
-/// GetDescendants pays more for results below the immediate children in a Studio play client (Studio 0.751,
-/// lists856 and lists860, flat and nested trees with the same result counts).
-pub const INDIRECT_DESCENDANT: f64 = 4.54e-9;
-/// The extra cost of a nested list beyond [`LISTED`]. Broad trees step up just after a power of two, then
-/// fall back towards the cost per indirect result (Studio 0.751, lists863 and lists871). Use empty slots as
-/// a measure of that step. This models the call, independently of the VM's own table allocations.
-pub fn nested_list(results: usize, indirect: usize) -> f64 {
-    let spare = if results > 64 && indirect > 0 {
-        results.next_power_of_two().saturating_sub(results + indirect)
-    } else {
-        0
-    };
-    indirect as f64 * INDIRECT_DESCENDANT + spare as f64 * 2.24e-9
-}
 /// A part BasePart:GetConnectedParts lists, either way, beyond [`method`]'s price for the call (world/parts.rs; a headless 0.747 client,
 /// two sessions, the median of 9 samples of 200 calls less an empty loop: a lone part 0.32 to 0.44 us, a hub and 20 welded leaves 1.43
 /// to 2.21, a chain of 101 parts recursively 6.91 to 7.00)
@@ -2248,9 +2234,6 @@ pub const ARGUMENT_ENTRY: f64 = 0.0735e-6;
 /// number given to a string parameter, which the engine warns about and casts (convert.rs warn_string_param: FindFirstChild({})
 /// 4.75-4.99, FindFirstChild(true) 4.57-5.09, GetAttribute({}) 4.87-5.29).
 pub const CONVERSION_FAILED: f64 = 4.6e-6;
-/// The error a signal's Connect logs when it is given no function ("Attempt to connect failed: Passed value is not a function",
-/// lua/types.rs), past the call: a headless client 7.24 us, a rendered one 7.61 (a server 13.3), measured as [`SCRIPT_ERROR`].
-pub const CONNECT_FAILED_LOGGED: f64 = 7.35e-6;
 /// TeleportService:TeleportAsync's checks refusing a call, past the call ([`method`]) and [`RAISED`]: a pcall of one whose place is 0,
 /// whose list is empty or names a Folder, or whose options conflict takes 48.3 to 55.4 us on a server and 21.6 to 24.0 on a client
 /// (refused for its side); a list whose players are all throttled 36.9 to 40.6; a call that is asked for 208 to 227 until it yields,
@@ -2453,12 +2436,8 @@ pub const ATTRIBUTE_LISTED: f64 = 0.032e-6;
 /// BindableEvent, a part's Changed and a Once 0.50-0.51 us together; split 60/40 as a Studio playtest's 0.78 was),
 /// GetPropertyChangedSignal beyond the call (0.42 us in all)
 pub const CONNECT: f64 = 0.34e-6;
-/// Extra for Connect on a prebound property signal in a playing client. After the first
-/// receiver, five connections still cost 1.13 to 1.73 us beyond the old estimate (Studio 0.751).
-pub const CONNECT_PROPERTY: f64 = 0.20e-6;
 /// First explicit Connect or Once in a playing client's render or simulation step (Studio 0.751).
 pub const CONNECT_FIRST: f64 = 7.0e-6;
-pub const DISCONNECT: f64 = 0.22e-6;
 pub const PROPERTY_SIGNAL: f64 = 0.34e-6;
 /// BindableEvent:Fire with nothing connected, beyond the call (the same bench: 52 ns in all; a Studio playtest client read 161)
 pub const FIRE: f64 = 0.007e-6;
@@ -5307,13 +5286,6 @@ pub const LUAU_STORED: f64 = 0.079;
 /// API's own costs come on top: READ, CALL, ...): fitted with the size prices, the library's calls with them
 pub const LUAU_REHASHED: f64 = 0.0;
 pub const LUAU_CCALL: f64 = 5.77;
-/// What os.clock does beyond its C call: it reads the system's timer. The parity bench's `loop.os.clock`, a read a step: 25.0 ns
-/// (Studio 0.744), 27.8 (0.747) and 27.0 (client 0.751, the best of four runs, whose other loops ran 1.05 times the reference), where
-/// r-engine read 12.5. The public tick() call reads the same timer at a different epoch. The parity bench's loop.tick
-/// takes 25.2 ns on Studio 0.744 and 28.1 ns on 0.747.
-pub const OS_CLOCK: f64 = 13e-9;
-/// Public time() in client play, beyond its C call. The time value itself stays fixed for the frame.
-pub const FRAME_TIME_READ: f64 = 20e-9;
 /// A datatype's operation the engine's Luau serves, client-calibrated on the parity bench's non-held-out datatype rows.
 pub const LUAU_HOSTCALL: f64 = 12.0;
 /// `.Magnitude` and `.Unit` on a Vector3, which the VM answers itself (patches/luau/05-vector-members.patch, luaV_vectormember),

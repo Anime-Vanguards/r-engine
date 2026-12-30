@@ -13425,7 +13425,7 @@ fn reading_frame_time_charges_the_work_clock_in_client_play_only() {
     }
 }
 
-/// os.clock reads the system's timer (cost.rs OS_CLOCK): a loop that reads it once a step takes a client 25.0 to 27.8 ns a step.
+/// A client takes 25.0 to 27.8 ns per step in a loop that reads the system timer once through os.clock (cost::OS_CLOCK).
 #[test]
 fn reading_os_clock_costs_what_a_clients_does() {
     let (lua, engine) = start();

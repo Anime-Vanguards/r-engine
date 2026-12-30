@@ -54,3 +54,11 @@ pub fn unloaded_sound_write(time: bool, changed: bool, replicated: Option<bool>,
     };
     WRITE_QUIET * if !time { speed } else if changed { seek } else { held }
 }
+
+/// The error a signal's Connect logs when it is given no function ("Attempt to connect failed: Passed value is not a function",
+/// lua/types/in_motion.rs), past the call: a headless client 7.24 us, a rendered one 7.61 (a server 13.3), measured as [`super::SCRIPT_ERROR`].
+pub const CONNECT_FAILED_LOGGED: f64 = 7.35e-6;
+/// Extra for Connect on a prebound property signal in a playing client. After the first
+/// receiver, five connections still cost 1.13 to 1.73 us beyond the old estimate (Studio 0.751).
+pub const CONNECT_PROPERTY: f64 = 0.20e-6;
+pub const DISCONNECT: f64 = 0.22e-6;

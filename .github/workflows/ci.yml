@@ -4,9 +4,9 @@
 # Three kinds of job (four Windows runners), side by side, which shortens the run: test runs everything but two test
 # binaries in two parts (the libraries' unit tests; the integration tests, binaries and doctests), planted runs the
 # planted profile tests together with Clippy and the counter service's tests, and standalone runs the standalone tests
-# together with the checks that need no build. Cargo starts each test binary through tools/ci/test-entry.mjs, and the
-# runner it calls (tools/ci/test-runner.mjs) decides what runs where (and can split planted or standalone across shards
-# by the test times in tools/ci/test-weights.json if either grows slow again).
+# together with the checks that need no build. Cargo runs the library tests directly. For the integration tests and
+# binaries, tools/ci/test-entry.mjs calls tools/ci/test-runner.mjs to decide what runs where (and can split planted
+# or standalone across shards by the test times in tools/ci/test-weights.json if either grows slow again).
 #
 # Two caches keep a job from compiling everything on every run. The dependency cache (Swatinem/rust-cache) holds what
 # the crates.io crates compile to. The compile cache (sccache, set up by tools/ci/compile-cache.mjs) holds what that one
@@ -50,8 +50,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: library tests, targets: "--workspace --exclude r-engine --exclude r-engine-test-animation --lib" }
-          - { part: integration tests and binaries, targets: "--bins --test '*'" }
+          - part: library tests
+            args: --workspace --exclude r-engine --exclude r-engine-test-animation --lib
+          - part: integration tests and binaries
+            args: >-
+              --bins --test '*'
+              --config "target.x86_64-pc-windows-msvc.runner=['node','$entry','core']"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,7 +99,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' && strategy.job-index == 1 }}
           env-vars: INCLUDE # The key takes in the compilers' variables by itself; the include paths are named here.
       # Cargo builds this part's test targets in one graph; the second part's includes the release binaries the
-      # integration tests run. The runner skips planted's and standalone's tests; their jobs run them.
+      # integration tests run. Only that part needs the runner, as both targets it skips are integration tests.
       # The entry is given by its absolute path, as cargo starts it in each package's folder.
       # R_ENGINE_PARITY_RECORDS: where tests/parity.rs and tests/physics.rs write what they found, for the parity page
       - name: Build and test (this part, all but the planted and standalone tests)
@@ -103,7 +107,7 @@ jobs:
           R_ENGINE_PARITY_RECORDS: ${{ runner.temp }}/parity-records
         run: |
           $entry = (Resolve-Path tools/ci/test-entry.mjs).Path.Replace('\', '/')
-          cargo test --release --locked --no-fail-fast ${{ matrix.targets }} --config "target.x86_64-pc-windows-msvc.runner=['node','$entry','core']"
+          cargo test --release --locked --no-fail-fast ${{ matrix.args }}
       # The next two steps run after a failed test step too, so one failure does not hide the other checks.
       # The doctests, which a plain cargo test runs last; the second part has built the libraries they need.
       - name: Doctests

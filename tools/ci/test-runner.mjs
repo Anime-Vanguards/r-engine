@@ -1,5 +1,5 @@
-// The test runner behind the CI jobs (.github/workflows/ci.yml). Cargo starts every test binary through test-entry.mjs,
-// which calls run() here:
+// The test runner behind the CI jobs (.github/workflows/ci.yml). Cargo runs library tests directly. For integration
+// tests and binaries it starts test-entry.mjs, which calls run() here:
 //
 //   node tools/ci/test-entry.mjs core <binary> [test arguments]
 //   node tools/ci/test-entry.mjs planted <index> <count> <binary> [test arguments]
