@@ -17879,6 +17879,38 @@ fn a_native_modules_instructions_cost_what_native_code_takes() {
     }
 }
 
+#[test]
+fn a_box_pays_once_for_an_extra_occupied_cell_without_changing_the_radius_price() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local At = Vector3.new(4100, 4100, 4100)
+        local Frame, Size = CFrame.new(At), Vector3.new(16, 16, 16)
+        local Part = Instance.new("Part")
+        Part.Anchored, Part.Size, Part.Position = true, Vector3.one, At
+        Part.Parent = workspace
+        local function Box() return workspace:GetPartBoundsInBox(Frame, Size) end
+        local function Radius() return workspace:GetPartBoundsInRadius(At, 8) end
+        local function Cost(Call)
+            local Found = Call()
+            assert(#Found == 1 and Found[1] == Part)
+            local T = os.clock()
+            for _ = 1, 200 do Call() end
+            return (os.clock() - T) * 1e9 / 200
+        end
+        local One, Round = Cost(Box), Cost(Radius)
+        Part.Position = At + Vector3.new(4, 0, 0)
+        local Two, Again = Cost(Box), Cost(Radius)
+        assert(math.abs(Two - One - 44) < 1, Two - One)
+        assert(math.abs(Again - Round) < 1, Again - Round)
+        "#,
+    );
+}
+
 /// A ray pays for the parts its path crosses, whatever its filter admits, a bounds query for the parts it returns, and GetPartsInPart
 /// for the parts it returns and the size of the part it is given (cost.rs RAY_MET, RAY_CROSSED, QUERY_BOX_PART, QUERY_PART_EXACT,
 /// QUERY_PART_SIZE: the parity bench's rays and queries, on geometry both sides find the same parts in, beyond the Luau around the

@@ -2133,6 +2133,9 @@ pub const QUERY_RADIUS_PART: f64 = 0.09e-6;
 /// QUERY_BOX_PART; it was 0.12 us, fitted on parts with CanQuery off and CanCollide on, which a client lists).
 pub const QUERY_ROOT_CELL: f64 = 1.05e-9;
 pub const QUERY_CELL: f64 = 25e-9;
+/// GetPartBoundsInBox also visits occupied cells whose parts the walk already met. Comparing
+/// dense and spread layouts in a 0.751 client gives about 43 ns per such cell on repeated queries.
+pub const QUERY_DUPLICATE_CELL: f64 = 44e-9;
 pub const QUERY_MISSED_PART: f64 = 7.6e-9;
 pub const QUERY_UNQUERYABLE: f64 = 0.055e-6;
 /// Each part a GetPartBoundsInBox or GetPartBoundsInRadius that reaches everywhere lists, past [`QUERY_BOX_PART`] or

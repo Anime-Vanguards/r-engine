@@ -1057,7 +1057,7 @@ pub fn any_collidable(engine: &Engine, world: InstanceId, without: &[InstanceId]
     let (center, reach) = world_reach(solid);
     let mut filter = Filter { exclude_instances: Listed { given: true, ids: without.to_vec() }, ..Filter::default() };
     filter.collide_as(engine, world, group);
-    !overlapping(engine, world, filter, center, Some(reach), false, |_, other| keep(other)).is_empty()
+    !overlapping(engine, world, filter, center, Some(reach), OverlapTest::Geometry, |_, other| keep(other)).is_empty()
 }
 
 /// How far `point` is from `solid` as GetPartsInPart meets it: a wedge's or a corner wedge's hull (negative inside), else its box
@@ -1766,13 +1766,21 @@ fn walk_cost(walked: Walked, missed: usize) -> f64 {
     walked.root_cells as f64 * crate::cost::QUERY_ROOT_CELL + walked.cells as f64 * crate::cost::QUERY_CELL + missed as f64 * crate::cost::QUERY_MISSED_PART
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OverlapTest {
+    Geometry,
+    Box,
+    Radius,
+}
+
 /// The parts `filter` sees that `keep` holds for, in the order the walk of `world`'s grid gives them (a client's order: world/grid.rs
 /// walk_box), at most MaxParts of them: those of the walk over the box `center` +- `extent` (every part for none), the box clamped
 /// to its centre +- [`CLAMP`] for the walk and the test alike (a part kept must also meet the clamped box). What the walk cost a
 /// client is charged with `bounds_query` ([`walk_cost`]: GetPartBoundsInBox, GetPartBoundsInRadius as a box of 2r), as is each part
 /// the box meets but CanQuery and CanCollide leave out (cost.rs QUERY_UNQUERYABLE) and each the filter leaves out (QUERY_FILTERED_PART). It takes
 /// in `world`'s parts ([`take_in_of`]).
-fn overlapping(engine: &Engine, world: InstanceId, filter: Filter, center: Vec3, extent: Option<Vec3>, bounds_query: bool, keep: impl Fn(&State, &Solid) -> bool) -> Vec<InstanceId> {
+fn overlapping(engine: &Engine, world: InstanceId, filter: Filter, center: Vec3, extent: Option<Vec3>, kind: OverlapTest, keep: impl Fn(&State, &Solid) -> bool) -> Vec<InstanceId> {
+    let bounds_query = kind != OverlapTest::Geometry;
     let Some(index) = take_in_of(engine, world) else {
         keep_filter(engine, filter);
         return Vec::new();
@@ -1810,7 +1818,12 @@ fn overlapping(engine: &Engine, world: InstanceId, filter: Filter, center: Vec3,
             let (lo, hi, cut) = clamped(center, extent);
             walk_box(engine, index, lo, hi, grid::UNANCHORED, |near, walked| {
                 let (parts, seconds, missed) = test(near, cut.then_some((lo, hi)));
-                (parts, seconds + if bounds_query { walk_cost(walked, missed) } else { 0.0 })
+                let traversal = match kind {
+                    OverlapTest::Box => walk_cost(walked, missed) + walked.duplicate_cells as f64 * crate::cost::QUERY_DUPLICATE_CELL,
+                    OverlapTest::Radius => walk_cost(walked, missed),
+                    OverlapTest::Geometry => 0.0,
+                };
+                (parts, seconds + traversal)
             })
         }
         None => {
@@ -2032,7 +2045,7 @@ pub fn install(engine: &Rc<Engine>) {
         let extent = box_extent(&frame, size);
         // (a box reaching the clamp on an axis reaches everywhere: each part it lists costs a client more, cost.rs QUERY_WIDE_PART)
         let wide = extent.is_none_or(|extent| extent.cmpge(Vec3::splat(CLAMP)).any());
-        let parts = overlapping(engine, world, filter, frame::translation(&frame), extent, true, |state, s| overlaps_box(&mesh_bounds(state, s).unwrap_or_else(|| bounding_box(s)), &frame, size));
+        let parts = overlapping(engine, world, filter, frame::translation(&frame), extent, OverlapTest::Box, |state, s| overlaps_box(&mesh_bounds(state, s).unwrap_or_else(|| bounding_box(s)), &frame, size));
         charge_query(engine, parts.len() as f64 * (crate::cost::QUERY_BOX_PART + if wide { crate::cost::QUERY_WIDE_PART } else { 0.0 }));
         parts_table(lua, engine, parts)
     })));
@@ -2047,7 +2060,7 @@ pub fn install(engine: &Rc<Engine>) {
             charge_query(engine, if center.is_finite() { crate::cost::QUERY_SIDE_NOT_FINITE } else { crate::cost::QUERY_NOT_FINITE });
             return found_nothing(lua, engine, world, filter);
         }
-        let parts = overlapping(engine, world, filter, center, Some(Vec3::splat((radius as f32).max(0.0))), true, |state, s| bounds_overlap_sphere(&mesh_bounds(state, s).unwrap_or(*s), center, radius as f32));
+        let parts = overlapping(engine, world, filter, center, Some(Vec3::splat((radius as f32).max(0.0))), OverlapTest::Radius, |state, s| bounds_overlap_sphere(&mesh_bounds(state, s).unwrap_or(*s), center, radius as f32));
         // (a radius reaching the clamp reaches everywhere, an infinite one too: cost.rs QUERY_WIDE_PART)
         let wide = !((radius as f32) < CLAMP);
         charge_query(engine, parts.len() as f64 * (crate::cost::QUERY_RADIUS_PART + if wide { crate::cost::QUERY_WIDE_PART } else { 0.0 }));
@@ -2079,7 +2092,7 @@ pub fn install(engine: &Rc<Engine>) {
             solid
         };
         let exact = if matches!(query.shape, Shape::Cylinder(..)) { cylinder(&engine.state.borrow(), query) } else { query };
-        let parts = overlapping(engine, world, filter, center, extent, false, |state, s| {
+        let parts = overlapping(engine, world, filter, center, extent, OverlapTest::Geometry, |state, s| {
             if s.part == part { return false; }
             match (s.shape, query.shape) {
                 (Shape::Cylinder(..), Shape::Box(_) | Shape::Truss(_)) => overlaps_part(&cylinder(state, *s), &query),

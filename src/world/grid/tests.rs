@@ -3,6 +3,26 @@ use r_engine::world::physics::terrain::RangesInMotion as _;
 use super::*;
 
 #[test]
+fn a_cell_holding_only_already_seen_parts_counts_once() {
+    let mut grid = Grid::default();
+    let lo = Vec3::splat(1.0);
+    let hi = Vec3::new(23.0, 7.0, 7.0);
+    // Both parts cross the boundary at x=8. The third cell in the box is empty.
+    for (i, list) in [(0, ANCHORED), (1, UNANCHORED)] {
+        let both = Filing::of_box(Vec3::new(7.5, 3.0, 3.0), Vec3::new(8.5, 5.0, 5.0), list, false).unwrap();
+        grid.file(i, &both, 1);
+    }
+    let walk = grid.walk_box(lo, hi, 1, 2, UNANCHORED, |_| true);
+    assert_eq!((walk.given, walk.cells, walk.duplicate_cells), (2, 1, 1));
+    let short = grid.walk_box(lo, hi, 1, 2, UNANCHORED, |_| false);
+    assert_eq!((short.given, short.cells, short.duplicate_cells), (1, 1, 0));
+    let one = Filing::of_box(Vec3::new(10.0, 3.0, 3.0), Vec3::new(11.0, 5.0, 5.0), ANCHORED, false).unwrap();
+    grid.file(2, &one, 1);
+    let mixed = grid.walk_box(lo, hi, 1, 3, UNANCHORED, |_| true);
+    assert_eq!((mixed.given, mixed.cells, mixed.duplicate_cells), (3, 2, 0));
+}
+
+#[test]
 fn huge_shape_casts_skip_coordinate_loops() {
     let radius = Vec3::splat(1e10);
     let full = count(cells(-radius, radius, 5));

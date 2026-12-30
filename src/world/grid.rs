@@ -471,12 +471,12 @@ pub fn scan_coordinates(cells: u64, nodes: usize) -> bool {
 }
 
 /// What a walk did, as a client's walk of every cell in range costs it: the root cells in its range (empty or not, counted, not
-/// walked), the cells it visited that gave it a part it had not met (a client's price for a cell is measured on cells of parts of
-/// their own: one whose parts were all met in an earlier cell is not counted), and the parts it was given (each once)
+/// walked), the occupied cells that gave it a new part or only parts already met, and the parts it was given (each once)
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Walked {
     pub root_cells: u64,
     pub cells: u64,
+    pub duplicate_cells: u64,
     pub given: u64,
 }
 
@@ -682,6 +682,7 @@ impl Grid {
                 }
             }
         }
+        walked.duplicate_cells += u64::from(!fresh);
         true
     }
 
