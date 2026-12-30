@@ -1085,9 +1085,29 @@ fn a_catalog_reply_has_its_bundles_and_a_manifest_is_read_past_a_bad_byte() {
     assert_eq!(Manifest::read(&project).unwrap().entries.len(), 1);
 }
 
+#[path = "../../../build/conversion.rs"]
+mod build_conversion;
 #[allow(dead_code)]
 #[path = "../../../build/digest.rs"]
 mod build_digest;
+
+#[test]
+fn conversion_digest_tracks_the_reflection_parser_but_not_its_tests() {
+    let root = scratch("digest-reflection");
+    let reflection = root.join("src/reflection");
+    std::fs::create_dir_all(reflection.join("members")).unwrap();
+    // Both the plan and clip build scripts use these inputs with Base.
+    let material = || build_digest::material_at(root.path(), build_conversion::INPUTS, &["base"]);
+    let parser = reflection.join("members.rs");
+    std::fs::write(&parser, b"before").unwrap();
+    let before = material();
+    std::fs::write(&parser, b"after").unwrap();
+    let after = material();
+    assert_ne!(before, after);
+    std::fs::write(reflection.join("tests.rs"), b"test").unwrap();
+    std::fs::write(reflection.join("members/tests.rs"), b"test").unwrap();
+    assert_eq!(material(), after);
+}
 
 #[test]
 fn conversion_digest_exceptions_still_belong_to_tests() {
