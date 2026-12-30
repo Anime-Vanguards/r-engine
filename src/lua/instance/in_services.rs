@@ -994,11 +994,12 @@ pub fn copy(engine: &Engine, id: InstanceId, alone: bool) -> Option<InstanceId> 
             // (the frame's first clone, and of each class it holds, runs the engine's code for it cold; a template no code touched this
             // frame is read cold: cost.rs Path::Clone, first_cloned, clone_cold. The copy is made now, so it is hot.)
             work += touched.first_path(crate::cost::Path::Clone);
-            work += touched.cloned_source(id.index, state.dom.at(id).class, Some(root_cold));
+            let mut warm_emitters = 0;
+            work += touched.cloned_source(id.index, state.dom.at(id).class, Some(root_cold), &mut warm_emitters);
             // Price only the sources that copy_tree actually copied. A skipped branch
             // neither pays for its descendants nor warms them for another call.
             for &(source, _) in pairs.iter().skip(1) {
-                work += touched.cloned_source(source.index, state.dom.at(source).class, None);
+                work += touched.cloned_source(source.index, state.dom.at(source).class, None, &mut warm_emitters);
             }
             for &(_, node) in pairs {
                 touched.mark(node.index);

@@ -12102,6 +12102,38 @@ fn an_instance_in_the_workspace_since_an_earlier_frame_costs_more_to_destroy() {
 }
 
 #[test]
+fn clone_discounts_the_first_twenty_warm_emitters_in_each_copy() {
+    let (lua, engine) = start();
+    run(&lua, &engine, r#"
+        local Effects = Instance.new("Folder", workspace)
+        Effects.Name = "Effects"
+        for i = 1, 23 do Instance.new("ParticleEmitter", Effects) end
+    "#);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let state = engine.state.borrow();
+    let effects = state.dom.find_child(engine.world().workspace, b"Effects").unwrap();
+    let children = &state.dom.at(effects).children;
+    let mut touched = state.sched.touched.borrow_mut();
+    let class = engine.reflection.class_id("ParticleEmitter").unwrap();
+    let read = crate::cost::clone_cold(&engine.reflection, class);
+    let mut warm = 0;
+    // Prime the class and all but one source. Reading a cold source never spends a warm discount.
+    for &source in children.iter().take(22) {
+        touched.cloned_source(source.index, class, None, &mut warm);
+    }
+    assert_eq!(warm, 0);
+    for pass in 0..2 {
+        let mut warm = 0;
+        for (i, &source) in children.iter().rev().enumerate() {
+            let price = touched.cloned_source(source.index, class, None, &mut warm);
+            let discounted = if pass == 0 { (1..=20).contains(&i) } else { i < 20 };
+            assert_eq!(price, if discounted { 0.0 } else { read }, "pass {pass}, source {i}");
+        }
+        assert_eq!(warm, 22 + pass);
+    }
+}
+
+#[test]
 fn clone_leaves_an_omitted_branch_cold_for_later_reads() {
     let (lua, engine) = start();
     run(

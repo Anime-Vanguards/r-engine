@@ -290,6 +290,11 @@ pub fn first_destroyed(reflection: &Reflection, class: ClassId) -> f64 {
     }
 }
 
+/// How many particle emitters in one copy still benefit from a prior touch of their source. In three
+/// 0.751 clients, copying large effects after reading all their emitter names cost nearly as much as
+/// copying untouched twins. Keep the existing discount on small copies and on the first 20 reads.
+const WARM_EMITTERS: usize = 20;
+
 /// What cloning an instance a frame has not touched adds to [`cloned`]: the copy reads every property of a template no code has
 /// touched since an earlier frame (castprobe: a twin template's clone less the same template cloned again, per instance it holds: a
 /// part 1.8 us, a MeshPart 4.0, a particle emitter 1.8, a beam 1.5, a trail 1.7, a decal 1.9, a mesh 0.9, a light 0.5, an
@@ -1244,8 +1249,8 @@ impl Touched {
 
     /// What one instance of a template being cloned adds: its class's first clone in the frame ([`first_cloned`]) and, when no code
     /// touched it in this frame, a cold template's read ([`clone_cold`]); marks it touched. `cold` says it for the root, which the
-    /// call itself touched.
-    pub fn cloned_source(&mut self, index: u32, class: ClassId, cold: Option<bool>) -> f64 {
+    /// call itself touched. `warm_emitters` counts only already touched emitters copied by this call.
+    pub fn cloned_source(&mut self, index: u32, class: ClassId, cold: Option<bool>, warm_emitters: &mut usize) -> f64 {
         let mut price = 0.0;
         let slot = class as usize;
         if self.cloned.len() <= slot {
@@ -1262,6 +1267,12 @@ impl Touched {
             price += self.cold(self.class_price(class, 2), ColdKey::Instance(index, class));
         } else {
             self.seen(ColdKey::Instance(index, class));
+            if self.is_emitter(class) {
+                *warm_emitters += 1;
+                if *warm_emitters > WARM_EMITTERS {
+                    price += self.class_price(class, 2);
+                }
+            }
         }
         price
     }
