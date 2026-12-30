@@ -1,0 +1,67 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred, PhysicsSteppingMethod Fixed; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording studio_humanoid_turns-2026-12-29
+# frame time: server / client, over 3 seconds just after each session's lines: 112.6 fps (mean 8.9 ms, sd 1.3 ms, 6.4-15.1 ms) / 102.5 fps (mean 9.8 ms, sd 1.5 ms, 6.7-13.0 ms), 132.7 fps (mean 7.5 ms, sd 1.4 ms, 5.0-12.4 ms) / 158.7 fps (mean 6.3 ms, sd 0.9 ms, 4.4-12.1 ms), 112.9 fps (mean 8.9 ms, sd 1.3 ms, 6.0-13.0 ms) / 100.4 fps (mean 10.0 ms, sd 1.5 ms, 6.0-15.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-29
+server: AB AC: ACB, walk xzw: 0.0 16.0
+server: AB AC, made in that order, joined the other way round: ABC, walk xzw: -10.5 5.5
+server: AB AC, the first off and on: ABC, walk xzw: -10.5 5.5
+server: AB AC AB: ABC, walk xzw: -10.5 5.5
+server: AB BC CA: ACB, walk xzw: 0.0 16.0
+server: BC CA AB: ABC, walk xzw: -10.5 5.5
+server: AB BC CD DA: ADCB, walk xzsw: 0.0 3.8
+server: AB BC CD DA: ADCB, walk xzws: -1.7 13.9
+server: BC CD DA AB: ABDC, walk xzsw: -1.7 -13.9
+server: BC CD DA AB: ABDC, walk xzws: -16.0 0.0
+server: CD AB DA BC: ADBC, walk xzsw: 0.0 -3.8
+server: CD AB DA BC: ADBC, walk xzws: -16.0 0.0
+server: AB DA CD BC: ADBC, walk xzsw: 0.0 -3.8
+server: AB DA CD BC: ADBC, walk xzws: -16.0 0.0
+server: AB BC CD DA AC: ACDB, walk xzsw: -1.7 13.9
+server: AB BC CD DA AC: ACDB, walk xzws: 0.0 3.8
+server: AB AC BD CD: ACDB, walk xzsw: -1.7 13.9
+server: AB AC BD CD: ACDB, walk xzws: 0.0 3.8
+server: AB AC CD BD: ACBD, walk xzsw: -16.0 0.0
+server: AB AC CD BD: ACBD, walk xzws: 0.0 -3.8
+server: AB AC CD, the first off and on: ABCD, walk xzsw: -16.0 0.0
+server: AB AC CD, the first off and on: ABCD, walk xzws: -1.7 -13.9
+server: graph 1, 2 parts, 7 joints, 1 off and on: CDBA, walk xzsw: 13.9 1.7
+server: graph 1, 2 parts, 7 joints, 1 off and on: CDBA, walk xzws: 16.0 0.0
+server: graph 2, 0 parts, 4 joints, 1 off and on: ACDB, walk xzsw: -1.7 13.9
+server: graph 2, 0 parts, 4 joints, 1 off and on: ACDB, walk xzws: 0.0 3.8
+server: graph 3, 0 parts, 5 joints, 2 off and on: BADC, walk xzsw: 0.0 -16.0
+server: graph 3, 0 parts, 5 joints, 2 off and on: BADC, walk xzws: -13.9 -1.7
+server: graph 4, 2 parts, 6 joints, 0 off and on: ACDB, walk xzsw: -1.7 13.9
+server: graph 4, 2 parts, 6 joints, 0 off and on: ACDB, walk xzws: 0.0 3.8
+server: graph 5, 2 parts, 7 joints, 0 off and on: DBAC, walk xzsw: 1.7 -13.9
+server: graph 5, 2 parts, 7 joints, 0 off and on: DBAC, walk xzws: -3.8 0.0
+server: graph 6, 0 parts, 5 joints, 1 off and on: DACB, walk xzsw: 0.0 3.8
+server: graph 6, 0 parts, 5 joints, 1 off and on: DACB, walk xzws: 0.0 16.0
+server: graph 7, 0 parts, 6 joints, 2 off and on: CBDA, walk xzsw: 3.8 0.0
+server: graph 7, 0 parts, 6 joints, 2 off and on: CBDA, walk xzws: 16.0 0.0
+server: graph 8, 1 parts, 6 joints, 1 off and on: DABC, walk xzsw: 0.0 -3.8
+server: graph 8, 1 parts, 6 joints, 1 off and on: DABC, walk xzws: -13.9 1.7
+server: graph 9, 0 parts, 3 joints, 2 off and on: DCBA, walk xzsw: 16.0 0.0
+server: graph 9, 0 parts, 3 joints, 2 off and on: DCBA, walk xzws: 13.9 1.7
+server: graph 10, 0 parts, 7 joints, 0 off and on: DACB, walk xzsw: 0.0 3.8
+server: graph 10, 0 parts, 7 joints, 0 off and on: DACB, walk xzws: 0.0 16.0
+server: graph 11, 2 parts, 7 joints, 1 off and on: DCBA, walk xzsw: 16.0 0.0
+server: graph 11, 2 parts, 7 joints, 1 off and on: DCBA, walk xzws: 13.9 1.7
+server: graph 12, 0 parts, 5 joints, 2 off and on: CADB, walk xzsw: 0.0 16.0
+server: graph 12, 0 parts, 5 joints, 2 off and on: CADB, walk xzws: 0.0 3.8
+server: graph 13, 0 parts, 4 joints, 2 off and on: ADBC, walk xzsw: 0.0 -3.8
+server: graph 13, 0 parts, 4 joints, 2 off and on: ADBC, walk xzws: -16.0 0.0
+server: graph 14, 2 parts, 7 joints, 1 off and on: BDAC, walk xzsw: 0.0 -16.0
+server: graph 14, 2 parts, 7 joints, 1 off and on: BDAC, walk xzws: -3.8 0.0
+server: two Humanoids hanging from A, walk oxo: 0.0 0.0
+server: two Humanoids hanging from A, walk oox: 9.9 0.0
+server: two Humanoids hanging from A, walk oxz: 4.7 8.4
+server: two Humanoids hanging from A, walk ozx: 8.4 4.7
+server: two Humanoids hanging from A, walk xzs: 4.6 -2.3
+server: two Humanoids hanging from A, walk xsz: 4.6 2.3
+server: two Humanoids hanging from A, walk xzs, the first out of it and in again: 4.6 2.3
+server: two Humanoids hanging from A, walk xzs, the Model out of the Workspace and in again: 4.6 -2.3
+server: 2 standing: a tick multiplies their spin by 0.17
+server: 3 standing: a tick multiplies their spin by 0.25
+server: 4 standing: a tick multiplies their spin by 0.67
+server: 5 standing: a tick multiplies their spin by 1.08
+server: 6 standing: a tick multiplies their spin by 1.50

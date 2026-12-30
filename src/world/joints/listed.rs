@@ -107,6 +107,13 @@ const REPLAYED: usize = 1_000_000;
 pub fn tree_links(state: &mut State, reflection: &Reflection, part: InstanceId) -> Vec<Link> {
     let Some(setup) = super::setup_of(state) else { return Vec::new() };
     super::ensure_scanned(state, reflection, &setup);
+    listed_tree_links(state, part)
+}
+
+/// [`tree_links`] by the lists as they are: in a physics step, which has taken up what came and went before it.
+#[doc(hidden)]
+pub fn listed_tree_links(state: &State, part: InstanceId) -> Vec<Link> {
+    let Some(setup) = super::setup_of(state) else { return Vec::new() };
     let joints = &state.joints;
     let mut links: Vec<Link> = Vec::new();
     let mut taken: FxHashSet<u64> = FxHashSet::default();
@@ -149,6 +156,21 @@ pub fn inner_links(state: &State, parts: &[InstanceId]) -> Vec<Link> {
 }
 
 impl Joints {
+    /// Counts what an assembly's tree goes by: joints that came to their parts' lists or left them, writes of Anchored or of what ranks a
+    /// part as a root, and parts freed that a joint which left names, in the whole world.
+    #[doc(hidden)]
+    pub fn tree_version(&self) -> (u64, u64) {
+        (self.list_changes, self.rank_changes)
+    }
+
+    /// A part is freed: where a joint that left names it, it ranks last from now on.
+    #[doc(hidden)]
+    pub fn left_end_freed(&mut self, part: InstanceId) {
+        if self.left_ends.remove(&part) {
+            self.rank_changes += 1;
+        }
+    }
+
     #[doc(hidden)]
     pub fn naming(&self, attachment: InstanceId) -> &[InstanceId] {
         self.by_attachment.get(&attachment).map(Vec::as_slice).unwrap_or_default()
@@ -235,6 +257,7 @@ impl Joints {
                     left.pop_front();
                 }
                 left.push_back(gone);
+                self.left_ends.extend(gone.parts);
             }
         }
     }

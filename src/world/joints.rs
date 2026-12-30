@@ -136,7 +136,7 @@ pub mod listed {
 pub mod mechanism;
 #[doc(hidden)]
 pub mod unread;
-pub use mechanism::shown_root;
+pub use mechanism::{shown_root, step_root};
 
 #[doc(hidden)]
 pub use r_engine_kinds::world::joints::in_kinds;
@@ -316,6 +316,7 @@ pub fn forget(state: &mut State, id: InstanceId) {
     }
     joints.single_count.remove(&id);
     joints.left.remove(&id);
+    joints.left_end_freed(id);
     if let Some(slot) = joints.transformed.get_mut(id.index as usize) {
         *slot = 0;
     }

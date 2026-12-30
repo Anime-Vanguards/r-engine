@@ -24,7 +24,7 @@
 //!
 //! The work clock charges what a client spends on each call (cost.rs method, CONNECTED_PART, JOINT_LISTED).
 
-use std::collections::hash_map::Entry;
+use std::{collections::hash_map::Entry, rc::Rc};
 
 use glam::{Affine3A, Vec3};
 use mlua::prelude::*;
@@ -406,6 +406,26 @@ fn tree_walk(tree: &Tree, root: InstanceId) -> Vec<InstanceId> {
         stack.extend(tree.children.get(&at).map(Vec::as_slice).unwrap_or_default().iter().rev());
     }
     found
+}
+
+/// Where each part stands in the list GetConnectedParts(true) gives from `root`, the one an assembly without an anchored part shows: in
+/// a physics step, which reads it at every tick, so it is kept with the parts' component while no joint and no rank changes.
+#[doc(hidden)]
+pub fn walk_places(state: &State, reflection: &Reflection, root: InstanceId) -> Rc<FxHashMap<InstanceId, u32>> {
+    let version = state.joints.tree_version();
+    let found = state.joints.components.get(&root);
+    if let Some(found) = found
+        && let Some((at, places)) = &found.memo.borrow().places
+        && *at == version
+    {
+        return places.clone();
+    }
+    let links = joints::listed_tree_links(state, root);
+    let places: Rc<FxHashMap<InstanceId, u32>> = Rc::new(tree_walk(&assembly_tree(state, reflection, &links, root), root).into_iter().zip(0..).collect());
+    if let Some(found) = found {
+        found.memo.borrow_mut().places = Some((version, places.clone()));
+    }
+    places
 }
 
 /// JointInstance.Active: the joint is in its parts' lists and an edge of their assembly's tree ([`assembly_tree`]): false for a

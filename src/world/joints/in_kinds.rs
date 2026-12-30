@@ -310,6 +310,10 @@ pub struct Edge {
     pub cache: Cell<EdgeCache>,
 }
 
+/// Each part's place in the walk of its assembly's tree from the root, and the count they were worked out at
+#[doc(hidden)]
+pub type Places = ((u64, u64), Rc<FxHashMap<InstanceId, u32>>);
+
 /// What the gravity step and the assembly reads work out from a component's parts, from each part asked: linked_parts' answer, the
 /// parts of its assembly ([`members`]), and AssemblyMass and AssemblyCenterOfMass ([`kept_body`]), kept for each part
 /// of the assembly at once. The masses are forgotten when a part's Size, Massless, Material, CustomPhysicalProperties, Shape or
@@ -323,6 +327,12 @@ pub struct Memo {
     /// Each part's assembly: its parts, the root first, each after its parent ([`members`])
     #[doc(hidden)]
     pub members: FxHashMap<InstanceId, Rc<[InstanceId]>>,
+    /// (world/parts.rs walk_places)
+    #[doc(hidden)]
+    pub places: Option<Places>,
+    /// The root it shows while a constraint holds it to another assembly, and the count it was worked out at (mechanism.rs step_root)
+    #[doc(hidden)]
+    pub shown_root: Option<((u64, u64), InstanceId)>,
     #[doc(hidden)]
     pub mass: FxHashMap<InstanceId, f32>,
     #[doc(hidden)]

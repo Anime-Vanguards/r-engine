@@ -23,7 +23,7 @@ pub mod motion {
     pub use r_engine_services::world::physics::humanoid::motion::in_services;
     pub use crate::world::physics::humanoid::motion::in_motion::{clearance, touchdown_speed, drive_speed, pushed_change, AIR_ACCELERATION, walk_velocity, launch_speed, launch_falls_short};
     #[allow(unused_imports)]
-    pub(crate) use crate::world::physics::humanoid::motion::in_motion::{traction, turn_decay, lowering_speed, pulls_down, upright_speed, PAIRED_SAG};
+    pub(crate) use crate::world::physics::humanoid::motion::in_motion::{traction, turn_decay, lowering_speed, drive_change, pulls_down, upright_speed, PAIRED_SAG};
     #[allow(unused_imports)]
     pub(crate) use r_engine_services::world::physics::humanoid::motion::in_services::{SUPPORT_SLOP, REST_SPEED};
 }
@@ -66,7 +66,7 @@ pub mod translation {
 use std::{cell::RefCell, rc::Rc};
 use glam::Vec3;
 use crate::{Engine, InstanceId, NameId, Reflection, State, instance, reflection::EnumItemId, value::Value};
-use crate::world::{frame, humanoid as state_machine};
+use crate::world::{frame, humanoid as state_machine, joints, parts};
 use super::rows::{self, BodyId, Jacobian, Row, Step};
 use super::collide::Pose;
 use floor::{Footprint, Sensor, Surface};
@@ -102,6 +102,21 @@ struct Acted {
     pushed: bool,
 }
 
+/// The walk of one of several Humanoids in one assembly ([`share_walk`])
+struct Walk {
+    body: BodyId,
+    /// Its root part, and its turn among those of its assembly: that part's place, then its own among its siblings ([`take_turns`])
+    part: InstanceId,
+    turn: (u32, u32),
+    /// Its two planar rows, the first of them
+    row: usize,
+    /// How far the velocity of the assembly's root part is from the walk
+    error: Vec3,
+    /// The velocity the assembly's BodyForces give it in the tick, as far as this one's feet hold against them
+    body_force: Vec3,
+    acceleration: f32,
+}
+
 struct Motors {
     controls: Handle,
     supports: Vec<(BodyId, BodyId)>,
@@ -112,6 +127,8 @@ struct Motors {
     // The bodies an earlier source's rows act on this emission (a mover's, a constraint's), by generation. One a row only refers to
     // (its Jacobian zero: Attachment1's body where the reaction is off) is not.
     acted: Vec<(u64, Acted)>,
+    walks: Vec<Walk>,
+    reflection: std::sync::Arc<Reflection>,
     generation: u64,
 }
 
@@ -170,6 +187,7 @@ impl rows::Source for Motors {
     fn emit(&mut self, step: &Step<'_>, rows: &mut Vec<Row>) {
         self.supports.clear();
         self.redundant.clear();
+        self.walks.clear();
         self.generation += 1;
         let start = rows.len();
         let mut controls = self.controls.borrow_mut();
@@ -199,8 +217,11 @@ impl rows::Source for Motors {
         let decay = motion::turn_decay(step.dt);
         for id in &activity.awake {
             let index = slots[id.index as usize];
+            let Some(body) = rigs[index].binding.body else { continue };
+            // Whether another Humanoid walks this assembly with it (`share_walk`)
+            let riders = &activity.by_body[body].ids;
+            let sharing = riders.len() > 1 && rigs[index].walks() && riders.iter().any(|other| other != id && rigs[slots[other.index as usize]].walks());
             let r = &mut rigs[index];
-            let Some(body) = r.binding.body else { continue };
             if !step.awake(body) || !walkers.check && walkers.mixed.floor(body).is_some() {
                 // A direct motor still counts as a drive and a support in emission
                 // order. Redundancy indices exist only for rows in the solver buffer.
@@ -325,7 +346,8 @@ impl rows::Source for Motors {
             let traction = floor.filter(|_| sensed && (drive.state == RUNNING || ground.is_some()));
             let body_force = traction.map_or(Vec3::ZERO, |_| acted.body_force * step.inverse_mass(body));
             // (and a walk that asks for 21 studs/s or more goes tick by tick, as it does alone: 1,000 N hold one of 24 to 23.44, not 23.18)
-            let single = acted.solved || traction.is_none() || ground.is_some() && lift > motion::PAIRED_SAG
+            // (several Humanoids in one assembly go tick by tick too: loopback/studio_humanoids_in_one_assembly)
+            let single = sharing || acted.solved || traction.is_none() || ground.is_some() && lift > motion::PAIRED_SAG
                 || drive.walk.velocity(drive.speed).length() >= translation::FINE_SPEED
                 || floor.is_some_and(|s| step.awake(s.body) && step.inverse_mass(s.body) != 0.0);
             // (its second half is for the very next tick: asleep, seated or let go in between, the rider starts another)
@@ -525,6 +547,7 @@ impl rows::Source for Motors {
             let desired = motion::walk_velocity(drive.walk, drive.speed, walk_normal, drive.slope_cos);
             let relative = if mobile_floor.is_some() { drive_v - r.planar_floor_velocity }
                 else if traction.is_some() { drive_relative } else { drive_v };
+            let relative = if sharing && let Some(root) = step.part_pose(joints::step_root(step.state, &self.reflection, step.root(body))) { relative + drive_spin.cross(root.pos - step.centre(body)) } else { relative };
             let current = Vec3::new(relative.x, 0.0, relative.z);
             let flat = Vec3::new(desired.x, 0.0, desired.z);
             // traction-inertia: horizontal acceleration scales with assembly mass and
@@ -533,6 +556,7 @@ impl rows::Source for Motors {
             let target = pushed_change.map_or_else(|| motion::drive_speed(current, flat, acceleration, step.dt), |change| current + change.with_y(0.0));
             let cap = mass * acceleration * step.dt;
             let planar_axes: &[Vec3] = if r.jumped_from_climb { &[] } else { &[Vec3::X, Vec3::Z] };
+            if sharing && !planar_axes.is_empty() { self.walks.push(Walk { body, part: drive.root, turn: (0, step.state.dom.sibling_place(r.id)), row: rows.len(), error: flat - current, body_force: body_force.with_y(0.0), acceleration }); }
             for &axis in planar_axes {
                 let speed = target.dot(axis);
                 if isolated && speed == current.dot(axis) { self.redundant.push((rows.len(), body)); }
@@ -581,10 +605,10 @@ impl rows::Source for Motors {
                 // speed-change-and-height-return: with no further heading request,
                 // yaw decayed from -2.566746 to -0.296766 over four fine ticks.
                 let angle = if heading == Vec3::ZERO { 0.0 } else { forward.cross(heading).y.atan2(forward.dot(heading)) };
-                let paired = walk_pairs.unwrap_or(drive.state == RUNNING && level && r.relative.y.abs() <= motion::REST_SPEED && !r.onset);
+                let paired = !sharing && walk_pairs.unwrap_or(drive.state == RUNNING && level && r.relative.y.abs() <= motion::REST_SPEED && !r.onset);
                 let target = r.turning.speed(step.state.sched.frame, angle, drive_spin.y, step.dt, paired, decay);
                 (Some(target), angle == 0.0 && r.turning.can_skip_straight())
-            } else if held {
+            } else if held || sharing {
                 // (a rider that faces nowhere brakes a mover's turn as it does its own last one, by 100 of its speed a second: 10,000
                 // of torque turns this one at 9.63 rad/s, and an AngularVelocity of 7 rad/s with as much reaches it; the same probe)
                 r.turning.reset();
@@ -593,7 +617,8 @@ impl rows::Source for Motors {
                 r.turning.reset();
                 ((drive_spin.y != 0.0).then_some(0.0), drive_spin.y == 0.0)
             };
-            if contact || fixed {
+            // (of several in one assembly each turns it as it would alone, one that faces nowhere against its spin: studio_humanoids_in_one_assembly)
+            if contact || fixed || sharing {
                 contact_torque(rows, step, body, restore, yaw, drive_spin * decay[0]);
             } else {
                 for axis in [Vec3::X, Vec3::Z] {
@@ -617,6 +642,7 @@ impl rows::Source for Motors {
             }
             for row in &mut rows[first_row..] { row.mechanism = Some(r.id); }
         }
+        if !self.walks.is_empty() { share_walk(&mut self.walks, step, &self.reflection, rows); }
         // A second humanoid can stand on this rig across a gap, or share its
         // assembly. Retain the complete motor for either form of coupling.
         if first { steady.riders.retain(|r| self.uses[r.body].1 == 1); }
@@ -636,6 +662,37 @@ impl rows::Source for Motors {
 
     fn supports(&self) -> &[(BodyId, BodyId)] { &self.supports }
 
+}
+
+/// Humanoids in one assembly all steer the velocity of its AssemblyRootPart, in each tick one after the other ([`take_turns`]). Each
+/// counts what those before it gave as it does a BodyForce, with no more than its own feet can hold. So one that walks beside one
+/// that stands gets 16 studs/s, 9.9, 6.1 or none, by which of them is the assembly's root, whether they turn and how fast they went before
+/// (Studio 0.751, a play test's server: tools/parity/probes/loopback/studio_humanoids_in_one_assembly.luau).
+fn share_walk(walks: &mut [Walk], step: &Step<'_>, reflection: &Reflection, rows: &mut [Row]) {
+    walks.sort_unstable_by_key(|w| (w.body, w.row));
+    for walks in walks.chunk_by_mut(|a, b| a.body == b.body) {
+        take_turns(walks, step, reflection);
+        let mut given = Vec3::ZERO;
+        for w in walks {
+            let change = motion::drive_change(w.error, given + w.body_force, w.acceleration, step.dt);
+            given += change;
+            for (row, effort) in rows[w.row..].iter_mut().zip([change.x, change.z]) {
+                (row.min_impulse, row.max_impulse) = (effort * step.mass(w.body), effort * step.mass(w.body));
+            }
+        }
+    }
+}
+
+/// Puts the walks of one assembly in the order they take turns in: that of their root parts in the list GetConnectedParts(true) gives
+/// from its AssemblyRootPart, and Humanoids that share one as their Model lists them (the same probe, and studio_humanoid_turns.luau).
+/// A constraint to another assembly can make another part that root, and with it the order and the steered velocity others, though it
+/// holds nothing: with a slack rope one that walked at 9.89 studs/s from rest stands (studio_humanoid_roots.luau)
+fn take_turns(walks: &mut [Walk], step: &Step<'_>, reflection: &Reflection) {
+    if walks.iter().any(|w| w.part != walks[0].part) {
+        let places = parts::walk_places(step.state, reflection, joints::step_root(step.state, reflection, step.root(walks[0].body)));
+        for w in walks.iter_mut() { w.turn.0 = places.get(&w.part).copied().unwrap_or(u32::MAX); }
+    }
+    walks.sort_unstable_by_key(|w| (w.turn, w.row));
 }
 
 fn floor_row(step: &Step<'_>, body: BodyId, floor: Surface, axis: Vec3, target: f32, limits: [f32; 2]) -> Row {
@@ -695,7 +752,7 @@ pub(in crate::world) fn install(engine: &Rc<Engine>) -> Option<Handle> {
             Ok(crate::lua::values([crate::lua::convert::to_lua(lua, engine, &frame::vector_value(v))?]))
         }));
     }
-    rows::register(engine, Motors { controls: controls.clone(), supports: Vec::new(), redundant: Vec::new(), uses: Vec::new(), acted: Vec::new(), generation: 0 });
+    rows::register(engine, Motors { controls: controls.clone(), supports: Vec::new(), redundant: Vec::new(), uses: Vec::new(), acted: Vec::new(), walks: Vec::new(), reflection: engine.reflection.clone(), generation: 0 });
     let properties: Vec<_> = ["RigType", "HipHeight", "WalkSpeed", "AutoRotate", "MaxSlopeAngle",
         "UseJumpPower", "JumpPower", "JumpHeight", "Gravity"].iter().filter_map(|s| engine.reflection.name_id(s)).collect();
     let gravity = controls.borrow().names.gravity;
