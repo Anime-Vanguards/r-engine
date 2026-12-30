@@ -236,6 +236,43 @@ fn a_games_instance_pays_for_each_of_its_sides_once_a_frame() {
     }
 }
 
+#[test]
+fn inserting_a_first_entry_warms_only_that_collection() {
+    let mut touched = Touched::new(Default::default());
+    touched.set_place(1_000);
+    touched.begin_frame(5);
+    touched.mark(3);
+    touched.populated(3, Side::Attributes);
+    assert_eq!(touched.alone_more(1e-6, 3, 0, Side::Attributes), 0.0);
+    assert!(touched.alone_more(1e-6, 3, 0, Side::Children) > 0.0);
+    touched.populated(3, Side::Attributes);
+    assert_eq!(touched.alone_more(1e-6, 3, 0, Side::Children), 0.0);
+    touched.begin_frame(6);
+    touched.populated(3, Side::Children);
+    assert_eq!(touched.alone_more(1e-6, 3, 0, Side::Children), 0.0);
+    assert!(touched.alone_more(1e-6, 3, 0, Side::Attributes) > 0.0);
+}
+
+#[test]
+fn newly_made_lists_and_attributes_are_hot_only_in_the_step_that_made_them() {
+    let mut touched = Touched::new(Default::default());
+    touched.set_place(1_000);
+    touched.begin_frame(5);
+    touched.made(3);
+    touched.mark(4);
+    for side in [Side::Children, Side::Attributes] {
+        assert_eq!(touched.alone_more(1e-6, 3, 0, side), 0.0);
+        assert!(touched.alone_more(1e-6, 4, 0, side) > 0.0);
+    }
+    assert!(touched.alone_more(1e-6, 3, 0, Side::Place) > 0.0);
+    touched.begin_step();
+    assert!(touched.alone_more(1e-6, 3, 0, Side::Children) > 0.0);
+    assert!(touched.alone_more(1e-6, 3, 0, Side::Attributes) > 0.0);
+    touched.made(3);
+    touched.begin_frame(6);
+    assert!(touched.alone_more(1e-6, 3, 0, Side::Children) > 0.0);
+}
+
 /// The profiler's labels cost by their names: each name's first in a frame, or after its render step, more, and a memory category more
 /// where it takes over from another.
 #[test]

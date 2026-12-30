@@ -192,6 +192,9 @@ fn reparent(
     let chains = crate::cost::reparent_chains(old_chain.len(), new_chain.len(), kept);
     let (work, first, sound_start) = {
         let mut touched = state.sched.touched.borrow_mut();
+        if let Some(parent) = new_parent.filter(|&p| state.dom.at(p).children.is_empty()) {
+            touched.populated(parent.index, crate::cost::Side::Children);
+        }
         let (was_placed, now_placed) = match touched.workspace {
             Some(ws) => (old_chain.contains(&ws), new_chain.contains(&ws)),
             None => (false, false),

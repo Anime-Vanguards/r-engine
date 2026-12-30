@@ -1358,6 +1358,43 @@ impl Touched {
         }
     }
 
+    /// Instance.new starts with no children or attributes. Any it already has on the first
+    /// read in this step were just written. A Clone can start with both already populated.
+    #[inline]
+    pub fn made(&mut self, index: u32) {
+        self.mark(index);
+        if self.sides_apart() {
+            let fresh = (1 << Side::Children as u32) | (1 << Side::Attributes as u32);
+            *self.side_stamp(index) = (self.frame << 4) | fresh;
+        }
+    }
+
+    #[inline]
+    fn side_stamp(&mut self, index: u32) -> &mut u32 {
+        let slot = index as usize;
+        if self.sides.len() <= slot {
+            self.sides.resize(slot + 1 + slot / 2, 0);
+        }
+        &mut self.sides[slot]
+    }
+
+    /// Adding the first entry just touched this list or map, even on an older instance.
+    #[inline]
+    pub fn populated(&mut self, index: u32, side: Side) {
+        if self.sides_apart() {
+            self.warm_side(index, side);
+        }
+    }
+
+    #[inline]
+    fn warm_side(&mut self, index: u32, side: Side) -> bool {
+        let (now, bit) = (self.frame << 4, 1 << side as u32);
+        let stamp = self.side_stamp(index);
+        let read = if *stamp & !15 == now { *stamp } else { now };
+        *stamp = read | bit;
+        read & bit != 0
+    }
+
     /// What `class`'s cold write extras are priced as ([`cold_write_extra`])
     #[inline]
     pub fn kind(&self, class: ClassId) -> ColdKind {
@@ -1403,14 +1440,7 @@ impl Touched {
         if self.uses.apart == 0.0 {
             return if alone { self.cold(seconds * self.uses.more, ColdKey::Instance(index, class)) } else { 0.0 };
         }
-        let slot = index as usize;
-        if self.sides.len() <= slot {
-            self.sides.resize(slot + 1 + slot / 2, 0);
-        }
-        let (now, bit) = (self.frame << 4, 1 << side as u32);
-        let read = if self.sides[slot] & !15 == now { self.sides[slot] } else { now };
-        self.sides[slot] = read | bit;
-        if read & bit != 0 {
+        if self.warm_side(index, side) {
             return 0.0;
         }
         self.cold(seconds * if alone { self.uses.more } else { self.uses.apart }, ColdKey::Instance(index, class))

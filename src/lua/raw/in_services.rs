@@ -231,7 +231,7 @@ pub unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_in
                     }
                     {
                         let mut touched = api.touched.borrow_mut();
-                        touched.mark(id.index); // (an instance made this frame is hot)
+                        touched.made(id.index);
                         touched.count(|ops| ops.created += 1);
                     }
                     push_instance(state, api, Some(&dom_state), id);

@@ -536,6 +536,7 @@ pub fn cross_set(engine: &Engine, state: &State, id: InstanceId, name: NameId, c
 pub fn set_attribute(engine: &Engine, id: InstanceId, name: Str, value: Value) {
     let mut state = engine.state.borrow_mut();
     let version = state.dom.at(id).version;
+    let empty = state.dom.at(id).cold().attributes.is_empty();
     core::set_attribute(&mut state, &engine.reflection, id, name.clone(), value);
     // (the version moves only when the attribute changed)
     if state.dom.at(id).version != version {
@@ -543,6 +544,9 @@ pub fn set_attribute(engine: &Engine, id: InstanceId, name: Str, value: Value) {
         let cold = {
             let mut touched = state.sched.touched.borrow_mut();
             let class = state.dom.at(id).class;
+            if empty {
+                touched.populated(id.index, crate::cost::Side::Attributes);
+            }
             if touched.take_last_cold() {
                 let extra = crate::cost::cold_write_extra(touched.kind(class), "SetAttribute");
                 touched.cold(extra, crate::cost::ColdKey::Instance(id.index, class))
