@@ -3662,6 +3662,19 @@ pub fn script_stopped(connections: usize, server: bool) -> f64 {
 /// TextService:GetTextSize (the parity bench: "Hello" and "World" at 14 in SourceSans 7.3 us on the fastest client sessions)
 pub const TEXT_MEASURED: f64 = 7.3e-6;
 
+/// Once for a layer with at least one GuiObject under another GuiObject. Flat Frame controls
+/// and first and repeat mounts on rendered 0.751 clients (docs/engine.md).
+pub const MOUNTED_NESTED_GUI: f64 = 1.869e-6;
+
+/// Per eligible TextLabel on the same entry, independently of nesting and of changing Text.
+pub const MOUNTED_LABEL: f64 = 1.75e-6;
+
+/// Lettered input to automatic text lookup, including non-ASCII letters.
+#[inline]
+pub fn lettered_text(text: &str) -> bool {
+    text.chars().any(char::is_alphabetic)
+}
+
 /// A changed Text write on a TextLabel, TextButton or TextBox, before the AutoLocalize lookup ([`text_localization_at`]).
 pub const TEXT_WRITE: f64 = 0.45e-6;
 

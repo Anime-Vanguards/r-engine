@@ -63,7 +63,7 @@ well_known_classes!(
     Camera, Attachment, Bone, JointInstance, Motor6D, Weld, Constraint, Light, DataModelMesh, Humanoid, Player, Players, PlayerGui,
     PlayerScripts, Backpack, StarterGui, ReplicatedStorage, LuaSourceContainer, BaseScript, ModuleScript, Script, LocalScript, Actor,
     ValueBase, ObjectValue, GuiBase2d, GuiObject, LayerCollector, ScreenGui, Frame, UIComponent, Sound, ParticleEmitter, Tween,
-    ScriptContext,
+    ScriptContext, BillboardGui, TextLabel,
 );
 pub use r_engine_support::ids::{EnumItemId, NameId};
 pub type EnumId = u32;

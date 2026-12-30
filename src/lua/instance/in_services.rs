@@ -688,7 +688,17 @@ pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
     WritePlan { price, replicated, flags, part_changes, siblings }
 }
 
+/// An explicit Parent assignment. Engine moves (including cloned starter screens) use set_parent.
+#[doc(hidden)]
+pub fn write_parent(engine: &Engine, id: InstanceId, parent: Option<InstanceId>) -> Result<(), Flow> {
+    set_parent_for(engine, id, parent, true)
+}
+
 pub fn set_parent(engine: &Engine, id: InstanceId, parent: Option<InstanceId>) -> Result<(), Flow> {
+    set_parent_for(engine, id, parent, false)
+}
+
+fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, script: bool) -> Result<(), Flow> {
     // (a bundle's placeholder that is to hold `id`, bundles waiting in a subtree that enters a world, or ones whose instances carry
     // a tag a CollectionService signal listens for as the subtree enters or leaves the DataModel, import first)
     #[cfg(feature = "bundles")]
@@ -700,10 +710,19 @@ pub fn set_parent(engine: &Engine, id: InstanceId, parent: Option<InstanceId>) -
     let leaving = if leaves { super::super::stubs::leaving_events(engine, id) } else { Vec::new() };
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
-    let (moved, is_part) = state.dom.get(id).map_or((false, false), |instance| {
-        (instance.parent != parent, engine.reflection.class(instance.class).flags & crate::reflection::class_flags::BASE_PART != 0)
+    let (moved, is_part, player) = state.dom.get(id).map_or((false, false, None), |instance| {
+        use crate::reflection::class_flags::{BASE_PART, LAYER_COLLECTOR};
+        let flags = engine.reflection.class(instance.class).flags;
+        let player = if script && flags & LAYER_COLLECTOR != 0 && parent.is_some()
+            && !instance.children.is_empty() && !engine.options.edit_mode() && engine.options.run_context == crate::in_base::RunContext::Client
+        {
+            engine.world().local_player
+        } else {
+            None
+        };
+        (instance.parent != parent, flags & BASE_PART != 0, player)
     });
-    core::set_parent(&mut state, &engine.reflection, &hooks, id, parent).map_err(Flow::Error)?;
+    core::in_services::set_parent_for(&mut state, &engine.reflection, &hooks, id, parent, player).map_err(Flow::Error)?;
     if moved && is_part && state.dom.get(id).is_some() {
         let (_, levels) = crate::world::placement(&state.dom, &engine.reflection, engine.world().workspace, id);
         let seconds = if levels > 0 { changed_levels(&state, id, "Parent", false, levels, None, 0) } else { 0.0 };

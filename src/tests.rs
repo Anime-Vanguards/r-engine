@@ -13689,6 +13689,147 @@ fn text_write_counts_incoming_bytes_in_studio_play() {
     }
 }
 
+/// The same direct Parent write on matched layers. Only the two eligible labels should move the clock.
+#[test]
+fn explicit_gui_mount_prices_eligible_labels_only_on_entry() {
+    use super::RunContext::{Client, Server};
+    for (mode, context) in [("play", Client), ("play", Server), ("edit", Client)] {
+        let playing = mode == "play" && context == Client;
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context: context, local_player: playing, ..Options::default() });
+        engine_lua::modules::interpret_all(&lua, &engine);
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(
+            &lua,
+            &engine,
+            r#"
+            local Player = game:GetService("Players").LocalPlayer
+            local Host = Instance.new("Folder", workspace)
+            local Loose = Instance.new("Folder")
+            local function Sample(Class, Target, Enabled, Auto, From)
+                local Root = Instance.new(Class)
+                Root.Enabled = Enabled
+                Root.AutoLocalize = Auto
+                local function Label(Owner, Text)
+                    local L = Instance.new("TextLabel", Owner)
+                    if Text ~= nil then L.Text = Text end
+                    return L
+                end
+                local Blocked = Instance.new("Frame", Root)
+                Blocked.AutoLocalize = false
+                Label(Instance.new("Folder", Blocked), "Hidden")
+                local Open = Instance.new("Frame", Root)
+                Label(Open, "Visible")
+                Label(Open, "Off").AutoLocalize = false
+                Label(Open, "")
+                Label(Open, "1234")
+                Label(Open, "!?")
+                Label(Open, nil)
+                Instance.new("TextButton", Open)
+                Instance.new("ImageLabel", Open)
+                if From then Root.Parent = From end
+                local function Move(To)
+                    local Start = os.clock()
+                    Root.Parent = To
+                    return (os.clock() - Start) * 1e6
+                end
+                local First = Move(Target)
+                local Same = Move(Target)
+                local Remove = Move(nil)
+                local Again = Move(Target)
+                Root:Destroy()
+                return { First, Same, Remove, Again }
+            end
+            local function Check(Class, Target, Enabled, Active, From)
+                Sample(Class, Target, Enabled, true, From)
+                local Off = Sample(Class, Target, Enabled, false, From)
+                local On = Sample(Class, Target, Enabled, true, From)
+                for I = 1, 4 do
+                    local Expected = if Active and (I == 4 or I == 1) then 2 * 1.75 else 0
+                    assert(math.abs(On[I] - Off[I] - Expected) < 0.05, Class .. " " .. I .. " " .. (On[I] - Off[I]))
+                end
+            end
+            for _, Enabled in { true, false } do
+                Check("BillboardGui", Host, Enabled, Player ~= nil)
+                Check("BillboardGui", Host, Enabled, Player ~= nil, Loose)
+                Check("BillboardGui", Loose, Enabled, false)
+                Check("BillboardGui", workspace, Enabled, Player ~= nil)
+                Check("BillboardGui", Instance.new("Folder", Host), Enabled, Player ~= nil)
+                Check("BillboardGui", Instance.new("Folder", Instance.new("Folder", Host)), Enabled, false)
+                Check("BillboardGui", Instance.new("Model", workspace), Enabled, false)
+                Check("BillboardGui", game:GetService("ReplicatedStorage"), Enabled, false)
+                Check("ScreenGui", Host, Enabled, false)
+                if Player then
+                    Check("ScreenGui", Player.PlayerGui, Enabled, true)
+                    Check("ScreenGui", Player.PlayerGui, Enabled, true, Loose)
+                end
+            end
+            "#,
+        );
+    }
+}
+
+/// Keep all classes and depths fixed. Only the parent of the two leaves changes.
+#[test]
+fn explicit_gui_mount_prices_one_nested_group_without_labels() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, local_player: true, ..Options::default() });
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local PlayerGui = game:GetService("Players").LocalPlayer.PlayerGui
+        local Host = Instance.new("Folder", workspace)
+        local Inner = Instance.new("Folder", Host)
+        local Loose = Instance.new("Folder")
+        local function Sample(Class, Target, From, Edges)
+            local Root = Instance.new(Class)
+            Root.Enabled = false
+            local Body = Instance.new("Frame", Root)
+            Body.AutoLocalize = false
+            local Other = Instance.new("Folder", Root)
+            for I = 1, 2 do
+                Instance.new("Frame", if I <= Edges then Body else Other)
+            end
+            if From then Root.Parent = From end
+            local function Move(To)
+                local Start = os.clock()
+                Root.Parent = To
+                return (os.clock() - Start) * 1e6
+            end
+            local Steps = { Move(Target), Move(Target), Move(nil), Move(Target) }
+            Root:Destroy()
+            return Steps
+        end
+        local function Check(Class, Target, Active, From, SkipFirst)
+            Sample(Class, Target, From, 0)
+            local Control = Sample(Class, Target, From, 0)
+            for Edges = 1, 2 do
+                local Nested = Sample(Class, Target, From, Edges)
+                for I = 1, 4 do
+                    local Expected = if Active and (I == 4 or (I == 1 and not SkipFirst)) then 1.869 else 0
+                    local Actual = Nested[I] - Control[I]
+                    assert(math.abs(Actual - Expected) < 0.05, Class .. " " .. Target.ClassName .. " " .. Edges .. " " .. I .. " " .. Actual)
+                end
+            end
+        end
+        Check("BillboardGui", workspace, true)
+        Check("BillboardGui", Host, true, Loose)
+        Check("BillboardGui", Inner, true)
+        Check("BillboardGui", Host, true, Inner, true)
+        Check("BillboardGui", Host, true, Instance.new("Model"), true)
+        Check("BillboardGui", Instance.new("Folder", Inner), false)
+        Check("BillboardGui", Instance.new("Folder", Instance.new("Model", workspace)), false)
+        Check("BillboardGui", game:GetService("ReplicatedStorage"), false)
+        Check("BillboardGui", PlayerGui, false)
+        Check("SurfaceGui", Host, false)
+        Check("ScreenGui", workspace, false)
+        Check("ScreenGui", Instance.new("Folder", PlayerGui), false)
+        Check("ScreenGui", PlayerGui, true, Loose)
+        "#,
+    );
+}
+
 /// Studio 0.751: a player's screen can be disabled or absent. A screen in storage or StarterGui has no lookup.
 #[test]
 fn autolocalize_follows_the_texts_root_across_moves() {

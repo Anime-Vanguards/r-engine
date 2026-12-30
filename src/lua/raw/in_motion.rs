@@ -367,7 +367,7 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
                 // parent it has changes nothing and costs cost.rs PARENT_KEPT)
                 let changed = engine.state.borrow().dom.get(id).is_none_or(|instance| instance.parent != parent);
                 api.cross(crate::boundary::Kind::Set, class, Some(K::Parent as NameId), false, id, 0.0, changed);
-                match linstance::set_parent(engine, id, parent) {
+                match linstance::in_services::write_parent(engine, id, parent) {
                     Ok(()) => {
                         if !changed {
                             linstance::charge_parent_kept(engine);

@@ -945,7 +945,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             }
         };
         let _ = lua;
-        set_parent(engine, id, parent)?;
+        in_services::write_parent(engine, id, parent)?;
         Ok(())
     });
     behaviors.add_setter(base, K::Parent as NameId, parent_setter);

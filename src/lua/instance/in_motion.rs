@@ -228,7 +228,7 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
     {
         let bytes = text.as_bytes();
         let text = String::from_utf8_lossy(bytes);
-        input = Some(TextWrite { bytes: bytes.len(), lookup: text.chars().any(char::is_alphabetic).then(|| text.chars().count()) });
+        input = Some(TextWrite { bytes: bytes.len(), lookup: crate::cost::lettered_text(&text).then(|| text.chars().count()) });
     }
     if flags & (wf::PLAYER_CHARACTER | wf::SOUND_SCRIPT) != 0 {
         let state = engine.state.borrow();

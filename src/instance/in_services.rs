@@ -71,6 +71,17 @@ pub fn set_parent(
     id: InstanceId,
     new_parent: Option<InstanceId>,
 ) -> ScriptResult<()> {
+    set_parent_for(state, reflection, hooks, id, new_parent, None)
+}
+
+pub(crate) fn set_parent_for(
+    state: &mut State,
+    reflection: &Reflection,
+    hooks: &Hooks,
+    id: InstanceId,
+    new_parent: Option<InstanceId>,
+    player: Option<InstanceId>,
+) -> ScriptResult<()> {
     // A Parent write meets three checks in turn (measured in a playing client and a server, Studio 0.747, every service a game
     // script gets and every locked instance the engine makes: tools/parity/probes/parent_locks.luau; a 0.748 client reads the
     // same). What is locked by class refuses every write, the parent it has and itself too: "Cannot change Parent of type
@@ -121,13 +132,37 @@ pub fn set_parent(
         let class = &reflection.class(state.dom.at(id).class).name;
         return Err(ScriptError::plain(format!("Invalid parent for Service. {class} cannot be parented to {} .", state.dom.at(parent).name)));
     }
-    reparent(state, reflection, hooks, id, new_parent)
+    reparent(state, reflection, hooks, id, new_parent, player)
 }
 
 /// [`set_parent`] without the instance's own locks: the engine's own move of what refuses a script's
 #[doc(hidden)]
 pub fn set_parent_unlocked(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, new_parent: Option<InstanceId>) -> ScriptResult<()> {
-    reparent(state, reflection, hooks, id, new_parent)
+    reparent(state, reflection, hooks, id, new_parent, None)
+}
+
+/// Direct client mounts measured from nil or a detached Folder. The two chains run parent first.
+fn measured_layer_entry(
+    state: &State,
+    reflection: &Reflection,
+    class: crate::reflection::ClassId,
+    old: &[InstanceId],
+    new: &[InstanceId],
+    player: InstanceId,
+    workspace: Option<InstanceId>,
+) -> bool {
+    use crate::reflection::KClass;
+    let folder = |&id: &InstanceId| Some(state.dom.at(id).class) == reflection.k(KClass::Folder);
+    if old.len() > 1 || !old.iter().all(folder) {
+        return false;
+    }
+    if Some(class) == reflection.k(KClass::BillboardGui) {
+        // Workspace itself or one or two Folders below it, with the DataModel last.
+        matches!(new, [folders @ .., ws, _] if Some(*ws) == workspace && folders.len() <= 2 && folders.iter().all(folder))
+    } else {
+        Some(class) == reflection.k(KClass::ScreenGui)
+            && matches!(new, [gui, owner, ..] if *owner == player && Some(state.dom.at(*gui).class) == reflection.k(KClass::PlayerGui))
+    }
 }
 
 /// set_parent past its Parent locks: the new parent's own checks, then the move and its events.
@@ -137,6 +172,7 @@ fn reparent(
     hooks: &Hooks,
     id: InstanceId,
     new_parent: Option<InstanceId>,
+    player: Option<InstanceId>,
 ) -> ScriptResult<()> {
     let old_parent = state.dom.at(id).parent;
     if old_parent == new_parent {
@@ -212,7 +248,14 @@ fn reparent(
                 let (moved_sum, nested, count, has_part, sound_start) = MOVE_SOUNDS.with(|cell| {
                     let mut buf = cell.borrow_mut();
                     let start = buf.len();
-                    let (moved_sum, nested, count, has_part) = walk_crossing(state, reflection, &mut touched, id, placed_now, &mut buf);
+                    let mount = inside_after && player.is_some_and(|local| {
+                        measured_layer_entry(state, reflection, root.class, &old_chain, &new_chain, local, touched.workspace)
+                    });
+                    let (moved_sum, nested, count, has_part) = if mount {
+                        walk_crossing_priced::<true>(state, reflection, &mut touched, id, placed_now, &mut buf)
+                    } else {
+                        walk_crossing(state, reflection, &mut touched, id, placed_now, &mut buf)
+                    };
                     let sound_start = (buf.len() > start).then_some(start);
                     (moved_sum, nested, count, has_part, sound_start)
                 });
@@ -523,7 +566,7 @@ pub fn begin_destroy(
     }
     state.dom.at_mut(id).set_flag(flags::DESTROYED, true);
     if state.dom.at(id).parent.is_some() {
-        reparent(state, reflection, hooks, id, None)?;
+        reparent(state, reflection, hooks, id, None, None)?;
     }
     // A destroyed Model lets go of its PrimaryPart (measured in Studio, 5 of 5; unparenting keeps it): the
     // part it named stays collectable once the Model is the last thing that referenced it

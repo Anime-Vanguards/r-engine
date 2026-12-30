@@ -27,15 +27,22 @@ pub struct Automatic {
     root_table: NameId,
 }
 
+/// One GuiBase2d on an automatic lookup path, also used in preorder when a script mounts a layer.
+#[inline]
+pub(crate) fn automatic_here(state: &State, instance: &crate::dom::Instance) -> bool {
+    use crate::reflection::K;
+    !matches!(state.dom.raw_get_of(instance, K::AutoLocalize as NameId), Some(Value::Bool(false)))
+}
+
 /// Visit each GuiBase2d up to the tree root. Any disabled ancestor also disables the
 /// descendant's lookup, even when the child still has AutoLocalize set.
 #[doc(hidden)]
 pub fn automatic_path(engine: &Engine, state: &State, mut id: InstanceId, mut visit: impl FnMut(InstanceId)) -> Option<InstanceId> {
-    use crate::reflection::{K, KClass};
+    use crate::reflection::KClass;
     loop {
         let instance = state.dom.at(id);
         if engine.reflection.is_k(instance.class, KClass::GuiBase2d) {
-            if matches!(state.dom.raw_get_of(instance, K::AutoLocalize as NameId), Some(Value::Bool(false))) {
+            if !automatic_here(state, instance) {
                 return None;
             }
             visit(id);

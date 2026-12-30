@@ -661,6 +661,20 @@ pub fn walk_crossing(
     placed_now: Option<bool>,
     sounds: &mut Vec<InstanceId>,
 ) -> (f64, [usize; 2], usize, bool) {
+    walk_crossing_priced::<false>(state, reflection, touched, id, placed_now, sounds)
+}
+
+#[doc(hidden)]
+pub fn walk_crossing_priced<const MOUNT: bool>(
+    state: &State,
+    reflection: &Reflection,
+    touched: &mut crate::cost::Touched,
+    id: InstanceId,
+    placed_now: Option<bool>,
+    sounds: &mut Vec<InstanceId>,
+) -> (f64, [usize; 2], usize, bool) {
+    use crate::reflection::{KClass, class_flags::GUI_OBJECT};
+    use crate::services::localization::in_engine::automatic_here;
     let sound_class = state.sounds.sound_class();
     let root = state.dom.at(id);
     let root_part = touched.kind(root.class) == crate::cost::ColdKind::Part;
@@ -675,6 +689,10 @@ pub fn walk_crossing(
         work
     };
     let mut moved_sum = crossing(touched, id, root, root_part);
+    let mut nested_gui = false;
+    // Preorder leaves a disabled branch at the first sibling or shallower node.
+    // The ordinary crossing monomorphization has no localization checks.
+    let mut disabled = if MOUNT && !automatic_here(state, root) { 0 } else { usize::MAX };
     let mut nested = [0usize; 2];
     let mut count = 1usize;
     let mut has_part = root_part;
@@ -685,6 +703,26 @@ pub fn walk_crossing(
             let class = instance.class;
             let part = touched.kind(class) == crate::cost::ColdKind::Part;
             moved_sum += crossing(touched, node, instance, part);
+            // Opting out of localization does not change the hierarchy work.
+            if MOUNT && !nested_gui && depth > 1 && reflection.class(class).flags & GUI_OBJECT != 0
+                && instance.parent.is_some_and(|parent| reflection.class(state.dom.at(parent).class).flags & GUI_OBJECT != 0)
+            {
+                nested_gui = true;
+                moved_sum += crate::cost::MOUNTED_NESTED_GUI;
+            }
+            if MOUNT && depth <= disabled {
+                disabled = usize::MAX;
+                if reflection.is_k(class, KClass::GuiBase2d) {
+                    if !automatic_here(state, instance) {
+                        disabled = depth;
+                    } else if Some(class) == reflection.k(KClass::TextLabel)
+                        && let Some(Value::String(text)) = state.dom.raw_get_of(instance, K::Text as NameId)
+                        && text.as_bytes().utf8_chunks().any(|chunk| crate::cost::lettered_text(chunk.valid()))
+                    {
+                        moved_sum += crate::cost::MOUNTED_LABEL;
+                    }
+                }
+            }
             nested[usize::from(part)] += depth - 1;
             count += 1;
             has_part |= part;
