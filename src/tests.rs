@@ -24389,6 +24389,45 @@ fn a_clone_shows_the_editable_image_its_template_shows() {
 }
 
 #[test]
+fn absolute_gui_reads_pay_once_for_automatic_text_in_a_changed_tree() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        local function Panel(Auto, Mounted)
+            local Screen = Instance.new("ScreenGui")
+            local Label = Instance.new("TextLabel", Screen)
+            local Sibling = Instance.new("Frame", Screen)
+            Label.Text = "Guide"
+            if Auto then Label.AutomaticSize = Enum.AutomaticSize.XY end
+            if Mounted then Screen.Parent = game.Players.LocalPlayer.PlayerGui end
+            return {Label, Sibling}
+        end
+        _G.Panels = {Panel(false, true), Panel(true, false), Panel(true, true), Panel(true, true)}
+        for _, P in _G.Panels do assert(P[2].AbsoluteSize.X >= 0) end
+    "#);
+    for pass in 0..2 {
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let rows = run(&lua, &engine, r#"
+            local function Read(F)
+                local T = os.clock()
+                local Size = F.AbsoluteSize
+                return (os.clock() - T) * 1e6
+            end
+            local Fixed, Loose, A, B = table.unpack(_G.Panels)
+            Read(A[2])
+            Read(A[2])
+            for _, P in _G.Panels do
+                P[1].Text = if P[1].Text == "Guide" then "Station Guide" else "Guide"
+            end
+            print(string.format("%.1f %.1f %.1f %.1f %.1f", Read(Fixed[2]), Read(Loose[2]), Read(A[2]), Read(A[1]), Read(B[2])))
+        "#);
+        let us: Vec<f64> = rows[0].strip_prefix("print: ").unwrap().split_whitespace().map(|n| n.parse().unwrap()).collect();
+        assert!(us[0] < 5.0 && us[1] < 5.0 && us[3] < 5.0, "pass {pass}: {us:?}");
+        assert!((80.0..85.0).contains(&us[2]) && (15.0..20.0).contains(&us[4]), "pass {pass}: {us:?}");
+    }
+}
+
+#[test]
 fn warmed_absolute_gui_reads_pay_for_the_layout_check_and_vector_once() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");

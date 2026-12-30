@@ -31,6 +31,18 @@ pub fn with_pass<R>(engine: &Engine, f: impl FnOnce(&mut Pass) -> R) -> Option<R
 /// Lays out `id`'s tree when it changed (lazy computed-property reads),
 /// then applies pending scrolls.
 pub fn ensure(engine: &Engine, id: InstanceId) {
+    ensure_layout(engine, id, false);
+}
+
+/// A playing client's read of a rectangle can force an automatic text layout before the next render.
+#[doc(hidden)]
+pub fn ensure_rect(engine: &Engine, id: InstanceId) {
+    if may_lay_out(engine, id) {
+        ensure_layout(engine, id, true);
+    }
+}
+
+fn ensure_layout(engine: &Engine, id: InstanceId, rect: bool) {
     crate::gui::wake(engine);
     let _memory = crate::gui::memory_scope();
     with_pass(engine, |pass| {
@@ -42,7 +54,17 @@ pub fn ensure(engine: &Engine, id: InstanceId) {
             pass.l.read_on_server(pass.state, pass.reflection, root);
         }
         if !pass.is_laid_out(root) {
+            let before = pass.l.measured_auto_texts;
             pass.run(root);
+            let count = pass.l.measured_auto_texts - before;
+            if rect && count > 0 && !pass.state.sched.is_muted()
+                && pass.reflection.class(pass.state.dom.at(root).class).is_a(pass.l.ids.c.LayerCollector)
+                && pass.state.dom.is_descendant_of(root, engine.world().game)
+            {
+                let price = pass.l.measured_text_read(count);
+                pass.state.sched.charge(price);
+                crate::boundary::add_cost(price);
+            }
         }
         // (every pending scroll is applied here)
         pass.process_scrolls();

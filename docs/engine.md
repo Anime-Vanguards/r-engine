@@ -458,7 +458,7 @@ The render step: `BindToRenderStep` callbacks → `TweenService` step → single
 
 `os.clock`, `tick`, `DateTime`, `elapsedTime`, and `GetServerTimeNow` advance within each frame by deterministic, client-calibrated work charges so frame-budgeted scripts behave like they do in Roblox:
 
-- **Layout reads.** On a playing client the work clock adds 15 ns to a GUI object's `AbsoluteRotation` read and 26 ns to `AbsolutePosition` and `AbsoluteSize`. The latter include the 11 ns to return a Vector2. A layout pass that updates the object keeps its own charge.
+- **Layout reads.** On a playing client the work clock adds 15 ns to a GUI object's `AbsoluteRotation` read and 26 ns to `AbsolutePosition` and `AbsoluteSize`. The latter include the 11 ns to return a Vector2. When a position or size read forces automatic text measurement in a mounted GUI, the first such layout in a frame adds 80 µs and later ones add 15 µs each. Each additional automatic text measurement in the same pass adds 5 µs. A read of an unrelated sibling can receive the charge earlier than in Studio.
 
 - **Class tests.** On a playing client, `instance:IsA(name)` with a string costs 5 ns more than the call and method charges alone. The extra charge models the measured difference between that spelling and calling the saved function with the instance. Saved calls and the `isA` alias keep their usual prices. Measurements in Studio 0.751 covered repeated calls. Unknown class names remain underestimated.
 

@@ -103,6 +103,7 @@ pub struct Layout {
     /// How many times the count of reads started again, and whether any was counted since
     read_span: u64,
     was_read: bool,
+    measured_text_on_read: bool,
     pub ids: Ids,
     pub pixel_scale: f64,
     pub edit_mode: bool,
@@ -176,6 +177,9 @@ pub struct Layout {
     #[doc(hidden)]
     pub open: Vec<(InstanceId, [f64; 4], Option<Rect>, f64)>,
     pub stats: Stats,
+    /// Text layouts that also determine their object's automatic size.
+    #[doc(hidden)]
+    pub measured_auto_texts: u64,
     /// Whether a style changed anything here yet (styled.rs [`crate::gui::styled::Seen`]: until then the pass reads own values
     /// behind one test, and no object has a pseudo-instance)
     pub styled: crate::gui::styled::Seen,
@@ -254,6 +258,7 @@ impl Layout {
             reads: Slots::default(),
             read_span: 0,
             was_read: false,
+            measured_text_on_read: false,
             ids: Ids::of(reflection),
             // (a server lays its GUI out on an 800 x 600 screen with no inset and no device scale: measured in Roblox 0.747, a
             // ScreenGui's AbsoluteSize, and a (0.5, 0.25) frame at (0.5, 0.5) in it 400 x 150 at (400, 300))
@@ -292,6 +297,7 @@ impl Layout {
             carry_apply: None,
             open: Vec::new(),
             stats: Stats::default(),
+            measured_auto_texts: 0,
             styled: Default::default(),
             pseudo_pages: FxHashMap::default(),
             page_turns: Vec::new(),
@@ -605,6 +611,7 @@ impl Layout {
     pub fn restart_reads(&mut self) {
         if self.was_read {
             self.was_read = false;
+            self.measured_text_on_read = false;
             self.read_span += 1;
         }
     }
@@ -613,6 +620,14 @@ impl Layout {
     #[doc(hidden)]
     pub fn was_read(&self) -> bool {
         self.was_read
+    }
+
+    /// Studio 0.751 clients reading AbsoluteSize after changing automatic text. A single label added
+    /// 80 us on the first pass, 15 on a second pass in the same frame and four then added 29 us.
+    #[doc(hidden)]
+    pub fn measured_text_read(&mut self, count: u64) -> f64 {
+        let first = !std::mem::replace(&mut self.measured_text_on_read, true);
+        (if first { 65e-6 } else { 0.0 }) + 15e-6 + count.saturating_sub(1) as f64 * 5e-6
     }
 
     /// Whether the per-frame pass returns at once (install.rs `update_all`): every root it lays out was laid out at this layout
