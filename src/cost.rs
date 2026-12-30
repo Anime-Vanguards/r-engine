@@ -3218,6 +3218,13 @@ pub fn placed_walk(ancestors: usize) -> f64 {
 /// as a client's does, where the engine's own checks, its own Luau's calls among them, read the homes the dom keeps).
 pub const ANCESTOR_STEP: f64 = 1.2e-9;
 
+/// A playing client's IsAncestorOf or IsDescendantOf with an Instance argument, beyond
+/// method dispatch. Studio 0.751 took about 52 ns through eight parents, 69 at 32 and
+/// 145 at 128 after subtracting the empty loop. Keep the long-chain rate above that.
+pub fn relationship(steps: usize) -> f64 {
+    26e-9 + steps.min(128).saturating_sub(10) as f64 * 0.8e-9 + steps.saturating_sub(128) as f64 * ANCESTOR_STEP
+}
+
 /// A playing client's class search, before reading the class name and walking the parents. Stored
 /// calls start here. A direct namecall took another 3 to 4 ns in Studio (docs/engine.md, walk670).
 pub const ANCESTOR_CLASS: f64 = 35e-9;

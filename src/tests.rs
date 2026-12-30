@@ -24381,6 +24381,45 @@ fn warmed_absolute_gui_reads_pay_for_the_layout_check_and_vector_once() {
 }
 
 #[test]
+fn relationship_walks_share_the_short_client_price_through_either_dispatch() {
+    for run_context in [super::RunContext::Client, super::RunContext::Server] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, r#"
+            local Client = game:GetService("RunService"):IsClient()
+            local Root = Instance.new("Folder")
+            local Nodes = {[0] = Root}
+            for I = 1, 160 do Nodes[I] = Instance.new("Folder", Nodes[I-1]) end
+            local function Cost(F, A, B)
+                -- The first two calls still pay FIRST_CALL or AGAIN.
+                F(A, B)
+                F(A, B)
+                local T = os.clock()
+                for I = 1, 200 do F(A, B) end
+                return (os.clock() - T) * 1e9 / 200
+            end
+            local function Check(Depth, Value)
+                local Expected = if Client then 26 + math.max(0, math.min(Depth, 128) - 10) * 0.8
+                    + math.max(0, Depth - 128) * 1.2 else Depth * 1.2
+                assert(math.abs(Value - Expected) < 0.10, `{Depth}: {Value} vs {Expected} ns`)
+            end
+            for _, Depth in {0, 1, 10, 11, 128, 129, 160} do
+                local Leaf = Nodes[Depth]
+                local Other = Instance.new("Folder")
+                for _, F in {Root.IsAncestorOf, function(A, B) return A:IsAncestorOf(B) end} do
+                    Check(Depth, Cost(F, Root, Leaf) - Cost(F, Root, nil))
+                    Check(Depth, Cost(F, Other, Leaf) - Cost(F, Other, nil))
+                end
+                for _, F in {Root.IsDescendantOf, function(A, B) return A:IsDescendantOf(B) end} do
+                    Check(Depth, Cost(F, Leaf, Root) - Cost(F, Leaf, nil))
+                    Check(Depth, Cost(F, Leaf, Other) - Cost(F, Leaf, nil))
+                end
+            end
+        "#);
+    }
+}
+
+#[test]
 fn class_ancestor_prices_cover_name_length_hits_and_walks_on_playing_clients() {
     for run_context in [super::RunContext::Client, super::RunContext::Server] {
         let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
