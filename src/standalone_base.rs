@@ -15,6 +15,7 @@ mod cost {
     use r_engine_base::cost::*;
     use r_engine_base::reflection::{ClassId, Reflection};
     mod tests;
+    include!("cost/kept_tests.rs");
 }
 
 mod value {

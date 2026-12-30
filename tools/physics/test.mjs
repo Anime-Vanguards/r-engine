@@ -1483,7 +1483,7 @@ test("Pass 1 is skipped only for scenes their birth replays score alone, and a r
 	assert.ok(!Object.hasOwn(skippedRun(), "physicsClock"));
 });
 
-test("boards share the worker budget fairly, a board whose process ended leaves the ledger, and the queue runs the longest job first", async () => {
+test("boards share the worker budget fairly, a board whose process ended leaves the ledger, and the queue runs the longest job first", async t => {
 	assert.equal(machineBudget(4000, 32), 2);
 	assert.equal(machineBudget(64000, 32), 24);
 	assert.equal(machineBudget(64000, 12), 4);
@@ -1496,12 +1496,27 @@ test("boards share the worker budget fairly, a board whose process ended leaves 
 		const me = joinPool({ env, budget: () => 24 });
 		assert.equal(me.boards(), 1, "a board whose process ended stays in the ledger");
 		assert.ok(me.share() < 24, "a new board starts below its share");
-		await new Promise(resolve => setTimeout(resolve, 3000));
+		// Advance only the startup ramp. Keep the ledger, process checks and lock timeouts real.
+		const now = Date.now;
+		let elapsed = 3000;
+		const clock = t.mock.method(Date, "now", () => now() + elapsed);
 		assert.equal(me.share(), 24);
 		// A second board (another process) is counted while it runs.
 		const href = JSON.stringify(pathToFileURL(path.join(here, "board-pool.mjs")).href);
-		const other = spawnSync(process.execPath, ["-e", `import(${href}).then(m => { const p = m.joinPool({ budget: () => 24 }); setTimeout(() => console.log(p.share()), 3000); })`], { encoding: "utf8", env });
-		assert.equal(other.stdout.trim(), "12", other.stderr);
+		const other = spawnSync(process.execPath, ["-e", `
+			import(${href}).then(m => {
+				const p = m.joinPool({ budget: () => 24 });
+				const now = Date.now;
+				Date.now = () => now() + 3000;
+				console.log(p.share(), p.boards());
+			});
+		`], { encoding: "utf8", env });
+		assert.equal(other.status, 0, other.stderr);
+		assert.equal(other.stdout.trim(), "12 2");
+		elapsed += 3000;
+		assert.equal(me.share(), 24);
+		assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "slots.json"), "utf8")).boards), [String(process.pid)]);
+		clock.mock.restore();
 		me.leave();
 		assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "slots.json"), "utf8")).boards), [], "the child's entry outlived it");
 	} finally { fs.rmSync(dir, { recursive: true, force: true }); }

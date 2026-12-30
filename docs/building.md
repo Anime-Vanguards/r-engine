@@ -80,7 +80,8 @@ The library is compiled once, for the program and for its tests, which are crate
 For work clock, client profile and value changes, run `cargo test --profile iter --locked -p r-engine-test-base --test base -- cost:: client_profile:: value::`.
 This runs the same cases as the pair and in-rest suites against the production Base library. It still builds Luau.
 The first run can recompile dependencies with fewer features. Later edits to Base code only rebuild Base and this test target.
-Use the regular suites for checks that involve the rest of the engine, including VM counters.
+The `cost::` filter includes the check that saved VM counters give the same price as the full counters.
+Use the regular suites for checks that need a running VM or the rest of the engine.
 
 For geometry, contacts, pivot pairs and solver clocks, run `cargo test --profile iter --locked -p r-engine-test-solver --test solver world::`.
 This uses the production Solver and Support crates and the same 46 cases as the two world suites. These tests run without Luau.
