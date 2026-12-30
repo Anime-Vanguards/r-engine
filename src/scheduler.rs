@@ -1396,6 +1396,25 @@ impl Scheduler {
         self.schedule(true, kind, 0.0, thread, Vec::new(), started);
     }
 
+    /// Place the selected resumptions in the requested order in their own frame-start
+    /// slots. Preserve dues, task state and the positions of all unrelated timers.
+    #[doc(hidden)]
+    pub fn order_frame_start(&mut self, order: &[u64]) {
+        if order.is_sorted() {
+            return;
+        }
+        let mut slots = order.to_vec();
+        slots.sort_unstable();
+        let moves: FxHashMap<_, _> = order.iter().copied().zip(slots).collect();
+        let mut timers = std::mem::take(&mut self.legacy_timers).into_vec();
+        for timer in &mut timers {
+            if let Some(&slot) = moves.get(&timer.sequence) {
+                timer.sequence = slot;
+            }
+        }
+        self.legacy_timers = BinaryHeap::from(timers);
+    }
+
     /// task.cancel of a thread it could not close: the scheduler never resumes it again. Entries go once their thread
     /// is dead, so the list holds only live threads (keyed by a bare address that was never released, a new
     /// thread allocated where a collected cancelled one had been was never resumed, and its task.defer was lost).

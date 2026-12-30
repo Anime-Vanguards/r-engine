@@ -74,6 +74,8 @@ pub struct Loader {
     clip_copies: FxHashMap<String, InstanceId>,
     /// The provider owns a request even if all the callers waiting on it have been cancelled.
     pending_copies: FxHashMap<String, PendingCopies>,
+    /// Last clip needed, submission order and the admitted frame-start timer.
+    preload_waiters: Vec<(usize, usize, u64)>,
     /// Responses delivered at frame start, kept only until PreAnimation.
     responses: FxHashMap<String, PendingCopies>,
     /// Registered KeyframeSequences a track loaded before AnimationClipProvider gave out a copy ([`loaded_as_registered`])
@@ -97,6 +99,7 @@ pub struct Loader {
 struct PendingCopies {
     sequence: Option<InstanceId>,
     clip: bool,
+    preload: bool,
 }
 
 #[doc(hidden)]
@@ -765,14 +768,38 @@ pub fn loaded_as_registered(engine: &Engine, uri: &str) -> bool {
     !slot.loaded.contains(key) && !slot.clip_copies.contains_key(key)
 }
 
-/// Whether a new track of the registered clip `uri` has it at once: one of an `active://` id, and of a clip that a track, or
-/// GetAnimationClipAsync or PreloadAsync, has loaded before. The first tracks of any other take it a frame later
-/// (`registered_arrivals`; tools/parity/probes/animation_registered_arrival.luau).
+/// Whether the clip's preparation has already been paid for. A pending preload counts here,
+/// even while a new track is still waiting for its header.
 #[doc(hidden)]
 pub fn is_loaded(engine: &Engine, uri: &str) -> bool {
     let key = uri.trim();
     let slot = loader(engine).borrow();
     is_active(key) || (slot.loaded.contains(key) && !slot.pending_copies.get(key).is_some_and(|request| request.clip))
+}
+
+/// A playing client's first PreloadAsync prepares a registered sequence before its caller resumes.
+/// The request belongs to the provider, so cancelling the caller cannot strand a waiting track.
+#[doc(hidden)]
+pub fn pending_preload(engine: &Engine, uri: &str) -> bool {
+    let key = uri.trim();
+    let mut slot = loader(engine).borrow_mut();
+    if !matches!(slot.snapshots.get(key), Some(Some(clip)) if !clip.curve) {
+        return false;
+    }
+    slot.pending_copies.entry(key.to_string()).or_default().preload = true;
+    true
+}
+
+/// Registered clip deliveries lead, followed by callers as their last clip completes.
+/// File downloads and the sequence and clip providers do not join this batch.
+#[doc(hidden)]
+pub fn preload_waiter(engine: &Engine, rank: usize, submitted: usize, sequence: u64) {
+    loader(engine).borrow_mut().preload_waiters.push((rank, submitted, sequence));
+}
+
+#[doc(hidden)]
+pub fn track_ready(engine: &Engine, uri: &str) -> bool {
+    is_loaded(engine, uri) && !loader(engine).borrow().pending_copies.get(uri.trim()).is_some_and(|request| request.preload)
 }
 
 /// The first getter for a stored sequence in a playing client. After a clip lookup, the other
@@ -818,6 +845,12 @@ pub fn wait_for_clip(engine: &Engine, uri: &str) {
 pub fn finish_copies(engine: &Engine) -> bool {
     let Some(extension) = engine.extension::<super::AnimationExtension>() else { return false };
     let mut slot = extension.loader.borrow_mut();
+    if !slot.preload_waiters.is_sorted() {
+        slot.preload_waiters.sort_unstable();
+        let order: Vec<_> = slot.preload_waiters.iter().map(|&(_, _, sequence)| sequence).collect();
+        engine.state.borrow_mut().sched.order_frame_start(&order);
+    }
+    slot.preload_waiters.clear();
     if slot.pending_copies.is_empty() {
         return false;
     }
@@ -832,6 +865,11 @@ pub fn finish_copies(engine: &Engine) -> bool {
 }
 
 impl Loader {
+    #[doc(hidden)]
+    pub fn preload_responses(&self) -> impl Iterator<Item = &str> {
+        self.responses.iter().filter(|(_, request)| request.preload).map(|(key, _)| key.as_str())
+    }
+
     /// At frame start, a waiting track receives either provider's response. A track requested
     /// from a sequence response misses that same frame's PreAnimation. A clip copy is playable already.
     #[doc(hidden)]

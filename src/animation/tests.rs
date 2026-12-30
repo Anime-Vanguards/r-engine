@@ -1342,6 +1342,225 @@ fn callback_reports_can_arrive_early_but_the_call_returns_after_render() {
 }
 
 #[test]
+fn pending_registered_preload_defers_the_track_header_but_prepares_only_once() {
+    check(
+        r#"
+        task.wait()
+        local _, Animator = Rig()
+        local Content = game:GetService("ContentProvider")
+        for i, Cancel in {false, true} do
+            local A = Sequence({ {0, 0}, {i, 1} })
+            local B = A:Clone()
+            local Resumed = false
+            local Thread = task.spawn(function()
+                Content:PreloadAsync({A})
+                Resumed = true
+                assert(Animator:LoadAnimation(B).Length == i)
+            end)
+            if Cancel then task.cancel(Thread) end
+            local T = os.clock()
+            local First, Second = Animator:LoadAnimation(A), Animator:LoadAnimation(B)
+            assert((os.clock() - T) * 1e6 < 100)
+            assert(not Resumed and First.Length == 0 and Second.Length == 0)
+            task.wait(0.06)
+            assert(Resumed ~= Cancel and First.Length == i and Second.Length == i)
+            assert(Animator:LoadAnimation(A).Length == i)
+        end
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn overlapping_registered_preloads_deliver_callbacks_by_asset_before_callers_return() {
+    check(
+        r#"
+        task.wait()
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local B = Sequence({ {0, 0}, {2, 1} })
+        local Log = {}
+        for I, Item in {A, B, A:Clone()} do
+            task.spawn(function()
+                Content:PreloadAsync({Item}, function(Key)
+                    assert(Key == Item.AnimationId)
+                    table.insert(Log, "C" .. I)
+                    if I == 1 then
+                        task.wait(0.04)
+                        table.insert(Log, "Done")
+                    end
+                end)
+                table.insert(Log, "R" .. I)
+            end)
+        end
+        assert(#Log == 0)
+        task.wait(0.12)
+        assert(table.concat(Log, " ") == "C1 C3 C2 R1 R3 R2 Done", table.concat(Log, " "))
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn a_registered_preload_batch_reports_every_item_before_the_overlapping_callers_return() {
+    check(
+        r#"
+        task.wait()
+        local Content = game:GetService("ContentProvider")
+        for I = 1, 2 do
+            local A = Sequence({ {0, 0}, {I, 1} })
+            local B = if I == 1 then A:Clone() else Sequence({ {0, 0}, {3, 1} })
+            local Log = {}
+            for Index, Items in {{A, B}, {B:Clone()}} do
+                task.spawn(function()
+                    Content:PreloadAsync(Items, function(Id)
+                        table.insert(Log, "C" .. Index .. (Id == A.AnimationId and "A" or "B"))
+                    end)
+                    table.insert(Log, "R" .. Index)
+                end)
+            end
+            task.wait(0.06)
+            local Expected = if I == 1 then "C1A C1A C2A R1 R2" else "C1A C1B C2B R1 R2"
+            assert(table.concat(Log, " ") == Expected, table.concat(Log, " "))
+        end
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn shared_registered_items_notify_by_clip_and_resume_after_the_last_required_clip() {
+    check(
+        r#"
+        task.wait()
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local B = Sequence({ {0, 0}, {2, 1} })
+        local Log = {}
+        for Index, Items in {{A, B}, {A:Clone()}, {B:Clone(), A:Clone()}} do
+            task.spawn(function()
+                Content:PreloadAsync(Items, function(Id)
+                    table.insert(Log, "C" .. Index .. (Id == A.AnimationId and "A" or "B"))
+                end)
+                table.insert(Log, "R" .. Index)
+            end)
+        end
+        task.wait(0.06)
+        local Expected = "C1A C2A C3A C1B C3B R2 R1 R3"
+        assert(table.concat(Log, " ") == Expected, table.concat(Log, " "))
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn an_early_registered_callback_keeps_its_place_among_pending_callers() {
+    check(
+        r#"
+        task.wait()
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local B = Sequence({ {0, 0}, {2, 1} })
+        Content:PreloadAsync({B})
+        local Log = {}
+        for Index, Item in {A, B} do
+            task.spawn(function()
+                Content:PreloadAsync({Item}, function()
+                    table.insert(Log, "C" .. Index)
+                end)
+                table.insert(Log, "R" .. Index)
+            end)
+        end
+        assert(#Log == 0)
+        task.wait(0.06)
+        assert(table.concat(Log, " ") == "C2 C1 R2 R1", table.concat(Log, " "))
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn a_registered_preload_issued_after_provider_arrival_waits_for_the_next_batch() {
+    check(
+        r#"
+        task.wait()
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local B = Sequence({ {0, 0}, {2, 1} })
+        local C = Sequence({ {0, 0}, {3, 1} })
+        local Run = game:GetService("RunService")
+        local Started, Received
+        local Beats = 0
+        Run.Heartbeat:Connect(function() Beats += 1 end)
+        task.spawn(function()
+            Provider:GetKeyframeSequenceAsync(C.AnimationId)
+            Started = Beats
+            Content:PreloadAsync({B}, function()
+                Received = Beats
+            end)
+        end)
+        Content:PreloadAsync({A})
+        assert(Started ~= nil)
+        task.wait(0.06)
+        assert(Received == Started + 1, `{Started} -> {Received}`)
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn a_partly_ready_registered_list_keeps_priority_over_a_later_request_for_its_last_item() {
+    check(
+        r#"
+        task.wait()
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local B = Sequence({ {0, 0}, {2, 1} })
+        Content:PreloadAsync({A})
+        local Log = {}
+        for Index, Items in {{A, B}, {B:Clone()}} do
+            task.spawn(function()
+                Content:PreloadAsync(Items, function(Id)
+                    table.insert(Log, "C" .. Index .. (Id == A.AnimationId and "A" or "B"))
+                end)
+                table.insert(Log, "R" .. Index)
+            end)
+        end
+        task.wait(0.06)
+        assert(table.concat(Log, " ") == "C1A C1B C2B R1 R2", table.concat(Log, " "))
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn cancelling_a_pending_registered_preload_keeps_the_callback_and_status_change() {
+    check(
+        r#"
+        task.wait()
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local Id = A.AnimationId
+        local Reported, Returned = 0, false
+        local Thread = task.spawn(function()
+            Content:PreloadAsync({A}, function(Key, Status)
+                assert(Key == Id and Status == Enum.AssetFetchStatus.Success)
+                assert(Content:GetAssetFetchStatus(Key) == Status)
+                Reported += 1
+            end)
+            Returned = true
+        end)
+        assert(Content:GetAssetFetchStatus(Id) == Enum.AssetFetchStatus.Loading)
+        task.cancel(Thread)
+        task.wait(0.06)
+        assert(Reported == 1 and not Returned)
+        assert(Content:GetAssetFetchStatus(Id) == Enum.AssetFetchStatus.Success)
+        "#,
+        1.0,
+    );
+}
+
+#[test]
 fn a_cancelled_registered_preload_stays_cancelled_and_empty_lists_do_not_wait() {
     check(
         r#"

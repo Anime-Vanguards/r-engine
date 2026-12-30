@@ -1351,7 +1351,13 @@ fn schedule_wait(lua: &Lua, engine: &Rc<Engine>, args: Args, point: WaitPoint) -
     match point {
         WaitPoint::Task => state.sched.schedule_call(TimerKind::Wait, delay, thread, Vec::new()),
         WaitPoint::Advance => state.sched.schedule_advance(delay, thread),
-        WaitPoint::FrameStart => state.sched.schedule_frame_start(thread, TimerKind::Wait),
+        WaitPoint::FrameStart => {
+            state.sched.schedule_frame_start(thread, TimerKind::Wait);
+            if let Some(rank) = args.number(1) {
+                let submitted = args.number(2).unwrap_or_default() as usize;
+                crate::animation::source::preload_waiter(engine, rank as usize, submitted, state.sched.timer_sequence);
+            }
+        }
     }
     Err(Flow::Yield)
 }

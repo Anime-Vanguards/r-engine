@@ -1301,7 +1301,10 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 }
                 found.raw_set(index, list)?;
             }
-            Ok((wait, found, never, ready, separate, before_animation))
+            // An earlier provider can resume and issue another request before the old
+            // response's callback worker runs. Those requests belong to different frames.
+            let response_frame = before_animation.then(|| e.state.borrow().sched.heartbeat_count + 1);
+            Ok((wait, found, never, ready, separate, response_frame))
         })?,
     )?;
     if engine.state.borrow().editable.is_some() {

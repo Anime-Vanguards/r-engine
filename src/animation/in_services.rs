@@ -169,6 +169,9 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
             } else if loads && !server && !engine.options.edit_mode() && matches!(asset, Asset::Animation(_)) {
                 if first_clip {
                     charge_sequence(engine, uri, crate::cost::prepare_sequence);
+                    if source::pending_preload(engine, uri) {
+                        content_provider::set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
+                    }
                 }
                 // A registered clip has no download. Even a repeat PreloadAsync of its Animation
                 // yields on a playing client (Studio 0.751). services.luau selects the resumption point.
@@ -294,7 +297,7 @@ fn load_track(
             wait = Wait::UnplacedRegistered(found);
             None
         }
-        Some(found) if !source::is_loaded(engine, &uri) => {
+        Some(found) if !source::track_ready(engine, &uri) => {
             if source::needs_provider_response(engine, &uri, false) {
                 content_provider::finish(engine, &uri, true);
             }
@@ -756,6 +759,9 @@ fn deliver_arrived(engine: &Rc<Engine>, shared: &Shared, names: &Names, mut raw:
 pub fn provider_arrivals(engine: &Rc<Engine>) {
     if !source::finish_copies(engine) {
         return;
+    }
+    for uri in source::loader(engine).borrow().preload_responses() {
+        content_provider::finish(engine, uri, true);
     }
     let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
     let mut raw = Vec::new();

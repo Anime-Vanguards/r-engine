@@ -1462,7 +1462,7 @@ fn placed(engine: &Engine, animations: &mut Animations, names: &Names, state: &m
                 if !clip.curve {
                     source::loaded_as_registered(engine, &uri);
                 }
-                if source::is_loaded(engine, &uri) {
+                if source::track_ready(engine, &uri) {
                     given.push((id, clip));
                 } else {
                     animations.set_wait(id, Wait::Registered(clip));

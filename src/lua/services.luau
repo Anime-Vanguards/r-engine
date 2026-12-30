@@ -1217,15 +1217,15 @@ end)
 
 local ContentIdArg -- ContentProvider (ContentIdArg, a method's ContentId argument, is defined at this file's end: it moves no line)
 -- Preload each Animation and Sound among the items and their descendants, the images and meshes others name, and direct content ids.
--- Poll live downloads before waiting out any first-fetch latency. Publish the final status even without
--- a callback, before the callback can query it.
+-- Poll live downloads before waiting out any first-fetch latency. Publish status before notifying callbacks.
 Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
-	local Wait, Assets, Never, Ready, Separate, BeforeAnimation = R.PreloadAssets(Items, true, Callback and coroutine.isyieldable())
+	local Wait, Assets, Never, Ready, Separate, ResponseFrame = R.PreloadAssets(Items, true, Callback and coroutine.isyieldable())
 	if Never and not coroutine.isyieldable() then error("thread is not yieldable", 0) end
 	while Wait == nil and coroutine.isyieldable() do
 		task.wait()
 		Wait, Assets, Never = R.PreloadAssets(Items, false)
 	end
+	if ResponseFrame and coroutine.isyieldable() then return R.WaitRegistered(Items, Assets, Callback, Ready, ResponseFrame) end
 	if Ready then
 		task.defer(coroutine.running())
 		coroutine.yield()
@@ -1235,7 +1235,7 @@ Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
 		end
 	end
 	if Wait and Wait > 0 then
-		if BeforeAnimation then R.WaitPreload() else task.wait(Wait) end
+		if ResponseFrame then R.WaitPreload() else task.wait(Wait) end
 	elseif coroutine.isyieldable() and (function() for _, Item in Items do if type(Item) == "string" then return true end end return false end)() then
 		task.wait() -- (a content id is fetched: a frame here, not measured. With nothing to load, an empty list or instances, a 0.747 client and
 	end -- server return at once, where the thread can yield or not: no frame passes, a task.defer before has not run; yield_refused.luau)
@@ -5674,6 +5674,61 @@ R.ScaleMembers = function(Model, Self, Old, Scale)
 			Self[Name] = New
 		end
 		R.KeepAtScaleOne(Model, Self, Index, RawGet(Self, Name), First.X, First.Y, if Kind == "Vector2" then 0 else First.Z)
+	end
+end
+
+-- One response per registered clip. Its notifications survive cancellation of a caller.
+-- Detach the batch before notifying anyone so a callback can request another clip.
+do
+	local Pending
+	local function Deliver(Batch)
+		R.WaitPreload(nil, 0)
+		if Pending == Batch then Pending = nil end
+		for _, Group in Batch.Order do
+			R.FinishPreload(Group.Id, true)
+			for _, Callback in Group.Callbacks do
+				task.spawn(Callback, Group.Id, EnumItem("AssetFetchStatus", "Success"))
+			end
+		end
+	end
+
+	R.WaitRegistered = function(Items, Assets, Callback, Ready, Frame)
+		local Batch = Pending
+		if not Batch or Batch.Frame ~= Frame then
+			Batch = { Frame = Frame, Order = {}, ById = {}, Count = 0 }
+		end
+		-- An early callback can defer the caller. Break ties in the original submission order.
+		Batch.Count += 1
+		local Submitted = Batch.Count
+		local Last = 1 -- a request that was already ready
+		for Index = 1, rawlen(Items) do
+			local Held = Assets[Index]
+			if not Held then continue end
+			for _, Entry in Held do
+				local Id = Entry[1]
+				local Group = Batch.ById[Id]
+				if not Group then
+					Group = { Id = Id, Rank = #Batch.Order + 2, Callbacks = {} }
+					table.insert(Batch.Order, Group)
+					Batch.ById[Id] = Group
+				end
+				if Callback then table.insert(Group.Callbacks, Callback) end
+				Last = math.max(Last, Group.Rank)
+			end
+		end
+		if Pending ~= Batch and #Batch.Order > 0 then
+			Pending = Batch
+			task.spawn(Deliver, Batch)
+		end
+		if Ready then
+			task.defer(coroutine.running())
+			coroutine.yield()
+			for _, Entry in Ready do
+				R.FinishPreload(Entry[1], true)
+				task.spawn(Callback, Entry[1], EnumItem("AssetFetchStatus", "Success"))
+			end
+		end
+		R.WaitPreload(nil, Last, Submitted)
 	end
 end
 return true
