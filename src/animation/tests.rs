@@ -1534,6 +1534,87 @@ fn a_partly_ready_registered_list_keeps_priority_over_a_later_request_for_its_la
 }
 
 #[test]
+fn shared_registered_preloads_report_success_before_the_last_occurrence() {
+    let (lua, engine) = start("play");
+    // The test place runs handlers immediately. A bare test engine defaults to Deferred.
+    engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+    run(
+        &lua, &engine,
+        r#"
+        task.wait()
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local Id = A.AnimationId
+        local Events = {}
+        local function Record(Event)
+            table.insert(Events, Event .. Content:GetAssetFetchStatus(Id).Name:sub(1, 1))
+        end
+        local Changed = Content:GetAssetFetchStatusChangedSignal(Id)
+        Changed:Connect(function(Status) Record(Status.Name:sub(1, 1)) end)
+        local function Callback(Key, Status)
+            assert(Key == Id and Status == Enum.AssetFetchStatus.Success)
+            Record("C")
+        end
+        Content:PreloadAsync({ A, A, A }, Callback)
+        assert(table.concat(Events, " ") == "LL CS CS SS CS", table.concat(Events, " "))
+        table.clear(Events)
+        Content:PreloadAsync({ A, A }, Callback)
+        assert(table.concat(Events, " ") == "LS SS CS LS SS CS", table.concat(Events, " "))
+        table.clear(Events)
+        Content:PreloadAsync({ A })
+        assert(table.concat(Events, " ") == "LS SS", table.concat(Events, " "))
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn a_plain_registered_request_counts_as_the_last_waiter() {
+    let (lua, engine) = start("play");
+    engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+    run(
+        &lua, &engine,
+        r#"
+        task.wait()
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local Events = {}
+        local function Log(Value) table.insert(Events, Value) end
+        Content:GetAssetFetchStatusChangedSignal(A.AnimationId):Connect(function(Value) Log(Value.Name) end)
+        task.spawn(function()
+            Content:PreloadAsync({ A }, function() Log("Callback") end)
+            Log("First")
+        end)
+        Content:PreloadAsync({ A })
+        Log("Second")
+        assert(table.concat(Events, " ") == "Loading Callback Success First Second", table.concat(Events, " "))
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn a_registered_response_respects_deferred_listeners() {
+    check(
+        r#"
+        task.wait()
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local Events = {}
+        Content:GetAssetFetchStatusChangedSignal(A.AnimationId):Connect(function(Value)
+            table.insert(Events, Value.Name)
+        end)
+        Content:PreloadAsync({ A }, function()
+            table.insert(Events, "Callback")
+        end)
+        task.wait(0.06)
+        assert(table.concat(Events, " ") == "Loading Callback Success", table.concat(Events, " "))
+        "#,
+        1.0,
+    );
+}
+
+#[test]
 fn cancelling_a_pending_registered_preload_keeps_the_callback_and_status_change() {
     check(
         r#"

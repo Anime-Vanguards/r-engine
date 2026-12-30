@@ -1261,6 +1261,15 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     if engine.options.studio && !engine.options.server() && !engine.options.edit_mode() {
         r.set("WaitPreload", super::globals::wait_preload(lua, engine)?)?;
+        let engine = engine.clone();
+        let provider = engine.clone();
+        r.set("GroupRegistered", super::lua_fn(lua, move |_, uri: String| {
+            crate::services::content_provider::group_registered(&provider, &uri);
+            Ok(())
+        })?)?;
+        r.set("ReportRegistered", super::lua_fn(lua, move |lua, (uri, warm): (String, bool)| {
+            crate::services::content_provider::report_registered(lua, &engine, &uri, warm)
+        })?)?;
     }
     r.set(
         "PreloadAssets",

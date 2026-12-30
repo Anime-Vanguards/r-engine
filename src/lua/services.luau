@@ -5685,9 +5685,9 @@ do
 		R.WaitPreload(nil, 0)
 		if Pending == Batch then Pending = nil end
 		for _, Group in Batch.Order do
-			R.FinishPreload(Group.Id, true)
-			for _, Callback in Group.Callbacks do
-				task.spawn(Callback, Group.Id, EnumItem("AssetFetchStatus", "Success"))
+			for Index, Callback in Group.Callbacks do
+				if Index == #Group.Callbacks then R.ReportRegistered(Group.Id, false) end
+				if Callback then task.spawn(Callback, Group.Id, EnumItem("AssetFetchStatus", "Success")) end
 			end
 		end
 	end
@@ -5706,13 +5706,19 @@ do
 			if not Held then continue end
 			for _, Entry in Held do
 				local Id = Entry[1]
+				if not Callback and R.FetchStatus(Id) == "Success" then
+					Ready = Ready or {}
+					table.insert(Ready, Entry)
+					continue
+				end
 				local Group = Batch.ById[Id]
 				if not Group then
+					R.GroupRegistered(Id)
 					Group = { Id = Id, Rank = #Batch.Order + 2, Callbacks = {} }
 					table.insert(Batch.Order, Group)
 					Batch.ById[Id] = Group
 				end
-				if Callback then table.insert(Group.Callbacks, Callback) end
+				table.insert(Group.Callbacks, Callback or false)
 				Last = math.max(Last, Group.Rank)
 			end
 		end
@@ -5724,8 +5730,8 @@ do
 			task.defer(coroutine.running())
 			coroutine.yield()
 			for _, Entry in Ready do
-				R.FinishPreload(Entry[1], true)
-				task.spawn(Callback, Entry[1], EnumItem("AssetFetchStatus", "Success"))
+				R.ReportRegistered(Entry[1], true)
+				if Callback then task.spawn(Callback, Entry[1], EnumItem("AssetFetchStatus", "Success")) end
 			end
 		end
 		R.WaitPreload(nil, Last, Submitted)
