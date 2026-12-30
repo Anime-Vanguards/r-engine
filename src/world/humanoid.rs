@@ -24,7 +24,7 @@
 //!   every Humanoid it steps, and sets Health 0; a client only those it moves, and leaves their Health. In order: Sit and
 //!   PlatformStand go off as the state is left, a Humanoid this side moves, whose Health was above 0 at the step before, has its
 //!   model's joints broken (BreakJointsOnDeath, as Model:BreakJoints breaks them), Health is set to 0, then the left state's event,
-//!   Died and StateChanged. A server sets the Health of a dead one back to 0 at every step. Died fires again as Dead is left
+//!   Died and StateChanged. A server sets the Health of a dead one back to 0 at each step with a root. Died fires again as Dead is left
 //!   (ChangeState after a death does that).
 //! - **States.** ChangeState takes an item, a number cut toward zero or a name (an unknown name is None) and returns at once; the
 //!   last request of a frame is taken at the step, before death is looked at, whatever SetStateEnabled says (ChangeState(Dead) kills
@@ -696,8 +696,9 @@ fn step_one(engine: &Rc<Engine>, names: &Names, id: InstanceId, delta: f64) -> b
         let face = frame.root.and_then(|root| face_camera(engine, names, id, root));
         sync_controller(engine, names, id, frame.root, face);
     }
-    // (a server's dead Humanoid: its Health goes back to 0)
-    if frame.server {
+    // Death itself drains Health even on losing the root. Only a rig still stepped with a root
+    // (including the fallback torso) keeps draining later writes.
+    if frame.server && frame.root.is_some() {
         let dead = engine.state.borrow().humanoids.kept.get(&id).is_some_and(|kept| kept.state == DEAD);
         if dead {
             drained(engine, id);

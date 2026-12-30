@@ -140,6 +140,27 @@ fn a_death_is_the_sides_that_moves_it_and_a_servers() {
     assert_eq!(client[5], "healed HealthChanged(50) Dead 50");
 }
 
+#[test]
+fn a_dead_humanoid_without_a_root_keeps_later_health_writes() {
+    let lines = lines_of("rootless", true, r#"
+	for _, Mode in { "root", "torso", "none" } do
+		local H, Model = Rig(true)
+		Wait(3)
+		H.Health = 0
+		Wait(2)
+		if Mode ~= "root" then Model.HumanoidRootPart:Destroy() end
+		if Mode == "none" then Model.Torso:Destroy() end
+		Wait(2)
+		local Before = H.Health
+		H.Health = 50
+		Wait(6)
+		print(Mode, H.RootPart and H.RootPart.Name or "-", Before, H.Health, H:GetState().Name)
+		Model:Destroy()
+	end
+"#);
+    assert_eq!(lines, ["root HumanoidRootPart 0 0 Dead", "torso Torso 0 0 Dead", "none - 0 50 Dead"]);
+}
+
 /// What was never seen alive does not die, one without a root does not, and the neck gone does kill (RequiresNeck)
 #[test]
 fn what_dies_is_what_was_seen_alive_and_what_loses_its_neck() {

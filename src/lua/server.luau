@@ -2128,7 +2128,7 @@ while true do
 	while Humanoid.Health < Humanoid.MaxHealth do
 		local Elapsed = task.wait(1)
 		local Health = Humanoid.Health
-		if Health > 0 and Health < Humanoid.MaxHealth then
+		if Health < Humanoid.MaxHealth and (Health > 0 or (not Humanoid.RootPart and Humanoid:GetState() == Enum.HumanoidStateType.Dead)) then
 			Humanoid.Health = math.min(Health + Elapsed * 0.01 * Humanoid.MaxHealth, Humanoid.MaxHealth)
 		end
 	end
