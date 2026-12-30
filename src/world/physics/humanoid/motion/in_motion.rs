@@ -49,7 +49,7 @@ pub fn drive_speed(current: Vec3, target: Vec3, acceleration: f32, dt: f32) -> V
 
 /// What the feet give toward a speed `error` away, and against the velocity a BodyForce gives in the same tick: no more than their grip
 /// has for both together. (A place file can hold a negative friction: no grip, not one that pushes away.)
-fn drive_change(error: Vec3, body_force: Vec3, acceleration: f32, dt: f32) -> Vec3 {
+pub(crate) fn drive_change(error: Vec3, body_force: Vec3, acceleration: f32, dt: f32) -> Vec3 {
     (error * (150.0 * dt).min(1.0) - body_force).clamp_length_max((acceleration * dt).max(0.0))
 }
 

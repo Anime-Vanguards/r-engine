@@ -1,0 +1,62 @@
+# engine: Roblox Studio 0.751.0.7511605, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; Workspace.PhysicsSteppingMethod Fixed; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording studio_humanoids_in_one_assembly-2026-12-29
+# frame time: server / client, over 240 Heartbeats at each session's start: 234.5 fps (mean 4.3 ms, sd 1.9 ms, 0.0-14.3 ms) / 230.8 fps (mean 4.3 ms, sd 1.9 ms, 0.0-10.0 ms), 94.1 fps (mean 10.6 ms, sd 1.0 ms, 8.4-15.0 ms) / 94.2 fps (mean 10.6 ms, sd 1.0 ms, 8.0-15.0 ms), 145.5 fps (mean 6.9 ms, sd 2.1 ms, 3.7-20.0 ms) / 155.4 fps (mean 6.4 ms, sd 1.2 ms, 3.8-11.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-29
+server: R6 AB, walk xo: 9.89 0.00, root B
+server: R6 AB, walk ox: 0.00 0.00, root B
+server: R6 AB, walk xx: 16.00 0.00, root B
+server: R6 AB, walk xz: 9.59 6.41, root B
+server: R6 AB, walk xw: 0.00 0.00, root B
+server: R6 BA, walk xo: 0.00 0.00, root A
+server: R6 BA, walk ox: 9.89 0.00, root A
+server: R6 BA, walk xx: 16.00 0.00, root A
+server: R6 BA, walk xz: 6.41 9.59, root A
+server: R6 BA, walk xw: 0.00 0.00, root A
+server: R6 AB, walk xo, turning: 16.0 0.0, root B
+server: R6 AB, walk ox, turning: 6.1 0.0, root B
+server: R6 AB, walk xx, turning: 16.0 0.0, root B
+server: R6 AB, walk xw, turning: 0.0 0.0, root B
+server: R6 BA, walk xo, turning: 0.0 0.0, root A
+server: R6 BA, walk ox, turning: 9.9 0.0, root A
+server: R6 BA, walk xx, turning: 16.0 0.0, root A
+server: R6 BA, walk xw, turning: 0.0 0.0, root A
+server: R6 AB, walk xo before the weld too: 9.89 0.00, root B
+server: R6 AB, walk ox before the weld too: 6.11 0.00, root B
+server: R6 BA, walk xo before the weld too: 6.11 0.00, root A
+server: R15 AB, walk xo: 11.19 0.00, root B
+server: R15 AB, walk ox before the weld too: 4.81 0.00, root B
+server: R15 AB, walk xw, B 4 times as heavy: 11.97 0.00, root B
+server: R6 AB, walk xo before the weld too, WalkSpeed 8: 8.00 0.00, root B
+server: R6 AB, walk xo, WalkSpeed 32: 9.89 0.00, root B
+server: R6 AB, walk xo, A's root part the root: 0.00 0.00, root A
+server: R6 AB, walk ox, A's root part the root: 9.89 0.00, root A
+server: R6 AB, walk ox, A in PlatformStand: 16.00 0.00, root B
+server: R6 AB, walk oo: 0.00 0.00, root B
+server: R6 AB, walk oo, a BodyForce of 4000: 0.00 0.00, root B
+server: R6 AB, walk xo, a BodyForce of 4000: 16.00 0.00, root B
+server: R6 AB, walk ox, a BodyForce of 4000: 6.11 0.00, root B
+server: R6 AB, walk xo, a VectorForce of 4000: 17.06 0.00, root B
+server: R6 AB, walk oo, a Torque of 40000: spins at 1.12, root B
+server: R6 ABC, walk ooo, a Torque of 40000: spins at 0.20, root C
+server: R6 ABC, walk xoo: 14.83 0.00, root C
+server: R6 ABC, walk oxo: 0.00 0.00, root C
+server: R6 ABC, walk xzo: 10.88 4.75, root C
+server: R6 ABC, walk oxx: 1.17 0.00, root C
+server: R6 ABC, walk xxo: 16.00 0.00, root C
+server: R6 BCA, walk oox: 14.83 0.00, root A
+server: R6 BCA, walk oxz: 4.75 10.88, root A
+server: R6 ABCD, walk xooo: 16.00 0.00, root D
+server: R6 ACB, walk xoo, welds AB BC: 14.83 0.00, root B
+server: R6 ACB, walk xoo, welds BC AB: 0.00 0.00, root B
+server: R6 ACB, walk xoz, welds AB BC: 10.88 4.75, root B
+server: R6 ACDB, walk xooo, welds AB CB DB: 16.00 0.00, root B
+server: R6 ACDB, walk ooxo, welds AB CB DB: 0.00 0.00, root B
+server: R6 ACDB, walk ooox, welds DB CB AB: 16.00 0.00, root B
+server: R6 ABCD, walk ooxo, welds DA DB BC: 0.00 0.00, root D
+server: R6 ABCD, walk xooo, welds DA DB BC: 16.00 0.00, root D
+server: R6 ABCD, walk oxoo, welds DA DB BC: 0.00 0.00, root D
+server: R6 ABCD, walk ooxo, welds DB DA BC: 16.00 0.00, root D
+server: R6 ABCD, walk xooo, welds DB DA BC: 0.00 0.00, root D
+server: R6 ABCD, walk ooxo, welds DB BC DA: 16.00 0.00, root D
+client: the player's R15, a rig before it, the player walks: from 0 to 4.82 true, root the player's, state Running
+client: the player's R15, a rig after it, the player walks: 11.19 0.00, root Rig, state Running

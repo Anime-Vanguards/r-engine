@@ -1,0 +1,67 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred, PhysicsSteppingMethod Fixed; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording studio_humanoid_roots-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines: 117.3 fps (mean 8.5 ms, sd 11.1 ms, 0.0-88.9 ms) / 212.5 fps (mean 4.7 ms, sd 2.4 ms, 0.0-15.0 ms), 107.3 fps (mean 9.3 ms, sd 12.0 ms, 0.0-72.6 ms) / 215.4 fps (mean 4.6 ms, sd 2.3 ms, 0.0-10.9 ms), 103.6 fps (mean 9.7 ms, sd 11.5 ms, 0.0-80.4 ms) / 140.9 fps (mean 7.1 ms, sd 8.1 ms, 0.0-72.2 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: walk xo, nothing outside: root B's HumanoidRootPart, listed BA, 9.89 0.00
+server: walk ox, nothing outside: root B's HumanoidRootPart, listed BA, 0.00 0.00
+server: walk xz, nothing outside: root B's HumanoidRootPart, listed BA, 9.59 6.41
+server: walk oo, nothing outside: root B's HumanoidRootPart, listed BA, spins at 1.12, off the walk by 5.6 at A, 0.0 at B
+server: walk xx, nothing outside: root B's HumanoidRootPart, listed BA, spins at 1.12, off the walk by 5.6 at A, 0.0 at B
+server: walk xo, a rope from A: root A's HumanoidRootPart, listed AB, 0.00 0.00
+server: walk ox, a rope from A: root A's HumanoidRootPart, listed AB, 9.89 0.00
+server: walk xz, a rope from A: root A's HumanoidRootPart, listed AB, 6.41 9.59
+server: walk oo, a rope from A: root A's HumanoidRootPart, listed AB, spins at 1.12, off the walk by 0.0 at A, 5.6 at B
+server: walk xx, a rope from A: root A's HumanoidRootPart, listed AB, spins at 1.12, off the walk by 0.0 at A, 5.6 at B
+server: walk xo, a rope from B: root B's HumanoidRootPart, listed BA, 9.89 0.00
+server: walk ox, a rope from B: root B's HumanoidRootPart, listed BA, 0.00 0.00
+server: walk xz, a rope from B: root B's HumanoidRootPart, listed BA, 9.59 6.41
+server: walk oo, a rope from B: root B's HumanoidRootPart, listed BA, spins at 1.12, off the walk by 5.6 at A, 0.0 at B
+server: walk xx, a rope from B: root B's HumanoidRootPart, listed BA, spins at 1.12, off the walk by 5.6 at A, 0.0 at B
+server: walk xo, a rope from A's Left Arm: root A's Left Arm, listed AB, 0.00 0.00
+server: walk ox, a rope from A's Left Arm: root A's Left Arm, listed AB, 9.89 0.00
+server: walk xz, a rope from A's Left Arm: root A's Left Arm, listed AB, 6.41 9.59
+server: walk oo, a rope from A's Left Arm: root A's Left Arm, listed AB, spins at 1.12, off the walk by 1.7 at A, 5.8 at B
+server: walk xx, a rope from A's Left Arm: root A's Left Arm, listed AB, spins at 1.12, off the walk by 1.7 at A, 5.8 at B
+server: walk xo, a rope from A to an anchored part: root A's HumanoidRootPart, listed AB, 0.00 0.00
+server: walk ox, a rope from A to an anchored part: root A's HumanoidRootPart, listed AB, 9.89 0.00
+server: walk xz, a rope from A to an anchored part: root A's HumanoidRootPart, listed AB, 6.41 9.59
+server: walk oo, a rope from A to an anchored part: root A's HumanoidRootPart, listed AB, spins at 1.12, off the walk by 0.0 at A, 5.6 at B
+server: walk xx, a rope from A to an anchored part: root A's HumanoidRootPart, listed AB, spins at 1.12, off the walk by 0.0 at A, 5.6 at B
+server: walk xo, a rope from A to a part of a lower rank: root B's HumanoidRootPart, listed BA, 9.89 0.00
+server: walk ox, a rope from A to a part of a lower rank: root B's HumanoidRootPart, listed BA, 0.00 0.00
+server: walk xz, a rope from A to a part of a lower rank: root B's HumanoidRootPart, listed BA, 9.59 6.41
+server: walk oo, a rope from A to a part of a lower rank: root B's HumanoidRootPart, listed BA, spins at 1.12, off the walk by 5.6 at A, 0.0 at B
+server: walk xx, a rope from A to a part of a lower rank: root B's HumanoidRootPart, listed BA, spins at 1.12, off the walk by 5.6 at A, 0.0 at B
+server: walk xo, a spring from A: root A's HumanoidRootPart, listed AB, 0.00 0.00
+server: walk ox, a spring from A: root A's HumanoidRootPart, listed AB, 9.89 0.00
+server: walk xz, a spring from A: root A's HumanoidRootPart, listed AB, 6.41 9.59
+server: walk oo, a spring from A: root A's HumanoidRootPart, listed AB, spins at 1.12, off the walk by 0.0 at A, 5.6 at B
+server: walk xx, a spring from A: root A's HumanoidRootPart, listed AB, spins at 1.12, off the walk by 0.0 at A, 5.6 at B
+server: walk xzw, nothing outside: root C's HumanoidRootPart, listed CBA, 10.49 5.51
+server: walk zwx, nothing outside: root C's HumanoidRootPart, listed CBA, 0.00 16.00
+server: walk ooo, nothing outside: root C's HumanoidRootPart, listed CBA, spins at 0.20, off the walk by 2.0 at A, 1.0 at B, 0.0 at C
+server: walk xzw, a rope from A: root A's HumanoidRootPart, listed ABC, -10.49 5.51
+server: walk zwx, a rope from A: root A's HumanoidRootPart, listed ABC, 4.03 2.49
+server: walk ooo, a rope from A: root A's HumanoidRootPart, listed ABC, spins at 0.20, off the walk by 0.0 at A, 1.0 at B, 2.0 at C
+server: walk xzw, a rope from B: root B's HumanoidRootPart, listed BCA, 4.03 2.49
+server: walk zwx, a rope from B: root B's HumanoidRootPart, listed BCA, 0.00 16.00
+server: walk ooo, a rope from B: root B's HumanoidRootPart, listed BCA, spins at 0.20, off the walk by 1.0 at A, 0.0 at B, 1.0 at C
+server: walk xzw, a rope from C: root C's HumanoidRootPart, listed CBA, 10.49 5.51
+server: walk zwx, a rope from C: root C's HumanoidRootPart, listed CBA, 0.00 16.00
+server: walk ooo, a rope from C: root C's HumanoidRootPart, listed CBA, spins at 0.20, off the walk by 2.0 at A, 1.0 at B, 0.0 at C
+server: walk xo, the pole's RootPriority -5, nothing outside: root B's HumanoidRootPart, listed BA, 9.89 0.00
+server: walk oo, the pole's RootPriority -5, nothing outside: root B's HumanoidRootPart, listed BA, spins at 1.11, off the walk by 5.6 at A, 0.0 at B, 10.5 at the pole
+server: walk xo, the pole's RootPriority 5, nothing outside: root the pole, listed AB, 0.00 0.00
+server: walk oo, the pole's RootPriority 5, nothing outside: root the pole, listed AB, spins at 1.11, off the walk by 8.9 at A, 10.5 at B, 0.1 at the pole
+server: walk xo, the pole's RootPriority -5, a rope from A: root A's HumanoidRootPart, listed AB, 0.00 0.00
+server: walk oo, the pole's RootPriority -5, a rope from A: root A's HumanoidRootPart, listed AB, spins at 1.11, off the walk by 0.0 at A, 5.6 at B, 8.9 at the pole
+server: walk xo, the pole's RootPriority 5, a rope from A: root A's HumanoidRootPart, listed AB, 0.00 0.00
+server: walk oo, the pole's RootPriority 5, a rope from A: root A's HumanoidRootPart, listed AB, spins at 1.11, off the walk by 0.0 at A, 5.6 at B, 8.9 at the pole
+server: walk xo, the pole's RootPriority -5, a rope from the pole: root the pole, listed AB, 0.00 0.00
+server: walk oo, the pole's RootPriority -5, a rope from the pole: root the pole, listed AB, spins at 1.11, off the walk by 8.9 at A, 10.5 at B, 0.1 at the pole
+server: walk xo, the pole's RootPriority 5, a rope from the pole: root the pole, listed AB, 0.00 0.00
+server: walk oo, the pole's RootPriority 5, a rope from the pole: root the pole, listed AB, spins at 1.11, off the walk by 8.9 at A, 10.5 at B, 0.1 at the pole
+server: walk xo, nothing outside: listed BA, its first steps move it true
+server: walk xo, a rope from A: listed AB, its first steps move it false
+server: walk xo, a rope from A off and on: off BA 9.89, on AB 6.11, off BA 9.89, on AB 6.11
+server: walk xo, a rope from A off and on: on AB 0.00, off BA 9.89, on AB 6.11, off BA 9.89

@@ -1203,6 +1203,256 @@ fn humanoids_on_one_assembly_count_each_member_once_after_a_resize() {
     "#);
 }
 
+/// Studio 0.751, a play test's server: two to six R6 rigs welded in a row, none of them walking. A spin of 1 rad/s four ticks later, and
+/// the speed 4,000 N of a BodyForce give them: each brakes the spin as it would alone, by 100 of it a second, and their feet hold the force.
+/// From five on that overshoots by more than there was: each tick makes the spin of five 1.08 times as fast, of six 1.5 times
+/// (loopback/studio_humanoid_turns.luau).
+#[test]
+fn humanoids_in_one_assembly_each_brake_its_spin_and_hold_a_body_force() {
+    for (count, spin) in [(2, 0.0008), (3, 0.0039), (4, 0.1975), (5, 1.3784), (6, 5.0654)] {
+        check(RunContext::Server, &format!(r#"
+            h.AutoRotate = false
+            local last = root
+            for i = 2, {count} do
+                local other = model:Clone()
+                other:PivotTo(root.CFrame + Vector3.new(0, 0, (i - 1) * 5))
+                other.Parent = workspace
+                local weld = Instance.new("WeldConstraint")
+                weld.Part0, weld.Part1, weld.Parent = last, other.HumanoidRootPart, last
+                last = other.HumanoidRootPart
+            end
+            frames(30)
+            root.AssemblyAngularVelocity = Vector3.yAxis
+            frames(1)
+            local spin = root.AssemblyAngularVelocity.Y
+            assert(math.abs(spin - {spin}) < 0.0003, "spin " .. spin)
+            if {count} > 4 then return end
+            frames(30)
+            local push = Instance.new("BodyForce")
+            push.Force, push.Parent = Vector3.new(4000, 0, 0), root
+            frames(30)
+            local speed = root.AssemblyLinearVelocity.X
+            assert(math.abs(speed) < 0.001, "speed " .. speed)
+        "#));
+    }
+}
+
+/// Studio 0.751, a play test's server (loopback/studio_humanoid_turns.luau): R6 rigs welded into an assembly whose root is A's, each walking
+/// its own way (A along X, B along Z, C against X or Z, D against the other). The speed they end at tells the order they take turns in: over
+/// the tree GetConnectedParts(true) lists, where a weld that closes a ring counts by when it was made and not by when it was joined.
+#[test]
+fn humanoids_in_one_assembly_take_turns_in_the_order_its_parts_are_listed() {
+    for (welds, walks, listed, x, z) in [
+        ("AB AC", "xzw", "ACB", 0.0, 16.0),
+        ("AB AC, joined last first", "xzw", "ABC", -10.5, 5.5),
+        ("AB BC CA", "xzw", "ACB", 0.0, 16.0),
+        ("BC CA AB", "xzw", "ABC", -10.5, 5.5),
+        ("AB BC CD DA", "xzws", "ADCB", -1.7, 13.9),
+        ("BC CD DA AB", "xzws", "ABDC", -16.0, 0.0),
+        ("AB AC CD BD", "xzsw", "ACBD", -16.0, 0.0),
+    ] {
+        check(RunContext::Server, &format!(r#"
+            local WALKS = {{ x = Vector3.xAxis, z = Vector3.zAxis, w = -Vector3.xAxis, s = -Vector3.zAxis }}
+            local rigs = {{ model }}
+            h.AutoRotate, floor.Material = false, Enum.Material.Plastic
+            for i = 2, #"{walks}" do
+                rigs[i] = model:Clone()
+                rigs[i]:PivotTo(root.CFrame + Vector3.new(0, 0, (i - 1) * 5))
+                rigs[i].HumanoidRootPart.RootPriority = 0
+                rigs[i].Parent = workspace
+            end
+            for i, rig in rigs do rig.Name = string.char(64 + i) end
+            frames(75)
+            local welds = {{}}
+            for a, b in ("{welds}"):match("^[%u ]+"):gmatch("(%u)(%u)") do
+                table.insert(welds, {{ Instance.new("WeldConstraint"), workspace[a].HumanoidRootPart, workspace[b].HumanoidRootPart }})
+            end
+            for i = 1, #welds do
+                local weld = welds[if ("{welds}"):find("last first") then #welds + 1 - i else i]
+                weld[1].Part0, weld[1].Part1, weld[1].Parent = weld[2], weld[3], weld[2]
+            end
+            for i, rig in rigs do rig.Humanoid:Move(WALKS[("{walks}"):sub(i, i)]) end
+            frames(60)
+            local listed = ""
+            for _, p in root:GetConnectedParts(true) do
+                if p.Name == "HumanoidRootPart" then listed ..= p.Parent.Name end
+            end
+            assert(listed == "{listed}", "{welds}: listed " .. listed)
+            local v = root.AssemblyLinearVelocity
+            assert(math.abs(v.X - {x}) < 0.06 and math.abs(v.Z - {z}) < 0.06, "{welds}: " .. tostring(v))
+        "#));
+    }
+}
+
+/// Studio 0.751, a play test's server (the same probe): two Humanoids in one Model share its root part, that hangs from a rig that stands
+/// (or walks along X). They take turns after that rig's, as the Model lists them; one that left it and came back is the last.
+#[test]
+fn humanoids_that_share_a_hanging_root_part_take_turns_as_their_model_lists_them() {
+    for (walks, again, x, z) in [("oxo", false, 0.0, 0.0), ("oox", false, 9.9, 0.0), ("oxz", false, 4.7, 8.4), ("ozx", false, 8.4, 4.7),
+        ("xzs", false, 4.6, -2.3), ("xzs", true, 4.6, 2.3)] {
+        check(RunContext::Server, &format!(r#"
+            local WALKS = {{ x = Vector3.xAxis, z = Vector3.zAxis, s = -Vector3.zAxis, o = Vector3.zero }}
+            h.AutoRotate, floor.Material = false, Enum.Material.Plastic
+            local other = model:Clone()
+            other:PivotTo(root.CFrame + Vector3.new(0, 0, 5))
+            other.HumanoidRootPart.RootPriority = 0
+            other.Parent = workspace
+            local first = other.Humanoid
+            local second = first:Clone()
+            second.Name, second.Parent = "Second", other
+            if {again} then
+                first.Parent = nil
+                first.Parent = other
+            end
+            frames(75)
+            local weld = Instance.new("WeldConstraint")
+            weld.Part0, weld.Part1, weld.Parent = root, other.HumanoidRootPart, root
+            for i, humanoid in {{ h, first, second }} do humanoid:Move(WALKS[("{walks}"):sub(i, i)]) end
+            frames(60)
+            local v = root.AssemblyLinearVelocity
+            assert(math.abs(v.X - {x}) < 0.06 and math.abs(v.Z - {z}) < 0.06, "{walks}: " .. tostring(v))
+        "#));
+    }
+}
+
+/// Studio 0.751, a play test's server (loopback/studio_humanoid_roots.luau): A and B welded, the root A's, and a slack rope from B (or its
+/// arm) to a part that ranks higher as a root makes that part the AssemblyRootPart: B's turn comes first and A, the last, pulls it along.
+/// To a part of a lower rank it changes nothing. Off again, B is the last and holds the pair at 6.11.
+#[test]
+fn a_slack_rope_that_moves_the_shown_root_moves_the_turns_of_its_humanoids() {
+    for (limb, rank, anchored, listed, on) in [("HumanoidRootPart", 10, false, "BA", 9.89), ("HumanoidRootPart", 10, true, "BA", 9.89),
+        ("Left Arm", 10, false, "BA", 9.89), ("HumanoidRootPart", -10, false, "AB", 0.0)] {
+        check(RunContext::Server, &format!(r#"
+            h.AutoRotate, floor.Material, root.RootPriority = false, Enum.Material.Plastic, 5
+            local other = model:Clone()
+            model.Name, other.Name = "A", "B"
+            other:PivotTo(root.CFrame + Vector3.new(0, 0, 5))
+            other.HumanoidRootPart.RootPriority = 0
+            other.Parent = workspace
+            local outside = Instance.new("Part")
+            outside.Size, outside.Position = Vector3.new(4, 4, 4), Vector3.new(root.Position.X, 2, root.Position.Z - 20)
+            outside.RootPriority, outside.Anchored, outside.Parent = {rank}, {anchored}, workspace
+            frames(75)
+            local weld = Instance.new("WeldConstraint")
+            weld.Part0, weld.Part1, weld.Parent = root, other.HumanoidRootPart, root
+            local rope = Instance.new("RopeConstraint")
+            rope.Attachment0, rope.Attachment1, rope.Length = Instance.new("Attachment"), Instance.new("Attachment"), 100
+            rope.Attachment0.Parent, rope.Attachment1.Parent, rope.Parent = other["{limb}"], outside, outside
+            local function reads(want, speed)
+                local listed = ""
+                for _, p in root.AssemblyRootPart:GetConnectedParts(true) do
+                    if p.Name == "HumanoidRootPart" then listed ..= p.Parent.Name end
+                end
+                local v = root.AssemblyLinearVelocity
+                assert(listed == want and math.abs(v.X - speed) < 0.01 and math.abs(v.Z) < 0.01, "listed " .. listed .. ", " .. tostring(v))
+            end
+            h:Move(Vector3.xAxis)
+            frames(30)
+            reads("{listed}", {on})
+            rope.Enabled = false
+            frames(30)
+            reads("AB", if {on} > 0 then 6.11 else 0)
+        "#));
+    }
+}
+
+/// The order and the root that Humanoids in one assembly go by are kept while names and sizes of anything but parts are written, and worked
+/// out again as the part at the far end of the rope, which is no part of the assembly, ranks higher.
+#[test]
+fn the_turns_of_humanoids_in_one_assembly_are_worked_out_again_only_for_parts() {
+    let (engine, lua) = scene(RunContext::Server);
+    let kept = || {
+        let state = engine.state.borrow();
+        let found = state.joints.components.values().find_map(|found| {
+            let memo = found.memo.borrow();
+            Some((memo.places.as_ref()?.1.clone(), memo.shown_root?))
+        });
+        found.expect("the order and the root are kept")
+    };
+    run(&lua, &engine, &format!("{RIG}\n{}", r#"
+        h.AutoRotate, floor.Material, root.RootPriority = false, Enum.Material.Plastic, 5
+        local other = model:Clone()
+        model.Name, other.Name = "A", "B"
+        other:PivotTo(root.CFrame + Vector3.new(0, 0, 5))
+        other.HumanoidRootPart.RootPriority = 0
+        other.Parent = workspace
+        local outside = Instance.new("Part")
+        outside.Name, outside.Size, outside.Position = "Outside", Vector3.new(4, 4, 4), Vector3.new(root.Position.X, 2, root.Position.Z - 20)
+        outside.RootPriority, outside.Parent = -10, workspace
+        frames(75)
+        local weld = Instance.new("WeldConstraint")
+        weld.Part0, weld.Part1, weld.Parent = root, other.HumanoidRootPart, root
+        local rope = Instance.new("RopeConstraint")
+        rope.Attachment0, rope.Attachment1, rope.Length = Instance.new("Attachment"), Instance.new("Attachment"), 100
+        rope.Attachment0.Parent, rope.Attachment1.Parent, rope.Parent = other.HumanoidRootPart, outside, outside
+        h:Move(Vector3.xAxis)
+        frames(30)
+        assert(root.AssemblyRootPart == root and math.abs(root.AssemblyLinearVelocity.X) < 0.01)
+    "#));
+    let before = kept();
+    run(&lua, &engine, r#"
+        local folder, frame = Instance.new("Folder"), Instance.new("Frame")
+        folder.Parent, frame.Parent = workspace, folder
+        for i = 1, 8 do
+            folder.Name, frame.Name, frame.Size, workspace.A.Humanoid.DisplayName = "Folder" .. i, "Frame" .. i, UDim2.fromOffset(i, i), "Walker" .. i
+            game:GetService("RunService").PostSimulation:Wait()
+        end
+    "#);
+    let after = kept();
+    assert!(Rc::ptr_eq(&before.0, &after.0) && before.1 == after.1, "worked out again: {:?}, {:?}", before.1, after.1);
+    run(&lua, &engine, r#"
+        workspace.Outside.RootPriority = 10
+        for _ = 1, 30 do game:GetService("RunService").PostSimulation:Wait() end
+        local root = workspace.A.HumanoidRootPart
+        assert(root.AssemblyRootPart == workspace.B.HumanoidRootPart, "the root")
+        assert(math.abs(root.AssemblyLinearVelocity.X - 9.89) < 0.01, tostring(root.AssemblyLinearVelocity))
+    "#);
+    assert_ne!(before.1.1, kept().1.1, "the root");
+}
+
+/// The same probe: two that stand hold the velocity of their AssemblyRootPart at 0 while a Torque spins them, not that of the part that
+/// would be the root without the rope.
+#[test]
+fn humanoids_in_one_assembly_steer_the_velocity_of_the_root_it_shows() {
+    for (from, still, moving) in [("nil", "root", "last"), ("last", "last", "root"), ("pole", "pole", "root")] {
+        check(RunContext::Server, &format!(r#"
+            h.AutoRotate, floor.Material, root.RootPriority = false, Enum.Material.Plastic, 5
+            local other = model:Clone()
+            other:PivotTo(root.CFrame + Vector3.new(0, 0, 5))
+            other.HumanoidRootPart.RootPriority = 0
+            other.Parent = workspace
+            local last, pole, outside = other.HumanoidRootPart, Instance.new("Part"), Instance.new("Part")
+            pole.Size, pole.CanCollide, pole.RootPriority = Vector3.one, false, -5
+            pole.CustomPhysicalProperties = PhysicalProperties.new(0.01, 0.3, 0.5)
+            outside.Size, outside.Position = Vector3.new(4, 4, 4), Vector3.new(root.Position.X, 2, root.Position.Z - 20)
+            outside.RootPriority, outside.Parent = 10, workspace
+            frames(75)
+            pole.Position, pole.Parent = root.Position + Vector3.new(8, 3, 0), workspace
+            for _, part in {{ last, pole }} do
+                local weld = Instance.new("WeldConstraint")
+                weld.Part0, weld.Part1, weld.Parent = root, part, root
+            end
+            local function at(part)
+                local attachment = Instance.new("Attachment")
+                attachment.Parent = part
+                return attachment
+            end
+            if {from} then
+                local rope = Instance.new("RopeConstraint")
+                rope.Attachment0, rope.Attachment1, rope.Length, rope.Parent = at({from}), at(outside), 100, outside
+            end
+            local torque = Instance.new("Torque")
+            torque.Attachment0, torque.RelativeTo, torque.Torque, torque.Parent = at(root), Enum.ActuatorRelativeTo.World, Vector3.new(0, 40000, 0), root
+            frames(90)
+            assert(root.AssemblyRootPart == {still})
+            local function speed(part)
+                return (root:GetVelocityAtPosition(part.Position) * Vector3.new(1, 0, 1)).Magnitude
+            end
+            assert(speed({still}) < 0.15 and speed({moving}) > 5, `{{speed({still})}} at the root, {{speed({moving})}} beside it`)
+        "#));
+    }
+}
+
 #[test]
 fn humanoids_keep_ground_traction_when_one_walks_into_the_other() {
     let (engine, lua) = scene(RunContext::Server);

@@ -68,11 +68,14 @@ impl FeedbackInServices for Feedback {
 pub trait RigInServices: ::core::marker::Sized {
     /// Whether the water carries it: a Swimming asked for on land lasts one step and stands as Running does.
     fn swims(&self) -> bool;
+    /// Whether it walks and turns its assembly by its floor or in the air, not in water, on a ladder or as it jumps off one
+    fn walks(&self) -> bool;
     fn observe(&self, step: &Step<'_>, body: BodyId, pose: Pose) -> (floor::Observation, Option<climb::Ladder>);
 }
 
 impl RigInServices for Rig {
     fn swims(&self) -> bool { self.drive.state == SWIMMING && self.feedback.water }
+    fn walks(&self) -> bool { self.drive.driven() && self.drive.state != CLIMBING && !self.jumped_from_climb && !self.swims() }
 
     fn observe(&self, step: &Step<'_>, body: BodyId, pose: Pose) -> (floor::Observation, Option<climb::Ladder>) {
         let drive = self.drive;

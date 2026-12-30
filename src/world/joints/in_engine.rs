@@ -166,10 +166,16 @@ pub struct Joints {
     #[doc(hidden)]
     pub listings: u64,
     pub(crate) list_changes: u64,
+    /// A count of the writes of a part's Anchored and of its rank as a root ([`part_input`]), and of the parts of `left_ends` that were
+    /// freed
+    pub(crate) rank_changes: u64,
     /// The latest joints that left each part's list while it kept others: the order an assembly's tree lists a part's children in
     /// depends on them (world/parts.rs assembly_tree)
     #[doc(hidden)]
     pub left: FxHashMap<InstanceId, std::collections::VecDeque<listed::Link>>,
+    /// The parts that such joints name or named, until they are freed: from then on they rank last in the trees `left` tells of
+    /// ([`forget`](super::forget))
+    pub(crate) left_ends: FxHashSet<InstanceId>,
     /// The listed constraints between two parts, the AnimationConstraints among them, that can make a mechanism of assemblies
     /// (mechanism.rs)
     #[doc(hidden)]
@@ -2517,6 +2523,10 @@ fn part_input(state: &mut State, id: InstanceId, what: u8) {
     }
     if what == watch::ROOTS || what == watch::ANCHORED {
         joints.unread.assembly_changed(id);
+        // (everything has a Name, and a GuiObject a Size)
+        if joints.setup.as_ref().is_some_and(|setup| setup.is_part_class(dom.at(id).class)) {
+            joints.rank_changes += 1;
+        }
     }
     // (a part's mass or rank changes its assembly's centre or root: its motion is read again, gravity::assemblies_changed)
     if joints.regroups() && (what == watch::MASS || what == watch::ROOTS) {

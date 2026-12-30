@@ -132,7 +132,7 @@ pub mod joints {
     #[allow(unused_imports)]
     pub(crate) use crate::world::joints::in_world::{solver_mass, end_batch, Surfaces, aim, place_written, take_up_at, move_roots, joins_again};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::world::joints::listed::{CONSTRAINT, Link, inner_links, tree_links};
+    pub(crate) use r_engine_engine::world::joints::listed::{CONSTRAINT, Link, inner_links, listed_tree_links, tree_links};
     #[allow(unused_imports)]
     pub(crate) use r_engine_base::reflection::{ClassId, NameId, Reflection};
     #[allow(unused_imports)]

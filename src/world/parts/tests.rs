@@ -1198,6 +1198,45 @@ fn a_tree_grows_past_joints_to_parts_that_are_freed() {
     run(&lua, &engine, r#"local Now = _G.Read() assert(Now == _G.Before, `{Now} once the parts are freed, {_G.Before} before`)"#);
 }
 
+/// The order a physics step keeps of an assembly's parts ([`super::walk_places`]) is worked out again as a part is freed whose weld left
+/// the assembly before: X, its root until then, ranks last from there on, which moves B and C. It is GetConnectedParts(true)'s before
+/// and after, and one that no joint ever named is freed without a new walk.
+#[test]
+fn the_kept_order_of_an_assembly_follows_the_freeing_of_a_part_that_left_it() {
+    let (lua, engine) = start_play();
+    run(&lua, &engine, &format!("{HELPERS}\n{}", r#"
+        local X, A, B, C = Part("X"), Part("A"), Part("B"), Part("C")
+        X.RootPriority, A.RootPriority = 10, 5
+        local AX = Join("Weld", A, X)
+        Join("Weld", A, B)
+        Join("Weld", A, C)
+        AX:Destroy()
+        X.Parent = nil
+        _G.X, _G.Lone = X, Part("Lone", false, nil, "none")
+    "#));
+    let free = |name: &str| {
+        run(&lua, &engine, &format!("_G.{name} = nil"));
+        lua.gc_collect().unwrap();
+        lua.gc_collect().unwrap();
+        assert!(engine_lua::raw::collect(&lua, &engine).unwrap() > 0, "{name} is not freed");
+    };
+    let look = || {
+        let mut state = engine.state.borrow_mut();
+        let root = state.dom.find_child(engine.world().workspace, b"A").unwrap();
+        let walked = super::connected(&mut state, &engine.reflection, root, true);
+        let places = super::walk_places(&state, &engine.reflection, root);
+        let mut kept: Vec<_> = places.keys().copied().collect();
+        kept.sort_by_key(|part| places[part]);
+        assert_eq!(kept, walked);
+        (places, walked)
+    };
+    let (before, listed) = look();
+    free("Lone");
+    assert!(Rc::ptr_eq(&before, &look().0), "worked out again for a part of no joint");
+    free("X");
+    assert_ne!(listed, look().1, "X's freeing changes nothing here");
+}
+
 /// GetRootPart is AssemblyRootPart; GetConnectedParts() the part and each of its joints' parts (one for each joint), GetConnectedParts(true)
 /// a free assembly's tree from its root (joints touching the better ranked part first, then the newer; each part before its children,
 /// the newest joint's child first) and a component holding an anchored part a stack walk from the part; outside every world the part
