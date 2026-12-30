@@ -11997,6 +11997,61 @@ fn a_frames_first_raycast_costs_its_code_running_cold() {
 }
 
 #[test]
+fn preload_prepares_the_registered_sequence_once_per_id() {
+    use super::RunContext::{Client, Server};
+    use crate::animation::{PreloadItem, in_services::preload_items};
+    for (context, studio) in [(Client, true), (Client, false), (Server, true)] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context: context, local_player: context == Client, studio, ..Options::default() });
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        if !studio {
+            run(
+                &lua,
+                &engine,
+                r#"
+                local Provider = game:GetService("KeyframeSequenceProvider")
+                local Ok, Error = pcall(Provider.RegisterKeyframeSequence, Provider, Instance.new("KeyframeSequence"))
+                assert(not Ok and string.find(Error, "can only be called in Studio", 1, true))
+                "#,
+            );
+            continue;
+        }
+        run(
+            &lua,
+            &engine,
+            r#"
+            local Sequence = Instance.new("KeyframeSequence")
+            for Index = 1, 3 do
+                local Key = Instance.new("Keyframe", Sequence)
+                Key.Time = Index
+                Instance.new("Pose", Instance.new("Pose", Key))
+                Instance.new("IntValue", Key)
+            end
+            local Animation = Instance.new("Animation", workspace)
+            Animation.AnimationId = game:GetService("KeyframeSequenceProvider"):RegisterKeyframeSequence(Sequence)
+            Instance.new("Keyframe", Sequence)
+            Sequence:Destroy()
+            local Twin = Animation:Clone()
+            Twin.Name = "Twin"
+            Twin.Parent = workspace
+            "#,
+        );
+        let item = |name| PreloadItem::Instance(engine.state.borrow().dom.find_child(engine.world().workspace, name).unwrap());
+        let ids = [item(b"Animation"), item(b"Twin")];
+        let _ = preload_items(&engine, &[], true);
+        let ask = || {
+            let before = engine.state.borrow().sched.work_total();
+            let (_, reports, _, _) = preload_items(&engine, &ids, true);
+            assert_eq!(reports.into_iter().flatten().flatten().filter(|(_, ok)| *ok).count(), 2);
+            engine.state.borrow().sched.work_total() - before
+        };
+        let first = ask();
+        let repeat = ask();
+        let expected = if context == Client { crate::cost::prepare_sequence(3, 6) } else { 0.0 };
+        assert!((first - repeat - expected).abs() < 1e-10, "{first} {repeat} {expected}");
+    }
+}
+
+#[test]
 fn preload_of_a_mesh_part_counts_the_mesh_and_texture_once_each() {
     use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{Content, Variant}};
     let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));

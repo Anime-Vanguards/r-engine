@@ -1741,6 +1741,13 @@ pub const PRELOAD_MESH: f64 = 20.0e-6;
 pub const PRELOAD_SOUND: f64 = 111.0e-6;
 pub const PRELOAD_FIRST_SOUND: f64 = 54.0e-6;
 
+/// First PreloadAsync of an Animation with a locally registered KeyframeSequence.
+/// Studio 0.751 clients, measured inside task.spawn before the preload yields.
+#[doc(hidden)]
+pub fn prepare_sequence(keys: usize, poses: usize) -> f64 {
+    (144.483072 + 2.846875 * keys as f64 + 1.362778 * poses as f64) * 1e-6
+}
+
 /// What a string read adds (Name, ClassName, Text, Image: 37.5-40.3 ns in all) and an Instance read (Parent, PrimaryPart,
 /// LocalPlayer: 35.1-46.9): [`read_value`]'s, and the Name, ClassName and Parent reads the Instance API serves itself
 pub const READ_STRING_EXTRA: f64 = 12.0e-9;

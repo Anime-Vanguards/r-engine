@@ -111,7 +111,8 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
     let now = engine.state.borrow().sched.now;
     let mut wait: f64 = 0.0;
     let (mut fetching, mut never) = (false, false);
-    let mut registered = again && !server && !engine.options.edit_mode();
+    let playing = again && !server && !engine.options.edit_mode();
+    let mut registered = playing;
     let mut reports = Vec::with_capacity(uris.len());
     for held in uris {
         let Some(held) = held else {
@@ -137,6 +138,7 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
                 never = true;
                 continue;
             }
+            let first_clip = playing && engine.options.studio && matches!(asset, Asset::Animation(_)) && !source::is_loaded(engine, uri);
             // (every one is asked for before the first is waited for)
             let result = match &asset {
                 // (a Sound's file of Roblox's own reads Success on a client and a server, there or not)
@@ -165,6 +167,9 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
                     wait = wait.max(remaining);
                 }
             } else if loads && !server && !engine.options.edit_mode() && matches!(asset, Asset::Animation(_)) {
+                if first_clip {
+                    charge_sequence(engine, uri);
+                }
                 // A registered clip has no download. Even a repeat PreloadAsync of its Animation
                 // yields to the next task resumption on a playing client (Studio 0.751).
                 wait = wait.max(f64::MIN_POSITIVE);
@@ -175,6 +180,28 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
         reports.push(Some(report));
     }
     ((!fetching).then_some(wait), reports, never, registered && wait > 0.0 && !fetching)
+}
+
+// Use the registered snapshot. The instance may have changed or been destroyed, and
+// a second registration of the same content can share the first registration's ID.
+fn charge_sequence(engine: &Engine, uri: &str) {
+    let clips = source::loader(engine).borrow();
+    let Some((_, tree)) = clips.kept.get(uri.trim()) else { return };
+    let Some((root, nodes)) = tree.nodes().split_first() else { return };
+    if &*engine.reflection.class(root.class).name != "KeyframeSequence" {
+        return;
+    }
+    let (mut keys, mut poses) = (0, 0);
+    for node in nodes {
+        match &*engine.reflection.class(node.class).name {
+            "Keyframe" => keys += 1,
+            "Pose" => poses += 1,
+            _ => {}
+        }
+    }
+    let seconds = crate::cost::prepare_sequence(keys, poses);
+    engine.state.borrow().sched.charge(seconds);
+    crate::boundary::add_cost(seconds);
 }
 
 fn load(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
