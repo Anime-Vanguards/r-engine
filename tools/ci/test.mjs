@@ -98,6 +98,18 @@ test("core skips only the two test binaries with jobs of their own and passes ev
 	}
 });
 
+test("building the engine alone enables the same default features on its crates as building the workspace", () => {
+	const { packages, workspace_default_members } = workspace();
+	const root = packages.find(p => p.name === "r-engine");
+	const members = new Set(workspace_default_members);
+	for (const crate of packages) {
+		if (!members.has(crate.id) || !crate.features.default || !root.dependencies.some(d => d.name === crate.name && d.kind === null)) continue;
+		assert.ok(root.features.default.includes(crate.name + "/default"), crate.name);
+		// Avoid pulling in an extra feature in a package build, including when a member changes its defaults.
+		for (const feature of crate.features.default) assert.ok(root.features.default.includes(feature), crate.name + "/" + feature);
+	}
+});
+
 test("the library part runs directly and only the integration part uses the core runner", () => {
 	const job = jobText("test");
 	const args = /part: library tests\r?\n +args: (.+)\r?$/m.exec(job)?.[1];

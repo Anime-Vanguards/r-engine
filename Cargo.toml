@@ -29,7 +29,8 @@ name = "cli"
 required-features = ["cli"]
 
 [features]
-default = ["jit", "bundles", "meshes", "cli"]
+# Match the workspace build's feature set, including the default marker, when only the engine or a test crate is selected.
+default = ["jit", "bundles", "meshes", "cli", "r-engine-base/default", "r-engine-luacore/default", "r-engine-project/default", "r-engine-solver/default", "r-engine-kinds/default", "r-engine-engine/default", "r-engine-script/default", "r-engine-physics/default", "r-engine-world/default", "r-engine-sound/default", "r-engine-anim/default", "r-engine-gui/default", "r-engine-services/default", "r-engine-guiserv/default", "r-engine-lualib/default", "r-engine-motion/default", "r-engine-sync/default", "r-engine-record/default", "r-engine-profiler/default", "r-engine-top/default"]
 # Luau native code generation (a WebAssembly build has none: its VM interprets)
 jit = ["mlua/luau-jit", "r-engine-deps/jit", "r-engine-base/jit", "r-engine-luacore/jit", "r-engine-project/jit", "r-engine-solver/jit", "r-engine-kinds/jit", "r-engine-engine/jit", "r-engine-script/jit", "r-engine-physics/jit", "r-engine-world/jit", "r-engine-sound/jit", "r-engine-anim/jit", "r-engine-gui/jit", "r-engine-services/jit", "r-engine-guiserv/jit", "r-engine-lualib/jit", "r-engine-motion/jit", "r-engine-sync/jit", "r-engine-record/jit", "r-engine-profiler/jit", "r-engine-top/jit"]
 # Asset manifest bundle mounts through an asset worker (a child process: not on the web)

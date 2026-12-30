@@ -804,7 +804,7 @@ pub unsafe extern "C" fn instance_dtor(_state: *mut ffi::lua_State, data: *mut c
     }
 }
 
-/// What a read's value adds to its price (cost.rs `read_value`), charged and booked to the read's boundary crossing
+/// What a read's value adds to its price (`cost::read_value`), charged and booked to the read's boundary crossing
 #[doc(hidden)]
 #[inline]
 pub fn read_extra(api: &Api, seconds: f64) {

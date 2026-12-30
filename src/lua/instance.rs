@@ -46,7 +46,7 @@ pub fn full_name_bytes(engine: &Engine, id: InstanceId) -> Vec<u8> {
 }
 
 /// IsDescendantOf's answer (IsAncestorOf's the other way round): a script's call pays for its walk of the parents
-/// (cost.rs relationship). The engine's own Luau, in a call it prices whole (the clock muted: services.luau's PivotTo asks
+/// (`cost::relationship`). The engine's own Luau, in a call it prices whole (the clock muted: services.luau's PivotTo asks
 /// whether a part is in the Workspace), reads the homes the dom keeps: one lookup at any depth and below any number of
 /// WorldModels (dom.rs Dom::is_descendant_of_home).
 pub fn descendant_of(engine: &Engine, id: InstanceId, ancestor: InstanceId) -> bool {
