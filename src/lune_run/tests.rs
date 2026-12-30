@@ -103,6 +103,10 @@ fn lune_testing_project_and_clock() {
 /// Runs `source` with `args` from a temporary folder of its own (`name`: tests run side by side) and checks what it prints
 fn check_script(name: &str, source: &str, args: Vec<String>, printed: &str) {
     let dir = crate::test_temp::Temp::new(&format!("lune-{name}"));
+    check_script_in(&dir, source, args, printed);
+}
+
+fn check_script_in(dir: &std::path::Path, source: &str, args: Vec<String>, printed: &str) {
     let script = dir.join("script.luau");
     fs::write(&script, source).unwrap();
     let out = run_one(&script.to_string_lossy(), args, true, false, None);
@@ -558,6 +562,7 @@ fn a_cancelled_thread_is_the_only_one_cancelled() {
         task.cancel(task.delay(0, function() Ran += 100000 end))
         task.spawn(function()
             task.cancel(coroutine.running())
+            task.spawn(coroutine.running()) -- cannot resume itself or clear the pending cancellation
             Ran += 0.5
             task.wait()
             Ran += 100000
@@ -682,6 +687,166 @@ fn a_created_process_runs_beside_the_script() {
     );
     assert_eq!((out.code, out.output.trim()), (0, "true\t0\taaa bb \tnil\nfalse\ttrue\tnumber"), "{}", out.output);
     assert!(started.elapsed() < Duration::from_secs(30), "the program left running was waited for");
+}
+
+#[test]
+fn lune_require_waits_for_a_child_while_another_task_writes() {
+    let dir = crate::test_temp::Temp::new("lune-require-child");
+    fs::write(dir.join("sorted.luau"), r#"
+        local task = require("@lune/task")
+        local Sort = require("@lune/process").create("sort", {})
+        task.delay(0.01, function()
+            Sort.stdin:write("bb\naaa\n")
+            Sort.stdin:close()
+        end)
+        local Text = Sort.stdout:readToEnd()
+        local Status = Sort.status()
+        print(Status.ok, Status.code, (string.gsub(Text, "%s+", ",")))
+        return {}
+    "#).unwrap();
+    check_script_in(&dir, r#"
+        local First = require("./sorted")
+        print(type(First), First == require("./sorted"))
+    "#, Vec::new(), "true\t0\taaa,bb,\ntable\ttrue");
+}
+
+#[test]
+fn lune_require_can_retry_a_failed_module_but_rejects_a_cycle() {
+    let dir = crate::test_temp::Temp::new("lune-require-retry");
+    fs::write(dir.join("state.luau"), "return { Attempts = 0 }").unwrap();
+    fs::write(dir.join("cycle.luau"), "return require('./cycle')").unwrap();
+    fs::write(dir.join("retry.luau"), r#"
+        local State = require("./state")
+        State.Attempts += 1
+        require("@lune/task").wait()
+        if State.Attempts == 1 then error("first attempt") end
+        return State.Attempts
+    "#).unwrap();
+    check_script_in(&dir, r#"
+        require("@lune/task").defer(print, "deferred")
+        local Ok, Message = pcall(require, "./retry")
+        assert(not Ok and string.find(tostring(Message), "first attempt", 1, true), tostring(Message))
+        print("retrying")
+        print(require("./retry"))
+        Ok, Message = pcall(require, "./cycle")
+        assert(not Ok and string.find(tostring(Message), "cyclic require of", 1, true), tostring(Message))
+        print("done")
+    "#, Vec::new(), "deferred\nretrying\n2\ndone");
+}
+
+#[test]
+fn lune_require_shares_a_yielding_module_across_callers() {
+    let dir = crate::test_temp::Temp::new("lune-require-shared");
+    fs::write(dir.join("outer.luau"), "return require('./inner')").unwrap();
+    fs::write(dir.join("inner.luau"), r#"
+        print("once")
+        require("@lune/task").wait()
+        return { Thread = coroutine.running() }, "second"
+    "#).unwrap();
+    check_script_in(&dir, r#"
+        local task = require("@lune/task")
+        local First = task.spawn(function() require("./outer") print("cancelled") end)
+        local Second = task.spawn(function() require("./inner") print("also cancelled") end)
+        task.cancel(First)
+        task.cancel(Second)
+        local function check(Path)
+            local Result, Extra = require(Path)
+            assert(Extra == nil and Result.Thread ~= coroutine.running())
+            print(Path, Result == require("./outer"))
+        end
+        task.spawn(check, "./inner")
+        check("./outer")
+    "#, Vec::new(), "once\n./inner\ttrue\n./outer\ttrue");
+}
+
+#[test]
+fn lune_require_wakes_all_waiters_after_a_failed_load() {
+    let dir = crate::test_temp::Temp::new("lune-require-errors");
+    fs::write(dir.join("shared.luau"), r#"
+        print("once")
+        require("@lune/task").wait()
+        error("shared failure")
+    "#).unwrap();
+    fs::write(dir.join("first.luau"), "return require('./second')").unwrap();
+    fs::write(dir.join("second.luau"), "require('@lune/task').wait() return require('./first')").unwrap();
+    check_script_in(&dir, r#"
+        local task = require("@lune/task")
+        local function check(Path, Expected)
+            local Ok, Message = pcall(require, Path)
+            assert(not Ok and string.find(tostring(Message), Expected, 1, true), tostring(Message))
+            print(Expected)
+        end
+        task.spawn(check, "./shared", "shared failure")
+        check("./shared", "shared failure")
+        check("./first", "cyclic require")
+    "#, Vec::new(), "once\nshared failure\nshared failure\ncyclic require");
+}
+
+#[test]
+fn lune_a_refused_wait_leaves_no_wakeup_for_a_later_wait() {
+    let dir = crate::test_temp::Temp::new("lune-require-refused");
+    fs::write(dir.join("slow.luau"), "require('@lune/task').wait() return 7").unwrap();
+    check_script_in(&dir, r#"
+        local task = require("@lune/task")
+        local function refused(Body)
+            local Called = false
+            table.sort({ 2, 1 }, function(A, B)
+                local Ok, Message = pcall(Body)
+                assert(not Ok and string.find(tostring(Message), "yield"))
+                Called = true
+                return A < B
+            end)
+            assert(Called)
+        end
+        refused(function() require("./slow") end)
+        refused(task.wait)
+        task.delay(0.005, print, "before")
+        assert(type(task.wait(0.01)) == "number")
+        print("after", require("./slow"))
+    "#, Vec::new(), "before\nafter\t7");
+}
+
+#[test]
+fn lune_require_only_wakes_a_thread_still_waiting_for_it() {
+    let dir = crate::test_temp::Temp::new("lune-require-wake");
+    fs::write(dir.join("state.luau"), "return {}").unwrap();
+    fs::write(dir.join("slow.luau"), r#"
+        local task = require("@lune/task")
+        local state = require("./state")
+        task.wait()
+        task.defer(function() assert(coroutine.resume(state.caller)) end)
+        return 7
+    "#).unwrap();
+    check_script_in(&dir, r#"
+        local task = require("@lune/task")
+        require("./state").caller = coroutine.running()
+        print(require("./slow"))
+        task.delay(0.005, print, "before")
+        assert(type(task.wait(0.01)) == "number")
+        print("after")
+    "#, Vec::new(), "7\nbefore\nafter");
+}
+
+#[test]
+fn lune_process_exit_in_a_module_stops_waiting_callers() {
+    let dir = crate::test_temp::Temp::new("lune-require-exit");
+    fs::write(dir.join("quit.luau"), "require('@lune/task').wait() require('@lune/process').exit(5)").unwrap();
+    let script = dir.join("script.luau");
+    fs::write(&script, "pcall(require, './quit') print('after')").unwrap();
+    let out = run_one(&script.to_string_lossy(), Vec::new(), true, false, None);
+    assert_eq!(out.code, 5, "{}", out.output);
+    assert!(!out.output.contains("after"), "{}", out.output);
+}
+
+#[test]
+fn lune_a_module_keeps_its_error_location_after_a_wait() {
+    let dir = crate::test_temp::Temp::new("lune-require-trace");
+    fs::write(dir.join("fault.luau"), "require('@lune/task').wait()\nerror('broken', 0)").unwrap();
+    let script = dir.join("script.luau");
+    fs::write(&script, "require('./fault')").unwrap();
+    let out = run_one(&script.to_string_lossy(), Vec::new(), true, false, None);
+    assert_eq!(out.code, 1, "{}", out.output);
+    assert!(out.output.contains("broken") && out.output.contains("fault.luau:2"), "{}", out.output);
 }
 
 /// The trace holds a read that failed as well, and a result that rests on a file's times cannot be cached

@@ -8,7 +8,7 @@
 //! sound read-set trace (`cacheable`, `files`, `dirs`, `stats`, `env`, `gitShows`) per job.
 
 use std::{
-    cell::{Cell, RefCell},
+    cell::{Cell, OnceCell, RefCell},
     collections::{BTreeSet, VecDeque},
     ffi::{c_int, c_void},
     fs,
@@ -888,9 +888,7 @@ struct LuneRuntime {
     /// A thread raised an error nothing caught: the run exits 1 unless the script names a code ([`LuneRuntime::code`])
     errored: Cell<bool>,
     tasks: RefCell<TaskQueue>,
-    module_cache: RefCell<FxHashMap<String, LuaRegistryKey>>,
-    loading: RefCell<FxHashSet<String>>,
-    builtins: RefCell<Option<LuaTable>>,
+    require_factory: OnceCell<LuaFunction>,
     env_helpers: RefCell<Option<Rc<EnvHelpers>>>,
     fs_cache: Option<Arc<BatchFsCache>>,
     jit_loads_remaining: Cell<usize>,
@@ -964,7 +962,9 @@ impl LuneRuntime {
     /// (lune-org/lune v0.10.2: the error callback of crates/lune/src/rt/runtime.rs).
     /// Err only for `process.exit`, which ends the threads waiting for this one too.
     fn run_thread(&self, thread: &LuaThread, args: LuaMultiValue) -> LuaResult<()> {
-        if matches!(thread.status(), LuaThreadStatus::Running | LuaThreadStatus::Finished | LuaThreadStatus::Error) {
+        if thread.status() != LuaThreadStatus::Resumable
+            || self.tasks.borrow_mut().cancelled.remove(&thread.to_pointer()).is_some()
+        {
             return Ok(());
         }
         let Err(err) = thread.resume::<LuaMultiValue>(args) else { return Ok(()) };
@@ -2487,7 +2487,16 @@ fn wait_function(lua: &Lua, rt: &Rc<LuneRuntime>) -> LuaResult<LuaFunction> {
         Ok(())
     })?;
     let wait_factory: LuaFunction = lua
-        .load("local reg = ...; return function(secs) reg(coroutine.running(), secs); return coroutine.yield() end")
+        .load(
+            r#"
+            local reg = ...
+            local running, yieldable, yield = coroutine.running, coroutine.isyieldable, coroutine.yield
+            return function(secs)
+                if yieldable() then reg(running(), secs) end
+                return yield()
+            end
+            "#,
+        )
         .into_function()?;
     wait_factory.call(register_wait)
 }
@@ -2592,10 +2601,7 @@ fn drain_tasks(rt: &LuneRuntime) -> LuaResult<()> {
         }
         let next_deferred = rt.tasks.borrow_mut().deferred.pop_front();
         if let Some((thread, args)) = next_deferred {
-            let cancelled = rt.tasks.borrow_mut().cancelled.remove(&thread.to_pointer()).is_some();
-            if !cancelled {
-                rt.run_thread(&thread, LuaMultiValue::from_vec(args))?;
-            }
+            rt.run_thread(&thread, LuaMultiValue::from_vec(args))?;
             continue;
         }
         let next_timer = rt.tasks.borrow_mut().timers.pop();
@@ -2770,48 +2776,41 @@ fn resolve_relative_module(rt: &LuneRuntime, base_dir: &str, target: &str) -> Lu
     )))
 }
 
+/// Resolution and compilation stay here. Calling a module that might yield belongs to the task library.
+fn require_factory(lua: &Lua, rt: &Rc<LuneRuntime>, builtins: LuaTable) -> LuaResult<LuaFunction> {
+    let rt = rt.clone();
+    let load = crate::lua::lua_fn(lua, move |lua, path: String| {
+        if path == "@r-engine/testing" {
+            compile_chunk(lua, &rt, &path, include_str!("lune_run/testing.luau"))
+        } else {
+            load_file_chunk(lua, &rt, &path)
+        }
+    })?;
+    let bc = compile_cached(include_bytes!("lune_run/require.luau"), 2, 1, 0)?;
+    lua.load(&*bc)
+        .set_mode(mlua::chunk::ChunkMode::Binary)
+        .set_name("=require")
+        .call((builtins, load))
+}
+
 fn make_require(lua: &Lua, rt: &Rc<LuneRuntime>, module_path: String) -> LuaResult<LuaFunction> {
     let (parent_dir, self_dir) = module_bases(&module_path);
+    let factory = rt.require_factory.get().expect("require factory initialized");
     let rt = rt.clone();
-    crate::lua::lua_fn(lua, move |lua, target: String| -> LuaResult<LuaValue> {
-        if let Some(builtins) = rt.builtins.borrow().as_ref() {
-            let hit: LuaValue = builtins.raw_get(target.as_str())?;
-            if !matches!(hit, LuaValue::Nil) {
-                return Ok(hit);
-            }
-        }
-        const TESTING: &str = "@r-engine/testing";
-        let resolved = if target == TESTING {
-            target
+    let resolve = crate::lua::lua_fn(lua, move |_, target: String| {
+        if target == "@r-engine/testing" {
+            Ok(target)
         } else if target.starts_with("./") || target.starts_with("../") {
-            resolve_relative_module(&rt, &parent_dir, &target)?
+            resolve_relative_module(&rt, &parent_dir, &target)
         } else if target == "@self" {
-            resolve_relative_module(&rt, &self_dir, ".")?
+            resolve_relative_module(&rt, &self_dir, ".")
         } else if let Some(rest) = target.strip_prefix("@self/") {
-            resolve_relative_module(&rt, &self_dir, rest)?
+            resolve_relative_module(&rt, &self_dir, rest)
         } else {
-            return Err(LuaError::runtime(format!("unsupported module '{target}'")));
-        };
-
-        if let Some(key) = rt.module_cache.borrow().get(&resolved) {
-            return lua.registry_value(key);
+            Err(LuaError::runtime(format!("unsupported module '{target}'")))
         }
-        if !rt.loading.borrow_mut().insert(resolved.clone()) {
-            return Err(LuaError::runtime(format!("cyclic require of '{resolved}'")));
-        }
-        // The testing library is opt-in. Use the same compiler, module cache
-        // and per-job environment as a file, without reading it from disk.
-        let outcome = if resolved == TESTING {
-            compile_chunk(lua, &rt, TESTING, include_str!("lune_run/testing.luau")).and_then(|chunk| chunk.call(()))
-        } else {
-            load_and_run_file(lua, &rt, &resolved, false)
-        };
-        rt.loading.borrow_mut().remove(&resolved);
-        let value = outcome?;
-        let key = lua.create_registry_value(value.clone())?;
-        rt.module_cache.borrow_mut().insert(resolved, key);
-        Ok(value)
-    })
+    })?;
+    factory.call(resolve)
 }
 
 fn load_file_chunk(lua: &Lua, rt: &Rc<LuneRuntime>, file_path: &str) -> LuaResult<LuaFunction> {
@@ -2858,24 +2857,15 @@ fn compile_chunk(lua: &Lua, rt: &Rc<LuneRuntime>, norm: &str, source: &str) -> L
     Ok(chunk)
 }
 
-fn load_and_run_file(lua: &Lua, rt: &Rc<LuneRuntime>, file_path: &str, is_entry: bool) -> LuaResult<LuaValue> {
-    let chunk = load_file_chunk(lua, rt, file_path)?;
-    let call_args = if is_entry {
-        let mut mv = LuaMultiValue::new();
-        for a in &rt.args {
-            mv.push_back(LuaValue::String(lua.create_string(a)?));
-        }
-        mv
-    } else {
-        LuaMultiValue::new()
-    };
-    if is_entry {
-        let main_thread = lua.create_thread(chunk)?;
-        let _ = main_thread.resume::<LuaMultiValue>(call_args)?;
-        Ok(LuaValue::Nil)
-    } else {
-        chunk.call(call_args)
+fn run_entry(lua: &Lua, rt: &Rc<LuneRuntime>, script: &str) -> LuaResult<()> {
+    let chunk = load_file_chunk(lua, rt, script)?;
+    let mut args = LuaMultiValue::new();
+    for a in &rt.args {
+        args.push_back(LuaValue::String(lua.create_string(a)?));
     }
+    let thread = lua.create_thread(chunk)?;
+    let _ = thread.resume::<LuaMultiValue>(args)?;
+    Ok(())
 }
 
 // Single script execution
@@ -2927,9 +2917,7 @@ pub fn run_one(
         exit_code: Cell::new(None),
         errored: Cell::new(false),
         tasks: RefCell::new(TaskQueue::new()),
-        module_cache: RefCell::new(FxHashMap::default()),
-        loading: RefCell::new(FxHashSet::default()),
-        builtins: RefCell::new(None),
+        require_factory: OnceCell::new(),
         env_helpers: RefCell::new(None),
         fs_cache,
         jit_loads_remaining: Cell::new(64),
@@ -3004,7 +2992,7 @@ pub fn run_one(
         builtins.raw_set("@lune/stdio", build_stdio_module(&lua, &rt)?)?;
         builtins.raw_set("@lune/task", build_task_module(&lua, &rt)?)?;
         builtins.set_readonly(true);
-        *rt.builtins.borrow_mut() = Some(builtins);
+        rt.require_factory.set(require_factory(&lua, &rt, builtins)?).expect("set once per job");
 
         let entry_norm = normalize_path(script);
         let root_require = make_require(&lua, &rt, entry_norm)?;
@@ -3027,7 +3015,7 @@ pub fn run_one(
         Ok(()) => {
             // Run entry script inside a coroutine so top-level `task.wait()` works cleanly.
             let run_res = (|| -> LuaResult<()> {
-                let _ = load_and_run_file(&lua, &rt, script, true)?;
+                run_entry(&lua, &rt, script)?;
                 drain_tasks(&rt)?;
                 Ok(())
             })();
