@@ -12102,6 +12102,53 @@ fn an_instance_in_the_workspace_since_an_earlier_frame_costs_more_to_destroy() {
 }
 
 #[test]
+fn part_decals_charge_the_pairs_at_destroy_even_when_detached_first() {
+    let (lua, engine) = start();
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        function _G.Group(Hosts)
+            local Root = Instance.new("Folder", workspace)
+            for _ = 1, Hosts do
+                local Host = Instance.new("Part", Root)
+                Host.Anchored = true
+                for Index = 1, 256 / Hosts do
+                    local Child = Instance.new("Decal", Host)
+                    if Index % 2 == 0 then Child.Face = Enum.NormalId.Back end
+                end
+            end
+            return Root
+        end
+        _G.Direct, _G.Split, _G.Four = _G.Group(1), _G.Group(1), _G.Group(4)
+    "#);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let output = run(&lua, &engine, r#"
+        local function Take(Root, Split)
+            local T = os.clock()
+            if Split then Root.Parent = nil end
+            local U = os.clock()
+            Root:Destroy()
+            return (U - T) * 1e6, (os.clock() - U) * 1e6
+        end
+        Take(_G.Group(1), false)
+        Take(_G.Group(1), true)
+        local _, Direct = Take(_G.Direct, false)
+        local _, Young = Take(_G.Group(1), false)
+        local Nil, Split = Take(_G.Split, true)
+        local Now, Fresh = Take(_G.Group(1), true)
+        local _, Four = Take(_G.Four, false)
+        local _, Small = Take(_G.Group(4), false)
+        print(string.format("%.3f %.3f %.3f %.3f", Direct - Young, Nil - Now, Split - Fresh, Four - Small))
+    "#);
+    let values: Vec<f64> = output.last().unwrap().split_once(": ").unwrap().1.split_whitespace().map(|v| v.parse().unwrap()).collect();
+    assert_eq!(values.len(), 4);
+    // In us: the Folder costs 0.5 and each Part 4.4. One group adds 52.6 on exit and 522.24 at
+    // destruction. Four groups add 56.8 on exit and 129.024 at destruction.
+    for (got, expected) in values.iter().zip([579.74, 57.5, 522.24, 203.924]) {
+        assert!((got - expected).abs() < 3.0, "{values:?}");
+    }
+}
+
+#[test]
 fn clone_discounts_the_first_twenty_warm_emitters_in_each_copy() {
     let (lua, engine) = start();
     run(&lua, &engine, r#"

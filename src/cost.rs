@@ -764,6 +764,8 @@ pub struct ClassPrices {
     /// write that changes nothing, a call, and what a write that changes it adds ([`emptied_read`], [`emptied_write`], [`emptied_call`])
     #[doc(hidden)]
     pub emptied: [Vec<f32>; 4],
+    part: Option<ClassId>,
+    decal: Option<ClassId>,
     world_root: Option<ClassId>,
     pivot_to: Option<crate::reflection::NameId>,
 }
@@ -963,6 +965,8 @@ impl ClassPrices {
             reparented: reparented_tbl,
             moved: moved_tbl,
             cloned: cloned_tbl,
+            part: reflection.class_id("Part"),
+            decal,
             world_root: reflection.class_id("WorldRoot"),
             emptied: emptied_uses(reflection),
             pivot_to: reflection.name_id("PivotTo"),
@@ -983,6 +987,15 @@ impl ClassPrices {
         static EMPTY: std::sync::OnceLock<std::sync::Arc<ClassPrices>> = std::sync::OnceLock::new();
         EMPTY.get_or_init(|| std::sync::Arc::new(ClassPrices::default())).clone()
     }
+}
+
+/// A Part that lost a group of Decals on its way out of the Workspace. Only needed until
+/// the frame ends. Use the child list version so a changed group cannot inherit the price.
+struct DetachedDecals {
+    generation: u32,
+    version: u32,
+    total: usize,
+    mature: usize,
 }
 
 /// The frame each instance slot was last touched in (one per engine: the scheduler owns it, the Instance API's C metamethods
@@ -1021,6 +1034,8 @@ pub struct Touched {
     destroyed: Vec<u32>,
     /// By slot, the frame its instance entered the Workspace in (0: not in it)
     entered: Vec<u32>,
+    /// The few Parts detached with two or more mature Decals, keyed by slot.
+    detached_decals: FxHashMap<u32, DetachedDecals>,
     /// The Workspace, once the world is made (entering it is [`Path::Enter`])
     pub workspace: Option<crate::InstanceId>,
     pub world_root: Option<ClassId>,
@@ -1062,6 +1077,7 @@ impl Touched {
             cloned: Vec::new(),
             destroyed: Vec::new(),
             entered: Vec::new(),
+            detached_decals: FxHashMap::default(),
             workspace: None,
             world_root: None,
             pivot_to: None,
@@ -1294,13 +1310,62 @@ impl Touched {
         price + self.take_live(index, class)
     }
 
+    /// Adjustment to the individual live prices, before walking this Part's children. Only an intact
+    /// group detached and destroyed in the same frame has a second charge. Allocate no history until
+    /// a mature group actually detaches. The slot generation prevents an arena reuse from inheriting it.
+    #[doc(hidden)]
+    pub fn part_decals(
+        &mut self,
+        host: crate::InstanceId,
+        class: ClassId,
+        version: u32,
+        children: impl Iterator<Item = (u32, ClassId)>,
+        destroy: bool,
+    ) -> f64 {
+        if self.table.part != Some(class) {
+            return 0.0;
+        }
+        let Some(decal) = self.table.decal else { return 0.0 };
+        let mut total = 0;
+        let mut count = 0usize;
+        for (index, kind) in children {
+            if kind == decal {
+                total += 1;
+                count += usize::from(self.entered.get(index as usize).is_some_and(|&stamp| self.mature(stamp)));
+            }
+        }
+        // Studio client 0.751: detaching a group costs about 0.2 us per extra Decal. Destroy
+        // costs about 16 ns per pair on one Part, even across faces. See the work-clock notes.
+        let saved = count.saturating_sub(1) as f64 * (self.class_price(decal, 3) - 0.2e-6);
+        if !destroy {
+            if count > 1 {
+                self.detached_decals.insert(host.index, DetachedDecals { generation: host.generation, version, total, mature: count });
+            }
+            return -saved;
+        }
+        if !self.detached_decals.is_empty()
+            && let Some(group) = self.detached_decals.remove(&host.index)
+            && group.generation == host.generation && group.version == version
+        {
+            // A replicated Destroy may defer some children. Count only known mature Decals in this call.
+            count = group.mature.saturating_sub(group.total.saturating_sub(total));
+        }
+        let pairs = count as f64 * count.saturating_sub(1) as f64 / 2.0;
+        pairs * 16e-9 - saved
+    }
+
+    #[inline]
+    fn mature(&self, stamp: u32) -> bool {
+        stamp != 0 && stamp >> 1 != self.frame >> 1
+    }
+
     /// A direct Destroy takes this before removing the subtree. Otherwise a Parent change taking it
     /// out of the DataModel pays it, even when Destroy waits for another frame.
     #[inline]
     fn take_live(&mut self, index: u32, class: ClassId) -> f64 {
         let Some(slot) = self.entered.get_mut(index as usize) else { return 0.0 };
         let entered = std::mem::take(slot);
-        if entered != 0 && entered >> 1 != self.frame >> 1 { self.class_price(class, 3) } else { 0.0 }
+        if self.mature(entered) { self.class_price(class, 3) } else { 0.0 }
     }
 
     /// The per-instance move price at the DataModel edge. On an aged Workspace exit the client
@@ -1315,12 +1380,20 @@ impl Touched {
                 self.set_entered(index, true);
                 price
             }
-            None => price,
+            None => {
+                if !self.detached_decals.is_empty() && self.table.part == Some(class) {
+                    self.detached_decals.remove(&index);
+                }
+                price
+            }
         }
     }
 
     /// The instance in slot `index` entered the Workspace (`inside`) or left it.
     pub fn set_entered(&mut self, index: u32, inside: bool) {
+        if !self.detached_decals.is_empty() {
+            self.detached_decals.remove(&index);
+        }
         let slot = index as usize;
         if self.entered.len() <= slot {
             if !inside {
@@ -1466,6 +1539,7 @@ impl Touched {
     /// Frame `frame` begins (every instance is cold again); a profile settles the frame's cold charges.
     pub fn begin_frame(&mut self, frame: u64) {
         self.frame = (frame as u32 + 1) << 1;
+        self.detached_decals.clear();
         if self.profiling {
             crate::profiler::attribution::engine_frame();
         }

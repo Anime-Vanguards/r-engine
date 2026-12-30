@@ -664,7 +664,17 @@ pub fn walk_crossing(
     let sound_class = state.sounds.sound_class();
     let root = state.dom.at(id);
     let root_part = touched.kind(root.class) == crate::cost::ColdKind::Part;
-    let mut moved_sum = touched.crossing(reflection, id.index, root.class, placed_now);
+    // Destroy has already priced the entire group before unparenting it.
+    let detach = placed_now == Some(false) && !root.has(flags::DESTROYED);
+    let crossing = |touched: &mut crate::cost::Touched, node: InstanceId, item: &crate::dom::Instance, part: bool| {
+        let mut work = touched.crossing(reflection, node.index, item.class, placed_now);
+        if detach && part && item.children.len() > 1 {
+            let children = item.children.iter().map(|&c| (c.index, state.dom.at(c).class));
+            work += touched.part_decals(node, item.class, item.child_version, children, false);
+        }
+        work
+    };
+    let mut moved_sum = crossing(touched, id, root, root_part);
     let mut nested = [0usize; 2];
     let mut count = 1usize;
     let mut has_part = root_part;
@@ -674,7 +684,7 @@ pub fn walk_crossing(
             let instance = state.dom.at(node);
             let class = instance.class;
             let part = touched.kind(class) == crate::cost::ColdKind::Part;
-            moved_sum += touched.crossing(reflection, node.index, class, placed_now);
+            moved_sum += crossing(touched, node, instance, part);
             nested[usize::from(part)] += depth - 1;
             count += 1;
             has_part |= part;

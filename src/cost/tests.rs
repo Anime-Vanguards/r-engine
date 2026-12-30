@@ -67,6 +67,65 @@ fn workspace_lifetime_is_paid_once_at_the_first_exit() {
 }
 
 #[test]
+fn part_decals_price_only_mature_siblings_and_keep_one_frame_of_intact_groups() {
+    let reflection = Reflection::shared().unwrap();
+    let part = reflection.class_id("Part").unwrap();
+    let decal = reflection.class_id("Decal").unwrap();
+    let texture = reflection.class_id("Texture").unwrap();
+    let folder = reflection.class_id("Folder").unwrap();
+    let host = crate::InstanceId { index: 1, generation: 3 };
+    let kids = [(2, decal), (3, decal), (4, decal), (5, texture), (6, decal)];
+    let mut t = Touched::new(Default::default());
+    t.set_prices(&reflection);
+    let enter = |t: &mut Touched| {
+        for slot in 1..=5 {
+            t.set_entered(slot, true);
+        }
+    };
+    let detach = |t: &mut Touched| {
+        enter(t);
+        t.begin_frame(2);
+        t.set_entered(6, true);
+        let adjustment = t.part_decals(host, part, 9, kids.into_iter(), false);
+        assert!((adjustment + 2.8e-6).abs() < 1e-14);
+        for (index, class) in kids {
+            t.crossing(&reflection, index, class, Some(false));
+        }
+    };
+    enter(&mut t);
+    assert_eq!(t.part_decals(host, part, 9, kids.into_iter(), true), 0.0);
+    t.begin_frame(2);
+    t.set_entered(6, true);
+    assert_eq!(t.part_decals(host, folder, 9, kids.into_iter(), true), 0.0);
+    assert_eq!(t.part_decals(host, part, 9, kids.into_iter().take(1), true), 0.0);
+    let direct = t.part_decals(host, part, 9, kids.into_iter(), true);
+    assert!((direct - (3.0 * 16e-9 - 2.8e-6)).abs() < 1e-14);
+    t.begin_frame(1);
+    detach(&mut t);
+    t.begin_step();
+    assert!((t.part_decals(host, part, 9, kids.into_iter(), true) - 48e-9).abs() < 1e-14);
+    assert_eq!(t.part_decals(host, part, 9, kids.into_iter(), true), 0.0);
+    // If a replication walk defers one child, at least two of the three mature Decals remain.
+    t.begin_frame(1);
+    detach(&mut t);
+    assert!((t.part_decals(host, part, 9, kids.into_iter().skip(1), true) - 16e-9).abs() < 1e-14);
+    for case in 0..5 {
+        t.begin_frame(1);
+        detach(&mut t);
+        let mut target = host;
+        let mut version = 9;
+        match case {
+            0 => t.begin_frame(3),
+            1 => t.set_entered(host.index, true),
+            2 => target.generation += 1,
+            3 => version += 1,
+            _ => { t.crossing(&reflection, host.index, part, None); }
+        }
+        assert_eq!(t.part_decals(target, part, version, kids.into_iter(), true), 0.0, "case {case}");
+    }
+}
+
+#[test]
 fn class_prices_table_matches_scalar_functions_bit_for_bit() {
     let reflection = Reflection::shared().unwrap();
     let table = ClassPrices::build(&reflection);

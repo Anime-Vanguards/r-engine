@@ -816,9 +816,14 @@ pub fn destroy_leaving(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId, later: O
         let mut cold = touched.first_path(crate::cost::Path::Destroy);
         let mut nodes = vec![id];
         while let Some(node) = nodes.pop() {
-            cold += touched.destroyed(node.index, state.dom.at(node).class);
+            let item = state.dom.at(node);
+            cold += touched.destroyed(node.index, item.class);
             touched.count(|ops| ops.destroyed += 1);
-            nodes.extend(state.dom.at(node).children.iter().copied().filter(|child| later.is_none_or(|later| !later.contains(child))));
+            let children = item.children.iter().copied().filter(|child| later.is_none_or(|later| !later.contains(child)));
+            if item.children.len() > 1 && touched.kind(item.class) == crate::cost::ColdKind::Part {
+                cold += touched.part_decals(node, item.class, item.child_version, children.clone().map(|c| (c.index, state.dom.at(c).class)), true);
+            }
+            nodes.extend(children);
         }
         drop(touched);
         state.sched.charge(cold);
