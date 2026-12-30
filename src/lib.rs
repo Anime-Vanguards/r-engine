@@ -74,6 +74,7 @@ pub mod cost {
     //! charged from the VM's work counters ([`luau`]); the busy-loop allowance
     //! (scheduler.rs CLOCK_CALL_ALLOWANCE) still ends a loop that only reads the clock.
 
+    pub use r_engine_anim::cost::read_property_extra;
     pub use r_engine_base::cost::*;
     pub use r_engine_lualib::cost::in_lualib::*;
     pub use r_engine_motion::cost::in_motion::*;

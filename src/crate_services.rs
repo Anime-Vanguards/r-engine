@@ -81,6 +81,7 @@ pub mod census {
 pub use r_engine_base::client_profile;
 pub use r_engine_base::content_id;
 pub mod cost {
+    pub use r_engine_anim::cost::read_property_extra;
     pub use r_engine_base::cost::*;
     #[doc(hidden)]
     pub mod in_services;

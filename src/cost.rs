@@ -162,8 +162,6 @@ pub const ATTRIBUTE_ALONE: f64 = 0.41e-6;
 pub const ATTRIBUTE_LACKING: f64 = 0.35e-6;
 pub const FIND_ALONE: f64 = 0.33e-6;
 pub const CHILD_ALONE: f64 = 0.35e-6;
-pub const LIST_ALONE: f64 = 0.28e-6;
-pub const LISTED_ALONE: f64 = 0.06e-6;
 pub const PIVOT_ALONE: f64 = 0.45e-6;
 pub const EXTENTS_ALONE: f64 = 0.3e-6;
 /// A side of an instance that lies apart from the instance itself, a miss of its own the first time a frame reads it: where a part is or a
@@ -1673,52 +1671,9 @@ impl Touched {
 // many engine calls 1.3-4x dearer: their Explorer, Properties window and script debugger listen to the DataModel.
 
 /// A property or member read: a number, bool or Vector3 property of a part, a frame or an effect, 25.5-30.4 ns (median 29.4) beyond the
-/// Luau that reads it, in the parity bench. What the value is adds to it: [`read_value`].
+/// Luau that reads it, in the parity bench. What the value is adds to it (`read_value`).
 pub const READ: f64 = 0.0315e-6;
 
-const READ_VECTOR2_EXTRA: f64 = 11.0e-9;
-
-/// What a read of `value` adds to [`READ`]: the engine makes a new value for most types on each read (the same bench: a CFrame
-/// 45.8-53.6 ns in all, a Color3 40.5-42.5, a NumberSequence or ColorSequence 61.4-66.1, a UDim2 41.0, a Vector2 40.3, a string 37.5-40.3,
-/// an Instance 35.1-46.9, an EnumItem 40.0; a Vector3 is the VM's own value and costs nothing more).
-pub fn read_value(value: Option<&crate::Value>) -> f64 {
-    use crate::Value;
-    match value {
-        None | Some(Value::Nil | Value::Bool(_) | Value::Number(_) | Value::Vector3(_) | Value::Lua(_)) => 0.0,
-        Some(Value::String(_)) => READ_STRING_EXTRA,
-        Some(Value::EnumItem(_)) => 11.0e-9,
-        Some(Value::Instance(_) | Value::NoInstance) => READ_INSTANCE_EXTRA,
-        Some(Value::Vector2(_)) => READ_VECTOR2_EXTRA,
-        Some(Value::Color3(_)) => 19.0e-9,
-        Some(Value::UDim(_) | Value::UDim2(_) | Value::Rect(_) | Value::NumberRange(_) | Value::Font(_) | Value::Content(_)) => 12.0e-9,
-        Some(Value::NumberSequence(_) | Value::ColorSequence(_)) => 40.0e-9,
-        // (an attribute's TweenInfo, a new userdata at each read: not measured, priced as a Font)
-        Some(Value::TweenInfo(_)) => 12.0e-9,
-        // (a CFrame, BrickColor, PhysicalProperties and the other rbx-dom datatypes)
-        Some(Value::Dom(_)) => 26.0e-9,
-    }
-}
-
-/// What a computed property getter adds beyond [`READ`]. A playing client checks the GUI layout even
-/// when nothing moved (Studio 0.751, AbsoluteRotation about 15 ns beyond Rotation). Its rectangle
-/// getters also return a Vector2 through the computed path, which skips [`read_value`].
-pub fn read_property_extra(property: &str) -> f64 {
-    match property {
-        "AbsolutePosition" | "AbsoluteSize" => 15.0e-9 + READ_VECTOR2_EXTRA,
-        "AbsoluteRotation" => 15.0e-9,
-        "Orientation" | "Rotation" | "WorldOrientation" | "WorldRotation" => 17.0e-9,
-        "WorldPosition" | "WorldAxis" | "WorldSecondaryAxis" => 10.0e-9,
-        "WorldCFrame" => 36.0e-9,
-        _ => 0.0,
-    }
-}
-
-/// What a string read adds (Name, ClassName, Text, Image: 37.5-40.3 ns in all) and an Instance read (Parent, PrimaryPart,
-/// LocalPlayer: 35.1-46.9): [`read_value`]'s, and the Name, ClassName and Parent reads the Instance API serves itself
-pub const READ_STRING_EXTRA: f64 = 12.0e-9;
-pub const READ_INSTANCE_EXTRA: f64 = 13.0e-9;
-/// A child found by name as a member (`part.Attachment`: 40.0 ns in all)
-pub const READ_CHILD_EXTRA: f64 = 11.0e-9;
 /// What reaching a member by its name with the first letter lower-cased (`part.anchored`, `part:getFullName()`) adds to
 /// the member's own price: the engine looks the key up, finds no member and no child, and looks again (a headless client,
 /// Studio 0.744, the minimum of 7 rounds of 200,000, less the exact name's: reads of a property, an event and a
@@ -2433,12 +2388,10 @@ pub const ATTRIBUTE_SAME: f64 = 0.032e-6;
 /// One attribute GetAttributes lists (the same bench: five 0.205 us beyond the luau)
 pub const ATTRIBUTE_LISTED: f64 = 0.032e-6;
 /// Signal:Connect and Connection:Disconnect (the parity bench: Connect and Disconnect of a
-/// BindableEvent, a part's Changed and a Once 0.50-0.51 us together; split 60/40 as a Studio playtest's 0.78 was),
-/// GetPropertyChangedSignal beyond the call (0.42 us in all)
+/// BindableEvent, a part's Changed and a Once 0.50-0.51 us together; split 60/40 as a Studio playtest's 0.78 was).
 pub const CONNECT: f64 = 0.34e-6;
 /// First explicit Connect or Once in a playing client's render or simulation step (Studio 0.751).
 pub const CONNECT_FIRST: f64 = 7.0e-6;
-pub const PROPERTY_SIGNAL: f64 = 0.34e-6;
 /// BindableEvent:Fire with nothing connected, beyond the call (the same bench: 52 ns in all; a Studio playtest client read 161)
 pub const FIRE: f64 = 0.007e-6;
 /// A property write that fires Changed or a GetPropertyChangedSignal signal someone is connected to, per signal fired (the
@@ -3118,13 +3071,6 @@ pub fn placed_walk(ancestors: usize) -> f64 {
 /// whether the call finds its ancestor at the top or walks to the DataModel, the Workspace included (a script's call walks the parents
 /// as a client's does, where the engine's own checks, its own Luau's calls among them, read the homes the dom keeps).
 pub const ANCESTOR_STEP: f64 = 1.2e-9;
-
-/// A playing client's IsAncestorOf or IsDescendantOf with an Instance argument, beyond
-/// method dispatch. Studio 0.751 took about 52 ns through eight parents, 69 at 32 and
-/// 145 at 128 after subtracting the empty loop. Keep the long-chain rate above that.
-pub fn relationship(steps: usize) -> f64 {
-    26e-9 + steps.min(128).saturating_sub(10) as f64 * 0.8e-9 + steps.saturating_sub(128) as f64 * ANCESTOR_STEP
-}
 
 /// A change to a part below WorldModels, beyond its price, for each WorldModel above it and each pair of them: the same client
 /// (os.clock around 10 to 4,500 writes, the median of 15, less an empty loop) changed a Part at the bottom of L WorldModels

@@ -13,6 +13,13 @@ pub fn find_class(before_match: usize, exhausted: usize, extra_lists: usize) -> 
     before_match as f64 * 0.4844530279204987e-9 + exhausted as f64 * 1.704854861583339e-9 + extra_lists as f64 * 23.82359958785166e-9
 }
 
+/// A playing client's IsAncestorOf or IsDescendantOf with an Instance argument, beyond
+/// method dispatch. Studio 0.751 took about 52 ns through eight parents, 69 at 32 and
+/// 145 at 128 after subtracting the empty loop. Keep the long-chain rate above that.
+pub fn relationship(steps: usize) -> f64 {
+    26e-9 + steps.min(128).saturating_sub(10) as f64 * 0.8e-9 + steps.saturating_sub(128) as f64 * ANCESTOR_STEP
+}
+
 /// Work beyond the class search's call price. A 16-byte class cost about 40 ns more than a 15-byte
 /// one even on a leaf without a parent. Short walks grew more slowly than long ones. Keep the
 /// measured long-chain rate beyond 128 ancestors (Studio 0.751, walk670 and bound676b).
@@ -63,6 +70,12 @@ pub fn name_input(bytes: usize, changed: bool) -> f64 {
     if bytes < 16 { 0.0 } else if changed { 0.21e-6 } else { 0.17e-6 }
 }
 
+/// GetPropertyChangedSignal beyond the call (0.42 us in all).
+pub const PROPERTY_SIGNAL: f64 = 0.34e-6;
+
+/// Listing children on first use and the cost per child (see the measurements at [`super::ATTRIBUTE_ALONE`]).
+pub const LIST_ALONE: f64 = 0.28e-6;
+pub const LISTED_ALONE: f64 = 0.06e-6;
 /// GetDescendants pays more for results below the immediate children in a Studio play client (Studio 0.751,
 /// lists856 and lists860, flat and nested trees with the same result counts).
 pub const INDIRECT_DESCENDANT: f64 = 4.54e-9;

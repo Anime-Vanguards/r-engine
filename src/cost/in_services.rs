@@ -2,6 +2,35 @@
 
 use super::{DATA_MODEL_WRITE, Place, measured_whole, part_in_data_model};
 use crate::{ClassId, Reflection};
+use r_engine_anim::cost::in_anim::READ_VECTOR2_EXTRA;
+
+/// What a read of `value` adds to [`READ`](super::READ): the engine makes a new value for most types on each read (the same bench: a CFrame
+/// 45.8-53.6 ns in all, a Color3 40.5-42.5, a NumberSequence or ColorSequence 61.4-66.1, a UDim2 41.0, a Vector2 40.3, a string 37.5-40.3,
+/// an Instance 35.1-46.9, an EnumItem 40.0; a Vector3 is the VM's own value and costs nothing more).
+pub fn read_value(value: Option<&crate::Value>) -> f64 {
+    use crate::Value;
+    match value {
+        None | Some(Value::Nil | Value::Bool(_) | Value::Number(_) | Value::Vector3(_) | Value::Lua(_)) => 0.0,
+        Some(Value::String(_)) => READ_STRING_EXTRA,
+        Some(Value::EnumItem(_)) => 11.0e-9,
+        Some(Value::Instance(_) | Value::NoInstance) => READ_INSTANCE_EXTRA,
+        Some(Value::Vector2(_)) => READ_VECTOR2_EXTRA,
+        Some(Value::Color3(_)) => 19.0e-9,
+        Some(Value::UDim(_) | Value::UDim2(_) | Value::Rect(_) | Value::NumberRange(_) | Value::Font(_) | Value::Content(_)) => 12.0e-9,
+        Some(Value::NumberSequence(_) | Value::ColorSequence(_)) => 40.0e-9,
+        // (an attribute's TweenInfo, a new userdata at each read: not measured, priced as a Font)
+        Some(Value::TweenInfo(_)) => 12.0e-9,
+        // (a CFrame, BrickColor, PhysicalProperties and the other rbx-dom datatypes)
+        Some(Value::Dom(_)) => 26.0e-9,
+    }
+}
+
+/// What a string read adds (Name, ClassName, Text, Image: 37.5-40.3 ns in all) and an Instance read (Parent, PrimaryPart,
+/// LocalPlayer: 35.1-46.9): [`read_value`]'s, and the Name, ClassName and Parent reads the Instance API serves itself
+pub const READ_STRING_EXTRA: f64 = 12.0e-9;
+pub const READ_INSTANCE_EXTRA: f64 = 13.0e-9;
+/// A child found by name as a member (`part.Attachment`: 40.0 ns in all)
+pub const READ_CHILD_EXTRA: f64 = 11.0e-9;
 
 /// A playing client's class search, before reading the class name and walking the parents. Stored
 /// calls start here. A direct namecall took another 3 to 4 ns in Studio (docs/engine.md, walk670).
