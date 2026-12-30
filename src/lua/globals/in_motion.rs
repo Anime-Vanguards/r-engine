@@ -44,12 +44,12 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // without eager x86-64 codegen so VM startup skips 40-70 ms of compiling cold setup/stub code.
     // Unless the VM interprets everything (interpret_all), arm on-demand tiered compilation before
     // loading them so hot runtime helpers (Vector3:FuzzyEq/Angle, datatype wrappers, prelude/stub
-    // hot paths) compile natively in place after 16 calls in both default and --native modes.
+    // hot paths) compile natively in place after 16 calls by default.
     #[cfg(feature = "jit")]
     {
         lua.enable_jit(false);
         if !modules::interprets_all(engine) && unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
-            let threshold = if modules::work_jit(engine) { modules::work_jit_threshold() } else { 16 };
+            let threshold = if options.native || modules::work_jit(engine) { modules::work_jit_threshold() } else { 16 };
             modules::set_tiered_threshold(lua, engine, threshold)?;
         } else if modules::work_jit(engine) {
             // (a VM that interprets everything but its hot script functions, modules::jit_scripts: the engine's own

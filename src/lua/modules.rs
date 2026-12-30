@@ -802,8 +802,8 @@ pub fn set_tiered_threshold(lua: &Lua, engine: &Engine, threshold: u32) -> LuaRe
     unsafe { lua.exec_raw::<()>((), |state| luau_codegen_set_tiered(state, threshold)) }
 }
 
-/// The calls after which a [`work_jit`] VM's script function compiles: 16, or `R_ENGINE_WORK_JIT_THRESHOLD` (1 compiles every
-/// function at its first call: the proofs' way to run run-once code natively)
+/// Call threshold for tiered functions in `--native` and [`work_jit`] VMs. `R_ENGINE_WORK_JIT_THRESHOLD` defaults to 16.
+/// A value of 1 compiles on the first call.
 #[cfg(feature = "jit")]
 #[doc(hidden)]
 pub fn work_jit_threshold() -> u32 {

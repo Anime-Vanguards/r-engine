@@ -200,6 +200,56 @@ fn is_native(lua: &mlua::Lua, function: &mlua::Function) -> bool {
     native
 }
 
+#[cfg(feature = "jit")]
+#[test]
+fn tiered_jit_call_threshold_follows_each_native_job() {
+    if unsafe { mlua::ffi::luau_codegen_supported() } == 0 {
+        return;
+    }
+    for (value, threshold) in [(Some(" 32 "), 32), (None, 16), (Some("1"), 1), (Some("0"), 16), (Some("bad"), 16)] {
+        let job = crate::env_track::Job::new([("R_ENGINE_WORK_JIT_THRESHOLD", value)]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let engine = Engine::new(Options { native: true, ..Options::default() }).unwrap();
+        let emulator = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+        let lua = &emulator.lua;
+        let step = lua.load("return function(n) return n * 2 + 1 end").eval::<mlua::Function>().unwrap();
+        assert!(!is_native(lua, &step));
+        for n in 1..=threshold + 1 {
+            assert_eq!(step.call::<i32>(n).unwrap(), n * 2 + 1);
+            assert_eq!(is_native(lua, &step), n >= threshold, "override {value:?}, call {n}");
+        }
+    }
+}
+
+#[cfg(feature = "jit")]
+#[test]
+fn tiered_jit_call_threshold_keeps_work_counting_and_respects_disabled_jit() {
+    use crate::lua::modules;
+    if unsafe { mlua::ffi::luau_codegen_supported() } == 0 {
+        return;
+    }
+    for disabled in [false, true] {
+        let job = crate::env_track::Job::new([
+            ("R_ENGINE_WORK_JIT_THRESHOLD", Some("2")),
+            ("R_ENGINE_DISABLE_WORK_JIT", disabled.then_some("1")),
+        ]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let engine = Engine::new(Options::default()).unwrap();
+        modules::interpret_modules(&engine);
+        let emulator = Emulator::start(engine, &ProjectSpec::default()).unwrap();
+        let lua = &emulator.lua;
+        let chunk = modules::load(lua, &emulator.engine, lua.load("return function(n) return n * 2 + 1 end")).unwrap();
+        let step = chunk.call::<mlua::Function>(()).unwrap();
+        crate::cost::set_work_counting(lua, true);
+        for n in 1..=3 {
+            let before = read_counts(lua).1;
+            assert_eq!(step.call::<i32>(n).unwrap(), n * 2 + 1);
+            assert!(read_counts(lua).1 > before);
+            assert_eq!(is_native(lua, &step), !disabled && !cfg!(target_arch = "aarch64") && n >= 2);
+        }
+    }
+}
+
 // For e = 2^-27 in double precision and 2^-13 in single, (1+e)*(1-e) rounds to 1.
 // Fusing the addition of -1 would give -e² instead of zero. Arguments keep both lerps out of constant folding.
 #[cfg(feature = "jit")]
