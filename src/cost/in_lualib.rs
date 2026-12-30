@@ -55,3 +55,10 @@ pub fn font_setter(face: bool, changed: bool) -> f64 {
 pub fn text_input(bytes: usize, changed: bool) -> f64 {
     if bytes < 16 { 0.0 } else if changed { 0.35e-6 } else { 0.13e-6 }
 }
+
+/// Studio 0.751 clients setting Name, alternating two prepared strings or reusing one.
+/// The extra cost starts at 16 bytes even on the second pass over the same names.
+#[doc(hidden)]
+pub fn name_input(bytes: usize, changed: bool) -> f64 {
+    if bytes < 16 { 0.0 } else if changed { 0.21e-6 } else { 0.17e-6 }
+}

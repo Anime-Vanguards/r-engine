@@ -13869,6 +13869,47 @@ fn text_write_counts_repeated_font_setters_in_studio_play() {
 }
 
 #[test]
+fn name_write_counts_incoming_bytes_in_studio_play() {
+    use super::RunContext::{Client, Server};
+    for (context, studio) in [(Client, true), (Client, false), (Server, true)] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context: context, local_player: context == Client, studio, ..Options::default() });
+        engine_lua::modules::interpret_all(&lua, &engine);
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(
+            &lua,
+            &engine,
+            r#"
+            local Service = game:GetService("RunService")
+            local Active = Service:IsStudio() and not Service:IsServer()
+            local Short, Long = "123456789012345", "12345678901234é"
+            for _, Class in {"Folder", "Decal", "Part", "TextLabel", "StringValue"} do
+                local Item = Instance.new(Class)
+                local function Per(Key, A, B)
+                    Item[Key] = B
+                    local Start = os.clock()
+                    for _ = 1, 200 do
+                        Item[Key] = A
+                        Item[Key] = B
+                    end
+                    return (os.clock() - Start) * 1e6 / 400
+                end
+                local Base = Per("Name", Short, "abcdefghijklmno")
+                local Changed = Per("Name", Long, "1234567890123456") - Base
+                local Mixed = Per("Name", Short, Long) - Base
+                local Quiet = Per("Name", Long, Long) - Per("Name", Short, Short)
+                assert(math.abs(Changed - (if Active then 0.21 else 0)) < 0.01, Class .. " changed " .. Changed)
+                assert(math.abs(Mixed - (if Active then 0.105 else 0)) < 0.01, Class .. " mixed " .. Mixed)
+                assert(math.abs(Quiet - (if Active then 0.17 else 0)) < 0.01, Class .. " quiet " .. Quiet)
+                if Class == "StringValue" then
+                    assert(math.abs(Per("Value", Long, Long) - Per("Value", Short, Short)) < 0.01)
+                end
+            end
+            "#,
+        );
+    }
+}
+
+#[test]
 fn text_write_counts_incoming_bytes_in_studio_play() {
     use super::RunContext::{Client, Server};
     for (context, studio) in [(Client, true), (Client, false), (Server, true)] {
