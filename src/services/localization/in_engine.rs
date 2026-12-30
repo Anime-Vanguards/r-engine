@@ -22,21 +22,35 @@ pub struct Localization {
 #[derive(Clone, Copy)]
 pub struct Automatic {
     names: Names,
-    gui: ClassId,
     label: ClassId,
     button: ClassId,
-    auto_localize: NameId,
     root_table: NameId,
+}
+
+/// Visit each GuiBase2d up to the tree root. Any disabled ancestor also disables the
+/// descendant's lookup, even when the child still has AutoLocalize set.
+#[doc(hidden)]
+pub fn automatic_path(engine: &Engine, state: &State, mut id: InstanceId, mut visit: impl FnMut(InstanceId)) -> Option<InstanceId> {
+    use crate::reflection::{K, KClass};
+    loop {
+        let instance = state.dom.at(id);
+        if engine.reflection.is_k(instance.class, KClass::GuiBase2d) {
+            if matches!(state.dom.raw_get_of(instance, K::AutoLocalize as NameId), Some(Value::Bool(false))) {
+                return None;
+            }
+            visit(id);
+        }
+        let Some(parent) = instance.parent else { return Some(id) };
+        id = parent;
+    }
 }
 
 impl Automatic {
     pub fn new(reflection: &Reflection) -> Option<Automatic> {
         Some(Automatic {
             names: Names::new(reflection)?,
-            gui: reflection.class_id("GuiBase2d")?,
             label: reflection.class_id("TextLabel")?,
             button: reflection.class_id("TextButton")?,
-            auto_localize: reflection.name_id("AutoLocalize")?,
             root_table: reflection.name_id("RootLocalizationTable")?,
         })
     }
@@ -64,25 +78,11 @@ impl Automatic {
             return None;
         }
         let mut root = None;
-        let mut top = id;
-        loop {
-            let instance = state.dom.at(top);
-            if reflection.class(instance.class).is_a(self.gui) {
-                if matches!(state.dom.raw_get(top, self.auto_localize), Some(Value::Bool(false))) {
-                    return None;
-                }
-                if root.is_none() {
-                    root = match state.dom.raw_get(top, self.root_table) {
-                        Some(Value::Instance(table)) => Some(*table),
-                        _ => None,
-                    };
-                }
+        let top = automatic_path(engine, state, id, |gui| {
+            if root.is_none() && let Some(Value::Instance(table)) = state.dom.raw_get(gui, self.root_table) {
+                root = Some(*table);
             }
-            match instance.parent {
-                Some(parent) => top = parent,
-                None => break,
-            }
-        }
+        })?;
         if top != game {
             return None;
         }

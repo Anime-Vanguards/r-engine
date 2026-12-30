@@ -517,9 +517,11 @@ pub fn finish_script_write(
     if crate::cost::tally_enabled() {
         crate::cost::tally_write(&engine.reflection.class(class).name, engine.reflection.name(name), changed, placed, price);
     }
-    if changed && let Some(characters) = looked_up && state.dom.boolean(id, K::AutoLocalize as NameId).unwrap_or(true) {
+    if changed && let Some(characters) = looked_up {
         let client = !engine.options.edit_mode() && !engine.options.server();
-        if let Some(lookup) = crate::cost::text_localization_at(&engine.options.place_prices, engine.options.profile.game.place_id(), characters, client, active_text) {
+        if let Some(lookup) = crate::cost::text_localization_at(&engine.options.place_prices, engine.options.profile.game.place_id(), characters, client, active_text)
+            && crate::services::localization::in_engine::automatic_path(engine, state, id, |_| {}).is_some()
+        {
             state.sched.charge(lookup);
             crate::boundary::add_cost(lookup);
         }

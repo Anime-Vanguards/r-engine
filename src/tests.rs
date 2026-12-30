@@ -13583,6 +13583,18 @@ fn autolocalize_follows_the_texts_root_across_moves() {
                 Check(true)
                 Screen.Enabled = true
                 Check(true)
+                local Holder = Instance.new("Frame", Screen)
+                Label.Parent = Holder
+                Check(true)
+                Holder.AutoLocalize = false
+                assert(Label.AutoLocalize)
+                Check(false)
+                Screen.AutoLocalize = false
+                Holder.AutoLocalize = true
+                Check(false)
+                Screen.AutoLocalize = true
+                Check(true)
+                Label.Parent = Screen
                 Screen.Parent = Storage
                 Check(false)
                 Label.Parent = Player.PlayerGui
