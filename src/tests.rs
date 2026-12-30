@@ -24033,6 +24033,41 @@ fn a_joint_c0_is_orthonormalized_past_a_smaller_error_than_a_parts_cframe() {
     assert_eq!(lines(&engine), ["print: 5e-07 true true", "print: 5.5e-07 false true", "print: 0.000001 false true"]);
 }
 
+/// Studio 0.751 clients. Both kinds of deferred work see the same Heartbeat count.
+#[test]
+fn heartbeat_runs_before_a_timers_deferred_work_on_an_immediate_client() {
+    use scheduler::in_base::SignalMode;
+    for (mode, beats) in [(SignalMode::Immediate, 1), (SignalMode::Deferred, 0)] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+        engine.state.borrow_mut().sched.signal_mode = mode;
+        let output = run(&lua, &engine, r#"
+            local Count = 0
+            local Connection = game:GetService("RunService").Heartbeat:Connect(function()
+                Count += 1
+            end)
+            local function Check(From)
+                local Before = Count
+                task.defer(function() print(From .. " function " .. (Count - Before)) end)
+                task.defer(coroutine.running())
+                coroutine.yield()
+                print(From .. " thread " .. (Count - Before))
+            end
+            task.wait()
+            Check("wait")
+            task.delay(0, Check, "delay")
+            task.wait()
+            task.wait()
+            Connection:Disconnect()
+        "#);
+        assert_eq!(output, [
+            format!("print: wait function {beats}"),
+            format!("print: wait thread {beats}"),
+            format!("print: delay function {beats}"),
+            format!("print: delay thread {beats}"),
+        ]);
+    }
+}
+
 /// A client takes Heartbeat's handlers between the wait step's resumptions and the deferred pass after them (measured, a 0.747
 /// playing client and server, a script's and a job's alike): a connection made by a wait-step resumption runs in that frame's
 /// Heartbeat, one made in the deferred pass in the next frame's, and so does a Wait made there.

@@ -208,7 +208,7 @@ pub fn flush_deferred(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 }
 
 /// One pass over the deferred queue: the jobs queued before it began run; what they queue waits for the next
-/// resumption point. A playing client resumes this way after its task.wait / task.delay step (measured, Studio 0.744: a
+/// resumption point. A Deferred client resumes this way after its task.wait / task.delay step (measured, Studio 0.744: a
 /// task.defer chain started there runs its first step there and the rest after the Heartbeat handlers;
 /// tools/parity/probes/deferred_points.luau) and after its render-step bindings (`render`).
 pub fn flush_deferred_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
@@ -401,9 +401,8 @@ fn run_timers_in(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64
     if !legacy && (has_engine || ran_timer) {
         engine_timers(lua, engine, limit)?;
     }
-    // The deferred work the timers left, every due one resumed first: a full flush at the wait / delay / spawn step, one pass at the
-    // task.wait / task.delay step. A playing client, a server and Studio's edit session alike (edit: Studio 0.748, a plugin's code,
-    // tools/parity/probes/edit_points.luau)
+    // The legacy wait / delay / spawn step drains its queue. At task.wait / task.delay the server,
+    // Deferred client and edit session run one pass (tools/parity/probes/edit_points.luau).
     if legacy {
         return flush_deferred(lua, engine);
     }
@@ -430,6 +429,11 @@ fn run_timers_in(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64
     // (Heartbeat's handlers are those it has now: what the pass connects runs from the next frame, services/mod.rs; Studio's
     // edit session alike, a handler and a Heartbeat:Wait() begun in the pass: tools/parity/probes/edit_points.luau)
     crate::services::freeze_heartbeat(engine);
+    // Studio 0.751, Immediate client. Heartbeat handlers see the timer's work before either a
+    // function or a suspended thread deferred by that timer. The Heartbeat hook drains both.
+    if ran_timer && !server && !engine.options.edit_mode() && engine.state.borrow().sched.signal_mode == in_base::SignalMode::Immediate {
+        return Ok(());
+    }
     let flushed = flush_deferred_once(lua, engine);
     // (the style pass's signals, for after the Heartbeat handlers)
     if server {
