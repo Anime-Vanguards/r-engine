@@ -244,6 +244,27 @@ fn run_script_serialized(script_src: &str, frames: u32, options: StreamOptions) 
     run_script("ser", script_src, frames, options, |recorder| recorder.take().expect("a take"))
 }
 
+#[test]
+fn recorded_enum_attributes_keep_their_type_and_value() {
+    use rbx_dom_weak::types::{Enum, EnumItem, Variant};
+
+    let script = r#"
+        local Part = Instance.new("Part")
+        Part.Anchored = true
+        Part.Material = Enum.Material.Wood
+        Part:SetAttribute("Finish", Part.Material)
+        Part.Parent = workspace
+    "#;
+    let (takes, scene, _, _) = run_script_serialized(script, 1, StreamOptions::default());
+    for bytes in [scene.as_slice(), takes[0].scene.as_deref().expect("first scene")] {
+        let dom = rbx_binary::from_reader(bytes).expect("scene.rbxm");
+        let part = dom.get_by_ref(at_path(&dom, "Part")).unwrap();
+        let Variant::Attributes(attributes) = &part.properties[&"Attributes".into()] else { panic!("expected attributes") };
+        assert_eq!(attributes.get("Finish"), Some(&Variant::EnumItem(EnumItem { ty: "Material".into(), value: 512 })));
+        assert_eq!(part.properties.get(&"Material".into()), Some(&Variant::Enum(Enum::from_u32(512))));
+    }
+}
+
 /// The takes hand over a frame's clears and emits in the script's order, as the recording they write holds them.
 #[test]
 fn a_frames_clears_and_emits_are_handed_over_in_the_scripts_order() {

@@ -19,7 +19,10 @@ pub fn attribute_variant(engine: &Engine, value: &Value) -> Option<Variant> {
         Value::NumberRange(r) => Variant::NumberRange(*r),
         Value::NumberSequence(s) => Variant::NumberSequence((**s).clone()),
         Value::ColorSequence(s) => Variant::ColorSequence((**s).clone()),
-        Value::EnumItem(item) => Variant::Enum(dom::Enum::from_u32(engine.reflection.enum_item_info(*item).value as u32)),
+        Value::EnumItem(item) => Variant::EnumItem(dom::EnumItem {
+            ty: engine.reflection.enum_item_type_name(*item).into(),
+            value: engine.reflection.enum_item_info(*item).value as u32,
+        }),
         Value::Dom(v) => (**v).clone(),
         _ => return None,
     })
