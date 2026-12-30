@@ -3,9 +3,9 @@
 //!
 //! The numbers come from the open font files of the families Roblox Studio names (data/text-fonts.json, which
 //! tools/text-fonts/build.py reads from each family's own public project, pinned in tools/text-fonts/sources.json): each
-//! face's advances, ligatures and pair adjustments in font units, and its hhea ascender, descender and line gap. Builder Sans
-//! has no open font file: its tables (data/builder-sans.json, the same shape) are solved by tools/text-fonts/builder_sans.py
-//! from Studio recordings of its widths, and are only for drawing UI meant for Roblox. No font file is in the repository.
+//! face's advances, ligatures and pair adjustments in font units, and its hhea ascender, descender and line gap.
+//! For families without an open font, tools/text-fonts/builder_sans.py and family_widths.py solve tables in the same
+//! format from Studio recordings of text widths. These are only for UI meant for Roblox. No font file is in the repository.
 //!
 //! The layout rule, as an unmodified Studio 0.751 measures (the recordings parity/text_fit, parity-server/text_fit and the
 //! ui-text board's fonts-sizes and size-sweep):
@@ -23,9 +23,8 @@
 //! A family file is one of those the Font datatype's reference names (and the ones Font.fromEnum gives: data/font-enums.json,
 //! and LegacyArimo). A family file has the faces its font project has, or the ones a Studio server measures it with where it
 //! lists fewer (recording parity-server/text_family_faces), and a face it lacks measures as the face a client picks
-//! ([`picked`]). A family with no open font file to read nor recorded tables (Builder
-//! Extended, Guru, Highway Gothic, Roman Antique, Zekton) measures with the font files of the user's own Studio install, read at
-//! run time ([`installed`]), or as SourceSans, reported missing, without one. A cloud family (`rbxassetid://`) measures with its own face, read from
+//! ([`picked`]). Builder Extended, Guru, Highway Gothic, Roman Antique and Zekton use the user's Studio install
+//! at run time ([`installed`]) when possible and recorded widths otherwise. A cloud family (`rbxassetid://`) measures with its own face, read from
 //! its font file at run time ([`cloud`]), or as SourceSans, reported missing, where that file can't be had. A family file a
 //! client lacks raises "Temp read failed." once its load is done, and an `rbxassetid://` that is no asset id "Request asset was
 //! not found". A client loads a face on its first call, which yields (the faces it starts with do not).
@@ -48,7 +47,7 @@ struct File {
     faces: HashMap<String, FaceData>,
 }
 
-/// data/builder-sans.json: faces solved from Studio recordings (tools/text-fonts/builder_sans.py), merged into data/text-fonts.json's
+/// Faces solved from Studio recordings, merged into the open fonts' tables.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Measured {
@@ -75,6 +74,9 @@ pub struct FaceData {
     advances: Vec<i64>,
     ligatures: Vec<String>,
     ligature_advances: Vec<i64>,
+    /// Prefix of the ligature list applied before the remaining substitutions.
+    #[serde(default)]
+    early_ligatures: usize,
     /// the pair adjustments, three numbers a pair: the left unit's code and the right one's (a char's own, or 128 + a ligature's
     /// index) and the adjustment (tools/text-fonts/build.py `pack`)
     kerns: Vec<i64>,
@@ -90,8 +92,9 @@ pub struct Table {
     advances: HashMap<char, i64>,
     /// the mean advance of its printable ASCII, for a character neither it nor SourceSans has
     mean: i64,
-    /// longest first
+    /// Longest first within each pass.
     ligatures: Vec<(Vec<char>, i64)>,
+    early_ligatures: usize,
     /// by cluster ([`LIGATURE`] + index for a ligature, else the char)
     kerns: HashMap<(u32, u32), i64>,
 }
@@ -110,7 +113,7 @@ impl Table {
             if code < 128 { code } else { LIGATURE + (code - 128) }
         };
         let kerns = data.kerns.chunks_exact(3).map(|pair| ((cluster(pair[0]), cluster(pair[1])), pair[2])).collect();
-        Table { units_per_em: data.units_per_em, ascender: data.ascender, descender: data.descender, line_gap: data.line_gap, advances, mean, ligatures, kerns }
+        Table { units_per_em: data.units_per_em, ascender: data.ascender, descender: data.descender, line_gap: data.line_gap, advances, mean, ligatures, early_ligatures: data.early_ligatures, kerns }
     }
 
     /// FreeType's 16.16 x scale for a line of `pixels + 1` px and the shaper's scale (26.6 per em) from it
@@ -175,9 +178,11 @@ pub fn fonts() -> &'static Fonts {
     static FONTS: OnceLock<Fonts> = OnceLock::new();
     FONTS.get_or_init(|| {
         let mut file: File = serde_json::from_slice(include_bytes!("../data/text-fonts.json")).expect("data/text-fonts.json");
-        let measured: Measured = serde_json::from_slice(include_bytes!("../data/builder-sans.json")).expect("data/builder-sans.json");
-        file.family_faces.extend(measured.family_faces);
-        file.faces.extend(measured.faces);
+        for bytes in [include_bytes!("../data/builder-sans.json").as_slice(), include_bytes!("../data/family-widths.json").as_slice()] {
+            let measured: Measured = serde_json::from_slice(bytes).expect("recorded font metrics");
+            file.family_faces.extend(measured.family_faces);
+            file.faces.extend(measured.faces);
+        }
         let mut tables = Vec::new();
         let mut own: HashMap<String, [Option<usize>; 18]> = HashMap::new();
         let mut faces: Vec<(String, FaceData)> = file.faces.into_iter().collect();
@@ -202,6 +207,7 @@ pub fn fonts() -> &'static Fonts {
             advances: (' '..='~').map(|c| (c, MONO_ADVANCE)).collect(),
             mean: MONO_ADVANCE,
             ligatures: Vec::new(),
+            early_ligatures: 0,
             kerns: HashMap::new(),
         });
         let path = |name: &str| format!("rbxasset://fonts/families/{name}.json");
@@ -293,7 +299,7 @@ pub fn face_named(named: &str, weight: &str, style: &str) -> Face {
     let Some((path, family)) = family_file(named) else {
         return Face { sized: Err("Temp read failed."), exact: true, load: own() };
     };
-    // (a face only the font files of a Studio install measure)
+    // Prefer a complete face from the user's install to the recorded printable ASCII widths.
     if let Some((face, source)) = installed::face(path, weight, style)
         && let Some(sized) = source.sized()
     {
@@ -440,9 +446,6 @@ pub fn family_info(named: &str) -> Option<(String, Vec<(&'static str, &'static s
     let normal = |weights: std::ops::Range<usize>| WEIGHTS[weights].iter().map(|&weight| (weight, "Normal")).collect::<Vec<_>>();
     let faces = match file {
         "BuilderMono" => mono(),
-        // (faces r-engine has no measurements of, so `family` lacks them)
-        "BuilderExtended" => [normal(2..4), normal(5..8)].concat(),
-        "Guru" | "HighwayGothic" | "RomanAntique" | "Zekton" => normal(3..4),
         "Inconsolata" => normal(1..9),
         "RobotoMono" => all(0..7),
         _ => family.faces().collect(),
@@ -496,7 +499,20 @@ pub fn shape(table: &Table, scales: (i64, i64), fallback: (&Table, i64), paragra
     let mut before: Option<(u32, char)> = None;
     while index < paragraph.len() {
         let character = paragraph[index];
-        let ligature = table.ligatures.iter().position(|(ligature, _)| paragraph[index..].starts_with(ligature));
+        let rest = &paragraph[index..];
+        let ligature = table.ligatures.iter().enumerate().position(|(position, (part, _))| {
+            if !rest.starts_with(part) {
+                return false;
+            }
+            // Leading punctuation and the first letter belong to separate runs (Guru ".T" and "a.T").
+            if !*lettered && !before.is_some_and(|(_, c)| c.is_alphabetic()) && !character.is_alphabetic() && part.iter().any(|c| c.is_alphabetic()) {
+                return false;
+            }
+            // An earlier substitution can start inside a later one. Guru's "ffii" becomes ff + ii.
+            position < table.early_ligatures || !table.ligatures[..table.early_ligatures].iter().any(|(early, _)| {
+                (1..part.len()).any(|start| rest[start..].starts_with(early))
+            })
+        });
         let (cluster, width, length) = match ligature {
             Some(found) => (LIGATURE + found as u32, advance_26(table.ligatures[found].1, x_scale), table.ligatures[found].0.len()),
             None => (character as u32, advance(character), 1),

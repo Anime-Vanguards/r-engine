@@ -5,9 +5,8 @@
 //! is written anywhere. A face the family file names by an asset id (Builder Extended's Light and ExtraBold) downloads as a cloud
 //! family's face does ([`super::cloud::prepare_face`]).
 //!
-//! With no install, or none of its files, these families measure as SourceSans and are reported missing. Read this way, the faces
-//! an install holds measure as Studio 0.751 measures them, on a client and on a server (recordings parity/text_family_faces and
-//! parity-server/text_family_faces).
+//! Without those files, the caller falls back to tables solved from recorded widths (data/family-widths.json).
+//! Both paths are checked against Studio 0.751 on a client and server (parity/text_family_faces and parity-server/text_family_faces).
 
 use std::{
     collections::HashMap,

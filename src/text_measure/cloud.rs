@@ -98,6 +98,7 @@ pub fn read_font(data: &[u8]) -> Result<FaceData, String> {
         advances: chars.iter().map(|c| advance[c]).collect(),
         ligature_advances: ordered.iter().map(|ligature| ligatures[ligature]).collect(),
         ligatures: ordered,
+        early_ligatures: 0,
         kerns,
     })
 }

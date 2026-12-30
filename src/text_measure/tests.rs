@@ -162,8 +162,8 @@ type Label = (&'static str, &'static str, &'static str, [(i32, i32); 34], [(i32,
 const SWEEP_SIZES: [f64; 34] = [1.0, 2.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 36.0, 40.0, 44.0, 48.0, 56.0, 64.0, 72.0, 80.0, 90.0, 100.0];
 
 /// Every family file the Font datatype's reference lists is one a client has; a face its family lacks measures as the one a client
-/// picks (SourceSansPro ExtraBold is its Bold though the family has Black); BuilderSans has recorded tables; a family with no open
-/// font file to read nor recorded tables measures as SourceSans without a Studio install and says so (not exact); a family that is no file raises "Temp read failed.".
+/// picks (SourceSansPro ExtraBold is its Bold though the family has Black). Recorded tables work without a Studio install.
+/// An unknown family still raises "Temp read failed.".
 #[test]
 fn family_files_measure_with_the_faces_they_have() {
     for name in ["AccanthisADFStd", "BuilderSans", "FredokaOne", "Montserrat", "SourceSansPro", "Zekton", "Arial", "GothamSSm", "LegacyArial"] {
@@ -191,8 +191,8 @@ fn family_files_measure_with_the_faces_they_have() {
     }
     for name in ["BuilderExtended", "Zekton", "Guru"] {
         let face = face_named(&family(name), "Regular", "Normal");
-        assert!(!face.exact, "{name}");
-        assert_eq!(face.sized.ok(), Some(Sized { table: fonts().source_sans, size: 1.0 }), "{name}");
+        assert!(face.exact, "{name}");
+        assert_ne!(face.sized.unwrap().table, fonts().source_sans, "{name}");
     }
     assert_eq!(face_named(&family("NoSuchFamily"), "Regular", "Normal").sized.err(), Some("Temp read failed."));
     for weight in WEIGHTS {
@@ -251,6 +251,32 @@ fn oswald_and_indie_flower_measure_with_the_releases_roblox_uses() {
     });
 }
 
+/// All 18 weight/style combinations per family, without local files or a network.
+#[test]
+fn recorded_faces_measure_without_an_install() {
+    crate::player_scripts::tests::with_install(None, || {
+        measures_as_recorded(&["BuilderExtended", "Guru", "HighwayGothic", "RomanAntique", "Zekton"], |family, weight, style| match (family, weight, style) {
+            ("BuilderExtended", "Light", "Normal") => "Light Normal",
+            ("BuilderExtended", "SemiBold", "Normal") => "SemiBold Normal",
+            ("BuilderExtended", "ExtraBold", "Normal") => "ExtraBold Normal",
+            ("BuilderExtended", "SemiBold" | "Bold" | "ExtraBold" | "Heavy", _) => "Bold Normal",
+            _ => "Regular Normal",
+        });
+    });
+}
+
+/// Studio 0.751 at device scale 1.5 (family-widths/guru.txt and layout_verify_phrases).
+/// Initial punctuation shapes apart from the first letter. The ii pair forms before fi and ffi.
+#[test]
+fn recorded_ligatures_respect_run_boundaries_and_order() {
+    crate::player_scripts::tests::with_install(None, || {
+        let face = sized("Guru", "Regular", "Normal");
+        for (text, size, width) in [(".T", 51.0, 36.0), (".rr", 51.0, 44.0), ("~N", 51.0, 46.0), ("fiiii", 51.0, 37.0), ("ffiiii", 51.0, 48.0), ("fluffy file", 36.0, 104.0)] {
+            assert_eq!(text_size(face, text, size, 0.0, 1.5).0, width, "{text}");
+        }
+    });
+}
+
 /// The families only a Studio install has font files of, read from this machine's install: the four with one old font file each
 /// measure as the recordings have them, on a client at a device scale of 1.5 and on a server, and Builder Extended measures with
 /// its files. Without an install there is nothing to read, and the test says so.
@@ -262,6 +288,15 @@ fn a_studio_installs_own_files_measure_its_families() {
     };
     crate::player_scripts::tests::with_install(Some(root), || {
         measures_as_recorded(&["Guru", "HighwayGothic", "RomanAntique", "Zekton"], |_, _, _| "Regular Normal");
+        // The recorded fallback can give the same width. Verify which table won.
+        for name in ["BuilderExtended", "Guru", "HighwayGothic", "RomanAntique", "Zekton"] {
+            if let Some((_, super::installed::Source::File(_, table))) = super::installed::face(&family(name), "Regular", "Normal") {
+                let chosen = sized(name, "Regular", "Normal");
+                if let Some(local) = table.get().expect("tried the local file") {
+                    assert_eq!(&chosen, local, "{name}");
+                }
+            }
+        }
         for (weight, style, load) in [("Medium", "Normal", "Regular Normal"), ("SemiBold", "Normal", "SemiBold Normal"), ("Heavy", "Italic", "Bold Normal")] {
             let face = face_named(&family("BuilderExtended"), weight, style);
             assert!(face.exact, "{weight} {style}");
@@ -275,6 +310,10 @@ fn a_studio_installs_own_files_measure_its_families() {
 #[test]
 fn a_font_file_an_install_lacks_measures_as_without_an_install() {
     use super::installed::{Source, face};
+    let recorded = crate::player_scripts::tests::with_install(None, || {
+        ["Zekton", "Guru", "RomanAntique", "BuilderExtended", "HighwayGothic"].map(|name| (name, sized(name, "Regular", "Normal")))
+    });
+    let recorded = std::collections::HashMap::from(recorded);
     let root = crate::test_temp::Temp::new("font-install");
     let families = root.join("content/fonts/families");
     std::fs::create_dir_all(&families).unwrap();
@@ -296,8 +335,8 @@ fn a_font_file_an_install_lacks_measures_as_without_an_install() {
         assert!(face(&family("Roboto"), "Regular", "Normal").is_none());
         for name in ["Zekton", "Guru", "RomanAntique", "BuilderExtended", "HighwayGothic"] {
             let face = face_named(&family(name), "Regular", "Normal");
-            assert!(!face.exact, "{name}");
-            assert_eq!(face.sized.ok(), Some(Sized { table: fonts().source_sans, size: 1.0 }), "{name}");
+            assert!(face.exact, "{name}");
+            assert_eq!(face.sized.ok(), Some(recorded[name]), "{name}");
         }
     });
 }

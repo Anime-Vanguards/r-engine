@@ -23,28 +23,6 @@
 			"why": "Roblox's web answers that badge 1 does not exist; r-engine is offline and cannot tell a real badge from a missing one"
 		}
 	],
-	"text_family_faces": [
-		{
-			"line": "BuilderExtended ",
-			"why": "BuilderExtended: only on a machine with no Roblox Studio install. No font file of the family is under an open licence, so r-engine reads the install's own at run time and without one measures it as SourceSans Pro Regular and reports it missing (docs/engine.md)"
-		},
-		{
-			"line": "Guru ",
-			"why": "Guru: only on a machine with no Roblox Studio install. No font file of the family is under an open licence, so r-engine reads the install's own at run time and without one measures it as SourceSans Pro Regular and reports it missing (docs/engine.md)"
-		},
-		{
-			"line": "HighwayGothic ",
-			"why": "HighwayGothic: only on a machine with no Roblox Studio install. No font file of the family is under an open licence, so r-engine reads the install's own at run time and without one measures it as SourceSans Pro Regular and reports it missing (docs/engine.md)"
-		},
-		{
-			"line": "RomanAntique ",
-			"why": "RomanAntique: only on a machine with no Roblox Studio install. No font file of the family is under an open licence, so r-engine reads the install's own at run time and without one measures it as SourceSans Pro Regular and reports it missing (docs/engine.md)"
-		},
-		{
-			"line": "Zekton ",
-			"why": "Zekton: only on a machine with no Roblox Studio install. No font file of the family is under an open licence, so r-engine reads the install's own at run time and without one measures it as SourceSans Pro Regular and reports it missing (docs/engine.md)"
-		}
-	],
 	"text_filter": [
 		{
 			"line": "text whole string: ok \"0\"",
