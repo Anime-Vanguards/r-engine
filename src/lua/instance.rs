@@ -391,6 +391,12 @@ pub fn write_passed_over(engine: &Engine, id: InstanceId, name: NameId, plan: &W
     finish_script_write(engine, &engine.state.borrow(), id, name, false, None, None, plan);
 }
 
+#[doc(hidden)]
+pub struct TextWrite {
+    pub bytes: usize,
+    pub lookup: Option<usize>,
+}
+
 #[inline]
 #[allow(clippy::too_many_arguments)]
 #[doc(hidden)]
@@ -401,7 +407,7 @@ pub fn finish_script_write(
     name: NameId,
     changed: bool,
     sound_price: Option<f64>,
-    looked_up: Option<usize>,
+    text: Option<TextWrite>,
     plan: &WritePlan,
 ) {
     use write_flags as wf;
@@ -419,7 +425,8 @@ pub fn finish_script_write(
     };
     // (a part or a Camera in the Workspace takes its placed price; a plan priced by place, where the instance is: write_place)
     let mut active_text = false;
-    let (price, place) = if let Some(price) = sound_price {
+    let looked_up = text.as_ref().and_then(|input| input.lookup);
+    let (mut price, place) = if let Some(price) = sound_price {
         (price, 0)
     } else if !changed {
         (crate::cost::WRITE_QUIET, 0)
@@ -438,6 +445,12 @@ pub fn finish_script_write(
         let place = write_place(engine, state, id, flags) & 3;
         (plan.price[place], place)
     };
+    if let Some(input) = text
+        && engine.options.studio
+        && matches!(&*engine.reflection.class(class).name, "TextLabel" | "TextButton" | "TextBox")
+    {
+        price += crate::cost::text_input(input.bytes, changed);
+    }
     let replicated = if changed && flags & wf::SERVER_REPLICATED != 0 { replicated_price(engine, state, id, plan, place) } else { 0.0 };
     let mut touched = state.sched.touched.borrow_mut();
     let first = touched.first_write(name, changed);

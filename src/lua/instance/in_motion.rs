@@ -211,7 +211,7 @@ pub fn script_set_property_planned(engine: &Engine, id: InstanceId, name: NameId
 fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, mut value: Value, plan: &WritePlan) -> bool {
     use write_flags as wf;
     let flags = plan.flags;
-    let mut looked_up = None;
+    let mut input = None;
     let mut character = false;
     let mut sound = None;
     if flags & wf::CFRAME != 0 {
@@ -226,8 +226,9 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
     if flags & wf::TEXT_LOCALIZED != 0
         && let Value::String(text) = &value
     {
-        let text = String::from_utf8_lossy(text.as_bytes());
-        looked_up = text.chars().any(char::is_alphabetic).then(|| text.chars().count());
+        let bytes = text.as_bytes();
+        let text = String::from_utf8_lossy(bytes);
+        input = Some(TextWrite { bytes: bytes.len(), lookup: text.chars().any(char::is_alphabetic).then(|| text.chars().count()) });
     }
     if flags & (wf::PLAYER_CHARACTER | wf::SOUND_SCRIPT) != 0 {
         let state = engine.state.borrow();
@@ -255,7 +256,7 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
             (changed, Some(price))
         };
         let state = engine.state.borrow();
-        finish_script_write(engine, &state, id, name, changed, sound_price, looked_up, plan);
+        finish_script_write(engine, &state, id, name, changed, sound_price, input, plan);
         return changed;
     }
     let hooks = engine.hooks.borrow();
@@ -266,7 +267,7 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
     if !changed && flags & wf::HUMANOID_HEALTH != 0 && name == K::WalkToPoint as NameId {
         crate::world::humanoid::point_rewritten(engine, &mut state, id);
     }
-    finish_script_write(engine, &state, id, name, changed, None, looked_up, plan);
+    finish_script_write(engine, &state, id, name, changed, None, input, plan);
     changed
 }
 

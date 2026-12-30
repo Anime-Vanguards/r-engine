@@ -13493,6 +13493,43 @@ fn a_client_pays_the_autolocalize_lookup_on_a_lettered_text_write() {
     assert!(edit.iter().all(|us| (0.1..1.5).contains(us)), "an edit DataModel looks nothing up: {edit:?}");
 }
 
+#[test]
+fn text_write_counts_incoming_bytes_in_studio_play() {
+    use super::RunContext::{Client, Server};
+    for (context, studio) in [(Client, true), (Client, false), (Server, true)] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context: context, local_player: context == Client, studio, ..Options::default() });
+        engine_lua::modules::interpret_all(&lua, &engine);
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(
+            &lua,
+            &engine,
+            r#"
+            local Service = game:GetService("RunService")
+            local Active = Service:IsStudio() and not Service:IsServer()
+            local Short = "123456789012345"
+            local Long = "12345678901234é"
+            for _, Class in {"TextLabel", "TextButton", "TextBox"} do
+                local Label = Instance.new(Class)
+                Label.AutoLocalize = false
+                local function Per(A, B)
+                    Label.Text = B
+                    local Start = os.clock()
+                    for _ = 1, 200 do
+                        Label.Text = A
+                        Label.Text = B
+                    end
+                    return (os.clock() - Start) * 1e6 / 400
+                end
+                local Changed = Per(Long, "1234567890123456") - Per(Short, "abcdefghijklmno")
+                local Quiet = Per(Long, Long) - Per(Short, Short)
+                assert(math.abs(Changed - (if Active then 0.35 else 0)) < 0.01, Class .. " changed " .. Changed)
+                assert(math.abs(Quiet - (if Active then 0.13 else 0)) < 0.01, Class .. " quiet " .. Quiet)
+            end
+            "#,
+        );
+    }
+}
+
 /// Studio 0.751: a player's screen can be disabled or absent. A screen in storage or StarterGui has no lookup.
 #[test]
 fn autolocalize_follows_the_texts_root_across_moves() {

@@ -3675,6 +3675,13 @@ pub const TEXT_MEASURED: f64 = 7.3e-6;
 /// A changed Text write on a TextLabel, TextButton or TextBox, before the AutoLocalize lookup ([`text_localization_at`]).
 pub const TEXT_WRITE: f64 = 0.45e-6;
 
+/// Studio 0.751 clients pay a step at 16 incoming UTF-8 bytes. Alternating the
+/// old and new lengths isolated the input cost, including on equal writes.
+#[doc(hidden)]
+pub fn text_input(bytes: usize, changed: bool) -> f64 {
+    if bytes < 16 { 0.0 } else if changed { 0.35e-6 } else { 0.13e-6 }
+}
+
 /// The legacy one-letter price in microseconds when `R_ENGINE_LOCALIZED_PLACES` lists a place without a rate.
 pub const LOCALIZATION_LOOKUP: f64 = 32.8;
 
