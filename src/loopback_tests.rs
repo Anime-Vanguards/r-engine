@@ -66,6 +66,53 @@ pub(crate) fn has(lines: &[String], wanted: &str) -> bool {
     lines.iter().any(|line| line == wanted)
 }
 
+#[test]
+fn joined_images_start_unloaded_and_prime_the_client_on_first_draw() {
+    let harness = r##"
+local Storage = game:GetService("ReplicatedStorage")
+local Run = game:GetService("RunService")
+local Uri = "rbxasset://textures/face.png"
+return {
+    Server = function()
+        local Gui = Instance.new("ScreenGui", Storage)
+        Instance.new("ImageLabel", Gui).Image = Uri
+        Instance.new("ImageButton", Gui).Image = Uri
+    end,
+    Client = function()
+        local Gui = Storage.ScreenGui
+        local Label, Button = Gui.ImageLabel, Gui.ImageButton
+        assert(Label.Image == Uri and Button.Image == Uri)
+        assert(not Label.IsLoaded and not Button.IsLoaded)
+        local PlayerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui", 2)
+        Run.PreRender:Wait()
+        Gui.Parent = PlayerGui
+        Run.Heartbeat:Wait()
+        assert(not Label.IsLoaded and not Button.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(Label.IsLoaded and Button.IsLoaded)
+        Run.PreRender:Wait()
+        local Sibling = Instance.new("ImageLabel", Gui)
+        Sibling.Image = Uri
+        assert(not Sibling.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(Sibling.IsLoaded)
+        print("@done")
+    end,
+}
+"##;
+    let check = |name, extra: &[&str], clients| {
+        let summary = run_pair(name, harness, None, extra);
+        let output = lines(&summary);
+        assert_eq!(summary["status"], "ok", "{name}: {output:#?}");
+        assert_eq!(output.iter().filter(|line| line.as_str() == "client print: @done").count(), clients, "{name}: {output:#?}");
+    };
+    check("joined-images", &[], 1);
+    check("joined-images-late", &["--client-profile", r#"[{"identity":{"userId":1}},{"identity":{"userId":2},"joinAt":0.1}]"#], 2);
+    let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
+    let _here = crate::env_track::enter(Some(job));
+    check("joined-images-threaded", &[], 1);
+}
+
 /// A place saved with Workspace.NextGenerationPhysicsSolver Enabled says once that it runs on the standard solver: the server
 /// says it for both sides, and only with physics on
 #[test]

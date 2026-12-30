@@ -747,6 +747,7 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
         let mut state = client.state.borrow_mut();
         crate::project::take_studio(&mut state, game, copy.studio);
         let mut ids = bridge.ids.borrow_mut();
+        let images = client.gui.image_copies.borrow();
         let mut refs: Vec<(InstanceId, NameId, InstanceId)> = Vec::new();
         let mut attribute_refs: Vec<(InstanceId, Str, InstanceId)> = Vec::new();
         let mut created = 0u64;
@@ -779,8 +780,12 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
                         made
                     }
                 };
-                ids.pair(joined.node.id, made);
+                let original = joined.node.id;
+                ids.pair(original, made);
                 fill_joined(&mut state, reflection, made, joined.node, paired.is_none(), (&mut refs, &mut attribute_refs));
+                if let Some(images) = images.as_ref() {
+                    images(&state, &[(original, made)]);
+                }
                 made_list.push(made);
             }
         }
@@ -1155,6 +1160,7 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
     crate::project::share_studio(&server_state, &mut client_state, client.world().game);
     let reflection = &client.reflection;
     let mut ids = bridge.ids.borrow_mut();
+    let images = client.gui.image_copies.borrow();
     let mut refs: Vec<(InstanceId, NameId, InstanceId)> = Vec::new();
     let mut attribute_refs: Vec<(InstanceId, Str, InstanceId)> = Vec::new();
     let mut created = 0u64;
@@ -1210,6 +1216,10 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
             };
             ids.pair(node, made);
             copy_values(&server_state, &mut client_state, reflection, filter, node, made, paired.is_none(), (&mut refs, &mut attribute_refs), crate::services::tag_added);
+            // A join installs Image without a property write. As with make_join, register it after the copy.
+            if let Some(images) = images.as_ref() {
+                images(&client_state, &[(node, made)]);
+            }
             server_state.dom.at_mut(node).flags |= flags::SENT;
             push_joined(&server_state, ranks, node, made, &mut keyed, &mut stack);
         }
