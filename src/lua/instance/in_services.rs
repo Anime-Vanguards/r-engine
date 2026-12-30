@@ -1026,15 +1026,16 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
         let mut work: f64 = 0.0;
         {
             let mut touched = state.sched.touched.borrow_mut();
-            let count_attributes = matches!(mode, CopyMode::ScriptClone) && !engine.options.server() && !engine.options.edit_mode();
+            let client_clone = matches!(mode, CopyMode::ScriptClone) && !engine.options.server() && !engine.options.edit_mode();
+            let folder = if client_clone { engine.reflection.class_id("Folder") } else { None };
             let mut keys = 0;
             for &(_, node) in pairs {
                 let instance = state.dom.at(node);
                 let class = instance.class;
-                if count_attributes {
+                if client_clone {
                     keys += instance.cold().attributes.len();
                 }
-                let price = touched.cloned(&engine.reflection, class);
+                let price = if Some(class) == folder { crate::cost::CLONE_FOLDER } else { touched.cloned(&engine.reflection, class) };
                 work += price;
                 // (where each instance's price came from: cost.rs cloned_kinds)
                 touched.book_kinds_with(price, || crate::cost::cloned_kinds(&engine.reflection, class));
@@ -1045,14 +1046,17 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             work += touched.first_path(crate::cost::Path::Clone);
             let mut warm_emitters = 0;
             let root = state.dom.at(id);
-            work += touched.cloned_source(id.index, root.class, Some(root_cold), &mut warm_emitters);
+            // Folder reads are included above. Still mark the source and pay for first use of the class.
+            work += touched.cloned_source(id.index, root.class, Some(root_cold && Some(root.class) != folder), &mut warm_emitters);
             if matches!(mode, CopyMode::ScriptClone) && client_leaf_emitter(engine, root) {
                 work += crate::cost::CLONE_LEAF_EMITTER;
             }
             // Price only the sources that copy_tree actually copied. A skipped branch
             // neither pays for its descendants nor warms them for another call.
             for &(source, _) in pairs.iter().skip(1) {
-                work += touched.cloned_source(source.index, state.dom.at(source).class, None, &mut warm_emitters);
+                let class = state.dom.at(source).class;
+                let cold = (Some(class) == folder).then_some(false);
+                work += touched.cloned_source(source.index, class, cold, &mut warm_emitters);
             }
             for &(_, node) in pairs {
                 touched.mark(node.index);

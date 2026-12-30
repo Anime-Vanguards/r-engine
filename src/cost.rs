@@ -289,6 +289,10 @@ const WARM_EMITTERS: usize = 20;
 /// key in Studio, across first and repeated copies. Count the keys on the resulting instances.
 pub const CLONE_ATTRIBUTE: f64 = 0.60e-6;
 
+/// One Folder in a playing client's script clone. On 0.751, reading all 217 names just before
+/// the copy changed its time by +3.7 and -3.1 us across two clients. Include the read here.
+pub const CLONE_FOLDER: f64 = 1.13e-6;
+
 /// What cloning an instance a frame has not touched adds to [`cloned`]: the copy reads every property of a template no code has
 /// touched since an earlier frame (castprobe: a twin template's clone less the same template cloned again, per instance it holds: a
 /// part 1.8 us, a MeshPart 4.0, a particle emitter 1.8, a beam 1.5, a trail 1.7, a decal 1.9, a mesh 0.9, a light 0.5, an

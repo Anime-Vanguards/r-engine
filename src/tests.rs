@@ -12327,7 +12327,7 @@ fn loose_emitter_prices_apply_to_direct_client_clones_and_mounts_from_nil() {
             local Folder = Instance.new("Folder")
             local Base = Copies(Free, Clone)
             local Extra = if Client then 0.80 else 0
-            Check(Base - Copies(Folder, Clone), 3.04 + Extra - 0.48)
+            Check(Base - Copies(Folder, Clone), 3.04 + Extra - (if Client then 1.13 else 0.48))
             Check(Copies(Free, Instance.fromExisting) - Copies(Folder, Instance.fromExisting), 3.04 - 0.48)
             Check(Copies(Donor, Clone) - Base, 0)
             Check(Copies(Group, Clone) - Copies(Instance.new("Attachment"), Clone), 3.04)
@@ -12404,6 +12404,44 @@ fn clone_discounts_the_first_twenty_warm_emitters_in_each_copy() {
             assert_eq!(price, if discounted { 0.0 } else { read }, "pass {pass}, source {i}");
         }
         assert_eq!(warm, 22 + pass);
+    }
+}
+
+#[test]
+fn clone_prices_copied_folders_after_a_read_and_on_first_touch() {
+    for run_context in [super::RunContext::Client, super::RunContext::Server] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, r#"
+            local function Tree(N)
+                local Root = Instance.new("Folder")
+                for I = 1, N do Instance.new("Folder", Root) end
+                local Skip = Instance.new("Folder", Root)
+                Skip.Archivable = false
+                Instance.new("Folder", Skip)
+                return Root
+            end
+            _G.Small, _G.Full, _G.Prime = Tree(32), Tree(64), Tree(32)
+        "#);
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, r#"
+            local Small, Full, Prime = _G.Small, _G.Full, _G.Prime
+            local Client = game:GetService("RunService"):IsClient()
+            local function Copy(Root)
+                local T = os.clock()
+                local Result = Root:Clone()
+                local Dt = (os.clock() - T) * 1e6
+                assert(#Result:GetChildren() == (if Root == Full then 64 else 32))
+                return Dt
+            end
+            Copy(Prime)
+            Copy(Prime)
+            local Base = Copy(Small)
+            local First = Copy(Full) - Base
+            local Warm = Copy(Full) - Copy(Small)
+            assert(math.abs(First - 32 * (if Client then 1.13 else 0.88)) < 0.01, First)
+            assert(math.abs(Warm - 32 * (if Client then 1.13 else 0.48)) < 0.01, Warm)
+        "#);
     }
 }
 
