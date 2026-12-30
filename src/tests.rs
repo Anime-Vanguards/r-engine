@@ -12462,7 +12462,7 @@ fn clone_prices_only_attributes_present_on_copied_nodes() {
                 local Result = Root:Clone()
                 return (os.clock() - T) * 1e6, Result
             end
-            local Rate = if game:GetService("RunService"):IsClient() then 0.60 else 0
+            local Rate = 0.60
             Copy() -- prime both clock sites before comparing repeated calls
             local Empty = Copy()
             Root:SetAttribute("Copied", false)
