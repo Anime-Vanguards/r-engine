@@ -42,6 +42,17 @@ pub fn world_cframe(state: &State, engine: &Engine, id: InstanceId) -> Affine3A 
 /// recursed through: a script can nest attachments deeper than any thread's stack holds frames for.
 #[doc(hidden)]
 pub fn hung_from(state: &State, engine: &Engine, id: InstanceId) -> Affine3A {
+    hung(state, engine, id, None).unwrap_or(Affine3A::IDENTITY)
+}
+
+/// What an attachment hangs from ([`hung_from`]), relative to `part`: the frames of the attachments between them, the same wherever the
+/// part is. None if it is another part or a model that it hangs from.
+#[doc(hidden)]
+pub fn hung_in(state: &State, engine: &Engine, id: InstanceId, part: InstanceId) -> Option<Affine3A> {
+    hung(state, engine, id, Some(part))
+}
+
+fn hung(state: &State, engine: &Engine, id: InstanceId, within: Option<InstanceId>) -> Option<Affine3A> {
     // (the frames of the attachments above, nearest first: the first few in place, so a short chain allocates nothing)
     const INLINE: usize = 8;
     let mut inline = [Affine3A::IDENTITY; INLINE];
@@ -64,10 +75,14 @@ pub fn hung_from(state: &State, engine: &Engine, id: InstanceId) -> Affine3A {
                 count += 1;
                 from = attachment;
             }
-            Holder::Top(frame) => break frame,
+            Holder::Part(part) if within == Some(part) => break Affine3A::IDENTITY,
+            _ if within.is_some() => return None,
+            Holder::Part(part) => break frame::affine_of(state.dom.raw_get(part, cframe_name(engine))),
+            Holder::Model(model) => break model_pivot(state, engine, model),
+            Holder::None => break Affine3A::IDENTITY,
         }
     };
-    (0..count).rev().fold(top, |frame, index| frame * if index < INLINE { inline[index] } else { spill[index - INLINE] })
+    Some((0..count).rev().fold(top, |frame, index| frame * if index < INLINE { inline[index] } else { spill[index - INLINE] }))
 }
 
 /// The holder of `id`: its nearest ancestor that is an attachment, a part or a model, past the rest
@@ -80,17 +95,17 @@ fn holder(state: &State, engine: &Engine, id: InstanceId) -> Holder {
             return Holder::Attachment(ancestor);
         }
         if reflection.is_a(class, "BasePart") {
-            return Holder::Top(frame::affine_of(state.dom.raw_get(ancestor, cframe_name(engine))));
+            return Holder::Part(ancestor);
         }
         if reflection.is_a(class, "Model") && !reflection.is_a(class, "WorldRoot") {
-            return Holder::Top(model_pivot(state, engine, ancestor));
+            return Holder::Model(ancestor);
         }
         if reflection.is_a(class, "PVInstance") {
-            return Holder::Top(Affine3A::IDENTITY);
+            return Holder::None;
         }
         at = state.dom.parent_of(ancestor);
     }
-    Holder::Top(Affine3A::IDENTITY)
+    Holder::None
 }
 
 /// Model:GetPivot as lua/services.luau has it: the PrimaryPart's pivot, else the stored WorldPivotData, else the centre of its parts'

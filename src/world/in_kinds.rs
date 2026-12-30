@@ -34,6 +34,10 @@ pub struct Emission {
 pub enum Holder {
     /// An attachment (a bone too), which hangs from its own holder
     Attachment(InstanceId),
-    /// A frame that hangs from nothing: a part's CFrame, a model's pivot, or the identity
-    Top(Affine3A),
+    /// A part, whose CFrame hangs from nothing
+    Part(InstanceId),
+    /// A model, whose pivot hangs from nothing
+    Model(InstanceId),
+    /// Nothing with a place
+    None,
 }

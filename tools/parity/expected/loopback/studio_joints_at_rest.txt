@@ -1,0 +1,46 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording studio_joints_at_rest-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines: 102.8 fps (mean 9.7 ms, sd 0.8 ms, 7.8-12.0 ms) / 99.9 fps (mean 10.0 ms, sd 1.0 ms, 7.0-14.1 ms), 148.4 fps (mean 6.7 ms, sd 1.3 ms, 0.1-11.0 ms) / 149.2 fps (mean 6.7 ms, sd 1.6 ms, 0.2-13.3 ms), 111.2 fps (mean 9.0 ms, sd 2.0 ms, 0.1-37.3 ms) / 114.3 fps (mean 8.8 ms, sd 1.1 ms, 0.4-12.2 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: attachments in the parts, nothing: 0 awake
+server: attachments in the parts, a Folder with a Folder comes: 0 awake
+server: attachments in the parts, it leaves: 0 awake
+server: attachments in the parts, an anchored part with an Attachment comes: 0 awake
+server: attachments in the parts, it leaves: 0 awake
+server: attachments in the parts, an anchored character comes: 0 awake
+server: attachments in the parts, it leaves: 0 awake
+server: attachments in attachments, nothing: 0 awake
+server: attachments in attachments, a Folder with a Folder comes: 0 awake
+server: attachments in attachments, it leaves: 0 awake
+server: attachments in attachments, an anchored part with an Attachment comes: 0 awake
+server: attachments in attachments, it leaves: 0 awake
+server: attachments in attachments, an anchored character comes: 0 awake
+server: attachments in attachments, it leaves: 0 awake
+server: a character, nothing: 0 awake
+server: a character, a Folder with a Folder comes: 0 awake
+server: a character, it leaves: 0 awake
+server: a character, an anchored part with an Attachment comes: 0 awake
+server: a character, it leaves: 0 awake
+server: a character, an anchored character comes: 0 awake
+server: a character, it leaves: 0 awake
+client: attachments in the parts, nothing: 0 awake
+client: attachments in the parts, a Folder with a Folder comes: 0 awake
+client: attachments in the parts, it leaves: 0 awake
+client: attachments in the parts, an anchored part with an Attachment comes: 0 awake
+client: attachments in the parts, it leaves: 0 awake
+client: attachments in the parts, an anchored character comes: 0 awake
+client: attachments in the parts, it leaves: 0 awake
+client: attachments in attachments, nothing: 0 awake
+client: attachments in attachments, a Folder with a Folder comes: 0 awake
+client: attachments in attachments, it leaves: 0 awake
+client: attachments in attachments, an anchored part with an Attachment comes: 0 awake
+client: attachments in attachments, it leaves: 0 awake
+client: attachments in attachments, an anchored character comes: 0 awake
+client: attachments in attachments, it leaves: 0 awake
+client: a character, nothing: 0 awake
+client: a character, a Folder with a Folder comes: 0 awake
+client: a character, it leaves: 0 awake
+client: a character, an anchored part with an Attachment comes: 0 awake
+client: a character, it leaves: 0 awake
+client: a character, an anchored character comes: 0 awake
+client: a character, it leaves: 0 awake

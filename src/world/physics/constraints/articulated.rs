@@ -69,8 +69,13 @@ impl Keys {
         let endpoint = |attachment| {
             let part = attachment_part(state, engine, attachment)?;
             if joints::world_root(state, &engine.reflection, part) != Some(world) { return None; }
+            let own = frame::affine_of(state.dom.raw_get(attachment, self.cframe));
             let local = if state.dom.parent_of(attachment) == Some(part) {
-                frame::affine_of(state.dom.raw_get(attachment, self.cframe))
+                own
+            } else if let Some(holder) = world::in_engine::hung_in(state, engine, attachment, part) {
+                // (not from where both are in the world: that differs by a hair with every place of the part, and an end that has changed
+                // wakes what it holds, whatever part of the Workspace the edit was in)
+                holder * own
             } else {
                 world::world_cframe(state, engine, part).inverse() * world::world_cframe(state, engine, attachment)
             };
