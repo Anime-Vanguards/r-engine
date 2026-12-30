@@ -933,27 +933,7 @@ impl ClassPrices {
                 },
             );
 
-            cloned_tbl.push(
-                1e-6 * match name {
-                    "Humanoid" => 9.5,
-                    "TextLabel" | "TextButton" | "TextBox" => 4.69,
-                    "MeshPart" => 5.83,
-                    "ScrollingFrame" => 5.6,
-                    "ImageLabel" | "ImageButton" => 3.0,
-                    "ParticleEmitter" => 3.04,
-                    "UIGradient" => 2.47,
-                    "Model" | "Folder" => 0.48,
-                    "Motor6D" => 2.3,
-                    "Attachment" | "Beam" => 1.27,
-                    "UIListLayout" | "ScreenGui" | "CanvasGroup" | "BillboardGui" | "SurfaceGui" => 3.3,
-                    "Sound" => 2.5,
-                    _ if is_part => 3.44,
-                    _ if is_gui_obj => 2.9,
-                    _ if is_ui_comp => 1.5,
-                    _ if is_value || is_light || is(info, constraint) => 1.25,
-                    _ => 1.8,
-                },
-            );
+            cloned_tbl.push(clone_price(info, || is_light || is(info, constraint)));
         }
 
         ClassPrices {
@@ -4221,7 +4201,17 @@ pub fn created(reflection: &Reflection, class: ClassId) -> f64 {
 /// or Beam inside an effect's part 1.27; a GUI card's frames, image and UI modifiers are the old edit table's figures scaled to the
 /// card's 21.9 us. Humanoid, Motor6D, Sound, ScrollingFrame and the Value, Constraint and light classes keep the edit place's figures.
 pub fn cloned(reflection: &Reflection, class: ClassId) -> f64 {
-    1e-6 * match &*reflection.class(class).name {
+    clone_price(reflection.class(class), || reflection.is_a(class, "Constraint") || reflection.is_a(class, "Light"))
+}
+
+// The shared instance table and registered animation snapshots use the same per-node price.
+fn clone_price(info: &crate::reflection::ClassInfo, light_or_constraint: impl FnOnce() -> bool) -> f64 {
+    use crate::reflection::class_flags as cf;
+    1e-6 * match &*info.name {
+        // Same-frame repeats on a 0.751 playing client. Separate the keys from their nested poses
+        // by copying the same sequence without the poses. Reading a cold source is extra (clone_cold).
+        "Keyframe" => 1.12,
+        "Pose" => 1.42,
         "Humanoid" => 9.5,
         "TextLabel" | "TextButton" | "TextBox" => 4.69,
         "MeshPart" => 5.83,
@@ -4234,10 +4224,10 @@ pub fn cloned(reflection: &Reflection, class: ClassId) -> f64 {
         "Attachment" | "Beam" => 1.27,
         "UIListLayout" | "ScreenGui" | "CanvasGroup" | "BillboardGui" | "SurfaceGui" => 3.3,
         "Sound" => 2.5,
-        _ if reflection.is_a(class, "BasePart") => 3.44,
-        _ if reflection.is_a(class, "GuiObject") => 2.9,
-        _ if reflection.is_a(class, "UIComponent") => 1.5,
-        _ if reflection.is_a(class, "ValueBase") || reflection.is_a(class, "Constraint") || reflection.is_a(class, "Light") => 1.25,
+        _ if info.flags & cf::BASE_PART != 0 => 3.44,
+        _ if info.flags & cf::GUI_OBJECT != 0 => 2.9,
+        _ if info.flags & cf::UI_COMPONENT != 0 => 1.5,
+        _ if info.flags & cf::VALUE_BASE != 0 || light_or_constraint() => 1.25,
         _ => 1.8,
     }
 }
@@ -4442,6 +4432,7 @@ pub fn created_kinds(reflection: &Reflection, class: ClassId) -> u8 {
 /// (defaulted)
 pub fn cloned_kinds(reflection: &Reflection, class: ClassId) -> u8 {
     match &*reflection.class(class).name {
+        "Keyframe" | "Pose" => 0,
         "TextLabel" | "TextButton" | "TextBox" | "MeshPart" | "ParticleEmitter" | "UIGradient" | "Model" | "Folder" | "Attachment" | "Beam" => 0,
         "Humanoid" | "ScrollingFrame" | "ImageLabel" | "ImageButton" | "Motor6D" | "UIListLayout" | "ScreenGui" | "CanvasGroup" | "BillboardGui" | "SurfaceGui"
         | "Sound" => kind::STUDIO,

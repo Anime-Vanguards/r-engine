@@ -12267,6 +12267,43 @@ fn part_decals_charge_the_pairs_at_destroy_even_when_detached_first() {
 }
 
 #[test]
+fn clone_prices_keys_and_nested_poses_only_when_copied() {
+    let (lua, engine) = start();
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        r#"
+        local function repeated(Keys, Poses)
+            local Clip = Instance.new("KeyframeSequence")
+            for i = 1, 64 do
+                local Key = Instance.new("Keyframe", Clip)
+                Key.Archivable = Keys
+                local Root = Instance.new("Pose", Key)
+                Root.Archivable = Poses
+                Instance.new("Pose", Root)
+            end
+            Clip:Clone()
+            local Start = os.clock()
+            local Copy = Clip:Clone()
+            local Elapsed = (os.clock() - Start) * 1e6
+            assert(#Copy:GetDescendants() == (if not Keys then 0 elseif Poses then 192 else 64))
+            return Elapsed
+        end
+        local Empty = repeated(false, true)
+        local Keys = repeated(true, false)
+        local All = repeated(true, true)
+        assert(math.abs(Keys - Empty - 64 * 1.12) < 1, Keys - Empty)
+        assert(math.abs(All - Keys - 128 * 1.42) < 1, All - Keys)
+        "#,
+    );
+    for name in ["Keyframe", "Pose"] {
+        let class = engine.reflection.class_id(name).unwrap();
+        assert_eq!(crate::cost::cloned_kinds(&engine.reflection, class), 0);
+    }
+}
+
+#[test]
 fn clone_discounts_the_first_twenty_warm_emitters_in_each_copy() {
     let (lua, engine) = start();
     run(&lua, &engine, r#"
