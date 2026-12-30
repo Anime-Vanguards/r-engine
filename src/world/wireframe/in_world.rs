@@ -1,7 +1,7 @@
-//! What the crate `world` has of `world::wireframe`, which itself is in `kinds`
+//! The `world::wireframe` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::in_engine::State;
+use crate::scene::in_engine::State;
 
 /// `id`'s lines as the recorder writes them (`WireframeLines`): one line of text per line, eleven numbers apart by spaces: its
 /// start and end (x y z twice), its colour (r g b, 0 to 1), its transparency and its thickness, each rounded to 1e-5

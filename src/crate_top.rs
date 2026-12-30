@@ -20,7 +20,7 @@ mod launch {
 #[cfg(feature = "cli")]
 mod lua {
     pub(crate) use r_engine_engine::lua::{lua_fn, raw};
-    pub(crate) use r_engine_script::lua::vector_methods;
+    pub(crate) use r_engine_engine::runtime::lua::vector_methods;
 }
 
 #[cfg(feature = "cli")]

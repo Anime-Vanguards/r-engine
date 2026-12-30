@@ -1,7 +1,7 @@
-//! What the crate `motion` has of `lua::globals`, which itself is in `lualib`
+//! The `lua::globals` operations compiled in `r-engine`.
 
 use super::*;
-use crate::in_base::World;
+use crate::startup::in_base::World;
 use mlua::prelude::*;
 use std::rc::Rc;
 
@@ -9,9 +9,9 @@ use std::rc::Rc;
 /// player, camera and mouse, and the shared script environment.
 pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // (where a start goes, in a command's profile: timing.rs)
-    let timer = crate::timing::start("start: VM setup");
+    let timer = crate::startup::timing::start("start: VM setup");
     lua.set_app_data(engine.clone());
-    if crate::testing::on() {
+    if crate::startup::testing::on() {
         lua.set_app_data(EndsEngine(engine.clone()));
     }
     // Scripts flush subnormal results to zero, as Roblox's engine runs them (lua/float_mode.rs)
@@ -20,7 +20,7 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // Roblox compiles `--!native` code for server scripts, and for a client's only on Android: elsewhere the work clock
     // prices a native module's instructions as interpreted ones (client_profile.rs `native_client_code`)
     let options = &engine.options;
-    crate::cost::set_work_native(lua, options.edit_mode() || options.run_context == crate::RunContext::Server || options.profile.device.native_client_code());
+    crate::startup::cost::set_work_native(lua, options.edit_mode() || options.run_context == crate::startup::RunContext::Server || options.profile.device.native_client_code());
     // The string metatable is locked: getmetatable("") is a string in a playing client (measured, Studio 0.744:
     // tools/parity/probes/values.luau; the text is the lock text Roblox's other metatables give, not measured here).
     // Set directly via the C API to avoid compiling and JITing a one-shot Luau chunk on every VM start.
@@ -68,24 +68,24 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     engine.lua.borrow_mut().gauge = refs::Gauge::find(lua);
     refs::quiet_panics();
     timer.stop();
-    let timer = crate::timing::start("start: prelude");
+    let timer = crate::startup::timing::start("start: prelude");
     load_prelude(lua, engine)?;
     timer.stop();
-    let timer = crate::timing::start("start: types, instances");
+    let timer = crate::startup::timing::start("start: types, instances");
     types::register(lua, engine)?;
     instance::register(lua, engine)?;
     timer.stop();
-    let timer = crate::timing::start("start: behaviours");
+    let timer = crate::startup::timing::start("start: behaviours");
     services::install(engine);
-    crate::derived::install(engine);
+    crate::startup::derived::install(engine);
     // Lighting's time of day: TimeOfDay, and ClockTime a view of it (services/clock.rs)
     services::clock::install(engine);
     // The 3D world's views, queries and reported calls (engine::world; after the derived views)
-    crate::world::install(engine);
+    crate::startup::world::install(engine);
     services::install_gui_behaviors(engine);
     // The GUI's layout (gui/mod.rs), before the host's layers, which read it; a server's for its scripts' reads
-    if crate::gui::enabled() {
-        crate::gui::install(engine);
+    if crate::startup::gui::enabled() {
+        crate::startup::gui::install(engine);
     }
     super::super::arguments::check_stand_ins(engine);
     super::super::capabilities::guard_emulated(engine);
@@ -99,7 +99,7 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     engine.behaviors.borrow_mut().layers_install(false);
 
     timer.stop();
-    let timer = crate::timing::start("start: DataModel, services");
+    let timer = crate::startup::timing::start("start: DataModel, services");
     let reflection = engine.reflection.clone();
     let options = engine.options.clone();
     let class = |name: &str| reflection.class_id(name).unwrap_or_else(|| panic!("class {name}"));
@@ -158,7 +158,7 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     engine.set_world(World { game, workspace, camera, local_player });
 
     // The host's record of the mouse, which Player:GetMouse()'s PlayerMouse reads (world/mouse.rs)
-    let mouse = crate::world::mouse::record(lua, engine)?;
+    let mouse = crate::startup::world::mouse::record(lua, engine)?;
     for name in START_SERVICES {
         // (a play run's game scripts have no CoreGui: not made, an index, FindFirstChildOfClass and GetChildren find none, as a
         // client's do; engine code that needs it makes it: services/mod.rs HIDDEN_SERVICES)
@@ -169,16 +169,16 @@ pub fn start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     }
 
     timer.stop();
-    let timer = crate::timing::start("start: script environment");
+    let timer = crate::startup::timing::start("start: script environment");
     let shared = build_shared(lua, engine)?;
-    shared.raw_set(crate::world::mouse::RECORD, mouse)?;
+    shared.raw_set(crate::startup::world::mouse::RECORD, mouse)?;
     engine.lua.borrow_mut().shared = Some(shared.clone());
     timer.stop();
-    let timer = crate::timing::start("start: stubs");
+    let timer = crate::startup::timing::start("start: stubs");
     super::super::stubs::load(lua, engine)?;
     timer.stop();
     if engine.options.native {
-        crate::cost::set_safe_global_base(lua, &shared)?;
+        crate::startup::cost::set_safe_global_base(lua, &shared)?;
         #[cfg(feature = "jit")]
         if !modules::interprets_all(engine) && unsafe { mlua::ffi::luau_codegen_supported() } != 0 {
             lua.enable_jit(false);

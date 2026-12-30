@@ -1,7 +1,7 @@
-//! What the crate `script` has of `lua::listed_members`, which itself is in `services`
+//! The `lua::listed_members` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::value::Str;
+use crate::runtime::value::Str;
 use mlua::prelude::*;
 use std::rc::Rc;
 

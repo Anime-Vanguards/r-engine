@@ -1,4 +1,4 @@
-//! What the crate `anim` has of `lua::instance`, which itself is in `lualib`
+//! The `lua::instance` operations compiled in `r-engine-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -10,7 +10,7 @@ use std::rc::Rc;
 /// server, Studio 0.747: tools/parity/probes/value_read_identity.luau). A Vector3 is a value.
 #[doc(hidden)]
 pub fn read_property(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId) -> Result<LuaValue, Flow> {
-    crate::world::joints::unread::property_read(engine, id, name);
+    crate::members::world::joints::unread::property_read(engine, id, name);
     let value = engine.state.borrow().dom.raw_get(id, name).cloned();
     let Some(value) = value else { return Ok(LuaValue::Nil) };
     if let Value::Lua(held) = &value

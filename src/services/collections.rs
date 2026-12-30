@@ -29,12 +29,12 @@ use mlua::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::query::{self, Selector};
-use crate::{Engine, InstanceId, State, lua::{Flow, instance_value, raise}, reflection::{K, NameId}, value::Value};
+use crate::dispatch::{Engine, InstanceId, State, lua::{Flow, instance_value, raise}, reflection::{K, NameId}, value::Value};
 
 #[doc(hidden)]
-pub use r_engine_engine::services::collections::in_engine;
+pub use crate::services::collections::in_engine;
 #[doc(hidden)]
-pub use r_engine_world::services::collections::in_world;
+pub use crate::scene::services::collections::in_world;
 #[doc(hidden)]
 pub use in_engine::{Collection, visit_instance_refs};
 use in_world::{CHANGED, CHECK, CHECK_SUBTREE, below, defer};
@@ -102,7 +102,7 @@ fn matches_now(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, selectors: &[Sele
 
 fn call(lua: &Lua, engine: &Rc<Engine>, callback: &LuaFunction, args: LuaMultiValue) -> LuaResult<()> {
     let thread = lua.create_thread(callback.clone())?;
-    crate::scheduler::resume(lua, engine, &thread, args);
+    crate::dispatch::scheduler::resume(lua, engine, &thread, args);
     Ok(())
 }
 
@@ -242,7 +242,7 @@ pub(crate) fn run_job(lua: &Lua, engine: &Rc<Engine>, instance: InstanceId, args
 }
 
 fn gone() -> Flow {
-    Flow::Error(crate::ScriptError::plain("Collection does not exist"))
+    Flow::Error(crate::dispatch::ScriptError::plain("Collection does not exist"))
 }
 
 /// The live collection `id` (a handle's), else "Collection does not exist"
@@ -400,17 +400,17 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
     let e = engine.clone();
     r.set(
         "CollectionCreate",
-        crate::lua::lua_fn(lua, move |lua, (text, root): (LuaString, LuaValue)| {
-            let Some(root) = crate::lua::instance_id(&root) else { return answer(lua, raise::<usize>("Unable to cast value to Object")) };
+        crate::dispatch::lua::lua_fn(lua, move |lua, (text, root): (LuaString, LuaValue)| {
+            let Some(root) = crate::dispatch::lua::instance_id(&root) else { return answer(lua, raise::<usize>("Unable to cast value to Object")) };
             answer(lua, create(lua, &e, &text.as_bytes(), root))
         })?,
     )?;
     let e = engine.clone();
-    r.set("CollectionCount", crate::lua::lua_fn(lua, move |lua, id: usize| answer(lua, matching(lua, &e, id).map(|members| members.len())))?)?;
+    r.set("CollectionCount", crate::dispatch::lua::lua_fn(lua, move |lua, id: usize| answer(lua, matching(lua, &e, id).map(|members| members.len())))?)?;
     let e = engine.clone();
     r.set(
         "CollectionMembers",
-        crate::lua::lua_fn(lua, move |lua, id: usize| {
+        crate::dispatch::lua::lua_fn(lua, move |lua, id: usize| {
             let members = matching(lua, &e, id).and_then(|members| {
                 let values = members.into_iter().map(|member| instance_value(lua, &e, member)).collect::<LuaResult<Vec<_>>>();
                 values.and_then(|values| lua.create_sequence_from(values)).map_err(Flow::Fail)
@@ -421,7 +421,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
     let e = engine.clone();
     r.set(
         "CollectionEnabled",
-        crate::lua::lua_fn(lua, move |lua, (id, enabled): (usize, Option<bool>)| {
+        crate::dispatch::lua::lua_fn(lua, move |lua, (id, enabled): (usize, Option<bool>)| {
             let done = match enabled {
                 Some(enabled) => set_enabled(lua, &e, id, enabled),
                 None => Ok(()),
@@ -432,7 +432,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
     let e = engine.clone();
     r.set(
         "CollectionQuery",
-        crate::lua::lua_fn(lua, move |lua, id: usize| {
+        crate::dispatch::lua::lua_fn(lua, move |lua, id: usize| {
             let text = live(&e.state.borrow(), id).map(|collection| collection.query.clone());
             answer(lua, text.map(|text| lua.create_string(text)).and_then(|made| made.map_err(Flow::Fail)))
         })?,
@@ -440,17 +440,17 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
     let e = engine.clone();
     r.set(
         "CollectionRoot",
-        crate::lua::lua_fn(lua, move |lua, id: usize| {
+        crate::dispatch::lua::lua_fn(lua, move |lua, id: usize| {
             let root = live(&e.state.borrow(), id).map(|collection| collection.root);
             answer(lua, root.and_then(|root| instance_value(lua, &e, root).map_err(Flow::Fail)))
         })?,
     )?;
     let e = engine.clone();
-    r.set("CollectionDestroy", crate::lua::lua_fn(lua, move |lua, id: usize| answer(lua, destroy(&e, id).map(|()| LuaValue::Nil)))?)?;
+    r.set("CollectionDestroy", crate::dispatch::lua::lua_fn(lua, move |lua, id: usize| answer(lua, destroy(&e, id).map(|()| LuaValue::Nil)))?)?;
     let e = engine.clone();
     r.set(
         "CollectionCallback",
-        crate::lua::lua_fn(lua, move |lua, (id, name, function): (usize, String, LuaFunction)| {
+        crate::dispatch::lua::lua_fn(lua, move |lua, (id, name, function): (usize, String, LuaFunction)| {
             let mut state = e.state.borrow_mut();
             let collection = match live_mut(&mut state, id) {
                 Ok(collection) => collection,
@@ -469,8 +469,8 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<()> {
     let e = engine.clone();
     r.set(
         "CollectionsOf",
-        crate::lua::lua_fn(lua, move |lua, instance: LuaValue| {
-            let Some(instance) = crate::lua::instance_id(&instance) else { return answer(lua, Ok(lua.create_table()?)) };
+        crate::dispatch::lua::lua_fn(lua, move |lua, instance: LuaValue| {
+            let Some(instance) = crate::dispatch::lua::instance_id(&instance) else { return answer(lua, Ok(lua.create_table()?)) };
             let ids = collections_of(lua, &e, instance);
             answer(lua, ids.and_then(|ids| lua.create_sequence_from(ids).map_err(Flow::Fail)))
         })?,

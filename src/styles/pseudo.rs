@@ -35,7 +35,7 @@
 //!   ``GetStyled(): Property Name does not support styling``. Spaces around it are allowed.
 
 use super::selector::{self, Combinator};
-use crate::{ClassId, Reflection, value::Str};
+use crate::gui_state::{ClassId, Reflection, value::Str};
 
 #[doc(hidden)]
 pub use r_engine_kinds::styles::pseudo::in_kinds;

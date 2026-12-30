@@ -1,7 +1,7 @@
-//! What the crate `anim` has of `lua::arguments`, which itself is in `luacore`
+//! The `lua::arguments` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::in_engine::Engine;
+use crate::members::in_engine::Engine;
 use mlua::prelude::*;
 use super::super::Args;
 use super::super::Flow;
@@ -101,7 +101,7 @@ impl SignatureInAnim for Signature {
                 continue;
             }
             if let Err(refused) = self.cast(lua, engine, parameter.kind, value, index, &mut copy) {
-                let price = if self.yields { crate::cost::ARGUMENT_REFUSED_YIELDING } else { crate::cost::ARGUMENT_REFUSED };
+                let price = if self.yields { crate::members::cost::ARGUMENT_REFUSED_YIELDING } else { crate::members::cost::ARGUMENT_REFUSED };
                 super::super::cfunction::charge_error_work(engine, price);
                 return Err(refused);
             }

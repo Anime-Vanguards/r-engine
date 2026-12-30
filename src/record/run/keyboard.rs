@@ -7,7 +7,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use mlua::prelude::*;
 
-use crate::{
+use crate::session::{
     Engine, InstanceId, K, NameId, dom::flags, instance as core, lua::instance::set_property,
     reflection::EnumItemId, services::{self, context_actions, input_actions}, value::{Str, Value},
 };
@@ -25,7 +25,7 @@ pub(super) struct Keyboard {
 
 impl Keyboard {
     pub(super) fn new(engine: &Engine) -> Option<Self> {
-        if engine.options.server() || !crate::player_scripts::wanted(engine, false) {
+        if engine.options.server() || !crate::session::player_scripts::wanted(engine, false) {
             return None;
         }
         let r = &engine.reflection;
@@ -81,7 +81,7 @@ impl Keyboard {
         if !processed {
             input_actions::deliver(engine, code, down);
         }
-        crate::world::interact::key(engine, code, down, processed);
+        crate::session::world::interact::key(engine, code, down, processed);
         Ok(())
     }
 

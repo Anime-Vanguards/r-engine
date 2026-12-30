@@ -21,7 +21,7 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{Behaviors, MethodFn, find_service};
-use crate::{
+use crate::input::{
     Engine, InstanceId, NameId, Reflection, State,
     dom::flags,
     gui::layout::set_focused_box,
@@ -132,7 +132,7 @@ fn install_caret(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Rc<Name
         let names = names.clone();
         behaviors.add_setter(class, name, Rc::new(move |lua, engine, id, value| {
             let Some(info) = engine.reflection.class_property(class, name).cloned() else { return Ok(()) };
-            let value = match crate::lua::convert::coerce(lua, engine, &info, &value)? {
+            let value = match crate::input::lua::convert::coerce(lua, engine, &info, &value)? {
                 Value::Number(number) => Value::Number(placed_in(&engine.state.borrow(), &names, id, number)),
                 value => value,
             };
@@ -177,7 +177,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         ("UserInputService", "GetFocusedTextBox", Rc::new(|lua, engine, _, _| {
             let found = focused(&engine.state.borrow());
             Ok(values([match found {
-                Some(id) => crate::lua::instance_value(lua, engine, id)?,
+                Some(id) => crate::input::lua::instance_value(lua, engine, id)?,
                 None => LuaValue::Nil,
             }]))
         })),

@@ -20,7 +20,7 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{Ret, raise_at_caller, typeof_value, values};
-use crate::Engine;
+use crate::runtime::Engine;
 
 #[doc(hidden)]
 pub mod table {

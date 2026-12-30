@@ -1,9 +1,9 @@
-//! What the crate `motion` has of `world::parts`, which itself is in `world`
+//! The `world::parts` operations compiled in `r-engine`.
 
 use super::*;
-use crate::lua::none;
-use crate::services::getter;
-use crate::services::method;
+use crate::startup::lua::none;
+use crate::startup::services::getter;
+use crate::startup::services::method;
 use glam::Affine3A;
 use glam::Vec3;
 use mlua::prelude::*;
@@ -18,7 +18,7 @@ pub fn install(engine: &Rc<Engine>) {
     };
     let mut behaviors = engine.behaviors.borrow_mut();
     // (the Workspace's own BreakJoints and MakeJoints take a list of parts and lack Plugin: lua/capabilities.rs)
-    let mut add = |owner: crate::ClassId, text: &str, f: crate::services::MethodFn| {
+    let mut add = |owner: crate::startup::ClassId, text: &str, f: crate::startup::services::MethodFn| {
         if let Some(id) = name(text) {
             behaviors.add_method(owner, id, f);
         }
@@ -34,17 +34,17 @@ pub fn install(engine: &Rc<Engine>) {
     add(base_part, "GetConnectedParts", method(|lua, engine, id, args| {
         let recursive = bool_argument(engine, args, 1)?;
         let found = connected(&mut engine.state.borrow_mut(), &engine.reflection, id, recursive);
-        charge(engine, found.len() as f64 * crate::cost::CONNECTED_PART);
+        charge(engine, found.len() as f64 * crate::startup::cost::CONNECTED_PART);
         list(lua, engine, &found)
     }));
     add(base_part, "GetJoints", method(|lua, engine, id, _| {
         let found = joints_of(&mut engine.state.borrow_mut(), &engine.reflection, id, engine.options.edit_mode());
-        charge(engine, found.len() as f64 * crate::cost::JOINT_LISTED);
+        charge(engine, found.len() as f64 * crate::startup::cost::JOINT_LISTED);
         list(lua, engine, &found)
     }));
     add(base_part, "GetNoCollisionConstraints", method(|lua, engine, id, _| {
         let found = no_collision_constraints(&mut engine.state.borrow_mut(), &engine.reflection, id);
-        charge(engine, found.len() as f64 * crate::cost::JOINT_LISTED);
+        charge(engine, found.len() as f64 * crate::startup::cost::JOINT_LISTED);
         list(lua, engine, &found)
     }));
     add(base_part, "IsGrounded", method(|_, engine, id, _| {
@@ -55,7 +55,7 @@ pub fn install(engine: &Rc<Engine>) {
     let cframe = name("CFrame");
     add(base_part, "GetRenderCFrame", method(move |lua, engine, id, _| {
         let value = cframe.and_then(|cframe| engine.state.borrow().dom.raw_get(id, cframe).cloned());
-        Ok(values([crate::lua::convert::to_lua(lua, engine, &frame::cframe_value(&frame::affine_of(value.as_ref())))?]))
+        Ok(values([crate::startup::lua::convert::to_lua(lua, engine, &frame::cframe_value(&frame::affine_of(value.as_ref())))?]))
     }));
     // (MakeJoints: the joints touching faces' surfaces make, measured: joints::make_joints; BreakJoints: the part's rigid joints,
     // measured. The Workspace's lower-case breakJoints and makeJoints are Model's, measured: docs/engine.md "CamelCase")
@@ -167,7 +167,7 @@ pub fn install(engine: &Rc<Engine>) {
             let players = engine.state.borrow().persistent_players.get(&id).cloned().unwrap_or_default();
             return list(lua, engine, &players);
         }
-        let own = engine.world().local_player.filter(|_| crate::loopback::is_persistent(engine, id));
+        let own = engine.world().local_player.filter(|_| crate::startup::loopback::is_persistent(engine, id));
         list(lua, engine, own.as_slice())
     }));
     for text in ["AddPersistentPlayer", "RemovePersistentPlayer"] {
@@ -186,7 +186,7 @@ pub fn install(engine: &Rc<Engine>) {
                     players.push(player);
                 }
             }
-            crate::loopback::remotes::persistent_changed(engine, id, player, text);
+            crate::startup::loopback::remotes::persistent_changed(engine, id, player, text);
             Ok(none())
         }));
     }
@@ -195,20 +195,20 @@ pub fn install(engine: &Rc<Engine>) {
     for (text, property) in [("GetAxis", "Axis"), ("GetSecondaryAxis", "SecondaryAxis")] {
         add(attachment, text, method(move |lua, engine, id, _| {
             let key = LuaValue::String(lua.create_string(property)?);
-            Ok(values([crate::lua::instance::get(lua, engine, id, &key)?]))
+            Ok(values([crate::startup::lua::instance::get(lua, engine, id, &key)?]))
         }));
     }
     for (text, property) in [("SetAxis", "Axis"), ("SetSecondaryAxis", "SecondaryAxis")] {
         add(attachment, text, method(move |lua, engine, id, args| {
             vector_argument(engine, args, 1)?;
             let key = LuaValue::String(lua.create_string(property)?);
-            crate::lua::instance::assign(lua, engine, id, &key, args.get(1))?;
+            crate::startup::lua::instance::assign(lua, engine, id, &key, args.get(1))?;
             Ok(none())
         }));
     }
     add(attachment, "GetConstraints", method(|lua, engine, id, _| {
         let found = attachment_constraints(engine, id);
-        charge(engine, found.len() as f64 * crate::cost::JOINT_LISTED);
+        charge(engine, found.len() as f64 * crate::startup::cost::JOINT_LISTED);
         list(lua, engine, &found)
     }));
 
@@ -247,7 +247,7 @@ pub fn install(engine: &Rc<Engine>) {
             behaviors.add_getter(animation, offset, getter(move |lua, engine, id| {
                 let found = attachment_end(&engine.state.borrow(), &engine.reflection, cframe, id, attachment);
                 let local = found.map_or(Affine3A::IDENTITY, |(_, local)| local);
-                Ok(crate::lua::convert::to_lua(lua, engine, &frame::cframe_value(&local))?)
+                Ok(crate::startup::lua::convert::to_lua(lua, engine, &frame::cframe_value(&local))?)
             }));
         }
     }
@@ -279,7 +279,7 @@ fn resize_part(engine: &Engine, id: InstanceId, normal: &str, delta: f32) -> boo
     {
         return false;
     }
-    crate::lua::instance::script_set_property(engine, id, size_name, frame::vector_value(new_size));
-    crate::lua::instance::script_set_property(engine, id, cframe_name, frame::cframe_value(&moved));
+    crate::startup::lua::instance::script_set_property(engine, id, size_name, frame::vector_value(new_size));
+    crate::startup::lua::instance::script_set_property(engine, id, cframe_name, frame::cframe_value(&moved));
     true
 }

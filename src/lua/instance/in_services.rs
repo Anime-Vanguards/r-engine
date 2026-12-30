@@ -1,11 +1,11 @@
-//! What the crate `services` has of `lua::instance`, which itself is in `lualib`
+//! The `lua::instance` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::lua::arguments::in_anim::SignatureInAnim as _;
-use crate::lua::stand_ins::in_anim::StandInInAnim as _;
-use crate::lua::stand_ins::in_script::StandInInScript as _;
-use crate::signal::Handler;
-use crate::signal::SignalId;
+use crate::dispatch::lua::arguments::in_anim::SignatureInAnim as _;
+use crate::dispatch::lua::stand_ins::in_anim::StandInInAnim as _;
+use crate::dispatch::lua::stand_ins::in_script::StandInInScript as _;
+use crate::dispatch::signal::Handler;
+use crate::dispatch::signal::SignalId;
 use mlua::prelude::*;
 use std::rc::Rc;
 use super::super::arguments;
@@ -33,7 +33,7 @@ pub fn class_name(engine: &Engine, id: InstanceId) -> String {
 /// The instance's full name, at what a client spends building it (cost.rs full_name): GetFullName's, and an error's that names it.
 pub fn full_name(engine: &Engine, id: InstanceId) -> String {
     let (name, names) = engine.state.borrow().dom.full_name_counted(&engine.reflection, id);
-    charge_work(engine, crate::cost::full_name(names, name.len()));
+    charge_work(engine, crate::dispatch::cost::full_name(names, name.len()));
     name
 }
 
@@ -41,13 +41,13 @@ pub fn full_name(engine: &Engine, id: InstanceId) -> String {
 pub fn charge_work(engine: &Engine, seconds: f64) {
     if seconds > 0.0 {
         engine.state.borrow().sched.charge(seconds);
-        crate::boundary::add_cost(seconds);
+        crate::dispatch::boundary::add_cost(seconds);
     }
 }
 
 #[doc(hidden)]
 pub fn not_a_member(engine: &Engine, id: InstanceId, key: &LuaValue) -> Flow {
-    Flow::Error(crate::ScriptError::plain(format!(
+    Flow::Error(crate::dispatch::ScriptError::plain(format!(
         "{} is not a valid member of {} \"{}\"",
         key_text(key),
         class_name(engine, id),
@@ -69,7 +69,7 @@ pub fn method_function(lua: &Lua, engine: &Rc<Engine>, class: ClassId, name: Nam
 /// needs when it is one of the engine's own for a method a game script may not call (lua/capabilities.rs; a host layer's has none). No
 /// behaviour where a superclass's method of the same name has one: Selection's Remove is not Instance's.
 #[doc(hidden)]
-pub fn behavior_method(engine: &Engine, class: ClassId, name: NameId) -> Option<(ClassId, crate::services::Method, Option<Permit>)> {
+pub fn behavior_method(engine: &Engine, class: ClassId, name: NameId) -> Option<(ClassId, crate::dispatch::services::Method, Option<Permit>)> {
     let behaviors = engine.behaviors.borrow();
     let (owner, method) = behaviors.find_method_or_alias(&engine.reflection, class, name)?;
     let permit = capabilities::permit(engine, class, name);
@@ -91,8 +91,8 @@ fn method_function_uncached(lua: &Lua, engine: &Rc<Engine>, class: ClassId, name
         return unimplemented_function(lua, engine, class, name);
     };
     let method = match method {
-        crate::services::Method::Lua(function) => return lua_method(lua, engine, owner, name, function, permit).map(LuaValue::Function),
-        crate::services::Method::Rust(method) => method,
+        crate::dispatch::services::Method::Lua(function) => return lua_method(lua, engine, owner, name, function, permit).map(LuaValue::Function),
+        crate::dispatch::services::Method::Rust(method) => method,
     };
     if let Some(existing) = engine.lua.borrow().methods.get(&(owner, name)) {
         return Ok(LuaValue::Function(existing.clone()));
@@ -263,7 +263,7 @@ pub fn materialize(engine: &Engine, id: InstanceId) {
         project::materialize(&mut state, &engine.reflection, id);
     }
     if let Some(before) = before {
-        crate::loopback::lazy::materialized(engine, id, before);
+        crate::dispatch::loopback::lazy::materialized(engine, id, before);
     }
     make_starting(engine, id);
 }
@@ -273,7 +273,7 @@ pub fn materialize(engine: &Engine, id: InstanceId) {
 #[inline]
 pub fn make_starting(engine: &Engine, id: InstanceId) {
     if engine.state.borrow().starting.waits(id) {
-        crate::services::starting::make(engine, id);
+        crate::dispatch::services::starting::make(engine, id);
     }
 }
 
@@ -392,7 +392,7 @@ pub fn get(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue) -> Re
     materialize_named(engine, id);
     let child = engine.state.borrow().dom.find_child(id, &key_bytes);
     // (a service Studio's own code made, which game code does not see: services/studio_view.rs)
-    let hidden = crate::services::studio_view::hidden_for(lua, engine);
+    let hidden = crate::dispatch::services::studio_view::hidden_for(lua, engine);
     let child = child.filter(|child| hidden.as_ref().is_none_or(|hidden| !hidden.contains(child)));
     if let Some(child) = child {
         reached(engine, child);
@@ -410,7 +410,7 @@ pub fn get(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue) -> Re
         return value;
     }
     // (the DataModel's services a client holds from the start, made now, and the hidden ones it reads as nil: services/mod.rs)
-    if let Some(found) = crate::services::data_model_child(engine, id, key_bytes, hidden.as_deref())? {
+    if let Some(found) = crate::dispatch::services::data_model_child(engine, id, key_bytes, hidden.as_deref())? {
         return Ok(match found {
             Some(service) => instance_value(lua, engine, service)?,
             None => LuaValue::Nil,
@@ -470,7 +470,7 @@ pub fn refused<T>(engine: &Engine, write: bool, name: NameId, capability: &str) 
 /// [`refused`] for a member by its name
 #[doc(hidden)]
 pub fn refused_named<T>(engine: &Engine, write: bool, name: &str, capability: &str) -> Result<T, Flow> {
-    let (action, price) = if write { ("write", crate::cost::CAPABILITY_WRITE_REFUSED) } else { ("read", crate::cost::CAPABILITY_READ_REFUSED) };
+    let (action, price) = if write { ("write", crate::dispatch::cost::CAPABILITY_WRITE_REFUSED) } else { ("read", crate::dispatch::cost::CAPABILITY_READ_REFUSED) };
     charge_work(engine, price);
     raise(format!("The current thread cannot {action} '{name}' (lacking capability {capability})"))
 }
@@ -492,21 +492,21 @@ pub fn changed_levels(
     property: &str,
     id_changed: bool,
     levels: u32,
-    ancestry: Option<(crate::dom::Ancestry, bool)>,
+    ancestry: Option<(crate::dispatch::dom::Ancestry, bool)>,
     siblings: u32,
 ) -> f64 {
     // (the WorldModels above, the levels and Models a part's change walks, and the children beside a MeshPart: cost.rs
     // world_levels, ancestor_levels, mesh_siblings)
     let above = |changes: u32| {
-        (if levels == 0 { 0.0 } else { crate::cost::world_levels(levels, changes) })
-            + ancestry.map_or(0.0, |(ancestry, placed)| crate::cost::ancestor_levels(&ancestry, placed, changes))
+        (if levels == 0 { 0.0 } else { crate::dispatch::cost::world_levels(levels, changes) })
+            + ancestry.map_or(0.0, |(ancestry, placed)| crate::dispatch::cost::ancestor_levels(&ancestry, placed, changes))
     };
-    let whole = || above(crate::cost::part_changes(property, id_changed)) + crate::cost::mesh_siblings(siblings, crate::cost::sibling_changes(property));
+    let whole = || above(crate::dispatch::cost::part_changes(property, id_changed)) + crate::dispatch::cost::mesh_siblings(siblings, crate::dispatch::cost::sibling_changes(property));
     if !state.sched.is_muted() {
         return whole();
     }
     let root = state.sched.touched.borrow_mut().pivot_root.take_if(|root| *root == id).is_some();
-    let price = if root { whole() } else { above(1) + crate::cost::mesh_siblings(siblings, 1) };
+    let price = if root { whole() } else { above(1) + crate::dispatch::cost::mesh_siblings(siblings, 1) };
     if price > 0.0 {
         state.sched.charge_priced(price);
     }
@@ -516,7 +516,7 @@ pub fn changed_levels(
 /// Whether a change of a `class` pays for the children beside it at all ([`mesh_siblings`])
 #[doc(hidden)]
 pub fn pays_siblings(engine: &Engine, class: ClassId) -> bool {
-    engine.reflection.is_k(class, crate::reflection::KClass::MeshPart) && !engine.options.edit_mode() && !engine.options.server()
+    engine.reflection.is_k(class, crate::dispatch::reflection::KClass::MeshPart) && !engine.options.edit_mode() && !engine.options.server()
 }
 
 /// A script's Source written by code allowed to write it, as the property's setter and ScriptEditorService:UpdateSourceAsync write it: the text
@@ -542,15 +542,15 @@ pub fn write_source(engine: &Engine, id: InstanceId, bytes: &[u8]) {
 /// a part's CFrame orthonormalized past its tolerance (world::frame::stored_rotation); None where it is stored as it is (other
 /// properties, a rotation within the tolerance)
 #[doc(hidden)]
-pub fn stored_cframe(reflection: &crate::reflection::Reflection, class: crate::reflection::ClassId, name: NameId, cframe: &rbx_dom_weak::types::CFrame) -> Option<rbx_dom_weak::types::CFrame> {
-    use crate::reflection::class_flags as cf;
+pub fn stored_cframe(reflection: &crate::dispatch::reflection::Reflection, class: crate::dispatch::reflection::ClassId, name: NameId, cframe: &rbx_dom_weak::types::CFrame) -> Option<rbx_dom_weak::types::CFrame> {
+    use crate::dispatch::reflection::class_flags as cf;
     use rbx_dom_weak::types as dom;
     let flags = reflection.class(class).flags;
     let property = reflection.name(name);
     let is_cframe = property == "CFrame";
     if is_cframe && flags & cf::ATTACHMENT != 0 {
-        let written = crate::world::frame::to_affine(cframe);
-        return Some(crate::world::frame::from_affine(&crate::world::frame::attachment_stored(&glam::Affine3A::IDENTITY, &written)));
+        let written = crate::dispatch::world::frame::to_affine(cframe);
+        return Some(crate::dispatch::world::frame::from_affine(&crate::dispatch::world::frame::attachment_stored(&glam::Affine3A::IDENTITY, &written)));
     }
     if is_cframe && flags & cf::BASE_PART != 0 {
         return part_stored(cframe);
@@ -561,14 +561,14 @@ pub fn stored_cframe(reflection: &crate::reflection::Reflection, class: crate::r
     if !finite(cframe) {
         return Some(dom::CFrame::new(dom::Vector3::new(0.0, 0.0, 0.0), dom::Matrix3::identity()));
     }
-    rotation_stored(cframe, |rows| crate::world::frame::orthonormalized_within(rows, crate::world::frame::in_project::JOINT_TOLERANCE))
+    rotation_stored(cframe, |rows| crate::dispatch::world::frame::orthonormalized_within(rows, crate::dispatch::world::frame::in_project::JOINT_TOLERANCE))
 }
 
 /// A part's CFrame as [`stored_cframe`] stores it: its rotation orthonormalized past its tolerance (world::frame::stored_rotation);
 /// None where it is stored as it is
 #[doc(hidden)]
 pub fn part_stored(cframe: &rbx_dom_weak::types::CFrame) -> Option<rbx_dom_weak::types::CFrame> {
-    rotation_stored(cframe, crate::world::frame::stored_rotation)
+    rotation_stored(cframe, crate::dispatch::world::frame::stored_rotation)
 }
 
 /// `cframe` with its rotation (rows) as `store` makes it, None where that changes no bit
@@ -594,7 +594,7 @@ pub fn finite(cframe: &rbx_dom_weak::types::CFrame) -> bool {
 /// Computes the static write plan for `(class, name)` on `engine` (called once per `(ClassId, NameId)` on cache miss).
 #[doc(hidden)]
 pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
-    use crate::reflection::{KClass, class_flags as cf};
+    use crate::dispatch::reflection::{KClass, class_flags as cf};
     use write_flags as wf;
     let reflection = &engine.reflection;
     let cflags = reflection.class(class).flags;
@@ -621,7 +621,7 @@ pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
     }
     let client = !engine.options.edit_mode() && !engine.options.server();
     let place_id = engine.options.profile.game.place_id();
-    if name == K::Text as NameId && crate::cost::text_localization_in(&engine.options.place_prices, place_id, 1, client).is_some() {
+    if name == K::Text as NameId && crate::dispatch::cost::text_localization_in(&engine.options.place_prices, place_id, 1, client).is_some() {
         flags |= wf::TEXT_LOCALIZED;
     }
     if Some(class) == reflection.k(KClass::Player) && property == "Character" {
@@ -636,14 +636,14 @@ pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
         if matches!(property, "TimePosition" | "PlaybackSpeed") {
             flags |= wf::SOUND_SCRIPT;
         } else if matches!(property, "Volume" | "Looped" | "PlaybackRegion" | "LoopRegion") {
-            if let (Some(unheard), Some(heard)) = (crate::cost::sound_write(property, false, server), crate::cost::sound_write(property, true, server)) {
+            if let (Some(unheard), Some(heard)) = (crate::dispatch::cost::sound_write(property, false, server), crate::dispatch::cost::sound_write(property, true, server)) {
                 flags |= wf::SOUND_PRICED;
                 fixed_sound_price = Some([unheard, heard, unheard, heard]);
             }
-        } else if matches!(property, "RollOffMaxDistance" | "RollOffMinDistance" | "PlaybackRegionsEnabled") {
-            if let Some(p) = crate::cost::sound_write(property, false, server) {
-                fixed_sound_price = Some([p; 4]);
-            }
+        } else if matches!(property, "RollOffMaxDistance" | "RollOffMinDistance" | "PlaybackRegionsEnabled")
+            && let Some(p) = crate::dispatch::cost::sound_write(property, false, server)
+        {
+            fixed_sound_price = Some([p; 4]);
         }
     }
     if (is_part || is_camera) && matches!(property, "CFrame" | "Position" | "Orientation" | "Rotation" | "Size") {
@@ -653,30 +653,30 @@ pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
         flags |= wf::TOGGLE;
     }
     let by_name = if let Some(prices) = fixed_sound_price {
-        Some((crate::cost::Place::Anywhere, prices))
+        Some((crate::dispatch::cost::Place::Anywhere, prices))
     } else if name == K::Name as NameId {
-        crate::cost::name_by_place(reflection, class, server)
+        crate::dispatch::cost::name_by_place(reflection, class, server)
     } else {
         None
     };
     let (place, price) = by_name.unwrap_or_else(|| {
-        let unplaced = crate::cost::write(reflection, class, property, true, false, server)
-            * crate::cost::place_write_scale(&engine.options.place_prices, place_id, property, false);
-        let placed = crate::cost::write(reflection, class, property, true, true, server)
-            * crate::cost::place_write_scale(&engine.options.place_prices, place_id, property, true);
-        crate::cost::write_by_place(reflection, class, property, server, [unplaced, placed])
+        let unplaced = crate::dispatch::cost::write(reflection, class, property, true, false, server)
+            * crate::dispatch::cost::place_write_scale(&engine.options.place_prices, place_id, property, false);
+        let placed = crate::dispatch::cost::write(reflection, class, property, true, true, server)
+            * crate::dispatch::cost::place_write_scale(&engine.options.place_prices, place_id, property, true);
+        crate::dispatch::cost::write_by_place(reflection, class, property, server, [unplaced, placed])
     });
     match place {
-        crate::cost::Place::Anywhere => {}
-        crate::cost::Place::DataModel => flags |= wf::IN_DATA_MODEL,
-        crate::cost::Place::Gui => flags |= wf::IN_DATA_MODEL | wf::UNDER_LAYER,
+        crate::dispatch::cost::Place::Anywhere => {}
+        crate::dispatch::cost::Place::DataModel => flags |= wf::IN_DATA_MODEL,
+        crate::dispatch::cost::Place::Gui => flags |= wf::IN_DATA_MODEL | wf::UNDER_LAYER,
     }
-    let replicated = if server && crate::loopback::replicate::property_replicates(reflection, class, name) {
-        let no_client = crate::cost::replicated_write(reflection, class, property, false);
-        let with_clients = crate::cost::replicated_write(reflection, class, property, true);
+    let replicated = if server && crate::dispatch::loopback::replicate::property_replicates(reflection, class, name) {
+        let no_client = crate::dispatch::cost::replicated_write(reflection, class, property, false);
+        let with_clients = crate::dispatch::cost::replicated_write(reflection, class, property, true);
         if no_client > 0.0 || with_clients > 0.0 {
             flags |= wf::SERVER_REPLICATED;
-            if crate::loopback::replicate::replicates_in_a_world(reflection, class, name) {
+            if crate::dispatch::loopback::replicate::replicates_in_a_world(reflection, class, name) {
                 flags |= wf::REPLICATED_IN_WORLD;
             }
             [no_client, with_clients]
@@ -686,13 +686,13 @@ pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
     } else {
         [0.0, 0.0]
     };
-    let part_changes = if is_part { crate::cost::part_changes(property, false) as u8 } else { 0 };
-    let siblings = if pays_siblings(engine, class) { crate::cost::sibling_changes(property) as u8 } else { 0 };
+    let part_changes = if is_part { crate::dispatch::cost::part_changes(property, false) as u8 } else { 0 };
+    let siblings = if pays_siblings(engine, class) { crate::dispatch::cost::sibling_changes(property) as u8 } else { 0 };
     WritePlan { price, replicated, flags, part_changes, siblings }
 }
 
-fn client_leaf_emitter(engine: &Engine, instance: &crate::dom::Instance) -> bool {
-    engine.reflection.k(crate::reflection::KClass::ParticleEmitter) == Some(instance.class) && instance.children.is_empty()
+fn client_leaf_emitter(engine: &Engine, instance: &crate::dispatch::dom::Instance) -> bool {
+    engine.reflection.k(crate::dispatch::reflection::KClass::ParticleEmitter) == Some(instance.class) && instance.children.is_empty()
         && !engine.options.server() && !engine.options.edit_mode()
 }
 
@@ -714,14 +714,14 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
         Some(parent) => project::model_assets::before_parent(engine, id, parent),
         None => project::model_assets::before_leaving(engine, id),
     }
-    let leaves = parent.is_none_or(|parent| !crate::services::in_data_model(&engine.state.borrow(), parent));
+    let leaves = parent.is_none_or(|parent| !crate::dispatch::services::in_data_model(&engine.state.borrow(), parent));
     let leaving = if leaves { super::super::stubs::leaving_events(engine, id) } else { Vec::new() };
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
     let (part_move, mount, write) = state.dom.get(id).map_or((false, 0.0, None), |instance| {
-        use crate::in_base::RunContext;
-        use crate::instance::in_services::ParentWrite;
-        use crate::reflection::class_flags::{BASE_PART, GUI_OBJECT, LAYER_COLLECTOR};
+        use crate::dispatch::in_base::RunContext;
+        use crate::dispatch::instance::in_services::ParentWrite;
+        use crate::dispatch::reflection::class_flags::{BASE_PART, GUI_OBJECT, LAYER_COLLECTOR};
         let class = engine.reflection.class(instance.class);
         let flags = class.flags;
         let write = if script && parent.is_some() && !instance.children.is_empty() && !engine.options.edit_mode() {
@@ -737,9 +737,9 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
             && let Some(target) = parent.and_then(|p| state.dom.get(p))
         {
             if script && flags & GUI_OBJECT != 0 && engine.options.run_context == RunContext::Client && !engine.options.edit_mode() {
-                target.children.len() as f64 * crate::cost::PARENT_LOOSE_GUI_SIBLING
-            } else if client_leaf_emitter(engine, instance) && engine.reflection.k(crate::reflection::KClass::Attachment) == Some(target.class) {
-                crate::cost::PARENT_LOOSE_EMITTER
+                target.children.len() as f64 * crate::dispatch::cost::PARENT_LOOSE_GUI_SIBLING
+            } else if client_leaf_emitter(engine, instance) && engine.reflection.k(crate::dispatch::reflection::KClass::Attachment) == Some(target.class) {
+                crate::dispatch::cost::PARENT_LOOSE_EMITTER
             } else {
                 0.0
             }
@@ -751,19 +751,19 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
     core::in_services::set_parent_for(&mut state, &engine.reflection, &hooks, id, parent, write).map_err(Flow::Error)?;
     if mount > 0.0 {
         state.sched.charge(mount);
-        crate::boundary::add_cost(mount);
+        crate::dispatch::boundary::add_cost(mount);
     } else if part_move && state.dom.get(id).is_some() {
-        let (_, levels) = crate::world::placement(&state.dom, &engine.reflection, engine.world().workspace, id);
+        let (_, levels) = crate::dispatch::world::placement(&state.dom, &engine.reflection, engine.world().workspace, id);
         let seconds = if levels > 0 { changed_levels(&state, id, "Parent", false, levels, None, 0) } else { 0.0 };
         if seconds > 0.0 {
             state.sched.charge(seconds);
-            crate::boundary::add_cost(seconds);
+            crate::dispatch::boundary::add_cost(seconds);
         }
     }
     drop(state);
     drop(hooks);
     super::super::stubs::events_leave(engine, leaving);
-    crate::world::physics::humanoid::scale::in_services::resize_asked(engine);
+    crate::dispatch::world::physics::humanoid::scale::in_services::resize_asked(engine);
     Ok(())
 }
 
@@ -807,29 +807,29 @@ pub fn fire_immediate_costing(lua: &Lua, engine: &Rc<Engine>, signal: SignalId, 
             }
             Handler::Connection(connection) => {
                 // (a stopped script's connection runs no handler: it disconnects as the signal reaches it, scripts.rs)
-                if !crate::scripts::handler_may_run(&mut engine.state.borrow_mut(), connection) {
+                if !crate::dispatch::scripts::handler_may_run(&mut engine.state.borrow_mut(), connection) {
                     continue;
                 }
-                let census = crate::census::handler_site(engine, connection);
+                let census = crate::dispatch::census::handler_site(engine, connection);
                 let is_parallel = engine.state.borrow().signals.is_parallel(connection);
                 let (kept, connector) = if is_parallel { (None, None) } else { engine.state.borrow_mut().signals.take_threads(connection) };
-                let maker = crate::scripts::maker(engine, connection);
+                let maker = crate::dispatch::scripts::maker(engine, connection);
                 let callback = engine.state.borrow_mut().signals.begin_labelled_handler(connection);
                 if let Some((callback, signal, label)) = callback {
                     if is_parallel {
                         let thread = lua.create_thread(callback)?;
-                        crate::scripts::adopt_if(lua, &thread, maker.as_ref());
-                        crate::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
+                        crate::dispatch::scripts::adopt_if(lua, &thread, maker.as_ref());
+                        crate::dispatch::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                         parallel.push((thread, values));
                         continue;
                     }
                     let sample = scheduler::sample_handler(engine, signal, &callback);
-                    let _scope = crate::microprofile::enabled()
-                        .then(|| crate::microprofile::scope(scheduler::handler_label(engine, signal, &callback)));
+                    let _scope = crate::dispatch::microprofile::enabled()
+                        .then(|| crate::dispatch::microprofile::scope(scheduler::handler_label(engine, signal, &callback)));
                     let thread = super::super::globals::handler_thread(lua, kept, connector, maker, callback, || None)?;
-                    crate::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
+                    crate::dispatch::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                     if let Some(site) = census {
-                        crate::census::handler_ran(site, &thread);
+                        crate::dispatch::census::handler_ran(site, &thread);
                     }
                     // (each handler's dispatch, booked to it, with its run by the site that connected it)
                     dispatched = true;
@@ -864,28 +864,28 @@ pub fn destroy_leaving(_lua: &Lua, engine: &Rc<Engine>, id: InstanceId, later: O
             return Ok(());
         }
         let mut touched = state.sched.touched.borrow_mut();
-        let mut cold = touched.first_path(crate::cost::Path::Destroy);
+        let mut cold = touched.first_path(crate::dispatch::cost::Path::Destroy);
         let mut nodes = vec![id];
         while let Some(node) = nodes.pop() {
             let item = state.dom.at(node);
             cold += touched.destroyed(node.index, item.class);
             touched.count(|ops| ops.destroyed += 1);
             let children = item.children.iter().copied().filter(|child| later.is_none_or(|later| !later.contains(child)));
-            if item.children.len() > 1 && touched.kind(item.class) == crate::cost::ColdKind::Part {
+            if item.children.len() > 1 && touched.kind(item.class) == crate::dispatch::cost::ColdKind::Part {
                 cold += touched.part_decals(node, item.class, item.child_version, children.clone().map(|c| (c.index, state.dom.at(c).class)), true);
             }
             nodes.extend(children);
         }
         drop(touched);
         state.sched.charge(cold);
-        crate::boundary::add_cost(cold);
+        crate::dispatch::boundary::add_cost(cold);
     }
     // (before the destroy cuts the connections: a destroyed receiver's handler hears that it lost its event)
     super::super::stubs::events_leave(engine, super::super::stubs::leaving_events(engine, id));
     let outer = engine.state.borrow_mut().dom.begin_destroy_call();
     let destroyed = destroy_subtree(engine, id, later);
     engine.state.borrow_mut().dom.end_destroy_call(outer);
-    crate::world::physics::humanoid::scale::in_services::resize_asked(engine);
+    crate::dispatch::world::physics::humanoid::scale::in_services::resize_asked(engine);
     destroyed
 }
 
@@ -905,7 +905,7 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
     // Capture DataModel placement before begin_destroy detaches the root so descendants keep their placed status.
     let root_placed = {
         let state = engine.state.borrow();
-        state.dom.at(id).parent.is_some_and(|parent| crate::services::in_data_model(&state, parent))
+        state.dom.at(id).parent.is_some_and(|parent| crate::dispatch::services::in_data_model(&state, parent))
     };
     let mut steps = vec![Step::Destroy(id, root_placed)];
     while let Some(step) = steps.pop() {
@@ -913,8 +913,8 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
             Step::Destroy(id, placed) => (id, placed),
             Step::Finish(id, extra) => {
                 let mut state = engine.state.borrow_mut();
-                state.sched.charge(crate::cost::DESTROYED + extra);
-                crate::boundary::add_cost(crate::cost::DESTROYED + extra);
+                state.sched.charge(crate::dispatch::cost::DESTROYED + extra);
+                crate::dispatch::boundary::add_cost(crate::dispatch::cost::DESTROYED + extra);
                 core::finish_destroy(&mut state, id);
                 continue;
             }
@@ -932,20 +932,20 @@ fn destroy_subtree(engine: &Rc<Engine>, id: InstanceId, later: Option<&rustc_has
             let state = engine.state.borrow();
             let class = state.dom.at(id).class;
             match placed {
-                true if engine.reflection.is_a(class, "GuiObject") => crate::cost::DESTROYED_GUI,
-                true if engine.reflection.is_a(class, "BasePart") => crate::cost::DESTROYED_PART,
+                true if engine.reflection.is_a(class, "GuiObject") => crate::dispatch::cost::DESTROYED_GUI,
+                true if engine.reflection.is_a(class, "BasePart") => crate::dispatch::cost::DESTROYED_PART,
                 _ => 0.0,
             }
         };
         // (a client sees another player's character leave before that player's Destroying: services/players.rs)
         {
             let mut state = engine.state.borrow_mut();
-            if !crate::services::players::on_server(&state)
+            if !crate::dispatch::services::players::on_server(&state)
                 && let Some(parent) = state.dom.at(id).parent
-                && crate::services::players::leaving(&state, id, parent)
+                && crate::dispatch::services::players::leaving(&state, id, parent)
             {
                 let hooks = engine.hooks.borrow();
-                crate::services::players::remove_character(&mut state, &engine.reflection, &hooks, id);
+                crate::dispatch::services::players::remove_character(&mut state, &engine.reflection, &hooks, id);
             }
         }
         if let Some(signal) = destroying {
@@ -980,32 +980,32 @@ pub fn pivot_cold(engine: &Engine, id: InstanceId) -> f64 {
         return 0.0;
     }
     touched.count(|ops| ops.pivots += 1);
-    let mut seconds = touched.first_path(crate::cost::Path::Pivot);
+    let mut seconds = touched.first_path(crate::dispatch::cost::Path::Pivot);
     // (the call touched the root: cold then, moved the frame before or not)
     if root_cold {
         let class = state.dom.at(id).class;
         // (PIVOT_COLD_PART holds the call's own share, measured by calls on whole copies)
         let extra = if touched.last_cold_was_recent() {
-            let part = touched.kind(class) == crate::cost::ColdKind::Part;
+            let part = touched.kind(class) == crate::dispatch::cost::ColdKind::Part;
             touched.pivot_parts += u32::from(part);
-            crate::cost::PIVOT_AGAIN_CALL + touched.moved_cold(class, crate::cost::PIVOT_AGAIN_PART, 0.0)
+            crate::dispatch::cost::PIVOT_AGAIN_CALL + touched.moved_cold(class, crate::dispatch::cost::PIVOT_AGAIN_PART, 0.0)
         } else {
-            touched.moved_cold(class, crate::cost::PIVOT_COLD_PART, crate::cost::PIVOT_COLD_ATTACHED)
+            touched.moved_cold(class, crate::dispatch::cost::PIVOT_COLD_PART, crate::dispatch::cost::PIVOT_COLD_ATTACHED)
         };
-        seconds += touched.cold(extra, crate::cost::ColdKey::Instance(id.index, class));
+        seconds += touched.cold(extra, crate::dispatch::cost::ColdKey::Instance(id.index, class));
     }
     for node in state.dom.descendants(id) {
         let last = touched.mark_moved(node.index);
-        if last != crate::cost::LastTouch::ThisFrame {
+        if last != crate::dispatch::cost::LastTouch::ThisFrame {
             let class = state.dom.at(node).class;
-            let extra = if last == crate::cost::LastTouch::FrameBefore {
-                let part = touched.kind(class) == crate::cost::ColdKind::Part;
+            let extra = if last == crate::dispatch::cost::LastTouch::FrameBefore {
+                let part = touched.kind(class) == crate::dispatch::cost::ColdKind::Part;
                 touched.pivot_parts += u32::from(part);
-                touched.moved_cold(class, crate::cost::PIVOT_AGAIN_PART, 0.0)
+                touched.moved_cold(class, crate::dispatch::cost::PIVOT_AGAIN_PART, 0.0)
             } else {
-                touched.moved_cold(class, crate::cost::PIVOT_COLD_PART, crate::cost::PIVOT_COLD_ATTACHED)
+                touched.moved_cold(class, crate::dispatch::cost::PIVOT_COLD_PART, crate::dispatch::cost::PIVOT_COLD_ATTACHED)
             };
-            seconds += touched.cold(extra, crate::cost::ColdKey::Instance(node.index, class));
+            seconds += touched.cold(extra, crate::dispatch::cost::ColdKey::Instance(node.index, class));
         }
     }
     seconds
@@ -1058,24 +1058,24 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
                 if script_clone {
                     keys += instance.cold().attributes.len();
                 }
-                let mut price = if Some(class) == folder { crate::cost::CLONE_FOLDER } else { touched.cloned(&engine.reflection, class) };
+                let mut price = if Some(class) == folder { crate::dispatch::cost::CLONE_FOLDER } else { touched.cloned(&engine.reflection, class) };
                 if client_clone && matches!(&*engine.reflection.class(class).name, "Frame" | "CanvasGroup" | "ImageLabel" | "TextLabel" | "TextButton") {
-                    price += crate::cost::CLONE_WIDGET;
+                    price += crate::dispatch::cost::CLONE_WIDGET;
                 }
                 work += price;
                 // (where each instance's price came from: cost.rs cloned_kinds)
-                touched.book_kinds_with(price, || crate::cost::cloned_kinds(&engine.reflection, class));
+                touched.book_kinds_with(price, || crate::dispatch::cost::cloned_kinds(&engine.reflection, class));
             }
-            work += keys as f64 * crate::cost::CLONE_ATTRIBUTE;
+            work += keys as f64 * crate::dispatch::cost::CLONE_ATTRIBUTE;
             // (the frame's first clone, and of each class it holds, runs the engine's code for it cold; a template no code touched this
             // frame is read cold: cost.rs Path::Clone, first_cloned, clone_cold. The copy is made now, so it is hot.)
-            work += touched.first_path(crate::cost::Path::Clone);
+            work += touched.first_path(crate::dispatch::cost::Path::Clone);
             let mut warm_emitters = 0;
             let root = state.dom.at(id);
             // Folder reads are included above. Still mark the source and pay for first use of the class.
             work += touched.cloned_source(id.index, root.class, Some(root_cold && Some(root.class) != folder), &mut warm_emitters);
             if matches!(mode, CopyMode::ScriptClone) && client_leaf_emitter(engine, root) {
-                work += crate::cost::CLONE_LEAF_EMITTER;
+                work += crate::dispatch::cost::CLONE_LEAF_EMITTER;
             }
             // Price only the sources that copy_tree actually copied. A skipped branch
             // neither pays for its descendants nor warms them for another call.
@@ -1090,7 +1090,7 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
             touched.count(|ops| ops.cloned += pairs.len() as u64);
         }
         state.sched.charge(work);
-        crate::boundary::add_cost(work);
+        crate::dispatch::boundary::add_cost(work);
     }
     drop(state);
     // (state an instance keeps outside its properties, copied with no borrow of the engine's state held: a WorldModel's
@@ -1098,10 +1098,10 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
     if let Some(pairs) = pairs {
         // (a clone reads where each part is and how it moves, as a script's read does: world/gravity.rs placed_read)
         for &(source, _) in &pairs {
-            crate::world::gravity::placed_read_charged(engine, source);
+            crate::dispatch::world::gravity::placed_read_charged(engine, source);
         }
-        crate::world::gravity::cloned(engine, &pairs);
-        crate::services::physics::cloned(engine, &pairs);
+        crate::dispatch::world::gravity::cloned(engine, &pairs);
+        crate::dispatch::services::physics::cloned(engine, &pairs);
         if let Some(images) = engine.gui.image_copies.borrow().as_ref() {
             images(&engine.state.borrow(), &pairs);
         }
@@ -1120,12 +1120,12 @@ pub fn find_first_child(engine: &Engine, id: InstanceId, name: Option<&[u8]>, re
 
 /// External readiness state for recursive `FindFirstChild` lookup on `state`.
 #[inline]
-fn recursive_stamp(state: &State) -> crate::dom::RecursiveStamp {
+fn recursive_stamp(state: &State) -> crate::dispatch::dom::RecursiveStamp {
     #[cfg(feature = "bundles")]
     let bundles_registered = state.project.model_assets.registered();
     #[cfg(not(feature = "bundles"))]
     let bundles_registered = 0;
-    crate::dom::RecursiveStamp {
+    crate::dispatch::dom::RecursiveStamp {
         studio: state.project.studio_stamp(),
         starting_noted: state.starting.noted(),
         bundles_registered,
@@ -1172,7 +1172,7 @@ pub fn find_first_child_counting(engine: &Engine, id: InstanceId, name: Option<&
         };
         if let Some((found, compared, needs_reached)) = cached {
             *looked += compared;
-            if crate::testing::on() && crate::dom::VERIFY_RECURSIVE_NAMES.with(std::cell::Cell::get) {
+            if crate::dispatch::testing::on() && crate::dispatch::dom::VERIFY_RECURSIVE_NAMES.with(std::cell::Cell::get) {
                 let mut plain_looked = 0;
                 let plain = find_first_child_plain(engine, id, name, true, &mut plain_looked, None);
                 assert_eq!((found, compared), (plain, plain_looked), "recursive index for {id:?} matches plain search");

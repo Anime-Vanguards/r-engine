@@ -1,4 +1,4 @@
-//! What the crate `services` has of `project`, which itself is in `project`
+//! The `project` operations compiled in `r-engine-engine`.
 
 use super::*;
 use rustc_hash::FxHashMap;
@@ -10,7 +10,7 @@ use super::super::dom::StudioNode;
 pub fn materialize_deep(engine: &Engine, id: InstanceId) {
     let mut stack = vec![id];
     while let Some(node) = stack.pop() {
-        crate::lua::instance::materialize(engine, node);
+        crate::dispatch::lua::instance::materialize(engine, node);
         engine.state.borrow().dom.at(node).children.copy_to(&mut stack);
     }
 }
@@ -154,10 +154,10 @@ pub fn mount_at(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
 /// [`mount_at`] once the project is mounted (Context.Mount): its reference attributes are resolved, and the rigs it brought into the
 /// Workspace sized, as the end of the project's own mount does for its.
 pub fn mount_later(engine: &Engine, spec: &Mount) -> Result<MountCounts, String> {
-    let before = crate::world::physics::humanoid::scale::in_services::rigs_before(engine);
+    let before = crate::dispatch::world::physics::humanoid::scale::in_services::rigs_before(engine);
     let counts = mount_at(engine, spec)?;
     resolve_rojo_refs(engine);
-    crate::world::physics::humanoid::scale::in_services::rigs_made(engine, before);
+    crate::dispatch::world::physics::humanoid::scale::in_services::rigs_made(engine, before);
     Ok(counts)
 }
 
@@ -216,7 +216,7 @@ pub fn mount_at_with_node(engine: &Engine, spec: &Mount, pre_node: Option<std::s
         },
         MountTarget::Path(path) => {
             let path = normalize(path).trim_end_matches('/').to_string();
-            crate::files::note(Path::new(&path));
+            crate::dispatch::files::note(Path::new(&path));
             let files = template_files();
             let is_dir = match &files {
                 Some(files) => files.is_dir(&path),
@@ -320,7 +320,7 @@ fn mount_service_model(engine: &Engine, path: &str, service: InstanceId, service
         let made = &reflection.class(made).name;
         return Err(NotService::Other(format!("{service_name}={path}: the model's top instance is a {made}, not a {service_name}; Rojo builds a {made} named {service_name}, not the service")));
     }
-    crate::lua::instance::materialize(engine, service);
+    crate::dispatch::lua::instance::materialize(engine, service);
     {
         let mut state = engine.state.borrow_mut();
         plan.merge_root_into(&mut state, reflection, service, plan::Given::default());
@@ -338,7 +338,9 @@ pub fn mount_layout_root(engine: &Engine, root: &str) -> MountCounts {
     mount_scanned_layout_root(engine, scan_layout_root(root, &engine.reflection))
 }
 
-fn mount_scanned_layout_root(engine: &Engine, scanned: Vec<(String, std::sync::Arc<ScanNode>)>) -> MountCounts {
+type ScanListing = Vec<(String, std::sync::Arc<ScanNode>)>;
+
+fn mount_scanned_layout_root(engine: &Engine, scanned: ScanListing) -> MountCounts {
     let _body_colors = services::body_colors::mounting(engine);
     let approx: usize = scanned.iter().map(|(_, node)| node.approx_instances).sum();
     engine.state.borrow_mut().dom.reserve(approx);
@@ -356,13 +358,13 @@ fn mount_scanned_layout_root(engine: &Engine, scanned: Vec<(String, std::sync::A
 /// Engine.Start, which needs no files): [`Prescan::mount`] mounts each as [`mount_layout_root`] would.
 /// A pool of the caller's thread alone lists them when the caller waits ([`listing`]).
 pub struct Prescan {
-    roots: Vec<(String, crate::sort::channel::Receiver<Vec<(String, std::sync::Arc<ScanNode>)>>)>,
-    early_roots: Vec<(String, crate::sort::channel::Receiver<Vec<EarlyEntry>>)>,
+    roots: Vec<(String, crate::dispatch::sort::channel::Receiver<ScanListing>)>,
+    early_roots: Vec<(String, crate::dispatch::sort::channel::Receiver<Vec<EarlyEntry>>)>,
     /// The data roots ([`data_roots`]) and their subtrees listed: (relative path, listing) in order
-    data: Option<crate::sort::channel::Receiver<Vec<(String, std::sync::Arc<ScanNode>)>>>,
+    data: Option<crate::dispatch::sort::channel::Receiver<ScanListing>>,
     /// Directory trees of a Rojo project's `$path` mounts listed in parallel during Engine.Start
     #[doc(hidden)]
-    pub rojo: FxHashMap<String, crate::sort::channel::Receiver<std::sync::Arc<ScanNode>>>,
+    pub rojo: FxHashMap<String, crate::dispatch::sort::channel::Receiver<std::sync::Arc<ScanNode>>>,
     /// Whether this prescan schedules background directory listings (false for [`Prescan::none`])
     enabled: bool,
 }
@@ -385,14 +387,14 @@ impl Prescan {
     /// reflection and scanned in order during [`Prescan::mount`].
     #[doc(hidden)]
     pub fn start_early(roots: &[String], place_roots: &[String]) -> Prescan {
-        if crate::lua::modules::is_batch_frozen() {
+        if crate::dispatch::lua::modules::is_batch_frozen() {
             return Prescan { roots: Vec::new(), early_roots: Vec::new(), data: None, rojo: FxHashMap::default(), enabled: false };
         }
         let given = place_roots.to_vec();
         let early_roots: Vec<_> = roots
             .iter()
             .map(|root| {
-                let (send, receive) = crate::sort::channel::channel();
+                let (send, receive) = crate::dispatch::sort::channel::channel();
                 let path = root.clone();
                 rayon::spawn(move || {
                     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
@@ -402,10 +404,10 @@ impl Prescan {
                 (root.clone(), receive)
             })
             .collect();
-        let (send, receive) = crate::sort::channel::channel();
+        let (send, receive) = crate::dispatch::sort::channel::channel();
         rayon::spawn(move || {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-                let listed: Vec<(String, std::sync::Arc<ScanNode>)> = data_roots(&given).into_iter().flat_map(|(root, paths)| paths.into_iter().map(move |path| (root.clone(), path))).map(|(root, path)| { let node = listed(format!("{root}/{path}")); (path, node) }).collect();
+                let listed: ScanListing = data_roots(&given).into_iter().flat_map(|(root, paths)| paths.into_iter().map(move |path| (root.clone(), path))).map(|(root, path)| { let node = listed(format!("{root}/{path}")); (path, node) }).collect();
                 drop(send.send(listed));
             }));
         });
@@ -413,18 +415,18 @@ impl Prescan {
     }
 
     /// [`Prescan::start`] of layout roots `roots`, with the data roots of the place `place_roots` names
-    /// ([`crate::mount::place_roots`]: a Rojo project file's folder when it is mounted without roots).
+    /// ([`crate::dispatch::mount::place_roots`]: a Rojo project file's folder when it is mounted without roots).
     pub fn start_for(roots: &[String], place_roots: &[String], reflection: &std::sync::Arc<Reflection>) -> Prescan {
         // In `r-engine run --batch`, OS worker threads share `batch_listed` directly instead of queuing
         // duplicate prescan jobs onto the global rayon pool.
-        if crate::lua::modules::is_batch_frozen() {
+        if crate::dispatch::lua::modules::is_batch_frozen() {
             return Prescan { roots: Vec::new(), early_roots: Vec::new(), data: None, rojo: FxHashMap::default(), enabled: false };
         }
         let given = place_roots.to_vec();
         let layout: Vec<_> = roots
             .iter()
             .map(|root| {
-                let (send, receive) = crate::sort::channel::channel();
+                let (send, receive) = crate::dispatch::sort::channel::channel();
                 let (path, reflection) = (root.clone(), reflection.clone());
                 rayon::spawn(move || {
                     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
@@ -434,10 +436,10 @@ impl Prescan {
                 (root.clone(), receive)
             })
             .collect();
-        let (send, receive) = crate::sort::channel::channel();
+        let (send, receive) = crate::dispatch::sort::channel::channel();
         rayon::spawn(move || {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-                let listed: Vec<(String, std::sync::Arc<ScanNode>)> = data_roots(&given).into_iter().flat_map(|(root, paths)| paths.into_iter().map(move |path| (root.clone(), path))).map(|(root, path)| { let node = listed(format!("{root}/{path}")); (path, node) }).collect();
+                let listed: ScanListing = data_roots(&given).into_iter().flat_map(|(root, paths)| paths.into_iter().map(move |path| (root.clone(), path))).map(|(root, path)| { let node = listed(format!("{root}/{path}")); (path, node) }).collect();
                 drop(send.send(listed));
             }));
         });
@@ -447,7 +449,7 @@ impl Prescan {
     /// Queue directory listings in mount order. Returns the number of mounts to apply before scanning can resume.
     #[doc(hidden)]
     pub fn start_rojo(&mut self, mounts: &[Mount], reflection: &Reflection) -> usize {
-        if !self.enabled || crate::lua::modules::is_batch_frozen() || template_files().is_some() || crate::files::is_noting() {
+        if !self.enabled || crate::dispatch::lua::modules::is_batch_frozen() || template_files().is_some() || crate::dispatch::files::is_noting() {
             return mounts.len();
         }
         for (index, mount) in mounts.iter().enumerate() {
@@ -471,7 +473,7 @@ impl Prescan {
                 }
                 continue;
             }
-            let (send, receive) = crate::sort::channel::channel();
+            let (send, receive) = crate::dispatch::sort::channel::channel();
             let scan_path = path.clone();
             rayon::spawn(move || {
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
@@ -499,7 +501,7 @@ impl Prescan {
     /// [`data_roots`]' order; listed now if they were not listed ahead).
     pub fn mount_data(&mut self, engine: &Engine, roots: &[String]) {
         let listed = self.data.take().and_then(listing);
-        let listed: Vec<(String, std::sync::Arc<ScanNode>)> = listed.unwrap_or_else(|| data_roots(roots).into_iter().flat_map(|(root, paths)| paths.into_iter().map(move |path| (root.clone(), path))).map(|(root, path)| { let node = super::listed(format!("{root}/{path}")); (path, node) }).collect());
+        let listed: ScanListing = listed.unwrap_or_else(|| data_roots(roots).into_iter().flat_map(|(root, paths)| paths.into_iter().map(move |path| (root.clone(), path))).map(|(root, path)| { let node = super::listed(format!("{root}/{path}")); (path, node) }).collect());
         let approx: usize = listed.iter().map(|(_, node)| node.approx_instances).sum();
         engine.state.borrow_mut().dom.reserve(approx);
         for (relative, node) in listed {
@@ -579,7 +581,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
     let _body_colors = services::body_colors::mounting(engine);
     // a standalone run has no checkout of its own: it reads place content only from a repo named with `--repo`
     let names_input_repo = !engine.options.repo.as_os_str().is_empty();
-    if crate::is_standalone(&engine.options.repo) && !names_input_repo {
+    if crate::dispatch::is_standalone(&engine.options.repo) && !names_input_repo {
         return 0;
     }
     let Some(place) = Path::new(hierarchy).file_stem().map(|stem| stem.to_string_lossy().into_owned()) else { return 0 };
@@ -591,7 +593,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
     for (link, above) in loops {
         engine.warn(format!("place content {}: a link back to {}, which would hold itself; not read", normalize(&link), normalize(&above)));
     }
-    crate::sort::ord(&mut files);
+    crate::dispatch::sort::ord(&mut files);
     let mut mounted = 0;
     for file in files {
         let segments: Vec<String> = file.parent().and_then(|dir| dir.strip_prefix(&top).ok()).map(|rel| rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect()).unwrap_or_default();
@@ -607,7 +609,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
         };
         let mut missing = None;
         for segment in &segments[1..] {
-            crate::lua::instance::materialize(engine, parent);
+            crate::dispatch::lua::instance::materialize(engine, parent);
             match find_child(&engine.state.borrow(), parent, segment) {
                 Some(child) => parent = child,
                 None => {
@@ -620,7 +622,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
             engine.warn(format!("place content {path}: no {segment} in the place"));
             continue;
         }
-        crate::lua::instance::materialize(engine, parent);
+        crate::dispatch::lua::instance::materialize(engine, parent);
         let Some(plan) = mounted_plan(engine, &path) else {
             engine.warn(format!("place content {path}: does not read as a model file"));
             continue;
@@ -644,7 +646,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
                 .collect()
         };
         for child in obsolete {
-            crate::lua::instance::set_parent(engine, child, None).ok();
+            crate::dispatch::lua::instance::set_parent(engine, child, None).ok();
         }
         // (and the file is the whole subtree: the snapshot, which can be older than the place, adds nothing below it)
         let roots = plan.instantiate(engine, Some(parent));
@@ -661,12 +663,12 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
                 };
                 match stored {
                     Some((stored, true)) => {
-                        crate::lua::instance::set_parent(engine, stored, None).ok();
+                        crate::dispatch::lua::instance::set_parent(engine, stored, None).ok();
                     }
                     Some((_, false)) => continue,
                     None => {}
                 }
-                crate::lua::instance::set_parent(engine, kid, Some(root)).ok();
+                crate::dispatch::lua::instance::set_parent(engine, kid, Some(root)).ok();
             }
         }
         let mut state = engine.state.borrow_mut();
@@ -676,7 +678,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
         mounted += roots.len();
     }
     // (then the values the place stores for its own instances, a service's first)
-    crate::sort::ord(&mut metas);
+    crate::dispatch::sort::ord(&mut metas);
     for file in metas {
         let path = normalize(&file.to_string_lossy());
         let segments: Vec<String> = file.parent().and_then(|dir| dir.strip_prefix(&top).ok()).map(|rel| rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect()).unwrap_or_default();
@@ -691,7 +693,7 @@ pub fn mount_place_content(engine: &Engine, hierarchy: &str) -> usize {
         };
         let mut missing = None;
         for segment in &segments[1..] {
-            crate::lua::instance::materialize(engine, target);
+            crate::dispatch::lua::instance::materialize(engine, target);
             match find_child(&engine.state.borrow(), target, segment) {
                 Some(child) => target = child,
                 None => {

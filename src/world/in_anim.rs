@@ -1,8 +1,8 @@
-//! What the crate `anim` has of `world`, which itself is in `world`
+//! The `world` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::services::in_engine::GetterFn;
-use crate::services::in_engine::SetterFn;
+use crate::members::services::in_engine::GetterFn;
+use crate::members::services::in_engine::SetterFn;
 use glam::Affine3A;
 use glam::Vec3;
 use std::rc::Rc;
@@ -100,11 +100,11 @@ pub fn turned_view(engine: &Rc<Engine>, view: &str, read: fn(&Affine3A) -> Value
 #[doc(hidden)]
 pub fn world_member(engine: &Rc<Engine>, member: &str, read: fn(&Affine3A) -> Value, write: Option<fn(&Affine3A, &Value) -> Option<Affine3A>>) {
     let (Some(class), Some(name)) = (engine.reflection.class_id("Attachment"), name(engine, member)) else { return };
-    let extra = crate::cost::read_property_extra(member);
+    let extra = crate::members::cost::read_property_extra(member);
     let getter: GetterFn = Rc::new(move |lua, engine, id| {
         if extra > 0.0 {
             engine.state.borrow().sched.charge(extra);
-            crate::boundary::add_cost(extra);
+            crate::members::boundary::add_cost(extra);
         }
         joints::unread::read_above(engine, id);
         let value = read(&world_cframe(&engine.state.borrow(), engine, id));

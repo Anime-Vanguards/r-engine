@@ -23,7 +23,7 @@ use mlua::prelude::*;
 use super::{
     Args, Flow, convert, enum_item_value, lock_metatable, raise, raise_at_caller, types::enum_item_of, typeof_value,
 };
-use crate::{Engine, InstanceId, K, NameId};
+use crate::runtime::{Engine, InstanceId, K, NameId};
 
 #[doc(hidden)]
 pub use r_engine_kinds::lua::users::in_kinds;

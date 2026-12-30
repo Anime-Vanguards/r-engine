@@ -83,13 +83,13 @@ pub use r_engine_kinds::world::gravity::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::world::gravity::in_engine;
 #[doc(hidden)]
-pub use r_engine_physics::world::gravity::in_physics;
+pub use r_engine_engine::spatial::world::gravity::in_physics;
 #[doc(hidden)]
-pub use r_engine_world::world::gravity::in_world;
+pub use r_engine_engine::scene::world::gravity::in_world;
 #[doc(hidden)]
-pub use r_engine_anim::world::gravity::in_anim;
+pub use r_engine_engine::members::world::gravity::in_anim;
 #[doc(hidden)]
-pub use r_engine_services::world::gravity::in_services;
+pub use r_engine_engine::dispatch::world::gravity::in_services;
 pub(crate) use in_solver::LocalMass;
 #[doc(hidden)]
 pub use in_solver::{Body, FlightDrift, Motion};
@@ -108,7 +108,7 @@ use in_engine::{massless, part_body, set_body};
 pub(crate) use in_world::part_point;
 use in_world::{from_root, write_motion};
 use in_anim::motion_at;
-pub(crate) use in_services::pivot_read;
+pub use in_services::pivot_read;
 use crate::dom::in_world::DomInWorld as _;
 
 pub fn install(engine: &Rc<Engine>) {
@@ -362,7 +362,8 @@ pub(super) fn reach(state: &State, reflection: &Reflection, setup: &Setup, engin
 
 /// Player:RequestStreamAroundAsync on a server: `at` is a focus of the player's for a while ("The effect of this call will be
 /// temporary", Roblox's documentation, which names no length: 10 seconds here)
-pub(crate) fn request_focus(engine: &Engine, player: InstanceId, at: Vec3) {
+#[doc(hidden)]
+pub fn request_focus(engine: &Engine, player: InstanceId, at: Vec3) {
     let mut state = engine.state.borrow_mut();
     let now = state.sched.heartbeat_count;
     state.gravity.requested.retain(|&(_, _, until)| until > now);

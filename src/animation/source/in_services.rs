@@ -1,26 +1,26 @@
-//! What the crate `services` has of `animation::source`, which itself is in `anim`
+//! The `animation::source` operations compiled in `r-engine`.
 
 use super::*;
 use rbx_dom_weak::WeakDom;
 
 /// A copy of the registered clip `uri` names as it was registered, as new unparented instances. GetAnimationClipAsync's
 /// (`bare` false) is a clone of the instance while that still has the content it was registered with, as before
-/// clips were kept, else (and when an attribute holds an instance: [`crate::instance::KeptTree`]) made from what was kept; GetKeyframeSequenceAsync's (`bare`) is always made from what was
+/// clips were kept, else (and when an attribute holds an instance: [`crate::behaviors::instance::KeptTree`]) made from what was kept; GetKeyframeSequenceAsync's (`bare`) is always made from what was
 /// kept, without the clip's own Name, attributes and tags (measured: a sequence named "Seq" with an attribute and a
 /// tag comes back named "KeyframeSequence" with neither, its Loop, Priority and everything below it as they were).
 fn copy_of_registered(engine: &Engine, uri: &str, registered: InstanceId, bare: bool) -> Option<InstanceId> {
     let holds = loader(engine).borrow().kept.get(uri.trim()).is_some_and(|(_, kept)| kept.holds_instances());
     if !bare && !holds && !changed_since(engine, uri, registered) {
-        return crate::lua::instance::clone(engine, registered);
+        return crate::behaviors::lua::instance::clone(engine, registered);
     }
     let slot = loader(engine).borrow();
     let (_, kept) = slot.kept.get(uri.trim())?;
     let mut state = engine.state.borrow_mut();
     let copy = kept.make(&mut state, &engine.reflection, bare);
     // (priced as the clone it stands for, without the first-of-a-frame and cold-source parts: cost.rs)
-    let work: f64 = kept.nodes().iter().map(|node| crate::cost::cloned(&engine.reflection, node.class)).sum();
+    let work: f64 = kept.nodes().iter().map(|node| crate::behaviors::cost::cloned(&engine.reflection, node.class)).sum();
     state.sched.charge(work);
-    crate::boundary::add_cost(work);
+    crate::behaviors::boundary::add_cost(work);
     Some(copy)
 }
 
@@ -69,13 +69,13 @@ pub fn request_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<(Inst
         wait_for_clip(engine, uri);
         copy
     };
-    crate::services::content_provider::finish(engine, uri, true);
+    crate::behaviors::services::content_provider::finish(engine, uri, true);
     Some((copy, true))
 }
 
 fn provider_result(engine: &Engine, uri: &str, sequences: bool, result: Result<InstanceId, String>) -> Result<InstanceId, String> {
     if !is_registered(engine, uri) && !uri.is_empty() {
-        crate::services::content_provider::finish(engine, uri, result.is_ok());
+        crate::behaviors::services::content_provider::finish(engine, uri, result.is_ok());
     }
     result.map(|copy| keep_copy(engine, uri, sequences, copy))
 }

@@ -18,7 +18,6 @@
 use std::rc::Rc;
 
 use mlua::prelude::*;
-use rbx_dom_weak::types as dom;
 
 use super::{Behaviors, cast_write, set_property};
 use crate::{

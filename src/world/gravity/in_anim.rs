@@ -1,4 +1,4 @@
-//! What the crate `anim` has of `world::gravity`, which itself is in `motion`
+//! The `world::gravity` operations compiled in `r-engine-engine`.
 
 use super::*;
 use glam::Mat3;
@@ -9,8 +9,8 @@ use std::rc::Rc;
 /// The motion of `id`'s assembly at `point` as GetVelocityAtPosition reads it: its velocity there (its root's velocity, the root's
 /// Velocity, and its spin across the point's offset from the root, as a client keeps an assembly's motion) and its spin.
 #[doc(hidden)]
-pub fn motion_at(lua: &Lua, engine: &Rc<Engine>, setup: &Setup, id: InstanceId, point: Vec3) -> Result<(Vec3, Vec3), crate::lua::Flow> {
-    let read = |text: &str, id: InstanceId| -> Result<Vec3, crate::lua::Flow> {
+pub fn motion_at(lua: &Lua, engine: &Rc<Engine>, setup: &Setup, id: InstanceId, point: Vec3) -> Result<(Vec3, Vec3), crate::members::lua::Flow> {
+    let read = |text: &str, id: InstanceId| -> Result<Vec3, crate::members::lua::Flow> {
         let Some(property) = engine.reflection.name_id(text) else { return Ok(Vec3::ZERO) };
         let class = engine.state.borrow().dom.at(id).class;
         let getter = engine.behaviors.borrow().find_getter(&engine.reflection, class, property).cloned();
@@ -42,7 +42,7 @@ pub fn assembly_centre(engine: &Engine, part: InstanceId) -> Option<Vec3> {
 
 /// `part`'s assembly's motion at `point` ([`motion_at`]: the velocity there and the spin), for Animator:ApplyJointVelocities.
 #[doc(hidden)]
-pub fn assembly_motion_at(lua: &Lua, engine: &Rc<Engine>, part: InstanceId, point: Vec3) -> Result<(Vec3, Vec3), crate::lua::Flow> {
+pub fn assembly_motion_at(lua: &Lua, engine: &Rc<Engine>, part: InstanceId, point: Vec3) -> Result<(Vec3, Vec3), crate::members::lua::Flow> {
     let Some(setup) = engine.state.borrow().gravity.setup.clone() else { return Ok((Vec3::ZERO, Vec3::ZERO)) };
     motion_at(lua, engine, &setup, part, point)
 }

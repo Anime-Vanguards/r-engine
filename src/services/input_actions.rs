@@ -331,7 +331,9 @@ fn released_below(state: &State, names: &Names, binding: InstanceId) -> f32 {
     if pressed < released { pressed } else { released }
 }
 
-pub(super) fn released_threshold(engine: &Engine, binding: InstanceId) -> f64 {
+#[doc(hidden)]
+#[inline]
+pub fn released_threshold(engine: &Engine, binding: InstanceId) -> f64 {
     names(engine).map_or(0.2_f32, |names| released_below(&engine.state.borrow(), &names, binding)).into()
 }
 

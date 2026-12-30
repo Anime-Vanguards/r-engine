@@ -45,17 +45,16 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use crate::{Engine, InstanceId, animation, scheduler::{JobTarget, Muted, TimerKind}, value::Value};
+use crate::behaviors::{Engine, InstanceId, animation, scheduler::{JobTarget, Muted, TimerKind}, value::Value};
 
 #[doc(hidden)]
 pub use r_engine_kinds::world::character_mood::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::world::character_mood::in_engine;
 #[doc(hidden)]
-pub use r_engine_world::world::character_mood::in_world;
+pub use r_engine_engine::scene::world::character_mood::in_world;
 use in_kinds::Bound;
 use in_engine::Names;
-pub(crate) use in_world::changed;
 use in_world::{Act, DELAY, alive, animations_of, child_versions, play_next};
 
 
@@ -134,7 +133,7 @@ fn take_character(lua: &Lua, engine: &Rc<Engine>) {
     let (old, character) = {
         let mut state = engine.state.borrow_mut();
         let state = &mut *state;
-        let player = crate::scripts::world_of(state).1;
+        let player = crate::behaviors::scripts::world_of(state).1;
         let Some(mood) = state.mood.as_deref_mut() else { return };
         mood.queued = false;
         mood.dirty = false;
@@ -185,7 +184,7 @@ fn take_character(lua: &Lua, engine: &Rc<Engine>) {
 
 /// Compares the own character with what the last look found, and does what the changes ask for (module documentation, "Changes").
 fn look(lua: &Lua, engine: &Rc<Engine>, received: bool) {
-    if crate::testing::on() {
+    if crate::behaviors::testing::on() {
         LOOKS.with(|looks| looks.set(looks.get() + 1));
     }
     let mut acts: Vec<Act> = Vec::new();
@@ -200,7 +199,7 @@ fn look(lua: &Lua, engine: &Rc<Engine>, received: bool) {
         if dom.get(bound.character).is_none() {
             return;
         }
-        let holds = |dom: &crate::dom::Dom, parent: Option<InstanceId>, id: Option<InstanceId>| {
+        let holds = |dom: &crate::behaviors::dom::Dom, parent: Option<InstanceId>, id: Option<InstanceId>| {
             id.filter(|&id| parent.is_some() && dom.get(id).is_some_and(|instance| instance.parent == parent))
         };
         let mut came = false;
@@ -301,7 +300,7 @@ fn end(lua: &Lua, engine: &Rc<Engine>) {
     let Some(track) = track else { return };
     if alive(&engine.state.borrow(), track) {
         animation::stop_engine_track(engine, track);
-        let _ = crate::lua::instance::destroy(lua, engine, track);
+        let _ = crate::behaviors::lua::instance::destroy(lua, engine, track);
     }
     engine.state.borrow_mut().dom.unpin(track);
 }

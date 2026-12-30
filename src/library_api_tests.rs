@@ -48,6 +48,7 @@ fn layout_and_clock_are_available_through_the_library() {
     let _: fn(&pass::Pass<'_>) = |pass| {
         let _: &dyn TextLayouter = pass.text;
     };
+    let _: fn(&Lua, &Rc<Engine>, f64) -> mlua::Result<()> = r_engine::scheduler::in_services::heartbeat_handlers;
 }
 
 #[test]

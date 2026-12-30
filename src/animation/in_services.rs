@@ -1,19 +1,19 @@
-//! What the crate `services` has of `animation`, which itself is in `anim`
+//! The `animation` operations compiled in `r-engine`.
 
 use super::*;
-use crate::lua::none;
-use crate::lua::signal_value;
-use crate::lua::values;
-use crate::services::Behaviors;
-use crate::services::FIRST;
-use crate::services::content_provider::Status;
-use crate::services::content_provider;
-use crate::services::method;
-use crate::services::strings;
+use crate::behaviors::lua::none;
+use crate::behaviors::lua::signal_value;
+use crate::behaviors::lua::values;
+use crate::behaviors::services::Behaviors;
+use crate::behaviors::services::FIRST;
+use crate::behaviors::services::content_provider::Status;
+use crate::behaviors::services::content_provider;
+use crate::behaviors::services::method;
+use crate::behaviors::services::strings;
 use mlua::prelude::*;
 use std::rc::Rc;
 use std::sync::Arc;
-use crate::lua::instance_value;
+use crate::behaviors::lua::instance_value;
 
 /// The Animator of a Humanoid or AnimationController: its Animator child, else a new one (as
 /// Humanoid:LoadAnimation makes it).
@@ -41,7 +41,7 @@ enum Asset {
 
 /// ContentProvider:PreloadAsync's animations: every Animation among `items` and their descendants
 /// starts its asset's fetch (cost::ANIMATION_FETCH). Returns the seconds until the last of them arrives
-/// (0 when all are here; None while a live engine downloads one of them, crate::fetches: ask again, `again` false) and, for each item that is or holds an Animation, the ids of those that have one, in tree
+/// (0 when all are here; None while a live engine downloads one of them, crate::behaviors::fetches: ask again, `again` false) and, for each item that is or holds an Animation, the ids of those that have one, in tree
 /// order, with whether each loads ([`source::preloaded`]): what PreloadAsync calls back with (None for an item that
 /// holds none). Measured:
 /// PreloadAsync waits for them, then LoadAnimation has Length at once; in Studio 0.747's client
@@ -81,7 +81,7 @@ pub fn preload_items(
                     let class = state.dom.at(id).class;
                     if class == names.animation_class {
                         held.push(Asset::Animation(animation_uri(&state, &names, id)));
-                    } else if let Some(uri) = crate::world::sound::preload_uri(&state, id) {
+                    } else if let Some(uri) = crate::behaviors::world::sound::preload_uri(&state, id) {
                         sounds += usize::from(!uri.is_empty());
                         held.push(Asset::Sound(uri));
                     } else {
@@ -98,18 +98,18 @@ pub fn preload_items(
         }
         // (the call's own work, once: a call that waits asks again each frame; cost::PRELOAD_CALL and after)
         if again {
-            let first = state.sched.touched.borrow_mut().first_path(crate::cost::Path::Preload);
+            let first = state.sched.touched.borrow_mut().first_path(crate::behaviors::cost::Path::Preload);
             let seconds = first
-                + crate::cost::PRELOAD_CALL
-                + looked as f64 * crate::cost::PRELOAD_LOOKED
-                + if images + meshes + sounds > 0 { crate::cost::PRELOAD_FETCH } else { 0.0 }
-                + images as f64 * crate::cost::PRELOAD_IMAGE
-                + emitters as f64 * crate::cost::PRELOAD_EMITTER
-                + meshes as f64 * crate::cost::PRELOAD_MESH
-                + sounds as f64 * crate::cost::PRELOAD_SOUND
-                + if sounds > 0 { crate::cost::PRELOAD_FIRST_SOUND } else { 0.0 };
+                + crate::behaviors::cost::PRELOAD_CALL
+                + looked as f64 * crate::behaviors::cost::PRELOAD_LOOKED
+                + if images + meshes + sounds > 0 { crate::behaviors::cost::PRELOAD_FETCH } else { 0.0 }
+                + images as f64 * crate::behaviors::cost::PRELOAD_IMAGE
+                + emitters as f64 * crate::behaviors::cost::PRELOAD_EMITTER
+                + meshes as f64 * crate::behaviors::cost::PRELOAD_MESH
+                + sounds as f64 * crate::behaviors::cost::PRELOAD_SOUND
+                + if sounds > 0 { crate::behaviors::cost::PRELOAD_FIRST_SOUND } else { 0.0 };
             state.sched.charge(seconds);
-            crate::boundary::add_cost(seconds);
+            crate::behaviors::boundary::add_cost(seconds);
         }
         uris
     };
@@ -164,7 +164,7 @@ pub fn preload_items(
             let result = match &asset {
                 // (a Sound's file of Roblox's own reads Success on a client and a server, there or not)
                 Asset::Sound(_) if content_provider::is_content_file(uri) => Some((false, true)),
-                Asset::Sound(sound) => crate::world::sound::length_of(engine, sound).map(|result| (false, result.is_ok())),
+                Asset::Sound(sound) => crate::behaviors::world::sound::length_of(engine, sound).map(|result| (false, result.is_ok())),
                 Asset::Held(uri, kind) => {
                     let (loads, logged) = content_provider::fetch(engine, uri, *kind);
                     // (the call waits a frame at least, so that what it logged reaches MessageOut first)
@@ -189,7 +189,7 @@ pub fn preload_items(
                 }
             } else if loads && !server && !engine.options.edit_mode() && matches!(asset, Asset::Animation(_)) {
                 if first_clip {
-                    charge_sequence(engine, uri, crate::cost::prepare_sequence);
+                    charge_sequence(engine, uri, crate::behaviors::cost::prepare_sequence);
                     if source::pending_preload(engine, uri) {
                         if let Some(later) = after_ready.as_deref_mut().filter(|_| has_ready && registered) {
                             later.push(uri.to_owned());
@@ -230,7 +230,7 @@ fn charge_sequence(engine: &Engine, uri: &str, price: fn(usize, usize) -> f64) {
     }
     let seconds = price(keys, poses);
     engine.state.borrow().sched.charge(seconds);
-    crate::boundary::add_cost(seconds);
+    crate::behaviors::boundary::add_cost(seconds);
 }
 
 fn load(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
@@ -263,12 +263,12 @@ fn load_track(
         None => played_copy,
     };
     // (measured in Studio 0.747's client, 2026-11-24: an empty id, and one the Animator cannot read, raise here too;
-    // crate::content_id::animation)
+    // crate::behaviors::content_id::animation)
     if uri.is_empty() {
-        return Err(Flow::Error(ScriptError::plain(crate::content_id::EMPTY_FOR_LOAD)));
+        return Err(Flow::Error(ScriptError::plain(crate::behaviors::content_id::EMPTY_FOR_LOAD)));
     }
     if !registered {
-        crate::content_id::animation(&uri).map_err(|problem| Flow::Error(ScriptError::plain(problem)))?;
+        crate::behaviors::content_id::animation(&uri).map_err(|problem| Flow::Error(ScriptError::plain(problem)))?;
     }
     let mut wait = Wait::None;
     let mut live_built: Option<Arc<clip::Clip>> = None;
@@ -301,7 +301,7 @@ fn load_track(
         && source::loaded_as_registered(engine, &uri)
         && script && engine.options.studio && !engine.options.server() && !engine.options.edit_mode()
     {
-        charge_sequence(engine, &uri, crate::cost::first_sequence_track);
+        charge_sequence(engine, &uri, crate::behaviors::cost::first_sequence_track);
     }
     // An asset not fetched yet arrives later (cost::ANIMATION_FETCH), a registered clip's first tracks take it a frame later
     let clip = match clip {
@@ -336,7 +336,7 @@ fn load_track(
     let track = {
         let mut state = engine.state.borrow_mut();
         let track = core::create(&mut state, reflection, names.track_class);
-        set(&mut state, reflection, track, crate::K::Name as NameId, Value::String(animation_name));
+        set(&mut state, reflection, track, crate::behaviors::K::Name as NameId, Value::String(animation_name));
         set(&mut state, reflection, track, names.animation, Value::Instance(animation));
         let (length, looped, priority) = clip.as_ref().map_or((0.0, false, clip::PRIORITY_ACTION), |clip| (clip.length as f64, clip.looped, clip.priority));
         set(&mut state, reflection, track, names.length, Value::Number(length));
@@ -407,7 +407,7 @@ fn playing_tracks(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names
 #[doc(hidden)]
 pub fn receive(engine: &Rc<Engine>, animator: InstanceId, asset: &Str, op: &TrackOp, from: Option<InstanceId>) {
     let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
-    if engine.state.borrow().dom.get(animator).is_none_or(|instance| instance.class != names.animator_class || instance.has(crate::dom::flags::DESTROYED)) {
+    if engine.state.borrow().dom.get(animator).is_none_or(|instance| instance.class != names.animator_class || instance.has(crate::behaviors::dom::flags::DESTROYED)) {
         return;
     }
     let mut found = shared.borrow().copies.get(&animator).and_then(|copies| copies.iter().find(|(kept, _)| kept == asset).map(|&(_, track)| track));
@@ -510,10 +510,10 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     // Looped and Priority a script writes hold when the asset arrives (measured)
     for property in [names.looped, names.priority] {
         let (s, n) = (shared.clone(), names.clone());
-        let setter: crate::services::SetterFn = Rc::new(move |lua, engine, id, value| {
+        let setter: crate::behaviors::services::SetterFn = Rc::new(move |lua, engine, id, value| {
             let class = engine.state.borrow().dom.at(id).class;
             let Some(info) = engine.reflection.class_property(class, property).cloned() else { return Ok(()) };
-            let coerced = crate::lua::convert::coerce(lua, engine, &info, &value)?;
+            let coerced = crate::behaviors::lua::convert::coerce(lua, engine, &info, &value)?;
             write_flag(engine, &s, &n, id, property, coerced);
             Ok(())
         });
@@ -526,7 +526,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     behaviors.add_setter(names.track_class, names.time_position, Rc::new(move |lua, engine, id, value| {
         let class = engine.state.borrow().dom.at(id).class;
         let Some(info) = engine.reflection.class_property(class, n.time_position).cloned() else { return Ok(()) };
-        let coerced = crate::lua::convert::coerce(lua, engine, &info, &value)?;
+        let coerced = crate::behaviors::lua::convert::coerce(lua, engine, &info, &value)?;
         // (NaN changes nothing, a quiet write: the time held reads on, playing or not; measured, a 0.747 client and server, a track
         // whose asset had not arrived: track_write_price.luau)
         if let Value::Number(time) = coerced
@@ -543,16 +543,16 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         behaviors.add_setter(class, names.transform, Rc::new(move |lua, engine, id, value| {
             let class = engine.state.borrow().dom.at(id).class;
             let Some(info) = engine.reflection.class_property(class, n.transform).cloned() else { return Ok(()) };
-            let coerced = crate::lua::convert::coerce(lua, engine, &info, &value)?;
+            let coerced = crate::behaviors::lua::convert::coerce(lua, engine, &info, &value)?;
             let hooks = engine.hooks.borrow();
             let mut state = engine.state.borrow_mut();
-            crate::world::joints::in_world::write_transform(&mut state, &engine.reflection, &hooks, id, n.transform, coerced);
+            crate::behaviors::world::joints::in_world::write_transform(&mut state, &engine.reflection, &hooks, id, n.transform, coerced);
             Ok(())
         }));
     }
 
     let reflection = engine.reflection.clone();
-    let add = |behaviors: &mut Behaviors, class: &str, name: &str, function: crate::services::MethodFn| {
+    let add = |behaviors: &mut Behaviors, class: &str, name: &str, function: crate::behaviors::services::MethodFn| {
         if let (Some(class), Some(name)) = (reflection.class_id(class), reflection.name_id(name)) {
             behaviors.add_method(class, name, function);
         }
@@ -575,7 +575,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let wanted = match args.get(1) {
             LuaValue::Nil => return Err(Flow::Error(ScriptError::plain("Argument 1 missing or nil"))),
             LuaValue::String(text) => text.as_bytes().to_vec(),
-            other => return Err(Flow::Error(ScriptError::plain(format!("Unable to cast {} to ContentId", crate::services::tween::cast_name(engine, other))))),
+            other => return Err(Flow::Error(ScriptError::plain(format!("Unable to cast {} to ContentId", crate::behaviors::services::tween::cast_name(engine, other))))),
         };
         let found = s.borrow().animator_active_tracks(id);
         let matching = {
@@ -611,7 +611,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 Err(_) => return Err(Flow::Error(ScriptError::plain("Unable to cast string to float"))),
             },
             LuaValue::Table(_) => return Err(Flow::Error(ScriptError::plain("Unable to cast Array to float"))),
-            other => return Err(Flow::Error(ScriptError::plain(format!("Unable to cast {} to float", crate::lua::typeof_value(engine, other))))),
+            other => return Err(Flow::Error(ScriptError::plain(format!("Unable to cast {} to float", crate::behaviors::lua::typeof_value(engine, other))))),
         };
         step_of(engine, delta, Some(id));
         Ok(none())
@@ -747,7 +747,7 @@ fn deliver_arrived(engine: &Rc<Engine>, shared: &Shared, names: &Names, mut raw:
         return;
     }
     if raw.len() > 1 {
-        crate::sort::by_key(&mut raw, |&(seq, ..)| seq);
+        crate::behaviors::sort::by_key(&mut raw, |&(seq, ..)| seq);
     }
     let arrived = {
         let mut animations = shared.borrow_mut();
@@ -826,10 +826,10 @@ fn warn_unloaded(engine: &Engine, uri: &str, error: &str) {
     }
 }
 
-/// Files a live engine downloaded are here (crate::fetches): the tracks that wait for them have their clips, which they take as
+/// Files a live engine downloaded are here (crate::behaviors::fetches): the tracks that wait for them have their clips, which they take as
 /// any other asset's ([`deliver_arrived`]), not before the time a client's first fetch takes ([`source::arrival`]). A track whose file
 /// could not be had plays without keyframes.
-pub(crate) fn fetched(engine: &Engine, arrivals: &[crate::fetches::Arrival]) {
+pub(crate) fn fetched(engine: &Engine, arrivals: &[crate::behaviors::fetches::Arrival]) {
     let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
     let mut waiting: Vec<(u64, InstanceId, Str, bool)> = Vec::new();
     {
@@ -842,7 +842,7 @@ pub(crate) fn fetched(engine: &Engine, arrivals: &[crate::fetches::Arrival]) {
         }
     }
     if waiting.len() > 1 {
-        crate::sort::by_key(&mut waiting, |&(seq, ..)| seq);
+        crate::behaviors::sort::by_key(&mut waiting, |&(seq, ..)| seq);
     }
     enum Resolved {
         Clip(f64, Arc<clip::Clip>),
@@ -951,14 +951,14 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
         for id in active.iter() {
             let animator = tracks[&id].animator;
             let skipped = *scratch.held.entry(animator).or_insert_with(|| {
-                let destroyed = state.dom.get(animator).is_none_or(|instance| instance.has(crate::dom::flags::DESTROYED));
+                let destroyed = state.dom.get(animator).is_none_or(|instance| instance.has(crate::behaviors::dom::flags::DESTROYED));
                 destroyed || *placement_cache.entry(animator).or_insert_with(|| placement(&state, reflection, &names, animator)) != Placement::World
             });
             if !skipped {
                 if only.is_none_or(|only| animator == only) {
                     scratch.active.push(id);
                 }
-            } else if state.dom.get(animator).is_none_or(|instance| instance.has(crate::dom::flags::DESTROYED)) {
+            } else if state.dom.get(animator).is_none_or(|instance| instance.has(crate::behaviors::dom::flags::DESTROYED)) {
                 released.push(id);
             }
         }
@@ -989,7 +989,7 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
                 let rig = scratch.rigs.entry(animator).or_insert_with(|| cached_rig_in(&mut animations.rigs, &mut state, reflection, &names, animator));
                 rig.as_ref().is_some_and(|rig| {
                     let joints = rig.all.iter().copied().zip(rig.is_constraint.iter().copied());
-                    rig.bones.is_empty() && !crate::world::joints::any_poses(&mut state, reflection, joints)
+                    rig.bones.is_empty() && !crate::behaviors::world::joints::any_poses(&mut state, reflection, joints)
                 })
             });
             let track_inst = state.dom.get(id);
@@ -1142,7 +1142,7 @@ fn step_of(engine: &Rc<Engine>, delta: f64, only: Option<InstanceId>) {
             scratch.animators[index].1.push((clip, track.time as f32, track.weight, rank));
         }
         if scratch.animators.len() > 1 {
-            crate::sort::by_key(&mut scratch.animators, |(id, _)| state.dom.get(*id).map_or(0, |instance| instance.serial));
+            crate::behaviors::sort::by_key(&mut scratch.animators, |(id, _)| state.dom.get(*id).map_or(0, |instance| instance.serial));
         }
         // Ensure every posing animator has its rig resolved before releasing the `shared` borrow (so hooks running
         // during `pose` never collide with a held borrow on `shared`).

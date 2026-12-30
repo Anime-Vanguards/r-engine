@@ -19,7 +19,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use serde_json::{Value as Json, json};
 
 use super::raw;
-use crate::{Engine, InstanceId, dom::flags};
+use crate::runtime::{Engine, InstanceId, dom::flags};
 
 /// How far a handler's captures are followed (upvalues, then table fields and closures' upvalues)
 const DEPTH: usize = 6;
@@ -223,10 +223,10 @@ pub fn report(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<Json> {
             })
         })
         .collect();
-    crate::sort::by(&mut handlers, |a, b| {
+    crate::runtime::sort::by(&mut handlers, |a, b| {
         (b["trees"].as_u64(), b["connections"].as_u64(), a["handler"].as_str()).cmp(&(a["trees"].as_u64(), a["connections"].as_u64(), b["handler"].as_str()))
     });
-    crate::sort::by_key(&mut roots, |&(id, size)| (std::cmp::Reverse(size), id.index));
+    crate::runtime::sort::by_key(&mut roots, |&(id, size)| (std::cmp::Reverse(size), id.index));
     let held_by_handlers: usize = roots.iter().filter(|(id, _)| holding.contains(id)).map(|&(_, size)| size).sum();
     let largest: Vec<Json> = roots
         .iter()

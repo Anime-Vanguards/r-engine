@@ -1,4 +1,4 @@
-//! What the crate `services` has of `lua::modules`, which itself is in `script`
+//! The `lua::modules` operations compiled in `r-engine-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -126,7 +126,7 @@ pub fn environment_with(lua: &Lua, engine: &Rc<Engine>, script: InstanceId, vm: 
 /// and compiling it again. Without `--native` every load is a module's chunk loaded afresh in its own environment
 /// ([`compile_in`]), as before: a shared template resolves its imports once, against an environment without the
 /// script's `script` and `require`, so each of their reads became a run-time lookup the work clock charges
-/// ([`crate::cost::LUAU_SLOW_IMPORT`]: 20,000 `script` reads cost a loaded module 214 us against a required one's 56).
+/// ([`crate::dispatch::cost::LUAU_SLOW_IMPORT`]: 20,000 `script` reads cost a loaded module 214 us against a required one's 56).
 ///
 /// `vm` is the calling code's (lua/vms.rs): the function's environment is that VM's. Only the game VM's loads share a template (a
 /// template's imports are the shared globals', and the Studio VM reads its own `math` and `Random`).
@@ -137,9 +137,9 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
     }
     let env = environment_in(lua, engine, script, Vm::Game)?;
     let name = engine.state.borrow().dom.full_name(&engine.reflection, script);
-    if crate::profiler::active() {
+    if crate::dispatch::profiler::active() {
         let path = engine.state.borrow().dom.at(script).source_path().map(|path| path.to_string());
-        crate::profiler::source_loaded(&name, path.as_deref(), &std::rc::Rc::from(source));
+        crate::dispatch::profiler::source_loaded(&name, path.as_deref(), &std::rc::Rc::from(source));
     }
     let source = deterministic_source(&name, source);
     let in_file = keeps_loads() || engine.state.borrow().dom.at(script).source_path().is_some();
@@ -171,7 +171,7 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
     } else {
         let disk = store::for_engine(engine);
         if let Some(bc) = disk.as_deref().and_then(|s| s.get(&disk_key)) {
-            crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
+            crate::dispatch::profiler::caches::hit(crate::dispatch::profiler::caches::Cache::Bytecode);
             if matches!(&source, std::borrow::Cow::Borrowed(_)) {
                 store_loadmodule_bytecode(engine, script, disk_key, bc.clone());
             }
@@ -192,7 +192,7 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
                             return Ok(existing);
                         }
                         let bc = loadmodule_compiler().compile(&*source).map_err(|e| e.to_string())?;
-                        crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
+                        crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Bytecode);
                         let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
                         if let Some(s) = disk.as_deref() {
                             s.put(disk_key, arc.clone());
@@ -205,7 +205,7 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
             } else {
                 let compiled = loadmodule_compiler().compile(&*source).ok();
                 if compiled.is_some() {
-                    crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
+                    crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Bytecode);
                 }
                 compiled.map(StoredBytes::from_vec)
             }
@@ -213,7 +213,7 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
             engine.modules.borrow_mut().text_compiles += 1;
             match loadmodule_compiler().compile(&*source) {
                 Ok(bc) => {
-                    crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
+                    crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Bytecode);
                     let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
                     if let Some(s) = disk.as_deref() {
                         s.put(disk_key, arc.clone());
@@ -241,7 +241,7 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
             let was_interpreted = engine.modules.borrow().interpret_all;
             #[cfg(feature = "jit")]
             lua.enable_jit(false);
-            let loaded = crate::timing::time("modules: compile + load", || {
+            let loaded = crate::dispatch::timing::time("modules: compile + load", || {
                 chunk.set_name(format!("={name}")).set_environment(template_env.clone()).into_function()
             });
             #[cfg(feature = "jit")]
@@ -265,7 +265,7 @@ pub fn compile_for_loadmodule(lua: &Lua, engine: &Rc<Engine>, script: InstanceId
         },
         None => load_template(text())?,
     };
-    crate::cost::set_safe_sandbox(lua, &template)?;
+    crate::dispatch::cost::set_safe_sandbox(lua, &template)?;
     let mut modules = engine.modules.borrow_mut();
     if in_file {
         modules.loadmodule_templates.insert(script, (known_by, name, template.clone()));
@@ -345,22 +345,22 @@ pub fn compile_named(
     // profile lists it, the module is patched (`.vide.values`) or the bytecode does not load (then it is forgotten and
     // the text is read and compiled, as for any bytecode kept from earlier). A profile lists the text the bytecode was
     // compiled from or none: a file written since then no longer holds it, and the module loads unlisted.
-    if let (ChunkText::File(file), Some(bytecode), false) = (&raw_source, &precompiled, is_vide_values) {
-        if !crate::profiler::active() || file.bytes().is_none() {
-            if let Ok(function) = load_bytecode(lua, engine, bytecode, chunk_name, &env) {
-                return Ok(function);
-            }
-            forget_unloadable(engine, script);
-            precompiled = None;
+    if let (ChunkText::File(file), Some(bytecode), false) = (&raw_source, &precompiled, is_vide_values)
+        && (!crate::dispatch::profiler::active() || file.bytes().is_none())
+    {
+        if let Ok(function) = load_bytecode(lua, engine, bytecode, chunk_name, &env) {
+            return Ok(function);
         }
+        forget_unloadable(engine, script);
+        precompiled = None;
     }
     let Some(raw_source) = raw_source.bytes() else {
         return Err(LuaError::runtime(format!("{name}: its source file cannot be read, or was written after it was required")));
     };
     let raw_source: &[u8] = &raw_source;
     // (a profile's annotated listing reads the chunk's source: profiler.rs)
-    if crate::profiler::active() {
-        crate::profiler::source_loaded(&name, source_path.as_deref(), &std::rc::Rc::from(raw_source));
+    if crate::dispatch::profiler::active() {
+        crate::dispatch::profiler::source_loaded(name, source_path.as_deref(), &std::rc::Rc::from(raw_source));
     }
     if is_vide_values {
         if let Some(ref path) = source_path {
@@ -399,13 +399,13 @@ pub fn compile_named(
                     let disk = store::for_engine(engine);
                     let disk_key = store::key_for(store::KIND_STD_BYTECODE, &*source);
                     let made = if let Some(bc) = disk.as_deref().and_then(|s| s.get(&disk_key)) {
-                        crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
+                        crate::dispatch::profiler::caches::hit(crate::dispatch::profiler::caches::Cache::Bytecode);
                         Some(bc)
                     } else {
                         engine.modules.borrow_mut().text_compiles += 1;
                         match compiler().compile(&*source) {
                             Ok(bc) => {
-                                crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
+                                crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Bytecode);
                                 let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(bc.into_boxed_slice());
                                 if let Some(s) = disk.as_deref() {
                                     s.put(disk_key, arc.clone());
@@ -419,10 +419,10 @@ pub fn compile_named(
                         if patched && keeping_between_runs()
                             && let Some(ref path) = source_path
                         {
-                            let cache = PATCHED_BYTECODE.get_or_init(|| crate::alloc::long_lived(Default::default));
+                            let cache = PATCHED_BYTECODE.get_or_init(|| crate::dispatch::alloc::long_lived(Default::default));
                             if let Ok(mut map) = cache.write() {
-                                let raw_arc: std::sync::Arc<[u8]> = crate::alloc::long_lived(|| std::sync::Arc::from(raw_source));
-                                crate::alloc::long_lived(|| map.insert(path.to_string(), (raw_arc, bc.clone())));
+                                let raw_arc: std::sync::Arc<[u8]> = crate::dispatch::alloc::long_lived(|| std::sync::Arc::from(raw_source));
+                                crate::dispatch::alloc::long_lived(|| map.insert(path.to_string(), (raw_arc, bc.clone())));
                             }
                         }
                         engine.modules.borrow_mut().bytecode.insert(script, (Rc::from(&*source), bc.clone()));
@@ -473,7 +473,7 @@ pub(crate) fn load_json_loadmodule(
             };
             return Ok(match compile_for_loadmodule(lua, engine, module, &SourceText::Local(source), vm) {
                 Ok(function) => Ok((function, noop_cleanup(lua, engine)?)),
-                Err(error) => Err(crate::scheduler::error_message(&error)),
+                Err(error) => Err(crate::dispatch::scheduler::error_message(&error)),
             });
         }
         Err(message) => return Ok(Err(invalid_json_module(&name, &message))),
@@ -621,7 +621,7 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
         LuaValue::UserData(ud) if instance_of_ud(ud).is_some() => instance_of_ud(ud).unwrap(),
         _ => return error_result(lua, "Attempted to call require with invalid argument(s).".into(), 0),
     };
-    let module_script = engine.reflection.k(crate::reflection::KClass::ModuleScript);
+    let module_script = engine.reflection.k(crate::dispatch::reflection::KClass::ModuleScript);
     if Some(engine.state.borrow().dom.at(module).class) != module_script {
         if let LuaValue::String(path) = &target {
             return error_result(lua, format!("Unable to require module from given path '{}'", path.to_string_lossy()), 0);
@@ -643,9 +643,9 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
         if let Some(record) = refs.records.get(&key) {
             match record.status {
                 Status::Done => {
-                    crate::profiler::caches::hit(crate::profiler::caches::Cache::Requires);
+                    crate::dispatch::profiler::caches::hit(crate::dispatch::profiler::caches::Cache::Requires);
                     // (a module required again: cost.rs REQUIRE_KEPT)
-                    engine.state.borrow().sched.charge(crate::cost::REQUIRE_KEPT);
+                    engine.state.borrow().sched.charge(crate::dispatch::cost::REQUIRE_KEPT);
                     return Ok(LuaMultiValue::from_iter([LuaValue::Integer(0), record.result.clone().unwrap_or(LuaValue::Nil)]));
                 }
                 Status::Error => {
@@ -678,7 +678,7 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
             return Ok(LuaMultiValue::from_iter([LuaValue::Integer(2)]));
         }
     }
-    crate::profiler::caches::miss(crate::profiler::caches::Cache::Requires);
+    crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Requires);
     // JSON modules (Rojo `.json`) evaluate to the decoded value
     let (json, path, studio_only, harness) = {
         let state = engine.state.borrow();
@@ -725,7 +725,7 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
     enum Source {
         Local(Rc<[u8]>),
         Shared(std::sync::Arc<[u8]>),
-        File(std::sync::Arc<crate::files::FileText>),
+        File(std::sync::Arc<crate::dispatch::files::FileText>),
     }
     let (in_memory_source, pinned, pinned_file, pinned_hash) = {
         let state = engine.state.borrow();
@@ -743,7 +743,7 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
         (None, None, Some(file), _) => Some((Source::File(file.clone()), file_bytecode(engine, file), pinned_hash)),
         (None, None, None, Some(path)) => {
             note_read(engine, path);
-            match crate::timing::time("modules: read sources", || read_file_hashed(engine, path, true, false)) {
+            match crate::dispatch::timing::time("modules: read sources", || read_file_hashed(engine, path, true, false)) {
                 Ok(FileRead { text, bytecode, hash, .. }) => {
                     let mut state = engine.state.borrow_mut();
                     let instance = state.dom.at_mut(module);
@@ -786,7 +786,7 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
 
     engine.modules.borrow_mut().records.insert(key, Record::loading());
     // (a module's first require loads its chunk: cost.rs required, by its source's bytes)
-    let loading = crate::cost::required(source_len, engine.options.server());
+    let loading = crate::dispatch::cost::required(source_len, engine.options.server());
     match compile_in_with(lua, engine, module, chunk_text, precompiled, hash, vm, key.2, true) {
         Ok(chunk) => {
             // Studio prepares a new source once, before entering the chunk. A second instance
@@ -794,13 +794,13 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
             let mut work = loading;
             if engine.options.studio
                 && !engine.options.edit_mode()
-                && matches!(engine.options.run_context, crate::RunContext::Client | crate::RunContext::Server)
+                && matches!(engine.options.run_context, crate::dispatch::RunContext::Client | crate::dispatch::RunContext::Server)
                 && vm == Vm::Game
                 && !harness && !json && !studio_only && path.is_none()
                 && let Source::Local(bytes) = source
                 && engine.modules.borrow_mut().prepared_modules.insert(bytes.clone())
             {
-                work += crate::cost::prepare_module(&bytes);
+                work += crate::dispatch::cost::prepare_module(&bytes);
             }
             engine.state.borrow().sched.charge(work);
             Ok(LuaMultiValue::from_iter([LuaValue::Integer(3), LuaValue::Function(chunk), instance_value(lua, engine, module)?]))

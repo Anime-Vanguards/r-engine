@@ -1,4 +1,4 @@
-//! What the crate `services` has of `lua::actors`, which itself is in `script`
+//! The `lua::actors` operations compiled in `r-engine-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -33,10 +33,10 @@ pub fn parallel_point(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 Work::Handler(thread, values) => threads.push((thread, values)),
                 Work::Resume(thread) => threads.push((thread, LuaMultiValue::new())),
                 Work::Message(connection, args) => {
-                    if !crate::scripts::handler_may_run(&mut engine.state.borrow_mut(), connection) {
+                    if !crate::dispatch::scripts::handler_may_run(&mut engine.state.borrow_mut(), connection) {
                         continue;
                     }
-                    let maker = crate::scripts::maker(engine, connection);
+                    let maker = crate::dispatch::scripts::maker(engine, connection);
                     let begun = engine.state.borrow_mut().signals.begin_labelled_handler(connection);
                     if let Some((callback, _, label)) = begun {
                         let mut values = LuaMultiValue::with_capacity(args.len());
@@ -44,8 +44,8 @@ pub fn parallel_point(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                             values.push_back(super::super::convert::to_lua(lua, engine, value)?);
                         }
                         let thread = lua.create_thread(callback)?;
-                        crate::scripts::adopt_if(lua, &thread, maker.as_ref());
-                        crate::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
+                        crate::dispatch::scripts::adopt_if(lua, &thread, maker.as_ref());
+                        crate::dispatch::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                         threads.push((thread, values));
                     }
                 }
@@ -55,5 +55,5 @@ pub fn parallel_point(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             parallel_phase(lua, engine, threads);
         }
     }
-    crate::scheduler::flush_deferred(lua, engine)
+    crate::dispatch::scheduler::flush_deferred(lua, engine)
 }

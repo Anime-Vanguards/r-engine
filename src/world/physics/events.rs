@@ -8,9 +8,9 @@ pub use r_engine_kinds::world::physics::events::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::world::physics::events::in_engine;
 #[doc(hidden)]
-pub use r_engine_physics::world::physics::events::in_physics;
+pub use r_engine_engine::spatial::world::physics::events::in_physics;
 #[doc(hidden)]
-pub use r_engine_services::world::physics::events::in_services;
+pub use r_engine_engine::dispatch::world::physics::events::in_services;
 use in_kinds::{BlastNames, PartPair, TouchNames, limb_owners};
 #[doc(hidden)]
 pub use in_kinds::{BOTH_ENDS, TouchPairs, TouchSample};
@@ -21,14 +21,18 @@ use in_services::withdraw_part;
 #[doc(hidden)]
 pub mod reports;
 
-pub(crate) fn subscribe(engine: &Engine, state: &mut State, signal: SignalId) -> Result<(), crate::lua::Flow> {
+#[doc(hidden)]
+#[inline]
+pub fn subscribe(engine: &Engine, state: &mut State, signal: SignalId) -> Result<(), crate::lua::Flow> {
     if let Some(&part) = state.signals.touch_owners.get(&signal) {
         sync_interest(engine, state, part, InterestChange::Connect)?;
     }
     Ok(())
 }
 
-pub(crate) fn disconnected(engine: &Engine, state: &mut State, signal: SignalId) {
+#[doc(hidden)]
+#[inline]
+pub fn disconnected(engine: &Engine, state: &mut State, signal: SignalId) {
     if let Some(&part) = state.signals.touch_owners.get(&signal) {
         let _ = sync_interest(engine, state, part, InterestChange::Disconnect);
     }
@@ -355,7 +359,8 @@ fn install_explosions(engine: &std::rc::Rc<Engine>) {
 
 /// Studio 0.747 events/explosion-pulse and games/knockback-ring: Hit follows the same
 /// frame's Heartbeat. The first velocity change appears at a later physics step.
-pub(crate) fn heartbeat(engine: &Engine) {
+#[doc(hidden)]
+pub fn heartbeat(engine: &Engine) {
     let mut state = engine.state.borrow_mut();
     let now = state.sched.now;
     loop {

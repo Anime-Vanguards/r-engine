@@ -1,7 +1,7 @@
-//! What the crate `anim` has of `lua::stand_ins`, which itself is in `engine`
+//! The `lua::stand_ins` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::dom::flags;
+use crate::members::dom::flags;
 use mlua::prelude::*;
 use std::rc::Rc;
 use super::super::Ret;
@@ -19,12 +19,12 @@ pub fn answer(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     }
     let waiting = std::mem::take(&mut engine.state.borrow_mut().sched.stand_ins);
     for Waiting { thread, stand_in } in waiting {
-        if !crate::scheduler::can_resume(engine, &thread) {
+        if !crate::members::scheduler::can_resume(engine, &thread) {
             continue;
         }
         let results = stand_in.values(lua, engine)?;
-        crate::scheduler::charge_dispatch_to(lua, engine, &thread, crate::cost::RESUMED_DELAY, 0);
-        crate::scheduler::resume_ready(lua, engine, &thread, results);
+        crate::members::scheduler::charge_dispatch_to(lua, engine, &thread, crate::members::cost::RESUMED_DELAY, 0);
+        crate::members::scheduler::resume_ready(lua, engine, &thread, results);
     }
     Ok(())
 }

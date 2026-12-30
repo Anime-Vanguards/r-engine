@@ -50,9 +50,9 @@ use mlua::prelude::*;
 
 use super::{Args, Flow, Ret, raise, values};
 use super::vms::{Vm, vm_key};
-use crate::signal::{ConnectionId, SignalId};
-use crate::value::{Str, Value};
-use crate::{Engine, InstanceId};
+use crate::runtime::signal::{ConnectionId, SignalId};
+use crate::runtime::value::{Str, Value};
+use crate::runtime::{Engine, InstanceId};
 
 #[doc(hidden)]
 pub use r_engine_kinds::lua::actors::in_kinds;
@@ -165,7 +165,7 @@ pub fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, L
     }
     engine.parallel_phases.set(engine.parallel_phases.get() + 1);
     for (thread, values) in &threads {
-        crate::scheduler::resume(lua, engine, thread, values.clone());
+        crate::runtime::scheduler::resume(lua, engine, thread, values.clone());
     }
     loop {
         let (synchronized, desynchronized) = {
@@ -177,7 +177,7 @@ pub fn parallel_phase(lua: &Lua, engine: &Rc<Engine>, threads: Vec<(LuaThread, L
             break;
         }
         for thread in synchronized.into_iter().chain(desynchronized) {
-            crate::scheduler::resume(lua, engine, &thread, LuaMultiValue::new());
+            crate::runtime::scheduler::resume(lua, engine, &thread, LuaMultiValue::new());
         }
     }
     engine.parallel_phases.set(engine.parallel_phases.get().saturating_sub(1));
@@ -309,7 +309,7 @@ pub fn post(lua: &Lua, engine: &Engine, actor: InstanceId, topic: &[u8], args: V
     let handlers = state.signals.take_handlers(signal);
     let mut parallel = Vec::new();
     for handler in handlers {
-        let crate::signal::Handler::Connection(connection) = handler else { continue };
+        let crate::runtime::signal::Handler::Connection(connection) = handler else { continue };
         if state.signals.is_parallel(connection) {
             parallel.push(Work::Message(connection, args.clone()));
         } else if direct {
@@ -328,10 +328,10 @@ pub fn post(lua: &Lua, engine: &Engine, actor: InstanceId, topic: &[u8], args: V
 /// A serial binding's handler queued (deferred, one level deeper than what queues it): a client's message handler costs what a
 /// BindableEvent's does (the gap between two handlers of 40 messages 0.5 us on a 0.747 client, a BindableEvent's 0.5-0.6: cost.rs
 /// signal_costs Bindable)
-pub fn queue_handler(state: &mut crate::State, connection: ConnectionId, signal: SignalId, args: Vec<Value>) {
-    let kind = crate::cost::SignalKind::Bindable;
-    let (_, resume) = crate::cost::signal_costs(kind);
-    let target = crate::scheduler::JobTarget::Handler { connection, kind: crate::scheduler::DispatchKind::Signal(kind) };
+pub fn queue_handler(state: &mut crate::runtime::State, connection: ConnectionId, signal: SignalId, args: Vec<Value>) {
+    let kind = crate::runtime::cost::SignalKind::Bindable;
+    let (_, resume) = crate::runtime::cost::signal_costs(kind);
+    let target = crate::runtime::scheduler::JobTarget::Handler { connection, kind: crate::runtime::scheduler::DispatchKind::Signal(kind) };
     state.sched.defer_handler(target, args, resume, signal);
 }
 
@@ -342,7 +342,7 @@ pub fn bind(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, member:
     let callback = match args.get(2) {
         LuaValue::Function(callback) => callback.clone(),
         LuaValue::Nil => return raise("Argument 2 missing or nil"),
-        other => return raise(format!("Unable to cast {} to Function", crate::services::cast_name(engine, other))),
+        other => return raise(format!("Unable to cast {} to Function", crate::runtime::services::cast_name(engine, other))),
     };
     let topic = match args.get(1) {
         LuaValue::Nil => return raise("Argument 1 missing or nil"),
@@ -352,18 +352,18 @@ pub fn bind(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, member:
         return raise(format!("Calling {member} on an Actor is only allowed in scripts that are a descendent of that Actor"));
     }
     let signal = topic_signal(engine, id, &topic, true).expect("a topic signal");
-    engine.state.borrow().sched.charge(crate::cost::CONNECT);
+    engine.state.borrow().sched.charge(crate::runtime::cost::CONNECT);
     let connection = engine.state.borrow_mut().signals.connect_with(signal, callback, false, parallel);
     engine.state.borrow_mut().signals.snapshot_label(lua, connection)?;
     // (a new thread of the binding's takes the binding thread's memory category, as a connection's does: lua/globals.rs handler_thread;
     // and a script's thread's owner tag and globals: a stopped script's bindings run nothing, scripts.rs)
     let thread = lua.current_thread();
-    let scripted = crate::scripts::scripted(&thread);
+    let scripted = crate::runtime::scripts::scripted(&thread);
     if super::globals::memory_categories_set() || scripted {
         engine.state.borrow_mut().signals.set_connector(connection, thread);
     }
     if scripted {
-        crate::scripts::connected(lua, &mut engine.state.borrow_mut(), connection);
+        crate::runtime::scripts::connected(lua, &mut engine.state.borrow_mut(), connection);
     }
     let userdata = lua.create_any_userdata(super::types::LConnection(connection))?;
     Ok(values([LuaValue::UserData(userdata)]))

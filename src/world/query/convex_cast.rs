@@ -41,7 +41,7 @@
 
 use glam::{Affine3A, Vec3};
 
-use crate::world::convex::{Hull, Kind};
+use crate::spatial::world::convex::{Hull, Kind};
 
 /// The most steps of a cast: most end within 11, one that a last rounding keeps moving to and fro ends here
 const STEPS: usize = 32;

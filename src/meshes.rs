@@ -58,7 +58,7 @@ use mlua::prelude::*;
 use rbx_dom_weak::types::{self as dom, Variant};
 use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
 
-use crate::{
+use crate::members::{
     Engine, InstanceId, NameId, ScriptError, State, files,
     instance as core,
     lua::{Args, Flow, Ret, arguments::in_script as arguments, convert, instance_value, none, values},
@@ -317,7 +317,7 @@ impl Mesh {
     /// with shared or independent vertices. A variable-size mesh reserves the full triangle limit.
     fn budget_bytes(&self, fixed: bool) -> u64 {
         let triangles = if fixed { self.triangle_count() } else { MAX_TRIANGLES };
-        triangles as u64 * 131 * crate::editable::PIXEL_BYTES
+        triangles as u64 * 131 * crate::members::editable::PIXEL_BYTES
     }
 
     /// Refuses `count` more vertices on a mesh that has no room for them ("An error is thrown if the mesh already contains
@@ -467,7 +467,7 @@ impl Mesh {
                 }
             }
         }
-        crate::sort::by_key(&mut found, |entry| std::cmp::Reverse(entry.0));
+        crate::members::sort::by_key(&mut found, |entry| std::cmp::Reverse(entry.0));
         found.into_iter().map(|(_, f, corner)| (f, corner)).collect()
     }
 
@@ -484,7 +484,7 @@ impl Mesh {
         found
             .into_iter()
             .map(|(v, mut list)| {
-                crate::sort::by_key(&mut list, |entry| std::cmp::Reverse(entry.0));
+                crate::members::sort::by_key(&mut list, |entry| std::cmp::Reverse(entry.0));
                 (v, list.into_iter().map(|(_, f, corner)| (f, corner)).collect())
             })
             .collect()
@@ -634,7 +634,7 @@ impl Mesh {
     /// slot freed and its place taken by the last listed face.
     fn remove_faces(&mut self, faces: &[u32]) {
         let mut order: Vec<u32> = faces.to_vec();
-        crate::sort::by_key(&mut order, |&f| std::cmp::Reverse(self.faces.place(f)));
+        crate::members::sort::by_key(&mut order, |&f| std::cmp::Reverse(self.faces.place(f)));
         order.dedup();
         for f in order {
             self.faces.remove(f);
@@ -1131,7 +1131,7 @@ pub struct MeshExtension {
     seen_assets: RefCell<FxHashSet<String>>,
 }
 
-impl crate::Extension for MeshExtension {
+impl crate::members::Extension for MeshExtension {
     fn teardown(&self) {
         self.meshes.borrow_mut().clear();
         self.users.borrow_mut().clear();
@@ -1191,8 +1191,8 @@ struct Names {
     fluid_fidelity: Option<NameId>,
     texture: Option<NameId>,
     has_skinned_mesh: NameId,
-    editable_mesh: crate::ClassId,
-    mesh_part: crate::ClassId,
+    editable_mesh: crate::members::ClassId,
+    mesh_part: crate::members::ClassId,
 }
 
 fn names(engine: &Engine) -> Option<Rc<Names>> {
@@ -1411,7 +1411,7 @@ fn new_mesh_id(engine: &Engine, mesh: Mesh, fixed_size: Option<bool>) -> Result<
     let names = names(engine).ok_or_else(|| err("EditableMesh is not available"))?;
     let requested = if fixed_size.is_some() { "EditableMesh" } else { "empty EditableMesh" };
     let fixed = fixed_size.unwrap_or(false);
-    let Some(id) = crate::editable::create(engine, names.editable_mesh, Some(requested), || mesh.budget_bytes(fixed)) else {
+    let Some(id) = crate::members::editable::create(engine, names.editable_mesh, Some(requested), || mesh.budget_bytes(fixed)) else {
         return Ok(None);
     };
     core::raw_set_silent(&mut engine.state.borrow_mut(), &engine.reflection, id, names.fixed_size, Value::Bool(fixed));
@@ -1451,13 +1451,13 @@ fn content_uri(value: &LuaValue) -> Option<String> {
 }
 
 /// What the mesh content id `uri` names, as the decoded meshes are kept by: a local file's path, else the asset version
-/// a client reads ([`crate::content_id::asset`]: two spellings of one version are one mesh), else the id as written
+/// a client reads ([`crate::members::content_id::asset`]: two spellings of one version are one mesh), else the id as written
 /// (each kind marked, so `rbxassetid://N?version=2`, which loads nothing, is not version 2's key).
 #[doc(hidden)]
 pub fn asset_key(engine: &Engine, uri: &str) -> String {
     match engine.options.local_file(uri) {
         Some(path) => format!("file {}", path.display()),
-        None => crate::content_id::asset(uri).map_or_else(|| format!("unread {uri}"), |asset| format!("asset {}", asset.file_stem())),
+        None => crate::members::content_id::asset(uri).map_or_else(|| format!("unread {uri}"), |asset| format!("asset {}", asset.file_stem())),
     }
 }
 
@@ -1488,12 +1488,12 @@ fn load_asset(engine: &Engine, uri: &str) -> Result<Arc<Mesh>, String> {
     let path = match engine.options.local_file(uri) {
         Some(path) => path,
         None => {
-            let asset = crate::content_id::asset(uri).ok_or_else(|| format!("{uri}: not an asset id"))?;
-            let cache = crate::state_dir(&engine.options.repo).join("meshes");
+            let asset = crate::members::content_id::asset(uri).ok_or_else(|| format!("{uri}: not an asset id"))?;
+            let cache = crate::members::state_dir(&engine.options.repo).join("meshes");
             let cached = cache.join(asset.file_stem());
             match have(engine, uri, asset, &cache, &cached, false) {
-                Ok(crate::fetches::Have::Here) => {}
-                Ok(crate::fetches::Have::Fetching) => return Err(crate::animation::source::on_its_way(uri)),
+                Ok(crate::members::fetches::Have::Here) => {}
+                Ok(crate::members::fetches::Have::Fetching) => return Err(crate::fetches::on_its_way(uri)),
                 Err(error) => {
                     files::note_unchecked("a mesh failed to load");
                     return Err(error);
@@ -1509,9 +1509,9 @@ fn load_asset(engine: &Engine, uri: &str) -> Result<Arc<Mesh>, String> {
 }
 
 #[cfg(feature = "meshes")]
-fn have(engine: &Engine, uri: &str, asset: crate::content_id::AssetRef, cache: &Path, cached: &Path, again: bool) -> Result<crate::fetches::Have, String> {
-    let wanted = crate::fetches::Wanted { uri, asset, cached, cache, again, fresh: false };
-    crate::fetches::have(engine, &wanted, || {
+fn have(engine: &Engine, uri: &str, asset: crate::members::content_id::AssetRef, cache: &Path, cached: &Path, again: bool) -> Result<crate::members::fetches::Have, String> {
+    let wanted = crate::members::fetches::Wanted { uri, asset, cached, cache, again, fresh: false };
+    crate::members::fetches::have(engine, &wanted, || {
         let uri = uri.to_string();
         Some(Box::new(move |path: &Path| drop(kept_mesh(path, &uri))))
     })
@@ -1525,9 +1525,9 @@ pub fn fetching(engine: &Engine, uri: &str, again: bool) -> bool {
     if engine.options.local_file(uri).is_some() || asset_seen(engine, &asset_key(engine, uri)) {
         return false;
     }
-    let Some(asset) = crate::content_id::asset(uri) else { return false };
-    let cache = crate::state_dir(&engine.options.repo).join("meshes");
-    matches!(have(engine, uri, asset, &cache, &cache.join(asset.file_stem()), again), Ok(crate::fetches::Have::Fetching))
+    let Some(asset) = crate::members::content_id::asset(uri) else { return false };
+    let cache = crate::members::state_dir(&engine.options.repo).join("meshes");
+    matches!(have(engine, uri, asset, &cache, &cache.join(asset.file_stem()), again), Ok(crate::members::fetches::Have::Fetching))
 }
 
 #[cfg(not(feature = "meshes"))]
@@ -1547,11 +1547,11 @@ fn kept_mesh(path: &Path, uri: &str) -> Result<Arc<Mesh>, String> {
     }
     let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     let file = r_object_mesh::decode_mesh(&bytes).map_err(|error| format!("{uri}: {error}"))?;
-    let mesh = crate::alloc::long_lived(|| Arc::new(Mesh::from_file(&file)));
+    let mesh = crate::members::alloc::long_lived(|| Arc::new(Mesh::from_file(&file)));
     if let Some(stamp) = stamp {
         let cache = KEPT_ASSETS.get_or_init(Default::default);
         if let Ok(mut cache) = cache.lock() {
-            crate::alloc::long_lived(|| cache.insert(path.to_path_buf(), (stamp, mesh.clone())));
+            crate::members::alloc::long_lived(|| cache.insert(path.to_path_buf(), (stamp, mesh.clone())));
         }
     }
     Ok(mesh)
@@ -1586,7 +1586,7 @@ fn snapshot_in(engine: &Engine, mesh: &Mesh, folder: &str) -> Result<PathBuf, St
     let bytes = encode(mesh);
     let mut hasher = FxHasher::default();
     bytes.hash(&mut hasher);
-    let directory = crate::state_dir(&engine.options.repo).join(folder);
+    let directory = crate::members::state_dir(&engine.options.repo).join(folder);
     let path = directory.join(format!("{:016x}-{}.mesh", hasher.finish(), bytes.len()));
     if !files::is_file(&path) {
         std::fs::create_dir_all(&directory).map_err(|error| format!("{}: {error}", directory.display()))?;
@@ -1690,7 +1690,7 @@ fn check_triangle_hull(engine: &Engine, mesh: &Mesh, options: &LuaValue) -> Resu
 
 /// CreateMeshPartAsync's options on the part it makes: each "Defaults to" CollisionFidelity.Default, RenderFidelity.Automatic and
 /// FluidFidelity.Automatic "if the option is absent or the `options` table is `nil`" (AssetService.yaml)
-fn set_fidelities(state: &mut State, reflection: &crate::Reflection, hooks: &crate::Hooks, names: &Names, part: InstanceId, options: &LuaValue) {
+fn set_fidelities(state: &mut State, reflection: &crate::members::Reflection, hooks: &crate::members::Hooks, names: &Names, part: InstanceId, options: &LuaValue) {
     for (key, name, default) in [
         ("RenderFidelity", Some(names.render_fidelity), "Automatic"),
         ("CollisionFidelity", Some(names.collision_fidelity), "Default"),
@@ -1738,7 +1738,7 @@ fn mesh_part(lua: &Lua, engine: &Rc<Engine>, mesh_id: InstanceId, options: &LuaV
         set_fidelities(&mut state, reflection, &hooks, &names, part, options);
         if state.mesh_collision.is_some() && let Some(mesh) = extension(engine).meshes.borrow().get(&mesh_id) {
             let key = format!("file {}", path.display());
-            crate::meshes_collision::created(engine, &state, part, &key, mesh, names.collision_fidelity);
+            crate::members::meshes_collision::created(engine, &state, part, &key, mesh, names.collision_fidelity);
         }
         part
     };
@@ -1849,7 +1849,7 @@ fn luau_int64(lua: &Lua, engine: &Engine, args: &Args, at: usize, method: &str) 
         LuaValue::Number(n) => Ok(id_of_number(n.round())),
         other => {
             let to = if called_by_name(lua, method) { format!(" to '{method}'") } else { String::new() };
-            crate::lua::raise_at_caller(format!("invalid argument #{}{to} (int64 expected, got {})", at + 1, crate::lua::typeof_value(engine, other)))
+            crate::members::lua::raise_at_caller(format!("invalid argument #{}{to} (int64 expected, got {})", at + 1, crate::members::lua::typeof_value(engine, other)))
         }
     }
 }
@@ -1885,7 +1885,7 @@ fn datatype_arg<T>(engine: &Engine, args: &Args, at: usize, name: &str, of: fn(&
 fn array_arg(engine: &Engine, args: &Args, at: usize) -> Result<Vec<LuaValue>, Flow> {
     match args.get(at) {
         LuaValue::Nil => Err(err(format!("Argument {at} missing or nil"))),
-        LuaValue::Table(table) if crate::lua::arguments::array(table) => Ok(sequence(table)),
+        LuaValue::Table(table) if crate::members::lua::arguments::array(table) => Ok(sequence(table)),
         value => Err(err(format!("Unable to cast {} to Array", arguments::cast_name(engine, value)))),
     }
 }
@@ -2124,7 +2124,7 @@ fn compose(a: [f32; 12], b: [f32; 12]) -> [f32; 12] {
 /// A pose as kept: its identity CFrames dropped (measured: a pose of identities reads as none), sorted by bone id.
 fn settle_pose(m: &Mesh, mut pose: Vec<(u32, [f32; 12])>) -> Vec<(u32, [f32; 12])> {
     pose.retain(|(_, frame)| *frame != IDENTITY);
-    crate::sort::by_key(&mut pose, |(slot, _)| m.bones.id(BONE, *slot) as u64);
+    crate::members::sort::by_key(&mut pose, |(slot, _)| m.bones.id(BONE, *slot) as u64);
     pose
 }
 
@@ -2146,7 +2146,7 @@ fn pose_values(lua: &Lua, engine: &Engine, m: &Mesh, pose: Option<&Vec<(u32, [f3
 
 pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     if engine.options.physics {
-        crate::meshes_collision::install(engine);
+        crate::members::meshes_collision::install(engine);
     }
     let reflection = engine.reflection.clone();
     let n = |name: &str| reflection.name_id(name);
@@ -2182,7 +2182,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     // A freed mesh or part drops its data and bindings
     let freed = Rc::downgrade(engine);
     engine.hooks.borrow_mut().instance_freed.push(Box::new(move |state, id| {
-        crate::editable::release(state, id);
+        crate::members::editable::release(state, id);
         let Some(engine) = freed.upgrade() else { return };
         let ext = extension(&engine);
         if ext.meshes.borrow_mut().remove(&id).is_some() {
@@ -2196,29 +2196,29 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }
     }));
 
-    behaviors.add_getter(mesh_part_class, mesh_size, crate::services::getter(move |lua, engine, id| {
+    behaviors.add_getter(mesh_part_class, mesh_size, crate::members::services::getter(move |lua, engine, id| {
         let names = names(engine).ok_or_else(|| err("MeshPart is not available"))?;
         let value = mesh_size_of(&engine.state.borrow(), &names, id);
         Ok(convert::to_lua(lua, engine, &value)?)
     }));
     if engine.options.physics && let Some(union) = reflection.class_id("PartOperation") {
-        behaviors.add_getter(union, mesh_size, crate::services::getter(move |lua, engine, id| {
+        behaviors.add_getter(union, mesh_size, crate::members::services::getter(move |lua, engine, id| {
             let state = engine.state.borrow();
             let value = state.dom.at(id).props().get(initial_size).or_else(|| state.dom.raw_get(id, mesh_size));
             Ok(convert::to_lua(lua, engine, value.unwrap_or(&Value::Nil))?)
         }));
     }
     if engine.options.physics && let Some(base) = reflection.class_id("TriangleMeshPart") {
-        behaviors.add_getter(base, collision_fidelity, crate::services::getter(move |lua, engine, id| {
+        behaviors.add_getter(base, collision_fidelity, crate::members::services::getter(move |lua, engine, id| {
             let state = engine.state.borrow();
-            if let Some(item) = crate::meshes_collision::fidelity_name(&state, id).and_then(|name| engine.reflection.enum_item("CollisionFidelity", name)) {
-                return Ok(crate::lua::enum_item_value(lua, engine, item)?);
+            if let Some(item) = crate::members::meshes_collision::fidelity_name(&state, id).and_then(|name| engine.reflection.enum_item("CollisionFidelity", name)) {
+                return Ok(crate::members::lua::enum_item_value(lua, engine, item)?);
             }
             Ok(convert::to_lua(lua, engine, state.dom.raw_get(id, collision_fidelity).unwrap_or(&Value::Nil))?)
         }));
     }
 
-    let mut add = |class: &str, name: &str, f: crate::services::MethodFn| {
+    let mut add = |class: &str, name: &str, f: crate::members::services::MethodFn| {
         if let (Some(class), Some(name)) = (reflection.class_id(class), reflection.name_id(name)) {
             behaviors.add_method(class, name, f);
         }
@@ -2245,7 +2245,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }
         if let Some(source) = content_object(engine, args.get(1)) {
             let mesh = extension(engine).meshes.borrow().get(&source).cloned().unwrap_or_default();
-            engine.state.borrow().sched.charge(mesh.positions.count() as f64 * crate::cost::MESH_COPY_VERTEX);
+            engine.state.borrow().sched.charge(mesh.positions.count() as f64 * crate::members::cost::MESH_COPY_VERTEX);
             return new_mesh(lua, engine, mesh, Some(fixed_size));
         }
         let uri = content_uri(args.get(1)).unwrap_or_default();
@@ -2255,13 +2255,13 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         // (an asset's mesh waits for its load: a thread that cannot yield raises before anything is made, by the rule
         // measured for the engine's other yielding calls, lua/mod.rs NOT_YIELDABLE; a client in a place that is not published
         // raises UnpublishedPlaceNotInStudio here instead, which r-engine, a published game's engine, does not)
-        crate::lua::refuse_unyieldable(&lua.current_thread(), crate::lua::NOT_YIELDABLE)?;
+        crate::members::lua::refuse_unyieldable(&lua.current_thread(), crate::members::lua::NOT_YIELDABLE)?;
         // (measured in Studio 0.747's client, 2026-11-24: an id of no protocol it knows raises; another it cannot load
         // was refused there for the place, so it is not known what that raises)
-        if engine.options.local_file(&uri).is_none() && crate::content_id::unknown_protocol(&uri) {
+        if engine.options.local_file(&uri).is_none() && crate::members::content_id::unknown_protocol(&uri) {
             return Err(err(format!("Failed to load mesh {uri}")));
         }
-        // Studio's wait (crate::cost): the asset's first fetch in the session, else its decode
+        // Studio's wait (crate::members::cost): the asset's first fetch in the session, else its decode
         let first = !asset_seen(engine, &asset_key(engine, &uri));
         let mesh = match load_asset(engine, &uri) {
             Ok(mesh) => (*mesh).clone(),
@@ -2270,15 +2270,15 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 Mesh::default()
             }
         };
-        let wait = if first { crate::cost::MESH_FETCH } else { mesh.positions.count() as f64 * crate::cost::MESH_DECODE_VERTEX };
+        let wait = if first { crate::members::cost::MESH_FETCH } else { mesh.positions.count() as f64 * crate::members::cost::MESH_DECODE_VERTEX };
         let value = new_mesh_id(engine, mesh, Some(fixed_size))?.map_or(Value::Nil, Value::Instance);
-        engine.state.borrow_mut().sched.schedule_call(crate::scheduler::TimerKind::Delay, wait, lua.current_thread(), vec![value]);
+        engine.state.borrow_mut().sched.schedule_call(crate::members::scheduler::TimerKind::Delay, wait, lua.current_thread(), vec![value]);
         Err(Flow::Yield)
     }));
     add("AssetService", "CreateMeshPartAsync", method(|lua, engine, _, args| {
         if let Some(source) = content_object(engine, args.get(1)) {
             let vertices = extension(engine).meshes.borrow().get(&source).map_or(0, |mesh| mesh.positions.count());
-            engine.state.borrow().sched.charge(vertices as f64 * crate::cost::MESH_PART_VERTEX);
+            engine.state.borrow().sched.charge(vertices as f64 * crate::members::cost::MESH_PART_VERTEX);
             return mesh_part(lua, engine, source, args.get(2));
         }
         let Some(uri) = content_uri(args.get(1)) else {
@@ -2304,7 +2304,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             set_fidelities(&mut state, &engine.reflection, &hooks, &names, part, args.get(2));
             if state.mesh_collision.is_some() {
                 let key = asset_key(engine, &uri);
-                crate::meshes_collision::created(engine, &state, part, &key, &mesh, names.collision_fidelity);
+                crate::members::meshes_collision::created(engine, &state, part, &key, &mesh, names.collision_fidelity);
             }
             part
         };
@@ -2320,7 +2320,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         // value "Unable to cast value to Object"; a mesh grown past MeshPart's limit since is applied as it was)
         let source = match args.get(1) {
             LuaValue::Nil => return Err(err("ApplyMesh requires an MeshPart object")),
-            value => crate::lua::raw::instance_id(value).ok_or_else(|| err("Unable to cast value to Object"))?,
+            value => crate::members::lua::raw::instance_id(value).ok_or_else(|| err("Unable to cast value to Object"))?,
         };
         if engine.state.borrow().dom.get(source).map(|instance| instance.class) != Some(names.mesh_part) {
             return Err(err("ApplyMesh requires an MeshPart object"));
@@ -2332,7 +2332,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let content = state.dom.raw_get(source, names.mesh_id).cloned().unwrap_or(Value::Nil);
             // as MeshSize reads it: a part from a file holds its mesh's size as the file's InitialSize
             let mesh_size = mesh_size_of(&state, &names, source);
-            crate::meshes_collision::apply(&mut state, source, id);
+            crate::members::meshes_collision::apply(&mut state, source, id);
             let skinned = matches!(state.dom.raw_get(source, names.has_skinned_mesh), Some(Value::Bool(true)));
             core::raw_set(&mut state, &engine.reflection, &hooks, id, names.mesh_id, content);
             core::raw_set(&mut state, &engine.reflection, &hooks, id, names.mesh_size, mesh_size.clone());
@@ -2349,7 +2349,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         Ok(none())
     }));
 
-    let mut add = |name: &str, f: crate::services::MethodFn| {
+    let mut add = |name: &str, f: crate::members::services::MethodFn| {
         if let (Some(class), Some(name)) = (reflection.class_id("EditableMesh"), reflection.name_id(name)) {
             behaviors.add_method(class, name, f);
         }
@@ -2513,7 +2513,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     }
                     _ => m.bones.live().map(|(i, _)| m.bones.id(kind, i)).collect(),
                 };
-                let each = if kind == VERTEX { crate::cost::LISTED_VERTEX } else { crate::cost::LISTED };
+                let each = if kind == VERTEX { crate::members::cost::LISTED_VERTEX } else { crate::members::cost::LISTED };
                 engine.state.borrow().sched.charge(ids.len() as f64 * each);
                 Ok(values([ids_value(lua, ids.into_iter())?]))
             })
@@ -2676,7 +2676,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             let vertices = m.positions.count();
             Ok((m.remove_unused(), vertices))
         })?;
-        engine.state.borrow().sched.charge(vertices as f64 * crate::cost::REMOVE_UNUSED_VERTEX);
+        engine.state.borrow().sched.charge(vertices as f64 * crate::members::cost::REMOVE_UNUSED_VERTEX);
         Ok(values([ids_value(lua, removed.into_iter())?]))
     }));
     add("GetSize", method(|lua, engine, id, _| {
@@ -2945,7 +2945,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         };
         // (the client's own argument numbers: -1 for a vector, 4 for a uv, 5 for a colour, wherever it is in the array)
         let wrong = |expected: &str, number: i32, value: &LuaValue| {
-            Flow::Error(ScriptError::at_caller(format!("invalid argument #{number} ({expected} expected, got {})", crate::lua::typeof_value(engine, value))))
+            Flow::Error(ScriptError::at_caller(format!("invalid argument #{number} ({expected} expected, got {})", crate::members::lua::typeof_value(engine, value))))
         };
         let fill = |slots: &[u32], items: &[LuaValue], set: &mut dyn FnMut(u32, &LuaValue) -> Result<(), Flow>| -> Result<(), Flow> {
             for (&slot, item) in slots.iter().zip(items) {
@@ -3442,7 +3442,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     best = Some((distance, slot));
                 }
             }
-            engine.state.borrow().sched.charge(m.positions.count() as f64 * crate::cost::LISTED_VERTEX);
+            engine.state.borrow().sched.charge(m.positions.count() as f64 * crate::members::cost::LISTED_VERTEX);
             Ok(best.map_or(0.0, |(_, slot)| m.positions.id(VERTEX, slot)))
         })?;
         Ok(values([LuaValue::Number(found)]))
@@ -3454,7 +3454,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let center = vector3_arg(engine, args, 1)?;
         let ids = with_mesh(engine, id, false, |m| {
             let reach = radius * radius;
-            engine.state.borrow().sched.charge(m.positions.count() as f64 * crate::cost::LISTED_VERTEX);
+            engine.state.borrow().sched.charge(m.positions.count() as f64 * crate::members::cost::LISTED_VERTEX);
             Ok(m.positions.live().filter(|(_, q)| (center - **q).length_squared() <= reach).map(|(slot, _)| m.positions.id(VERTEX, slot)).collect::<Vec<f64>>())
         })?;
         Ok(values([ids_value(lua, ids.into_iter())?]))
@@ -3513,7 +3513,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     add("MergeVertices", method(|lua, engine, id, args| {
         let tolerance = arguments::float_arg(engine, args, 1)? as f32;
         let map = with_mesh(engine, id, true, |m| Ok(m.merge_vertices(tolerance)))?;
-        engine.state.borrow().sched.charge(map.1 as f64 * crate::cost::REMOVE_UNUSED_VERTEX);
+        engine.state.borrow().sched.charge(map.1 as f64 * crate::members::cost::REMOVE_UNUSED_VERTEX);
         let out = lua.create_table()?;
         for (from, to) in map.0 {
             out.raw_set(format!("{}", from as i64), to)?;
@@ -3657,7 +3657,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 
     add("Destroy", method(|_, engine, id, _| {
         let ext = extension(engine);
-        crate::editable::release(&mut engine.state.borrow_mut(), id);
+        crate::members::editable::release(&mut engine.state.borrow_mut(), id);
         ext.meshes.borrow_mut().remove(&id);
         ext.users.borrow_mut().remove(&id);
         ext.dirty.borrow_mut().remove(&id);

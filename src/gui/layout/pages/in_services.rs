@@ -1,10 +1,10 @@
-//! What the crate `services` has of `gui::layout::pages`, which itself is in `gui`
+//! The `gui::layout::pages` operations compiled in `r-engine`.
 
 use super::*;
-use crate::lua::none;
-use crate::lua::raise;
-use crate::services::Behaviors;
-use crate::services::MethodFn;
+use crate::behaviors::lua::none;
+use crate::behaviors::lua::raise;
+use crate::behaviors::services::Behaviors;
+use crate::behaviors::services::MethodFn;
 use std::rc::Rc;
 
 pub(crate) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {

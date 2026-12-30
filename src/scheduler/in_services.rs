@@ -1,4 +1,4 @@
-//! What the crate `services` has of `scheduler`, which itself is in `engine`
+//! The `scheduler` operations compiled in `r-engine-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -16,7 +16,7 @@ pub fn handler_label(engine: &Engine, signal: SignalId, callback: &LuaFunction) 
     let parts: Vec<&str> = source.split(['/', '\\', '.']).filter(|part| !part.is_empty() && *part != "luau" && *part != "lua").collect();
     let short = parts[parts.len().saturating_sub(2)..].join("/");
     let line = info.line_defined.map(|line| format!(":{line}")).unwrap_or_default();
-    crate::microprofile::intern(&format!("{name} · {short}{line}"))
+    crate::dispatch::microprofile::intern(&format!("{name} · {short}{line}"))
 }
 
 fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
@@ -39,7 +39,7 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
             if let Some((callback, _, label)) = begun {
                 let args = job_args(lua, engine, &job.args, sender_vm, &|| super::super::lua::vms::connection_vm(lua, engine, connection))?;
                 let thread = lua.create_thread(callback)?;
-                crate::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
+                crate::dispatch::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                 super::super::lua::actors::defer_parallel(engine, thread, args);
             }
         }
@@ -59,10 +59,10 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
                 state.sched.clear_task_state(&answer.caller);
                 deferred
             };
-            if !crate::scripts::may_resume(&engine.state.borrow(), &answer.caller) {
+            if !crate::dispatch::scripts::may_resume(&engine.state.borrow(), &answer.caller) {
                 return Ok(());
             }
-            let _scope = crate::microprofile::scope("Resume thread");
+            let _scope = crate::dispatch::microprofile::scope("Resume thread");
             if can_resume(engine, &answer.caller) {
                 if answer.mark_crossed {
                     super::super::lua::vms::cross_next();
@@ -91,11 +91,11 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
                 deferred
             };
             // (a thread a stopped script's run left queued never resumes, and costs nothing: scripts.rs)
-            if !crate::scripts::may_resume(&engine.state.borrow(), &thread) {
+            if !crate::dispatch::scripts::may_resume(&engine.state.borrow(), &thread) {
                 return Ok(());
             }
             let args = job_args(lua, engine, &job.args, sender_vm, &|| super::super::lua::vms::thread_vm_for(engine, lua, &thread))?;
-            let _scope = crate::microprofile::scope("Resume thread");
+            let _scope = crate::dispatch::microprofile::scope("Resume thread");
             // (a thread a signal's Wait parked: its resumption is booked to its wait)
             charge_dispatch_to(lua, engine, &thread, job.resume_cost, 0);
             if can_resume(engine, &thread) {
@@ -107,15 +107,15 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
         }
         JobTarget::Handler { connection, kind } | JobTarget::TweenHandler { connection, kind, .. } => {
             // (a stopped script's connection runs no handler: it disconnects here, as the signal reaches it: scripts.rs)
-            if !crate::scripts::handler_may_run(&mut engine.state.borrow_mut(), connection) {
+            if !crate::dispatch::scripts::handler_may_run(&mut engine.state.borrow_mut(), connection) {
                 return Ok(());
             }
-            let census = crate::census::handler_site(engine, connection);
+            let census = crate::dispatch::census::handler_site(engine, connection);
             let (kept, connector) = engine.state.borrow_mut().signals.take_threads(connection);
             // A kept handler thread already adopted its connecting thread's owner tag; skip `scripts::maker` unless
             // a fresh thread must be created or an Actor VM crossing needs the connecting thread's original globals.
             let maker = if kept.is_none() || (sender_vm.is_some() && engine.has_actor_vm.get()) {
-                crate::scripts::maker(engine, connection)
+                crate::dispatch::scripts::maker(engine, connection)
             } else {
                 None
             };
@@ -130,12 +130,12 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
                 };
                 let args = job_args(lua, engine, &job.args, sender_vm, &receiver)?;
                 let sample = sample_handler(engine, signal, &callback);
-                let _scope = crate::microprofile::enabled()
-                    .then(|| crate::microprofile::scope(handler_label(engine, signal, &callback)));
-                let thread = super::super::lua::globals::handler_thread(lua, kept, connector, maker, callback, || crate::scripts::maker(engine, connection))?;
-                crate::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
+                let _scope = crate::dispatch::microprofile::enabled()
+                    .then(|| crate::dispatch::microprofile::scope(handler_label(engine, signal, &callback)));
+                let thread = super::super::lua::globals::handler_thread(lua, kept, connector, maker, callback, || crate::dispatch::scripts::maker(engine, connection))?;
+                crate::dispatch::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                 if let Some(site) = census {
-                    crate::census::handler_ran(site, &thread);
+                    crate::dispatch::census::handler_ran(site, &thread);
                 }
                 let dispatch = DispatchPrice { seconds: job.resume_cost, kind };
                 run_handler(lua, engine, connection, signal, &thread, args, dispatch);
@@ -149,7 +149,7 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
                 if state.collection.departures.local != Some(player) || state.dom.get(player).is_none() {
                     return Ok(());
                 }
-                crate::services::players::reset_player_gui(&mut state, &engine.reflection, &engine.hooks.borrow(), player);
+                crate::dispatch::services::players::reset_player_gui(&mut state, &engine.reflection, &engine.hooks.borrow(), player);
             }
             if engine.state.borrow().sched.has_at_once() {
                 run_at_once(lua, engine)?;
@@ -158,10 +158,10 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
         JobTarget::DisconnectAll(id) => {
             super::super::instance::release_retired(&mut engine.state.borrow_mut(), id);
         }
-        JobTarget::Start(key) => crate::scripts::run_start(lua, engine, key)?,
-        JobTarget::DisconnectRun(key) => crate::scripts::disconnect_run(&mut engine.state.borrow_mut(), key),
-        JobTarget::Collection(id) => crate::services::collections::run_job(lua, engine, id, &job.args)?,
-        JobTarget::ChatActive => crate::services::core_settings::chat_active(&mut engine.state.borrow_mut()),
+        JobTarget::Start(key) => crate::dispatch::scripts::run_start(lua, engine, key)?,
+        JobTarget::DisconnectRun(key) => crate::dispatch::scripts::disconnect_run(&mut engine.state.borrow_mut(), key),
+        JobTarget::Collection(id) => crate::dispatch::services::collections::run_job(lua, engine, id, &job.args)?,
+        JobTarget::ChatActive => crate::dispatch::services::core_settings::chat_active(&mut engine.state.borrow_mut()),
         JobTarget::ReleaseLoads => super::super::lua::loading::in_services::release_loads(lua, engine),
     }
     Ok(())
@@ -366,12 +366,12 @@ fn run_timers_in(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64
             let resumable = can_resume(engine, &timer.thread);
             if resumable {
                 let price = match timer.kind {
-                    TimerKind::Wait | TimerKind::LegacyWait => crate::cost::RESUMED_WAIT,
-                    TimerKind::Delay => crate::cost::RESUMED_DELAY,
+                    TimerKind::Wait | TimerKind::LegacyWait => crate::dispatch::cost::RESUMED_WAIT,
+                    TimerKind::Delay => crate::dispatch::cost::RESUMED_DELAY,
                 };
                 charge_dispatch_to(lua, engine, &timer.thread, price, 0);
-                if crate::profiler::attribution::on() {
-                    crate::profiler::attribution::resumed(price);
+                if crate::dispatch::profiler::attribution::on() {
+                    crate::dispatch::profiler::attribution::resumed(price);
                 }
             }
             let args = match timer.kind {
@@ -438,11 +438,11 @@ fn run_timers_in(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64
     // the pass from a later physics step; tools/parity/probes/camera_cutoff.luau.
     let server = engine.options.server();
     if server {
-        crate::luau_profile::engine_step("physics", || crate::world::broadphase::index_parts(engine));
+        crate::dispatch::luau_profile::engine_step("physics", || crate::dispatch::world::broadphase::index_parts(engine));
         // A server's style pass: after the task.wait / task.delay resumptions and before the deferred threads they leave (a
         // thread they deferred reads the new styles), its signals after the Heartbeat handlers (measured in Roblox 0.747, a
         // server's game script: tools/parity/probes/style_signals.luau; styles/resolve.rs holds them back)
-        crate::styles::pass(engine);
+        crate::dispatch::styles::pass(engine);
     }
     // (the pass, the Heartbeat handlers and the flush after them share the script timeout's timer, while each task.wait /
     // task.delay resumption before the pass has its own: measured, a 0.747 headless client and a server, a deferred thread
@@ -452,7 +452,7 @@ fn run_timers_in(lua: &Lua, engine: &Rc<Engine>, legacy: bool, limit: Option<f64
     engine.state.borrow_mut().sched.heartbeat_point = Some(point);
     // (Heartbeat's handlers are those it has now: what the pass connects runs from the next frame, services/mod.rs; Studio's
     // edit session alike, a handler and a Heartbeat:Wait() begun in the pass: tools/parity/probes/edit_points.luau)
-    crate::services::freeze_heartbeat(engine);
+    crate::dispatch::services::freeze_heartbeat(engine);
     // Studio 0.751, Immediate client. Heartbeat handlers see the timer's work before either a
     // function or a suspended thread deferred by that timer. The Heartbeat hook drains both.
     if ran_timer && !server && !engine.options.edit_mode() && engine.state.borrow().sched.signal_mode == in_base::SignalMode::Immediate {
@@ -560,30 +560,6 @@ pub fn run_hooks(lua: &Lua, engine: &Rc<Engine>, phase: Phase, delta: f64) -> Lu
     result
 }
 
-/// A Heartbeat's handlers (after its resumptions), with delta `delta` (float32), or the real one of a frame that ran over.
-#[doc(hidden)]
-pub fn heartbeat_handlers(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
-    let delta = engine.state.borrow_mut().sched.beat.take().unwrap_or(delta);
-    run_hooks(lua, engine, Phase::Heartbeat, delta)?;
-    // On an Immediate server Heartbeat still sees the preceding value. Its new delta advances
-    // the tween after the handlers, with Changed running before completion (Studio 0.751).
-    if engine.options.server() && engine.state.borrow().sched.immediate_tweens(true) {
-        step_tweens(lua, engine, delta)?;
-    }
-    flush_deferred(lua, engine)?;
-    // (Heartbeat's parallel point, before the log's delivery: lua/actors.rs)
-    super::super::lua::actors::parallel_point(lua, engine)?;
-    // (what the frame's scripts changed of a client's own character's mood: world/character_mood.rs)
-    crate::world::character_mood::frame_end(lua, engine);
-    let point = engine.state.borrow_mut().sched.heartbeat_point.take();
-    drop(point);
-    // (a playing client's lines wait for its render step: `render`)
-    if engine.options.server() || engine.state.borrow().sched.edit_mode {
-        deliver_log(lua, engine)?;
-    }
-    Ok(())
-}
-
 /// LogService.MessageOut: the lines logged since the last delivery, each with its MessageType and a context table, handlers
 /// called later-connected first; a line a MessageOut handler logs reaches no handler. The third argument is always a table
 /// (measured, client, server and edit session: select("#") is 3 for print and warn too): a LogService method's converted
@@ -624,11 +600,11 @@ fn deliver_early_log(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 }
 
 /// [`deliver_log`]'s lines to MessageOut's handlers, none where LogService or its MessageOut was never made
-fn deliver_lines(lua: &Lua, engine: &Rc<Engine>, lines: &mut Vec<crate::LogLine>) -> LuaResult<()> {
+fn deliver_lines(lua: &Lua, engine: &Rc<Engine>, lines: &mut Vec<crate::dispatch::LogLine>) -> LuaResult<()> {
     let game = engine.world().game;
     let (signal, message_types) = {
         let mut state = engine.state.borrow_mut();
-        let Some(log) = crate::services::log_service_in(&state, game) else { return Ok(()) };
+        let Some(log) = crate::dispatch::services::log_service_in(&state, game) else { return Ok(()) };
         let Some(event) = state.collection.message_out else { return Ok(()) };
         let Some(signal) = state.dom.at(log).cold().signals.as_ref().and_then(|signals| signals.event(event)) else {
             return Ok(());
@@ -658,7 +634,7 @@ fn deliver_lines(lua: &Lua, engine: &Rc<Engine>, lines: &mut Vec<crate::LogLine>
                 }
             },
         };
-        result = crate::lua::instance::fire_immediate(lua, engine, signal, &[Value::String(crate::value::Str::from(&*line.text)), Value::EnumItem(item), context]);
+        result = crate::dispatch::lua::instance::fire_immediate(lua, engine, signal, &[Value::String(crate::dispatch::value::Str::from(&*line.text)), Value::EnumItem(item), context]);
         if result.is_err() {
             break;
         }
@@ -680,7 +656,7 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         let client = !engine.options.server() && !state.sched.edit_mode;
         let place = state.sched.know_place(instances, client);
         state.sched.touched.borrow_mut().begin_frame(frame);
-        crate::boundary::begin_frame(lua.state(), delta);
+        crate::dispatch::boundary::begin_frame(lua.state(), delta);
         state.sched.begin_phase();
         profile::count("renderSteps", 1);
         // (the real time since the last render step where a frame ran over: RenderStepped's, PreRender's and the bindings' dt and the
@@ -689,16 +665,16 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         (delta, state.sched.cold_tracking, state.sched.edit_mode, place)
     };
     if let Some((weight, moved)) = place {
-        crate::profiler::repriced(lua, weight, moved);
+        crate::dispatch::profiler::repriced(lua, weight, moved);
     }
     let server = engine.options.server();
     // A client's and edit mode's render step keeps subnormals, where the rest of the frame flushes them (lua/float_mode.rs); a
     // server has none
-    let _float_mode = (!server).then(|| crate::lua::float_mode::Keep::enter(lua));
+    let _float_mode = (!server).then(|| crate::dispatch::lua::float_mode::Keep::enter(lua));
     // The VM's tables, closures and functions go cold with the instances (cost.rs LUAU_COLD_TABLE): a VM that interprets its
     // scripts (their Luau is charged) counts their first touch in a frame from the first frame on
     if cold {
-        crate::cost::cold_frame(lua);
+        crate::dispatch::cost::cold_frame(lua);
     } else {
         start_cold_tracking(lua, engine);
     }
@@ -709,7 +685,7 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         take_early_log(engine);
     }
     // (edit mode's style pass warnings, for MessageOut at the render step's end)
-    let mut pass_lines: Vec<crate::LogLine> = Vec::new();
+    let mut pass_lines: Vec<crate::dispatch::LogLine> = Vec::new();
     // (a host's input step: its events' handlers run before the bindings, each event's before the next one's)
     run_hooks(lua, engine, Phase::Input, delta)?;
     run_phase(lua, engine, Phase::RenderStep, "renderBindings", delta)?;
@@ -733,11 +709,11 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         // (the pass's own events, IsActive's Changed, wait for its StyledPropertiesChanged, which the state pass releases)
         let (pass_events, queued, early) = {
             let mut state = engine.state.borrow_mut();
-            if crate::styles::pass_pending(&mut state, false) {
+            if crate::dispatch::styles::pass_pending(&mut state, false) {
                 state.sched.hold(true);
                 let mark = state.sched.held.len();
                 drop(state);
-                crate::styles::pass_ready(engine);
+                crate::dispatch::styles::pass_ready(engine);
                 let mut state = engine.state.borrow_mut();
                 let sched = &mut state.sched;
                 sched.hold(false);
@@ -754,7 +730,7 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         }
         // (a pass over nothing runs nothing: skipped)
         if queued > 0 && !immediate {
-            crate::services::freeze_render_events(engine);
+            crate::dispatch::services::freeze_render_events(engine);
             flush_deferred_first(lua, engine, queued)?;
         }
         // (RenderStepped's and PreRender's handlers and the flush after them share the script timeout's timer, each binding has its
@@ -781,12 +757,12 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         step_tweens_held(lua, engine, &[Phase::TweenStep, Phase::Tween], delta)?;
         let pass_events = {
             let mut state = engine.state.borrow_mut();
-            if crate::styles::pass_pending(&mut state, false) {
+            if crate::dispatch::styles::pass_pending(&mut state, false) {
                 let logged = state.sched.log_queue.len();
                 state.sched.hold(true);
                 let mark = state.sched.held.len();
                 drop(state);
-                crate::styles::pass_ready(engine);
+                crate::dispatch::styles::pass_ready(engine);
                 let mut state = engine.state.borrow_mut();
                 let sched = &mut state.sched;
                 sched.hold(false);
@@ -818,11 +794,11 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
     // (the input state a PreRender hook stored this frame (a touch screen's, r-interface) restyles now, before the frame is laid out and
     // drawn; its StyledPropertiesChanged comes in the flush below, before Heartbeat; styles/resolve.rs state_pass)
     if !server {
-        crate::styles::state_pass(engine);
+        crate::dispatch::styles::state_pass(engine);
     }
     run_hooks(lua, engine, Phase::Render, delta)?;
     if !server {
-        crate::world::joints::unread::frame_drawn(engine);
+        crate::dispatch::world::joints::unread::frame_drawn(engine);
     }
     flush_deferred(lua, engine)?;
     // (a playing client's render-step lines, the style pass's warnings among them: deliver_log; edit mode's pass warnings)
@@ -862,7 +838,7 @@ pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item 
         if skipped == 0 {
             return 0;
         }
-        if crate::testing::on() {
+        if crate::dispatch::testing::on() {
             SKIPPED.with(|total| total.set(total.get() + u64::from(skipped)));
         }
         // The work clock over frames with no work in them (frame_idle: none waits), in closed form: each frame's start takes in what
@@ -888,7 +864,7 @@ pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item 
         (skipped, sched.cold_tracking, sched.idle_hooks.clone(), place)
     };
     if let Some((weight, moved)) = place {
-        crate::profiler::repriced(lua, weight, moved);
+        crate::dispatch::profiler::repriced(lua, weight, moved);
     }
     // (each render step begins a frame of the VM's cold touches, the first one that interprets scripts starting them: render)
     let mut frames = skipped;
@@ -898,10 +874,10 @@ pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item 
     }
     if engine.state.borrow().sched.cold_tracking {
         for _ in 0..frames {
-            crate::cost::cold_frame(lua);
+            crate::dispatch::cost::cold_frame(lua);
         }
     }
-    crate::services::freeze_heartbeat(engine);
+    crate::dispatch::services::freeze_heartbeat(engine);
     super::super::lua::raw::skip_collect_frames(engine, skipped);
     for hook in hooks.iter() {
         if let Some(skipped_frames) = &hook.skipped {

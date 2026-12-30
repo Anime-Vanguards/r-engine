@@ -31,22 +31,22 @@ use mlua::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{camera, frame, joints, query::Shape};
-use crate::{
+use crate::scene::{
     Engine, InstanceId, NameId, Reflection, State, lua::{Args, Flow, Ret, instance_value, raise, values},
     value::Value,
 };
 
 #[doc(hidden)]
-pub use r_engine_engine::world::parts::in_engine;
+pub use crate::world::parts::in_engine;
 #[doc(hidden)]
-pub use r_engine_physics::world::parts::in_physics;
+pub use crate::spatial::world::parts::in_physics;
 pub(crate) use in_engine::no_collision_ends;
 
 
 #[doc(hidden)]
 pub fn charge(engine: &Engine, seconds: f64) {
     engine.state.borrow().sched.charge(seconds);
-    crate::boundary::add_cost(seconds);
+    crate::scene::boundary::add_cost(seconds);
 }
 
 /// A new table of instances (each call its own: a client's lists are fresh, unfrozen tables).
@@ -501,7 +501,7 @@ fn loose_joints(state: &mut State, reflection: &Reflection, part: InstanceId, wo
     let unlisted: Vec<_> = ["NoCollisionConstraint", "AnimationConstraint", "RigidConstraint"].iter().filter_map(|text| reflection.class_id(text)).collect();
     let Some(setup) = state.joints.setup.clone() else { return (single, double) };
     let modes = joints::listed::Modes::new(reflection);
-    let classes: Vec<_> = (0..reflection.classes.len() as crate::ClassId)
+    let classes: Vec<_> = (0..reflection.classes.len() as crate::scene::ClassId)
         .filter(|&class| reflection.class(class).is_a(constraint) && !unlisted.iter().any(|&other| reflection.class(class).is_a(other)))
         .collect();
     for class in classes {
@@ -805,7 +805,7 @@ pub fn can_collide_with(engine: &Engine, id: InstanceId, other: InstanceId) -> R
     };
     let world = world.expect("checked");
     drop(state);
-    let (mask, _) = crate::services::physics::query_mask(engine, world, &name);
+    let (mask, _) = crate::scene::services::physics::query_mask(engine, world, &name);
     let Some((mask, id_name)) = mask else { return Ok(true) };
     let state = engine.state.borrow();
     Ok(match state.dom.raw_get(other, id_name) {
@@ -848,7 +848,7 @@ pub fn normal_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Re
     if value.is_nil() {
         return raise(format!("Argument {at} missing or nil"));
     }
-    let item = engine.reflection.enum_id("NormalId").and_then(|id| crate::lua::convert::coerce_enum(lua, engine, id, value));
+    let item = engine.reflection.enum_id("NormalId").and_then(|id| crate::scene::lua::convert::coerce_enum(lua, engine, id, value));
     match item {
         Some(item) => Ok(engine.reflection.enum_item_info(item).name.to_string()),
         None => raise(format!("Unable to cast {} to NormalId", camera::cast_name(engine, value))),
@@ -903,7 +903,7 @@ pub fn attachment_constraints(engine: &Engine, id: InstanceId) -> Vec<InstanceId
     };
     let game = engine.world().game;
     let mut state = engine.state.borrow_mut();
-    let classes: Vec<_> = (0..reflection.classes.len() as crate::ClassId).filter(|&class| reflection.class(class).is_a(constraint)).collect();
+    let classes: Vec<_> = (0..reflection.classes.len() as crate::scene::ClassId).filter(|&class| reflection.class(class).is_a(constraint)).collect();
     let mut found = Vec::new();
     for class in classes {
         for held in state.dom.instances_of_class(class) {

@@ -1,9 +1,9 @@
-//! What the crate `services` has of `services::physics`, which itself is in `guiserv`
+//! The `services::physics` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::instance as core;
-use crate::services::physics::in_physics::GroupsInPhysics as _;
-use crate::services::physics::in_world::GroupsInWorld as _;
+use crate::dispatch::instance as core;
+use crate::dispatch::services::physics::in_physics::GroupsInPhysics as _;
+use crate::dispatch::services::physics::in_world::GroupsInWorld as _;
 use std::cell::Cell;
 
 /// What a WorldModel with UseWorkspaceCollisionGroups true warns once, after its full name and ": " (Studio 0.748)
@@ -18,7 +18,7 @@ thread_local! {
 /// Counts instances a group change looked at ([`LOOKED_AT`], tests)
 #[doc(hidden)]
 pub fn looked_at(_count: usize) {
-    if crate::testing::on() {
+    if crate::dispatch::testing::on() {
         LOOKED_AT.with(|looked| looked.set(looked.get() + _count as u64));
     }
 }
@@ -51,18 +51,18 @@ impl Resolved {
     /// [`Resolved::charge`] where the state is borrowed already.
     #[doc(hidden)]
     pub fn charge_in(self, state: &State) {
-        self.charge_at(state, crate::cost::COLLISION_GROUP_PART, crate::cost::COLLISION_GROUP_CHANGED);
+        self.charge_at(state, crate::dispatch::cost::COLLISION_GROUP_PART, crate::dispatch::cost::COLLISION_GROUP_CHANGED);
     }
 
     /// What a client spends on them taking in a snapshot of its server's groups (cost.rs CLIENT_GROUP_PART, CLIENT_GROUP_CHANGED),
     /// and r-engine's walks.
     fn charge_client(self, engine: &Engine) {
-        self.charge_at(&engine.state.borrow(), crate::cost::CLIENT_GROUP_PART, crate::cost::CLIENT_GROUP_CHANGED);
+        self.charge_at(&engine.state.borrow(), crate::dispatch::cost::CLIENT_GROUP_PART, crate::dispatch::cost::CLIENT_GROUP_CHANGED);
     }
 
     fn charge_at(self, state: &State, part: f64, changed: f64) {
         let parts = self.parts as f64 * part + self.changed as f64 * changed;
-        charge_on(state, parts + self.ordered + self.walked as f64 * crate::cost::FIND_NODE);
+        charge_on(state, parts + self.ordered + self.walked as f64 * crate::dispatch::cost::FIND_NODE);
     }
 }
 
@@ -159,7 +159,7 @@ impl GroupsInServices for Groups {
         if !self.uses_workspace(&engine.state.borrow(), model) || self.warned.borrow().contains(&model) {
             return;
         }
-        let name = crate::lua::instance::full_name(engine, model);
+        let name = crate::dispatch::lua::instance::full_name(engine, model);
         self.warned.borrow_mut().insert(model);
         engine.warn(format!("{name}: {OWN_GROUPS_UNUSED}"));
     }
@@ -203,7 +203,7 @@ impl GroupsInServices for Groups {
             // (a snapshot that changed masks alone: the client works out its parts in those groups again, at what it spends on
             // them, cost.rs CLIENT_GROUP_MASK_PART; it changes no id)
             let (_, grouped) = self.parts_in(engine, changed);
-            charge_on(&engine.state.borrow(), grouped as f64 * crate::cost::CLIENT_GROUP_MASK_PART);
+            charge_on(&engine.state.borrow(), grouped as f64 * crate::dispatch::cost::CLIENT_GROUP_MASK_PART);
         }
     }
 
@@ -243,7 +243,7 @@ impl GroupsInServices for Groups {
     fn resolve_placed(&self, engine: &Engine) -> Resolved {
         let Some(data_model) = engine.world.get() else { return Resolved::default() };
         let mut parts = Vec::new();
-        crate::world::query::placed_parts(engine, &mut parts);
+        crate::dispatch::world::query::placed_parts(engine, &mut parts);
         let reflection = &engine.reflection;
         let hooks = engine.hooks.borrow();
         let mut state = engine.state.borrow_mut();
@@ -266,8 +266,8 @@ impl GroupsInServices for Groups {
                 changes.push((part, id));
             }
         }
-        let steps = crate::world::broadphase::sort_by_order(&state.dom, data_model.workspace, &mut changes, |(part, _)| *part);
-        let mut resolved = Resolved { parts: parts.len(), ordered: crate::world::broadphase::order_cost(steps, changes.len()), ..Resolved::default() };
+        let steps = crate::dispatch::world::broadphase::sort_by_order(&state.dom, data_model.workspace, &mut changes, |(part, _)| *part);
+        let mut resolved = Resolved { parts: parts.len(), ordered: crate::dispatch::world::broadphase::order_cost(steps, changes.len()), ..Resolved::default() };
         for (part, id) in changes {
             resolved.changed += usize::from(core::raw_set(&mut state, reflection, &hooks, part, self.group_id, id));
         }

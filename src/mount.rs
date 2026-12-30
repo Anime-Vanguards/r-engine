@@ -4,7 +4,7 @@
 //!
 //! [`mount_project`] does all of it. A host that adds its own setup between the player joining and
 //! the Studio hierarchy (r-interface loads its story host there and sets
-//! [`crate::project::ProjectState::client_gui_mount`]) calls [`begin_project`], does its part, then
+//! [`crate::startup::project::ProjectState::client_gui_mount`]) calls [`begin_project`], does its part, then
 //! [`Mounting::finish`]. R_INTERFACE_ENGINE_TIMINGS=1 prints phase timings; R_INTERFACE_ENGINE_DUMP=<file> writes
 //! every instance after the mount.
 //!
@@ -34,7 +34,7 @@ pub mod in_project {
 #[doc(hidden)]
 pub use r_engine_engine::mount::in_engine;
 #[doc(hidden)]
-pub use r_engine_services::mount::in_services;
+pub use r_engine_engine::dispatch::mount::in_services;
 pub(crate) mod in_motion;
 use in_project::lua_error;
 pub use in_project::{Project, ProjectSpec, place_roots};
@@ -65,13 +65,13 @@ pub(crate) fn begin_project_with_prescan(
     let mut prescan = prescan.unwrap_or_else(|| project::Prescan::start_for(&spec.roots, &place_roots, &engine.reflection));
     let mut next_scan = spec.rojo.as_ref().map_or(0, |tree| prescan.start_rojo(&tree.mounts, &engine.reflection));
     engine_lua::start(lua, engine).map_err(lua_error)?;
-    mounting.rigs = Some(crate::world::humanoid::in_engine::RigsMounting::new(engine));
+    mounting.rigs = Some(crate::startup::world::humanoid::in_engine::RigsMounting::new(engine));
     // Scheduler.MainThread (Engine.Start runs on the main thread)
     engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
     // In a bare Edit place a Parent handler runs inside the assignment (Studio 0.751). A setting loaded
     // from the place takes precedence before scripts run (scheduler::read_signal_mode).
     if engine.options.edit_mode() {
-        engine.state.borrow_mut().sched.signal_mode = crate::scheduler::SignalMode::Immediate;
+        engine.state.borrow_mut().sched.signal_mode = crate::startup::scheduler::SignalMode::Immediate;
     }
     mounting.phase(engine, "start");
 
@@ -120,7 +120,7 @@ pub(crate) fn begin_project_with_prescan(
         project::migrate_place_lighting(engine);
     }
     if let Some(dir) = &spec.snapshot_dir {
-        crate::files::note_listing(std::path::Path::new(dir));
+        crate::startup::files::note_listing(std::path::Path::new(dir));
         match std::fs::read_dir(dir) {
             Ok(read) => {
                 for entry in read.flatten() {
@@ -179,7 +179,7 @@ pub(crate) fn begin_project_with_prescan(
     // (Rojo's Ref attributes, once everything a project builds is there)
     project::resolve_rojo_refs(engine);
     drop(body_colors);
-    crate::world::terrain_saved::load(engine);
+    crate::startup::world::terrain_saved::load(engine);
     project::mount_stand_in_packages(engine, &place_roots);
     join_local_player(engine);
     mounting.phase(engine, "stand-ins, player");

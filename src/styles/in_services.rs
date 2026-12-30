@@ -1,7 +1,7 @@
-//! What the crate `services` has of `styles`, which itself is in `gui`
+//! The `styles` operations compiled in `r-engine`.
 
 use super::*;
-use crate::in_engine::Engine;
+use crate::behaviors::in_engine::Engine;
 use std::rc::Rc;
 
 /// Installs the style classes' behaviours and the hooks that keep their lists and note what the pass takes.
@@ -56,11 +56,11 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let Some(plugins) = class("PluginGuiService") else { return };
     let Some(base) = class("StyleBase") else { return };
     let (Some(gui_base), Some(corner), Some(is_active), Some(data_model)) =
-        (class("GuiBase2d"), class("UICorner"), id("IsActive"), reflection.k(crate::reflection::KClass::DataModel))
+        (class("GuiBase2d"), class("UICorner"), id("IsActive"), reflection.k(crate::behaviors::reflection::KClass::DataModel))
     else {
         return;
     };
-    use crate::reflection::K;
+    use crate::behaviors::reflection::K;
     let corners = [K::TopLeftRadius as NameId, K::TopRightRadius as NameId, K::BottomRightRadius as NameId, K::BottomLeftRadius as NameId];
     let names = Names {
         rule,

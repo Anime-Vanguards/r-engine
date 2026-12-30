@@ -1,4 +1,4 @@
-//! What the crate `physics` has of `world::query`, which itself is in `physics`
+//! The `world::query` operations compiled in `r-engine-engine`.
 
 use super::*;
 
@@ -42,7 +42,7 @@ impl FilterInPhysics for Filter {
         // FilterType Exclude by default, Include also for the legacy Whitelist
         self.include = match get("FilterType") {
             LuaValue::UserData(ud) => ud
-                .borrow::<crate::lua::types::LEnumItem>()
+                .borrow::<crate::spatial::lua::types::LEnumItem>()
                 .map(|item| matches!(&*engine.reflection.enum_item_info(item.0).name, "Include" | "Whitelist"))
                 .unwrap_or(false),
             _ => false,
@@ -76,6 +76,6 @@ impl FilterInPhysics for Filter {
             self.respect_can_collide = false;
             self.group_mask = None;
         }
-        charge_query(engine, list_reads([descendants, excluded, included]) + if named { crate::cost::QUERY_PARAMS_GROUP } else { 0.0 });
+        charge_query(engine, list_reads([descendants, excluded, included]) + if named { crate::spatial::cost::QUERY_PARAMS_GROUP } else { 0.0 });
     }
 }

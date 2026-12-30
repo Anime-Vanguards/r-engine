@@ -1,13 +1,13 @@
-//! What the crate `services` has of `world::camera`, which itself is in `world`
+//! The `world::camera` operations compiled in `r-engine`.
 
 use super::*;
-use crate::lua::convert;
+use crate::behaviors::lua::convert;
 use glam::Vec3;
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
 use super::super::method;
-use crate::lua::instance_id;
+use crate::behaviors::lua::instance_id;
 
 /// Makes `camera` the CurrentCamera (none for nil). When that changes it, every other Camera that is a child of the Workspace is
 /// parented to nil, in child order, after the Workspace's Changed (in play mode: edit mode keeps the plain write).
@@ -147,13 +147,13 @@ pub fn install(engine: &Rc<Engine>) {
     super::super::camera_moves::install_aliases(engine);
     // (the simulation step runs in play mode only; a server has no render step)
     let mut state = engine.state.borrow_mut();
-    let idle = crate::scheduler::IdleHook { idle: Rc::new(settled), skipped: None };
-    state.sched.add_idle_hook(crate::scheduler::Phase::Simulation, Rc::new(|_, engine, _| {
+    let idle = crate::behaviors::scheduler::IdleHook { idle: Rc::new(settled), skipped: None };
+    state.sched.add_idle_hook(crate::behaviors::scheduler::Phase::Simulation, Rc::new(|_, engine, _| {
         settle_current(engine);
         Ok(())
     }), idle);
     if !engine.options.server() && !engine.options.edit_mode() {
-        state.sched.add_hook(crate::scheduler::Phase::PreRender, Rc::new(|_, engine, _| {
+        state.sched.add_hook(crate::behaviors::scheduler::Phase::PreRender, Rc::new(|_, engine, _| {
             promote_current(engine);
             Ok(())
         }));

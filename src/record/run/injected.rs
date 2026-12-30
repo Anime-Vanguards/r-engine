@@ -12,7 +12,7 @@ pub(super) fn note(lua: &Lua, event: &str) -> LuaResult<()> {
     lua.set_named_registry_value(&format!("r-engine.FireEvent.{event}"), true)
 }
 
-pub(super) fn planned(lua: &Lua, source: &[u8], reflection: &crate::Reflection) -> LuaResult<()> {
+pub(super) fn planned(lua: &Lua, source: &[u8], reflection: &crate::session::Reflection) -> LuaResult<()> {
     if !source.windows(b"FireEvent".len()).any(|s| s == b"FireEvent") {
         return Ok(());
     }

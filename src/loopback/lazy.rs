@@ -17,14 +17,14 @@
 
 
 use super::{Endpoint, Side};
-use crate::{Engine, InstanceId};
+use crate::dispatch::{Engine, InstanceId};
 #[cfg(feature = "bundles")]
-use {super::bridge::Msg, crate::dom::flags};
+use {super::bridge::Msg, crate::dispatch::dom::flags};
 
 #[doc(hidden)]
 pub use r_engine_kinds::loopback::lazy::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::loopback::lazy::in_engine;
+pub use crate::loopback::lazy::in_engine;
 pub use in_kinds::Lazy;
 pub use in_engine::materialized;
 
@@ -71,7 +71,7 @@ fn pair_here(engine: &Engine, end: &Endpoint, id: InstanceId, side: Side) -> Opt
         Side::Client => to_client(engine, end, under)?,
         Side::Server => to_server_here(engine, end, under)?,
     };
-    crate::lua::instance::materialize(engine, under);
+    crate::dispatch::lua::instance::materialize(engine, under);
     let made = end.lazy.borrow().made.get(&(under, node)).copied()?;
     engine.state.borrow().dom.get(made)?;
     let mut ids = end.bridge.ids.borrow_mut();
@@ -90,7 +90,7 @@ fn pair_lazily(from: &Engine, from_end: &Endpoint, to: &Engine, to_end: &Endpoin
         Side::Client => to_client(to, to_end, under)?,
         Side::Server => to_server(from, from_end, under)?,
     };
-    crate::lua::instance::materialize(to, under);
+    crate::dispatch::lua::instance::materialize(to, under);
     let made = to_end.lazy.borrow().made.get(&(under, node)).copied()?;
     to.state.borrow().dom.get(made)?;
     // (the client's bridge: its pairs, in a session of several clients one of the server's)
@@ -133,9 +133,9 @@ pub fn import_on_server(client: &Engine, id: InstanceId, own_only: bool) {
             });
             let looking = server_bridge.as_ref().map(|bridge| bridge.looking.replace(true));
             if own_only {
-                crate::project::model_assets::reveal(&server, original);
+                crate::dispatch::project::model_assets::reveal(&server, original);
             } else {
-                crate::project::model_assets::materialize(&server, original);
+                crate::dispatch::project::model_assets::materialize(&server, original);
             }
             // (a pair that steps ahead: what the import made goes to the copies now, as the server's call returns)
             if let (Some(endpoint), Some(server_bridge), Some(looking)) = (&endpoint, &server_bridge, looking) {
@@ -174,8 +174,8 @@ pub fn import_on_server(client: &Engine, id: InstanceId, own_only: bool) {
                 None => (false, false),
             };
             match client.peer_server() {
-                Some((_, server)) if destroyed => crate::project::model_assets::import_root(&server, client, id, &keys),
-                Some((_, server)) if alive && !keys.is_empty() => crate::project::model_assets::import_from(&server, client, id, &keys),
+                Some((_, server)) if destroyed => crate::dispatch::project::model_assets::import_root(&server, client, id, &keys),
+                Some((_, server)) if alive && !keys.is_empty() => crate::dispatch::project::model_assets::import_from(&server, client, id, &keys),
                 _ => {
                     if let Some(instance) = client.state.borrow_mut().dom.get_mut(id) {
                         instance.set_flag(flags::BUNDLE_ROOT, false);
@@ -204,9 +204,9 @@ fn import_on_own_thread(client: &Engine, id: InstanceId, own_only: bool) {
                 let bridge = server.loopback()?.bridge.clone();
                 let looking = bridge.looking.replace(true);
                 if own_only {
-                    crate::project::model_assets::reveal(server, original);
+                    crate::dispatch::project::model_assets::reveal(server, original);
                 } else {
-                    crate::project::model_assets::materialize(server, original);
+                    crate::dispatch::project::model_assets::materialize(server, original);
                 }
                 bridge.looking.set(looking);
                 let imported = std::mem::take(&mut *bridge.imported.borrow_mut());
@@ -250,12 +250,12 @@ fn import_on_own_thread(client: &Engine, id: InstanceId, own_only: bool) {
                 None => (false, false),
             };
             if destroyed {
-                let plans = client.with_server(move |_, server| crate::project::model_assets::root_plans(server, &keys)).flatten();
-                crate::project::model_assets::import_root_plans(client, id, plans);
+                let plans = client.with_server(move |_, server| crate::dispatch::project::model_assets::root_plans(server, &keys)).flatten();
+                crate::dispatch::project::model_assets::import_root_plans(client, id, plans);
             } else if alive && !keys.is_empty() {
-                crate::project::model_assets::clear_root(client, id);
-                let plans = client.with_server(move |_, server| crate::project::model_assets::plans_in_order(server, &keys)).flatten();
-                crate::project::model_assets::import_from_plans(client, id, plans);
+                crate::dispatch::project::model_assets::clear_root(client, id);
+                let plans = client.with_server(move |_, server| crate::dispatch::project::model_assets::plans_in_order(server, &keys)).flatten();
+                crate::dispatch::project::model_assets::import_from_plans(client, id, plans);
             } else if let Some(instance) = client.state.borrow_mut().dom.get_mut(id) {
                 instance.set_flag(flags::BUNDLE_ROOT, false);
             }
@@ -279,7 +279,7 @@ pub fn bundle_imported(server: &Engine, id: InstanceId, before: &[InstanceId]) {
         let Some(flags_of) = state.dom.get(id).map(|instance| instance.flags) else { return };
         // (an instance the client has a copy of, or will have: its own level the import left for later is made now, with it)
         if flags_of & (flags::REPLICATED | flags::SENT) != 0 && flags_of & flags::LAZY_PENDING != 0 {
-            crate::project::materialize_lazy(&mut state, &server.reflection, id);
+            crate::dispatch::project::materialize_lazy(&mut state, &server.reflection, id);
         }
         let instance = state.dom.at(id);
         let had: rustc_hash::FxHashSet<InstanceId> = before.iter().copied().collect();
@@ -359,7 +359,7 @@ fn imported_for(server: &Engine, bridge: &super::Bridge, id: InstanceId, made: &
             };
             // (a destroyed copy a script holds takes the root alone, as the game's destroyed instance holds it)
             let (made, removed): (&[InstanceId], &[InstanceId]) = if destroyed { (&[], &[]) } else { (made, removed) };
-            crate::timing::time("loopback: a bundle's copy", || super::replicate::copy_import(server, &client, bridge, id, copy, made, removed));
+            crate::dispatch::timing::time("loopback: a bundle's copy", || super::replicate::copy_import(server, &client, bridge, id, copy, made, removed));
         }
         None => {
             // (the client's copy is in a tree on its way: it takes them as they are now when it arrives, and the server's changes
@@ -395,20 +395,20 @@ fn imported_for(server: &Engine, bridge: &super::Bridge, id: InstanceId, made: &
 pub fn import_tagged_on_server(client: &Engine, tag: Option<&str>) {
     let Some(endpoint) = client.loopback() else { return };
     // (only the server's instances the client holds copies of: one under a container that does not replicate to it is not its)
-    let sent = |state: &crate::State, id: InstanceId| state.dom.at(id).flags & flags::SENT != 0;
+    let sent = |state: &crate::dispatch::State, id: InstanceId| state.dom.at(id).flags & flags::SENT != 0;
     let originals = if client.server_threaded() {
         let tag = tag.map(str::to_string);
-        client.with_server(move |_, server| crate::project::model_assets::tagged_waiting(server, tag.as_deref(), &sent)).unwrap_or_default()
+        client.with_server(move |_, server| crate::dispatch::project::model_assets::tagged_waiting(server, tag.as_deref(), &sent)).unwrap_or_default()
     } else {
         let Some((_, server)) = client.peer_server() else { return };
-        crate::project::model_assets::tagged_waiting(&server, tag, &sent)
+        crate::dispatch::project::model_assets::tagged_waiting(&server, tag, &sent)
     };
     for original in originals {
         let copy = endpoint.bridge.ids.borrow().to_client.get(original);
         // (a copy out of the client's DataModel, or destroyed, is not one its lookup lists)
         let listed = copy.is_some_and(|copy| {
             let state = client.state.borrow();
-            state.project.model_assets.waits_remotely(copy) && state.dom.get(copy).is_some_and(|instance| instance.flags & flags::DESTROYED == 0) && crate::services::in_data_model(&state, copy)
+            state.project.model_assets.waits_remotely(copy) && state.dom.get(copy).is_some_and(|instance| instance.flags & flags::DESTROYED == 0) && crate::dispatch::services::in_data_model(&state, copy)
         });
         if let Some(copy) = copy.filter(|_| listed) {
             import_on_server(client, copy, false);

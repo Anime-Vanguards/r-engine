@@ -1,9 +1,9 @@
-//! What the crate `gui` has of `styles::query`, which itself is in `engine`
+//! The `styles::query` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::reflection::K;
-use crate::reflection::NameId;
-use crate::reflection::Reflection;
+use crate::gui_state::reflection::K;
+use crate::gui_state::reflection::NameId;
+use crate::gui_state::reflection::Reflection;
 
 /// Whether `id` is in the DataModel `game`
 fn in_data_model(state: &State, mut at: Option<InstanceId>, game: InstanceId) -> bool {

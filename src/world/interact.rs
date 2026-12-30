@@ -51,7 +51,7 @@ use glam::Vec3;
 use mlua::prelude::*;
 
 use super::{camera, frame, query, world_cframe};
-use crate::{
+use crate::geometry::{
     Engine, InstanceId, NameId, State, instance as core, reflection::EnumItemId, scheduler::{IdleHook, Phase},
     value::Value,
 };
@@ -287,8 +287,8 @@ fn drag_step(lua: &Lua, engine: &Rc<Engine>, names: &Names) -> LuaResult<()> {
                     continue;
                 }
                 entry.raw_set("Kind", "start")?;
-                entry.raw_set("Detector", crate::lua::instance_value(lua, engine, detector)?)?;
-                entry.raw_set("Part", crate::lua::instance_value(lua, engine, part)?)?;
+                entry.raw_set("Detector", crate::geometry::lua::instance_value(lua, engine, detector)?)?;
+                entry.raw_set("Part", crate::geometry::lua::instance_value(lua, engine, part)?)?;
                 entry.raw_set("Hit", vector(hit))?;
             }
             Act::Move => entry.raw_set("Kind", "move")?,
@@ -296,7 +296,7 @@ fn drag_step(lua: &Lua, engine: &Rc<Engine>, names: &Names) -> LuaResult<()> {
         }
         list.raw_push(entry)?;
     }
-    let update: LuaFunction = lua.named_registry_value::<LuaTable>(crate::lua::stubs::STUBS)?.raw_get("DragStep")?;
+    let update: LuaFunction = lua.named_registry_value::<LuaTable>(crate::geometry::lua::stubs::STUBS)?.raw_get("DragStep")?;
     let goes_on: bool = update.call(list)?;
     if !goes_on {
         // (a drag that was refused, or whose detector went away)
@@ -314,7 +314,7 @@ fn fire_detector(engine: &Engine, detector: InstanceId, event: NameId) {
         return;
     }
     core::fire_event(&mut state, detector, event, vec![Value::Instance(player)]);
-    crate::services::tools::send_interaction(&state, detector, event);
+    crate::geometry::services::tools::send_interaction(&state, detector, event);
 }
 
 /// The detector under the mouse now becomes the hovered one. While the character holds a Tool the hovered one stays as it was (measured,
@@ -482,7 +482,7 @@ pub fn tool_click(engine: &Engine, begin: bool) -> bool {
 }
 
 fn prompt_service(engine: &Engine) -> Option<InstanceId> {
-    crate::services::find_service(engine, engine.world().game, "ProximityPromptService")
+    crate::geometry::services::find_service(engine, engine.world().game, "ProximityPromptService")
 }
 
 /// A prompt's event and the service's for it, with the player; a loopback client's server fires them too
@@ -497,7 +497,7 @@ fn fire_prompt(engine: &Engine, prompt: InstanceId, event: NameId, service_event
     if let Some(service) = service {
         core::fire_event(&mut state, service, service_event, vec![Value::Instance(prompt), player]);
     }
-    crate::services::tools::send_interaction(&state, prompt, event);
+    crate::geometry::services::tools::send_interaction(&state, prompt, event);
 }
 
 /// Whether `prompt` can be pressed: enabled, in the Workspace, and the service on
@@ -833,7 +833,7 @@ fn names(engine: &Engine) -> Option<Names> {
 #[doc(hidden)]
 pub fn install(engine: &Rc<Engine>) {
     let Some(names) = names(engine).map(Rc::new) else { return };
-    let client = crate::lua::sides::side(engine) == Some(crate::lua::sides::Side::Client);
+    let client = crate::geometry::lua::sides::side(engine) == Some(crate::geometry::lua::sides::Side::Client);
     for (member, begin) in [("InputHoldBegin", true), ("InputHoldEnd", false)] {
         let Some(method) = engine.reflection.name_id(member) else { continue };
         let method_names = names.clone();
@@ -854,7 +854,7 @@ pub fn install(engine: &Rc<Engine>) {
             }
             // (a prompt that is not shown, as one made and pressed in the same frame, is not pressed: a Studio 0.751 play test's
             // client heard nothing from such a press with HoldDuration 0 or 0.1, tools/parity/probes/studio_proximity_prompt_input)
-            Ok(crate::lua::none())
+            Ok(crate::geometry::lua::none())
         });
         engine.behaviors.borrow_mut().add_method(names.prompt, method, behavior);
     }

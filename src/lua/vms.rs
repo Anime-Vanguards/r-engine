@@ -35,7 +35,7 @@ use std::os::raw::{c_int, c_uint, c_void};
 
 use mlua::{ffi, prelude::*};
 
-use crate::{Engine, InstanceId};
+use crate::runtime::{Engine, InstanceId};
 
 #[doc(hidden)]
 pub use r_engine_luacore::lua::vms::in_luacore;
@@ -415,7 +415,7 @@ pub fn cross_args(lua: &Lua, engine: &Engine, args: &mut LuaMultiValue) -> LuaRe
 }
 
 /// The VM a connection's handlers run in: its connecting thread's (kept for a script's thread: scripts.rs), else the game's
-pub fn connection_vm(lua: &Lua, engine: &Engine, connection: crate::signal::ConnectionId) -> Vm {
+pub fn connection_vm(lua: &Lua, engine: &Engine, connection: crate::runtime::signal::ConnectionId) -> Vm {
     let connector = engine.state.borrow().signals.connector(connection);
     connector.map_or(Vm::Game, |thread| thread_vm_for(engine, lua, &thread))
 }

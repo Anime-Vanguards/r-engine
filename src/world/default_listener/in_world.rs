@@ -1,7 +1,7 @@
-//! What the crate `world` has of `world::default_listener`, which itself is in `services`
+//! The `world::default_listener` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::in_engine::State;
+use crate::scene::in_engine::State;
 
 /// A client joined its server (lua/globals.rs join_local_player): its next network step looks at the place's property
 #[doc(hidden)]

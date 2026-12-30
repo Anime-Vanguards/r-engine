@@ -77,7 +77,7 @@ docs/engine.md         Public engine contract: architecture, rules, and formats
 
 ## Crates
 
-The public crate `r-engine` wires together 24 library crates. Each has a manifest in `crates/` and a root file
+The public crate `r-engine` wires together 25 library crates. Each has a manifest in `crates/` and a root file
 `src/crate_<name>.rs` that names the modules it compiles. Their source stays in the folders above.
 `r-engine-deps` is an empty crate for building the full set of outside libraries with the same features as the public crate.
 The individual library crates can build without it.
@@ -92,18 +92,19 @@ r-engine-project   Rojo mounting, client profiles, project files, model plans an
 r-engine-run-api   run arguments and the lazy frame schedule shared by Sync and Record
 r-engine-solver    physics: collision shapes and the constraint solver
 r-engine-kinds     options, Lune colour and rotation conversions, joints, terrain, GUI layout, tweens and boot packs
-r-engine-engine    `Engine`, `State`, the DOM, instances, the scheduler, shared asset downloads, the physics state
-r-engine-script    requires, the VM's threads and actors, datatypes, value copying
-r-engine-physics   joints, the broadphase, spatial queries
-r-engine-world     parts, cameras, frames, sensors
-r-engine-sound     sounds, CSG, regions, navigation
-r-engine-anim      animations, meshes, images
-r-engine-gui       GUI layout, styles, hit tests
-r-engine-services  most services and the instances' Luau methods
-r-engine-guiserv   audio, input actions, localization, tweens
-r-engine-lualib    globals, shared table bindings, rig helpers
-r-engine-motion    the physics step, humanoids, gravity, loading the Luau stubs
-r-engine-sync      loopback replication, run sessions and frame stepping
+r-engine-engine    Engine and State, the DOM, shared Luau dispatch, spatial queries, joints, assets and scheduler operations
+r-engine-script    builtin functions and user and secret bindings
+r-engine-physics   collision group queries and registration
+r-engine-world     camera movement, terrain tools, regions, navigation, CSG and interaction
+r-engine-sound     sound methods and playback loudness
+r-engine-anim      animation tracks, poses and clips
+r-engine-assets    image fetching and decoding
+r-engine-gui       GUI layout and hit tests
+r-engine-services  service implementations including reflection, encoding, text filtering and JSON
+r-engine-guiserv   input actions, localization and tweens
+r-engine-lualib    Luau instance access, shared tables and rig helpers
+r-engine-motion    the physics step, sensors, humanoids, gravity and ownership
+r-engine-sync      remote events and calls, message encoding and copying
 r-engine-record    the recorder
 r-engine-profiler  the reports' JSON writer
 r-engine-top       profile reports, `r-engine serve`, Lune runs
@@ -118,12 +119,11 @@ Cargo can build these parts independently once their shared inputs are ready.
   the metadata lookups. The modules named `in_base` in earlier releases retain those paths for callers.
 - Luacore and Kinds both feed Engine. Project and Solver provide types for Kinds. Kinds combines project data
   with VM types and owns the Lune conversions for received models. The GUI colour conversion lives in Lualib.
-- Script can build alongside Physics and World. World uses Physics.
-- Sound uses World. Anim and GUI use Script and World. Services connects the three, including terrain and CSG operations that use meshes.
-- Guiserv and Lualib both feed Motion. Sync uses Motion. Record can build alongside Lualib, Motion and Sync once Guiserv is ready.
-  Run API depends only on Project inside the workspace. The public crate connects the recorder to the session driver and prepares runs.
-  Top can build once Script and its other inputs are ready.
-  Motion embeds `services.luau`, `server.luau` and `rigs.luau` where it loads them. Warmup and the boot pack use those same strings.
+- The fourteen subsystems (Script through Record and Top), can build in parallel once Engine and
+  their other shared inputs are ready. Keep operations called by several of them with the data they use in Engine.
+  The public crate combines their installers, wires up Luau globals and runs the frame and loopback sessions.
+  Run API depends only on Project inside the workspace. The public crate connects the recorder to the session driver.
+  Session startup embeds the scripts it loads. Warmup and the boot pack use those same strings.
   The selector parser in Kinds and typed comparisons in Luacore serve both Lune and Services.
 
 The production graph starts at `r-engine` and includes internal build and normal dependencies, including optional ones.
@@ -134,7 +134,9 @@ Use these rules when adding code.
 - Keep the library's public paths in `src/lib.rs`. Inside the library, import the modules each crate actually uses.
   For example, `crate::world::frame` and the public `r_engine::world::frame` can name the same module.
 - A module can have parts in other crates: what needs more than the module's crate has, and what a crate below it needs.
-  Such a part is `in_<crate>.rs` in the module's folder: `src/world/in_services.rs` is what `r-engine-services` holds of `world`.
+  Keep existing `in_*` module names stable for callers. For example, `src/world/in_motion.rs` installs operations
+  from multiple subsystems and now belongs to the public crate. The `#[path]` modules at the end of `src/lib.rs`
+  and `src/crate_engine.rs` group related imports and module declarations under their owning crate.
 - What another crate uses has to be `pub`; it carries `#[doc(hidden)]` when it isn't part of the library's API.
 - A new module inside an existing one is declared in its parent's file. Declare a new top-level module in the root file of
   its owning crate and pass it on where needed. A re-export creates a dependency even when no function calls into that crate.

@@ -1,7 +1,7 @@
-//! What the crate `physics` has of `world::joints::listed`, which itself is in `engine`
+//! The `world::joints::listed` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::reflection::ClassId;
+use crate::spatial::reflection::ClassId;
 use super::super::Kind;
 
 #[doc(hidden)]

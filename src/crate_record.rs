@@ -6,12 +6,12 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
-use r_engine_anim::meshes;
+use r_engine_engine::members::meshes;
 use r_engine_engine::{env_track, output, reflection, testing, timing, value};
 use r_engine_engine::dom::in_base::InstanceId;
 use r_engine_engine::reflection::{ClassId, K, NameId, Reflection};
 use r_engine_engine::{dom, in_engine::{Engine, State}};
-use r_engine_gui::styles;
+use r_engine_engine::gui_state::styles;
 use r_engine_engine::project;
 
 mod derived {
@@ -25,8 +25,8 @@ pub mod record;
 pub const EVENT_FORMAT: output::SpoolFormat = output::SpoolFormat::Labelled(record::event_line);
 
 mod services {
-    pub(crate) use r_engine_guiserv::services::audio;
-    pub(crate) use r_engine_services::services::{clock, find_service};
+    pub(crate) use r_engine_engine::audio::services::audio;
+    pub(crate) use r_engine_engine::dispatch::services::{clock, find_service};
 }
 
 mod sort {
@@ -35,6 +35,6 @@ mod sort {
 
 mod world {
     pub(crate) use r_engine_engine::world::in_engine::model_pivot;
-    pub(crate) use r_engine_sound::world::sound;
-    pub(crate) use r_engine_world::world::{Emission, WorldEvent, camera, cframe_name, frame, transformed_world_cframe, wireframe, world_cframe};
+    pub(crate) use r_engine_engine::playback::world::sound;
+    pub(crate) use r_engine_engine::scene::world::{Emission, WorldEvent, camera, cframe_name, frame, transformed_world_cframe, wireframe, world_cframe};
 }

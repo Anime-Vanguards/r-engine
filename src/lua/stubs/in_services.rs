@@ -1,7 +1,7 @@
-//! What the crate `services` has of `lua::stubs`, which itself is in `motion`
+//! The `lua::stubs` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::dom::in_base::InstanceId;
+use crate::dispatch::dom::in_base::InstanceId;
 use mlua::prelude::*;
 use super::super::raw;
 
@@ -22,7 +22,7 @@ pub fn kept_cloned(engine: &Engine, pairs: &[(InstanceId, InstanceId)]) -> LuaRe
         return Ok(());
     }
     let Some(lua) = raw::engine_lua(engine) else { return Ok(()) };
-    let _muted = crate::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
+    let _muted = crate::dispatch::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
     for (original, copy) in kept {
         hook.call::<()>((instance_value(&lua, engine, original)?, instance_value(&lua, engine, copy)?))?;
     }
@@ -37,7 +37,7 @@ pub fn leaving_events(engine: &Engine, id: InstanceId) -> Vec<InstanceId> {
         return Vec::new();
     }
     let state = engine.state.borrow();
-    if state.dom.get(id).is_none() || !crate::services::in_data_model(&state, id) {
+    if state.dom.get(id).is_none() || !crate::dispatch::services::in_data_model(&state, id) {
         return Vec::new();
     }
     let classes = ["CustomEvent", "CustomEventReceiver"].map(|name| engine.reflection.class_id(name));
@@ -54,7 +54,7 @@ pub fn events_leave(engine: &Engine, events: Vec<InstanceId>) {
     }
     let Some(hook) = engine.lua.borrow().event_leaves.clone() else { return };
     let Some(lua) = raw::engine_lua(engine) else { return };
-    let _muted = crate::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
+    let _muted = crate::dispatch::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
     for id in events {
         if let Err(error) = instance_value(&lua, engine, id).and_then(|item| hook.call::<()>(item)) {
             engine.warn(format!("CustomEvent: {error}"));
@@ -66,4 +66,15 @@ pub fn events_leave(engine: &Engine, events: Vec<InstanceId>) {
 /// (services/players.rs network_step)
 pub fn auto_load(lua: &Lua) -> Option<LuaFunction> {
     lua.named_registry_value::<LuaTable>(STUBS).ok()?.raw_get("AutoLoad").ok()
+}
+
+#[doc(hidden)]
+pub fn resize_humanoid(lua: &Lua, engine: &Engine, h: InstanceId, initial: bool) -> LuaResult<()> {
+    let stubs: LuaTable = lua.named_registry_value(STUBS)?;
+    let rigs: LuaTable = stubs.raw_get::<LuaFunction>("Rigs")?.call(())?;
+    let sized: Option<bool> = rigs.raw_get::<LuaFunction>("ChangeHeight")?.call((crate::lua::instance_value(lua, engine, h)?, initial))?;
+    if !initial && sized == Some(true) {
+        crate::dispatch::services::accessories::fit(engine, h);
+    }
+    Ok(())
 }

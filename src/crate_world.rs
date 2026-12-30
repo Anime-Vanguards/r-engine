@@ -6,414 +6,283 @@
 // whatever its Cargo.toml says: this leaves it empty.
 #![cfg(not(test))]
 
-pub use r_engine_vm::alloc;
-pub mod animation {
-    pub use r_engine_kinds::animation::in_kinds;
-}
-pub mod boot_pack {
-    pub use r_engine_kinds::boot_pack::*;
-}
-pub use r_engine_vm::boundary;
-pub mod census {
-    pub use r_engine_engine::census::*;
-}
-pub use r_engine_engine::client_profile;
-pub use r_engine_vm::content_id;
 pub mod cost {
-    pub use r_engine_vm::cost::*;
-    #[doc(hidden)]
-    pub mod in_world;
-    pub use in_world::*;
+    pub(crate) use r_engine_engine::cost::*;
+    pub(crate) use r_engine_engine::scene::cost::in_world;
+    pub(crate) use in_world::*;
 }
-pub use r_engine_vm::data;
-pub mod derived {
-    pub use r_engine_engine::derived::*;
-    #[doc(hidden)]
-    pub mod in_world;
-    #[allow(unused_imports)] pub(crate) use crate::derived::in_world::color_view;
-    #[allow(unused_imports)] pub(crate) use crate::derived::in_world::shown_brick_color;
-    #[allow(unused_imports)] pub(crate) use crate::instance as core;
-    #[allow(unused_imports)] pub(crate) use crate::instance::in_world::raw_set;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::derived::in_base::brick_color3;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::derived::in_base::material_variant_physics;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
-}
-pub mod dom {
-    pub use r_engine_engine::dom::*;
-    #[doc(hidden)]
-    pub mod in_world;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
-}
-pub mod editable {
-    pub use r_engine_engine::editable::*;
-}
-pub use r_engine_vm::env_track;
-pub use r_engine_engine::emulator;
-pub mod fetches {
-    pub use r_engine_kinds::fetches::in_kinds;
-}
-pub use r_engine_engine::files;
-pub mod gui {
-    pub mod features {
-        pub use r_engine_kinds::gui::features::in_kinds;
-    }
-    pub mod hit {
-        pub use r_engine_kinds::gui::hit::in_kinds;
-        pub mod world {
-            pub use r_engine_kinds::gui::hit::world::in_kinds;
-        }
-    }
-    pub use r_engine_engine::gui::in_engine;
-    pub mod layers {
-        pub use r_engine_kinds::gui::layers::in_kinds;
-    }
-    pub mod layout {
-        pub use r_engine_engine::gui::layout::*;
-        pub mod pages {
-            pub use r_engine_kinds::gui::layout::pages::in_kinds;
-        }
-        pub mod pass {
-            pub use r_engine_kinds::gui::layout::pass::in_kinds;
-        }
-    }
-    pub mod num {
-        pub use r_engine_kinds::gui::num::in_kinds;
-    }
-    pub mod path2d_layout {
-        pub use r_engine_kinds::gui::path2d_layout::in_kinds;
-    }
-    pub mod rich_text {
-        #[doc(hidden)]
-        pub mod in_world;
-        #[allow(unused_imports)] pub(crate) use crate::gui::rich_text::in_world::text_changed;
-        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::K;
-        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
-    }
-    pub use r_engine_engine::gui::styled;
-    pub mod text {
-        pub use r_engine_engine::gui::text::in_engine;
-        pub use r_engine_engine::gui::text::in_engine::StudioText;
-        pub use r_engine_engine::gui::text::in_engine::TextLayouter;
-        pub use r_engine_kinds::gui::text::*;
-    }
-}
-pub use r_engine_engine::hostcall;
-pub use r_engine_kinds::in_base;
-pub use r_engine_engine::in_engine;
 pub mod instance {
-    pub use r_engine_engine::instance::*;
-    #[doc(hidden)]
-    pub mod in_world;
-    pub use crate::instance::in_world::notify_changed;
-    #[allow(unused_imports)] pub(crate) use crate::instance::in_world::notify_changed_hooks;
-    pub use crate::instance::in_world::raw_set;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::K;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Hooks;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
-    #[allow(unused_imports)] pub(crate) use r_engine_luacore::instance::in_luacore::is_value_object;
+    pub(crate) use r_engine_engine::instance::*;
+    pub(crate) use r_engine_engine::scene::instance::in_world;
+    pub(crate) use crate::instance::in_world::raw_set;
 }
-pub mod launch {
-    pub use r_engine_engine::launch::in_base;
-    pub use r_engine_engine::launch::in_project;
-}
-pub mod loopback {
-    pub mod bridge {
-        pub use r_engine_engine::loopback::bridge::*;
-    }
-    pub use r_engine_engine::loopback::in_engine;
-    pub use r_engine_kinds::loopback::in_kinds;
-    pub mod lazy {
-        pub use r_engine_engine::loopback::lazy::in_engine;
-        pub use r_engine_kinds::loopback::lazy::in_kinds;
-    }
-    pub mod regions {
-        pub use r_engine_kinds::loopback::regions::in_kinds;
-    }
-    pub mod remotes {
-        pub use r_engine_engine::loopback::remotes::in_engine;
-        pub use r_engine_kinds::loopback::remotes::in_kinds;
-    }
-    pub mod replicate {
-        pub use r_engine_engine::loopback::replicate::in_engine;
-        pub use r_engine_engine::loopback::replicate::streaming;
-        pub use r_engine_kinds::loopback::replicate::in_kinds;
-    }
-    pub mod sendable {
-        pub use r_engine_engine::loopback::sendable::in_engine;
-        pub use r_engine_engine::loopback::sendable::in_engine::Making;
-        pub use r_engine_kinds::loopback::sendable::*;
-    }
-    pub mod thread {
-        pub use r_engine_engine::loopback::thread::*;
-    }
-    pub mod wire {
-        pub use r_engine_kinds::loopback::wire::in_kinds;
-    }
-    #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::in_kinds::Side;
-}
-pub mod lua {
-    pub use r_engine_engine::lua::*;
-    pub mod types {
-        pub use r_engine_engine::lua::types::*;
-        pub use r_engine_kinds::lua::types::in_kinds::LSignal;
-    }
-}
-pub mod luau_profile {
-    pub use r_engine_vm::luau_profile::*;
-    pub use r_engine_engine::luau_profile::in_engine;
-    pub use r_engine_engine::luau_profile::in_engine::ApiCall;
-    pub use r_engine_engine::luau_profile::in_engine::engine_step;
-    pub use r_engine_engine::luau_profile::in_engine::install;
-    pub use r_engine_engine::luau_profile::in_engine::install_server;
-    pub use r_engine_engine::luau_profile::in_engine::mark_frames;
-    pub use r_engine_engine::luau_profile::in_engine::set_phase;
-}
-pub use r_engine_engine::lune_json;
-pub mod meshes_collision {
-    pub use r_engine_engine::meshes_collision::in_engine;
-    pub use r_engine_kinds::meshes_collision::*;
-    pub use r_engine_physics::meshes_collision::in_physics;
-    pub use r_engine_physics::meshes_collision::query;
-    pub mod ray {
-        pub use r_engine_physics::meshes_collision::ray::*;
-    }
-    pub mod saved {
-        pub use r_engine_physics::meshes_collision::saved::*;
-    }
-    pub use r_engine_engine::meshes_collision::in_engine::Meshes;
-    pub use r_engine_engine::meshes_collision::in_engine::mass;
-    pub use r_engine_engine::meshes_collision::in_engine::receive;
-    pub use r_engine_physics::meshes_collision::in_physics::apply;
-    pub use r_engine_physics::meshes_collision::in_physics::binding;
-    pub use r_engine_physics::meshes_collision::in_physics::colliders;
-    pub use r_engine_physics::meshes_collision::in_physics::fidelity_name;
-    pub use r_engine_physics::meshes_collision::in_physics::geometry;
-    pub use r_engine_physics::meshes_collision::in_physics::ray_geometry;
-}
-pub use r_engine_vm::microprofile;
-pub mod mount {
-    pub use r_engine_engine::mount::in_engine;
-    pub use r_engine_engine::mount::in_project;
-}
-pub mod output {
-    pub use r_engine_vm::output::*;
-    pub use r_engine_engine::output::in_engine;
-    pub use r_engine_engine::output::in_engine::Output;
-}
-pub mod path2d {
-    pub use r_engine_kinds::path2d::in_kinds;
-}
-pub mod player_scripts {
-    pub use r_engine_kinds::player_scripts::in_kinds;
-}
-pub use r_engine_vm::profile;
-pub mod profiler {
-    pub use r_engine_engine::profiler::*;
-    pub mod attribution {
-        pub use r_engine_vm::profiler::attribution::*;
-        pub use r_engine_engine::profiler::attribution::in_engine;
-    }
-    pub mod memory {
-        pub use r_engine_vm::profiler::memory::*;
-        pub use r_engine_engine::profiler::memory::in_engine;
-        pub use r_engine_engine::profiler::memory::in_engine::resolver;
-    }
-    pub mod report {
-        pub use r_engine_vm::profiler::report::in_base;
-        pub use r_engine_kinds::profiler::report::in_kinds;
-    }
-}
-pub mod project {
-    pub use r_engine_engine::project::*;
-}
-pub mod record {
-    pub mod encode {
-        pub use r_engine_engine::record::encode::in_project;
-    }
-    pub use r_engine_engine::record::in_engine;
-    pub mod run {
-        pub use r_engine_kinds::record::run::in_kinds;
-    }
-}
-pub mod reflection {
-    pub use r_engine_vm::reflection::*;
-    pub use r_engine_engine::reflection::in_engine;
-}
-pub use r_engine_engine::rojo;
-pub mod scheduler {
-    pub use r_engine_engine::scheduler::*;
-    pub use r_engine_physics::scheduler::in_physics;
-}
-pub mod scripts {
-    pub use r_engine_engine::scripts::*;
-}
+pub(crate) use r_engine_engine::lua;
+pub(crate) use r_engine_engine::reflection;
+pub(crate) use r_engine_engine::scheduler;
 pub mod services {
-    pub mod accessories {
-        pub use r_engine_kinds::services::accessories::in_kinds;
-    }
-    pub mod audio {
-        pub use r_engine_engine::services::audio::in_engine;
-        pub use r_engine_kinds::services::audio::in_kinds;
+    pub(crate) use r_engine_engine::services::in_engine::Behaviors;
+    pub(crate) use r_engine_engine::services::in_engine::MethodFn;
+}
+pub(crate) use r_engine_engine::value;
+pub mod world {
+    pub use r_engine_engine::scene::world::*;
+    pub use r_engine_kinds::world::aero;
+    #[doc(hidden)]
+    pub use r_engine_engine::spatial::world::box_cast;
+    pub use r_engine_engine::spatial::world::broadphase;
+    pub use r_engine_engine::scene::world::camera;
+    #[doc(hidden)]
+    pub mod character_mood {
+        pub use r_engine_engine::world::character_mood::in_engine;
+        pub use r_engine_kinds::world::character_mood::in_kinds;
+        #[doc(hidden)]
+        pub use r_engine_engine::scene::world::character_mood::in_world;
     }
     #[doc(hidden)]
-    pub mod body_colors;
-    pub mod clock {
-        pub use r_engine_kinds::services::clock::in_kinds;
-    }
-    pub mod collections {
-        pub use r_engine_engine::services::collections::in_engine;
+    pub mod default_listener {
+        pub use r_engine_kinds::world::default_listener::in_kinds;
         #[doc(hidden)]
-        pub mod in_world;
-        #[allow(unused_imports)] pub(crate) use crate::services::collections::in_world::property_changed;
-        #[allow(unused_imports)] pub(crate) use crate::services::query;
-        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::K;
-        #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
-        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
+        pub use r_engine_engine::scene::world::default_listener::in_world;
     }
-    pub mod context_actions {
-        pub use r_engine_engine::services::context_actions::in_engine;
-        pub use r_engine_kinds::services::context_actions::in_kinds;
+    #[doc(hidden)]
+    pub mod character_sounds {
+        pub use r_engine_engine::world::character_sounds::in_engine;
+        pub use r_engine_kinds::world::character_sounds::in_kinds;
     }
-    pub mod core_settings {
-        pub use r_engine_kinds::services::core_settings::in_kinds;
+    #[doc(hidden)]
+    pub mod convex {
+        pub use r_engine_solver::world::convex::*;
+        pub use r_engine_kinds::world::convex::in_kinds;
+        pub use r_engine_kinds::world::convex::in_kinds::sweep_sphere_triangle;
     }
-    pub use r_engine_engine::services::in_engine;
-    pub use r_engine_kinds::services::in_kinds;
-    pub use r_engine_luacore::services::in_luacore;
-    pub mod localization {
-        pub use r_engine_engine::services::localization::in_engine;
-        pub use r_engine_kinds::services::localization::in_kinds;
+    #[doc(hidden)]
+    pub use r_engine_engine::scene::world::camera_fov;
+    #[doc(hidden)]
+    pub mod camera_moves;
+    #[doc(hidden)]
+    pub use r_engine_engine::scene::world::camera_state;
+    #[doc(hidden)]
+    pub use r_engine_engine::scene::world::faces;
+    pub use r_engine_engine::scene::world::frame;
+    pub mod gravity {
+        #[doc(hidden)]
+        pub use r_engine_kinds::world::gravity::compound;
+        #[doc(hidden)]
+        pub use r_engine_engine::world::gravity::in_engine;
+        #[doc(hidden)]
+        pub use r_engine_kinds::world::gravity::in_kinds;
+        #[doc(hidden)]
+        pub use r_engine_engine::spatial::world::gravity::in_physics;
+        #[doc(hidden)]
+        pub use r_engine_solver::world::gravity::in_solver;
+        #[doc(hidden)]
+        pub use r_engine_engine::scene::world::gravity::in_world;
     }
-    pub mod pathfinding {
-        pub use r_engine_kinds::services::pathfinding::in_kinds;
+    pub use r_engine_solver::world::grid;
+    pub mod humanoid {
+        #[doc(hidden)]
+        pub use r_engine_engine::world::humanoid::in_engine;
+        #[doc(hidden)]
+        pub use r_engine_kinds::world::humanoid::in_kinds;
     }
+    pub mod interact {
+        #[doc(hidden)]
+        pub use r_engine_kinds::world::interact::in_kinds;
+    }
+    pub mod joints {
+        pub use r_engine_engine::spatial::world::joints::*;
+        #[doc(hidden)]
+        pub use r_engine_engine::scene::world::joints::in_world;
+        #[doc(hidden)]
+        pub mod listed {
+            pub use r_engine_engine::world::joints::listed::*;
+            pub use r_engine_engine::spatial::world::joints::listed::in_physics;
+        }
+        #[doc(hidden)]
+        pub use r_engine_engine::spatial::world::joints::unread;
+        pub use crate::world::joints::in_world::{install, property_changed, reparented, move_alone};
+    }
+    #[doc(hidden)]
+    pub use r_engine_engine::scene::world::lift;
+    #[doc(hidden)]
+    pub use r_engine_engine::spatial::world::round;
+    #[doc(hidden)]
+    pub use r_engine_engine::scene::world::model_bounds;
+    pub use r_engine_engine::scene::world::mouse;
+    #[doc(hidden)]
+    pub mod navigation {
+        pub use r_engine_kinds::world::navigation::in_kinds;
+    }
+    #[doc(hidden)]
+    pub mod ownership {
+        pub use r_engine_engine::world::ownership::in_engine;
+        pub use r_engine_kinds::world::ownership::in_kinds;
+    }
+    #[doc(hidden)]
+    pub use r_engine_engine::scene::world::parts;
     pub mod physics {
-        pub use r_engine_engine::services::physics::in_engine;
-        pub use r_engine_kinds::services::physics::in_kinds;
-        pub use r_engine_physics::services::physics::in_physics;
+        pub use r_engine_engine::world::physics::*;
         #[doc(hidden)]
-        pub mod in_world;
-        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::services::physics::in_engine::Groups;
-        #[allow(unused_imports)] pub(crate) use r_engine_engine::services::physics::in_engine::query_mask;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::physics::in_kinds::Owner;
-    }
-    pub mod players {
-        pub use r_engine_engine::services::players::in_engine;
-        pub use r_engine_kinds::services::players::in_kinds;
-    }
-    pub mod query {
-        pub use r_engine_kinds::services::query::in_kinds;
+        pub mod body {
+            pub use r_engine_solver::world::physics::body::*;
+            pub use r_engine_engine::world::physics::body::in_engine;
+            pub use r_engine_engine::world::physics::body::in_engine::{MeshFloorInEngine, BodiesInEngine};
+        }
         #[doc(hidden)]
-        pub mod in_world;
-        #[allow(unused_imports)] pub(crate) use crate::services::query::in_world::may_match;
-        #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::query::in_kinds::ClassFilter;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::services::query::in_kinds::Selector;
+        pub mod constraints {
+            pub use r_engine_engine::world::physics::constraints::animation;
+            pub mod articulated {
+                pub use r_engine_engine::world::physics::constraints::articulated::*;
+                #[doc(hidden)]
+                pub use r_engine_engine::scene::world::physics::constraints::articulated::in_world;
+            }
+            pub use r_engine_engine::world::physics::constraints::ball_socket;
+            pub use r_engine_engine::world::physics::constraints::cylindrical;
+            pub mod distance {
+                pub use r_engine_engine::world::physics::constraints::distance::*;
+                #[doc(hidden)]
+                pub use r_engine_engine::scene::world::physics::constraints::distance::in_world;
+            }
+            pub use r_engine_engine::world::physics::constraints::drive;
+            pub use r_engine_engine::world::physics::constraints::geometry;
+            pub use r_engine_engine::world::physics::constraints::hinge;
+            pub use r_engine_engine::world::physics::constraints::inputs;
+            pub use r_engine_solver::world::physics::constraints::pivot_pairs;
+            pub use r_engine_engine::world::physics::constraints::prismatic;
+            pub use r_engine_engine::world::physics::constraints::torsion;
+            pub use r_engine_engine::world::physics::constraints::universal;
+        }
+        #[doc(hidden)]
+        pub mod controllers {
+            pub use r_engine_engine::world::physics::controllers::in_engine;
+            pub use r_engine_kinds::world::physics::controllers::in_kinds;
+        }
+        #[doc(hidden)]
+        pub mod endpoint {
+            pub use r_engine_solver::world::physics::endpoint::*;
+            pub use r_engine_engine::world::physics::endpoint::in_engine;
+        }
+        #[doc(hidden)]
+        pub mod events {
+            pub use r_engine_engine::world::physics::events::in_engine;
+            pub use r_engine_kinds::world::physics::events::in_kinds;
+            pub use r_engine_engine::spatial::world::physics::events::in_physics;
+            pub mod reports {
+                pub use r_engine_engine::world::physics::events::reports::in_engine;
+                pub use r_engine_kinds::world::physics::events::reports::in_kinds;
+            }
+        }
+        #[doc(hidden)]
+        pub mod humanoid {
+            pub use r_engine_engine::world::physics::humanoid::activity;
+            pub mod climb {
+                pub use r_engine_kinds::world::physics::humanoid::climb::in_kinds;
+            }
+            pub mod floor {
+                pub use r_engine_engine::world::physics::humanoid::floor::in_engine;
+                pub use r_engine_kinds::world::physics::humanoid::floor::in_kinds;
+            }
+            pub use r_engine_engine::world::physics::humanoid::in_engine;
+            pub use r_engine_kinds::world::physics::humanoid::in_kinds;
+            pub use r_engine_kinds::world::physics::humanoid::motion;
+            pub mod scale {
+                pub use r_engine_kinds::world::physics::humanoid::scale::in_kinds;
+            }
+            pub mod seat {
+                pub use r_engine_kinds::world::physics::humanoid::seat::in_kinds;
+            }
+            pub use r_engine_kinds::world::physics::humanoid::steady;
+            pub use r_engine_engine::world::physics::humanoid::translation;
+            pub mod walk {
+                pub use r_engine_engine::world::physics::humanoid::walk::flight;
+                pub use r_engine_engine::world::physics::humanoid::walk::in_engine;
+                pub use r_engine_kinds::world::physics::humanoid::walk::in_kinds;
+                pub mod mixed {
+                    pub use r_engine_engine::world::physics::humanoid::walk::mixed::in_engine;
+                    pub use r_engine_kinds::world::physics::humanoid::walk::mixed::in_kinds;
+                }
+                pub use r_engine_engine::world::physics::humanoid::walk::slice;
+                pub use r_engine_kinds::world::physics::humanoid::walk::tick;
+            }
+        }
+        #[doc(hidden)]
+        pub use r_engine_engine::spatial::world::physics::in_physics;
+        pub mod rows {
+            pub use r_engine_solver::world::physics::rows::*;
+            #[doc(hidden)]
+            pub use r_engine_engine::world::physics::rows::in_engine;
+            pub use r_engine_engine::world::physics::rows::in_engine::{Step, Source, register, retain_endpoint, retained_parts_at_root, release_endpoint, wake};
+            #[doc(hidden)]
+            pub use r_engine_engine::world::physics::rows::in_engine::Sources;
+        }
+        #[doc(hidden)]
+        pub mod skateboard {
+            pub use r_engine_solver::world::physics::skateboard::*;
+            pub use r_engine_engine::world::physics::skateboard::in_engine;
+            pub use r_engine_kinds::world::physics::skateboard::in_kinds;
+            pub use r_engine_kinds::world::physics::skateboard::in_kinds::Names;
+            pub use r_engine_engine::world::physics::skateboard::in_engine::BoardInEngine;
+        }
+        #[doc(hidden)]
+        pub mod summaries {
+            pub use r_engine_engine::world::physics::summaries::in_engine;
+            pub use r_engine_kinds::world::physics::summaries::in_kinds;
+        }
+        #[doc(hidden)]
+        pub mod terrain {
+            pub use r_engine_engine::world::physics::terrain::*;
+            #[doc(hidden)]
+            pub use r_engine_engine::scene::world::physics::terrain::in_world;
+            pub use crate::world::physics::terrain::in_world::GroundInWorld;
+        }
     }
-    pub mod reflection_data {
-        pub use r_engine_vm::services::reflection_data::in_base;
-        pub use r_engine_kinds::services::reflection_data::in_kinds;
+    pub use r_engine_engine::spatial::world::query;
+    pub mod sound {
+        #[doc(hidden)]
+        pub use r_engine_engine::world::sound::in_engine;
+        #[doc(hidden)]
+        pub use r_engine_kinds::world::sound::in_kinds;
     }
-    pub mod settings {
-        pub use r_engine_kinds::services::settings::in_kinds;
-    }
-    pub mod starting {
-        pub use r_engine_kinds::services::starting::in_kinds;
-        pub use r_engine_physics::services::starting::in_physics;
-    }
-    pub mod tools {
-        pub use r_engine_engine::services::tools::in_engine;
-        pub use r_engine_kinds::services::tools::in_kinds;
-    }
-    pub mod tween {
-        pub use r_engine_kinds::services::tween::in_kinds;
-    }
-    pub mod video_frame {
-        pub use r_engine_kinds::services::video_frame::in_kinds;
-    }
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::Behaviors;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::MethodFn;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::find_service;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::services::in_engine::getter;
-}
-pub mod signal {
-    pub use r_engine_engine::signal::*;
-}
-pub use r_engine_vm::sort;
-pub mod styles {
-    pub mod cast {
-        pub use r_engine_kinds::styles::cast::in_kinds;
-    }
-    pub mod codec {
-        pub use r_engine_kinds::styles::codec::in_kinds;
-    }
-    pub use r_engine_engine::styles::in_engine;
-    pub use r_engine_kinds::styles::in_kinds;
     #[doc(hidden)]
-    pub mod in_world;
-    pub mod pseudo {
-        pub use r_engine_kinds::styles::pseudo::in_kinds;
+    pub use r_engine_engine::scene::world::sound_rules;
+    pub mod terrain {
+        pub use r_engine_kinds::world::terrain::*;
+        #[doc(hidden)]
+        pub use r_engine_engine::spatial::world::terrain::in_physics;
+        #[doc(hidden)]
+        pub use r_engine_engine::spatial::world::terrain::in_physics::MATERIALS;
     }
-    pub mod query {
-        pub use r_engine_engine::styles::query::*;
+    #[doc(hidden)]
+    pub use r_engine_engine::scene::world::terrain_saved;
+    #[doc(hidden)]
+    pub mod terrain_cells;
+    #[doc(hidden)]
+    pub mod terrain_colors;
+    #[doc(hidden)]
+    pub mod terrain_surface {
+        pub use r_engine_engine::spatial::world::terrain_surface::*;
+        #[doc(hidden)]
+        pub use r_engine_engine::scene::world::terrain_surface::in_world;
+        pub use crate::world::terrain_surface::in_world::{centre, faces};
     }
-    pub mod resolve {
-        pub use r_engine_engine::styles::resolve::in_engine;
-        pub use r_engine_kinds::styles::resolve::in_kinds;
+    pub mod wireframe {
+        pub use r_engine_kinds::world::wireframe::*;
+        #[doc(hidden)]
+        pub use r_engine_engine::scene::world::wireframe::in_world;
+        pub use crate::world::wireframe::in_world::encoded;
     }
-    pub mod selector {
-        pub use r_engine_kinds::styles::selector::in_kinds;
-    }
-    pub mod transition {
-        pub use r_engine_engine::styles::transition::*;
-    }
-    #[allow(unused_imports)] pub(crate) use crate::styles::in_world::before_changed;
-    #[allow(unused_imports)] pub(crate) use crate::styles::in_world::gui_state_changing;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
-    #[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Hooks;
-    #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
-    #[allow(unused_imports)] pub(crate) use r_engine_kinds::styles::in_kinds::Names;
 }
-pub use r_engine_vm::testing;
-pub use r_engine_vm::timing;
-pub use r_engine_kinds::text_measure;
-pub mod trace {
-    pub use r_engine_engine::trace::*;
-}
-pub use r_engine_vm::value;
-pub use r_engine_vm::vm_assert;
-pub mod watchdog {
-    pub use r_engine_vm::watchdog::*;
-    pub use r_engine_engine::watchdog::in_engine;
-    pub use r_engine_engine::watchdog::in_engine::ScriptTimeout;
-    pub use r_engine_engine::watchdog::in_engine::enter;
-    pub use r_engine_engine::watchdog::in_engine::point;
-}
-pub mod world;
-#[allow(unused_imports)] pub(crate) use r_engine_vm::dom::in_base::InstanceId;
-#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::ClassId;
-#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::K;
-#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::NameId;
-#[allow(unused_imports)] pub(crate) use r_engine_vm::reflection::Reflection;
-#[allow(unused_imports)] pub(crate) use r_engine_vm::value::Value;
-#[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
-#[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Hooks;
-#[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::State;
+pub(crate) use r_engine_engine::dom::in_base::InstanceId;
+pub(crate) use r_engine_engine::reflection::ClassId;
+pub(crate) use r_engine_engine::reflection::NameId;
+pub(crate) use r_engine_engine::reflection::Reflection;
+pub(crate) use r_engine_engine::in_engine::Engine;
+pub(crate) use r_engine_engine::in_engine::State;
+
+#[doc(hidden)]
+#[path = "world_geometry.rs"]
+pub mod geometry;
+
+#[doc(hidden)]
+#[path = "world_views.rs"]
+pub mod views;

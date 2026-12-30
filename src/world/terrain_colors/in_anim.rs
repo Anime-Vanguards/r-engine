@@ -1,11 +1,11 @@
-//! What the crate `anim` has of `world::terrain_colors`, which itself is in `world`
+//! The `world::terrain_colors` operations compiled in `r-engine-world`.
 
 use super::*;
-use crate::instance as core;
-use crate::lua::none;
-use crate::lua::values;
-use crate::services::in_engine::MethodFn;
-use crate::value::Str;
+use crate::views::instance as core;
+use crate::views::lua::none;
+use crate::views::lua::values;
+use crate::views::services::in_engine::MethodFn;
+use crate::views::value::Str;
 use rbx_dom_weak::types::Color3;
 use rbx_dom_weak::types::Color3uint8;
 use std::rc::Rc;

@@ -2,9 +2,9 @@
 use glam::{DVec3, Vec3};
 
 use super::{Hull, Piece};
-use crate::State;
-use crate::world::query::{self, RaySurface, Shape, Solid};
-use crate::world::physics::collide::{self, Pose, Shape as ColliderShape};
+use crate::spatial::State;
+use crate::spatial::world::query::{self, RaySurface, Shape, Solid};
+use crate::spatial::world::physics::collide::{self, Pose, Shape as ColliderShape};
 
 #[doc(hidden)]
 pub use r_engine_kinds::meshes_collision::ray::in_kinds;

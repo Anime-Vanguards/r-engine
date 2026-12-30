@@ -1,7 +1,7 @@
-//! What the crate `services` has of `lua::modules::aliases`, which itself is in `script`
+//! The `lua::modules::aliases` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::reflection::KClass;
+use crate::dispatch::reflection::KClass;
 use mlua::prelude::*;
 use std::rc::Rc;
 use super::super::materialize;

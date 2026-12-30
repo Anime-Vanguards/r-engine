@@ -1041,3 +1041,35 @@ pub mod world {
 #[allow(unused_imports)] pub(crate) use std::cell::RefCell;
 #[allow(unused_imports)] pub(crate) use std::rc::Rc;
 #[allow(unused_imports)] pub(crate) use std::sync::Arc;
+
+#[doc(hidden)]
+#[path = "engine_spatial.rs"]
+pub mod spatial;
+
+#[doc(hidden)]
+#[path = "engine_runtime.rs"]
+pub mod runtime;
+
+#[doc(hidden)]
+#[path = "engine_scene.rs"]
+pub mod scene;
+
+#[doc(hidden)]
+#[path = "engine_playback.rs"]
+pub mod playback;
+
+#[doc(hidden)]
+#[path = "engine_gui_state.rs"]
+pub mod gui_state;
+
+#[doc(hidden)]
+#[path = "engine_members.rs"]
+pub mod members;
+
+#[doc(hidden)]
+#[path = "engine_dispatch.rs"]
+pub mod dispatch;
+
+#[doc(hidden)]
+#[path = "engine_audio.rs"]
+pub mod audio;

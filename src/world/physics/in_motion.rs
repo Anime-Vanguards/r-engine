@@ -38,7 +38,8 @@ pub fn warn_linked_place_solver(server: &Engine) {
     if server.state.borrow().physics.as_ref().is_some_and(|scene| scene.other_solver) { server.warn(PLACE_SOLVER_WARNING); }
 }
 
-pub(crate) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::super::part_sensor::Names>>) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::super::part_sensor::Names>>) {
     let r = &engine.reflection;
     let (Some(shape), Some(world_root), Some(part), Some(terrain)) = (query::ShapeNames::resolve(r), r.class_id("WorldRoot"), r.class_id("BasePart"), r.class_id("Terrain")) else { return };
     let (Some(anchored), Some(collidable), Some(group), Some(gravity)) = (r.name_id("Anchored"), r.name_id("CanCollide"), r.name_id("CollisionGroupId"), r.name_id("Gravity")) else { return };
@@ -201,7 +202,8 @@ pub(crate) fn install(engine: &Rc<Engine>, sensor: Option<Rc<super::super::part_
 
 /// What scripts read of physics where it is off: the parts a part touches, and no awake count, which nothing keeps
 /// (Workspace:GetNumAwakeParts answers 0 and reports itself, like the Humanoid states physics decides: world/humanoid.rs).
-pub(crate) fn install_without_physics(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install_without_physics(engine: &Rc<Engine>) {
     events::install_touching_parts(engine);
     let r = &engine.reflection;
     if let (Some(workspace), Some(count)) = (r.class_id("Workspace"), r.name_id("GetNumAwakeParts")) {

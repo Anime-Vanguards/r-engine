@@ -112,15 +112,15 @@ use glam::Affine3A;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::frame;
-use crate::{ClassId, Engine, Hooks, InstanceId, NameId, Reflection, State, instance as core, value::Value};
+use crate::spatial::{ClassId, Engine, Hooks, InstanceId, NameId, Reflection, State, instance as core, value::Value};
 
 #[doc(hidden)]
 pub mod listed {
-    pub use r_engine_engine::world::joints::listed::*;
+    pub use crate::world::joints::listed::*;
     #[doc(hidden)]
     pub mod in_physics;
     #[allow(unused_imports)]
-    pub(crate) use crate::world::joints::listed::in_physics::{kind, return_order};
+    pub(crate) use crate::spatial::world::joints::listed::in_physics::{kind, return_order};
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::joints::listed::in_kinds::Ends;
     #[allow(unused_imports)]
@@ -128,9 +128,9 @@ pub mod listed {
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::reflection::Reflection;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::world::joints::in_engine::Setup;
+    pub(crate) use crate::world::joints::in_engine::Setup;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::in_engine::State;
+    pub(crate) use crate::in_engine::State;
 }
 #[doc(hidden)]
 pub mod mechanism;
@@ -141,7 +141,7 @@ pub use mechanism::{shown_root, step_root};
 #[doc(hidden)]
 pub use r_engine_kinds::world::joints::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::world::joints::in_engine;
+pub use crate::world::joints::in_engine;
 pub(crate) mod in_physics;
 use in_kinds::{
     Body, Centre, Hang, KEEPING, Kind, Later, Memo, Moving, PairLinks, STEPS, clean_flip, counted, inverse, keeping, pair_key,
@@ -163,9 +163,9 @@ use in_engine::{
     untrack_attachments, untrack_carriers, walk_component, weld_valid, world_of,
 };
 pub use in_engine::{Joints, assembly_parts, made_in_place, root_part, stored};
-use crate::world::joints::in_physics::JointsInPhysics as _;
-use crate::world::joints::in_physics::SideInPhysics as _;
-use crate::world::joints::in_physics::TakenOutInPhysics as _;
+use crate::spatial::world::joints::in_physics::JointsInPhysics as _;
+use crate::spatial::world::joints::in_physics::SideInPhysics as _;
+use crate::spatial::world::joints::in_physics::TakenOutInPhysics as _;
 
 /// How many parts' walks a component keeps for its AssemblyMass reads ([`Memo::bodies`])
 const KEPT_BODIES: usize = 8;
@@ -268,7 +268,7 @@ impl std::ops::DerefMut for PlacingGuard<'_> {
 }
 
 /// [`bulk_moves`] raised for a BulkMoveTo call (world/mod.rs) and lowered when this drops, a panic in the moves included: left raised,
-/// no CFrame write would pay for the joints between assemblies ([`crate::cost::JOINT_ACROSS`]). It holds no borrow while the moves
+/// no CFrame write would pay for the joints between assemblies ([`crate::spatial::cost::JOINT_ACROSS`]). It holds no borrow while the moves
 /// run, and takes the state's when it drops (none is held then; when one still is, the count stays). Its second is whether the parts
 /// say `CFrame` alone (BulkMoveMode.FireCFrameChanged).
 pub struct BulkMoving<'a>(&'a RefCell<State>, bool);
@@ -1106,9 +1106,9 @@ fn pay_body(state: &mut State, part: InstanceId, found: Option<&Component>, cent
     for other in owed_here {
         joints.owed.remove(&other);
     }
-    let work = found.map_or(1, Component::size) as f64 * crate::cost::BODY_REBUILT_PART;
+    let work = found.map_or(1, Component::size) as f64 * crate::spatial::cost::BODY_REBUILT_PART;
     state.sched.charge(work);
-    crate::boundary::add_cost(work);
+    crate::spatial::boundary::add_cost(work);
 }
 
 /// How many parts the assembly of `part` holds (1 for one that links to no other), from its kept component.
@@ -1499,7 +1499,7 @@ fn as_built(state: &mut State, reflection: &Reflection, parts: &[InstanceId]) ->
 }
 
 #[doc(hidden)]
-pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
+pub fn changed(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, _old: Option<&Value>) {
     let Some(setup) = setup_of(state) else {
         // (no joint made yet: a part's Anchored write is still a link change of its assembly of one)
         if let Some(setup) = &state.joints.setup
@@ -2217,7 +2217,7 @@ fn attach(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: &Set
 fn charge_link(state: &mut State, reflection: &Reflection, setup: &Setup, parts: &[InstanceId], change: Change) {
     let Change { ends, starts, links, joined, rigid, joint, parallel, shape } = change;
     let flat = state.joints.unpriced == 0 || links > 1;
-    let mut work = if flat { crate::cost::LINK_CHANGED } else { 0.0 };
+    let mut work = if flat { crate::spatial::cost::LINK_CHANGED } else { 0.0 };
     // (a single link between two parts that other joints link as well: a client re-picks the link only when the last made of them
     // ends, walking the others; any other ends or starts as a change between anchored parts does, no assembly changing)
     let kept = match (joint, parts) {
@@ -2226,17 +2226,17 @@ fn charge_link(state: &mut State, reflection: &Reflection, setup: &Setup, parts:
     };
     // (a link closing or opening a cycle among parts none of which is anchored changes no assembly either)
     if rigid || shape.free_cycle || kept.is_some_and(|(_, later)| starts || later) {
-        work += crate::cost::links_more(links.saturating_sub(1), 0, 0);
+        work += crate::spatial::cost::links_more(links.saturating_sub(1), 0, 0);
         state.sched.charge(work);
-        crate::boundary::add_cost(work);
+        crate::spatial::boundary::add_cost(work);
         return;
     }
     if let Some((others, _)) = kept {
-        work += others as f64 * crate::cost::LINK_KEPT_PARALLEL;
+        work += others as f64 * crate::spatial::cost::LINK_KEPT_PARALLEL;
     }
     let first = link_frame(&mut state.joints, state.sched.frame);
     if first {
-        work += crate::cost::LINK_FRAME;
+        work += crate::spatial::cost::LINK_FRAME;
     }
     let joints = &mut state.joints;
     // (a later change of an assembly the frame changed before: its parts were marked, all of them, or for a join some; cost.rs
@@ -2246,41 +2246,41 @@ fn charge_link(state: &mut State, reflection: &Reflection, setup: &Setup, parts:
     if ends {
         let later = later && marked == parts.len();
         if flat && !first && joints.splits == 0 {
-            work += crate::cost::LINK_SPLIT_FIRST;
+            work += crate::spatial::cost::LINK_SPLIT_FIRST;
         } else if flat && joints.splits == 1 && (joints.joins == 0 || later) {
-            work += crate::cost::LINK_SPLIT_AGAIN;
+            work += crate::spatial::cost::LINK_SPLIT_AGAIN;
         } else if flat && joints.splits == 2 && (joints.joins == 0 || later) {
-            work += crate::cost::LINK_SPLIT_THIRD;
+            work += crate::spatial::cost::LINK_SPLIT_THIRD;
         } else if flat && later {
-            work += crate::cost::LINK_SPLIT_LATER;
+            work += crate::spatial::cost::LINK_SPLIT_LATER;
         }
         joints.splits += 1;
     }
     if starts {
         if joints.splits > 0 && !joints.rejoined {
             if flat {
-                work += if joints.joins == 0 { crate::cost::LINK_REJOINED } else { crate::cost::LINK_REJOINED_AFTER_JOIN };
+                work += if joints.joins == 0 { crate::spatial::cost::LINK_REJOINED } else { crate::spatial::cost::LINK_REJOINED_AFTER_JOIN };
             }
             joints.rejoined = true;
         } else if flat && later {
-            work += if marked == parts.len() { crate::cost::LINK_REJOINED_LATER } else { crate::cost::LINK_JOINED_LATER };
+            work += if marked == parts.len() { crate::spatial::cost::LINK_REJOINED_LATER } else { crate::spatial::cost::LINK_JOINED_LATER };
         }
         joints.joins += 1;
     }
     if links > 1 {
         let (pieces, piece_parts) = if ends { split_pieces(state, reflection, setup, parts) } else { (joined.saturating_sub(1), 0) };
-        work += crate::cost::links_more(links - 1, pieces, parallel) + crate::cost::link_rerooted(piece_parts, true, true);
+        work += crate::spatial::cost::links_more(links - 1, pieces, parallel) + crate::spatial::cost::link_rerooted(piece_parts, true, true);
     }
-    work += crate::cost::link_rerooted(shape.rerooted, ends, shape.anchored) + crate::cost::link_cycles(shape.cycles, ends);
+    work += crate::spatial::cost::link_rerooted(shape.rerooted, ends, shape.anchored) + crate::spatial::cost::link_cycles(shape.cycles, ends);
     // (a part met again is marked: its assembly is not charged twice)
     for &part in parts {
         state.joints.owed.insert(part);
         if let Some(marked) = mark_component(state, reflection, setup, part) {
-            work += crate::cost::link_assembly(marked.parts, marked.free, marked.anchored);
+            work += crate::spatial::cost::link_assembly(marked.parts, marked.free, marked.anchored);
         }
     }
     state.sched.charge(work);
-    crate::boundary::add_cost(work);
+    crate::spatial::boundary::add_cost(work);
 }
 
 /// A link change [`charge_link`] prices: whether it ended links and whether it started them; how many links reaching a part in a
@@ -2319,11 +2319,11 @@ fn ordered(joints: &Joints, joint: InstanceId) -> Option<(InstanceId, u64)> {
     joints.indexed.get(&joint).map(|entry| (joint, pair_order(entry)))
 }
 
-/// The pieces a write that ended several links split off that hold no anchored part, which pay [`crate::cost::LINK_PIECE`] each
+/// The pieces a write that ended several links split off that hold no anchored part, which pay [`crate::spatial::cost::LINK_PIECE`] each
 /// ([`charge_link`]): of the components `parts` are in after it (each part's kept one, else a walk's; one alone a piece of its own),
 /// those holding no anchored part, but one; a piece the frame had not changed pays its assembly's price too
-/// ([`crate::cost::link_assembly`]). With the parts of those pieces beyond each one's first, but the largest piece's (the side that
-/// keeps its root, when none of them holds an anchored part), which pay [`crate::cost::LINK_PIECE_PART`] each. The same however the
+/// ([`crate::spatial::cost::link_assembly`]). With the parts of those pieces beyond each one's first, but the largest piece's (the side that
+/// keeps its root, when none of them holds an anchored part), which pay [`crate::spatial::cost::LINK_PIECE_PART`] each. The same however the
 /// components are kept.
 fn split_pieces(state: &State, reflection: &Reflection, setup: &Setup, parts: &[InstanceId]) -> (usize, usize) {
     let mut kept: FxHashSet<*const Component> = FxHashSet::default();
@@ -2473,10 +2473,10 @@ fn reanchored(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: 
         && leaf_reanchored(state, reflection, hooks, setup, found, part)
     {
         let links = state.joints.by_part.get(&part).map_or(0, |list| list.linking);
-        let work = crate::cost::joints_reanchored(0, links);
+        let work = crate::spatial::cost::joints_reanchored(0, links);
         if work > 0.0 {
             state.sched.charge(work);
-            crate::boundary::add_cost(work);
+            crate::spatial::boundary::add_cost(work);
         }
         let parts = reanchored_parts(state, setup, found, part);
         charge_link(state, reflection, setup, &parts, change);
@@ -2504,10 +2504,10 @@ fn reanchored(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: 
         }
     }
     let links = state.joints.by_part.get(&part).map_or(0, |list| list.linking);
-    let work = crate::cost::joints_reanchored(changed, links);
+    let work = crate::spatial::cost::joints_reanchored(changed, links);
     if work > 0.0 {
         state.sched.charge(work);
-        crate::boundary::add_cost(work);
+        crate::spatial::boundary::add_cost(work);
     }
 }
 
@@ -2591,10 +2591,10 @@ fn part_moved(state: &mut State, reflection: &Reflection, hooks: &Hooks, setup: 
     }
     refresh_centres(state, setup, &found);
     let across = if state.joints.bulk > 0 { 0 } else { tree.across[index] as usize };
-    let work = crate::cost::assembly_moved(carried, across);
+    let work = crate::spatial::cost::assembly_moved(carried, across);
     if work > 0.0 {
         state.sched.charge(work);
-        crate::boundary::add_cost(work);
+        crate::spatial::boundary::add_cost(work);
     }
 }
 
@@ -2725,16 +2725,16 @@ pub fn moved_home(state: &mut State, reflection: &Reflection, hooks: &Hooks, id:
     }
     if state.joints.batch > 0 {
         state.joints.batch_seeds.extend(seeds);
-        let work = crate::cost::joints_entering(0, 0, entered) + listed;
+        let work = crate::spatial::cost::joints_entering(0, 0, entered) + listed;
         if work > 0.0 {
             state.sched.charge(work);
-            crate::boundary::add_cost(work);
+            crate::spatial::boundary::add_cost(work);
         }
         return;
     }
     if listed > 0.0 {
         state.sched.charge(listed);
-        crate::boundary::add_cost(listed);
+        crate::spatial::boundary::add_cost(listed);
     }
     // (one link that starts joins as an enabled joint's does, when the write first meets its component. Of several, when they join
     // kept components larger than they are many, the one to the largest is that link, the others joining in turn first: the parts they
@@ -2879,10 +2879,10 @@ fn entering_price(state: &mut State, reflection: &Reflection, setup: &Setup, mov
             }
         }
     }
-    let work = crate::cost::joints_entering(looked, made, entered);
+    let work = crate::spatial::cost::joints_entering(looked, made, entered);
     if work > 0.0 {
         state.sched.charge(work);
-        crate::boundary::add_cost(work);
+        crate::spatial::boundary::add_cost(work);
     }
     // (a link to a part the write found in the world changes that part's assembly, as a link change does; links among the parts it
     // carries make new assemblies, priced by their joints alone, as a client's Model of welded pairs entering costs it 3.1 us a weld
@@ -3032,7 +3032,7 @@ fn last_named_first(joints: &Joints, part: InstanceId, of: impl Iterator<Item = 
         joints.indexed.get(&joint).map_or(0, |entry| if entry.parts[0] == Some(part) { entry.named[0] } else { entry.named[1] })
     };
     let mut found: Vec<(u64, InstanceId)> = of.map(|joint| (named(joint), joint)).collect();
-    crate::sort::by(&mut found, |a, b| b.cmp(a));
+    crate::spatial::sort::by(&mut found, |a, b| b.cmp(a));
     found.into_iter().map(|(_, joint)| joint).collect()
 }
 
@@ -3066,7 +3066,7 @@ fn left_every_world(state: &mut State, id: InstanceId) {
     let seconds = out.price();
     if seconds > 0.0 {
         state.sched.charge(seconds);
-        crate::boundary::add_cost(seconds);
+        crate::spatial::boundary::add_cost(seconds);
     }
 }
 
@@ -3163,7 +3163,7 @@ pub struct Listed {
 #[doc(hidden)]
 pub fn make_joints_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_MAKE_JOINTS, &ON, |value| value != Some("0"))
+    crate::spatial::env_track::cached(crate::spatial::env_track::Key::R_ENGINE_MAKE_JOINTS, &ON, |value| value != Some("0"))
 }
 
 /// Whether `part` and `other` are joined already for JoinToOutsiders: an active joint of the kinds the index keeps between them

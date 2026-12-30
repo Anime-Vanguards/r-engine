@@ -68,7 +68,7 @@ use glam::{Affine3A, Vec3};
 use mlua::prelude::*;
 use rustc_hash::FxHashMap;
 
-use crate::{
+use crate::audio::{
     ClassId, Engine, InstanceId, K, NameId, Reflection, State, instance as core,
     lua::{Args, Flow, convert, none, raise, values}, services::{getter, in_data_model, method},
     value::{ContentValue, Str, Value}, world::sound_rules as rules,
@@ -77,9 +77,9 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::services::audio::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::services::audio::in_engine;
+pub use crate::services::audio::in_engine;
 #[doc(hidden)]
-pub use r_engine_services::services::audio::in_services;
+pub use crate::dispatch::services::audio::in_services;
 pub(crate) use in_kinds::Names;
 use in_kinds::{Action, Curve, Later, Load, Player, Wiring};
 pub(crate) use in_engine::Audio;
@@ -471,7 +471,7 @@ fn set_end(lua: &Lua, engine: &Rc<Engine>, wire: InstanceId, name: NameId, value
     if let Some(info) = engine.reflection.class_property(class, name).cloned() {
         convert::coerce(lua, engine, &info, &value)?;
     }
-    let node = crate::lua::instance_id(&value);
+    let node = crate::audio::lua::instance_id(&value);
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let kept = node.filter(|&node| audio(state).is_some_and(|audio| pins_of(audio, state, node).is_some()));
@@ -794,8 +794,8 @@ fn ask_load(engine: &Engine, state: &mut State, names: &Names, id: InstanceId) {
         return;
     }
     if !engine.options.server()
-        && crate::world::sound::held_loaded(state, &uri)
-        && let Some(length) = crate::world::sound::known_length(state, &uri)
+        && crate::audio::world::sound::held_loaded(state, &uri)
+        && let Some(length) = crate::audio::world::sound::known_length(state, &uri)
     {
         kept.load = Load::Due;
         put_player(state, id, kept);
@@ -1024,8 +1024,8 @@ pub fn step(engine: &Rc<Engine>) -> bool {
             None => return false,
         }
     };
-    // (one on its way stays due: a live engine's download, crate::fetches)
-    let lengths: Vec<(InstanceId, Option<f64>)> = loads.into_iter().filter_map(|(id, uri)| Some((id, crate::world::sound::length_of(engine, &uri)?.ok()))).collect();
+    // (one on its way stays due: a live engine's download, crate::audio::fetches)
+    let lengths: Vec<(InstanceId, Option<f64>)> = loads.into_iter().filter_map(|(id, uri)| Some((id, crate::audio::world::sound::length_of(engine, &uri)?.ok()))).collect();
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let reflection = &engine.reflection;
@@ -1417,12 +1417,13 @@ pub fn graph_voices(state: &State, engine: &Engine) -> Vec<GraphVoice> {
 // Install
 
 fn instances(lua: &Lua, engine: &Engine, ids: &[InstanceId]) -> Result<LuaMultiValue, Flow> {
-    let items: Vec<LuaValue> = ids.iter().map(|&id| crate::lua::instance_value(lua, engine, id)).collect::<LuaResult<_>>()?;
+    let items: Vec<LuaValue> = ids.iter().map(|&id| crate::audio::lua::instance_value(lua, engine, id)).collect::<LuaResult<_>>()?;
     Ok(values([LuaValue::Table(lua.create_sequence_from(items)?)]))
 }
 
 /// The audio graph's behaviours (from world/sound.rs install)
-pub(crate) fn install(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>) {
     let reflection = engine.reflection.clone();
     let Some(names) = Names::new(&reflection).map(Rc::new) else { return };
     let mut pins = FxHashMap::default();
@@ -1542,7 +1543,7 @@ pub(crate) fn install(engine: &Rc<Engine>) {
             behaviors.add_method(class, member, method(move |lua, engine, id, _| {
                 let place = place_of(&engine.state.borrow(), engine, &names, id);
                 let value = match place {
-                    Some(place) => convert::to_lua(lua, engine, &crate::world::frame::cframe_value(&place))?,
+                    Some(place) => convert::to_lua(lua, engine, &crate::audio::world::frame::cframe_value(&place))?,
                     None => LuaValue::Nil,
                 };
                 Ok(values([value]))
@@ -1554,11 +1555,11 @@ pub(crate) fn install(engine: &Rc<Engine>) {
                 if args.len() < 2 {
                     return raise("Argument 1 missing or nil");
                 }
-                if !args.get(1).is_nil() && crate::lua::instance_id(args.get(1)).is_none() {
+                if !args.get(1).is_nil() && crate::audio::lua::instance_id(args.get(1)).is_none() {
                     return raise("Unable to cast value to Object");
                 }
                 let state = engine.state.borrow();
-                let heard = match crate::lua::instance_id(args.get(1)) {
+                let heard = match crate::audio::lua::instance_id(args.get(1)) {
                     Some(target) if alive(&state, target) && state.dom.at(target).class == other => audibility_of(&state, engine, id, target),
                     _ => 0.0,
                 };
@@ -1613,11 +1614,11 @@ pub(crate) fn install(engine: &Rc<Engine>) {
             let count = if wanted.is_finite() && wanted >= 0.5 { (wanted.round() as usize).min(WAVEFORM_MOST) } else { 0 };
             let samples = match length {
                 Some(length) if count > 0 && f64::from(range.min) < length => {
-                    let wave = crate::world::sound::asset_file(engine, &asset)
+                    let wave = crate::audio::world::sound::asset_file(engine, &asset)
                         .and_then(|file| std::fs::read(file).ok())
-                        .and_then(|bytes| crate::sound_wave::mono(bytes).ok());
+                        .and_then(|bytes| crate::audio::sound_wave::mono(bytes).ok());
                     match wave {
-                        Some((wave, rate)) => crate::sound_wave::sampled(&wave, rate, range.min, range.max.min(length as f32), count),
+                        Some((wave, rate)) => crate::audio::sound_wave::sampled(&wave, rate, range.min, range.max.min(length as f32), count),
                         None => Vec::new(),
                     }
                 }

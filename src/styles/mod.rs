@@ -31,23 +31,23 @@ pub mod lists;
 pub mod pseudo;
 #[doc(hidden)]
 pub mod query {
-    pub use r_engine_engine::styles::query::*;
+    pub use crate::styles::query::*;
     #[doc(hidden)]
     pub mod in_gui;
     #[allow(unused_imports)]
-    pub(crate) use crate::styles::query::in_gui::check;
+    pub(crate) use crate::gui_state::styles::query::in_gui::check;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::reflection::EnumItemId;
+    pub(crate) use crate::reflection::EnumItemId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::styles::query::in_kinds::Held;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::dom::in_base::InstanceId;
+    pub(crate) use crate::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::styles::in_kinds::Names;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::in_engine::State;
+    pub(crate) use crate::in_engine::State;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::value::Value;
+    pub(crate) use crate::value::Value;
 }
 #[doc(hidden)]
 pub mod resolve;
@@ -57,18 +57,18 @@ pub mod rules;
 pub mod selector;
 #[doc(hidden)]
 pub mod transition {
-    pub use r_engine_engine::styles::transition::*;
+    pub use crate::styles::transition::*;
     #[doc(hidden)]
     pub mod in_gui;
     #[allow(unused_imports)]
-    pub(crate) use crate::styles::transition::in_gui::pick;
+    pub(crate) use crate::gui_state::styles::transition::in_gui::pick;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::reflection::NameId;
+    pub(crate) use crate::reflection::NameId;
 }
 
 
 
-use crate::{Hooks, InstanceId, NameId, Reflection, State, reflection::EnumItemId, services::Behaviors, value::Value};
+use crate::gui_state::{Hooks, InstanceId, NameId, Reflection, State, reflection::EnumItemId, services::Behaviors, value::Value};
 
 #[allow(unused_imports)]
 pub(crate) use codec::{DEFAULT_TRANSITION, Held, Table, Transition, Transitions};
@@ -82,9 +82,9 @@ pub(crate) use rules::{conditions, properties, transitions};
 #[doc(hidden)]
 pub use r_engine_kinds::styles::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::styles::in_engine;
+pub use crate::styles::in_engine;
 #[doc(hidden)]
-pub use r_engine_world::styles::in_world;
+pub use crate::scene::styles::in_world;
 pub(crate) use in_kinds::view;
 #[doc(hidden)]
 pub use in_kinds::Names;
@@ -327,9 +327,9 @@ pub fn install_gui_state(behaviors: &mut Behaviors, names: &Names) {
     behaviors.add_getter(
         names.gui_object,
         names.gui_state,
-        crate::services::getter(move |lua, engine, id| {
+        crate::gui_state::services::getter(move |lua, engine, id| {
             let item = gui_state(&engine.state.borrow(), &engine.reflection, &names, id);
-            Ok(crate::lua::enum_item_value(lua, engine, item)?)
+            Ok(crate::gui_state::lua::enum_item_value(lua, engine, item)?)
         }),
     );
 }

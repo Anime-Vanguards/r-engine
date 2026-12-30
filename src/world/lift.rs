@@ -11,7 +11,7 @@ use glam::Vec3;
 use mlua::prelude::*;
 
 use super::query::{self, Shape, Solid};
-use crate::{Engine, InstanceId, lua as engine_lua, value::Value};
+use crate::scene::{Engine, InstanceId, lua as engine_lua, value::Value};
 
 /// The first step up, in studs, and how much longer each next one is
 const STEP: f32 = 1.0;

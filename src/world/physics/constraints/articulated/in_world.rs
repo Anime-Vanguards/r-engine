@@ -1,4 +1,4 @@
-//! What the crate `world` has of `world::physics::constraints::articulated`, which itself is in `engine`
+//! The `world::physics::constraints::articulated` operations compiled in `r-engine-engine`.
 
 use super::*;
 use rustc_hash::FxHashMap;
@@ -36,7 +36,7 @@ pub fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
         let mut behaviors = engine.behaviors.borrow_mut();
         for &(class, kind) in &registry.borrow().classes {
             let registry = registry.clone();
-            behaviors.add_getter(class, active, crate::services::getter(move |_, engine, id| {
+            behaviors.add_getter(class, active, crate::scene::services::getter(move |_, engine, id| {
                 let mut state = engine.state.borrow_mut();
                 let mut registry = registry.borrow_mut();
                 let active = match registry.index.get(&id).copied() {
@@ -44,7 +44,7 @@ pub fn install(engine: &Rc<Engine>, keys: Rc<Keys>) {
                     // A kinematic AnimationConstraint is a rigid joint, not in this list. One that is not reads as any other constraint
                     // here: false when it is made, true from the first step on (Studio 0.751, animation_constraints.luau and
                     // studio_animation_joint.luau)
-                    None => kind == Kind::Animation && crate::world::parts::active(&mut state, &engine.reflection, id),
+                    None => kind == Kind::Animation && crate::scene::world::parts::active(&mut state, &engine.reflection, id),
                 };
                 Ok(mlua::Value::Boolean(active))
             }));

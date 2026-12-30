@@ -15,7 +15,7 @@
 //!
 //! `debug.loadmodule(module)`:
 //! - It raises `debug.loadmodule is not enabled.` unless the run turns it on, as Jest Lua's guide has a Studio do
-//!   with FFlagEnableLoadModule ([`crate::Options::load_module`]).
+//!   with FFlagEnableLoadModule ([`crate::runtime::Options::load_module`]).
 //! - Anything but one ModuleScript raises `Attempted to call loadmodule with invalid argument(s).` (a Script, a
 //!   LocalScript and a second argument included).
 //! - It answers `function, nil, cleanup`: the module's current Source compiled as `require` compiles it (named by the
@@ -34,11 +34,11 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{Args, Ret, modules, raise, values};
-use crate::{Engine, scheduler, value::Value};
+use crate::runtime::{Engine, scheduler, value::Value};
 
 
 /// Whether this run's scripts have `loadstring`: a server's, with ServerScriptService.LoadStringEnabled on in the place
-/// or by [`crate::Options::load_string`].
+/// or by [`crate::runtime::Options::load_string`].
 fn load_string_enabled(engine: &Engine) -> bool {
     if !engine.options.server() {
         return false;
@@ -46,7 +46,7 @@ fn load_string_enabled(engine: &Engine) -> bool {
     if engine.options.load_string {
         return true;
     }
-    let Some(service) = crate::services::find_service(engine, engine.world().game, "ServerScriptService") else { return false };
+    let Some(service) = crate::runtime::services::find_service(engine, engine.world().game, "ServerScriptService") else { return false };
     let Some(property) = engine.reflection.name_id("LoadStringEnabled") else { return false };
     matches!(engine.state.borrow().dom.raw_get(service, property), Some(Value::Bool(true)))
 }
@@ -91,7 +91,7 @@ pub fn loadstring(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue) -> Ret {
     // script's environment, a thread setfenv(0) gave a table in that table; measured, a 0.747 server, scripts.rs. The harness's
     // own environment is the harness's alone, as getfenv keeps it (lua/builtins.rs install_environment_guard): game code on the
     // harness's thread, which the harness called, loads in its caller's environment)
-    let env = match crate::scripts::thread_globals(lua) {
+    let env = match crate::runtime::scripts::thread_globals(lua) {
         Some(globals) if modules::is_harness_env(lua, &globals) => {
             let caller = super::builtins::calling_environment(lua);
             if caller.as_ref().is_some_and(|env| modules::is_harness_env(lua, env)) {

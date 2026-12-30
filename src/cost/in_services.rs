@@ -1,8 +1,8 @@
-//! What the crate `services` has of `cost`, which itself is in `base`
+//! The `cost` operations compiled in `r-engine-engine`.
 
 use super::{ColdKind, FIRST_READ, PlacePrices, REPARENTED_INSTANCE, REPARENTED_KEPT, measured_whole, part_changes};
-use crate::{ClassId, Reflection};
-use r_engine_anim::cost::in_anim::READ_VECTOR2_EXTRA;
+use crate::dispatch::{ClassId, Reflection};
+use crate::members::cost::in_anim::READ_VECTOR2_EXTRA;
 
 /// A child read by name on an instance touched alone (Studio 0.751, 0.30 us for one child and 0.50 for ten).
 pub const CHILD_ALONE: f64 = 0.35e-6;
@@ -10,8 +10,8 @@ pub const CHILD_ALONE: f64 = 0.35e-6;
 /// What a read of `value` adds to [`READ`](super::READ): the engine makes a new value for most types on each read (the same bench: a CFrame
 /// 45.8-53.6 ns in all, a Color3 40.5-42.5, a NumberSequence or ColorSequence 61.4-66.1, a UDim2 41.0, a Vector2 40.3, a string 37.5-40.3,
 /// an Instance 35.1-46.9, an EnumItem 40.0; a Vector3 is the VM's own value and costs nothing more).
-pub fn read_value(value: Option<&crate::Value>) -> f64 {
-    use crate::Value;
+pub fn read_value(value: Option<&crate::dispatch::Value>) -> f64 {
+    use crate::dispatch::Value;
     match value {
         None | Some(Value::Nil | Value::Bool(_) | Value::Number(_) | Value::Vector3(_) | Value::Lua(_)) => 0.0,
         Some(Value::String(_)) => READ_STRING_EXTRA,
@@ -125,7 +125,7 @@ pub const GUI_NAME: [[f64; 4]; 2] = [[1.0, 1.0, 1.41, 1.41], [1.0, 1.65, 1.41, 2
 /// component's: only GUI objects were measured), a Parent's (a reparenting is priced by its move: lua/instance.rs set_parent) and a
 /// Name's ([`name_by_place`]'s, or 0.30 anywhere for a class not measured) by neither.
 pub fn write_by_place(reflection: &Reflection, class: ClassId, property: &str, server: bool, [unplaced, placed]: [f64; 2]) -> (Place, [f64; 4]) {
-    use crate::reflection::class_flags as cf;
+    use crate::dispatch::reflection::class_flags as cf;
     let info = reflection.class(class);
     if info.flags & cf::CAMERA != 0 || matches!(property, "Parent" | "Name") || measured_whole(&info.name, property) {
         return (Place::Anywhere, [unplaced, unplaced, placed, placed]);
@@ -167,7 +167,7 @@ pub fn write_by_place(reflection: &Reflection, class: ClassId, property: &str, s
 pub fn name_by_place(reflection: &Reflection, class: ClassId, server: bool) -> Option<(Place, [f64; 4])> {
     let info = reflection.class(class);
     let (outside, inside) = (name_write(&info.name, false)?, name_write(&info.name, true)?);
-    Some(if info.flags & crate::reflection::class_flags::GUI_OBJECT != 0 {
+    Some(if info.flags & crate::dispatch::reflection::class_flags::GUI_OBJECT != 0 {
         let [out, within, out_layer, within_layer] = GUI_NAME[usize::from(server)];
         (Place::Gui, [outside * out, inside * within, outside * out_layer, inside * within_layer])
     } else {
@@ -804,7 +804,7 @@ pub const REPLICATED_DEARER: &[(&str, &str, [f64; 2])] = &[
 /// [`REPLICATED_WRITE`] by property (`clients`: a client is connected); nothing for a member whose server price was measured whole
 /// ([`measured_whole`](super::measured_whole))
 pub fn replicated_write(reflection: &Reflection, class: ClassId, property: &str, clients: bool) -> f64 {
-    if reflection.class(class).flags & crate::reflection::class_flags::BASE_PART != 0 {
+    if reflection.class(class).flags & crate::dispatch::reflection::class_flags::BASE_PART != 0 {
         match property {
             "CFrame" | "Position" | "Orientation" | "Rotation" => return REPLICATED_PLACEMENT,
             "Size" => return REPLICATED_SIZE,

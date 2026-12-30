@@ -20,7 +20,7 @@
 
 use mlua::prelude::*;
 
-use crate::{Engine, InstanceId};
+use crate::dispatch::{Engine, InstanceId};
 
 /// [`SEEN`]'s bits: who gets a service, where
 const FOUR_CLIENT: u8 = 1;
@@ -85,7 +85,7 @@ fn run_bit(engine: &Engine) -> Option<u8> {
 /// Whether the running code is Studio's own in a play run: the harness's threads at `--identity 4` or `5` (scripts.rs HARNESS)
 pub fn studio_code(lua: &Lua, engine: &Engine) -> bool {
     // SAFETY: the running thread of `lua`
-    run_bit(engine).is_some() && unsafe { crate::scripts::harness_identity(lua.current_thread().state()) }
+    run_bit(engine).is_some() && unsafe { crate::dispatch::scripts::harness_identity(lua.current_thread().state()) }
 }
 
 /// Whether the running code gets `name`, a service a game script gets nil for ([`SEEN`]; one r-engine knows a class of)
@@ -105,7 +105,7 @@ pub fn held(engine: &Engine, name: &str) -> bool {
 
 /// The service `name` for Studio's own code: the DataModel's, or one made now (no ServiceAdded) and kept as one a game script does not
 /// see ([`hidden_from`])
-pub fn get(engine: &Engine, game: InstanceId, name: &str) -> Result<InstanceId, crate::lua::Flow> {
+pub fn get(engine: &Engine, game: InstanceId, name: &str) -> Result<InstanceId, crate::dispatch::lua::Flow> {
     if let Some(found) = super::find_service(engine, game, name) {
         return Ok(found);
     }
@@ -148,13 +148,13 @@ pub fn hidden_for(lua: &Lua, engine: &Engine) -> Option<Vec<InstanceId>> {
 #[inline]
 pub unsafe fn hides(engine: &Engine, state: *mut mlua::ffi::lua_State, id: InstanceId) -> bool {
     // SAFETY: the caller's
-    engine.studio_made.get() && engine.studio_services.borrow().contains(&id) && !(run_bit(engine).is_some() && unsafe { crate::scripts::harness_identity(state) })
+    engine.studio_made.get() && engine.studio_services.borrow().contains(&id) && !(run_bit(engine).is_some() && unsafe { crate::dispatch::scripts::harness_identity(state) })
 }
 
 #[cold]
 unsafe fn hidden_slow(engine: &Engine, state: *mut mlua::ffi::lua_State) -> Option<Vec<InstanceId>> {
     // SAFETY: the caller's
-    if run_bit(engine).is_some() && unsafe { crate::scripts::harness_identity(state) } {
+    if run_bit(engine).is_some() && unsafe { crate::dispatch::scripts::harness_identity(state) } {
         return None;
     }
     let services = engine.studio_services.borrow();

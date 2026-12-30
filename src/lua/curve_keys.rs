@@ -1,5 +1,5 @@
 //! FloatCurveKey and RotationCurveKey: the keys scripts hand to and get from a FloatCurve and a
-//! RotationCurve (crate::animation::curves). Measured in Studio 0.747 (2026-11-11):
+//! RotationCurve (crate::dispatch::animation::curves). Measured in Studio 0.747 (2026-11-11):
 //!
 //! - `new(time, value, interpolation?)` takes two or three arguments ("FloatCurveKey.new expects 2
 //!   or 3 input arguments"); without the third the key is Cubic. A time or value that is not a
@@ -24,12 +24,12 @@ use glam::Affine3A;
 use mlua::prelude::*;
 
 use super::{Args, Ret, lock_metatable, none, raise, values, wrapped};
-use crate::{Engine, world::frame};
+use crate::dispatch::{Engine, world::frame};
 
 #[doc(hidden)]
-pub use r_engine_script::lua::curve_keys::in_script;
+pub use crate::runtime::lua::curve_keys::in_script;
 #[doc(hidden)]
-pub use r_engine_anim::lua::curve_keys::in_anim;
+pub use crate::members::lua::curve_keys::in_anim;
 use in_script::{digits, member, mode_name, mode_value, number_of, optional, optional_digits};
 use in_anim::{new_arguments, write_shared};
 pub use in_anim::{

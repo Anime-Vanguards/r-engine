@@ -1,7 +1,7 @@
-//! What the crate `services` has of `world::joints`, which itself is in `physics`
+//! The `world::joints` operations compiled in `r-engine`.
 
 use super::*;
-use crate::world::joints::in_world::ShapesInWorld as _;
+use crate::behaviors::world::joints::in_world::ShapesInWorld as _;
 use rustc_hash::FxHashSet;
 use std::rc::Rc;
 
@@ -30,7 +30,7 @@ use std::rc::Rc;
 /// below an entry, UNJOIN_NAMED for each joint that names a part it reaches, UNJOIN_REMOVED for each joint it takes out, beyond
 /// what that joint's Parent write costs and the link prices that grow with its assemblies, [`charge_link`]; the method charges the
 /// list's entries).
-pub fn unjoin_from_outsiders(engine: &Engine, workspace: InstanceId, listed: &[InstanceId]) -> Result<(), crate::lua::Flow> {
+pub fn unjoin_from_outsiders(engine: &Engine, workspace: InstanceId, listed: &[InstanceId]) -> Result<(), crate::behaviors::lua::Flow> {
     unjoin(engine, workspace, listed, false)
 }
 
@@ -40,7 +40,7 @@ pub fn unjoin_from_outsiders(engine: &Engine, workspace: InstanceId, listed: &[I
 /// it is. Measured in Roblox 0.751, a client and a server alike: tools/parity/probes/weld_model_moves.luau, weld_model_moves_more.luau,
 /// weld_model_moves_last.luau. (What switching one off costs isn't measured: as a joint taken out.)
 #[doc(hidden)]
-pub fn unjoin_to_move(engine: &Engine, model: InstanceId) -> Result<(), crate::lua::Flow> {
+pub fn unjoin_to_move(engine: &Engine, model: InstanceId) -> Result<(), crate::behaviors::lua::Flow> {
     match world_around(engine, model) {
         Some(world) => unjoin(engine, world, &[model], true),
         None => Ok(()),
@@ -51,15 +51,15 @@ pub fn unjoin_to_move(engine: &Engine, model: InstanceId) -> Result<(), crate::l
 /// parts are joined to those outside it that they touch, as JoinToOutsiders joins them in the Workspace, in the model's own world (the
 /// Workspace's and a WorldModel's alike, and none across them: weld_model_moves_nested.luau).
 #[doc(hidden)]
-pub fn join_moved(engine: &Engine, model: InstanceId) -> Result<(), crate::lua::Flow> {
+pub fn join_moved(engine: &Engine, model: InstanceId) -> Result<(), crate::behaviors::lua::Flow> {
     let Some(world) = world_around(engine, model) else { return Ok(()) };
-    super::super::query::charge_query(engine, crate::cost::JOIN_CAST);
+    super::super::query::charge_query(engine, crate::behaviors::cost::JOIN_CAST);
     joins_again(engine, world);
     join_to_outsiders(engine, world, &[model])
 }
 
 /// [`unjoin_from_outsiders`], and with `welds` [`unjoin_to_move`].
-fn unjoin(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], welds: bool) -> Result<(), crate::lua::Flow> {
+fn unjoin(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], welds: bool) -> Result<(), crate::behaviors::lua::Flow> {
     let reflection = &engine.reflection;
     let Some(setup) = engine.state.borrow().joints.setup.clone() else { return Ok(()) };
     let Listed { parts, seen, entries } = listed_parts(engine, &setup, listed);
@@ -109,10 +109,10 @@ fn unjoin(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], welds: 
                 removed.extend(state.joints.on_part(part).iter().copied().filter(|&joint| goes(part, joint, true)));
             }
         }
-        let seconds = reached as f64 * crate::cost::UNJOIN_PART
-            + below as f64 * crate::cost::UNJOIN_BELOW
-            + named as f64 * crate::cost::UNJOIN_NAMED
-            + removed.len() as f64 * crate::cost::UNJOIN_REMOVED;
+        let seconds = reached as f64 * crate::behaviors::cost::UNJOIN_PART
+            + below as f64 * crate::behaviors::cost::UNJOIN_BELOW
+            + named as f64 * crate::behaviors::cost::UNJOIN_NAMED
+            + removed.len() as f64 * crate::behaviors::cost::UNJOIN_REMOVED;
         (removed, seconds)
     };
     super::super::query::charge_query(engine, seconds);
@@ -133,7 +133,7 @@ fn unjoin(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], welds: 
             }
             state.joints.let_go.push((workspace, joint));
         } else {
-            crate::lua::instance::set_parent(engine, joint, None)?;
+            crate::behaviors::lua::instance::set_parent(engine, joint, None)?;
         }
     }
     Ok(())
@@ -155,7 +155,7 @@ fn listed_parts(engine: &Engine, setup: &Setup, listed: &[InstanceId]) -> Listed
         stack.push(entry);
         while let Some(node) = stack.pop() {
             step();
-            crate::lua::instance::materialize(engine, node);
+            crate::behaviors::lua::instance::materialize(engine, node);
             let state = engine.state.borrow();
             if is_part(&state, reflection, setup, node) {
                 parts.push(node);
@@ -191,14 +191,14 @@ fn listed_parts(engine: &Engine, setup: &Setup, listed: &[InstanceId]) -> Listed
 /// part the list reaches, UNJOIN_BELOW for each other instance below an entry, JOIN_CANDIDATE for each neighbour, JOIN_OUTSIDER
 /// for the first full look at each neighbour whose axes line up with a listed part's, and JOIN_WELDING once for a call that makes a
 /// weld, each weld paying what its Parent write and link change cost; the method charges JOIN_CAST and the list's entries).
-pub fn join_to_outsiders(engine: &Engine, workspace: InstanceId, listed: &[InstanceId]) -> Result<(), crate::lua::Flow> {
+pub fn join_to_outsiders(engine: &Engine, workspace: InstanceId, listed: &[InstanceId]) -> Result<(), crate::behaviors::lua::Flow> {
     join_touching(engine, workspace, listed, None)
 }
 
 /// BasePart:MakeJoints: [`join_touching`] with [`Surfaces`], the part alone listed, in the part's own world, a WorldModel's too
 /// (Roblox 0.751, a client and a server alike, where JoinToOutsiders and UnjoinFromOutsiders are the Workspace's alone:
 /// tools/parity/probes/weld_model_moves_stored.luau). `R_ENGINE_MAKE_JOINTS`, on unless `0`; off it joins nothing, as before.
-pub fn make_joints(engine: &Engine, part: InstanceId) -> Result<(), crate::lua::Flow> {
+pub fn make_joints(engine: &Engine, part: InstanceId) -> Result<(), crate::behaviors::lua::Flow> {
     if !make_joints_on() {
         return Ok(());
     }
@@ -214,7 +214,7 @@ pub fn make_joints(engine: &Engine, part: InstanceId) -> Result<(), crate::lua::
 
 /// Model:MakeJoints (the Workspace's too): [`make_joints`] for each BasePart below the model, in the tree's order, so two of its
 /// parts join each other (Studio 0.747, legacy-joints/make-joints-surfaces' hinge-model).
-pub fn make_model_joints(engine: &Engine, model: InstanceId) -> Result<(), crate::lua::Flow> {
+pub fn make_model_joints(engine: &Engine, model: InstanceId) -> Result<(), crate::behaviors::lua::Flow> {
     // (the Workspace's own MakeJoints takes a part list, a plugin's: not measured, it joins nothing as before)
     if !make_joints_on() || model == engine.world().workspace {
         return Ok(());
@@ -231,16 +231,16 @@ pub fn make_model_joints(engine: &Engine, model: InstanceId) -> Result<(), crate
 
 /// [`join_to_outsiders`]' joining, its welds made by `surfaces` instead when given ([`make_joints`]): what two touching faces make
 /// or nothing.
-fn join_touching(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], surfaces: Option<&Surfaces>) -> Result<(), crate::lua::Flow> {
+fn join_touching(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], surfaces: Option<&Surfaces>) -> Result<(), crate::behaviors::lua::Flow> {
     use super::super::faces;
     let reflection = &engine.reflection;
     let Some(setup) = engine.state.borrow().joints.setup.clone() else { return Ok(()) };
     let Some(weld_class) = reflection.class_id("Weld") else { return Ok(()) };
     let Listed { parts, seen, entries } = listed_parts(engine, &setup, listed);
     let shapes = Shapes::new(reflection);
-    let mut work = (seen.len() - entries) as f64 * crate::cost::UNJOIN_BELOW + parts.len() as f64 * crate::cost::JOIN_PART;
+    let mut work = (seen.len() - entries) as f64 * crate::behaviors::cost::UNJOIN_BELOW + parts.len() as f64 * crate::behaviors::cost::JOIN_PART;
     if !parts.is_empty() {
-        work += crate::cost::JOIN_CALL;
+        work += crate::behaviors::cost::JOIN_CALL;
     }
     super::super::query::charge_query(engine, work);
     if parts.is_empty() {
@@ -289,7 +289,7 @@ fn join_touching(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], 
             old.extend(new.into_iter().map(|(_, other)| other));
             (body, old)
         };
-        super::super::query::charge_query(engine, near.len() as f64 * crate::cost::JOIN_CANDIDATE);
+        super::super::query::charge_query(engine, near.len() as f64 * crate::behaviors::cost::JOIN_CANDIDATE);
         around.push((part, body, near));
     }
     for (part, body, near) in around {
@@ -307,8 +307,8 @@ fn join_touching(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], 
                     continue;
                 }
                 if looked.insert(other) {
-                    state.sched.charge(crate::cost::JOIN_OUTSIDER);
-                    crate::boundary::add_cost(crate::cost::JOIN_OUTSIDER);
+                    state.sched.charge(crate::behaviors::cost::JOIN_OUTSIDER);
+                    crate::behaviors::boundary::add_cost(crate::behaviors::cost::JOIN_OUTSIDER);
                 }
                 let Some((face, theirs)) = faces::touching_faces(&body, &other_body) else { continue };
                 let joint = match surfaces {
@@ -333,7 +333,7 @@ fn join_touching(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], 
                 }
             };
             if !welding {
-                super::super::query::charge_query(engine, crate::cost::JOIN_WELDING);
+                super::super::query::charge_query(engine, crate::behaviors::cost::JOIN_WELDING);
                 welding = true;
             }
             make_weld(engine, &setup, class, ends[0], ends[1], c0, c1)?;
@@ -345,7 +345,7 @@ fn join_touching(engine: &Engine, workspace: InstanceId, listed: &[InstanceId], 
 /// A Weld JoinToOutsiders makes (or the joint MakeJoints makes, of `class`) between `part` (Part0, its parent) and `other`, with `c0` and `c1` (position, rotation rows), as a
 /// script's Instance.new and writes would make it: unparented while its properties are set, then parented, so its Parent write and
 /// link change are priced as any.
-fn make_weld(engine: &Engine, setup: &Setup, class: ClassId, part: InstanceId, other: InstanceId, c0: ([f32; 3], [[f32; 3]; 3]), c1: ([f32; 3], [[f32; 3]; 3])) -> Result<(), crate::lua::Flow> {
+fn make_weld(engine: &Engine, setup: &Setup, class: ClassId, part: InstanceId, other: InstanceId, c0: ([f32; 3], [[f32; 3]; 3]), c1: ([f32; 3], [[f32; 3]; 3])) -> Result<(), crate::behaviors::lua::Flow> {
     use rbx_dom_weak::types::{self as dom, Variant};
     let value = |(position, rows): ([f32; 3], [[f32; 3]; 3])| {
         let vector = |v: [f32; 3]| dom::Vector3::new(v[0], v[1], v[2]);
@@ -354,12 +354,12 @@ fn make_weld(engine: &Engine, setup: &Setup, class: ClassId, part: InstanceId, o
     let weld = {
         let mut state = engine.state.borrow_mut();
         let weld = core::create(&mut state, &engine.reflection, class);
-        state.dom.at_mut(weld).set_flag(crate::dom::flags::SCRIPT_CREATED, true);
+        state.dom.at_mut(weld).set_flag(crate::behaviors::dom::flags::SCRIPT_CREATED, true);
         weld
     };
-    crate::lua::instance::set_property(engine, weld, setup.part0, Value::Instance(part));
-    crate::lua::instance::set_property(engine, weld, setup.part1, Value::Instance(other));
-    crate::lua::instance::set_property(engine, weld, setup.c0, value(c0));
-    crate::lua::instance::set_property(engine, weld, setup.c1, value(c1));
-    crate::lua::instance::set_parent(engine, weld, Some(part))
+    crate::behaviors::lua::instance::set_property(engine, weld, setup.part0, Value::Instance(part));
+    crate::behaviors::lua::instance::set_property(engine, weld, setup.part1, Value::Instance(other));
+    crate::behaviors::lua::instance::set_property(engine, weld, setup.c0, value(c0));
+    crate::behaviors::lua::instance::set_property(engine, weld, setup.c1, value(c1));
+    crate::behaviors::lua::instance::set_parent(engine, weld, Some(part))
 }

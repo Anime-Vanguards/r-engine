@@ -41,9 +41,10 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use super::{Bridge, Endpoint, Side, bridge::Msg, copier, replicate::To, wire::{self, Wire}};
-use crate::lua::bindable;
-use crate::{
+use super::{Bridge, Endpoint, Side, bridge::Msg, copier, wire::{self, Wire}};
+use crate::transport::lua::bindable;
+use r_engine_kinds::loopback::replicate::in_kinds::To;
+use crate::transport::{
     Engine, InstanceId, lua::{Args, Flow, Ret, instance_value, none, raise, values}, signal::SignalId, value::Value,
 };
 
@@ -52,10 +53,10 @@ pub use r_engine_kinds::loopback::remotes::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::loopback::remotes::in_engine;
 #[doc(hidden)]
-pub use r_engine_sound::loopback::remotes::in_sound;
+pub use r_engine_engine::playback::loopback::remotes::in_sound;
 #[doc(hidden)]
-pub use r_engine_motion::loopback::remotes::in_motion;
-pub(crate) use in_kinds::LOOPBACK;
+pub use crate::loopback::remotes::in_motion;
+pub use in_kinds::LOOPBACK;
 use in_kinds::HeldCall;
 pub use in_engine::Remotes;
 pub use in_sound::fire_on_copies;
@@ -67,7 +68,7 @@ fn parentless(engine: &Engine, id: InstanceId) -> bool {
 }
 
 fn is_player(engine: &Engine, value: &LuaValue) -> Option<InstanceId> {
-    let id = crate::lua::instance_id(value)?;
+    let id = crate::transport::lua::instance_id(value)?;
     engine.reflection.is_a(engine.state.borrow().dom.at(id).class, "Player").then_some(id)
 }
 
@@ -93,7 +94,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
     let mut behaviors = engine.behaviors.borrow_mut();
     for &(unreliable, class) in &classes {
         if let Some(fire_server) = name("FireServer") {
-            behaviors.add_method(class, fire_server, crate::services::method(move |lua, engine, id, args| {
+            behaviors.add_method(class, fire_server, crate::transport::services::method(move |lua, engine, id, args| {
                 let captured = captured(lua, engine, args, 1)?;
                 if parentless(engine, id) {
                     return Ok(none());
@@ -105,13 +106,13 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
             }));
         }
         if let Some(fire_client) = name("FireClient") {
-            behaviors.add_method(class, fire_client, crate::services::method(move |lua, engine, id, args| {
+            behaviors.add_method(class, fire_client, crate::transport::services::method(move |lua, engine, id, args| {
                 let captured = captured(lua, engine, args, 2)?;
                 // (the player's cast, as a client's and a server's: argument_checks_emulated.luau)
                 if args.len() < 2 {
                     return raise("Argument 1 missing or nil");
                 }
-                crate::lua::arguments::object_cast(engine, args.get(1))?;
+                crate::transport::lua::arguments::object_cast(engine, args.get(1))?;
                 if parentless(engine, id) {
                     return Ok(none());
                 }
@@ -128,7 +129,7 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
             }));
         }
         if let Some(fire_all) = name("FireAllClients") {
-            behaviors.add_method(class, fire_all, crate::services::method(move |lua, engine, id, args| {
+            behaviors.add_method(class, fire_all, crate::transport::services::method(move |lua, engine, id, args| {
                 let captured = captured(lua, engine, args, 1)?;
                 if parentless(engine, id) {
                     return Ok(none());
@@ -146,21 +147,21 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
     }
     drop(behaviors);
     // RemoteFunction: the Luau wrappers raise a callback's error in the caller
-    let call = crate::lua::wrapped(lua, "Invoke", {
+    let call = crate::transport::lua::wrapped(lua, "Invoke", {
         let engine = engine.clone();
         move |lua, args| invoke(lua, &engine, side, Args::new(args))
     })?;
-    let players = crate::services::get_service(engine, engine.world().game, "Players").map_err(|_| LuaError::runtime("no Players"))?;
-    let chunk = crate::lua::modules::load_engine_luau_in(lua, engine, LOOPBACK, "=r-interface.loopback", None)?;
+    let players = crate::transport::services::get_service(engine, engine.world().game, "Players").map_err(|_| LuaError::runtime("no Players"))?;
+    let chunk = crate::transport::lua::modules::load_engine_luau_in(lua, engine, LOOPBACK, "=r-interface.loopback", None)?;
     // (a thread the chunk parked, resumed as task.spawn resumes one, with no thread price: the call that parked it is priced)
     let resume = {
         let engine = engine.clone();
         lua.create_function(move |lua, thread: LuaThread| {
-            crate::scheduler::resume(lua, &engine, &thread, LuaMultiValue::new());
+            crate::transport::scheduler::resume(lua, &engine, &thread, LuaMultiValue::new());
             Ok(())
         })?
     };
-    let exports: LuaTable = crate::cost::engine_luau(lua, chunk)?.call((call, instance_value(lua, engine, players)?, resume))?;
+    let exports: LuaTable = crate::transport::cost::engine_luau(lua, chunk)?.call((call, instance_value(lua, engine, players)?, resume))?;
     if let Some(function) = reflection.class_id("RemoteFunction") {
         let mut behaviors = engine.behaviors.borrow_mut();
         for member in ["InvokeServer", "InvokeClient"] {
@@ -178,19 +179,19 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>, side: Side) -> LuaResult<()> {
 /// goes the same way, over MarketplaceService (lua/prompts.luau), and a client's failed teleport over its Player (services.luau).
 fn install_chat(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
-    let send = crate::lua::lua_fn(lua, move |lua, args: LuaMultiValue| {
-        let channel = args.front().and_then(crate::lua::instance_id).ok_or_else(|| LuaError::runtime("SendChat: no channel"))?;
-        let to = args.get(1).and_then(crate::lua::instance_id).map_or(To::All, To::Player);
+    let send = crate::transport::lua::lua_fn(lua, move |lua, args: LuaMultiValue| {
+        let channel = args.front().and_then(crate::transport::lua::instance_id).ok_or_else(|| LuaError::runtime("SendChat: no channel"))?;
+        let to = args.get(1).and_then(crate::transport::lua::instance_id).map_or(To::All, To::Player);
         let message = copier::capture_iter(lua, &e, args.iter().skip(2), args.len()).map_err(|refused| LuaError::runtime(bindable::Refused::text(refused)))?;
         let _ = send_event(&e, channel, message, false, to);
         Ok(())
     })?;
-    lua.named_registry_value::<LuaTable>(crate::lua::stubs::STUBS)?.raw_set("SendChat", send)
+    lua.named_registry_value::<LuaTable>(crate::transport::lua::stubs::STUBS)?.raw_set("SendChat", send)
 }
 
 /// What takes a message sent over an instance of `class` (R.SendChat): a TextChannel's (services.luau R.ChatArrived), a prompt's
 /// (prompts.luau R.PromptArrived) or a client's failed teleport (services.luau R.TeleportArrived); None for a remote's
-fn service_function(endpoint: &Endpoint, class: crate::ClassId) -> Option<&'static str> {
+fn service_function(endpoint: &Endpoint, class: crate::transport::ClassId) -> Option<&'static str> {
     let Remotes { text_channel, prompts, teleports, .. } = &endpoint.remotes;
     let functions = [(text_channel, "ChatArrived"), (prompts, "PromptArrived"), (teleports, "TeleportArrived")];
     functions.into_iter().find_map(|(of, function)| (of.get() == Some(class)).then_some(function))
@@ -199,15 +200,15 @@ fn service_function(endpoint: &Endpoint, class: crate::ClassId) -> Option<&'stat
 /// A message to a [`service_function`] at the receive point: on the server after the player who sent it. A side whose profile has no
 /// prompts takes none
 fn service_arrived(lua: &Lua, engine: &Rc<Engine>, function: &str, channel: InstanceId, values: &[Value]) -> LuaResult<()> {
-    let stubs = lua.named_registry_value::<LuaTable>(crate::lua::stubs::STUBS)?;
+    let stubs = lua.named_registry_value::<LuaTable>(crate::transport::lua::stubs::STUBS)?;
     let Some(arrived) = stubs.raw_get::<Option<LuaFunction>>(function)? else { return Ok(()) };
     let mut arguments = LuaMultiValue::with_capacity(values.len() + 1);
     arguments.push_back(instance_value(lua, engine, channel)?);
     for value in values {
-        arguments.push_back(crate::lua::convert::to_lua(lua, engine, value)?);
+        arguments.push_back(crate::transport::lua::convert::to_lua(lua, engine, value)?);
     }
     let thread = lua.create_thread(arrived)?;
-    crate::scheduler::resume(lua, engine, &thread, arguments);
+    crate::transport::scheduler::resume(lua, engine, &thread, arguments);
     Ok(())
 }
 
@@ -287,7 +288,7 @@ fn to_link(to: To, link: &Bridge) -> bool {
 /// yield_refused.luau)
 fn invoke(lua: &Lua, engine: &Rc<Engine>, side: Side, args: Args) -> Ret {
     let Some(endpoint) = engine.loopback() else { return raise("not a loopback run") };
-    let Some(remote) = crate::lua::instance_id(args.get(0)) else { return raise("Expected ':' not '.' calling member function InvokeServer") };
+    let Some(remote) = crate::transport::lua::instance_id(args.get(0)) else { return raise("Expected ':' not '.' calling member function InvokeServer") };
     let client_call = matches!(args.get(1), LuaValue::Boolean(true));
     // (the call's frame as Roblox's: `self` and the arguments, the player among them for InvokeClient; wire.rs)
     let skip = 3;
@@ -296,7 +297,7 @@ fn invoke(lua: &Lua, engine: &Rc<Engine>, side: Side, args: Args) -> Ret {
     let player = if client_call { None } else { is_player(engine, args.get(2)) };
     if !client_call && player.is_none() {
         // (a value no Instance: "Unable to cast value to Object", argument_checks_emulated.luau)
-        crate::lua::arguments::object_cast(engine, args.get(2))?;
+        crate::transport::lua::arguments::object_cast(engine, args.get(2))?;
         return raise(if args.get(2).is_nil() { "Argument 1 missing or nil" } else { "Argument 1 is invalid: expected 'Player' instance type" });
     }
     let parented = !parentless(engine, remote);
@@ -306,7 +307,7 @@ fn invoke(lua: &Lua, engine: &Rc<Engine>, side: Side, args: Args) -> Ret {
     if parented && !client_call && side == Side::Client {
         return raise("InvokeClient can only be called from the server");
     }
-    crate::lua::refuse_unyieldable(&lua.current_thread(), crate::lua::NOT_YIELDABLE)?;
+    crate::transport::lua::refuse_unyieldable(&lua.current_thread(), crate::transport::lua::NOT_YIELDABLE)?;
     if !parented {
         return Err(Flow::Yield);
     }
@@ -341,7 +342,8 @@ pub fn deliver_event(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, br
 }
 
 /// [`deliver_event`] from a shared `&[Wire]` (no `Box<[Wire]>` or primitive clones per client of a session)
-pub(super) fn deliver_event_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, remote: InstanceId, args: &[Wire]) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn deliver_event_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, remote: InstanceId, args: &[Wire]) -> LuaResult<()> {
     let map = mapper(engine, endpoint, bridge);
     let Some(remote) = map(remote) else { return Ok(()) };
     let Some(class) = engine.state.borrow().dom.get(remote).map(|instance| instance.class) else { return Ok(()) };
@@ -365,12 +367,12 @@ fn dispatch_event(engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, remote: Instance
     // (a remote this side destroyed takes nothing and logs nothing: Destroy disconnected its handlers, and an unreliable event
     // fired just before the server destroyed the remote reaches a client after the destroy, which a real client drops without
     // the discarded error: loopback/remote_unreliable.luau `Doomed`)
-    if state.dom.at(remote).has(crate::dom::flags::DESTROYED) {
+    if state.dom.at(remote).has(crate::transport::dom::flags::DESTROYED) {
         return Ok(());
     }
-    let signal = crate::instance::event_signal(&mut state, &engine.reflection, remote, event);
+    let signal = crate::transport::instance::event_signal(&mut state, &engine.reflection, remote, event);
     if state.signals.has_handlers(signal) {
-        crate::instance::fire_signal_measured(&mut state, signal, values, crate::cost::SignalKind::Remote);
+        crate::transport::instance::fire_signal_measured(&mut state, signal, values, crate::transport::cost::SignalKind::Remote);
         return Ok(());
     }
     let unreliable = engine.reflection.is_a(state.dom.at(remote).class, "UnreliableRemoteEvent");
@@ -437,11 +439,11 @@ pub fn release_held(engine: &Rc<Engine>) {
     let held = std::mem::take(&mut *endpoint.remotes.held.borrow_mut());
     for (remote, signal, values) in held {
         let mut state = engine.state.borrow_mut();
-        if state.dom.get(remote).is_none_or(|instance| instance.has(crate::dom::flags::DESTROYED)) {
+        if state.dom.get(remote).is_none_or(|instance| instance.has(crate::transport::dom::flags::DESTROYED)) {
             continue;
         }
         if state.signals.has_handlers(signal) {
-            crate::instance::fire_signal_measured(&mut state, signal, values, crate::cost::SignalKind::Remote);
+            crate::transport::instance::fire_signal_measured(&mut state, signal, values, crate::transport::cost::SignalKind::Remote);
             continue;
         }
         drop(state);
@@ -455,7 +457,8 @@ pub fn deliver_invoke(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, b
 }
 
 /// [`deliver_invoke`] from a shared `&[Wire]` (clones only if queued awaiting a callback)
-pub(super) fn deliver_invoke_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, remote: InstanceId, call: u32, args: &[Wire]) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn deliver_invoke_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, remote: InstanceId, call: u32, args: &[Wire]) -> LuaResult<()> {
     let Some(remote) = mapper(engine, endpoint, bridge)(remote) else { return Ok(()) };
     if engine.state.borrow().dom.get(remote).is_none() {
         return Ok(());
@@ -474,9 +477,10 @@ pub fn deliver_return(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, b
 }
 
 /// [`deliver_return`] from a shared reference
-pub(super) fn deliver_return_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, call: u32, result: Result<&[Wire], &str>) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn deliver_return_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, bridge: &Rc<Bridge>, call: u32, result: Result<&[Wire], &str>) -> LuaResult<()> {
     let Some(thread) = endpoint.remotes.take(call) else { return Ok(()) };
-    if !crate::scheduler::can_resume(engine, &thread) {
+    if !crate::transport::scheduler::can_resume(engine, &thread) {
         return Ok(());
     }
     let map = mapper(engine, endpoint, bridge);
@@ -493,7 +497,7 @@ pub(super) fn deliver_return_ref(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<E
             answer.push_back(LuaValue::String(lua.create_string(message)?));
         }
     }
-    bridge.script(|| crate::scheduler::resume(lua, engine, &thread, answer));
+    bridge.script(|| crate::transport::scheduler::resume(lua, engine, &thread, answer));
     Ok(())
 }
 
@@ -519,13 +523,13 @@ pub fn player_left(lua: &Lua, engine: &Rc<Engine>, endpoint: &Rc<Endpoint>, brid
     let name = player.map(|server| engine.state.borrow().dom.at(server).name.to_string()).unwrap_or_default();
     for (call, (thread, remote, _)) in threads {
         endpoint.remotes.free.borrow_mut().push(call);
-        if crate::scheduler::can_resume(engine, &thread) {
+        if crate::transport::scheduler::can_resume(engine, &thread) {
             let full = {
                 let state = engine.state.borrow();
                 if state.dom.get(remote).is_some() { state.dom.full_name(&engine.reflection, remote) } else { String::from("RemoteFunction") }
             };
             let message = format!("Player {name} disconnected during remote call to {full}");
-            crate::scheduler::resume(lua, engine, &thread, LuaMultiValue::from_iter([LuaValue::Boolean(false), LuaValue::String(lua.create_string(message)?)]));
+            crate::transport::scheduler::resume(lua, engine, &thread, LuaMultiValue::from_iter([LuaValue::Boolean(false), LuaValue::String(lua.create_string(message)?)]));
         }
     }
     Ok(())

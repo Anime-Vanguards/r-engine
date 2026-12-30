@@ -1,8 +1,8 @@
-//! What the crate `world` has of `services::query`, which itself is in `services`
+//! The `services::query` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::ClassId;
-use crate::Reflection;
+use crate::scene::ClassId;
+use crate::scene::Reflection;
 
 thread_local! {
     pub static CLASS_LOOKUPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
@@ -11,7 +11,7 @@ thread_local! {
 /// Whether `id` may be one of what `list` matches, by what the instance holds alone (the last step's classes, names and tags; its
 /// property, attribute, :not() and :has() tests and the steps above it taken as passing)
 #[doc(hidden)]
-pub fn may_match(state: &crate::State, reflection: &crate::reflection::Reflection, id: InstanceId, list: &[Selector]) -> bool {
+pub fn may_match(state: &crate::scene::State, reflection: &crate::scene::reflection::Reflection, id: InstanceId, list: &[Selector]) -> bool {
     let instance = state.dom.at(id);
     list.iter().any(|selector| {
         selector.steps.last().is_some_and(|step| {

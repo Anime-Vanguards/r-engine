@@ -11,12 +11,12 @@ use std::rc::Rc;
 use glam::Vec3;
 
 use super::{Endpoint, Side};
-use crate::{Engine, NameId, instance as core, value::Value, world::frame};
+use crate::session::{Engine, NameId, instance as core, value::Value, world::frame};
 
 #[doc(hidden)]
 pub use r_engine_kinds::loopback::regions::in_kinds;
 #[doc(hidden)]
-pub use r_engine_motion::loopback::regions::in_motion;
+pub use crate::startup::loopback::regions::in_motion;
 pub(crate) use in_kinds::Regions;
 
 const PERSISTENT: u32 = 10;

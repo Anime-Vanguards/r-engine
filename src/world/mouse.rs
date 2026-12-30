@@ -36,7 +36,7 @@ use lune_roblox::datatypes::types::float32 as f32m;
 use mlua::prelude::*;
 
 use super::{camera, query};
-use crate::{
+use crate::scene::{
     Engine, InstanceId, K, NameId, dom::flags, lua::{instance_value, signal_value, types::LSignal},
     value::{Str, Value},
 };
@@ -91,9 +91,9 @@ pub fn create(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaValue> {
     }
     let mouse = {
         let mut state = engine.state.borrow_mut();
-        let mouse = crate::instance::create_named(&mut state, reflection, class, "Instance");
+        let mouse = crate::scene::instance::create_named(&mut state, reflection, class, "Instance");
         if let Some(icon) = reflection.name_id("Icon") {
-            crate::instance::raw_set_silent(&mut state, reflection, mouse, icon, Value::String(Str::from("")));
+            crate::scene::instance::raw_set_silent(&mut state, reflection, mouse, icon, Value::String(Str::from("")));
         }
         let instance = state.dom.at_mut(mouse);
         instance.set_flag(flags::PARENT_LOCKED, true);
@@ -149,7 +149,7 @@ pub fn aimed(origin: Vec3, direction: Vec3) -> Affine3A {
 ///
 /// The parts come from the Workspace's grid in a ray walk's order (world/grid.rs: inferred to follow Raycast, which a headless
 /// client cannot show; the first of equals in that order), TargetFilter's among them: the ray meets those too, and a client pays
-/// for them. The read is charged as the ray it is: [`crate::cost::MOUSE_RAY`] and the member's `price`, then the parts
+/// for them. The read is charged as the ray it is: [`crate::scene::cost::MOUSE_RAY`] and the member's `price`, then the parts
 /// it meets up to its hit (the hit and those under TargetFilter before it) and the hit's own. It sees the parts the spatial index
 /// has: one that entered the Workspace since a spatial query of the Workspace or the physics step last took parts in
 /// (its world's wait, world/broadphase.rs wait_in) is neither met nor paid for, and the read takes nothing in (measured: a
@@ -234,12 +234,12 @@ pub fn pointed(engine: &Engine, target_filter: Option<NameId>, mouse: InstanceId
     // (how far the ray goes: to the ground or the part it ends on)
     let end = ground.map(|(distance, ..)| distance).or(best.map(|(nearest, ..)| nearest));
     let met = usize::from(end.is_some()) + filtered.iter().filter(|&&distance| end.is_none_or(|end| distance < end)).count();
-    query::charge_query(engine, crate::cost::MOUSE_RAY + price + if end.is_some() { crate::cost::MOUSE_HIT } else { 0.0 });
-    query::charge_crossed(engine, met, crate::cost::MOUSE_FILTERED);
+    query::charge_query(engine, crate::scene::cost::MOUSE_RAY + price + if end.is_some() { crate::scene::cost::MOUSE_HIT } else { 0.0 });
+    query::charge_crossed(engine, met, crate::scene::cost::MOUSE_FILTERED);
     // (a client checks TargetFilter for each part its ray meets up to its hit: up to the TargetFilter from a part under it, to the
     // top from one that is not, at cost.rs MOUSE_FILTER_STEP a step)
     let steps: u32 = walks.iter().filter(|(distance, _)| end.is_none_or(|end| *distance <= end)).map(|(_, steps)| steps).sum();
-    query::charge_query(engine, f64::from(steps) * crate::cost::MOUSE_FILTER_STEP);
+    query::charge_query(engine, f64::from(steps) * crate::scene::cost::MOUSE_FILTER_STEP);
     if let Some((_, terrain, at, normal)) = ground {
         return (at, Some((terrain, normal)));
     }

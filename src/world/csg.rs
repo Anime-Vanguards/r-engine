@@ -34,7 +34,7 @@ use mlua::prelude::*;
 use rbx_dom_weak::types::Variant;
 use rustc_hash::FxHashMap;
 
-use crate::{
+use crate::geometry::{
     Engine, InstanceId, NameId, ScriptError, State, instance as core, lua::{Flow, convert}, meshes::UvTriangles,
     reflection::EnumItemId, value::{Str, Value}, world::frame,
 };
@@ -891,7 +891,7 @@ fn made_triangles(state: &State, ids: &Ids, part: InstanceId) -> Option<(Tagged,
         }
     });
     kept.or_else(|| {
-        let (triangles, made) = crate::meshes_collision::created_shape(state, part)?;
+        let (triangles, made) = crate::geometry::meshes_collision::created_shape(state, part)?;
         let tag = Tag { color: color_of(state, ids, part), ..Tag::default() };
         Some((triangles.into_iter().map(|t| (t, tag)).collect(), made))
     })
@@ -951,7 +951,7 @@ pub fn meshed(engine: &Engine, main: InstanceId, others: &[InstanceId]) -> bool 
 #[doc(hidden)]
 pub fn instances_of(value: &LuaValue) -> Vec<InstanceId> {
     match value {
-        LuaValue::Table(table) => table.clone().sequence_values::<LuaValue>().filter_map(|value| value.ok().and_then(|value| crate::lua::raw::instance_id(&value))).collect(),
+        LuaValue::Table(table) => table.clone().sequence_values::<LuaValue>().filter_map(|value| value.ok().and_then(|value| crate::geometry::lua::raw::instance_id(&value))).collect(),
         _ => Vec::new(),
     }
 }
@@ -978,7 +978,7 @@ pub fn make(engine: &Rc<Engine>, ids: &Ids, operation: Operation, main: Instance
     let class = engine.class_id(class).ok_or_else(|| err("solid modelling is not available"))?;
     if engine.state.borrow().mesh_collision.is_none() {
         // (an engine without physics keeps no mesh geometry until a result needs it: rays meet the result's shape)
-        crate::meshes_collision::install(engine);
+        crate::geometry::meshes_collision::install(engine);
     }
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
@@ -1002,14 +1002,14 @@ pub fn make(engine: &Rc<Engine>, ids: &Ids, operation: Operation, main: Instance
     }
     // (its mesh and the size it was made at, kept beside the properties the engine models: a recording writes them)
     let initial = rbx_dom_weak::types::Vector3::new(size.x, size.y, size.z);
-    state.dom.at_mut(result).set_unmodeled(Some(crate::project::Unmodeled::of(&[
+    state.dom.at_mut(result).set_unmodeled(Some(crate::geometry::project::Unmodeled::of(&[
         ("REngineMesh".to_string(), Variant::BinaryString(mesh_bytes(triangles).into())),
         ("InitialSize".to_string(), Variant::Vector3(initial)),
     ])));
     // (each result's own key: a clone shares its geometry, another result never does)
     let key = format!("solid {}", MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     let corners: Vec<[Vec3; 3]> = solid.as_ref().unwrap_or(triangles).iter().map(|(t, _)| *t).collect();
-    crate::meshes_collision::created_triangles(engine, &state, result, &key, &corners, ids.collision);
+    crate::geometry::meshes_collision::created_triangles(engine, &state, result, &key, &corners, ids.collision);
     Ok(result)
 }
 

@@ -24,14 +24,14 @@
 //! The engine's own step: the parts' writes are not priced.
 
 #[doc(hidden)]
-pub use r_engine_engine::services::body_colors::in_engine;
+pub use crate::services::body_colors::in_engine;
 #[doc(hidden)]
 pub use r_engine_kinds::services::body_colors::in_project;
 
 pub use in_engine::{cloned, install, mounting};
 use in_engine::{Names, humanoid_of, is_r15, written};
 use in_project::COLORS;
-use crate::{Hooks, InstanceId, K, NameId, Reflection, State, instance as core, scheduler::Muted, value::Value};
+use crate::scene::{Hooks, InstanceId, K, NameId, Reflection, State, instance as core, scheduler::Muted, value::Value};
 
 /// A property of `id` changed (instance.rs notify_changed_hooks, after its events)
 #[inline]

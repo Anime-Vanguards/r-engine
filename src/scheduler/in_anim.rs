@@ -1,4 +1,4 @@
-//! What the crate `anim` has of `scheduler`, which itself is in `engine`
+//! The `scheduler` operations compiled in `r-engine-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -49,9 +49,9 @@ pub fn child_answers(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             if !can_resume(engine, &thread) {
                 continue;
             }
-            charge_dispatch_to(lua, engine, &thread, crate::cost::RESUMED_WAIT, 0);
-            if crate::profiler::attribution::on() {
-                crate::profiler::attribution::resumed(crate::cost::RESUMED_WAIT);
+            charge_dispatch_to(lua, engine, &thread, crate::members::cost::RESUMED_WAIT, 0);
+            if crate::members::profiler::attribution::on() {
+                crate::members::profiler::attribution::resumed(crate::members::cost::RESUMED_WAIT);
             }
             let args = job_args(lua, engine, std::slice::from_ref(&value), None, &|| super::super::lua::vms::thread_vm_for(engine, lua, &thread))?;
             resume_ready(lua, engine, &thread, args);

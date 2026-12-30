@@ -9,7 +9,7 @@ use super::{Inputs, Keys, Pair, Rows, Warm, animation::Animation, ball_socket::B
 #[doc(hidden)]
 pub use r_engine_solver::world::physics::constraints::articulated::in_solver;
 pub(crate) mod in_engine;
-pub(crate) use in_solver::{CLASSES, Kind, pose, rotate_hinge};
+pub(crate) use in_solver::{Kind, pose, rotate_hinge};
 use in_solver::{End, destroy_reuses_pass};
 use crate::world::physics::constraints::articulated::in_engine::KindInEngine as _;
 

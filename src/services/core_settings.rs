@@ -27,7 +27,7 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{CORE_SWITCHES, FIRST, cast_strings};
-use crate::{
+use crate::dispatch::{
     Engine, State, cost,
     lua::{Args, Ret, bindable, instance_id, none, raise, typeof_value, types::LEnumItem},
 };
@@ -67,7 +67,7 @@ fn refuse(engine: &Engine, text: &str) {
 
 fn charge(engine: &Engine, seconds: f64) {
     engine.state.borrow().sched.charge(seconds);
-    crate::boundary::add_cost(seconds);
+    crate::dispatch::boundary::add_cost(seconds);
 }
 
 /// Whether `value` is an instance of `class`
@@ -119,7 +119,7 @@ pub(super) fn set_core(lua: &Lua, engine: &Rc<Engine>, args: &Args, server: bool
             charge(engine, cost::CHAT_ACTIVE_SET);
             let mut state = engine.state.borrow_mut();
             state.core_gui.chat_sent.push_back((ChatSetting::Active, sent));
-            state.sched.defer(crate::scheduler::JobTarget::ChatActive, Vec::new());
+            state.sched.defer(crate::dispatch::scheduler::JobTarget::ChatActive, Vec::new());
         }
         "ChatBarDisabled" | "ChatWindowPosition" => {
             // (a value of another type: not measured, and changes nothing here)
@@ -131,7 +131,7 @@ pub(super) fn set_core(lua: &Lua, engine: &Rc<Engine>, args: &Args, server: bool
             if let Some(setting) = setting {
                 let mut state = engine.state.borrow_mut();
                 state.core_gui.chat_sent.push_back((setting, sent));
-                state.sched.defer(crate::scheduler::JobTarget::ChatActive, Vec::new());
+                state.sched.defer(crate::dispatch::scheduler::JobTarget::ChatActive, Vec::new());
             }
         }
         "AvatarContextMenuTarget" => {
@@ -211,7 +211,7 @@ pub(crate) fn chat_active(state: &mut State) {
 
 /// A prompt of the core scripts' for a player: one for the local player or for no Player is refused. One for another player is Roblox's
 /// dialog, which the player answers: not emulated, and it reports itself.
-fn prompt(lua: &Lua, engine: &Rc<Engine>, name: &str, value: &LuaValue, themselves: &str) -> Result<(), crate::lua::Flow> {
+fn prompt(lua: &Lua, engine: &Rc<Engine>, name: &str, value: &LuaValue, themselves: &str) -> Result<(), crate::dispatch::lua::Flow> {
     if !is(engine, value, "Player") {
         refuse(engine, &format!("Invalid argument to {name}"));
     } else if instance_id(value) == engine.world().local_player {

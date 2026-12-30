@@ -20,14 +20,14 @@
 
 pub use r_engine_kinds::world::aero;
 #[doc(hidden)]
-pub use r_engine_physics::world::box_cast;
+pub use crate::spatial::world::box_cast;
 pub mod broadphase {
-    pub use r_engine_physics::world::broadphase::*;
+    pub use crate::spatial::world::broadphase::*;
 }
 pub mod camera;
 #[doc(hidden)]
 pub mod character_mood {
-    pub use r_engine_engine::world::character_mood::in_engine;
+    pub use crate::world::character_mood::in_engine;
     pub use r_engine_kinds::world::character_mood::in_kinds;
     #[doc(hidden)]
     pub mod in_world;
@@ -36,7 +36,7 @@ pub mod character_mood {
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::world::character_mood::in_engine::Names;
+    pub(crate) use crate::world::character_mood::in_engine::Names;
 }
 #[doc(hidden)]
 pub mod default_listener {
@@ -44,7 +44,7 @@ pub mod default_listener {
     #[doc(hidden)]
     pub mod in_world;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::in_engine::Engine;
+    pub(crate) use crate::in_engine::Engine;
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
@@ -52,7 +52,7 @@ pub mod default_listener {
 }
 #[doc(hidden)]
 pub mod character_sounds {
-    pub use r_engine_engine::world::character_sounds::in_engine;
+    pub use crate::world::character_sounds::in_engine;
     pub use r_engine_kinds::world::character_sounds::in_kinds;
 }
 #[doc(hidden)]
@@ -64,8 +64,6 @@ pub mod convex {
 #[doc(hidden)]
 pub mod camera_fov;
 #[doc(hidden)]
-pub mod camera_moves;
-#[doc(hidden)]
 pub mod camera_state;
 #[doc(hidden)]
 pub mod faces;
@@ -74,11 +72,11 @@ pub mod gravity {
     #[doc(hidden)]
     pub use r_engine_kinds::world::gravity::compound;
     #[doc(hidden)]
-    pub use r_engine_engine::world::gravity::in_engine;
+    pub use crate::world::gravity::in_engine;
     #[doc(hidden)]
     pub use r_engine_kinds::world::gravity::in_kinds;
     #[doc(hidden)]
-    pub use r_engine_physics::world::gravity::in_physics;
+    pub use crate::spatial::world::gravity::in_physics;
     #[doc(hidden)]
     pub use r_engine_solver::world::gravity::in_solver;
     #[doc(hidden)]
@@ -90,20 +88,20 @@ pub mod gravity {
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::gravity::in_kinds::Setup;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::in_engine::State;
+    pub(crate) use crate::in_engine::State;
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::value::Value;
     #[allow(unused_imports)]
-    pub(crate) use crate::world::gravity::in_world::{assemblies_changed, part_point};
+    pub(crate) use crate::scene::world::gravity::in_world::{assemblies_changed, part_point};
     #[allow(unused_imports)]
-    pub(crate) use crate::world::{frame, joints};
+    pub(crate) use crate::scene::world::{frame, joints};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::world::gravity::in_engine::{part_body, part_local_point};
+    pub(crate) use crate::world::gravity::in_engine::{part_body, part_local_point};
 }
 pub use r_engine_solver::world::grid;
 pub mod humanoid {
     #[doc(hidden)]
-    pub use r_engine_engine::world::humanoid::in_engine;
+    pub use crate::world::humanoid::in_engine;
     #[doc(hidden)]
     pub use r_engine_kinds::world::humanoid::in_kinds;
 }
@@ -112,48 +110,48 @@ pub mod interact {
     pub use r_engine_kinds::world::interact::in_kinds;
 }
 pub mod joints {
-    pub use r_engine_physics::world::joints::*;
+    pub use crate::spatial::world::joints::*;
     #[doc(hidden)]
     pub mod in_world;
     #[doc(hidden)]
     pub mod listed {
-        pub use r_engine_engine::world::joints::listed::*;
-        pub use r_engine_physics::world::joints::listed::in_physics;
+        pub use crate::world::joints::listed::*;
+        pub use crate::spatial::world::joints::listed::in_physics;
         #[allow(unused_imports)]
-        pub(crate) use r_engine_physics::world::joints::listed::in_physics::{kind, moved_descendants};
+        pub(crate) use crate::spatial::world::joints::listed::in_physics::{kind, moved_descendants};
     }
     #[doc(hidden)]
     pub mod unread {
-        pub use r_engine_physics::world::joints::unread::*;
+        pub use crate::spatial::world::joints::unread::*;
         #[allow(unused_imports)]
-        pub(crate) use r_engine_engine::world::joints::unread::in_engine::{read_up, read_within};
+        pub(crate) use crate::world::joints::unread::in_engine::{read_up, read_within};
     }
-    pub use crate::world::joints::in_world::{install, property_changed, reparented, move_alone};
+    pub use crate::scene::world::joints::in_world::{install, property_changed, reparented, move_alone};
     #[allow(unused_imports)]
-    pub(crate) use crate::world::joints::in_world::{solver_mass, end_batch, Surfaces, aim, place_written, take_up_at, move_roots, joins_again};
+    pub(crate) use crate::scene::world::joints::in_world::{solver_mass, end_batch, Surfaces, aim, place_written, take_up_at, move_roots, joins_again};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::world::joints::listed::{CONSTRAINT, Link, inner_links, listed_tree_links, tree_links};
+    pub(crate) use crate::world::joints::listed::{CONSTRAINT, Link, inner_links, listed_tree_links, tree_links};
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::reflection::{ClassId, NameId, Reflection};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::in_engine::{Engine, Hooks, State};
+    pub(crate) use crate::in_engine::{Engine, Hooks, State};
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::joints::in_kinds::{Hang, Kind, step};
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::world::joints::in_engine::{Moves, Setup, Standing, SurfaceJoint, Written, alive, assemblies_of, cframe_of, component, derive_weld, edges, ensure_scanned, held_transform, hold_transform, is_anchored, is_part, note_turning, parts_of, refresh_attached, refresh_centres, setup_of, touches, world_of, world_root};
+    pub(crate) use crate::world::joints::in_engine::{Moves, Setup, Standing, SurfaceJoint, Written, alive, assemblies_of, cframe_of, component, derive_weld, edges, ensure_scanned, held_transform, hold_transform, is_anchored, is_part, note_turning, parts_of, refresh_attached, refresh_centres, setup_of, touches, world_of, world_root};
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::value::Value;
     #[allow(unused_imports)]
-    pub(crate) use crate::instance as core;
+    pub(crate) use crate::scene::instance as core;
     #[allow(unused_imports)]
-    pub(crate) use crate::world::frame;
+    pub(crate) use crate::scene::world::frame;
 }
 #[doc(hidden)]
 pub mod lift;
 #[doc(hidden)]
-pub use r_engine_physics::world::round;
+pub use crate::spatial::world::round;
 #[doc(hidden)]
 pub mod model_bounds;
 pub mod mouse;
@@ -163,108 +161,106 @@ pub mod navigation {
 }
 #[doc(hidden)]
 pub mod ownership {
-    pub use r_engine_engine::world::ownership::in_engine;
+    pub use crate::world::ownership::in_engine;
     pub use r_engine_kinds::world::ownership::in_kinds;
 }
 #[doc(hidden)]
-pub mod part_sensor;
-#[doc(hidden)]
 pub mod parts;
 pub mod physics {
-    pub use r_engine_engine::world::physics::*;
+    pub use crate::world::physics::*;
     #[doc(hidden)]
     pub mod body {
         pub use r_engine_solver::world::physics::body::*;
-        pub use r_engine_engine::world::physics::body::in_engine;
-        pub use r_engine_engine::world::physics::body::in_engine::{MeshFloorInEngine, BodiesInEngine};
+        pub use crate::world::physics::body::in_engine;
+        pub use crate::world::physics::body::in_engine::{MeshFloorInEngine, BodiesInEngine};
     }
     #[doc(hidden)]
     pub mod constraints {
         pub mod animation {
-            pub use r_engine_engine::world::physics::constraints::animation::*;
+            pub use crate::world::physics::constraints::animation::*;
         }
         pub mod articulated {
-            pub use r_engine_engine::world::physics::constraints::articulated::*;
+            pub use crate::world::physics::constraints::articulated::*;
             #[doc(hidden)]
             pub mod in_world;
             #[allow(unused_imports)]
-            pub(crate) use crate::world::physics::constraints::articulated::in_world::install;
+            pub(crate) use crate::scene::world::physics::constraints::articulated::in_world::install;
             #[allow(unused_imports)]
             pub(crate) use r_engine_solver::world::physics::constraints::articulated::in_solver::{CLASSES, Kind, rotate_hinge};
             #[allow(unused_imports)]
-            pub(crate) use r_engine_engine::in_engine::Engine;
+            pub(crate) use crate::in_engine::Engine;
             #[allow(unused_imports)]
-            pub(crate) use r_engine_engine::world::physics::constraints::inputs::Keys;
+            pub(crate) use crate::world::physics::constraints::inputs::Keys;
             #[allow(unused_imports)]
-            pub(crate) use crate::world::physics::rows;
+            pub(crate) use crate::scene::world::physics::rows;
         }
-        pub use r_engine_engine::world::physics::constraints::ball_socket;
+        pub use crate::world::physics::constraints::ball_socket;
         pub mod cylindrical {
-            pub use r_engine_engine::world::physics::constraints::cylindrical::*;
+            pub use crate::world::physics::constraints::cylindrical::*;
         }
         pub mod distance {
-            pub use r_engine_engine::world::physics::constraints::distance::*;
+            pub use crate::world::physics::constraints::distance::*;
             #[doc(hidden)]
             pub mod in_world;
             #[allow(unused_imports)]
-            pub(crate) use crate::world::physics::constraints::distance::in_world::reel;
+            pub(crate) use crate::scene::world::physics::constraints::distance::in_world::reel;
             #[allow(unused_imports)]
-            pub(crate) use r_engine_engine::in_engine::Engine;
+            pub(crate) use crate::in_engine::Engine;
             #[allow(unused_imports)]
-            pub(crate) use r_engine_engine::world::physics::constraints::inputs::Inputs;
+            pub(crate) use crate::world::physics::constraints::inputs::Inputs;
             #[allow(unused_imports)]
             pub(crate) use r_engine_solver::world::physics::constraints::distance::in_solver::{REEL, closing};
         }
         pub mod drive {
-            pub use r_engine_engine::world::physics::constraints::drive::*;
+            pub use crate::world::physics::constraints::drive::*;
         }
         pub mod geometry {
-            pub use r_engine_engine::world::physics::constraints::geometry::*;
+            pub use crate::world::physics::constraints::geometry::*;
         }
-        pub use r_engine_engine::world::physics::constraints::hinge;
+        pub use crate::world::physics::constraints::hinge;
         pub mod inputs {
-            pub use r_engine_engine::world::physics::constraints::inputs::*;
+            pub use crate::world::physics::constraints::inputs::*;
         }
         pub use r_engine_solver::world::physics::constraints::pivot_pairs;
-        pub use r_engine_engine::world::physics::constraints::prismatic;
+        pub use crate::world::physics::constraints::prismatic;
         pub mod torsion {
-            pub use r_engine_engine::world::physics::constraints::torsion::*;
+            pub use crate::world::physics::constraints::torsion::*;
         }
-        pub use r_engine_engine::world::physics::constraints::universal;
+        pub use crate::world::physics::constraints::universal;
     }
     #[doc(hidden)]
     pub mod controllers {
-        pub use r_engine_engine::world::physics::controllers::in_engine;
+        pub use crate::world::physics::controllers::in_engine;
         pub use r_engine_kinds::world::physics::controllers::in_kinds;
     }
     #[doc(hidden)]
     pub mod endpoint {
         pub use r_engine_solver::world::physics::endpoint::*;
-        pub use r_engine_engine::world::physics::endpoint::in_engine;
+        pub use crate::world::physics::endpoint::in_engine;
     }
     #[doc(hidden)]
     pub mod events {
-        pub use r_engine_engine::world::physics::events::in_engine;
+        pub use crate::world::physics::events::in_engine;
         pub use r_engine_kinds::world::physics::events::in_kinds;
-        pub use r_engine_physics::world::physics::events::in_physics;
+        pub use crate::spatial::world::physics::events::in_physics;
         pub mod reports {
-            pub use r_engine_engine::world::physics::events::reports::in_engine;
+            pub use crate::world::physics::events::reports::in_engine;
             pub use r_engine_kinds::world::physics::events::reports::in_kinds;
         }
     }
     #[doc(hidden)]
     pub mod humanoid {
         pub mod activity {
-            pub use r_engine_engine::world::physics::humanoid::activity::*;
+            pub use crate::world::physics::humanoid::activity::*;
         }
         pub mod climb {
             pub use r_engine_kinds::world::physics::humanoid::climb::in_kinds;
         }
         pub mod floor {
-            pub use r_engine_engine::world::physics::humanoid::floor::in_engine;
+            pub use crate::world::physics::humanoid::floor::in_engine;
             pub use r_engine_kinds::world::physics::humanoid::floor::in_kinds;
         }
-        pub use r_engine_engine::world::physics::humanoid::in_engine;
+        pub use crate::world::physics::humanoid::in_engine;
         pub use r_engine_kinds::world::physics::humanoid::in_kinds;
         pub use r_engine_kinds::world::physics::humanoid::motion;
         pub mod scale {
@@ -275,61 +271,61 @@ pub mod physics {
         }
         pub use r_engine_kinds::world::physics::humanoid::steady;
         pub mod translation {
-            pub use r_engine_engine::world::physics::humanoid::translation::*;
+            pub use crate::world::physics::humanoid::translation::*;
         }
         pub mod walk {
             pub mod flight {
-                pub use r_engine_engine::world::physics::humanoid::walk::flight::*;
+                pub use crate::world::physics::humanoid::walk::flight::*;
             }
-            pub use r_engine_engine::world::physics::humanoid::walk::in_engine;
+            pub use crate::world::physics::humanoid::walk::in_engine;
             pub use r_engine_kinds::world::physics::humanoid::walk::in_kinds;
             pub mod mixed {
-                pub use r_engine_engine::world::physics::humanoid::walk::mixed::in_engine;
+                pub use crate::world::physics::humanoid::walk::mixed::in_engine;
                 pub use r_engine_kinds::world::physics::humanoid::walk::mixed::in_kinds;
             }
             pub mod slice {
-                pub use r_engine_engine::world::physics::humanoid::walk::slice::*;
+                pub use crate::world::physics::humanoid::walk::slice::*;
             }
             pub use r_engine_kinds::world::physics::humanoid::walk::tick;
         }
     }
     #[doc(hidden)]
-    pub use r_engine_physics::world::physics::in_physics;
+    pub use crate::spatial::world::physics::in_physics;
     pub mod rows {
         pub use r_engine_solver::world::physics::rows::*;
         #[doc(hidden)]
-        pub use r_engine_engine::world::physics::rows::in_engine;
-        pub use r_engine_engine::world::physics::rows::in_engine::{Step, Source, register, retain_endpoint, retained_parts_at_root, release_endpoint, wake};
+        pub use crate::world::physics::rows::in_engine;
+        pub use crate::world::physics::rows::in_engine::{Step, Source, register, retain_endpoint, retained_parts_at_root, release_endpoint, wake};
         #[doc(hidden)]
-        pub use r_engine_engine::world::physics::rows::in_engine::Sources;
+        pub use crate::world::physics::rows::in_engine::Sources;
     }
     #[doc(hidden)]
     pub mod skateboard {
         pub use r_engine_solver::world::physics::skateboard::*;
-        pub use r_engine_engine::world::physics::skateboard::in_engine;
+        pub use crate::world::physics::skateboard::in_engine;
         pub use r_engine_kinds::world::physics::skateboard::in_kinds;
         pub use r_engine_kinds::world::physics::skateboard::in_kinds::Names;
-        pub use r_engine_engine::world::physics::skateboard::in_engine::BoardInEngine;
+        pub use crate::world::physics::skateboard::in_engine::BoardInEngine;
     }
     #[doc(hidden)]
     pub mod summaries {
-        pub use r_engine_engine::world::physics::summaries::in_engine;
+        pub use crate::world::physics::summaries::in_engine;
         pub use r_engine_kinds::world::physics::summaries::in_kinds;
     }
     #[doc(hidden)]
     pub mod terrain {
-        pub use r_engine_engine::world::physics::terrain::*;
+        pub use crate::world::physics::terrain::*;
         #[doc(hidden)]
         pub mod in_world;
-        pub use crate::world::physics::terrain::in_world::GroundInWorld;
+        pub use crate::scene::world::physics::terrain::in_world::GroundInWorld;
     }
 }
 pub mod query {
-    pub use r_engine_physics::world::query::*;
+    pub use crate::spatial::world::query::*;
 }
 pub mod sound {
     #[doc(hidden)]
-    pub use r_engine_engine::world::sound::in_engine;
+    pub use crate::world::sound::in_engine;
     #[doc(hidden)]
     pub use r_engine_kinds::world::sound::in_kinds;
 }
@@ -338,24 +334,20 @@ pub mod sound_rules;
 pub mod terrain {
     pub use r_engine_kinds::world::terrain::*;
     #[doc(hidden)]
-    pub use r_engine_physics::world::terrain::in_physics;
+    pub use crate::spatial::world::terrain::in_physics;
     #[doc(hidden)]
-    pub use r_engine_physics::world::terrain::in_physics::MATERIALS;
+    pub use crate::spatial::world::terrain::in_physics::MATERIALS;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_physics::world::terrain::in_physics::ray;
+    pub(crate) use crate::spatial::world::terrain::in_physics::ray;
 }
 #[doc(hidden)]
 pub mod terrain_saved;
 #[doc(hidden)]
-pub mod terrain_cells;
-#[doc(hidden)]
-pub mod terrain_colors;
-#[doc(hidden)]
 pub mod terrain_surface {
-    pub use r_engine_physics::world::terrain_surface::*;
+    pub use crate::spatial::world::terrain_surface::*;
     #[doc(hidden)]
     pub mod in_world;
-    pub use crate::world::terrain_surface::in_world::{centre, faces};
+    pub use crate::scene::world::terrain_surface::in_world::{centre, faces};
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::terrain::{CELL, Voxels};
 }
@@ -363,7 +355,7 @@ pub mod wireframe {
     pub use r_engine_kinds::world::wireframe::*;
     #[doc(hidden)]
     pub mod in_world;
-    pub use crate::world::wireframe::in_world::encoded;
+    pub use crate::scene::world::wireframe::in_world::encoded;
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::dom::in_base::InstanceId;
 }
@@ -382,11 +374,11 @@ use super::{
 #[doc(hidden)]
 pub use r_engine_kinds::world::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::world::in_engine;
+pub use crate::world::in_engine;
 #[doc(hidden)]
-pub use r_engine_physics::world::in_physics;
+pub use crate::spatial::world::in_physics;
 pub use in_kinds::{Emission, WorldEvent};
-pub(crate) use in_engine::world_root_of;
+pub use in_engine::world_root_of;
 use in_engine::{hung_from, transformed_cframe};
 pub use in_engine::{cframe_name, world_cframe};
 pub(crate) use in_physics::objects_arg;
@@ -398,7 +390,7 @@ pub fn emission(state: &State, engine: &Engine, emitter: InstanceId) -> Option<E
     let parent = state.dom.parent_of(emitter)?;
     let class = state.dom.at(parent).class;
     if engine.reflection.is_a(class, "BasePart") {
-        let part_size = match state.dom.raw_get(parent, crate::K::Size as NameId) {
+        let part_size = match state.dom.raw_get(parent, crate::scene::K::Size as NameId) {
             Some(Value::Vector3(size)) => Some(Vec3::new(size.x, size.y, size.z)),
             _ => None,
         };
@@ -448,7 +440,7 @@ pub fn report(engine: &Engine, event: WorldEvent) {
 /// kept; a call that raises past the casts costs each entry's read (cost.rs BULK_LISTED), and one that moves its holes'
 /// (BULK_HOLE), as a client spends them.
 #[doc(hidden)]
-pub fn bulk_moves(lua: &Lua, engine: &Engine, args: &Args, base_part: Option<crate::ClassId>) -> Result<BulkMoves, Flow> {
+pub fn bulk_moves(lua: &Lua, engine: &Engine, args: &Args, base_part: Option<crate::scene::ClassId>) -> Result<BulkMoves, Flow> {
     let mode = match args.get(3) {
         LuaValue::Nil => None,
         value => match engine.reflection.enum_id("BulkMoveMode").and_then(|id| convert::coerce_enum_arg(lua, engine, id, value)) {
@@ -468,12 +460,12 @@ pub fn bulk_moves(lua: &Lua, engine: &Engine, args: &Args, base_part: Option<cra
         match super::lua::instance_id(&part) {
             Some(id) => listed.push((index, id)),
             None => {
-                query::charge_query(engine, (index - 1) as f64 * crate::cost::LIST_CAST_FAILED);
+                query::charge_query(engine, (index - 1) as f64 * crate::scene::cost::LIST_CAST_FAILED);
                 return raise("Unable to cast value to Object");
             }
         }
     }
-    let (read, holes) = (count as f64 * crate::cost::BULK_LISTED, count - listed.len());
+    let (read, holes) = (count as f64 * crate::scene::cost::BULK_LISTED, count - listed.len());
     let frames = cframes.raw_len();
     if count != frames {
         query::charge_query(engine, read);
@@ -495,7 +487,7 @@ pub fn bulk_moves(lua: &Lua, engine: &Engine, args: &Args, base_part: Option<cra
         };
         moves.push((id, target));
     }
-    query::charge_query(engine, crate::cost::BULK_CALL + holes as f64 * crate::cost::BULK_HOLE);
+    query::charge_query(engine, crate::scene::cost::BULK_CALL + holes as f64 * crate::scene::cost::BULK_HOLE);
     Ok(BulkMoves { moves, mode })
 }
 
@@ -537,13 +529,13 @@ pub fn joints_list(engine: &Engine, args: &Args) -> Result<Vec<InstanceId>, Flow
             continue;
         }
         let Some(entry) = super::lua::instance_id(&entry) else {
-            query::charge_query(engine, (index - 1) as f64 * crate::cost::LIST_CAST_FAILED);
+            query::charge_query(engine, (index - 1) as f64 * crate::scene::cost::LIST_CAST_FAILED);
             return raise("Unable to cast value to Object");
         };
         listed.push(entry);
     }
     let holes = length - listed.len();
-    query::charge_query(engine, listed.len() as f64 * crate::cost::UNJOIN_ENTRY + holes as f64 * crate::cost::UNJOIN_HOLE);
+    query::charge_query(engine, listed.len() as f64 * crate::scene::cost::UNJOIN_ENTRY + holes as f64 * crate::scene::cost::UNJOIN_HOLE);
     Ok(listed)
 }
 
@@ -552,7 +544,8 @@ pub fn joints_list(engine: &Engine, args: &Args) -> Result<Vec<InstanceId>, Flow
 /// 0.748 and 0.747, tools/parity/probes/camera_cutoff.luau and ignore_list_holes.luau). Each entry read costs what a playing
 /// client spends reading it (cost.rs IGNORE_LISTED, IGNORE_HOLE), and each entry before one that raises LIST_CAST_FAILED; the
 /// holes are counted, not kept.
-pub(super) fn ignore_list(engine: &Engine, args: &Args, index: usize) -> Result<Vec<InstanceId>, Flow> {
+#[doc(hidden)]
+pub fn ignore_list(engine: &Engine, args: &Args, index: usize) -> Result<Vec<InstanceId>, Flow> {
     Ok(ordered_ignore_list(engine, args, index)?.ids)
 }
 
@@ -581,13 +574,13 @@ pub fn ordered_ignore_list(engine: &Engine, args: &Args, index: usize) -> Result
         match super::lua::instance_id(&item) {
             Some(id) => pairs.push((id, pairs.len() as u32)),
             None => {
-                query::charge_query(engine, (at - 1) as f64 * crate::cost::LIST_CAST_FAILED);
+                query::charge_query(engine, (at - 1) as f64 * crate::scene::cost::LIST_CAST_FAILED);
                 return raise("Unable to cast value to Object");
             }
         }
     }
     let count = pairs.len();
-    query::charge_query(engine, count as f64 * crate::cost::IGNORE_LISTED + holes as f64 * crate::cost::IGNORE_HOLE);
+    query::charge_query(engine, count as f64 * crate::scene::cost::IGNORE_LISTED + holes as f64 * crate::scene::cost::IGNORE_HOLE);
     // (each instance once, at its first place)
     pairs.sort_unstable();
     pairs.dedup_by_key(|(id, _)| *id);
@@ -616,7 +609,7 @@ pub fn set_cframe(engine: &Engine, id: InstanceId, transform: &Affine3A) {
 /// Stores what frame::attachment_store gives for a whole turn of an attachment: where its SecondaryAxis step left the frame as it was,
 /// the events leave that axis out
 #[doc(hidden)]
-pub fn store_turned(state: &mut State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, id: InstanceId, cframe: NameId, (stored, kept): (Affine3A, bool)) {
+pub fn store_turned(state: &mut State, reflection: &crate::scene::reflection::Reflection, hooks: &crate::scene::Hooks, id: InstanceId, cframe: NameId, (stored, kept): (Affine3A, bool)) {
     state.secondary_refused = kept.then(|| (id, frame::from_affine(&stored)));
     core::raw_set(state, reflection, hooks, id, cframe, frame::cframe_value(&stored));
     // (it was for these events alone, which nobody may have listened to)
@@ -735,7 +728,7 @@ pub fn keep_homes(engine: &Engine) {
 /// homes above it but the Workspace or JointsService at their top: cost.rs world_levels), from what the dom keeps above its home
 /// (dom.rs Dom::homes_above): one lookup however deep it is and however many WorldModels are nested above it.
 #[doc(hidden)]
-pub fn placement(dom: &crate::dom::Dom, reflection: &super::Reflection, workspace: InstanceId, id: InstanceId) -> (bool, u32) {
+pub fn placement(dom: &crate::scene::dom::Dom, reflection: &super::Reflection, workspace: InstanceId, id: InstanceId) -> (bool, u32) {
     let placed = dom.is_descendant_of_home(id, workspace);
     let above = dom.homes_above(id);
     let levels = match above.top {

@@ -196,7 +196,7 @@ fn key_type(kind: &str) -> &str {
 }
 
 /// The library function `name` called with `args` in protected mode: its first result, or the error it raised, as it was
-/// raised (charged what that raise costs a client beyond the call's own: cost.rs [`crate::cost::COPY_KEY_RAISED`])
+/// raised (charged what that raise costs a client beyond the call's own: cost.rs [`crate::runtime::cost::COPY_KEY_RAISED`])
 fn protected<const N: usize>(engine: &Engine, lua: &Lua, name: &str, args: [LuaValue; N]) -> Result<LuaValue, Refused> {
     let failed = |error: LuaError| Refused::Message(error.to_string());
     let globals = lua.globals();
@@ -212,7 +212,7 @@ fn protected<const N: usize>(engine: &Engine, lua: &Lua, name: &str, args: [LuaV
         return Ok(first);
     }
     if let Ok(state) = engine.state.try_borrow() {
-        state.sched.charge(crate::cost::COPY_KEY_RAISED);
+        state.sched.charge(crate::runtime::cost::COPY_KEY_RAISED);
     }
     Err(Refused::Raised(first))
 }
@@ -319,7 +319,7 @@ pub struct CallbackThreads {
     #[doc(hidden)]
     pub writes: std::cell::Cell<u64>,
     /// Each instance's last callback write, as [`CallbackThreads::writes`] counted it ([`callback_written`])
-    written: std::cell::RefCell<rustc_hash::FxHashMap<crate::InstanceId, u64>>,
+    written: std::cell::RefCell<rustc_hash::FxHashMap<crate::runtime::InstanceId, u64>>,
 }
 
 /// Ensures [`CallbackThreads`] is installed in `lua`'s app data (without cloning its tables).
@@ -348,7 +348,7 @@ fn init_callback_threads(lua: &Lua) -> LuaResult<()> {
 /// A callback member of `id` (OnInvoke, a RemoteFunction's) was written over `old`, the same function again too: the thread a run
 /// of `old` kept on it goes to no later run, nor does the thread of a run going on now ([`run_own`])
 #[doc(hidden)]
-pub fn callback_written(lua: &Lua, engine: &Engine, id: crate::InstanceId, old: &LuaValue) -> LuaResult<()> {
+pub fn callback_written(lua: &Lua, engine: &Engine, id: crate::runtime::InstanceId, old: &LuaValue) -> LuaResult<()> {
     let held = {
         let Some(threads) = lua.app_data_ref::<CallbackThreads>() else { return Ok(()) };
         let writes = threads.writes.get().wrapping_add(1);

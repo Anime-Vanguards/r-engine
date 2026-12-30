@@ -8,7 +8,7 @@ use crate::{InstanceId, K, NameId, Reflection, State, value::Value};
 #[doc(hidden)]
 pub use r_engine_kinds::gui::rich_text::in_kinds;
 #[doc(hidden)]
-pub use r_engine_world::gui::rich_text::in_world;
+pub use r_engine_engine::scene::gui::rich_text::in_world;
 pub use in_kinds::{content, shown};
 pub(crate) use in_kinds::{Tag, face_family, parse};
 

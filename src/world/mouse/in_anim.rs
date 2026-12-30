@@ -1,9 +1,9 @@
-//! What the crate `anim` has of `world::mouse`, which itself is in `world`
+//! The `world::mouse` operations compiled in `r-engine-world`.
 
 use super::*;
-use crate::lua::convert;
-use crate::lua::enum_item_value;
-use crate::services::in_engine::GetterFn;
+use crate::views::lua::convert;
+use crate::views::lua::enum_item_value;
+use crate::views::services::in_engine::GetterFn;
 use glam::Affine3A;
 use lune_roblox::datatypes::types as lune;
 use mlua::prelude::*;
@@ -22,25 +22,25 @@ pub fn install(engine: &Rc<Engine>) {
     let mut members: Vec<(&str, GetterFn)> = Vec::new();
     for (key, default) in [("X", -1000.0), ("Y", -1000.0), ("ViewSizeX", 0.0), ("ViewSizeY", 0.0)] {
         members.push((key, Rc::new(move |_, engine, _| {
-            query::charge_query(engine, crate::cost::MOUSE_READ);
+            query::charge_query(engine, crate::views::cost::MOUSE_READ);
             Ok(LuaValue::Number(recorded(engine, key, default)))
         })));
     }
     members.push(("UnitRay", Rc::new(|lua, engine, _| {
-        query::charge_query(engine, crate::cost::MOUSE_READ + crate::cost::MOUSE_UNIT_RAY);
+        query::charge_query(engine, crate::views::cost::MOUSE_READ + crate::views::cost::MOUSE_UNIT_RAY);
         let (origin, direction) = unit_ray(engine);
         let ray = lune::Ray::from(dom::Ray::new(dom::Vector3::new(origin.x, origin.y, origin.z), dom::Vector3::new(direction.x, direction.y, direction.z)));
         Ok(LuaValue::UserData(lune_roblox::datatypes::create::ray(lua, ray)?))
     })));
     members.push(("Origin", Rc::new(|lua, engine, _| {
-        query::charge_query(engine, crate::cost::MOUSE_READ + crate::cost::MOUSE_ORIGIN);
+        query::charge_query(engine, crate::views::cost::MOUSE_READ + crate::views::cost::MOUSE_ORIGIN);
         let (origin, direction) = unit_ray(engine);
         Ok(cframe_value(lua, engine, &aimed(origin, direction))?)
     })));
     // Icon is a plain property, read at what a client spends on it
     let icon = engine.reflection.name_id("Icon");
     members.push(("Icon", Rc::new(move |lua, engine, id| {
-        query::charge_query(engine, crate::cost::MOUSE_READ + crate::cost::MOUSE_ICON);
+        query::charge_query(engine, crate::views::cost::MOUSE_READ + crate::views::cost::MOUSE_ICON);
         let value = icon.and_then(|name| engine.state.borrow().dom.raw_get(id, name).cloned());
         Ok(match value {
             Some(value) => convert::to_lua(lua, engine, &value)?,
@@ -50,7 +50,7 @@ pub fn install(engine: &Rc<Engine>) {
     let hit: GetterFn = Rc::new(move |lua, engine, id| {
         let (origin, direction) = unit_ray(engine);
         let mut frame = aimed(origin, direction);
-        frame.translation = pointed(engine, filter, id, origin, direction, crate::cost::MOUSE_FRAME).0.into();
+        frame.translation = pointed(engine, filter, id, origin, direction, crate::views::cost::MOUSE_FRAME).0.into();
         Ok(cframe_value(lua, engine, &frame)?)
     });
     members.push(("Hit", hit.clone()));

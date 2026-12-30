@@ -37,16 +37,7 @@ pub(crate) static PROMPTS: &str = include_str!("../prompts.luau");
 #[doc(hidden)]
 pub const RIGS: &str = "r-engine.rigs";
 
-#[doc(hidden)]
-pub fn resize_humanoid(lua: &Lua, engine: &Engine, h: InstanceId, initial: bool) -> LuaResult<()> {
-    let stubs: LuaTable = lua.named_registry_value(STUBS)?;
-    let rigs: LuaTable = stubs.raw_get::<LuaFunction>("Rigs")?.call(())?;
-    let sized: Option<bool> = rigs.raw_get::<LuaFunction>("ChangeHeight")?.call((instance_value(lua, engine, h)?, initial))?;
-    if !initial && sized == Some(true) {
-        crate::services::accessories::fit(engine, h);
-    }
-    Ok(())
-}
+pub use r_engine_engine::dispatch::lua::stubs::in_services::resize_humanoid;
 
 /// The named registry value holding server.luau's R.SetJoinData (a server run's only): what
 /// Context.SetJoinData calls to give a player the join data Player:GetJoinData returns

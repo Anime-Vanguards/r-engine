@@ -1,13 +1,13 @@
-//! What the crate `services` has of `world::physics::humanoid`, which itself is in `motion`
+//! The `world::physics::humanoid` operations compiled in `r-engine-motion`.
 
 use super::*;
-use crate::world::humanoid::in_services::FALLING_DOWN;
-use crate::world::humanoid::in_services::FLYING;
-use crate::world::humanoid::in_services::GETTING_UP;
-use crate::world::humanoid::in_services::PHYSICS;
-use crate::world::humanoid::in_services::PLATFORM_STANDING;
-use crate::world::humanoid::in_services::RAGDOLL;
-use crate::world::humanoid::in_services::SEATED;
+use crate::movement::world::humanoid::in_services::FALLING_DOWN;
+use crate::movement::world::humanoid::in_services::FLYING;
+use crate::movement::world::humanoid::in_services::GETTING_UP;
+use crate::movement::world::humanoid::in_services::PHYSICS;
+use crate::movement::world::humanoid::in_services::PLATFORM_STANDING;
+use crate::movement::world::humanoid::in_services::RAGDOLL;
+use crate::movement::world::humanoid::in_services::SEATED;
 use glam::Vec3;
 
 /// Accepted input captured at the Humanoid's state step. Script writes in PreSimulation

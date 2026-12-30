@@ -1,7 +1,7 @@
-//! What the crate `world` has of `services::collections`, which itself is in `services`
+//! The `services::collections` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::scheduler::JobTarget;
+use crate::scene::scheduler::JobTarget;
 
 /// What a queued collection job does (its first argument)
 #[doc(hidden)]
@@ -15,7 +15,7 @@ pub const CHANGED: f64 = 4.0;
 pub fn defer(state: &mut State, kind: f64, id: usize, instance: InstanceId, property: Option<&str>) {
     let mut args = vec![Value::Number(kind), Value::Number(id as f64)];
     if let Some(property) = property {
-        args.push(Value::String(crate::value::Str::from(property)));
+        args.push(Value::String(crate::scene::value::Str::from(property)));
     }
     state.sched.defer(JobTarget::Collection(instance), args);
 }
@@ -27,15 +27,15 @@ pub fn below(state: &State, id: InstanceId, root: InstanceId) -> bool {
 
 /// OnChanged for a property `name` of `id`, queued among the Changed handlers the same change queued (from `mark` on): before those
 /// connected before the collection's own connection to the member
-fn defer_changed(state: &mut State, reflection: &crate::reflection::Reflection, index: usize, id: InstanceId, name: NameId, mark: usize) {
+fn defer_changed(state: &mut State, reflection: &crate::scene::reflection::Reflection, index: usize, id: InstanceId, name: NameId, mark: usize) {
     let collection = &state.collection.handles.list[index];
-    let args = vec![Value::Number(CHANGED), Value::Number(collection.id as f64), Value::String(crate::value::Str::from(reflection.name(name)))];
-    let Some(changed) = crate::instance::existing_event(state, id, K::Changed as NameId) else {
+    let args = vec![Value::Number(CHANGED), Value::Number(collection.id as f64), Value::String(crate::scene::value::Str::from(reflection.name(name)))];
+    let Some(changed) = crate::scene::instance::existing_event(state, id, K::Changed as NameId) else {
         return state.sched.defer(JobTarget::Collection(id), args);
     };
     let serial = collection.serial_of(state, id);
     // (a value object's Changed gives its value, the others' the property's name)
-    let valued = crate::instance::is_value_object(reflection, state.dom.at(id).class);
+    let valued = crate::scene::instance::is_value_object(reflection, state.dom.at(id).class);
     let text = reflection.name(name);
     let signals = &state.signals;
     state.sched.defer_among(
@@ -50,7 +50,7 @@ fn defer_changed(state: &mut State, reflection: &crate::reflection::Reflection, 
 /// A property of `id` changed (instance.rs notify_changed_hooks: after its Changed for a property, which its handlers were queued
 /// for from `mark` on, and at the move for Parent)
 #[doc(hidden)]
-pub fn property_changed(state: &mut State, reflection: &crate::reflection::Reflection, id: InstanceId, name: NameId, mark: usize) {
+pub fn property_changed(state: &mut State, reflection: &crate::scene::reflection::Reflection, id: InstanceId, name: NameId, mark: usize) {
     if state.collection.handles.live == 0 {
         return;
     }

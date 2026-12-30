@@ -1,7 +1,7 @@
-//! What the crate `services` has of `loopback::wire`, which itself is in `motion`
+//! The `loopback::wire` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::value::Value;
+use crate::dispatch::value::Value;
 use lune_roblox::datatypes::types as lune;
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
@@ -20,11 +20,11 @@ pub fn portable(value: &Value) -> Option<Value> {
 /// side stores one a script writes (lua/instance.rs stored_cframe: a client orthonormalizes an Attachment's received CFrame,
 /// as measured: tools/parity/probes/loopback/cframe_wire.luau)
 #[inline]
-pub fn portable_property(reflection: &crate::reflection::Reflection, class: crate::reflection::ClassId, name: crate::NameId, value: &Value) -> Option<Value> {
+pub fn portable_property(reflection: &crate::dispatch::reflection::Reflection, class: crate::dispatch::reflection::ClassId, name: crate::dispatch::NameId, value: &Value) -> Option<Value> {
     let value = portable(value)?;
     if let Value::Dom(variant) = &value
         && let Variant::CFrame(cframe) = &**variant
-        && let Some(stored) = crate::lua::instance::stored_cframe(reflection, class, name, cframe)
+        && let Some(stored) = crate::dispatch::lua::instance::stored_cframe(reflection, class, name, cframe)
     {
         return Some(Value::Dom(Rc::new(Variant::CFrame(stored))));
     }
@@ -44,7 +44,7 @@ fn carried(value: Value, attribute: bool) -> Value {
     if let Value::Dom(variant) = &value
         && let Variant::CFrame(cframe) = &**variant
     {
-        return Value::Dom(Rc::new(Variant::CFrame(crate::project::received::replicated_cframe(cframe, attribute))));
+        return Value::Dom(Rc::new(Variant::CFrame(crate::dispatch::project::received::replicated_cframe(cframe, attribute))));
     }
     value
 }
@@ -67,11 +67,11 @@ fn held(value: &Value) -> Option<Value> {
 
 #[doc(hidden)]
 pub fn capture_userdata(userdata: &LuaAnyUserData) -> Wire {
-    use crate::lua::types::{LDateTime, LRandom, LTweenInfo};
-    if let Some(id) = crate::lua::raw::instance_of_ud(userdata) {
+    use crate::dispatch::lua::types::{LDateTime, LRandom, LTweenInfo};
+    if let Some(id) = crate::dispatch::lua::raw::instance_of_ud(userdata) {
         return Wire::Instance(id);
     }
-    if let Some(target) = crate::lua::types::instance_handle_of(&LuaValue::UserData(userdata.clone())) {
+    if let Some(target) = crate::dispatch::lua::types::instance_handle_of(&LuaValue::UserData(userdata.clone())) {
         return Wire::Handle(target);
     }
     if let Ok(random) = userdata.borrow::<LRandom>() {
@@ -83,7 +83,7 @@ pub fn capture_userdata(userdata: &LuaAnyUserData) -> Wire {
     if let Ok(time) = userdata.borrow::<LDateTime>() {
         return Wire::DateTime(time.0);
     }
-    if let Ok(user) = userdata.borrow::<crate::lua::users::LUser>() {
+    if let Ok(user) = userdata.borrow::<crate::dispatch::lua::users::LUser>() {
         return Wire::User(*user);
     }
     if let Ok(keypoint) = userdata.borrow::<lune::ColorSequenceKeypoint>() {
@@ -120,7 +120,7 @@ pub fn capture_userdata(userdata: &LuaAnyUserData) -> Wire {
     if let Ok(v) = userdata.borrow::<lune::Vector3int16>() {
         return dom(Variant::Vector3int16(dom::Vector3int16::from(*v)));
     }
-    match crate::lua::convert::from_lua(&LuaValue::UserData(userdata.clone())) {
+    match crate::dispatch::lua::convert::from_lua(&LuaValue::UserData(userdata.clone())) {
         // (EnumItems, Font, Content and the datatypes the engine stores: VM-independent values; a CFrame as it crosses)
         Value::Lua(_) | Value::Instance(_) => Wire::Nil,
         value => Wire::Value(carried(value, false)),

@@ -39,7 +39,7 @@ use symphonia::core::{
     io::{BitReaderRtl, MediaSourceStream, MediaSourceStreamOptions, Monitor, ReadBitsRtl},
 };
 
-use crate::files;
+use crate::playback::files;
 
 /// A stream's playable sample frames and its rate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

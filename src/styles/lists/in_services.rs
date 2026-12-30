@@ -1,13 +1,13 @@
-//! What the crate `services` has of `styles::lists`, which itself is in `gui`
+//! The `styles::lists` operations compiled in `r-engine`.
 
 use super::*;
-use crate::lua::Args;
-use crate::lua::instance::in_services::set_parent;
-use crate::lua::instance::in_sound::set_property;
-use crate::lua::none;
-use crate::lua::values;
-use crate::services::Behaviors;
-use crate::services::method;
+use crate::behaviors::lua::Args;
+use crate::behaviors::lua::instance::in_services::set_parent;
+use crate::behaviors::lua::instance::in_sound::set_property;
+use crate::behaviors::lua::none;
+use crate::behaviors::lua::values;
+use crate::behaviors::services::Behaviors;
+use crate::behaviors::services::method;
 use mlua::prelude::*;
 use std::rc::Rc;
 
@@ -16,7 +16,7 @@ pub(crate) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Na
     let names = *names;
     // (each method's arguments are checked first as a client checks them: lua/arguments.rs, the measured texts of
     // tools/parity/expected/argument_checks_members.txt)
-    let mut add = |class: ClassId, name: &str, function: crate::services::MethodFn| {
+    let mut add = |class: ClassId, name: &str, function: crate::behaviors::services::MethodFn| {
         if let Some(name) = reflection.name_id(name) {
             behaviors.add_method(class, name, function);
             behaviors.check_arguments(class, name);
@@ -88,7 +88,7 @@ pub(crate) fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Na
         let given = entries(engine, args.get(1), names.sheet, "StyleSheet")?;
         let old = derives_of(&engine.state.borrow(), id);
         for derive in old {
-            crate::lua::instance::destroy(lua, engine, derive)?;
+            crate::behaviors::lua::instance::destroy(lua, engine, derive)?;
         }
         for (index, &sheet) in given.iter().enumerate() {
             let derive = {

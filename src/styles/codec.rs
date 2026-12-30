@@ -22,7 +22,7 @@
 
 use rbx_dom_weak::types::{self as dom, Variant};
 
-use crate::{
+use crate::gui_state::{
     Reflection,
     value::{ContentValue, FontValue, Str, TweenInfoValue, Value},
 };

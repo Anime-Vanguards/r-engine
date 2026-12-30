@@ -1,13 +1,13 @@
-//! What the crate `physics` has of `meshes_collision`, which itself is in `kinds`
+//! The `meshes_collision` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::Engine;
-use crate::InstanceId;
-use crate::NameId;
-use crate::State;
-use crate::world::frame;
-use crate::world::physics::collide::Pose;
-use crate::world::physics::collide::Shape;
+use crate::spatial::Engine;
+use crate::spatial::InstanceId;
+use crate::spatial::NameId;
+use crate::spatial::State;
+use crate::spatial::world::frame;
+use crate::spatial::world::physics::collide::Pose;
+use crate::spatial::world::physics::collide::Shape;
 use glam::Vec3;
 use std::cell::OnceCell;
 use std::rc::Rc;
@@ -170,7 +170,7 @@ pub fn created_shape(state: &State, part: InstanceId) -> Option<(Vec<[Vec3; 3]>,
 #[doc(hidden)]
 pub fn created_from<I: Iterator<Item = [Vec3; 3]>>(engine: &Engine, state: &State, part: InstanceId, key: &str, fidelity: NameId, triangles: impl FnOnce() -> I) {
     let Some(meshes) = &state.mesh_collision else { return };
-    let name = state.dom.at(part).props().get(fidelity).and_then(crate::value::Value::as_enum)
+    let name = state.dom.at(part).props().get(fidelity).and_then(crate::spatial::value::Value::as_enum)
         .map(|item| engine.reflection.enum_item_info(item).name.as_ref());
     let fidelity = match name {
         Some("Box") => Fidelity::Box,
@@ -200,6 +200,6 @@ pub fn apply(state: &mut State, source: InstanceId, target: InstanceId) {
         let source = meshes.source(state, source).unwrap_or_else(|| meshes.empty.get_or_init(|| Source::new(Input::Empty)).clone());
         meshes.put(target, source);
         changed(state, target);
-        if let Some(log) = &mut state.loopback_log { log.push(crate::loopback::replicate::Change::Mesh(target, 1)); }
+        if let Some(log) = &mut state.loopback_log { log.push(crate::spatial::loopback::replicate::Change::Mesh(target, 1)); }
     }
 }

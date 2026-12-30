@@ -8,14 +8,14 @@ use super::{
     Flow, convert, enum_item_value, instance::{set_parent, set_property}, instance_value, modules, signal_value,
     types,
 };
-use crate::{Engine, instance as core};
+use crate::startup::{Engine, instance as core};
 
 #[doc(hidden)]
 pub use r_engine_kinds::lua::stubs::in_kinds;
 #[doc(hidden)]
-pub use r_engine_sound::lua::stubs::in_sound;
+pub use r_engine_engine::playback::lua::stubs::in_sound;
 #[doc(hidden)]
-pub use r_engine_services::lua::stubs::in_services;
+pub use r_engine_engine::dispatch::lua::stubs::in_services;
 #[doc(hidden)]
 pub use r_engine_lualib::lua::stubs::in_lualib;
 use r_engine_lualib::lua::stubs::scale_to;
@@ -23,7 +23,7 @@ use in_kinds::LOG_ERROR_TEXTS;
 pub use in_kinds::{log_error_texts, take_log_error_context, uncaught_log_error};
 pub(crate) use in_sound::STUBS;
 pub use in_services::auto_load;
-pub(crate) use in_lualib::{resize_humanoid, set_missing};
+pub(crate) use in_lualib::set_missing;
 use in_lualib::{RIGS, TransformedDraw, install_rig_helpers, instance_of, load_profile, profile_table, with_pixels};
 pub use in_lualib::{SET_JOIN_DATA, add_joined_profile, data_changed, on_request, set_profile};
 
@@ -37,7 +37,7 @@ pub static SERVER: &str = include_str!("server.luau");
 pub static RIGS_SOURCE: &str = include_str!("rigs.luau");
 
 fn cached_clip(lua: &Lua, engine: &Engine, uri: &str, sequences: bool) -> LuaResult<(LuaValue, Option<String>, bool)> {
-    match crate::animation::source::in_services::request_copy(engine, uri, sequences) {
+    match crate::startup::animation::source::in_services::request_copy(engine, uri, sequences) {
         Some((copy, waiting)) => Ok((instance_value(lua, engine, copy)?, None, waiting)),
         None => Ok((LuaValue::Nil, None, false)),
     }
@@ -183,7 +183,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "WriteBodyScale",
         super::lua_fn(lua, move |_, (value, scale): (LuaValue, f64)| {
-            crate::world::humanoid::write_body_scale(&e, instance_of(&value)?, scale);
+            crate::startup::world::humanoid::write_body_scale(&e, instance_of(&value)?, scale);
             Ok(())
         })?,
     )?;
@@ -197,9 +197,9 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, move |_, (target, flat, joined, red, green, blue, transparency, thickness): (LuaValue, Vec<f32>, LuaString, f32, f32, f32, f32, f32)| {
             let id = instance_of(&target)?;
             let joined = match &*joined.as_bytes() {
-                b"path" => crate::world::wireframe::Joined::Path,
-                b"loop" => crate::world::wireframe::Joined::Loop,
-                _ => crate::world::wireframe::Joined::Pairs,
+                b"path" => crate::startup::world::wireframe::Joined::Path,
+                b"loop" => crate::startup::world::wireframe::Joined::Loop,
+                _ => crate::startup::world::wireframe::Joined::Pairs,
             };
             let points: Vec<[f32; 3]> = flat.chunks_exact(3).map(|point| [point[0], point[1], point[2]]).collect();
             e.state.borrow_mut().wireframes.add_lines(id, &points, joined, [red, green, blue], transparency, thickness);
@@ -211,7 +211,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "WireframeText",
         super::lua_fn(lua, move |_, (target, x, y, z, text, size, red, green, blue, transparency): (LuaValue, f32, f32, f32, String, f64, f32, f32, f32, f32)| {
             let id = instance_of(&target)?;
-            let text = crate::world::wireframe::Text { at: [x, y, z], text, size: size as i32, color: [red, green, blue], transparency };
+            let text = crate::startup::world::wireframe::Text { at: [x, y, z], text, size: size as i32, color: [red, green, blue], transparency };
             e.state.borrow_mut().wireframes.add_text(id, text);
             Ok(())
         })?,
@@ -326,8 +326,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "CountingVariant",
         super::lua_fn(lua, move |lua, (service, name, material): (LuaValue, LuaString, String)| {
             let service = instance_of(&service)?;
-            let (Some(names), Some(material)) = (crate::derived::VariantNames::of(&e.reflection), e.reflection.enum_item("Material", &material)) else { return Ok(LuaValue::Nil) };
-            let found = crate::derived::counting_variant(&e.state.borrow().dom, &names, service, &name.as_bytes(), material);
+            let (Some(names), Some(material)) = (crate::startup::derived::VariantNames::of(&e.reflection), e.reflection.enum_item("Material", &material)) else { return Ok(LuaValue::Nil) };
+            let found = crate::startup::derived::counting_variant(&e.state.borrow().dom, &names, service, &name.as_bytes(), material);
             match found {
                 Some(id) => instance_value(lua, &e, id),
                 None => Ok(LuaValue::Nil),
@@ -344,7 +344,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let value = {
                 let state = e.state.borrow();
                 if stored_only == Some(true) {
-                    state.dom.at(id).stored(name).filter(|value| !matches!(value, crate::value::Value::Nil)).cloned()
+                    state.dom.at(id).stored(name).filter(|value| !matches!(value, crate::startup::value::Value::Nil)).cloned()
                 } else {
                     state.dom.raw_get(id, name).cloned()
                 }
@@ -387,8 +387,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "StreamAround",
         super::lua_fn(lua, move |_, (player, at): (LuaValue, LuaValue)| {
-            if let crate::Value::Vector3(at) = convert::from_lua(&at) {
-                crate::world::gravity::request_focus(&e, instance_of(&player)?, glam::Vec3::new(at.x, at.y, at.z));
+            if let crate::startup::Value::Vector3(at) = convert::from_lua(&at) {
+                crate::startup::world::gravity::request_focus(&e, instance_of(&player)?, glam::Vec3::new(at.x, at.y, at.z));
             }
             Ok(())
         })?,
@@ -398,12 +398,12 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "CameraState",
         super::lua_fn(lua, move |lua, player: LuaValue| {
-            let Some(camera) = crate::world::camera_state::of(&e, instance_of(&player)?) else { return Ok(LuaMultiValue::new()) };
+            let Some(camera) = crate::startup::world::camera_state::of(&e, instance_of(&player)?) else { return Ok(LuaMultiValue::new()) };
             let (x, y) = camera.viewport;
             Ok(LuaMultiValue::from_vec(vec![
-                convert::to_lua(lua, &e, &crate::Value::Dom(std::rc::Rc::new(camera.cframe.into())))?,
+                convert::to_lua(lua, &e, &crate::startup::Value::Dom(std::rc::Rc::new(camera.cframe.into())))?,
                 LuaValue::Number(f64::from(camera.field_of_view)),
-                convert::to_lua(lua, &e, &crate::Value::Vector2(rbx_dom_weak::types::Vector2::new(x, y)))?,
+                convert::to_lua(lua, &e, &crate::startup::Value::Vector2(rbx_dom_weak::types::Vector2::new(x, y)))?,
             ]))
         })?,
     )?;
@@ -414,7 +414,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, move |_, (player, name, values): (LuaValue, String, LuaMultiValue)| {
             let player = instance_of(&player)?;
             let Some(name) = e.reflection.name_id(&name) else { return Ok(()) };
-            crate::loopback::remotes::fire_on_client(&e, player, name, values.iter().map(convert::from_lua).collect());
+            crate::startup::loopback::remotes::fire_on_client(&e, player, name, values.iter().map(convert::from_lua).collect());
             Ok(())
         })?,
     )?;
@@ -424,8 +424,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, move |lua, target: LuaValue| {
             let id = instance_of(&target)?;
             // (a lazily imported bundle instance's children are made first, as GetChildren makes them)
-            if e.state.borrow().dom.at(id).has(crate::dom::flags::LAZY_PENDING) {
-                crate::project::materialize_lazy(&mut e.state.borrow_mut(), &e.reflection, id);
+            if e.state.borrow().dom.at(id).has(crate::startup::dom::flags::LAZY_PENDING) {
+                crate::startup::project::materialize_lazy(&mut e.state.borrow_mut(), &e.reflection, id);
             }
             let children = e.state.borrow().dom.at(id).children.to_vec();
             let table = lua.create_table_with_capacity(children.len(), 0)?;
@@ -450,7 +450,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "Kick",
         super::lua_fn(lua, move |_, player: LuaValue| {
             let player = instance_of(&player)?;
-            crate::services::players::kick(&mut e.state.borrow_mut(), player);
+            crate::startup::services::players::kick(&mut e.state.borrow_mut(), player);
             Ok(())
         })?,
     )?;
@@ -459,7 +459,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "CloseConnection",
         super::lua_fn(lua, move |_, ()| {
-            crate::loopback::kicked_itself(&e);
+            crate::startup::loopback::kicked_itself(&e);
             Ok(())
         })?,
     )?;
@@ -470,7 +470,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "SpawnCharacter",
         super::lua_fn(lua, move |_, (player, model, appearance, on_spawn): (LuaValue, LuaValue, bool, bool)| {
             let (player, model) = (instance_of(&player)?, instance_of(&model)?);
-            crate::services::players::load_character(&e, player, model, appearance, on_spawn);
+            crate::startup::services::players::load_character(&e, player, model, appearance, on_spawn);
             Ok(())
         })?,
     )?;
@@ -481,9 +481,9 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "LoadAssetFile",
         super::lua_fn(lua, move |lua, (kind, id): (String, f64)| {
             #[cfg(feature = "bundles")]
-            let loaded = crate::project::model_assets::load_asset(&e, &kind, id);
+            let loaded = crate::startup::project::model_assets::load_asset(&e, &kind, id);
             #[cfg(not(feature = "bundles"))]
-            let loaded: Result<Vec<crate::InstanceId>, String> = {
+            let loaded: Result<Vec<crate::startup::InstanceId>, String> = {
                 let _ = (&e, &kind, id);
                 Err("this build downloads no assets".into())
             };
@@ -491,7 +491,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 Ok(roots) => {
                     let list = lua.create_table()?;
                     for (index, root) in roots.into_iter().enumerate() {
-                        list.raw_set(index + 1, crate::lua::instance_value(lua, &e, root)?)?;
+                        list.raw_set(index + 1, crate::startup::lua::instance_value(lua, &e, root)?)?;
                     }
                     Ok((LuaValue::Table(list), LuaValue::Nil))
                 }
@@ -507,7 +507,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "SpawnLocations",
         super::lua_fn(lua, move |lua, ()| {
-            let mut found: Vec<crate::InstanceId> = Vec::new();
+            let mut found: Vec<crate::startup::InstanceId> = Vec::new();
             if let Some(class) = spawn_class {
                 let mut state = e.state.borrow_mut();
                 if let Some(workspace) = state.collection.departures.workspace()
@@ -523,7 +523,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                     }
                     if found.len() > 1 {
                         let dom = &state.dom;
-                        let mut keyed: Vec<(Vec<usize>, crate::InstanceId)> = found
+                        let mut keyed: Vec<(Vec<usize>, crate::startup::InstanceId)> = found
                             .into_iter()
                             .map(|id| {
                                 let mut path = Vec::new();
@@ -551,14 +551,14 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         })?,
     )?;
     // Tools: equipped or not, Activate, EquipTool, UnequipTools (services/tools.rs)
-    crate::services::tools::functions(lua, engine, &r)?;
+    crate::startup::services::tools::functions(lua, engine, &r)?;
     // The engine's Luau that prices its own methods (services.luau Priced): Mute(true) drops the Instance API's
     // charges until Mute(false), Charge adds the method's own cost
     let e = engine.clone();
     r.set(
         "Mute",
         super::lua_fn(lua, move |lua, on: bool| {
-            crate::cost::mute_host_nanos(lua, on);
+            crate::startup::cost::mute_host_nanos(lua, on);
             let muted = e.state.borrow().sched.muted.clone();
             muted.set(if on { muted.get() + 1 } else { muted.get().saturating_sub(1) });
             Ok(())
@@ -567,32 +567,32 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let costs = lua.create_table()?;
     let playing_client = !engine.options.edit_mode() && !engine.options.server();
     for (name, seconds) in [
-        ("ActorInvoke", crate::cost::ACTOR_INVOKE),
-        ("ModelQuery", crate::cost::MODEL_QUERY),
-        ("ModelExtentsQuery", crate::cost::MODEL_EXTENTS_QUERY),
-        ("LogCall", crate::cost::LOG_CALL),
-        ("PivotSingle", crate::cost::PIVOT_SINGLE),
-        ("PivotPart", crate::cost::PIVOT_PART),
-        ("PivotCarried", crate::cost::PIVOT_CARRIED),
-        ("PivotBase", crate::cost::PIVOT_BASE),
-        ("PivotLoose", crate::cost::PIVOT_LOOSE),
-        ("PivotOffsetPart", if playing_client { crate::cost::PIVOT_OFFSET_PART } else { 0.0 }),
-        ("PivotOffsetModel", if playing_client { crate::cost::PIVOT_OFFSET_MODEL } else { 0.0 }),
-        ("PivotKept", crate::cost::PIVOT_KEPT),
-        ("PivotDescendant", crate::cost::PIVOT_DESCENDANT),
-        ("ScaleScanned", crate::cost::SCALE_SCANNED),
-        ("ScalePartPlaced", crate::cost::SCALE_PART_PLACED),
-        ("ScalePartLoose", crate::cost::SCALE_PART_LOOSE),
-        ("ScaleAttachment", crate::cost::SCALE_ATTACHMENT),
-        ("ScaleJoint", crate::cost::SCALE_JOINT),
-        ("TeleportRefusedClient", crate::cost::TELEPORT_REFUSED_CLIENT),
-        ("TeleportRefusedServer", crate::cost::TELEPORT_REFUSED_SERVER),
-        ("TeleportThrottled", crate::cost::TELEPORT_THROTTLED),
-        ("TeleportAsked", crate::cost::TELEPORT_ASKED),
-        ("ReserveAsked", crate::cost::RESERVE_ASKED),
-        ("CharacterLoadBase", crate::cost::CHARACTER_LOAD_BASE),
-        ("CharacterLoadPart", crate::cost::CHARACTER_LOAD_PART),
-        ("CharacterLoadR15", crate::cost::CHARACTER_LOAD_R15),
+        ("ActorInvoke", crate::startup::cost::ACTOR_INVOKE),
+        ("ModelQuery", crate::startup::cost::MODEL_QUERY),
+        ("ModelExtentsQuery", crate::startup::cost::MODEL_EXTENTS_QUERY),
+        ("LogCall", crate::startup::cost::LOG_CALL),
+        ("PivotSingle", crate::startup::cost::PIVOT_SINGLE),
+        ("PivotPart", crate::startup::cost::PIVOT_PART),
+        ("PivotCarried", crate::startup::cost::PIVOT_CARRIED),
+        ("PivotBase", crate::startup::cost::PIVOT_BASE),
+        ("PivotLoose", crate::startup::cost::PIVOT_LOOSE),
+        ("PivotOffsetPart", if playing_client { crate::startup::cost::PIVOT_OFFSET_PART } else { 0.0 }),
+        ("PivotOffsetModel", if playing_client { crate::startup::cost::PIVOT_OFFSET_MODEL } else { 0.0 }),
+        ("PivotKept", crate::startup::cost::PIVOT_KEPT),
+        ("PivotDescendant", crate::startup::cost::PIVOT_DESCENDANT),
+        ("ScaleScanned", crate::startup::cost::SCALE_SCANNED),
+        ("ScalePartPlaced", crate::startup::cost::SCALE_PART_PLACED),
+        ("ScalePartLoose", crate::startup::cost::SCALE_PART_LOOSE),
+        ("ScaleAttachment", crate::startup::cost::SCALE_ATTACHMENT),
+        ("ScaleJoint", crate::startup::cost::SCALE_JOINT),
+        ("TeleportRefusedClient", crate::startup::cost::TELEPORT_REFUSED_CLIENT),
+        ("TeleportRefusedServer", crate::startup::cost::TELEPORT_REFUSED_SERVER),
+        ("TeleportThrottled", crate::startup::cost::TELEPORT_THROTTLED),
+        ("TeleportAsked", crate::startup::cost::TELEPORT_ASKED),
+        ("ReserveAsked", crate::startup::cost::RESERVE_ASKED),
+        ("CharacterLoadBase", crate::startup::cost::CHARACTER_LOAD_BASE),
+        ("CharacterLoadPart", crate::startup::cost::CHARACTER_LOAD_PART),
+        ("CharacterLoadR15", crate::startup::cost::CHARACTER_LOAD_R15),
     ] {
         costs.set(name, seconds)?;
     }
@@ -660,7 +660,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "FamilyInfo",
         super::lua_fn(lua, |_, named: LuaString| {
-            let info = crate::text_measure::family_info(&named.to_string_lossy());
+            let info = crate::startup::text_measure::family_info(&named.to_string_lossy());
             Ok(info.map(|(name, faces)| (Some(name), Some(faces.into_iter().map(|(weight, style)| vec![weight, style]).collect::<Vec<_>>()))).unwrap_or_default())
         })?,
     )?;
@@ -669,7 +669,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "BeginMoves",
         super::lua_fn(lua, move |_, kind: Option<String>| {
-            use crate::world::joints::Moves;
+            use crate::startup::world::joints::Moves;
             let moves = match kind.as_deref() {
                 Some("part") => Moves::Part,
                 Some("each") => Moves::Each,
@@ -678,7 +678,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 Some("roots") => Moves::Roots,
                 _ => Moves::Model,
             };
-            crate::world::joints::begin_batch(&mut e.state.borrow_mut(), moves);
+            crate::startup::world::joints::begin_batch(&mut e.state.borrow_mut(), moves);
             Ok(())
         })?,
     )?;
@@ -688,7 +688,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, move |_, ()| {
             let hooks = e.hooks.borrow();
             let mut state = e.state.borrow_mut();
-            crate::world::joints::move_roots(&mut state, &e.reflection, &hooks);
+            crate::startup::world::joints::move_roots(&mut state, &e.reflection, &hooks);
             Ok(())
         })?,
     )?;
@@ -699,7 +699,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let hooks = e.hooks.borrow();
             let mut state = e.state.borrow_mut();
             // (how many of the parts it moved an assembly carried: cost::PIVOT_CARRIED)
-            Ok(crate::world::joints::end_batch(&mut state, &e.reflection, &hooks))
+            Ok(crate::startup::world::joints::end_batch(&mut state, &e.reflection, &hooks))
         })?,
     )?;
     // What a PivotTo's moved parts add when the frame before touched them too, in seconds (cost.rs Touched::pivot_again)
@@ -718,7 +718,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "UnjoinToMove",
         super::lua_fn(lua, move |_, model: LuaValue| {
-            crate::world::joints::unjoin_to_move(&e, instance_of(&model)?).map_err(|_| LuaError::runtime("UnjoinToMove failed"))
+            crate::startup::world::joints::unjoin_to_move(&e, instance_of(&model)?).map_err(|_| LuaError::runtime("UnjoinToMove failed"))
         })?,
     )?;
     // Model:move's model is joined to what it touches once it has moved (world::joints join_moved)
@@ -726,7 +726,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "JoinMoved",
         super::lua_fn(lua, move |_, model: LuaValue| {
-            crate::world::joints::join_moved(&e, instance_of(&model)?).map_err(|_| LuaError::runtime("JoinMoved failed"))
+            crate::startup::world::joints::join_moved(&e, instance_of(&model)?).map_err(|_| LuaError::runtime("JoinMoved failed"))
         })?,
     )?;
     // A model's own pivot, and its Changed (world::joints store_pivot)
@@ -736,7 +736,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, move |_, (model, pivot): (LuaValue, LuaValue)| {
             let (model, pivot) = (instance_of(&model)?, convert::from_lua(&pivot));
             let hooks = e.hooks.borrow();
-            crate::world::joints::store_pivot(&mut e.state.borrow_mut(), &e.reflection, &hooks, model, pivot);
+            crate::startup::world::joints::store_pivot(&mut e.state.borrow_mut(), &e.reflection, &hooks, model, pivot);
             Ok(())
         })?,
     )?;
@@ -746,7 +746,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "ReadPlaces",
         super::lua_fn(lua, move |_, model: LuaValue| {
             if let Some(model) = super::instance_id(&model) {
-                crate::world::joints::unread::read_within(&mut e.state.borrow_mut(), &e.reflection, model);
+                crate::startup::world::joints::unread::read_within(&mut e.state.borrow_mut(), &e.reflection, model);
             }
             Ok(())
         })?,
@@ -756,7 +756,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "ReadPivot",
         super::lua_fn(lua, move |_, model: LuaValue| {
             if let Some(model) = super::instance_id(&model) {
-                crate::world::model_bounds::read_pivot(&e, model);
+                crate::startup::world::model_bounds::read_pivot(&e, model);
             }
             Ok(())
         })?,
@@ -788,7 +788,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             entry.raw_set("messageType", enum_item_value(lua, &e, item)?)?;
             entry.raw_set("timestamp", line.timestamp)?;
             // (a copy: what a caller writes to it stays out of the history)
-            if let Some(crate::value::Value::Lua(context)) = &line.context
+            if let Some(crate::startup::value::Value::Lua(context)) = &line.context
                 && let LuaValue::Table(context) = &**context
             {
                 let copy = lua.create_table()?;
@@ -824,7 +824,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 b"error" => "error",
                 _ => "print",
             };
-            let context = context.map(|table| crate::value::Value::Lua(Box::new(LuaValue::Table(table))));
+            let context = context.map(|table| crate::startup::value::Value::Lua(Box::new(LuaValue::Table(table))));
             e.output_with_context(kind, message.to_string_lossy(), None, context);
             Ok(())
         })?,
@@ -834,7 +834,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "LogStack",
         super::lua_fn(lua, |lua, trace: LuaString| {
             let mut lines = vec!["Stack Begin".to_string()];
-            lines.extend(crate::stack_frames(&trace.to_string_lossy()));
+            lines.extend(crate::startup::stack_frames(&trace.to_string_lossy()));
             lines.push("Stack End".to_string());
             lua.create_string(lines.join("\n"))
         })?,
@@ -859,9 +859,9 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "SoundListener",
         super::lua_fn(lua, move |_, (kind, value): (String, LuaValue)| {
-            use crate::world::sound::Listener;
+            use crate::startup::world::sound::Listener;
             let listener = match kind.as_str() {
-                "CFrame" => crate::world::cframe_arg(&value).map(|cframe| Listener::CFrame(Box::new(cframe))),
+                "CFrame" => crate::startup::world::cframe_arg(&value).map(|cframe| Listener::CFrame(Box::new(cframe))),
                 "ObjectPosition" => super::instance_id(&value).map(Listener::ObjectPosition),
                 "ObjectCFrame" => super::instance_id(&value).map(Listener::ObjectCFrame),
                 _ => None,
@@ -935,7 +935,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "Defer",
         super::lua_fn(lua, move |_, thread: LuaThread| {
-            e.state.borrow_mut().sched.defer(crate::scheduler::JobTarget::Hop(thread), Vec::new());
+            e.state.borrow_mut().sched.defer(crate::startup::scheduler::JobTarget::Hop(thread), Vec::new());
             Ok(())
         })?,
     )?;
@@ -967,20 +967,20 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         };
         let thread = match reused {
             Some(thread) => {
-                crate::scripts::adopt(lua, &thread, Some(&from));
+                crate::startup::scripts::adopt(lua, &thread, Some(&from));
                 thread
             }
             None => {
                 let thread = lua.create_thread(body)?;
-                crate::scripts::adopt(lua, &thread, Some(&from));
+                crate::startup::scripts::adopt(lua, &thread, Some(&from));
                 thread
             }
         };
         super::globals::memory_category_from(lua, &thread, Some(&from));
         let args = LuaMultiValue::from_iter([LuaValue::Function(handler), request]);
-        match crate::scheduler::resume_own(lua, &e, &thread, args, crate::scheduler::Report::Callback) {
-            crate::scheduler::Ran::Yielded => Ok(LuaMultiValue::from_iter([LuaValue::Boolean(false), LuaValue::Thread(thread)])),
-            crate::scheduler::Ran::Returned(mut values) => {
+        match crate::startup::scheduler::resume_own(lua, &e, &thread, args, crate::startup::scheduler::Report::Callback) {
+            crate::startup::scheduler::Ran::Yielded => Ok(LuaMultiValue::from_iter([LuaValue::Boolean(false), LuaValue::Thread(thread)])),
+            crate::startup::scheduler::Ran::Returned(mut values) => {
                 // SAFETY: the thread returned cleanly; clear its stack so it reads "dead" and can be reused
                 unsafe { mlua::ffi::lua_settop(thread.state(), 0) };
                 if thread.status() == LuaThreadStatus::Finished {
@@ -989,13 +989,13 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 values.push_front(LuaValue::Boolean(true));
                 Ok(values)
             }
-            crate::scheduler::Ran::Raised(err) => Ok(LuaMultiValue::from_iter([LuaValue::Boolean(true), err])),
+            crate::startup::scheduler::Ran::Raised(err) => Ok(LuaMultiValue::from_iter([LuaValue::Boolean(true), err])),
         }
     })?;
     /// The coroutine.finally callbacks of a request's thread, which `run_as_c` resumed itself
     fn finish_request(lua: &Lua, thread: &LuaThread, raised: bool) {
         let Some(engine) = lua.app_data_ref::<Rc<Engine>>().map(|engine| Rc::clone(&engine)) else { return };
-        crate::scheduler::run_finalizers(lua, &engine, thread, raised, true);
+        crate::startup::scheduler::run_finalizers(lua, &engine, thread, raised, true);
     }
     unsafe extern "C-unwind" fn run_as_c(state: *mut mlua::ffi::lua_State) -> std::ffi::c_int {
         use mlua::ffi;
@@ -1026,7 +1026,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                         && ffi::lua_checkstack(thread_state, 3) != 0
                         && ffi::lua_checkstack(state, 4) != 0
                     {
-                        crate::scripts::adopt_raw(state, thread_state, from_state);
+                        crate::startup::scripts::adopt_raw(state, thread_state, from_state);
                         ffi::lua_pushvalue(state, 2);
                         ffi::lua_pushvalue(state, 3);
                         ffi::lua_pushvalue(state, 4);
@@ -1040,7 +1040,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                                 let nres = ffi::lua_gettop(thread_state);
                                 ffi::luaL_checkstack(state, nres + 1, c"RunAs".as_ptr());
                                 ffi::lua_pushboolean(state, 1);
-                                if crate::scheduler::in_base::lua_hasfinalizers(thread_state) != 0 {
+                                if crate::startup::scheduler::in_base::lua_hasfinalizers(thread_state) != 0 {
                                     // (coroutine.finally's callbacks are given what the thread returned, which stays on its stack
                                     // for them, as where the scheduler resumes one: scheduler.rs resume_core)
                                     ffi::luaL_checkstack(thread_state, 1, c"RunAs".as_ptr());
@@ -1070,7 +1070,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                             Ok(_) => {
                                 // Uncaught error (e.g. OOM outside xpcall): report, clear stack, return `(true, raised)`
                                 ffi::luaL_checkstack(state, 2, c"RunAs".as_ptr());
-                                if crate::scheduler::in_base::lua_hasfinalizers(thread_state) != 0 {
+                                if crate::startup::scheduler::in_base::lua_hasfinalizers(thread_state) != 0 {
                                     finish_request(Lua::get_or_init_from_ptr(state), &thread, true);
                                 }
                                 let trace = super::script_traceback_on(thread_state);
@@ -1084,10 +1084,10 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                                         String::from_utf8_lossy(std::slice::from_raw_parts(data as *const u8, len)).into_owned()
                                     }
                                 } else {
-                                    crate::scheduler::NO_OUTPUT.into()
+                                    crate::startup::scheduler::NO_OUTPUT.into()
                                 };
                                 engine.output_error_with_script(message, Some(trace), script, true);
-                                engine.state.borrow().sched.charge(crate::cost::CALLBACK_ERROR_REPORTED);
+                                engine.state.borrow().sched.charge(crate::startup::cost::CALLBACK_ERROR_REPORTED);
                                 ffi::lua_pushboolean(state, 1);
                                 if ffi::lua_gettop(thread_state) > 0 {
                                     ffi::lua_xmove(thread_state, state, 1);
@@ -1134,8 +1134,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "RunOwn",
         super::lua_fn(lua, move |lua, (target, callback, caller, args): (LuaValue, LuaFunction, Option<LuaThread>, LuaMultiValue)| {
-            e.state.borrow().sched.charge(crate::cost::BINDABLE_INVOKE);
-            crate::boundary::add_cost(crate::cost::BINDABLE_INVOKE);
+            e.state.borrow().sched.charge(crate::startup::cost::BINDABLE_INVOKE);
+            crate::startup::boundary::add_cost(crate::startup::cost::BINDABLE_INVOKE);
             super::bindable::run_own_direct(lua, &e, target, callback, caller, args)
         })?,
     )?;
@@ -1165,7 +1165,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             _ => 0,
         };
         let values: Vec<LuaValue> = values.collect();
-        crate::loopback::copier::capture_iter(lua, &e, values.iter(), height).map(|_| LuaMultiValue::new()).or_else(super::bindable::Refused::raise)
+        crate::startup::loopback::copier::capture_iter(lua, &e, values.iter(), height).map(|_| LuaMultiValue::new()).or_else(super::bindable::Refused::raise)
     })?)?;
     // An Object parameter's cast, for the Luau remotes that cast their player after their arguments' copy (arguments.rs object_cast)
     let e = engine.clone();
@@ -1177,10 +1177,10 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let height = values.len() + 1;
         super::bindable::copied(lua, &e, values, height, true)
     })?)?;
-    // A live engine's downloads (crate::fetches): R.AssetFetching(kind, uri, again) whether the file of an animation, an image, a
+    // A live engine's downloads (crate::startup::fetches): R.AssetFetching(kind, uri, again) whether the file of an animation, an image, a
     // mesh, or an InsertService asset ("asset" / "version" and its number) is on its way; R.RustMethod a Rust method as a function,
     // for the Luau that waits before it (services.luau)
-    if crate::fetches::prepared(engine) {
+    if crate::startup::fetches::prepared(engine) {
         r.set("LiveFetches", true)?;
     }
     let e = engine.clone();
@@ -1188,11 +1188,11 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "AssetFetching",
         super::lua_fn(lua, move |_, (kind, uri, again): (String, String, bool)| {
             Ok(match kind.as_str() {
-                "animation" => crate::animation::source::fetching(&e, &uri, again),
-                "image" => crate::images::fetching(&e, &uri, again),
-                "mesh" => crate::meshes::fetching(&e, &uri, again),
+                "animation" => crate::startup::animation::source::fetching(&e, &uri, again),
+                "image" => crate::startup::images::fetching(&e, &uri, again),
+                "mesh" => crate::startup::meshes::fetching(&e, &uri, again),
                 #[cfg(feature = "bundles")]
-                "asset" | "version" => uri.parse::<f64>().is_ok_and(|id| crate::project::model_assets::fetching_asset(&e, &kind, id, again)),
+                "asset" | "version" => uri.parse::<f64>().is_ok_and(|id| crate::startup::project::model_assets::fetching_asset(&e, &kind, id, again)),
                 _ => false,
             })
         })?,
@@ -1203,8 +1203,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, move |lua, (class, name): (String, String)| {
             let (Some(class), Some(name)) = (e.reflection.class_id(&class), e.reflection.name_id(&name)) else { return Ok(LuaValue::Nil) };
             let found = e.behaviors.borrow().find_method(&e.reflection, class, name).and_then(|(_, method)| match method {
-                crate::services::Method::Rust(method) => Some(method.clone()),
-                crate::services::Method::Lua(_) => None,
+                crate::startup::services::Method::Rust(method) => Some(method.clone()),
+                crate::startup::services::Method::Lua(_) => None,
             });
             let Some(method) = found else { return Ok(LuaValue::Nil) };
             let engine = e.clone();
@@ -1223,11 +1223,11 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "KeyframeSequence",
         super::lua_fn(lua, move |lua, (uri, kept): (String, Option<bool>)| match kept {
             Some(true) => cached_clip(lua, &e, &uri, true),
-            _ => match crate::animation::source::sequence(&e, &uri) {
+            _ => match crate::startup::animation::source::sequence(&e, &uri) {
                 Ok(sequence) => Ok((instance_value(lua, &e, sequence)?, None, false)),
                 // (an `active://` id's error is Studio's own text, measured, and so are the one for what is no clip and those
                 // for an id no client can read: content_id::animation)
-                Err(error) if uri.trim().starts_with("active://") || error == crate::animation::source::NOT_VALID || error.starts_with(crate::content_id::INVALID) => {
+                Err(error) if uri.trim().starts_with("active://") || error == crate::startup::animation::source::NOT_VALID || error.starts_with(crate::startup::content_id::INVALID) => {
                     Ok((LuaValue::Nil, Some(error), false))
                 }
                 Err(error) => Ok((LuaValue::Nil, Some(format!("Failed to load animation {uri}: {error}")), false)),
@@ -1240,33 +1240,33 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "AnimationClip",
         super::lua_fn(lua, move |lua, (uri, kept): (String, Option<bool>)| match kept {
-            Some(true) if !crate::animation::source::loaded_curve(&e, &uri) => cached_clip(lua, &e, &uri, false),
-            _ => match crate::animation::source::animation_clip(&e, &uri) {
+            Some(true) if !crate::startup::animation::source::loaded_curve(&e, &uri) => cached_clip(lua, &e, &uri, false),
+            _ => match crate::startup::animation::source::animation_clip(&e, &uri) {
                 Ok(clip) => Ok((instance_value(lua, &e, clip)?, None, false)),
-                Err(error) if error == crate::animation::source::NEVER => Ok((LuaValue::Boolean(false), None, false)),
+                Err(error) if error == crate::startup::animation::source::NEVER => Ok((LuaValue::Boolean(false), None, false)),
                 // (an `active://` id's error is Studio's own text, measured, and so are those for an id no client can read)
-                Err(error) if uri.trim().starts_with("active://") || error.starts_with(crate::content_id::INVALID) => Ok((LuaValue::Nil, Some(error), false)),
+                Err(error) if uri.trim().starts_with("active://") || error.starts_with(crate::startup::content_id::INVALID) => Ok((LuaValue::Nil, Some(error), false)),
                 Err(error) => Ok((LuaValue::Nil, Some(format!("Failed to load animation {uri}: {error}")), false)),
             },
         })?,
     )?;
     // The same status and signal for preloads and requests made directly by an Animator.
     let e = engine.clone();
-    r.set("FetchStatus", super::lua_fn(lua, move |_, uri: String| Ok(crate::services::content_provider::status(&e, &uri)))?)?;
+    r.set("FetchStatus", super::lua_fn(lua, move |_, uri: String| Ok(crate::startup::services::content_provider::status(&e, &uri)))?)?;
     let e = engine.clone();
-    r.set("FetchQueueSize", super::lua_fn(lua, move |_, ()| Ok(crate::services::content_provider::queue_size(&e)))?)?;
+    r.set("FetchQueueSize", super::lua_fn(lua, move |_, ()| Ok(crate::startup::services::content_provider::queue_size(&e)))?)?;
     // BasePart:BindToCollisionSummaries' signal for a part: what the engine fires each frame with the part's contact summaries
     let e = engine.clone();
     r.set("CollisionSummaries", super::lua_fn(lua, move |lua, part: LuaValue| {
-        signal_value(lua, &e, crate::world::physics::summaries::signal(&e, instance_of(&part)?))
+        signal_value(lua, &e, crate::startup::world::physics::summaries::signal(&e, instance_of(&part)?))
     })?)?;
     let e = engine.clone();
     r.set("FetchStatusSignal", super::lua_fn(lua, move |lua, key: String| {
-        signal_value(lua, &e, crate::services::content_provider::signal(&e, &key))
+        signal_value(lua, &e, crate::startup::services::content_provider::signal(&e, &key))
     })?)?;
     let e = engine.clone();
     r.set("FinishPreload", super::lua_fn(lua, move |_, (uri, loads): (String, bool)| {
-        crate::services::content_provider::finish(&e, &uri, loads);
+        crate::startup::services::content_provider::finish(&e, &uri, loads);
         Ok(())
     })?)?;
     // ContentProvider waits for the longest fetch and reports each item's assets in tree order.
@@ -1276,15 +1276,15 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let engine = engine.clone();
         let provider = engine.clone();
         r.set("GroupRegistered", super::lua_fn(lua, move |_, uri: String| {
-            crate::services::content_provider::group_registered(&provider, &uri);
+            crate::startup::services::content_provider::group_registered(&provider, &uri);
             Ok(())
         })?)?;
         let provider = engine.clone();
         r.set("ReportLoading", super::lua_fn(lua, move |lua, uri: String| {
-            crate::services::content_provider::report_loading(lua, &provider, &uri)
+            crate::startup::services::content_provider::report_loading(lua, &provider, &uri)
         })?)?;
         r.set("ReportRegistered", super::lua_fn(lua, move |lua, (uri, warm): (String, bool)| {
-            crate::services::content_provider::report_registered(lua, &engine, &uri, warm)
+            crate::startup::services::content_provider::report_registered(lua, &engine, &uri, warm)
         })?)?;
     }
     r.set(
@@ -1294,17 +1294,17 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             for (index, item) in items.sequence_values::<LuaValue>().enumerate() {
                 let item = item?;
                 if let Ok(id) = instance_of(&item) {
-                    ids.push((index + 1, crate::animation::PreloadItem::Instance(id)));
+                    ids.push((index + 1, crate::startup::animation::PreloadItem::Instance(id)));
                 } else if let LuaValue::String(uri) = item {
-                    ids.push((index + 1, crate::animation::PreloadItem::Uri(uri.to_string_lossy())));
+                    ids.push((index + 1, crate::startup::animation::PreloadItem::Uri(uri.to_string_lossy())));
                 }
             }
             let (indices, items): (Vec<_>, Vec<_>) = ids.into_iter().unzip();
             let mut loading = Vec::new();
             let later = (report_early == Some(true) && e.options.studio).then_some(&mut loading);
-            let (wait, reports, never, separate) = crate::animation::preload_items(&e, &items, again.unwrap_or(true), later);
+            let (wait, reports, never, separate) = crate::startup::animation::preload_items(&e, &items, again.unwrap_or(true), later);
             let image = if e.options.studio && !e.options.server() && !e.options.edit_mode() && again != Some(false) && wait == Some(0.0) && !never {
-                crate::services::content_provider::image_beats(&e, &reports)
+                crate::startup::services::content_provider::image_beats(&e, &reports)
             } else {
                 None
             };
@@ -1314,7 +1314,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             // returns. With callbacks, 78 of 90 calls returned after a render and before animation.
             // Separate already requires a playing client and a completed list of registered animations.
             let before_animation = separate && e.options.studio && reports.iter().flatten().flatten().all(|(uri, _)| {
-                !crate::animation::source::is_active(uri) && !crate::animation::source::loaded_curve(&e, uri)
+                !crate::startup::animation::source::is_active(uri) && !crate::startup::animation::source::loaded_curve(&e, uri)
             });
             let mut loading = loading.into_iter().peekable();
             for (index, report) in indices.into_iter().zip(reports) {
@@ -1323,7 +1323,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 for (uri, loads) in report {
                     let entry = lua.create_sequence_from([LuaValue::String(lua.create_string(&uri)?), LuaValue::Boolean(loads)])?;
                     // FinishPreload publishes success. Classify the entire list before running any callback, including duplicates.
-                    if separate && report_early == Some(true) && crate::services::content_provider::status(&e, &uri) == "Success" {
+                    if separate && report_early == Some(true) && crate::startup::services::content_provider::status(&e, &uri) == "Success" {
                         let queue = match &ready {
                             Some(queue) => queue,
                             None => ready.insert(lua.create_table()?),
@@ -1331,7 +1331,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                         queue.raw_push(entry)?;
                     } else {
                         if loading.next_if(|item| item == &uri).is_some() {
-                            use crate::services::content_provider;
+                            use crate::startup::services::content_provider;
                             if content_provider::start_registered(&e, &uri, before_animation && ready.is_some())
                                 && let Some(queue) = &ready
                             {
@@ -1356,7 +1356,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             "CreateEditableImage",
             super::lua_fn(lua, move |lua, (width, height, copied): (u32, u32, bool)| {
                 let requested = (!copied).then_some("empty EditableImage");
-                let Some(id) = crate::editable::create(&e, class, requested, || u64::from(width) * u64::from(height) * crate::editable::PIXEL_BYTES) else {
+                let Some(id) = crate::startup::editable::create(&e, class, requested, || u64::from(width) * u64::from(height) * crate::startup::editable::PIXEL_BYTES) else {
                     return Ok(LuaValue::Nil);
                 };
                 instance_value(lua, &e, id)
@@ -1366,17 +1366,17 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         r.set(
             "ReleaseEditableImage",
             super::lua_fn(lua, move |_, image: LuaValue| {
-                crate::editable::destroy_image(&mut e.state.borrow_mut(), instance_of(&image)?);
+                crate::startup::editable::destroy_image(&mut e.state.borrow_mut(), instance_of(&image)?);
                 Ok(())
             })?,
         )?;
     }
-    // EditableImage pixels (crate::images): an asset's or file's as (width, height, buffer), else nil
+    // EditableImage pixels (crate::startup::images): an asset's or file's as (width, height, buffer), else nil
     // and the error; a snapshot of a drawn image written as a PNG, its path
     let e = engine.clone();
     r.set(
         "LoadImage",
-        super::lua_fn(lua, move |lua, uri: String| match crate::images::load(&e, &uri) {
+        super::lua_fn(lua, move |lua, uri: String| match crate::startup::images::load(&e, &uri) {
             Ok(pixels) => Ok((LuaValue::Number(pixels.width as f64), LuaValue::Number(pixels.height as f64), LuaValue::Buffer(lua.create_buffer(pixels.rgba)?), None)),
             Err(error) => Ok((LuaValue::Nil, LuaValue::Nil, LuaValue::Nil, Some(error))),
         })?,
@@ -1385,32 +1385,32 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "SaveImage",
         super::lua_fn(lua, move |_, (width, height, pixels, copy): (u32, u32, mlua::Buffer, Option<bool>)| {
-            let save = if copy == Some(true) { crate::images::save_copy } else { crate::images::save };
+            let save = if copy == Some(true) { crate::startup::images::save_copy } else { crate::startup::images::save };
             Ok(match save(&e, width, height, &pixels.to_vec()) {
                 Ok(path) => (Some(path.to_string_lossy().replace('\\', "/")), None),
                 Err(error) => (None, Some(error)),
             })
         })?,
     )?;
-    // One pixel of an EditableImage draw (crate::images::combine): the source's channels in 0-1 combined by an ImageCombineType's
+    // One pixel of an EditableImage draw (crate::startup::images::combine): the source's channels in 0-1 combined by an ImageCombineType's
     // name into the 4 bytes at `offset` of `pixels` (`solid`: a shape's colour, not an image's pixel)
     r.set(
         "Combine",
         super::lua_fn(lua, |_, (pixels, offset, kind, red, green, blue, alpha, solid, coverage): (mlua::Buffer, usize, LuaString, f32, f32, f32, f32, Option<bool>, Option<f32>)| {
             let target = pixels.read_bytes::<4>(offset);
-            pixels.write_bytes(offset, &crate::images::blend(crate::images::Blend::named(&kind.as_bytes()), [red, green, blue, alpha], target, solid.unwrap_or(false), coverage.unwrap_or(1.0)));
+            pixels.write_bytes(offset, &crate::startup::images::blend(crate::startup::images::Blend::named(&kind.as_bytes()), [red, green, blue, alpha], target, solid.unwrap_or(false), coverage.unwrap_or(1.0)));
             Ok(())
         })?,
     )?;
-    // EditableImage draws (crate::images draw_colour, draw_image, draw_transformed): every pixel of the area the draw's Luau
+    // EditableImage draws (crate::startup::images draw_colour, draw_image, draw_transformed): every pixel of the area the draw's Luau
     // clipped (x1, y1, x2, y2 of a target `width` pixels wide) combined by an ImageCombineType's name into the target's
     // bytes, in one call: no Luau work and nothing allocated a pixel
     r.set(
         "DrawColour",
         super::lua_fn(lua, |lua, (pixels, width, kind, x1, y1, x2, y2, red, green, blue, alpha): (mlua::Buffer, usize, LuaString, f64, f64, f64, f64, f32, f32, f32, f32)| {
             with_pixels(lua, &pixels, &pixels, |target, _| {
-                if let Some(area) = crate::images::Area::new(width, target.len(), [x1, y1, x2, y2]) {
-                    crate::images::draw_colour(target, area, crate::images::Blend::named(&kind.as_bytes()), [red, green, blue, alpha]);
+                if let Some(area) = crate::startup::images::Area::new(width, target.len(), [x1, y1, x2, y2]) {
+                    crate::startup::images::draw_colour(target, area, crate::startup::images::Blend::named(&kind.as_bytes()), [red, green, blue, alpha]);
                 }
             })
         })?,
@@ -1419,10 +1419,10 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "DrawImage",
         super::lua_fn(lua, |lua, (pixels, width, kind, x1, y1, x2, y2, image, image_width, image_height, x0, y0): (mlua::Buffer, usize, LuaString, f64, f64, f64, f64, mlua::Buffer, usize, usize, f64, f64)| {
             with_pixels(lua, &pixels, &image, |target, rgba| {
-                let area = crate::images::Area::new(width, target.len(), [x1, y1, x2, y2]);
-                let source = crate::images::Source::new(rgba, rgba.map_or(target.len(), <[u8]>::len), image_width, image_height);
+                let area = crate::startup::images::Area::new(width, target.len(), [x1, y1, x2, y2]);
+                let source = crate::startup::images::Source::new(rgba, rgba.map_or(target.len(), <[u8]>::len), image_width, image_height);
                 if let (Some(area), Some(source)) = (area, source) {
-                    crate::images::draw_image(target, area, crate::images::Blend::named(&kind.as_bytes()), source, [x0, y0]);
+                    crate::startup::images::draw_image(target, area, crate::startup::images::Blend::named(&kind.as_bytes()), source, [x0, y0]);
                 }
             })
         })?,
@@ -1434,12 +1434,12 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let &[px, py, cos, sin, sx, sy, pivot_x, pivot_y] = numbers.as_slice() else {
                 return Err(LuaError::runtime("DrawImageTransformed: a transform is 8 numbers"));
             };
-            let transform = crate::images::Transform { position: [px, py], cos, sin, scale: [sx, sy], pivot: [pivot_x, pivot_y], nearest };
+            let transform = crate::startup::images::Transform { position: [px, py], cos, sin, scale: [sx, sy], pivot: [pivot_x, pivot_y], nearest };
             with_pixels(lua, &pixels, &image, |target, rgba| {
-                let area = crate::images::Area::new(width, target.len(), [x1, y1, x2, y2]);
-                let source = crate::images::Source::new(rgba, rgba.map_or(target.len(), <[u8]>::len), image_width, image_height);
+                let area = crate::startup::images::Area::new(width, target.len(), [x1, y1, x2, y2]);
+                let source = crate::startup::images::Source::new(rgba, rgba.map_or(target.len(), <[u8]>::len), image_width, image_height);
                 if let (Some(area), Some(source)) = (area, source) {
-                    crate::images::draw_transformed(target, area, crate::images::Blend::named(&kind.as_bytes()), source, &transform);
+                    crate::startup::images::draw_transformed(target, area, crate::startup::images::Blend::named(&kind.as_bytes()), source, &transform);
                 }
             })
         })?,
@@ -1449,7 +1449,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let e = engine.clone();
     r.set(
         "MeshCopy",
-        super::lua_fn(lua, move |_, mesh: LuaValue| match crate::meshes::data_model_copy(&e, instance_of(&mesh)?) {
+        super::lua_fn(lua, move |_, mesh: LuaValue| match crate::startup::meshes::data_model_copy(&e, instance_of(&mesh)?) {
             Ok(uri) => Ok((Some(uri), None)),
             Err(problem) => Ok((None, Some(problem))),
         })?,
@@ -1459,7 +1459,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, |lua, uri: LuaString| {
             static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
             let serial = SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let content = crate::value::ContentValue::Opaque(serial, crate::value::Str::new(&uri.as_bytes()));
+            let content = crate::startup::value::ContentValue::Opaque(serial, crate::startup::value::Str::new(&uri.as_bytes()));
             lua.create_any_userdata(types::LContent::new(lua, content))
         })?,
     )?;
@@ -1469,8 +1469,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "OpaqueUri",
         super::lua_fn(lua, |_, content: LuaValue| {
             Ok(match convert::from_lua(&content) {
-                crate::value::Value::Content(content) => match &*content {
-                    crate::value::ContentValue::Opaque(_, uri) => Some(uri.to_string()),
+                crate::startup::value::Value::Content(content) => match &*content {
+                    crate::startup::value::ContentValue::Opaque(_, uri) => Some(uri.to_string()),
                     _ => None,
                 },
                 _ => None,
@@ -1504,7 +1504,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "JsonEncode",
         super::lua_fn(lua, |lua, value: LuaValue| {
-            let safe = crate::services::json_safe(lua, &value, &mut Vec::new(), &mut super::bindable::Tally::default()).map_err(|flow| match flow {
+            let safe = crate::startup::services::json_safe(lua, &value, &mut Vec::new(), &mut super::bindable::Tally::default()).map_err(|flow| match flow {
                 Flow::Error(error) => LuaError::runtime(error.message),
                 Flow::Fail(error) => error,
                 Flow::Yield => LuaError::runtime("JsonEncode yielded"),
@@ -1522,7 +1522,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, |lua, text: LuaValue| {
             let LuaValue::String(text) = text else { return Ok((false, LuaValue::Nil)) };
             // Lune's serde.decode number semantics (engine::lune_json)
-            let decoded = std::str::from_utf8(&text.as_bytes()).map_err(|e| e.to_string()).and_then(crate::lune_json::decode);
+            let decoded = std::str::from_utf8(&text.as_bytes()).map_err(|e| e.to_string()).and_then(crate::startup::lune_json::decode);
             match decoded {
                 Ok(value) => Ok((
                     true,
@@ -1536,7 +1536,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         })?,
     )?;
     // CreateCollection's collections (services/collections.rs)
-    crate::services::collections::install(lua, engine, &r)?;
+    crate::startup::services::collections::install(lua, engine, &r)?;
     // R.TopbarStart: where the top bar's band right of Roblox's buttons starts now (services/mod.rs TopBar; 0 without the bar)
     let e = engine.clone();
     r.set("TopbarStart", super::lua_fn(lua, move |_, ()| Ok(e.state.borrow().topbar.start))?)?;
@@ -1548,7 +1548,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "Placed",
         super::lua_fn(lua, move |_, target: LuaValue| {
-            crate::world::gravity::pivot_read(&e, instance_of(&target)?);
+            crate::startup::world::gravity::pivot_read(&e, instance_of(&target)?);
             Ok(())
         })?,
     )?;
@@ -1567,7 +1567,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     lua.set_named_registry_value(STUBS, r.clone())?;
     // Player:GetMouse()'s PlayerMouse, made on the first call (world/mouse.rs)
     let e = engine.clone();
-    r.set("PlayerMouse", super::lua_fn(lua, move |lua, ()| crate::world::mouse::create(lua, &e))?)?;
+    r.set("PlayerMouse", super::lua_fn(lua, move |lua, ()| crate::startup::world::mouse::create(lua, &e))?)?;
     // R.Rigs(): the avatar rigs (rigs.luau), loaded at the first rig a run builds (a character's load, a description's model), so a
     // run that builds none loads none of it
     let e = engine.clone();
@@ -1581,7 +1581,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             install_rig_helpers(lua, &e, &stubs)?;
             let shared = e.lua.borrow().shared.clone().ok_or_else(|| LuaError::runtime("shared globals"))?;
             let chunk = modules::load_engine_luau_in(lua, &e, RIGS_SOURCE, "=r-interface.rigs", Some(shared))?;
-            let rigs: LuaTable = crate::cost::engine_luau(lua, chunk)?.call(stubs)?;
+            let rigs: LuaTable = crate::startup::cost::engine_luau(lua, chunk)?.call(stubs)?;
             lua.set_named_registry_value(RIGS, rigs.clone())?;
             Ok(rigs)
         })?,
@@ -1589,13 +1589,13 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 
     let shared = engine.lua.borrow().shared.clone().ok_or_else(|| LuaError::runtime("shared globals"))?;
     let services = modules::load_engine_luau_in(lua, engine, SERVICES, "=r-interface.services", Some(shared.clone()))?;
-    crate::cost::engine_luau(lua, services)?.call::<()>(r.clone())?;
-    crate::world::model_bounds::install(lua, engine)?;
-    crate::world::lift::install(lua, engine, &r)?;
+    crate::startup::cost::engine_luau(lua, services)?.call::<()>(r.clone())?;
+    crate::startup::world::model_bounds::install(lua, engine)?;
+    crate::startup::world::lift::install(lua, engine, &r)?;
     // A server's own services (DataStores, MemoryStores, MessagingService, the server side of remotes)
     if engine.options.server() {
         let server = modules::load_engine_luau_in(lua, engine, SERVER, "=r-interface.server", Some(shared))?;
-        crate::cost::engine_luau(lua, server)?.call::<()>(r.clone())?;
+        crate::startup::cost::engine_luau(lua, server)?.call::<()>(r.clone())?;
         if let LuaValue::Function(set_join_data) = r.get::<LuaValue>("SetJoinData")? {
             lua.set_named_registry_value(SET_JOIN_DATA, set_join_data)?;
         }

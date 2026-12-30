@@ -1,4 +1,4 @@
-//! What the crate `services` has of `services::audio`, which itself is in `guiserv`
+//! The `services::audio` operations compiled in `r-engine-engine`.
 
 use super::*;
 use glam::Affine3A;
@@ -74,11 +74,11 @@ pub fn place_of(state: &State, engine: &Engine, names: &Names, node: InstanceId)
     let reflection = &engine.reflection;
     let class = state.dom.at(parent).class;
     if reflection.is_a(class, "BasePart") || reflection.is_a(class, "Attachment") {
-        Some(crate::world::world_cframe(state, engine, parent))
+        Some(crate::dispatch::world::world_cframe(state, engine, parent))
     } else if reflection.is_a(class, "Model") {
-        Some(crate::world::model_pivot(state, engine, parent))
+        Some(crate::dispatch::world::model_pivot(state, engine, parent))
     } else if reflection.is_a(class, "Camera") {
-        Some(crate::world::frame::affine_of(state.dom.raw_get(parent, names.cframe)))
+        Some(crate::dispatch::world::frame::affine_of(state.dom.raw_get(parent, names.cframe)))
     } else {
         None
     }

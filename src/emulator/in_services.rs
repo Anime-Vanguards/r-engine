@@ -1,13 +1,13 @@
-//! What the crate `services` has of `emulator`, which itself is in `engine`
+//! The `emulator` operations compiled in `r-engine`.
 
 use super::*;
-use crate::instance as core;
-use crate::lua::globals::in_services::call;
-use crate::lua::modules;
-use crate::reflection::K;
-use crate::reflection::NameId;
-use crate::value::Str;
-use crate::value::Value;
+use crate::behaviors::instance as core;
+use crate::behaviors::lua::globals::in_services::call;
+use crate::behaviors::lua::modules;
+use crate::behaviors::reflection::K;
+use crate::behaviors::reflection::NameId;
+use crate::behaviors::value::Str;
+use crate::behaviors::value::Value;
 use mlua::prelude::*;
 use std::rc::Rc;
 
@@ -40,4 +40,4 @@ impl EmulatorInServices for Emulator {
 /// The body of [`Emulator::run`]: the linker binds the method to it
 #[doc(hidden)]
 #[unsafe(export_name = "r_engine_door_Emulator_run")]
-pub static EMULATOR_RUN: crate::emulator::EmulatorRun = <Emulator as EmulatorInServices>::run;
+pub static EMULATOR_RUN: crate::behaviors::emulator::EmulatorRun = <Emulator as EmulatorInServices>::run;

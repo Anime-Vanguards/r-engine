@@ -1,7 +1,7 @@
-//! What the crate `world` has of `styles`, which itself is in `gui`
+//! The `styles` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::instance as core;
+use crate::scene::instance as core;
 
 /// Before a change of a GuiState a layer stored notifies (instance.rs notify_changed): the stored state `id` had before this
 /// frame's first change of it, so the state pass leaves one put back by then alone (resolve.rs state_pass). A pass-driven flip
@@ -31,7 +31,7 @@ pub fn non_interactable(state: &State, names: &Names, reflection: &Reflection, i
     let mut at = Some(id);
     while let Some(here) = at {
         let instance = state.dom.at(here);
-        if reflection.class(instance.class).flags & crate::reflection::class_flags::GUI_OBJECT != 0 && interactable_off(state, names, here) {
+        if reflection.class(instance.class).flags & crate::scene::reflection::class_flags::GUI_OBJECT != 0 && interactable_off(state, names, here) {
             return true;
         }
         at = instance.parent;

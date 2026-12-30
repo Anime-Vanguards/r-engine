@@ -1,0 +1,31 @@
+# A part of r-engine's library: its files are in ../../src, and ../../src/crate_assets.rs names its modules.
+[package]
+name = "r-engine-assets"
+version.workspace = true
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-2.0-or-later"
+publish = false
+
+[lib]
+path = "../../src/crate_assets.rs"
+# (no tests in here: they are in crates of their own, and a program of this crate alone would miss what the crates above give it)
+test = false
+bench = false
+doctest = false
+
+[features]
+default = ["jit", "bundles", "meshes", "cli"]
+jit = ["r-engine-engine/jit"]
+bundles = ["r-engine-engine/bundles"]
+meshes = ["r-engine-engine/meshes"]
+cli = ["r-engine-engine/cli"]
+dhat-heap = ["r-engine-engine/dhat-heap"]
+
+[dependencies]
+r-engine-engine = { path = "../r-engine-engine", default-features = false }
+
+png = { workspace = true }
+
+[dev-dependencies]
+mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }

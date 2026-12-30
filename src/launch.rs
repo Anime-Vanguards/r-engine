@@ -16,10 +16,10 @@
 //! `--mount` / `--instance` (in order, after the roots) place a directory, file or instance at an
 //! instance path (r-interface's cli/rojo.mjs translates Rojo project files into them); with
 //! mounts and no `--roots` there is no implicit project. `--rojo <file.project.json>` mounts a Rojo
-//! project file's tree where the roots would mount ([`crate::rojo`]; a tree that is not a DataModel at
+//! project file's tree where the roots would mount ([`crate::startup::rojo`]; a tree that is not a DataModel at
 //! ReplicatedStorage/<project name>, or at `--rojo-at Service/Name`), before the `--mount`s; it takes the
 //! place of `--roots` (the two are refused together), and its folder is the place's root for what is
-//! looked up by a root ([`crate::mount::ProjectSpec::place_roots`]). Content naming a relative local path
+//! looked up by a root ([`crate::startup::mount::ProjectSpec::place_roots`]). Content naming a relative local path
 //! (`output/x.mesh`) is read from the project's folder: `--project`, else the folder holding the `--rojo`
 //! file, else the folder holding the first root, else the current directory ([`Options::project`]).
 //! Everything about the emulated client and player is the client profile ([`client_profile`]): `--client-profile`
@@ -29,7 +29,7 @@
 //! Environment: R_INTERFACE_CAMERA / R_INTERFACE_PLACE_ID / R_INTERFACE_PLAYER / R_INTERFACE_PLAYER_ID / R_INTERFACE_PLAYER_DISPLAY /
 //! R_ENGINE_DEVICE write fields of the profile below the command line's; R_INTERFACE_ROTATION_CLIPPING / R_INTERFACE_VERBOSE stand in for the
 //! flags, and R_ENGINE_LOCALIZED_PLACES / R_ENGINE_MATCH_PLACES add places to the work clock's place prices
-//! ([`crate::cost::PlacePrices::with`]).
+//! ([`crate::startup::cost::PlacePrices::with`]).
 
 use std::{path::{Path, PathBuf}, rc::Rc};
 
@@ -49,10 +49,10 @@ pub use in_project::{
 /// `R_ENGINE_UNEMULATED`, a run's `--unemulated` where the flag is not passed: unset or empty is report. Any other value than
 /// the two is refused, so that a misspelt `error` does not run as report.
 #[doc(hidden)]
-pub fn unemulated_variable(value: Option<&str>) -> Result<crate::UnemulatedMode, String> {
+pub fn unemulated_variable(value: Option<&str>) -> Result<crate::startup::UnemulatedMode, String> {
     match value.filter(|value| !value.trim().is_empty()) {
-        None => Ok(crate::UnemulatedMode::Report),
-        Some(value) => crate::UnemulatedMode::parse(value).ok_or_else(|| format!("R_ENGINE_UNEMULATED must be report or error, not {value:?}")),
+        None => Ok(crate::startup::UnemulatedMode::Report),
+        Some(value) => crate::startup::UnemulatedMode::parse(value).ok_or_else(|| format!("R_ENGINE_UNEMULATED must be report or error, not {value:?}")),
     }
 }
 
@@ -64,14 +64,14 @@ pub struct Prepared {
     pub snapshot_dir: Option<String>,
     /// --mount / --instance, relative paths resolved
     pub mounts: Vec<project::Mount>,
-    /// `--rojo`'s project tree, mounted where the roots would mount ([`crate::mount::ProjectSpec::rojo`])
-    pub rojo: Option<crate::rojo::Tree>,
+    /// `--rojo`'s project tree, mounted where the roots would mount ([`crate::startup::mount::ProjectSpec::rojo`])
+    pub rojo: Option<crate::startup::rojo::Tree>,
 }
 
 impl Prepared {
-    /// The folders the run's place is looked up by ([`crate::mount::place_roots`])
+    /// The folders the run's place is looked up by ([`crate::startup::mount::place_roots`])
     pub fn place_roots(&self) -> Vec<String> {
-        crate::mount::place_roots(&self.roots, self.rojo.as_ref())
+        crate::startup::mount::place_roots(&self.roots, self.rojo.as_ref())
     }
 }
 
@@ -80,7 +80,7 @@ impl Prepared {
 pub fn prepare(args: &Args, default_repo: &Path) -> Result<Prepared, String> {
     let repo = args.repo.as_ref().map(PathBuf::from).unwrap_or_else(|| default_repo.to_path_buf());
     // runs need state, so report a missing standalone cache before preparing the engine
-    crate::try_state_dir(&repo)?;
+    crate::startup::try_state_dir(&repo)?;
     if args.rojo.is_none() && args.rojo_at.is_some() {
         return Err("--rojo-at places a Rojo project: it needs --rojo <file.project.json>".into());
     }
@@ -88,7 +88,7 @@ pub fn prepare(args: &Args, default_repo: &Path) -> Result<Prepared, String> {
         return Err("--rojo and --roots both name the project's sources: pass one (a Rojo project file maps every folder it mounts)".into());
     }
     // The Rojo project file's tree, read here (a run prepared ahead notes the files read from here on: record/prepare.rs)
-    let rojo = args.rojo.as_deref().map(|file| crate::rojo::Tree::read(Path::new(file), args.rojo_at.as_deref())).transpose()?;
+    let rojo = args.rojo.as_deref().map(|file| crate::startup::rojo::Tree::read(Path::new(file), args.rojo_at.as_deref())).transpose()?;
     // Studio snapshots: the ones named (--snapshot-dir / --snapshot)
     let snapshot_dir = args.snapshot_dir.as_ref().map(|d| absolute(d));
     // Options::project: the project named, else the first root's folder, else here
@@ -100,19 +100,19 @@ pub fn prepare(args: &Args, default_repo: &Path) -> Result<Prepared, String> {
         .or_else(|| roots.first().and_then(|root| Path::new(root).parent()).map(Path::to_path_buf))
         .or_else(|| std::env::current_dir().ok());
     // (a Rojo project's folder stands for the place's root where a place is looked up)
-    let place_roots = crate::mount::place_roots(&roots, rojo.as_ref());
+    let place_roots = crate::startup::mount::place_roots(&roots, rojo.as_ref());
 
     let rotation_clipping = args
         .rotation_clipping
         .clone()
-        .or_else(|| crate::env_track::var(crate::env_track::Key::R_INTERFACE_ROTATION_CLIPPING))
+        .or_else(|| crate::startup::env_track::var(crate::startup::env_track::Key::R_INTERFACE_ROTATION_CLIPPING))
         .unwrap_or_else(|| "enabled".into());
     if rotation_clipping != "enabled" && rotation_clipping != "disabled" {
         return Err("rotation-clipping must be enabled or disabled".into());
     }
     let mode = args.mode.clone().unwrap_or_else(|| "edit".into());
     let run_context = args.run_context.as_deref().map(RunContext::parse).transpose()?.unwrap_or_default();
-    let place_prices = crate::cost::PlacePrices::default().with(crate::env_track::var(crate::env_track::Key::R_ENGINE_LOCALIZED_PLACES).as_deref(), crate::env_track::var(crate::env_track::Key::R_ENGINE_MATCH_PLACES).as_deref())?;
+    let place_prices = crate::startup::cost::PlacePrices::default().with(crate::startup::env_track::var(crate::startup::env_track::Key::R_ENGINE_LOCALIZED_PLACES).as_deref(), crate::startup::env_track::var(crate::startup::env_track::Key::R_ENGINE_MATCH_PLACES).as_deref())?;
     // A Studio Play-mode server: no local player, and no edit-mode server (Studio's edit DataModel is
     // both sides at once)
     if run_context == RunContext::Edit && mode != "edit" {
@@ -159,14 +159,14 @@ pub fn prepare(args: &Args, default_repo: &Path) -> Result<Prepared, String> {
         physics: args.physics.unwrap_or(defaults.physics),
         unemulated: match args.unemulated {
             Some(mode) => mode,
-            None => unemulated_variable(crate::env_track::var(crate::env_track::Key::R_ENGINE_UNEMULATED).as_deref())?,
+            None => unemulated_variable(crate::startup::env_track::var(crate::startup::env_track::Key::R_ENGINE_UNEMULATED).as_deref())?,
         },
         identity: args.identity.unwrap_or(2),
         explicit_identity: args.identity.is_some(),
         load_module: args.load_module,
         load_string: args.load_string,
         native: args.native,
-        verbose: args.verbose || crate::env_track::var(crate::env_track::Key::R_INTERFACE_VERBOSE).as_deref() == Some("1"),
+        verbose: args.verbose || crate::startup::env_track::var(crate::startup::env_track::Key::R_INTERFACE_VERBOSE).as_deref() == Some("1"),
         local_player,
         profile,
         roster: roster.unwrap_or_default(),
@@ -213,7 +213,7 @@ fn at_path(path: &str, value: serde_json::Value) -> serde_json::Value {
     path.rsplit('.').fold(value, |inner, key| serde_json::json!({ key: inner }))
 }
 
-/// The run's client profile ([`crate::client_profile`]) from `args` and the environment, and whether the command line
+/// The run's client profile ([`crate::startup::client_profile`]) from `args` and the environment, and whether the command line
 /// names the player (`--player`, or identity.name in a `--client-profile`). Its layers, each over the ones before it:
 ///
 /// 1. `R_ENGINE_CLIENT_PROFILE`'s layers;
@@ -227,17 +227,17 @@ fn at_path(path: &str, value: serde_json::Value) -> serde_json::Value {
 /// default the flags go over (`--client-profile phone --viewport 1170x2532` is a phone of that screen). Fields still unset then take the
 /// project's: the place id (r-interface.json `placeIds`, a declared place id) and the streaming radius (r-interface.json
 /// `streamingTargetRadius`).
-pub fn client_profile(args: &Args, place_roots: &[String]) -> Result<(crate::client_profile::ClientProfile, bool), String> {
+pub fn client_profile(args: &Args, place_roots: &[String]) -> Result<(crate::startup::client_profile::ClientProfile, bool), String> {
     client_profiles(args, place_roots).map(|(profile, names_player, _)| (profile, names_player))
 }
 
 /// [`client_profile`], and a loopback run's other real clients when a `--client-profile` layer is a roster (a JSON array of
-/// profiles, [`crate::client_profile::roster`]): the profile is then the roster's first client's, and the list the rest of it
+/// profiles, [`crate::startup::client_profile::roster`]): the profile is then the roster's first client's, and the list the rest of it
 /// (empty for a roster of one). One roster at most, on the command line.
-pub fn client_profiles(args: &Args, place_roots: &[String]) -> Result<(crate::client_profile::ClientProfile, bool, Option<Vec<crate::client_profile::ClientProfile>>), String> {
-    use crate::client_profile::{DeviceKind, ENV, Layers, get, merge_patch};
+pub fn client_profiles(args: &Args, place_roots: &[String]) -> Result<(crate::startup::client_profile::ClientProfile, bool, Option<Vec<crate::startup::client_profile::ClientProfile>>), String> {
+    use crate::startup::client_profile::{DeviceKind, ENV, Layers, get, merge_patch};
     use serde_json::{Value as Json, json};
-    let variable = |name: &str| crate::env_track::var_named(name).filter(|value| !value.is_empty());
+    let variable = |name: &str| crate::startup::env_track::var_named(name).filter(|value| !value.is_empty());
     let mut layers = Layers::default();
     if let Some(spec) = variable(ENV) {
         layers.add_spec(&spec).map_err(|error| format!("{ENV}: {error}"))?;
@@ -278,7 +278,7 @@ pub fn client_profiles(args: &Args, place_roots: &[String]) -> Result<(crate::cl
     let mut given = Layers::default();
     let mut roster: Option<(Vec<Json>, String)> = None;
     for spec in &args.client_profiles {
-        for (value, source) in crate::client_profile::read_spec(spec)? {
+        for (value, source) in crate::startup::client_profile::read_spec(spec)? {
             // (a roster, the run's real clients: its entries go over the profile the other layers make)
             if let Json::Array(entries) = value {
                 if roster.is_some() {
@@ -287,7 +287,7 @@ pub fn client_profiles(args: &Args, place_roots: &[String]) -> Result<(crate::cl
                 roster = Some((entries, source));
                 continue;
             }
-            if crate::client_profile::preset(&source).is_none() {
+            if crate::startup::client_profile::preset(&source).is_none() {
                 given.add(value.clone(), &source)?;
             }
             command_line.add(value.clone(), &source)?;
@@ -312,7 +312,7 @@ pub fn client_profiles(args: &Args, place_roots: &[String]) -> Result<(crate::cl
         if let Some(given) = get(&profiled, path) {
             let same = match (given.as_f64(), value.as_f64()) {
                 (Some(a), Some(b)) => a == b,
-                _ => crate::client_profile::ClientProfile::from_json(&at_path(path, given.clone())).ok() == crate::client_profile::ClientProfile::from_json(&at_path(path, value.clone())).ok(),
+                _ => crate::startup::client_profile::ClientProfile::from_json(&at_path(path, given.clone())).ok() == crate::startup::client_profile::ClientProfile::from_json(&at_path(path, value.clone())).ok(),
             };
             if !same {
                 return Err(format!("{flag} {spelled} and --client-profile (which sets {path} to {given}) both set {path}: pass one"));
@@ -335,7 +335,7 @@ pub fn client_profiles(args: &Args, place_roots: &[String]) -> Result<(crate::cl
     }
     let names_player = args.player.is_some() || get(&command_line.json(), "identity.name").is_some();
     let Some((entries, source)) = roster else { return Ok((profile, names_player, None)) };
-    let mut clients = crate::client_profile::roster(&profile.to_json(), &entries, &source, &profile.sources)?;
+    let mut clients = crate::startup::client_profile::roster(&profile.to_json(), &entries, &source, &profile.sources)?;
     let primary = clients.remove(0);
     Ok((primary, names_player, Some(clients)))
 }
@@ -352,6 +352,6 @@ pub struct Host {
 
 impl Default for Host {
     fn default() -> Self {
-        Self { name: "r-engine", repo: crate::default_repo(), new_engine: Rc::new(Engine::new) }
+        Self { name: "r-engine", repo: crate::startup::default_repo(), new_engine: Rc::new(Engine::new) }
     }
 }

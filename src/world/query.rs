@@ -33,12 +33,12 @@ use rbx_dom_weak::types as dom;
 use super::box_cast;
 use super::broadphase::{self, Entry};
 use super::convex;
-use crate::meshes_collision::query::Sweep;
+use crate::spatial::meshes_collision::query::Sweep;
 use super::grid::{self, Passed, Walked};
 use super::round::{self, Rounded};
 use super::{cframe_arg, cframe_name, frame, vector_arg};
 use convex_cast::{Caster, Corners, Path, Touch};
-use crate::{
+use crate::spatial::{
     Engine, InstanceId, K, NameId, Reflection, State,
     lua::{Args, Flow, enum_item_value, instance_id, instance_value, raise, values}, reflection::EnumItemId,
     services::MethodFn, value::Value,
@@ -47,13 +47,13 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::world::query::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::world::query::in_engine;
+pub use crate::world::query::in_engine;
 pub(crate) mod in_physics;
 pub(crate) use in_kinds::ShapeNames;
 pub use in_kinds::{Shape, Solid};
 pub use in_engine::{Filter, Listed};
-use crate::world::query::in_physics::FilterInPhysics as _;
-use crate::world::query::in_physics::SolidInPhysics as _;
+use crate::spatial::world::query::in_physics::FilterInPhysics as _;
+use crate::spatial::world::query::in_physics::SolidInPhysics as _;
 
 #[doc(hidden)]
 pub mod convex_cast;
@@ -85,7 +85,7 @@ pub struct RaySurface {
 /// What a query pays for reading its params' lists (FilterDescendantsInstances, ExcludeInstances, IncludeInstances), as a client
 /// reads them at every query: cost.rs PARAMS_LIST for each list that holds anything and PARAMS_LISTED for each entry it holds.
 fn list_reads(lists: [usize; 3]) -> f64 {
-    lists.into_iter().filter(|&entries| entries > 0).map(|entries| crate::cost::PARAMS_LIST + entries as f64 * crate::cost::PARAMS_LISTED).sum()
+    lists.into_iter().filter(|&entries| entries > 0).map(|entries| crate::spatial::cost::PARAMS_LIST + entries as f64 * crate::spatial::cost::PARAMS_LISTED).sum()
 }
 
 /// The shape `part` collides as (unit-scale frame; the size is in the shape), using pre-resolved reflection ids.
@@ -170,7 +170,7 @@ struct QueryCache {
 /// A ray walk's parts, each with its entry and the index of the first cell holding it, and the cells it passed
 type RayParts = (Vec<(InstanceId, Entry, u32)>, Vec<Passed>);
 
-impl crate::Extension for QueryCache {}
+impl crate::spatial::Extension for QueryCache {}
 
 fn query_cache(engine: &Engine) -> &QueryCache {
     engine.extension_or_insert_with(QueryCache::default)
@@ -206,7 +206,7 @@ pub fn take_in_of(engine: &Engine, world: InstanceId) -> Option<u32> {
     super::joints::unread::all_read(engine);
     let (index, waiting, opened) = broadphase::take_in(engine, world);
     if waiting > 0 {
-        charge_query(engine, crate::cost::QUERY_TAKE_IN + waiting as f64 * crate::cost::QUERY_TAKEN_PART);
+        charge_query(engine, crate::spatial::cost::QUERY_TAKE_IN + waiting as f64 * crate::spatial::cost::QUERY_TAKEN_PART);
     }
     charge_query(engine, opened);
     index
@@ -451,7 +451,7 @@ pub fn world_reach(solid: &Solid) -> (Vec3, Vec3) {
 /// at x=-40 by both bounds queries. A same-size ApplyMesh moved an offset cube across x=0.
 fn mesh_bounds(state: &State, solid: &Solid) -> Option<Solid> {
     let Shape::Box(half) = solid.shape else { return None };
-    let (offset, size) = crate::meshes_collision::query_bounds(state, solid.part, half * 2.0)?;
+    let (offset, size) = crate::spatial::meshes_collision::query_bounds(state, solid.part, half * 2.0)?;
     let mut bounds = *solid;
     bounds.frame.translation = solid.frame.transform_point3(offset).into();
     bounds.shape = Shape::Box(size * 0.5);
@@ -962,7 +962,7 @@ fn cast_growing(engine: &Engine, world: InstanceId, filter: &Filter, moving: &Gr
         best
     });
     let hit = nearer(hit, ground);
-    charge_cast(engine, (usize::from(hit.is_some()), usize::from(hit.is_some())), crate::cost::BLOCK_MET, crate::cost::BLOCK_CROSSED, 0);
+    charge_cast(engine, (usize::from(hit.is_some()), usize::from(hit.is_some())), crate::spatial::cost::BLOCK_MET, crate::spatial::cost::BLOCK_CROSSED, 0);
     hit
 }
 
@@ -1296,7 +1296,7 @@ fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Ar
     filter.ignore_water = ignore_water;
     // (its call and its list cost a client more than a Raycast's; its walk, the parts it meets and its filter's checks as a
     // Raycast's: cost.rs FIND_PART_ON_RAY)
-    charge_query(engine, crate::cost::FIND_PART_ON_RAY + entries.map_or(0.0, |entries| crate::cost::FIND_PART_ON_RAY_LIST + entries as f64 * crate::cost::FIND_PART_ON_RAY_LISTED));
+    charge_query(engine, crate::spatial::cost::FIND_PART_ON_RAY + entries.map_or(0.0, |entries| crate::spatial::cost::FIND_PART_ON_RAY_LIST + entries as f64 * crate::spatial::cost::FIND_PART_ON_RAY_LISTED));
     // (a ray that is not finite finds nothing and tests no part: its end is still origin + direction, an infinity kept)
     let hit = if finite_path(origin, direction) {
         raycast(engine, world, &filter, origin, direction)
@@ -1339,7 +1339,7 @@ fn find_part_on_ray(lua: &Lua, engine: &Rc<Engine>, world: InstanceId, args: &Ar
 fn charge_cast(engine: &Engine, (met, admitted): (usize, usize), first: f64, each: f64, kinds: u8) {
     if met > 0 {
         let tied = admitted.saturating_sub(1);
-        let seconds = first + tied as f64 * each + (met - 1 - tied) as f64 * crate::cost::RAY_CROSSED;
+        let seconds = first + tied as f64 * each + (met - 1 - tied) as f64 * crate::spatial::cost::RAY_CROSSED;
         charge_query(engine, seconds);
         engine.state.borrow().sched.touched.borrow().book_kinds(kinds, seconds);
     }
@@ -1428,10 +1428,10 @@ pub fn probe_ray(engine: &Engine, world: InstanceId, filter: &Filter, origin: Ve
     let reach = cut(direction);
     walk_ray(engine, index, origin, reach, |near, _| {
         let state = engine.state.borrow();
-        let meshes = crate::meshes_collision::has_indexed_meshes(&state);
+        let meshes = crate::spatial::meshes_collision::has_indexed_meshes(&state);
         cast_ray(near.iter().map(|(part, entry, _)| (*part, entry)), |part, entry| filter.sees(&state, part, entry), origin, reach, |solid| {
             if meshes {
-                crate::meshes_collision::ray::intersect(&state, solid, origin, reach)
+                crate::spatial::meshes_collision::ray::intersect(&state, solid, origin, reach)
             } else {
                 ray_surface(solid, origin, reach)
             }
@@ -1525,7 +1525,7 @@ fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3,
     let enter = |entry: &Entry, extra: f32| ray_solid(&entry.solid, center, direction, radius + extra).map(|(t, _)| t);
     let ground = shape_on_terrain(engine, world, filter, &Growing::Sphere(center, radius), direction);
     let (hit, counts) = cast_and_count(engine, world, filter, direction, enter, Some(swept), Sweep::Sphere(center, radius), ground, |state, near| cast_shapes(near, |part, entry| filter.sees(state, part, entry), &Caster::ball(center, radius), direction, None));
-    charge_cast(engine, counts, crate::cost::SPHERE_MET, crate::cost::SPHERE_CROSSED, 0);
+    charge_cast(engine, counts, crate::spatial::cost::SPHERE_MET, crate::spatial::cost::SPHERE_CROSSED, 0);
     hit
 }
 
@@ -1535,7 +1535,7 @@ fn spherecast(engine: &Engine, world: InstanceId, filter: &Filter, center: Vec3,
 /// ([`cast_counts`], [`charge_cast`]) plus what a client's walk spends on the way ([`charge_ray_walk`]). It takes in `world`'s
 /// parts ([`take_in_of`]). A frame's first runs the engine's code for it cold (cost.rs Path::Ray).
 fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, direction: Vec3) -> Option<Hit> {
-    let first = engine.state.borrow().sched.touched.borrow_mut().first_path(crate::cost::Path::Ray);
+    let first = engine.state.borrow().sched.touched.borrow_mut().first_path(crate::spatial::cost::Path::Ray);
     charge_query(engine, first);
     let reach = cut(direction);
     let index = take_in_of(engine, world)?;
@@ -1543,10 +1543,10 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
     let (hit, counts, walk) = walk_ray(engine, index, origin, reach, |near, passed| {
         let state = engine.state.borrow();
         let parts = || near.iter().map(|(part, entry, _)| (*part, entry));
-        let meshes = crate::meshes_collision::has_indexed_meshes(&state);
+        let meshes = crate::spatial::meshes_collision::has_indexed_meshes(&state);
         let surface = |solid: &Solid| {
             if meshes {
-                crate::meshes_collision::ray::intersect(&state, solid, origin, reach)
+                crate::spatial::meshes_collision::ray::intersect(&state, solid, origin, reach)
             } else {
                 ray_surface(solid, origin, reach)
             }
@@ -1577,7 +1577,7 @@ fn raycast(engine: &Engine, world: InstanceId, filter: &Filter, origin: Vec3, di
         (hit.map(|(hit, _)| hit), (met, admitted, walks), ray_walk(near, passed, along, reach, intersect))
     });
     charge_query(engine, counts.2);
-    charge_cast(engine, (counts.0, counts.1), crate::cost::RAY_MET, crate::cost::RAY_CROSSED, 0);
+    charge_cast(engine, (counts.0, counts.1), crate::spatial::cost::RAY_MET, crate::spatial::cost::RAY_CROSSED, 0);
     charge_ray_walk(engine, walk);
     hit
 }
@@ -1722,15 +1722,15 @@ fn ray_walk(near: &[(InstanceId, Entry, u32)], passed: &[Passed], hit: Option<f3
 /// What a client's ray walk costs on its way (cost.rs RAY_LENGTH, RAY_CELL, RAY_TESTED; Studio 0.747, a headless client): its
 /// length up to its hit, the cells holding parts it passes with none it meets, and the parts there it tests and misses.
 pub(crate) fn charge_ray_walk(engine: &Engine, walk: RayWalk) {
-    charge_query(engine, f64::from(walk.length) / 1000.0 * crate::cost::RAY_LENGTH + walk.cells as f64 * crate::cost::RAY_CELL + walk.missed as f64 * crate::cost::RAY_TESTED);
+    charge_query(engine, f64::from(walk.length) / 1000.0 * crate::spatial::cost::RAY_LENGTH + walk.cells as f64 * crate::spatial::cost::RAY_CELL + walk.missed as f64 * crate::spatial::cost::RAY_TESTED);
 }
 
-/// What a path that crossed `crossed` parts pays: [`crate::cost::RAY_MET`] when it met any, and `each` for every part after the
+/// What a path that crossed `crossed` parts pays: [`crate::spatial::cost::RAY_MET`] when it met any, and `each` for every part after the
 /// first (the PlayerMouse's ray: world/mouse.rs).
 #[doc(hidden)]
 pub fn charge_crossed(engine: &Engine, crossed: usize, each: f64) {
     if crossed > 0 {
-        charge_query(engine, crate::cost::RAY_MET + (crossed - 1) as f64 * each);
+        charge_query(engine, crate::spatial::cost::RAY_MET + (crossed - 1) as f64 * each);
     }
 }
 
@@ -1756,14 +1756,14 @@ pub fn steps_up_to(state: &State, part: InstanceId, target: InstanceId) -> (bool
 pub fn charge_query(engine: &Engine, seconds: f64) {
     if seconds > 0.0 {
         engine.state.borrow().sched.charge(seconds);
-        crate::boundary::add_cost(seconds);
+        crate::spatial::boundary::add_cost(seconds);
     }
 }
 
 /// What a box walk costs a client beyond the parts it lists (cost.rs QUERY_ROOT_CELL, QUERY_CELL, QUERY_MISSED_PART; Studio 0.747, a
 /// headless client): each root cell in its range, each cell holding parts it visits and each part it tests and misses.
 fn walk_cost(walked: Walked, missed: usize) -> f64 {
-    walked.root_cells as f64 * crate::cost::QUERY_ROOT_CELL + walked.cells as f64 * crate::cost::QUERY_CELL + missed as f64 * crate::cost::QUERY_MISSED_PART
+    walked.root_cells as f64 * crate::spatial::cost::QUERY_ROOT_CELL + walked.cells as f64 * crate::spatial::cost::QUERY_CELL + missed as f64 * crate::spatial::cost::QUERY_MISSED_PART
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1801,12 +1801,12 @@ fn overlapping(engine: &Engine, world: InstanceId, filter: Filter, center: Vec3,
                 // (a part CanQuery and CanCollide leave out, or the params' group: each 0.45 to 0.53 of a listed part's cost on a
                 // client and a server, measured)
                 if !(filter.unqueryable || entry.can_query) || filter.flags_pass(entry) {
-                    seconds += crate::cost::QUERY_UNQUERYABLE;
+                    seconds += crate::spatial::cost::QUERY_UNQUERYABLE;
                 }
                 continue;
             }
             let (admitted, walk) = filter.check(&state, *part, true);
-            seconds += walk + if admitted { 0.0 } else { crate::cost::QUERY_FILTERED_PART };
+            seconds += walk + if admitted { 0.0 } else { crate::spatial::cost::QUERY_FILTERED_PART };
             if admitted {
                 parts.push(*part);
             }
@@ -1819,7 +1819,7 @@ fn overlapping(engine: &Engine, world: InstanceId, filter: Filter, center: Vec3,
             walk_box(engine, index, lo, hi, grid::UNANCHORED, |near, walked| {
                 let (parts, seconds, missed) = test(near, cut.then_some((lo, hi)));
                 let traversal = match kind {
-                    OverlapTest::Box => walk_cost(walked, missed) + walked.duplicate_cells as f64 * crate::cost::QUERY_DUPLICATE_CELL,
+                    OverlapTest::Box => walk_cost(walked, missed) + walked.duplicate_cells as f64 * crate::spatial::cost::QUERY_DUPLICATE_CELL,
                     OverlapTest::Radius => walk_cost(walked, missed),
                     OverlapTest::Geometry => 0.0,
                 };
@@ -1939,7 +1939,7 @@ pub fn install(engine: &Rc<Engine>) {
         let enter = |entry: &Entry, extra: f32| moving.meets(&entry.solid.frame, &Corners::of_box(entry.solid.half_extents() + Vec3::splat(extra)), &path).map(|touch| touch.time);
         let ground = has_ground(engine, world).then(|| shape_on_terrain(engine, world, &filter, &growing(), direction)).flatten();
         let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Block(&unit_frame(&frame), size), ground, |state, near| cast_shapes(near, |part, entry| filter.sees(state, part, entry), &moving, direction, None));
-        charge_cast(engine, counts, crate::cost::BLOCK_MET, crate::cost::BLOCK_CROSSED, 0);
+        charge_cast(engine, counts, crate::spatial::cost::BLOCK_MET, crate::spatial::cost::BLOCK_CROSSED, 0);
         keep_filter(engine, filter);
         hit_values(lua, engine, hit)
     })));
@@ -2000,7 +2000,7 @@ pub fn install(engine: &Rc<Engine>) {
             }
         };
         if filter.gradient != 0.0 {
-            charge_query(engine, crate::cost::SHAPECAST_CALL);
+            charge_query(engine, crate::spatial::cost::SHAPECAST_CALL);
             let hit = cast_growing(engine, world, &filter, &growing(), direction, Some(part), None);
             keep_filter(engine, filter);
             return hit_values(lua, engine, hit);
@@ -2020,9 +2020,9 @@ pub fn install(engine: &Rc<Engine>) {
             _ => Caster::shape(&cast.frame, &cast.cast_corners()),
         };
         let (hit, counts) = cast_and_count(engine, world, &filter, direction, enter, swept, Sweep::Part(&cast), ground, |state, near| cast_shapes(near, |part, entry| filter.sees(state, part, entry), &moving, direction, Some(part)));
-        let first = if matches!(cast.shape, Shape::Ball(_)) { crate::cost::SPHERE_MET } else { crate::cost::BLOCK_MET };
-        charge_query(engine, crate::cost::SHAPECAST_CALL);
-        charge_cast(engine, counts, first, crate::cost::BLOCK_CROSSED, crate::cost::kind::DEFAULTED);
+        let first = if matches!(cast.shape, Shape::Ball(_)) { crate::spatial::cost::SPHERE_MET } else { crate::spatial::cost::BLOCK_MET };
+        charge_query(engine, crate::spatial::cost::SHAPECAST_CALL);
+        charge_cast(engine, counts, first, crate::spatial::cost::BLOCK_CROSSED, crate::spatial::cost::kind::DEFAULTED);
         keep_filter(engine, filter);
         hit_values(lua, engine, hit)
     })));
@@ -2035,18 +2035,18 @@ pub fn install(engine: &Rc<Engine>) {
         // (a frame that is not finite finds nothing, rotation or position: measured; it and a side that is not finite cost a
         // client what it spends on them, cost.rs QUERY_NOT_FINITE, QUERY_SIDE_NOT_FINITE)
         if !finite_frame(&frame) {
-            charge_query(engine, crate::cost::QUERY_NOT_FINITE);
+            charge_query(engine, crate::spatial::cost::QUERY_NOT_FINITE);
             return found_nothing(lua, engine, world, filter);
         }
         if !size.is_finite() {
-            charge_query(engine, crate::cost::QUERY_SIDE_NOT_FINITE);
+            charge_query(engine, crate::spatial::cost::QUERY_SIDE_NOT_FINITE);
         }
         let size = box_size(size);
         let extent = box_extent(&frame, size);
         // (a box reaching the clamp on an axis reaches everywhere: each part it lists costs a client more, cost.rs QUERY_WIDE_PART)
         let wide = extent.is_none_or(|extent| extent.cmpge(Vec3::splat(CLAMP)).any());
         let parts = overlapping(engine, world, filter, frame::translation(&frame), extent, OverlapTest::Box, |state, s| overlaps_box(&mesh_bounds(state, s).unwrap_or_else(|| bounding_box(s)), &frame, size));
-        charge_query(engine, parts.len() as f64 * (crate::cost::QUERY_BOX_PART + if wide { crate::cost::QUERY_WIDE_PART } else { 0.0 }));
+        charge_query(engine, parts.len() as f64 * (crate::spatial::cost::QUERY_BOX_PART + if wide { crate::spatial::cost::QUERY_WIDE_PART } else { 0.0 }));
         parts_table(lua, engine, parts)
     })));
     members.push(("GetPartBoundsInRadius", method(|lua, engine, world, args| {
@@ -2057,13 +2057,13 @@ pub fn install(engine: &Rc<Engine>) {
         // (a NaN radius or a position that is not finite finds nothing: measured, at what a client spends on it; an infinite
         // radius every part)
         if radius.is_nan() || !center.is_finite() {
-            charge_query(engine, if center.is_finite() { crate::cost::QUERY_SIDE_NOT_FINITE } else { crate::cost::QUERY_NOT_FINITE });
+            charge_query(engine, if center.is_finite() { crate::spatial::cost::QUERY_SIDE_NOT_FINITE } else { crate::spatial::cost::QUERY_NOT_FINITE });
             return found_nothing(lua, engine, world, filter);
         }
         let parts = overlapping(engine, world, filter, center, Some(Vec3::splat((radius as f32).max(0.0))), OverlapTest::Radius, |state, s| bounds_overlap_sphere(&mesh_bounds(state, s).unwrap_or(*s), center, radius as f32));
         // (a radius reaching the clamp reaches everywhere, an infinite one too: cost.rs QUERY_WIDE_PART)
         let wide = !((radius as f32) < CLAMP);
-        charge_query(engine, parts.len() as f64 * (crate::cost::QUERY_RADIUS_PART + if wide { crate::cost::QUERY_WIDE_PART } else { 0.0 }));
+        charge_query(engine, parts.len() as f64 * (crate::spatial::cost::QUERY_RADIUS_PART + if wide { crate::spatial::cost::QUERY_WIDE_PART } else { 0.0 }));
         parts_table(lua, engine, parts)
     })));
     members.push(("GetPartsInPart", method(|lua, engine, world, args| {
@@ -2103,7 +2103,7 @@ pub fn install(engine: &Rc<Engine>) {
         // (its own work grows with the query part's box: cost.rs QUERY_PART_SIZE)
         let box_size = query.half_extents() * 2.0;
         let area = 2.0 * (box_size.x * box_size.y + box_size.y * box_size.z + box_size.z * box_size.x);
-        charge_query(engine, parts.len() as f64 * crate::cost::QUERY_PART_EXACT + f64::from(area.max(0.0)).sqrt() * crate::cost::QUERY_PART_SIZE);
+        charge_query(engine, parts.len() as f64 * crate::spatial::cost::QUERY_PART_EXACT + f64::from(area.max(0.0)).sqrt() * crate::spatial::cost::QUERY_PART_SIZE);
         parts_table(lua, engine, parts)
     })));
     members.push(("FindPartOnRay", method(|lua, engine, world, args| find_part_on_ray(lua, engine, world, args, false, false))));

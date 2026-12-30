@@ -1,10 +1,10 @@
-//! What the crate `services` has of `animation::curves`, which itself is in `anim`
+//! The `animation::curves` operations compiled in `r-engine`.
 
 use super::*;
-use crate::lua::convert;
-use crate::lua::curve_keys::LFloatCurveKey;
-use crate::lua::curve_keys;
-use crate::services::getter;
+use crate::behaviors::lua::convert;
+use crate::behaviors::lua::curve_keys::LFloatCurveKey;
+use crate::behaviors::lua::curve_keys;
+use crate::behaviors::services::getter;
 use glam::Affine3A;
 use mlua::prelude::*;
 use std::cell::RefCell;
@@ -12,12 +12,12 @@ use std::rc::Rc;
 use super::super::clip::EngineTree;
 use super::super::curve::FloatKey;
 use super::super::curve::RotationKey;
-use crate::lua::instance_value;
+use crate::behaviors::lua::instance_value;
 
 pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let (Some(stored), Some(length)) = (reflection.name_id("ValuesAndTimes"), reflection.name_id("Length")) else { return };
-    let add = |behaviors: &mut Behaviors, class: &str, name: &str, function: crate::services::MethodFn| {
+    let add = |behaviors: &mut Behaviors, class: &str, name: &str, function: crate::behaviors::services::MethodFn| {
         if let (Some(class), Some(name)) = (reflection.class_id(class), reflection.name_id(name)) {
             behaviors.add_method(class, name, function);
         }
@@ -31,15 +31,15 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     });
     {
         // FloatCurve.Name: the write itself is the engine's own
-        let name = crate::K::Name as NameId;
+        let name = crate::behaviors::K::Name as NameId;
         let renaming = channels.clone();
         behaviors.add_setter(float_curve, name, Rc::new(move |lua, engine, id, value| {
             renaming.renaming(&engine.state.borrow(), id);
             let class = engine.state.borrow().dom.at(id).class;
             let Some(info) = engine.reflection.class_property(class, name).cloned() else { return Ok(()) };
-            let coerced = crate::lua::convert::coerce(lua, engine, &info, &value)?;
+            let coerced = crate::behaviors::lua::convert::coerce(lua, engine, &info, &value)?;
             // (assign_member prices the write once, cost.rs measured_write)
-            crate::lua::instance::set_property(engine, id, name, coerced);
+            crate::behaviors::lua::instance::set_property(engine, id, name, coerced);
             Ok(())
         }));
     }
@@ -254,7 +254,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                         let hooks = engine.hooks.borrow();
                         let mut state = engine.state.borrow_mut();
                         let made = core::new_instance(&mut state, &engine.reflection, &hooks, "FloatCurve", None).map_err(Flow::Error)?;
-                        core::raw_set_silent(&mut state, &engine.reflection, made, crate::K::Name as NameId, Value::String(Str::from(axis)));
+                        core::raw_set_silent(&mut state, &engine.reflection, made, crate::behaviors::K::Name as NameId, Value::String(Str::from(axis)));
                         core::set_parent(&mut state, &engine.reflection, &hooks, made, Some(id)).map_err(Flow::Error)?;
                         made
                     }
@@ -283,7 +283,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             item.map_or(0, |item| engine.reflection.enum_item_info(item).value as u32)
         };
         let rotation = Affine3A::from_mat3(curve::euler_matrix(x, y, z, order));
-        Ok(values([convert::to_lua(lua, engine, &crate::world::frame::cframe_value(&rotation))?]))
+        Ok(values([convert::to_lua(lua, engine, &crate::behaviors::world::frame::cframe_value(&rotation))?]))
     }));
 
     install_value_curves(&add, behaviors);

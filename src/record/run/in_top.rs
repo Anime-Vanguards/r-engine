@@ -8,7 +8,7 @@ use serde_json::{Map, Value as Json, json};
 use super::*;
 use crate::{Emulator, Engine, record::Recorder};
 use r_engine_engine::record::in_engine::FrameSampler;
-use r_engine_sync::record::run::{self as session, execute_job, run_in, timeout_counts, unemulated, unemulated_count};
+use crate::session::record::run::{self as session, execute_job, run_in, timeout_counts, unemulated, unemulated_count};
 use crate::launch::{self, Host};
 #[cfg(feature = "bundles")]
 use crate::project;

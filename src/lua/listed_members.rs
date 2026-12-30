@@ -25,10 +25,10 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{Args, Flow, raise, values};
-use crate::{Engine, InstanceId, services::reflection_data::{self, Caps, Permits}};
+use crate::dispatch::{Engine, InstanceId, services::reflection_data::{self, Caps, Permits}};
 
 #[doc(hidden)]
-pub use r_engine_script::lua::listed_members::in_script;
+pub use crate::runtime::lua::listed_members::in_script;
 use in_script::signal;
 #[doc(hidden)]
 pub use in_script::{Kind, Listed};

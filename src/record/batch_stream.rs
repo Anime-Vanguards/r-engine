@@ -5,13 +5,13 @@
 //!
 //! - **A job:** `{"id", "args", "harness"?, "dependencies"?, "envOverrides"?, "maxThreads"?}`. `id`, `args`, `harness` and
 //!   `dependencies` are a `--batch` job's. `envOverrides` gives the job its own values of the switches a run reads (a name to a
-//!   text, or null for unset: [`crate::env_track`]), which no other job sees. `maxThreads` (1 when absent) is how many physics
+//!   text, or null for unset: [`crate::session::env_track`]), which no other job sees. `maxThreads` (1 when absent) is how many physics
 //!   threads the job may use, taken from the process's `--threads` while other jobs leave them free (world/physics/parallel.rs).
 //! - **A result:** `{"id", "code", "wallSeconds", "wallMs", "cpuMs", "traceSha256", "envReadsComplete", "envReads",
 //!   "dependencies"?, "profile"?, "error"?, "summary"?}`. `id`, `code`, `wallSeconds`, `dependencies`, `profile`, `error` and
 //!   `summary` (its bytes) are a `--batch` result's; `summary` comes last. `cpuMs` is the CPU time of the job's thread (its physics helpers' not
 //!   counted), `traceSha256` the SHA-256 of the summary without the members that name a file or time the host ([`trace_sha256`]),
-//!   `envReads` the switches the job read and `envReadsComplete` whether that list holds every one ([`crate::env_track::Job::reads`]).
+//!   `envReads` the switches the job read and `envReadsComplete` whether that list holds every one ([`crate::session::env_track::Job::reads`]).
 //!   A line that is no job gets a result of code 2 (its `id` when it has one).
 //! - **Workers:** `--workers <n>` jobs at once and `--threads <n>` physics threads for all of them (both the logical CPU count,
 //!   `--threads` as many as `--workers` when only that is given). A job that panics fails alone: its worker's thread, whose state
@@ -29,8 +29,8 @@ use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
 
 use super::batch_profile::{self, JobDone, JobProfile, JobRun, Profiled};
-use crate::launch::Host;
-use crate::lua::modules;
+use crate::session::launch::Host;
+use crate::session::lua::modules;
 
 /// One job of the stream
 #[derive(serde::Deserialize)]
@@ -163,16 +163,16 @@ pub fn cli(args: &[String], host: &Host, profiled: Profiled) -> i32 {
             return 2;
         }
     };
-    if let Err(error) = crate::require_standalone_state(&host.repo) {
+    if let Err(error) = crate::session::require_standalone_state(&host.repo) {
         eprintln!("{} run --batch-stream: {error}", host.name);
         return 1;
     }
-    if crate::hostcall::configured() {
+    if crate::session::hostcall::configured() {
         eprintln!("{} run --batch-stream: jobs with a host (Context.HostCall) run one at a time in their order: --batch runs them", host.name);
         return 2;
     }
     if !args.iter().any(|arg| arg == "--no-parent-watch") {
-        crate::watchdog::watch_parent("run --batch-stream");
+        crate::session::watchdog::watch_parent("run --batch-stream");
     }
     // (the jobs share compiled modules, parsed JSON and listings, as a batch's do: its files are frozen while it runs)
     struct StoreFlush;
@@ -187,7 +187,7 @@ pub fn cli(args: &[String], host: &Host, profiled: Profiled) -> i32 {
     modules::set_batch_frozen(true);
     modules::store::set_suppress_per_run_flush(true);
     let _store_flush = StoreFlush;
-    crate::world::physics::set_job_tokens(threads);
+    crate::session::world::physics::set_job_tokens(threads);
     serve(|| std::io::stdin().lock(), Box::new(std::io::stdout()), workers, host, profiled)
 }
 
@@ -195,7 +195,7 @@ pub fn cli(args: &[String], host: &Host, profiled: Profiled) -> i32 {
 #[doc(hidden)]
 pub fn serve<I: BufRead>(input: impl FnOnce() -> I + Send + 'static, out: Box<dyn Write + Send>, workers: usize, host: &Host, profiled: Profiled) -> i32 {
     // (every job's wall clock starts at the hour the stream did, unless R_INTERFACE_EPOCH or a frozen clock sets one: scheduler.rs pin_hour)
-    let hour = crate::scheduler::wall_hour_millis();
+    let hour = crate::session::scheduler::wall_hour_millis();
     let shared = Arc::new(Shared { queue: Mutex::new(Queue { jobs: VecDeque::new(), closed: false }), ready: Condvar::new(), out: Mutex::new(out) });
 
     let reader = {
@@ -230,7 +230,7 @@ pub fn serve<I: BufRead>(input: impl FnOnce() -> I + Send + 'static, out: Box<dy
             .spawn(move || {
                 let mut exit = Exit { index, panicked: true, exits };
                 let host = Host { name, repo, ..Host::default() };
-                let _hour = crate::scheduler::pin_hour(hour);
+                let _hour = crate::session::scheduler::pin_hour(hour);
                 exit.panicked = work(&shared, &host, profiled);
             })
             .map(drop)
@@ -310,7 +310,7 @@ fn work(shared: &Shared, host: &Host, profiled: Profiled) -> bool {
 /// nothing else returns them.
 fn next_job(shared: &Shared) -> Option<Job> {
     // (between jobs too, as `--batch` does: the pages of its largest job would stay with each worker while jobs come)
-    let mut returned = crate::packed::hand_back();
+    let mut returned = crate::session::packed::hand_back();
     let mut queue = lock(&shared.queue);
     loop {
         if let Some(job) = queue.jobs.pop_front() {
@@ -318,7 +318,7 @@ fn next_job(shared: &Shared) -> Option<Job> {
         }
         if !returned {
             drop(queue);
-            crate::packed::hand_back_now();
+            crate::session::packed::hand_back_now();
             returned = true;
             queue = lock(&shared.queue);
             continue;
@@ -334,17 +334,17 @@ fn next_job(shared: &Shared) -> Option<Job> {
 #[doc(hidden)]
 pub fn run_job(mut job: Job, host: &Host, profiled: Profiled) -> (String, bool) {
     let started = Instant::now();
-    let cpu_started = crate::watchdog::thread_cpu_seconds();
-    let env = match crate::env_track::Job::new(job.env_overrides.iter().map(|(name, value)| (name.as_str(), value.as_deref()))) {
+    let cpu_started = crate::session::watchdog::thread_cpu_seconds();
+    let env = match crate::session::env_track::Job::new(job.env_overrides.iter().map(|(name, value)| (name.as_str(), value.as_deref()))) {
         Ok(env) => env,
         Err(error) => return (failed(Some(&job.id), 2, started, error), false),
     };
     let harness = job.harness.take();
     let outcome = {
-        let _env = crate::env_track::enter(Some(env.clone()));
-        let _threads = crate::world::physics::enter_job(job.max_threads.unwrap_or(1));
+        let _env = crate::session::env_track::enter(Some(env.clone()));
+        let _threads = crate::session::world::physics::enter_job(job.max_threads.unwrap_or(1));
         catch_unwind(AssertUnwindSafe(|| {
-            if crate::testing::on() && job.id.starts_with("test-panic") {
+            if crate::session::testing::on() && job.id.starts_with("test-panic") {
                 panic!("a test's panic");
             }
             // (its profile's place is its own while it runs: a later job may write there again, as a later run would)
@@ -354,7 +354,7 @@ pub fn run_job(mut job: Job, host: &Host, profiled: Profiled) -> (String, bool) 
     };
     let reads = env.reads();
     let wall = started.elapsed().as_secs_f64();
-    let cpu_ms = cpu_started.zip(crate::watchdog::thread_cpu_seconds()).map(|(before, after)| (after - before) * 1000.0);
+    let cpu_ms = cpu_started.zip(crate::session::watchdog::thread_cpu_seconds()).map(|(before, after)| (after - before) * 1000.0);
     let panicked = outcome.is_err();
     let outcome = outcome.unwrap_or_else(|panic| {
         let message = panic.downcast_ref::<&str>().map(|text| text.to_string()).or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_else(|| "a panic".into());

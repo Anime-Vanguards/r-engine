@@ -1,19 +1,19 @@
-//! What the crate `physics` has of `world::physics`, which itself is in `engine`
+//! The `world::physics` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::world::physics::body::Collider;
-use crate::world::physics::body::in_engine::MeshFloorInEngine as _;
-use crate::world::physics::collide::Pose;
-use crate::world::physics::collide::Shape;
+use crate::spatial::world::physics::body::Collider;
+use crate::spatial::world::physics::body::in_engine::MeshFloorInEngine as _;
+use crate::spatial::world::physics::collide::Pose;
+use crate::spatial::world::physics::collide::Shape;
 use glam::Vec3;
 
 /// Emit each convex piece with its pose relative to the part and its own local bounds centre and half extents.
 #[doc(hidden)]
 pub fn solver_colliders(state: &State, part: &query::Solid, mut emit: impl FnMut(Shape, Pose, Vec3, Vec3)) {
-    if crate::meshes_collision::colliders(state, part.part, part.half_extents() * 2.0, &mut emit) {
+    if crate::spatial::meshes_collision::colliders(state, part.part, part.half_extents() * 2.0, &mut emit) {
         return;
     }
-    let half = crate::meshes_collision::box_half(state, part.part, part.half_extents());
+    let half = crate::spatial::meshes_collision::box_half(state, part.part, part.half_extents());
     let shape = match part.shape {
         query::Shape::Ball(r) => Shape::Ball { r },
         query::Shape::Box(_) | query::Shape::Truss(_) => Shape::Box { half },
@@ -31,16 +31,16 @@ pub trait PhysicsInPhysics: ::core::marker::Sized {
     /// and updates `Broad::fixed` and `Broad::moving_geometry.mesh_floors`.
     fn expand_deferred_bodies(
         &mut self,
-        reflection: &crate::Reflection,
+        reflection: &crate::spatial::Reflection,
         state: &State,
         to_expand: &mut Vec<body::BodyId>,
     ) -> bool;
-    fn expand_deferred_in_pairs(&mut self, reflection: &crate::Reflection, state: &State) -> bool;
-    fn expand_deferred_in_touch_pairs(&mut self, reflection: &crate::Reflection, state: &State) -> bool;
+    fn expand_deferred_in_pairs(&mut self, reflection: &crate::spatial::Reflection, state: &State) -> bool;
+    fn expand_deferred_in_touch_pairs(&mut self, reflection: &crate::spatial::Reflection, state: &State) -> bool;
 }
 
 impl PhysicsInPhysics for Physics {
-    fn expand_deferred_bodies(&mut self, reflection: &crate::Reflection, state: &State, to_expand: &mut Vec<body::BodyId>) -> bool {
+    fn expand_deferred_bodies(&mut self, reflection: &crate::spatial::Reflection, state: &State, to_expand: &mut Vec<body::BodyId>) -> bool {
         if to_expand.is_empty() || self.bodies.deferred_count == 0 {
             return false;
         }
@@ -98,7 +98,7 @@ impl PhysicsInPhysics for Physics {
         expanded
     }
 
-    fn expand_deferred_in_pairs(&mut self, reflection: &crate::Reflection, state: &State) -> bool {
+    fn expand_deferred_in_pairs(&mut self, reflection: &crate::spatial::Reflection, state: &State) -> bool {
         if self.bodies.deferred_count == 0 {
             return false;
         }
@@ -112,7 +112,7 @@ impl PhysicsInPhysics for Physics {
         self.expand_deferred_bodies(reflection, state, &mut to_expand)
     }
 
-    fn expand_deferred_in_touch_pairs(&mut self, reflection: &crate::Reflection, state: &State) -> bool {
+    fn expand_deferred_in_touch_pairs(&mut self, reflection: &crate::spatial::Reflection, state: &State) -> bool {
         if self.bodies.deferred_count == 0 {
             return false;
         }

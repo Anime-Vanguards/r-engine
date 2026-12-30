@@ -1,4 +1,4 @@
-//! What the crate `services` has of `scripts`, which itself is in `engine`
+//! The `scripts` operations compiled in `r-engine-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -22,25 +22,25 @@ pub fn run_start(lua: &Lua, engine: &Rc<Engine>, key: u32) -> LuaResult<()> {
     let (Pending { script, source }, owner) = pending;
     // (the text as the script or the process holds it: not copied)
     let source = match source {
-        Some(source) => crate::lua::modules::SourceText::Local(source),
-        None => match crate::lua::modules::source_rc(engine, script) {
+        Some(source) => crate::dispatch::lua::modules::SourceText::Local(source),
+        None => match crate::dispatch::lua::modules::source_rc(engine, script) {
             Some(source) => source,
             None => return Ok(()),
         },
     };
-    let vm = crate::lua::actors::actor_of(engine, script).map_or(crate::lua::vms::Vm::Game, |actor| crate::lua::vms::Vm::Actor(crate::lua::vms::vm_key(actor)));
-    match crate::lua::modules::compile_in(lua, engine, script, &source, vm) {
+    let vm = crate::dispatch::lua::actors::actor_of(engine, script).map_or(crate::dispatch::lua::vms::Vm::Game, |actor| crate::dispatch::lua::vms::Vm::Actor(crate::dispatch::lua::vms::vm_key(actor)));
+    match crate::dispatch::lua::modules::compile_in(lua, engine, script, &source, vm) {
         Ok(chunk) => {
             let globals = chunk.environment();
             let thread = lua.create_thread(chunk)?;
             set_thread(lua, &thread, globals.as_ref(), owner);
-            crate::lua::globals::memory_category_from(lua, &thread, None);
+            crate::dispatch::lua::globals::memory_category_from(lua, &thread, None);
             // (its first run, up to its first yield, keeps subnormals on a client: lua/float_mode.rs first_run)
-            let keep = crate::lua::float_mode::first_run(lua, engine);
-            crate::scheduler::resume(lua, engine, &thread, LuaMultiValue::new());
+            let keep = crate::dispatch::lua::float_mode::first_run(lua, engine);
+            crate::dispatch::scheduler::resume(lua, engine, &thread, LuaMultiValue::new());
             drop(keep);
         }
-        Err(error) => engine.output_error_with_script(crate::scheduler::error_message(&error), None, None, false),
+        Err(error) => engine.output_error_with_script(crate::dispatch::scheduler::error_message(&error), None, None, false),
     }
     Ok(())
 }

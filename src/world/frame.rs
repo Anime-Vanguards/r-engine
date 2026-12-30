@@ -7,7 +7,7 @@
 use glam::{Affine3A, Mat3, Vec3, Vec3A};
 use rbx_dom_weak::types as dom;
 
-use crate::value::Value;
+use crate::scene::value::Value;
 
 #[doc(hidden)]
 pub use r_engine_vm::world::frame::in_base;
@@ -16,9 +16,9 @@ pub use r_engine_kinds::world::frame::in_project;
 #[doc(hidden)]
 pub use r_engine_kinds::world::frame::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::world::frame::in_engine;
+pub use crate::world::frame::in_engine;
 #[doc(hidden)]
-pub use r_engine_physics::world::frame::in_physics;
+pub use crate::spatial::world::frame::in_physics;
 pub use in_base::from_affine;
 pub use in_project::{orthonormalized_within, stored_rotation};
 pub use in_kinds::{affine_of, cframe_value, to_affine, vector_of};

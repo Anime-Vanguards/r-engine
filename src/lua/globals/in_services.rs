@@ -1,4 +1,4 @@
-//! What the crate `services` has of `lua::globals`, which itself is in `lualib`
+//! The `lua::globals` operations compiled in `r-engine-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -50,14 +50,14 @@ pub fn handler_thread(
     }
     let maker = maker.or_else(resolve_maker);
     // (its connecting thread's script globals and owner tag, as a client's handler reads its connecting script's: scripts.rs)
-    crate::scripts::adopt_if(lua, &thread, maker.as_ref());
+    crate::dispatch::scripts::adopt_if(lua, &thread, maker.as_ref());
     Ok(thread)
 }
 
 /// After a handler of `connection` ran on `thread`: the thread is kept for the connection's next run when the handler returned
 /// (not when it yielded or raised: measured, tools/parity/probes/engine_threads.luau)
 #[doc(hidden)]
-pub fn handler_ran(engine: &Engine, connection: crate::signal::ConnectionId, thread: &LuaThread) {
+pub fn handler_ran(engine: &Engine, connection: crate::dispatch::signal::ConnectionId, thread: &LuaThread) {
     if thread.status() == LuaThreadStatus::Finished {
         engine.state.borrow_mut().signals.keep_thread(connection, thread);
     }
@@ -150,7 +150,7 @@ pub fn missing_child(engine: &Rc<Engine>, parent: InstanceId, name: &[u8], yield
         if let Some(template) = template
             && let Some(copy) = copy_once(engine, template)
         {
-            let quiet = crate::scripts::Quiet::enter(&mut engine.state.borrow_mut());
+            let quiet = crate::dispatch::scripts::Quiet::enter(&mut engine.state.borrow_mut());
             instance::set_parent(engine, copy, Some(parent)).ok();
             quiet.leave(&mut engine.state.borrow_mut());
             return Ok(Some(copy));
@@ -215,7 +215,7 @@ fn copy_starter_gui(engine: &Rc<Engine>, gui: InstanceId, name: &[u8]) -> Option
     let template = starter.and_then(|s| instance::find_first_child(engine, s, Some(name), false))?;
     let copy = copy_once(engine, template)?;
     // (the copy stands in for the one the player's spawn made before the run: its scripts are the harness's to start, scripts.rs)
-    let quiet = crate::scripts::Quiet::enter(&mut engine.state.borrow_mut());
+    let quiet = crate::dispatch::scripts::Quiet::enter(&mut engine.state.borrow_mut());
     instance::set_parent(engine, copy, Some(gui)).ok();
     quiet.leave(&mut engine.state.borrow_mut());
     Some(copy)
@@ -224,7 +224,7 @@ fn copy_starter_gui(engine: &Rc<Engine>, gui: InstanceId, name: &[u8]) -> Option
 /// What a joining player takes from StarterPlayer, as each property's page states ("set by", "copied from" it), on a client
 /// ([`join_local_player`]) and on a server as the player enters Players (services/mod.rs)
 #[doc(hidden)]
-pub fn take_starter_settings(state: &mut crate::State, reflection: &crate::Reflection, hooks: &crate::Hooks, starter: InstanceId, player: InstanceId) {
+pub fn take_starter_settings(state: &mut crate::dispatch::State, reflection: &crate::dispatch::Reflection, hooks: &crate::dispatch::Hooks, starter: InstanceId, player: InstanceId) {
     let pairs = [
         ("CameraMaxZoomDistance", "CameraMaxZoomDistance"),
         ("CameraMinZoomDistance", "CameraMinZoomDistance"),
@@ -265,9 +265,9 @@ pub fn call_then(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: Lu
 pub fn call_with_outcome(lua: &Lua, engine: &Rc<Engine>, function: LuaFunction, args: LuaMultiValue, outcome: LuaTable, flush: impl FnOnce() -> bool) -> LuaResult<Call> {
     let body: LuaFunction = engine.prelude().exports.get("CallBody")?;
     let thread = lua.create_thread(body)?;
-    crate::scheduler::read_signal_mode(engine);
+    crate::dispatch::scheduler::read_signal_mode(engine);
     // (the run starts: scripts that come to run from now on start, scripts.rs)
-    crate::scripts::open(&mut engine.state.borrow_mut());
+    crate::dispatch::scripts::open(&mut engine.state.borrow_mut());
     let mut arguments = LuaMultiValue::from_iter([LuaValue::Table(outcome.clone()), LuaValue::Function(function)]);
     arguments.extend(args);
     // (its first run, as a client's script's, keeps subnormals on a client: lua/float_mode.rs first_run)

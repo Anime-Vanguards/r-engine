@@ -5,9 +5,9 @@ pub mod animation {
 #[doc(hidden)]
 pub mod articulated {
     pub use r_engine_engine::world::physics::constraints::articulated::*;
-    pub use r_engine_world::world::physics::constraints::articulated::in_world;
+    pub use r_engine_engine::scene::world::physics::constraints::articulated::in_world;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_world::world::physics::constraints::articulated::in_world::install;
+    pub(crate) use r_engine_engine::scene::world::physics::constraints::articulated::in_world::install;
     #[allow(unused_imports)]
     pub(crate) use r_engine_solver::world::physics::constraints::articulated::in_solver::{CLASSES, Kind, pose};
 }
@@ -22,9 +22,9 @@ pub mod cylindrical {
 #[doc(hidden)]
 pub mod distance {
     pub use r_engine_engine::world::physics::constraints::distance::*;
-    pub use r_engine_world::world::physics::constraints::distance::in_world;
+    pub use r_engine_engine::scene::world::physics::constraints::distance::in_world;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_world::world::physics::constraints::distance::in_world::reel;
+    pub(crate) use r_engine_engine::scene::world::physics::constraints::distance::in_world::reel;
 }
 #[doc(hidden)]
 pub mod drive {
@@ -59,7 +59,7 @@ pub use r_engine_engine::world::physics::constraints::universal;
 
 use std::rc::Rc;
 use mlua::Value as LuaValue;
-use crate::{Engine, lua::convert, services::{getter, method}, value::Value, world};
+use crate::bindings::{Engine, lua::convert, services::{getter, method}, value::Value, world};
 use articulated::{CLASSES, Kind, pose};
 use geometry::{angle, position};
 use inputs::{Inputs, Keys};
@@ -111,7 +111,7 @@ pub fn install(engine: &Rc<Engine>) {
                 let state = engine.state.borrow();
                 // Studio 0.747 joint-coordinate-reads: unparenting preserves both
                 // Attachment properties, but resets all four readbacks to zero.
-                if crate::world::joints::world_root(&state, &engine.reflection, id).is_none() {
+                if crate::bindings::world::joints::world_root(&state, &engine.reflection, id).is_none() {
                     return Ok(LuaValue::Number(0.0));
                 }
                 let Some(ends) = keys.attachments(&state, id) else { return Ok(LuaValue::Number(0.0)) };
@@ -135,8 +135,8 @@ pub fn install(engine: &Rc<Engine>) {
         for text in ["GetDebugAppliedForce", "GetDebugAppliedTorque"] {
             if let Some(name) = r.name_id(text) {
                 behaviors.add_method(class, name, method(|lua, engine, _, args| {
-                    world::camera_moves::int_argument(lua, engine, args, 1)?;
-                    crate::lua::raise("Querying applied forces is not currently supported.")
+                    crate::world::camera_moves::int_argument(lua, engine, args, 1)?;
+                    crate::bindings::lua::raise("Querying applied forces is not currently supported.")
                 }));
             }
         }

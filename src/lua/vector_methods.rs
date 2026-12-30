@@ -209,7 +209,7 @@ pub unsafe extern "C-unwind" fn vector_namecall(state: *mut ffi::lua_State) -> c
         drop(name);
         // (a missing member costs a client more than the throw the VM counts: cost.rs MEMBER_MISSED; `V3:Nope()` 2.65-2.72 us on a
         // headless 0.747 client and its server, where r-engine charged the throw alone, 2.12)
-        lua_workhostnanos(state, ((crate::cost::MEMBER_MISSED - crate::cost::SCRIPT_ERROR) * 1e9).round() as c_int);
+        lua_workhostnanos(state, ((crate::runtime::cost::MEMBER_MISSED - crate::runtime::cost::SCRIPT_ERROR) * 1e9).round() as c_int);
         raise_script(state, message, false)
     }
 }

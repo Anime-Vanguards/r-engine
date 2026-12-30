@@ -19,11 +19,11 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_luacore::lua::instance::in_luacore;
 #[doc(hidden)]
-pub use r_engine_sound::lua::instance::in_sound;
+pub use r_engine_engine::playback::lua::instance::in_sound;
 #[doc(hidden)]
-pub use r_engine_anim::lua::instance::in_anim;
+pub use r_engine_engine::members::lua::instance::in_anim;
 #[doc(hidden)]
-pub use r_engine_services::lua::instance::in_services;
+pub use r_engine_engine::dispatch::lua::instance::in_services;
 #[doc(hidden)]
 pub use in_luacore::WritePlan;
 pub use in_sound::set_property;
@@ -442,7 +442,7 @@ fn truss_size(size: [f32; 3]) -> [f32; 3] {
 /// plain writes skip class-name hashing, string property matches and unrelated special-case checks).
 #[doc(hidden)]
 pub mod write_flags {
-    pub use r_engine_services::lua::instance::write_flags::*;
+    pub use r_engine_engine::dispatch::lua::instance::write_flags::*;
     #[doc(hidden)]
     pub mod in_lualib;
     pub use crate::lua::instance::write_flags::in_lualib::PRE_STORE;
@@ -674,7 +674,9 @@ pub fn charge_parent_kept(engine: &Engine) {
 }
 
 /// Instance.fromExisting's copy ([`core::clone_alone`]): `id` without what is below it, Archivable or not
-pub(crate) fn clone_alone(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
+#[doc(hidden)]
+#[inline]
+pub fn clone_alone(engine: &Engine, id: InstanceId) -> Option<InstanceId> {
     copy(engine, id, CopyMode::FromExisting)
 }
 

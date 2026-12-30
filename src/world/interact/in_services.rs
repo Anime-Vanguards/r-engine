@@ -1,4 +1,4 @@
-//! What the crate `services` has of `world::interact`, which itself is in `sound`
+//! The `world::interact` operations compiled in `r-engine`.
 
 use super::*;
 
@@ -17,7 +17,7 @@ pub fn key(engine: &Engine, code: EnumItemId, down: bool, taken: bool) {
         return;
     }
     if down && Some(code) == names.backspace {
-        crate::services::tools::drop_tools(engine);
+        crate::behaviors::services::tools::drop_tools(engine);
     }
     if down {
         let pressed: Vec<InstanceId> = {

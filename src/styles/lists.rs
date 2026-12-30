@@ -31,7 +31,7 @@
 use mlua::prelude::*;
 
 use super::Names;
-use crate::{ClassId, Engine, InstanceId, State, instance as core, lua::{Flow, instance_value, raise}, value::Value};
+use crate::gui_state::{ClassId, Engine, InstanceId, State, instance as core, lua::{Flow, instance_value, raise}, value::Value};
 
 
 /// The StyleSheet or StyleRule whose list a rule (or derive) under `parent` is in: `parent`, past the Folders above it, if it is one
@@ -175,7 +175,7 @@ pub(super) fn moved(state: &mut State, id: InstanceId, old: Option<InstanceId>, 
 
 /// The Priority hook: a listed rule's change of Priority reorders its list
 #[doc(hidden)]
-pub fn priority_changed(state: &mut State, id: InstanceId, _name: crate::NameId) {
+pub fn priority_changed(state: &mut State, id: InstanceId, _name: crate::gui_state::NameId) {
     let Some(names) = state.styles.names else { return };
     if state.dom.at(id).class != names.rule || state.styles.stray.contains(&id) {
         return;
@@ -187,7 +187,7 @@ pub fn priority_changed(state: &mut State, id: InstanceId, _name: crate::NameId)
 /// The instance an argument names if it is one of `class` (exactly), else the text an entry check names it by ("nil" or its class)
 #[doc(hidden)]
 pub fn of_class(engine: &Engine, value: &LuaValue, class: ClassId) -> Result<InstanceId, String> {
-    let found = crate::lua::instance_id(value).and_then(|id| engine.state.borrow().dom.get(id).map(|instance| (id, instance.class)));
+    let found = crate::gui_state::lua::instance_id(value).and_then(|id| engine.state.borrow().dom.get(id).map(|instance| (id, instance.class)));
     match found {
         Some((id, kind)) if kind == class => Ok(id),
         Some((_, kind)) => Err(engine.reflection.class(kind).name.to_string()),

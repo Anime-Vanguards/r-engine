@@ -1,4 +1,4 @@
-//! What the crate `world` has of `gui::rich_text`, which itself is in `gui`
+//! The `gui::rich_text` operations compiled in `r-engine-engine`.
 
 use super::*;
 
@@ -8,6 +8,6 @@ use super::*;
 pub fn text_changed(state: &mut State, reflection: &Reflection, id: InstanceId) {
     let class = state.dom.at(id).class;
     if reflection.class_property(class, K::ContentText as NameId).is_some() {
-        crate::instance::fire_computed_changed(state, reflection, id, K::ContentText as NameId);
+        crate::scene::instance::fire_computed_changed(state, reflection, id, K::ContentText as NameId);
     }
 }

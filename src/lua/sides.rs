@@ -21,9 +21,9 @@
 use mlua::prelude::*;
 
 use super::{Args, Flow, Ret, convert, none, raise, values};
-use crate::{Engine, K, NameId};
+use crate::runtime::{Engine, K, NameId};
 
-pub use r_engine_engine::lua::sides::{Side, side};
+pub use crate::lua::sides::{Side, side};
 
 /// Where a rule holds
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -72,7 +72,7 @@ pub enum When {
 #[doc(hidden)]
 pub enum Outcome {
     Raises(&'static str),
-    /// Raises likewise, an error the engine throws: what it costs a client past [`crate::cost::RAISED`], in microseconds
+    /// Raises likewise, an error the engine throws: what it costs a client past [`crate::runtime::cost::RAISED`], in microseconds
     Throws(f64, &'static str),
     /// Logs the first line (MessageError), then raises the second, at what that costs as [`Outcome::Throws`] does
     Logs(f64, &'static str, &'static str),
@@ -272,7 +272,7 @@ impl Refused {
         let Some(outcome) = self.outcome(lua, engine, args) else { return Ok(()) };
         let (price, text) = match outcome {
             Answers(..) => return Ok(()),
-            Raises(text) => (if yields { crate::cost::SIDE_REFUSED_YIELDING } else { 0.0 }, text),
+            Raises(text) => (if yields { crate::runtime::cost::SIDE_REFUSED_YIELDING } else { 0.0 }, text),
             Throws(microseconds, text) => (microseconds * 1e-6, text),
             Logs(microseconds, line, text) => {
                 engine.output_error_with_script(line.into(), None, None, false);
@@ -342,7 +342,7 @@ impl When {
                 engine.state.borrow().dom.number(player, K::UserId as NameId) != whole(engine, args, index)
             }
             Self::NoneOfThem(indices) => {
-                indices.iter().any(|&index| !whole(engine, args, index).is_some_and(|user| crate::services::connected(engine, user)))
+                indices.iter().any(|&index| !whole(engine, args, index).is_some_and(|user| crate::runtime::services::connected(engine, user)))
             }
             Self::NotPositive(index) => whole(engine, args, index).is_some_and(|number| number <= 0.0),
             Self::Longer(index, most) => args.string(index).is_some_and(|text| text.as_bytes().len() > most),

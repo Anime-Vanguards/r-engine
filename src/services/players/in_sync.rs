@@ -1,4 +1,4 @@
-//! What the crate `sync` has of `services::players`, which itself is in `services`
+//! The `services::players` operations compiled in `r-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -23,11 +23,11 @@ pub(crate) fn network_step(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::super::starting::end_own_connection(lua, engine);
     }
     // (a client's character sounds, after what came in: world/character_sounds.rs)
-    crate::world::character_sounds::network_step(lua, engine)?;
+    crate::session::world::character_sounds::network_step(lua, engine)?;
     // (and its own character's mood track: world/character_mood.rs)
-    crate::world::character_mood::network_step(lua, engine)?;
+    crate::session::world::character_mood::network_step(lua, engine)?;
     // (and a joined client's default AudioListener: world/default_listener.rs)
-    crate::world::default_listener::network_step(engine);
+    crate::session::world::default_listener::network_step(engine);
     Ok(())
 }
 
@@ -66,20 +66,20 @@ fn close_connections(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         (leaving, closing, own)
     };
     for player in closing {
-        crate::loopback::connection_closed(lua, engine, player)?;
+        crate::session::loopback::connection_closed(lua, engine, player)?;
     }
     if !leaving.is_empty() {
         let muted = Muted::raise(&engine.state.borrow().sched.muted);
         for (player, kicked) in leaving {
             engine.state.borrow_mut().collection.departures.kicked = kicked.then_some(player);
-            let _ = crate::lua::instance::set_parent(engine, player, None);
+            let _ = crate::session::lua::instance::set_parent(engine, player, None);
         }
         engine.state.borrow_mut().collection.departures.kicked = None;
         drop(muted);
     }
     // (the players whose own clients closed their connections: the calls waiting on them raise now)
     for player in own {
-        crate::loopback::let_go(lua, engine, player)?;
+        crate::session::loopback::let_go(lua, engine, player)?;
     }
     Ok(())
 }

@@ -42,10 +42,10 @@
 //! loopback/weld_places_same_frame.luau, weld_places_heard.luau, weld_places_told.luau and weld_places_carried.luau.
 
 use super::{Affine3A, Component, Hooks, InstanceId, NameId, Reflection, Setup, State, anchored, assemblies_of, component, place, root_part, settle, setup_of};
-use crate::{Engine, value::Value};
+use crate::spatial::{Engine, value::Value};
 
 #[doc(hidden)]
-pub use r_engine_engine::world::joints::unread::in_engine;
+pub use crate::world::joints::unread::in_engine;
 use in_engine::read_up;
 
 /// A joint moves `part` from `before` ([`in_engine::Unread::keep`]). A built assembly's root takes it along for good ([`super::carry`]). A client

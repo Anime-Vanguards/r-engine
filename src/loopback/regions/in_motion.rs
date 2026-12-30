@@ -1,7 +1,7 @@
-//! What the crate `motion` has of `loopback::regions`, which itself is in `sync`
+//! The `loopback::regions` operations compiled in `r-engine`.
 
 use super::*;
-use crate::dom::in_base::InstanceId;
+use crate::startup::dom::in_base::InstanceId;
 
 /// Whether the server made the client's copy `id` persistent for its player (Model:GetPersistentPlayers)
 #[doc(hidden)]

@@ -8,7 +8,7 @@ use crate::world::humanoid::in_services::in_workspace;
 #[doc(hidden)]
 pub use r_engine_kinds::world::physics::humanoid::scale::in_kinds;
 #[doc(hidden)]
-pub use r_engine_services::world::physics::humanoid::scale::in_services;
+pub use r_engine_engine::dispatch::world::physics::humanoid::scale::in_services;
 use in_kinds::Join;
 use in_services::{SCALES, newest, place_of, scaled};
 
@@ -29,7 +29,8 @@ fn holds(engine: &Engine, state: &State, h: InstanceId) -> bool {
 /// Writes `value` to `scale`, a NumberValue, if it is one its Humanoid holds higher: the value is [`LEAST`] then, with that one's
 /// Changed before its own, as Studio's. Returns whether it did.
 #[inline]
-pub(crate) fn write_held(engine: &Engine, scale: InstanceId, value: f64) -> bool {
+#[doc(hidden)]
+pub fn write_held(engine: &Engine, scale: InstanceId, value: f64) -> bool {
     value < LEAST && write_low(engine, scale, value)
 }
 

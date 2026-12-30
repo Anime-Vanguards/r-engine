@@ -1,4 +1,4 @@
-//! What the crate `sync` has of `emulator`, which itself is in `engine`
+//! The `emulator` operations compiled in `r-engine`.
 
 use super::*;
 
@@ -25,9 +25,9 @@ impl EmulatorInSync for Emulator {
 /// The body of [`Emulator::step`]: the linker binds the method to it
 #[doc(hidden)]
 #[unsafe(export_name = "r_engine_door_Emulator_step")]
-pub static EMULATOR_STEP: crate::emulator::EmulatorStep = <Emulator as EmulatorInSync>::step;
+pub static EMULATOR_STEP: crate::session::emulator::EmulatorStep = <Emulator as EmulatorInSync>::step;
 
 /// The body of [`Emulator::run_until`]: the linker binds the method to it
 #[doc(hidden)]
 #[unsafe(export_name = "r_engine_door_Emulator_run_until")]
-pub static EMULATOR_RUN_UNTIL: crate::emulator::EmulatorRunUntil = <Emulator as EmulatorInSync>::run_until;
+pub static EMULATOR_RUN_UNTIL: crate::session::emulator::EmulatorRunUntil = <Emulator as EmulatorInSync>::run_until;

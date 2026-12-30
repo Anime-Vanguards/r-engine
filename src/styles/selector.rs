@@ -29,7 +29,7 @@
 
 use std::borrow::Cow;
 
-use crate::{ClassId, InstanceId, Reflection, State, services::query::MAX_STEPS, value::Str};
+use crate::gui_state::{ClassId, InstanceId, Reflection, State, services::query::MAX_STEPS, value::Str};
 
 #[doc(hidden)]
 pub use r_engine_kinds::styles::selector::in_kinds;

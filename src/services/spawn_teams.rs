@@ -5,7 +5,7 @@ use std::{cell::RefCell, collections::HashSet, rc::Rc};
 
 use mlua::prelude::*;
 
-use crate::{
+use crate::dispatch::{
     Engine, InstanceId,
     lua::{instance_value, stubs},
     scheduler::{IdleHook, Muted, Phase},

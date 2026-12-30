@@ -1,8 +1,8 @@
-//! What the crate `services` has of `world::physics::humanoid::translation`, which itself is in `engine`
+//! The `world::physics::humanoid::translation` operations compiled in `r-engine-motion`.
 
 use super::*;
-use crate::world::physics::humanoid::in_services::DriveInServices as _;
-use crate::world::physics::humanoid::in_services::RigInServices as _;
+use crate::movement::world::physics::humanoid::in_services::DriveInServices as _;
+use crate::movement::world::physics::humanoid::in_services::RigInServices as _;
 use super::super::activity::Activity;
 
 /// A second controller can apply a row to this rider through its floor, even

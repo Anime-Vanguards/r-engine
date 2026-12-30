@@ -1,4 +1,4 @@
-//! What the crate `services` has of `lua::bindable`, which itself is in `anim`
+//! The `lua::bindable` operations compiled in `r-engine-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -31,7 +31,7 @@ fn start_own(
     callback: &LuaFunction,
     mut args: LuaMultiValue,
     nested: bool,
-) -> LuaResult<(Option<LuaTable>, u64, LuaThread, bool, crate::scheduler::Ran)> {
+) -> LuaResult<(Option<LuaTable>, u64, LuaThread, bool, crate::dispatch::scheduler::Ran)> {
     ensure_callback_threads(lua)?;
     let (held, began, kept_thread) = {
         let threads = lua.app_data_ref::<CallbackThreads>().expect("callback threads");
@@ -63,7 +63,7 @@ fn start_own(
             let setter: Option<LuaThread> = lua.app_data_ref::<CallbackThreads>().expect("callback threads").setters.raw_get(callback)?;
             let thread = lua.create_thread(callback.clone())?;
             // (its setter's script globals and owner tag: a 0.747 client's OnInvoke reads the setting script's, scripts.rs)
-            crate::scripts::adopt_if(lua, &thread, setter.as_ref());
+            crate::dispatch::scripts::adopt_if(lua, &thread, setter.as_ref());
             if categories_active {
                 super::super::globals::memory_category_from(lua, &thread, setter.as_ref());
             }
@@ -78,9 +78,9 @@ fn start_own(
         super::super::vms::cross_args(lua, engine, &mut args)?;
     }
     let ran = if nested {
-        crate::scheduler::resume_own(lua, engine, &thread, args, crate::scheduler::Report::Callback)
+        crate::dispatch::scheduler::resume_own(lua, engine, &thread, args, crate::dispatch::scheduler::Report::Callback)
     } else {
-        crate::scheduler::resume_apart(lua, engine, &thread, args, crate::scheduler::Report::Callback)
+        crate::dispatch::scheduler::resume_apart(lua, engine, &thread, args, crate::dispatch::scheduler::Report::Callback)
     };
     Ok((held, began, thread, crossed, ran))
 }
@@ -89,12 +89,12 @@ fn start_own(
 pub fn run_own(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, callback: LuaFunction, finished: LuaFunction, args: LuaMultiValue, current: &dyn Fn() -> bool) -> LuaResult<()> {
     let (held, began, thread, _, ran) = start_own(lua, engine, &target, &callback, args, false)?;
     match ran {
-        crate::scheduler::Ran::Yielded => {
-            engine.state.borrow_mut().sched.await_end(&thread, crate::scheduler::ThreadEnd::Invoke { finished });
+        crate::dispatch::scheduler::Ran::Yielded => {
+            engine.state.borrow_mut().sched.await_end(&thread, crate::dispatch::scheduler::ThreadEnd::Invoke { finished });
             Ok(())
         }
         outcome => {
-            if let crate::scheduler::Ran::Returned(_) = outcome {
+            if let crate::dispatch::scheduler::Ran::Returned(_) = outcome {
                 if current() {
                     keep_returned_thread(lua, &target, &callback, held, began, &thread)?;
                 } else {
@@ -102,7 +102,7 @@ pub fn run_own(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, callback: LuaFu
                     unsafe { mlua::ffi::lua_settop(thread.state(), 0) };
                 }
             }
-            finished.call(crate::scheduler::pack_outcome_for(lua, outcome)?)
+            finished.call(crate::dispatch::scheduler::pack_outcome_for(lua, outcome)?)
         }
     }
 }
@@ -122,11 +122,11 @@ pub fn run_own_direct(
 ) -> LuaResult<LuaMultiValue> {
     let (held, began, thread, crossed, ran) = start_own(lua, engine, &target, &callback, args, true)?;
     match ran {
-        crate::scheduler::Ran::Yielded => {
-            engine.state.borrow_mut().sched.await_end(&thread, crate::scheduler::ThreadEnd::InvokeCaller { caller, crossed });
+        crate::dispatch::scheduler::Ran::Yielded => {
+            engine.state.borrow_mut().sched.await_end(&thread, crate::dispatch::scheduler::ThreadEnd::InvokeCaller { caller, crossed });
             Ok(LuaMultiValue::from_iter([LuaValue::Boolean(false)]))
         }
-        crate::scheduler::Ran::Returned(mut values) => {
+        crate::dispatch::scheduler::Ran::Returned(mut values) => {
             keep_returned_thread(lua, &target, &callback, held, began, &thread)?;
             if crossed && values.iter().any(|value| matches!(value, LuaValue::Function(_) | LuaValue::Table(_))) {
                 super::super::vms::cross_next();
@@ -135,6 +135,6 @@ pub fn run_own_direct(
             values.push_front(LuaValue::Boolean(true));
             Ok(values)
         }
-        crate::scheduler::Ran::Raised(err) => Ok(LuaMultiValue::from_iter([LuaValue::Boolean(true), LuaValue::Boolean(false), err])),
+        crate::dispatch::scheduler::Ran::Raised(err) => Ok(LuaMultiValue::from_iter([LuaValue::Boolean(true), LuaValue::Boolean(false), err])),
     }
 }

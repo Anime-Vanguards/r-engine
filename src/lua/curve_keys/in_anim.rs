@@ -1,12 +1,12 @@
-//! What the crate `anim` has of `lua::curve_keys`, which itself is in `services`
+//! The `lua::curve_keys` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::animation::curve::CUBIC;
-use crate::animation::curve::FloatKey;
-use crate::animation::curve::RotationKey;
-use crate::animation::curve::tick_of;
-use crate::animation::curve::time_of;
-use crate::value::Value;
+use crate::members::animation::curve::CUBIC;
+use crate::members::animation::curve::FloatKey;
+use crate::members::animation::curve::RotationKey;
+use crate::members::animation::curve::tick_of;
+use crate::members::animation::curve::time_of;
+use crate::members::value::Value;
 use glam::Affine3A;
 use glam::Quat;
 use mlua::prelude::*;
@@ -66,7 +66,7 @@ pub fn rotation_of(value: &LuaValue) -> Quat {
     if !matches!(&stored, Value::Dom(variant) if matches!(&**variant, rbx_dom_weak::types::Variant::CFrame(_))) {
         return Quat::IDENTITY;
     }
-    crate::animation::curve::kept_rotation(crate::animation::turns::from_matrix(&frame::affine_of(Some(&stored)).matrix3))
+    crate::members::animation::curve::kept_rotation(crate::members::animation::turns::from_matrix(&frame::affine_of(Some(&stored)).matrix3))
 }
 
 pub fn rotation_value(lua: &Lua, engine: &Engine, rotation: Quat) -> LuaResult<LuaValue> {

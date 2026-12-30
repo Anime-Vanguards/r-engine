@@ -16,7 +16,7 @@
 //!   Color3`, `Variant cast failed`).
 
 
-use crate::{
+use crate::gui_state::{
     Engine, Reflection, reflection::{EngineType, Limits, PropertyInfo, ScriptType}, value::{ContentValue, Str, Value},
 };
 use rbx_dom_weak::types::{self as dom, Variant};
@@ -192,7 +192,7 @@ pub(crate) fn cast(engine: &Engine, info: &PropertyInfo, value: &Value) -> Cast 
         ScriptType::String => {
             let text = match value {
                 Value::String(text) => text.clone(),
-                Value::Number(number) => Str::from(crate::lua::convert::cast_number_text(*number)),
+                Value::Number(number) => Str::from(crate::gui_state::lua::convert::cast_number_text(*number)),
                 Value::Bool(on) => Str::from(if *on { "true" } else { "false" }),
                 Value::Color3(color) => {
                     let g = |channel: f32| lune_roblox::datatypes::types::format_g(channel as f64, 6);
@@ -223,7 +223,7 @@ pub(crate) fn cast(engine: &Engine, info: &PropertyInfo, value: &Value) -> Cast 
             _ => Cast::Failed(failed(value, "BrickColor")),
         },
         ScriptType::Vector2 => match value {
-            Value::Vector2(vector) => Cast::Value(Value::Vector2(crate::lua::convert::vector2_for(info, *vector))),
+            Value::Vector2(vector) => Cast::Value(Value::Vector2(crate::gui_state::lua::convert::vector2_for(info, *vector))),
             _ => Cast::Failed(failed(value, "Vector2")),
         },
         ScriptType::Content => match value {
@@ -267,7 +267,7 @@ pub(crate) fn cast_legacy(engine: &Engine, legacy: &PropertyInfo, current: &Prop
         },
         ScriptType::EnumItem => match value {
             Value::EnumItem(item) if Some(engine.reflection.enum_item_info(*item).enum_type) == legacy.enum_type => {
-                Cast::Value(Value::Font(Rc::new(crate::lua::types::font_from_enum(engine, *item))))
+                Cast::Value(Value::Font(Rc::new(crate::gui_state::lua::types::font_from_enum(engine, *item))))
             }
             _ => Cast::Failed("Variant cast failed".into()),
         },

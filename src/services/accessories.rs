@@ -80,7 +80,7 @@ use std::rc::Rc;
 use rbx_dom_weak::types::{self as dom, Variant};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::{ClassId, Hooks, InstanceId, NameId, Reflection, State, instance as core, scheduler::Muted, value::Value};
+use crate::dispatch::{ClassId, Hooks, InstanceId, NameId, Reflection, State, instance as core, scheduler::Muted, value::Value};
 
 #[doc(hidden)]
 pub use r_engine_kinds::services::accessories::in_kinds;
@@ -246,7 +246,7 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
     if receiving && (was_placed || !placed || !within(old_chain) || is_a(state, reflection, id, names.humanoid)) {
         return;
     }
-    if state.collection.accessories.server && !state.dom.at(id).has(crate::dom::flags::DESTROYED) {
+    if state.collection.accessories.server && !state.dom.at(id).has(crate::dispatch::dom::flags::DESTROYED) {
         // A Handle added after its accessory, or taken away from it. Renaming a part alone does neither.
         if is_a(state, reflection, id, names.base_part) {
             if state.collection.accessories.loose.holds(id) {
@@ -287,7 +287,7 @@ fn moved_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: 
     }
     // (a subtree coming into the Workspace: each character in it joins the accessories it holds. One that a server or an edit session takes
     // out of the DataModel loses them, but not one that goes to ReplicatedStorage, and none on a client: accessory_joints_brought.luau)
-    let out = was_placed && joins && !state.dom.at(id).has(crate::dom::flags::DESTROYED) && !within(new_chain);
+    let out = was_placed && joins && !state.dom.at(id).has(crate::dispatch::dom::flags::DESTROYED) && !within(new_chain);
     if !out && (!placed || was_placed) || state.dom.at(id).children.is_empty() {
         return;
     }
@@ -371,7 +371,7 @@ fn part_with(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &
             && let met = meets(state, reflection, names, holder, &body.points, handle)
             && let Some(joint) = fitting(state, reflection, names, &body.welds, handle, met, r15)
         {
-            price += crate::cost::created(reflection, state.dom.at(joint).class) + crate::cost::DESTROYED;
+            price += crate::dispatch::cost::created(reflection, state.dom.at(joint).class) + crate::dispatch::cost::DESTROYED;
             super::players::destroy_tree(state, reflection, hooks, joint);
         }
     }
@@ -386,14 +386,14 @@ pub(crate) fn arrive_saved(state: &State) -> bool {
 
 /// The accessories of those of the place's own characters that no resize brings in, whose Humanoids are among `humanoids`, are joined to
 /// them. (A client that runs alone has them as its server would send them)
-pub(crate) fn saved(engine: &crate::Engine, humanoids: &[InstanceId]) {
+pub(crate) fn saved(engine: &crate::dispatch::Engine, humanoids: &[InstanceId]) {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let reflection = &engine.reflection;
     let Some(names) = state.collection.accessories.names.filter(|_| arrive_saved(state)) else { return };
     let mut found: Vec<(InstanceId, InstanceId)> = humanoids
         .iter()
-        .filter(|&&humanoid| !crate::world::physics::humanoid::scale::in_services::scaled(state, humanoid))
+        .filter(|&&humanoid| !crate::dispatch::world::physics::humanoid::scale::in_services::scaled(state, humanoid))
         .filter_map(|&humanoid| Some((worn(engine, state, &names, humanoid, false, false).filter(|(_, held)| !held.is_empty())?.0, humanoid)))
         .collect();
     found.sort_by_key(|&(holder, _)| state.dom.at(holder).serial);
@@ -408,7 +408,7 @@ pub(crate) fn saved(engine: &crate::Engine, humanoids: &[InstanceId]) {
 fn pay(state: &State, price: f64) {
     if price > 0.0 {
         state.sched.charge(price);
-        crate::boundary::add_cost(price);
+        crate::dispatch::boundary::add_cost(price);
     }
 }
 
@@ -473,7 +473,7 @@ fn handle_of(state: &State, reflection: &Reflection, names: &Names, accessory: I
 }
 
 /// The place brings in loose accessories even when it has no Humanoid. A client on its own sees what the server would send.
-pub(crate) fn loose_saved(engine: &crate::Engine) {
+pub(crate) fn loose_saved(engine: &crate::dispatch::Engine) {
     let state = &mut *engine.state.borrow_mut();
     let Some(names) = state.collection.accessories.names.filter(|_| arrive_saved(state)) else { return };
     let Some(workspace) = state.collection.departures.workspace() else { return };
@@ -483,7 +483,7 @@ pub(crate) fn loose_saved(engine: &crate::Engine) {
     for kind in names.kinds.into_iter().flatten() {
         if state.dom.tracked_count(kind) == 0 { continue; }
         for gear in state.dom.instances_of_class(kind) {
-            if state.dom.is_descendant_of(gear, game) && !crate::loopback::is_copy(engine, gear) {
+            if state.dom.is_descendant_of(gear, game) && !crate::dispatch::loopback::is_copy(engine, gear) {
                 let placed = state.dom.is_descendant_of(gear, workspace);
                 listen(state, &engine.reflection, &hooks, &names, gear, true, placed);
             }
@@ -528,7 +528,7 @@ fn untouchable(state: &mut State, reflection: &Reflection, hooks: &Hooks, names:
 }
 
 /// The Humanoid's model and the accessories it holds, including a loopback client's copies as the character comes in.
-fn worn(engine: &crate::Engine, state: &State, names: &Names, humanoid: InstanceId, entering: bool, resized: bool) -> Option<(InstanceId, Vec<InstanceId>)> {
+fn worn(engine: &crate::dispatch::Engine, state: &State, names: &Names, humanoid: InstanceId, entering: bool, resized: bool) -> Option<(InstanceId, Vec<InstanceId>)> {
     let reflection = &engine.reflection;
     if names.kinds.iter().flatten().all(|&kind| state.dom.tracked_count(kind) == 0) {
         return None;
@@ -539,7 +539,7 @@ fn worn(engine: &crate::Engine, state: &State, names: &Names, humanoid: Instance
     if !is_a(state, reflection, holder, names.model) || !rejoins && humanoid_of(state, reflection, names, holder) != Some(humanoid) {
         return None;
     }
-    let held = held_by(state, reflection, names, holder).filter(|&child| entering || !crate::loopback::is_copy(engine, child));
+    let held = held_by(state, reflection, names, holder).filter(|&child| entering || !crate::dispatch::loopback::is_copy(engine, child));
     Some((holder, held.collect()))
 }
 
@@ -549,7 +549,7 @@ fn worn(engine: &crate::Engine, state: &State, names: &Names, humanoid: Instance
 /// in joins them by the scales it brought, whatever a Size handler did to them or to its AutomaticScalingEnabled meanwhile
 /// (loopback/rig_resize_accessories.luau)
 #[doc(hidden)]
-pub fn scaled(engine: &crate::Engine, humanoid: InstanceId, brought: Option<Brought>, enabled: bool, resized: bool) {
+pub fn scaled(engine: &crate::dispatch::Engine, humanoid: InstanceId, brought: Option<Brought>, enabled: bool, resized: bool) {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let reflection = &engine.reflection;
@@ -580,7 +580,7 @@ pub fn scaled(engine: &crate::Engine, humanoid: InstanceId, brought: Option<Brou
 /// The Humanoid `humanoid`'s scales sized its R15 body: the Handles of the accessories joined to it are sized with the part each is
 /// joined to. Those of one that comes into the Workspace are as they are joined ([`scaled`])
 #[doc(hidden)]
-pub fn fit(engine: &crate::Engine, humanoid: InstanceId) {
+pub fn fit(engine: &crate::dispatch::Engine, humanoid: InstanceId) {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let reflection = &engine.reflection;
@@ -679,7 +679,7 @@ fn unjoin(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Nam
 }
 
 /// A character's attachments by name, the first that would meet a Handle's of each: (its place in that order, itself, its part)
-type Points = FxHashMap<crate::value::Str, (usize, InstanceId, InstanceId)>;
+type Points = FxHashMap<crate::dispatch::value::Str, (usize, InstanceId, InstanceId)>;
 
 /// What the accessories a call joins meet on a character: one look over it for all of them
 struct Body {
@@ -827,7 +827,7 @@ fn join(state: &mut State, reflection: &Reflection, hooks: &Hooks, names: &Names
     let fits = fitting(state, reflection, names, &body.welds, handle, (found, head), r15);
     let (joint, parent) = fits.map_or_else(|| made_joint(state, reflection, names, (accessory, handle), (found, head), r15), |joint| (joint, handle));
     core::raw_set(state, reflection, hooks, handle, names.can_collide, Value::Bool(false));
-    let price = if fits.is_none() { crate::cost::created(reflection, state.dom.at(joint).class) + if joined { crate::cost::DESTROYED } else { 0.0 } } else { 0.0 };
+    let price = if fits.is_none() { crate::dispatch::cost::created(reflection, state.dom.at(joint).class) + if joined { crate::dispatch::cost::DESTROYED } else { 0.0 } } else { 0.0 };
     if fits.is_none() {
         let _ = core::set_parent(state, reflection, hooks, joint, Some(parent));
     } else if let Some(met) = found {

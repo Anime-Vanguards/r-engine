@@ -1,4 +1,4 @@
-//! What the crate `anim` has of `lua::actors`, which itself is in `script`
+//! The `lua::actors` operations compiled in `r-engine-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -6,15 +6,15 @@ use std::rc::Rc;
 use super::super::none;
 
 /// Actor:BindToMessage / BindToMessageParallel / SendMessage.
-pub fn install(engine: &Rc<Engine>, behaviors: &mut crate::services::Behaviors) {
+pub fn install(engine: &Rc<Engine>, behaviors: &mut crate::members::services::Behaviors) {
     let reflection = engine.reflection.clone();
     let Some(actor) = reflection.class_id("Actor") else { return };
     for (member, parallel) in [("BindToMessage", false), ("BindToMessageParallel", true)] {
         let Some(name) = reflection.name_id(member) else { continue };
-        behaviors.add_method(actor, name, crate::services::method(move |lua, engine, id, args| bind(lua, engine, id, args, member, parallel)));
+        behaviors.add_method(actor, name, crate::members::services::method(move |lua, engine, id, args| bind(lua, engine, id, args, member, parallel)));
     }
     if let Some(name) = reflection.name_id("SendMessage") {
-        behaviors.add_method(actor, name, crate::services::method(send_message));
+        behaviors.add_method(actor, name, crate::members::services::method(send_message));
     }
 }
 
@@ -36,13 +36,13 @@ fn send_message(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args) -> 
         LuaValue::Nil => return raise("Argument 1 missing or nil"),
         value => super::super::convert::string_param(lua, engine, value, 1, true)?,
     };
-    if !crate::services::in_data_model(&engine.state.borrow(), id) {
+    if !crate::members::services::in_data_model(&engine.state.borrow(), id) {
         return raise("Actor:SendMessage may only be called on Actors attached to the DataModel.");
     }
     let price = message_price(&sent) + topic.len() as f64 * TOPIC_BYTE + topic.len().min(1000) as f64 * TOPIC_FIRST_BYTE;
     if price > 0.0 {
         engine.state.borrow().sched.charge(price);
-        crate::boundary::add_cost(price);
+        crate::members::boundary::add_cost(price);
     }
     // (sent from another VM, its functions arrive as ones that raise when called: [`across`])
     if has_function && (unsafe { super::super::vms::studio_thread_in(engine, lua.state()) } || caller_vm(lua) != Some(Vm::Actor(vm_key(id)))) {

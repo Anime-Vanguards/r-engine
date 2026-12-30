@@ -344,8 +344,8 @@ pub unsafe fn require_body(state: *mut ffi::lua_State) -> c_int {
                 };
                 if pushed {
                     drop(refs);
-                    crate::profiler::caches::hit(crate::profiler::caches::Cache::Requires);
-                    engine.state.borrow().sched.charge(crate::cost::REQUIRE_KEPT);
+                    crate::runtime::profiler::caches::hit(crate::runtime::profiler::caches::Cache::Requires);
+                    engine.state.borrow().sched.charge(crate::runtime::cost::REQUIRE_KEPT);
                     return 1;
                 }
             }

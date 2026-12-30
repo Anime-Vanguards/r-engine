@@ -1,10 +1,10 @@
-//! What the crate `physics` has of `services::starting`, which itself is in `services`
+//! The `services::starting` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::reflection::K;
-use crate::reflection::NameId;
-use crate::value::Str;
-use crate::value::Value;
+use crate::spatial::reflection::K;
+use crate::spatial::reflection::NameId;
+use crate::spatial::value::Str;
+use crate::spatial::value::Value;
 
 #[doc(hidden)]
 pub fn create(state: &mut State, reflection: &Reflection, class_name: &str, name: &str) -> Option<InstanceId> {

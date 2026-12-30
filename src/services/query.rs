@@ -18,14 +18,14 @@ use mlua::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Behaviors, method, values};
-use crate::{Engine, InstanceId, lua::{Flow, instance::get, instance_value, raise, typeof_value}, project};
+use crate::dispatch::{Engine, InstanceId, lua::{Flow, instance::get, instance_value, raise, typeof_value}, project};
 
 #[doc(hidden)]
 pub use r_engine_kinds::services::query::in_kinds;
 #[doc(hidden)]
-pub use r_engine_world::services::query::in_world;
+pub use crate::scene::services::query::in_world;
 #[doc(hidden)]
-pub use r_engine_gui::services::query::in_gui;
+pub use crate::gui_state::services::query::in_gui;
 #[doc(hidden)]
 pub use in_kinds::{Compound, MAX_NESTED, Selector, Step, parse_collection, parse_list};
 #[doc(hidden)]
@@ -77,7 +77,7 @@ impl std::error::Error for QueryError {}
 
 impl From<LuaError> for QueryError {
     fn from(error: LuaError) -> Self {
-        QueryError { message: crate::scheduler::error_message(&error) }
+        QueryError { message: crate::dispatch::scheduler::error_message(&error) }
     }
 }
 
@@ -262,10 +262,10 @@ fn query_descendants(lua: &Lua, engine: &Rc<Engine>, root: InstanceId, list: &[S
         let slice = std::slice::from_ref(selector);
         let marks = allows_has_marks(selector)
             .then(|| HasMarks { root, credit: Cell::new(HAS_WALK_CREDIT + 1), extended: Cell::new(false), lists: RefCell::default() });
-        let marks = if crate::testing::on() { marks.and_then(watched::configure_marks) } else { marks };
+        let marks = if crate::dispatch::testing::on() { marks.and_then(watched::configure_marks) } else { marks };
         let count = Matcher { lua, engine, marks: marks.as_ref() }.collect(root, slice, root, &mut result)?;
         visited.get_or_insert(count);
-        if crate::testing::on() && let Some(marks) = &marks { watched::record_marks(&marks.lists.borrow()); }
+        if crate::dispatch::testing::on() && let Some(marks) = &marks { watched::record_marks(&marks.lists.borrow()); }
     }
     Ok((result, visited))
 }
@@ -294,7 +294,7 @@ impl Matcher<'_> {
             let actual = if *attribute {
                 let stored = self.engine.state.borrow().dom.at(id).attribute(name.as_bytes()).cloned();
                 match stored {
-                    Some(value) => crate::lua::convert::to_lua(self.lua, self.engine, &value)?,
+                    Some(value) => crate::dispatch::lua::convert::to_lua(self.lua, self.engine, &value)?,
                     None => LuaValue::Nil,
                 }
             } else {
@@ -332,7 +332,7 @@ impl Matcher<'_> {
             return Match::No;
         }
         while sink.marks.insert(p) && Some(p) != scope {
-            if crate::testing::on() { watched::count_visit(); }
+            if crate::dispatch::testing::on() { watched::count_visit(); }
             let Some(next) = self.parent(p) else { break };
             p = next;
         }
@@ -386,7 +386,7 @@ impl Matcher<'_> {
         }
         let mut current = self.parent(node);
         while let Some(c) = current {
-            if crate::testing::on() { watched::count_visit(); }
+            if crate::dispatch::testing::on() { watched::count_visit(); }
             if Some(c) == scope {
                 break;
             }
@@ -458,7 +458,7 @@ impl Matcher<'_> {
                 let p = dom.at(node).parent.expect("walk visits descendants");
                 if cursor != p {
                     while cursor != p {
-                        if crate::testing::on() { watched::count_visit(); }
+                        if crate::dispatch::testing::on() { watched::count_visit(); }
                         cursor = dom.at(cursor).parent.expect("previous path contains parent");
                         depth -= 1;
                     }
@@ -507,7 +507,7 @@ impl Matcher<'_> {
     fn walk(&self, node: InstanceId, mut visit: impl FnMut(InstanceId) -> LuaResult<bool>) -> LuaResult<()> {
         let mut stack: Vec<InstanceId> = self.engine.state.borrow().dom.at(node).children.iter().rev().copied().collect();
         while let Some(child) = stack.pop() {
-            if crate::testing::on() { watched::count_visit(); }
+            if crate::dispatch::testing::on() { watched::count_visit(); }
             if !visit(child)? {
                 break;
             }
@@ -522,7 +522,7 @@ fn comparison_error(message: &str) -> bool {
 }
 
 /// Whether `id` has every tag the last step of one of `list`'s selectors asks for
-pub(super) fn tags_match(state: &crate::State, id: InstanceId, list: &[Selector]) -> bool {
+pub(super) fn tags_match(state: &crate::dispatch::State, id: InstanceId, list: &[Selector]) -> bool {
     let tags = &state.dom.at(id).cold().tags;
     list.iter().any(|selector| selector.steps.last().is_some_and(|step| step.compound.tags.iter().all(|tag| tags.iter().any(|held| held.as_bytes() == tag.as_bytes()))))
 }
@@ -574,7 +574,7 @@ pub(super) fn compared(list: &[Selector]) -> (bool, Vec<String>, Vec<String>) {
 pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let Some(base) = reflection.class_id("Instance") else { return };
-    let cache: RefCell<crate::value::TextMap<Vec<u8>, Rc<Query>>> = RefCell::default();
+    let cache: RefCell<crate::dispatch::value::TextMap<Vec<u8>, Rc<Query>>> = RefCell::default();
     let query = move |lua: &Lua, engine: &Rc<Engine>, id: InstanceId, text: &[u8]| -> Result<(Vec<InstanceId>, Option<usize>), Flow> {
         project::materialize_deep(engine, id);
         let cached = cache.borrow().get(text).cloned();
@@ -607,14 +607,14 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             {
                 let state = engine.state.borrow();
                 let queried = visited.unwrap_or_else(|| state.dom.descendants(id).len());
-                let mut seconds = queried as f64 * crate::cost::QUERIED + found.len() as f64 * crate::cost::QUERY_FOUND;
+                let mut seconds = queried as f64 * crate::dispatch::cost::QUERIED + found.len() as f64 * crate::dispatch::cost::QUERY_FOUND;
                 let mut touched = state.sched.touched.borrow_mut();
                 touched.count(|ops| ops.queries += 1);
-                seconds += touched.first_path(crate::cost::Path::Query)
-                    + if cold { touched.cold(crate::cost::QUERY_COLD, crate::cost::ColdKey::Instance(id.index, state.dom.at(id).class)) } else { 0.0 };
+                seconds += touched.first_path(crate::dispatch::cost::Path::Query)
+                    + if cold { touched.cold(crate::dispatch::cost::QUERY_COLD, crate::dispatch::cost::ColdKey::Instance(id.index, state.dom.at(id).class)) } else { 0.0 };
                 drop(touched);
                 state.sched.charge(seconds);
-                crate::boundary::add_cost(seconds);
+                crate::dispatch::boundary::add_cost(seconds);
             }
             let table = lua.create_table_with_capacity(found.len(), 0)?;
             for id in found {
@@ -629,7 +629,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
 /// tools/parity/probes/service_answers.luau): a string, or a number as its text; anything else raises at the calling line,
 /// "invalid argument #2 (string expected, got boolean)", and no argument at all "missing argument #2 (string expected)". Called
 /// through the method read as a value, the message names it: "invalid argument #2 to 'QueryDescendants' (...)".
-fn selector(lua: &Lua, engine: &Engine, args: &crate::lua::Args) -> Result<Vec<u8>, Flow> {
+fn selector(lua: &Lua, engine: &Engine, args: &crate::dispatch::lua::Args) -> Result<Vec<u8>, Flow> {
     let value = args.get(1);
     match value {
         LuaValue::String(text) => return Ok(text.as_bytes().to_vec()),
@@ -650,7 +650,7 @@ fn selector(lua: &Lua, engine: &Engine, args: &crate::lua::Args) -> Result<Vec<u
     };
     let to = if named { " to 'QueryDescendants'" } else { "" };
     if args.len() < 2 {
-        return crate::lua::raise_at_caller(format!("missing argument #2{to} (string expected)"));
+        return crate::dispatch::lua::raise_at_caller(format!("missing argument #2{to} (string expected)"));
     }
-    crate::lua::raise_at_caller(format!("invalid argument #2{to} (string expected, got {})", crate::lua::typeof_value(engine, value)))
+    crate::dispatch::lua::raise_at_caller(format!("invalid argument #2{to} (string expected, got {})", crate::dispatch::lua::typeof_value(engine, value)))
 }

@@ -1,4 +1,4 @@
-//! What the crate `motion` has of `services`, which itself is in `services`
+//! The `services` operations compiled in `r-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -20,11 +20,11 @@ pub fn install(engine: &Rc<Engine>) {
     documented::install(&mut behaviors, &reflection);
     install_run_service(engine, &mut behaviors, &reflection, &options);
     install_topbar(engine);
-    crate::lua::actors::install(engine, &mut behaviors);
-    crate::scripts::install(engine);
+    crate::startup::lua::actors::install(engine, &mut behaviors);
+    crate::startup::scripts::install(engine);
     // Studio 0.751 and 0.752 refuse the call before reading either argument (docs/engine.md, ScriptService).
     if let (Some(service), Some(n)) = (class(&reflection, "ScriptService"), name(&reflection, "ResolveModulePath")) {
-        behaviors.add_method(service, n, method(|_, _, _, _| crate::lua::raise_at_caller("ScriptService:ResolveModulePath is not enabled")));
+        behaviors.add_method(service, n, method(|_, _, _, _| crate::startup::lua::raise_at_caller("ScriptService:ResolveModulePath is not enabled")));
     }
 
     tween::install(engine, &mut behaviors);
@@ -35,12 +35,12 @@ pub fn install(engine: &Rc<Engine>) {
     teams::install(engine, &mut behaviors);
     localization::install(engine, &mut behaviors);
     settings::install(engine, &mut behaviors);
-    crate::animation::install(engine, &mut behaviors);
-    crate::meshes::install(engine, &mut behaviors);
-    crate::world::csg::install(engine, &mut behaviors);
+    crate::startup::animation::install(engine, &mut behaviors);
+    crate::startup::meshes::install(engine, &mut behaviors);
+    crate::startup::world::csg::install(engine, &mut behaviors);
     input_actions::install(engine, &mut behaviors);
-    crate::path2d::install(engine, &mut behaviors);
-    crate::styles::install(engine, &mut behaviors);
+    crate::startup::path2d::install(engine, &mut behaviors);
+    crate::startup::styles::install(engine, &mut behaviors);
     query::install(engine, &mut behaviors);
     // (on every side: a playing client answers its members as a server does, measured)
     encoding::install(engine, &mut behaviors);
@@ -79,7 +79,7 @@ pub fn install(engine: &Rc<Engine>) {
 }
 
 #[inline(never)]
-fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::startup::Options) {
     // RunService: frame events (measured in Studio). Edit mode: Heartbeat ~240 Hz;
     // per render step the BindToRenderStep callbacks, the tween step, then RenderStepped before
     // PreRender. PreAnimation / Stepped / PreSimulation / PostSimulation never fire in edit mode.
@@ -92,7 +92,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         let mode_edit = options.edit_mode();
         let server = options.server();
         // (Studio's edit DataModel, `--run-context edit`, is both sides: the same documentation's table, not measured)
-        let both = options.run_context == crate::RunContext::Edit;
+        let both = options.run_context == crate::startup::RunContext::Edit;
         let studio = options.studio;
         behaviors.add_method(run_service, K::IsStudio as NameId, constant(move |_| Ok(LuaValue::Boolean(studio))));
         behaviors.add_method(run_service, K::IsClient as NameId, constant(move |_| Ok(LuaValue::Boolean(!server))));
@@ -110,7 +110,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             let status = if server || mode_edit || both { "Authoritative" } else { "None" };
             let item = reflection.enum_item("PredictionStatus", status);
             behaviors.add_method(run_service, n, method(move |lua, engine, _, _| match item {
-                Some(item) => Ok(values([crate::lua::enum_item_value(lua, engine, item)?])),
+                Some(item) => Ok(values([crate::startup::lua::enum_item_value(lua, engine, item)?])),
                 None => Ok(none()),
             }));
             behaviors.check_arguments(run_service, n);
@@ -169,7 +169,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                     LuaValue::Nil => return raise("Argument 1 missing or nil"),
                     value => return raise(format!("Unable to cast {} to Function", cast_name(engine, value))),
                 };
-                let signal = crate::lua::types::new_signal(engine, member);
+                let signal = crate::startup::lua::types::new_signal(engine, member);
                 let connection = engine.state.borrow_mut().signals.connect_with(signal, callback.clone(), false, false);
                 {
                     let mut guard = bindings.borrow_mut();
@@ -182,27 +182,27 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                     };
                     list.push(binding);
                     // (a stable sort: equal priorities keep their bind order)
-                    crate::sort::by(list, |a, b| a.priority.cmp(&b.priority));
+                    crate::startup::sort::by(list, |a, b| a.priority.cmp(&b.priority));
                     *snap = Rc::from(list.as_slice());
                 }
-                let userdata = lua.create_any_userdata(crate::lua::types::LConnection(connection))?;
+                let userdata = lua.create_any_userdata(crate::startup::lua::types::LConnection(connection))?;
                 Ok(values([LuaValue::UserData(userdata)]))
             }));
         }
         for member in ["BindToSimulationParallel", "BindToAnimationParallel"] {
             let Some(n) = name(reflection, member) else { continue };
             behaviors.add_method(run_service, n, method(move |lua, engine, _, _| {
-                if !crate::lua::actors::caller_in_actor(lua) {
+                if !crate::startup::lua::actors::caller_in_actor(lua) {
                     // SAFETY: the running thread's state, valid while the callback runs
-                    return raise(if unsafe { crate::lua::script_of_thread(lua.state()) }.is_some() {
+                    return raise(if unsafe { crate::startup::lua::script_of_thread(lua.state()) }.is_some() {
                         format!("RunService:{member}: The calling script must be rooted under an Actor.")
                     } else {
                         format!("Function RunService:{member} can only be used inside scripts")
                     });
                 }
                 engine.missing(lua, "RunService", member)?;
-                let signal = crate::lua::types::new_signal(engine, member);
-                Ok(values([crate::lua::stand_ins::connection(lua, engine, signal)?]))
+                let signal = crate::startup::lua::types::new_signal(engine, member);
+                Ok(values([crate::startup::lua::stand_ins::connection(lua, engine, signal)?]))
             }));
         }
         // (no prediction resimulates here: measured false on a playing client)
@@ -232,7 +232,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 return Ok(());
             }
             // Camera:Interpolate's step: at the start of the render step, before the bindings (world/camera_moves.rs)
-            crate::world::camera_moves::step(engine, delta);
+            crate::startup::world::camera_moves::step(engine, delta);
             let Some((snapshot, idle)) = ({
                 let mut held = hook_steps.borrow_mut();
                 held.snapshot().map(|snapshot| (snapshot, held.idle.clone()))
@@ -246,16 +246,16 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 if camera_pending && step.priority >= 200 {
                     camera_pending = false;
                     if !engine.state.borrow().joints.unread.is_clear()
-                        && crate::world::camera::current(engine).is_some_and(|id| !crate::world::camera::scriptable(engine, id))
+                        && crate::startup::world::camera::current(engine).is_some_and(|id| !crate::startup::world::camera::scriptable(engine, id))
                     {
-                        crate::world::joints::unread::all_read(engine);
+                        crate::startup::world::joints::unread::all_read(engine);
                     }
                 }
                 // Unbound by an earlier callback of this render step: skipped
                 if step.live.get() {
                     // (a binding's call, booked to it: cost.rs RENDER_STEP_DISPATCH)
                     let thread = binding_thread(lua, &idle, &step.callback, step.binder.as_ref())?;
-                    super::super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::cost::RENDER_STEP_DISPATCH, 0);
+                    super::super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::startup::cost::RENDER_STEP_DISPATCH, 0);
                     super::super::scheduler::resume(lua, engine, &thread, LuaMultiValue::from_iter([LuaValue::Number(delta)]));
                     binding_ran(&idle, thread);
                 }
@@ -298,8 +298,8 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             // server: after the last frame's PostSimulation handlers; world/sound.rs)
             // (the audio graph's step beside it: what waited for it, AudioPlayers' loads and ends, where emitters and listeners are:
             // services/audio.rs)
-            let sounds = crate::world::sound::due(engine) && crate::luau_profile::engine_step("sounds", || crate::world::sound::step(engine));
-            let audio = audio::due(engine) && crate::luau_profile::engine_step("audio", || audio::step(engine));
+            let sounds = crate::startup::world::sound::due(engine) && crate::startup::luau_profile::engine_step("sounds", || crate::startup::world::sound::step(engine));
+            let audio = audio::due(engine) && crate::startup::luau_profile::engine_step("audio", || audio::step(engine));
             if sounds || audio {
                 let point = super::super::scheduler::resumption_point(engine);
                 super::super::scheduler::flush_deferred(lua, engine)?;
@@ -312,25 +312,25 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
             } else {
                 super::super::scheduler::resumption_point(engine)
             };
-            crate::animation::registered_arrivals(engine);
+            crate::startup::animation::registered_arrivals(engine);
             fire_frame_event(lua, engine, K::PreAnimation as NameId, &[Value::Number(delta)])?;
-            // The Animator step: AnimationTracks pose their rigs' joints (crate::animation)
-            crate::luau_profile::engine_step("animation", || crate::animation::step(engine, delta));
-            // (the Humanoids' state machines, their events in the same flush: crate::world::humanoid)
-            crate::luau_profile::engine_step("humanoids", || crate::world::humanoid::step(lua, engine, delta))?;
+            // The Animator step: AnimationTracks pose their rigs' joints (crate::startup::animation)
+            crate::startup::luau_profile::engine_step("animation", || crate::startup::animation::step(engine, delta));
+            // (the Humanoids' state machines, their events in the same flush: crate::startup::world::humanoid)
+            crate::startup::luau_profile::engine_step("humanoids", || crate::startup::world::humanoid::step(lua, engine, delta))?;
             // (a client's character sounds take the states it changed, before their handlers run: world/character_sounds.rs)
-            crate::world::character_sounds::take_moves(engine, true);
+            crate::startup::world::character_sounds::take_moves(engine, true);
             super::super::scheduler::flush_deferred(lua, engine)?;
             // (each frame event's parallel point follows the flush of its handlers' deferred work: lua/actors.rs)
             super::super::lua::actors::parallel_point(lua, engine)?;
             drop(point);
             // (a client has placed every part by Stepped, a server not: weld_places_changed.luau)
             if !engine.options.server() {
-                crate::world::joints::unread::all_read(engine);
+                crate::startup::world::joints::unread::all_read(engine);
             }
             let point = super::super::scheduler::quiet_point(engine);
             // (a client's character sounds' frame, before Stepped's handlers: world/character_sounds.rs)
-            crate::world::character_sounds::step(engine, delta);
+            crate::startup::world::character_sounds::step(engine, delta);
             // A play-mode terrain edit is visible to casts by PreSimulation, even with physics disabled.
             engine.state.borrow_mut().terrain.step_surface();
             // (PreSimulation's handlers are those it has as Stepped fires: one a Stepped handler connects runs from the next frame; Roblox
@@ -363,21 +363,21 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                 }
             }
             // Motor6D.Transform: applied in a batch after PreSimulation (Roblox's Motor6D docs)
-            crate::luau_profile::engine_step("joints", || crate::world::joints::step_transforms(engine));
+            crate::startup::luau_profile::engine_step("joints", || crate::startup::world::joints::step_transforms(engine));
             // (the legacy motors turn toward their DesiredAngle: world/joints.rs step_motors)
-            crate::luau_profile::engine_step("joints", || crate::world::joints::step_motors(engine, now, delta));
-            let physics_signals = crate::luau_profile::engine_step("physics", || {
+            crate::startup::luau_profile::engine_step("joints", || crate::startup::world::joints::step_motors(engine, now, delta));
+            let physics_signals = crate::startup::luau_profile::engine_step("physics", || {
                 if engine.options.physics {
-                    crate::world::physics::step(engine, delta)
+                    crate::startup::world::physics::step(engine, delta)
                 } else {
-                    crate::world::gravity::step(engine, delta);
+                    crate::startup::world::gravity::step(engine, delta);
                     false
                 }
             });
-            crate::world::joints::unread::all_read(engine);
-            crate::world::broadphase::index_parts(engine);
+            crate::startup::world::joints::unread::all_read(engine);
+            crate::startup::world::broadphase::index_parts(engine);
             // BindToCollisionSummaries: "Once per frame, after the simulation has stepped" (Roblox's BasePart reference)
-            let summaries = engine.options.physics && crate::world::physics::summaries::deliver(lua, engine)?;
+            let summaries = engine.options.physics && crate::startup::world::physics::summaries::deliver(lua, engine)?;
             // Both the touch and removal phase probes in Studio 0.747 delivered callbacks before PostSimulation.
             if physics_signals || summaries {
                 super::super::scheduler::flush_deferred(lua, engine)?;
@@ -400,7 +400,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         state.sched.add_idle_hook(Phase::Heartbeat, Rc::new(|lua, engine, delta| {
             let _point = super::super::scheduler::resumption_point(engine);
             fire_frame_event(lua, engine, K::Heartbeat as NameId, &[Value::Number(delta)])?;
-            if engine.options.physics { crate::world::physics::events::heartbeat(engine); }
+            if engine.options.physics { crate::startup::world::physics::events::heartbeat(engine); }
             super::super::scheduler::flush_deferred(lua, engine)
         }), heartbeat_idle);
     }
@@ -410,7 +410,7 @@ fn install_run_service(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
 /// (scheduler.rs skip_idle): no sound, audio, animation, Humanoid, joint or falling part to step, no handler of its events or of
 /// DistributedGameTime's change, no BulkMoveTo held for it. The step bindings are its hook's to check.
 fn simulation_idle(engine: &Engine) -> bool {
-    if engine.options.physics || crate::world::sound::due(engine) || audio::due(engine) || !crate::animation::idle(engine) {
+    if engine.options.physics || crate::startup::world::sound::due(engine) || audio::due(engine) || !crate::startup::animation::idle(engine) {
         return false;
     }
     let frame_events = [K::PreAnimation as NameId, K::Stepped as NameId, K::PreSimulation as NameId, K::PostSimulation as NameId];
@@ -423,9 +423,9 @@ fn simulation_idle(engine: &Engine) -> bool {
         [signals.event(K::Changed as NameId), signals.property(K::DistributedGameTime as NameId)].into_iter().flatten().any(|signal| state.signals.has_handlers(signal))
     });
     !game_time_heard
-        && crate::world::humanoid::idle(&state)
-        && crate::world::joints::idle(&state)
-        && crate::world::gravity::idle(&state)
+        && crate::startup::world::humanoid::idle(&state)
+        && crate::startup::world::joints::idle(&state)
+        && crate::startup::world::gravity::idle(&state)
 }
 
 #[inline(never)]
@@ -436,7 +436,7 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
     if let Some(container) = class(reflection, "LuaSourceContainer") {
         behaviors.add_getter(container, K::Source as NameId, getter(|lua, engine, id| match super::super::lua::modules::read_source(engine, id) {
             Ok(text) => Ok(LuaValue::String(lua.create_string(text.as_deref().unwrap_or_default())?)),
-            Err(problem) => Err(Flow::Error(crate::ScriptError::at_caller(problem))),
+            Err(problem) => Err(Flow::Error(crate::startup::ScriptError::at_caller(problem))),
         }));
     }
 
@@ -450,7 +450,7 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
             let Some(n) = name(reflection, member) else { continue };
             behaviors.add_method(c, n, method(move |lua, engine, id, args| {
                 let arguments: Vec<LuaValue> = args.0.iter().skip(skip).cloned().collect();
-                if let Err(refused) = crate::loopback::copier::capture_iter(lua, engine, arguments.iter(), args.0.len()) {
+                if let Err(refused) = crate::startup::loopback::copier::capture_iter(lua, engine, arguments.iter(), args.0.len()) {
                     return refused.raise();
                 }
                 // (FireClient's player is cast next, a parentless remote's too: no argument at all "Argument 1 missing or nil", a value
@@ -494,11 +494,11 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
             let price = super::super::lua::bindable::fire_price(&arguments);
             if price > 0.0 {
                 engine.state.borrow().sched.charge(price);
-                crate::boundary::add_cost(price);
+                crate::startup::boundary::add_cost(price);
             }
             // (a function reaches a receiver in another VM as one that raises: carry the sender's VM on the queued jobs; lua/vms.rs)
             let sender_vm = (has_function && super::super::lua::vms::split(engine)).then(|| super::super::lua::vms::running_vm_for(engine, lua));
-            core::fire_event_measured_from(&mut engine.state.borrow_mut(), id, K::Event as NameId, arguments, crate::cost::SignalKind::Bindable, sender_vm);
+            core::fire_event_measured_from(&mut engine.state.borrow_mut(), id, K::Event as NameId, arguments, crate::startup::cost::SignalKind::Bindable, sender_vm);
             Ok(none())
         }));
     }
@@ -563,7 +563,7 @@ fn install_remotes_and_http(behaviors: &mut Behaviors, reflection: &Reflection) 
         for member in ["GetAsync", "PostAsync", "RequestAsync"] {
             if let Some(n) = name(reflection, member) {
                 behaviors.add_method(http, n, method(move |_, engine, id, _| {
-                    if crate::lua::sides::side(engine) == Some(crate::lua::sides::Side::Client) {
+                    if crate::startup::lua::sides::side(engine) == Some(crate::startup::lua::sides::Side::Client) {
                         return raise(client_http_refusal(member));
                     }
                     let on = enabled.is_some_and(|enabled| engine.state.borrow().dom.boolean(id, enabled) == Some(true));

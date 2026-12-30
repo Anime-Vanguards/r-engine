@@ -1,7 +1,7 @@
-//! What the crate `guiserv` has of `services::context_actions`, which itself is in `guiserv`
+//! The `services::context_actions` operations compiled in `r-engine`.
 
 use super::*;
-use crate::reflection::ClassId;
+use crate::input::reflection::ClassId;
 
 /// Methods of `Names` that need what only this crate and those above it have
 pub(crate) trait NamesInGuiserv: ::core::marker::Sized {

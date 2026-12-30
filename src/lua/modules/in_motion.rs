@@ -1,7 +1,7 @@
 //! The built-in sources for boot packs and warmup, alongside the service stubs in Motion.
 
-use crate::loopback::remotes::in_kinds::LOOPBACK;
-use crate::lua::{globals::in_kinds::{PRELUDE, VECTOR3}, stubs::{RIGS_SOURCE, SERVER, SERVICES}};
+use crate::startup::loopback::remotes::in_kinds::LOOPBACK;
+use crate::startup::lua::{globals::in_kinds::{PRELUDE, VECTOR3}, stubs::{RIGS_SOURCE, SERVER, SERVICES}};
 
 #[doc(hidden)]
 pub fn engine_luau_sources() -> [&'static str; 6] {

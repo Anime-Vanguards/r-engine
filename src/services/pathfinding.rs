@@ -36,7 +36,7 @@ use glam::Vec3;
 use mlua::prelude::*;
 
 use super::{Behaviors, method, values};
-use crate::{
+use crate::behaviors::{
     Engine, InstanceId, cost,
     instance as core,
     lua::{Args, Flow, Ret, bindable, convert::{integer_i64, leading_number}, instance_value, none, raise},
@@ -81,14 +81,14 @@ pub fn answer(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         return Ok(());
     }
     for request in answered {
-        if !crate::scheduler::can_resume(engine, &request.thread) {
+        if !crate::behaviors::scheduler::can_resume(engine, &request.thread) {
             continue;
         }
         let path = request.path.unwrap_or_else(|| new_path(engine));
         compute(engine, path, request.start, request.finish);
         let results = if request.path.is_none() { values([instance_value(lua, engine, path)?]) } else { none() };
-        crate::scheduler::charge_dispatch_to(lua, engine, &request.thread, crate::cost::RESUMED_DELAY, 0);
-        crate::scheduler::resume_ready(lua, engine, &request.thread, results);
+        crate::behaviors::scheduler::charge_dispatch_to(lua, engine, &request.thread, crate::behaviors::cost::RESUMED_DELAY, 0);
+        crate::behaviors::scheduler::resume_ready(lua, engine, &request.thread, results);
     }
     Ok(())
 }
@@ -190,7 +190,7 @@ fn request(lua: &Lua, engine: &Engine, args: &Args, path: Option<InstanceId>) ->
         return raise(TOO_LONG);
     }
     let thread = lua.current_thread();
-    crate::lua::refuse_unyieldable(&thread, crate::lua::NOT_YIELDABLE)?;
+    crate::behaviors::lua::refuse_unyieldable(&thread, crate::behaviors::lua::NOT_YIELDABLE)?;
     charge(engine, cost::PATH_REQUEST);
     engine.state.borrow_mut().sched.pathfinding.push(Request { thread, due: None, path, start: start.into(), finish: finish.into() });
     Err(Flow::Yield)
@@ -199,7 +199,7 @@ fn request(lua: &Lua, engine: &Engine, args: &Args, path: Option<InstanceId>) ->
 /// Charges `seconds` of a call's work beyond its price (cost.rs method)
 fn charge(engine: &Engine, seconds: f64) {
     engine.state.borrow().sched.charge(seconds);
-    crate::boundary::add_cost(seconds);
+    crate::behaviors::boundary::add_cost(seconds);
 }
 
 /// A Vector3 argument: a Vector3, or a string of three parts or more between commas and semicolons, each read as a number from its
@@ -367,7 +367,7 @@ fn path_waypoints(lua: &Lua, engine: &Rc<Engine>, path: InstanceId) -> LuaResult
         let fields = lua.create_table()?;
         fields.raw_push(vector_value(waypoint.position))?;
         if let Some(item) = engine.reflection.enum_item("PathWaypointAction", action) {
-            fields.raw_push(crate::lua::enum_item_value(lua, engine, item)?)?;
+            fields.raw_push(crate::behaviors::lua::enum_item_value(lua, engine, item)?)?;
         }
         fields.raw_push(waypoint.label)?;
         list.raw_push(make.call::<LuaValue>(("PathWaypoint", fields))?)?;

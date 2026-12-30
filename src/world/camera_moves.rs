@@ -126,24 +126,7 @@ fn write(engine: &Engine, camera: InstanceId, name: NameId, transform: &Affine3A
 
 // PanUnits / TiltUnits
 
-/// An int argument as a client casts it: rounded half away from zero, the int's least past its range.
-#[doc(hidden)]
-pub fn int_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Result<i32, Flow> {
-    let value = args.get(at);
-    let number = match value {
-        LuaValue::Nil => return raise(format!("Argument {at} missing or nil")),
-        LuaValue::Number(number) => *number,
-        LuaValue::Integer(number) => *number as f64,
-        LuaValue::Boolean(on) => f64::from(u8::from(*on)),
-        LuaValue::String(_) => match lua.coerce_number(value.clone())? {
-            Some(number) => number,
-            None => return raise("Unable to cast string to int"),
-        },
-        other => return raise(format!("Unable to cast {} to int", camera::cast_name(engine, other))),
-    };
-    let rounded = number.round();
-    Ok(if (-2147483648.0..=2147483647.0).contains(&rounded) { rounded as i32 } else { i32::MIN })
-}
+pub use r_engine_engine::spatial::world::camera::in_physics::int_argument;
 
 /// Turns the camera about Focus: `turn` takes the look's (yaw, pitch) and gives the new ones.
 fn orbit(engine: &Engine, names: &Names, camera: InstanceId, tilting: bool, turn: impl Fn(f32, f32) -> (f32, f32)) -> bool {

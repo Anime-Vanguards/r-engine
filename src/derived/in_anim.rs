@@ -1,9 +1,9 @@
-//! What the crate `anim` has of `derived`, which itself is in `engine`
+//! The `derived` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::in_engine::Engine;
-use crate::services::in_engine::GetterFn;
-use crate::services::in_engine::SetterFn;
+use crate::members::in_engine::Engine;
+use crate::members::services::in_engine::GetterFn;
+use crate::members::services::in_engine::SetterFn;
 use std::rc::Rc;
 use super::super::lua::convert;
 use super::super::lua::raise;
@@ -18,9 +18,9 @@ pub fn view_behaviours(name: NameId, source: NameId, extra: f64, read: ReadFn, w
     let getter: GetterFn = Rc::new(move |lua, engine, id| {
         if extra > 0.0 {
             engine.state.borrow().sched.charge(extra);
-            crate::boundary::add_cost(extra);
+            crate::members::boundary::add_cost(extra);
         }
-        crate::world::joints::unread::property_read(engine, id, source);
+        crate::members::world::joints::unread::property_read(engine, id, source);
         let value = (read)(engine.state.borrow().dom.raw_get(id, source));
         Ok(convert::to_lua(lua, engine, &value)?)
     });
@@ -50,7 +50,7 @@ pub fn add_view(engine: &Rc<Engine>, class_name: &str, name_str: &str, source: &
     let (Some(class), Some(name), Some(source)) = (reflection.class_id(class_name), reflection.name_id(name_str), reflection.name_id(source)) else {
         return false;
     };
-    let extra = crate::cost::read_property_extra(name_str);
+    let extra = crate::members::cost::read_property_extra(name_str);
     let (getter, setter) = view_behaviours(name, source, extra, read.clone(), write.clone());
     {
         let mut behaviors = engine.behaviors.borrow_mut();

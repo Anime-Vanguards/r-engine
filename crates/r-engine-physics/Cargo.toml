@@ -16,25 +16,17 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-vm/jit", "r-engine-luacore/jit", "r-engine-solver/jit", "r-engine-kinds/jit", "r-engine-engine/jit"]
-bundles = ["r-engine-vm/bundles", "r-engine-luacore/bundles", "r-engine-solver/bundles", "r-engine-kinds/bundles", "r-engine-engine/bundles"]
-meshes = ["r-engine-vm/meshes", "r-engine-luacore/meshes", "r-engine-solver/meshes", "r-engine-kinds/meshes", "r-engine-engine/meshes"]
-cli = ["r-engine-vm/cli", "r-engine-luacore/cli", "r-engine-solver/cli", "r-engine-kinds/cli", "r-engine-engine/cli"]
-dhat-heap = ["r-engine-vm/dhat-heap", "r-engine-luacore/dhat-heap", "r-engine-solver/dhat-heap", "r-engine-kinds/dhat-heap", "r-engine-engine/dhat-heap"]
+jit = ["mlua/luau-jit", "r-engine-engine/jit", "r-engine-kinds/jit"]
+bundles = ["r-engine-engine/bundles", "r-engine-kinds/bundles"]
+meshes = ["r-engine-engine/meshes", "r-engine-kinds/meshes"]
+cli = ["r-engine-engine/cli", "r-engine-kinds/cli"]
+dhat-heap = ["r-engine-engine/dhat-heap", "r-engine-kinds/dhat-heap"]
 
 [dependencies]
-r-engine-vm = { path = "../r-engine-vm", default-features = false }
-r-engine-luacore = { path = "../r-engine-luacore", default-features = false }
-r-engine-solver = { path = "../r-engine-solver", default-features = false }
-r-engine-kinds = { path = "../r-engine-kinds", default-features = false }
 r-engine-engine = { path = "../r-engine-engine", default-features = false }
+r-engine-kinds = { path = "../r-engine-kinds", default-features = false }
 
-glam = { workspace = true }
-lune-roblox = { workspace = true }
 mlua = { workspace = true }
-rbx_dom_weak = { workspace = true }
-rustc-hash = { workspace = true }
-zstd = { workspace = true }
 
 [dev-dependencies]
 mlua-sys = { version = "=0.13.0", features = ["luau-asserts"] }

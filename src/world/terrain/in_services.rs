@@ -1,15 +1,15 @@
 //! Terrain methods installed by the services layer.
 
 use super::*;
-use crate::in_engine::Engine;
-use crate::lua::Args;
-use crate::lua::Flow;
-use crate::lua::convert;
-use crate::lua::none;
-use crate::lua::raise;
-use crate::lua::values;
-use crate::services::in_engine::MethodFn;
-use crate::value::Value;
+use crate::behaviors::in_engine::Engine;
+use crate::behaviors::lua::Args;
+use crate::behaviors::lua::Flow;
+use crate::behaviors::lua::convert;
+use crate::behaviors::lua::none;
+use crate::behaviors::lua::raise;
+use crate::behaviors::lua::values;
+use crate::behaviors::services::in_engine::MethodFn;
+use crate::behaviors::value::Value;
 use glam::IVec3;
 use glam::Vec3;
 use mlua::prelude::*;
@@ -36,7 +36,7 @@ fn read_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args: 
             None => return raise(format!("Unknown voxel channel {name}")),
         }
     }
-    let items = materials.items.iter().map(|&item| crate::lua::enum_item_value(lua, engine, item)).collect::<LuaResult<Vec<_>>>()?;
+    let items = materials.items.iter().map(|&item| crate::behaviors::lua::enum_item_value(lua, engine, item)).collect::<LuaResult<Vec<_>>>()?;
     let result = lua.create_table()?;
     let voxels = &engine.state.borrow().terrain;
     for (name, channel) in wanted {
@@ -63,16 +63,16 @@ fn read_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, args: 
     }
     // ("The dictionary also contains a `Size` key with a value representing the 3D array size of each channel data")
     let size = Value::Vector3(rbx_dom_weak::types::Vector3::new(count.x as f32, count.y as f32, count.z as f32));
-    result.raw_set("Size", crate::lua::convert::to_lua(lua, engine, &size)?)?;
+    result.raw_set("Size", crate::behaviors::lua::convert::to_lua(lua, engine, &size)?)?;
     Ok(values([LuaValue::Table(result)]))
 }
 
 /// Terrain:SetMaterialSlot(slotIndex, baseMaterial, materialVariant, color): errors when the slot is 0, 1 or outside 2 to 63,
 /// when the base material "is not a terrain material, or is Air or Water", and when a named MaterialVariant does not exist
 /// "for baseMaterial in MaterialService", in a Studio 0.751 play test's words (client and server: studio_terrain_camera_edges)
-fn set_material_slot(lua: &Lua, engine: &Engine, materials: &Materials, terrain: crate::InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
+fn set_material_slot(lua: &Lua, engine: &Engine, materials: &Materials, terrain: crate::behaviors::InstanceId, args: &Args) -> Result<LuaMultiValue, Flow> {
     let index = writable_slot(lua, engine, args, "set")?;
-    let item = crate::services::tween::in_anim::enum_arg(lua, engine, args, 2, "Material")?;
+    let item = crate::behaviors::services::tween::in_anim::enum_arg(lua, engine, args, 2, "Material")?;
     let base = match materials.index.get(&item) {
         Some(&base) if base != AIR && base != WATER => base,
         Some(_) => return raise("Custom air and water slots cannot be set"),
@@ -101,7 +101,7 @@ pub fn install(engine: &Rc<Engine>) {
     let material = {
         let materials = materials.clone();
         move |lua: &Lua, engine: &Engine, args: &Args, at: usize| -> Result<u8, Flow> {
-            Ok(materials.cell(crate::services::tween::in_anim::enum_arg(lua, engine, args, at, "Material")?))
+            Ok(materials.cell(crate::behaviors::services::tween::in_anim::enum_arg(lua, engine, args, at, "Material")?))
         }
     };
     let cframe = |engine: &Engine, args: &Args, at| typed(engine, args, at, "CoordinateFrame", cframe_arg);
@@ -135,13 +135,13 @@ pub fn install(engine: &Rc<Engine>) {
                 let (base, variant, [r, g, b]) = match slot {
                     Some(slot) => (slot.base, slot.variant, slot.color),
                     None if default => {
-                        let color = crate::world::terrain_colors::material_color(engine, terrain, MATERIALS[usize::from(index)]).unwrap_or(rbx_dom_weak::types::Color3::new(0.0, 0.0, 0.0));
+                        let color = crate::behaviors::world::terrain_colors::material_color(engine, terrain, MATERIALS[usize::from(index)]).unwrap_or(rbx_dom_weak::types::Color3::new(0.0, 0.0, 0.0));
                         (index, String::new(), [color.r, color.g, color.b])
                     }
                     None => return Ok(none()),
                 };
                 Ok(values([
-                    crate::lua::enum_item_value(lua, engine, materials.items[usize::from(base)])?,
+                    crate::behaviors::lua::enum_item_value(lua, engine, materials.items[usize::from(base)])?,
                     LuaValue::String(lua.create_string(&variant)?),
                     convert::to_lua(lua, engine, &Value::Color3(rbx_dom_weak::types::Color3::new(r, g, b)))?,
                 ]))

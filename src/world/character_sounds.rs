@@ -50,14 +50,14 @@
 use std::rc::Rc;
 
 
-use crate::{
+use crate::playback::{
     Engine, InstanceId, NameId, State, instance as core, scheduler::Muted, value::Value, world::frame::vector_of,
 };
 
 #[doc(hidden)]
 pub use r_engine_kinds::world::character_sounds::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::world::character_sounds::in_engine;
+pub use crate::world::character_sounds::in_engine;
 use in_kinds::Bound;
 pub(crate) use in_engine::Characters;
 use in_engine::Names;
@@ -314,7 +314,7 @@ fn play(engine: &Rc<Engine>, names: &Names, sound: InstanceId) {
     if engine.state.borrow().dom.get(sound).is_none() {
         return;
     }
-    crate::world::sound::store_read(&mut engine.state.borrow_mut(), &engine.reflection, sound);
+    crate::playback::world::sound::store_read(&mut engine.state.borrow_mut(), &engine.reflection, sound);
     write(engine, sound, names.time_position, Value::Number(0.0));
     write(engine, sound, names.playing, Value::Bool(true));
 }

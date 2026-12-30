@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use super::run::{Done, default_profile_dir};
-use crate::launch::{self, Host};
-use crate::profiler::{self, Kinds};
+use crate::session::launch::{self, Host};
+use crate::session::profiler::{self, Kinds};
 
 /// What `--profile` asks for, in `r-engine run`'s three forms
 #[doc(hidden)]
@@ -23,7 +23,7 @@ pub enum Form {
     /// `--profile <kinds>`: the suite
     Suite(profiler::Config),
     /// `--profile boundary` alone: its JSON file
-    Boundary(crate::boundary::Config),
+    Boundary(crate::session::boundary::Config),
     /// `--profile` alone: the phases, printed on standard error
     Phases,
 }
@@ -93,7 +93,7 @@ impl JobProfile {
                 return Err("--profile hw: the hardware counters are read for every thread of the process, and in a batch those are other jobs' too; profile it with an r-engine run of its own".into());
             }
             // (a job with a host has no pass: run/in_top.rs)
-            if config.kinds.has(Kinds::CPU) && harness_text && !crate::hostcall::configured() {
+            if config.kinds.has(Kinds::CPU) && harness_text && !crate::session::hostcall::configured() {
                 return Err("--profile cpu (also in all): its figures come from a run of the job in a process of its own, which needs the harness in a file, and this job's harness is text; put it in a file, or name the other kinds".into());
             }
             if !named {
@@ -103,10 +103,10 @@ impl JobProfile {
             let out = config.out.clone();
             (Form::Suite(config), Some(out))
         } else if profiler::profile_value(&args).is_some_and(|kind| kind == "boundary")
-            && let Some(mut config) = crate::boundary::parse(&args)?
+            && let Some(mut config) = crate::session::boundary::parse(&args)?
         {
             if !named {
-                config.out = crate::default_output_path("r-engine-boundary").join(format!("{}.json", file_name(id)));
+                config.out = crate::session::default_output_path("r-engine-boundary").join(format!("{}.json", file_name(id)));
             }
             let out = config.out.clone();
             (Form::Boundary(config), Some(out))

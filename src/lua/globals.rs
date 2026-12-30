@@ -8,7 +8,7 @@ use super::{
     actors, Args, Flow, Prelude, enum_item_value, instance, instance_value, modules, none, raise, library_function,
     named, refs::{self, Hold}, types, values, cfunction::{self, Kind::Library},
 };
-use crate::{
+use crate::rigs::{
     Engine, InstanceId, K, NameId, instance as core, scheduler::{self, TimerKind}, services, value::{Str, Value},
 };
 
@@ -17,9 +17,9 @@ pub use r_engine_kinds::lua::globals::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::lua::globals::in_engine;
 #[doc(hidden)]
-pub use r_engine_script::lua::globals::in_script;
+pub use r_engine_engine::runtime::lua::globals::in_script;
 #[doc(hidden)]
-pub use r_engine_services::lua::globals::in_services;
+pub use r_engine_engine::dispatch::lua::globals::in_services;
 pub(crate) use in_kinds::{PRELUDE, VECTOR3};
 use in_kinds::MEMORY_CATEGORIES_SET;
 pub use in_engine::{Call, CallOutcome};
@@ -50,7 +50,7 @@ pub const START_SERVICES: &[&str] = &[
 ];
 
 /// Charges what opening the profiler's label `name` costs (cost.rs Touched::label); `other`: another name than the one set before
-fn charge_label(engine: &Engine, label: crate::cost::Label, name: &LuaValue, other: bool) {
+fn charge_label(engine: &Engine, label: crate::rigs::cost::Label, name: &LuaValue, other: bool) {
     let name = match name {
         LuaValue::String(name) => name.to_pointer() as usize,
         LuaValue::Number(number) => number.to_bits() as usize,
@@ -76,7 +76,7 @@ fn charge_fn(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaFunction> {
         let state = e.state.borrow();
         state.sched.charge(seconds);
         if !state.sched.is_muted() {
-            crate::boundary::add_cost(seconds);
+            crate::rigs::boundary::add_cost(seconds);
         }
         Ok(())
     })
@@ -162,7 +162,7 @@ fn memory_categories(lua: &Lua, engine: &Rc<Engine>, r: &LuaTable) -> LuaResult<
                 };
                 let previous = current(lua, engine)?;
                 let other = !matches!((&previous, &name), (LuaValue::String(previous), LuaValue::String(name)) if previous == name);
-                charge_label(engine, crate::cost::Label::Memory, &name, other);
+                charge_label(engine, crate::rigs::cost::Label::Memory, &name, other);
                 MEMORY_CATEGORIES_SET.store(true, std::sync::atomic::Ordering::Relaxed);
                 lua.app_data_ref::<MemoryCategories>().expect("memory categories").0.raw_set(lua.current_thread(), name)?;
                 Ok(values([previous]))
@@ -290,19 +290,19 @@ fn task_seconds(lua: &Lua, engine: &Engine, value: &LuaValue, call: &str) -> Res
 /// resume, given arguments) costs a client beyond the error's own price (cost.rs TASK_REFUSED), charged as it raises
 fn charge_refused(engine: &Engine) {
     let state = engine.state.borrow();
-    state.sched.charge(crate::cost::TASK_REFUSED);
+    state.sched.charge(crate::rigs::cost::TASK_REFUSED);
     if !state.sched.is_muted() {
-        crate::boundary::add_cost(crate::cost::TASK_REFUSED);
+        crate::rigs::boundary::add_cost(crate::rigs::cost::TASK_REFUSED);
     }
 }
 
-/// Charges `seconds` for a task thread call using an already-borrowed [`crate::State`].
+/// Charges `seconds` for a task thread call using an already-borrowed [`crate::rigs::State`].
 #[inline]
-fn charge_thread_in(lua: &Lua, state: &crate::State, call: &str, seconds: f64) {
+fn charge_thread_in(lua: &Lua, state: &crate::rigs::State, call: &str, seconds: f64) {
     state.sched.charge(seconds);
-    if crate::boundary::active() && !state.sched.is_muted() {
-        crate::boundary::enter(lua.state());
-        crate::boundary::record_named(crate::boundary::Kind::Method, "task", call, seconds);
+    if crate::rigs::boundary::active() && !state.sched.is_muted() {
+        crate::rigs::boundary::enter(lua.state());
+        crate::rigs::boundary::record_named(crate::rigs::boundary::Kind::Method, "task", call, seconds);
     }
 }
 
@@ -316,17 +316,17 @@ fn charge_thread_at(lua: &Lua, engine: &Engine, call: &str, seconds: f64) {
 pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let r = lua.create_table()?;
     r.set("SIGNAL", super::signal_marker())?;
-    r.set("VectorFuzzyEqCost", crate::cost::VECTOR_FUZZY_EQ)?;
+    r.set("VectorFuzzyEqCost", crate::rigs::cost::VECTOR_FUZZY_EQ)?;
     // (what copying a RaycastParams' or OverlapParams' instance list costs a script: prelude.luau ListCopy, AddToFilter)
-    r.set("ParamsListWriteCost", crate::cost::PARAMS_LIST_WRITE)?;
-    r.set("ParamsWrittenCost", crate::cost::PARAMS_WRITTEN)?;
-    r.set("ParamsFilterWrittenCost", crate::cost::PARAMS_FILTER_WRITTEN)?;
-    r.set("ParamsListReadCost", crate::cost::PARAMS_LIST_READ)?;
-    r.set("ParamsReadCost", crate::cost::PARAMS_READ)?;
+    r.set("ParamsListWriteCost", crate::rigs::cost::PARAMS_LIST_WRITE)?;
+    r.set("ParamsWrittenCost", crate::rigs::cost::PARAMS_WRITTEN)?;
+    r.set("ParamsFilterWrittenCost", crate::rigs::cost::PARAMS_FILTER_WRITTEN)?;
+    r.set("ParamsListReadCost", crate::rigs::cost::PARAMS_LIST_READ)?;
+    r.set("ParamsReadCost", crate::rigs::cost::PARAMS_READ)?;
     // (what a params list write or AddToFilter that raises spends on its error: prelude.luau ParamsListWrite)
-    r.set("RaisedCost", crate::cost::RAISED)?;
+    r.set("RaisedCost", crate::rigs::cost::RAISED)?;
     // (what a proxy value's missing member costs a script: prelude.luau Members.ReadMiss / WriteMiss)
-    r.set("MemberMissedCost", crate::cost::MEMBER_MISSED)?;
+    r.set("MemberMissedCost", crate::rigs::cost::MEMBER_MISSED)?;
     // Vector3:Angle's atan2 in floats (the C runtime's atan2f), as a playing client takes it (Studio 0.744,
     // tools/parity/probes/cframe_order.luau and datatypes.luau: math.atan2's doubles differ in the last digits)
     r.set("Atan2f", super::lua_fn(lua, |_, (y, x): (f64, f64)| Ok(f64::from((y as f32).atan2(x as f32))))?)?;
@@ -407,7 +407,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "ProfileBegin",
         primitive(lua, engine, |lua, engine, args| {
             engine.state.borrow_mut().sched.open_profile_label();
-            charge_label(engine, crate::cost::Label::Profile, Args::new(args).get(0), false);
+            charge_label(engine, crate::rigs::cost::Label::Profile, Args::new(args).get(0), false);
             super::encode(lua, Ok(none()))
         })?,
     )?;
@@ -415,10 +415,10 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         "ProfileEnd",
         primitive(lua, engine, |lua, engine, _| {
             let closed = engine.state.borrow_mut().sched.close_profile_label();
-            engine.state.borrow().sched.charge(crate::cost::LABEL);
+            engine.state.borrow().sched.charge(crate::rigs::cost::LABEL);
             if !closed {
                 let mut text = "debug.profileEnd() - No active profile annotation. At: Stack Begin".to_string();
-                for frame in crate::stack_frames(&super::script_traceback(lua)) {
+                for frame in crate::rigs::stack_frames(&super::script_traceback(lua)) {
                     text.push('\n');
                     text.push_str(&frame);
                 }
@@ -449,14 +449,14 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                         charge_refused(engine);
                         return raise(scheduler::NOT_SUSPENDED_ARGUMENTS);
                     }
-                    charge_thread_at(lua, engine, "spawn", crate::cost::THREAD_NOT_RESUMED);
+                    charge_thread_at(lua, engine, "spawn", crate::rigs::cost::THREAD_NOT_RESUMED);
                     return Ok(values([LuaValue::Thread(thread)]));
                 }
                 refuse_too_many_arguments(&thread, args.0.len().saturating_sub(1))?;
                 let caller_script = unsafe { super::script_of_thread(lua.state()) };
                 {
                     let mut state = engine.state.borrow_mut();
-                    charge_thread_in(lua, &state, "spawn", crate::cost::THREAD);
+                    charge_thread_in(lua, &state, "spawn", crate::rigs::cost::THREAD);
                     if let Some(script) = caller_script {
                         state.sched.set_thread_script(&thread, script);
                     }
@@ -480,7 +480,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 let rest: Vec<Value> = if has_extra { args.0.iter().skip(1).map(super::convert::from_lua).collect() } else { Vec::new() };
                 let overflow = {
                     let mut state = engine.state.borrow_mut();
-                    charge_thread_in(lua, &state, "defer", crate::cost::THREAD);
+                    charge_thread_in(lua, &state, "defer", crate::rigs::cost::THREAD);
                     if state.sched.growth_cut() {
                         // (a round past the cut of growing work queues nothing and logs nothing: scheduler.rs GROWTH_CUT_FLOOR)
                         false
@@ -521,10 +521,10 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 let caller_script = unsafe { super::script_of_thread(lua.state()) };
                 let rest: Vec<Value> = if has_extra { args.0.iter().skip(2).map(super::convert::from_lua).collect() } else { Vec::new() };
                 let mut state = engine.state.borrow_mut();
-                charge_thread_in(lua, &state, "delay", crate::cost::THREAD);
+                charge_thread_in(lua, &state, "delay", crate::rigs::cost::THREAD);
                 // (its timer, a thread or a function's: cost.rs DELAYED; separate charge preserves exact float order)
-                state.sched.charge(crate::cost::DELAYED);
-                crate::boundary::add_cost(crate::cost::DELAYED);
+                state.sched.charge(crate::rigs::cost::DELAYED);
+                crate::rigs::boundary::add_cost(crate::rigs::cost::DELAYED);
                 if let Some(script) = caller_script {
                     state.sched.set_thread_script(&thread, script);
                 }
@@ -624,7 +624,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     )?;
     r.set(
         "Vector3",
-        crate::cost::engine_luau(
+        crate::rigs::cost::engine_luau(
             lua,
             modules::load_engine_luau_in(lua, engine, VECTOR3, "=r-interface.vector3", None)?,
         )?,
@@ -639,7 +639,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
 
     let roblox = lune_roblox::module(lua.clone())?;
     let prelude = modules::load_engine_luau_in(lua, engine, PRELUDE, "=r-interface.prelude", None)?;
-    let exports: LuaTable = crate::cost::engine_luau(lua, prelude)?.call((r, roblox))?;
+    let exports: LuaTable = crate::rigs::cost::engine_luau(lua, prelude)?.call((r, roblox))?;
     name_datatype_methods(lua, &exports)?;
     let prelude = Prelude {
         // typeof as a C function over the same registry (lua/raw.rs)
@@ -803,7 +803,7 @@ pub fn flow_error(flow: Flow) -> LuaError {
 /// Gives `player` the profile's identity (client_profile.rs): its DisplayName and UserId, and the properties the profile
 /// sets (AccountAge, MembershipType, HasVerifiedBadge, FollowUserId, LocaleId). The local player's, and in a loopback run
 /// the server's Player for it.
-pub fn set_identity(state: &mut crate::State, reflection: &crate::Reflection, player: InstanceId, profile: &crate::client_profile::ClientProfile) {
+pub fn set_identity(state: &mut crate::rigs::State, reflection: &crate::rigs::Reflection, player: InstanceId, profile: &crate::rigs::client_profile::ClientProfile) {
     let identity = &profile.identity;
     let now = state.sched.unix_time();
     core::raw_set_silent(state, reflection, player, K::DisplayName as NameId, Value::String(Str::from(identity.display_name())));
@@ -852,7 +852,7 @@ pub fn join_local_player(engine: &Rc<Engine>) {
     if !engine.options.edit_mode() {
         services::teams::settle_local_player(engine, player, engine.loopback().is_some());
         // (its place's default AudioListener comes at its next network step)
-        crate::world::default_listener::joined(&mut engine.state.borrow_mut());
+        crate::rigs::world::default_listener::joined(&mut engine.state.borrow_mut());
     }
 }
 
@@ -894,7 +894,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     let inherit = super::lua_fn(lua, |lua, thread: LuaThread| inherit_thread_context(lua, &thread))?;
     for name in ["create", "wrap"] {
         let native: LuaFunction = native_coroutine.get(name)?;
-        coroutine.raw_set(name, super::builtins::coroutine_function(lua, name, native, charge.clone(), crate::cost::THREAD, inherit.clone())?)?;
+        coroutine.raw_set(name, super::builtins::coroutine_function(lua, name, native, charge.clone(), crate::rigs::cost::THREAD, inherit.clone())?)?;
     }
     shared.raw_set("coroutine", coroutine)?;
     shared.raw_set("utf8", exports.get::<LuaValue>("Utf8")?)?;
@@ -912,22 +912,22 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
             let clock = {
                 let mut state = e.state.borrow_mut();
                 let clock = state.sched.clock();
-                state.sched.charge(crate::cost::OS_CLOCK);
+                state.sched.charge(crate::rigs::cost::OS_CLOCK);
                 clock
             };
             // (a profile counts the reads by line and the clock's advance between them: a loop that checks a budget reads it once an
             // iteration)
-            if crate::profiler::attribution::on() {
-                crate::profiler::attribution::clock_read(lua, clock);
+            if crate::rigs::profiler::attribution::on() {
+                crate::rigs::profiler::attribution::clock_read(lua, clock);
             }
             Ok(LuaValue::Number(clock))
         }))?)?,
     )?;
-    if crate::env_track::var(crate::env_track::Key::R_INTERFACE_REAL_CLOCK).as_deref() == Some("1") {
+    if crate::rigs::env_track::var(crate::rigs::env_track::Key::R_INTERFACE_REAL_CLOCK).as_deref() == Some("1") {
         let start = std::time::Instant::now();
         os.raw_set("realclock", super::create_boxed_unit(lua, Box::new(move |_| Ok(LuaValue::Number(start.elapsed().as_secs_f64()))))?)?;
     }
-    if crate::env_track::var(crate::env_track::Key::R_ENGINE_WORK_COUNTERS).as_deref() == Some("1") {
+    if crate::rigs::env_track::var(crate::rigs::env_track::Key::R_ENGINE_WORK_COUNTERS).as_deref() == Some("1") {
         // calibration (cost.rs, tools/cost-parity): the VM's work counters, { ops = {[opcode + 1] = n}, nativeops, allocated, ccalls, ... }
         let e = engine.clone();
         // Keep adding this counter from charging a new string between the caller's first two snapshots.
@@ -960,7 +960,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
                 result.raw_set("objects", counters.objects as f64)?;
                 result.raw_set("stored", counters.stored as f64)?;
                 result.raw_set("rehashed", counters.rehashed as f64)?;
-                result.raw_set("hostops", crate::cost::host_instructions(counters) as f64)?;
+                result.raw_set("hostops", crate::rigs::cost::host_instructions(counters) as f64)?;
                 for (key, value) in [
                     ("vectormagnitudes", counters.vectormagnitudes),
                     ("vectorunits", counters.vectorunits),
@@ -980,44 +980,44 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
                     ("coldclosures", counters.coldclosures),
                     ("coldprotos", counters.coldprotos),
                     ("coldcode", counters.coldcode),
-                    ("scanned", counters.hostops[crate::cost::SCANNED_SLOT]),
-                    ("moved", counters.hostops[crate::cost::MOVED_SLOT]),
-                    ("strbytes", counters.hostops[crate::cost::STRBYTES_SLOT]),
-                    ("strscanned", counters.hostops[crate::cost::STRSCANNED_SLOT]),
-                    ("matchsteps", counters.hostops[crate::cost::MATCHSTEPS_SLOT]),
-                    ("bufbytes", counters.hostops[crate::cost::BUFBYTES_SLOT]),
-                    ("allocbytes", counters.hostops[crate::cost::ALLOCBYTES_SLOT]),
-                    ("libobjects", counters.hostops[crate::cost::LIBOBJECTS_SLOT]),
-                    ("casebytes", counters.hostops[crate::cost::CASEBYTES_SLOT]),
-                    ("utf8bytes", counters.hostops[crate::cost::UTF8BYTES_SLOT]),
-                    ("utf8chars", counters.hostops[crate::cost::UTF8CHARS_SLOT]),
-                    ("strchars", counters.hostops[crate::cost::STRCHARS_SLOT]),
-                    ("bytevalues", counters.hostops[crate::cost::BYTEVALUES_SLOT]),
-                    ("buffers", counters.hostops[crate::cost::BUFFERS_SLOT]),
-                    ("matchclasses", counters.hostops[crate::cost::MATCHCLASSES_SLOT]),
-                    ("hashrehashed", counters.hostops[crate::cost::HASHREHASHED_SLOT]),
-                    ("largeblocks", counters.hostops[crate::cost::LARGEBLOCKS_SLOT]),
-                    ("buffreshbytes", counters.hostops[crate::cost::BUFFRESH_SLOT]),
-                    ("bufbigcopybytes", counters.hostops[crate::cost::BUFBIGCOPY_SLOT]),
-                    ("largebuffers", counters.hostops[crate::cost::LARGEBUFFER_SLOT]),
-                    ("bufdramcopybytes", counters.hostops[crate::cost::BUFDRAMCOPY_SLOT]),
-                    ("vmcalls", counters.hostops[crate::cost::VM_CALLS_SLOT]),
-                    ("coldcfuncs", counters.hostops[crate::cost::COLD_CFUNCS_SLOT]),
-                    ("coldhostfuncs", counters.hostops[crate::cost::COLD_HOSTFUNCS_SLOT]),
-                    ("rarecfuncs", counters.hostops[crate::cost::RARE_CFUNCS_SLOT]),
-                    ("rarehostfuncs", counters.hostops[crate::cost::RARE_HOSTFUNCS_SLOT]),
-                    ("coldlines", counters.hostops[crate::cost::COLD_LINES_SLOT]),
-                    ("coldfew", counters.hostops[crate::cost::COLD_FEW_SLOT]),
-                    ("coldmoved", counters.hostops[crate::cost::COLD_MOVED_SLOT]),
-                    ("rareprotos", counters.hostops[crate::cost::RARE_PROTOS_SLOT]),
+                    ("scanned", counters.hostops[crate::rigs::cost::SCANNED_SLOT]),
+                    ("moved", counters.hostops[crate::rigs::cost::MOVED_SLOT]),
+                    ("strbytes", counters.hostops[crate::rigs::cost::STRBYTES_SLOT]),
+                    ("strscanned", counters.hostops[crate::rigs::cost::STRSCANNED_SLOT]),
+                    ("matchsteps", counters.hostops[crate::rigs::cost::MATCHSTEPS_SLOT]),
+                    ("bufbytes", counters.hostops[crate::rigs::cost::BUFBYTES_SLOT]),
+                    ("allocbytes", counters.hostops[crate::rigs::cost::ALLOCBYTES_SLOT]),
+                    ("libobjects", counters.hostops[crate::rigs::cost::LIBOBJECTS_SLOT]),
+                    ("casebytes", counters.hostops[crate::rigs::cost::CASEBYTES_SLOT]),
+                    ("utf8bytes", counters.hostops[crate::rigs::cost::UTF8BYTES_SLOT]),
+                    ("utf8chars", counters.hostops[crate::rigs::cost::UTF8CHARS_SLOT]),
+                    ("strchars", counters.hostops[crate::rigs::cost::STRCHARS_SLOT]),
+                    ("bytevalues", counters.hostops[crate::rigs::cost::BYTEVALUES_SLOT]),
+                    ("buffers", counters.hostops[crate::rigs::cost::BUFFERS_SLOT]),
+                    ("matchclasses", counters.hostops[crate::rigs::cost::MATCHCLASSES_SLOT]),
+                    ("hashrehashed", counters.hostops[crate::rigs::cost::HASHREHASHED_SLOT]),
+                    ("largeblocks", counters.hostops[crate::rigs::cost::LARGEBLOCKS_SLOT]),
+                    ("buffreshbytes", counters.hostops[crate::rigs::cost::BUFFRESH_SLOT]),
+                    ("bufbigcopybytes", counters.hostops[crate::rigs::cost::BUFBIGCOPY_SLOT]),
+                    ("largebuffers", counters.hostops[crate::rigs::cost::LARGEBUFFER_SLOT]),
+                    ("bufdramcopybytes", counters.hostops[crate::rigs::cost::BUFDRAMCOPY_SLOT]),
+                    ("vmcalls", counters.hostops[crate::rigs::cost::VM_CALLS_SLOT]),
+                    ("coldcfuncs", counters.hostops[crate::rigs::cost::COLD_CFUNCS_SLOT]),
+                    ("coldhostfuncs", counters.hostops[crate::rigs::cost::COLD_HOSTFUNCS_SLOT]),
+                    ("rarecfuncs", counters.hostops[crate::rigs::cost::RARE_CFUNCS_SLOT]),
+                    ("rarehostfuncs", counters.hostops[crate::rigs::cost::RARE_HOSTFUNCS_SLOT]),
+                    ("coldlines", counters.hostops[crate::rigs::cost::COLD_LINES_SLOT]),
+                    ("coldfew", counters.hostops[crate::rigs::cost::COLD_FEW_SLOT]),
+                    ("coldmoved", counters.hostops[crate::rigs::cost::COLD_MOVED_SLOT]),
+                    ("rareprotos", counters.hostops[crate::rigs::cost::RARE_PROTOS_SLOT]),
                 ] {
                     result.raw_set(key, value as f64)?;
                 }
                 // (the engine's own counts of what a script asked it for by size: JSON text and values)
-                let json = crate::services::json::counts();
+                let json = crate::rigs::services::json::counts();
                 result.raw_set("jsonbytes", json.bytes as f64)?;
                 result.raw_set("jsonvalues", json.values as f64)?;
-                result.raw_set(&field_hits, counters.hostops[crate::cost::FIELD_HITS_SLOT] as f64)?;
+                result.raw_set(&field_hits, counters.hostops[crate::rigs::cost::FIELD_HITS_SLOT] as f64)?;
                 Ok(LuaValue::Table(result))
             }))?,
         )?;
@@ -1120,7 +1120,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         named(lua, "tick", Library, super::create_boxed_unit(lua, Box::new(move |_| {
             let mut state = e.state.borrow_mut();
             let tick = state.sched.tick();
-            state.sched.charge(crate::cost::OS_CLOCK);
+            state.sched.charge(crate::rigs::cost::OS_CLOCK);
             Ok(LuaValue::Number(tick))
         }))?)?,
     )?;
@@ -1133,7 +1133,7 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
             let state = e.state.borrow();
             let time = if edit { 0.0 } else { state.sched.time() };
             if client {
-                state.sched.charge(crate::cost::FRAME_TIME_READ);
+                state.sched.charge(crate::rigs::cost::FRAME_TIME_READ);
             }
             Ok(LuaValue::Number(time))
         }))?)?,
@@ -1376,7 +1376,7 @@ fn schedule_wait(lua: &Lua, engine: &Rc<Engine>, args: Args, point: WaitPoint) -
             state.sched.schedule_frame_start(thread, TimerKind::Wait);
             if let Some(rank) = args.number(1) {
                 let submitted = args.number(2).unwrap_or_default() as usize;
-                crate::animation::source::preload_waiter(engine, rank as usize, submitted, state.sched.timer_sequence);
+                crate::rigs::animation::source::preload_waiter(engine, rank as usize, submitted, state.sched.timer_sequence);
             }
         }
     }

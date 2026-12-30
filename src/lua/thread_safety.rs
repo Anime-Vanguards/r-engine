@@ -23,7 +23,7 @@ use std::{ffi::CStr, rc::Rc};
 use mlua::{Lua, ffi};
 
 use super::{Flow, raise};
-use crate::{ClassId, Engine, NameId};
+use crate::runtime::{ClassId, Engine, NameId};
 
 /// The methods the reference marks Safe: the class that declares each and its name, sorted by the two
 #[doc(hidden)]

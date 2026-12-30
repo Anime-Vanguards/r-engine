@@ -1,4 +1,4 @@
-//! What the crate `motion` has of `services::players`, which itself is in `services`
+//! The `services::players` operations compiled in `r-engine`.
 
 use super::*;
 use std::rc::Rc;
@@ -31,13 +31,13 @@ pub(crate) fn load_character(engine: &Rc<Engine>, player: InstanceId, model: Ins
         }
         (state.collection.departures.workspace, first)
     };
-    let _ = crate::lua::instance::set_parent(engine, model, workspace);
+    let _ = crate::startup::lua::instance::set_parent(engine, model, workspace);
     if !first {
         reset_player_gui(&mut engine.state.borrow_mut(), &engine.reflection, &engine.hooks.borrow(), player);
     }
     make_spawner(engine);
     if on_spawn && let Some(name) = engine.reflection.name_id("LoadCharacter") {
-        crate::loopback::remotes::fire_on_client(engine, player, name, Vec::new());
+        crate::startup::loopback::remotes::fire_on_client(engine, player, name, Vec::new());
     }
     drop(muted);
 }

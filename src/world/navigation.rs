@@ -33,7 +33,7 @@ use glam::{Affine3A, Vec3};
 use rustc_hash::FxHashMap;
 
 use super::{frame, query, query::{Shape, Solid}, terrain};
-use crate::{Engine, InstanceId, NameId, reflection::EnumItemId, value::Value};
+use crate::geometry::{Engine, InstanceId, NameId, reflection::EnumItemId, value::Value};
 
 #[doc(hidden)]
 pub use r_engine_kinds::world::navigation::in_kinds;

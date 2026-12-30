@@ -30,7 +30,7 @@
 //!   came a frame later. The services listed at the first script of each side are the ones above.)
 //!
 //! Each is made the first time something looks for the children of what holds it (lua/instance.rs `materialize`), silently (no event
-//! fires for what was there from the start), and takes no serial of the run's ([`crate::dom::Dom::create_starting`]), so a run that
+//! fires for what was there from the start), and takes no serial of the run's ([`crate::dispatch::dom::Dom::create_starting`]), so a run that
 //! never looks makes none and numbers its instances as one that does. What a project or a place's hierarchy snapshot holds already
 //! is kept: only a missing one is made.
 
@@ -39,7 +39,7 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{Behaviors, SetterFn, method};
-use crate::{
+use crate::dispatch::{
     Engine, Hooks, InstanceId, Reflection, State, dom::flags, instance as core,
     lua::{convert, instance_value, values}, scheduler::Muted,
 };
@@ -47,7 +47,7 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::services::starting::in_kinds;
 #[doc(hidden)]
-pub use r_engine_physics::services::starting::in_physics;
+pub use crate::spatial::services::starting::in_physics;
 use in_kinds::{Connection, Own};
 pub use in_kinds::Starting;
 use in_physics::{child_of_class, create, make_terrain};
@@ -463,7 +463,7 @@ pub fn end_own_connection(lua: &Lua, engine: &Rc<Engine>) {
     let Some(replicator) = replicator else { return };
     engine.state.borrow_mut().starting.own = Own::Ending(replicator);
     let muted = Muted::raise(&engine.state.borrow().sched.muted);
-    let _ = crate::lua::instance::destroy(lua, engine, replicator);
+    let _ = crate::dispatch::lua::instance::destroy(lua, engine, replicator);
     drop(muted);
     engine.state.borrow_mut().starting.own = Own::Closed;
 }
@@ -540,7 +540,7 @@ pub fn install(behaviors: &mut Behaviors, reflection: &Reflection) {
             convert::coerce(lua, engine, &info, &value)?;
             let default = engine.state.borrow().dom.defaults.get(engine.state.borrow().dom.at(id).class, color).cloned();
             if let Some(default) = default {
-                crate::lua::instance::set_property(engine, id, color, default);
+                crate::dispatch::lua::instance::set_property(engine, id, color, default);
             }
             Ok(())
         });

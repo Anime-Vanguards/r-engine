@@ -971,3 +971,16 @@ impl Layout {
         }
     }
 }
+
+/// r-engine's top bar moved its band (services/mod.rs TopBar: chat turned off or on): a TopbarSafeInsets ScreenGui is laid out in
+/// the band where it is now. A host that keeps a bar of its own (`Layout::topbar_host`) is not followed.
+pub fn topbar_moved(engine: &crate::Engine, start: f64) {
+    if let Ok(mut guard) = engine.layout().try_borrow_mut()
+        && let Some(layout) = guard.as_mut()
+        && !layout.topbar_host
+        && layout.topbar_start.is_some_and(|held| held != start)
+    {
+        layout.topbar_start = Some(start);
+        layout.invalidate();
+    }
+}

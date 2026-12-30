@@ -33,7 +33,7 @@ use mlua::{ffi, prelude::*};
 #[doc(hidden)]
 pub use r_engine_luacore::lua::cfunction::in_luacore;
 #[doc(hidden)]
-pub use r_engine_engine::lua::cfunction::in_engine;
+pub use crate::lua::cfunction::in_engine;
 pub(crate) use in_luacore::interned;
 use in_luacore::{
     is_raw, lua_setenginecfunction, luau_call, luau_library, luau_served,
@@ -173,7 +173,7 @@ pub fn over_luau(lua: &Lua, name: &str, kind: Kind, body: LuaFunction) -> LuaRes
 pub fn over_luau_method(
     lua: &Lua,
     name: &str,
-    method: crate::NameId,
+    method: crate::dispatch::NameId,
     class: u32,
     body: LuaFunction,
     check: Option<LuaFunction>,
@@ -254,7 +254,7 @@ unsafe extern "C-unwind" fn luau_method(state: *mut ffi::lua_State) -> c_int {
         // (a bundle placeholder among the arguments is the bundle's instance first, as a Rust method's is: lua/instance.rs)
         super::raw::reveal_stack_arguments(state);
         // (called through its value, the method costs what its `:` call does: raw.rs charge_luau_value_call)
-        super::raw::charge_luau_value_call(state, ffi::lua_tonumber(state, ffi::lua_upvalueindex(4)) as crate::NameId);
+        super::raw::charge_luau_value_call(state, ffi::lua_tonumber(state, ffi::lua_upvalueindex(4)) as crate::dispatch::NameId);
         // (a stand-in's arguments: its check raises, or answers nothing)
         if ffi::lua_type(state, ffi::lua_upvalueindex(5)) == ffi::LUA_TFUNCTION {
             answered(state, 5, ffi::lua_gettop(state));

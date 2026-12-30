@@ -7,7 +7,7 @@ use std::{cell::{Cell, RefCell}, rc::Rc};
 use mlua::prelude::*;
 
 use super::{Args, Flow, lock_metatable, raise, raise_at_caller, typeof_value};
-use crate::{
+use crate::runtime::{
     Engine, reflection::EnumItemId, scheduler, signal::{ConnectionId, SignalId},
     value::{ContentValue, FontValue, Str, TweenInfoValue},
 };
@@ -15,7 +15,7 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::lua::types::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::lua::types::in_engine;
+pub use crate::lua::types::in_engine;
 pub use in_kinds::{LEnum, LEnumItem, LFont, LSignal, RandomRegistry, RandomState, seed_random};
 pub use in_engine::{LContent, ObjectPin, apply_pending_pins, new_signal};
 pub struct LEnums;
@@ -198,7 +198,7 @@ pub fn string_of(lua: &Lua, value: &LuaValue) -> LuaResult<String> {
 ///   attribute's read, a Bindable's, a remote's, a SharedTable's) makes a new one.
 ///
 /// A handle keeps its instance's userdata as its user value, so the instance lives while a script keeps the handle.
-pub struct LInstanceHandle(pub Option<crate::InstanceId>);
+pub struct LInstanceHandle(pub Option<crate::runtime::InstanceId>);
 
 /// The error of InstanceHandle.new given anything but an Instance or nil (measured, without a position)
 #[doc(hidden)]
@@ -206,7 +206,7 @@ pub const HANDLE_NEW_EXPECTS: &str = "InstanceHandle.new expects an Instance arg
 
 /// A new handle of `target`, or of none; a target the engine no longer has is none (what a receiver that lacks the instance
 /// gets: loopback/wire.rs).
-pub fn instance_handle(lua: &Lua, engine: &Engine, target: Option<crate::InstanceId>) -> LuaResult<LuaValue> {
+pub fn instance_handle(lua: &Lua, engine: &Engine, target: Option<crate::runtime::InstanceId>) -> LuaResult<LuaValue> {
     let target = target.filter(|id| engine.state.borrow().dom.get(*id).is_some());
     let handle = lua.create_any_userdata(LInstanceHandle(target))?;
     if let Some(id) = target {
@@ -216,7 +216,7 @@ pub fn instance_handle(lua: &Lua, engine: &Engine, target: Option<crate::Instanc
 }
 
 /// The instance an InstanceHandle holds (`Some(None)` for a handle of none); None for any other value
-pub fn instance_handle_of(value: &LuaValue) -> Option<Option<crate::InstanceId>> {
+pub fn instance_handle_of(value: &LuaValue) -> Option<Option<crate::runtime::InstanceId>> {
     match value {
         LuaValue::UserData(ud) => ud.borrow::<LInstanceHandle>().ok().map(|handle| handle.0),
         _ => None,
@@ -229,7 +229,7 @@ pub fn charge_handle(engine: &Engine, seconds: f64) {
     let state = engine.state.borrow();
     state.sched.charge(seconds);
     if !state.sched.is_muted() {
-        crate::boundary::add_cost(seconds);
+        crate::runtime::boundary::add_cost(seconds);
     }
 }
 
@@ -332,7 +332,7 @@ pub fn font_to_enum(engine: &Engine, font: &FontValue) -> Option<EnumItemId> {
         .map(|(name, _)| &**name)
         .collect();
     // (font_enum_faces is a hash map: prefer a stable choice)
-    crate::sort::ord(&mut matches);
+    crate::runtime::sort::ord(&mut matches);
     match matches.first() {
         Some(name) => reflection.enum_item("Font", name),
         None => reflection.enum_item("Font", "Unknown"),

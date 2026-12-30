@@ -1,4 +1,4 @@
-//! What the crate `services` has of `animation::members`, which itself is in `anim`
+//! The `animation::members` operations compiled in `r-engine`.
 
 use super::*;
 use std::cell::RefCell;
@@ -18,8 +18,8 @@ fn install_lists(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         let name = |name: &str| reflection.name_id(name);
         if let Some(add) = name(add) {
             behaviors.add_method(owner, add, method(|_, engine, id, args| {
-                if let Some(child) = crate::lua::instance::object_arg(engine, args, 1)? {
-                    crate::lua::instance::set_parent(engine, child, Some(id))?;
+                if let Some(child) = crate::behaviors::lua::instance::object_arg(engine, args, 1)? {
+                    crate::behaviors::lua::instance::set_parent(engine, child, Some(id))?;
                 }
                 Ok(none())
             }));
@@ -29,10 +29,10 @@ fn install_lists(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }
         if let Some(remove) = name(remove) {
             behaviors.add_method(owner, remove, method(|_, engine, id, args| {
-                if let Some(child) = crate::lua::instance::object_arg(engine, args, 1)? {
+                if let Some(child) = crate::behaviors::lua::instance::object_arg(engine, args, 1)? {
                     let parented = engine.state.borrow().dom.get(child).is_some_and(|instance| instance.parent == Some(id));
                     if parented {
-                        crate::lua::instance::set_parent(engine, child, None)?;
+                        crate::behaviors::lua::instance::set_parent(engine, child, None)?;
                     }
                 }
                 Ok(none())

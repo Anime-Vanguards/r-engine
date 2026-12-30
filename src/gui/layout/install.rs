@@ -315,18 +315,7 @@ pub fn resize_screen(engine: &Engine, width: f64, height: f64) {
     }
 }
 
-/// r-engine's top bar moved its band (services/mod.rs TopBar: chat turned off or on): a TopbarSafeInsets ScreenGui is laid out in
-/// the band where it is now. A host that keeps a bar of its own (`Layout::topbar_host`) is not followed.
-pub fn topbar_moved(engine: &Engine, start: f64) {
-    if let Ok(mut guard) = engine.layout().try_borrow_mut()
-        && let Some(layout) = guard.as_mut()
-        && !layout.topbar_host
-        && layout.topbar_start.is_some_and(|held| held != start)
-    {
-        layout.topbar_start = Some(start);
-        layout.invalidate();
-    }
-}
+pub use r_engine_engine::gui::layout::topbar_moved;
 
 /// The next [`ensure`] or [`update_all`] lays everything out again.
 pub fn invalidate(engine: &Engine) {

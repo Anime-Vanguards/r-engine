@@ -28,31 +28,31 @@ pub mod animation {
     #[doc(hidden)]
     pub mod curves {
         pub use r_engine_anim::animation::curves::*;
-        pub use r_engine_services::animation::curves::in_services;
-        pub use r_engine_services::animation::curves::in_services::install;
+        pub use crate::behaviors::animation::curves::in_services;
+        pub use crate::behaviors::animation::curves::in_services::install;
     }
-    #[doc(hidden)] pub use r_engine_services::animation::in_services;
+    #[doc(hidden)] pub use crate::behaviors::animation::in_services;
     #[doc(hidden)]
     pub mod members {
         pub use r_engine_anim::animation::members::*;
-        pub use r_engine_services::animation::members::in_services;
+        pub use crate::behaviors::animation::members::in_services;
     }
     pub mod source {
         pub use r_engine_anim::animation::source::*;
-        #[doc(hidden)] pub use r_engine_services::animation::source::in_services;
-        pub use r_engine_services::animation::source::in_services::animation_clip;
-        pub use r_engine_services::animation::source::in_services::sequence;
+        #[doc(hidden)] pub use crate::behaviors::animation::source::in_services;
+        pub use crate::behaviors::animation::source::in_services::animation_clip;
+        pub use crate::behaviors::animation::source::in_services::sequence;
     }
-    pub use r_engine_services::animation::in_services::arrivals;
-    pub use r_engine_services::animation::in_services::install;
-    pub use r_engine_services::animation::in_services::step;
+    pub use crate::behaviors::animation::in_services::arrivals;
+    pub use crate::behaviors::animation::in_services::install;
+    pub use crate::behaviors::animation::in_services::step;
 }
 pub mod boot_pack {
     pub use r_engine_kinds::boot_pack::*;
 
     /// Cooks a single-file `.r-interface-boot` pack for `options.project_root` and its layout + data roots.
     pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
-        cook_with_sources(options, r_engine_motion::lua::modules::in_motion::engine_luau_sources())
+        cook_with_sources(options, crate::startup::lua::modules::in_motion::engine_luau_sources())
     }
 }
 pub use r_engine_vm::boundary;
@@ -74,24 +74,24 @@ pub mod cost {
     //! charged from the VM's work counters ([`luau`]); the busy-loop allowance
     //! (scheduler.rs CLOCK_CALL_ALLOWANCE) still ends a loop that only reads the clock.
 
-    pub use r_engine_anim::cost::in_anim::*;
+    pub use r_engine_engine::members::cost::in_anim::*;
     pub use r_engine_vm::cost::*;
     pub use r_engine_engine::cost::in_engine::*;
-    pub use r_engine_gui::cost::in_gui::*;
-    pub use r_engine_guiserv::cost::in_guiserv::*;
+    pub use r_engine_engine::gui_state::cost::in_gui::*;
+    pub use r_engine_physics::cost::in_guiserv::*;
     pub use r_engine_kinds::cost::in_kinds::*;
     pub use r_engine_luacore::cost::in_luacore::*;
     pub use r_engine_lualib::cost::in_lualib::*;
     pub use r_engine_motion::cost::in_motion::*;
-    pub use r_engine_physics::cost::in_physics::*;
-    pub use r_engine_script::cost::in_script::*;
-    pub use r_engine_services::cost::in_services::*;
-    pub use r_engine_sound::cost::in_sound::*;
-    pub use r_engine_world::cost::in_world::*;
+    pub use r_engine_engine::spatial::cost::in_physics::*;
+    pub use r_engine_engine::runtime::cost::in_script::*;
+    pub use r_engine_engine::dispatch::cost::in_services::*;
+    pub use r_engine_engine::playback::cost::in_sound::*;
+    pub use r_engine_engine::scene::cost::in_world::*;
 }
 pub mod derived {
-    #[doc(hidden)] pub use r_engine_anim::derived::in_anim;
-    pub use r_engine_anim::derived::in_anim::add_view;
+    #[doc(hidden)] pub use r_engine_engine::members::derived::in_anim;
+    pub use r_engine_engine::members::derived::in_anim::add_view;
     pub use r_engine_engine::derived::*;
     #[doc(hidden)]
     pub mod in_base {
@@ -100,11 +100,11 @@ pub mod derived {
     }
     #[doc(hidden)] pub use r_engine_lualib::derived::in_lualib;
     pub use r_engine_lualib::derived::in_lualib::install;
-    #[doc(hidden)] pub use r_engine_world::derived::in_world;
+    #[doc(hidden)] pub use r_engine_engine::scene::derived::in_world;
 }
 pub mod dom {
     pub use r_engine_engine::dom::*;
-    #[doc(hidden)] pub use r_engine_world::dom::in_world;
+    #[doc(hidden)] pub use r_engine_engine::scene::dom::in_world;
 }
 #[doc(hidden)]
 pub mod editable {
@@ -112,39 +112,39 @@ pub mod editable {
 }
 pub mod emulator {
     pub use r_engine_engine::emulator::*;
-    #[doc(hidden)] pub use r_engine_motion::emulator::in_motion;
-    #[doc(hidden)] pub use r_engine_motion::emulator::in_motion::EmulatorInMotion;
-    #[doc(hidden)] pub use r_engine_services::emulator::in_services;
-    #[doc(hidden)] pub use r_engine_services::emulator::in_services::EmulatorInServices;
-    #[doc(hidden)] pub use r_engine_sync::emulator::in_sync;
-    #[doc(hidden)] pub use r_engine_sync::emulator::in_sync::EmulatorInSync;
+    #[doc(hidden)] pub use crate::startup::emulator::in_motion;
+    #[doc(hidden)] pub use crate::startup::emulator::in_motion::EmulatorInMotion;
+    #[doc(hidden)] pub use crate::behaviors::emulator::in_services;
+    #[doc(hidden)] pub use crate::behaviors::emulator::in_services::EmulatorInServices;
+    #[doc(hidden)] pub use crate::session::emulator::in_sync;
+    #[doc(hidden)] pub use crate::session::emulator::in_sync::EmulatorInSync;
 }
 pub use r_engine_base::env_track;
 pub mod fetches {
     #[doc(hidden)] pub use r_engine_engine::fetches::in_kinds;
     pub use r_engine_engine::fetches::{Arrival, Download, Fetch, Fetchers, Fetches, Have, Known, Live, Mode, Wanted, asked, begin, have, live, prepare, prepared};
-    #[doc(hidden)] pub use r_engine_services::fetches::in_services;
-    pub use r_engine_services::fetches::in_services::give;
-    pub use r_engine_services::fetches::in_services::take;
+    #[doc(hidden)] pub use crate::behaviors::fetches::in_services;
+    pub use crate::behaviors::fetches::in_services::give;
+    pub use crate::behaviors::fetches::in_services::take;
 }
 pub use r_engine_io::files;
 pub mod gui {
     pub use r_engine_gui::gui::*;
-    #[doc(hidden)] pub use r_engine_services::gui::in_services;
+    #[doc(hidden)] pub use crate::behaviors::gui::in_services;
     pub mod layout {
         pub use r_engine_engine::gui::layout::*;
         #[doc(hidden)] pub use r_engine_gui::gui::layout::in_gui;
         #[doc(hidden)]
         pub mod install {
             pub use r_engine_gui::gui::layout::install::*;
-            pub use r_engine_services::gui::layout::install::in_services;
-            pub use r_engine_services::gui::layout::install::in_services::install;
-            pub use r_engine_services::gui::layout::install::in_services::install_server;
+            pub use crate::behaviors::gui::layout::install::in_services;
+            pub use crate::behaviors::gui::layout::install::in_services::install;
+            pub use crate::behaviors::gui::layout::install::in_services::install_server;
         }
         #[doc(hidden)]
         pub mod pages {
             pub use r_engine_gui::gui::layout::pages::*;
-            pub use r_engine_services::gui::layout::pages::in_services;
+            pub use crate::behaviors::gui::layout::pages::in_services;
         }
         #[doc(hidden)]
         pub mod pass {
@@ -175,8 +175,8 @@ pub mod gui {
         pub use r_engine_gui::gui::layout::install::turn_page_by;
         pub use r_engine_gui::gui::layout::install::update_all;
         pub use r_engine_gui::gui::layout::record::in_gui::absolute_position;
-        pub use r_engine_services::gui::layout::install::in_services::install;
-        pub use r_engine_services::gui::layout::install::in_services::install_server;
+        pub use crate::behaviors::gui::layout::install::in_services::install;
+        pub use crate::behaviors::gui::layout::install::in_services::install_server;
     }
     pub mod styled {
         pub use r_engine_engine::gui::styled::*;
@@ -191,153 +191,153 @@ pub mod gui {
         pub use r_engine_engine::gui::text::in_engine::TextLayouter;
         pub use r_engine_kinds::gui::text::*;
     }
-    pub use r_engine_services::gui::in_services::install;
+    pub use crate::behaviors::gui::in_services::install;
 }
-pub use r_engine_anim::images;
+pub use r_engine_assets::images;
 pub use r_engine_io::hostcall;
 pub mod instance {
     pub use r_engine_engine::instance::*;
-    #[doc(hidden)] pub use r_engine_gui::instance::in_gui;
-    pub use r_engine_gui::instance::in_gui::property_signal;
-    #[doc(hidden)] pub use r_engine_services::instance::in_services;
-    pub use r_engine_services::instance::in_services::add_tag;
-    pub use r_engine_services::instance::in_services::begin_destroy;
-    pub use r_engine_services::instance::in_services::finish_destroy;
-    pub use r_engine_services::instance::in_services::new_instance;
-    pub use r_engine_services::instance::in_services::remove_tag;
-    pub use r_engine_services::instance::in_services::set_attribute;
-    pub use r_engine_services::instance::in_services::set_parent;
-    #[doc(hidden)] pub use r_engine_sound::instance::in_sound;
-    #[doc(hidden)] pub use r_engine_world::instance::in_world;
-    pub use r_engine_world::instance::in_world::notify_changed;
-    pub use r_engine_world::instance::in_world::raw_set;
+    #[doc(hidden)] pub use r_engine_engine::gui_state::instance::in_gui;
+    pub use r_engine_engine::gui_state::instance::in_gui::property_signal;
+    #[doc(hidden)] pub use r_engine_engine::dispatch::instance::in_services;
+    pub use r_engine_engine::dispatch::instance::in_services::add_tag;
+    pub use r_engine_engine::dispatch::instance::in_services::begin_destroy;
+    pub use r_engine_engine::dispatch::instance::in_services::finish_destroy;
+    pub use r_engine_engine::dispatch::instance::in_services::new_instance;
+    pub use r_engine_engine::dispatch::instance::in_services::remove_tag;
+    pub use r_engine_engine::dispatch::instance::in_services::set_attribute;
+    pub use r_engine_engine::dispatch::instance::in_services::set_parent;
+    #[doc(hidden)] pub use r_engine_engine::playback::instance::in_sound;
+    #[doc(hidden)] pub use r_engine_engine::scene::instance::in_world;
+    pub use r_engine_engine::scene::instance::in_world::notify_changed;
+    pub use r_engine_engine::scene::instance::in_world::raw_set;
 }
 pub mod launch {
-    pub use r_engine_motion::launch::*;
+    pub use crate::startup::launch::*;
 }
 pub mod lua {
     pub use r_engine_engine::lua::*;
     pub mod actors {
-        #[doc(hidden)] pub use r_engine_anim::lua::actors::in_anim;
-        pub use r_engine_anim::lua::actors::in_anim::install;
-        pub use r_engine_script::lua::actors::*;
-        #[doc(hidden)] pub use r_engine_services::lua::actors::in_services;
-        pub use r_engine_services::lua::actors::in_services::parallel_point;
+        #[doc(hidden)] pub use r_engine_engine::members::lua::actors::in_anim;
+        pub use r_engine_engine::members::lua::actors::in_anim::install;
+        pub use r_engine_engine::runtime::lua::actors::*;
+        #[doc(hidden)] pub use r_engine_engine::dispatch::lua::actors::in_services;
+        pub use r_engine_engine::dispatch::lua::actors::in_services::parallel_point;
     }
     #[doc(hidden)]
     pub mod arguments {
-        pub use r_engine_anim::lua::arguments::in_anim;
+        pub use r_engine_engine::members::lua::arguments::in_anim;
         pub use r_engine_engine::lua::arguments::in_engine;
         pub use r_engine_engine::lua::arguments::in_engine::is_datatype;
         pub use r_engine_kinds::lua::arguments::in_kinds;
         pub use r_engine_luacore::lua::arguments::*;
-        pub use r_engine_script::lua::arguments::in_script;
-        pub use r_engine_script::lua::arguments::in_script::Signature;
-        pub use r_engine_script::lua::arguments::in_script::signature;
+        pub use r_engine_engine::runtime::lua::arguments::in_script;
+        pub use r_engine_engine::runtime::lua::arguments::in_script::Signature;
+        pub use r_engine_engine::runtime::lua::arguments::in_script::signature;
     }
     pub mod bindable {
-        pub use r_engine_anim::lua::bindable::*;
-        #[doc(hidden)] pub use r_engine_services::lua::bindable::in_services;
+        pub use r_engine_engine::runtime::lua::bindable::*;
+        #[doc(hidden)] pub use r_engine_engine::dispatch::lua::bindable::in_services;
     }
     pub mod builtins {
-        pub use r_engine_script::lua::builtins::*;
-        #[doc(hidden)] pub use r_engine_services::lua::builtins::in_services;
-        pub use r_engine_services::lua::builtins::in_services::coroutine_function;
-        pub use r_engine_services::lua::builtins::in_services::output_function;
+        pub use r_engine_engine::runtime::lua::builtins::*;
+        #[doc(hidden)] pub use r_engine_script::lua::builtins::in_services;
+        pub use r_engine_script::lua::builtins::in_services::coroutine_function;
+        pub use r_engine_script::lua::builtins::in_services::output_function;
     }
     pub mod cfunction {
-        pub use r_engine_services::lua::cfunction::*;
+        pub use r_engine_engine::dispatch::lua::cfunction::*;
     }
     pub mod convert {
-        #[doc(hidden)] pub use r_engine_anim::lua::convert::in_anim;
-        pub use r_engine_anim::lua::convert::in_anim::to_lua;
+        #[doc(hidden)] pub use r_engine_engine::runtime::lua::convert::in_script as in_anim;
+        pub use r_engine_engine::runtime::lua::convert::in_script::to_lua;
         pub use r_engine_engine::lua::convert::*;
     }
     pub mod curve_keys {
-        pub use r_engine_services::lua::curve_keys::*;
+        pub use r_engine_engine::dispatch::lua::curve_keys::*;
     }
     pub mod float_mode {
-        pub use r_engine_script::lua::float_mode::*;
+        pub use r_engine_engine::runtime::lua::float_mode::*;
     }
     pub mod globals {
-        pub use r_engine_lualib::lua::globals::*;
-        #[doc(hidden)] pub use r_engine_motion::lua::globals::in_motion;
-        pub use r_engine_motion::lua::globals::in_motion::start;
-        #[doc(hidden)] pub use r_engine_sync::lua::globals::in_sync;
-        #[doc(hidden)] pub use r_engine_sync::lua::globals::in_sync::CallInSync;
+        pub use crate::rigs::lua::globals::*;
+        #[doc(hidden)] pub use crate::startup::lua::globals::in_motion;
+        pub use crate::startup::lua::globals::in_motion::start;
+        #[doc(hidden)] pub use crate::session::lua::globals::in_sync;
+        #[doc(hidden)] pub use crate::session::lua::globals::in_sync::CallInSync;
     }
-    #[doc(hidden)] pub use r_engine_services::lua::in_services;
+    #[doc(hidden)] pub use r_engine_engine::dispatch::lua::in_services;
     pub mod instance {
         pub use r_engine_lualib::lua::instance::*;
         #[doc(hidden)] pub use r_engine_guiserv::lua::instance::in_guiserv;
-        #[doc(hidden)] pub use r_engine_motion::lua::instance::in_motion;
+        #[doc(hidden)] pub use crate::startup::lua::instance::in_motion;
         #[doc(hidden)]
         pub mod write_flags {
             pub use r_engine_lualib::lua::instance::write_flags::in_lualib;
             pub use r_engine_lualib::lua::instance::write_flags::in_lualib::PRE_STORE;
-            pub use r_engine_services::lua::instance::write_flags::*;
+            pub use r_engine_engine::dispatch::lua::instance::write_flags::*;
         }
-        pub use r_engine_motion::lua::instance::in_motion::assign;
-        pub use r_engine_motion::lua::instance::in_motion::register;
-        pub use r_engine_motion::lua::instance::in_motion::script_set_property;
-        #[doc(hidden)] pub use r_engine_motion::lua::instance::in_motion::script_set_property_planned;
+        pub use crate::startup::lua::instance::in_motion::assign;
+        pub use crate::startup::lua::instance::in_motion::register;
+        pub use crate::startup::lua::instance::in_motion::script_set_property;
+        #[doc(hidden)] pub use crate::startup::lua::instance::in_motion::script_set_property_planned;
     }
-    pub use r_engine_script::lua::leaks;
-    pub use r_engine_script::lua::light_keys;
+    pub use r_engine_engine::runtime::lua::leaks;
+    pub use r_engine_engine::runtime::lua::light_keys;
     #[doc(hidden)]
     pub mod listed_members {
-        pub use r_engine_services::lua::listed_members::*;
+        pub use r_engine_engine::dispatch::lua::listed_members::*;
     }
     pub mod loading {
-        pub use r_engine_script::lua::loading::*;
-        #[doc(hidden)] pub use r_engine_services::lua::loading::in_services;
-        pub use r_engine_services::lua::loading::in_services::loadmodule;
+        pub use r_engine_engine::runtime::lua::loading::*;
+        #[doc(hidden)] pub use r_engine_engine::dispatch::lua::loading::in_services;
+        pub use r_engine_engine::dispatch::lua::loading::in_services::loadmodule;
     }
     pub mod modules {
-        pub use r_engine_script::lua::modules::*;
-        #[doc(hidden)] pub use r_engine_motion::lua::modules::in_motion::warm_engine_luau;
+        pub use r_engine_engine::runtime::lua::modules::*;
+        #[doc(hidden)] pub use crate::startup::lua::modules::in_motion::warm_engine_luau;
         #[doc(hidden)]
         pub mod in_kinds {
             pub use r_engine_kinds::lua::modules::in_kinds::*;
-            pub use r_engine_motion::lua::modules::in_motion::engine_luau_sources;
+            pub use crate::startup::lua::modules::in_motion::engine_luau_sources;
         }
         #[doc(hidden)]
         pub mod aliases {
-            pub use r_engine_script::lua::modules::aliases::*;
-            pub use r_engine_services::lua::modules::aliases::in_services;
+            pub use r_engine_engine::runtime::lua::modules::aliases::*;
+            pub use r_engine_engine::dispatch::lua::modules::aliases::in_services;
         }
-        #[doc(hidden)] pub use r_engine_services::lua::modules::in_services;
+        #[doc(hidden)] pub use r_engine_engine::dispatch::lua::modules::in_services;
         #[doc(hidden)]
         pub mod store {
             pub use r_engine_kinds::lua::modules::store::*;
-            pub use r_engine_script::lua::modules::store::in_script;
-            pub use r_engine_script::lua::modules::store::in_script::bjson_to_json;
-            pub use r_engine_script::lua::modules::store::in_script::bjson_to_lua;
-            pub use r_engine_script::lua::modules::store::in_script::derived_store;
-            pub use r_engine_script::lua::modules::store::in_script::flush_all_now;
-            pub use r_engine_script::lua::modules::store::in_script::for_engine;
-            pub use r_engine_script::lua::modules::store::in_script::set_deferred_flush;
-            pub use r_engine_script::lua::modules::store::in_script::set_suppress_per_run_flush;
+            pub use r_engine_engine::runtime::lua::modules::store::in_script;
+            pub use r_engine_engine::runtime::lua::modules::store::in_script::bjson_to_json;
+            pub use r_engine_engine::runtime::lua::modules::store::in_script::bjson_to_lua;
+            pub use r_engine_engine::runtime::lua::modules::store::in_script::derived_store;
+            pub use r_engine_engine::runtime::lua::modules::store::in_script::flush_all_now;
+            pub use r_engine_engine::runtime::lua::modules::store::in_script::for_engine;
+            pub use r_engine_engine::runtime::lua::modules::store::in_script::set_deferred_flush;
+            pub use r_engine_engine::runtime::lua::modules::store::in_script::set_suppress_per_run_flush;
         }
-        pub use r_engine_services::lua::modules::in_services::compile_for_loadmodule;
-        pub use r_engine_services::lua::modules::in_services::compile_in;
-        #[doc(hidden)] pub use r_engine_services::lua::modules::in_services::compile_named;
-        pub use r_engine_services::lua::modules::in_services::environment;
-        pub use r_engine_services::lua::modules::in_services::environment_in;
-        #[doc(hidden)] pub use r_engine_services::lua::modules::in_services::environment_with;
-        pub use r_engine_services::lua::modules::in_services::require_begin;
+        pub use r_engine_engine::dispatch::lua::modules::in_services::compile_for_loadmodule;
+        pub use r_engine_engine::dispatch::lua::modules::in_services::compile_in;
+        #[doc(hidden)] pub use r_engine_engine::dispatch::lua::modules::in_services::compile_named;
+        pub use r_engine_engine::dispatch::lua::modules::in_services::environment;
+        pub use r_engine_engine::dispatch::lua::modules::in_services::environment_in;
+        #[doc(hidden)] pub use r_engine_engine::dispatch::lua::modules::in_services::environment_with;
+        pub use r_engine_engine::dispatch::lua::modules::in_services::require_begin;
     }
-    pub use r_engine_script::lua::normalize;
+    pub use r_engine_engine::runtime::lua::normalize;
     pub mod raw {
         pub use r_engine_engine::lua::raw::*;
         #[doc(hidden)] pub use r_engine_lualib::lua::raw::in_lualib;
-        #[doc(hidden)] pub use r_engine_motion::lua::raw::in_motion;
-        pub use r_engine_motion::lua::raw::in_motion::install;
-        pub use r_engine_motion::lua::raw::in_motion::set_metatable;
-        #[doc(hidden)] pub use r_engine_services::lua::raw::in_services;
-        pub use r_engine_services::lua::raw::in_services::instance_new_function;
-        pub use r_engine_services::lua::raw::in_services::remember_index_function;
-        pub use r_engine_services::lua::raw::in_services::set_table_namecall;
+        #[doc(hidden)] pub use crate::startup::lua::raw::in_motion;
+        pub use crate::startup::lua::raw::in_motion::install;
+        pub use crate::startup::lua::raw::in_motion::set_metatable;
+        #[doc(hidden)] pub use r_engine_engine::dispatch::lua::raw::in_services;
+        pub use r_engine_engine::dispatch::lua::raw::in_services::instance_new_function;
+        pub use r_engine_engine::dispatch::lua::raw::in_services::remember_index_function;
+        pub use r_engine_engine::dispatch::lua::raw::in_services::set_table_namecall;
     }
     pub mod refs {
         #[doc(hidden)] pub use r_engine_engine::lua::refs::in_engine;
@@ -346,55 +346,55 @@ pub mod lua {
         pub use r_engine_luacore::lua::refs::*;
     }
     pub mod secret {
-        pub use r_engine_script::lua::secret::*;
-        #[doc(hidden)] pub use r_engine_services::lua::secret::in_services;
-        pub use r_engine_services::lua::secret::in_services::register;
+        pub use r_engine_engine::runtime::lua::secret::*;
+        #[doc(hidden)] pub use r_engine_script::lua::secret::in_services;
+        pub use r_engine_script::lua::secret::in_services::register;
     }
     pub mod shared_table {
         pub use r_engine_lualib::lua::shared_table::*;
     }
-    #[doc(hidden)] pub use r_engine_script::lua::sides;
+    #[doc(hidden)] pub use r_engine_engine::runtime::lua::sides;
     #[doc(hidden)]
     pub mod stand_ins {
-        pub use r_engine_anim::lua::stand_ins::in_anim;
-        pub use r_engine_anim::lua::stand_ins::in_anim::StandInInAnim;
+        pub use r_engine_engine::members::lua::stand_ins::in_anim;
+        pub use r_engine_engine::members::lua::stand_ins::in_anim::StandInInAnim;
         pub use r_engine_engine::lua::stand_ins::*;
-        pub use r_engine_script::lua::stand_ins::in_script;
-        pub use r_engine_script::lua::stand_ins::in_script::AT_ONCE;
-        pub use r_engine_script::lua::stand_ins::in_script::SWITCHED_OFF;
-        pub use r_engine_script::lua::stand_ins::in_script::StandInInScript;
+        pub use r_engine_engine::runtime::lua::stand_ins::in_script;
+        pub use r_engine_engine::runtime::lua::stand_ins::in_script::AT_ONCE;
+        pub use r_engine_engine::runtime::lua::stand_ins::in_script::SWITCHED_OFF;
+        pub use r_engine_engine::runtime::lua::stand_ins::in_script::StandInInScript;
     }
     pub mod stubs {
-        pub use r_engine_motion::lua::stubs::*;
+        pub use crate::startup::lua::stubs::*;
         #[doc(hidden)]
         pub mod in_kinds {
             pub use r_engine_kinds::lua::stubs::in_kinds::*;
-            pub use r_engine_motion::lua::stubs::{RIGS_SOURCE, SERVER, SERVICES};
+            pub use crate::startup::lua::stubs::{RIGS_SOURCE, SERVER, SERVICES};
         }
     }
-    #[doc(hidden)] pub use r_engine_script::lua::thread_safety;
+    #[doc(hidden)] pub use r_engine_engine::runtime::lua::thread_safety;
     pub mod types {
-        #[doc(hidden)] pub use r_engine_motion::lua::types::in_motion;
-        pub use r_engine_motion::lua::types::in_motion::register;
-        pub use r_engine_script::lua::types::*;
-        #[doc(hidden)] pub use r_engine_services::lua::types::in_services;
+        #[doc(hidden)] pub use crate::startup::lua::types::in_motion;
+        pub use crate::startup::lua::types::in_motion::register;
+        pub use r_engine_engine::runtime::lua::types::*;
+        #[doc(hidden)] pub use r_engine_engine::dispatch::lua::types::in_services;
     }
     pub mod users {
-        pub use r_engine_script::lua::users::*;
-        #[doc(hidden)] pub use r_engine_services::lua::users::in_services;
-        pub use r_engine_services::lua::users::in_services::register;
+        pub use r_engine_engine::runtime::lua::users::*;
+        #[doc(hidden)] pub use r_engine_script::lua::users::in_services;
+        pub use r_engine_script::lua::users::in_services::register;
     }
-    pub use r_engine_script::lua::vector_methods;
+    pub use r_engine_engine::runtime::lua::vector_methods;
     pub mod vms {
-        #[doc(hidden)] pub use r_engine_anim::lua::vms::in_anim;
-        pub use r_engine_script::lua::vms::*;
-        #[doc(hidden)] pub use r_engine_services::lua::vms::in_services;
-        pub use r_engine_services::lua::vms::in_services::studio_globals;
+        #[doc(hidden)] pub use r_engine_engine::members::lua::vms::in_anim;
+        pub use r_engine_engine::runtime::lua::vms::*;
+        #[doc(hidden)] pub use r_engine_engine::dispatch::lua::vms::in_services;
+        pub use r_engine_engine::dispatch::lua::vms::in_services::studio_globals;
     }
-    pub use r_engine_motion::lua::globals::in_motion::start;
-    pub use r_engine_services::lua::cfunction::over_rust as named;
-    pub use r_engine_services::lua::in_services::library_function;
-    pub use r_engine_services::lua::in_services::wrapped;
+    pub use crate::startup::lua::globals::in_motion::start;
+    pub use r_engine_engine::dispatch::lua::cfunction::over_rust as named;
+    pub use r_engine_engine::dispatch::lua::in_services::library_function;
+    pub use r_engine_engine::dispatch::lua::in_services::wrapped;
 }
 #[cfg(feature = "cli")] pub use r_engine_top::lune_run;
 pub mod luau_profile {
@@ -408,32 +408,32 @@ pub mod luau_profile {
     pub use r_engine_engine::luau_profile::in_engine::set_phase;
 }
 pub mod loopback {
-    pub use r_engine_sync::loopback::*;
+    pub use crate::session::loopback::*;
     pub mod bridge {
         pub use r_engine_engine::loopback::bridge::*;
-        #[doc(hidden)] pub use r_engine_sync::loopback::bridge::in_sync;
+        #[doc(hidden)] pub use crate::session::loopback::bridge::in_sync;
     }
     pub mod copier {
-        pub use r_engine_motion::loopback::copier::*;
+        pub use r_engine_sync::loopback::copier::*;
     }
     pub mod lazy {
-        #[doc(hidden)] pub use r_engine_motion::loopback::lazy::in_motion;
-        pub use r_engine_motion::loopback::lazy::in_motion::pair_sent;
-        pub use r_engine_services::loopback::lazy::*;
-        #[doc(hidden)] pub use r_engine_sync::loopback::lazy::in_sync;
+        #[doc(hidden)] pub use r_engine_sync::loopback::lazy::in_motion;
+        pub use r_engine_sync::loopback::lazy::in_motion::pair_sent;
+        pub use r_engine_engine::dispatch::loopback::lazy::*;
+        #[doc(hidden)] pub use crate::session::loopback::lazy::in_sync;
     }
     #[doc(hidden)]
     pub mod sendable {
         pub use r_engine_engine::loopback::sendable::in_engine;
         pub use r_engine_engine::loopback::sendable::in_engine::Making;
         pub use r_engine_kinds::loopback::sendable::*;
-        pub use r_engine_sync::loopback::sendable::in_sync;
+        pub use crate::session::loopback::sendable::in_sync;
     }
     pub mod thread {
         pub use r_engine_engine::loopback::thread::*;
     }
     pub mod wire {
-        pub use r_engine_motion::loopback::wire::*;
+        pub use r_engine_sync::loopback::wire::*;
         #[doc(hidden)] pub use r_engine_sync::loopback::wire::in_sync;
         pub use r_engine_sync::loopback::wire::in_sync::UNRELIABLE_LIMIT;
         pub use r_engine_sync::loopback::wire::in_sync::buffer_size;
@@ -442,35 +442,35 @@ pub mod loopback {
     }
 }
 pub mod meshes {
-    pub use r_engine_anim::meshes::*;
+    pub use r_engine_engine::members::meshes::*;
 }
 #[doc(hidden)]
 pub mod meshes_collision {
-    pub use r_engine_anim::meshes_collision::in_anim;
+    pub use r_engine_engine::members::meshes_collision::in_anim;
     pub use r_engine_engine::meshes_collision::in_engine;
     pub use r_engine_kinds::meshes_collision::*;
-    pub use r_engine_physics::meshes_collision::in_physics;
-    pub use r_engine_physics::meshes_collision::query;
+    pub use r_engine_engine::spatial::meshes_collision::in_physics;
+    pub use r_engine_engine::spatial::meshes_collision::query;
     pub mod ray {
-        pub use r_engine_physics::meshes_collision::ray::*;
+        pub use r_engine_engine::spatial::meshes_collision::ray::*;
     }
     pub mod saved {
-        pub use r_engine_physics::meshes_collision::saved::*;
+        pub use r_engine_engine::spatial::meshes_collision::saved::*;
     }
     pub use r_engine_engine::meshes_collision::in_engine::Meshes;
     pub use r_engine_engine::meshes_collision::in_engine::mass;
     pub use r_engine_engine::meshes_collision::in_engine::receive;
-    pub use r_engine_physics::meshes_collision::in_physics::apply;
-    pub use r_engine_physics::meshes_collision::in_physics::binding;
-    pub use r_engine_physics::meshes_collision::in_physics::colliders;
-    pub use r_engine_physics::meshes_collision::in_physics::fidelity_name;
-    pub use r_engine_physics::meshes_collision::in_physics::geometry;
-    pub use r_engine_physics::meshes_collision::in_physics::ray_geometry;
+    pub use r_engine_engine::spatial::meshes_collision::in_physics::apply;
+    pub use r_engine_engine::spatial::meshes_collision::in_physics::binding;
+    pub use r_engine_engine::spatial::meshes_collision::in_physics::colliders;
+    pub use r_engine_engine::spatial::meshes_collision::in_physics::fidelity_name;
+    pub use r_engine_engine::spatial::meshes_collision::in_physics::geometry;
+    pub use r_engine_engine::spatial::meshes_collision::in_physics::ray_geometry;
 }
 pub use r_engine_io::lune_json;
 pub use r_engine_vm::microprofile;
 pub mod mount {
-    pub use r_engine_motion::mount::*;
+    pub use crate::startup::mount::*;
 }
 pub mod output {
     pub use r_engine_vm::output::*;
@@ -481,7 +481,7 @@ pub mod path2d {
     pub use r_engine_gui::path2d::*;
 }
 pub mod player_scripts {
-    pub use r_engine_services::player_scripts::*;
+    pub use crate::behaviors::player_scripts::*;
 }
 pub use r_engine_vm::profile;
 pub mod profiler {
@@ -510,7 +510,7 @@ pub mod project {
     pub use r_engine_project::project::*;
     pub use r_engine_kinds::project::received;
     pub use r_engine_engine::project::dom_enum_value;
-    #[doc(hidden)] pub use r_engine_services::project::in_services;
+    #[doc(hidden)] pub use r_engine_engine::dispatch::project::in_services;
     #[cfg(feature = "bundles")]
     pub mod model_assets {
         pub use r_engine_project::project::model_assets::*;
@@ -518,9 +518,9 @@ pub mod project {
         pub mod conversion_digest {
             pub use r_engine_engine::project::model_assets::conversion_digest::*;
         }
-        #[doc(hidden)] pub use r_engine_anim::project::model_assets::in_anim;
-        pub use r_engine_anim::project::model_assets::in_anim::fetching_asset;
-        pub use r_engine_anim::project::model_assets::in_anim::load_asset;
+        #[doc(hidden)] pub use r_engine_engine::members::project::model_assets::in_anim;
+        pub use r_engine_engine::members::project::model_assets::in_anim::fetching_asset;
+        pub use r_engine_engine::members::project::model_assets::in_anim::load_asset;
         #[doc(hidden)] pub use r_engine_engine::project::model_assets::in_engine;
         pub use r_engine_engine::project::model_assets::in_engine::BundleStore;
         pub use r_engine_engine::project::model_assets::in_engine::Decoding;
@@ -549,15 +549,15 @@ pub mod project {
         #[doc(hidden)] pub use r_engine_engine::project::model_assets::in_engine::tags_for;
         pub use r_engine_engine::project::model_assets::in_engine::take_aliases;
         pub use r_engine_engine::project::model_assets::in_engine::warm;
-        #[doc(hidden)] pub use r_engine_services::project::model_assets::in_services;
-        pub use r_engine_services::project::model_assets::in_services::before_child;
-        pub use r_engine_services::project::model_assets::in_services::before_leaving;
-        pub use r_engine_services::project::model_assets::in_services::before_parent;
-        pub use r_engine_services::project::model_assets::in_services::import_tagged;
-        pub use r_engine_services::project::model_assets::in_services::materialize;
-        pub use r_engine_services::project::model_assets::in_services::mount;
-        pub use r_engine_services::project::model_assets::in_services::requested;
-        pub use r_engine_services::project::model_assets::in_services::reveal;
+        #[doc(hidden)] pub use r_engine_engine::dispatch::project::model_assets::in_services;
+        pub use r_engine_engine::dispatch::project::model_assets::in_services::before_child;
+        pub use r_engine_engine::dispatch::project::model_assets::in_services::before_leaving;
+        pub use r_engine_engine::dispatch::project::model_assets::in_services::before_parent;
+        pub use r_engine_engine::dispatch::project::model_assets::in_services::import_tagged;
+        pub use r_engine_engine::dispatch::project::model_assets::in_services::materialize;
+        pub use r_engine_engine::dispatch::project::model_assets::in_services::mount;
+        pub use r_engine_engine::dispatch::project::model_assets::in_services::requested;
+        pub use r_engine_engine::dispatch::project::model_assets::in_services::reveal;
     }
     pub mod plan {
         pub use r_engine_engine::project::plan::*;
@@ -604,28 +604,28 @@ pub mod project {
     pub use r_engine_engine::project::plan::materialize_lazy_subtree;
     pub use r_engine_engine::project::plan::materialize_region;
     #[doc(hidden)] pub use r_engine_kinds::project::in_kinds::SPARE_ROOT_LISTINGS;
-    pub use r_engine_services::project::in_services::Prescan;
-    pub use r_engine_services::project::in_services::materialize_deep;
-    pub use r_engine_services::project::in_services::mount_at;
-    #[doc(hidden)] pub use r_engine_services::project::in_services::mount_at_with_node;
-    pub use r_engine_services::project::in_services::mount_layout_root;
-    pub use r_engine_services::project::in_services::mount_place_content;
-    pub use r_engine_services::project::in_services::mount_subtree;
+    pub use r_engine_engine::dispatch::project::in_services::Prescan;
+    pub use r_engine_engine::dispatch::project::in_services::materialize_deep;
+    pub use r_engine_engine::dispatch::project::in_services::mount_at;
+    #[doc(hidden)] pub use r_engine_engine::dispatch::project::in_services::mount_at_with_node;
+    pub use r_engine_engine::dispatch::project::in_services::mount_layout_root;
+    pub use r_engine_engine::dispatch::project::in_services::mount_place_content;
+    pub use r_engine_engine::dispatch::project::in_services::mount_subtree;
 }
 pub mod record {
     pub use r_engine_record::record::*;
-    #[doc(hidden)] pub use r_engine_sync::record::batch_profile;
+    #[doc(hidden)] pub use crate::session::record::batch_profile;
     #[cfg(feature = "cli")]
-    pub use r_engine_sync::record::batch_stream;
+    pub use crate::session::record::batch_stream;
     pub mod prepare;
     pub mod run {
         pub use r_engine_run_api::{FrameSchedule, RecordArgs};
-        pub use r_engine_sync::record::run::{
+        pub use crate::session::record::run::{
             CliOptions, Done, EXIT_RUN_ERROR, JobStart, RUN_STACK, Ran, SessionCalls, batch_cli_with, batch_job,
             begin_server, begin_session, default_profile_dir, guard_process, harness_layout, in_kinds, on_run_stack, parse, players_context,
             project_module_lists, release, server_entry_kept, warm,
         };
-        pub(crate) use r_engine_sync::record::run::{
+        pub(crate) use crate::session::record::run::{
             Begun, History, Late, advance_to_frame_checkpoint, begin_run, finish_run, finished, run_done, start, wall_cap_from,
         };
         #[doc(hidden)] pub mod in_top;
@@ -639,94 +639,99 @@ pub mod reflection {
 }
 pub use r_engine_project::rojo;
 pub mod scheduler {
-    #[doc(hidden)] pub use r_engine_anim::scheduler::in_anim;
+    #[doc(hidden)] pub use r_engine_engine::members::scheduler::in_anim;
     pub use r_engine_engine::scheduler::*;
-    #[doc(hidden)] pub use r_engine_gui::scheduler::in_gui;
-    #[doc(hidden)] pub use r_engine_gui::scheduler::in_gui::frame_idle;
-    #[doc(hidden)] pub use r_engine_physics::scheduler::in_physics;
-    #[doc(hidden)] pub use r_engine_script::scheduler::in_script;
-    pub use r_engine_script::scheduler::in_script::use_recorded_clock;
-    #[doc(hidden)] pub use r_engine_services::scheduler::in_services;
-    pub use r_engine_services::scheduler::in_services::deliver_log;
-    pub use r_engine_services::scheduler::in_services::flush_deferred;
-    pub use r_engine_services::scheduler::in_services::flush_deferred_once;
-    pub use r_engine_services::scheduler::in_services::skip_idle;
-    #[doc(hidden)] pub use r_engine_sync::scheduler::in_sync;
-    pub use r_engine_sync::scheduler::in_sync::run_until;
-    pub use r_engine_sync::scheduler::in_sync::step;
-    pub use r_engine_sync::scheduler::in_sync::step_display;
-    pub use r_engine_sync::scheduler::in_sync::step_display_duration;
-    pub use r_engine_sync::scheduler::in_sync::step_one;
+    #[doc(hidden)] pub use r_engine_engine::gui_state::scheduler::in_gui;
+    #[doc(hidden)] pub use r_engine_engine::gui_state::scheduler::in_gui::frame_idle;
+    #[doc(hidden)] pub use r_engine_engine::spatial::scheduler::in_physics;
+    #[doc(hidden)] pub use r_engine_engine::runtime::scheduler::in_script;
+    pub use r_engine_engine::runtime::scheduler::in_script::use_recorded_clock;
+    #[doc(hidden)]
+    pub mod in_services {
+        pub use r_engine_engine::dispatch::scheduler::in_services::*;
+        #[doc(hidden)]
+        pub use super::in_sync::heartbeat_handlers;
+    }
+    pub use r_engine_engine::dispatch::scheduler::in_services::deliver_log;
+    pub use r_engine_engine::dispatch::scheduler::in_services::flush_deferred;
+    pub use r_engine_engine::dispatch::scheduler::in_services::flush_deferred_once;
+    pub use r_engine_engine::dispatch::scheduler::in_services::skip_idle;
+    #[doc(hidden)] pub use crate::session::scheduler::in_sync;
+    pub use crate::session::scheduler::in_sync::run_until;
+    pub use crate::session::scheduler::in_sync::step;
+    pub use crate::session::scheduler::in_sync::step_display;
+    pub use crate::session::scheduler::in_sync::step_display_duration;
+    pub use crate::session::scheduler::in_sync::step_one;
 }
 pub mod scripts {
     pub use r_engine_engine::scripts::*;
-    #[doc(hidden)] pub use r_engine_services::scripts::in_services;
-    pub use r_engine_services::scripts::in_services::run_start;
-    pub use r_engine_services::scripts::in_services::start_now;
+    #[doc(hidden)] pub use r_engine_engine::dispatch::scripts::in_services;
+    pub use r_engine_engine::dispatch::scripts::in_services::run_start;
+    pub use r_engine_engine::dispatch::scripts::in_services::start_now;
 }
 #[cfg(feature = "cli")] pub mod serve;
 pub mod services {
-    pub use r_engine_services::services::*;
+    pub use crate::behaviors::services::*;
     pub mod audio {
-        pub use r_engine_guiserv::services::audio::*;
+        pub use r_engine_engine::audio::services::audio::*;
     }
     pub mod context_actions {
-        pub use r_engine_guiserv::services::context_actions::*;
+        pub use crate::input::services::context_actions::*;
     }
-    #[doc(hidden)] pub use r_engine_guiserv::services::in_guiserv;
+    #[doc(hidden)] pub use crate::input::services::in_guiserv;
     pub use r_engine_guiserv::services::input_actions;
-    #[doc(hidden)] pub use r_engine_motion::services::in_motion;
+    #[doc(hidden)] pub use crate::startup::services::in_motion;
     pub mod localization {
         pub use r_engine_guiserv::services::localization::*;
     }
     pub mod physics {
-        pub use r_engine_guiserv::services::physics::*;
+        pub use r_engine_physics::services::physics::*;
     }
     #[doc(hidden)]
     pub mod players {
-        pub use r_engine_lualib::services::players::in_lualib;
-        pub use r_engine_lualib::services::players::in_lualib::join;
-        pub use r_engine_motion::services::players::in_motion;
-        pub use r_engine_services::services::players::*;
-        pub use r_engine_sync::services::players::in_sync;
+        pub use crate::rigs::services::players::in_lualib;
+        pub use crate::rigs::services::players::in_lualib::join;
+        pub use crate::startup::services::players::in_motion;
+        pub use r_engine_engine::dispatch::services::players::*;
+        pub use crate::session::services::players::in_sync;
     }
-    #[doc(hidden)] pub use r_engine_guiserv::services::text_focus;
+    #[doc(hidden)] pub use crate::input::services::text_focus;
     #[doc(hidden)]
     pub mod tools {
-        pub use r_engine_guiserv::services::tools::in_guiserv;
-        pub use r_engine_services::services::tools::*;
+        pub use crate::input::services::tools::in_guiserv;
+        pub use r_engine_engine::dispatch::services::tools::*;
     }
     pub mod tween {
         pub use r_engine_guiserv::services::tween::*;
-        #[doc(hidden)] pub use r_engine_motion::services::tween::in_motion;
-        pub use r_engine_motion::services::tween::in_motion::install;
+        #[doc(hidden)] pub use crate::startup::services::tween::in_motion;
+        pub use crate::startup::services::tween::in_motion::install;
     }
-    pub use r_engine_guiserv::services::in_guiserv::install_gui_behaviors;
-    pub use r_engine_motion::services::in_motion::install;
+    pub use crate::input::services::in_guiserv::install_gui_behaviors;
+    pub use crate::startup::services::in_motion::install;
 }
 pub mod signal {
     pub use r_engine_engine::signal::*;
 }
-pub use r_engine_sound::sound_length;
+pub use r_engine_engine::playback::sound_length;
 pub use r_engine_engine::sound_wave;
 pub use r_engine_services::video_info;
 pub mod styles {
-    pub use r_engine_gui::styles::*;
-    #[doc(hidden)] pub use r_engine_services::styles::in_services;
+    pub use r_engine_engine::gui_state::styles::*;
+    #[doc(hidden)] pub use crate::behaviors::styles::in_services;
     #[doc(hidden)]
     pub mod lists {
-        pub use r_engine_gui::styles::lists::*;
-        pub use r_engine_services::styles::lists::in_services;
+        pub use r_engine_engine::gui_state::styles::lists::*;
+        pub use crate::behaviors::styles::lists::in_services;
     }
     #[doc(hidden)]
     pub mod query {
         pub use r_engine_engine::styles::query::*;
-        pub use r_engine_gui::styles::query::in_gui;
+        pub use r_engine_engine::gui_state::styles::query::in_gui;
     }
     #[doc(hidden)]
     pub mod transition {
         pub use r_engine_engine::styles::transition::*;
-        pub use r_engine_gui::styles::transition::in_gui;
+        pub use r_engine_engine::gui_state::styles::transition::in_gui;
     }
 }
 #[doc(hidden)] pub use r_engine_base::sort;
@@ -768,27 +773,27 @@ pub mod watchdog {
 pub mod world {
     pub use r_engine_world::world::*;
     pub mod broadphase {
-        pub use r_engine_physics::world::broadphase::*;
+        pub use r_engine_engine::spatial::world::broadphase::*;
     }
     pub mod camera {
-        #[doc(hidden)] pub use r_engine_anim::world::camera::in_anim;
-        #[doc(hidden)] pub use r_engine_services::world::camera::in_services;
-        pub use r_engine_services::world::camera::in_services::install;
-        pub use r_engine_world::world::camera::*;
+        #[doc(hidden)] pub use r_engine_world::views::world::camera::in_anim;
+        #[doc(hidden)] pub use crate::behaviors::world::camera::in_services;
+        pub use crate::behaviors::world::camera::in_services::install;
+        pub use r_engine_engine::scene::world::camera::*;
     }
     #[doc(hidden)]
     pub mod camera_moves {
-        pub use r_engine_anim::world::camera_moves::in_anim;
+        pub use r_engine_world::views::world::camera_moves::in_anim;
         pub use r_engine_world::world::camera_moves::*;
     }
     #[doc(hidden)]
     pub mod character_mood {
-        pub use r_engine_services::world::character_mood::*;
+        pub use crate::behaviors::world::character_mood::*;
     }
     #[doc(hidden)]
     pub mod character_sounds {
-        pub use r_engine_services::world::character_sounds::in_services;
-        pub use r_engine_sound::world::character_sounds::*;
+        pub use r_engine_engine::dispatch::world::character_sounds::in_services;
+        pub use r_engine_engine::playback::world::character_sounds::*;
     }
     #[doc(hidden)]
     pub mod convex {
@@ -798,12 +803,12 @@ pub mod world {
     }
     #[doc(hidden)]
     pub mod csg {
-        pub use r_engine_services::world::csg::in_services as in_anim;
-        pub use r_engine_sound::world::csg::*;
+        pub use crate::behaviors::world::csg::in_services as in_anim;
+        pub use r_engine_world::geometry::world::csg::*;
     }
     #[doc(hidden)]
     pub mod default_listener {
-        pub use r_engine_services::world::default_listener::*;
+        pub use crate::behaviors::world::default_listener::*;
     }
     pub mod gravity {
         pub use r_engine_motion::world::gravity::*;
@@ -811,44 +816,44 @@ pub mod world {
     pub mod humanoid {
         pub use r_engine_motion::world::humanoid::*;
     }
-    #[doc(hidden)] pub use r_engine_anim::world::in_anim;
-    #[doc(hidden)] pub use r_engine_motion::world::in_motion;
+    #[doc(hidden)] pub use r_engine_engine::members::world::in_anim;
+    #[doc(hidden)] pub use crate::startup::world::in_motion;
     pub mod interact {
-        #[doc(hidden)] pub use r_engine_services::world::interact::in_services;
-        pub use r_engine_services::world::interact::in_services::key;
-        pub use r_engine_sound::world::interact::*;
+        #[doc(hidden)] pub use crate::behaviors::world::interact::in_services;
+        pub use crate::behaviors::world::interact::in_services::key;
+        pub use r_engine_world::geometry::world::interact::*;
     }
     pub mod joints {
-        pub use r_engine_physics::world::joints::*;
-        #[doc(hidden)] pub use r_engine_services::world::joints::in_services;
-        #[doc(hidden)] pub use r_engine_world::world::joints::in_world;
+        pub use r_engine_engine::spatial::world::joints::*;
+        #[doc(hidden)] pub use crate::behaviors::world::joints::in_services;
+        #[doc(hidden)] pub use r_engine_engine::scene::world::joints::in_world;
         #[doc(hidden)]
         pub mod listed {
             pub use r_engine_engine::world::joints::listed::*;
-            pub use r_engine_physics::world::joints::listed::in_physics;
+            pub use r_engine_engine::spatial::world::joints::listed::in_physics;
         }
-        pub use r_engine_services::world::joints::in_services::join_to_outsiders;
-        pub use r_engine_services::world::joints::in_services::make_joints;
-        pub use r_engine_services::world::joints::in_services::make_model_joints;
-        pub use r_engine_services::world::joints::in_services::unjoin_from_outsiders;
-        pub use r_engine_world::world::joints::in_world::install;
-        pub use r_engine_world::world::joints::in_world::move_alone;
-        pub use r_engine_world::world::joints::in_world::property_changed;
-        pub use r_engine_world::world::joints::in_world::reparented;
+        pub use crate::behaviors::world::joints::in_services::join_to_outsiders;
+        pub use crate::behaviors::world::joints::in_services::make_joints;
+        pub use crate::behaviors::world::joints::in_services::make_model_joints;
+        pub use crate::behaviors::world::joints::in_services::unjoin_from_outsiders;
+        pub use r_engine_engine::scene::world::joints::in_world::install;
+        pub use r_engine_engine::scene::world::joints::in_world::move_alone;
+        pub use r_engine_engine::scene::world::joints::in_world::property_changed;
+        pub use r_engine_engine::scene::world::joints::in_world::reparented;
     }
     #[doc(hidden)]
     pub mod model_bounds {
-        pub use r_engine_services::world::model_bounds::in_services;
-        pub use r_engine_world::world::model_bounds::*;
+        pub use crate::behaviors::world::model_bounds::in_services;
+        pub use r_engine_engine::scene::world::model_bounds::*;
     }
     pub mod mouse {
-        #[doc(hidden)] pub use r_engine_anim::world::mouse::in_anim;
-        pub use r_engine_anim::world::mouse::in_anim::install;
-        pub use r_engine_world::world::mouse::*;
+        #[doc(hidden)] pub use r_engine_world::views::world::mouse::in_anim;
+        pub use r_engine_world::views::world::mouse::in_anim::install;
+        pub use r_engine_engine::scene::world::mouse::*;
     }
     #[doc(hidden)]
     pub mod navigation {
-        pub use r_engine_sound::world::navigation::*;
+        pub use r_engine_world::geometry::world::navigation::*;
     }
     #[doc(hidden)]
     pub mod ownership {
@@ -856,16 +861,16 @@ pub mod world {
     }
     #[doc(hidden)]
     pub mod part_sensor {
-        pub use r_engine_anim::world::part_sensor::in_anim;
-        pub use r_engine_world::world::part_sensor::*;
+        pub use r_engine_motion::world::part_sensor::in_anim;
+        pub use r_engine_motion::world::part_sensor::*;
     }
     #[doc(hidden)]
     pub mod parts {
-        pub use r_engine_anim::world::parts::in_anim;
-        pub use r_engine_motion::world::parts::in_motion;
-        pub use r_engine_motion::world::parts::in_motion::install;
-        pub use r_engine_services::world::parts::in_services;
-        pub use r_engine_world::world::parts::*;
+        pub use r_engine_world::views::world::parts::in_anim;
+        pub use crate::startup::world::parts::in_motion;
+        pub use crate::startup::world::parts::in_motion::install;
+        pub use r_engine_engine::dispatch::world::parts::in_services;
+        pub use r_engine_engine::scene::world::parts::*;
     }
     pub mod physics {
         pub use r_engine_engine::world::physics::*;
@@ -878,20 +883,20 @@ pub mod world {
         }
         #[doc(hidden)]
         pub mod constraints {
-            pub use r_engine_anim::world::physics::constraints::*;
+            pub use r_engine_motion::bindings::world::physics::constraints::*;
             pub mod animation {
                 pub use r_engine_engine::world::physics::constraints::animation::*;
             }
             pub mod articulated {
                 pub use r_engine_engine::world::physics::constraints::articulated::*;
-                pub use r_engine_world::world::physics::constraints::articulated::in_world;
+                pub use r_engine_engine::scene::world::physics::constraints::articulated::in_world;
             }
             pub mod cylindrical {
                 pub use r_engine_engine::world::physics::constraints::cylindrical::*;
             }
             pub mod distance {
                 pub use r_engine_engine::world::physics::constraints::distance::*;
-                pub use r_engine_world::world::physics::constraints::distance::in_world;
+                pub use r_engine_engine::scene::world::physics::constraints::distance::in_world;
             }
             pub mod drive {
                 pub use r_engine_engine::world::physics::constraints::drive::*;
@@ -932,10 +937,10 @@ pub mod world {
                 pub use r_engine_engine::world::physics::humanoid::activity::*;
             }
             pub mod climb {
-                pub use r_engine_services::world::physics::humanoid::climb::*;
+                pub use r_engine_motion::movement::world::physics::humanoid::climb::*;
             }
             pub mod floor {
-                pub use r_engine_services::world::physics::humanoid::floor::*;
+                pub use r_engine_motion::movement::world::physics::humanoid::floor::*;
             }
             pub mod motion {
                 pub use r_engine_kinds::world::physics::humanoid::motion::*;
@@ -948,23 +953,23 @@ pub mod world {
                 pub use r_engine_motion::world::physics::humanoid::motion::in_motion::pushed_change;
                 pub use r_engine_motion::world::physics::humanoid::motion::in_motion::touchdown_speed;
                 pub use r_engine_motion::world::physics::humanoid::motion::in_motion::walk_velocity;
-                pub use r_engine_services::world::physics::humanoid::motion::in_services;
+                pub use r_engine_motion::movement::world::physics::humanoid::motion::in_services;
             }
             pub mod steady {
                 pub use r_engine_kinds::world::physics::humanoid::steady::*;
                 pub use r_engine_motion::world::physics::humanoid::steady::in_motion;
-                pub use r_engine_services::world::physics::humanoid::steady::in_services;
+                pub use r_engine_motion::movement::world::physics::humanoid::steady::in_services;
             }
             pub mod translation {
                 pub use r_engine_engine::world::physics::humanoid::translation::*;
                 pub use r_engine_motion::world::physics::humanoid::translation::in_motion;
-                pub use r_engine_services::world::physics::humanoid::translation::in_services;
-                pub use r_engine_services::world::physics::humanoid::translation::in_services::GroupsInServices;
+                pub use r_engine_motion::movement::world::physics::humanoid::translation::in_services;
+                pub use r_engine_motion::movement::world::physics::humanoid::translation::in_services::GroupsInServices;
             }
         }
         #[doc(hidden)] pub use r_engine_motion::world::physics::in_motion;
-        #[doc(hidden)] pub use r_engine_physics::world::physics::in_physics;
-        #[doc(hidden)] pub use r_engine_services::world::physics::in_services;
+        #[doc(hidden)] pub use r_engine_engine::spatial::world::physics::in_physics;
+        #[doc(hidden)] pub use r_engine_motion::movement::world::physics::in_services;
         #[doc(hidden)]
         pub mod movers {
             pub use r_engine_engine::world::physics::movers::*;
@@ -1018,8 +1023,8 @@ pub mod world {
             pub use r_engine_motion::world::physics::terrain::in_motion::UNITS;
             pub use r_engine_motion::world::physics::terrain::in_motion::rectangles;
             pub use r_engine_motion::world::physics::terrain::in_motion::unit;
-            pub use r_engine_world::world::physics::terrain::in_world;
-            pub use r_engine_world::world::physics::terrain::in_world::GroundInWorld;
+            pub use r_engine_engine::scene::world::physics::terrain::in_world;
+            pub use r_engine_engine::scene::world::physics::terrain::in_world::GroundInWorld;
         }
         #[doc(hidden)] pub use r_engine_motion::world::physics::in_motion::angular_stride;
         #[doc(hidden)] pub use r_engine_motion::world::physics::in_motion::birth_ticks;
@@ -1028,63 +1033,63 @@ pub mod world {
         #[doc(hidden)] pub use r_engine_motion::world::physics::in_motion::step;
     }
     pub mod query {
-        pub use r_engine_physics::world::query::*;
+        pub use r_engine_engine::spatial::world::query::*;
     }
-    #[doc(hidden)] pub use r_engine_sound::world::region;
+    #[doc(hidden)] pub use r_engine_world::geometry::world::region;
     pub mod sound {
-        #[doc(hidden)] pub use r_engine_sound::world::sound::playback as in_anim;
-        #[doc(hidden)] pub use r_engine_guiserv::world::sound::in_guiserv;
-        #[doc(hidden)] pub use r_engine_services::world::sound::in_services;
-        pub use r_engine_sound::world::sound::*;
+        #[doc(hidden)] pub use r_engine_engine::playback::world::sound::playback as in_anim;
+        #[doc(hidden)] pub use r_engine_sound::world::sound::in_guiserv;
+        #[doc(hidden)] pub use crate::behaviors::world::sound::in_services;
+        pub use r_engine_engine::playback::world::sound::*;
     }
     pub mod terrain {
-        #[doc(hidden)] pub use r_engine_services::world::terrain::in_services as in_anim;
-        pub use r_engine_services::world::terrain::in_services::install;
+        #[doc(hidden)] pub use crate::behaviors::world::terrain::in_services as in_anim;
+        pub use crate::behaviors::world::terrain::in_services::install;
         pub use r_engine_kinds::world::terrain::*;
-        #[doc(hidden)] pub use r_engine_physics::world::terrain::in_physics;
-        #[doc(hidden)] pub use r_engine_physics::world::terrain::in_physics::MATERIALS;
-        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound;
-        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::GRASS;
-        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::MOST_READ;
-        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::VoxelsInSound;
-        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::channel_occupancy;
-        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::channel_steps;
-        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::checked_region;
-        pub use r_engine_sound::world::terrain::in_sound::crater;
-        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::fill_guard;
-        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::version;
-        #[doc(hidden)] pub use r_engine_sound::world::terrain::in_sound::written_steps;
+        #[doc(hidden)] pub use r_engine_engine::spatial::world::terrain::in_physics;
+        #[doc(hidden)] pub use r_engine_engine::spatial::world::terrain::in_physics::MATERIALS;
+        #[doc(hidden)] pub use r_engine_engine::playback::world::terrain::in_sound;
+        #[doc(hidden)] pub use r_engine_engine::playback::world::terrain::in_sound::GRASS;
+        #[doc(hidden)] pub use r_engine_engine::playback::world::terrain::in_sound::MOST_READ;
+        #[doc(hidden)] pub use r_engine_engine::playback::world::terrain::in_sound::VoxelsInSound;
+        #[doc(hidden)] pub use r_engine_engine::playback::world::terrain::in_sound::channel_occupancy;
+        #[doc(hidden)] pub use r_engine_engine::playback::world::terrain::in_sound::channel_steps;
+        #[doc(hidden)] pub use r_engine_engine::playback::world::terrain::in_sound::checked_region;
+        pub use r_engine_engine::playback::world::terrain::in_sound::crater;
+        #[doc(hidden)] pub use r_engine_engine::playback::world::terrain::in_sound::fill_guard;
+        #[doc(hidden)] pub use r_engine_engine::playback::world::terrain::in_sound::version;
+        #[doc(hidden)] pub use r_engine_engine::playback::world::terrain::in_sound::written_steps;
     }
     #[doc(hidden)]
     pub mod terrain_cells {
-        pub use r_engine_anim::world::terrain_cells::in_anim;
-        pub use r_engine_anim::world::terrain_cells::in_anim::install;
+        pub use r_engine_world::views::world::terrain_cells::in_anim;
+        pub use r_engine_world::views::world::terrain_cells::in_anim::install;
         pub use r_engine_world::world::terrain_cells::*;
     }
     #[doc(hidden)]
     pub mod terrain_colors {
-        pub use r_engine_anim::world::terrain_colors::in_anim;
-        pub use r_engine_anim::world::terrain_colors::in_anim::install;
+        pub use r_engine_world::views::world::terrain_colors::in_anim;
+        pub use r_engine_world::views::world::terrain_colors::in_anim::install;
         pub use r_engine_world::world::terrain_colors::*;
     }
     #[doc(hidden)]
     pub mod terrain_saved {
-        pub use r_engine_sound::world::terrain_saved::in_sound;
-        pub use r_engine_world::world::terrain_saved::*;
+        pub use r_engine_world::geometry::world::terrain_saved::in_sound;
+        pub use r_engine_engine::scene::world::terrain_saved::*;
     }
     #[doc(hidden)]
     pub mod terrain_surface {
-        pub use r_engine_physics::world::terrain_surface::*;
-        pub use r_engine_world::world::terrain_surface::in_world;
-        pub use r_engine_world::world::terrain_surface::in_world::centre;
-        pub use r_engine_world::world::terrain_surface::in_world::faces;
+        pub use r_engine_engine::spatial::world::terrain_surface::*;
+        pub use r_engine_engine::scene::world::terrain_surface::in_world;
+        pub use r_engine_engine::scene::world::terrain_surface::in_world::centre;
+        pub use r_engine_engine::scene::world::terrain_surface::in_world::faces;
     }
     pub mod wireframe {
         pub use r_engine_kinds::world::wireframe::*;
-        #[doc(hidden)] pub use r_engine_world::world::wireframe::in_world;
-        pub use r_engine_world::world::wireframe::in_world::encoded;
+        #[doc(hidden)] pub use r_engine_engine::scene::world::wireframe::in_world;
+        pub use r_engine_engine::scene::world::wireframe::in_world::encoded;
     }
-    pub use r_engine_motion::world::in_motion::install;
+    pub use crate::startup::world::in_motion::install;
 }
 
 pub use dom::Dom;
@@ -1138,7 +1143,7 @@ pub use in_engine::Hooks;
 pub use in_engine::Layer;
 #[doc(hidden)] pub use in_engine::PropertyHook;
 pub use in_engine::State;
-#[doc(hidden)] pub use r_engine_anim::in_anim;
+#[doc(hidden)] pub use r_engine_engine::members::in_anim;
 #[doc(hidden)] pub use r_engine_kinds::in_base;
 use in_base::require_standalone_state;
 #[cfg(feature = "cli")]
@@ -1150,3 +1155,23 @@ use in_base::{is_standalone_binary, service_source, try_state_dir};
 /// (`data/reflection-security.json`, tools/reflection-security.mjs writes it) and the Enum.Font faces (`data/font-enums.json`,
 /// tools/font-enums.mjs writes it from a Studio recording of Font.fromEnum).
 pub use r_engine_base::data;
+
+#[doc(hidden)]
+#[path = "lib_behaviors.rs"]
+mod behaviors;
+
+#[doc(hidden)]
+#[path = "lib_input.rs"]
+mod input;
+
+#[doc(hidden)]
+#[path = "lib_rigs.rs"]
+mod rigs;
+
+#[doc(hidden)]
+#[path = "lib_startup.rs"]
+mod startup;
+
+#[doc(hidden)]
+#[path = "lib_session.rs"]
+mod session;

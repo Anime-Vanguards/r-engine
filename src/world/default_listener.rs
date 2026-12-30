@@ -22,12 +22,12 @@ use std::rc::Rc;
 
 use glam::{Affine3A, Vec3A};
 
-use crate::{Engine, InstanceId, Value, instance as core, scheduler::Phase};
+use crate::behaviors::{Engine, InstanceId, Value, instance as core, scheduler::Phase};
 
 #[doc(hidden)]
 pub use r_engine_kinds::world::default_listener::in_kinds;
 #[doc(hidden)]
-pub use r_engine_world::world::default_listener::in_world;
+pub use r_engine_engine::scene::world::default_listener::in_world;
 use in_world::character_of;
 
 /// A client's network step (services/players.rs network_step), its first after the join: its scripts started, its load over
@@ -37,7 +37,7 @@ pub fn network_step(engine: &Engine) {
         return;
     }
     let reflection = &engine.reflection;
-    let Some(service) = crate::services::find_service(engine, engine.world().game, "SoundService") else { return };
+    let Some(service) = crate::behaviors::services::find_service(engine, engine.world().game, "SoundService") else { return };
     let Some(name) = reflection.name_id("DefaultListenerLocation") else { return };
     let location = engine.state.borrow().dom.raw_get(service, name).and_then(Value::as_enum);
     let is = |item: &str| location.is_some() && location == reflection.enum_item("ListenerLocation", item);
@@ -123,5 +123,5 @@ fn follow(engine: &Engine, service: InstanceId) {
         let at = |id: InstanceId| super::frame::affine_of(state.dom.raw_get(id, name));
         Affine3A { matrix3: at(part).matrix3.transpose() * at(camera).matrix3, translation: Vec3A::ZERO }
     };
-    crate::lua::instance::set_property(engine, attachment, name, super::frame::cframe_value(&turned));
+    crate::behaviors::lua::instance::set_property(engine, attachment, name, super::frame::cframe_value(&turned));
 }

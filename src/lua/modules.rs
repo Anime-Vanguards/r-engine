@@ -8,14 +8,14 @@ use mlua::prelude::*;
 use rustc_hash::FxHashMap;
 
 use super::{instance_value, raw::instance_of_ud};
-use crate::{Engine, InstanceId, K, NameId, dom::flags, value::Value};
+use crate::runtime::{Engine, InstanceId, K, NameId, dom::flags, value::Value};
 
 #[doc(hidden)]
 pub mod store {
     pub use r_engine_kinds::lua::modules::store::*;
     #[doc(hidden)]
     pub mod in_script;
-    pub use crate::lua::modules::store::in_script::{set_deferred_flush, set_suppress_per_run_flush, derived_store, for_engine, flush_all_now, bjson_to_lua, bjson_to_json};
+    pub use crate::runtime::lua::modules::store::in_script::{set_deferred_flush, set_suppress_per_run_flush, derived_store, for_engine, flush_all_now, bjson_to_lua, bjson_to_json};
 }
 
 #[doc(hidden)]
@@ -26,11 +26,11 @@ use store::StoredBytes;
 #[doc(hidden)]
 pub use r_engine_vm::lua::modules::in_base;
 #[doc(hidden)]
-pub use r_engine_engine::lua::modules::in_project;
+pub use crate::lua::modules::in_project;
 #[doc(hidden)]
 pub use r_engine_kinds::lua::modules::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::lua::modules::in_engine;
+pub use crate::lua::modules::in_engine;
 use in_base::KEEPING;
 pub use in_base::keeping_between_runs;
 use in_project::BATCH_FROZEN;
@@ -65,7 +65,7 @@ pub fn stamp_loads() -> u64 {
 /// hashed once for both ([`compile_std_keyed`]), and the process's kept sources keep it with the text ([`Kept`]): a later
 /// VM, or a batch's later job, hashes none of the files an earlier one read.
 fn text_hash(source: &[u8]) -> u64 {
-    if crate::testing::on() {
+    if crate::runtime::testing::on() {
         TEXT_HASHES.with(|count| count.set(count.get() + 1));
     }
     digest_hash(&store::sha256(source))
@@ -82,11 +82,11 @@ fn compile_std_keyed(store: Option<&store::Store>, source: &[u8]) -> (Option<Sto
     let key = store::key_for(store::KIND_STD_BYTECODE, source);
     let hash = digest_hash(&key.hash);
     if let Some(found) = store.and_then(|s| s.get(&key)) {
-        crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
+        crate::runtime::profiler::caches::hit(crate::runtime::profiler::caches::Cache::Bytecode);
         return (Some(found), hash);
     }
     let Ok(compiled) = compiler().compile(source) else { return (None, hash) };
-    crate::profiler::caches::miss(crate::profiler::caches::Cache::Bytecode);
+    crate::runtime::profiler::caches::miss(crate::runtime::profiler::caches::Cache::Bytecode);
     let arc: std::sync::Arc<[u8]> = std::sync::Arc::from(compiled.into_boxed_slice());
     if let Some(store) = store {
         store.put(key, arc.clone());
@@ -115,7 +115,7 @@ fn read_bytes(path: &str, read: FileRead) -> std::io::Result<(std::sync::Arc<[u8
         Some(bytes) => Ok((bytes, read.bytecode)),
         None => {
             let bytes = std::fs::read(path)?;
-            crate::files::count_source_read(bytes.len());
+            crate::runtime::files::count_source_read(bytes.len());
             Ok((std::sync::Arc::from(bytes.into_boxed_slice()), None))
         }
     }
@@ -131,19 +131,19 @@ pub fn read_file_hashed(engine: &Engine, path: &str, compile_bytecode: bool, wan
     if lua_source
         && compile_bytecode
         && !holds_text(want_text)
-        && let Some((source_len, digest, bytecode)) = crate::boot_pack::lookup_luau(path)
+        && let Some((source_len, digest, bytecode)) = crate::runtime::boot_pack::lookup_luau(path)
     {
-        crate::files::note(std::path::Path::new(path));
-        crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
+        crate::runtime::files::note(std::path::Path::new(path));
+        crate::runtime::profiler::caches::hit(crate::runtime::profiler::caches::Cache::Bytecode);
         STAMP_LOADS.with(|count| count.set(count.get() + 1));
-        let text = Text::File(crate::files::FileText::deferred(path, source_len, digest));
+        let text = Text::File(crate::runtime::files::FileText::deferred(path, source_len, digest));
         return Ok(FileRead { text, bytecode: Some(bytecode), hash: Some(digest_hash(&digest)), stamp: None, settled: true });
     }
     let prefetch = engine.modules.borrow().prefetch.clone();
     if let Some(taken) = prefetch.and_then(|prefetch| prefetch.take(path)) {
         let file_path = std::path::Path::new(path);
-        crate::files::note(file_path);
-        crate::files::note_strict_source(file_path, taken.stamp);
+        crate::runtime::files::note(file_path);
+        crate::runtime::files::note_strict_source(file_path, taken.stamp);
         return Ok(taken);
     }
     if let Some(compiled) = COMPILED.get() {
@@ -151,12 +151,12 @@ pub fn read_file_hashed(engine: &Engine, path: &str, compile_bytecode: bool, wan
         return compiled.read_with_store(path, compile_bytecode, want_text, disk.as_deref());
     }
     let file_path = std::path::Path::new(path);
-    crate::files::note(file_path);
+    crate::runtime::files::note(file_path);
     let lua_source = path.ends_with(".lua") || path.ends_with(".luau");
     // (the text's bytecode from the store, when it is there: a text without it is compiled when its chunk loads)
     let disk = if compile_bytecode && lua_source { store::for_engine(engine) } else { None };
     let read = load_file(path, lua_source, compile_bytecode, false, holds_text(want_text), disk.as_deref())?;
-    crate::files::note_strict_source(file_path, read.stamp);
+    crate::runtime::files::note_strict_source(file_path, read.stamp);
     Ok(read)
 }
 
@@ -178,29 +178,29 @@ pub struct CompiledSources {
 type CompiledSource = (Known, std::sync::Arc<Kept>, bool);
 
 /// The state of a file a kept source was read in. A service, whose files are edited between its runs and during them,
-/// takes a kept source for the file's content only by the file's whole stamp ([`crate::files::FileStamp`]: its volume
+/// takes a kept source for the file's content only by the file's whole stamp ([`crate::runtime::files::FileStamp`]: its volume
 /// and id, its length, its modification time and its change time). The length and the modification time alone
-/// ([`crate::files::Stamp`], what a query of the path gives) are the same after a same-length edit whose modification
+/// ([`crate::runtime::files::Stamp`], what a query of the path gives) are the same after a same-length edit whose modification
 /// time is put back, and after another file of that length and time is renamed into its place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[doc(hidden)]
 pub struct Known {
     /// What a query of the path gave before the read: compared first, without opening the file
-    plain: crate::files::Stamp,
+    plain: crate::runtime::files::Stamp,
     /// The stamp the content was read under; None when the file moved during the read or the entry was made by a batch
     /// on frozen files, which takes no stamps
-    full: Option<crate::files::FileStamp>,
-    /// Whether `full` answers for the content from the read on ([`crate::files::StampedRead::settled`])
+    full: Option<crate::runtime::files::FileStamp>,
+    /// Whether `full` answers for the content from the read on ([`crate::runtime::files::StampedRead::settled`])
     settled: bool,
 }
 
 impl Known {
     /// Of a read made without looking at the file's stamps (a batch on frozen files): never the file's state later
     fn unchecked(len: u64) -> Known {
-        Known { plain: crate::files::Stamp { len, modified: 0, directory: false }, full: None, settled: false }
+        Known { plain: crate::runtime::files::Stamp { len, modified: 0, directory: false }, full: None, settled: false }
     }
 
-    fn of(plain: crate::files::Stamp, read: &FileRead) -> Known {
+    fn of(plain: crate::runtime::files::Stamp, read: &FileRead) -> Known {
         Known { plain, full: read.stamp, settled: read.settled }
     }
 
@@ -208,8 +208,8 @@ impl Known {
     /// read's stamp answered for the content, and the file's whole stamp now is that stamp. A stamp that was fresh when
     /// the file was read answers for nothing (a write within the same tick of the file system's clock leaves it as it
     /// is), so such a file is read again until a read finds its stamp settled.
-    fn is_now(&self, path: &std::path::Path, plain: crate::files::Stamp) -> bool {
-        self.plain == plain && self.settled && self.full.as_ref().is_some_and(crate::files::FileStamp::strict) && crate::files::file_stamp(path) == self.full
+    fn is_now(&self, path: &std::path::Path, plain: crate::runtime::files::Stamp) -> bool {
+        self.plain == plain && self.settled && self.full.as_ref().is_some_and(crate::runtime::files::FileStamp::strict) && crate::runtime::files::file_stamp(path) == self.full
     }
 }
 
@@ -248,12 +248,12 @@ thread_local! {
 }
 
 /// A read as a kept source; `keeping`: its text (or the name of its file) copied to this thread's long-lived heap
-/// (crate::alloc), away from the compiler's garbage.
+/// (crate::runtime::alloc), away from the compiler's garbage.
 fn kept(read: FileRead, keeping: bool) -> std::sync::Arc<Kept> {
     if !keeping {
         return std::sync::Arc::new(Kept { text: read.text, bytecode: read.bytecode, hash: known_hash(read.hash) });
     }
-    crate::alloc::long_lived(|| {
+    crate::runtime::alloc::long_lived(|| {
         let text = match &read.text {
             Text::Held(bytes) => Text::Held(std::sync::Arc::from(&**bytes)),
             Text::File(file) => Text::File(file.copied()),
@@ -264,7 +264,7 @@ fn kept(read: FileRead, keeping: bool) -> std::sync::Arc<Kept> {
 
 static COMPILED: std::sync::OnceLock<CompiledSources> = std::sync::OnceLock::new();
 /// One file in [`LOADMODULE_COMPILED`]: the file as it was read, the key of its text, and what that text compiled to
-type LoadmoduleCompiled = (crate::files::Stamp, store::EntryKey, StoredBytes);
+type LoadmoduleCompiled = (crate::runtime::files::Stamp, store::EntryKey, StoredBytes);
 /// Process-wide cache of `--native` `debug.loadmodule` bytecode (compiled with mutable sandbox globals)
 /// so parallel `--batch` or `--service` workers compile each module from text once.
 static LOADMODULE_COMPILED: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<String, LoadmoduleCompiled>>> = std::sync::OnceLock::new();
@@ -388,12 +388,12 @@ impl CompiledSources {
             Ok(FileRead { text: entry.text.clone(), bytecode, hash: Some(hash), stamp: None, settled: false })
         };
         if one_shot {
-            crate::files::note(std::path::Path::new(path));
+            crate::runtime::files::note(std::path::Path::new(path));
             if let Some((_, entry, _)) = self.entries.read().ok().and_then(|entries| entries.get(path).cloned())
                 && serves(&entry)
             {
                 if hashed {
-                    crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
+                    crate::runtime::profiler::caches::hit(crate::runtime::profiler::caches::Cache::Bytecode);
                 }
                 return Ok(kept_read(&entry, hashed));
             }
@@ -410,7 +410,7 @@ impl CompiledSources {
                     let entry = kept(read, keeping);
                     if let Ok(mut entries) = self.entries.write() {
                         if keeping {
-                            crate::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, entry.clone(), lasting)));
+                            crate::runtime::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, entry.clone(), lasting)));
                         } else {
                             entries.insert(path.to_string(), (stamp, entry.clone(), true));
                         }
@@ -421,23 +421,23 @@ impl CompiledSources {
             return Ok(kept_read(&entry, hashed));
         }
         let file_path = std::path::Path::new(path);
-        let stamp_opt = crate::files::stamp(file_path);
-        crate::files::note_stamp(file_path, stamp_opt);
+        let stamp_opt = crate::runtime::files::stamp(file_path);
+        crate::runtime::files::note_stamp(file_path, stamp_opt);
         let stamp = stamp_opt.ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
         if let Some((known, entry, home)) = self.entries.read().ok().and_then(|entries| entries.get(path).cloned()) {
             // (the file's whole stamp, not its length and modification time alone: [`Known`])
             if known.is_now(file_path, stamp) {
-                crate::files::note_strict_source(file_path, known.full);
+                crate::runtime::files::note_strict_source(file_path, known.full);
                 if serves(&entry) {
                     if hashed {
-                        crate::profiler::caches::hit(crate::profiler::caches::Cache::Bytecode);
+                        crate::runtime::profiler::caches::hit(crate::runtime::profiler::caches::Cache::Bytecode);
                     }
                     // (with the state of the file it answers for: a cache of what the text parses to keeps it with that)
                     let read = FileRead { stamp: known.full, settled: known.settled, ..kept_read(&entry, hashed) };
                     if lasting && !home {
                         let copy = kept(kept_read(&entry, false), true);
                         if let Ok(mut entries) = self.entries.write() {
-                            crate::alloc::long_lived(|| entries.insert(path.to_string(), (known, copy, true)));
+                            crate::runtime::alloc::long_lived(|| entries.insert(path.to_string(), (known, copy, true)));
                         }
                     }
                     return Ok(read);
@@ -446,18 +446,18 @@ impl CompiledSources {
                 let read = upgraded(&entry)?;
                 let upgraded = kept(read.clone(), true);
                 if let Ok(mut entries) = self.entries.write() {
-                    crate::alloc::long_lived(|| entries.insert(path.to_string(), (known, upgraded, lasting)));
+                    crate::runtime::alloc::long_lived(|| entries.insert(path.to_string(), (known, upgraded, lasting)));
                 }
                 return Ok(read);
             }
         }
         let read = load_file(path, lua_source, compile_bytecode, true, holds_text(want_text), disk)?;
-        crate::files::note_strict_source(file_path, read.stamp);
+        crate::runtime::files::note_strict_source(file_path, read.stamp);
         let known = Known::of(stamp, &read);
         // (kept across runs: copied to the long-lived heap, away from the compiler's garbage)
         let entry = kept(read.clone(), true);
         if let Ok(mut entries) = self.entries.write() {
-            crate::alloc::long_lived(|| entries.insert(path.to_string(), (known, entry, lasting)));
+            crate::runtime::alloc::long_lived(|| entries.insert(path.to_string(), (known, entry, lasting)));
         }
         Ok(read)
     }
@@ -539,27 +539,27 @@ pub fn precompile_now(repo: &std::path::Path, paths: &[String]) -> usize {
 /// Drops the kept sources and bytecode of module files that changed or are gone (a changed file is
 /// read and compiled again on its next require; its old entry would be kept for nothing).
 pub fn forget_stale_modules() {
-    if let Some(compiled) = COMPILED.get() {
-        if let Ok(mut entries) = compiled.entries.write() {
-            let before = entries.len();
-            entries.retain(|path, (known, _, _)| {
-                let file = std::path::Path::new(path);
-                crate::files::stamp(file).is_some_and(|plain| known.is_now(file, plain))
-            });
-            crate::profiler::caches::evicted(crate::profiler::caches::Cache::Bytecode, (before - entries.len()) as u64);
-        }
+    if let Some(compiled) = COMPILED.get()
+        && let Ok(mut entries) = compiled.entries.write()
+    {
+        let before = entries.len();
+        entries.retain(|path, (known, _, _)| {
+            let file = std::path::Path::new(path);
+            crate::runtime::files::stamp(file).is_some_and(|plain| known.is_now(file, plain))
+        });
+        crate::runtime::profiler::caches::evicted(crate::runtime::profiler::caches::Cache::Bytecode, (before - entries.len()) as u64);
     }
     if let Some(loadmodule) = LOADMODULE_COMPILED.get()
         && let Ok(mut entries) = loadmodule.write()
     {
-        entries.retain(|path, (stamp, _, _)| crate::files::stamp(std::path::Path::new(path)) == Some(*stamp));
+        entries.retain(|path, (stamp, _, _)| crate::runtime::files::stamp(std::path::Path::new(path)) == Some(*stamp));
     }
     if let Some(bjson) = BJSON_CACHE.get()
         && let Ok(mut entries) = bjson.write()
     {
         entries.retain(|path, (known, _)| {
             let file = std::path::Path::new(path);
-            crate::files::stamp(file).is_some_and(|plain| known.is_now(file, plain))
+            crate::runtime::files::stamp(file).is_some_and(|plain| known.is_now(file, plain))
         });
     }
     store::flush_all();
@@ -616,9 +616,9 @@ pub fn kept_loadmodule_bytecode(engine: &Engine, script: InstanceId, text: &stor
 pub fn store_loadmodule_bytecode(engine: &Engine, script: InstanceId, text: store::EntryKey, bytecode: StoredBytes) {
     let Some(cache) = LOADMODULE_COMPILED.get() else { return };
     let Some(path) = engine.state.borrow().dom.at(script).source_path().cloned() else { return };
-    let Some(stamp) = crate::files::stamp(std::path::Path::new(&*path)) else { return };
+    let Some(stamp) = crate::runtime::files::stamp(std::path::Path::new(&*path)) else { return };
     if let Ok(mut entries) = cache.write() {
-        crate::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, text, bytecode)));
+        crate::runtime::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, text, bytecode)));
     }
 }
 
@@ -633,11 +633,11 @@ pub fn kept_bytecode(engine: &Engine, script: InstanceId, source: &[u8]) -> Opti
     entry.text.is(source).then(|| entry.bytecode.clone()).flatten()
 }
 
-/// The bytecode of the text of `file` (a module's pinned file: [`crate::dom::ScriptSource::pinned_file`]), from the
+/// The bytecode of the text of `file` (a module's pinned file: [`crate::runtime::dom::ScriptSource::pinned_file`]), from the
 /// process's kept sources or the module store, by the text's digest: an Actor's VM or a loopback run's other side
 /// loads a module another VM required without the text being read
 #[doc(hidden)]
-pub fn file_bytecode(engine: &Engine, file: &crate::files::FileText) -> Option<StoredBytes> {
+pub fn file_bytecode(engine: &Engine, file: &crate::runtime::files::FileText) -> Option<StoredBytes> {
     if let Some(pinned) = engine.modules.borrow().pinned_bytecode.get(file.digest()) {
         return Some(pinned.clone());
     }
@@ -682,7 +682,7 @@ pub fn interpret_modules(engine: &Engine) {
 /// results). Call before the project mounts.
 pub fn interpret_all(lua: &Lua, engine: &Engine) {
     interpret_all_from_start(engine);
-    crate::scheduler::start_cold_tracking(lua, engine);
+    crate::runtime::scheduler::start_cold_tracking(lua, engine);
     #[cfg(feature = "jit")]
     {
         lua.enable_jit(false);
@@ -808,7 +808,7 @@ pub fn set_tiered_threshold(lua: &Lua, engine: &Engine, threshold: u32) -> LuaRe
 #[doc(hidden)]
 pub fn work_jit_threshold() -> u32 {
     static THRESHOLD: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_WORK_JIT_THRESHOLD, &THRESHOLD, |v| {
+    crate::runtime::env_track::cached(crate::runtime::env_track::Key::R_ENGINE_WORK_JIT_THRESHOLD, &THRESHOLD, |v| {
         v.and_then(|v| v.trim().parse().ok()).filter(|&n| n > 0).unwrap_or(16)
     })
 }
@@ -818,7 +818,7 @@ pub fn work_jit_threshold() -> u32 {
 #[doc(hidden)]
 pub fn work_jit_disabled() -> bool {
     static DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached_os(crate::env_track::Key::R_ENGINE_DISABLE_WORK_JIT, &DISABLED, |v| {
+    crate::runtime::env_track::cached_os(crate::runtime::env_track::Key::R_ENGINE_DISABLE_WORK_JIT, &DISABLED, |v| {
         v.is_some_and(|v| !v.is_empty() && v != "0")
     })
 }
@@ -865,7 +865,7 @@ pub fn read_files(engine: &Engine) -> rustc_hash::FxHashSet<String> {
 pub fn required_files(engine: &Engine) -> Vec<String> {
     store::flush_all();
     let mut files: Vec<String> = engine.modules.borrow().files.iter().cloned().collect();
-    crate::sort::ord(&mut files);
+    crate::runtime::sort::ord(&mut files);
     files
 }
 
@@ -918,7 +918,7 @@ fn keep_engine_bytecode(key: EngineKey, bytecode: &StoredBytes, stored: bool) ->
     if let Ok(mut kept) = ENGINE_BYTECODE.lock()
         && !kept.iter().any(|(at, ..)| *at == key)
     {
-        crate::alloc::long_lived(|| kept.push((key, bytecode.clone(), stored)));
+        crate::runtime::alloc::long_lived(|| kept.push((key, bytecode.clone(), stored)));
         return true;
     }
     false
@@ -1022,7 +1022,7 @@ pub fn ensure_engine_bytecode(source: &'static str, count_here: bool, disk: impl
     if let Some(kept) = kept_engine_bytecode(key) {
         return Ok(kept);
     }
-    if let Some(found) = crate::boot_pack::lookup_engine_bytecode(source) {
+    if let Some(found) = crate::runtime::boot_pack::lookup_engine_bytecode(source) {
         keep_stored_engine_bytecode(key, &found);
         return Ok((found, true));
     }
@@ -1072,7 +1072,7 @@ pub fn ensure_engine_bytecode_with(
                 if count_here {
                     ENGINE_COMPILES_HERE.with(|count| count.set(count.get() + 1));
                 }
-                let bytes: std::sync::Arc<[u8]> = crate::alloc::long_lived(|| std::sync::Arc::from(compiled.as_slice()));
+                let bytes: std::sync::Arc<[u8]> = crate::runtime::alloc::long_lived(|| std::sync::Arc::from(compiled.as_slice()));
                 if let (Some(disk), Some(store_key)) = (disk, store_key) {
                     disk.put(store_key, bytes.clone());
                 }
@@ -1113,7 +1113,7 @@ pub fn warm_engine_chunks(repo: &std::path::Path, chunks: &[&'static str]) {
         if kept_engine_bytecode(key).is_some() {
             continue;
         }
-        if let Some(found) = crate::boot_pack::lookup_engine_bytecode(source) {
+        if let Some(found) = crate::runtime::boot_pack::lookup_engine_bytecode(source) {
             keep_stored_engine_bytecode(key, &found);
             continue;
         }
@@ -1130,7 +1130,7 @@ pub fn warm_engine_chunks(repo: &std::path::Path, chunks: &[&'static str]) {
             // What the compiler took was this pool thread's for the one compile (its result is the long-lived heap's): it
             // goes back to the system now. Left to the allocator's purge delay, which a run sets to seconds (the `r-engine`
             // binary's, src/main.rs), the four threads' freed pages stayed committed to the end of a short run.
-            crate::alloc::collect();
+            crate::runtime::alloc::collect();
         });
     }
 }
@@ -1142,7 +1142,7 @@ pub fn warm_engine_chunks(repo: &std::path::Path, chunks: &[&'static str]) {
 /// none of it: the 137 KB of engine Luau took 8.7-9.0 ms to compile and 0.34-0.37 ms to load (docs/engine.md, Log
 /// 2026-11-19). A process that compiled them puts them into the module store, and the processes after it on that state
 /// folder read them there and compile none ([`ensure_engine_bytecode_with`]). Compiled bytes stay in the long-lived heap
-/// (crate::alloc) for the process, the store's in its mapped pack. The store is the default repo's here; the engine's own
+/// (crate::runtime::alloc) for the process, the store's in its mapped pack. The store is the default repo's here; the engine's own
 /// loads name theirs ([`load_engine_luau_in`]).
 pub fn load_engine_luau(lua: &Lua, source: &'static str, name: &str, env: Option<LuaTable>) -> LuaResult<LuaFunction> {
     load_engine_luau_from(lua, store::default_store, source, name, env)
@@ -1180,12 +1180,12 @@ pub fn load_tiny_engine_luau(
         Some(bytes) => bytes,
         None => {
             let compiled = engine_compiler().compile(source).map_err(|error| LuaError::runtime(error.to_string()))?;
-            let bytes: std::sync::Arc<[u8]> = crate::alloc::long_lived(|| std::sync::Arc::from(compiled.as_slice()));
+            let bytes: std::sync::Arc<[u8]> = crate::runtime::alloc::long_lived(|| std::sync::Arc::from(compiled.as_slice()));
             let mut kept = TINY_ENGINE_BYTECODE.lock().unwrap_or_else(|e| e.into_inner());
             if let Some((_, existing)) = kept.iter().find(|(at, _)| *at == key) {
                 existing.clone()
             } else {
-                crate::alloc::long_lived(|| kept.push((key, bytes.clone())));
+                crate::runtime::alloc::long_lived(|| kept.push((key, bytes.clone())));
                 bytes
             }
         }
@@ -1235,10 +1235,10 @@ pub fn recompile_engine_bytecode(source: &'static str) -> Result<StoredBytes, St
     }
     let compiled = engine_compiler().compile(source).map_err(|error| error.to_string())?;
     ENGINE_COMPILES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let bytecode = StoredBytes::owned(crate::alloc::long_lived(|| std::sync::Arc::from(compiled.as_slice())));
+    let bytecode = StoredBytes::owned(crate::runtime::alloc::long_lived(|| std::sync::Arc::from(compiled.as_slice())));
     if let Ok(mut kept) = ENGINE_BYTECODE.lock() {
         kept.retain(|(at, ..)| *at != key);
-        crate::alloc::long_lived(|| kept.push((key, bytecode.clone(), false)));
+        crate::runtime::alloc::long_lived(|| kept.push((key, bytecode.clone(), false)));
     }
     Ok(bytecode)
 }
@@ -1347,12 +1347,12 @@ fn kept_text_hash(engine: &Engine, script: InstanceId, source: &[u8]) -> Option<
 #[doc(hidden)]
 pub enum ChunkText<'a> {
     Bytes(&'a [u8]),
-    File(&'a crate::files::FileText),
+    File(&'a crate::runtime::files::FileText),
 }
 
 impl ChunkText<'_> {
     /// The text's bytes: a file's are the text its bytecode was compiled from, held or read now and checked against
-    /// that content's digest. None when the file cannot be read or was written since ([`crate::files::FileText::bytes`]):
+    /// that content's digest. None when the file cannot be read or was written since ([`crate::runtime::files::FileText::bytes`]):
     /// what it holds now is another text, and is never compiled or listed as this one.
     #[doc(hidden)]
     pub fn bytes(&self) -> Option<std::borrow::Cow<'_, [u8]>> {
@@ -1466,7 +1466,7 @@ pub fn load_lazy(lua: &Lua, bytecode: &StoredBytes, chunk_name: &str, env: &LuaT
 #[doc(hidden)]
 pub fn lazy_override() -> Option<bool> {
     static OVERRIDE: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LAZY_LOAD, &OVERRIDE, |value| match value {
+    crate::runtime::env_track::cached(crate::runtime::env_track::Key::R_ENGINE_LAZY_LOAD, &OVERRIDE, |value| match value {
         Some("1") => Some(true),
         Some("0") => Some(false),
         _ => None,
@@ -1497,10 +1497,10 @@ pub fn lazy_chunks(engine: &Engine) -> bool {
     modules.lazy.or_else(lazy_override).unwrap_or(!modules.interpreted)
 }
 
-/// Whether any profile samples this thread's VMs now: the profiling suite's (crate::profiler), a time or allocation
-/// profile of the older kind (crate::luau_profile) or a boundary profile (crate::boundary)
+/// Whether any profile samples this thread's VMs now: the profiling suite's (crate::runtime::profiler), a time or allocation
+/// profile of the older kind (crate::runtime::luau_profile) or a boundary profile (crate::runtime::boundary)
 fn profiled() -> bool {
-    crate::profiler::active() || crate::luau_profile::active_here() || crate::boundary::active()
+    crate::runtime::profiler::active() || crate::runtime::luau_profile::active_here() || crate::runtime::boundary::active()
 }
 
 /// Loads a module's stored bytecode as the chunk `chunk_name` in `env`: lazily where this engine's VM takes lazily
@@ -1508,7 +1508,7 @@ fn profiled() -> bool {
 #[doc(hidden)]
 pub fn load_bytecode(lua: &Lua, engine: &Rc<Engine>, bytecode: &StoredBytes, chunk_name: &str, env: &LuaTable) -> LuaResult<LuaFunction> {
     if lazy_chunks(engine) {
-        return crate::timing::time("modules: compile + load", || load_lazy(lua, bytecode, chunk_name, env));
+        return crate::runtime::timing::time("modules: compile + load", || load_lazy(lua, bytecode, chunk_name, env));
     }
     let chunk = lua.load(&**bytecode).set_mode(mlua::chunk::ChunkMode::Binary).set_name(chunk_name).set_environment(env.clone());
     load(lua, engine, chunk)
@@ -1557,7 +1557,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>, chunk: LuaChunk) -> LuaResult<LuaFun
         (modules.interpreted, modules.interpret_all, modules.tiered_jit)
     };
     if tiered_jit || !interpreted {
-        return crate::timing::time("modules: compile + load", || chunk.into_function());
+        return crate::runtime::timing::time("modules: compile + load", || chunk.into_function());
     }
     #[cfg(feature = "jit")]
     let arm_work_tiered = work_jit(engine);
@@ -1568,7 +1568,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>, chunk: LuaChunk) -> LuaResult<LuaFun
             set_tiered_load(lua, engine, true)?;
         }
     }
-    let function = crate::timing::time("modules: compile + load", || chunk.into_function());
+    let function = crate::runtime::timing::time("modules: compile + load", || chunk.into_function());
     #[cfg(feature = "jit")]
     {
         let restore = if arm_work_tiered { set_tiered_load(lua, engine, false) } else { Ok(()) };
@@ -1658,7 +1658,7 @@ pub fn source_rc_opts(engine: &Engine, module: InstanceId, compile_bytecode: boo
     }
     if let Some(path) = path {
         note_read(engine, &path);
-        if let Ok((bytes, bytecode)) = crate::timing::time("modules: read sources", || read_file_opts(engine, &path, compile_bytecode)) {
+        if let Ok((bytes, bytecode)) = crate::runtime::timing::time("modules: read sources", || read_file_opts(engine, &path, compile_bytecode)) {
             let source: Rc<[u8]> = Rc::from(&*bytes);
             engine.state.borrow_mut().dom.at_mut(module).set_source(Some(source.clone()));
             if let Some(bytecode) = bytecode {
@@ -1728,21 +1728,21 @@ pub fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
         return Ok(cached);
     }
     note_read(engine, path);
-    if let Some(packed) = crate::boot_pack::lookup_bjson(path) {
-        crate::files::note(std::path::Path::new(path));
+    if let Some(packed) = crate::runtime::boot_pack::lookup_bjson(path) {
+        crate::runtime::files::note(std::path::Path::new(path));
         return match packed {
-            crate::boot_pack::PackedBjsonResult::Payload(bjson) => {
+            crate::runtime::boot_pack::PackedBjsonResult::Payload(bjson) => {
                 engine.modules.borrow_mut().bjson_cache.insert(path.to_string(), bjson.clone());
                 Ok(bjson)
             }
-            crate::boot_pack::PackedBjsonResult::RunsSource => Err(JSON_RUNS_SOURCE.to_string()),
+            crate::runtime::boot_pack::PackedBjsonResult::RunsSource => Err(JSON_RUNS_SOURCE.to_string()),
         };
     }
     let disk = store::for_engine(engine);
     if let Some(global_cache) = BJSON_CACHE.get() {
         if is_batch_frozen() || !keeping_between_runs() {
             if let Some(found) = global_cache.read().ok().and_then(|entries| entries.get(path).map(|(_, value)| value.clone())) {
-                crate::files::note(std::path::Path::new(path));
+                crate::runtime::files::note(std::path::Path::new(path));
                 engine.modules.borrow_mut().bjson_cache.insert(path.to_string(), found.clone());
                 return Ok(found);
             }
@@ -1751,14 +1751,14 @@ pub fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
                 && let Some(disk_store) = disk.as_deref()
             {
                 let file_path = std::path::Path::new(path);
-                let stamp_opt = crate::files::remembered_stamp(path).or_else(|| crate::files::file_stamp(file_path));
-                if let Some(stamp) = stamp_opt.filter(crate::files::FileStamp::strict)
+                let stamp_opt = crate::runtime::files::remembered_stamp(path).or_else(|| crate::runtime::files::file_stamp(file_path));
+                if let Some(stamp) = stamp_opt.filter(crate::runtime::files::FileStamp::strict)
                     && let Some(digest) = disk_store.source_digest(path, &stamp)
                     && let Some(bjson) = disk_store
                         .get(&store::EntryKey { kind: store::KIND_BINARY_JSON, hash: digest, source_len: stamp.len })
                         .filter(|b| store::validate_bjson(b))
                 {
-                    crate::files::note(file_path);
+                    crate::runtime::files::note(file_path);
                     if let Ok(mut entries) = global_cache.write() {
                         entries.insert(path.to_string(), (Known::unchecked(stamp.len), bjson.clone()));
                     }
@@ -1780,7 +1780,7 @@ pub fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
             let stamp = Known::unchecked(bytes.len() as u64);
             if let Ok(mut entries) = global_cache.write() {
                 if keeping_between_runs() {
-                    crate::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, bjson.clone())));
+                    crate::runtime::alloc::long_lived(|| entries.insert(path.to_string(), (stamp, bjson.clone())));
                 } else {
                     entries.insert(path.to_string(), (stamp, bjson.clone()));
                 }
@@ -1789,13 +1789,13 @@ pub fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
             return Ok(bjson);
         }
         let file_path = std::path::Path::new(path);
-        let stamp_opt = crate::files::stamp(file_path);
+        let stamp_opt = crate::runtime::files::stamp(file_path);
         if let Some(stamp) = stamp_opt {
             // (the file's whole stamp, not its length and modification time alone: [`Known`])
             let kept = global_cache.read().ok().and_then(|entries| entries.get(path).cloned());
             if let Some((known, found)) = kept.filter(|(known, _)| known.is_now(file_path, stamp)) {
-                crate::files::note_stamp(file_path, stamp_opt);
-                crate::files::note_strict_source(file_path, known.full);
+                crate::runtime::files::note_stamp(file_path, stamp_opt);
+                crate::runtime::files::note_strict_source(file_path, known.full);
                 engine.modules.borrow_mut().bjson_cache.insert(path.to_string(), found.clone());
                 return Ok(found);
             }
@@ -1804,7 +1804,7 @@ pub fn parse_bjson(engine: &Engine, path: &str) -> Result<StoredBytes, String> {
             let (bytes, _) = read_bytes(path, read).map_err(|error| error.to_string())?;
             let bjson = parse_bjson_cached(disk.as_deref(), &bytes)?;
             if let Ok(mut entries) = global_cache.write() {
-                crate::alloc::long_lived(|| entries.insert(path.to_string(), (known, bjson.clone())));
+                crate::runtime::alloc::long_lived(|| entries.insert(path.to_string(), (known, bjson.clone())));
             }
             engine.modules.borrow_mut().bjson_cache.insert(path.to_string(), bjson.clone());
             return Ok(bjson);
@@ -1832,7 +1832,7 @@ pub fn wrap_json_loadmodule(lua: &Lua, engine: &Rc<Engine>, name: &str, decode: 
     };
     #[cfg(feature = "jit")]
     lua.enable_jit(false);
-    let factory = crate::timing::time("modules: compile + load", || {
+    let factory = crate::runtime::timing::time("modules: compile + load", || {
         lua.load(json_wrapper_bytecode())
             .set_mode(mlua::chunk::ChunkMode::Binary)
             .set_name(format!("={name}"))
@@ -1851,7 +1851,7 @@ pub fn wrap_json_loadmodule(lua: &Lua, engine: &Rc<Engine>, name: &str, decode: 
 #[doc(hidden)]
 pub fn keeps_loads() -> bool {
     static KEEPS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOADMODULE_KEEP, &KEEPS, |value| value == Some("1"))
+    crate::runtime::env_track::cached(crate::runtime::env_track::Key::R_ENGINE_LOADMODULE_KEEP, &KEEPS, |value| value == Some("1"))
 }
 
 /// Single stateless no-op cleanup function shared across `debug.loadmodule` calls in this VM.
@@ -1868,7 +1868,7 @@ pub fn noop_cleanup(lua: &Lua, engine: &Engine) -> LuaResult<LuaFunction> {
 pub fn json_wrapper_bytecode() -> &'static [u8] {
     static WRAPPER: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
     WRAPPER.get_or_init(|| {
-        crate::alloc::long_lived(|| {
+        crate::runtime::alloc::long_lived(|| {
             compiler()
                 .compile("local Decode = ...\nreturn function()\n\treturn Decode()\nend")
                 .expect("json wrapper bytecode")
@@ -1890,7 +1890,7 @@ fn json_source(engine: &Engine, module: InstanceId, path: &str) -> Result<Rc<[u8
         Err(message) if message == JSON_RUNS_SOURCE => return json_source_instead(engine, module, path),
         Err(message) => return Err(message),
     };
-    let source: Rc<[u8]> = Rc::from(crate::project::data_files::json_source(store::bjson_to_json(&value))?.into_bytes());
+    let source: Rc<[u8]> = Rc::from(crate::runtime::project::data_files::json_source(store::bjson_to_json(&value))?.into_bytes());
     engine.state.borrow_mut().dom.at_mut(module).set_source(Some(source.clone()));
     Ok(source)
 }
@@ -1912,7 +1912,7 @@ pub(crate) fn json_refused(engine: &Engine, module: InstanceId) -> Option<String
 #[doc(hidden)]
 pub fn json_source_instead(engine: &Engine, module: InstanceId, path: &str) -> Result<Rc<[u8]>, String> {
     let bytes = read_file_opts(engine, path, false).map(|(bytes, _)| bytes).map_err(|error| error.to_string())?;
-    let source: Rc<[u8]> = Rc::from(crate::project::data_files::json_module_source(&bytes)?.into_bytes());
+    let source: Rc<[u8]> = Rc::from(crate::runtime::project::data_files::json_module_source(&bytes)?.into_bytes());
     let mut state = engine.state.borrow_mut();
     let instance = state.dom.at_mut(module);
     instance.set_source(Some(source.clone()));
@@ -2047,7 +2047,7 @@ pub fn require_run_in(lua: &Lua, engine: &Rc<Engine>, chunk: LuaFunction, module
     // (the chunk's thread reads the module's environment as its globals and belongs to no script's run: a 0.747 client's module
     // chunk reads getfenv(0) as its own, and what it starts goes on when the requiring script stops: scripts.rs; it runs at its
     // requirer's identity and in its VM: lua/vms.rs chunk_owner)
-    crate::scripts::set_thread(lua, &thread, globals.as_ref(), owner);
+    crate::runtime::scripts::set_thread(lua, &thread, globals.as_ref(), owner);
     {
         let mut refs = engine.modules.borrow_mut();
         if let Some(record) = refs.records.get_mut(&key) {
@@ -2055,15 +2055,15 @@ pub fn require_run_in(lua: &Lua, engine: &Rc<Engine>, chunk: LuaFunction, module
         }
         refs.loading_now.push(key);
     }
-    let ran = crate::scheduler::resume_own(lua, engine, &thread, LuaMultiValue::new(), crate::scheduler::Report::Uncaught);
+    let ran = crate::runtime::scheduler::resume_own(lua, engine, &thread, LuaMultiValue::new(), crate::runtime::scheduler::Report::Uncaught);
     {
         let mut refs = engine.modules.borrow_mut();
         if let Some(index) = refs.loading_now.iter().rposition(|&entry| entry == key) {
             refs.loading_now.remove(index);
         }
     }
-    if let crate::scheduler::Ran::Yielded = ran {
-        engine.state.borrow_mut().sched.await_end(&thread, crate::scheduler::ThreadEnd::Module { key });
+    if let crate::runtime::scheduler::Ran::Yielded = ran {
+        engine.state.borrow_mut().sched.await_end(&thread, crate::runtime::scheduler::ThreadEnd::Module { key });
         let current = lua.current_thread();
         if !super::yieldable(&current) {
             return error_result(lua, super::NOT_YIELDABLE.into(), 0);

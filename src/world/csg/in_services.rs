@@ -1,10 +1,10 @@
 //! Solid modelling methods join the model operations to the engine's mesh loader.
 
 use super::*;
-use crate::lua::Args;
-use crate::lua::Ret;
-use crate::services::in_engine::method;
-use crate::services::in_engine::Behaviors;
+use crate::behaviors::lua::Args;
+use crate::behaviors::lua::Ret;
+use crate::behaviors::services::in_engine::method;
+use crate::behaviors::services::in_engine::Behaviors;
 use mlua::prelude::*;
 use std::rc::Rc;
 
@@ -16,7 +16,7 @@ fn solids(lua: &Lua, engine: &Engine, ids: &Ids, main: InstanceId, others: &[Ins
         let state = engine.state.borrow();
         parts.iter().map(|&part| mesh_uri(engine, &state, ids, part)).collect()
     };
-    let meshes: Vec<Option<UvTriangles>> = uris.iter().map(|uri| uri.as_deref().and_then(|uri| crate::meshes::uv_triangles(engine, uri))).collect();
+    let meshes: Vec<Option<UvTriangles>> = uris.iter().map(|uri| uri.as_deref().and_then(|uri| crate::behaviors::meshes::uv_triangles(engine, uri))).collect();
     let mut missing = Vec::new();
     let solids = {
         let state = engine.state.borrow();
@@ -34,7 +34,7 @@ fn solids(lua: &Lua, engine: &Engine, ids: &Ids, main: InstanceId, others: &[Ins
 fn run(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, operation: Operation) -> Ret {
     // (a Studio 0.751 play test's client refuses all three with these words; its server runs them: recordings of
     // studio_base_part_edges, 2026-12-18)
-    if engine.options.run_context == crate::RunContext::Client {
+    if engine.options.run_context == crate::behaviors::RunContext::Client {
         return Err(err("CSG API can only be called from the Server."));
     }
     let mut ids = ids(engine)?;
@@ -49,12 +49,12 @@ fn run(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, operation: O
     let Some((placed, size, shell)) = operate(operation, &main, &rest) else {
         // (a subtraction that leaves nothing answers nil, no error: a Studio 0.751 server, studio_base_part_edges; the page's
         // "it will fail")
-        engine.state.borrow_mut().sched.schedule_call(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Nil]);
+        engine.state.borrow_mut().sched.schedule_call(crate::behaviors::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Nil]);
         return Err(Flow::Yield);
     };
     let result = make(engine, &ids, operation, id, (&placed, size), &shell, &fidelities)?;
     // (the reference's methods yield: the result comes back on the next resumption)
-    engine.state.borrow_mut().sched.schedule_call(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Instance(result)]);
+    engine.state.borrow_mut().sched.schedule_call(crate::behaviors::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Instance(result)]);
     Err(Flow::Yield)
 }
 
@@ -62,7 +62,7 @@ fn run(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, operation: O
 /// frame; the options' CollisionFidelity, RenderFidelity, FluidFidelity and SplitApart ("Default is true (split)")
 fn run_service(lua: &Lua, engine: &Rc<Engine>, args: &Args, operation: Operation) -> Ret {
     let mut ids = ids(engine)?;
-    let Some(id) = crate::lua::raw::instance_id(args.get(1)) else { return Err(err("Argument 1 missing or nil")) };
+    let Some(id) = crate::behaviors::lua::raw::instance_id(args.get(1)) else { return Err(err("Argument 1 missing or nil")) };
     let others = instances_of(args.get(2));
     ids.meshed = meshed(engine, id, &others);
     let option = |key: &str| match args.get(3) {
@@ -85,9 +85,9 @@ fn run_service(lua: &Lua, engine: &Rc<Engine>, args: &Args, operation: Operation
     }
     let list = lua.create_table()?;
     for (index, result) in results.into_iter().enumerate() {
-        list.raw_set(index + 1, crate::lua::instance_value(lua, engine, result)?)?;
+        list.raw_set(index + 1, crate::behaviors::lua::instance_value(lua, engine, result)?)?;
     }
-    engine.state.borrow_mut().sched.schedule_call(crate::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Lua(Box::new(LuaValue::Table(list)))]);
+    engine.state.borrow_mut().sched.schedule_call(crate::behaviors::scheduler::TimerKind::Delay, 0.0, lua.current_thread(), vec![Value::Lua(Box::new(LuaValue::Table(list)))]);
     Err(Flow::Yield)
 }
 

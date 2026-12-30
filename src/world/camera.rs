@@ -50,7 +50,7 @@ use rbx_dom_weak::types as dom;
 use rustc_hash::FxHashMap;
 
 use super::{cframe_name, frame, query, vector_arg};
-use crate::{
+use crate::scene::{
     Engine, InstanceId, K, NameId, instance as core, lua::{Args, Flow, instance_value, raise, values},
     value::Value,
 };
@@ -58,12 +58,12 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::world::camera::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::world::camera::in_engine as in_script;
+pub use crate::world::camera::in_engine as in_script;
 #[doc(hidden)]
-pub use r_engine_physics::world::camera::in_physics;
+pub use crate::spatial::world::camera::in_physics;
 pub use in_kinds::Cameras;
-pub(crate) use in_script::cast_name;
-pub(crate) use in_physics::float_argument;
+pub use in_script::cast_name;
+pub use in_physics::float_argument;
 
 #[doc(hidden)]
 pub struct View {
@@ -126,7 +126,7 @@ pub fn resize_screen(engine: &Engine, width: f64, height: f64) {
     resized.device.viewport = Some((width, height));
     engine.set_profile(resized);
     let after: Vec<(f32, f32)> = cameras.iter().map(|&camera| viewport_size(engine, camera)).collect();
-    let gui = crate::services::find_service(engine, engine.world().game, "GuiService");
+    let gui = crate::scene::services::find_service(engine, engine.world().game, "GuiService");
     let inset = engine.reflection.name_id("TopbarInset").filter(|_| was.0 != width && !engine.options.edit_mode() && profile.device.topbar_inset() > 0.0);
     let mut state = engine.state.borrow_mut();
     for ((&camera, before), after) in cameras.iter().zip(before).zip(after) {
@@ -342,7 +342,7 @@ pub const AFTER_NIL: (f32, f32) = (0.62469506, 0.7808688);
 /// one that moved, one that was destroyed, nil, and of their clones; tools/parity/probes/loopback/viewport_current_camera.luau).
 #[inline]
 #[doc(hidden)]
-pub fn viewed(state: &mut crate::State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
+pub fn viewed(state: &mut crate::scene::State, reflection: &crate::scene::reflection::Reflection, hooks: &crate::scene::Hooks, id: InstanceId, name: NameId, old: Option<&Value>) {
     if name == K::CurrentCamera as NameId {
         camera_given(state, reflection, hooks, id, old);
     } else if !state.cameras.views.is_empty() && state.cameras.view_names.is_some_and(|names| names.camera == state.dom.at(id).class) {
@@ -356,14 +356,14 @@ pub fn viewed(state: &mut crate::State, reflection: &crate::reflection::Reflecti
 /// another FieldOfView, Focus, Name or Parent brings back its CFrame and FieldOfView; a value it holds, a child or its Folder's move
 /// don't. An attribute or a tag does too there, not here). The script pays for each frame (cost.rs views_followed).
 #[inline(never)]
-fn camera_changed(state: &mut crate::State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, camera: InstanceId) {
+fn camera_changed(state: &mut crate::scene::State, reflection: &crate::scene::reflection::Reflection, hooks: &crate::scene::Hooks, camera: InstanceId) {
     let cameras = &mut state.cameras;
     let Some(followers) = cameras.views.get(&camera) else { return };
     // (those that follow it now, in a list whose room is kept between changes)
     let mut frames = std::mem::take(&mut cameras.followers);
     frames.extend(followers.iter().copied());
     let taken = frames.iter().filter(|&&frame| keep_view(state, reflection, hooks, frame, Some(camera))).count();
-    let work = crate::cost::views_followed(taken, frames.len() - taken);
+    let work = crate::scene::cost::views_followed(taken, frames.len() - taken);
     frames.clear();
     state.cameras.followers = frames;
     // (PivotTo's too, whose own price doesn't hold the frames)
@@ -371,7 +371,7 @@ fn camera_changed(state: &mut crate::State, reflection: &crate::reflection::Refl
 }
 
 #[inline(never)]
-fn camera_given(state: &mut crate::State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, frame: InstanceId, old: Option<&Value>) {
+fn camera_given(state: &mut crate::scene::State, reflection: &crate::scene::reflection::Reflection, hooks: &crate::scene::Hooks, frame: InstanceId, old: Option<&Value>) {
     if state.cameras.view_names.is_none_or(|names| names.frame != state.dom.at(frame).class) {
         return;
     }
@@ -386,7 +386,7 @@ fn camera_given(state: &mut crate::State, reflection: &crate::reflection::Reflec
 }
 
 /// Stores `camera`'s view in `frame`, a new ViewportFrame's without one. Returns whether the frame had another.
-fn keep_view(state: &mut crate::State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, frame: InstanceId, camera: Option<InstanceId>) -> bool {
+fn keep_view(state: &mut crate::scene::State, reflection: &crate::scene::reflection::Reflection, hooks: &crate::scene::Hooks, frame: InstanceId, camera: Option<InstanceId>) -> bool {
     let Some(names) = state.cameras.view_names else { return false };
     let kept = match camera {
         Some(camera) => {
@@ -404,7 +404,7 @@ fn keep_view(state: &mut crate::State, reflection: &crate::reflection::Reflectio
     other
 }
 
-fn unfollow(state: &mut crate::State, camera: InstanceId, frame: InstanceId) {
+fn unfollow(state: &mut crate::scene::State, camera: InstanceId, frame: InstanceId) {
     if let Some(frames) = state.cameras.views.get_mut(&camera) {
         frames.remove(&frame);
         if frames.is_empty() {
@@ -418,7 +418,7 @@ fn unfollow(state: &mut crate::State, camera: InstanceId, frame: InstanceId) {
 /// the same).
 #[inline]
 #[doc(hidden)]
-pub fn view_ended(state: &mut crate::State, id: InstanceId) {
+pub fn view_ended(state: &mut crate::scene::State, id: InstanceId) {
     if !state.cameras.views.is_empty() {
         state.cameras.views.remove(&id);
     }
@@ -426,7 +426,7 @@ pub fn view_ended(state: &mut crate::State, id: InstanceId) {
 
 /// `id` is about to be freed: a camera nothing looks through any more, or a ViewportFrame that followed one
 #[doc(hidden)]
-pub fn view_freed(state: &mut crate::State, id: InstanceId) {
+pub fn view_freed(state: &mut crate::scene::State, id: InstanceId) {
     if state.cameras.views.is_empty() || state.cameras.views.remove(&id).is_some() {
         return;
     }
@@ -468,7 +468,7 @@ pub fn promote_current(engine: &Engine) {
 /// walk that finds nothing goes to the top). Each instance's answer is kept in `known` for the call, so the parts of one folder
 /// walk its ancestors once, however deep it is.
 type Walk = (Option<(u32, u32)>, u32);
-fn ignore_walk(state: &crate::State, ignored: &super::IgnoreList, part: InstanceId, known: &mut FxHashMap<InstanceId, Walk>) -> Walk {
+fn ignore_walk(state: &crate::scene::State, ignored: &super::IgnoreList, part: InstanceId, known: &mut FxHashMap<InstanceId, Walk>) -> Walk {
     // (up to the first instance already answered, or past the top; then down again, each answer from its parent's)
     let (mut chain, mut current, mut above) = (Vec::new(), Some(part), None);
     while let Some(node) = current {
@@ -557,7 +557,7 @@ pub fn parts_obscuring(lua: &Lua, engine: &Rc<Engine>, camera: InstanceId, args:
         // (in a ray walk's order, then nearest first: the stable sort keeps that order among equals, as a client's casts take the
         // first of exact ties: measured, grid_order "ties")
         let state = engine.state.borrow();
-        crate::sort::by(&mut hits, |a, b| a.0.total_cmp(&b.0));
+        crate::scene::sort::by(&mut hits, |a, b| a.0.total_cmp(&b.0));
         // (the parts this point's casts list: those neither ignored nor listed by an earlier point)
         let mut fresh = 0usize;
         for &(_, part) in &hits {
@@ -584,16 +584,16 @@ pub fn parts_obscuring(lua: &Lua, engine: &Rc<Engine>, camera: InstanceId, args:
                     (count + f64::from(place)) * f64::from(ancestors)
                 }
             };
-            steps += times * walked * crate::cost::filter_step(ancestors);
+            steps += times * walked * crate::scene::cost::filter_step(ancestors);
         }
     }
-    let cost = crate::cost::OBSCURING_CALL
-        + casts as f64 * crate::cost::OBSCURING_CAST
-        + found.len() as f64 * crate::cost::OBSCURING_LISTED
-        + checks as f64 * crate::cost::OBSCURING_CHECKED
-        + steps * crate::cost::OBSCURING_STEP
-        + skipped as f64 * crate::cost::OBSCURING_SKIPPED
-        + unfinite as f64 * crate::cost::OBSCURING_NOT_FINITE;
+    let cost = crate::scene::cost::OBSCURING_CALL
+        + casts as f64 * crate::scene::cost::OBSCURING_CAST
+        + found.len() as f64 * crate::scene::cost::OBSCURING_LISTED
+        + checks as f64 * crate::scene::cost::OBSCURING_CHECKED
+        + steps * crate::scene::cost::OBSCURING_STEP
+        + skipped as f64 * crate::scene::cost::OBSCURING_SKIPPED
+        + unfinite as f64 * crate::scene::cost::OBSCURING_NOT_FINITE;
     query::charge_query(engine, cost);
     let table = lua.create_table()?;
     for part in found {
@@ -610,9 +610,9 @@ pub fn parts_obscuring(lua: &Lua, engine: &Rc<Engine>, camera: InstanceId, args:
 /// fires its Changed events after the Character's, at that frame. A model with no Humanoid, and Character nil, change nothing.
 /// It is the engine's own, with or without Roblox's camera scripts (a place's own empty PlayerModule saw it too).
 #[doc(hidden)]
-pub fn character_came(state: &mut crate::State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, character: InstanceId) {
+pub fn character_came(state: &mut crate::scene::State, reflection: &crate::scene::reflection::Reflection, hooks: &crate::scene::Hooks, character: InstanceId) {
     let (Some(workspace), Some(current), Some(subject), Some(camera_type), Some(humanoid_class)) = (
-        crate::scripts::world_of(state).0,
+        crate::scene::scripts::world_of(state).0,
         reflection.name_id("CurrentCamera"),
         reflection.name_id("CameraSubject"),
         reflection.name_id("CameraType"),

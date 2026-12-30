@@ -34,7 +34,7 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use crate::{
+use crate::scene::{
     ClassId, Engine, InstanceId, NameId, State,
     instance as core,
     lua::Flow,
@@ -43,7 +43,9 @@ use crate::{
 };
 
 /// The camera's viewport in whole pixels (width, height), as the projections use it.
-pub(super) fn viewport(engine: &Engine, camera: InstanceId) -> (f32, f32) {
+#[doc(hidden)]
+#[inline]
+pub fn viewport(engine: &Engine, camera: InstanceId) -> (f32, f32) {
     let (width, height) = super::camera::viewport_size(engine, camera);
     (width.round().max(1.0), height.round().max(1.0))
 }
@@ -90,7 +92,7 @@ struct Names {
 /// then 40.40000534057617: Changed for each of the three members again, and a ViewportFrame looks through the new ones: Studio 0.751, a
 /// play test's client).
 #[doc(hidden)]
-pub fn keep(state: &mut State, reflection: &crate::reflection::Reflection, hooks: &crate::Hooks, camera: InstanceId, fov: NameId, radians: f32) {
+pub fn keep(state: &mut State, reflection: &crate::scene::reflection::Reflection, hooks: &crate::scene::Hooks, camera: InstanceId, fov: NameId, radians: f32) {
     let degrees = radians * 180.0 / PI;
     state.cameras.radians.insert(camera, (degrees.to_bits(), radians));
     let read = Value::Number(f64::from(degrees));

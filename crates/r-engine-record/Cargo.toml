@@ -16,21 +16,15 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["r-engine-run-api/jit", "r-engine-engine/jit", "r-engine-world/jit", "r-engine-sound/jit", "r-engine-anim/jit", "r-engine-gui/jit", "r-engine-services/jit", "r-engine-guiserv/jit"]
-bundles = ["r-engine-run-api/bundles", "r-engine-engine/bundles", "r-engine-world/bundles", "r-engine-sound/bundles", "r-engine-anim/bundles", "r-engine-gui/bundles", "r-engine-services/bundles", "r-engine-guiserv/bundles"]
-meshes = ["r-engine-run-api/meshes", "r-engine-engine/meshes", "r-engine-world/meshes", "r-engine-sound/meshes", "r-engine-anim/meshes", "r-engine-gui/meshes", "r-engine-services/meshes", "r-engine-guiserv/meshes"]
-cli = ["r-engine-run-api/cli", "r-engine-engine/cli", "r-engine-world/cli", "r-engine-sound/cli", "r-engine-anim/cli", "r-engine-gui/cli", "r-engine-services/cli", "r-engine-guiserv/cli"]
-dhat-heap = ["r-engine-run-api/dhat-heap", "r-engine-engine/dhat-heap", "r-engine-world/dhat-heap", "r-engine-sound/dhat-heap", "r-engine-anim/dhat-heap", "r-engine-gui/dhat-heap", "r-engine-services/dhat-heap", "r-engine-guiserv/dhat-heap"]
+jit = ["r-engine-engine/jit", "r-engine-run-api/jit"]
+bundles = ["r-engine-engine/bundles", "r-engine-run-api/bundles"]
+meshes = ["r-engine-engine/meshes", "r-engine-run-api/meshes"]
+cli = ["r-engine-engine/cli", "r-engine-run-api/cli"]
+dhat-heap = ["r-engine-engine/dhat-heap", "r-engine-run-api/dhat-heap"]
 
 [dependencies]
-r-engine-run-api = { path = "../r-engine-run-api", default-features = false }
 r-engine-engine = { path = "../r-engine-engine", default-features = false }
-r-engine-world = { path = "../r-engine-world", default-features = false }
-r-engine-sound = { path = "../r-engine-sound", default-features = false }
-r-engine-anim = { path = "../r-engine-anim", default-features = false }
-r-engine-gui = { path = "../r-engine-gui", default-features = false }
-r-engine-services = { path = "../r-engine-services", default-features = false }
-r-engine-guiserv = { path = "../r-engine-guiserv", default-features = false }
+r-engine-run-api = { path = "../r-engine-run-api", default-features = false }
 
 glam = { workspace = true }
 rayon = { workspace = true }

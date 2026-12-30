@@ -49,7 +49,7 @@ pub use r_engine_kinds::world::ownership::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::world::ownership::in_engine;
 #[doc(hidden)]
-pub use r_engine_services::world::ownership::in_services;
+pub use r_engine_engine::dispatch::world::ownership::in_services;
 use in_kinds::Grant;
 pub use in_kinds::{Motion, Packet};
 pub use in_engine::Ownership;
@@ -142,7 +142,9 @@ fn connected_player(bridge: &Bridge) -> Option<InstanceId> {
     }
 }
 
-pub(crate) fn update(engine: &Engine) {
+#[doc(hidden)]
+#[inline]
+pub fn update(engine: &Engine) {
     assign(engine, false);
 }
 

@@ -18,7 +18,8 @@ pub(crate) use in_engine::Summaries;
 /// The subscription signal of `part`, made with the first BindToCollisionSummaries (services.luau connects the callback to it). The
 /// part keeps it among its own signals, under the method's name, so Destroy disconnects its connections at once and the part's
 /// collection frees it, as with any event of the part ("Destroying the part disconnects its subscriptions").
-pub(crate) fn signal(engine: &Engine, part: InstanceId) -> SignalId {
+#[doc(hidden)]
+pub fn signal(engine: &Engine, part: InstanceId) -> SignalId {
     let mut state = engine.state.borrow_mut();
     let state = &mut *state;
     let name = engine.reflection.name_id("BindToCollisionSummaries").expect("BasePart:BindToCollisionSummaries in the API dump");
@@ -31,7 +32,8 @@ pub(crate) fn signal(engine: &Engine, part: InstanceId) -> SignalId {
 /// After the simulation has stepped: each subscribed part involved in a contact this frame gets its array, once. Forgets the parts
 /// destroyed since and those whose connections are all disconnected, so recording stops with the last one. Returns whether it
 /// fired anything.
-pub(crate) fn deliver(lua: &Lua, engine: &Engine) -> LuaResult<bool> {
+#[doc(hidden)]
+pub fn deliver(lua: &Lua, engine: &Engine) -> LuaResult<bool> {
     let (found, fired) = {
         let mut state = engine.state.borrow_mut();
         let state = &mut *state;

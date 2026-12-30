@@ -1,7 +1,7 @@
-//! What the crate `services` has of `world::gravity`, which itself is in `motion`
+//! The `world::gravity` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::reflection::ClassId;
+use crate::dispatch::reflection::ClassId;
 use glam::Vec3;
 
 /// A Clone made `pairs` (each template instance and its copy): each copied part's body holds the motion its copied Velocity and
@@ -66,7 +66,7 @@ pub fn placed_read_charged(engine: &Engine, id: InstanceId) {
             state.sched.charge_priced(walk);
         } else {
             state.sched.charge(walk);
-            crate::boundary::add_cost(walk);
+            crate::dispatch::boundary::add_cost(walk);
         }
     }
 }
@@ -82,8 +82,8 @@ pub fn placed_read_charged(engine: &Engine, id: InstanceId) {
 ///   a read after the write keeps the new motion. Parts beside the path keep what they held.
 /// - What it costs: a client works out a part again after a simulation step moved its assembly, or a velocity write (or a join, split
 ///   or re-root) changed its assembly's motion ([`Gravity::stale`]), at its first such read: from the part up its path to the first part
-///   already worked out. The walk's price is [`crate::cost::placed_walk`] for the parts above the read one; after a motion change alone
-///   (the places still worked out) it is [`crate::cost::MOTION_WALK_FREE`] of that in a free assembly and [`crate::cost::MOTION_WALK_ANCHORED`]
+///   already worked out. The walk's price is [`crate::dispatch::cost::placed_walk`] for the parts above the read one; after a motion change alone
+///   (the places still worked out) it is [`crate::dispatch::cost::MOTION_WALK_FREE`] of that in a free assembly and [`crate::dispatch::cost::MOTION_WALK_ANCHORED`]
 ///   in an anchored one. A second read, a still or anchored assembly's read and any other read pay nothing.
 #[doc(hidden)]
 pub fn placed_read(state: &mut State, reflection: &Reflection, part: InstanceId) -> f64 {
@@ -105,12 +105,12 @@ pub fn placed_read(state: &mut State, reflection: &Reflection, part: InstanceId)
     if why & STALE_MOTION != 0 {
         hold_path(state, &path);
     }
-    let walk = crate::cost::placed_walk(walked.saturating_sub(1));
+    let walk = crate::dispatch::cost::placed_walk(walked.saturating_sub(1));
     if why & STALE_STEP != 0 {
         walk
     } else if anchored {
-        walk * crate::cost::MOTION_WALK_ANCHORED
+        walk * crate::dispatch::cost::MOTION_WALK_ANCHORED
     } else {
-        walk * crate::cost::MOTION_WALK_FREE
+        walk * crate::dispatch::cost::MOTION_WALK_FREE
     }
 }

@@ -27,7 +27,7 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{Behaviors, GetterFn, SetterFn, cast_write};
-use crate::{
+use crate::dispatch::{
     Engine, NameId,
     derived::{ReadFn, ViewEvents, WriteFn},
     instance as core,
@@ -101,7 +101,7 @@ pub fn seconds(stored: Option<&Value>) -> i64 {
 
 /// Stores `next` (a second of the day) in TimeOfDay: its text when the second moves (TimeOfDay's events, then ClockTime's
 /// view's), else the stored value again, which fires nothing and is still a write (the recorder's).
-fn store(state: &mut crate::State, reflection: &crate::Reflection, hooks: &crate::Hooks, id: crate::InstanceId, time_of_day: NameId, next: i64) {
+fn store(state: &mut crate::dispatch::State, reflection: &crate::dispatch::Reflection, hooks: &crate::dispatch::Hooks, id: crate::dispatch::InstanceId, time_of_day: NameId, next: i64) {
     let stored = state.dom.raw_get(id, time_of_day).cloned();
     let value = match stored {
         Some(stored) if seconds(Some(&stored)) == next => stored,
@@ -137,7 +137,7 @@ pub fn install(engine: &Rc<Engine>) {
         if let Some(name) = reflection.name_id("GetMinutesAfterMidnight") {
             behaviors.add_method(lighting, name, super::method(move |_, engine, id, _| {
                 let second = seconds(engine.state.borrow().dom.raw_get(id, time_of_day));
-                Ok(crate::lua::values([LuaValue::Number(second as f64 / 60.0)]))
+                Ok(crate::dispatch::lua::values([LuaValue::Number(second as f64 / 60.0)]))
             }));
         }
         if let Some(name) = reflection.name_id("SetMinutesAfterMidnight") {
@@ -145,7 +145,7 @@ pub fn install(engine: &Rc<Engine>) {
                 let next = from_minutes(args.number(1).unwrap_or(0.0));
                 let hooks = engine.hooks.borrow();
                 store(&mut engine.state.borrow_mut(), &engine.reflection, &hooks, id, time_of_day, next);
-                Ok(crate::lua::none())
+                Ok(crate::dispatch::lua::none())
             }));
         }
     }
@@ -154,5 +154,5 @@ pub fn install(engine: &Rc<Engine>) {
         let Some(hours) = value.as_number() else { return };
         store(state, reflection, hooks, id, time_of_day, from_clock(hours));
     });
-    crate::derived::add_view(engine, "Lighting", "ClockTime", "TimeOfDay", ViewEvents::After, read, write);
+    crate::dispatch::derived::add_view(engine, "Lighting", "ClockTime", "TimeOfDay", ViewEvents::After, read, write);
 }

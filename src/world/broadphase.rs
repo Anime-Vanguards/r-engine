@@ -37,7 +37,7 @@ use glam::Vec3;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::grid::{self, Filing, Passed, Walked};
-use crate::{
+use crate::spatial::{
     ClassId, Engine, InstanceId, K, NameId, State,
     dom::{Dom, Watch, flags},
     value::Value,
@@ -46,7 +46,7 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::world::broadphase::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::world::broadphase::in_engine;
+pub use crate::world::broadphase::in_engine;
 pub(crate) use in_kinds::Pending;
 use in_kinds::{Change, NONE, Names, Place, Split};
 pub use in_kinds::{Entry, WorldIndex};
@@ -71,7 +71,7 @@ thread_local! {
 
 /// Counts what a query took ([`TAKEN`], tests)
 fn taken(_count: usize) {
-    if crate::testing::on() {
+    if crate::spatial::testing::on() {
         TAKEN.with(|taken| taken.set(taken.get() + _count as u64));
     }
 }
@@ -150,7 +150,7 @@ fn entry_of(state: &State, engine: &Engine, names: &Names, part: InstanceId) -> 
 /// The parts whose rank was written ([`rank_written`]), settled: the units that hold them and the free parts they are joined to made
 /// again by their parts' roots. Only the joints at a written part change their place in the order, and a piece that goes to another
 /// anchored part goes with an end of one of those, so no other unit gives any part away.
-fn reranked(state: &mut State, reflection: &crate::Reflection, ranked: Vec<InstanceId>, frame: u64) {
+fn reranked(state: &mut State, reflection: &crate::spatial::Reflection, ranked: Vec<InstanceId>, frame: u64) {
     let mut seen: FxHashSet<(u32, u32)> = FxHashSet::default();
     // (each world's units, by one part each)
     let mut worlds: Vec<(u32, Vec<InstanceId>)> = Vec::new();
@@ -230,7 +230,7 @@ pub fn wait_in(state: &mut State, root: InstanceId, part: InstanceId) {
 /// list's last taking its place: measured, a subtree's parts go out one at a time, tools/parity/probes/grid_subtree.luau); one that
 /// keeps some loses this one and splits at the settle by the links that are left, as a client's assembly splits ([`settle`]).
 #[doc(hidden)]
-pub fn wait_out(state: &mut State, reflection: &crate::Reflection, root: InstanceId, part: InstanceId) {
+pub fn wait_out(state: &mut State, reflection: &crate::spatial::Reflection, root: InstanceId, part: InstanceId) {
     let Some(world) = state.spatial.world(root) else { return };
     let Some((holder, entry)) = state.spatial.holder(part) else { return };
     if holder != world {
@@ -325,7 +325,7 @@ fn claims_kept(state: &State, world: u32, unit: u32) -> bool {
 /// of 5,000 parts walks the leaf. A join moves the parts of the unit without the root. Where two anchored parts' assemblies meet, the
 /// parts of the units involved are put in units by their roots as world/joints.rs works them out ([`regroup`]).
 #[doc(hidden)]
-pub fn settle(state: &mut State, reflection: &crate::Reflection) {
+pub fn settle(state: &mut State, reflection: &crate::spatial::Reflection) {
     if state.joints.grid_links.is_empty() && state.spatial.pending.is_empty() {
         return;
     }
@@ -553,7 +553,7 @@ fn replay_order(state: &State, pending: &Pending, links: &[(InstanceId, Instance
 }
 
 /// The root of `unit` as a part, worked out again first if stale
-fn root_part(state: &mut State, reflection: &crate::Reflection, world: u32, unit: u32) -> InstanceId {
+fn root_part(state: &mut State, reflection: &crate::spatial::Reflection, world: u32, unit: u32) -> InstanceId {
     if state.spatial.index(world).units[unit as usize].root_stale {
         refresh_root(state, reflection, world, unit);
     }
@@ -565,7 +565,7 @@ fn root_part(state: &mut State, reflection: &crate::Reflection, world: u32, unit
 /// one unit already, in no index or in two worlds stay. Two units that each hold an anchored part are two assemblies, which the link
 /// may only move parts between (a part both reach, claimed by the newer link's: world/joints.rs spare_links): their parts go in units by
 /// their roots ([`regroup`]).
-fn join_parts(state: &mut State, reflection: &crate::Reflection, first: InstanceId, second: InstanceId, frame: u64) {
+fn join_parts(state: &mut State, reflection: &crate::spatial::Reflection, first: InstanceId, second: InstanceId, frame: u64) {
     let (Some((world, a)), Some((other, b))) = (state.spatial.unit_of(first), state.spatial.unit_of(second)) else { return };
     if world != other || a == b {
         return;
@@ -601,7 +601,7 @@ fn join_parts(state: &mut State, reflection: &crate::Reflection, first: Instance
 
 /// Joins two units of `world` ([`settle`]): the one not holding the better root out of its place (the list's last taking it), its
 /// parts into the other; that one at the end of the wait if it was filed (or loose), else where it waits.
-fn join_units(state: &mut State, reflection: &crate::Reflection, world: u32, a: u32, b: u32, frame: u64) {
+fn join_units(state: &mut State, reflection: &crate::spatial::Reflection, world: u32, a: u32, b: u32, frame: u64) {
     let (root_a, root_b) = (root_part(state, reflection, world, a), root_part(state, reflection, world, b));
     let (survivor, absorbed) = if super::joints::root_first(state, reflection, root_b, root_a) { (b, a) } else { (a, b) };
     let index = state.spatial.index_mut(world);
@@ -728,7 +728,7 @@ fn race(state: &State, world: u32, unit: u32, starts: &[InstanceId]) -> Raced {
 /// `unit` of `world` lost parts (`lost`: they left, [`wait_out`]) or links ([`settle`]): it splits by the links left, a race from the
 /// parts next to what it lost (`links`: a leaving part's joints' other parts, oldest named first, then the ends of links that ended).
 #[allow(clippy::too_many_arguments)]
-fn split_leaving(state: &mut State, reflection: &crate::Reflection, world: u32, unit: u32, old_root: InstanceId, links: &[InstanceId], lost: bool, kept: bool, frame: u64) {
+fn split_leaving(state: &mut State, reflection: &crate::spatial::Reflection, world: u32, unit: u32, old_root: InstanceId, links: &[InstanceId], lost: bool, kept: bool, frame: u64) {
     if lost && !links.iter().any(|&part| state.spatial.unit_of(part) == Some((world, unit))) {
         // (none of its joints reached a part of the unit, as when it was freed: the unit's parts by their roots)
         state.spatial.index_mut(world).requeue(unit, frame);
@@ -748,7 +748,7 @@ fn split_leaving(state: &mut State, reflection: &crate::Reflection, world: u32, 
 /// after it, by `starts` from the last. `lost`: a part left the unit (its root worked out again; filed, the unit at the end). With
 /// several anchored parts in the component, or a link met to a part outside the unit, the pieces go in units by their roots.
 #[allow(clippy::too_many_arguments)]
-fn apply_split(state: &mut State, reflection: &crate::Reflection, world: u32, unit: u32, raced: Raced, old_root: InstanceId, starts: &[InstanceId], lost: bool, kept: bool, frame: u64) {
+fn apply_split(state: &mut State, reflection: &crate::spatial::Reflection, world: u32, unit: u32, raced: Raced, old_root: InstanceId, starts: &[InstanceId], lost: bool, kept: bool, frame: u64) {
     let Raced { mut done, open, borders } = raced;
     let names = state.spatial.names.expect("names");
     // (several anchored parts in the component: a change may move parts between their assemblies while they stay linked, at the parts
@@ -887,7 +887,7 @@ fn apply_split(state: &mut State, reflection: &crate::Reflection, world: u32, un
 }
 
 /// [`regroup`] now, or once the settle's splits are done ([`Spatial::deferring`])
-fn later_regroup(state: &mut State, reflection: &crate::Reflection, world: u32, parts: Vec<InstanceId>, frame: u64) {
+fn later_regroup(state: &mut State, reflection: &crate::spatial::Reflection, world: u32, parts: Vec<InstanceId>, frame: u64) {
     if state.spatial.deferring {
         state.spatial.later_regroups.push((world, parts));
     } else {
@@ -896,7 +896,7 @@ fn later_regroup(state: &mut State, reflection: &crate::Reflection, world: u32, 
 }
 
 /// [`join_neighbours`] now, or once the settle's splits are done ([`Spatial::deferring`]), for the unit holding `unit`'s first part
-fn later_join(state: &mut State, reflection: &crate::Reflection, world: u32, unit: u32, frame: u64) {
+fn later_join(state: &mut State, reflection: &crate::spatial::Reflection, world: u32, unit: u32, frame: u64) {
     if state.spatial.deferring {
         let first = state.spatial.index(world).parts[state.spatial.index(world).units[unit as usize].first as usize];
         state.spatial.later_joins.push((world, first));
@@ -906,7 +906,7 @@ fn later_join(state: &mut State, reflection: &crate::Reflection, world: u32, uni
 }
 
 /// The joins the settle's splits asked for ([`later_regroup`], [`later_join`]), in turn
-fn flush_later(state: &mut State, reflection: &crate::Reflection, frame: u64) {
+fn flush_later(state: &mut State, reflection: &crate::spatial::Reflection, frame: u64) {
     for (world, parts) in std::mem::take(&mut state.spatial.later_regroups) {
         let parts: Vec<InstanceId> = parts.into_iter().filter(|&part| state.spatial.unit_of(part).is_some_and(|(holder, _)| holder == world)).collect();
         if !parts.is_empty() {
@@ -923,7 +923,7 @@ fn flush_later(state: &mut State, reflection: &crate::Reflection, frame: u64) {
 }
 
 /// `unit` of `world` joins the units its parts' links reach ([`join_parts`]).
-fn join_neighbours(state: &mut State, reflection: &crate::Reflection, world: u32, unit: u32, frame: u64) {
+fn join_neighbours(state: &mut State, reflection: &crate::spatial::Reflection, world: u32, unit: u32, frame: u64) {
     let members: Vec<InstanceId> = {
         let index = state.spatial.index(world);
         index.units[unit as usize].parts().map(|entry| index.parts[entry as usize]).collect()
@@ -956,7 +956,7 @@ fn set_parts(state: &mut State, names: &Names, world: u32, unit: u32, parts: Vec
 /// An Anchored write of `part` settled ([`settle`]): a part anchored in a unit that holds another anchored part roots an assembly of
 /// its own (a part linked to that unit alone, by one link to a part that keeps its root, splits off by itself; else the unit's parts go
 /// in units by their roots); a part freed has its unit join the units its parts' links reach (two anchored ones: by their roots).
-fn reanchored(state: &mut State, reflection: &crate::Reflection, part: InstanceId, before: InstanceId, frame: u64) {
+fn reanchored(state: &mut State, reflection: &crate::spatial::Reflection, part: InstanceId, before: InstanceId, frame: u64) {
     let Some(names) = state.spatial.names else { return };
     let Some((world, unit)) = state.spatial.unit_of(part) else { return };
     let now = names.anchored.and_then(|n| state.dom.boolean(part, n)) == Some(true);
@@ -988,7 +988,7 @@ fn reanchored(state: &mut State, reflection: &crate::Reflection, part: InstanceI
 /// The units holding `parts` (of `world`) made again by their parts' roots, as world/joints.rs works them out now: each unit keeps the
 /// parts its root's assembly holds (the root's unit, the root of none of them gone: the piece of its first part), the others go to the
 /// end of the wait (the better root first), and each piece joins the unit of its root when that root is in another unit.
-fn regroup(state: &mut State, reflection: &crate::Reflection, world: u32, parts: &[InstanceId], frame: u64) {
+fn regroup(state: &mut State, reflection: &crate::spatial::Reflection, world: u32, parts: &[InstanceId], frame: u64) {
     let names = state.spatial.names.expect("names");
     // the units involved, each with its parts by root
     let mut units: Vec<u32> = Vec::new();
@@ -1069,7 +1069,7 @@ pub fn world_gone(state: &mut State, root: InstanceId) {
 
 /// `id` is about to be freed: out of any index (its slot is reused), as a part leaving its world ([`wait_out`]).
 #[doc(hidden)]
-pub fn freed(state: &mut State, reflection: &crate::Reflection, id: InstanceId) {
+pub fn freed(state: &mut State, reflection: &crate::spatial::Reflection, id: InstanceId) {
     not_entered(state, id);
     if let Some((world, _)) = state.spatial.holder(id) {
         let root = state.spatial.index(world).root;
@@ -1119,7 +1119,7 @@ fn put(state: &mut State, engine: &Engine, names: Names, world: u32, part: Insta
 }
 
 /// Takes `part` out of `world`'s index, if it is in, as a part leaving its world ([`wait_out`]); whether it was.
-fn take_out(state: &mut State, reflection: &crate::Reflection, world: u32, part: InstanceId) -> bool {
+fn take_out(state: &mut State, reflection: &crate::spatial::Reflection, world: u32, part: InstanceId) -> bool {
     let Some((holder, _)) = state.spatial.holder(part) else { return false };
     if holder != world {
         return false;
@@ -1159,7 +1159,7 @@ fn open_inner(engine: &Engine, root: InstanceId, for_query: bool) -> (Option<u32
     }
     let (world, looked, filed) = open_model(state, engine, names, root);
     refile_marked(state);
-    (Some(world), looked as f64 * crate::cost::FIND_NODE + filed as f64 * crate::cost::MODEL_INDEX_PART)
+    (Some(world), looked as f64 * crate::spatial::cost::FIND_NODE + filed as f64 * crate::spatial::cost::MODEL_INDEX_PART)
 }
 
 /// The units marked to be filed again ([`Spatial::mark_dirty`]) filed now, in the order they were marked, unless a bulk move is
@@ -1237,14 +1237,14 @@ fn open_workspace_log(state: &mut State, engine: &Engine, names: Names, workspac
         None => state.spatial.make(workspace),
     };
     if !current {
-        crate::profiler::caches::miss(crate::profiler::caches::Cache::Queries);
+        crate::spatial::profiler::caches::miss(crate::spatial::profiler::caches::Cache::Queries);
         walk_world(state, engine, names, world, workspace);
         state.dom.watch = Some(Watch::new(workspace, state.spatial.index(world).limit()));
         return world;
     }
     let watch = state.dom.watch.as_mut().expect("watched");
     if watch.moved.is_empty() && watch.written.is_empty() {
-        crate::profiler::caches::hit(crate::profiler::caches::Cache::Queries);
+        crate::spatial::profiler::caches::hit(crate::spatial::profiler::caches::Cache::Queries);
         return world;
     }
     // The physics step (`index_parts`, `for_query = false`) only needs moved/waiting parts filed: every write through
@@ -1254,7 +1254,7 @@ fn open_workspace_log(state: &mut State, engine: &Engine, names: Names, workspac
     if defer_written && watch.moved.is_empty() {
         return world;
     }
-    crate::profiler::caches::miss(crate::profiler::caches::Cache::Queries);
+    crate::spatial::profiler::caches::miss(crate::spatial::profiler::caches::Cache::Queries);
     let had_unfiled = watch.unfiled_writes;
     let (mut moved, mut written) = if defer_written {
         (watch.take_moved(), Vec::new())
@@ -1270,7 +1270,7 @@ fn open_workspace_log(state: &mut State, engine: &Engine, names: Names, workspac
     let mut seen = std::mem::take(&mut state.spatial.seen);
     let mut walk = std::mem::take(&mut state.spatial.walk);
     let mut order = std::mem::take(&mut state.spatial.order);
-    crate::dom::clear_set(&mut seen);
+    crate::spatial::dom::clear_set(&mut seen);
     for &id in &moved {
         if !seen.insert(id) {
             continue;
@@ -1283,7 +1283,7 @@ fn open_workspace_log(state: &mut State, engine: &Engine, names: Names, workspac
         // (the subtree's parts each after their descendants, as a subtree comes in)
         post_order(&state.dom, id, once, &mut seen, &mut walk, &mut order, |_, _| true);
         for &node in &order {
-            if crate::testing::on() {
+            if crate::spatial::testing::on() {
                 SYNC_VISITS.with(|visits| visits.set(visits.get() + 1));
             }
             let (class, indexed) = {
@@ -1310,7 +1310,7 @@ fn open_workspace_log(state: &mut State, engine: &Engine, names: Names, workspac
     state.spatial.seen = seen;
     state.spatial.walk = walk;
     state.spatial.order = order;
-    crate::profiler::caches::evicted(crate::profiler::caches::Cache::Queries, removed);
+    crate::spatial::profiler::caches::evicted(crate::spatial::profiler::caches::Cache::Queries, removed);
     // the log's storage back to it
     moved.clear();
     written.clear();
@@ -1352,7 +1352,7 @@ fn open_model(state: &mut State, engine: &Engine, names: Names, model: InstanceI
     let mut seen = std::mem::take(&mut state.spatial.seen);
     let mut walk = std::mem::take(&mut state.spatial.walk);
     let mut order = std::mem::take(&mut state.spatial.order);
-    crate::dom::clear_set(&mut seen);
+    crate::spatial::dom::clear_set(&mut seen);
     let world_root = names.world_root;
     for &id in &moved {
         if !seen.insert(id) {
@@ -1394,7 +1394,7 @@ fn open_model(state: &mut State, engine: &Engine, names: Names, model: InstanceI
     if log.written.is_empty() {
         log.written = written;
     }
-    if crate::testing::on() {
+    if crate::spatial::testing::on() {
         MODEL_SYNC_VISITS.with(|visits| visits.set(visits.get() + looked as u64));
     }
     (world, looked, 0)
@@ -1426,14 +1426,14 @@ fn post_order(dom: &Dom, id: InstanceId, once: bool, seen: &mut FxHashSet<Instan
 /// filed, filed in the walk's order (each part after its descendants); entries whose parts are no longer in it taken out. A part
 /// already filed or waiting keeps its place. How many instances it visited and how many parts it filed.
 fn walk_world(state: &mut State, engine: &Engine, names: Names, world: u32, root: InstanceId) -> (usize, usize) {
-    if crate::testing::on() {
+    if crate::spatial::testing::on() {
         let walks = if root == engine.world().workspace { &WORKSPACE_WALKS } else { &MODEL_WALKS };
         walks.with(|walks| walks.set(walks.get() + 1));
     }
     let mut walk = std::mem::take(&mut state.spatial.walk);
     let mut order = std::mem::take(&mut state.spatial.order);
     let mut seen = std::mem::take(&mut state.spatial.seen);
-    crate::dom::clear_set(&mut seen);
+    crate::spatial::dom::clear_set(&mut seen);
     let world_root = names.world_root;
     post_order(&state.dom, root, false, &mut seen, &mut walk, &mut order, |node, class| node == root || !engine.reflection.class(class).is_a(world_root));
     // (the root itself, last, is no part of its world)
@@ -1517,7 +1517,7 @@ pub fn take_in(engine: &Engine, root: InstanceId) -> (Option<u32>, usize, f64) {
     (world, taken, opened)
 }
 
-fn take_in_world(state: &mut State, reflection: &crate::Reflection, world: u32) -> usize {
+fn take_in_world(state: &mut State, reflection: &crate::spatial::Reflection, world: u32) -> usize {
     settle(state, reflection);
     let wait = &mut state.spatial.index_mut(world).wait;
     if wait.is_empty() {
@@ -1581,7 +1581,7 @@ pub(crate) fn walk_box(state: &mut State, world: u32, lo: Vec3, hi: Vec3, first:
     let WorldIndex { grid, entries: held, parts, units, loose, .. } = index;
     let give = |out: &mut Vec<(InstanceId, Entry)>, unit: u32| out.extend(units[unit as usize].parts().map(|entry| (parts[entry as usize], held[entry as usize])));
     let mut walked = None;
-    if crate::testing::on() && scan() && grid::count_walk(lo, hi, grid.top(sched.frame)) <= 2_000_000 {
+    if crate::spatial::testing::on() && scan() && grid::count_walk(lo, hi, grid.top(sched.frame)) <= 2_000_000 {
         let (order, reference) = grid.walk_box_reference(lo, hi, sched.frame, slots, first);
         for unit in order {
             give(out, unit);
@@ -1646,7 +1646,7 @@ pub(crate) fn walk_ray(state: &mut State, world: u32, origin: Vec3, direction: V
     let WorldIndex { grid, entries: held, parts, units, loose, .. } = index;
     let mut found = Vec::new();
     let mut done = false;
-    if crate::testing::on() && scan() && grid::count_ray(origin, direction, grid.top(sched.frame)) <= 2_000_000 {
+    if crate::spatial::testing::on() && scan() && grid::count_ray(origin, direction, grid.top(sched.frame)) <= 2_000_000 {
         let (cells, order) = grid.walk_ray_reference(origin, direction, sched.frame, slots);
         *passed = cells;
         found = order;
@@ -1783,8 +1783,8 @@ pub(crate) fn check_world(engine: &Engine, root: InstanceId) -> Result<(), Strin
             format!("{id:?} {:?} {} {}", held.solid, held.can_query, held.can_collide)
         })
         .collect();
-    crate::sort::ord(&mut walked);
-    crate::sort::ord(&mut kept);
+    crate::spatial::sort::ord(&mut walked);
+    crate::spatial::sort::ord(&mut kept);
     if walked != kept {
         let missing: Vec<&String> = walked.iter().filter(|line| !kept.contains(line)).take(3).collect();
         let extra: Vec<&String> = kept.iter().filter(|line| !walked.contains(line)).take(3).collect();
@@ -1878,9 +1878,9 @@ pub fn sort_by_order<T>(dom: &Dom, root: InstanceId, items: &mut Vec<T>, part_of
 }
 
 /// What the walk [`sort_by_order`] took `steps` for, ordering `items` items, costs the work clock: each step past
-/// [`crate::cost::QUERY_ORDER_FREE`] for each item costs [`crate::cost::QUERY_ORDER_STEP`].
+/// [`crate::spatial::cost::QUERY_ORDER_FREE`] for each item costs [`crate::spatial::cost::QUERY_ORDER_STEP`].
 pub fn order_cost(steps: usize, items: usize) -> f64 {
-    steps.saturating_sub(items.saturating_mul(crate::cost::QUERY_ORDER_FREE)) as f64 * crate::cost::QUERY_ORDER_STEP
+    steps.saturating_sub(items.saturating_mul(crate::spatial::cost::QUERY_ORDER_FREE)) as f64 * crate::spatial::cost::QUERY_ORDER_STEP
 }
 
 /// What [`sort_by_order`] marks on the instances its walks reach, by dom slot: the call that marked the slot (each call takes the
@@ -2055,7 +2055,7 @@ pub fn sort_by_order_lists<T>(dom: &Dom, root: InstanceId, items: &mut Vec<T>, p
         &keys[start as usize..(start + len) as usize]
     };
     let mut order: Vec<usize> = (0..items.len()).collect();
-    crate::sort::by(&mut order, |&a, &b| key(a).cmp(key(b)));
+    crate::spatial::sort::by(&mut order, |&a, &b| key(a).cmp(key(b)));
     let mut taken: Vec<Option<T>> = std::mem::take(items).into_iter().map(Some).collect();
     items.extend(order.into_iter().map(|at| taken[at].take().expect("each once")));
 }

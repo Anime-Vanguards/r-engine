@@ -1,7 +1,7 @@
-//! What the crate `services` has of `lua::loading`, which itself is in `script`
+//! The `lua::loading` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::dom::flags;
+use crate::dispatch::dom::flags;
 use mlua::{ffi, prelude::*};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;

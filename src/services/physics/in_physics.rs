@@ -1,4 +1,4 @@
-//! What the crate `physics` has of `services::physics`, which itself is in `guiserv`
+//! The `services::physics` operations compiled in `r-engine-engine`.
 
 use super::*;
 
@@ -14,7 +14,7 @@ impl GroupsInPhysics for Groups {
     fn parts_in(&self, engine: &Engine, groups: u32) -> (usize, usize) {
         let Some(data_model) = engine.world.get() else { return (0, 0) };
         let mut parts = Vec::new();
-        crate::world::query::placed_parts(engine, &mut parts);
+        crate::spatial::world::query::placed_parts(engine, &mut parts);
         let state = engine.state.borrow();
         let grouped = parts
             .iter()

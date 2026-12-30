@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use crate::{Engine, InstanceId};
+use crate::behaviors::{Engine, InstanceId};
 
 #[doc(hidden)]
 pub use r_engine_kinds::player_scripts::in_kinds;
@@ -61,11 +61,11 @@ const ORDER: &[(&str, &[&str])] = &[
 /// The defaults of the install at `root`, read once a process (a second run reads them from memory, sharing their text)
 pub fn defaults(root: &Path) -> Result<Arc<Defaults>, String> {
     static READ: OnceLock<Mutex<HashMap<PathBuf, Arc<Defaults>>>> = OnceLock::new();
-    let read = READ.get_or_init(|| crate::alloc::long_lived(|| Mutex::new(HashMap::new())));
+    let read = READ.get_or_init(|| crate::behaviors::alloc::long_lived(|| Mutex::new(HashMap::new())));
     if let Some(found) = read.lock().ok().and_then(|read| read.get(root).cloned()) {
         return Ok(found);
     }
-    let made = Arc::new(crate::alloc::long_lived(|| load(root))?);
+    let made = Arc::new(crate::behaviors::alloc::long_lived(|| load(root))?);
     if let Ok(mut read) = read.lock() {
         read.insert(root.to_path_buf(), made.clone());
     }
@@ -78,7 +78,7 @@ fn load(root: &Path) -> Result<Defaults, String> {
     for (file, name) in [("OldPlayerScripts.rbxp", "PlayerModule"), ("PlayerScriptsLoader.rbxp", "PlayerScriptsLoader"), ("PlayerScriptsCommon.rbxp", "RbxCharacterSounds")] {
         let path = scripts.join(file);
         let Ok(text) = std::fs::read_to_string(&path) else { continue };
-        let project = crate::project::data_files::read_json(text.as_bytes()).map_err(|error| format!("{file}: {error}"))?;
+        let project = crate::behaviors::project::data_files::read_json(text.as_bytes()).map_err(|error| format!("{file}: {error}"))?;
         let node = project
             .pointer(&format!("/instanceHierarchy/tree/StarterPlayer/StarterPlayerScripts/{name}"))
             .ok_or_else(|| format!("{file}: no StarterPlayer.StarterPlayerScripts.{name}"))?;
@@ -176,7 +176,7 @@ fn animate_source(path: &Path) -> Option<Arc<[u8]>> {
     if path.extension().is_some_and(|extension| extension == "lua") {
         return Some(Arc::from(bytes));
     }
-    crate::project::check_binary(&bytes).ok()?;
+    crate::behaviors::project::check_binary(&bytes).ok()?;
     let dom = rbx_binary::from_reader(bytes.as_slice()).ok()?;
     let animate = dom.descendants().find(|instance| instance.name == "Animate" && instance.class == "LocalScript")?;
     let source = animate.properties.iter().find(|(name, _)| name.as_str() == "Source").map(|(_, value)| value)?;
@@ -223,11 +223,11 @@ pub fn prepare(engine: &Engine) {
 pub fn insert(engine: &Rc<Engine>) -> bool {
     let Some(defaults) = engine.player_animate.borrow().clone() else { return false };
     let game = engine.world().game;
-    let Some(starter) = crate::services::find_service(engine, game, "StarterPlayer") else { return true };
-    let Some(folder) = crate::lua::instance::find_first_child(engine, starter, Some(b"StarterPlayerScripts"), false) else { return true };
-    crate::project::materialize_deep(engine, folder);
+    let Some(starter) = crate::behaviors::services::find_service(engine, game, "StarterPlayer") else { return true };
+    let Some(folder) = crate::behaviors::lua::instance::find_first_child(engine, starter, Some(b"StarterPlayerScripts"), false) else { return true };
+    crate::behaviors::project::materialize_deep(engine, folder);
     for root in &defaults.roots {
-        if crate::lua::instance::find_first_child(engine, folder, Some(root.name.as_bytes()), false).is_some() {
+        if crate::behaviors::lua::instance::find_first_child(engine, folder, Some(root.name.as_bytes()), false).is_some() {
             continue;
         }
         // (RbxCharacterSounds' work is r-engine's own, world/character_sounds.rs: as true to a client's sound log as Roblox's script and
@@ -237,7 +237,7 @@ pub fn insert(engine: &Rc<Engine>) -> bool {
             if sounds {
                 engine.default_sounds.set(true);
             }
-            let _ = crate::lua::instance::set_parent(engine, made, Some(folder));
+            let _ = crate::behaviors::lua::instance::set_parent(engine, made, Some(folder));
         }
     }
     true
@@ -248,7 +248,7 @@ fn make(engine: &Engine, node: &Node, code: bool) -> Option<InstanceId> {
     let class = engine.reflection.class_id(node.class)?;
     let id = {
         let mut state = engine.state.borrow_mut();
-        let id = crate::instance::create_named(&mut state, &engine.reflection, class, &node.name);
+        let id = crate::behaviors::instance::create_named(&mut state, &engine.reflection, class, &node.name);
         if let (Some(source), true) = (&node.source, code) {
             state.dom.at_mut(id).set_pinned_source(Some(source.clone()));
         }
@@ -256,18 +256,13 @@ fn make(engine: &Engine, node: &Node, code: bool) -> Option<InstanceId> {
     };
     for child in &node.children {
         if let Some(made) = make(engine, child, true) {
-            let _ = crate::lua::instance::set_parent(engine, made, Some(id));
+            let _ = crate::behaviors::lua::instance::set_parent(engine, made, Some(id));
         }
     }
     Some(id)
 }
 
-/// The code of the default `Animate` a character of `engine`'s run gets (R6 or R15), when its run has the defaults
-pub fn animate(engine: &Engine, r6: bool) -> Option<Arc<[u8]>> {
-    let defaults = engine.player_animate.borrow();
-    let defaults = defaults.as_ref()?;
-    if r6 { defaults.animate_r6.clone() } else { defaults.animate_r15.clone() }
-}
+pub use r_engine_engine::in_engine::animate;
 
 /// A loopback client run by a harness, which starts none of the place's scripts: its copies of the defaults it was sent (the
 /// children of `StarterPlayerScripts` of [`NAMES`]), started in its `PlayerScripts` as a client starts them, and put there first where
@@ -275,11 +270,11 @@ pub fn animate(engine: &Engine, r6: bool) -> Option<Arc<[u8]>> {
 pub fn start_on_client(lua: &mlua::Lua, engine: &Rc<Engine>) -> mlua::Result<()> {
     let Some(player) = engine.world().local_player else { return Ok(()) };
     let game = engine.world().game;
-    let Some(starter) = crate::services::find_service(engine, game, "StarterPlayer") else { return Ok(()) };
-    let Some(folder) = crate::lua::instance::find_first_child(engine, starter, Some(b"StarterPlayerScripts"), false) else { return Ok(()) };
+    let Some(starter) = crate::behaviors::services::find_service(engine, game, "StarterPlayer") else { return Ok(()) };
+    let Some(folder) = crate::behaviors::lua::instance::find_first_child(engine, starter, Some(b"StarterPlayerScripts"), false) else { return Ok(()) };
     let Some(scripts) = engine.reflection.class_id("PlayerScripts").and_then(|class| engine.state.borrow().dom.find_child_of_class(player, class)) else { return Ok(()) };
     // (in StarterPlayerScripts' order, as a client copies its children)
-    let mut sent: Vec<InstanceId> = NAMES.iter().filter_map(|name| crate::lua::instance::find_first_child(engine, folder, Some(name.as_bytes()), false)).collect();
+    let mut sent: Vec<InstanceId> = NAMES.iter().filter_map(|name| crate::behaviors::lua::instance::find_first_child(engine, folder, Some(name.as_bytes()), false)).collect();
     {
         let state = engine.state.borrow();
         let children = &state.dom.at(folder).children;
@@ -288,10 +283,10 @@ pub fn start_on_client(lua: &mlua::Lua, engine: &Rc<Engine>) -> mlua::Result<()>
     let mut copies = Vec::new();
     for child in sent {
         let name = engine.state.borrow().dom.at(child).name.clone();
-        if let Some(copy) = crate::lua::instance::find_first_child(engine, scripts, Some(name.as_bytes()), false) {
+        if let Some(copy) = crate::behaviors::lua::instance::find_first_child(engine, scripts, Some(name.as_bytes()), false) {
             copies.push(copy);
-        } else if let Some(copy) = crate::lua::instance::clone(engine, child) {
-            let _ = crate::lua::instance::set_parent(engine, copy, Some(scripts));
+        } else if let Some(copy) = crate::behaviors::lua::instance::clone(engine, child) {
+            let _ = crate::behaviors::lua::instance::set_parent(engine, copy, Some(scripts));
             copies.push(copy);
         }
     }
@@ -302,7 +297,7 @@ pub fn start_on_client(lua: &mlua::Lua, engine: &Rc<Engine>) -> mlua::Result<()>
             std::iter::once(copy).chain(state.dom.descendants(copy)).filter(|&id| Some(state.dom.at(id).class) == local).collect()
         };
         for script in starts {
-            crate::scripts::start_now(lua, engine, script)?;
+            crate::behaviors::scripts::start_now(lua, engine, script)?;
         }
     }
     Ok(())

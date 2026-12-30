@@ -37,7 +37,7 @@ use std::rc::{Rc, Weak};
 use mlua::prelude::*;
 
 use super::{Behaviors, method, values};
-use crate::{
+use crate::dispatch::{
     ClassId, Engine, Hooks, InstanceId, NameId, Reflection, State,
     instance as core,
     lua::{instance_id, instance_value, raise},
@@ -236,7 +236,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     behaviors.add_setter(names.player, names.team_prop, Rc::new(move |_, engine, id, value| {
         // (nil or a Team: the cast is before this, convert.rs cast_instance)
         let Some(team) = instance_id(&value) else {
-            crate::lua::instance::set_property(engine, id, names.neutral, Value::Bool(true));
+            crate::dispatch::lua::instance::set_property(engine, id, names.neutral, Value::Bool(true));
             return Ok(());
         };
         let colour = {
@@ -248,8 +248,8 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             }
             state.dom.raw_get(team, names.team_color).cloned().unwrap_or(Value::Nil)
         };
-        crate::lua::instance::set_property(engine, id, names.team_color, colour);
-        crate::lua::instance::set_property(engine, id, names.neutral, Value::Bool(false));
+        crate::dispatch::lua::instance::set_property(engine, id, names.team_color, colour);
+        crate::dispatch::lua::instance::set_property(engine, id, names.neutral, Value::Bool(false));
         Ok(())
     }));
 

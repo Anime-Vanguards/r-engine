@@ -1,8 +1,8 @@
-//! What the crate `sound` has of `world::terrain_saved`, which itself is in `world`
+//! The `world::terrain_saved` operations compiled in `r-engine-world`.
 
 use super::*;
-use crate::Engine;
-use crate::value::Value;
+use crate::geometry::Engine;
+use crate::geometry::value::Value;
 
 /// Gives the run's Terrain the cells its place saved, once everything a project mounts is there. Bytes that are not whole, or of
 /// another format, or that hold more than [`MOST`] chunks, give no cell and a warning.
@@ -14,7 +14,7 @@ pub fn load(engine: &Engine) {
     let Some(terrain) = state.dom.children_of(engine.world().workspace).iter().copied().find(|&child| state.dom.at(child).class == class) else { return };
     let Some(Value::String(saved)) = state.dom.raw_get(terrain, property).cloned() else { return };
     // (the cells are the Terrain's from here on: what the file held is not kept beside them)
-    crate::instance::raw_set_silent(&mut state, reflection, terrain, property, Value::Nil);
+    crate::geometry::instance::raw_set_silent(&mut state, reflection, terrain, property, Value::Nil);
     if saved.as_bytes().is_empty() {
         return;
     }

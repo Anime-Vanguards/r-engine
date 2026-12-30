@@ -1,9 +1,9 @@
-//! What the crate `services` has of `lua::raw`, which itself is in `engine`
+//! The `lua::raw` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::instance::Member as Resolved;
-use crate::instance::WriteGate;
-use crate::lua::instance::in_services::materialize_named;
+use crate::dispatch::instance::Member as Resolved;
+use crate::dispatch::instance::WriteGate;
+use crate::dispatch::lua::instance::in_services::materialize_named;
 use mlua::ffi;
 use mlua::prelude::*;
 use std::cell::Cell;
@@ -20,11 +20,11 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
     let base_class = reflection.class_id("Instance").expect("Instance class");
     // (a deprecated lower-case property is the property it stands for: its value, setter and Changed)
     let name = engine.member_name(class, key);
-    let mut member = Member { read: Read::Slow, write: Write::Slow, call: Call::NotMethod, index_fn: 0, call_fn: 0, cost: crate::cost::method(reflection.name(name)) as f32, alone: 0.0, name, placed: false, write_plan: linstance::EMPTY_WRITE_PLAN, parallel_refused: false, parallel_write: false, parallel_read: false };
+    let mut member = Member { read: Read::Slow, write: Write::Slow, call: Call::NotMethod, index_fn: 0, call_fn: 0, cost: crate::dispatch::cost::method(reflection.name(name)) as f32, alone: 0.0, name, placed: false, write_plan: linstance::EMPTY_WRITE_PLAN, parallel_refused: false, parallel_write: false, parallel_read: false };
     match engine.resolve_member(class, name) {
         Resolved::Property { property, getter, setter, write } => {
-            member.placed = crate::world::gravity::placed_member(engine, class, name);
-            member.alone = crate::cost::read_alone(reflection, class, reflection.name(name)) as f32;
+            member.placed = crate::dispatch::world::gravity::placed_member(engine, class, name);
+            member.alone = crate::dispatch::cost::read_alone(reflection, class, reflection.name(name)) as f32;
             member.parallel_write = !super::super::thread_safety::is_safe(engine, class, name);
             member.parallel_read = super::super::thread_safety::is_unreadable(engine, class, name);
             let behaviors = engine.behaviors.borrow();
@@ -45,14 +45,14 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
                 Read::ClassName
             } else if let Some(fast) = behaviors
                 .find_getter(reflection, class, name)
-                .and_then(|found| crate::world::sound::fast_read(engine, class, name, found))
+                .and_then(|found| crate::dispatch::world::sound::fast_read(engine, class, name, found))
             {
                 match fast {
-                    crate::world::sound::FastRead::TimePosition => Read::SoundTimePosition,
-                    crate::world::sound::FastRead::IsPlaying => Read::SoundIsPlaying,
-                    crate::world::sound::FastRead::IsPaused => Read::SoundIsPaused,
-                    crate::world::sound::FastRead::IsLoaded => Read::SoundIsLoaded,
-                    crate::world::sound::FastRead::TimeLength => Read::SoundTimeLength,
+                    crate::dispatch::world::sound::FastRead::TimePosition => Read::SoundTimePosition,
+                    crate::dispatch::world::sound::FastRead::IsPlaying => Read::SoundIsPlaying,
+                    crate::dispatch::world::sound::FastRead::IsPaused => Read::SoundIsPaused,
+                    crate::dispatch::world::sound::FastRead::IsLoaded => Read::SoundIsLoaded,
+                    crate::dispatch::world::sound::FastRead::TimeLength => Read::SoundTimeLength,
                 }
             } else {
                 Read::Slow
@@ -93,7 +93,7 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
         Resolved::Method { implemented } => {
             member.read = Read::Method;
             member.call = Call::Function;
-            member.alone = crate::cost::method_alone(reflection.name(name)) as f32;
+            member.alone = crate::dispatch::cost::method_alone(reflection.name(name)) as f32;
             if implemented {
                 let owner = engine.behaviors.borrow().find_method(reflection, class, name).map(|(owner, _)| owner);
                 if owner == Some(base_class) {
@@ -101,8 +101,8 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
                         member.call = Call::Base(base);
                         if !engine.options.server() && !engine.options.edit_mode() {
                             member.cost = match base {
-                                Base::FindFirstAncestorOfClass => crate::cost::ANCESTOR_CLASS as f32,
-                                Base::FindFirstAncestorWhichIsA => crate::cost::ANCESTOR_WHICH as f32,
+                                Base::FindFirstAncestorOfClass => crate::dispatch::cost::ANCESTOR_CLASS as f32,
+                                Base::FindFirstAncestorWhichIsA => crate::dispatch::cost::ANCESTOR_WHICH as f32,
                                 _ => member.cost,
                             };
                         }
@@ -169,10 +169,10 @@ pub(crate) unsafe fn reveal_stack_arguments(state: *mut ffi::lua_State) {
 #[doc(hidden)]
 #[inline(never)]
 pub unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_int {
-    let _traced = crate::trace::enter(state);
-    crate::boundary::enter(state);
+    let _traced = crate::dispatch::trace::enter(state);
+    crate::dispatch::boundary::enter(state);
     // (host time: the call's time is its line's)
-    let _time = unsafe { crate::luau_profile::ApiCall::new(state) };
+    let _time = unsafe { crate::dispatch::luau_profile::ApiCall::new(state) };
     // A class name that is neither a string nor a number raises Luau's `invalid argument #1 to 'new' (string expected, got nil)` at
     // the calling line, typeof's name for any value, and none at all `missing argument #1 to 'new' (string expected)` (measured,
     // Studio 0.747, a client and a server: tools/parity/probes/instance_api_texts.luau)
@@ -206,7 +206,7 @@ pub unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_in
         // (a class whose making needs a capability the code lacks, or one a client never makes for a script: instance.rs
         // new_refusal; SAFETY: `state` is the running thread that called Instance.new)
         if let Some(message) = core::new_refusal(&class_name, engine.capabilities_of(state), !engine.options.edit_mode()) {
-            let error = crate::ScriptError::plain(message);
+            let error = crate::dispatch::ScriptError::plain(message);
             return Out::Raise(error.message, error.level);
         }
         let parent = stack_instance(state, 2);
@@ -218,7 +218,7 @@ pub unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_in
         // place: project::model_assets before_child)
         #[cfg(feature = "bundles")]
         if let Some(parent) = parent {
-            crate::project::model_assets::before_child(engine, parent);
+            crate::dispatch::project::model_assets::before_child(engine, parent);
         }
         let created = {
             let hooks = engine.hooks.borrow();
@@ -230,11 +230,11 @@ pub unsafe extern "C-unwind" fn instance_new(state: *mut ffi::lua_State) -> c_in
                 {
                     let dom_state = engine.state.borrow();
                     let class = dom_state.dom.at(id).class;
-                    let cost = crate::cost::created(&engine.reflection, class);
+                    let cost = crate::dispatch::cost::created(&engine.reflection, class);
                     api.charge(cost);
-                    api.touched.borrow().book_kinds_with(cost, || crate::cost::created_kinds(&engine.reflection, class));
-                    if crate::boundary::active() && api.muted.get() == 0 {
-                        crate::boundary::record_named(crate::boundary::Kind::Create, "Instance", &format!("new({})", engine.reflection.class(class).name), cost);
+                    api.touched.borrow().book_kinds_with(cost, || crate::dispatch::cost::created_kinds(&engine.reflection, class));
+                    if crate::dispatch::boundary::active() && api.muted.get() == 0 {
+                        crate::dispatch::boundary::record_named(crate::dispatch::boundary::Kind::Create, "Instance", &format!("new({})", engine.reflection.class(class).name), cost);
                     }
                     {
                         let mut touched = api.touched.borrow_mut();
@@ -297,7 +297,7 @@ pub unsafe fn push_value(state: *mut ffi::lua_State, api: &Api, dom_state: &Stat
             Some(Value::Instance(target)) => {
                 // (a property holding a service Studio's own code made reads nil for game code, as a client's does:
                 // services/studio_view.rs)
-                if dom_state.dom.get(*target).is_some() && !crate::services::studio_view::hides(api.engine(), state, *target) {
+                if dom_state.dom.get(*target).is_some() && !crate::dispatch::services::studio_view::hides(api.engine(), state, *target) {
                     push_instance(state, api, Some(dom_state), *target);
                 } else {
                     ffi::lua_pushnil(state);
@@ -318,7 +318,7 @@ pub unsafe fn push_value(state: *mut ffi::lua_State, api: &Api, dom_state: &Stat
                 | Value::ColorSequence(_)
                 | Value::Dom(_)),
             ) => {
-                crate::profiler::caches::miss(crate::profiler::caches::Cache::Values);
+                crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Values);
                 let Some(lua) = api.lua.try_upgrade() else { return false };
                 let Ok(converted) = super::super::convert::to_lua(&lua, api.engine(), value) else { return false };
                 if !api.bridge.push(state, converted) {
@@ -336,17 +336,17 @@ pub unsafe fn push_value(state: *mut ffi::lua_State, api: &Api, dom_state: &Stat
 #[doc(hidden)]
 #[inline(never)]
 pub unsafe extern "C-unwind" fn meta_index(state: *mut ffi::lua_State) -> c_int {
-    crate::boundary::enter(state);
-    crate::boundary::access_begin(state);
+    crate::dispatch::boundary::enter(state);
+    crate::dispatch::boundary::access_begin(state);
     // (host time: the call's time is its line's)
-    let _time = unsafe { crate::luau_profile::ApiCall::new(state) };
+    let _time = unsafe { crate::dispatch::luau_profile::ApiCall::new(state) };
     let out = guard(|| unsafe { index_fast(state) });
     let count = match out {
         Out::Ret(count) => count,
         Out::Raise(message, level) => unsafe { raise(state, message, level) },
         _ => unsafe { index_slow(state) },
     };
-    crate::boundary::access_end(state, false);
+    crate::dispatch::boundary::access_end(state, false);
     count
 }
 
@@ -359,7 +359,7 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
             let instance = dom_state.dom.at(id);
             (instance.class, instance.has(flags::BUNDLE_ROOT), instance.serial)
         };
-        let cost = crate::cost::READ + api.touched.borrow_mut().touch(id.index, class, serial);
+        let cost = crate::dispatch::cost::READ + api.touched.borrow_mut().touch(id.index, class, serial);
         api.charge(cost);
         let mut atom: c_int = 0;
         let key = ffi::lua_tostringatom(state, 2, &mut atom);
@@ -373,8 +373,8 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
             linstance::reveal_bundle(engine, id);
             class = engine.state.borrow().dom.at(id).class;
         }
-        if crate::cost::tally_enabled() {
-            crate::cost::tally_member("read", &engine.reflection.class(class).name, || std::ffi::CStr::from_ptr(key).to_string_lossy().into_owned());
+        if crate::dispatch::cost::tally_enabled() {
+            crate::dispatch::cost::tally_member("read", &engine.reflection.class(class).name, || std::ffi::CStr::from_ptr(key).to_string_lossy().into_owned());
         }
         let mut name = name;
         let mut read = match name {
@@ -391,7 +391,7 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
             child = engine.state.borrow().dom.find_child(id, bytes);
             // (a service Studio's own code made, which game code does not see: the slow path reads it as the client does,
             // services/studio_view.rs)
-            if child.is_some_and(|found| crate::services::studio_view::hides(engine, state, found)) {
+            if child.is_some_and(|found| crate::dispatch::services::studio_view::hides(engine, state, found)) {
                 return Out::Slow;
             }
             if child.is_none()
@@ -400,7 +400,7 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
                 let member = api.member(class, target);
                 if !matches!(member.read, Read::Child) {
                     // (the child lookup that missed is the engine's code too: its first use in the frame is charged)
-                    lower_first = crate::cost::LOWER_FIRST + api.touched.borrow_mut().first_use(crate::cost::MemberUse::Read, crate::cost::CHILD_LOOKUP);
+                    lower_first = crate::dispatch::cost::LOWER_FIRST + api.touched.borrow_mut().first_use(crate::dispatch::cost::MemberUse::Read, crate::dispatch::cost::CHILD_LOOKUP);
                     api.charge(lower_first);
                     name = Some(target);
                     read = member;
@@ -410,25 +410,25 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
         // (the engine's code for the member, cold at the frame's first use: cost.rs FIRST_READ)
         let used = match name {
             Some(name) if !matches!(read.read, Read::Child) => name,
-            _ => crate::cost::CHILD_LOOKUP,
+            _ => crate::dispatch::cost::CHILD_LOOKUP,
         };
         let first = {
             let mut touched = api.touched.borrow_mut();
-            let first = touched.first_use_with(crate::cost::MemberUse::Read, used, || {
-                if used == crate::cost::CHILD_LOOKUP { 0.0 } else { crate::cost::first_read_extra(engine.reflection.name(used)) }
+            let first = touched.first_use_with(crate::dispatch::cost::MemberUse::Read, used, || {
+                if used == crate::dispatch::cost::CHILD_LOOKUP { 0.0 } else { crate::dispatch::cost::first_read_extra(engine.reflection.name(used)) }
             });
             // (a lone part's place, or a child of a lone instance, is a second miss: cost::COLD_PLACE, cost::CHILD_ALONE)
             let (alone, side) = match read.read {
-                Read::Method => (0.0, crate::cost::Side::Place),
-                Read::Child if child.is_some() => (crate::cost::CHILD_ALONE, crate::cost::Side::Children),
-                _ => (f64::from(read.alone), crate::cost::Side::Place),
+                Read::Method => (0.0, crate::dispatch::cost::Side::Place),
+                Read::Child if child.is_some() => (crate::dispatch::cost::CHILD_ALONE, crate::dispatch::cost::Side::Children),
+                _ => (f64::from(read.alone), crate::dispatch::cost::Side::Place),
             };
             if alone > 0.0 { first + touched.alone_more(alone, id.index, class, side) } else { first }
         };
         if first > 0.0 {
             api.charge(first);
         }
-        api.cross(crate::boundary::Kind::Get, class, name, matches!(read.read, Read::Child), id, cost + lower_first + first, true);
+        api.cross(crate::dispatch::boundary::Kind::Get, class, name, matches!(read.read, Read::Child), id, cost + lower_first + first, true);
         // (an event or an Unsafe property a parallel part may not read: lua/thread_safety.rs)
         if read.parallel_read && super::super::actors::in_parallel(engine, state as usize) && !super::super::thread_safety::engine_frame(state) {
             let use_ = if matches!(read.read, Read::Event) { super::super::thread_safety::Use::Access } else { super::super::thread_safety::Use::Read };
@@ -437,8 +437,8 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
         // (a part's place or motion: a client works it out again where its assembly moved, keeping its motion: world/gravity.rs)
         if read.placed {
             let mut world = engine.state.borrow_mut();
-            let walk = crate::world::gravity::placed_read(&mut world, &engine.reflection, id);
-            crate::world::joints::unread::place_read(&mut world, &engine.reflection, id, read.name);
+            let walk = crate::dispatch::world::gravity::placed_read(&mut world, &engine.reflection, id);
+            crate::dispatch::world::joints::unread::place_read(&mut world, &engine.reflection, id, read.name);
             drop(world);
             read_extra(api, walk);
         }
@@ -447,11 +447,11 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
                 let name = read.name;
                 let dom_state = engine.state.borrow();
                 let value = dom_state.dom.raw_get(id, name);
-                read_extra(api, crate::cost::read_value(value));
+                read_extra(api, crate::dispatch::cost::read_value(value));
                 if push_value(state, api, &dom_state, id, name, value) { Out::Ret(1) } else { Out::Slow }
             }
             Read::Name => {
-                read_extra(api, crate::cost::READ_STRING_EXTRA);
+                read_extra(api, crate::dispatch::cost::READ_STRING_EXTRA);
                 let dom_state = engine.state.borrow();
                 let instance = dom_state.dom.at(id);
                 match instance.stored(K::Name as NameId) {
@@ -468,7 +468,7 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
                 let dom_state = engine.state.borrow();
                 match dom_state.dom.at(id).parent {
                     Some(parent) => {
-                        read_extra(api, crate::cost::READ_INSTANCE_EXTRA);
+                        read_extra(api, crate::dispatch::cost::READ_INSTANCE_EXTRA);
                         push_instance(state, api, Some(&dom_state), parent)
                     }
                     None => ffi::lua_pushnil(state),
@@ -476,28 +476,28 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
                 Out::Ret(1)
             }
             Read::ClassName => {
-                read_extra(api, crate::cost::READ_STRING_EXTRA);
+                read_extra(api, crate::dispatch::cost::READ_STRING_EXTRA);
                 push_bytes(state, engine.reflection.class(class).name.as_bytes());
                 Out::Ret(1)
             }
             Read::SoundTimePosition => {
                 let dom_state = engine.state.borrow();
-                ffi::lua_pushnumber(state, crate::world::sound::fast_time_position(&dom_state, id, read.name));
+                ffi::lua_pushnumber(state, crate::dispatch::world::sound::fast_time_position(&dom_state, id, read.name));
                 Out::Ret(1)
             }
             Read::SoundIsPlaying => {
                 let dom_state = engine.state.borrow();
-                ffi::lua_pushboolean(state, crate::world::sound::fast_is_playing(&dom_state, id) as c_int);
+                ffi::lua_pushboolean(state, crate::dispatch::world::sound::fast_is_playing(&dom_state, id) as c_int);
                 Out::Ret(1)
             }
             Read::SoundIsPaused => {
                 let dom_state = engine.state.borrow();
-                ffi::lua_pushboolean(state, (!crate::world::sound::fast_is_playing(&dom_state, id)) as c_int);
+                ffi::lua_pushboolean(state, (!crate::dispatch::world::sound::fast_is_playing(&dom_state, id)) as c_int);
                 Out::Ret(1)
             }
             Read::SoundIsLoaded => {
                 let dom_state = engine.state.borrow();
-                match crate::world::sound::fast_is_loaded(&dom_state, id) {
+                match crate::dispatch::world::sound::fast_is_loaded(&dom_state, id) {
                     Some(loaded) => {
                         ffi::lua_pushboolean(state, loaded as c_int);
                         Out::Ret(1)
@@ -507,7 +507,7 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
             }
             Read::SoundTimeLength => {
                 let dom_state = engine.state.borrow();
-                match crate::world::sound::fast_time_length(&dom_state, id) {
+                match crate::dispatch::world::sound::fast_time_length(&dom_state, id) {
                     Some(length) => {
                         ffi::lua_pushnumber(state, length);
                         Out::Ret(1)
@@ -540,7 +540,7 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
             }
             Read::Child => {
                 let Some(child) = child else { return Out::Slow };
-                read_extra(api, crate::cost::READ_CHILD_EXTRA);
+                read_extra(api, crate::dispatch::cost::READ_CHILD_EXTRA);
                 linstance::reached(engine, child);
                 let dom_state = engine.state.borrow();
                 push_instance(state, api, Some(&dom_state), child);
@@ -704,7 +704,7 @@ pub unsafe fn method_member(api: &Api, class: ClassId, key: *const c_char, exact
     if let Some(target) = api.engine().reflection.upper_first_id(bytes) {
         let member = api.member(class, target);
         if !matches!(member.call, Call::NotMethod) {
-            return Some((target, member, crate::cost::LOWER_FIRST));
+            return Some((target, member, crate::dispatch::cost::LOWER_FIRST));
         }
     }
     exact.map(|(name, member)| (name, member, 0.0))
@@ -716,29 +716,29 @@ pub unsafe fn method_member(api: &Api, class: ClassId, key: *const c_char, exact
 #[doc(hidden)]
 #[inline]
 pub fn charge_method(api: &Api, engine: &Engine, id: InstanceId, class: ClassId, name: NameId, member: &Member, extra: f64, first_call: bool) {
-    if crate::cost::tally_enabled() {
-        crate::cost::tally_member("call", &engine.reflection.class(class).name, || engine.reflection.name(name).to_string());
+    if crate::dispatch::cost::tally_enabled() {
+        crate::dispatch::cost::tally_member("call", &engine.reflection.class(class).name, || engine.reflection.name(name).to_string());
     }
     let serial = engine.state.borrow().dom.at(id).serial;
     let cost = {
         let mut touched = api.touched.borrow_mut();
         // (where the method's own price came from: cost.rs method_kinds)
-        touched.book_kinds_with(member.cost as f64, || crate::cost::method_kinds(engine.reflection.name(name)));
+        touched.book_kinds_with(member.cost as f64, || crate::dispatch::cost::method_kinds(engine.reflection.name(name)));
         let first = if first_call {
-            touched.first_use_with(crate::cost::MemberUse::Call, name, || crate::cost::first_call_extra(engine.reflection.name(name)))
+            touched.first_use_with(crate::dispatch::cost::MemberUse::Call, name, || crate::dispatch::cost::first_call_extra(engine.reflection.name(name)))
         } else {
             0.0
         };
         let touch = touched.touch(id.index, class, serial);
         // (GetPivot and GetExtentsSize read more than the instance: cost.rs method_alone)
-        let alone = if member.alone > 0.0 { touched.alone_more(f64::from(member.alone), id.index, class, crate::cost::Side::Pivot) } else { 0.0 };
+        let alone = if member.alone > 0.0 { touched.alone_more(f64::from(member.alone), id.index, class, crate::dispatch::cost::Side::Pivot) } else { 0.0 };
         member.cost as f64 + touch + alone + first + extra
     };
     // (PivotTo: the frame's first one, and the parts it carries and what hangs on them that the frame had not touched: cost.rs
     // Path::Pivot, priced here so the engine's Luau body is unchanged)
     let cost = if api.touched.borrow().pivot_to == Some(name) { cost + linstance::pivot_cold(engine, id) } else { cost };
     api.charge(cost);
-    api.cross(crate::boundary::Kind::Method, class, Some(name), false, id, cost, true);
+    api.cross(crate::dispatch::boundary::Kind::Method, class, Some(name), false, id, cost, true);
 }
 
 /// A method called through its function value (`local f = workspace.Raycast; f(workspace, ...)`, `pcall(part.GetAttribute, part,
@@ -857,7 +857,7 @@ pub fn events_at_once(api: &Api) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         let Some(lua) = api.lua.try_upgrade() else { return };
         let Some(engine) = lua.app_data_ref::<Rc<Engine>>().map(|engine| Rc::clone(&engine)) else { return };
-        let _ = crate::scheduler::run_at_once(&lua, &engine);
+        let _ = crate::dispatch::scheduler::run_at_once(&lua, &engine);
     }));
 }
 
@@ -875,7 +875,7 @@ impl ApiInServices for Api {
         let slot = &self.member_ic[member_ic_slot(class, name)];
         let (cached_key, cached_member) = slot.get();
         if cached_key == key {
-            crate::profiler::caches::hit(crate::profiler::caches::Cache::Members);
+            crate::dispatch::profiler::caches::hit(crate::dispatch::profiler::caches::Cache::Members);
             return cached_member;
         }
         self.member_slow(class, name, key, slot)
@@ -884,11 +884,11 @@ impl ApiInServices for Api {
     #[inline(never)]
     fn member_slow(&self, class: ClassId, name: NameId, key: u64, slot: &Cell<(u64, Member)>) -> Member {
         if let Some(&member) = self.members.borrow().get(&(class, name)) {
-            crate::profiler::caches::hit(crate::profiler::caches::Cache::Members);
+            crate::dispatch::profiler::caches::hit(crate::dispatch::profiler::caches::Cache::Members);
             slot.set((key, member));
             return member;
         }
-        crate::profiler::caches::miss(crate::profiler::caches::Cache::Members);
+        crate::dispatch::profiler::caches::miss(crate::dispatch::profiler::caches::Cache::Members);
         let member = compute_member(self.engine(), class, name);
         self.members.borrow_mut().insert((class, name), member);
         slot.set((key, member));

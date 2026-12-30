@@ -19,6 +19,8 @@ use super::{frame, joints, query, world_cframe, world_root_of};
 pub use r_engine_kinds::world::part_sensor::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::world::part_sensor::in_engine;
+#[doc(hidden)]
+pub mod in_anim;
 use in_kinds::Inputs;
 pub(crate) use in_engine::Names;
 

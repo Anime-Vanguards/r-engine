@@ -1,6 +1,6 @@
-//! What the crate `script` has of `loopback::copier`, which itself is in `motion`
+//! The `loopback::copier` operations compiled in `r-engine-engine`.
 
-use crate::{Engine, InstanceId, loopback::wire::in_kinds::{Key, Wire}};
+use crate::runtime::{Engine, InstanceId, loopback::wire::in_kinds::{Key, Wire}};
 use mlua::ffi;
 use mlua::prelude::*;
 use std::ffi::c_int;
@@ -30,7 +30,7 @@ fn collect_objects(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(Instanc
             }
         }
         Wire::Instance(id) => out.push(match map(*id) {
-            Some(mapped) if engine.state.borrow().dom.get(mapped).is_some() => crate::lua::instance_value(lua, engine, mapped)?,
+            Some(mapped) if engine.state.borrow().dom.get(mapped).is_some() => crate::runtime::lua::instance_value(lua, engine, mapped)?,
             _ => LuaValue::Boolean(false),
         }),
         Wire::Value(_) | Wire::Random(_) | Wire::TweenInfo { .. } | Wire::DateTime(_) | Wire::User(_) | Wire::Handle(_) | Wire::ColorKeypoint(_) | Wire::NumberKeypoint(_) | Wire::Proxy { .. } => {

@@ -25,7 +25,7 @@ use std::{collections::HashMap, rc::Rc};
 use mlua::prelude::*;
 
 use super::typeof_value;
-use crate::Engine;
+use crate::runtime::Engine;
 
 
 #[derive(Clone)]

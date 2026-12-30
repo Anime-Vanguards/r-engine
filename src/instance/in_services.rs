@@ -1,8 +1,8 @@
-//! What the crate `services` has of `instance`, which itself is in `engine`
+//! The `instance` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::in_base::ScriptError;
-use crate::in_base::ScriptResult;
+use crate::dispatch::in_base::ScriptError;
+use crate::dispatch::in_base::ScriptResult;
 
 /// InstanceModule.New: `Instance.new(ClassName, Parent)`.
 pub fn new_instance(
@@ -133,7 +133,7 @@ pub(crate) fn set_parent_for(
     // measured in Roblox 0.747, a client and a server, tools/parity/probes/instance_new_refusals.luau)
     if let Some(parent) = new_parent
         && reflection.class(state.dom.at(id).class).service
-        && Some(state.dom.at(parent).class) != reflection.k(crate::reflection::KClass::DataModel)
+        && Some(state.dom.at(parent).class) != reflection.k(crate::dispatch::reflection::KClass::DataModel)
     {
         let class = &reflection.class(state.dom.at(id).class).name;
         return Err(ScriptError::plain(format!("Invalid parent for Service. {class} cannot be parented to {} .", state.dom.at(parent).name)));
@@ -151,13 +151,13 @@ pub fn set_parent_unlocked(state: &mut State, reflection: &Reflection, hooks: &H
 fn measured_layer_entry(
     state: &State,
     reflection: &Reflection,
-    class: crate::reflection::ClassId,
+    class: crate::dispatch::reflection::ClassId,
     old: &[InstanceId],
     new: &[InstanceId],
     player: InstanceId,
     workspace: Option<InstanceId>,
 ) -> bool {
-    use crate::reflection::KClass;
+    use crate::dispatch::reflection::KClass;
     let folder = |&id: &InstanceId| Some(state.dom.at(id).class) == reflection.k(KClass::Folder);
     if old.len() > 1 || !old.iter().all(folder) {
         return false;
@@ -217,7 +217,7 @@ fn reparent(
     }
     // A description rig relinquishes its previous Animator before adding the new one. The old object can be reused.
     if let Some(parent) = new_parent
-        && Some(state.dom.at(parent).class) == reflection.k(crate::reflection::KClass::Humanoid)
+        && Some(state.dom.at(parent).class) == reflection.k(crate::dispatch::reflection::KClass::Humanoid)
         && state.humanoids.kept.get(&parent).is_some_and(|kept| kept.replaces_animator)
         && &*reflection.class(state.dom.at(id).class).name == "Animator"
         && let Some(previous) = state.dom.find_child_of_class(parent, state.dom.at(id).class)
@@ -238,13 +238,13 @@ fn reparent(
     let (was_inside, now_inside) = if state.collection.tagged { (inside_before, inside_after) } else { (false, false) };
     // The frame's first entry into the Workspace runs cold, the first part costs more (cost.rs Path::Enter, EnterPart).
     // The first Destroy or detach pays for undoing an older entry into the Workspace.
-    // the work clock (crate::cost): the chains' walks, and Studio's cost of a subtree entering or leaving the DataModel, or of what a
+    // the work clock (crate::dispatch::cost): the chains' walks, and Studio's cost of a subtree entering or leaving the DataModel, or of what a
     // move inside it or outside it carries — computed with `touched.entered` and descendant Sound presence in a single subtree walk.
-    let chains = crate::cost::reparent_chains(old_chain.len(), new_chain.len(), kept);
+    let chains = crate::dispatch::cost::reparent_chains(old_chain.len(), new_chain.len(), kept);
     let (work, first, sound_start) = {
         let mut touched = state.sched.touched.borrow_mut();
         if let Some(parent) = new_parent.filter(|&p| state.dom.at(p).children.is_empty()) {
-            touched.populated(parent.index, crate::cost::Side::Children);
+            touched.populated(parent.index, crate::dispatch::cost::Side::Children);
         }
         let (was_placed, now_placed) = match touched.workspace {
             Some(ws) => (old_chain.contains(&ws), new_chain.contains(&ws)),
@@ -256,8 +256,8 @@ fn reparent(
         let (branch, nested_parts, count, has_part, sound_start) = if inside_before != inside_after {
             let root = state.dom.at(id);
             if root.children.is_empty() {
-                let root_part = touched.kind(root.class) == crate::cost::ColdKind::Part;
-                let branch = crate::cost::MOVE_BASE + touched.crossing(reflection, id.index, root.class, placed_now);
+                let root_part = touched.kind(root.class) == crate::dispatch::cost::ColdKind::Part;
+                let branch = crate::dispatch::cost::MOVE_BASE + touched.crossing(reflection, id.index, root.class, placed_now);
                 (branch, 0, 1, root_part, None)
             } else {
                 let (moved_sum, nested, count, has_part, sound_start) = MOVE_SOUNDS.with(|cell| {
@@ -273,51 +273,51 @@ fn reparent(
                     let sound_start = (buf.len() > start).then_some(start);
                     (moved_sum, nested, count, has_part, sound_start)
                 });
-                let mut branch = crate::cost::MOVE_BASE + moved_sum + crate::cost::nested(crate::cost::MOVED_NESTED, nested);
+                let mut branch = crate::dispatch::cost::MOVE_BASE + moved_sum + crate::dispatch::cost::nested(crate::dispatch::cost::MOVED_NESTED, nested);
                 if now_placed && matches!(write, Some(ParentWrite::ServerTree)) {
-                    branch += (count - 1) as f64 * crate::cost::SERVER_TREE_DESCENDANT;
+                    branch += (count - 1) as f64 * crate::dispatch::cost::SERVER_TREE_DESCENDANT;
                 }
                 (branch, nested[1], count, has_part, sound_start)
             }
         } else if inside_after {
             let (carried_work, nested_parts, count, has_part) = carried(state, reflection, &mut touched, id, old_parent, new_parent, kept, placed_now);
-            (crate::cost::REPARENTED + carried_work, nested_parts, count, has_part, None)
+            (crate::dispatch::cost::REPARENTED + carried_work, nested_parts, count, has_part, None)
         } else {
             let (count, nested, has_part, gui) = walk_loose(state, reflection, &mut touched, id, placed_now);
-            let gui_work = if gui.objects == 0 && !touched.path_cold(crate::cost::Path::LooseScreen) {
+            let gui_work = if gui.objects == 0 && !touched.path_cold(crate::dispatch::cost::Path::LooseScreen) {
                 0.0
             } else {
-                use crate::reflection::class_flags::{GUI_OBJECT, LAYER_COLLECTOR};
+                use crate::dispatch::reflection::class_flags::{GUI_OBJECT, LAYER_COLLECTOR};
                 let flags = |node: InstanceId| reflection.class(state.dom.at(node).class).flags;
                 let screen = |chain: &[InstanceId]| chain.iter().any(|&node| flags(node) & LAYER_COLLECTOR != 0);
                 let joined = screen(&new_chain);
                 if joined {
-                    first += touched.first_path(crate::cost::Path::LooseScreen);
+                    first += touched.first_path(crate::dispatch::cost::Path::LooseScreen);
                 }
                 gui.work(new_parent.is_some_and(|node| flags(node) & GUI_OBJECT != 0), screen(&old_chain), joined)
             };
-            let branch = crate::cost::REPARENTED_LOOSE
+            let branch = crate::dispatch::cost::REPARENTED_LOOSE
                 + gui_work
-                + count as f64 * crate::cost::REPARENTED_LOOSE_INSTANCE
-                + crate::cost::nested(crate::cost::REPARENTED_LOOSE_NESTED, nested);
+                + count as f64 * crate::dispatch::cost::REPARENTED_LOOSE_INSTANCE
+                + crate::dispatch::cost::nested(crate::dispatch::cost::REPARENTED_LOOSE_NESTED, nested);
             (branch, nested[1], count, has_part, None)
         };
         // (parts taken into or out of the Workspace, for how deep they sit below the moved instance: cost.rs PLACED_NESTED_PART)
-        let work = branch + chains + if placed_changed { nested_parts as f64 * crate::cost::PLACED_NESTED_PART[usize::from(was_placed)] } else { 0.0 };
+        let work = branch + chains + if placed_changed { nested_parts as f64 * crate::dispatch::cost::PLACED_NESTED_PART[usize::from(was_placed)] } else { 0.0 };
         if placed_changed && now_placed {
             touched.count(|ops| ops.entered += count as u64);
-            first += touched.first_path(crate::cost::Path::Enter);
+            first += touched.first_path(crate::dispatch::cost::Path::Enter);
             if has_part {
-                first += touched.first_path(crate::cost::Path::EnterPart);
+                first += touched.first_path(crate::dispatch::cost::Path::EnterPart);
             }
         }
         (work, first, sound_start)
     };
     state.sched.charge(work);
-    crate::boundary::add_cost(work);
+    crate::dispatch::boundary::add_cost(work);
     if first > 0.0 {
         state.sched.charge(first);
-        crate::boundary::add_cost(first);
+        crate::dispatch::boundary::add_cost(first);
     }
     let sv_at_walk = state.dom.structure_version;
     let before_move = state.sched.at_once.len();
@@ -350,12 +350,12 @@ fn reparent(
     let searched = state.dom.reparent(id, new_parent);
     let sv_after_reparent = state.dom.structure_version;
     if searched > 0 {
-        let work = searched as f64 * crate::cost::CHILD_SEARCHED;
+        let work = searched as f64 * crate::dispatch::cost::CHILD_SEARCHED;
         state.sched.charge(work);
-        crate::boundary::add_cost(work);
+        crate::dispatch::boundary::add_cost(work);
     }
     let id_class = state.dom.at(id).class;
-    let is_any_tool = reflection.class(id_class).flags & crate::reflection::class_flags::TOOL != 0;
+    let is_any_tool = reflection.class(id_class).flags & crate::dispatch::reflection::class_flags::TOOL != 0;
     let mark = state.sched.deferred_mark();
     notify_changed_hooks(state, reflection, hooks, id, K::Parent as NameId, None, mark);
     if let Some(old) = old_parent {
@@ -390,7 +390,7 @@ fn reparent(
             fields.notify(state, reflection, id, parent);
         }
         if !state.sched.child_waiters_empty() {
-            crate::scheduler::child_named(state, parent, id);
+            crate::dispatch::scheduler::child_named(state, parent, id);
         }
         if is_any_tool {
             super::super::services::context_actions::tool_moved(state, reflection, id, parent, true);
@@ -426,7 +426,7 @@ fn reparent(
     // (the moved instance's own Changed("Parent") and Parent property signal come last: measured with the others)
     notify_changed_events(state, reflection, hooks, id, K::Parent as NameId, None);
     // AncestryDeferred groups even a lone Changed("Parent") handler with the move. A Name write runs it immediately.
-    if state.sched.signal_mode == crate::scheduler::in_base::SignalMode::AncestryDeferred && state.sched.at_once.len() > before_move {
+    if state.sched.signal_mode == crate::dispatch::scheduler::in_base::SignalMode::AncestryDeferred && state.sched.at_once.len() > before_move {
         let first = &mut state.sched.ancestry_from;
         *first = Some(first.map_or(before_move, |start| start.min(before_move)));
     }
@@ -450,7 +450,7 @@ fn reparent(
             if let Some(start) = sound_start {
                 discard_crossing_sounds(start);
             }
-            crate::world::sound::tree_moved(state, reflection, id, inside_after);
+            crate::dispatch::world::sound::tree_moved(state, reflection, id, inside_after);
         }
     } else if let Some(start) = sound_start {
         discard_crossing_sounds(start);
@@ -508,8 +508,8 @@ pub fn set_attribute(state: &mut State, reflection: &Reflection, id: InstanceId,
         fire_measured(state, signal, Vec::new(), SignalKind::Attribute);
     }
     // (a rule's or a sheet's: a token, styles/mod.rs)
-    crate::styles::attribute_changed(state, id);
-    crate::services::audio::touched(state, id);
+    crate::dispatch::styles::attribute_changed(state, id);
+    crate::dispatch::services::audio::touched(state, id);
 }
 
 pub fn add_tag(state: &mut State, id: InstanceId, tag: Str) {
@@ -520,8 +520,8 @@ pub fn add_tag(state: &mut State, id: InstanceId, tag: Str) {
     state.dom.bump_version(id);
     super::super::services::tag_added(state, id, &tag);
     super::super::services::collections::tag_changed(state, id);
-    crate::styles::tag_changed(state, id);
-    crate::services::audio::touched(state, id);
+    crate::dispatch::styles::tag_changed(state, id);
+    crate::dispatch::services::audio::touched(state, id);
     log_tag(state, id, &tag);
 }
 
@@ -535,8 +535,8 @@ pub fn remove_tag(state: &mut State, id: InstanceId, tag: &Str) {
     state.dom.bump_version(id);
     super::super::services::tag_removed(state, id, tag);
     super::super::services::collections::tag_changed(state, id);
-    crate::styles::tag_changed(state, id);
-    crate::services::audio::touched(state, id);
+    crate::dispatch::styles::tag_changed(state, id);
+    crate::dispatch::services::audio::touched(state, id);
     log_tag(state, id, tag);
 }
 

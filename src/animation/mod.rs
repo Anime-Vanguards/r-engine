@@ -30,10 +30,10 @@
 //! - A track of an `active://` id follows its clip instance as scripts change it ([`clip_changed`]).
 
 #[doc(hidden)]
-pub mod arc_cosine;
+pub use r_engine_engine::members::animation::arc_cosine;
 pub mod clip;
 #[doc(hidden)]
-pub mod keys;
+pub use r_engine_engine::members::animation::keys;
 
 /// Animation curves: the keys of a FloatCurve, RotationCurve and MarkerCurve, how they are stored
 /// (the `ValuesAndTimes` property), and their value at a time. Measured in Studio 0.747
@@ -99,9 +99,9 @@ pub mod members;
 #[doc(hidden)]
 pub mod sampling;
 #[doc(hidden)]
-pub mod sine;
+pub use r_engine_engine::members::animation::sine;
 pub mod source;
-pub mod turns;
+pub use r_engine_engine::members::animation::turns;
 
 use std::{
     cell::RefCell,

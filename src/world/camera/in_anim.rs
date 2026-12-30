@@ -1,7 +1,7 @@
-//! What the crate `anim` has of `world::camera`, which itself is in `world`
+//! The `world::camera` operations compiled in `r-engine-world`.
 
 use super::*;
-use crate::lua::convert;
+use crate::views::lua::convert;
 use mlua::prelude::*;
 use std::rc::Rc;
 use super::super::method;

@@ -1,8 +1,8 @@
-//! What the crate `motion` has of `lua::raw`, which itself is in `engine`
+//! The `lua::raw` operations compiled in `r-engine`.
 
 use super::*;
-use crate::lua::raw::in_services::ApiInServices as _;
-use crate::reflection::ScriptType;
+use crate::startup::lua::raw::in_services::ApiInServices as _;
+use crate::startup::reflection::ScriptType;
 use mlua::ffi;
 use mlua::prelude::*;
 use std::cell::Cell;
@@ -137,15 +137,15 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 (*ffi::lua_callbacks(state)).useratom = Some(user_atom);
             }
             ffi::lua_setuserdatadtor(state, INSTANCE_TAG, Some(instance_dtor));
-            let counters = crate::cost::lua_workcounters(state);
+            let counters = crate::startup::cost::lua_workcounters(state);
             if engine.options.mode == "play" && engine.options.studio && !engine.options.native {
                 // There may be script work before the first heartbeat. No script is running in this VM yet.
-                (*counters.cast_mut()).hostops[crate::cost::ERROR_GATE_SLOT] = 1;
+                (*counters.cast_mut()).hostops[crate::startup::cost::ERROR_GATE_SLOT] = 1;
             }
             {
                 let mut engine_state = engine.state.borrow_mut();
                 engine_state.sched.vm_counters = Some(counters);
-                crate::luau_profile::set_work_source(
+                crate::startup::luau_profile::set_work_source(
                     engine_state.sched.work.clone(),
                     engine_state.sched.work_drained.clone(),
                     counters,
@@ -160,16 +160,16 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // (the collector steps by the scripts' work, not by the host's speed: at the same points in every run;
     // `--native` turns work counters off and lets the collector keep the wall clock)
     if engine.options.native {
-        crate::cost::set_work_counting(lua, false);
+        crate::startup::cost::set_work_counting(lua, false);
     } else {
         let counters = engine.state.borrow().sched.vm_counters;
         if let Some(counters) = counters {
-            crate::cost::install_gc_clock(lua, counters)?;
+            crate::startup::cost::install_gc_clock(lua, counters)?;
         }
-        crate::scheduler::start_cold_tracking(lua, engine);
+        crate::startup::scheduler::start_cold_tracking(lua, engine);
     }
     // (the engine's own C functions, mlua's callback among them: the objects they make for a script are priced with their operation)
-    crate::cost::mark_host_functions(
+    crate::startup::cost::mark_host_functions(
         lua,
         &[
             meta_index,
@@ -237,11 +237,11 @@ pub fn set_metatable(lua: &Lua, metatable: LuaTable) -> LuaResult<()> {
 
 #[inline(never)]
 unsafe extern "C-unwind" fn meta_newindex(state: *mut ffi::lua_State) -> c_int {
-    let _traced = crate::trace::enter(state);
-    crate::boundary::enter(state);
-    crate::boundary::access_begin(state);
+    let _traced = crate::startup::trace::enter(state);
+    crate::startup::boundary::enter(state);
+    crate::startup::boundary::access_begin(state);
     // (host time: the call's time is its line's)
-    let _time = unsafe { crate::luau_profile::ApiCall::new(state) };
+    let _time = unsafe { crate::startup::luau_profile::ApiCall::new(state) };
     let out = guard(|| unsafe { newindex_fast(state) });
     match out {
         Out::Ret(_) => {}
@@ -257,7 +257,7 @@ unsafe extern "C-unwind" fn meta_newindex(state: *mut ffi::lua_State) -> c_int {
             events_at_once(api);
         }
     }
-    crate::boundary::access_end(state, true);
+    crate::startup::boundary::access_end(state, true);
     0
 }
 
@@ -370,7 +370,7 @@ unsafe fn newindex_fast(state: *mut ffi::lua_State) -> Out {
                 // (priced by the reparenting itself: instance.rs set_parent adds its charge to this crossing; a write of the
                 // parent it has changes nothing and costs cost.rs PARENT_KEPT)
                 let changed = engine.state.borrow().dom.get(id).is_none_or(|instance| instance.parent != parent);
-                api.cross(crate::boundary::Kind::Set, class, Some(K::Parent as NameId), false, id, 0.0, changed);
+                api.cross(crate::startup::boundary::Kind::Set, class, Some(K::Parent as NameId), false, id, 0.0, changed);
                 match linstance::in_services::write_parent(engine, id, parent) {
                     Ok(()) => {
                         if !changed {

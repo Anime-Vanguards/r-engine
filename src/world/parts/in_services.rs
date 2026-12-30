@@ -1,4 +1,4 @@
-//! What the crate `services` has of `world::parts`, which itself is in `world`
+//! The `world::parts` operations compiled in `r-engine-engine`.
 
 use super::*;
 use std::rc::Rc;
@@ -27,7 +27,7 @@ pub fn break_joints(engine: &Engine, parts: &[InstanceId]) {
             if engine.state.borrow().dom.get(joint).is_none() {
                 continue;
             }
-            let _ = crate::lua::instance::set_parent(engine, joint, None);
+            let _ = crate::dispatch::lua::instance::set_parent(engine, joint, None);
         }
     }
 }

@@ -1,4 +1,4 @@
-//! What the crate `sync` has of `loopback`, which itself is in `sync`
+//! The `loopback` operations compiled in `r-engine`.
 
 use super::*;
 
@@ -10,9 +10,9 @@ pub(crate) trait LinkInSync: ::core::marker::Sized {
 
 impl LinkInSync for Link {
     fn step_here(&self, here: &Emulator, duration: Option<f64>) -> LuaResult<()> {
-        let _scope = crate::microprofile::scope(SERVER_STEP);
+        let _scope = crate::session::microprofile::scope(SERVER_STEP);
         let started = std::time::Instant::now();
-        let stepped = crate::luau_profile::server_step(|| crate::scheduler::step_one(&here.lua, &here.engine, duration));
+        let stepped = crate::session::luau_profile::server_step(|| crate::session::scheduler::step_one(&here.lua, &here.engine, duration));
         self.times.borrow_mut().stepped(started.elapsed().as_secs_f64(), None);
         stepped
     }

@@ -1,4 +1,4 @@
-//! What the crate `script` has of `lua::modules::store`, which itself is in `kinds`
+//! The `lua::modules::store` operations compiled in `r-engine-engine`.
 
 use super::*;
 use mlua::ffi;
@@ -44,7 +44,7 @@ pub fn derived_store(state_dir: &Path, folder: &str, identity: &str) -> Option<A
 }
 
 #[doc(hidden)]
-pub fn for_engine(engine: &crate::Engine) -> Option<Arc<Store>> {
+pub fn for_engine(engine: &crate::runtime::Engine) -> Option<Arc<Store>> {
     for_repo(&engine.options.repo)
 }
 

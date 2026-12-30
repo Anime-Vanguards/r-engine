@@ -83,7 +83,7 @@ use super::{
     camera, frame,
     query::{self, Shape, Solid},
 };
-use crate::{
+use crate::geometry::{
     ClassId, Engine, InstanceId, NameId, State,
     lua::{Args, Flow, instance_id, raise, values},
     services::MethodFn,
@@ -124,7 +124,7 @@ fn max_parts_argument(lua: &Lua, engine: &Engine, args: &Args, at: usize) -> Res
     if args.get(at).is_nil() {
         return Ok(MAX_PARTS);
     }
-    let count = super::camera_moves::int_argument(lua, engine, args, at)?;
+    let count = r_engine_engine::spatial::world::camera::in_physics::int_argument(lua, engine, args, at)?;
     Ok(if count > 0 { count as usize } else { usize::MAX })
 }
 
@@ -152,13 +152,13 @@ fn touching_entries(engine: &Engine, args: &Args, at: usize) -> Result<Vec<Optio
                     }
                 }
                 None => {
-                    query::charge_query(engine, (index - 1) as f64 * crate::cost::LIST_CAST_FAILED);
+                    query::charge_query(engine, (index - 1) as f64 * crate::geometry::cost::LIST_CAST_FAILED);
                     return raise("Unable to cast value to Object");
                 }
             },
         }
     }
-    query::charge_query(engine, listed as f64 * crate::cost::IGNORE_LISTED + holes as f64 * crate::cost::IGNORE_HOLE);
+    query::charge_query(engine, listed as f64 * crate::geometry::cost::IGNORE_LISTED + holes as f64 * crate::geometry::cost::IGNORE_HOLE);
     Ok(entries)
 }
 
@@ -232,7 +232,7 @@ impl Keep<'_> {
             Some((place, at)) => f64::from(place) * f64::from(up) + f64::from(at),
             None => count as f64 * f64::from(up),
         };
-        (first.is_some() == white, steps * crate::cost::filter_step(up))
+        (first.is_some() == white, steps * crate::geometry::cost::filter_step(up))
     }
 }
 
@@ -386,16 +386,16 @@ fn over_cells(engine: &Engine, root: InstanceId, (lo, hi): (Vec3, Vec3)) -> bool
 /// lists (IsRegion3Empty*: once, when it finds one it keeps).
 fn charge_region(engine: &Engine, found: &Found, emptiness: bool) {
     let listed = match (emptiness, found.parts.is_empty()) {
-        (false, _) => found.parts.len() as f64 * crate::cost::REGION_LISTED,
-        (true, false) => crate::cost::REGION_ANY,
+        (false, _) => found.parts.len() as f64 * crate::geometry::cost::REGION_LISTED,
+        (true, false) => crate::geometry::cost::REGION_ANY,
         (true, true) => 0.0,
     };
-    let seconds = found.found as f64 * crate::cost::REGION_FOUND
-        + found.excluded as f64 * crate::cost::REGION_EXCLUDED
+    let seconds = found.found as f64 * crate::geometry::cost::REGION_FOUND
+        + found.excluded as f64 * crate::geometry::cost::REGION_EXCLUDED
         + found.checks
-        + found.hidden as f64 * crate::cost::REGION_HIDDEN
-        + found.near as f64 * crate::cost::REGION_NEAR
-        + found.far as f64 * crate::cost::REGION_FAR
+        + found.hidden as f64 * crate::geometry::cost::REGION_HIDDEN
+        + found.near as f64 * crate::geometry::cost::REGION_NEAR
+        + found.far as f64 * crate::geometry::cost::REGION_FAR
         + listed;
     query::charge_query(engine, seconds);
 }
@@ -526,14 +526,14 @@ fn touching_in(engine: &Rc<Engine>, names: Names, root: InstanceId, world: &mut 
         }
     }
     if !entries.is_empty() {
-        let seconds = crate::cost::TOUCHING_LIST
-            + entries.len() as f64 * crate::cost::TOUCHING_ENTRY
-            + checked as f64 * crate::cost::TOUCHING_CHECKED
-            + total.tested as f64 * crate::cost::TOUCHING_PAIR
-            + tested_parts as f64 * crate::cost::TOUCHING_TESTED
-            + total.listed as f64 * crate::cost::TOUCHING_LISTED_NEAR
-            + total.off as f64 * crate::cost::TOUCHING_OFF_NEAR
-            + total.far as f64 * crate::cost::TOUCHING_FAR;
+        let seconds = crate::geometry::cost::TOUCHING_LIST
+            + entries.len() as f64 * crate::geometry::cost::TOUCHING_ENTRY
+            + checked as f64 * crate::geometry::cost::TOUCHING_CHECKED
+            + total.tested as f64 * crate::geometry::cost::TOUCHING_PAIR
+            + tested_parts as f64 * crate::geometry::cost::TOUCHING_TESTED
+            + total.listed as f64 * crate::geometry::cost::TOUCHING_LISTED_NEAR
+            + total.off as f64 * crate::geometry::cost::TOUCHING_OFF_NEAR
+            + total.far as f64 * crate::geometry::cost::TOUCHING_FAR;
         query::charge_query(engine, seconds);
     }
     Ok(values([LuaValue::Boolean(touches)]))
@@ -602,7 +602,7 @@ pub fn install(engine: &Rc<Engine>) {
         ("ArePartsTouchingOthers", Rc::new(move |lua, engine, root, args| {
             let result = touching(lua, engine, names, root, args);
             if matches!(result, Err(Flow::Error(_))) {
-                query::charge_query(engine, crate::cost::TOUCHING_RAISED);
+                query::charge_query(engine, crate::geometry::cost::TOUCHING_RAISED);
             }
             result
         })),

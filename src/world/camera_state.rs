@@ -4,12 +4,12 @@
 //! tools/parity/probes/loopback/server_authority_camera_state.luau). Which step of the frame takes them is not measured.
 
 
-use crate::loopback::{Side, bridge::{Bridge, Msg}};
-use crate::{Engine, InstanceId, Value};
+use crate::scene::loopback::{Side, bridge::{Bridge, Msg}};
+use crate::scene::{Engine, InstanceId, Value};
 use rbx_dom_weak::types::Variant;
 
 #[doc(hidden)]
-pub use r_engine_engine::world::camera_state::in_engine;
+pub use crate::world::camera_state::in_engine;
 pub use in_engine::{CameraState, CameraStates};
 
 /// Whether the place runs under Server Authority

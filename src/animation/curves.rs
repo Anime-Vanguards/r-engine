@@ -56,7 +56,7 @@ use crate::{
 };
 
 #[doc(hidden)]
-pub use r_engine_script::world::camera::in_script::cast_name;
+pub use r_engine_engine::runtime::world::camera::in_script::cast_name;
 
 /// Argument `index` (1 is the first after self) as an int's number.
 fn number_arg(lua: &Lua, engine: &Engine, args: &Args, index: usize) -> Result<f64, Flow> {
@@ -76,7 +76,7 @@ fn number_arg(lua: &Lua, engine: &Engine, args: &Args, index: usize) -> Result<f
 
 #[doc(hidden)]
 pub fn time_arg(_: &Lua, engine: &Engine, args: &Args, index: usize) -> Result<f32, Flow> {
-    r_engine_script::world::camera::in_script::number_param(engine, args.get(index), index, "float").map(|time| time as f32)
+    r_engine_engine::runtime::world::camera::in_script::number_param(engine, args.get(index), index, "float").map(|time| time as f32)
 }
 
 #[doc(hidden)]

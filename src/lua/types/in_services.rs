@@ -1,8 +1,8 @@
-//! What the crate `services` has of `lua::types`, which itself is in `script`
+//! The `lua::types` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::in_base::ScriptError;
-use crate::reflection::EnumId;
+use crate::dispatch::in_base::ScriptError;
+use crate::dispatch::reflection::EnumId;
 use mlua::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -15,7 +15,8 @@ use super::super::wrapped;
 use super::super::named;
 
 /// The `__newindex` of a read-only datatype of the engine's own ([`assign_member`]).
-pub(crate) fn read_only_members(lua: &Lua, engine: &Rc<Engine>, type_name: &'static str, properties: &'static [&'static str]) -> LuaResult<LuaFunction> {
+#[doc(hidden)]
+pub fn read_only_members(lua: &Lua, engine: &Rc<Engine>, type_name: &'static str, properties: &'static [&'static str]) -> LuaResult<LuaFunction> {
     let e = engine.clone();
     wrapped(lua, "__newindex", move |_, args| assign_member(&e, Args::new(args).get(1), type_name, properties))
 }
@@ -37,7 +38,7 @@ pub fn register_instance_handle(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()>
         let args = Args::new(args);
         super::super::encode(lua, match instance_handle_of(args.get(0)) {
             Some(Some(id)) if e.state.borrow().dom.get(id).is_some() => {
-                charge_handle(&e, crate::cost::HANDLE_GET);
+                charge_handle(&e, crate::dispatch::cost::HANDLE_GET);
                 super::super::instance_value(lua, &e, id).map(|value| values([value])).map_err(Flow::from)
             }
             Some(_) => Ok(values([LuaValue::Nil])),
@@ -102,7 +103,7 @@ pub fn register_instance_handle(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()>
     }))?;
     let e = engine.clone();
     let eq = super::super::create_boxed_val2(lua, Box::new(move |_, a, b| {
-        charge_handle(&e, crate::cost::HANDLE_EQ);
+        charge_handle(&e, crate::dispatch::cost::HANDLE_EQ);
         Ok(LuaValue::Boolean(matches!((instance_handle_of(&a), instance_handle_of(&b)), (Some(a), Some(b)) if a == b)))
     }))?;
     lua.register_userdata_type::<LInstanceHandle>(|registry| {

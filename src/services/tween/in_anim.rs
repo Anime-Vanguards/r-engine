@@ -1,11 +1,11 @@
-//! What the crate `anim` has of `services::tween`, which itself is in `guiserv`
+//! The `services::tween` operations compiled in `r-engine-engine`.
 
 use super::*;
 use mlua::prelude::*;
 
 // (a tween method's casts name a value as every other's do: tools/parity/probes/tween_args.luau)
 #[doc(hidden)]
-pub use r_engine_script::world::camera::in_script::cast_name;
+pub use crate::runtime::world::camera::in_script::cast_name;
 
 /// A method's enum argument at `at` (1 is the first after self), as Studio 0.747 casts it: an item of the enum, an item's
 /// name or value; nil raises "Argument 2 missing or nil" and anything else names what it was ("Unable to cast double to

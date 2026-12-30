@@ -55,7 +55,7 @@ use std::rc::Rc;
 
 use mlua::prelude::*;
 
-use crate::{
+use crate::dispatch::{
     Engine, Hooks, InstanceId, K, NameId, Reflection, State, dom::flags, instance as core, scheduler::Muted,
     value::Value,
 };
@@ -63,9 +63,9 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::services::players::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::services::players::in_engine;
+pub use crate::services::players::in_engine;
 #[doc(hidden)]
-pub use r_engine_gui::services::players::in_gui;
+pub use crate::gui_state::services::players::in_gui;
 use in_kinds::{Kick, Load, Names, SpawnNames};
 pub(crate) use in_engine::in_players;
 
@@ -201,7 +201,7 @@ pub fn materialize_templates(engine: &Engine, player: InstanceId) {
         }
     };
     for template in templates {
-        crate::project::materialize_deep(engine, template);
+        crate::dispatch::project::materialize_deep(engine, template);
     }
 }
 
@@ -246,7 +246,7 @@ pub fn make_spawner(engine: &Rc<Engine>) {
         }
         spawner
     };
-    let _ = crate::lua::instance::set_parent(engine, spawner, Some(game));
+    let _ = crate::dispatch::lua::instance::set_parent(engine, spawner, Some(game));
     engine.state.borrow_mut().dom.at_mut(spawner).set_flag(flags::PARENT_LOCKED, true);
 }
 
@@ -342,10 +342,10 @@ pub fn due_loads(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     if due.is_empty() {
         return Ok(());
     }
-    let Some(load) = crate::lua::stubs::auto_load(lua) else { return Ok(()) };
+    let Some(load) = crate::dispatch::lua::stubs::auto_load(lua) else { return Ok(()) };
     let muted = Muted::raise(&engine.state.borrow().sched.muted);
     for (player, joined) in due {
-        let value = crate::lua::instance_value(lua, engine, player)?;
+        let value = crate::dispatch::lua::instance_value(lua, engine, player)?;
         if let Err(error) = load.call::<()>((value, joined)) {
             engine.output("error", error.to_string(), None);
         }
@@ -416,7 +416,7 @@ pub fn set_character(state: &mut State, reflection: &Reflection, hooks: &Hooks, 
         core::fire_event(state, player, names.character_added, vec![Value::Instance(added)]);
         // (a client's LocalScripts in the model it already holds start now, after CharacterAdded's handlers: a 0.747 client runs
         // those first, Immediate and Deferred alike, its character's scripts 0 to 3 frames on; parity-backlog probe/r-interface-U16)
-        crate::scripts::character_changed(state, player, Some(added));
+        crate::dispatch::scripts::character_changed(state, player, Some(added));
     }
     if spawning && spawn == Spawn::Spawn && !replicated_spawn && added.is_some_and(|added| super::in_data_model(state, added)) {
         reset_player_gui(state, reflection, hooks, player);
@@ -424,16 +424,16 @@ pub fn set_character(state: &mut State, reflection: &Reflection, hooks: &Hooks, 
     core::notify_changed(state, reflection, hooks, player, names.character, previous);
     // (a client's character sounds come and go with the Character: world/character_sounds.rs)
     if !state.collection.departures.server {
-        crate::world::character_sounds::changed(state);
+        crate::dispatch::world::character_sounds::changed(state);
         // (and the client's own character's mood track: world/character_mood.rs)
-        if crate::scripts::world_of(state).1 == Some(player) {
-            crate::world::character_mood::changed(state);
+        if crate::dispatch::scripts::world_of(state).1 == Some(player) {
+            crate::scene::world::character_mood::in_world::changed(state);
         }
         // (and its camera takes its own character: world/camera.rs)
         if let Some(added) = added
-            && crate::scripts::world_of(state).1 == Some(player)
+            && crate::dispatch::scripts::world_of(state).1 == Some(player)
         {
-            crate::world::camera::character_came(state, reflection, hooks, added);
+            crate::dispatch::world::camera::character_came(state, reflection, hooks, added);
         }
     }
     if takes_out
@@ -684,7 +684,7 @@ pub fn destroy_due(lua: &Lua, engine: &Rc<Engine>, now: f64) -> LuaResult<()> {
     for id in due {
         if engine.state.borrow().dom.get(id).is_some() {
             // (what a script made the character, a service say, may refuse: it stays as it is)
-            let _ = crate::lua::instance::destroy(lua, engine, id);
+            let _ = crate::dispatch::lua::instance::destroy(lua, engine, id);
         }
     }
     drop(muted);

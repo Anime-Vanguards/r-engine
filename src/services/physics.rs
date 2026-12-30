@@ -120,11 +120,11 @@ pub use r_engine_kinds::services::physics::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::services::physics::in_engine;
 #[doc(hidden)]
-pub use r_engine_physics::services::physics::in_physics;
+pub use r_engine_engine::spatial::services::physics::in_physics;
 #[doc(hidden)]
-pub use r_engine_world::services::physics::in_world;
+pub use r_engine_engine::scene::services::physics::in_world;
 #[doc(hidden)]
-pub use r_engine_services::services::physics::in_services;
+pub use r_engine_engine::dispatch::services::physics::in_services;
 use in_kinds::{DEFAULT, MAX_GROUPS, Owner, Registry};
 pub use in_kinds::Snapshot;
 pub(crate) use in_engine::Groups;
@@ -223,12 +223,7 @@ fn unregister(groups: Rc<Groups>, side_first: bool) -> MethodFn {
     })
 }
 
-#[doc(hidden)]
-pub fn contact_masks(engine: &Engine, state: &State, root: InstanceId) -> [u32; MAX_GROUPS] {
-    let Some(groups) = engine.physics.get() else { return [u32::MAX; MAX_GROUPS] };
-    let world = if root == engine.world().workspace { Owner::Shared } else { Owner::Model(root) };
-    groups.read(groups.used(state, world), |registry| registry.masks)
-}
+pub use r_engine_engine::services::physics::in_engine::contact_masks;
 
 /// The engine's collision-group registry snapshot for loopback join replication.
 #[doc(hidden)]

@@ -7,58 +7,54 @@
 //! Remote*, HttpService (GUIDs, URL / JSON encoding, disabled requests); TweenService (tween.rs),
 //! QueryDescendants (query.rs), PhysicsService's collision groups (physics.rs), LocalizationTable and Translator (localization.rs); derived property views are engine::derived. The GUI's
 //! layout (Absolute*, TextBounds, CanvasPosition clamping, UIPageLayout navigation) and ContentText (rich text read) are
-//! crate::gui; a host's own text measurement and live input are a host layer's (crate::Layer; r-interface installs them). The script-data stubs (Player methods, 3D model helpers,
-//! humanoid stand-ins (AnimationTracks: crate::animation), EditableImage, ContentProvider, marketplace / policy /
+//! crate::dispatch::gui; a host's own text measurement and live input are a host layer's (crate::dispatch::Layer; r-interface installs them). The script-data stubs (Player methods, 3D model helpers,
+//! humanoid stand-ins (AnimationTracks: crate::dispatch::animation), EditableImage, ContentProvider, marketplace / policy /
 //! social mocks) are Luau (lua/services.luau).
 
 #[doc(hidden)]
 pub mod accessories;
 pub mod audio {
     #[doc(hidden)]
-    pub use r_engine_engine::services::audio::in_engine;
+    pub use crate::services::audio::in_engine;
     #[doc(hidden)]
     pub use r_engine_kinds::services::audio::in_kinds;
     #[doc(hidden)]
     pub mod in_services;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::services::audio::in_engine::Audio;
+    pub(crate) use crate::services::audio::in_engine::Audio;
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::reflection::ClassId;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::in_engine::{Engine, State};
+    pub(crate) use crate::in_engine::{Engine, State};
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::services::audio::in_kinds::Names;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::services::in_engine::in_data_model;
+    pub(crate) use crate::services::in_engine::in_data_model;
     #[allow(unused_imports)]
-    pub(crate) use crate::services::audio::in_services::touched;
+    pub(crate) use crate::dispatch::services::audio::in_services::touched;
 }
 #[doc(hidden)]
-pub use r_engine_world::services::body_colors;
+pub use crate::scene::services::body_colors;
 pub mod clock;
-pub mod encoding;
-#[doc(hidden)]
-pub mod lighting_changed;
-pub mod json;
 pub mod localization {
     #[doc(hidden)]
-    pub use r_engine_engine::services::localization::in_engine;
+    pub use crate::services::localization::in_engine;
     #[doc(hidden)]
     pub use r_engine_kinds::services::localization::in_kinds;
 }
 pub mod context_actions {
     #[doc(hidden)]
-    pub use r_engine_anim::services::context_actions::in_anim;
+    pub use crate::members::services::context_actions::in_anim;
     #[doc(hidden)]
-    pub use r_engine_engine::services::context_actions::in_engine;
+    pub use crate::services::context_actions::in_engine;
     #[doc(hidden)]
     pub use r_engine_kinds::services::context_actions::in_kinds;
     #[doc(hidden)]
     pub mod in_services;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::in_engine::{Engine, State};
+    pub(crate) use crate::in_engine::{Engine, State};
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::reflection::{EnumItemId, Reflection};
     #[allow(unused_imports)]
@@ -70,41 +66,36 @@ pub mod context_actions {
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::value::{Str, Value};
     #[allow(unused_imports)]
-    pub(crate) use crate::services::context_actions::in_services::{character_set, selection_started, tool_moved};
+    pub(crate) use crate::dispatch::services::context_actions::in_services::{character_set, selection_started, tool_moved};
     #[allow(unused_imports)]
-    pub(crate) use crate::{cost, scheduler};
+    pub(crate) use crate::dispatch::{cost, scheduler};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::lua::{enum_item_value, instance_value};
+    pub(crate) use crate::lua::{enum_item_value, instance_value};
 }
-#[doc(hidden)]
-pub mod content_provider;
 pub(crate) mod core_settings;
 #[doc(hidden)]
-pub mod documented;
-#[doc(hidden)]
 pub mod spawn_teams;
-pub mod pathfinding;
 pub mod physics {
     #[doc(hidden)]
-    pub use r_engine_engine::services::physics::in_engine;
+    pub use crate::services::physics::in_engine;
     #[doc(hidden)]
     pub use r_engine_kinds::services::physics::in_kinds;
     #[doc(hidden)]
-    pub use r_engine_physics::services::physics::in_physics;
+    pub use crate::spatial::services::physics::in_physics;
     #[doc(hidden)]
     pub mod in_services;
     #[doc(hidden)]
-    pub use r_engine_world::services::physics::in_world;
+    pub use crate::scene::services::physics::in_world;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::in_engine::{Engine, State};
+    pub(crate) use crate::in_engine::{Engine, State};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_engine::services::physics::in_engine::{Groups, charge_on};
+    pub(crate) use crate::services::physics::in_engine::{Groups, charge_on};
     #[allow(unused_imports)]
     pub(crate) use r_engine_vm::dom::in_base::InstanceId;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::services::physics::in_kinds::{MAX_GROUPS, Owner, Registry, Snapshot};
     #[allow(unused_imports)]
-    pub(crate) use crate::services::physics::in_services::{apply_model_snapshot, cloned, sent_models};
+    pub(crate) use crate::dispatch::services::physics::in_services::{apply_model_snapshot, cloned, sent_models};
 }
 #[doc(hidden)]
 pub mod players;
@@ -113,26 +104,20 @@ pub mod query;
 pub mod collections;
 #[doc(hidden)]
 pub mod reflection_data;
-pub mod reflection_service;
-#[doc(hidden)]
-pub mod script_editor;
 pub mod settings;
 pub mod starting;
 pub mod studio_view;
 pub mod teams;
 #[doc(hidden)]
 pub mod tools;
-#[doc(hidden)]
-pub mod text_filter;
 pub mod tween {
     #[doc(hidden)]
-    pub use r_engine_anim::services::tween::in_anim;
+    pub use crate::members::services::tween::in_anim;
     #[doc(hidden)]
     pub use r_engine_kinds::services::tween::in_kinds;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_anim::services::tween::in_anim::cast_name;
+    pub(crate) use crate::members::services::tween::in_anim::cast_name;
 }
-pub mod video_frame;
 
 use std::{
     cell::{Cell, RefCell},
@@ -157,11 +142,11 @@ pub use r_engine_luacore::services::in_luacore;
 #[doc(hidden)]
 pub use r_engine_kinds::services::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::services::in_engine;
+pub use crate::services::in_engine;
 #[doc(hidden)]
-pub use r_engine_script::services::in_script;
+pub use crate::runtime::services::in_script;
 #[doc(hidden)]
-pub use r_engine_anim::services::in_anim;
+pub use crate::members::services::in_anim;
 pub(crate) use in_luacore::udim2_text;
 use in_kinds::{CORE_SWITCHES, ChatChange, TOPBAR_START};
 pub use in_kinds::{CoreGuiSwitches, GamepadBrand, TopBar, topbar_band_start};
@@ -169,9 +154,9 @@ use in_engine::{held_elsewhere, service_under, tag_event};
 pub use in_engine::{Behaviors, CollectionState, GetterFn, Method, MethodFn, SetterFn, find_service, getter, in_data_model, note_tag, tag_added};
 #[doc(hidden)]
 pub use in_engine::HELD_ELSEWHERE_CALLS;
-pub(crate) use in_script::{cast_name, connected};
+pub use in_script::{cast_name, connected};
 use in_script::joined_players;
-pub(crate) use in_anim::FIRST;
+pub use in_anim::FIRST;
 pub use in_anim::{StringParam, cast_strings, method, strings};
 
 /// What Roblox's server puts in a Player when it joins, in its order (a 0.747 server's player before its first spawn:
@@ -201,7 +186,7 @@ pub fn tagged_below(state: &mut State, root: InstanceId, tag: &Str) -> Vec<Insta
             (!path.is_empty()).then_some((path, id))
         })
         .collect();
-    crate::sort::ord(&mut found);
+    crate::dispatch::sort::ord(&mut found);
     found.into_iter().map(|(_, id)| id).collect()
 }
 
@@ -481,7 +466,7 @@ fn hidden_service(engine: &Engine, name: &str) -> bool {
     if (name == "SpawnerService" && players::spawner_made(&engine.state.borrow())) || studio_shows(engine, name) {
         return false;
     }
-    !engine.options.edit_plugin() || engine.reflection.class_id(name).is_none() || crate::reflection::TOOL_SERVICES.contains(&name)
+    !engine.options.edit_plugin() || engine.reflection.class_id(name).is_none() || crate::dispatch::reflection::TOOL_SERVICES.contains(&name)
 }
 
 /// What a game script's GetService raises in a play run for a service its side lacks and may not make (measured likewise): a client's
@@ -593,7 +578,7 @@ fn service_instance_name(service_name: &str) -> &str {
 }
 
 /// A service just made goes into its root: its starting values, its place and lock, and what it holds from the start (starting.rs)
-fn place_service(state: &mut crate::State, reflection: &Reflection, game: InstanceId, service: InstanceId, service_name: &str) {
+fn place_service(state: &mut crate::dispatch::State, reflection: &Reflection, game: InstanceId, service: InstanceId, service_name: &str) {
     for &(class_name, property, value) in SERVICE_VALUES {
         if class_name == service_name
             && let Some(name) = reflection.name_id(property)
@@ -781,14 +766,14 @@ pub type IdleThread = Rc<RefCell<Option<LuaThread>>>;
 pub fn binding_thread(lua: &Lua, idle: &RefCell<Option<LuaThread>>, callback: &LuaFunction, binder: Option<&LuaThread>) -> LuaResult<LuaThread> {
     let kept = idle.borrow_mut().take();
     let thread = match kept {
-        Some(thread) if crate::lua::globals::reuse_thread(lua, &thread, callback) => thread,
+        Some(thread) if crate::dispatch::lua::globals::reuse_thread(lua, &thread, callback) => thread,
         _ => {
             let thread = lua.create_thread(callback.clone())?;
-            crate::scripts::adopt_if(lua, &thread, binder.filter(|binder| crate::scripts::scripted(binder)));
+            crate::dispatch::scripts::adopt_if(lua, &thread, binder.filter(|binder| crate::dispatch::scripts::scripted(binder)));
             thread
         }
     };
-    crate::lua::globals::memory_category_from(lua, &thread, binder);
+    crate::dispatch::lua::globals::memory_category_from(lua, &thread, binder);
     Ok(thread)
 }
 
@@ -805,7 +790,7 @@ pub fn binding_ran(idle: &RefCell<Option<LuaThread>>, thread: LuaThread) {
 #[doc(hidden)]
 pub struct StepBinding {
     #[doc(hidden)]
-    pub connection: crate::signal::ConnectionId,
+    pub connection: crate::dispatch::signal::ConnectionId,
     #[doc(hidden)]
     pub callback: LuaFunction,
     #[doc(hidden)]
@@ -886,7 +871,7 @@ pub fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
         ran_any = true;
         let delta = f64::from(binding.every) / 60.0;
         let thread = binding_thread(lua, &idle, &binding.callback, binding.binder.as_ref())?;
-        super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::cost::RENDER_STEP_DISPATCH, 0);
+        super::scheduler::charge_dispatch_to(lua, engine, &thread, crate::dispatch::cost::RENDER_STEP_DISPATCH, 0);
         super::scheduler::resume(lua, engine, &thread, LuaMultiValue::from_iter([LuaValue::Number(delta)]));
         binding_ran(&idle, thread);
     }
@@ -898,7 +883,7 @@ pub fn run_step_bindings(lua: &Lua, engine: &Rc<Engine>, bindings: &Rc<RefCell<S
 
 #[inline(never)]
 #[doc(hidden)]
-pub fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+pub fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::dispatch::Options) {
     if let Some(data_model) = class(reflection, "DataModel") {
         let get = method(|lua, engine, id, args| {
             let service_name = service_param(lua, engine, args)?;
@@ -1005,7 +990,7 @@ pub fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, op
     // tools/parity/probes/studio_close_sandboxed.luau; the dump records no default)
     if let (Some(instance), Some(capabilities)) = (class(reflection, "Instance"), name(reflection, "Capabilities")) {
         behaviors.add_getter(instance, capabilities, getter(move |lua, engine, id| {
-            match crate::lua::instance::read_property(lua, engine, id, capabilities)? {
+            match crate::dispatch::lua::instance::read_property(lua, engine, id, capabilities)? {
                 LuaValue::Nil => Ok(engine.prelude().exports.raw_get::<LuaFunction>("CapabilitiesOfMask")?.call(0)?),
                 written => Ok(written),
             }
@@ -1015,7 +1000,7 @@ pub fn install_data_model(behaviors: &mut Behaviors, reflection: &Reflection, op
 
 #[inline(never)]
 #[doc(hidden)]
-pub fn install_workspace_and_camera(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+pub fn install_workspace_and_camera(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::dispatch::Options) {
     if let Some(workspace) = class(reflection, "Workspace") {
         let edit = options.edit_mode();
         // DistributedGameTime: 0 in edit mode (the game never started running), like time(). In a running game, a playing client's
@@ -1056,7 +1041,7 @@ pub fn install_workspace_and_camera(behaviors: &mut Behaviors, reflection: &Refl
             behaviors.add_method(workspace, n, constant(|_| Ok(LuaValue::Number(100.0))));
         }
         // (nil after a nil write until the simulation step gives it a camera: world/camera.rs, which also takes the writes)
-        behaviors.add_getter(workspace, K::CurrentCamera as NameId, getter(|lua, engine, _| match crate::world::camera::current(engine) {
+        behaviors.add_getter(workspace, K::CurrentCamera as NameId, getter(|lua, engine, _| match crate::dispatch::world::camera::current(engine) {
             Some(camera) => Ok(instance_value(lua, engine, camera)?),
             None => Ok(LuaValue::Nil),
         }));
@@ -1064,7 +1049,7 @@ pub fn install_workspace_and_camera(behaviors: &mut Behaviors, reflection: &Refl
     if let Some(camera) = class(reflection, "Camera") {
         // (the run's screen for the camera it starts with, 1 x 1 for others: world/camera.rs)
         behaviors.add_getter(camera, K::ViewportSize as NameId, getter(|lua, engine, id| {
-            let (width, height) = crate::world::camera::viewport_size(engine, id);
+            let (width, height) = crate::dispatch::world::camera::viewport_size(engine, id);
             Ok(vector2(lua, f64::from(width), f64::from(height))?)
         }));
     }
@@ -1084,7 +1069,7 @@ pub fn set_game_time(engine: &Engine, workspace: InstanceId, time: f64, signal: 
 
 #[inline(never)]
 #[doc(hidden)]
-pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::dispatch::Options) {
     // PlayerScripts' movement modes: what a client's settings menu offers (Roblox's PlayerModule registers them). A game script's
     // Register and Clear calls are taken, their arguments cast as an unemulated method's (`Unable to cast double to
     // TouchMovementMode`, `Argument 1 missing or nil`), and change nothing it can see: reading the lists and connecting the
@@ -1117,10 +1102,10 @@ pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         // cast string to User", a table "Unable to cast Array to User", an enum item "Unable to cast Material to User", nil "Argument 1
         // missing or nil"; measured, 0.747, a playing client and a server: tools/parity/probes/service_answers.luau, user_values.luau)
         behaviors.add_method(players, K::GetPlayerByUserId as NameId, method(|lua, engine, this, args| {
-            let wanted = match crate::lua::users::argument(engine, args.get(1), 1, false) {
+            let wanted = match crate::dispatch::lua::users::argument(engine, args.get(1), 1, false) {
                 Ok(id) => Some(id as f64),
                 Err(message) => {
-                    crate::lua::cfunction::charge_error_work(engine, crate::cost::ARGUMENT_REFUSED);
+                    crate::dispatch::lua::cfunction::charge_error_work(engine, crate::dispatch::cost::ARGUMENT_REFUSED);
                     return raise(message);
                 }
             };
@@ -1165,7 +1150,7 @@ pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                         let found = users.iter().find(|(_, user)| user["name"].as_str().is_some_and(|name| Some(name) == args.string(1).map(|name| name.to_string_lossy()).as_deref()));
                         match found.and_then(|(id, _)| id.parse::<f64>().ok()) {
                             Some(id) => Some(id),
-                            None => return crate::lua::raise("Players:GetUserIdFromNameAsync() failed: Unknown user"),
+                            None => return crate::dispatch::lua::raise("Players:GetUserIdFromNameAsync() failed: Unknown user"),
                         }
                     }
                     (id, _) => id,
@@ -1216,7 +1201,7 @@ pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
                     teams::assign_joining(state, &reflection_for_enter, hooks, engine.world().game, id);
                     let starter = reflection_for_enter.class_id("StarterPlayer").and_then(|class| state.dom.find_child_of_class(engine.world().game, class));
                     if let Some(starter) = starter {
-                        crate::lua::globals::take_starter_settings(state, &reflection_for_enter, hooks, starter, id);
+                        crate::dispatch::lua::globals::take_starter_settings(state, &reflection_for_enter, hooks, starter, id);
                     }
                     // (its character, with CharacterAutoLoads, once its client would have loaded the place: players.rs)
                     players::joined(state, id);
@@ -1226,7 +1211,7 @@ pub fn install_players(engine: &Rc<Engine>, behaviors: &mut Behaviors, reflectio
         }
     }
     if let (Some(player), Some(user)) = (class(reflection, "Player"), name(reflection, "User")) {
-        behaviors.add_getter(player, user, getter(|lua, engine, id| Ok(crate::lua::users::player_user(lua, engine, id)?)));
+        behaviors.add_getter(player, user, getter(|lua, engine, id| Ok(crate::dispatch::lua::users::player_user(lua, engine, id)?)));
     }
     // Player methods and the other script-data stubs are Luau (lua/services.luau)
 }
@@ -1289,7 +1274,7 @@ pub fn note_chat(engine: &Engine, enabled: bool, all: bool) {
         (bar.steps, bar.rest_at) = (None, None);
         let start = bar.start;
         drop(state);
-        crate::gui::layout::topbar_moved(engine, start);
+        crate::dispatch::gui::layout::topbar_moved(engine, start);
         return;
     }
     bar.asked = Some(ChatChange { frame, enabled, all });
@@ -1323,14 +1308,14 @@ fn step_topbar(engine: &Rc<Engine>, delta: f64) -> Result<(), Flow> {
             start
         }
     };
-    crate::gui::layout::topbar_moved(engine, start);
+    crate::dispatch::gui::layout::topbar_moved(engine, start);
     let Some(inset_name) = engine.reflection.name_id("TopbarInset") else { return Ok(()) };
     // (the screen as it is now: a resized window's, world/camera.rs `resize_screen`)
     let profile = engine.profile();
     let device = &profile.device;
     let rect = dom::Rect::new(dom::Vector2::new(start as f32, 0.0), dom::Vector2::new(device.safe_size().0 as f32, device.topbar_inset() as f32));
     let gui = get_service(engine, engine.world().game, "GuiService")?;
-    crate::lua::instance::set_property(engine, gui, inset_name, Value::Rect(rect));
+    crate::dispatch::lua::instance::set_property(engine, gui, inset_name, Value::Rect(rect));
     Ok(())
 }
 
@@ -1371,13 +1356,13 @@ pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflec
                 let tag = args.string(1).map(|s| Str::new(&s.as_bytes())).unwrap_or_default();
                 // (the waiting bundles that hold the tag import first: the list is the game's, every bundle in place)
                 #[cfg(feature = "bundles")]
-                crate::project::model_assets::import_tagged(engine, Some(&*String::from_utf8_lossy(tag.as_bytes())));
+                crate::dispatch::project::model_assets::import_tagged(engine, Some(&*String::from_utf8_lossy(tag.as_bytes())));
                 let game = engine.world().game;
                 let tagged = tagged_below(&mut engine.state.borrow_mut(), game, &tag);
                 // (an instance it lists: cost.rs TAGGED_LISTED)
-                let listed = tagged.len() as f64 * crate::cost::TAGGED_LISTED;
+                let listed = tagged.len() as f64 * crate::dispatch::cost::TAGGED_LISTED;
                 engine.state.borrow().sched.charge(listed);
-                crate::boundary::add_cost(listed);
+                crate::dispatch::boundary::add_cost(listed);
                 let table = lua.create_table()?;
                 for id in tagged {
                     table.raw_push(instance_value(lua, engine, id)?)?;
@@ -1390,7 +1375,7 @@ pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflec
             behaviors.add_method(collection, n, method(|lua, engine, _, _| {
                 // (import the waiting bundles that hold any tag before listing them)
                 #[cfg(feature = "bundles")]
-                crate::project::model_assets::import_tagged(engine, None);
+                crate::dispatch::project::model_assets::import_tagged(engine, None);
                 let game = engine.world().game;
                 let mut tags: Vec<Str> = Vec::new();
                 {
@@ -1497,7 +1482,7 @@ pub fn install_collection_service(behaviors: &mut Behaviors, reflection: &Reflec
 
 #[inline(never)]
 #[doc(hidden)]
-pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::dispatch::Options) {
     // (the device and the player's settings are the client profile's: client_profile.rs)
     let device = options.profile.device.clone();
     let settings = options.profile.settings.clone();
@@ -1571,7 +1556,7 @@ pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection,
         {
             behaviors.add_setter(gui, selected, Rc::new(move |lua, engine, id, value| {
                 // Instance writes have already passed the reflected GuiObject cast (lua::instance).
-                let next = crate::lua::instance_id(&value);
+                let next = crate::dispatch::lua::instance_id(&value);
                 let mut state = engine.state.borrow_mut();
                 let previous = state.dom.at(id).stored(selected).cloned();
                 if !core::raw_set_silent(&mut state, &engine.reflection, id, selected, next.map_or(Value::Nil, Value::Instance)) {
@@ -1600,9 +1585,9 @@ pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection,
                 let class = engine.state.borrow().dom.at(id).class;
                 let Some(info) = engine.reflection.class_property(class, modal).cloned() else { return Ok(()) };
                 let Value::Bool(on) = convert::coerce(lua, engine, &info, &value)? else { return Ok(()) };
-                crate::lua::instance::set_property(engine, id, modal, Value::Bool(on));
+                crate::dispatch::lua::instance::set_property(engine, id, modal, Value::Bool(on));
                 let gui = get_service(engine, engine.world().game, "GuiService")?;
-                crate::lua::instance::set_property(engine, gui, touch, Value::Bool(!on));
+                crate::dispatch::lua::instance::set_property(engine, gui, touch, Value::Bool(!on));
                 Ok(())
             }));
         }
@@ -1621,7 +1606,7 @@ pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection,
         // automation/server/contract_server/20261220T170407. User ids 1, 1.5 and 10,000,000,000 pass; -1, 0 and 2^53 are invalid, and
         // where between the last two it turns is not measured)
         if let Some(n) = name(reflection, "InspectPlayerFromUserId") {
-            behaviors.add_method(gui, n, method(|_, engine, _, args| match crate::lua::users::argument(engine, args.get(1), 1, false) {
+            behaviors.add_method(gui, n, method(|_, engine, _, args| match crate::dispatch::lua::users::argument(engine, args.get(1), 1, false) {
                 Ok(user) if !(1..1 << 53).contains(&user) => raise("GuiService:InspectPlayerFromUserId - Got invalid userId."),
                 Ok(_) => Ok(none()),
                 Err(message) => raise(message),
@@ -1629,7 +1614,7 @@ pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection,
         }
         if let Some(n) = name(reflection, "InspectPlayerFromHumanoidDescription") {
             behaviors.add_method(gui, n, method(|_, engine, _, args| {
-                let description = crate::lua::instance_id(args.get(1)).is_some_and(|id| {
+                let description = crate::dispatch::lua::instance_id(args.get(1)).is_some_and(|id| {
                     let class = engine.state.borrow().dom.get(id).map(|node| node.class);
                     class.is_some_and(|class| engine.reflection.is_a(class, "HumanoidDescription"))
                 });
@@ -1680,7 +1665,7 @@ pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection,
         }
         // (a Studio play test's client and server on a Windows PC read IsWindows true: tools/parity/probes/readonly_properties.luau. A
         // desktop client is taken as one too; a touch device, a gamepad's client and a live server are not: own)
-        let windows = device.kind() == crate::client_profile::DeviceKind::Desktop && (options.studio || !options.server());
+        let windows = device.kind() == crate::dispatch::client_profile::DeviceKind::Desktop && (options.studio || !options.server());
         if windows && let (Some(gui), Some(n)) = (class(reflection, "GuiService"), name(reflection, "IsWindows")) {
             behaviors.add_getter(gui, n, getter(|_, _, _| Ok(LuaValue::Boolean(true))));
         }
@@ -1724,7 +1709,7 @@ pub fn install_gui_and_input(behaviors: &mut Behaviors, reflection: &Reflection,
         if let (Some(item), Some(settings_class), Some(n)) = (settings.saved_quality_level.clone(), class(reflection, "UserGameSettings"), name(reflection, "SavedQualityLevel")) {
             behaviors.add_getter(settings_class, n, getter(move |lua, engine, _| Ok(enum_item(lua, engine, "SavedQualitySetting", &item)?)));
         }
-        for (mode, (_, member, items)) in settings.modes.iter().zip(crate::client_profile::MODES) {
+        for (mode, (_, member, items)) in settings.modes.iter().zip(crate::dispatch::client_profile::MODES) {
             if let (Some(item), Some(settings_class), Some(n)) = (mode.clone(), class(reflection, "UserGameSettings"), name(reflection, member)) {
                 behaviors.add_getter(settings_class, n, getter(move |lua, engine, _| Ok(enum_item(lua, engine, items, &item)?)));
             }
@@ -1883,7 +1868,7 @@ const GET_CORE: &[&str] = &[
 /// A method's enum argument at `index` (1 is the first after self): an item of `enum_name`, its name or its number; nil raises
 /// "Argument n missing or nil", anything else "Unable to cast <value> to <enum_name>".
 #[doc(hidden)]
-pub fn enum_param(lua: &Lua, engine: &Engine, value: &LuaValue, index: usize, enum_name: &str) -> Result<crate::reflection::EnumItemId, Flow> {
+pub fn enum_param(lua: &Lua, engine: &Engine, value: &LuaValue, index: usize, enum_name: &str) -> Result<crate::dispatch::reflection::EnumItemId, Flow> {
     if value.is_nil() {
         return raise(format!("Argument {index} missing or nil"));
     }
@@ -1906,7 +1891,7 @@ pub fn udim2_argument(engine: &Engine, value: &LuaValue, index: usize) -> Result
             {
                 return Ok(value);
             }
-            raise(format!("Unable to cast {} to UDim2", crate::world::camera::cast_name(engine, value)))
+            raise(format!("Unable to cast {} to UDim2", crate::dispatch::world::camera::cast_name(engine, value)))
         }
     }
 }
@@ -1927,11 +1912,11 @@ pub fn bool_param(engine: &Engine, value: &LuaValue, index: usize) -> Result<boo
 }
 
 #[doc(hidden)]
-pub use r_engine_script::world::camera::in_script::number_param;
+pub use crate::runtime::world::camera::in_script::number_param;
 
 #[inline(never)]
 #[doc(hidden)]
-pub fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+pub fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::dispatch::Options) {
     // StarterGui / Debris (a Sound's members are engine::world's: world/sound.rs)
     if let Some(starter) = class(reflection, "StarterGui") {
         let server = options.server();
@@ -1971,7 +1956,7 @@ pub fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection
                             _ => None,
                         };
                         if let Some(kept) = kept {
-                            return Ok(values([crate::lua::bindable::rebuild(lua, kept)?]));
+                            return Ok(values([crate::dispatch::lua::bindable::rebuild(lua, kept)?]));
                         }
                     }
                     if name == "ChatBarDisabled" {
@@ -1979,8 +1964,8 @@ pub fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection
                     }
                     let (x, y) = if name == "ChatWindowSize" { (0.4, 0.34) } else { (0.0, 0.0) };
                     let udim = |scale| rbx_dom_weak::types::UDim::new(scale, 0);
-                    let place = crate::value::Value::UDim2(rbx_dom_weak::types::UDim2::new(udim(x), udim(y)));
-                    return Ok(values([crate::lua::convert::to_lua(lua, engine, &place)?]));
+                    let place = crate::dispatch::value::Value::UDim2(rbx_dom_weak::types::UDim2::new(udim(x), udim(y)));
+                    return Ok(values([crate::dispatch::lua::convert::to_lua(lua, engine, &place)?]));
                 }
                 if !server && name == "TopbarEnabled" {
                     return Ok(values([LuaValue::Boolean(engine.state.borrow().core_gui.topbar_enabled())]));
@@ -1990,7 +1975,7 @@ pub fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection
                     return Ok(values([LuaValue::Boolean(on)]));
                 }
                 if !server && name == "ChatActive" && let Some(kept) = &engine.state.borrow().core_gui.chat_active {
-                    return Ok(values([crate::lua::bindable::rebuild(lua, kept)?]));
+                    return Ok(values([crate::dispatch::lua::bindable::rebuild(lua, kept)?]));
                 }
                 if !server && name.starts_with("Player") && name.ends_with("Event") {
                     let key = format!("r-engine.coreevent.{name}");
@@ -2069,7 +2054,7 @@ pub fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection
                 // (the scheduler keeps the item alive, lua/raw.rs collection, until Debris destroys it)
                 let oldest = engine.state.borrow_mut().sched.add_debris(item, lifetime);
                 if let Some(oldest) = oldest {
-                    crate::lua::instance::destroy(lua, engine, oldest)?;
+                    crate::dispatch::lua::instance::destroy(lua, engine, oldest)?;
                 }
             }
             Ok(none())
@@ -2081,7 +2066,7 @@ pub fn install_starter_debris(behaviors: &mut Behaviors, reflection: &Reflection
 /// Studio 0.751 play tests give the same BaseUrl and PreferredPlayers on both sides.
 #[inline(never)]
 #[doc(hidden)]
-pub fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::Options) {
+pub fn install_read_only_answers(behaviors: &mut Behaviors, reflection: &Reflection, options: &crate::dispatch::Options) {
     // StudioTestService:GetTestArgs returns one nil outside a Studio test launch (Roblox's reference, stand_ins.luau).
     if let (Some(service), Some(n)) = (class(reflection, "StudioTestService"), name(reflection, "GetTestArgs")) {
         behaviors.add_method(service, n, constant(|_| Ok(LuaValue::Nil)));
@@ -2233,7 +2218,7 @@ pub fn freeze_frame_event(engine: &Rc<Engine>, event: NameId) {
     let game = engine.world().game;
     let mut state = engine.state.borrow_mut();
     let Some(run_service) = run_service_in(&state, game) else { return };
-    let signal = crate::instance::event_signal(&mut state, &engine.reflection, run_service, event);
+    let signal = crate::dispatch::instance::event_signal(&mut state, &engine.reflection, run_service, event);
     state.signals.freeze(signal);
 }
 
@@ -2248,7 +2233,7 @@ pub fn fire_frame_event(lua: &Lua, engine: &Rc<Engine>, event: NameId, args: &[V
             .and_then(|s| s.event(event))
     };
     if let Some(signal) = signal {
-        fire_immediate_costing(lua, engine, signal, args, crate::cost::FRAME_HANDLER)?;
+        fire_immediate_costing(lua, engine, signal, args, crate::dispatch::cost::FRAME_HANDLER)?;
         engine.state.borrow_mut().signals.thaw(signal);
     }
     Ok(())
@@ -2280,7 +2265,7 @@ pub fn install_refused_writes(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let reflection = engine.reflection.clone();
     let n = |name: &str| reflection.name_id(name);
     if !engine.options.edit_mode() {
-        for &(class_name, member, capability) in crate::reflection::CAPABILITY_WRITES {
+        for &(class_name, member, capability) in crate::dispatch::reflection::CAPABILITY_WRITES {
             let (Some(owner), Some(name)) = (class(&reflection, class_name), n(member)) else { continue };
             let write = format!("The current thread cannot write '{member}' (lacking capability {capability})");
             let need = reflection_data::caps_of(capability);
@@ -2297,14 +2282,14 @@ pub fn install_refused_writes(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         behaviors.add_setter(debris, name, Rc::new(move |lua, engine, id, value| {
             let cast = cast_write(lua, engine, id, name, &value)?;
             if !reflection_data::holds(engine.capabilities(lua), need) {
-                return refused_write(engine, crate::cost::OWN_WRITE_REFUSED, "The current thread cannot access 'DebrisService MaxItems is restricted' (lacking capability LocalUser)".into());
+                return refused_write(engine, crate::dispatch::cost::OWN_WRITE_REFUSED, "The current thread cannot access 'DebrisService MaxItems is restricted' (lacking capability LocalUser)".into());
             }
             set_property(engine, id, name, cast);
             Ok(())
         }));
     }
-    let (Some(player), Some(side)) = (class(&reflection, "Player"), crate::lua::sides::side(engine)) else { return };
-    for (member, label, price) in [("UserId", "Player's ID", crate::cost::OWN_WRITE_REFUSED), ("DisplayName", "Player's display name", crate::cost::DISPLAY_NAME_REFUSED)] {
+    let (Some(player), Some(side)) = (class(&reflection, "Player"), crate::dispatch::lua::sides::side(engine)) else { return };
+    for (member, label, price) in [("UserId", "Player's ID", crate::dispatch::cost::OWN_WRITE_REFUSED), ("DisplayName", "Player's display name", crate::dispatch::cost::DISPLAY_NAME_REFUSED)] {
         let Some(name) = n(member) else { continue };
         behaviors.add_setter(player, name, Rc::new(move |lua, engine, id, value| {
             let cast = cast_write(lua, engine, id, name, &value)?;
@@ -2316,8 +2301,8 @@ pub fn install_refused_writes(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     }
     if let Some(badge) = n("HasVerifiedBadge") {
         let refused = match side {
-            crate::lua::sides::Side::Client => "setHasVerifiedBadge can only be called by the backend server",
-            crate::lua::sides::Side::Server => "The current thread cannot set 'Player's Verified Badge Status' (lacking capability WritePlayer)",
+            crate::dispatch::lua::sides::Side::Client => "setHasVerifiedBadge can only be called by the backend server",
+            crate::dispatch::lua::sides::Side::Server => "The current thread cannot set 'Player's Verified Badge Status' (lacking capability WritePlayer)",
         };
         behaviors.add_setter(player, badge, Rc::new(move |_, engine, id, value| {
             let on = !matches!(value, LuaValue::Nil | LuaValue::Boolean(false));
@@ -2325,7 +2310,7 @@ pub fn install_refused_writes(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             if on == held { Ok(()) } else { raise(refused) }
         }));
     }
-    if side == crate::lua::sides::Side::Client {
+    if side == crate::dispatch::lua::sides::Side::Client {
         // The player's own menu settings have a different refusal from the developer's modes on Player
         // (docs_input_play_8 and a reading of 2026-12-23, clients on 0.751). RotationType, beside them, takes a script's write.
         for (member, label) in [
@@ -2346,7 +2331,7 @@ pub fn install_refused_writes(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             behaviors.add_setter(player, name, Rc::new(move |lua, engine, id, value| {
                 cast_write(lua, engine, id, name, &value)?;
                 engine.output_error_with_script(format!("Insufficent permissions to set {label}"), None, None, false);
-                refused_write(engine, crate::cost::PLAYER_MODE_REFUSED, format!("The current thread cannot set '{label}' (lacking capability RobloxScript)"))
+                refused_write(engine, crate::dispatch::cost::PLAYER_MODE_REFUSED, format!("The current thread cannot set '{label}' (lacking capability RobloxScript)"))
             }));
         }
     }
@@ -2364,7 +2349,7 @@ pub fn cast_write(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId, 
 
 /// A write its property's setter refuses, at what that costs a client past the error (cost.rs)
 fn refused_write(engine: &Engine, price: f64, message: String) -> Result<(), Flow> {
-    crate::lua::cfunction::charge_error_work(engine, price);
+    crate::dispatch::lua::cfunction::charge_error_work(engine, price);
     raise(message)
 }
 

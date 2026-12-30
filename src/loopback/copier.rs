@@ -13,7 +13,7 @@ use super::wire::{Key, Wire};
 use crate::{Engine, InstanceId, lua::bindable::{self, Refused, Tally}, value::Str};
 
 #[doc(hidden)]
-pub use r_engine_anim::loopback::copier::in_anim;
+pub use r_engine_engine::runtime::loopback::copier::in_script as in_anim;
 pub use in_anim::rebuild_table;
 
 /// A value whose capture mlua finishes (an object's slot in the side table)

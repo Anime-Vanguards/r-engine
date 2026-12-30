@@ -23,13 +23,13 @@ impl EngineInAnim for Engine {
             }
             state.dom.compact_for_standby();
         }
-        crate::meshes::compact_for_standby(self);
+        crate::members::meshes::compact_for_standby(self);
         self.modules.borrow_mut().compact_for_standby();
-        crate::lua::modules::clear_standby_caches();
+        crate::members::lua::modules::clear_standby_caches();
     }
 }
 
 /// The body of [`Engine::compact_for_standby`]: the linker binds the method to it
 #[doc(hidden)]
 #[unsafe(export_name = "r_engine_door_Engine_compact_for_standby")]
-pub static ENGINE_COMPACT_FOR_STANDBY: r_engine_engine::in_engine::EngineCompactForStandby = <Engine as EngineInAnim>::compact_for_standby;
+pub static ENGINE_COMPACT_FOR_STANDBY: crate::in_engine::EngineCompactForStandby = <Engine as EngineInAnim>::compact_for_standby;

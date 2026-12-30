@@ -58,7 +58,7 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{Behaviors, FIRST, MethodFn, QUIET_FIRST, StringParam, bool_param, cast_strings, method, values};
-use crate::{
+use crate::input::{
     Engine, InstanceId, State, cost,
     lua::{Args, Flow, Ret, enum_item_value, instance_value, none, raise, types::LEnumItem},
     reflection::{EnumItemId, Reflection}, scheduler, value::{Str, Value}, world::camera::cast_name,
@@ -69,16 +69,16 @@ pub use r_engine_kinds::services::context_actions::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::services::context_actions::in_engine;
 #[doc(hidden)]
-pub use r_engine_anim::services::context_actions::in_anim;
+pub use r_engine_engine::members::services::context_actions::in_anim;
 #[doc(hidden)]
-pub use r_engine_services::services::context_actions::in_services;
+pub use r_engine_engine::dispatch::services::context_actions::in_services;
 pub(crate) mod in_guiserv;
 use in_kinds::{Binding, Handler, Input, Names};
 pub use in_engine::{Actions, TouchButtons};
 pub(crate) use in_anim::int_argument;
 use in_services::{cancel, charge, covered, run};
 pub use in_services::selection_started;
-use crate::services::context_actions::in_guiserv::NamesInGuiserv as _;
+use crate::input::services::context_actions::in_guiserv::NamesInGuiserv as _;
 
 /// What a setter or GetButton warns for a name that is not bound
 const NOT_BOUND: &str = "ContextActionService could not find the function passed in, doing nothing.";
@@ -214,11 +214,11 @@ fn bind(lua: &Lua, engine: &Rc<Engine>, names: &Names, args: &Args, at_priority:
         inputs.push(input);
     }
     unbind(lua, engine, names, &name)?;
-    let binder = crate::scripts::current_scripted(lua).then(|| lua.current_thread());
+    let binder = crate::input::scripts::current_scripted(lua).then(|| lua.current_thread());
     let buttons = {
         let mut state = engine.state.borrow_mut();
         state.sched.charge(cost::ACTION_BOUND);
-        crate::boundary::add_cost(cost::ACTION_BOUND);
+        crate::input::boundary::add_cost(cost::ACTION_BOUND);
         let actions = &mut state.context_actions;
         let at = actions.bound.iter().position(|binding| binding.priority > priority).unwrap_or(actions.bound.len());
         let handler = Rc::new(Handler { function, binder });
@@ -471,7 +471,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }
         let buttons = engine.state.borrow().context_actions.touch.clone();
         if let Some(buttons) = buttons {
-            let value = crate::lua::convert::to_lua(lua, engine, &Value::UDim2(position))?;
+            let value = crate::input::lua::convert::to_lua(lua, engine, &Value::UDim2(position))?;
             buttons.set(lua, engine, &lua.create_string(name.as_bytes())?, "Position", value)?;
         }
         Ok(none())

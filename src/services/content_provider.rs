@@ -5,7 +5,7 @@ use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use rustc_hash::FxHashMap;
 
-use crate::{
+use crate::behaviors::{
     ClassId, Engine, InstanceId, NameId, Reflection, State, instance,
     signal::SignalId,
     value::{Str, Value},
@@ -83,14 +83,14 @@ type Held = (NameId, Option<NameId>, Kind);
 
 #[derive(Default)]
 struct Requests {
-    requests: RefCell<crate::value::TextMap<String, Request>>,
+    requests: RefCell<crate::behaviors::value::TextMap<String, Request>>,
     /// The [`PROPERTIES`] each class asked of has
     held: RefCell<FxHashMap<ClassId, Rc<[Held]>>>,
     /// The user's own Studio install, looked for once ([`content_file`])
     install: std::cell::OnceCell<Option<PathBuf>>,
 }
 
-impl crate::Extension for Requests {
+impl crate::behaviors::Extension for Requests {
     fn teardown(&self) {
         self.requests.borrow_mut().clear();
     }
@@ -100,7 +100,7 @@ fn extension(engine: &Engine) -> &Requests {
     engine.extension_or_insert_with(Requests::default)
 }
 
-fn requests(engine: &Engine) -> &RefCell<crate::value::TextMap<String, Request>> {
+fn requests(engine: &Engine) -> &RefCell<crate::behaviors::value::TextMap<String, Request>> {
     &extension(engine).requests
 }
 
@@ -232,20 +232,20 @@ fn content_file(engine: &Engine, path: &str, kind: Kind) -> bool {
     if OLD_FILES.iter().any(|file| path.eq_ignore_ascii_case(file)) {
         return true;
     }
-    let Some(root) = extension(engine).install.get_or_init(crate::player_scripts::install) else {
+    let Some(root) = extension(engine).install.get_or_init(crate::behaviors::player_scripts::install) else {
         return kind == Kind::Image && BUILT_IN_IMAGES.iter().any(|file| path.eq_ignore_ascii_case(file));
     };
     [root.join("content"), root.join("PlatformContent").join("pc")].iter().any(|folder| {
         let file = folder.join(&path);
-        crate::files::note(&file);
-        crate::files::is_file(&file)
+        crate::behaviors::files::note(&file);
+        crate::behaviors::files::is_file(&file)
     })
 }
 
 /// Studio 0.751 clients, one built-in image per call. Repeated entries for
 /// the same image share the wait. Leave mixed lists and external fetches alone.
 #[doc(hidden)]
-pub fn image_beats(engine: &Engine, assets: &[crate::animation::Preloaded]) -> Option<u32> {
+pub fn image_beats(engine: &Engine, assets: &[crate::behaviors::animation::Preloaded]) -> Option<u32> {
     let mut entries = assets.iter().flatten().flatten();
     let (uri, true) = entries.next()? else { return None };
     if !is_content_file(uri) || !entries.all(|(other, loaded)| *loaded && other == uri) || !loads_as(engine, uri, Kind::Image) {
@@ -269,7 +269,7 @@ pub(crate) fn is_content_file(uri: &str) -> bool {
 /// studio_preload_properties are known differences.
 pub(crate) fn loads_as(engine: &Engine, uri: &str, kind: Kind) -> bool {
     if !is_content_file(uri) {
-        return crate::content_id::asset(uri).is_some();
+        return crate::behaviors::content_id::asset(uri).is_some();
     }
     let path = &uri.trim()[11..];
     let extension = path.rsplit_once('.').map_or(String::new(), |(_, extension)| extension.to_ascii_lowercase());
@@ -394,7 +394,7 @@ fn notify_registered(lua: &mlua::Lua, engine: &Rc<Engine>, signal: Option<Signal
     {
         instance::fire(&mut engine.state.borrow_mut(), signal, vec![Value::EnumItem(item)]);
         if engine.state.borrow().sched.has_at_once() {
-            crate::scheduler::run_at_once(lua, engine)?;
+            crate::behaviors::scheduler::run_at_once(lua, engine)?;
         }
     }
     Ok(())
@@ -423,12 +423,12 @@ pub fn report_registered(lua: &mlua::Lua, engine: &Rc<Engine>, uri: &str, warm: 
 /// the bytes without putting a possibly non-animation file in the clip cache. A client fetches it as an image: an `rbxasset://` sound
 /// or mesh that is there fails (tools/parity/probes/studio_preload_files.luau).
 pub(crate) fn preload_uri(engine: &Engine, uri: &str, again: bool) -> Option<bool> {
-    use crate::{fetches::{Have, Wanted}, files};
+    use crate::behaviors::{fetches::{Have, Wanted}, files};
     if is_content_file(uri) {
         return Some(loads_as(engine, uri, Kind::Image));
     }
-    let Some(asset) = crate::content_id::asset(uri) else { return Some(false) };
-    let state = crate::state_dir(&engine.options.repo);
+    let Some(asset) = crate::behaviors::content_id::asset(uri) else { return Some(false) };
+    let state = crate::behaviors::state_dir(&engine.options.repo);
     let stem = asset.file_stem();
     for kind in ["sounds", "images", "meshes"] {
         let file = state.join(kind).join(&stem);
@@ -441,7 +441,7 @@ pub(crate) fn preload_uri(engine: &Engine, uri: &str, again: bool) -> Option<boo
     let cached = cache.join(stem);
     files::note(&cached);
     let wanted = Wanted { uri, asset, cache: &cache, cached: &cached, again, fresh: false };
-    match crate::fetches::have(engine, &wanted, || None) {
+    match crate::behaviors::fetches::have(engine, &wanted, || None) {
         Ok(Have::Fetching) => None,
         Ok(Have::Here) => Some(files::is_file(&cached)),
         Err(_) => Some(false),

@@ -1,8 +1,8 @@
-//! What the crate `world` has of `world::character_mood`, which itself is in `services`
+//! The `world::character_mood` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::dom::flags::DESTROYED;
-use crate::in_engine::State;
+use crate::scene::dom::flags::DESTROYED;
+use crate::scene::in_engine::State;
 
 /// How long after the load the track plays, in seconds (measured)
 #[doc(hidden)]
@@ -27,7 +27,7 @@ pub fn changed(state: &mut State) {
 }
 
 #[doc(hidden)]
-pub fn child_versions(dom: &crate::dom::Dom, bound: &Bound) -> [u32; 5] {
+pub fn child_versions(dom: &crate::scene::dom::Dom, bound: &Bound) -> [u32; 5] {
     [Some(bound.character), bound.head, bound.animate, bound.mood, bound.humanoid]
         .map(|id| id.and_then(|id| dom.get(id)).map_or(u32::MAX, |instance| instance.child_version))
 }
@@ -45,13 +45,13 @@ pub enum Act {
 
 /// The Animations among the children of `mood`
 #[doc(hidden)]
-pub fn animations_of(dom: &crate::dom::Dom, names: &Names, mood: InstanceId) -> Vec<InstanceId> {
+pub fn animations_of(dom: &crate::scene::dom::Dom, names: &Names, mood: InstanceId) -> Vec<InstanceId> {
     dom.at(mood).children.iter().copied().filter(|&child| dom.at(child).class == names.animation).collect()
 }
 
 /// Makes `animation` the one played, kept alive while it is.
 #[doc(hidden)]
-pub fn play_next(dom: &mut crate::dom::Dom, bound: &mut Bound, animation: Option<InstanceId>) {
+pub fn play_next(dom: &mut crate::scene::dom::Dom, bound: &mut Bound, animation: Option<InstanceId>) {
     if let Some(id) = animation {
         dom.pin(id);
         bound.version = dom.at(id).version;

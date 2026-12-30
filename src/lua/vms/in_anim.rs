@@ -1,7 +1,7 @@
-//! What the crate `anim` has of `lua::vms`, which itself is in `script`
+//! The `lua::vms` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::value::Value;
+use crate::members::value::Value;
 use mlua::prelude::*;
 
 /// Converts a single BindableEvent:Fire argument for a receiver in another VM than the sender's.

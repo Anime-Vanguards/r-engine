@@ -27,13 +27,13 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::services::tween::in_kinds;
 #[doc(hidden)]
-pub use r_engine_anim::services::tween::in_anim;
+pub use r_engine_engine::members::services::tween::in_anim;
 pub(crate) use in_kinds::{EaseDirection, EaseStyle, Shared};
 use in_kinds::{StartVal, States, TweenPhase, number_kind};
 pub use in_kinds::ease;
 #[doc(hidden)]
 pub use in_kinds::{FastWrite, Kind, Property, TargetTweens, TweenData, Tweens, lerp_offset, round_half_away};
-pub(crate) use in_anim::{cast_name, enum_arg};
+pub use in_anim::{cast_name, enum_arg};
 
 #[doc(hidden)]
 pub fn lerp_cframe(a: &LuaValue, b: &LuaValue, t: f64) -> LuaResult<Value> {
@@ -525,7 +525,8 @@ pub fn play(engine: &Engine, states: States, shared: &Shared, tween: InstanceId)
 }
 
 /// How a GuiObject method's tween moves: what the call gave, None for what it left nil
-pub(crate) struct GuiMotion {
+#[doc(hidden)]
+pub struct GuiMotion {
     pub direction: Option<EnumItemId>,
     pub style: Option<EnumItemId>,
     pub time: Option<f64>,
@@ -544,7 +545,8 @@ pub(crate) struct GuiMotion {
 ///
 /// The reference doesn't say what an override does to a tween of a property that this one leaves alone: it plays on, and the call
 /// reports itself.
-pub(crate) fn play_gui(lua: &Lua, engine: &Rc<Engine>, member: &str, target: InstanceId, goals: &[(NameId, Value)], motion: &GuiMotion, callback: Option<&LuaFunction>) -> Result<bool, Flow> {
+#[doc(hidden)]
+pub fn play_gui(lua: &Lua, engine: &Rc<Engine>, member: &str, target: InstanceId, goals: &[(NameId, Value)], motion: &GuiMotion, callback: Option<&LuaFunction>) -> Result<bool, Flow> {
     let tweens = &engine.tweens;
     let states = tweens.borrow().states;
     let (acting, kept) = {

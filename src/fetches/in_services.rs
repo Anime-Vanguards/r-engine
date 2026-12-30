@@ -1,4 +1,4 @@
-//! What the crate `services` has of `fetches`, which itself is in `engine`
+//! The `fetches` operations compiled in `r-engine`.
 
 use super::*;
 
@@ -22,7 +22,7 @@ pub fn take(engine: &Engine) -> Vec<Arrival> {
         arrived
     };
     if !arrived.is_empty() {
-        crate::animation::fetched(engine, &arrived);
+        crate::behaviors::animation::fetched(engine, &arrived);
     }
     arrived
 }
@@ -58,6 +58,6 @@ pub fn give(engine: &Engine, arrivals: &[Arrival]) -> Result<(), String> {
             }
         }
     }
-    crate::animation::fetched(engine, arrivals);
+    crate::behaviors::animation::fetched(engine, arrivals);
     problem.map_or(Ok(()), Err)
 }

@@ -15,7 +15,7 @@ use mlua::{
 };
 
 use super::source_rc;
-use crate::{Engine, InstanceId};
+use crate::runtime::{Engine, InstanceId};
 
 #[doc(hidden)]
 pub use r_engine_kinds::lua::modules::aliases::in_kinds;

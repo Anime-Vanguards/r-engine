@@ -1,13 +1,13 @@
-//! What the crate `services` has of `gui::layout::install`, which itself is in `gui`
+//! The `gui::layout::install` operations compiled in `r-engine`.
 
 use super::*;
-use crate::lua::convert;
-use crate::lua::instance::in_sound::set_property;
-use crate::lua::none;
-use crate::scheduler::IdleHook;
-use crate::scheduler::Phase;
-use crate::services::MethodFn;
-use crate::services::SetterFn;
+use crate::behaviors::lua::convert;
+use crate::behaviors::lua::instance::in_sound::set_property;
+use crate::behaviors::lua::none;
+use crate::behaviors::scheduler::IdleHook;
+use crate::behaviors::scheduler::Phase;
+use crate::behaviors::services::MethodFn;
+use crate::behaviors::services::SetterFn;
 use mlua::prelude::*;
 use std::rc::Rc;
 
@@ -15,7 +15,7 @@ fn read(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, name: NameId) -> LuaResu
     // An immediate handler can lay the tree out again before the getter returns. Read the value that pass left,
     // without laying out a further write the handler made on the way out (Studio 0.751, Edit).
     if engine.state.borrow().sched.has_at_once() {
-        crate::scheduler::run_at_once(lua, engine)?;
+        crate::behaviors::scheduler::run_at_once(lua, engine)?;
     }
     let value = engine.state.borrow().dom.raw_get(id, name).cloned();
     match value {
@@ -72,14 +72,14 @@ fn absolute(name: NameId, extra: f64, rect: bool) -> GetterFn {
     Rc::new(move |lua, engine, id| {
         if extra > 0.0 {
             engine.state.borrow().sched.charge(extra);
-            crate::boundary::add_cost(extra);
+            crate::behaviors::boundary::add_cost(extra);
         }
         if rect {
             ensure_rect(engine, id);
         } else {
             ensure_read(engine, id, id);
         }
-        crate::gui::laid_out(engine, id);
+        crate::behaviors::gui::laid_out(engine, id);
         Ok(read(lua, engine, id, name)?)
     })
 }
@@ -120,7 +120,7 @@ fn install_members(engine: &Rc<Engine>) {
     if let Some(base) = class("GuiBase2d") {
         for property in ["AbsolutePosition", "AbsoluteSize", "AbsoluteRotation"] {
             if let Some(name) = n(property) {
-                let extra = if engine.options.server() || engine.options.edit_mode() { 0.0 } else { crate::cost::read_property_extra(property) };
+                let extra = if engine.options.server() || engine.options.edit_mode() { 0.0 } else { crate::behaviors::cost::read_property_extra(property) };
                 behaviors.add_getter(base, name, absolute(name, extra, extra > 0.0 && property != "AbsoluteRotation"));
             }
         }
@@ -137,14 +137,14 @@ fn install_members(engine: &Rc<Engine>) {
             behaviors.add_getter(text_class, error, features_error(features));
             // (what the error read before the write is what it reads until the next frame: gui::features::Changes)
             let setter: SetterFn = Rc::new(move |lua, engine, id, value| {
-                let value = crate::services::cast_write(lua, engine, id, features, &value)?;
+                let value = crate::behaviors::services::cast_write(lua, engine, id, features, &value)?;
                 {
                     let state = engine.state.borrow();
-                    let before = match crate::gui::styled::get(&state, id, features) {
+                    let before = match crate::behaviors::gui::styled::get(&state, id, features) {
                         Some(Value::String(text)) => String::from_utf8_lossy(text.as_bytes()),
                         _ => "".into(),
                     };
-                    engine.extension_or_insert_with(crate::gui::features::Changes::default).writing(id, state.sched.frame, &before);
+                    engine.extension_or_insert_with(crate::behaviors::gui::features::Changes::default).writing(id, state.sched.frame, &before);
                 }
                 set_property(engine, id, features, value);
                 Ok(())
@@ -228,7 +228,7 @@ fn install_members(engine: &Rc<Engine>) {
     // reads laid out, as r-engine's do.
     if !engine.options.server() {
         let query = reflection.class_id("StyleQuery");
-        let distances = crate::gui::hit::Distances::new(&reflection);
+        let distances = crate::behaviors::gui::hit::Distances::new(&reflection);
         engine.state.borrow_mut().sched.add_hook(
             Phase::Tween,
             Rc::new(move |_, engine, _| {

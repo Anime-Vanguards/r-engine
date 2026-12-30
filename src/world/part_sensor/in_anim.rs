@@ -1,4 +1,4 @@
-//! What the crate `anim` has of `world::part_sensor`, which itself is in `world`
+//! Installing the part sensor getters and change notifications.
 
 use super::*;
 use crate::lua::convert;

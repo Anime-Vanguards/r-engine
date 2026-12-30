@@ -1,7 +1,7 @@
-//! What the crate `services` has of `world::physics::humanoid::scale`, which itself is in `motion`
+//! The `world::physics::humanoid::scale` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::world::humanoid::in_services::in_workspace;
+use crate::dispatch::world::humanoid::in_services::in_workspace;
 
 /// The Humanoid's scale values a write of which resizes a live R15 (Roblox's reference, Humanoid.AutomaticScalingEnabled: "Changing the
 /// value of any of these causes the character's body parts and accessories to change size, but only if AutomaticScalingEnabled is true").
@@ -78,7 +78,7 @@ fn place_own(engine: &Engine, resize: fn(&Engine), rigs: &[InstanceId]) {
     if rigs.is_empty() { return; }
     let any = {
         let state = &mut *engine.state.borrow_mut();
-        let arrives = crate::services::accessories::arrive_saved(state);
+        let arrives = crate::dispatch::services::accessories::arrive_saved(state);
         rigs.iter().fold(false, |any, &h| {
             let scaled = mounted(state, h);
             if scaled && arrives { state.humanoids.scales.arrives(h); }
@@ -86,7 +86,7 @@ fn place_own(engine: &Engine, resize: fn(&Engine), rigs: &[InstanceId]) {
         })
     };
     if any { resize(engine); }
-    crate::services::accessories::saved(engine, rigs);
+    crate::dispatch::services::accessories::saved(engine, rigs);
 }
 
 /// Humanoid `h` was made in the Workspace with no Parent write: it has been there from here on (`Kept::came`), its body listens to its

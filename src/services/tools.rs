@@ -80,7 +80,7 @@ use std::rc::Rc;
 
 
 use super::in_data_model;
-use crate::{
+use crate::dispatch::{
     ClassId, Engine, Hooks, InstanceId, Reflection, State, instance as core, loopback::bridge::{Msg, ToolAct},
     scheduler::Muted, value::Value,
 };
@@ -88,9 +88,9 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::services::tools::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::services::tools::in_engine;
+pub use crate::services::tools::in_engine;
 #[doc(hidden)]
-pub use r_engine_sound::services::tools::in_sound;
+pub use crate::playback::services::tools::in_sound;
 use in_kinds::{Held, Names};
 
 pub(crate) fn install(state: &mut State, reflection: &Reflection, server: bool, edit: bool) {
@@ -181,7 +181,7 @@ pub fn named_child(state: &State, reflection: &Reflection, parent: InstanceId, n
 #[doc(hidden)]
 pub fn arm_of(state: &State, reflection: &Reflection, names: &Names, holder: InstanceId, humanoid: InstanceId) -> Option<(InstanceId, bool)> {
     let r15 = names.r15.is_some_and(|r15| matches!(state.dom.raw_get(humanoid, names.rig_type), Some(Value::EnumItem(item)) if *item == r15));
-    let is_part = |class| reflection.class(class).flags & crate::reflection::class_flags::BASE_PART != 0;
+    let is_part = |class| reflection.class(class).flags & crate::dispatch::reflection::class_flags::BASE_PART != 0;
     if r15 {
         let mut has_root = false;
         let mut hand = None;
@@ -271,7 +271,7 @@ pub(crate) fn left_data_model(state: &mut State, reflection: &Reflection, hooks:
     let (out, kept): (Vec<Held>, Vec<Held>) = std::mem::take(&mut state.collection.tools.held).into_iter().partition(|held| held.holder == id || state.dom.is_descendant_of(held.holder, id));
     state.collection.tools.held = kept;
     // (a destroyed model never comes back: its tools wait for nothing)
-    let returns = state.collection.tools.keeps_waiting() && state.dom.at(id).flags & crate::dom::flags::DESTROYED == 0;
+    let returns = state.collection.tools.keeps_waiting() && state.dom.at(id).flags & crate::dispatch::dom::flags::DESTROYED == 0;
     let muted = Muted::raise(&state.sched.muted);
     for held in out {
         if state.collection.tools.server {
@@ -359,8 +359,8 @@ fn left_tool(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: Inst
                 let flags = state.dom.at(grip).flags;
                 let log = state.loopback_log.take();
                 super::players::destroy_tree(state, reflection, hooks, grip);
-                if log.is_some() && flags & (crate::dom::flags::REPLICATED | crate::dom::flags::SENT) != 0 {
-                    state.collection.tools.removed.push((grip, flags & crate::dom::flags::REPLICATED != 0, flags & crate::dom::flags::SENT != 0));
+                if log.is_some() && flags & (crate::dispatch::dom::flags::REPLICATED | crate::dispatch::dom::flags::SENT) != 0 {
+                    state.collection.tools.removed.push((grip, flags & crate::dispatch::dom::flags::REPLICATED != 0, flags & crate::dispatch::dom::flags::SENT != 0));
                 }
                 state.loopback_log = log;
             }
@@ -411,7 +411,7 @@ pub(crate) fn moved(state: &mut State, reflection: &Reflection, hooks: &Hooks, i
                 state.dom.pin(grip);
             }
             if let Some(log) = state.loopback_log.as_mut() {
-                log.push(crate::loopback::replicate::Change::Moved { id: grip, parent: None, inside: false, was, held: sent, gone: true, by: None });
+                log.push(crate::dispatch::loopback::replicate::Change::Moved { id: grip, parent: None, inside: false, was, held: sent, gone: true, by: None });
             }
         }
     }
@@ -453,7 +453,7 @@ fn client_move(state: &State, id: InstanceId, old: Option<InstanceId>, parent: O
             return Some(character);
         }
     }
-    link.send(crate::loopback::Side::Client, Msg::Tool { tool: id, act: ToolAct::Move { from: old, to: parent } });
+    link.send(crate::dispatch::loopback::Side::Client, Msg::Tool { tool: id, act: ToolAct::Move { from: old, to: parent } });
     Some(character)
 }
 
@@ -519,7 +519,7 @@ pub fn entered(
                     let grip = make_grip(state, reflection, hooks, &names, id, handle, arm, r15, Form { network: copied, plus_zero: false });
                     if let Some(link) = state.collection.tools.link.as_ref() {
                         // (it arrives with the client's own move, or with what it fires as it hears its server's, measured)
-                        link.send(crate::loopback::Side::Client, Msg::Tool { tool: id, act: ToolAct::Grip { holder: parent, grip } });
+                        link.send(crate::dispatch::loopback::Side::Client, Msg::Tool { tool: id, act: ToolAct::Grip { holder: parent, grip } });
                     }
                     Some(grip)
                 }
@@ -554,7 +554,7 @@ pub fn mouse(state: &mut State, reflection: &Reflection, names: &Names) -> Optio
         return Some(mouse);
     }
     let made = core::create_named(state, reflection, names.mouse?, "Instance");
-    state.dom.at_mut(made).set_flag(crate::dom::flags::PARENT_LOCKED, true);
+    state.dom.at_mut(made).set_flag(crate::dispatch::dom::flags::PARENT_LOCKED, true);
     state.dom.pin(made);
     state.collection.tools.mouse = Some(made);
     let events = state.collection.tools.mouse_events.clone();
@@ -599,7 +599,7 @@ pub fn new_grip(state: &mut State, reflection: &Reflection, names: &Names, tool:
     let at = if r15 { named_child(state, reflection, arm, b"RightGripAttachment", names.attachment).and_then(|attachment| state.dom.raw_get(attachment, names.cframe).cloned()) } else { None };
     let at = match at {
         Some(Value::Dom(variant)) if form.network => match variant.as_ref() {
-            Variant::CFrame(cframe) => Some(Value::Dom(Rc::new(Variant::CFrame(crate::project::received::replicated_cframe(cframe, false))))),
+            Variant::CFrame(cframe) => Some(Value::Dom(Rc::new(Variant::CFrame(crate::dispatch::project::received::replicated_cframe(cframe, false))))),
             _ => Some(Value::Dom(variant)),
         },
         other => other,
@@ -622,7 +622,8 @@ pub fn new_grip(state: &mut State, reflection: &Reflection, names: &Names, tool:
 /// Backspace pressed by the local player: each equipped tool whose CanBeDropped is on goes to the Workspace (Roblox's reference,
 /// Tool.CanBeDropped: "If true, when the backspace button is pressed, the tool will be parented to Workspace and removed from the
 /// player's Backpack. If false, nothing will happen when backspace is pressed, and the tool will remain equipped")
-pub(crate) fn drop_tools(engine: &Engine) {
+#[doc(hidden)]
+pub fn drop_tools(engine: &Engine) {
     let dropped: Vec<InstanceId> = {
         let state = engine.state.borrow();
         let Some(names) = state.collection.tools.names else { return };
@@ -631,6 +632,6 @@ pub(crate) fn drop_tools(engine: &Engine) {
         state.dom.at(character).children.iter().copied().filter(|&child| is_tool(&state, &names, child) && may(child)).collect()
     };
     for tool in dropped {
-        let _ = crate::lua::instance::set_parent(engine, tool, Some(engine.world().workspace));
+        let _ = crate::dispatch::lua::instance::set_parent(engine, tool, Some(engine.world().workspace));
     }
 }

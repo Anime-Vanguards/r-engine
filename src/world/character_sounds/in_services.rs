@@ -1,9 +1,9 @@
-//! What the crate `services` has of `world::character_sounds`, which itself is in `sound`
+//! The `world::character_sounds` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::reflection::ClassId;
-use crate::scheduler::JobTarget;
-use crate::value::Str;
+use crate::dispatch::reflection::ClassId;
+use crate::dispatch::scheduler::JobTarget;
+use crate::dispatch::value::Str;
 use mlua::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -119,7 +119,7 @@ fn look(lua: &Lua, engine: &Rc<Engine>) {
     for sounds in ended {
         for index in DESTROY_ORDER {
             if engine.state.borrow().dom.get(sounds[index]).is_some() {
-                let _ = crate::lua::instance::destroy(lua, engine, sounds[index]);
+                let _ = crate::dispatch::lua::instance::destroy(lua, engine, sounds[index]);
             }
         }
     }
@@ -151,11 +151,11 @@ fn look(lua: &Lua, engine: &Rc<Engine>) {
 /// placeholders), as a client's copy of StarterPlayerScripts makes them; no script found them, so no placeholder counts as used.
 fn own_script(engine: &Engine) -> bool {
     let child = |parent: InstanceId, name: &[u8]| {
-        crate::lua::instance::materialize(engine, parent);
+        crate::dispatch::lua::instance::materialize(engine, parent);
         engine.state.borrow().dom.find_child(parent, name)
     };
     let game = engine.world().game;
-    let Some(starter) = crate::services::find_service(engine, game, "StarterPlayer") else { return false };
+    let Some(starter) = crate::dispatch::services::find_service(engine, game, "StarterPlayer") else { return false };
     // (Roblox's own, which the run's server put in with the default player scripts, is this module's to stand in for:
     // player_scripts.rs)
     // (a split pair's client has it from the join: loopback/mod.rs join)
@@ -189,9 +189,9 @@ fn bind(engine: &Rc<Engine>, names: &Names, player: InstanceId, character: Insta
         }
     }
     for &sound in &sounds {
-        let _ = crate::lua::instance::set_parent(engine, sound, Some(root));
+        let _ = crate::dispatch::lua::instance::set_parent(engine, sound, Some(root));
     }
-    let state_now = crate::world::humanoid::state_now(&engine.state.borrow(), &engine.reflection, humanoid).unwrap_or(RUNNING);
+    let state_now = crate::dispatch::world::humanoid::state_now(&engine.state.borrow(), &engine.reflection, humanoid).unwrap_or(RUNNING);
     {
         let mut state = engine.state.borrow_mut();
         let Some(characters) = state.sounds.characters.as_deref_mut() else { return };

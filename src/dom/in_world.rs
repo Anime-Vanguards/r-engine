@@ -1,4 +1,4 @@
-//! What the crate `world` has of `dom`, which itself is in `engine`
+//! The `dom` operations compiled in `r-engine-engine`.
 
 use super::*;
 use std::rc::Rc;
@@ -6,7 +6,7 @@ use std::rc::Rc;
 /// Methods of `Dom` that need what only this crate and those above it have
 #[doc(hidden)]
 pub trait DomInWorld: ::core::marker::Sized {
-    /// Takes `ticks` physics steps' worth of [`crate::world::frame::settled`] to the rotation of a part that isn't turning; false while
+    /// Takes `ticks` physics steps' worth of [`crate::scene::world::frame::settled`] to the rotation of a part that isn't turning; false while
     /// the last of them still changed it.
     fn settle_rotation(&mut self, id: InstanceId, cframe_name: NameId, ticks: usize) -> bool;
 }
@@ -19,7 +19,7 @@ impl DomInWorld for Dom {
         let old = cframe.orientation;
         let mut settled = false;
         for _ in 0..ticks {
-            let next = crate::world::frame::settled(&cframe.orientation);
+            let next = crate::scene::world::frame::settled(&cframe.orientation);
             settled = next == cframe.orientation;
             if settled { break; }
             cframe.orientation = next;

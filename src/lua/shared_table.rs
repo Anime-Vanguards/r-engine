@@ -101,7 +101,7 @@ use crate::{Engine, cost, value::Value};
 use lune_roblox::datatypes::types as lune;
 
 #[doc(hidden)]
-pub use r_engine_anim::lua::shared_table::in_anim;
+pub use r_engine_engine::runtime::lua::shared_table::in_script as in_anim;
 pub(crate) mod in_lualib;
 pub(crate) use in_anim::engine_work;
 use in_anim::handle;

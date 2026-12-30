@@ -1,4 +1,4 @@
-//! What the crate `anim` has of `loopback::replicate`, which itself is in `sync`
+//! The `loopback::replicate` operations compiled in `r-engine-engine`.
 
 use super::*;
 
@@ -10,7 +10,7 @@ use super::*;
 /// a client's on the server's rig or on another player's character on no other side
 /// (tools/parity/probes/loopback/animation_replication*.luau).
 #[doc(hidden)]
-pub fn track_changed(engine: &Engine, endpoint: &super::super::Endpoint, message: crate::animation::TrackMsg) {
+pub fn track_changed(engine: &Engine, endpoint: &super::super::Endpoint, message: crate::members::animation::TrackMsg) {
     match endpoint.side {
         Side::Server => {
             let mut state = engine.state.borrow_mut();

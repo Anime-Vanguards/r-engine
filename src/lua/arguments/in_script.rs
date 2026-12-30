@@ -1,9 +1,9 @@
-//! What the crate `script` has of `lua::arguments`, which itself is in `luacore`
+//! The `lua::arguments` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::in_engine::Engine;
-use crate::lua::arguments::in_engine::KindInEngine as _;
-use crate::reflection::NameId;
+use crate::runtime::in_engine::Engine;
+use crate::runtime::lua::arguments::in_engine::KindInEngine as _;
+use crate::runtime::reflection::NameId;
 use mlua::prelude::*;
 use std::rc::Rc;
 use super::super::Args;
@@ -132,7 +132,7 @@ pub fn whole(engine: &Engine, value: &LuaValue, name: &str) -> Result<(), Flow> 
 /// number a text starts with
 #[doc(hidden)]
 pub fn float_arg(engine: &Engine, args: &Args, at: usize) -> Result<f64, Flow> {
-    crate::world::camera::in_script::number_param(engine, args.get(at), at, "float")
+    crate::runtime::world::camera::in_script::number_param(engine, args.get(at), at, "float")
 }
 
 /// Argument `at` as a client's bool parameter reads it: a boolean, a number (0 is false), "true" or "false" in any case
@@ -154,4 +154,4 @@ pub use super::in_engine::{color_text, numbers_text};
 
 /// A value's name in "Unable to cast <value> to <type>"
 #[doc(hidden)]
-pub use crate::world::camera::in_script::cast_name;
+pub use crate::runtime::world::camera::in_script::cast_name;

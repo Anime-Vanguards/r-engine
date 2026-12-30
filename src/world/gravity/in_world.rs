@@ -1,4 +1,4 @@
-//! What the crate `world` has of `world::gravity`, which itself is in `motion`
+//! The `world::gravity` operations compiled in `r-engine-engine`.
 
 use super::*;
 use glam::Vec3;
@@ -82,7 +82,7 @@ pub fn write_motion(state: &mut State, setup: &Setup, parts: &[InstanceId], offs
 /// (`R_ENGINE_REGROUP_ONCE`, on unless `0`). Off, each such part's works it out again.
 fn regroup_once() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_REGROUP_ONCE, &ON, |value| value != Some("0"))
+    crate::scene::env_track::cached(crate::scene::env_track::Key::R_ENGINE_REGROUP_ONCE, &ON, |value| value != Some("0"))
 }
 
 #[doc(hidden)]

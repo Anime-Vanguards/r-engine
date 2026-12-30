@@ -47,7 +47,7 @@ use mlua::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{Endpoint, Side, bridge::{Bridge, Msg, Node}};
-use crate::{
+use crate::session::{
     ClassId, Engine, InstanceId, K, NameId, Reflection, State, dom::flags, instance as core, value::{Str, Value},
 };
 
@@ -56,11 +56,11 @@ pub use r_engine_kinds::loopback::replicate::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::loopback::replicate::in_engine;
 #[doc(hidden)]
-pub use r_engine_anim::loopback::replicate::in_anim;
+pub use r_engine_engine::members::loopback::replicate::in_anim;
 #[doc(hidden)]
-pub use r_engine_services::loopback::replicate::in_services;
+pub use r_engine_engine::dispatch::loopback::replicate::in_services;
 #[doc(hidden)]
-pub use r_engine_guiserv::loopback::replicate::in_guiserv;
+pub use crate::input::loopback::replicate::in_guiserv;
 #[doc(hidden)]
 pub use r_engine_lualib::loopback::replicate::in_lualib;
 #[doc(hidden)]
@@ -179,26 +179,26 @@ fn rank_children(state: &State, ranks: &Ranks, node: InstanceId, keyed: &mut Vec
         keyed.push((key, child));
     }
     if !sorted {
-        crate::sort::by_key(keyed, |&(key, _)| key);
+        crate::session::sort::by_key(keyed, |&(key, _)| key);
     }
 }
 
 /// The services of `engine` that replicate, by name, as they are now (found, not made)
 fn containers(engine: &Engine) -> Vec<(&'static str, InstanceId)> {
     let game = engine.world().game;
-    CONTAINERS.iter().filter_map(|&name| crate::services::find_service(engine, game, name).map(|id| (name, id))).collect()
+    CONTAINERS.iter().filter_map(|&name| crate::session::services::find_service(engine, game, name).map(|id| (name, id))).collect()
 }
 
 /// [`containers`] at a client's join, every one of them: both sides hold them from the start (services/starting.rs), so one that no
 /// script has asked for yet is made now, silently. The join pairs a client's with the server's once: one made after it had no pair, and
 /// what the server put in it, and a message over it either way (a prompt's answer over MarketplaceService), was lost.
 fn joined_containers(server: &Engine) -> Vec<(&'static str, InstanceId)> {
-    CONTAINERS.iter().filter_map(|&name| crate::services::starting::held(server, name).map(|id| (name, id))).collect()
+    CONTAINERS.iter().filter_map(|&name| crate::session::services::starting::held(server, name).map(|id| (name, id))).collect()
 }
 
 /// A joining client's own of the container `name`
 fn container_copy(client: &Engine, name: &str) -> Result<InstanceId, String> {
-    crate::services::starting::held(client, name).ok_or_else(|| format!("the client cannot make {name}"))
+    crate::session::services::starting::held(client, name).ok_or_else(|| format!("the client cannot make {name}"))
 }
 
 /// Makes what waits below `root` that only the server can make and the join is to copy: a lazily imported plan's levels
@@ -216,19 +216,19 @@ fn make_lazy_regions(server: &Engine, root: InstanceId, withheld: &Withheld) {
             if withheld.own.contains(&node) {
                 continue;
             }
-            if crate::project::bundle_waits(&state, node) && state.dom.home(node).is_some() {
+            if crate::session::project::bundle_waits(&state, node) && state.dom.home(node).is_some() {
                 in_worlds.push(node);
                 continue;
             }
             if state.dom.at(node).has(flags::LAZY_PENDING) {
-                crate::project::materialize_lazy(&mut state, &server.reflection, node);
+                crate::session::project::materialize_lazy(&mut state, &server.reflection, node);
             }
             state.dom.at(node).children.copy_to(&mut stack);
         }
     }
     for node in in_worlds {
         if server.state.borrow().dom.get(node).is_some() {
-            crate::project::materialize_deep(server, node);
+            crate::session::project::materialize_deep(server, node);
         }
     }
 }
@@ -256,13 +256,13 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     let filter = Rc::new(Filter::of_server(server));
     for joiner in joining {
         // (what both sides hold from the start and the server sends, as it has it now: services/starting.rs)
-        crate::services::starting::share(server, joiner.client);
+        crate::session::services::starting::share(server, joiner.client);
     }
     let services = joined_containers(server);
     for &(_, service) in &services {
         // (what only the server can make, made now: a lazily imported plan's instances; a bundle that waits to import stays
         // waiting, and the Studio snapshot's placeholders stay lazy: lazy.rs)
-        crate::timing::time("loopback: join: make the server's lazy regions", || make_lazy_regions(server, service, &filter.withheld));
+        crate::session::timing::time("loopback: join: make the server's lazy regions", || make_lazy_regions(server, service, &filter.withheld));
     }
     // each client's services, made where it has none (with no state borrowed: services run code as they are made)
     let mut pairs_of = Vec::with_capacity(joining.len());
@@ -281,7 +281,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
         let held = pairs.iter().filter(|&&(name, _, _)| name != "ReplicatedFirst").map(|&(_, _, copy)| Held::of(&state, copy)).collect();
         *joiner.bridge.before_join.borrow_mut() = held;
     }
-    let copying = crate::timing::start("loopback: join: copy");
+    let copying = crate::session::timing::start("loopback: join: copy");
     let order = &joining[0].server_bridge.ranks;
     let mut ranks = std::mem::take(&mut *order.borrow_mut());
     // (the players' PlayerGuis: each client is sent its own alone)
@@ -303,7 +303,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     if migrated != Default::default() {
         for (pairs, joiner) in pairs_of.iter().zip(joining) {
             if let Some(&(_, _, copy)) = pairs.iter().find(|&&(name, _, _)| name == "Lighting") {
-                crate::project::give_migrated_lighting(joiner.client, copy, migrated);
+                crate::session::project::give_migrated_lighting(joiner.client, copy, migrated);
             }
         }
     }
@@ -323,23 +323,23 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     for joiner in joining {
         let (client, bridge) = (joiner.client, joiner.bridge);
         // Copy the server's collision-group registry before client scripts run (tools/parity/probes/loopback/collision_groups.luau)
-        if let Some(snapshot) = crate::services::physics::snapshot(server) {
-            crate::services::physics::apply_snapshot(client, snapshot);
+        if let Some(snapshot) = crate::session::services::physics::snapshot(server) {
+            crate::session::services::physics::apply_snapshot(client, snapshot);
         }
         // and the Terrain's cells and slots
         if let Some(terrain) = &terrain {
             client.state.borrow_mut().terrain.receive(terrain);
         }
         // and the own groups of the WorldModels the join copied
-        for (id, snapshot) in crate::services::physics::model_snapshots(server) {
+        for (id, snapshot) in crate::session::services::physics::model_snapshots(server) {
             let copy = bridge.ids.borrow().to_client.get(id);
             if let Some(copy) = copy {
-                crate::services::physics::apply_model_snapshot(client, copy, snapshot);
+                crate::session::services::physics::apply_model_snapshot(client, copy, snapshot);
             }
         }
         // (the manifest's aliases, for the client's own requests at its copy of the mount: project::model_assets share_aliases)
         #[cfg(feature = "bundles")]
-        crate::project::model_assets::share_aliases(server, client, &|id| bridge.ids.borrow().to_client.get(id));
+        crate::session::project::model_assets::share_aliases(server, client, &|id| bridge.ids.borrow().to_client.get(id));
     }
     start_log(server);
     // (a split pair's client reads the filter too, at its load: [`stage`])
@@ -355,13 +355,13 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
     // the server played before a client joined plays on that client at the server's time; animation/mod.rs carried)
     let tracks = {
         let state = server.state.borrow();
-        crate::animation::carried(server, &state, |animator| state.dom.get(animator).is_some_and(|instance| instance.flags & flags::REPLICATED != 0))
+        crate::session::animation::carried(server, &state, |animator| state.dom.get(animator).is_some_and(|instance| instance.flags & flags::REPLICATED != 0))
     };
     for joiner in joining {
         for track in tracks.iter().filter(|track| track.except != Some(joiner.server_player)) {
             let copy = joiner.bridge.ids.borrow().to_client.get(track.animator);
             if let Some(copy) = copy {
-                crate::animation::receive(joiner.client, copy, &track.asset, &track.op, None);
+                crate::session::animation::receive(joiner.client, copy, &track.asset, &track.op, None);
             }
         }
     }
@@ -376,7 +376,7 @@ pub fn join(server: &Rc<Engine>, joining: &[Joining]) -> Result<(), String> {
 pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
     let server_end = server.loopback().ok_or("not a loopback server")?;
     let filter = server_end.bridge.filter.borrow().clone().ok_or("the session has not joined")?;
-    crate::services::starting::share(server, joiner.client);
+    crate::session::services::starting::share(server, joiner.client);
     let services = joined_containers(server);
     for &(_, service) in &services {
         make_lazy_regions(server, service, &filter.withheld);
@@ -399,25 +399,25 @@ pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
     if migrated != Default::default()
         && let Some(&(_, _, copy)) = pairs.iter().find(|&&(name, _, _)| name == "Lighting")
     {
-        crate::project::give_migrated_lighting(joiner.client, copy, migrated);
+        crate::session::project::give_migrated_lighting(joiner.client, copy, migrated);
     }
     let (client, bridge) = (joiner.client, joiner.bridge);
-    if let Some(snapshot) = crate::services::physics::snapshot(server) {
-        crate::services::physics::apply_snapshot(client, snapshot);
+    if let Some(snapshot) = crate::session::services::physics::snapshot(server) {
+        crate::session::services::physics::apply_snapshot(client, snapshot);
     }
     // (the frame's changes were taken just before: the next ones it hears of are the first after this copy)
     let terrain = server.state.borrow().terrain.copy();
     if let Some(terrain) = terrain {
         client.state.borrow_mut().terrain.receive(&terrain);
     }
-    for (id, snapshot) in crate::services::physics::model_snapshots(server) {
+    for (id, snapshot) in crate::session::services::physics::model_snapshots(server) {
         let copy = bridge.ids.borrow().to_client.get(id);
         if let Some(copy) = copy {
-            crate::services::physics::apply_model_snapshot(client, copy, snapshot);
+            crate::session::services::physics::apply_model_snapshot(client, copy, snapshot);
         }
     }
     #[cfg(feature = "bundles")]
-    crate::project::model_assets::share_aliases(server, client, &|id| bridge.ids.borrow().to_client.get(id));
+    crate::session::project::model_assets::share_aliases(server, client, &|id| bridge.ids.borrow().to_client.get(id));
     *bridge.filter.borrow_mut() = Some(filter);
     // (the session's hooks forget a freed instance on the bridges that joined with it: this one's too, from now on)
     let log = bridge.clone();
@@ -425,12 +425,12 @@ pub fn join_late(server: &Rc<Engine>, joiner: &Joining) -> Result<(), String> {
     install_client(client, bridge);
     let tracks = {
         let state = server.state.borrow();
-        crate::animation::carried(server, &state, |animator| state.dom.get(animator).is_some_and(|instance| instance.flags & flags::REPLICATED != 0))
+        crate::session::animation::carried(server, &state, |animator| state.dom.get(animator).is_some_and(|instance| instance.flags & flags::REPLICATED != 0))
     };
     for track in tracks.iter().filter(|track| track.except != Some(joiner.server_player)) {
         let copy = bridge.ids.borrow().to_client.get(track.animator);
         if let Some(copy) = copy {
-            crate::animation::receive(client, copy, &track.asset, &track.op, None);
+            crate::session::animation::receive(client, copy, &track.asset, &track.op, None);
         }
     }
     Ok(())
@@ -459,7 +459,7 @@ impl Drop for JoinByCopy {
 
 /// Whether a split pair joins by [`join`] (tests only)
 pub(super) fn join_by_copy() -> bool {
-    crate::testing::on() && JOIN_BY_COPY.with(std::cell::Cell::get)
+    crate::session::testing::on() && JOIN_BY_COPY.with(std::cell::Cell::get)
 }
 
 /// A split pair's join ([`Bridge::split`]): [`join`] for its one client in two parts that each touch one side alone, the server's
@@ -477,13 +477,13 @@ pub struct JoinCopy {
     players: Option<InstanceId>,
     /// The server made the starting children both sides hold (services/starting.rs share): the client takes them too
     shared_starting: bool,
-    studio: crate::project::StudioShare,
+    studio: crate::session::project::StudioShare,
     /// The containers in the copy's order: name, the server's instance, its values, and what the copy makes or pairs below it
     containers: Vec<(&'static str, InstanceId, Node, Vec<Joined>)>,
-    migrated: crate::project::MigratedLighting,
-    groups: Option<crate::services::physics::Snapshot>,
-    terrain: Option<Box<crate::world::terrain::Changes>>,
-    model_groups: Vec<(InstanceId, crate::services::physics::Snapshot)>,
+    migrated: crate::session::project::MigratedLighting,
+    groups: Option<crate::session::services::physics::Snapshot>,
+    terrain: Option<Box<crate::session::world::terrain::Changes>>,
+    model_groups: Vec<(InstanceId, crate::session::services::physics::Snapshot)>,
     /// The mount's root, the project's folder and its policy setting (project::model_assets share_aliases)
     #[cfg(feature = "bundles")]
     aliases: (Option<InstanceId>, std::path::PathBuf, Option<String>),
@@ -491,7 +491,7 @@ pub struct JoinCopy {
     #[cfg(feature = "bundles")]
     waiting: Vec<(InstanceId, Option<Vec<String>>)>,
     /// The tracks the server's replicated Animators play that the client's copies play on
-    tracks: Vec<crate::animation::TrackMsg>,
+    tracks: Vec<crate::session::animation::TrackMsg>,
 }
 
 /// The server's changes are logged from now on, the Terrain's too
@@ -510,12 +510,12 @@ type SentContainer = (&'static str, InstanceId, super::sendable::SNode, Vec<(Opt
 pub struct SentJoin {
     players: Option<InstanceId>,
     shared_starting: bool,
-    studio: crate::project::StudioShare,
+    studio: crate::session::project::StudioShare,
     containers: Vec<SentContainer>,
-    migrated: crate::project::MigratedLighting,
-    groups: Option<crate::services::physics::Snapshot>,
-    terrain: Option<Box<crate::world::terrain::Changes>>,
-    model_groups: Vec<(InstanceId, crate::services::physics::Snapshot)>,
+    migrated: crate::session::project::MigratedLighting,
+    groups: Option<crate::session::services::physics::Snapshot>,
+    terrain: Option<Box<crate::session::world::terrain::Changes>>,
+    model_groups: Vec<(InstanceId, crate::session::services::physics::Snapshot)>,
     #[cfg(feature = "bundles")]
     aliases: (Option<InstanceId>, std::path::PathBuf, Option<String>),
     #[cfg(feature = "bundles")]
@@ -614,17 +614,17 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
     let reflection = &server.reflection;
     let filter = Rc::new(Filter::of_server(server));
     let players = filter.players;
-    let shared_starting = crate::services::starting::share_server(server);
+    let shared_starting = crate::session::services::starting::share_server(server);
     let services = joined_containers(server);
     for &(_, service) in &services {
-        crate::timing::time("loopback: join: make the server's lazy regions", || make_lazy_regions(server, service, &filter.withheld));
+        crate::session::timing::time("loopback: join: make the server's lazy regions", || make_lazy_regions(server, service, &filter.withheld));
     }
     let ranks = std::mem::take(&mut *server_bridge.ranks.borrow_mut());
     let private = hidden_at_join(server, &filter, server_bridge, &player_guis(server), server_player);
     let server_end = server.loopback();
     let (studio, containers_read) = {
         let mut state = server.state.borrow_mut();
-        let studio = crate::project::studio_share(&state);
+        let studio = crate::session::project::studio_share(&state);
         let mut containers_read = Vec::with_capacity(services.len());
         let mut keyed: Vec<(u64, InstanceId)> = Vec::new();
         let mut stack: Vec<(InstanceId, Option<u32>)> = Vec::new();
@@ -648,7 +648,7 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
                     continue;
                 }
                 let instance = state.dom.at(id);
-                let starting = instance.serial >= crate::dom::STARTING_SERIALS;
+                let starting = instance.serial >= crate::session::dom::STARTING_SERIALS;
                 let pairing = if id == server_player {
                     Pairing::Player
                 } else if starting {
@@ -684,16 +684,16 @@ pub(super) fn read_join(server: &Rc<Engine>, server_bridge: &Rc<Bridge>, server_
             mark(&mut state, &server.reflection, service, true, &filter.withheld);
         }
     }
-    let groups = crate::services::physics::snapshot(server);
+    let groups = crate::session::services::physics::snapshot(server);
     let terrain = server.state.borrow().terrain.copy();
-    let model_groups = crate::services::physics::model_snapshots(server);
+    let model_groups = crate::session::services::physics::model_snapshots(server);
     #[cfg(feature = "bundles")]
-    let aliases = crate::project::model_assets::alias_source(server);
+    let aliases = crate::session::project::model_assets::alias_source(server);
     start_log(server);
     install(server, std::slice::from_ref(server_bridge), filter);
     let tracks = {
         let state = server.state.borrow();
-        crate::animation::carried(server, &state, |animator| state.dom.get(animator).is_some_and(|instance| instance.flags & flags::REPLICATED != 0))
+        crate::session::animation::carried(server, &state, |animator| state.dom.get(animator).is_some_and(|instance| instance.flags & flags::REPLICATED != 0))
     };
     let tracks = tracks.into_iter().filter(|track| track.except != Some(server_player)).collect();
     JoinCopy {
@@ -728,7 +728,7 @@ fn joined_node(state: &State, reflection: &Reflection, filter: &Filter, id: Inst
 /// server's tracks played on
 pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player: InstanceId, copy: JoinCopy) -> Result<(), String> {
     if copy.shared_starting {
-        crate::services::starting::share_client(client);
+        crate::session::services::starting::share_client(client);
     }
     let game = client.world().game;
     let names: Vec<&'static str> = copy.containers.iter().map(|(name, ..)| *name).collect();
@@ -741,11 +741,11 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
         let held = names.iter().zip(&pairs).filter(|(name, _)| **name != "ReplicatedFirst").map(|(_, &service)| Held::of(&state, service)).collect();
         *bridge.before_join.borrow_mut() = held;
     }
-    let copying = crate::timing::start("loopback: join: copy");
+    let copying = crate::session::timing::start("loopback: join: copy");
     let reflection = &client.reflection;
     {
         let mut state = client.state.borrow_mut();
-        crate::project::take_studio(&mut state, game, copy.studio);
+        crate::session::project::take_studio(&mut state, game, copy.studio);
         let mut ids = bridge.ids.borrow_mut();
         let images = client.gui.image_copies.borrow();
         let mut refs: Vec<(InstanceId, NameId, InstanceId)> = Vec::new();
@@ -762,7 +762,7 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
                     Pairing::Player => Some(client_player),
                     Pairing::Starting => state.dom.at(parent).children.iter().copied().find(|&child| {
                         let held = state.dom.at(child);
-                        held.class == class && held.serial >= crate::dom::STARTING_SERIALS && ids.to_server.get(child).is_none()
+                        held.class == class && held.serial >= crate::session::dom::STARTING_SERIALS && ids.to_server.get(child).is_none()
                     }),
                     Pairing::UnderPlayer => state.dom.at(client_player).children.iter().copied().find(|&child| state.dom.at(child).class == class && ids.to_server.get(child).is_none()),
                     Pairing::Made => None,
@@ -804,20 +804,20 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
             }
         }
         for &service_copy in &pairs {
-            crate::styles::attached(&mut state, service_copy);
+            crate::session::styles::attached(&mut state, service_copy);
         }
-        crate::world::sound::joined(&mut state);
-        crate::services::audio::joined(&mut state);
+        crate::session::world::sound::joined(&mut state);
+        crate::session::services::audio::joined(&mut state);
         bridge.stats.borrow_mut().created += created;
     }
     if copy.migrated != Default::default()
         && let Some(&lighting) = names.iter().zip(&pairs).find(|(name, _)| **name == "Lighting").map(|(_, lighting)| lighting)
     {
-        crate::project::give_migrated_lighting(client, lighting, copy.migrated);
+        crate::session::project::give_migrated_lighting(client, lighting, copy.migrated);
     }
     copying.stop();
     if let Some(snapshot) = copy.groups {
-        crate::services::physics::apply_snapshot(client, snapshot);
+        crate::session::services::physics::apply_snapshot(client, snapshot);
     }
     if let Some(terrain) = copy.terrain {
         client.state.borrow_mut().terrain.receive(&terrain);
@@ -825,14 +825,14 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
     for (id, snapshot) in copy.model_groups {
         let made = bridge.ids.borrow().to_client.get(id);
         if let Some(made) = made {
-            crate::services::physics::apply_model_snapshot(client, made, snapshot);
+            crate::session::services::physics::apply_model_snapshot(client, made, snapshot);
         }
     }
     #[cfg(feature = "bundles")]
     {
         let (root, project, policy) = copy.aliases;
         let made = root.and_then(|root| bridge.ids.borrow().to_client.get(root));
-        crate::project::model_assets::take_aliases(client, made, &project, policy);
+        crate::session::project::model_assets::take_aliases(client, made, &project, policy);
     }
     let mut filter = Filter::new(reflection);
     filter.players = copy.players;
@@ -841,7 +841,7 @@ pub(super) fn make_join(client: &Rc<Engine>, bridge: &Rc<Bridge>, client_player:
     for track in copy.tracks {
         let made = bridge.ids.borrow().to_client.get(track.animator);
         if let Some(made) = made {
-            crate::animation::receive(client, made, &track.asset, &track.op, None);
+            crate::session::animation::receive(client, made, &track.asset, &track.op, None);
         }
     }
     Ok(())
@@ -864,8 +864,8 @@ pub fn fill_joined(state: &mut State, reflection: &Reflection, to: InstanceId, n
             own.push((name, value));
         }
     }
-    let attributes: crate::dom::Attributes = match plan_attributes {
-        Some((table, at)) => crate::dom::Attributes::Plan(table, at),
+    let attributes: crate::session::dom::Attributes = match plan_attributes {
+        Some((table, at)) => crate::session::dom::Attributes::Plan(table, at),
         None if attributes.is_empty() => Default::default(),
         None => {
             for (name, value) in &attributes {
@@ -880,9 +880,9 @@ pub fn fill_joined(state: &mut State, reflection: &Reflection, to: InstanceId, n
     target.set_studio_node(studio);
     target.flags |= studio_flags;
     if let Some((table, at)) = shared {
-        target.set_props(crate::dom::Props::Plan(table, at));
+        target.set_props(crate::session::dom::Props::Plan(table, at));
     } else if fresh {
-        target.set_props(crate::dom::Props::from(own));
+        target.set_props(crate::session::dom::Props::from(own));
     } else {
         for (name, value) in own {
             target.store(name, value);
@@ -911,13 +911,13 @@ pub fn fill_joined(state: &mut State, reflection: &Reflection, to: InstanceId, n
     if !fresh {
         state.dom.note_written(to);
     }
-    crate::derived::copied_file_mesh(state, reflection, to, &[K::MeshId, K::TextureId]);
+    crate::session::derived::copied_file_mesh(state, reflection, to, &[K::MeshId, K::TextureId]);
     state.dom.refresh_name(reflection, to);
     if let Some(mesh) = mesh {
-        crate::meshes_collision::receive(state, to, mesh);
+        crate::session::meshes_collision::receive(state, to, mesh);
     }
     for name in tags.iter() {
-        crate::services::tag_added(state, to, name);
+        crate::session::services::tag_added(state, to, name);
     }
 }
 
@@ -977,10 +977,10 @@ pub fn stage(engine: &Rc<Engine>) -> Option<Load> {
     // (what a look makes is made now, so it is taken out with the rest and a look before the load makes nothing new: the
     // services' Studio-only children of a place's snapshot, its player's starting children with PlayerScripts, no second Backpack)
     for held in &held {
-        crate::lua::instance::materialize(engine, held.service);
+        crate::session::lua::instance::materialize(engine, held.service);
     }
     if let Some(player) = player {
-        crate::services::starting::make(engine, player);
+        crate::session::services::starting::make(engine, player);
     }
     let kept = [reflection.class_id("PlayerGui"), reflection.class_id("PlayerScripts")];
     // (the Workspace's SignalBehavior is the server's from the start: the scripts' events run as it says, and no Changed comes)
@@ -1014,7 +1014,7 @@ pub fn stage(engine: &Rc<Engine>) -> Option<Load> {
             let children: Vec<InstanceId> = instance.children.iter().copied().filter(|&child| Some(child) != player && child != world.camera).collect();
             let order = rank(&reflection.class(class).name);
             let target = state.dom.at_mut(service);
-            target.set_props(crate::dom::Props::from(props));
+            target.set_props(crate::session::dom::Props::from(props));
             if differ {
                 target.set_attributes(attributes.into());
             }
@@ -1043,7 +1043,7 @@ pub fn stage(engine: &Rc<Engine>) -> Option<Load> {
     services.sort_by_key(|&(order, _)| order);
     // (its Team as the empty Teams gives it: nil)
     if let Some(player) = player {
-        crate::services::teams::settle_local_player(engine, player, true);
+        crate::session::services::teams::settle_local_player(engine, player, true);
     }
     Some(Load { services: services.into_iter().map(|(_, arrival)| arrival).collect(), after, player })
 }
@@ -1057,7 +1057,7 @@ pub fn stage(engine: &Rc<Engine>) -> Option<Load> {
 /// had none), no script starts (the boot queues them), and a tool's move is not the client's own.
 pub fn load(engine: &Rc<Engine>, load: &Load) {
     let Some(endpoint) = engine.loopback() else { return };
-    let muted = crate::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
+    let muted = crate::session::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
     endpoint.bridge.receiving.set(true);
     let reflection = &engine.reflection;
     for arrival in &load.services {
@@ -1069,7 +1069,7 @@ pub fn load(engine: &Rc<Engine>, load: &Load) {
             }
             if let Some(attributes) = &arrival.attributes {
                 state.dom.at_mut(arrival.service).set_attributes(attributes.clone().into());
-                crate::styles::attribute_changed(&mut state, arrival.service);
+                crate::session::styles::attribute_changed(&mut state, arrival.service);
             }
         }
         for &child in &arrival.children {
@@ -1084,7 +1084,7 @@ pub fn load(engine: &Rc<Engine>, load: &Load) {
 /// each one's ChildAdded after Loaded's handlers, in that order)
 pub fn load_after(engine: &Rc<Engine>, load: &Load) {
     let (Some(endpoint), Some(player)) = (engine.loopback(), load.player) else { return };
-    let muted = crate::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
+    let muted = crate::session::scheduler::Muted::raise(&engine.state.borrow().sched.muted);
     endpoint.bridge.receiving.set(true);
     for &child in &load.after {
         enter(engine, child, player);
@@ -1097,7 +1097,7 @@ pub fn load_after(engine: &Rc<Engine>, load: &Load) {
 /// (Terrain, StarterPlayer's script folders: the engine's own move)
 fn enter(engine: &Rc<Engine>, child: InstanceId, parent: InstanceId) {
     #[cfg(feature = "bundles")]
-    crate::project::model_assets::before_parent(engine, child, parent);
+    crate::session::project::model_assets::before_parent(engine, child, parent);
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
     if state.dom.get(child).is_some() {
@@ -1108,13 +1108,13 @@ fn enter(engine: &Rc<Engine>, child: InstanceId, parent: InstanceId) {
 
 /// The other side's track change arriving ([`track_changed`]): the copy here of its Animator plays it (animation/mod.rs receive); on
 /// the server, as from the player of `bridge`'s client
-pub(super) fn track(engine: &Rc<Engine>, endpoint: &Rc<super::Endpoint>, bridge: &Bridge, message: &crate::animation::TrackMsg) {
+pub(super) fn track(engine: &Rc<Engine>, endpoint: &Rc<super::Endpoint>, bridge: &Bridge, message: &crate::session::animation::TrackMsg) {
     let (animator, from) = match endpoint.side {
         Side::Client => (super::lazy::to_client(engine, endpoint, message.animator), None),
         Side::Server => (bridge.ids.borrow().to_server.get(message.animator), bridge.player.get().map(|(player, _)| player)),
     };
     if let Some(animator) = animator {
-        crate::animation::receive(engine, animator, &message.asset, &message.op, from);
+        crate::session::animation::receive(engine, animator, &message.asset, &message.op, from);
     }
 }
 
@@ -1122,7 +1122,7 @@ pub(super) fn track(engine: &Rc<Engine>, endpoint: &Rc<super::Endpoint>, bridge:
 fn player_guis(server: &Engine) -> Vec<(InstanceId, InstanceId)> {
     let reflection = &server.reflection;
     let (Some(player_class), Some(gui_class)) = (reflection.class_id("Player"), reflection.class_id("PlayerGui")) else { return Vec::new() };
-    let Some(players) = crate::services::find_service(server, server.world().game, "Players") else { return Vec::new() };
+    let Some(players) = crate::session::services::find_service(server, server.world().game, "Players") else { return Vec::new() };
     let state = server.state.borrow();
     let mut out = Vec::new();
     for &player in state.dom.at(players).children.iter() {
@@ -1157,7 +1157,7 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
     let (client, bridge, server_player, client_player) = (joiner.client, joiner.bridge, joiner.server_player, joiner.client_player);
     let mut server_state = server.state.borrow_mut();
     let mut client_state = client.state.borrow_mut();
-    crate::project::share_studio(&server_state, &mut client_state, client.world().game);
+    crate::session::project::share_studio(&server_state, &mut client_state, client.world().game);
     let reflection = &client.reflection;
     let mut ids = bridge.ids.borrow_mut();
     let images = client.gui.image_copies.borrow();
@@ -1168,7 +1168,7 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
     let mut stack: Vec<(InstanceId, InstanceId)> = Vec::new();
     for &(name, service, copy) in pairs {
         ids.pair(service, copy);
-        copy_values(&server_state, &mut client_state, reflection, filter, service, copy, false, (&mut refs, &mut attribute_refs), crate::services::tag_added);
+        copy_values(&server_state, &mut client_state, reflection, filter, service, copy, false, (&mut refs, &mut attribute_refs), crate::session::services::tag_added);
         server_state.dom.at_mut(service).flags |= flags::SENT;
         if name == "Players" {
             push_players(&server_state, ranks, service, copy, server_player, &mut keyed, &mut stack);
@@ -1190,11 +1190,11 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
             // the loopback player is the client's local one; its containers the client's of their class
             let paired = if node == server_player {
                 Some(client_player)
-            } else if instance.serial >= crate::dom::STARTING_SERIALS {
+            } else if instance.serial >= crate::session::dom::STARTING_SERIALS {
                 // (what the client made of its own before the join, of what both sides hold from the start)
                 client_state.dom.at(parent).children.iter().copied().find(|&child| {
                     let held = client_state.dom.at(child);
-                    held.class == class && held.serial >= crate::dom::STARTING_SERIALS && ids.to_server.get(child).is_none()
+                    held.class == class && held.serial >= crate::session::dom::STARTING_SERIALS && ids.to_server.get(child).is_none()
                 })
             } else if parent_of_node == Some(server_player) {
                 client_state.dom.at(client_player).children.iter().copied().find(|&child| client_state.dom.at(child).class == class && ids.to_server.get(child).is_none())
@@ -1204,7 +1204,7 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
             let made = match paired {
                 Some(existing) => existing,
                 None => {
-                    let made = if instance.serial >= crate::dom::STARTING_SERIALS {
+                    let made = if instance.serial >= crate::session::dom::STARTING_SERIALS {
                         core::create_starting(&mut client_state, reflection, class)
                     } else {
                         created += 1;
@@ -1215,7 +1215,7 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
                 }
             };
             ids.pair(node, made);
-            copy_values(&server_state, &mut client_state, reflection, filter, node, made, paired.is_none(), (&mut refs, &mut attribute_refs), crate::services::tag_added);
+            copy_values(&server_state, &mut client_state, reflection, filter, node, made, paired.is_none(), (&mut refs, &mut attribute_refs), crate::session::services::tag_added);
             // A join installs Image without a property write. As with make_join, register it after the copy.
             if let Some(images) = images.as_ref() {
                 images(&client_state, &[(node, made)]);
@@ -1240,10 +1240,10 @@ fn copy_into(server: &Engine, server_end: Option<&Endpoint>, joiner: &Joining, p
     // (made in place with no hierarchy hook, tags and attributes too: the client's style pass takes the services' trees whole, its
     // next sound step the Playing Sounds)
     for &(_, _, copy) in pairs {
-        crate::styles::attached(&mut client_state, copy);
+        crate::session::styles::attached(&mut client_state, copy);
     }
-    crate::world::sound::joined(&mut client_state);
-    crate::services::audio::joined(&mut client_state);
+    crate::session::world::sound::joined(&mut client_state);
+    crate::session::services::audio::joined(&mut client_state);
     bridge.stats.borrow_mut().created += created;
 }
 
@@ -1303,7 +1303,7 @@ fn install(server: &Rc<Engine>, bridges: &[Rc<Bridge>], filter: Rc<Filter>) {
             return;
         }
         let quiet = state.quiet_write;
-        crate::world::ownership::Ownership::server_write(state, &physics_reflection, id, name);
+        crate::session::world::ownership::Ownership::server_write(state, &physics_reflection, id, name);
         if let Some(player) = state.ownership.from_player {
             state.ownership.owner_writes.insert((id, name), (Some(player), quiet));
         } else if !state.ownership.owner_writes.is_empty()
@@ -1357,7 +1357,7 @@ pub fn flush(server: &Engine, bridge: &Bridge) {
 /// [`flush`], returning whether a multi-client session already sealed every bridge (so the caller skips redundant server seals)
 pub(super) fn flush_and_seal(server: &Engine, bridge: &Bridge) -> bool {
     let mut state = server.state.borrow_mut();
-    let loose = state.joints.loose.as_mut().map(crate::world::joints::unread::Loose::take).unwrap_or_default();
+    let loose = state.joints.loose.as_mut().map(crate::session::world::joints::unread::Loose::take).unwrap_or_default();
     let Some(mut log) = state.loopback_log.as_mut().filter(|log| !log.is_empty()).map(std::mem::take) else {
         if let Some(log) = state.loopback_log.as_mut() {
             log.extend(loose.into_iter().map(Change::Stands));
@@ -1407,7 +1407,7 @@ pub(super) fn flush_and_seal(server: &Engine, bridge: &Bridge) -> bool {
 /// client (none when it hears nothing)
 fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log) -> (bool, Option<Vec<Msg>>) {
     // (the collision groups as they are now, if they changed since the last flush: sent in the place of the first change)
-    let mut groups = crate::services::physics::flushed(server);
+    let mut groups = crate::session::services::physics::flushed(server);
     // (a session of several clients: the frame's messages are made once, then each goes to the clients whose view it is in,
     // [`route`]; a lone client takes them all)
     let endpoint_ref = server.loopback.borrow();
@@ -1417,7 +1417,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
     // (a client cut off hears nothing more: the frame's changes go nowhere, loopback/mod.rs)
     let filter_ref = bridge.filter.borrow();
     let Some(filter) = filter_ref.as_deref().filter(|_| several || !bridge.cut.get()) else {
-        crate::services::physics::flush_done(server);
+        crate::session::services::physics::flush_done(server);
         state.terrain.take_changes();
         log.clear();
         return (false, None);
@@ -1448,7 +1448,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
     let mut views_guard = if lone_routed {
         let live = if bridge.joined.get() && !bridge.left.get() && !bridge.cut.get() { bridge.bit.get() } else { 0 };
         if live == 0 {
-            crate::services::physics::flush_done(server);
+            crate::session::services::physics::flush_done(server);
             state.terrain.take_changes();
             log.clear();
             return (false, None);
@@ -1495,11 +1495,11 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                     if state.dom.get(id).is_none() {
                         continue;
                     }
-                    let root = crate::world::joints::grid_root(state, reflection, id);
+                    let root = crate::session::world::joints::grid_root(state, reflection, id);
                     if !standing.insert(root) {
                         continue;
                     }
-                    for &part in crate::world::joints::assembly_parts(state, reflection, root).iter() {
+                    for &part in crate::session::world::joints::assembly_parts(state, reflection, root).iter() {
                         if sent_and_replicated(state, part) && lone_views.as_deref_mut().is_none_or(|views| views.mask(state, part) != 0) {
                             stands.push(part);
                         }
@@ -1534,7 +1534,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                 Change::Mesh(id, count) => {
                     if sent_and_replicated(state, id) && !whole.contains(&id)
                         && lone_views.as_deref_mut().is_none_or(|views| views.mask(state, id) != 0)
-                        && let Some(binding) = crate::meshes_collision::binding(state, id) {
+                        && let Some(binding) = crate::session::meshes_collision::binding(state, id) {
                         // seal counts one message per slot. The shared route counts applications per view below.
                         if count > 1 && session.is_none() {
                             bridge.stats.borrow_mut().messages[Side::Server.index()] += (count - 1) as u64;
@@ -1557,7 +1557,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                 Change::WorldGroups(id) => {
                     if sent_and_replicated(state, id)
                         && lone_views.as_deref_mut().is_none_or(|views| views.mask(state, id) != 0)
-                        && let Some(snapshot) = crate::services::physics::flushed_model(server, id)
+                        && let Some(snapshot) = crate::session::services::physics::flushed_model(server, id)
                     {
                         out.push(Msg::WorldGroups { id, snapshot: Box::new(snapshot) });
                     }
@@ -1616,7 +1616,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                     match filter.way(reflection, class, name) {
                         Way::Always => {}
                         // (a part's velocity in a world arrives as its physics do)
-                        Way::Whole { .. } if filter.velocities.contains(&Some(name)) && filter.world.is_some_and(|world| crate::world::in_engine::world_root_of(state, reflection, world, id).is_some()) => {}
+                        Way::Whole { .. } if filter.velocities.contains(&Some(name)) && filter.world.is_some_and(|world| crate::session::world::in_engine::world_root_of(state, reflection, world, id).is_some()) => {}
                         Way::Whole { .. } | Way::Never => continue,
                     }
                     let (author, quiet) = if state.ownership.owner_writes.is_empty() { (None, quiet) }
@@ -1684,7 +1684,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
         }
     }
     // (the WorldModels whose groups changed but which the client has no copy of: they log a marker again at their next change)
-    crate::services::physics::flush_done(server);
+    crate::session::services::physics::flush_done(server);
     if let (Some(endpoint), Some(links)) = (endpoint, session) {
         if !attributed.is_empty() || !written.is_empty() {
             bridge.ranks.borrow_mut().setup_writes(&out);
@@ -1949,7 +1949,7 @@ fn route(server: &Engine, endpoint: &Endpoint, state: &State, links: &[Rc<Bridge
 
 /// A [`Msg::Tree`] under `parent` of `nodes` without those in `from..to` (a subtree: [`Views::gui_in_player_tree`]), the indices
 /// after it moved up
-fn without_subtree(parent: InstanceId, nodes: &[Node], groups: &[(u32, crate::services::physics::Snapshot)], from: usize, to: usize) -> Msg {
+fn without_subtree(parent: InstanceId, nodes: &[Node], groups: &[(u32, crate::session::services::physics::Snapshot)], from: usize, to: usize) -> Msg {
     let gap = (to - from) as u32;
     let shift = |at: u32| if at as usize >= to { at - gap } else { at };
     let nodes = nodes[..from].iter().chain(&nodes[to..]).map(|node| Node { parent: node.parent.map(shift), ..node.clone() }).collect();
@@ -1989,7 +1989,7 @@ fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filt
                 nodes.push(node_of(state, reflection, filter, node, at));
                 stack.extend(instance.children.iter().rev().map(|&child| (child, Some(index))));
             }
-            let groups = crate::services::physics::sent_models(server, nodes.iter().map(|node| node.id)).into_boxed_slice();
+            let groups = crate::session::services::physics::sent_models(server, nodes.iter().map(|node| node.id)).into_boxed_slice();
             out.push(Msg::Tree { parent, nodes, groups });
             for (node, node_parent) in known {
                 reveal(server, state, reflection, filter, hidden, outside, bit, node, node_parent, out);
@@ -2015,7 +2015,7 @@ fn reveal(server: &Engine, state: &State, reflection: &Reflection, filter: &Filt
 /// viewport_current_camera.luau; one the server never gave a camera brings a new frame's view, and the client's CurrentCamera stays: Studio
 /// 0.751, a play test's client, what SerializeInstancesAsync writes of nine frames, eight of them away and back or moved), and the server's attributes in place of the copy's, the client's own gone, with no AttributeChanged
 fn whole_state(state: &State, reflection: &Reflection, filter: &Filter, id: InstanceId, out: &mut Vec<Msg>) {
-    if let Some(binding) = crate::meshes_collision::binding(state, id) { out.push(Msg::Mesh { id, binding, count: 1 }); }
+    if let Some(binding) = crate::session::meshes_collision::binding(state, id) { out.push(Msg::Mesh { id, binding, count: 1 }); }
     let class = state.dom.at(id).class;
     for (name, value) in state.dom.at(id).props().iter() {
         let way = filter.way(reflection, class, name);
@@ -2115,10 +2115,10 @@ fn enter_new(server: &Engine, state: &mut State, reflection: &Reflection, filter
     let mut known: Vec<(InstanceId, InstanceId)> = Vec::new();
     let nodes = tree_of(state, reflection, filter, id, whole, pending, &mut known);
     let mut made = nodes.len() as u64;
-    let groups = crate::services::physics::sent_models(server, nodes.iter().map(|node| node.id)).into_boxed_slice();
+    let groups = crate::session::services::physics::sent_models(server, nodes.iter().map(|node| node.id)).into_boxed_slice();
     // (an Animator in it brings the tracks it plays: animation/mod.rs carried)
     let animators: Vec<InstanceId> = nodes.iter().filter(|node| Some(node.class) == filter.animator).map(|node| node.id).collect();
-    let tracks = if animators.is_empty() { Vec::new() } else { crate::animation::carried(server, state, |animator| animators.contains(&animator)) };
+    let tracks = if animators.is_empty() { Vec::new() } else { crate::session::animation::carried(server, state, |animator| animators.contains(&animator)) };
     out.push(Msg::Tree { parent, nodes, groups });
     out.extend(tracks.into_iter().map(|track| Msg::Track(Box::new(track))));
     for (node, node_parent) in known {
@@ -2153,7 +2153,7 @@ fn re_enter(server: &Engine, state: &mut State, reflection: &Reflection, filter:
             state.dom.at_mut(node).flags &= !flags::STALE;
             whole.insert(node);
             whole_state(state, reflection, filter, node, out);
-            groups.extend(crate::services::physics::sent_models(server, std::iter::once(node)).into_iter().map(|(_, snapshot)| Msg::WorldGroups { id: node, snapshot: Box::new(snapshot) }));
+            groups.extend(crate::session::services::physics::sent_models(server, std::iter::once(node)).into_iter().map(|(_, snapshot)| Msg::WorldGroups { id: node, snapshot: Box::new(snapshot) }));
         }
         out.push(Msg::Parent { id: node, parent: Some(node_parent) });
         stack.extend(state.dom.at(node).children.iter().rev().filter(|&&child| goes_along(state, reflection, filter, child, flagged, pending)).map(|&child| (child, node)));
@@ -2164,9 +2164,9 @@ fn re_enter(server: &Engine, state: &mut State, reflection: &Reflection, filter:
 
 /// [`fill_copy`] from a shared `&Node` (avoids cloning `node.props` and empty attributes/tags per client of a session)
 fn fill_copy_ref(state: &mut State, reflection: &Reflection, copy: InstanceId, node: &Node, (refs, attribute_refs): RefLists<'_>) {
-    if let Some(mesh) = &node.mesh { crate::meshes_collision::receive(state, copy, mesh.clone()); }
+    if let Some(mesh) = &node.mesh { crate::session::meshes_collision::receive(state, copy, mesh.clone()); }
     let next_props = if let Some((table, idx)) = &node.plan_props {
-        crate::dom::Props::Plan(table.clone(), *idx)
+        crate::session::dom::Props::Plan(table.clone(), *idx)
     } else {
         let mut props: Vec<(NameId, Value)> = Vec::with_capacity(node.props.len());
         for (name, value) in &node.props {
@@ -2175,12 +2175,12 @@ fn fill_copy_ref(state: &mut State, reflection: &Reflection, copy: InstanceId, n
                 None => props.push((*name, value.clone())),
             }
         }
-        crate::dom::Props::from(props)
+        crate::session::dom::Props::from(props)
     };
     let target = state.dom.at_mut(copy);
     target.set_props(next_props);
     if let Some((table, idx)) = &node.plan_attributes {
-        target.set_attributes(crate::dom::Attributes::Plan(table.clone(), *idx));
+        target.set_attributes(crate::session::dom::Attributes::Plan(table.clone(), *idx));
     } else if !node.attributes.is_empty() {
         for (name, value) in node.attributes.iter() {
             if let Value::Instance(instance) = value {
@@ -2203,7 +2203,7 @@ fn fill_copy_ref(state: &mut State, reflection: &Reflection, copy: InstanceId, n
     }
     target.set_studio_node(node.studio);
     target.flags |= node.studio_flags;
-    crate::derived::copied_file_mesh(state, reflection, copy, &[K::MeshId, K::TextureId]);
+    crate::session::derived::copied_file_mesh(state, reflection, copy, &[K::MeshId, K::TextureId]);
     if node.studio_flags & flags::BUNDLE_ROOT != 0 {
         state.dom.note_unready();
     }
@@ -2274,7 +2274,7 @@ pub(super) fn destroy_run(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint
             continue;
         }
         endpoint.bridge.release(&mut client.state.borrow_mut().dom, copy);
-        let _ = crate::lua::instance::destroy_leaving(lua, client, copy, Some(&later));
+        let _ = crate::session::lua::instance::destroy_leaving(lua, client, copy, Some(&later));
     }
     Ok(())
 }
@@ -2316,7 +2316,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
                 }
                 for (node, &copy) in nodes.iter().zip(&made) {
                     for tag in &node.tags {
-                        crate::services::tag_added(&mut state, copy, tag);
+                        crate::session::services::tag_added(&mut state, copy, tag);
                     }
                     // (a copy of an instance where bundles wait: the client's look has the server import them)
                     #[cfg(feature = "bundles")]
@@ -2337,7 +2337,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             // the own collision groups of the WorldModels in it, before it enters: its parts take their ids from them then
             for (index, snapshot) in groups {
                 if let Some(&copy) = made.get(index as usize) {
-                    crate::services::physics::apply_model_snapshot(client, copy, snapshot);
+                    crate::session::services::physics::apply_model_snapshot(client, copy, snapshot);
                 }
             }
             // what the server imported at an instance of the tree after the tree was sealed: in the tree before it enters, as
@@ -2355,8 +2355,8 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             }
             // the tree enters at once: its DescendantAdded, ChildAdded, the tagged instances' added signals
             if let Some(&root) = made.first() {
-                crate::services::audio::copied(&mut client.state.borrow_mut(), &made);
-                let _ = crate::lua::instance::set_parent(client, root, Some(parent));
+                crate::session::services::audio::copied(&mut client.state.borrow_mut(), &made);
+                let _ = crate::session::lua::instance::set_parent(client, root, Some(parent));
             }
             resolve(client, nodes.iter().map(|node| node.id).zip(made.iter().copied()));
         }
@@ -2369,7 +2369,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             };
             for child in children {
                 bridge.hold(&mut client.state.borrow_mut().dom, child);
-                let _ = crate::lua::instance::set_parent(client, child, None);
+                let _ = crate::session::lua::instance::set_parent(client, child, None);
             }
         }
         Msg::Parent { id, parent } => {
@@ -2384,7 +2384,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
                     bridge.release(&mut state.dom, copy);
                 }
             }
-            let _ = crate::lua::instance::set_parent(client, copy, parent);
+            let _ = crate::session::lua::instance::set_parent(client, copy, parent);
         }
         Msg::Attr { id, name, value } => {
             let Some(copy) = live(id) else { return Ok(()) };
@@ -2397,7 +2397,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
         }
         Msg::Attributes { id, attributes } => {
             let Some(copy) = live(id) else { return Ok(()) };
-            let attributes: crate::dom::Attributes = attributes
+            let attributes: crate::session::dom::Attributes = attributes
                 .into_iter()
                 .map(|(name, value)| {
                     let value = match value {
@@ -2412,7 +2412,7 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             if let Some(instance) = state.dom.get_mut(copy) {
                 instance.set_attributes(attributes);
                 // (a rule's or a sheet's tokens: its sheet restyles)
-                crate::styles::attribute_changed(&mut state, copy);
+                crate::session::styles::attribute_changed(&mut state, copy);
             }
         }
         Msg::Tag { id, tag, added } => {
@@ -2434,28 +2434,28 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             }
             let Some(copy) = live(id) else { return Ok(()) };
             bridge.release(&mut client.state.borrow_mut().dom, copy);
-            let _ = crate::lua::instance::destroy(lua, client, copy);
+            let _ = crate::session::lua::instance::destroy(lua, client, copy);
         }
         Msg::CollisionGroups(snapshot) => {
-            crate::services::physics::apply_snapshot(client, *snapshot);
+            crate::session::services::physics::apply_snapshot(client, *snapshot);
         }
         Msg::Terrain(changes) => client.state.borrow_mut().terrain.receive(&changes),
         Msg::Mesh { id, binding, .. } => {
-            if let Some(copy) = live(id) { crate::meshes_collision::receive(&mut client.state.borrow_mut(), copy, binding); }
+            if let Some(copy) = live(id) { crate::session::meshes_collision::receive(&mut client.state.borrow_mut(), copy, binding); }
         }
         Msg::WorldGroups { id, snapshot } => {
             let Some(copy) = live(id) else { return Ok(()) };
-            crate::services::physics::apply_model_snapshot(client, copy, *snapshot);
+            crate::session::services::physics::apply_model_snapshot(client, copy, *snapshot);
         }
         Msg::Fire { id, name, values } => {
-            if super::regions::told(client, endpoint, name, &values) || crate::services::players::loaded_on_spawn(client, name) {
+            if super::regions::told(client, endpoint, name, &values) || crate::session::services::players::loaded_on_spawn(client, name) {
                 return Ok(());
             }
             let Some(copy) = live(id) else { return Ok(()) };
             let mut state = client.state.borrow_mut();
             // (a Sound's Played, Paused or Stopped says what its copy's next start or stop is, for a recording's sound log)
-            crate::world::sound::replicated_event(client, &mut state, copy, name);
-            crate::instance::fire_event(&mut state, copy, name, values);
+            crate::session::world::sound::replicated_event(client, &mut state, copy, name);
+            crate::session::instance::fire_event(&mut state, copy, name, values);
         }
         Msg::Import { id, import } => take_import(client, endpoint, id, *import),
         // (a client takes every Prop in runs before this: apply_props_owned_slice, apply_props_shared_owned_slice)
@@ -2531,7 +2531,7 @@ pub(super) fn apply_props_shared_owned_slice(client: &Rc<Engine>, endpoint: &Rc<
 fn try_apply_prop_owned(
     reflection: &Reflection,
     ids: &super::bridge::Ids,
-    hooks: &crate::Hooks,
+    hooks: &crate::session::Hooks,
     state: &mut State,
     id: InstanceId,
     name: NameId,
@@ -2647,7 +2647,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
                 }
                 for (node, &copy) in nodes.iter().zip(&made) {
                     for tag in &node.tags {
-                        crate::services::tag_added(&mut state, copy, tag);
+                        crate::session::services::tag_added(&mut state, copy, tag);
                     }
                     #[cfg(feature = "bundles")]
                     if !node.waits.is_empty() {
@@ -2665,7 +2665,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             }
             for (index, snapshot) in groups {
                 if let Some(&copy) = made.get(*index as usize) {
-                    crate::services::physics::apply_model_snapshot(client, copy, snapshot.clone());
+                    crate::session::services::physics::apply_model_snapshot(client, copy, snapshot.clone());
                 }
             }
             let deferred: Vec<(InstanceId, super::bridge::Deferred)> = {
@@ -2680,8 +2680,8 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
                 take_deferred(client, bridge, copy, taken);
             }
             if let Some(&root) = made.first() {
-                crate::services::audio::copied(&mut client.state.borrow_mut(), &made);
-                let _ = crate::lua::instance::set_parent(client, root, Some(parent));
+                crate::session::services::audio::copied(&mut client.state.borrow_mut(), &made);
+                let _ = crate::session::lua::instance::set_parent(client, root, Some(parent));
             }
             resolve(client, nodes.iter().map(|node| node.id).zip(made.iter().copied()));
         }
@@ -2694,7 +2694,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             };
             for child in children {
                 bridge.hold(&mut client.state.borrow_mut().dom, child);
-                let _ = crate::lua::instance::set_parent(client, child, None);
+                let _ = crate::session::lua::instance::set_parent(client, child, None);
             }
         }
         &Msg::Parent { id, parent } => {
@@ -2708,7 +2708,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
                     bridge.release(&mut state.dom, copy);
                 }
             }
-            let _ = crate::lua::instance::set_parent(client, copy, parent);
+            let _ = crate::session::lua::instance::set_parent(client, copy, parent);
         }
         Msg::Prop { id, name, value, told } => {
             let Some(copy) = live(*id) else { return Ok(()) };
@@ -2728,7 +2728,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
         }
         Msg::Attributes { id, attributes } => {
             let Some(copy) = live(*id) else { return Ok(()) };
-            let attributes: crate::dom::Attributes = attributes
+            let attributes: crate::session::dom::Attributes = attributes
                 .iter()
                 .map(|(name, value)| {
                     let value = match value {
@@ -2743,7 +2743,7 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             if let Some(instance) = state.dom.get_mut(copy) {
                 instance.set_attributes(attributes);
                 // (a rule's or a sheet's tokens: its sheet restyles)
-                crate::styles::attribute_changed(&mut state, copy);
+                crate::session::styles::attribute_changed(&mut state, copy);
             }
         }
         Msg::Tag { id, tag, added } => {
@@ -2764,27 +2764,27 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             }
             let Some(copy) = live(id) else { return Ok(()) };
             bridge.release(&mut client.state.borrow_mut().dom, copy);
-            let _ = crate::lua::instance::destroy(lua, client, copy);
+            let _ = crate::session::lua::instance::destroy(lua, client, copy);
         }
         Msg::CollisionGroups(snapshot) => {
-            crate::services::physics::apply_snapshot(client, (**snapshot).clone());
+            crate::session::services::physics::apply_snapshot(client, (**snapshot).clone());
         }
         Msg::Terrain(changes) => client.state.borrow_mut().terrain.receive(changes),
         Msg::Mesh { id, binding, .. } => {
-            if let Some(copy) = live(*id) { crate::meshes_collision::receive(&mut client.state.borrow_mut(), copy, binding.clone()); }
+            if let Some(copy) = live(*id) { crate::session::meshes_collision::receive(&mut client.state.borrow_mut(), copy, binding.clone()); }
         }
         Msg::WorldGroups { id, snapshot } => {
             let Some(copy) = live(*id) else { return Ok(()) };
-            crate::services::physics::apply_model_snapshot(client, copy, (**snapshot).clone());
+            crate::session::services::physics::apply_model_snapshot(client, copy, (**snapshot).clone());
         }
         Msg::Fire { id, name, values } => {
-            if super::regions::told(client, endpoint, *name, values) || crate::services::players::loaded_on_spawn(client, *name) {
+            if super::regions::told(client, endpoint, *name, values) || crate::session::services::players::loaded_on_spawn(client, *name) {
                 return Ok(());
             }
             let Some(copy) = live(*id) else { return Ok(()) };
             let mut state = client.state.borrow_mut();
-            crate::world::sound::replicated_event(client, &mut state, copy, *name);
-            crate::instance::fire_event(&mut state, copy, *name, values.clone());
+            crate::session::world::sound::replicated_event(client, &mut state, copy, *name);
+            crate::session::instance::fire_event(&mut state, copy, *name, values.clone());
         }
         Msg::Import { id, import } => take_import(client, endpoint, *id, (**import).clone()),
         Msg::Event { .. } | Msg::Invoke { .. } | Msg::Return { .. } | Msg::Track(_) | Msg::Tool { .. } | Msg::Physics(_) | Msg::Camera(_) => {}

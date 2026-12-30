@@ -494,3 +494,9 @@ fn by_host(download: &Download, uri: &str, cache: &Path, cached: &Path) -> Resul
     std::fs::create_dir_all(cache).map_err(|error| format!("{}: {error}", cache.display()))?;
     download(uri, cached)
 }
+
+/// Why a file that is on its way cannot be read yet, for a caller that did not wait for it
+#[doc(hidden)]
+pub fn on_its_way(uri: &str) -> String {
+    format!("{uri}: still downloading")
+}

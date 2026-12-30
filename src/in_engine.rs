@@ -996,3 +996,10 @@ impl Engine {
 /// What [`Engine::compact_for_standby`] is behind its door (its body: src/in_anim.rs)
 #[doc(hidden)]
 pub type EngineCompactForStandby = fn(&Engine);
+
+/// The code of the default `Animate` a character of `engine`'s run gets (R6 or R15), when its run has the defaults
+pub fn animate(engine: &Engine, r6: bool) -> Option<std::sync::Arc<[u8]>> {
+    let defaults = engine.player_animate.borrow();
+    let defaults = defaults.as_ref()?;
+    if r6 { defaults.animate_r6.clone() } else { defaults.animate_r15.clone() }
+}

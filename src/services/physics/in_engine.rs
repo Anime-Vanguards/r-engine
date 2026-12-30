@@ -295,3 +295,10 @@ pub fn query_mask(engine: &Engine, root: InstanceId, name: &[u8]) -> (Option<(u3
     let id = groups.read(world, |registry| registry.id(name).map(|id| (id, registry.masks[id])));
     (id.map(|(_, mask)| mask).filter(|&mask| mask != u32::MAX).map(|mask| (mask, groups.group_id)), id.is_some_and(|(id, _)| id != 0))
 }
+
+#[doc(hidden)]
+pub fn contact_masks(engine: &Engine, state: &State, root: InstanceId) -> [u32; in_kinds::MAX_GROUPS] {
+    let Some(groups) = engine.physics.get() else { return [u32::MAX; in_kinds::MAX_GROUPS] };
+    let world = if root == engine.world().workspace { Owner::Shared } else { Owner::Model(root) };
+    groups.read(groups.used(state, world), |registry| registry.masks)
+}

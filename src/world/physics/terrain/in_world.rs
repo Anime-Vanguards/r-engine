@@ -1,8 +1,8 @@
-//! What the crate `world` has of `world::physics::terrain`, which itself is in `engine`
+//! The `world::physics::terrain` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::Reflection;
-use crate::world::terrain::MATERIALS;
+use crate::scene::Reflection;
+use crate::scene::world::terrain::MATERIALS;
 use rustc_hash::FxHashMap;
 
 /// Methods of `Ground` that need what only this crate and those above it have

@@ -1,9 +1,8 @@
-//! What the crate `sync` has of `loopback::wire`, which itself is in `motion`
+//! Rebuilding loopback arguments and measuring their encoded size.
 
 use super::*;
 use crate::dom::in_base::InstanceId;
 use crate::value::Value;
-use mlua::prelude::*;
 use rbx_dom_weak::types::Variant;
 use std::rc::Rc;
 

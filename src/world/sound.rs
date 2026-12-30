@@ -5,7 +5,7 @@
 //! 2026-11-29, "Sounds"); a client and a server alike unless said:
 //!
 //! - **Loading.** A Sound loads its SoundId while it is in the DataModel (under the Workspace, a service, a part; not in a parentless
-//!   tree): IsLoaded true, TimeLength the asset's length ([`crate::sound_length`]), Changed for IsLoaded then TimeLength, then
+//!   tree): IsLoaded true, TimeLength the asset's length ([`crate::playback::sound_length`]), Changed for IsLoaded then TimeLength, then
 //!   Loaded(SoundId). An id another Sound in the DataModel has loaded now loads at once (a clone of a loaded Sound or a new Sound of
 //!   its id parented, a Sound coming back, a new SoundId: IsLoaded true right after the move or write, its Changed and Loaded queued
 //!   then, before a Play's Played); any other id (one whose Sounds all left or were destroyed since, a frame ago too: S02 kit
@@ -85,7 +85,7 @@ use std::rc::{Rc, Weak};
 
 
 use super::sound_rules as rules;
-use crate::{
+use crate::playback::{
     ClassId, Engine, InstanceId, NameId, Reflection, State, instance as core, lua::Args, services::GetterFn,
     value::{Str, Value},
 };
@@ -93,7 +93,7 @@ use crate::{
 #[doc(hidden)]
 pub use r_engine_kinds::world::sound::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::world::sound::in_engine;
+pub use crate::world::sound::in_engine;
 use in_kinds::read_of;
 pub use in_kinds::{Change, Listener, Load, Names, Playback, whole_ms};
 pub(crate) use in_engine::copy_read;
@@ -118,7 +118,7 @@ pub enum FastRead {
 /// Where the world's Sounds are heard from now, `camera` the CurrentCamera's CFrame ([`Listener`]); None where nothing is heard.
 pub fn listener_cframe(state: &State, engine: &Engine, camera: glam::Affine3A) -> Option<glam::Affine3A> {
     let object = |id: InstanceId| -> Option<rules::Frame> {
-        let instance = state.dom.get(id).filter(|instance| !instance.has(crate::dom::flags::DESTROYED))?;
+        let instance = state.dom.get(id).filter(|instance| !instance.has(crate::playback::dom::flags::DESTROYED))?;
         if engine.reflection.is_a(instance.class, "BasePart") || engine.reflection.is_a(instance.class, "Attachment") {
             Some(rules::Frame::from(&super::world_cframe(state, engine, id)))
         } else if engine.reflection.is_a(instance.class, "Model") {
@@ -468,12 +468,12 @@ pub fn written(state: &State, id: InstanceId, name: NameId, value: &Value) -> Op
 #[doc(hidden)]
 pub fn script_write(engine: &Engine, id: InstanceId, name: NameId, (time, to): (bool, f64)) -> (bool, f64) {
     if to.is_nan() {
-        return (false, crate::cost::WRITE_QUIET);
+        return (false, crate::playback::cost::WRITE_QUIET);
     }
     let heard = if time { store_read(&mut engine.state.borrow_mut(), &engine.reflection, id) } else { engine.state.borrow().sounds.is_heard(id) };
     let stored = if time { to } else { f64::from(to.clamp(0.0, 20.0) as f32) };
-    let changed = crate::lua::instance::set_property(engine, id, name, Value::Number(stored));
-    use crate::cost::*;
+    let changed = crate::playback::lua::instance::set_property(engine, id, name, Value::Number(stored));
+    use crate::playback::cost::*;
     let side = usize::from(engine.options.server());
     let price = match (time, changed, heard) {
         (true, false, _) => SOUND_TIME_POSITION_WRITE[side],
@@ -564,7 +564,7 @@ pub fn set_advancing(kept: &mut Playback, advancing_count: &mut u32, on: bool) {
 }
 
 #[inline]
-fn range_of(state: &State, inst: &crate::dom::Instance, name: NameId) -> Option<(f64, f64)> {
+fn range_of(state: &State, inst: &crate::playback::dom::Instance, name: NameId) -> Option<(f64, f64)> {
     match inst.stored(name).or_else(|| state.dom.defaults.get(inst.class, name)) {
         Some(Value::NumberRange(range)) => Some((f64::from(range.min), f64::from(range.max))),
         _ => None,
@@ -572,7 +572,7 @@ fn range_of(state: &State, inst: &crate::dom::Instance, name: NameId) -> Option<
 }
 
 /// The part played and the part looped: (start, end, loop start, loop end), in source seconds.
-fn window_of(state: &State, inst: &crate::dom::Instance, names: &Names, length: f64) -> (f64, f64, f64, f64) {
+fn window_of(state: &State, inst: &crate::playback::dom::Instance, names: &Names, length: f64) -> (f64, f64, f64, f64) {
     if !matches!(inst.stored(names.regions_enabled), Some(Value::Bool(true))) {
         return (0.0, length, 0.0, length);
     }
@@ -598,7 +598,7 @@ pub fn kept(state: &mut State, id: InstanceId) -> &mut Playback {
 }
 
 #[cold]
-fn first_start(dom: &crate::dom::Dom, prop: NameId, id: InstanceId) -> f64 {
+fn first_start(dom: &crate::playback::dom::Dom, prop: NameId, id: InstanceId) -> f64 {
     match dom.at(id).stored(prop) {
         Some(Value::Number(number)) if number.is_finite() => *number,
         _ => 0.0,
@@ -888,9 +888,9 @@ pub fn fire(engine: &Engine, state: &mut State, names: &Names, id: InstanceId, e
     let args = vec![Value::String(sound_id(state, names, id))];
     if replicate {
         if local {
-            crate::loopback::remotes::fire_on_copies(engine, state, id, event, args.clone());
+            crate::playback::loopback::remotes::fire_on_copies(engine, state, id, event, args.clone());
         } else {
-            crate::loopback::remotes::fire_on_copies(engine, state, id, event, args);
+            crate::playback::loopback::remotes::fire_on_copies(engine, state, id, event, args);
             return;
         }
     }
@@ -1242,7 +1242,7 @@ pub fn removed(weak: &Weak<Engine>, state: &mut State, names: &Names, id: Instan
     }
     let state = &*state;
     let children = state.dom.at(id).children.len();
-    let on = |inst: &crate::dom::Instance| inst.class == names.sound && matches!(inst.stored(names.play_on_remove), Some(Value::Bool(true)));
+    let on = |inst: &crate::playback::dom::Instance| inst.class == names.sound && matches!(inst.stored(names.play_on_remove), Some(Value::Bool(true)));
     let mut left = Vec::new();
     if on(state.dom.at(id)) {
         left.push(id);
@@ -1260,7 +1260,7 @@ pub fn removed(weak: &Weak<Engine>, state: &mut State, names: &Names, id: Instan
         left.extend(state.dom.descendants_where(id, on));
     }
     if left.len() > 1 {
-        crate::sort::ord(&mut left);
+        crate::playback::sort::ord(&mut left);
     }
     for sound in left {
         if copyable(state, names, sound) {

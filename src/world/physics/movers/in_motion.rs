@@ -5,7 +5,8 @@ use crate::in_engine::Engine;
 use std::rc::Rc;
 
 /// These properties keep the same values and views even without a running simulation.
-pub(crate) fn install_properties(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install_properties(engine: &Rc<Engine>) {
     install_orientation(engine);
     install_tangents(engine);
 }

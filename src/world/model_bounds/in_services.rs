@@ -1,4 +1,4 @@
-//! What the crate `services` has of `world::model_bounds`, which itself is in `world`
+//! The `world::model_bounds` operations compiled in `r-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -20,13 +20,13 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let Some((at, luau)) = held_body(lua, &priced)? else { return Ok(()) };
         let e = engine.clone();
         let body = lua.create_function(move |lua, args: LuaMultiValue| {
-            let native = match args.front().and_then(crate::lua::instance_id) {
+            let native = match args.front().and_then(crate::behaviors::lua::instance_id) {
                 Some(id) => native(lua, &e, id)?,
                 None => None,
             };
             match native {
                 Some(answer) => {
-                    if crate::testing::on() {
+                    if crate::behaviors::testing::on() {
                         ANSWERED.with(|answered| answered.set(answered.get() + 1));
                     }
                     Ok(LuaMultiValue::from_vec(answer))
@@ -44,19 +44,19 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     };
     add("PVInstance", "GetPivot", |lua, engine, id| {
         let Some(pivot) = pivot(engine, id) else { return Ok(None) };
-        charge(engine, crate::cost::MODEL_QUERY);
+        charge(engine, crate::behaviors::cost::MODEL_QUERY);
         // (a part's pivot, a model's PrimaryPart's, is a placed read: what a client spends working its place out again)
-        crate::world::gravity::pivot_read(engine, id);
+        crate::behaviors::world::gravity::pivot_read(engine, id);
         Ok(Some(vec![pivot.to_lua(lua)?]))
     })?;
     add("Model", "GetBoundingBox", |lua, engine, id| {
         let Some((centre, size)) = bounding_box(engine, id) else { return Ok(None) };
-        charge(engine, crate::cost::MODEL_QUERY);
+        charge(engine, crate::behaviors::cost::MODEL_QUERY);
         Ok(Some(vec![centre.to_lua(lua)?, vector(size)]))
     })?;
     add("Model", "GetExtentsSize", |_, engine, id| {
         let Some((_, size)) = bounding_box(engine, id) else { return Ok(None) };
-        charge(engine, crate::cost::MODEL_EXTENTS_QUERY);
+        charge(engine, crate::behaviors::cost::MODEL_EXTENTS_QUERY);
         Ok(Some(vec![vector(size)]))
     })?;
     Ok(())

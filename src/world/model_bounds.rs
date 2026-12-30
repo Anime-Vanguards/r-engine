@@ -11,7 +11,7 @@
 use lune_roblox::datatypes::types::float32::Vec3;
 use mlua::prelude::*;
 
-use crate::{
+use crate::scene::{
     Engine, InstanceId, NameId, State,
     dom::flags,
     reflection::class_flags,
@@ -19,7 +19,7 @@ use crate::{
 };
 
 #[doc(hidden)]
-pub use r_engine_engine::world::model_bounds::in_engine;
+pub use crate::world::model_bounds::in_engine;
 use in_engine::{Frame, Part, bounds, loose_pivot};
 
 
@@ -27,7 +27,7 @@ use in_engine::{Frame, Part, bounds, loose_pivot};
 #[doc(hidden)]
 pub fn enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_NATIVE_MODEL_BOUNDS, &ENABLED, |value| value != Some("0"))
+    crate::scene::env_track::cached(crate::scene::env_track::Key::R_ENGINE_NATIVE_MODEL_BOUNDS, &ENABLED, |value| value != Some("0"))
 }
 
 thread_local! {
@@ -97,7 +97,7 @@ fn ask(engine: &Engine, id: InstanceId) {
     let state = engine.state.borrow();
     let instance = state.dom.at(id);
     let mut touched = state.sched.touched.borrow_mut();
-    touched.first_use(crate::cost::MemberUse::Call, crate::K::IsA as NameId);
+    touched.first_use(crate::scene::cost::MemberUse::Call, crate::scene::K::IsA as NameId);
     touched.touch(id.index, instance.class, instance.serial);
 }
 
@@ -122,7 +122,7 @@ fn parts(engine: &Engine, names: &Names, root: InstanceId) -> Option<Vec<Part>> 
             instance.has(flags::LAZY_PENDING)
         };
         if lazy {
-            crate::project::materialize_lazy(&mut engine.state.borrow_mut(), &engine.reflection, id);
+            crate::scene::project::materialize_lazy(&mut engine.state.borrow_mut(), &engine.reflection, id);
         }
         stack.extend(engine.state.borrow().dom.at(id).children.iter().rev());
     }

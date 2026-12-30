@@ -194,7 +194,7 @@ pub fn sweep(voxels: &Voxels, lo: Vec3, hi: Vec3, direction: Vec3, ignore_water:
         chunks.sort_unstable_by(|(a, low, _), (b, other, _)| b.total_cmp(a).then_with(|| other.to_array().cmp(&low.to_array())));
         let mut boxes: Vec<_> = chunks.into_iter().map(|(_, low, high)| (low, high)).collect();
         while let Some((low, high)) = boxes.pop() {
-            if crate::testing::on() {
+            if crate::spatial::testing::on() {
                 LOOKED.with(|looked| looked.set(looked.get() + 1));
             }
             let Some(enter) = enters(low, high) else { continue };

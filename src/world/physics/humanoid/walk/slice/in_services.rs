@@ -1,7 +1,7 @@
-//! What the crate `services` has of `world::physics::humanoid::walk::slice`, which itself is in `engine`
+//! The `world::physics::humanoid::walk::slice` operations compiled in `r-engine-motion`.
 
 use super::*;
-use crate::world::physics::humanoid::walk::in_services::RunnerInServices as _;
+use crate::movement::world::physics::humanoid::walk::in_services::RunnerInServices as _;
 use glam::Vec3;
 use super::super::floor;
 

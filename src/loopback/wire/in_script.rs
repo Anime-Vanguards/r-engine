@@ -1,7 +1,7 @@
-//! What the crate `script` has of `loopback::wire`, which itself is in `motion`
+//! The `loopback::wire` operations compiled in `r-engine-engine`.
 
 use super::in_kinds::{Key, Wire};
-use crate::{Engine, InstanceId, value::Value};
+use crate::runtime::{Engine, InstanceId, value::Value};
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
@@ -88,10 +88,10 @@ pub fn rebuilt(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(InstanceId)
         Wire::Bool(flag) => Ok(LuaValue::Boolean(*flag)),
         Wire::Number(number) => Ok(LuaValue::Number(*number)),
         Wire::String(text) => lua.create_string(text.as_bytes()).map(LuaValue::String),
-        Wire::Handle(target) => crate::lua::types::instance_handle(lua, engine, target.and_then(map)),
+        Wire::Handle(target) => crate::runtime::lua::types::instance_handle(lua, engine, target.and_then(map)),
         other => {
             let value = delivered_ref(lua, engine, other, map)?;
-            crate::lua::convert::to_lua(lua, engine, &value)
+            crate::runtime::lua::convert::to_lua(lua, engine, &value)
         }
     }
 }
@@ -99,9 +99,9 @@ pub fn rebuilt(lua: &Lua, engine: &Engine, wire: &Wire, map: &dyn Fn(InstanceId)
 /// A Random, TweenInfo, DateTime, User, keypoint or prelude proxy made in the receiver's VM (a value of its own: no handler shares
 /// another's)
 fn object(lua: &Lua, engine: &Engine, wire: &Wire) -> LuaResult<LuaValue> {
-    use crate::lua::types::{LDateTime, LTweenInfo};
+    use crate::runtime::lua::types::{LDateTime, LTweenInfo};
     Ok(match wire {
-        Wire::Random(state) => LuaValue::UserData(lua.create_any_userdata(crate::lua::types::new_random(engine, *state))?),
+        Wire::Random(state) => LuaValue::UserData(lua.create_any_userdata(crate::runtime::lua::types::new_random(engine, *state))?),
         Wire::TweenInfo { time, style, direction, repeats, reverses, delay } => LuaValue::UserData(lua.create_any_userdata(LTweenInfo {
             time: LuaValue::Number(*time),
             easing_style: *style,
@@ -112,7 +112,7 @@ fn object(lua: &Lua, engine: &Engine, wire: &Wire) -> LuaResult<LuaValue> {
             delay_time: LuaValue::Number(*delay),
         })?),
         Wire::DateTime(millis) => LuaValue::UserData(lua.create_any_userdata(LDateTime(*millis))?),
-        Wire::User(user) => crate::lua::users::value(lua, *user)?,
+        Wire::User(user) => crate::runtime::lua::users::value(lua, *user)?,
         Wire::ColorKeypoint(keypoint) => LuaValue::UserData(lune_roblox::datatypes::create::color_sequence_keypoint(lua, *keypoint)?),
         Wire::NumberKeypoint(keypoint) => LuaValue::UserData(lune_roblox::datatypes::create::number_sequence_keypoint(lua, *keypoint)?),
         Wire::Proxy { kind, fields } => {
@@ -121,7 +121,7 @@ fn object(lua: &Lua, engine: &Engine, wire: &Wire) -> LuaResult<LuaValue> {
                 list.raw_set(index + 1, rebuilt(lua, engine, field, &|_| None)?)?;
             }
             let make: LuaFunction = engine.prelude().exports.get("ProxyFromFields")?;
-            crate::lua::shared_table::engine_work(engine, || make.call::<LuaValue>((&**kind, list)))?
+            crate::runtime::lua::shared_table::engine_work(engine, || make.call::<LuaValue>((&**kind, list)))?
         }
         _ => LuaValue::Nil,
     })

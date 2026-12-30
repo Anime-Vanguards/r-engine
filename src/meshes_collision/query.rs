@@ -1,9 +1,9 @@
 //! Casts against the original, scaled mesh pieces.
 use std::rc::Rc;
 use glam::{Affine3A, DVec3, Mat3, Vec2, Vec3};
-use crate::{InstanceId, State};
-use crate::world::{frame, physics::collide::{self, Pose, Shape}, query::{Hit, Shape as QueryShape, Solid}};
-use crate::world::broadphase::Entry;
+use crate::spatial::{InstanceId, State};
+use crate::spatial::world::{frame, physics::collide::{self, Pose, Shape}, query::{Hit, Shape as QueryShape, Solid}};
+use crate::spatial::world::broadphase::Entry;
 use super::Piece;
 use collide::Proximity;
 
@@ -324,7 +324,7 @@ impl Body {
         let complete_b = other.rectangle(b);
         let moving = complete_a.or_else(|| axis_face(a, self.pose.rot.transpose() * -normal))?;
         let target = complete_b.or_else(|| axis_face(b, other.pose.rot.transpose() * normal))?;
-        let position = crate::world::query::box_hit_position(
+        let position = crate::spatial::world::query::box_hit_position(
             &moving.world_frame(&self.pose, travel), moving.half, normal,
             &target.world_frame(&other.pose, DVec3::ZERO), target.half.abs(),
         )?;

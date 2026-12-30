@@ -45,13 +45,17 @@ use crate::{Engine, lua::bindable::{self, Refused, Tally}, value::Str};
 #[doc(hidden)]
 pub use r_engine_kinds::loopback::wire::in_kinds;
 #[doc(hidden)]
-pub use r_engine_anim::loopback::wire::in_anim;
+pub use r_engine_engine::runtime::loopback::wire::in_script as in_anim;
 #[doc(hidden)]
-pub use r_engine_services::loopback::wire::in_services;
+pub use r_engine_engine::dispatch::loopback::wire::in_services;
+#[doc(hidden)]
+pub mod in_sync;
 pub use in_kinds::{Key, Wire};
-pub use in_anim::{Delivered, rebuilt};
+pub use in_anim::{Delivered, delivered_ref, rebuilt};
+use in_anim::map_instances;
 use in_services::capture_userdata;
 pub use in_services::{portable, portable_attribute, portable_property};
+pub use in_sync::{delivered, encoded_size, buffer_size, UNRELIABLE_LIMIT};
 
 /// The bytes a copy of `value` makes: a string's or a buffer's (bindable.rs [`Tally`])
 #[inline]

@@ -1,4 +1,4 @@
-//! What the crate `motion` has of `lua::types`, which itself is in `script`
+//! The `lua::types` operations compiled in `r-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -52,7 +52,7 @@ fn wait_signal(lua: &Lua, engine: &Engine, args: LuaMultiValue) -> Ret {
         let flags = state.signals.flags(raw_id);
         // RunService.RenderStepped:Wait on a server: "RenderStepped event can only be used from local scripts",
         // as Connect raises there (measured, a 0.747 server's Script: tools/parity/probes/arg_checks.luau)
-        if (flags & crate::signal::FLAG_RENDER_STEPPED) != 0 && engine.options.server() {
+        if (flags & crate::startup::signal::FLAG_RENDER_STEPPED) != 0 && engine.options.server() {
             return raise("RenderStepped event can only be used from local scripts");
         }
         (Some(raw_id), flags)
@@ -64,18 +64,18 @@ fn wait_signal(lua: &Lua, engine: &Engine, args: LuaMultiValue) -> Ret {
     super::super::refuse_unyieldable(&thread, super::super::NOT_YIELDABLE_WAIT)?;
     if let Some(id) = signal {
         refs::admit(engine, Hold::Wait, "Wait")?;
-        if flags & crate::signal::in_base::FLAG_NO_PRODUCER != 0 {
+        if flags & crate::startup::signal::in_base::FLAG_NO_PRODUCER != 0 {
             let label = state.signals.get(id).label.clone();
             drop(state);
             check_producer(lua, engine, label)?;
             state = engine.state.borrow_mut();
         }
-        if flags & crate::signal::FLAG_TOUCH != 0 {
-            crate::world::physics::events::subscribe(engine, &mut state, id)?;
+        if flags & crate::startup::signal::FLAG_TOUCH != 0 {
+            crate::startup::world::physics::events::subscribe(engine, &mut state, id)?;
         }
         // (an equipped Tool's Equipped resumes a server's at the next resumption point: services/tools.rs)
-        if (flags & crate::signal::FLAG_EQUIPPED) != 0 && state.collection.tools.has_held() {
-            if let Some(thread) = crate::services::tools::waiting_in_state(&mut state, &engine.reflection, id, thread) {
+        if (flags & crate::startup::signal::FLAG_EQUIPPED) != 0 && state.collection.tools.has_held() {
+            if let Some(thread) = crate::startup::services::tools::waiting_in_state(&mut state, &engine.reflection, id, thread) {
                 state.signals.wait(id, thread);
             }
         } else {
@@ -125,14 +125,14 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
     if let Some(id) = signal
         && flags != 0
     {
-        if (flags & crate::signal::FLAG_RENDER_STEPPED) != 0 && engine.options.server() {
+        if (flags & crate::startup::signal::FLAG_RENDER_STEPPED) != 0 && engine.options.server() {
             return raise("RenderStepped event can only be used from local scripts");
         }
         // (the events only Roblox's own scripts connect to: reflection.rs CAPABILITY_EVENTS; a plugin's code, the edit run context, holds
         // PluginOrOpenCloud)
-        if (flags & crate::signal::FLAG_CAPABILITY_RESTRICTED) != 0 {
+        if (flags & crate::startup::signal::FLAG_CAPABILITY_RESTRICTED) != 0 {
             let label = state.signals.get(id).label.as_bytes();
-            if let Some(&(_, event, capability)) = crate::reflection::CAPABILITY_EVENTS
+            if let Some(&(_, event, capability)) = crate::startup::reflection::CAPABILITY_EVENTS
                 .iter()
                 .find(|&&(class, event, _)| label.len() == class.len() + 1 + event.len() && label.starts_with(class.as_bytes()) && label.ends_with(event.as_bytes()))
                 && !(capability == "PluginOrOpenCloud" && engine.options.edit_mode())
@@ -145,9 +145,9 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
             }
         }
         // (a loopback run refuses the other side's remote event)
-        if (flags & crate::signal::FLAG_REMOTE_EVENT) != 0 {
+        if (flags & crate::startup::signal::FLAG_REMOTE_EVENT) != 0 {
             drop(state);
-            crate::loopback::remotes::connecting(engine, id)?;
+            crate::startup::loopback::remotes::connecting(engine, id)?;
             state = engine.state.borrow_mut();
         }
     }
@@ -159,38 +159,38 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
         // measured as its first line only, so a play run logs the message alone, as before.
         let trace = engine.options.edit_mode().then(|| super::super::script_traceback(lua));
         engine.output("error", "Attempt to connect failed: Passed value is not a function", trace);
-        super::super::cfunction::charge_error_work(engine, crate::cost::CONNECT_FAILED_LOGGED);
+        super::super::cfunction::charge_error_work(engine, crate::startup::cost::CONNECT_FAILED_LOGGED);
         let userdata = lua.create_any_userdata(LConnection(ConnectionId::DISCONNECTED))?;
         return Ok(values([LuaValue::UserData(userdata)]));
     };
-    if let Some(id) = signal && flags & crate::signal::in_base::FLAG_NO_PRODUCER != 0 {
+    if let Some(id) = signal && flags & crate::startup::signal::in_base::FLAG_NO_PRODUCER != 0 {
         let label = state.signals.get(id).label.clone();
         drop(state);
         check_producer(lua, engine, label)?;
         state = engine.state.borrow_mut();
     }
     let callback = callback.clone();
-    let noted = crate::census::active(engine).then(|| callback.clone());
+    let noted = crate::startup::census::active(engine).then(|| callback.clone());
     // A refused TouchInterest change still pays for Connect, but does not prime the next listener.
     let subscription = match signal {
-        Some(id) if flags & crate::signal::FLAG_TOUCH != 0 => crate::world::physics::events::subscribe(engine, &mut state, id),
+        Some(id) if flags & crate::startup::signal::FLAG_TOUCH != 0 => crate::startup::world::physics::events::subscribe(engine, &mut state, id),
         _ => Ok(()),
     };
-    let mut seconds = crate::cost::CONNECT;
+    let mut seconds = crate::startup::cost::CONNECT;
     if subscription.is_ok() && signal.is_some() && !parallel && !engine.options.server() && !engine.options.edit_mode() {
         if state.sched.touched.borrow_mut().mark_connection() {
-            seconds += crate::cost::CONNECT_FIRST;
+            seconds += crate::startup::cost::CONNECT_FIRST;
         }
-        if !once && flags & crate::signal::in_base::FLAG_PROPERTY != 0 {
-            seconds += crate::cost::CONNECT_PROPERTY;
+        if !once && flags & crate::startup::signal::in_base::FLAG_PROPERTY != 0 {
+            seconds += crate::startup::cost::CONNECT_PROPERTY;
         }
     }
     state.sched.charge(seconds);
-    if crate::boundary::active() && !state.sched.is_muted() {
-        crate::boundary::enter(lua.state());
+    if crate::startup::boundary::active() && !state.sched.is_muted() {
+        crate::startup::boundary::enter(lua.state());
         let name = signal.map_or_else(|| "signal".to_string(), |signal| state.signals.get(signal).name.to_str_lossy().into_owned());
         let verb = if parallel { "ConnectParallel" } else if once { "Once" } else { "Connect" };
-        crate::boundary::record_named(crate::boundary::Kind::Event, "RBXScriptSignal", &format!("{verb}({name})"), seconds);
+        crate::startup::boundary::record_named(crate::startup::boundary::Kind::Event, "RBXScriptSignal", &format!("{verb}({name})"), seconds);
     }
     subscription?;
     let connection = match signal {
@@ -201,24 +201,24 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
     // globals: lua/globals.rs handler_thread; the connection keeps the tag: scripts.rs)
     if connection != ConnectionId::DISCONNECTED {
         state.signals.snapshot_label(lua, connection)?;
-        let scripted = crate::scripts::current_scripted(lua);
+        let scripted = crate::startup::scripts::current_scripted(lua);
         if super::super::globals::memory_categories_set() || scripted {
             state.signals.set_connector(connection, lua.current_thread());
         }
         if scripted {
-            crate::scripts::connected(lua, &mut state, connection);
+            crate::startup::scripts::connected(lua, &mut state, connection);
         }
     }
     // (an equipped Tool's Equipped calls a newly-connected handler once: services/tools.rs)
     if let Some(id) = signal
         && connection != ConnectionId::DISCONNECTED
-        && (flags & crate::signal::FLAG_EQUIPPED) != 0
+        && (flags & crate::startup::signal::FLAG_EQUIPPED) != 0
         && state.collection.tools.has_held()
     {
-        crate::services::tools::connected_in_state(&mut state, &engine.reflection, id, connection);
+        crate::startup::services::tools::connected_in_state(&mut state, &engine.reflection, id, connection);
     }
     // (a profile keeps where it was connected: its handlers' dispatch and runs are reported by that site)
-    let attr_label = if crate::profiler::attribution::on()
+    let attr_label = if crate::startup::profiler::attribution::on()
         && connection != ConnectionId::DISCONNECTED
         && let Some(id) = signal
     {
@@ -228,17 +228,17 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
     };
     drop(state);
     if let Some(callback) = noted {
-        crate::census::connected(lua, connection, &callback);
+        crate::startup::census::connected(lua, connection, &callback);
     }
     // (a loopback run's remote hands the events that waited for a first connection to this one)
     if let Some(id) = signal
         && connection != ConnectionId::DISCONNECTED
-        && (flags & crate::signal::FLAG_REMOTE_EVENT) != 0
+        && (flags & crate::startup::signal::FLAG_REMOTE_EVENT) != 0
     {
-        crate::loopback::remotes::connected(engine, id, connection);
+        crate::startup::loopback::remotes::connected(engine, id, connection);
     }
     if let Some(label) = attr_label {
-        crate::profiler::attribution::connected(connection.slot(), &label);
+        crate::startup::profiler::attribution::connected(connection.slot(), &label);
     }
     let userdata = lua.create_any_userdata(LConnection(connection))?;
     Ok(values([LuaValue::UserData(userdata)]))
@@ -305,15 +305,15 @@ fn register_signals(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         let engine = engine_of(lua);
         if let LuaValue::UserData(ud) = this && let Ok(connection) = ud.borrow::<LConnection>() {
             let mut state = engine.state.borrow_mut();
-            state.sched.charge(crate::cost::DISCONNECT);
-            if crate::boundary::active() && !state.sched.is_muted() {
-                crate::boundary::enter(lua.state());
-                crate::boundary::record_named(crate::boundary::Kind::Event, "RBXScriptConnection", "Disconnect", crate::cost::DISCONNECT);
+            state.sched.charge(crate::startup::cost::DISCONNECT);
+            if crate::startup::boundary::active() && !state.sched.is_muted() {
+                crate::startup::boundary::enter(lua.state());
+                crate::startup::boundary::record_named(crate::startup::boundary::Kind::Event, "RBXScriptConnection", "Disconnect", crate::startup::cost::DISCONNECT);
             }
             let touch = state.signals.connection(connection.0).map(|c| c.signal)
-                .filter(|&signal| state.signals.flags(signal) & crate::signal::FLAG_TOUCH != 0);
+                .filter(|&signal| state.signals.flags(signal) & crate::startup::signal::FLAG_TOUCH != 0);
             state.signals.disconnect(connection.0);
-            if let Some(signal) = touch { crate::world::physics::events::disconnected(&engine, &mut state, signal); }
+            if let Some(signal) = touch { crate::startup::world::physics::events::disconnected(&engine, &mut state, signal); }
         }
         Ok(())
     }))?)?;

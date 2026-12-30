@@ -1,13 +1,13 @@
-//! What the crate `script` has of `lua::shared_table`, which itself is in `lualib`
+//! The `lua::shared_table` operations compiled in `r-engine-engine`.
 
-use crate::value::Value;
+use crate::runtime::value::Value;
 use mlua::prelude::*;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
 
 #[doc(hidden)]
-pub use r_engine_engine::lua::shared_table::engine_work;
+pub use crate::lua::shared_table::engine_work;
 
 /// A SharedTable as a script holds it: a handle to its contents, a new one each time the table reaches a script ([`handle`]).
 pub struct LSharedTable(#[doc(hidden)] pub Rc<Shared>);
@@ -322,8 +322,8 @@ pub struct PoolSlot {
     pub id: u32,
     #[doc(hidden)]
     pub released: Rc<RefCell<Vec<u32>>>,
-    /// What a read making a new object of it costs ([`load`]: cost.rs [`crate::cost::SHARED_MADE_VALUE`] or
-    /// [`crate::cost::SHARED_MADE_WIDE_VALUE`]; a loop's step pays [`crate::cost::SHARED_LOOP_MADE_VALUE`] for any)
+    /// What a read making a new object of it costs ([`load`]: cost.rs [`crate::runtime::cost::SHARED_MADE_VALUE`] or
+    /// [`crate::runtime::cost::SHARED_MADE_WIDE_VALUE`]; a loop's step pays [`crate::runtime::cost::SHARED_LOOP_MADE_VALUE`] for any)
     #[doc(hidden)]
     pub made: f64,
 }

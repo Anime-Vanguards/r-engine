@@ -67,7 +67,7 @@ pub fn resume(engine: &Rc<Engine>, id: InstanceId) -> Option<super::super::World
 }
 
 /// The length of SoundId `uri`, read once an engine: an asset id's from `<id>.ogg` or `<id>.mp3` in an `--animations` folder, else
-/// from the download cache, `<state dir>/sounds/<id>` (fetched into it as keyframes are, crate::fetches::have: not `--offline`
+/// from the download cache, `<state dir>/sounds/<id>` (fetched into it as keyframes are, crate::playback::fetches::have: not `--offline`
 /// beyond the worker's own cache); a `rbxasset://sounds/` file from the user's Studio install. None while a live engine
 /// downloads it: the Sound loads at a later step.
 #[doc(hidden)]
@@ -77,7 +77,7 @@ pub fn length_of(engine: &Engine, uri: &Str) -> Option<Result<f64, String>> {
         if let Some(known) = state.sounds.lengths.get(uri) {
             return Some(known.clone());
         }
-        state.sounds.sounds_dir.get_or_insert_with(|| crate::state_dir(&engine.options.repo).join("sounds")).clone()
+        state.sounds.sounds_dir.get_or_insert_with(|| crate::playback::state_dir(&engine.options.repo).join("sounds")).clone()
     };
     let text = String::from_utf8_lossy(uri.as_bytes());
     let mut fetching = false;
@@ -90,27 +90,27 @@ pub fn length_of(engine: &Engine, uri: &Str) -> Option<Result<f64, String>> {
                 return Ok(seconds);
             }
             let file = asset_file(engine, uri).ok_or_else(|| "no Roblox Studio install here holds this file".to_string())?;
-            return crate::sound_length::of_file(&file).map(crate::sound_length::Length::seconds);
+            return crate::playback::sound_length::of_file(&file).map(crate::playback::sound_length::Length::seconds);
         }
-        let asset = crate::content_id::asset(&text).ok_or_else(|| "not an asset id".to_string())?;
-        if let Some(given) = crate::fetches::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
-            return crate::sound_length::of_file(&given).map(crate::sound_length::Length::seconds);
+        let asset = crate::playback::content_id::asset(&text).ok_or_else(|| "not an asset id".to_string())?;
+        if let Some(given) = crate::playback::fetches::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
+            return crate::playback::sound_length::of_file(&given).map(crate::playback::sound_length::Length::seconds);
         }
         let cached = cache.join(asset.file_stem());
-        let stamp = match crate::files::stamp(&cached) {
-            Some(stamp) if !stamp.directory && !crate::fetches::live(engine) => stamp,
+        let stamp = match crate::playback::files::stamp(&cached) {
+            Some(stamp) if !stamp.directory && !crate::playback::fetches::live(engine) => stamp,
             _ => {
-                let wanted = crate::fetches::Wanted { uri: &text, asset, cached: &cached, cache: &cache, again: false, fresh: false };
+                let wanted = crate::playback::fetches::Wanted { uri: &text, asset, cached: &cached, cache: &cache, again: false, fresh: false };
                 // (read on the thread that downloaded it: sound_length keeps it)
-                let prepare = || Some(Box::new(|path: &std::path::Path| drop(crate::sound_length::of_file(path))) as crate::fetches::Prepare);
-                if crate::fetches::have(engine, &wanted, prepare)? == crate::fetches::Have::Fetching {
+                let prepare = || Some(Box::new(|path: &std::path::Path| drop(crate::playback::sound_length::of_file(path))) as crate::playback::fetches::Prepare);
+                if crate::playback::fetches::have(engine, &wanted, prepare)? == crate::playback::fetches::Have::Fetching {
                     fetching = true;
                     return Err(String::new());
                 }
-                crate::files::stamp(&cached).filter(|stamp| !stamp.directory).ok_or_else(|| format!("{}: not found", cached.display()))?
+                crate::playback::files::stamp(&cached).filter(|stamp| !stamp.directory).ok_or_else(|| format!("{}: not found", cached.display()))?
             }
         };
-        crate::sound_length::of_file_stamped(&cached, stamp).map(crate::sound_length::Length::seconds)
+        crate::playback::sound_length::of_file_stamped(&cached, stamp).map(crate::playback::sound_length::Length::seconds)
     })();
     if fetching {
         return None;
@@ -133,16 +133,16 @@ pub fn asset_file(engine: &Engine, uri: &Str) -> Option<std::path::PathBuf> {
         if name.is_empty() || name.contains(['/', '\\', ':']) || name == ".." {
             return None;
         }
-        let folder = crate::player_scripts::install()?.join("content").join("sounds");
+        let folder = crate::playback::player_scripts::install()?.join("content").join("sounds");
         // (no install has the Died sound's uuhhh.mp3: a client plays oof.ogg for it, whose length and PlaybackLoudness it reads)
         let other = name.eq_ignore_ascii_case("uuhhh.mp3").then(|| folder.join("oof.ogg"));
         return [Some(folder.join(name)), other].into_iter().flatten().find(|file| file.is_file());
     }
-    let asset = crate::content_id::asset(&text)?;
-    if let Some(given) = crate::fetches::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
+    let asset = crate::playback::content_id::asset(&text)?;
+    if let Some(given) = crate::playback::fetches::given_file(engine, &asset.file_stem(), &["ogg", "mp3"]) {
         return Some(given);
     }
-    let cache = engine.state.borrow_mut().sounds.sounds_dir.get_or_insert_with(|| crate::state_dir(&engine.options.repo).join("sounds")).clone();
+    let cache = engine.state.borrow_mut().sounds.sounds_dir.get_or_insert_with(|| crate::playback::state_dir(&engine.options.repo).join("sounds")).clone();
     let cached = cache.join(asset.file_stem());
     cached.is_file().then_some(cached)
 }

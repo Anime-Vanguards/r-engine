@@ -37,7 +37,7 @@ pub fn load(engine: &Engine, uri: &str) -> Result<Pixels, String> {
             let cache = crate::state_dir(&engine.options.repo).join("images");
             let cached = cache.join(asset.file_stem());
             if have(engine, uri, asset, &cache, &cached, false)? == Have::Fetching {
-                return Err(crate::animation::source::on_its_way(uri));
+                return Err(r_engine_engine::fetches::on_its_way(uri));
             }
             cached
         }

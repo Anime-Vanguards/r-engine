@@ -1,4 +1,4 @@
-//! What the crate `physics` has of `world`, which itself is in `world`
+//! The `world` operations compiled in `r-engine-engine`.
 
 use super::*;
 use glam::Affine3A;
@@ -44,5 +44,5 @@ pub fn objects_arg(args: &Args, index: usize) -> Result<LuaTable, Flow> {
 
 /// The Workspace's Terrain, made when it is missing (services/starting.rs)
 pub fn terrain(engine: &Engine, workspace: InstanceId) -> Option<InstanceId> {
-    crate::services::starting::terrain(engine, workspace)
+    crate::spatial::services::starting::terrain(engine, workspace)
 }

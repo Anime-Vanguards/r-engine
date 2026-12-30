@@ -86,7 +86,7 @@ pub use r_engine_kinds::world::humanoid::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::world::humanoid::in_engine;
 #[doc(hidden)]
-pub use r_engine_services::world::humanoid::in_services;
+pub use r_engine_engine::dispatch::world::humanoid::in_services;
 pub(crate) use in_kinds::{CLIMBING, JUMPING, RUNNING};
 use in_kinds::{Corpse, Walk};
 pub(crate) use in_engine::SWIMMING;
@@ -498,14 +498,17 @@ struct Frame {
 
 /// Whether the Humanoids' step without physics has nothing to do: the Workspace's were listed and none is in it (scheduler.rs
 /// skip_idle)
-pub(crate) fn idle(state: &State) -> bool {
+#[doc(hidden)]
+#[inline]
+pub fn idle(state: &State) -> bool {
     let humanoids = &state.humanoids;
     humanoids.names.is_none() || (humanoids.scanned && humanoids.placed.is_empty())
 }
 
 /// The Humanoids' step (services/mod.rs: after PreAnimation's handlers, before Stepped's), in the order they came into the Workspace
 /// (a client's own order changes from session to session).
-pub(crate) fn step(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn step(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
     super::physics::humanoid::scale::apply(lua, engine);
     if engine.options.physics {
         super::ownership::update(engine);
@@ -1505,7 +1508,8 @@ fn charge(engine: &Engine, names: &Names, id: InstanceId, [loose, placed]: [f64;
     crate::boundary::add_cost(seconds);
 }
 
-pub(super) fn install(engine: &Rc<Engine>) {
+#[doc(hidden)]
+pub fn install(engine: &Rc<Engine>) {
     let reflection = engine.reflection.clone();
     super::physics::humanoid::scale::install(engine);
     if engine.options.physics && !engine.options.edit_mode() {
@@ -1695,13 +1699,17 @@ pub(super) fn install(engine: &Rc<Engine>) {
 }
 
 /// Model:ScaleTo writes a scale value of a body it sizes itself (services.luau R.ScaleMembers)
-pub(crate) fn write_body_scale(engine: &Engine, value: InstanceId, scale: f64) {
+#[doc(hidden)]
+#[inline]
+pub fn write_body_scale(engine: &Engine, value: InstanceId, scale: f64) {
     super::physics::humanoid::scale::write_sized(engine, value, scale);
 }
 
 /// A script wrote a Humanoid's WalkToPoint the point it holds: as a new point, a walk starts over and MoveDirection goes, with no
 /// WalkToPoint Changed (Studio 0.751, a play test's client and server: tools/parity/probes/humanoid_move.luau `walktopoint the same`)
-pub(crate) fn point_rewritten(engine: &Engine, state: &mut State, id: InstanceId) {
+#[doc(hidden)]
+#[inline]
+pub fn point_rewritten(engine: &Engine, state: &mut State, id: InstanceId) {
     let Some(names) = state.humanoids.names.clone() else { return };
     property_changed(state, &engine.reflection, &names, id, K::WalkToPoint as NameId, engine.options.edit_mode());
 }

@@ -1,10 +1,10 @@
-//! What the crate `world` has of `services::physics`, which itself is in `guiserv`
+//! The `services::physics` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::in_engine::Hooks;
-use crate::instance as core;
-use crate::reflection::Reflection;
-use crate::value::Str;
+use crate::scene::in_engine::Hooks;
+use crate::scene::instance as core;
+use crate::scene::reflection::Reflection;
+use crate::scene::value::Str;
 
 /// The longest group name, in bytes
 #[doc(hidden)]

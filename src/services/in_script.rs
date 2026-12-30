@@ -1,4 +1,4 @@
-//! What the crate `script` has of `services`, which itself is in `services`
+//! The `services` operations compiled in `r-engine-engine`.
 
 use super::*;
 
@@ -29,4 +29,4 @@ pub fn connected(engine: &Engine, user: f64) -> bool {
 }
 
 #[doc(hidden)]
-pub use crate::world::camera::in_script::cast_name;
+pub use crate::runtime::world::camera::in_script::cast_name;

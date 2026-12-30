@@ -1,14 +1,14 @@
-//! What the crate `sound` has of `world::terrain`, which itself is in `kinds`
+//! The `world::terrain` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::in_engine::Engine;
-use crate::lua::Args;
-use crate::lua::Flow;
-use crate::lua::none;
-use crate::lua::raise;
-use crate::lua::values;
-use crate::reflection::EnumItemId;
-use crate::value::Value;
+use crate::playback::in_engine::Engine;
+use crate::playback::lua::Args;
+use crate::playback::lua::Flow;
+use crate::playback::lua::none;
+use crate::playback::lua::raise;
+use crate::playback::lua::values;
+use crate::playback::reflection::EnumItemId;
+use crate::playback::value::Value;
 use glam::IVec3;
 use glam::Vec3;
 use mlua::prelude::*;
@@ -113,14 +113,15 @@ pub fn edit<T>(engine: &Engine, write: impl FnOnce(&mut Voxels) -> T) -> T {
     if let Some(log) = state.loopback_log.as_mut()
         && state.terrain.first_change()
     {
-        log.push(crate::loopback::replicate::Change::Terrain);
+        log.push(crate::playback::loopback::replicate::Change::Terrain);
     }
     done
 }
 
 /// The filled cells of the column at (x, z) between two heights, from the lowest up: where each begins, where what fills it ends (its
 /// occupancy's share of the cell) and its material's name, a slot's base material for a slot of the place's own (world/navigation.rs)
-pub(crate) fn column(engine: &Engine, x: f32, z: f32, low: f32, high: f32) -> Vec<(f32, f32, &'static str)> {
+#[doc(hidden)]
+pub fn column(engine: &Engine, x: f32, z: f32, low: f32, high: f32) -> Vec<(f32, f32, &'static str)> {
     let voxels = store(engine);
     if voxels.is_empty() {
         return Vec::new();
@@ -261,7 +262,7 @@ fn index(at: IVec3, count: IVec3) -> usize {
 #[doc(hidden)]
 pub fn read_voxels(lua: &Lua, engine: &Engine, materials: &Materials, args: &Args) -> Result<LuaMultiValue, Flow> {
     let (lo, count) = voxel_region(args)?;
-    let items = materials.items.iter().map(|&item| crate::lua::enum_item_value(lua, engine, item)).collect::<LuaResult<Vec<_>>>()?;
+    let items = materials.items.iter().map(|&item| crate::playback::lua::enum_item_value(lua, engine, item)).collect::<LuaResult<Vec<_>>>()?;
     let size = LuaValue::Vector(mlua::Vector::new(count.x as f32, count.y as f32, count.z as f32));
     let material_table = lua.create_table()?;
     let occupancy_table = lua.create_table()?;
@@ -298,7 +299,7 @@ pub fn write_voxels(engine: &Engine, materials: &Materials, args: &Args) -> Resu
     let mut cells = vec![Cell::EMPTY; total];
     entries(args.get(3), "materials", "WriteVoxels", count, |at, value| {
         let item = match &value {
-            LuaValue::UserData(ud) => ud.borrow::<crate::lua::types::LEnumItem>().ok().map(|item| item.0),
+            LuaValue::UserData(ud) => ud.borrow::<crate::playback::lua::types::LEnumItem>().ok().map(|item| item.0),
             _ => None,
         };
         match item {
@@ -442,7 +443,7 @@ pub fn write_voxel_channels(lua: &Lua, engine: &Engine, materials: &Materials, a
     if !material.is_nil() {
         entries(&material, "SolidMaterial", METHOD, count, |at, value| {
             let item = match &value {
-                LuaValue::UserData(ud) => ud.borrow::<crate::lua::types::LEnumItem>().ok().map(|item| item.0),
+                LuaValue::UserData(ud) => ud.borrow::<crate::playback::lua::types::LEnumItem>().ok().map(|item| item.0),
                 _ => None,
             };
             match item.and_then(|item| materials.index.get(&item)) {
@@ -533,15 +534,15 @@ pub fn copy_region(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiVa
     };
     let id = {
         let mut state = engine.state.borrow_mut();
-        let id = crate::instance::create_named(&mut state, &engine.reflection, class, "TerrainRegion");
+        let id = crate::playback::instance::create_named(&mut state, &engine.reflection, class, "TerrainRegion");
         if let Some(name) = engine.reflection.name_id("SizeInCells") {
             let vector = rbx_dom_weak::types::Vector3::new(size.x as f32, size.y as f32, size.z as f32);
-            crate::instance::raw_set_silent(&mut state, &engine.reflection, id, name, Value::Vector3(vector));
+            crate::playback::instance::raw_set_silent(&mut state, &engine.reflection, id, name, Value::Vector3(vector));
         }
         state.terrain.regions.insert(id, copied);
         id
     };
-    Ok(values([crate::lua::instance_value(lua, engine, id)?]))
+    Ok(values([crate::playback::lua::instance_value(lua, engine, id)?]))
 }
 
 /// Terrain:PasteRegion(region, corner, pasteEmptyCells): "Applies a chunk of terrain", its lower corner at the cell `corner`,
@@ -549,7 +550,7 @@ pub fn copy_region(lua: &Lua, engine: &Engine, args: &Args) -> Result<LuaMultiVa
 /// region"). A TerrainRegion CopyRegion did not make pastes nothing.
 #[doc(hidden)]
 pub fn paste_region(engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow> {
-    let Some(region) = crate::lua::instance_id(args.get(1)) else { return raise("Argument 1 missing or nil") };
+    let Some(region) = crate::playback::lua::instance_id(args.get(1)) else { return raise("Argument 1 missing or nil") };
     let corner = match args.get(2) {
         LuaValue::UserData(ud) => ud.borrow::<lune_roblox::datatypes::types::Vector3int16>().ok().map(|corner| corner.0),
         _ => None,
@@ -601,7 +602,7 @@ pub fn paste_region(engine: &Engine, args: &Args) -> Result<LuaMultiValue, Flow>
 /// water slots cannot be set" (or "reset", `verb`) for 0 and 1, "slotIndex is out of range" outside 0 to 63
 #[doc(hidden)]
 pub fn writable_slot(lua: &Lua, engine: &Engine, args: &Args, verb: &str) -> Result<u8, Flow> {
-    let index = super::super::camera_moves::int_argument(lua, engine, args, 1)?;
+    let index = crate::spatial::world::camera::in_physics::int_argument(lua, engine, args, 1)?;
     if !(0..SLOTS).contains(&index) {
         return raise("slotIndex is out of range");
     }
@@ -613,7 +614,7 @@ pub fn writable_slot(lua: &Lua, engine: &Engine, args: &Args, verb: &str) -> Res
 
 /// A MaterialVariant named `name` whose BaseMaterial is `base`, anywhere under MaterialService
 #[doc(hidden)]
-pub fn variant_exists(engine: &Engine, terrain: crate::InstanceId, base: EnumItemId, name: &str) -> bool {
+pub fn variant_exists(engine: &Engine, terrain: crate::playback::InstanceId, base: EnumItemId, name: &str) -> bool {
     let reflection = &engine.reflection;
     let (Some(service), Some(variant_class), Some(base_material)) = (reflection.class_id("MaterialService"), reflection.class_id("MaterialVariant"), reflection.name_id("BaseMaterial")) else { return false };
     let state = engine.state.borrow();

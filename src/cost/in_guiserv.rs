@@ -1,4 +1,4 @@
-//! What the crate `guiserv` has of `cost`, which itself is in `base`
+//! Collision group prices, charged by the physics service.
 
 /// A part's CollisionGroup written "", which changes nothing (services/physics.rs), beyond a write that changes nothing
 /// ([`WRITE_QUIET`](super::WRITE_QUIET)): a playing client (Studio 0.747, a part below 0, 100 and 300 WorldModels in the Workspace and in

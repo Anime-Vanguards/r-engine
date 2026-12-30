@@ -1,7 +1,7 @@
-//! What the crate `services` has of `loopback::replicate`, which itself is in `sync`
+//! The `loopback::replicate` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::dom::cframe_bits_eq;
+use crate::dispatch::dom::cframe_bits_eq;
 
 /// A copy's property that holds an instance, as the copy is made: the client's copy of the server's `target`, or nil until that
 /// arrives ([`Unresolved`])
@@ -67,8 +67,8 @@ const COPIED_FLAGS: u16 = flags::STUDIO_ONLY | flags::MATERIALIZED | flags::BUND
 /// What a copy keeps of its original's place in the Studio snapshot and its lazy state: the node (none for a script's
 /// instance) and [`COPIED_FLAGS`]
 #[inline]
-fn studio_of(instance: &crate::dom::Instance) -> (crate::dom::StudioNode, u16) {
-    let node = if instance.flags & flags::SCRIPT_CREATED != 0 { crate::dom::StudioNode::None } else { instance.studio_node() };
+fn studio_of(instance: &crate::dispatch::dom::Instance) -> (crate::dispatch::dom::StudioNode, u16) {
+    let node = if instance.flags & flags::SCRIPT_CREATED != 0 { crate::dispatch::dom::StudioNode::None } else { instance.studio_node() };
     (node, instance.flags & COPIED_FLAGS)
 }
 
@@ -110,13 +110,13 @@ pub fn set_attribute_ref(state: &mut State, copy: InstanceId, name: &Str, target
 /// (properties and attributes holding instances are noted in `refs`, set once every copy is made)
 /// (a `fresh` copy, made for it, takes them as one vector in the server's name order, as Clone gives a copy its own; a
 /// paired one of the client's keeps what it has, a service's camera say; `tag` notes each of its tags: the join's
-/// [`crate::services::tag_added`], a bundle import's copy [`crate::services::note_tag`], as the import itself notes them)
+/// [`crate::dispatch::services::tag_added`], a bundle import's copy [`crate::dispatch::services::note_tag`], as the import itself notes them)
 /// Whether loopback replication shares immutable server `Props::Plan` and `Attributes::Plan`
 /// handles zero-copy with the client when all entries replicate bit-identically
 /// (`R_ENGINE_LOOPBACK_SHARE_PLAN=0` disables).
 fn loopback_share_plan_enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::env_track::cached(crate::env_track::Key::R_ENGINE_LOOPBACK_SHARE_PLAN, &ENABLED, |v| v.map(str::trim) != Some("0"))
+    crate::dispatch::env_track::cached(crate::dispatch::env_track::Key::R_ENGINE_LOOPBACK_SHARE_PLAN, &ENABLED, |v| v.map(str::trim) != Some("0"))
 }
 
 fn can_share_plan_props(
@@ -125,10 +125,10 @@ fn can_share_plan_props(
     filter: &Filter,
     class: ClassId,
     id: InstanceId,
-    table: &crate::project::PlanProps,
+    table: &crate::dispatch::project::PlanProps,
     node: u32,
 ) -> bool {
-    if crate::world::sound::copy_read(state, class, id).is_some() {
+    if crate::dispatch::world::sound::copy_read(state, class, id).is_some() {
         return false;
     }
     for (name, value) in table.iter(node) {
@@ -141,9 +141,9 @@ fn can_share_plan_props(
         if let Value::Dom(variant) = value
             && let rbx_dom_weak::types::Variant::CFrame(cframe) = &**variant
         {
-            let rep = crate::project::received::replicated_cframe(cframe, false);
+            let rep = crate::dispatch::project::received::replicated_cframe(cframe, false);
             if !cframe_bits_eq(&rep, cframe)
-                || crate::lua::instance::stored_cframe(reflection, class, name, &rep).is_some_and(|stored| !cframe_bits_eq(&stored, cframe))
+                || crate::dispatch::lua::instance::stored_cframe(reflection, class, name, &rep).is_some_and(|stored| !cframe_bits_eq(&stored, cframe))
             {
                 return false;
             }
@@ -156,7 +156,7 @@ fn can_share_plan_props(
 /// it gave it that the engine does not model, its mesh, the asset that holds its mesh and the size it was made at among them. A
 /// recording draws the client's copy from them; without them it drew no solid a place saves. Both sides share one block, so a
 /// copy costs no mesh data. Other classes' copies take none: what draws them replicates as properties.
-fn solid_values(reflection: &Reflection, filter: &Filter, instance: &crate::dom::Instance) -> Option<crate::project::Unmodeled> {
+fn solid_values(reflection: &Reflection, filter: &Filter, instance: &crate::dispatch::dom::Instance) -> Option<crate::dispatch::project::Unmodeled> {
     if !instance.has_cold() {
         return None;
     }
@@ -176,10 +176,10 @@ pub fn copy_values(
     let solid = solid_values(reflection, filter, source);
     let share = loopback_share_plan_enabled();
     let shared_props = if fresh && share
-        && let crate::dom::Props::Plan(table, node) = source.props()
+        && let crate::dispatch::dom::Props::Plan(table, node) = source.props()
         && can_share_plan_props(server, reflection, filter, class, from, table, *node)
     {
-        Some(crate::dom::Props::Plan(table.clone(), *node))
+        Some(crate::dispatch::dom::Props::Plan(table.clone(), *node))
     } else {
         None
     };
@@ -199,20 +199,20 @@ pub fn copy_values(
                 props.push((name, value));
             }
         }
-        crate::world::sound::put_read(server, class, from, &mut props);
+        crate::dispatch::world::sound::put_read(server, class, from, &mut props);
         props
     };
     let (attributes, tags) = if source.has_cold() {
         let cold = source.cold();
-        let attributes: crate::dom::Attributes = if share
-            && let crate::dom::Attributes::Plan(table, node) = &cold.attributes
+        let attributes: crate::dispatch::dom::Attributes = if share
+            && let crate::dispatch::dom::Attributes::Plan(table, node) = &cold.attributes
             && table.attributes_portable_unchanged(*node)
         {
-            crate::dom::Attributes::Plan(table.clone(), *node)
+            crate::dispatch::dom::Attributes::Plan(table.clone(), *node)
         } else if cold.attributes.is_empty() {
             Default::default()
         } else {
-            let own: crate::dom::Attributes = cold.attributes.iter().filter_map(|(name, value)| super::super::wire::portable_attribute(value).map(|value| (name.clone(), value))).collect::<Vec<_>>().into();
+            let own: crate::dispatch::dom::Attributes = cold.attributes.iter().filter_map(|(name, value)| super::super::wire::portable_attribute(value).map(|value| (name.clone(), value))).collect::<Vec<_>>().into();
             for (name, value) in own.iter() {
                 if let Value::Instance(target) = value {
                     attribute_refs.push((to, name.clone(), *target));
@@ -232,7 +232,7 @@ pub fn copy_values(
     if let Some(plan_props) = shared_props {
         target.set_props(plan_props);
     } else if fresh {
-        target.set_props(crate::dom::Props::from(props));
+        target.set_props(crate::dispatch::dom::Props::from(props));
     } else {
         for (name, value) in props {
             target.store(name, value);
@@ -260,10 +260,10 @@ pub fn copy_values(
     if !fresh {
         client.dom.note_written(to);
     }
-    crate::derived::copied_file_mesh(client, reflection, to, &[K::MeshId, K::TextureId]);
+    crate::dispatch::derived::copied_file_mesh(client, reflection, to, &[K::MeshId, K::TextureId]);
     client.dom.refresh_name(reflection, to);
-    if let Some(mesh) = crate::meshes_collision::binding(server, from) {
-        crate::meshes_collision::receive(client, to, mesh);
+    if let Some(mesh) = crate::dispatch::meshes_collision::binding(server, from) {
+        crate::dispatch::meshes_collision::receive(client, to, mesh);
     }
     for name in tags.iter() {
         tag(client, to, name);
@@ -272,7 +272,7 @@ pub fn copy_values(
 
 /// What source a client copy of a script gets: a LocalScript's, a ModuleScript's and a Client-context Script's, not a server
 /// Script's
-fn script_source(reflection: &Reflection, instance: &crate::dom::Instance) -> Option<crate::dom::ScriptSource> {
+fn script_source(reflection: &Reflection, instance: &crate::dispatch::dom::Instance) -> Option<crate::dispatch::dom::ScriptSource> {
     let script = instance.cold().script.as_deref()?;
     let class = &*reflection.class(instance.class).name;
     let runs_on_client = match class {
@@ -303,7 +303,7 @@ pub fn replicated_props(state: &State, reflection: &Reflection, filter: &Filter,
             props.push((name, value));
         }
     }
-    crate::world::sound::put_read(state, class, id, &mut props);
+    crate::dispatch::world::sound::put_read(state, class, id, &mut props);
     props
 }
 
@@ -314,7 +314,7 @@ pub fn node_of(state: &State, reflection: &Reflection, filter: &Filter, id: Inst
     let class = instance.class;
     let share = loopback_share_plan_enabled();
     let plan_props = if share
-        && let crate::dom::Props::Plan(table, node) = instance.props()
+        && let crate::dispatch::dom::Props::Plan(table, node) = instance.props()
         && can_share_plan_props(state, reflection, filter, class, id, table, *node)
     {
         Some((table.clone(), *node))
@@ -325,7 +325,7 @@ pub fn node_of(state: &State, reflection: &Reflection, filter: &Filter, id: Inst
     let (attributes, plan_attributes, tags) = if instance.has_cold() {
         let cold = instance.cold();
         let (attributes, plan_attributes) = if share
-            && let crate::dom::Attributes::Plan(table, node) = &cold.attributes
+            && let crate::dispatch::dom::Attributes::Plan(table, node) = &cold.attributes
             && table.attributes_portable_unchanged(*node)
         {
             (Vec::new(), Some((table.clone(), *node)))
@@ -351,7 +351,7 @@ pub fn node_of(state: &State, reflection: &Reflection, filter: &Filter, id: Inst
         plan_attributes,
         tags,
         source: script_source(reflection, instance),
-        mesh: crate::meshes_collision::binding(state, id),
+        mesh: crate::dispatch::meshes_collision::binding(state, id),
         solid: solid_values(reflection, filter, instance),
         json: instance.flags & flags::JSON_MODULE != 0,
         studio,
@@ -391,7 +391,7 @@ pub fn snapshot_import(server: &Engine, filter: &Filter, original: InstanceId, m
         }
         (root, nodes)
     };
-    let groups = crate::services::physics::sent_models(server, nodes.iter().map(|node| node.id));
+    let groups = crate::dispatch::services::physics::sent_models(server, nodes.iter().map(|node| node.id));
     super::super::bridge::Deferred { root, nodes, groups, removed }
 }
 
@@ -436,12 +436,12 @@ pub fn take_deferred(client: &Engine, bridge: &Bridge, copy: InstanceId, deferre
         // (a tag's signal says nothing of an import, whether the copy is in the DataModel already or enters with its tree)
         for (node, &made_copy) in nodes.iter().zip(&made) {
             for tag in &node.tags {
-                crate::services::note_tag(&mut state, made_copy, tag);
+                crate::dispatch::services::note_tag(&mut state, made_copy, tag);
             }
         }
         if placeholder {
             for tag in &root.tags {
-                crate::services::note_tag(&mut state, copy, tag);
+                crate::dispatch::services::note_tag(&mut state, copy, tag);
             }
         }
         for (holder, name, target) in refs {
@@ -451,17 +451,17 @@ pub fn take_deferred(client: &Engine, bridge: &Bridge, copy: InstanceId, deferre
             set_attribute_ref(&mut state, holder, &name, ids.to_client.get(target));
         }
         for &made_copy in &made {
-            crate::world::joints::made_in_place(&mut state, reflection, made_copy);
+            crate::dispatch::world::joints::made_in_place(&mut state, reflection, made_copy);
         }
         if placeholder {
-            crate::world::joints::made_in_place(&mut state, reflection, copy);
+            crate::dispatch::world::joints::made_in_place(&mut state, reflection, copy);
         }
         #[cfg(feature = "bundles")]
         state.project.model_assets.set_remote(copy, Some(std::mem::take(&mut root.waits)));
     }
     for (index, snapshot) in groups {
         if let Some(&made_copy) = made.get(index as usize) {
-            crate::services::physics::apply_model_snapshot(client, made_copy, snapshot);
+            crate::dispatch::services::physics::apply_model_snapshot(client, made_copy, snapshot);
         }
     }
     resolve(client, nodes.iter().map(|node| node.id).zip(made.iter().copied()));
@@ -488,16 +488,16 @@ pub fn take_import(client: &Engine, endpoint: &Endpoint, id: InstanceId, mut imp
     }
     take_deferred(client, &endpoint.bridge, copy, import);
     // (made in place: the client's style pass takes what is below the copy whole, as copy_import's)
-    crate::styles::attached(&mut client.state.borrow_mut(), copy);
+    crate::dispatch::styles::attached(&mut client.state.borrow_mut(), copy);
 }
 
 /// A client copy takes a node's values (instance values noted in `refs`, set once every copy is made): its properties as one
 /// vector in the server's name order, its attributes, tags, source and flags
 #[doc(hidden)]
 pub fn fill_copy(state: &mut State, reflection: &Reflection, copy: InstanceId, node: &mut Node, (refs, attribute_refs): RefLists<'_>) {
-    if let Some(mesh) = node.mesh.take() { crate::meshes_collision::receive(state, copy, mesh); }
+    if let Some(mesh) = node.mesh.take() { crate::dispatch::meshes_collision::receive(state, copy, mesh); }
     let next_props = if let Some((table, idx)) = node.plan_props.take() {
-        crate::dom::Props::Plan(table, idx)
+        crate::dispatch::dom::Props::Plan(table, idx)
     } else {
         let mut props = std::mem::take(&mut node.props);
         props.retain(|(name, value)| match value.as_instance() {
@@ -507,7 +507,7 @@ pub fn fill_copy(state: &mut State, reflection: &Reflection, copy: InstanceId, n
             }
             None => true,
         });
-        crate::dom::Props::from(props)
+        crate::dispatch::dom::Props::from(props)
     };
     let plan_attrs = node.plan_attributes.take();
     if plan_attrs.is_none() {
@@ -520,7 +520,7 @@ pub fn fill_copy(state: &mut State, reflection: &Reflection, copy: InstanceId, n
     let target = state.dom.at_mut(copy);
     target.set_props(next_props);
     if let Some((table, idx)) = plan_attrs {
-        target.set_attributes(crate::dom::Attributes::Plan(table, idx));
+        target.set_attributes(crate::dispatch::dom::Attributes::Plan(table, idx));
     } else if !node.attributes.is_empty() {
         target.set_attributes(std::mem::take(&mut node.attributes).into());
     }
@@ -538,7 +538,7 @@ pub fn fill_copy(state: &mut State, reflection: &Reflection, copy: InstanceId, n
     }
     target.set_studio_node(node.studio);
     target.flags |= node.studio_flags;
-    crate::derived::copied_file_mesh(state, reflection, copy, &[K::MeshId, K::TextureId]);
+    crate::dispatch::derived::copied_file_mesh(state, reflection, copy, &[K::MeshId, K::TextureId]);
     if node.studio_flags & flags::BUNDLE_ROOT != 0 {
         state.dom.note_unready();
     }
@@ -555,7 +555,7 @@ pub fn make_whole(server: &Engine, made: &[InstanceId]) {
             continue;
         }
         if state.dom.at(node).has(flags::LAZY_PENDING) {
-            crate::project::materialize_lazy(&mut state, &server.reflection, node);
+            crate::dispatch::project::materialize_lazy(&mut state, &server.reflection, node);
         }
         state.dom.at(node).children.copy_to(&mut stack);
     }
@@ -620,7 +620,7 @@ pub fn copy_import(server: &Engine, client: &Engine, bridge: &Bridge, original: 
         let placeholder = client_state.dom.at(copy).has(flags::BUNDLE_ROOT);
         if placeholder {
             client_state.dom.set_class(reflection, copy, server_state.dom.at(original).class);
-            copy_values(&server_state, &mut client_state, reflection, &filter, original, copy, true, (&mut refs, &mut attribute_refs), crate::services::note_tag);
+            copy_values(&server_state, &mut client_state, reflection, &filter, original, copy, true, (&mut refs, &mut attribute_refs), crate::dispatch::services::note_tag);
             let (_, kept) = studio_of(server_state.dom.at(original));
             client_state.dom.at_mut(copy).flags &= !((flags::STUDIO_ONLY | flags::BUNDLE_ROOT) & !kept);
             client_state.dom.note_written(copy);
@@ -638,7 +638,7 @@ pub fn copy_import(server: &Engine, client: &Engine, bridge: &Bridge, original: 
             let made_copy = core::create(&mut client_state, reflection, class);
             client_state.dom.attach(made_copy, parent);
             ids.pair(node, made_copy);
-            copy_values(&server_state, &mut client_state, reflection, &filter, node, made_copy, true, (&mut refs, &mut attribute_refs), crate::services::note_tag);
+            copy_values(&server_state, &mut client_state, reflection, &filter, node, made_copy, true, (&mut refs, &mut attribute_refs), crate::dispatch::services::note_tag);
             copied.push((node, made_copy));
             stack.extend(server_state.dom.at(node).children.iter().rev().map(|&child| (child, made_copy)));
         }
@@ -652,23 +652,23 @@ pub fn copy_import(server: &Engine, client: &Engine, bridge: &Bridge, original: 
         }
         // (made in place, as the import made the server's: their joints are indexed as theirs are)
         for &(_, made_copy) in &copied {
-            crate::world::joints::made_in_place(&mut client_state, reflection, made_copy);
+            crate::dispatch::world::joints::made_in_place(&mut client_state, reflection, made_copy);
         }
         if placeholder {
-            crate::world::joints::made_in_place(&mut client_state, reflection, copy);
+            crate::dispatch::world::joints::made_in_place(&mut client_state, reflection, copy);
         }
         // (what still waits at it: loose bundles a look inside imports)
         #[cfg(feature = "bundles")]
         mirror_waiting(&server_state, &mut client_state, &ids, std::iter::once(original));
     }
     // the own collision groups of the WorldModels among them
-    for (index, snapshot) in crate::services::physics::sent_models(server, copied.iter().map(|&(node, _)| node)) {
+    for (index, snapshot) in crate::dispatch::services::physics::sent_models(server, copied.iter().map(|&(node, _)| node)) {
         if let Some(&(_, made_copy)) = copied.get(index as usize) {
-            crate::services::physics::apply_model_snapshot(client, made_copy, snapshot);
+            crate::dispatch::services::physics::apply_model_snapshot(client, made_copy, snapshot);
         }
     }
     // (made in place: the client's style pass takes what is below the copy whole)
-    crate::styles::attached(&mut client.state.borrow_mut(), copy);
+    crate::dispatch::styles::attached(&mut client.state.borrow_mut(), copy);
     resolve(client, copied.iter().copied());
     let count = copied.len() as u64;
     bridge.stats.borrow_mut().created += count;
@@ -678,16 +678,16 @@ pub fn copy_import(server: &Engine, client: &Engine, bridge: &Bridge, original: 
 /// Applies one property write with `state` and `hooks` already held (the value, and what it names that the client lacks: [`received`])
 #[inline]
 #[doc(hidden)]
-pub fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::Hooks, copy: InstanceId, name: NameId, (value, lacks): (Value, Option<InstanceId>), told: Told) {
+pub fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::dispatch::Hooks, copy: InstanceId, name: NameId, (value, lacks): (Value, Option<InstanceId>), told: Told) {
     match lacks {
         Some(target) => state.unresolved.note(copy, name, target),
         None => state.unresolved.written(copy, name),
     }
     let moved = told == Told::Moved;
-    if crate::world::ownership::keeps_own_motion(state, reflection, copy, name, moved) {
+    if crate::dispatch::world::ownership::keeps_own_motion(state, reflection, copy, name, moved) {
         return;
     }
-    let Some(value) = crate::world::ownership::buffer_write(state, reflection, copy, name, value, moved) else { return };
+    let Some(value) = crate::dispatch::world::ownership::buffer_write(state, reflection, copy, name, value, moved) else { return };
     state.ownership.writing_replica_property = true;
     if told != Told::Changed {
         // (a model's stored pivot, which its server's PivotTo or ScaleTo wrote with no Changed of its own: its client hears WorldPivot,
@@ -698,10 +698,10 @@ pub fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::Hoo
             {
                 core::fire_computed_changed(state, reflection, copy, pivot);
             }
-            crate::world::joints::told_quietly(state, reflection, hooks, copy, name);
+            crate::dispatch::world::joints::told_quietly(state, reflection, hooks, copy, name);
         }
-    } else if crate::services::players::is_character(state, copy, name) {
-        crate::services::players::set_character(state, reflection, hooks, copy, value, false, crate::services::players::Spawn::No);
+    } else if crate::dispatch::services::players::is_character(state, copy, name) {
+        crate::dispatch::services::players::set_character(state, reflection, hooks, copy, value, false, crate::dispatch::services::players::Spawn::No);
     } else {
         core::raw_set(state, reflection, hooks, copy, name, value);
     }

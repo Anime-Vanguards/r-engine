@@ -1,4 +1,4 @@
-//! What the crate `sync` has of `scheduler`, which itself is in `engine`
+//! The `scheduler` operations compiled in `r-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -38,25 +38,25 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
         (state.sched.edit_mode, playing && state.sched.cold_tracking)
     };
     if cold {
-        crate::cost::cold_step(lua);
+        crate::session::cost::cold_step(lua);
     }
     if !edit_mode && !engine.options.server() && engine.options.studio {
-        crate::animation::in_services::provider_arrivals(engine);
+        crate::session::animation::in_services::provider_arrivals(engine);
     }
     let start = (|| -> LuaResult<()> {
         flush_deferred(lua, engine)?;
         // A loopback run's receive point (loopback.rs): what the other side sent last frame applies before the legacy
         // resumptions, its events queued for their flush (measured: a remote's handlers run after the legacy wait() resumptions
         // and before PreAnimation; a RemoteFunction's callback and an answered call before those resumptions)
-        crate::loopback::receive(lua, engine)?;
+        crate::session::loopback::receive(lua, engine)?;
         // (`--receive-buffer`: the other side's motion that is due now, world/ownership.rs)
-        crate::world::ownership::show_buffered(engine);
+        crate::session::world::ownership::show_buffered(engine);
         // (a server's network step: kicked players' connections closing and their leaves, services/players.rs)
-        crate::services::players::network_step(lua, engine)?;
+        crate::session::services::players::network_step(lua, engine)?;
         // (the paths computed since: services/pathfinding.rs)
-        crate::services::pathfinding::answer(lua, engine)?;
+        crate::session::services::pathfinding::answer(lua, engine)?;
         // (the unemulated methods' calls since the last frame: lua/stand_ins.rs)
-        crate::lua::stand_ins::answer(lua, engine)?;
+        crate::session::lua::stand_ins::answer(lua, engine)?;
         if !edit_mode {
             // A playing client (measured, Studio 0.744: tools/parity/probes/deferred_points.luau and a wait / spawn
             // chain probe) resumes wait / delay / spawn threads after the render step's PreRender handlers and before
@@ -67,12 +67,12 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
             // frame's own time: a wait() that took two frames returns their length
             run_timers(lua, engine, true, None)?;
             // (a loopback side's unreliable events that found no handler at the receive point: loopback/remotes.rs)
-            crate::loopback::remotes::release_held(engine);
+            crate::session::loopback::remotes::release_held(engine);
         }
         Ok(())
     })();
     // (the paths asked for since the last frame: services/pathfinding.rs)
-    crate::services::pathfinding::take_up(engine);
+    crate::session::services::pathfinding::take_up(engine);
     // time() moves here, at PreAnimation
     let game_delta = {
         let mut state = engine.state.borrow_mut();
@@ -81,10 +81,10 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
     };
     start?;
     if !edit_mode {
-        crate::world::camera_state::sample(engine);
+        crate::session::world::camera_state::sample(engine);
         run_hooks(lua, engine, Phase::Simulation, game_delta)?;
         // (departed players' characters and Players whose time came, destroyed where task.delay threads resume: services/players.rs)
-        crate::services::players::destroy_due(lua, engine, at)?;
+        crate::session::services::players::destroy_due(lua, engine, at)?;
         // (the Heartbeat step begins with the task.wait resumptions: work in them lengthens the next frame's dt, work before them this
         // one's, measured)
         let beat = {
@@ -107,9 +107,9 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
     // (world::joints; play mode applies them after PreSimulation)
     super::super::world::joints::step_transforms(engine);
     super::super::world::joints::unread::all_read(engine);
-    // (animation assets still arrive: crate::animation; and sounds load and play: world/sound.rs, not measured in edit mode)
-    crate::animation::arrivals(engine);
-    if crate::world::sound::step(engine) {
+    // (animation assets still arrive: crate::session::animation; and sounds load and play: world/sound.rs, not measured in edit mode)
+    crate::session::animation::arrivals(engine);
+    if crate::session::world::sound::step(engine) {
         flush_deferred(lua, engine)?;
     }
     // Studio's edit session resumes its timers as a playing client does (measured, Studio 0.748, a plugin's code in the edit
@@ -151,7 +151,7 @@ fn capture(lua: &Lua, engine: &Rc<Engine>, at: f64, event: RecordedEvent) -> Lua
 fn step_recorded(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<bool> {
     // (the boundary profile counts the phases marked in this step in the frame it renders; `run_until` calls this
     // directly when it replays up to a capture, and the capture's last step renders nothing)
-    let _boundary_frame = crate::boundary::Frame::begin();
+    let _boundary_frame = crate::session::boundary::Frame::begin();
     let events = {
         let mut state = engine.state.borrow_mut();
         if state.sched.track_build {
@@ -237,7 +237,7 @@ fn step_recorded(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<bool> {
 pub fn step(lua: &Lua, engine: &Rc<Engine>, duration: Option<f64>) -> LuaResult<()> {
     // (a loopback run's client steps its server too, in the order loopback.rs step_both gives)
     if engine.peer.borrow().is_some() {
-        return crate::loopback::step_pair(lua, engine, duration);
+        return crate::session::loopback::step_pair(lua, engine, duration);
     }
     step_one(lua, engine, duration)
 }
@@ -245,17 +245,17 @@ pub fn step(lua: &Lua, engine: &Rc<Engine>, duration: Option<f64>) -> LuaResult<
 /// [`step`] of this engine alone (a loopback pair steps each of its engines this way)
 pub fn step_one(lua: &Lua, engine: &Rc<Engine>, duration: Option<f64>) -> LuaResult<()> {
     // (the boundary profile's step guard; a recorded clock's `step_recorded` below opens a nested one, which does nothing)
-    let _boundary_frame = crate::boundary::Frame::begin();
+    let _boundary_frame = crate::session::boundary::Frame::begin();
     // (a profile's timeline: one row a frame; off, one thread-local read)
-    if crate::profiler::active() {
-        crate::profiler::frame_begin(engine);
-        let result = step_frame(lua, engine, duration).map(|()| crate::world::ownership::end_frame(engine));
-        crate::profiler::frame_end(engine);
+    if crate::session::profiler::active() {
+        crate::session::profiler::frame_begin(engine);
+        let result = step_frame(lua, engine, duration).map(|()| crate::session::world::ownership::end_frame(engine));
+        crate::session::profiler::frame_end(engine);
         return result;
     }
     step_frame(lua, engine, duration)?;
     // (a play session's side lets go of the bodies it gave away this frame, before its messages go out)
-    crate::world::ownership::end_frame(engine);
+    crate::session::world::ownership::end_frame(engine);
     Ok(())
 }
 
@@ -323,7 +323,7 @@ fn step_frame(lua: &Lua, engine: &Rc<Engine>, duration: Option<f64>) -> LuaResul
 /// stepping. Returns the render steps run (0 or 1).
 pub fn step_display_duration(lua: &Lua, engine: &Rc<Engine>, duration: f64) -> LuaResult<u32> {
     // (the boundary profile's step guard: a step of 0 or 1 render steps counts a frame only if it renders)
-    let _boundary_frame = crate::boundary::Frame::begin();
+    let _boundary_frame = crate::session::boundary::Frame::begin();
     {
         let state = engine.state.borrow();
         if state.sched.recorded.is_some() {
@@ -455,4 +455,28 @@ pub fn run_until(lua: &Lua, engine: &Rc<Engine>, until: f64) -> LuaResult<()> {
         }
         step(lua, engine, None)?;
     }
+}
+
+/// A Heartbeat's handlers (after its resumptions), with delta `delta` (float32), or the real one of a frame that ran over.
+#[doc(hidden)]
+pub fn heartbeat_handlers(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
+    let delta = engine.state.borrow_mut().sched.beat.take().unwrap_or(delta);
+    run_hooks(lua, engine, Phase::Heartbeat, delta)?;
+    // On an Immediate server Heartbeat still sees the preceding value. Its new delta advances
+    // the tween after the handlers, with Changed running before completion (Studio 0.751).
+    if engine.options.server() && engine.state.borrow().sched.immediate_tweens(true) {
+        step_tweens(lua, engine, delta)?;
+    }
+    flush_deferred(lua, engine)?;
+    // (Heartbeat's parallel point, before the log's delivery: lua/actors.rs)
+    r_engine_engine::dispatch::lua::actors::parallel_point(lua, engine)?;
+    // (what the frame's scripts changed of a client's own character's mood: world/character_mood.rs)
+    crate::behaviors::world::character_mood::frame_end(lua, engine);
+    let point = engine.state.borrow_mut().sched.heartbeat_point.take();
+    drop(point);
+    // (a playing client's lines wait for its render step: `render`)
+    if engine.options.server() || engine.state.borrow().sched.edit_mode {
+        deliver_log(lua, engine)?;
+    }
+    Ok(())
 }

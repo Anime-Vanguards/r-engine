@@ -1,7 +1,7 @@
 //! Floor samples in the root's horizontal frame. Geometry comes from the solver at the
 //! current substep, including unanchored supports and parts carried by another assembly.
 use glam::{Affine3A, Vec3};
-use crate::{InstanceId, State, world::{convex, query}};
+use crate::movement::{InstanceId, State, world::{convex, query}};
 use super::super::{body::{Collider, FloorGeometry}, collide::{Pose, Shape}, contact::Material, rows::{BodyId, Step}};
 
 #[doc(hidden)]
@@ -11,7 +11,7 @@ pub use r_engine_engine::world::physics::humanoid::floor::in_engine;
 pub(crate) use in_kinds::{Sensor, Surface, WalkPlane};
 #[doc(hidden)]
 pub use in_kinds::Observation;
-use crate::world::physics::humanoid::floor::in_engine::SensorInEngine as _;
+use crate::movement::world::physics::humanoid::floor::in_engine::SensorInEngine as _;
 
 #[doc(hidden)]
 pub struct Footprint {
@@ -226,7 +226,7 @@ impl Footprint {
 /// held. A Raycast takes the first of exact ties in the same order (world/query.rs raycast, grid_order "ties").
 fn tie_level(step: &Step<'_>, piece: &Collider) -> u8 {
     let (lo, hi) = step.collider_bounds(piece);
-    crate::world::grid::part_level(hi - lo + Vec3::splat(2.0 * crate::world::grid::MARGIN))
+    crate::movement::world::grid::part_level(hi - lo + Vec3::splat(2.0 * crate::movement::world::grid::MARGIN))
 }
 
 #[doc(hidden)]
@@ -259,7 +259,7 @@ impl<'a> FloorRay<'a> {
         match self {
             Self::Mesh { part, half } => {
                 let solid = query::Solid { part: *part, frame: Affine3A::IDENTITY, shape: query::Shape::Box(*half) };
-                crate::meshes_collision::ray::intersect(state, &solid, origin, direction).map(|hit| (hit.time, hit.local_normal))
+                crate::movement::meshes_collision::ray::intersect(state, &solid, origin, direction).map(|hit| (hit.time, hit.local_normal))
             }
             Self::Primitive(shape) => ray(shape, origin, direction),
         }

@@ -342,7 +342,8 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	for (const name of [...plan.standaloneChecks, "r-engine-test-mode", "r-engine-test-solver"]) excludes(name, vm, { allTargets: true });
 	assert.deepEqual(packages.get("r-engine-support").dependencies, [], "support uses only the standard library");
 
-	// World can depend on Physics. The recorder and session driver share the run arguments.
+	// No subsystem may pull a sibling into its build, even through a shared dependency.
+	independent("physics", "script", "world", "anim", "assets", "gui", "sound", "services", "guiserv", "lualib", "motion", "record", "sync", "top");
 	independent("base", "io", "solver", "profiler");
 	independent("vm", "io", "solver", "profiler");
 	independent("vm", "project");
@@ -395,6 +396,8 @@ test("the production library stays within its direct dependency and build depth 
 		assert.ok(length <= plan.maxFoundationDepth, name + " depth " + length + " exceeds " + plan.maxFoundationDepth);
 	}
 	assert.ok(!depths.has("r-engine-test-help"));
+	assert.ok(plan.maxDirectEdges <= 85);
+	assert.ok(plan.maxDepth <= 7);
 	assert.ok(edges <= plan.maxDirectEdges, edges + " direct internal dependencies exceed " + plan.maxDirectEdges);
 	assert.ok(longest <= plan.maxDepth, longest + " packages on the longest production path exceed " + plan.maxDepth);
 });

@@ -7,25 +7,25 @@ pub mod activity {
 pub(crate) mod auto_jump;
 #[doc(hidden)]
 pub mod floor {
-    pub use r_engine_services::world::physics::humanoid::floor::*;
+    pub use crate::movement::world::physics::humanoid::floor::*;
     #[allow(unused_imports)]
     pub(crate) use r_engine_kinds::world::physics::humanoid::floor::in_kinds::{Sensor, Surface, WalkPlane};
 }
 #[doc(hidden)]
 pub mod climb {
-    pub use r_engine_services::world::physics::humanoid::climb::*;
+    pub use crate::movement::world::physics::humanoid::climb::*;
 }
 #[doc(hidden)]
 pub mod motion {
     pub use r_engine_kinds::world::physics::humanoid::motion::*;
     #[doc(hidden)]
     pub mod in_motion;
-    pub use r_engine_services::world::physics::humanoid::motion::in_services;
+    pub use crate::movement::world::physics::humanoid::motion::in_services;
     pub use crate::world::physics::humanoid::motion::in_motion::{clearance, touchdown_speed, drive_speed, pushed_change, AIR_ACCELERATION, walk_velocity, launch_speed, launch_falls_short};
     #[allow(unused_imports)]
     pub(crate) use crate::world::physics::humanoid::motion::in_motion::{traction, turn_decay, lowering_speed, drive_change, pulls_down, upright_speed, PAIRED_SAG};
     #[allow(unused_imports)]
-    pub(crate) use r_engine_services::world::physics::humanoid::motion::in_services::{SUPPORT_SLOP, REST_SPEED};
+    pub(crate) use crate::movement::world::physics::humanoid::motion::in_services::{SUPPORT_SLOP, REST_SPEED};
 }
 pub(in crate::world) mod ragdoll;
 #[doc(hidden)]
@@ -37,9 +37,9 @@ pub mod steady {
     pub use r_engine_kinds::world::physics::humanoid::steady::*;
     #[doc(hidden)]
     pub mod in_motion;
-    pub use r_engine_services::world::physics::humanoid::steady::in_services;
+    pub use crate::movement::world::physics::humanoid::steady::in_services;
     #[allow(unused_imports)]
-    pub(crate) use r_engine_services::world::physics::humanoid::steady::in_services::end_position;
+    pub(crate) use crate::movement::world::physics::humanoid::steady::in_services::end_position;
     #[allow(unused_imports)]
     pub(crate) use crate::world::physics::humanoid::steady::in_motion::after_substep;
     #[allow(unused_imports)]
@@ -53,10 +53,10 @@ pub mod translation {
     pub use r_engine_engine::world::physics::humanoid::translation::*;
     #[doc(hidden)]
     pub mod in_motion;
-    pub use r_engine_services::world::physics::humanoid::translation::in_services;
+    pub use crate::movement::world::physics::humanoid::translation::in_services;
     #[allow(unused_imports)]
     pub(crate) use crate::world::physics::humanoid::translation::in_motion::{enabled, completed};
-    pub use r_engine_services::world::physics::humanoid::translation::in_services::GroupsInServices;
+    pub use crate::movement::world::physics::humanoid::translation::in_services::GroupsInServices;
     #[allow(unused_imports)]
     pub(crate) use r_engine_solver::world::physics::body::BodyId;
     #[allow(unused_imports)]
@@ -77,7 +77,7 @@ pub use r_engine_kinds::world::physics::humanoid::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::world::physics::humanoid::in_engine;
 #[doc(hidden)]
-pub use r_engine_services::world::physics::humanoid::in_services;
+pub use crate::movement::world::physics::humanoid::in_services;
 pub(crate) mod in_motion;
 use in_kinds::{Names, material_reach};
 #[doc(hidden)]

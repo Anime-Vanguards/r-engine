@@ -1,9 +1,9 @@
-//! What the crate `services` has of `services::context_actions`, which itself is in `guiserv`
+//! The `services::context_actions` operations compiled in `r-engine-engine`.
 
 use super::*;
-use crate::instance as core;
-use crate::scheduler::Ran;
-use crate::scheduler::Report;
+use crate::dispatch::instance as core;
+use crate::dispatch::scheduler::Ran;
+use crate::dispatch::scheduler::Report;
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
@@ -45,7 +45,7 @@ fn passes(names: &Names, value: Option<&LuaValue>) -> bool {
 #[doc(hidden)]
 pub fn charge(engine: &Engine, seconds: f64) {
     engine.state.borrow().sched.charge(seconds);
-    crate::boundary::add_cost(seconds);
+    crate::dispatch::boundary::add_cost(seconds);
 }
 
 /// Runs `handler` for the action `name`, on a thread of its own: whether it passed the input on. `nested`: inside a script's call (a
@@ -54,11 +54,11 @@ pub fn charge(engine: &Engine, seconds: f64) {
 pub fn run(lua: &Lua, engine: &Rc<Engine>, names: &Names, (name, handler): (&Str, &Handler), state: EnumItemId, object: LuaValue, nested: bool) -> LuaResult<bool> {
     let Some(function) = &handler.function else { return Ok(false) };
     let thread = lua.create_thread(function.clone())?;
-    crate::scripts::adopt_if(lua, &thread, handler.binder.as_ref());
-    if !crate::scripts::may_resume(&engine.state.borrow(), &thread) {
+    crate::dispatch::scripts::adopt_if(lua, &thread, handler.binder.as_ref());
+    if !crate::dispatch::scripts::may_resume(&engine.state.borrow(), &thread) {
         return Ok(false);
     }
-    crate::lua::globals::memory_category_from(lua, &thread, handler.binder.as_ref());
+    crate::dispatch::lua::globals::memory_category_from(lua, &thread, handler.binder.as_ref());
     let args = (lua.create_string(name.as_bytes())?, enum_item_value(lua, engine, state)?, object).into_lua_multi(lua)?;
     let ran = if nested { scheduler::resume_own(lua, engine, &thread, args, Report::Callback) } else { scheduler::resume_apart(lua, engine, &thread, args, Report::Callback) };
     Ok(match ran {
@@ -86,7 +86,7 @@ pub fn cancel(lua: &Lua, engine: &Rc<Engine>, names: &Names, name: &Str, handler
     let object = {
         let mut dom = engine.state.borrow_mut();
         dom.sched.charge(cost::ACTION_CANCELLED);
-        crate::boundary::add_cost(cost::ACTION_CANCELLED);
+        crate::dispatch::boundary::add_cost(cost::ACTION_CANCELLED);
         let object = core::create_named(&mut dom, reflection, class, "InputObject");
         let zero = Value::Vector3(dom::Vector3::new(0.0, 0.0, 0.0));
         let input_none = names.input_none.map_or(Value::Nil, Value::EnumItem);

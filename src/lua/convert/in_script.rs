@@ -1,7 +1,7 @@
-//! What the crate `script` has of `lua::convert`, which itself is in `engine`
+//! The `lua::convert` operations compiled in `r-engine-engine`.
 
 use super::dom_to_lua;
-use crate::{Engine, lua::types::{LContent, LFont}, value::Value};
+use crate::runtime::{Engine, lua::types::{LContent, LFont}, value::Value};
 use lune_roblox::datatypes::create as lune_create;
 use lune_roblox::datatypes::types as lune;
 use mlua::prelude::*;
@@ -57,12 +57,12 @@ pub fn to_lua(lua: &Lua, engine: &Engine, value: &Value) -> LuaResult<LuaValue> 
                     return super::super::bindable::rebuild_in(lua, engine, &copied.0, false);
                 }
                 // (a loopback run's received table or buffer: each handler rebuilds its own, loopback/copier.rs)
-                if tid == TypeId::of::<crate::loopback::wire::Delivered>()
-                    && let Ok(delivered) = userdata.borrow::<crate::loopback::wire::Delivered>()
+                if tid == TypeId::of::<crate::runtime::loopback::wire::Delivered>()
+                    && let Ok(delivered) = userdata.borrow::<crate::runtime::loopback::wire::Delivered>()
                 {
                     return match &*delivered.0 {
-                        crate::loopback::wire::Wire::Buffer(bytes) => lua.create_buffer(&bytes[..]).map(LuaValue::Buffer),
-                        wire => crate::loopback::copier::rebuild_table(lua, engine, wire, &|id| Some(id)),
+                        crate::runtime::loopback::wire::Wire::Buffer(bytes) => lua.create_buffer(&bytes[..]).map(LuaValue::Buffer),
+                        wire => crate::runtime::loopback::copier::rebuild_table(lua, engine, wire, &|id| Some(id)),
                     };
                 }
             }

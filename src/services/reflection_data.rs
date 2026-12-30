@@ -77,7 +77,7 @@ pub struct Parameter {
     pub name: Box<str>,
     #[doc(hidden)]
     pub ty: Type,
-    /// Its DefaultValue as the dump encodes it (crate::value::decode_default reads it), when it has one
+    /// Its DefaultValue as the dump encodes it (crate::dispatch::value::decode_default reads it), when it has one
     #[doc(hidden)]
     pub default: Option<serde_json::Value>,
 }
@@ -198,7 +198,8 @@ impl Data {
     }
 
     /// Whether `class` is `ancestor` or one of its subclasses
-    pub(crate) fn is_a(&self, mut class: u32, ancestor: u32) -> bool {
+    #[doc(hidden)]
+    pub fn is_a(&self, mut class: u32, ancestor: u32) -> bool {
         loop {
             if class == ancestor {
                 return true;
@@ -223,7 +224,7 @@ static DATA: OnceLock<Data> = OnceLock::new();
 /// The classes, read on first use (a few milliseconds; their members wait for a query that needs them).
 #[doc(hidden)]
 pub fn data() -> &'static Data {
-    DATA.get_or_init(|| build(crate::data::REFLECTION, crate::data::REFLECTION_SECURITY))
+    DATA.get_or_init(|| build(crate::dispatch::data::REFLECTION, crate::dispatch::data::REFLECTION_SECURITY))
 }
 
 // The files' shapes. An empty table is `[]` in data/reflection.json (Studio's JSONEncode) and `{}` in the other.

@@ -1,4 +1,4 @@
-//! What the crate `gui` has of `scheduler`, which itself is in `engine`
+//! The `scheduler` operations compiled in `r-engine-engine`.
 
 use super::*;
 use std::rc::Rc;
@@ -15,7 +15,7 @@ pub fn release_render_signals(engine: &Rc<Engine>, pass_events: Vec<QueuedJob>) 
     if !state.styles.pass.state_roots.is_empty() || !state.styles.pass.held.is_empty() {
         let behind = state.sched.deferred.len();
         drop(state);
-        crate::styles::state_pass(engine);
+        crate::gui_state::styles::state_pass(engine);
         let mut state = engine.state.borrow_mut();
         let sched = &mut state.sched;
         if !pass_events.is_empty() {
@@ -65,7 +65,7 @@ pub fn frame_idle(engine: &Rc<Engine>) -> Option<u32> {
     if !engine.options.server() || engine.options.physics || engine.peer.borrow().is_some() || engine.loopback().is_some() {
         return None;
     }
-    if crate::profiler::active() || profile::active() || crate::boundary::active() || crate::luau_profile::active_here() {
+    if crate::gui_state::profiler::active() || profile::active() || crate::gui_state::boundary::active() || crate::gui_state::luau_profile::active_here() {
         return None;
     }
     let hooks = {
@@ -83,7 +83,7 @@ pub fn frame_idle(engine: &Rc<Engine>) -> Option<u32> {
         if waiting || !sched.steady() {
             return None;
         }
-        if !crate::services::players::idle(&state) || state.sounds.characters.is_some() || !crate::styles::pass_idle(&state) {
+        if !crate::gui_state::services::players::idle(&state) || state.sounds.characters.is_some() || !crate::gui_state::styles::pass_idle(&state) {
             return None;
         }
         sched.idle_hooks.clone()

@@ -8,7 +8,7 @@ mod conversion;
 mod digest;
 
 /// This crate and those below it. (What stands above can't take part in reading a clip.)
-const CRATES: &[&str] = &["support", "base", "io", "vm", "luacore", "project", "solver", "kinds", "engine", "script", "physics", "world", "anim"];
+const CRATES: &[&str] = &["support", "base", "io", "vm", "luacore", "project", "solver", "kinds", "engine", "anim"];
 
 fn main() {
     let mut material = digest::material(conversion::INPUTS, CRATES);

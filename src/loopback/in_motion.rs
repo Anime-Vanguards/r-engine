@@ -1,4 +1,4 @@
-//! What the crate `motion` has of `loopback`, which itself is in `sync`
+//! The `loopback` operations compiled in `r-engine`.
 
 use super::*;
 
@@ -10,7 +10,7 @@ use super::*;
 /// the same connection: its ClientReplicator goes, and what it fires reached nobody before either.
 #[doc(hidden)]
 pub fn kicked_itself(client: &Engine) {
-    crate::services::starting::close_own_connection(&mut client.state.borrow_mut());
+    crate::startup::services::starting::close_own_connection(&mut client.state.borrow_mut());
     let Some(endpoint) = client.loopback().filter(|endpoint| endpoint.side == Side::Client) else { return };
     let bridge = &endpoint.bridge;
     if !bridge.joined.get() || bridge.left.get() || bridge.cut.get() {
@@ -22,6 +22,6 @@ pub fn kicked_itself(client: &Engine) {
         return;
     }
     if let (Some((player, _)), Some((_, server))) = (bridge.player.get(), client.peer_server()) {
-        crate::services::players::kicked_itself(&mut server.state.borrow_mut(), player, bridge.latency);
+        crate::startup::services::players::kicked_itself(&mut server.state.borrow_mut(), player, bridge.latency);
     }
 }

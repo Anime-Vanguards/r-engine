@@ -1,4 +1,4 @@
-//! What the crate `world` has of `world::joints`, which itself is in `physics`
+//! The `world::joints` operations compiled in `r-engine-engine`.
 
 use super::*;
 use glam::Affine3A;
@@ -55,7 +55,7 @@ pub fn install(engine: &Rc<Engine>) {
     let (motor, motor6d) = (class("Motor"), class("Motor6D"));
     // (measured with a part between two anchored parts, each linked by a kind, in both orders: Studio 0.747, a playing client and its
     // server, rigid_constraints.luau)
-    let is = |info: &crate::reflection::ClassInfo, class: Option<ClassId>| class.is_some_and(|class| info.is_a(class));
+    let is = |info: &crate::scene::reflection::ClassInfo, class: Option<ClassId>| class.is_some_and(|class| info.is_a(class));
     let ranks = reflection
         .classes
         .iter()
@@ -135,10 +135,10 @@ pub fn install(engine: &Rc<Engine>) {
     for text in ["Material", "CustomPhysicalProperties", "Shape"] {
         put(name(text), watch::MASS);
     }
-    if crate::derived::material_variant_physics() {
+    if crate::scene::derived::material_variant_physics() {
         put(name("MaterialVariant"), watch::MASS);
     }
-    for id in [massless, root_priority, size, crate::K::Name as NameId] {
+    for id in [massless, root_priority, size, crate::scene::K::Name as NameId] {
         put(Some(id), watch::ROOTS);
     }
     put(Some(anchored), watch::ANCHORED);
@@ -155,10 +155,10 @@ pub fn install(engine: &Rc<Engine>) {
     drop(state);
     engine.hooks.borrow_mut().instance_freed.push(Box::new(forget));
     if let Some(root_name) = name("AssemblyRootPart") {
-        engine.behaviors.borrow_mut().add_getter(base_part, root_name, crate::services::getter(|lua, engine, id| {
+        engine.behaviors.borrow_mut().add_getter(base_part, root_name, crate::scene::services::getter(|lua, engine, id| {
             let root = shown_root(&mut engine.state.borrow_mut(), &engine.reflection, id);
             match root {
-                Some(root) => crate::lua::instance_value(lua, engine, root).map_err(crate::lua::Flow::from),
+                Some(root) => crate::scene::lua::instance_value(lua, engine, root).map_err(crate::scene::lua::Flow::from),
                 None => Ok(mlua::Value::Nil),
             }
         }));
@@ -167,7 +167,7 @@ pub fn install(engine: &Rc<Engine>) {
         engine.behaviors.borrow_mut().add_setter(motor, desired, Rc::new(move |lua, engine, id, value| {
             let class = engine.state.borrow().dom.at(id).class;
             let Some(info) = engine.reflection.class_property(class, desired).cloned() else { return Ok(()) };
-            if let Value::Number(angle) = crate::lua::convert::coerce(lua, engine, &info, &value)? {
+            if let Value::Number(angle) = crate::scene::lua::convert::coerce(lua, engine, &info, &value)? {
                 aim(engine, id, angle as f32, false);
             }
             Ok(())
@@ -471,10 +471,10 @@ pub fn move_alone(state: &mut State, reflection: &Reflection, hooks: &Hooks, par
         Some((assembly, index, _)) => (links.iter().filter(|(_, other)| whole.place.get(other).is_some_and(|&(at, _)| at as usize == index)).count(), assembly.nodes.len()),
         None => (0, 1),
     };
-    let work = crate::cost::joints_rewritten(rewritten, inside.min(rewritten), parts);
+    let work = crate::scene::cost::joints_rewritten(rewritten, inside.min(rewritten), parts);
     if work > 0.0 {
         state.sched.charge(work);
-        crate::boundary::add_cost(work);
+        crate::scene::boundary::add_cost(work);
     }
     // (moved within its assembly, the part reads its velocity at its new place, and the assembly its centre's)
     state.joints.regroup(part);
@@ -644,7 +644,7 @@ pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) -> u
         found.settled.set(true);
         refresh_centres(state, &setup, &found);
     }
-    let work = crate::cost::assembly_moved(carried, between);
+    let work = crate::scene::cost::assembly_moved(carried, between);
     if work > 0.0 {
         state.sched.charge_priced(work);
     }
@@ -672,13 +672,13 @@ pub fn joins_again(engine: &Engine, world: InstanceId) {
 pub struct Surfaces {
     /// RightSurface and LeftSurface, TopSurface and BottomSurface, BackSurface and FrontSurface: by a face's axis, its + side first
     faces: [[Option<NameId>; 2]; 3],
-    weld: Option<crate::reflection::EnumItemId>,
-    glue: Option<crate::reflection::EnumItemId>,
-    studs: Option<crate::reflection::EnumItemId>,
-    inlet: Option<crate::reflection::EnumItemId>,
-    universal: Option<crate::reflection::EnumItemId>,
+    weld: Option<crate::scene::reflection::EnumItemId>,
+    glue: Option<crate::scene::reflection::EnumItemId>,
+    studs: Option<crate::scene::reflection::EnumItemId>,
+    inlet: Option<crate::scene::reflection::EnumItemId>,
+    universal: Option<crate::scene::reflection::EnumItemId>,
     /// Hinge, Motor and SteppingMotor, each with the class it makes (Rotate, RotateV, RotateP)
-    turning: [(Option<crate::reflection::EnumItemId>, Option<ClassId>); 3],
+    turning: [(Option<crate::scene::reflection::EnumItemId>, Option<ClassId>); 3],
     weld_class: Option<ClassId>,
     glue_class: Option<ClassId>,
     snap_class: Option<ClassId>,
@@ -707,7 +707,7 @@ impl Surfaces {
         }
     }
 
-    fn surface(&self, state: &State, part: InstanceId, face: super::super::faces::Face) -> Option<crate::reflection::EnumItemId> {
+    fn surface(&self, state: &State, part: InstanceId, face: super::super::faces::Face) -> Option<crate::scene::reflection::EnumItemId> {
         let name = self.faces[face.axis][if face.side > 0 { 0 } else { 1 }]?;
         state.dom.raw_get(part, name).and_then(Value::as_enum)
     }
@@ -724,7 +724,7 @@ impl Surfaces {
             return None;
         }
         let (mine, yours) = (self.surface(state, part, face), self.surface(state, other, theirs));
-        let turning = |surface: Option<crate::reflection::EnumItemId>| {
+        let turning = |surface: Option<crate::scene::reflection::EnumItemId>| {
             surface.and_then(|surface| self.turning.iter().find(|&&(item, _)| item == Some(surface)).and_then(|&(_, class)| class))
         };
         if let Some(class) = turning(mine) {
@@ -733,8 +733,8 @@ impl Surfaces {
         if let Some(class) = turning(yours) {
             return Some(SurfaceJoint { class, turning: true, others: true });
         }
-        let either = |item: Option<crate::reflection::EnumItemId>| item.is_some() && (mine == item || yours == item);
-        let snaps = |surface: Option<crate::reflection::EnumItemId>| surface.is_some() && [self.studs, self.inlet, self.universal].contains(&surface);
+        let either = |item: Option<crate::scene::reflection::EnumItemId>| item.is_some() && (mine == item || yours == item);
+        let snaps = |surface: Option<crate::scene::reflection::EnumItemId>| surface.is_some() && [self.studs, self.inlet, self.universal].contains(&surface);
         let class = if either(self.weld) {
             self.weld_class
         } else if either(self.glue) {

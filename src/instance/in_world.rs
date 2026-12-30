@@ -1,9 +1,9 @@
-//! What the crate `world` has of `instance`, which itself is in `engine`
+//! The `instance` operations compiled in `r-engine-engine`.
 
 use super::*;
 
 /// RawSet with notifications (signals queue; hooks run) on an engine handle.
-pub fn set_property(engine: &crate::Engine, id: InstanceId, name: NameId, value: Value) -> bool {
+pub fn set_property(engine: &crate::scene::Engine, id: InstanceId, name: NameId, value: Value) -> bool {
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
     raw_set(&mut state, &engine.reflection, &hooks, id, name, value)
@@ -48,12 +48,12 @@ pub fn notify_changed(
 ) {
     // (a GuiObject's Interactable: GuiState's Changed first, styles/mod.rs; a GuiState: the state before the frame's first change)
     if name == state.styles.interactable {
-        crate::styles::before_changed(state, reflection, hooks, id, old.as_ref());
+        crate::scene::styles::before_changed(state, reflection, hooks, id, old.as_ref());
     } else if name == state.styles.gui_state {
-        crate::styles::gui_state_changing(state, id, old.as_ref());
+        crate::scene::styles::gui_state_changing(state, id, old.as_ref());
     }
     // (a SpecialMesh given a mesh or a texture is a FileMesh, its MeshType's events first: derived::file_mesh)
-    if let Some(file_mesh) = crate::derived::file_mesh(reflection, state.dom.at(id).class, name) {
+    if let Some(file_mesh) = crate::scene::derived::file_mesh(reflection, state.dom.at(id).class, name) {
         raw_set(state, reflection, hooks, id, K::MeshType as NameId, file_mesh);
     }
     let mark = state.sched.deferred_mark();
@@ -66,7 +66,7 @@ pub fn notify_changed(
 pub fn notify_changed_hooks(state: &mut State, reflection: &Reflection, hooks: &Hooks, id: InstanceId, name: NameId, old: Option<Value>, mark: usize) {
     // (a text object's ContentText follows its Text with its own events: gui/rich_text.rs)
     if name == K::Text as NameId {
-        crate::gui::rich_text::text_changed(state, reflection, id);
+        crate::scene::gui::rich_text::text_changed(state, reflection, id);
     }
     hooks.run_property_changed(state, id, name);
     super::super::services::body_colors::property_changed(state, reflection, hooks, id, name);
@@ -76,7 +76,7 @@ pub fn notify_changed_hooks(state: &mut State, reflection: &Reflection, hooks: &
         && !state.sched.child_waiters_empty()
         && let Some(parent) = state.dom.at(id).parent
     {
-        crate::scheduler::child_named(state, parent, id);
+        crate::scene::scheduler::child_named(state, parent, id);
     }
     // (CreateCollection's collections: services/collections.rs)
     if state.collection.handles.has_live() {

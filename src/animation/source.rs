@@ -521,11 +521,7 @@ fn local_clip(engine: &Engine, loading: &Loading, id: u64) -> Result<Option<Foun
     Ok(None)
 }
 
-/// Why a file that is on its way cannot be read yet, for a caller that did not wait for it
-#[doc(hidden)]
-pub fn on_its_way(uri: &str) -> String {
-    format!("{uri}: still downloading")
-}
+pub use r_engine_engine::fetches::on_its_way;
 
 /// What stands for the content of `root` and its descendants: their classes, names, stored properties, attributes and
 /// tags, in order. Two instances built the same way have the same; a property that holds an instance counts as set,

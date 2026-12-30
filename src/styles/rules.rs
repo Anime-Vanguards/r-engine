@@ -40,7 +40,7 @@ use super::{
     Names,
     codec::{self, DEFAULT_TRANSITION, Held, Table, Transition, Transitions},
 };
-use crate::{
+use crate::gui_state::{
     ClassId, Engine, InstanceId, NameId, Reflection, State,
     instance as core,
     lua::{
@@ -161,7 +161,7 @@ const FACES: [(&str, u8, u8); 6] = [("Right", 1, 1), ("Top", 2, 2), ("Back", 4, 
 /// A Faces or an Axes, which the prelude makes (lua/prelude.luau `ProxyFields`), as its bits; None for any other value
 fn flags(engine: &Engine, userdata: &LuaAnyUserData) -> Option<Value> {
     let fields: LuaFunction = engine.prelude().exports.get("ProxyFields").ok()?;
-    let (kind, held) = crate::lua::shared_table::engine_work(engine, || fields.call::<(Option<String>, Option<LuaTable>)>(userdata.clone())).ok()?;
+    let (kind, held) = crate::gui_state::lua::shared_table::engine_work(engine, || fields.call::<(Option<String>, Option<LuaTable>)>(userdata.clone())).ok()?;
     let axes = match kind.as_deref() {
         Some("Faces") => false,
         Some("Axes") => true,
@@ -181,7 +181,7 @@ fn flags(engine: &Engine, userdata: &LuaAnyUserData) -> Option<Value> {
 fn flags_value(lua: &Lua, engine: &Engine, kind: &str, holds: impl Fn(u8, u8) -> bool) -> LuaResult<LuaValue> {
     let names = lua.create_sequence_from(FACES.iter().filter(|&&(_, face, axis)| holds(face, axis)).map(|&(name, ..)| name))?;
     let make: LuaFunction = engine.prelude().exports.get("ProxyFromFields")?;
-    crate::lua::shared_table::engine_work(engine, || make.call((kind, names)))
+    crate::gui_state::lua::shared_table::engine_work(engine, || make.call((kind, names)))
 }
 
 /// A value as a rule or a condition keeps it, or why not
@@ -319,7 +319,7 @@ fn tween_info(lua: &Lua, engine: &Engine, transition: &Transition) -> LuaResult<
 pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors, names: &Names) {
     let reflection = engine.reflection.clone();
     let names = *names;
-    let mut add = |class: ClassId, name: &str, function: crate::services::MethodFn| {
+    let mut add = |class: ClassId, name: &str, function: crate::gui_state::services::MethodFn| {
         if let Some(name) = reflection.name_id(name) {
             behaviors.add_method(class, name, function);
             behaviors.check_arguments(class, name);

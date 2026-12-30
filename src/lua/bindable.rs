@@ -48,7 +48,7 @@ use std::ffi::{c_int, c_void};
 use std::rc::Rc;
 
 use super::Ret;
-use crate::{Engine, value::Value};
+use crate::runtime::{Engine, value::Value};
 
 #[doc(hidden)]
 pub use r_engine_kinds::lua::bindable::in_kinds;
@@ -510,7 +510,7 @@ pub fn copied_for(lua: &Lua, engine: &Engine, values: LuaMultiValue, height: usi
             if price > 0.0 {
                 let price = 2.0 * price;
                 engine.state.borrow().sched.charge(price);
-                crate::boundary::add_cost(price);
+                crate::runtime::boundary::add_cost(price);
             }
         }
         return Ok(values);
@@ -534,7 +534,7 @@ pub fn copied_for(lua: &Lua, engine: &Engine, values: LuaMultiValue, height: usi
     if price > 0.0 {
         let price = 2.0 * price;
         engine.state.borrow().sched.charge(price);
-        crate::boundary::add_cost(price);
+        crate::runtime::boundary::add_cost(price);
     }
     Ok(out)
 }

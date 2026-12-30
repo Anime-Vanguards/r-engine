@@ -1,4 +1,4 @@
-//! What the crate `motion` has of `lua::instance`, which itself is in `lualib`
+//! The `lua::instance` operations compiled in `r-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -46,7 +46,7 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                 return raise(format!("{class}.OnIncomingMessage can only be implemented on the client"));
             }
             // (a loopback run refuses the other side's callback, and runs the invokes that waited for this one)
-            crate::loopback::remotes::setting_callback(engine, name)?;
+            crate::startup::loopback::remotes::setting_callback(engine, name)?;
             let old = {
                 let mut state = engine.state.borrow_mut();
                 let callbacks = state.dom.at_mut(id).cold_mut().callbacks.vec_mut();
@@ -64,11 +64,11 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                 engine.state.borrow_mut().sched.invoke_found(id);
             }
             if engine.loopback.borrow().is_some() && matches!(value, LuaValue::Function(_)) {
-                crate::loopback::remotes::callback_set(lua, engine, id)?;
+                crate::startup::loopback::remotes::callback_set(lua, engine, id)?;
             }
             // (its thread takes the setting thread's memory category at every run, once categories are in use, and a script's thread's
             // owner tag and globals: lua/bindable.rs, scripts.rs)
-            if super::super::globals::memory_categories_set() || crate::scripts::scripted(&lua.current_thread()) {
+            if super::super::globals::memory_categories_set() || crate::startup::scripts::scripted(&lua.current_thread()) {
                 super::super::bindable::callback_set(lua, value)?;
             }
             return Ok(());
@@ -88,7 +88,7 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                 if let Some(setter) = setter {
                     // (a part's version: a setter that stores nothing new on the part leaves it; for any other instance the dom's
                     // count of writes anywhere, which a setter that stores nothing new leaves; a Parent write moves or keeps its parent)
-                    let part = engine.reflection.class(class).flags & crate::reflection::class_flags::BASE_PART != 0;
+                    let part = engine.reflection.class(class).flags & crate::startup::reflection::class_flags::BASE_PART != 0;
                     let (version, written, kept) = {
                         let state = engine.state.borrow();
                         let target = if value.is_nil() { Some(None) } else { instance_id(value).map(Some) };
@@ -96,7 +96,7 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                         (part.then(|| state.dom.at(id).version), state.dom.write_version, kept)
                     };
                     setter(lua, engine, id, value.clone())?;
-                    crate::world::physics::humanoid::scale::in_services::resize_asked(engine);
+                    crate::startup::world::physics::humanoid::scale::in_services::resize_asked(engine);
                     // (a behaviour's setter stores through the engine: priced as a write that changed, a part's with the WorldModels
                     // above it, unless it left the part as it was (the value it holds, a CollisionGroup of "" or of the name it has):
                     // that write changes nothing and pays nothing more, as a playing client's (Studio 0.747, a part below 0, 100 and 300
@@ -117,13 +117,13 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                         };
                     let property = engine.reflection.name(name);
                     let (placed, levels) = if changed && part {
-                        crate::world::placement(&state.dom, &engine.reflection, engine.world().workspace, id)
+                        crate::startup::world::placement(&state.dom, &engine.reflection, engine.world().workspace, id)
                     } else {
                         (changed && camera_placed(engine, &state, class, id), 0)
                     };
                     // (a Parent setter's move pays its levels itself: set_parent; a CollisionGroup setter that changed the part's
                     // CollisionGroupId made one more change: services/physics.rs wrote_id)
-                    let id_changed = crate::services::physics::wrote_id(engine, name);
+                    let id_changed = crate::startup::services::physics::wrote_id(engine, name);
                     let levels = if name == K::Parent as NameId {
                         0.0
                     } else if changed {
@@ -135,8 +135,8 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
                         // (a part's Position written what it holds walks what is above it: cost.rs POSITION_KEPT_LEVEL)
                         if part && property == "Position" && !state.sched.is_muted() {
                             let (above, _) = part_ancestry(engine, &state, class, id).unwrap_or_default();
-                            let (_, worlds) = crate::world::placement(&state.dom, &engine.reflection, engine.world().workspace, id);
-                            f64::from(above.levels().saturating_sub(1)) * crate::cost::POSITION_KEPT_LEVEL + f64::from(worlds) * crate::cost::POSITION_KEPT_WORLD_LEVEL
+                            let (_, worlds) = crate::startup::world::placement(&state.dom, &engine.reflection, engine.world().workspace, id);
+                            f64::from(above.levels().saturating_sub(1)) * crate::startup::cost::POSITION_KEPT_LEVEL + f64::from(worlds) * crate::startup::cost::POSITION_KEPT_WORLD_LEVEL
                         } else {
                             0.0
                         }
@@ -173,7 +173,7 @@ fn assign_member(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, key: &LuaValue,
 }
 
 /// A script's property write: [`set_property`], charged to the work clock by what Studio spends on it
-/// (crate::cost::write: the property, whether it changed, whether the instance is in the workspace).
+/// (crate::startup::cost::write: the property, whether it changed, whether the instance is in the workspace).
 pub fn script_set_property(engine: &Engine, id: InstanceId, name: NameId, mut value: Value) -> bool {
     let class = engine.state.borrow().dom.at(id).class;
     let plan = write_plan(engine, class, name);
@@ -192,7 +192,7 @@ pub fn script_set_property_planned(engine: &Engine, id: InstanceId, name: NameId
         return script_set_property_pre_store(engine, id, name, value, plan);
     }
     // (a rig's scale is held at its least value)
-    let held = name == K::Value as NameId && matches!(value, Value::Number(number) if crate::world::physics::humanoid::scale::write_held(engine, id, number));
+    let held = name == K::Value as NameId && matches!(value, Value::Number(number) if crate::startup::world::physics::humanoid::scale::write_held(engine, id, number));
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
     let changed = held || core::raw_set(&mut state, &engine.reflection, &hooks, id, name, value);
@@ -201,7 +201,7 @@ pub fn script_set_property_planned(engine: &Engine, id: InstanceId, name: NameId
     // (a scale's Value or Name, or a Humanoid's AutomaticScalingEnabled: the body is sized before the write returns)
     if state.humanoids.scales.asked {
         drop(state);
-        crate::world::physics::humanoid::scale::in_services::resize_asked(engine);
+        crate::startup::world::physics::humanoid::scale::in_services::resize_asked(engine);
     }
     changed
 }
@@ -221,36 +221,36 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
         value = size_as_stored(engine, id, name, value);
     }
     if flags & wf::HUMANOID_HEALTH != 0 {
-        value = crate::world::humanoid::as_stored(engine, id, name, value);
+        value = crate::startup::world::humanoid::as_stored(engine, id, name, value);
     }
     if flags & wf::TEXT_LOCALIZED != 0
         && let Value::String(text) = &value
     {
         let bytes = text.as_bytes();
         let text = String::from_utf8_lossy(bytes);
-        input = Some(TextWrite { bytes: bytes.len(), lookup: crate::cost::lettered_text(&text).then(|| text.chars().count()) });
+        input = Some(TextWrite { bytes: bytes.len(), lookup: crate::startup::cost::lettered_text(&text).then(|| text.chars().count()) });
     }
     if flags & (wf::PLAYER_CHARACTER | wf::SOUND_SCRIPT) != 0 {
         let state = engine.state.borrow();
         if flags & wf::PLAYER_CHARACTER != 0 {
-            character = crate::services::players::is_character(&state, id, name);
+            character = crate::startup::services::players::is_character(&state, id, name);
         }
         if flags & wf::SOUND_SCRIPT != 0 {
-            sound = crate::world::sound::written(&state, id, name, &value);
+            sound = crate::startup::world::sound::written(&state, id, name, &value);
         }
     }
     if character || sound.is_some() {
         let (changed, sound_price) = if character {
-            (crate::services::players::write_character(engine, id, value), None)
+            (crate::startup::services::players::write_character(engine, id, value), None)
         } else {
             let (time, to) = sound.unwrap();
-            let (changed, mut price) = crate::world::sound::script_write(engine, id, name, (time, to));
+            let (changed, mut price) = crate::startup::world::sound::script_write(engine, id, name, (time, to));
             if engine.options.server() && (time || changed) && !to.is_nan() {
                 let state = engine.state.borrow();
-                if crate::world::sound::fast_is_loaded(&state, id) != Some(true) {
-                    let replicated = crate::loopback::replicate::in_lualib::replication(engine, &state, id);
-                    let inside = replicated.is_some() || crate::world::sound::in_data_model(&state, engine.world().game, id);
-                    price = crate::cost::unloaded_sound_write(time, changed, replicated, inside);
+                if crate::startup::world::sound::fast_is_loaded(&state, id) != Some(true) {
+                    let replicated = crate::startup::loopback::replicate::in_lualib::replication(engine, &state, id);
+                    let inside = replicated.is_some() || crate::startup::world::sound::in_data_model(&state, engine.world().game, id);
+                    price = crate::startup::cost::unloaded_sound_write(time, changed, replicated, inside);
                 }
             }
             (changed, Some(price))
@@ -265,7 +265,7 @@ fn script_set_property_pre_store(engine: &Engine, id: InstanceId, name: NameId, 
     drop(hooks);
     // (a Humanoid's WalkToPoint written the point it holds still starts a walk: world/humanoid.rs point_rewritten)
     if !changed && flags & wf::HUMANOID_HEALTH != 0 && name == K::WalkToPoint as NameId {
-        crate::world::humanoid::point_rewritten(engine, &mut state, id);
+        crate::startup::world::humanoid::point_rewritten(engine, &mut state, id);
     }
     finish_script_write(engine, &state, id, name, changed, None, input, plan);
     changed

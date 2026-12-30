@@ -1,4 +1,4 @@
-//! What the crate `world` has of `derived`, which itself is in `engine`
+//! The `derived` operations compiled in `r-engine-engine`.
 
 use super::*;
 use rbx_dom_weak::types as dom;
@@ -10,7 +10,7 @@ use std::rc::Rc;
 pub fn shown_brick_color(value: &Value) -> Option<dom::Color3> {
     let Value::Dom(variant) = value else { return None };
     let Variant::BrickColor(brick) = &**variant else { return None };
-    Some(crate::services::body_colors::in_project::brick_color(*brick))
+    Some(crate::scene::services::body_colors::in_project::brick_color(*brick))
 }
 
 #[doc(hidden)]

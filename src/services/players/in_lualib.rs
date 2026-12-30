@@ -1,4 +1,4 @@
-//! What the crate `lualib` has of `services::players`, which itself is in `services`
+//! The `services::players` operations compiled in `r-engine`.
 
 use super::*;
 use mlua::prelude::*;
@@ -13,8 +13,8 @@ use std::rc::Rc;
 /// client is connected (joined or waiting to); once that client left or was cut off, its user may join again under the same
 /// UserId, as a player with no client (Roblox lets a user who left join the same server again).
 #[doc(hidden)]
-pub fn join(lua: &Lua, engine: &Rc<Engine>, mut profile: Rc<crate::client_profile::ClientProfile>, own: bool) -> Result<InstanceId, String> {
-    let players = crate::services::get_service(engine, engine.world().game, "Players").map_err(|_| "the run has no Players".to_string())?;
+pub fn join(lua: &Lua, engine: &Rc<Engine>, mut profile: Rc<crate::rigs::client_profile::ClientProfile>, own: bool) -> Result<InstanceId, String> {
+    let players = crate::rigs::services::get_service(engine, engine.world().game, "Players").map_err(|_| "the run has no Players".to_string())?;
     let class = engine.reflection.class_id("Player").ok_or("no Player class")?;
     {
         let state = engine.state.borrow();
@@ -53,14 +53,14 @@ pub fn join(lua: &Lua, engine: &Rc<Engine>, mut profile: Rc<crate::client_profil
     let player = {
         let mut state = engine.state.borrow_mut();
         let player = core::create_named(&mut state, &engine.reflection, class, profile.identity.name());
-        crate::lua::globals::set_identity(&mut state, &engine.reflection, player, &profile);
+        crate::rigs::lua::globals::set_identity(&mut state, &engine.reflection, player, &profile);
         player
     };
     if !own {
-        crate::lua::stubs::add_joined_profile(lua, engine, profile).map_err(|error| error.to_string())?;
+        crate::rigs::lua::stubs::add_joined_profile(lua, engine, profile).map_err(|error| error.to_string())?;
     }
     let muted = Muted::raise(&engine.state.borrow().sched.muted);
-    let joined = crate::lua::instance::set_parent(engine, player, Some(players));
+    let joined = crate::rigs::lua::instance::set_parent(engine, player, Some(players));
     drop(muted);
     joined.map_err(|_| "the player cannot join".to_string())?;
     Ok(player)

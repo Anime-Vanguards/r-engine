@@ -1,7 +1,7 @@
-//! What the crate `guiserv` has of `services`, which itself is in `services`
+//! The `services` operations compiled in `r-engine`.
 
 use super::*;
-use crate::{InstanceId, State};
+use crate::input::{InstanceId, State};
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
@@ -14,13 +14,13 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
     let mut behaviors = engine.behaviors.borrow_mut();
     let n = |name: &str| reflection.name_id(name);
     // (a host layer's TextService:GetTextSize, measuring with real fonts, replaces this one)
-    crate::text_measure::install(engine, &mut behaviors);
+    crate::input::text_measure::install(engine, &mut behaviors);
 
     for class_name in ["TextLabel", "TextButton", "TextBox"] {
         let Some(class) = class(&reflection, class_name) else { continue };
         // (its Text as it shows, rich markup read: gui/rich_text.rs; a host layer that parses rich text may give its own)
         behaviors.add_getter(class, K::ContentText as NameId, getter(|lua, engine, id| {
-            let shown = crate::gui::rich_text::content_text(&engine.state.borrow(), &engine.reflection, id);
+            let shown = crate::input::gui::rich_text::content_text(&engine.state.borrow(), &engine.reflection, id);
             Ok(LuaValue::String(lua.create_string(shown)?))
         }));
         if let Some(name) = n("LocalizedText") {
@@ -349,7 +349,7 @@ impl GuiImages {
         let image = reflection.name_id("Image")?;
         let visible = reflection.name_id("Visible")?;
         let enabled = reflection.name_id("Enabled")?;
-        let has_part = move |reflection: &crate::reflection::Reflection, state: &State, node| {
+        let has_part = move |reflection: &crate::input::reflection::Reflection, state: &State, node| {
             let target = match state.dom.raw_get(node, adornee) {
                 Some(Value::Instance(id)) => Some(*id),
                 _ => state.dom.at(node).parent,
@@ -458,7 +458,7 @@ impl GuiImages {
         let render = images.clone();
         let idle = images.clone();
         engine.state.borrow_mut().sched.add_idle_hook(
-            crate::scheduler::Phase::Render,
+            crate::input::scheduler::Phase::Render,
             Rc::new(move |_, engine, _| {
                 let state = engine.state.borrow();
                 let Self { pending, loaded, first_draw, hidden, unpresented, presented } = &mut *render.borrow_mut();
@@ -508,7 +508,7 @@ impl GuiImages {
                 *hidden = (!waiting && (!pending.is_empty() || !unpresented.is_empty())).then_some(versions);
                 Ok(())
             }),
-            crate::scheduler::IdleHook {
+            crate::input::scheduler::IdleHook {
                 idle: Rc::new(move |engine| {
                     let state = engine.state.borrow();
                     let images = idle.borrow();

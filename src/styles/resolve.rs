@@ -51,12 +51,12 @@ use super::{
     selector::{self, Element, Group, Selector},
     transition::{self, Running, Timing},
 };
-use crate::{ClassId, Engine, InstanceId, NameId, Reflection, State, instance as core, value::{Str, Value}};
+use crate::gui_state::{ClassId, Engine, InstanceId, NameId, Reflection, State, instance as core, value::{Str, Value}};
 
 #[doc(hidden)]
 pub use r_engine_kinds::styles::resolve::in_kinds;
 #[doc(hidden)]
-pub use r_engine_engine::styles::resolve::in_engine;
+pub use crate::styles::resolve::in_engine;
 pub(crate) mod in_gui;
 pub(crate) use in_kinds::{ParentPseudo, PassScratch, Prop, PseudoGroup, RunKey};
 use in_kinds::{Change, RuleApplied, get};
@@ -64,7 +64,7 @@ use in_kinds::{Change, RuleApplied, get};
 pub use in_kinds::{Entry, HeldSignals, StyleStore};
 #[doc(hidden)]
 pub use in_engine::{Cascade, Compiled, Pass, RuleCache, RunningSet};
-use crate::styles::resolve::in_gui::PassScratchInGui as _;
+use crate::gui_state::styles::resolve::in_gui::PassScratchInGui as _;
 
 /// Sets (Some) or removes (None) a value by name in a sorted list
 fn put(values: &mut Vec<(NameId, Value)>, name: NameId, value: Option<Value>) {
@@ -116,7 +116,7 @@ impl Element for WalkStates<'_> {
     fn state(&self, state: &State, id: InstanceId) -> Option<u8> {
         let inst = state.dom.at(id);
         let class = inst.class;
-        if self.reflection.class(class).flags & crate::reflection::class_flags::GUI_OBJECT == 0 {
+        if self.reflection.class(class).flags & crate::gui_state::reflection::class_flags::GUI_OBJECT == 0 {
             return None;
         }
         let ni = if let Some(&(last_id, last_ni)) = self.path.last()
@@ -313,7 +313,7 @@ impl Cx<'_> {
     /// descendants NonInteractable)
     #[inline]
     fn own_non_interactable(&mut self, state: &State, ni_off: &FxHashSet<InstanceId>, id: InstanceId, class: ClassId) -> bool {
-        if self.reflection.class(class).flags & crate::reflection::class_flags::GUI_OBJECT == 0 {
+        if self.reflection.class(class).flags & crate::gui_state::reflection::class_flags::GUI_OBJECT == 0 {
             return false;
         }
         let own_off = match state.dom.at(id).stored(self.names.interactable) {
@@ -1071,7 +1071,7 @@ impl Cx<'_> {
                 // (a pseudo-instance made or gone: every value it has or had; a layer hears it as its Parent changing)
                 let made_or_gone = a.is_none() || b.is_none();
                 if made_or_gone {
-                    self.buf.change_pseudo.push((class, crate::reflection::K::Parent as NameId));
+                    self.buf.change_pseudo.push((class, crate::gui_state::reflection::K::Parent as NameId));
                 }
                 diff_into(a.unwrap_or(&[]), b.unwrap_or(&[]), reach || made_or_gone, |name| self.buf.change_pseudo.push((class, name)));
             }
@@ -1441,7 +1441,7 @@ fn release(engine: &Rc<Engine>) {
         held.extend(keyed.into_iter().map(|(_, entry)| entry));
     }
     let styled = state.styles.styled.clone();
-    let mut signal_buf: Vec<(NameId, crate::signal::SignalId)> = Vec::new();
+    let mut signal_buf: Vec<(NameId, crate::gui_state::signal::SignalId)> = Vec::new();
     for entry in &held {
         let Some(instance) = state.dom.get(entry.id) else { continue };
         if !instance.has_cold() {
@@ -1489,7 +1489,7 @@ fn run_pass_ready(engine: &Rc<Engine>, state_only: bool) {
     let (names, styled, _muted) = {
         let state = engine.state.borrow();
         let (Some(names), Some(styled)) = (state.styles.names, state.styles.styled.clone()) else { return };
-        (names, styled, crate::scheduler::Muted::raise(&state.sched.muted))
+        (names, styled, crate::gui_state::scheduler::Muted::raise(&state.sched.muted))
     };
     let server = engine.options.server();
     let warnings = {

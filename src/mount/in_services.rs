@@ -1,4 +1,4 @@
-//! What the crate `services` has of `mount`, which itself is in `motion`
+//! The `mount` operations compiled in `r-engine-engine`.
 
 use super::*;
 use std::rc::Rc;
@@ -26,7 +26,7 @@ impl MountingInServices for Mounting {
             project::mount_http(engine, http, engine.options.http_enabled);
         }
         if self.rigs.take().is_some() {
-            crate::world::physics::humanoid::scale::in_services::rigs_mounted(engine);
+            crate::dispatch::world::physics::humanoid::scale::in_services::rigs_mounted(engine);
             services::accessories::loose_saved(engine);
         }
         self.phase(engine, "studio hierarchy");
@@ -48,7 +48,7 @@ impl MountingInServices for Mounting {
 /// The body of [`Mounting::finish`]: the linker binds the method to it
 #[doc(hidden)]
 #[unsafe(export_name = "r_engine_door_Mounting_finish")]
-pub static MOUNTING_FINISH: r_engine_engine::mount::in_engine::MountingFinish = <Mounting as MountingInServices>::finish;
+pub static MOUNTING_FINISH: crate::mount::in_engine::MountingFinish = <Mounting as MountingInServices>::finish;
 
 /// Methods of `DomTemplate` that need what only this crate and those above it have
 #[doc(hidden)]
@@ -66,4 +66,4 @@ impl DomTemplateInServices for DomTemplate {
 /// The body of [`DomTemplate::finish`]: the linker binds the method to it
 #[doc(hidden)]
 #[unsafe(export_name = "r_engine_door_DomTemplate_finish")]
-pub static DOMTEMPLATE_FINISH: r_engine_engine::mount::in_engine::DomTemplateFinish = <DomTemplate as DomTemplateInServices>::finish;
+pub static DOMTEMPLATE_FINISH: crate::mount::in_engine::DomTemplateFinish = <DomTemplate as DomTemplateInServices>::finish;

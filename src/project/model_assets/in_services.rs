@@ -1,4 +1,4 @@
-//! What the crate `services` has of `project::model_assets`, which itself is in `project`
+//! The `project::model_assets` operations compiled in `r-engine-engine`.
 
 use super::*;
 
@@ -14,14 +14,14 @@ pub fn mount(engine: &Engine, roots: &[String], chosen: &ModelAssetsOverride) {
     let Some(project) = roots.iter().map(Path::new).filter_map(Path::parent)
         .find(|root| {
             let manifest = root.join(MANIFEST);
-            crate::files::note(&manifest);
-            crate::boot_pack::has_file(&manifest.to_string_lossy()).unwrap_or_else(|| manifest.is_file())
+            crate::dispatch::files::note(&manifest);
+            crate::dispatch::boot_pack::has_file(&manifest.to_string_lossy()).unwrap_or_else(|| manifest.is_file())
         }) else {
         engine.warn(NO_MANIFEST);
         return;
     };
     let mut source = engine.take_bundle_source().unwrap_or_else(|| Box::new(AssetWorker::new(&engine.options.repo, engine.options.offline)));
-    let catalog = match crate::timing::time("bundles: catalog", || source.catalog(project)) {
+    let catalog = match crate::dispatch::timing::time("bundles: catalog", || source.catalog(project)) {
         Ok(catalog) => catalog,
         Err(error) => { engine.warn(format!("modelAssets: {error}")); return; }
     };
@@ -77,7 +77,7 @@ fn import(engine: &Engine, id: InstanceId, own_only: bool) {
     // (a loopback client's copy of a server instance where bundles wait: the server imports them, and the copy takes what that
     // made)
     if engine.state.borrow().project.model_assets.waits_remotely(id) {
-        crate::loopback::lazy::import_on_server(engine, id, own_only);
+        crate::dispatch::loopback::lazy::import_on_server(engine, id, own_only);
         return;
     }
     // (a freed instance's bundles are gone with it; a destroyed one a script still holds takes its own bundle's root, as the
@@ -104,7 +104,7 @@ fn import(engine: &Engine, id: InstanceId, own_only: bool) {
         import_root(engine, engine, id, &own);
         // (a loopback server's: its client's copy takes the root too)
         if engine.loopback.borrow().is_some() {
-            crate::loopback::lazy::bundle_imported(engine, id, &[]);
+            crate::dispatch::loopback::lazy::bundle_imported(engine, id, &[]);
         }
         return;
     }
@@ -129,7 +129,7 @@ fn import(engine: &Engine, id: InstanceId, own_only: bool) {
         } else {
             // (the bundle `id` stands for before the members other bundles put in it)
             let mut keys = std::mem::take(pending);
-            crate::sort::by_key(&mut keys, |key| is_loose(key));
+            crate::dispatch::sort::by_key(&mut keys, |key| is_loose(key));
             keys
         };
         if pending.is_empty() {
@@ -143,23 +143,23 @@ fn import(engine: &Engine, id: InstanceId, own_only: bool) {
         assets.imported.extend(keys.iter().cloned());
         (keys, source, assets.project.clone(), assets.decoding.clone(), assets.shape)
     };
-    let rigs = crate::world::physics::humanoid::scale::in_services::rigs_before(engine);
+    let rigs = crate::dispatch::world::physics::humanoid::scale::in_services::rigs_before(engine);
     // (a loopback server: the children `id` had, so its client's copy takes what the import made and took out, and nothing else)
     let before: Option<Vec<InstanceId>> = engine.loopback.borrow().is_some().then(|| engine.state.borrow().dom.at(id).children.to_vec());
     for key in keys {
-        let ahead = crate::timing::time("bundles: decoded ahead", || decoding.as_ref().and_then(|decoding| decoding.take(&key)));
+        let ahead = crate::dispatch::timing::time("bundles: decoded ahead", || decoding.as_ref().and_then(|decoding| decoding.take(&key)));
         let result = match ahead {
-            // (a plan kept across runs is copied to this thread's long-lived heap: crate::alloc)
+            // (a plan kept across runs is copied to this thread's long-lived heap: crate::dispatch::alloc)
             Some((path, converted)) => converted.map(|(plan, notes)| (path.clone(), kept_unless_noted(engine, &path, plan, &notes))),
-            None => crate::timing::time("bundles: fetch", || source.bundle(&project, &key)).and_then(|path| plan_for(engine, &path).map(|plan| (path, plan))),
+            None => crate::dispatch::timing::time("bundles: fetch", || source.bundle(&project, &key)).and_then(|path| plan_for(engine, &path).map(|plan| (path, plan))),
         };
         // (a plan that lost its memory since it was read is made again, before anything is made of it)
         let result = result.and_then(|(path, plan)| if plan.whole() { Ok((path, plan)) } else { plan_for(engine, &path).map(|plan| (path, plan)) });
         match &result {
-            Ok((path, _)) => crate::files::note(path),
+            Ok((path, _)) => crate::dispatch::files::note(path),
             Err(error) => {
-                crate::files::note_unchecked("a bundle failed to load");
-                crate::output::diagnostic(&format!("r-engine: bundle {key} did not load: {error}"));
+                crate::dispatch::files::note_unchecked("a bundle failed to load");
+                crate::dispatch::output::diagnostic(&format!("r-engine: bundle {key} did not load: {error}"));
             }
         }
         match result.map(|(_, plan)| plan) {
@@ -169,10 +169,10 @@ fn import(engine: &Engine, id: InstanceId, own_only: bool) {
     }
     engine.state.borrow_mut().project.model_assets.source = Some(source);
     // (in the game these stood in the place from its start, which resizes the rigs it holds)
-    crate::world::physics::humanoid::scale::in_services::rigs_made(engine, rigs);
+    crate::dispatch::world::physics::humanoid::scale::in_services::rigs_made(engine, rigs);
     // (a loopback server's instance its client holds a copy of: the copy takes what the import made)
     if let Some(before) = before {
-        crate::loopback::lazy::bundle_imported(engine, id, &before);
+        crate::dispatch::loopback::lazy::bundle_imported(engine, id, &before);
     }
 }
 
@@ -192,7 +192,7 @@ pub fn before_parent(engine: &Engine, id: InstanceId, parent: InstanceId) {
         let holds = moving.flags & (flags::LAZY_ABOVE | flags::BUNDLE_ROOT) != 0;
         let enters = holds && (state.dom.is_home(parent) || state.dom.home(parent).is_some());
         // (entering or leaving the DataModel while CollectionService signals are connected: the tags they listen for)
-        let listened = if holds { crossing_tags(&state, id, crate::services::in_data_model(&state, parent)) } else { Vec::new() };
+        let listened = if holds { crossing_tags(&state, id, crate::dispatch::services::in_data_model(&state, parent)) } else { Vec::new() };
         if holds {
             mark_above(&mut state, parent);
         }
@@ -233,10 +233,10 @@ pub fn before_leaving(engine: &Engine, id: InstanceId) {
 /// The tags the CollectionService signals connected for `id`'s subtree crossing the DataModel's edge listen for, when it is to be
 /// in the DataModel (`will`) and is not now, or the other way (none when it stays on its side, or no signal is connected)
 fn crossing_tags(state: &State, id: InstanceId, will: bool) -> Vec<Str> {
-    if !state.collection.tagged_signals() || crate::services::in_data_model(state, id) == will {
+    if !state.collection.tagged_signals() || crate::dispatch::services::in_data_model(state, id) == will {
         return Vec::new();
     }
-    crate::services::listened_tags(state, will)
+    crate::dispatch::services::listened_tags(state, will)
 }
 
 /// The bundles waiting in `id`'s subtree whose instances carry one of `tags`, imported before the subtree enters or leaves the
@@ -260,7 +260,7 @@ fn crossing_listened(engine: &Engine, id: InstanceId, tags: &[Str]) {
         return;
     }
     let mut keys: Vec<String> = waiting.iter().flat_map(|(_, keys)| keys.iter().cloned()).collect();
-    crate::sort::ord(&mut keys);
+    crate::dispatch::sort::ord(&mut keys);
     keys.dedup();
     let remote = engine.state.borrow().project.model_assets.waits_remotely(waiting[0].0);
     // (a server on a thread of its own: asked there, after its frame: loopback/mod.rs on_server)
@@ -322,7 +322,7 @@ pub fn import_tagged(engine: &Engine, tag: Option<&str>) {
         (assets.pending.is_empty(), !assets.remote.is_empty())
     };
     if remote {
-        crate::loopback::lazy::import_tagged_on_server(engine, tag);
+        crate::dispatch::loopback::lazy::import_tagged_on_server(engine, tag);
     }
     if idle {
         return;
@@ -399,7 +399,7 @@ fn withhold_by_policy(engine: &Engine) {
         let aliases: Vec<(String, String)> = assets.aliases.iter().map(|(key, model)| (key.clone(), model.clone())).collect();
         (policy, aliases)
     };
-    crate::sort::by(&mut aliases, |a, b| a.0.cmp(&b.0));
+    crate::dispatch::sort::by(&mut aliases, |a, b| a.0.cmp(&b.0));
     let withheld = match policy_verdicts(engine, &policy, &aliases) {
         Ok(withheld) => withheld,
         Err(problem) => {
@@ -415,7 +415,7 @@ fn withhold_by_policy(engine: &Engine) {
 
 /// The aliases (key, model) that policy module `policy` withholds ([`withhold_by_policy`]), or why it could not say
 fn policy_verdicts(engine: &Engine, policy: &str, aliases: &[(String, String)]) -> Result<Vec<String>, String> {
-    let lua = crate::lua::raw::engine_lua(engine).ok_or("the run's Luau is not running")?;
+    let lua = crate::dispatch::lua::raw::engine_lua(engine).ok_or("the run's Luau is not running")?;
     let mut segments = policy.split('.');
     let service = segments.next().unwrap_or_default();
     let mut module = services::find_service(engine, engine.world().game, service).ok_or_else(|| format!("no service {service}"))?;
@@ -426,8 +426,8 @@ fn policy_verdicts(engine: &Engine, policy: &str, aliases: &[(String, String)]) 
     if !engine.reflection.is_a(class, "ModuleScript") {
         return Err(format!("a {}, not a ModuleScript", engine.reflection.class(class).name));
     }
-    let failed = |error: mlua::Error| crate::scheduler::error_message(&error);
-    let exports = crate::lua::modules::require(&lua, engine, module).map_err(|error| format!("requiring it failed: {}", failed(error)))?;
+    let failed = |error: mlua::Error| crate::dispatch::scheduler::error_message(&error);
+    let exports = crate::dispatch::lua::modules::require(&lua, engine, module).map_err(|error| format!("requiring it failed: {}", failed(error)))?;
     let ask = match &exports {
         mlua::Value::Table(table) => table.get::<mlua::Value>("IsUnavailable").ok(),
         _ => None,
@@ -476,7 +476,7 @@ fn install_alias(engine: &Engine, key: &str, model: &str) {
             state.dom.attach(copy, parent);
             // (made in place as the bundles are: its joints are indexed as theirs are)
             for node in std::iter::once(copy).chain(state.dom.descendants(copy)) {
-                crate::world::joints::made_in_place(&mut state, &engine.reflection, node);
+                crate::dispatch::world::joints::made_in_place(&mut state, &engine.reflection, node);
             }
         }
         copy
@@ -493,7 +493,7 @@ fn install_alias(engine: &Engine, key: &str, model: &str) {
 /// The child `name` of `at` as a script finds it: what waits there imported first, and a bundle's placeholder made the
 /// bundle's instance.
 fn child_of(engine: &Engine, at: InstanceId, name: &str) -> Option<InstanceId> {
-    crate::lua::instance::materialize(engine, at);
+    crate::dispatch::lua::instance::materialize(engine, at);
     let child = engine.state.borrow().dom.find_child(at, name.as_bytes())?;
     if engine.state.borrow().dom.at(child).has(flags::BUNDLE_ROOT) {
         reveal(engine, child);

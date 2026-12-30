@@ -1,13 +1,13 @@
-//! What the crate `anim` has of `world::terrain_cells`, which itself is in `world`
+//! The `world::terrain_cells` operations compiled in `r-engine-world`.
 
 use super::*;
-use crate::in_engine::Engine;
-use crate::lua::convert;
-use crate::lua::values;
-use crate::services::context_actions::in_anim::int_argument;
-use crate::services::in_anim::method;
-use crate::services::in_engine::MethodFn;
-use crate::services::in_engine::getter;
+use crate::views::in_engine::Engine;
+use crate::views::lua::convert;
+use crate::views::lua::values;
+use crate::views::services::context_actions::in_anim::int_argument;
+use crate::views::services::in_anim::method;
+use crate::views::services::in_engine::MethodFn;
+use crate::views::services::in_engine::getter;
 use glam::IVec3;
 use glam::Vec3;
 use std::rc::Rc;

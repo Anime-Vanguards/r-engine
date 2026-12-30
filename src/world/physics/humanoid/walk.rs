@@ -25,7 +25,7 @@ pub mod slice {
     pub use r_engine_engine::world::physics::humanoid::walk::slice::*;
     #[doc(hidden)]
     pub mod in_motion;
-    pub use r_engine_services::world::physics::humanoid::walk::slice::in_services;
+    pub use crate::movement::world::physics::humanoid::walk::slice::in_services;
     #[allow(unused_imports)]
     pub(crate) use crate::world::physics::humanoid::walk::slice::in_motion::stage;
     #[allow(unused_imports)]
@@ -49,7 +49,7 @@ pub use r_engine_kinds::world::physics::humanoid::walk::in_kinds;
 #[doc(hidden)]
 pub use r_engine_engine::world::physics::humanoid::walk::in_engine;
 #[doc(hidden)]
-pub use r_engine_services::world::physics::humanoid::walk::in_services;
+pub use crate::movement::world::physics::humanoid::walk::in_services;
 use in_kinds::{Filter, Reach, Walk};
 use in_engine::{Runner, record_control};
 #[doc(hidden)]

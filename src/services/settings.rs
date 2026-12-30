@@ -27,7 +27,7 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{Behaviors, FIRST, find_service, getter, method, strings};
-use crate::{
+use crate::dispatch::{
     ClassId, Engine, InstanceId, K, NameId, Reflection,
     dom::flags,
     instance as core,
@@ -209,7 +209,7 @@ pub fn plugin_manager(engine: &Engine) -> Option<InstanceId> {
 }
 
 /// One of settings()'s services, with its values, as the root's child (parent-locked, made without events as a service is).
-fn add_service(state: &mut crate::State, reflection: &Reflection, root: InstanceId, class_name: &str, name: &str) -> Option<InstanceId> {
+fn add_service(state: &mut crate::dispatch::State, reflection: &Reflection, root: InstanceId, class_name: &str, name: &str) -> Option<InstanceId> {
     let class = reflection.class_id(class_name)?;
     let service = core::create_named(state, reflection, class, name);
     for (owner, property, setting) in VALUES.iter().chain(READINGS) {

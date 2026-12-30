@@ -1,12 +1,12 @@
-//! What the crate `motion` has of `services::tween`, which itself is in `guiserv`
+//! The `services::tween` operations compiled in `r-engine`.
 
 use super::*;
-use crate::dom::flags;
-use crate::lua::instance::assign;
-use crate::lua::instance::script_set_property_planned;
-use crate::lua::none;
-use crate::scheduler::Phase;
-use crate::world::camera::cast_name;
+use crate::startup::dom::flags;
+use crate::startup::lua::instance::assign;
+use crate::startup::lua::instance::script_set_property_planned;
+use crate::startup::lua::none;
+use crate::startup::scheduler::Phase;
+use crate::startup::world::camera::cast_name;
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::cell::Cell;
@@ -17,7 +17,7 @@ use super::super::number_param;
 
 fn publish(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     if engine.state.borrow().sched.has_at_once() {
-        crate::scheduler::in_services::run_at_once(lua, engine)?;
+        crate::startup::scheduler::in_services::run_at_once(lua, engine)?;
     }
     Ok(())
 }
@@ -65,7 +65,7 @@ fn write(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, own
                 let lerped = lerp_value(p.kind, p.number, from, goal, eased);
                 match coerce_fast(engine, target, p.name, p.kind, &fast, lerped) {
                     Ok(coerced) if engine.reflection.property(fast.prop_id).passes_over(&coerced) => {
-                        crate::lua::instance::write_passed_over(engine, target, p.name, &fast.plan);
+                        crate::startup::lua::instance::write_passed_over(engine, target, p.name, &fast.plan);
                     }
                     Ok(coerced) => writes.push((p.name, coerced, fast.plan)),
                     Err(flow) => warn_flow(engine, flow),
@@ -340,7 +340,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 reverses: false,
                 delay_time: LuaValue::Number(0.0),
             };
-            Ok(LuaValue::UserData(crate::lua::types::tween_info_value(lua, info)?))
+            Ok(LuaValue::UserData(crate::startup::lua::types::tween_info_value(lua, info)?))
         }));
     }
     if let Some(name) = n("GetValue") {
@@ -400,14 +400,14 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                 // and so is its turn, the rotation vector that takes the target to it, down to none, under the same speed limit. The
                 // velocity's turn is the first row of its rotation, in radians a second about X, Y and Z, so CFrame.identity is one
                 // about X; its other two rows come back as they went in: 78 steps of tools/parity/probes/studio_smooth_damp_cframe.luau)
-                Value::Dom(_) if crate::world::cframe_of(&current).is_some() => {
-                    if crate::world::cframe_of(&target).is_none() {
+                Value::Dom(_) if crate::startup::world::cframe_of(&current).is_some() => {
+                    if crate::startup::world::cframe_of(&target).is_none() {
                         return no_target("CoordinateFrame");
                     }
-                    if crate::world::cframe_of(&target).is_none() {
+                    if crate::startup::world::cframe_of(&target).is_none() {
                         return no_target("CoordinateFrame");
                     }
-                    let frame = |value: &Value| crate::world::cframe_of(value).unwrap_or(glam::Affine3A::ZERO);
+                    let frame = |value: &Value| crate::startup::world::cframe_of(value).unwrap_or(glam::Affine3A::ZERO);
                     let (from, to, rate) = (frame(&current), frame(&target), frame(&velocity));
                     let turn = |frame: &glam::Affine3A| glam::Quat::from_mat3a(&frame.matrix3).normalize();
                     let list = |v: glam::Vec3| [v.x as f64, v.y as f64, v.z as f64];
@@ -422,7 +422,7 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
                     let moved = glam::Affine3A::from_rotation_translation(glam::Quat::from_scaled_axis(vector(&turned)) * turn(&to), vector(&moved));
                     let rows = glam::Mat3A::from_cols(vector(&spin).into(), rows.y_axis, rows.z_axis);
                     let speeds = glam::Affine3A { matrix3: rows.transpose(), translation: vector(&speeds).into() };
-                    let value = |frame: &glam::Affine3A| convert::to_lua(lua, engine, &crate::world::frame::cframe_value(frame));
+                    let value = |frame: &glam::Affine3A| convert::to_lua(lua, engine, &crate::startup::world::frame::cframe_value(frame));
                     Ok(values([value(&moved)?, value(&speeds)?]))
                 }
                 // (a Studio 0.751 play test's client's words for a string: tools/parity/probes/studio_tween_service_curves.luau)
@@ -472,10 +472,10 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     let server = engine.options.server();
     let listed = shared.clone();
     let buffer = Cell::new(Vec::new());
-    let idle = crate::scheduler::IdleHook { idle: Rc::new(move |_| { let held = listed.borrow(); held.displaced.is_empty() && held.active.is_empty() }), skipped: None };
+    let idle = crate::startup::scheduler::IdleHook { idle: Rc::new(move |_| { let held = listed.borrow(); held.displaced.is_empty() && held.active.is_empty() }), skipped: None };
     engine.state.borrow_mut().sched.add_idle_hook(Phase::TweenStep, Rc::new(move |lua, engine, delta| {
         let busy = server && { let held = shared.borrow(); !(held.displaced.is_empty() && held.active.is_empty()) };
         let step = || step_tweens(lua, engine, &shared, delta, &buffer);
-        if busy { crate::lua::float_mode::flushing(step) } else { step() }
+        if busy { crate::startup::lua::float_mode::flushing(step) } else { step() }
     }), idle);
 }
