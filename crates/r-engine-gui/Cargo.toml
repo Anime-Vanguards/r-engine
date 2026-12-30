@@ -12,7 +12,7 @@ path = "../../src/crate_gui.rs"
 # (no tests in here: they are in crates of their own, and a program of this crate alone would miss what the crates above give it)
 test = false
 bench = false
-doctest = false
+doctest = true
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]

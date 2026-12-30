@@ -6,6 +6,23 @@ use serde_json::Value as Json;
 
 use crate::{launch::Host, record::run};
 
+/// Rerun this test with a repo-local cache without changing the environment of concurrent tests.
+pub fn ran_without_cache_overrides() -> bool {
+    let overrides = ["R_INTERFACE_STATE_DIR", "R_INTERFACE_CACHE_DIR"];
+    if overrides.iter().all(|name| std::env::var_os(name).is_none()) {
+        return false;
+    }
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+    child.args(["--exact", std::thread::current().name().unwrap(), "--nocapture"]);
+    for name in overrides {
+        child.env_remove(name);
+    }
+    let output = child.output().unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success() && stdout.contains("1 passed"), "{stdout}\n{}", String::from_utf8_lossy(&output.stderr));
+    true
+}
+
 /// A temporary folder of a test's own, removed when it is dropped
 pub fn scratch(name: &str) -> crate::test_temp::Temp {
     crate::test_temp::Temp::new(name)

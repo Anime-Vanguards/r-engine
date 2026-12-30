@@ -44,26 +44,38 @@ fn parallel_map<T: Send, R: Send, F: Fn(T) -> R + Sync>(items: Vec<T>, work: F) 
     if total <= 1 {
         return items.into_iter().map(work).collect();
     }
-    let workers = total.min(std::thread::available_parallelism().map_or(2, |n| n.get()).min(8));
+    // Share the extra threads across simultaneous libtest cases. The caller also works, so no case ever waits
+    // for a permit and a case running alone still gets up to eight workers.
+    static BUSY: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
+    struct Helpers(usize);
+    impl Drop for Helpers {
+        fn drop(&mut self) {
+            *BUSY.lock().unwrap() -= self.0;
+        }
+    }
+    let limit = std::thread::available_parallelism().map_or(2, |n| n.get()).min(8) - 1;
+    let helpers = {
+        let mut busy = BUSY.lock().unwrap();
+        let count = (total - 1).min(limit.saturating_sub(*busy));
+        *busy += count;
+        Helpers(count)
+    };
+    if helpers.0 == 0 {
+        return items.into_iter().map(work).collect();
+    }
     let queue = std::sync::Mutex::new(items.into_iter().enumerate());
     let results: std::sync::Mutex<Vec<Option<R>>> = std::sync::Mutex::new((0..total).map(|_| None).collect());
+    let worker = || loop {
+        let next = queue.lock().unwrap().next();
+        let Some((index, item)) = next else { break };
+        let value = work(item);
+        results.lock().unwrap()[index] = Some(value);
+    };
     std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..workers)
-            .map(|_| {
-                let queue = &queue;
-                let results = &results;
-                let work = &work;
-                scope.spawn(move || loop {
-                    let next = queue.lock().unwrap().next();
-                    let Some((index, item)) = next else { break };
-                    let value = work(item);
-                    results.lock().unwrap()[index] = Some(value);
-                })
-            })
-            .collect();
-        for handle in handles {
-            handle.join().unwrap();
+        for _ in 0..helpers.0 {
+            scope.spawn(worker);
         }
+        worker();
     });
     results.into_inner().unwrap().into_iter().map(Option::unwrap).collect()
 }
@@ -2003,6 +2015,23 @@ return M\n"
     assert!((rates[0] / rates[1] - 1.0).abs() < 0.01, "{rates:?}");
 }
 
+fn json_bytes(value: &serde_json::Value) -> usize {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 += bytes.len();
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    serde_json::to_writer(&mut count, value).unwrap();
+    count.0
+}
+
 #[test]
 fn fifteen_hundred_functions_over_six_hundred_frames_keep_a_small_profile() {
     // 1,500 small functions that run every frame for 10 s (600 frames) are below the floor, so profile.json keeps no frame
@@ -2025,10 +2054,10 @@ fn fifteen_hundred_functions_over_six_hundred_frames_keep_a_small_profile() {
     let (out, app) = run(&temp, "many", "Many", &source, &harness("Many", "sink += M.Tick()"), "work,timeline", "10");
     let text = std::fs::read(out.join("profile.json")).unwrap();
     let mut json: serde_json::Value = serde_json::from_slice(&text).unwrap();
-    let history_bytes = json["timeline"]["node_frames"].to_string().len() + json["timeline"]["function_stats"].to_string().len();
+    let history_bytes = json_bytes(&json["timeline"]["node_frames"]) + json_bytes(&json["timeline"]["function_stats"]);
     json["timeline"].as_object_mut().unwrap().remove("node_frames");
     json["timeline"].as_object_mut().unwrap().remove("function_stats");
-    let bytes_without_history = json.to_string().len();
+    let bytes_without_history = json_bytes(&json);
     assert!(text.len() as f64 <= bytes_without_history as f64 * 1.5, "{} bytes, {bytes_without_history} without frame history, {history_bytes} history", text.len());
     assert!(history_bytes < 100_000, "{history_bytes} bytes of frame history");
 

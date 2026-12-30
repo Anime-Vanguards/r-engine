@@ -3720,14 +3720,19 @@ fn glue_between_worlds(parts: usize) -> (Lua, Rc<Engine>) {
     let part1_prop = reflection.name_id("Part1").unwrap();
     let enabled_prop = reflection.name_id("Enabled").unwrap();
 
+    let names = ["Lone", "Glued", "Welded", "Idle", "IdleWelds"];
+    let glue_name = crate::Str::from("Glue");
+    let weld_name = crate::Str::from("Weld");
     let world_id = {
         let mut state = engine.state.borrow_mut();
+        // WorldModel, the two services looked up below, three containers and the pairs per set, and all joints.
+        state.dom.reserve(3 + names.len() * (3 + 2 * parts) + (names.len() - 1) * count);
         crate::instance::create_named(&mut state, &reflection, world_model_class, "WorldModel")
     };
     engine_lua::instance::set_parent(&engine, world_id, Some(workspace)).expect("world in workspace");
 
-    let mut sets: Vec<(&str, crate::InstanceId, crate::InstanceId, crate::InstanceId)> = Vec::with_capacity(4);
-    for name in ["Lone", "Glued", "Welded", "Idle", "IdleWelds"] {
+    let mut sets: Vec<(&str, crate::InstanceId, crate::InstanceId, crate::InstanceId)> = Vec::with_capacity(names.len());
+    for name in names {
         let (holder, moving, joints) = {
             let mut state = engine.state.borrow_mut();
             let holder = crate::instance::create_named(&mut state, &reflection, folder_class, "Folder");
@@ -3744,10 +3749,10 @@ fn glue_between_worlds(parts: usize) -> (Lua, Rc<Engine>) {
                 state.dom.attach(p, moving);
                 state.dom.attach(q, holder);
                 if name != "Lone" {
-                    let (jclass, jname) = if name == "IdleWelds" || name == "Welded" { (weld_class, "Weld") } else { (glue_class, "Glue") };
+                    let (jclass, jname) = if name == "IdleWelds" || name == "Welded" { (weld_class, &weld_name) } else { (glue_class, &glue_name) };
                     let enabled = name == "Glued" || name == "Welded";
                     for _ in 0..(count / parts) {
-                        let joint = crate::instance::create_named(&mut state, &reflection, jclass, jname);
+                        let joint = crate::instance::create_named_str(&mut state, &reflection, jclass, jname.clone());
                         crate::instance::raw_set_silent(&mut state, &reflection, joint, part0_prop, crate::value::Value::Instance(p));
                         crate::instance::raw_set_silent(&mut state, &reflection, joint, part1_prop, crate::value::Value::Instance(q));
                         crate::instance::raw_set_silent(&mut state, &reflection, joint, enabled_prop, crate::value::Value::Bool(enabled));
@@ -6825,9 +6830,13 @@ fn one_writes_link_changes_cost_the_links_however_many_one_part_has() {
         )));
         let (model, welds, box_model, read) = {
             let mut state = engine.state.borrow_mut();
+            // Two models, the folder, hub and first part, then the leaves, welds and any extra targets.
+            state.dom.reserve(5 + 60_000 + 90_000 + if spread { 3_000 } else { 0 });
+            let part_name = crate::Str::from("Part");
+            let weld_name = crate::Str::from("Weld");
             crate::instance::raw_set_silent(&mut state, &reflection, workspace, gravity_prop, crate::value::Value::Number(0.0));
             let make_part = |state: &mut crate::State, anchored: bool, parent: crate::InstanceId| {
-                let p = crate::instance::create_named(state, &reflection, part_class, "Part");
+                let p = crate::instance::create_named_str(state, &reflection, part_class, part_name.clone());
                 crate::instance::raw_set_silent(state, &reflection, p, anchored_prop, crate::value::Value::Bool(anchored));
                 crate::instance::raw_set_silent(state, &reflection, p, collide_prop, crate::value::Value::Bool(false));
                 crate::instance::raw_set_silent(state, &reflection, p, cframe_prop, part_cf.clone());
@@ -6835,7 +6844,7 @@ fn one_writes_link_changes_cost_the_links_however_many_one_part_has() {
                 p
             };
             let make_weld = |state: &mut crate::State, a: crate::InstanceId, b: crate::InstanceId, parent: crate::InstanceId| {
-                let w = crate::instance::create_named(state, &reflection, weld_class, "Weld");
+                let w = crate::instance::create_named_str(state, &reflection, weld_class, weld_name.clone());
                 crate::instance::raw_set_silent(state, &reflection, w, c0_prop, weld_c0.clone());
                 crate::instance::raw_set_silent(state, &reflection, w, part0_prop, crate::value::Value::Instance(a));
                 crate::instance::raw_set_silent(state, &reflection, w, part1_prop, crate::value::Value::Instance(b));
@@ -7796,25 +7805,32 @@ fn kept_components_answer_as_fresh_walks_do() {
             end
         end
     "#;
-    let mut logs: Vec<Vec<String>> = Vec::new();
+    let mut kept = Vec::with_capacity(1000);
     for keeping in [true, false] {
         super::joints::set_keeping(keeping);
         let (lua, engine) = start_play();
         crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
         run(&lua, &engine, script);
+        let mut changes = 0;
         for round in 1..=10 {
             run(&lua, &engine, "shared.Round()");
             if let Err(message) = super::joints::check_index(&mut engine.state.borrow_mut(), &engine.reflection) {
                 panic!("keeping {keeping}, round {round}: {message}");
             }
+            // Compare each fresh round before generating the next one. Move the messages out unchanged.
+            for line in engine.state.borrow_mut().output.entries.drain(..) {
+                let answer = (line.kind, line.message);
+                if keeping {
+                    kept.push(answer);
+                } else {
+                    assert_eq!(kept[changes], answer, "change {}: what the kept components answered, then what fresh walks did", changes + 1);
+                }
+                changes += 1;
+            }
         }
-        logs.push(engine.state.borrow().output.entries.iter().map(|line| format!("{}: {}", line.kind, line.message)).collect());
+        assert_eq!(changes, 1000, "a line a change (keeping {keeping}): {:?}", kept.iter().find(|line| line.0 != "print"));
     }
     super::joints::set_keeping(true);
-    assert_eq!(logs[0].len(), 1000, "a line a change: {:?}", logs[0].iter().find(|line| !line.starts_with("print")));
-    for (index, (kept, fresh)) in logs[0].iter().zip(&logs[1]).enumerate() {
-        assert_eq!(kept, fresh, "change {}: what the kept components answered, then what fresh walks did", index + 1);
-    }
 }
 
 /// A write that changes a part's property is priced by whether the part is in the Workspace (cost.rs write), read from the

@@ -5437,7 +5437,13 @@ fn an_instance_whose_data_holds_its_own_tree_is_freed() {
 /// showed an image is another's once it is freed, which that image's next write leaves alone.
 #[test]
 fn editable_images_are_freed_with_what_shows_them() {
-    let (lua, engine) = start();
+    if crate::test_harness::ran_without_cache_overrides() {
+        return;
+    }
+    // Surface appearances and decals write thousands of PNG snapshots over the four rounds.
+    let repo = crate::test_temp::Temp::new("image-lifetimes");
+    let (lua, engine) = start_with(Options { repo: repo.clone(), ..Options::default() });
+    assert_eq!(crate::state_dir(&engine.options.repo), repo.join(".cache"));
     let build = r#"
         local AssetService = game:GetService("AssetService")
         local function Make()
@@ -5501,6 +5507,25 @@ fn editable_images_are_freed_with_what_shows_them() {
     held(&lua, &engine);
     for index in 1..=30 {
         assert_eq!(drawn_pixel(&engine, &format!("Next{index}"), "Image"), [0, 255, 0, 255], "{index}");
+    }
+}
+
+#[test]
+#[ignore = "reruns the image lifetime workload with both cache overrides set"]
+fn image_lifetime_snapshots_stay_out_of_the_checkout_and_cache_overrides() {
+    let checkout = crate::test_temp::Temp::new("image-checkout");
+    let cache = crate::test_temp::Temp::new("image-override");
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "tests::editable_images_are_freed_with_what_shows_them", "--nocapture"])
+        .current_dir(&checkout)
+        .env("R_INTERFACE_STATE_DIR", &cache)
+        .env("R_INTERFACE_CACHE_DIR", &cache)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success() && stdout.contains("1 passed"), "{stdout}\n{}", String::from_utf8_lossy(&output.stderr));
+    for dir in [&cache, &checkout] {
+        assert_eq!(std::fs::read_dir(dir).unwrap().count(), 0, "files left in {}", dir.display());
     }
 }
 

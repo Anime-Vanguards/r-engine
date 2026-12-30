@@ -1,5 +1,6 @@
 /target/
 /.cache/
+/crates/r-engine-tests-*/.cache/
 /profile-view/.cache/
 /out/
 /tools/hw-counters/target/

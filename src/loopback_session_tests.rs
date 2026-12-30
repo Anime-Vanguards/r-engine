@@ -1362,6 +1362,9 @@ return {
 #[test]
 fn a_host_starts_its_own_session_and_keeps_its_entries_to_the_end() {
     use crate::{Emulator, Engine, Options, loopback, mount::ProjectSpec, scheduler};
+    if crate::test_harness::ran_without_cache_overrides() {
+        return;
+    }
     let dir = scratch("host-session");
     let harness = dir.join("Session.luau");
     std::fs::write(
@@ -1390,7 +1393,7 @@ return {
         .map(|s| s.to_string())
         .collect();
     let args = run::parse(&words, false).unwrap();
-    let options: Options = crate::launch::prepare(&args.engine, Path::new(".")).unwrap().options;
+    let options: Options = crate::launch::prepare(&args.engine, &dir).unwrap().options;
     assert_eq!(options.roster.len(), 2, "the clients after the first");
     let first = |options: &Options| {
         let server = loopback::start_server(&Engine::new, options, &ProjectSpec::default(), &|_| {}).unwrap();

@@ -144,6 +144,165 @@ function workspace() {
 	return metadata ??= JSON.parse(command("cargo", ["metadata", "--no-deps", "--format-version", "1", "--locked"]));
 }
 
+// The split libraries share src/, so a directory does not identify a file's crate. List the files with examples
+// alongside their owners and fail closed on a new one. The four examples displayed on individual items are tested
+// from lib.rs, where all the crates are available.
+const exampleOwners = new Map([
+	["src/lib.rs", "r-engine"],
+	["src/styles/in_engine.rs", "r-engine-engine"],
+	["src/styles/mod.rs", "r-engine-gui"],
+]);
+
+// Read Rust comments and literals as whole tokens. In particular a /* inside a string does not
+// start a comment, and a */ inside a nested comment does not end the surrounding documentation.
+function* rustTokens(source) {
+	const tokens = /\/\/[^\n]*|\/\*|\b[bc]?r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\.|[^'\\])'|(?:r#)?\w+|\S/g;
+	const delimiters = /\/\*|\*\//g;
+	let match;
+	while ((match = tokens.exec(source))) {
+		let text = match[0];
+		if (text === "/*") {
+			delimiters.lastIndex = tokens.lastIndex;
+			let depth = 1;
+			while (depth) {
+				const next = delimiters.exec(source);
+				assert.ok(next, "unclosed Rust block comment");
+				depth += next[0] === "/*" ? 1 : -1;
+			}
+			tokens.lastIndex = delimiters.lastIndex;
+			text = source.slice(match.index, tokens.lastIndex);
+			if (!/^\/\*(?:!|\*(?![*/]))/.test(text)) continue;
+		}
+		if (text.startsWith("//") && !/^\/\/(?:!|\/(?!\/))/.test(text)) continue;
+		yield text;
+	}
+}
+
+function docString(token) {
+	if (/^r#*"/.test(token)) return token.slice(token.indexOf('"') + 1, token.lastIndexOf('"'));
+	if (!token.startsWith('"')) return null;
+	return token.slice(1, -1).replace(/\\(?:\n\s*|x([\da-f]{2})|u\{([\da-f_]+)\}|.)/gi, (escape, hex, unicode) => {
+		if (hex || unicode) return String.fromCodePoint(parseInt((hex || unicode).replaceAll("_", ""), 16));
+		return escape[1] === "\n" ? "" : ({ n: "\n", r: "\r", t: "\t" })[escape[1]] ?? escape[1];
+	});
+}
+
+function hasExample(source) {
+	let startsBlock = true;
+	function markdown(text) {
+		for (const raw of text.split("\n")) {
+			let line = raw;
+			let container = false;
+			// Strip CommonMark blockquote and list item prefixes (each marker consumes one space).
+			for (;;) {
+				const stripped = line.replace(/^ {0,3}(?:> ?|(?:[-+*]|\d{1,9}[.)]) )/, "");
+				if (stripped === line) break;
+				line = stripped;
+				container = true;
+			}
+			// Count indentation conservatively before rustdoc removes any common left margin.
+			if (/~~~|```/.test(line) || ((startsBlock || container) && /^(?: {4}| *\t)/.test(line) && line.trim())) return true;
+			const trimmed = line.trim();
+			// Blank lines, ATX/Setext headings, and thematic breaks can precede an indented code block directly.
+			startsBlock = !trimmed
+				|| /^ {0,3}#{1,6}(?:[ \t]|$)/.test(line)
+				|| /^ {0,3}(?:=+|-+)[ \t]*$/.test(line)
+				|| /^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(line);
+		}
+		return false;
+	}
+	const tokens = rustTokens(source.replaceAll("\r\n", "\n"));
+	let previous;
+	for (const token of tokens) {
+		if (token.startsWith("//")) {
+			if (markdown(token.slice(3))) return true;
+		} else if (token.startsWith("/*")) {
+			if (markdown(token.slice(3, -2).replace(/^[ \t]*\*(?!\/)/gm, ""))) return true;
+		} else if ((token === "doc" || token === "r#doc") && ["[", ",", "("].includes(previous)) {
+			// Includes cfg_attr(..., doc = ...). Only a complete string literal is safe to inspect.
+			if (tokens.next().value === "=") {
+				const text = docString(tokens.next().value ?? "");
+				if (text === null || !["]", ",", ")"].includes(tokens.next().value) || markdown(text)) return true;
+			}
+		} else {
+			startsBlock = true;
+		}
+		previous = token;
+	}
+	return false;
+}
+
+function docArgs() {
+	const selected = /^ +run: cargo test --release --locked --doc (.+)$/m.exec(jobText("test"))?.[1];
+	assert.ok(selected);
+	return selected.trim().split(/\s+/);
+}
+
+test("the doctest selection keeps every external dependency and its resolved features", t => {
+	const local = new Set(workspace().packages.map(pkg => pkg.name));
+	function features(args) {
+		const tree = command("cargo", ["tree", "--locked", "--prefix", "none", "--format", "{p}|{f}", ...args]);
+		const rows = tree.trim().split(/\r?\n/).map(line => line.replace(/ \(\*\)$/, ""));
+		return [...new Set(rows.filter(row => row.includes("|") && !local.has(row.split(" ")[0])))].sort();
+	}
+	const expected = features([]);
+	assert.ok(expected.length > 0);
+	assert.deepEqual(features(docArgs()), expected);
+	t.diagnostic(`Matched ${expected.length} external package and feature combinations`);
+});
+
+test("every documented example belongs to a library whose doctests CI runs", t => {
+	const enabled = workspace().packages.filter(p => p.targets.some(t => t.doctest)).map(p => p.name).sort();
+	assert.deepEqual(docArgs(), enabled.flatMap(name => ["-p", name]));
+	// The profile viewer also enables dependency features that the examples share with the workspace build.
+	assert.deepEqual([...new Set(exampleOwners.values()), "r-engine-profile-view"].sort(), enabled);
+	const libraries = workspace().packages.filter(p => workspace().workspace_default_members.includes(p.id) && p.targets.some(target => target.kind.includes("lib")));
+	t.diagnostic(`Running doctests for ${enabled.length} of ${libraries.length} default libraries`);
+
+	const root = fileURLToPath(new URL("../../", import.meta.url));
+	const lib = fs.readFileSync(path.join(root, "src/lib.rs"), "utf8");
+	const found = [];
+	function scan(dir) {
+		for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+			const file = dir + "/" + entry.name;
+			if (entry.isDirectory() && ![".cache", "target"].includes(entry.name)) scan(file);
+			if (!entry.isFile() || !file.endsWith(".rs")) continue;
+			const source = fs.readFileSync(path.join(root, file), "utf8").replace(
+				/#!?\[cfg_attr\(not\(doctest\), doc = include_str!\("((?:\.\.\/)+docs\/examples\/[^"]+)"\)\)\]/g,
+				(attr, include) => {
+					const relative = path.relative(path.join(root, "src"), path.resolve(root, path.dirname(file), include)).replaceAll("\\", "/");
+					return lib.includes(`#![cfg_attr(doctest, doc = include_str!("${relative}"))]`) ? "" : attr;
+				},
+			);
+			if (hasExample(source)) found.push(file);
+		}
+	}
+	const dirs = new Set(["src"]);
+	for (const pkg of workspace().packages) {
+		const dir = path.relative(root, path.dirname(pkg.manifest_path));
+		if (dir) dirs.add(dir.replaceAll("\\", "/"));
+	}
+	for (const dir of dirs) scan(dir);
+	assert.deepEqual(found.sort(), [...exampleOwners.keys()].sort(), "enable doctests for the owning crate and include it in the CI doctest step");
+});
+
+test("the doctest guard rejects fenced and indented examples and unevaluated doc expressions", () => {
+	for (const example of [
+		"/// ```rust", "  //! ~~~ignore", "/** ```rust\n1\n``` */", "/*! ~~~rust\n1\n~~~ */",
+		"/** prose /* nested /* again */ */\n * ```rust\n * 1\n * ```\n */",
+		"/// prose\n///\n///     let x = 1;", "//!\tlet x = 1;", "/*! prose\n *\n *     1\n */",
+		"/// # Example\n///     assert!(true);", "/// >     assert!(true);", "/// -     assert!(true);",
+		"/// Example\n/// ===\n///     assert!(true);",
+		'#[doc = "prose\n\n```rust\n1\n```"]', '#![doc = "prose\\n\\n    1"]', '#[doc = r##"prose\n\n~~~rust\n1\n~~~"##]',
+		'#[doc = include_str!("example.md")]', '#![doc=include_str! ("example.md")]', '#[doc = concat!(include_str!("x.md"))]',
+		'#[doc = "prose".trim()]', '#[doc = EXAMPLE]', '#[cfg_attr(feature = "x", doc = my_docs!())]',
+	]) assert.ok(hasExample(example), example);
+	for (const prose of [
+		"/// A reference to `code`.", "//! prose\n//!    continuation", "/** Plain /* nested */ prose. */",
+		'#[doc = "prose\\nmore prose"]', '#![doc = r#"some "quoted" prose"#]', 'let s = r#"/// ```"#;', "/* /** ~~~ */ */",
+	]) assert.ok(!hasExample(prose), prose);
+});
+
 test("building one library crate skips r-engine-deps and crates that can build alongside it", () => {
 	const packages = new Map(workspace().packages.map(pkg => [pkg.name, pkg]));
 	function excludes(start, forbidden, { allTargets = false } = {}) {

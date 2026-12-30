@@ -455,15 +455,18 @@ pub fn check_index(state: &mut State, reflection: &Reflection) -> Result<(), Str
     list_logged(state, reflection, &setup, None);
     for (&part, list) in &state.joints.by_part {
         let world = if alive(state, part) { world_of(state, reflection, &setup, part) } else { None };
+        let mut links = 0usize;
         for (place, slot) in list.slots.iter().enumerate() {
             let linking = slot.is_some_and(|joint| world.is_some_and(|world| link_in(state, reflection, &setup, joint, part, world).is_some()));
             if list.is_linking(place) != linking {
                 return Err(format!("{part:?} marks {slot:?} at {place} as linking: {}, where it does: {linking}", list.is_linking(place)));
             }
+            links += usize::from(linking);
         }
-        let walked: Vec<InstanceId> = list.linking().collect();
-        let want: Vec<InstanceId> = list.slots.iter().enumerate().filter(|&(place, _)| list.is_linking(place)).filter_map(|(_, slot)| *slot).collect();
-        if walked != want || list.linking != want.len() || list.homed != list.homed().count() {
+        let want = || list.slots.iter().enumerate().filter(|&(place, _)| list.is_linking(place)).filter_map(|(_, slot)| *slot);
+        if !list.linking().eq(want()) || list.linking != links || list.homed != list.homed().count() {
+            let walked: Vec<_> = list.linking().collect();
+            let want: Vec<_> = want().collect();
             return Err(format!("{part:?}'s walk takes up {walked:?} where its linking joints are {want:?} (counted {}, {} in a world)", list.linking, list.homed));
         }
     }
@@ -642,11 +645,14 @@ pub fn check_index(state: &mut State, reflection: &Reflection) -> Result<(), Str
             }
         }
     }
+    // Reuse the list across parts. A leaf with just one joint needs no set to count distinct joints.
+    let mut listed = Vec::<InstanceId>::new();
     for (&part, list) in &joints.by_part {
-        let listed: Vec<InstanceId> = list.iter().collect();
-        let distinct: FxHashSet<InstanceId> = listed.iter().copied().collect();
-        if listed.is_empty() || listed.len() != list.live || distinct.len() != listed.len() {
-            return Err(format!("{part:?} lists {} joints ({} distinct) where it counts {}", listed.len(), distinct.len(), list.live));
+        listed.clear();
+        listed.extend(list.iter());
+        let distinct = if listed.len() < 2 { listed.len() } else { listed.iter().copied().collect::<FxHashSet<_>>().len() };
+        if listed.is_empty() || listed.len() != list.live || distinct != listed.len() {
+            return Err(format!("{part:?} lists {} joints ({distinct} distinct) where it counts {}", listed.len(), list.live));
         }
         if let Some(joint) = listed.iter().find(|joint| !joints.indexed.get(joint).is_some_and(|entry| entry.parts.contains(&Some(part)))) {
             return Err(format!("{part:?} lists {joint:?}, which is not indexed under it"));
@@ -657,9 +663,10 @@ pub fn check_index(state: &mut State, reflection: &Reflection) -> Result<(), Str
                 return Err(format!("{part:?} marks {slot:?} at {place} as in a world: {}, where it is: {homed}", list.is_homed(place)));
             }
         }
-        let walked: Vec<InstanceId> = list.homed().collect();
-        let homed: Vec<InstanceId> = listed.iter().copied().filter(|&joint| joint_home(state, joint).is_some()).collect();
-        if walked != homed {
+        let homed = || listed.iter().copied().filter(|&joint| joint_home(state, joint).is_some());
+        if !list.homed().eq(homed()) {
+            let walked: Vec<_> = list.homed().collect();
+            let homed: Vec<_> = homed().collect();
             return Err(format!("{part:?}'s walk takes up {walked:?} where its joints in a world are {homed:?}"));
         }
     }

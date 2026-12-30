@@ -209,17 +209,7 @@ fn profile_layers_and_flags_come_in_one_order() {
 /// A library host never calls `init_binary`, so even an empty repo is not standalone and its cache is relative
 #[test]
 fn an_empty_host_repo_keeps_checkout_defaults() {
-    // Either override wins over the host default checked below, so a caller that sets one would fail this test.
-    // Rerun it in a child without them rather than removing them here, which would change the other tests' environment.
-    let overrides = ["R_INTERFACE_STATE_DIR", "R_INTERFACE_CACHE_DIR"];
-    if overrides.iter().any(|name| std::env::var_os(name).is_some()) {
-        let mut child = std::process::Command::new(std::env::current_exe().unwrap());
-        child.args(["--exact", "launch::tests::an_empty_host_repo_keeps_checkout_defaults", "--nocapture"]);
-        for name in overrides {
-            child.env_remove(name);
-        }
-        let output = child.output().unwrap();
-        assert!(output.status.success(), "{}\n{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    if crate::test_harness::ran_without_cache_overrides() {
         return;
     }
     let prepared = prepare(&Args::default(), Path::new("")).unwrap();
