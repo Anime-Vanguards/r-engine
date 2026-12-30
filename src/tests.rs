@@ -24344,6 +24344,51 @@ fn warmed_absolute_gui_reads_pay_for_the_layout_check_and_vector_once() {
 }
 
 #[test]
+fn class_ancestor_prices_cover_name_length_hits_and_walks_on_playing_clients() {
+    for run_context in [super::RunContext::Client, super::RunContext::Server] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, r#"
+            local Client = game:GetService("RunService"):IsClient()
+            local function Check(Label, Actual, Expected)
+                assert(math.abs(Actual - Expected) < 0.1, `{Label}: {Actual} vs {Expected} ns`)
+            end
+            local function Leaf(Depth)
+                local Root = Instance.new("Folder")
+                for I = 1, Depth do Root = Instance.new("Folder", Root) end
+                return Root
+            end
+            local A, B, C = Leaf(1), Leaf(17), Leaf(129)
+            local function Cost(F, Obj, Name)
+                F(Obj, Name)
+                local T = os.clock()
+                for I = 1, 200 do F(Obj, Name) end
+                return (os.clock() - T) * 1e9 / 200
+            end
+            local function Exact(O, N) return O:FindFirstAncestorOfClass(N) end
+            local function Which(O, N) return O:FindFirstAncestorWhichIsA(N) end
+            local function ByName(O, N) return O:FindFirstAncestor(N) end
+            local function Saved(F)
+                return function(O, N) return F(O, N) end
+            end
+            local Plain = Cost(ByName, A, "Camera") - Cost(Saved(A.FindFirstAncestor), A, "Camera")
+            for _, Pair in {{Exact, A.FindFirstAncestorOfClass}, {Which, A.FindFirstAncestorWhichIsA}} do
+                local Direct, Value = Pair[1], Saved(Pair[2])
+                Check("call", Cost(Direct, A, "Camera") - Cost(Value, A, "Camera") - Plain, Client and 4 or 0)
+                for _, F in {Direct, Value} do
+                    local Miss = Cost(F, A, "Camera")
+                    Check("return", Cost(F, A, "Folder") - Miss, Client and 19 or 0)
+                    Check("bytes", Cost(F, A, "AlignOrientation") - Cost(F, A, "ParticleEmitter"), Client and 41 or 0)
+                    Check("short", Cost(F, B, "Camera") - Miss, Client and 15 * 0.25 + 0.83 or 16 * 1.2)
+                    Check("long", Cost(F, C, "Camera") - Miss, Client and 15 * 0.25 + 112 * 0.83 + 1.2 or 128 * 1.2)
+                end
+            end
+            Check("subclasses", Cost(Which, A, "Camera") - Cost(Exact, A, "Camera"), Client and 1.5 or 0)
+        "#);
+    }
+}
+
+#[test]
 fn isa_namecall_adjustment_excludes_captured_calls_aliases_and_servers() {
     for run_context in [super::RunContext::Client, super::RunContext::Server] {
         let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });

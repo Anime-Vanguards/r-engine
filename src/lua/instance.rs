@@ -60,10 +60,18 @@ pub fn descendant_of(engine: &Engine, id: InstanceId, ancestor: InstanceId) -> b
     result
 }
 
-/// What a call's walk of `steps` ancestors costs beyond its price (cost.rs ANCESTOR_STEP): IsDescendantOf, IsAncestorOf and the
-/// FindFirstAncestor finds.
+/// What a call's walk of `steps` ancestors costs beyond its price for a relationship check or a search by name.
 pub fn charge_ancestors(engine: &Engine, steps: usize) {
     charge_work(engine, steps as f64 * crate::cost::ANCESTOR_STEP);
+}
+
+/// The class searches pay their base price through the cached member, including calls through a saved function.
+pub fn charge_class_ancestors(engine: &Engine, bytes: usize, steps: usize, found: bool, namecall: bool) {
+    if engine.options.server() || engine.options.edit_mode() {
+        charge_ancestors(engine, steps);
+    } else {
+        charge_work(engine, crate::cost::ancestor_class(bytes, steps, found, namecall));
+    }
 }
 
 /// The function a method call (`instance:Name(...)`) runs: a Rust behaviour's protocol function
@@ -700,7 +708,7 @@ pub fn find_first_child_which_is_a(engine: &Engine, id: InstanceId, name: Option
 }
 
 /// FindFirstAncestorWhichIsA, returning the matching ancestor (if any) and the ancestor steps walked
-/// for work-clock charging ([`charge_ancestors`]).
+/// for work-clock charging ([`charge_class_ancestors`]).
 pub(super) fn find_first_ancestor_which_is_a(engine: &Engine, id: InstanceId, name: Option<&[u8]>) -> (Option<InstanceId>, usize) {
     let state = engine.state.borrow();
     let mut current = state.dom.at(id).parent;
@@ -1082,9 +1090,9 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
         optional_instance(lua, engine, found)
     })));
     behaviors.add_method(base, K::FindFirstAncestorOfClass as NameId, strings(FIRST, method(|lua, engine, id, args| {
+        let wanted = args.string(1).map(|s| s.to_string_lossy());
         let (found, steps) = {
             let state = engine.state.borrow();
-            let wanted = args.string(1).map(|s| s.to_string_lossy());
             let mut current = state.dom.at(id).parent;
             let mut steps = 0;
             while let Some(node) = current {
@@ -1096,14 +1104,14 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
             }
             (current, steps)
         };
-        charge_ancestors(engine, steps);
+        charge_class_ancestors(engine, wanted.as_ref().map_or(0, String::len), steps, found.is_some(), false);
         optional_instance(lua, engine, found)
     })));
     behaviors.add_method(base, K::FindFirstAncestorWhichIsA as NameId, strings(FIRST, method(|lua, engine, id, args| {
         let wanted = args.string(1);
         let wanted = wanted.as_ref().map(|s| s.as_bytes());
         let (found, steps) = find_first_ancestor_which_is_a(engine, id, wanted.as_deref());
-        charge_ancestors(engine, steps);
+        charge_class_ancestors(engine, wanted.as_ref().map_or(0, |name| name.len()), steps, found.is_some(), false);
         optional_instance(lua, engine, found)
     })));
     let is_a = strings(FIRST, method(|_, engine, id, args| {

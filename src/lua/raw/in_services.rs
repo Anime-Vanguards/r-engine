@@ -99,6 +99,13 @@ fn compute_member(engine: &Engine, class: ClassId, key: NameId) -> Member {
                 if owner == Some(base_class) {
                     if let Some(base) = base_method(name) {
                         member.call = Call::Base(base);
+                        if !engine.options.server() && !engine.options.edit_mode() {
+                            member.cost = match base {
+                                Base::FindFirstAncestorOfClass => crate::cost::ANCESTOR_CLASS as f32,
+                                Base::FindFirstAncestorWhichIsA => crate::cost::ANCESTOR_WHICH as f32,
+                                _ => member.cost,
+                            };
+                        }
                     }
                 } else if owner.is_some() && owner == reflection.class_id("BindableEvent") && name == K::Fire as NameId {
                     member.call = Call::Base(Base::FireBindable);

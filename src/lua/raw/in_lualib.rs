@@ -267,7 +267,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     }
                     (current, steps)
                 };
-                linstance::charge_ancestors(engine, steps);
+                linstance::charge_class_ancestors(engine, wanted.len(), steps, found.is_some(), true);
                 push_optional_instance(state, api, engine, found)
             }
             Base::FindFirstAncestorWhichIsA => {
@@ -276,7 +276,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                     Err(out) => return out,
                 };
                 let (found, steps) = linstance::find_first_ancestor_which_is_a(engine, id, Some(&wanted));
-                linstance::charge_ancestors(engine, steps);
+                linstance::charge_class_ancestors(engine, wanted.len(), steps, found.is_some(), true);
                 push_optional_instance(state, api, engine, found)
             }
             Base::IsDescendantOf => {

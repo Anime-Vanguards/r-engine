@@ -3213,6 +3213,22 @@ pub fn placed_walk(ancestors: usize) -> f64 {
 /// whether the call finds its ancestor at the top or walks to the DataModel, the Workspace included (a script's call walks the parents
 /// as a client's does, where the engine's own checks, its own Luau's calls among them, read the homes the dom keeps).
 pub const ANCESTOR_STEP: f64 = 1.2e-9;
+
+/// A playing client's class search, before reading the class name and walking the parents. Stored
+/// calls start here. A direct namecall took another 3 to 4 ns in Studio (docs/engine.md, walk670).
+pub const ANCESTOR_CLASS: f64 = 35e-9;
+pub const ANCESTOR_WHICH: f64 = ANCESTOR_CLASS + 1.5e-9;
+
+/// Work beyond the class search's call price. A 16-byte class cost about 40 ns more than a 15-byte
+/// one even on a leaf without a parent. Short walks grew more slowly than long ones. Keep the
+/// measured long-chain rate beyond 128 ancestors (Studio 0.751, walk670 and bound676b).
+pub fn ancestor_class(bytes: usize, steps: usize, found: bool, namecall: bool) -> f64 {
+    let argument = bytes as f64 * 1e-9 + if bytes >= 16 { 40e-9 } else { 0.0 };
+    let walk = steps.min(16) as f64 * 0.25e-9
+        + steps.saturating_sub(16).min(112) as f64 * 0.83e-9
+        + steps.saturating_sub(128) as f64 * ANCESTOR_STEP;
+    argument + walk + if found { 19e-9 } else { 0.0 } + if namecall { 4e-9 } else { 0.0 }
+}
 /// A change to a part below WorldModels, beyond its price, for each WorldModel above it and each pair of them: the same client
 /// (os.clock around 10 to 4,500 writes, the median of 15, less an empty loop) changed a Part at the bottom of L WorldModels
 /// nested one in another, the outermost in the Workspace or unparented, built from the top down, and spent this much more than
