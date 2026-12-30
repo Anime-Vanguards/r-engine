@@ -13824,6 +13824,31 @@ fn button_flag_write_prices_only_the_changed_detached_client_slot() {
 }
 
 #[test]
+fn button_opacity_write_prices_only_the_changed_client_slot_under_a_layer_in_game() {
+    let (_, engine) = start();
+    let reflection = &engine.reflection;
+    for name in ["ImageButton", "ImageLabel", "TextButton", "Frame"] {
+        let class = reflection.class_id(name).unwrap();
+        for server in [false, true] {
+            for property in ["BackgroundTransparency", "ImageTransparency", "Visible"] {
+                if property == "ImageTransparency" && !name.starts_with("Image") {
+                    continue;
+                }
+                let (_, prices) = crate::cost::write_by_place(reflection, class, property, server, [1e-6; 2]);
+                let mut expected = crate::cost::GUI_PLAIN[usize::from(server)].map(|share| share * 1e-6);
+                if name == "ImageButton" && !server && property != "Visible" {
+                    expected[3] += 60e-9;
+                }
+                for (price, target) in prices.into_iter().zip(expected) {
+                    assert!((price - target).abs() < 1e-15, "{name}.{property}, server={server}");
+                }
+                assert_eq!(crate::cost::write(reflection, class, property, false, false, server), crate::cost::WRITE_QUIET);
+            }
+        }
+    }
+}
+
+#[test]
 fn text_write_counts_repeated_font_setters_in_studio_play() {
     use super::RunContext::{Client, Server};
     let measure = |context, studio| {

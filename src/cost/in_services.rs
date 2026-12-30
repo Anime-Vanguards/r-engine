@@ -105,6 +105,11 @@ pub fn write_by_place(reflection: &Reflection, class: ClassId, property: &str, s
             _ => &GUI_PLAIN,
         };
         let mut prices = shares[usize::from(server)].map(|share| share * placed);
+        // Changing either transparency on a client's ImageButton under a layer in the DataModel.
+        // Matched changing and repeated writes, Studio 0.751. ImageLabel did not share this cost.
+        if !server && &*info.name == "ImageButton" && matches!(property, "ImageTransparency" | "BackgroundTransparency") {
+            prices[3] += 0.060e-6;
+        }
         // Changing a detached button's input flags, above the ordinary GUI write. Matched
         // assignment loops on a playing client (0.751), changing one flag at a time.
         // Assigning the existing value takes the separate WRITE_QUIET path.
