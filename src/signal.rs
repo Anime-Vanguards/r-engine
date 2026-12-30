@@ -144,6 +144,14 @@ impl Signals {
         (self.signals.len() - 1) as SignalId
     }
 
+    /// GetPropertyChangedSignal, which shares its diagnostic label with GetStyledPropertyChangedSignal.
+    #[doc(hidden)]
+    pub fn create_property(&mut self, name: Str, label: Str) -> SignalId {
+        let id = self.create_labelled(name, label);
+        self.signals[id as usize].flags |= in_base::FLAG_PROPERTY;
+        id
+    }
+
     /// [`Self::create_labelled`] for an event only Roblox's reflection data lists, whose Connect asks whether the calling code
     /// may connect (lua/listed_members.rs `connect_refusal`)
     #[doc(hidden)]

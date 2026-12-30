@@ -17,6 +17,8 @@ pub const FLAG_EQUIPPED: u8 = 1 << 2;
 pub const FLAG_REMOTE_EVENT: u8 = 1 << 3;
 #[doc(hidden)]
 pub const FLAG_TOUCH: u8 = 1 << 4;
+#[doc(hidden)]
+pub const FLAG_PROPERTY: u8 = 1 << 5;
 
 #[doc(hidden)]
 pub fn signal_flags(label: &[u8]) -> u8 {

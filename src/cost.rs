@@ -2441,6 +2441,9 @@ pub const ATTRIBUTE_LISTED: f64 = 0.032e-6;
 /// BindableEvent, a part's Changed and a Once 0.50-0.51 us together; split 60/40 as a Studio playtest's 0.78 was),
 /// GetPropertyChangedSignal beyond the call (0.42 us in all)
 pub const CONNECT: f64 = 0.34e-6;
+/// Extra for Connect on a prebound property signal in a playing client. After the first
+/// receiver, five connections still cost 1.13 to 1.73 us beyond the old estimate (Studio 0.751).
+pub const CONNECT_PROPERTY: f64 = 0.20e-6;
 pub const DISCONNECT: f64 = 0.22e-6;
 pub const PROPERTY_SIGNAL: f64 = 0.34e-6;
 /// BindableEvent:Fire with nothing connected, beyond the call (the same bench: 52 ns in all; a Studio playtest client read 161)

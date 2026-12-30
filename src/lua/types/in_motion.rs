@@ -145,12 +145,16 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
     };
     let callback = callback.clone();
     let noted = crate::census::active(engine).then(|| callback.clone());
-    state.sched.charge(crate::cost::CONNECT);
+    let mut seconds = crate::cost::CONNECT;
+    if flags & crate::signal::in_base::FLAG_PROPERTY != 0 && !parallel && !once && !engine.options.server() && !engine.options.edit_mode() {
+        seconds += crate::cost::CONNECT_PROPERTY;
+    }
+    state.sched.charge(seconds);
     if crate::boundary::active() && !state.sched.is_muted() {
         crate::boundary::enter(lua.state());
         let name = signal.map_or_else(|| "signal".to_string(), |signal| state.signals.get(signal).name.to_str_lossy().into_owned());
         let verb = if parallel { "ConnectParallel" } else if once { "Once" } else { "Connect" };
-        crate::boundary::record_named(crate::boundary::Kind::Event, "RBXScriptSignal", &format!("{verb}({name})"), crate::cost::CONNECT);
+        crate::boundary::record_named(crate::boundary::Kind::Event, "RBXScriptSignal", &format!("{verb}({name})"), seconds);
     }
     if let Some(id) = signal && flags & crate::signal::FLAG_TOUCH != 0 {
         crate::world::physics::events::subscribe(engine, &mut state, id)?;

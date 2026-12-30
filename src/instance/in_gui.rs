@@ -12,7 +12,7 @@ pub fn property_signal(state: &mut State, reflection: &Reflection, id: InstanceI
     }
     // tostring reads "Signal SizeChanged" and diagnostics "Object.SizeChanged" (measured in a playing client, Studio 0.744)
     let changed = format!("{}Changed", reflection.name(name));
-    let signal = state.signals.create_labelled(Str::from(changed.as_str()), Str::from(format!("Object.{changed}").as_str()));
+    let signal = state.signals.create_property(Str::from(changed.as_str()), Str::from(format!("Object.{changed}").as_str()));
     state
         .dom
         .at_mut(id)

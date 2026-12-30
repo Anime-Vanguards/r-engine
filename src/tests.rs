@@ -13429,6 +13429,36 @@ fn vector3_members_and_methods_cost_what_studio_spent() {
     );
 }
 
+#[test]
+fn a_property_connection_costs_more_in_client_play_only() {
+    use super::RunContext::{Client, Server};
+    for (run_context, mode) in [(Client, "play"), (Server, "play"), (Client, "edit")] {
+        let (lua, engine) = start_with(Options { run_context, mode: mode.into(), studio: true, ..Options::default() });
+        engine_lua::modules::interpret_all(&lua, &engine);
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(
+            &lua,
+            &engine,
+            r#"
+            local Folder = Instance.new("Folder")
+            local Changed, Property = Folder.Changed, Folder:GetPropertyChangedSignal("Name")
+            local function Empty() end
+            local function Measure(Connect, Signal)
+                local Start = os.clock()
+                for _ = 1, 200 do Connect(Signal, Empty) end
+                return (os.clock() - Start) * 1e9 / 200
+            end
+            local Run = game:GetService("RunService")
+            local Expected = if Run:IsRunning() and Run:IsClient() then 200 else 0
+            local Difference = Measure(Property.Connect, Property) - Measure(Changed.Connect, Changed)
+            assert(math.abs(Difference - Expected) < 20, tostring(Difference))
+            local Once = Measure(Property.Once, Property) - Measure(Changed.Once, Changed)
+            assert(math.abs(Once) < 20, tostring(Once))
+            "#,
+        );
+    }
+}
+
 /// A property write with a handler connected to Changed or GetPropertyChangedSignal costs the writer more than the same write with
 /// none (op_cost signal rows in a match place's client, two sessions: a Transparency write alone 316-352 ns, with one Changed
 /// connection +227..354, with a property signal connection +79..213, with both +365..410; the lobby client +318 for Changed, edit +474).
