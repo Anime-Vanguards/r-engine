@@ -27,3 +27,16 @@ fn the_two_brick_colour_readers_keep_their_public_paths() {
     assert!(matches!(nearest_brick_color(Some(&color)), Value::Dom(v) if *v == Variant::BrickColor(BrickColor::MediumStoneGrey)));
     assert!(matches!(part_brick_color(Some(&color)), Value::Dom(v) if *v == Variant::BrickColor(BrickColor::ReallyBlack)));
 }
+
+#[test]
+fn the_work_clock_prices_are_available_together() {
+    use r_engine::cost::{
+        CLONE_LEAF_EMITTER, ISA_NAMECALL, PARENT_LOOSE_EMITTER, find_class, first_sequence_track, font_setter, prepare_sequence, text_input,
+    };
+
+    let _: [f64; 3] = [CLONE_LEAF_EMITTER, PARENT_LOOSE_EMITTER, ISA_NAMECALL];
+    let _: fn(usize, usize, usize) -> f64 = find_class;
+    let _: fn(bool, bool) -> f64 = font_setter;
+    let _: fn(usize, bool) -> f64 = text_input;
+    let _: [fn(usize, usize) -> f64; 2] = [prepare_sequence, first_sequence_track];
+}

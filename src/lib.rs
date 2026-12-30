@@ -56,7 +56,23 @@ pub mod census {
 }
 pub use r_engine_base::client_profile;
 pub use r_engine_base::content_id;
-pub use r_engine_base::cost;
+pub mod cost {
+    //! What script work costs in Studio: the seconds os.clock advances by while a script calls the
+    //! engine (the work clock, scheduler.rs). Budgeted work (a loop that yields once os.clock moved
+    //! a few ms since its slice began) then takes as many frames as in Studio instead of one.
+    //!
+    //! Measured with os.clock over 200-20,000 calls (two runs each, the mean taken) in a playtest's
+    //! client of a game's effect scene ("playtest") and in an edit-mode capture
+    //! Studio ("capture"; its Explorer makes instance moves slower than a running game's), then
+    //! checked against that playtest's own preparation: its 3,085 grass copies (33 us median a copy,
+    //! 0.138 s in all) and 952 mesh slices (docs/engine.md "Work clock"). Scripts' own Luau is
+    //! charged from the VM's work counters ([`luau`]); the busy-loop allowance
+    //! (scheduler.rs CLOCK_CALL_ALLOWANCE) still ends a loop that only reads the clock.
+
+    pub use r_engine_base::cost::*;
+    pub use r_engine_lualib::cost::in_lualib::*;
+    pub use r_engine_services::cost::in_services::*;
+}
 pub mod derived {
     #[doc(hidden)] pub use r_engine_anim::derived::in_anim;
     pub use r_engine_anim::derived::in_anim::add_view;

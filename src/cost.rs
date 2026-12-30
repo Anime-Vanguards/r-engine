@@ -1,14 +1,4 @@
-//! What script work costs in Studio: the seconds os.clock advances by while a script calls the
-//! engine (the work clock, scheduler.rs). Budgeted work (a loop that yields once os.clock moved
-//! a few ms since its slice began) then takes as many frames as in Studio instead of one.
-//!
-//! Measured with os.clock over 200-20,000 calls (two runs each, the mean taken) in a playtest's
-//! client of a game's effect scene ("playtest") and in an edit-mode capture
-//! Studio ("capture"; its Explorer makes instance moves slower than a running game's), then
-//! checked against that playtest's own preparation: its 3,085 grass copies (33 us median a copy,
-//! 0.138 s in all) and 952 mesh slices (docs/engine.md "Work clock"). Scripts' own Luau is
-//! charged from the VM's work counters ([`luau`]); the busy-loop allowance
-//! (scheduler.rs CLOCK_CALL_ALLOWANCE) still ends a loop that only reads the clock.
+//! Shared work-clock prices and VM counters. For prices specific to Services or Lualib, see cost/in_services.rs and cost/in_lualib.rs.
 
 use crate::{ClassId, Reflection};
 
@@ -294,10 +284,6 @@ pub fn first_destroyed(reflection: &Reflection, class: ClassId) -> f64 {
 /// 0.751 clients, copying large effects after reading all their emitter names cost nearly as much as
 /// copying untouched twins. Keep the existing discount on small copies and on the first 20 reads.
 const WARM_EMITTERS: usize = 20;
-
-/// A playing client's direct Clone of a leaf emitter. Between 80 and 990 copies Studio 0.751
-/// took 3.92 us each against 3.11 here. The gap held across parents and for unparented emitters.
-pub const CLONE_LEAF_EMITTER: f64 = 0.80e-6;
 
 /// Removing the attributes from three otherwise unchanged templates saved a median 0.592 us per
 /// key in Studio, across first and repeated copies. Count the keys on the resulting instances.
@@ -1734,20 +1720,6 @@ pub const PRELOAD_MESH: f64 = 20.0e-6;
 pub const PRELOAD_SOUND: f64 = 111.0e-6;
 pub const PRELOAD_FIRST_SOUND: f64 = 54.0e-6;
 
-/// First PreloadAsync of an Animation with a locally registered KeyframeSequence.
-/// Studio 0.751 clients, measured inside task.spawn before the preload yields.
-#[doc(hidden)]
-pub fn prepare_sequence(keys: usize, poses: usize) -> f64 {
-    (144.483072 + 2.846875 * keys as f64 + 1.362778 * poses as f64) * 1e-6
-}
-
-/// Caller time for a client's first LoadAnimation of an unprepared registered sequence.
-/// Studio 0.751, 2 to 224 keyframes. This does not include waiting for a positive Length.
-#[doc(hidden)]
-pub fn first_sequence_track(keys: usize, poses: usize) -> f64 {
-    (359.873 + 1.80 * keys as f64 + 1.8234 * poses as f64) * 1e-6
-}
-
 /// What a string read adds (Name, ClassName, Text, Image: 37.5-40.3 ns in all) and an Instance read (Parent, PrimaryPart,
 /// LocalPlayer: 35.1-46.9): [`read_value`]'s, and the Name, ClassName and Parent reads the Instance API serves itself
 pub const READ_STRING_EXTRA: f64 = 12.0e-9;
@@ -1761,9 +1733,6 @@ pub const READ_CHILD_EXTRA: f64 = 11.0e-9;
 /// child lookup passes, not charged, as no child lookup is charged by its children)
 pub const LOWER_FIRST: f64 = 40.0e-9;
 
-/// IsA through NAMECALL replaces one host call with a cheaper C call. A playing Studio 0.751
-/// client saved about 5 ns less than the clock predicted. A captured IsA already paid the host call.
-pub const ISA_NAMECALL: f64 = 5.0e-9;
 /// A property write nothing in the engine reacts to, and a write of the value it holds (client: CFrame written
 /// to what it holds 52 ns, Bone.Transform and Motor6D.Transform 55-68 ns)
 pub const WRITE_QUIET: f64 = 0.055e-6;
@@ -2469,13 +2438,6 @@ pub const MODEL_INDEX_PART: f64 = 0.6e-6;
 pub const FIND_CHILD: f64 = 1.55e-9;
 pub const FIND_NODE: f64 = 3.8e-9;
 
-/// Recursive FindFirstChildWhichIsA (Studio 0.751, repeated searches on a playing client). A hit ends
-/// the walk without descending. A miss scans the siblings and schedules their subtrees. Beyond the
-/// receiver, each nonempty list exhausted also costs a setup, even for the same total number of nodes.
-pub fn find_class(before_match: usize, exhausted: usize, extra_lists: usize) -> f64 {
-    before_match as f64 * 0.4844530279204987e-9 + exhausted as f64 * 1.704854861583339e-9 + extra_lists as f64 * 23.82359958785166e-9
-}
-
 /// GetTagged: an instance it lists (the parity bench: 10 tagged parts 0.92 us beyond the Luau around the call; the first fit read 1.89,
 /// in a client holding three earlier jobs' tagged parts too)
 pub const TAGGED_LISTED: f64 = 0.086e-6;
@@ -2849,10 +2811,6 @@ pub const REPARENTED_GUI_OBJECT: f64 = 1.85e-6;
 pub const REPARENTED_LAYER_COLLECTOR: f64 = 0.48e-6;
 pub const REPARENTED_SOUND: f64 = 0.63e-6;
 pub const REPARENTED_LOOSE_INSTANCE: f64 = 0.047e-6;
-
-/// A leaf emitter from nil to a loose Attachment, timed separately from Clone in the same clients
-/// as CLONE_LEAF_EMITTER (0.365 us per placement against 0.167).
-pub const PARENT_LOOSE_EMITTER: f64 = 0.20e-6;
 
 /// Extra work when moving a GUI tree outside the DataModel. A playing Studio 0.751 client moved a Frame of 1,024 Frames
 /// under a loose Folder in 3.2 ms, but took 0.88 ms with eight to a row. At 128 Frames it took 100 us flat, and 163 into
@@ -3730,22 +3688,6 @@ pub fn lettered_text(text: &str) -> bool {
 
 /// A changed Text write on a TextLabel, TextButton or TextBox, before the AutoLocalize lookup ([`text_localization_at`]).
 pub const TEXT_WRITE: f64 = 0.45e-6;
-
-/// Extra work when setting a text control's font in a 0.751 Studio client.
-/// Alternating the same two fonts separates the cost of the setter from the
-/// additional work on a change. FontFace values were made before timing.
-#[doc(hidden)]
-pub fn font_setter(face: bool, changed: bool) -> f64 {
-    let setter = if face { 0.27e-6 } else { 0.22e-6 };
-    setter + if changed { 0.35e-6 } else { 0.0 }
-}
-
-/// Studio 0.751 clients pay a step at 16 incoming UTF-8 bytes. Alternating the
-/// old and new lengths isolated the input cost, including on equal writes.
-#[doc(hidden)]
-pub fn text_input(bytes: usize, changed: bool) -> f64 {
-    if bytes < 16 { 0.0 } else if changed { 0.35e-6 } else { 0.13e-6 }
-}
 
 /// The legacy one-letter price in microseconds when `R_ENGINE_LOCALIZED_PLACES` lists a place without a rate.
 pub const LOCALIZATION_LOOKUP: f64 = 32.8;

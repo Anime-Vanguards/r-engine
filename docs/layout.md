@@ -22,7 +22,8 @@ src/
   derived.rs           Derived property views
   output.rs            Structured output & diagnostics log
   scheduler.rs         Virtual clock, task library, RunService frame phases, recorded Studio clocks
-  cost.rs              Work-clock instruction and engine-call prices
+  cost.rs              Work-clock instruction and shared engine-call prices
+  cost/                Work-clock prices specific to one part of the engine
   services/            Per-class Roblox service and instance behaviors
   gui/                 The GUI layout a client computes (layout/: sizes, AutomaticSize, constraints, list / grid / page /
                        table / flex layouts, scrolling, text bounds, the per-frame pass; tests in layout/tests.rs), the
@@ -126,6 +127,8 @@ Use these rules when adding code.
   its owning crate and pass it on where needed. A re-export creates a dependency even when no function calls into that crate.
 - Put a shared operation with the data it works on. Put code that needs both branches where they meet, or pass a callback
   down from there. `node --test tools/ci/test.mjs` checks the independent paths, including indirect dependencies.
+- Keep prices that only one crate uses with that crate in `src/cost/in_<crate>.rs`. The library exports them at
+  `r_engine::cost`. Editing one of these prices leaves Base and unrelated crates fresh.
 - A small function that other crates call in a hot loop needs `#[inline]`: without it the call isn't inlined across crates.
 - Tests are in `crates/r-engine-tests-*`, by the part of the engine they need; their root files are `src/crate_tests_*.rs`.
 
