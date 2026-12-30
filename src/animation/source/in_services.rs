@@ -51,6 +51,28 @@ pub fn sequence(engine: &Engine, uri: &str) -> Result<InstanceId, String> {
     provider_result(engine, uri, true, sequence_made(engine, uri))
 }
 
+/// First copies on a playing Studio 0.751 client. 35 of 36 returned before PreAnimation.
+/// Cancelling the thread left all six requests cached. Only the clip getter also waited
+/// on an overlapping request. Both getters already reported Success at dispatch.
+#[doc(hidden)]
+pub fn request_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<(InstanceId, bool)> {
+    if let Some(response) = provider_copy(engine, uri, sequences) {
+        return Some(response);
+    }
+    if !needs_provider_response(engine, uri, sequences) {
+        return None;
+    }
+    let copy = if sequences {
+        begin_sequence_copy(engine, uri)?
+    } else {
+        let copy = animation_clip(engine, uri).ok()?;
+        wait_for_clip(engine, uri);
+        copy
+    };
+    crate::services::content_provider::finish(engine, uri, true);
+    Some((copy, true))
+}
+
 fn provider_result(engine: &Engine, uri: &str, sequences: bool, result: Result<InstanceId, String>) -> Result<InstanceId, String> {
     if !is_registered(engine, uri) && !uri.is_empty() {
         crate::services::content_provider::finish(engine, uri, result.is_ok());

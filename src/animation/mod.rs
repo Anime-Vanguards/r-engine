@@ -683,12 +683,23 @@ impl Animations {
     /// Removes all `Wait::Registered` tracks, resetting their `wait` to `Wait::None`.
     #[doc(hidden)]
     pub fn take_pending_registered(&mut self, out: &mut Vec<(u64, InstanceId, Arc<Clip>)>) {
+        self.take_registered_if(out, |_| true);
+    }
+
+    /// Consume matching tracks, keeping the indices of other waits valid for cancellation.
+    #[doc(hidden)]
+    pub fn take_registered_if(&mut self, out: &mut Vec<(u64, InstanceId, Arc<Clip>)>, ready: impl Fn(&str) -> bool) {
         if self.pending_registered.is_empty() {
             return;
         }
         let ids = std::mem::take(&mut self.pending_registered);
         for id in ids {
             if let Some(track) = self.tracks.get_mut(&id) {
+                if !ready(&track.asset.to_str_lossy()) {
+                    track.wait_slot = self.pending_registered.len() as u32;
+                    self.pending_registered.push(id);
+                    continue;
+                }
                 let old = std::mem::replace(&mut track.wait, Wait::None);
                 track.wait_slot = NO_SLOT;
                 if let Wait::Registered(clip) = old {

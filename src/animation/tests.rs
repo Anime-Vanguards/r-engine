@@ -1768,6 +1768,141 @@ end
 "#;
 
 #[test]
+fn first_registered_provider_copies_return_before_animation_and_repeats_are_immediate() {
+    check(
+        r#"
+        local Run = game:GetService("RunService")
+        local Content = game:GetService("ContentProvider")
+        local Clips = game:GetService("AnimationClipProvider")
+        local Render, Anim = 0, 0
+        Run.PreRender:Connect(function() Render += 1 end)
+        Run.PreAnimation:Connect(function() Anim += 1 end)
+        for i, Service in { Provider, Clips, Clips } do
+            local Source = Instance.new("KeyframeSequence")
+            local Key = Instance.new("Keyframe")
+            Key.Time = i
+            Key.Parent = Source
+            Source.Loop = true
+            local Id = Provider:RegisterKeyframeSequence(Source)
+            if i == 3 then Source.Loop = false end
+            local Get = if Service == Provider then Provider.GetKeyframeSequenceAsync else Clips.GetAnimationClipAsync
+            Run.PreRender:Wait()
+            local R, A, Order = Render, Anim, ""
+            task.spawn(function() task.wait() Order ..= "1" end)
+            local First, Second, EndR, EndA
+            local Thread = task.spawn(function()
+                First = Get(Service, Id)
+                Order ..= "F"
+                Second = Get(Service, Id)
+                EndR, EndA = Render, Anim
+                Order ..= "S"
+            end)
+            task.spawn(function() task.wait() Order ..= "2" end)
+            assert(Order == "" and not pcall(task.spawn, Thread))
+            task.wait(0.05)
+            assert(Order == "FS12" and EndR == R + 1 and EndA == A, Order)
+            assert(First == Second and First ~= Source and First.Parent == nil and First.Loop)
+            assert(Content:GetAssetFetchStatus(Id) == Enum.AssetFetchStatus.Success)
+        end
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn a_track_requested_at_sequence_return_misses_just_that_animation_step() {
+    check(
+        r#"
+        local _, Animator = Rig()
+        local Content = game:GetService("ContentProvider")
+        local Run = game:GetService("RunService")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local B = Sequence({ {0, 0}, {2, 1} })
+        Run.PreRender:Wait()
+        Provider:GetKeyframeSequenceAsync(A.AnimationId)
+        local First = Animator:LoadAnimation(A)
+        local Second = Animator:LoadAnimation(A)
+        local Ordinary = Animator:LoadAnimation(B)
+        assert(Content:GetAssetFetchStatus(B.AnimationId) == Enum.AssetFetchStatus.Success)
+        assert(First.Length == 0 and Second.Length == 0 and Ordinary.Length == 0)
+        Run.PreAnimation:Wait()
+        assert(First.Length == 0 and Second.Length == 0 and Ordinary.Length == 2)
+        First:Destroy()
+        Run.PreAnimation:Wait()
+        assert(Second.Length == 1 and Animator:LoadAnimation(A).Length == 1)
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn overlapping_registered_getters_keep_the_provider_copy_after_cancellation() {
+    check(
+        r#"
+        local Content = game:GetService("ContentProvider")
+        local Clips = game:GetService("AnimationClipProvider")
+        local Run = game:GetService("RunService")
+        for i, Cancel in {true, false} do
+            local Seq = Instance.new("KeyframeSequence")
+            Seq.Loop, Seq.Priority = false, Enum.AnimationPriority.Action3
+            Instance.new("Keyframe", Seq).Time = i
+            local Id = Provider:RegisterKeyframeSequence(Seq)
+            Run.PreRender:Wait()
+            local A, C, D
+            assert(Content:GetAssetFetchStatus(Id) == Enum.AssetFetchStatus.None)
+            local First = task.spawn(function() A = Provider:GetKeyframeSequenceAsync(Id) end)
+            assert(Content:GetAssetFetchStatus(Id) == Enum.AssetFetchStatus.Success)
+            local B = Provider:GetKeyframeSequenceAsync(Id)
+            assert(A == nil and B.Loop and B.Priority == Enum.AnimationPriority.Action and #B:GetChildren() == 0)
+            B.Name, B.Priority = "Edited", Enum.AnimationPriority.Action4
+            local Other = task.spawn(function() C = Clips:GetAnimationClipAsync(Id) end)
+            task.spawn(function() D = Clips:GetAnimationClipAsync(Id) end)
+            assert(C == nil and D == nil)
+            if Cancel then
+                task.cancel(First)
+                task.cancel(Other)
+            end
+            task.wait()
+            assert(B.Name == "Edited" and not B.Loop and B.Priority == Enum.AnimationPriority.Action3)
+            assert(#B:GetChildren() == 1 and B:GetChildren()[1].Time == i)
+            assert(D and D ~= B and D ~= Seq and #D:GetChildren() == 1)
+            assert(if Cancel then A == nil and C == nil else A == B and C == D)
+            assert(Provider:GetKeyframeSequenceAsync(Id) == B and Clips:GetAnimationClipAsync(Id) == D)
+        end
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn a_preloaded_sequence_retains_its_provider_wait_and_a_cancelled_wait_stays_cancelled() {
+    check(
+        r#"
+        local Content = game:GetService("ContentProvider")
+        local Run = game:GetService("RunService")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local B = Sequence({ {0, 1}, {1, 0} })
+        Content:PreloadAsync({ A })
+        local Anim, Returned = 0, false
+        Run.PreAnimation:Connect(function() Anim += 1 end)
+        Run.PreRender:Wait()
+        local Before = Anim
+        local Thread = task.spawn(function()
+            Provider:GetKeyframeSequenceAsync(B.AnimationId)
+            Returned = true
+        end)
+        task.cancel(Thread)
+        local Copy = Provider:GetKeyframeSequenceAsync(A.AnimationId)
+        assert(Anim == Before + 1 and Copy:IsA("KeyframeSequence"))
+        assert(Content:GetAssetFetchStatus(A.AnimationId) == Enum.AssetFetchStatus.Success)
+        task.wait()
+        assert(not Returned)
+        "#,
+        1.0,
+    );
+}
+
+#[test]
 fn get_keyframe_sequence_async_copies_a_registered_sequence() {
     check(
         &format!(
@@ -1808,7 +1943,10 @@ fn get_keyframe_sequence_async_copies_a_registered_sequence() {
         end)
         table.insert(Order, "spawned")
         local B = Provider.GetKeyframeSequenceAsync(Provider, Id)
-        assert(table.concat(Order, ",") == "spawned,returned", "the call yields: " .. table.concat(Order, ","))
+        -- Both direct repeats in Studio 0.751 returned before the first caller resumed.
+        assert(table.concat(Order, ",") == "spawned" and A == nil, "only the first call yields")
+        task.wait()
+        assert(table.concat(Order, ",") == "spawned,returned", "the first call completes: " .. table.concat(Order, ","))
         assert(typeof(A) == "Instance" and A:IsA("KeyframeSequence") and A.Parent == nil, "an unparented KeyframeSequence")
         assert(A ~= Sequence and A == B, "one copy, the same each call")
         -- (the copy has the class's name, not the sequence's)

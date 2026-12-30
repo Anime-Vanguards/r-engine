@@ -1293,13 +1293,31 @@ impl KeptTree {
 
     /// The tree as new instances, unparented: its root. `bare`: the root without its Name, attributes and tags.
     pub fn make(&self, state: &mut State, reflection: &Reflection, bare: bool) -> InstanceId {
+        self.make_with_root(state, reflection, bare, None)
+    }
+
+    /// Complete a sequence the provider already handed to a second caller. Its own name,
+    /// tags, attributes and parent survive when the saved sequence arrives.
+    #[doc(hidden)]
+    pub fn fill_sequence(&self, state: &mut State, reflection: &Reflection, root: InstanceId) {
+        if state.dom.get(root).is_some_and(|instance| !instance.has(flags::DESTROYED)) {
+            self.make_with_root(state, reflection, true, Some(root));
+        }
+    }
+
+    fn make_with_root(&self, state: &mut State, reflection: &Reflection, bare: bool, root: Option<InstanceId>) -> InstanceId {
         let mut made: Vec<InstanceId> = Vec::with_capacity(self.nodes.len());
         for node in &self.nodes {
-            let copy = create(state, reflection, node.class);
+            let existing = root.filter(|_| made.is_empty());
+            let copy = existing.unwrap_or_else(|| create(state, reflection, node.class));
             let bare = bare && made.is_empty();
             {
                 let target = state.dom.at_mut(copy);
+                let name = existing.and_then(|_| target.stored(K::Name as NameId).cloned());
                 target.set_props(reflection.class(node.class).saved(node.props.copied_without(if bare { K::Name as NameId } else { K::Parent as NameId })));
+                if let Some(name) = name {
+                    target.store(K::Name as NameId, name);
+                }
                 if !bare {
                     target.set_attributes(node.attributes.copied());
                     target.set_tags(node.tags.clone());

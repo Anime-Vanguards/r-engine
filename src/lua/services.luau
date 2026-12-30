@@ -1268,8 +1268,14 @@ Method("KeyframeSequenceProvider", "GetKeyframeSequenceAsync", function(_, Asset
 	if type(AssetId) ~= "string" then
 		ContentIdArg(AssetId)
 	end
-	local Sequence, Message = R.KeyframeSequence(tostring(AssetId), true)
-	if Sequence == nil then task.wait() if R.LiveFetches then R.AwaitAsset("animation", tostring(AssetId)) end Sequence, Message = R.KeyframeSequence(tostring(AssetId)) end
+	local Sequence, Message, BeforeAnimation = R.KeyframeSequence(tostring(AssetId), true)
+	if BeforeAnimation then
+		R.WaitPreload()
+	elseif Sequence == nil then
+		task.wait()
+		if R.LiveFetches then R.AwaitAsset("animation", tostring(AssetId)) end
+		Sequence, Message = R.KeyframeSequence(tostring(AssetId))
+	end
 	if not Sequence then
 		error(Message, 0)
 	end
@@ -1286,8 +1292,14 @@ Method("AnimationClipProvider", "GetAnimationClipAsync", function(_, AssetId)
 	if type(AssetId) ~= "string" then
 		ContentIdArg(AssetId)
 	end
-	local Clip, Message = R.AnimationClip(AssetId, true)
-	if Clip == nil then task.wait() if R.LiveFetches then R.AwaitAsset("animation", AssetId) end Clip, Message = R.AnimationClip(AssetId) end
+	local Clip, Message, BeforeAnimation = R.AnimationClip(AssetId, true)
+	if BeforeAnimation then
+		R.WaitPreload()
+	elseif Clip == nil then
+		task.wait()
+		if R.LiveFetches then R.AwaitAsset("animation", AssetId) end
+		Clip, Message = R.AnimationClip(AssetId)
+	end
 	if Clip == false then
 		-- (measured: the id of a registered instance that is no clip never answers)
 		coroutine.yield()

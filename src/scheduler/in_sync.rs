@@ -40,6 +40,9 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
     if cold {
         crate::cost::cold_step(lua);
     }
+    if !edit_mode && !engine.options.server() && engine.options.studio {
+        crate::animation::in_services::provider_arrivals(engine);
+    }
     let start = (|| -> LuaResult<()> {
         flush_deferred(lua, engine)?;
         // A loopback run's receive point (loopback.rs): what the other side sent last frame applies before the legacy

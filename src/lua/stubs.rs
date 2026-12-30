@@ -28,6 +28,13 @@ pub(crate) use in_lualib::{resize_humanoid, set_missing};
 use in_lualib::{RIGS, TransformedDraw, install_rig_helpers, instance_of, load_profile, profile_table, with_pixels};
 pub use in_lualib::{SET_JOIN_DATA, add_joined_profile, data_changed, on_request, set_profile};
 
+fn cached_clip(lua: &Lua, engine: &Engine, uri: &str, sequences: bool) -> LuaResult<(LuaValue, Option<String>, bool)> {
+    match crate::animation::source::in_services::request_copy(engine, uri, sequences) {
+        Some((copy, waiting)) => Ok((instance_value(lua, engine, copy)?, None, waiting)),
+        None => Ok((LuaValue::Nil, None, false)),
+    }
+}
+
 pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let r = lua.create_table()?;
     if engine.options.physics { r.set("HumanoidPhysics", true)?; }
@@ -1203,15 +1210,15 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "KeyframeSequence",
         super::lua_fn(lua, move |lua, (uri, kept): (String, Option<bool>)| match kept {
-            Some(true) => Ok((crate::animation::source::earlier_copy(&e, &uri, true).map_or(Ok(LuaValue::Nil), |copy| instance_value(lua, &e, copy))?, None)),
+            Some(true) => cached_clip(lua, &e, &uri, true),
             _ => match crate::animation::source::sequence(&e, &uri) {
-            Ok(sequence) => Ok((instance_value(lua, &e, sequence)?, None)),
-            // (an `active://` id's error is Studio's own text, measured, and so are the one for what is no clip and those
-            // for an id no client can read: content_id::animation)
-            Err(error) if uri.trim().starts_with("active://") || error == crate::animation::source::NOT_VALID || error.starts_with(crate::content_id::INVALID) => {
-                Ok((LuaValue::Nil, Some(error)))
-            }
-            Err(error) => Ok((LuaValue::Nil, Some(format!("Failed to load animation {uri}: {error}")))),
+                Ok(sequence) => Ok((instance_value(lua, &e, sequence)?, None, false)),
+                // (an `active://` id's error is Studio's own text, measured, and so are the one for what is no clip and those
+                // for an id no client can read: content_id::animation)
+                Err(error) if uri.trim().starts_with("active://") || error == crate::animation::source::NOT_VALID || error.starts_with(crate::content_id::INVALID) => {
+                    Ok((LuaValue::Nil, Some(error), false))
+                }
+                Err(error) => Ok((LuaValue::Nil, Some(format!("Failed to load animation {uri}: {error}")), false)),
             },
         })?,
     )?;
@@ -1221,15 +1228,13 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     r.set(
         "AnimationClip",
         super::lua_fn(lua, move |lua, (uri, kept): (String, Option<bool>)| match kept {
-            Some(true) if !crate::animation::source::loaded_curve(&e, &uri) => {
-                Ok((crate::animation::source::earlier_copy(&e, &uri, false).map_or(Ok(LuaValue::Nil), |copy| instance_value(lua, &e, copy))?, None))
-            }
+            Some(true) if !crate::animation::source::loaded_curve(&e, &uri) => cached_clip(lua, &e, &uri, false),
             _ => match crate::animation::source::animation_clip(&e, &uri) {
-                Ok(clip) => Ok((instance_value(lua, &e, clip)?, None)),
-                Err(error) if error == crate::animation::source::NEVER => Ok((LuaValue::Boolean(false), None)),
+                Ok(clip) => Ok((instance_value(lua, &e, clip)?, None, false)),
+                Err(error) if error == crate::animation::source::NEVER => Ok((LuaValue::Boolean(false), None, false)),
                 // (an `active://` id's error is Studio's own text, measured, and so are those for an id no client can read)
-                Err(error) if uri.trim().starts_with("active://") || error.starts_with(crate::content_id::INVALID) => Ok((LuaValue::Nil, Some(error))),
-                Err(error) => Ok((LuaValue::Nil, Some(format!("Failed to load animation {uri}: {error}")))),
+                Err(error) if uri.trim().starts_with("active://") || error.starts_with(crate::content_id::INVALID) => Ok((LuaValue::Nil, Some(error), false)),
+                Err(error) => Ok((LuaValue::Nil, Some(format!("Failed to load animation {uri}: {error}")), false)),
             },
         })?,
     )?;

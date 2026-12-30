@@ -289,7 +289,10 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
             wait = Wait::UnplacedRegistered(found);
             None
         }
-        Some(found) if live.is_none() && !source::is_loaded(engine, &uri) => {
+        Some(found) if !source::is_loaded(engine, &uri) => {
+            if source::needs_provider_response(engine, &uri, false) {
+                content_provider::finish(engine, &uri, true);
+            }
             wait = Wait::Registered(found);
             None
         }
@@ -744,23 +747,39 @@ fn deliver_arrived(engine: &Rc<Engine>, shared: &Shared, names: &Names, mut raw:
     }
 }
 
+#[doc(hidden)]
+pub fn provider_arrivals(engine: &Rc<Engine>) {
+    if !source::finish_copies(engine) {
+        return;
+    }
+    let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
+    let mut raw = Vec::new();
+    {
+        let loader = source::loader(engine).borrow();
+        shared.borrow_mut().take_registered_if(&mut raw, |uri| loader.provider_responded(uri));
+    }
+    deliver_arrived(engine, &shared, &names, raw);
+}
+
 /// The registered clips that tracks loaded since the last frame's PreAnimation asked for first, just before this one's handlers. Until
 /// then such a track reads as one whose asset is on its way: Length 0, not Looped, Priority Action, and played backwards it starts
 /// from 0, so one that is not looped ends as its clip comes. The step after these handlers poses it (a Studio 0.751 play test's client
 /// and server: tools/parity/probes/animation_registered_arrival.luau). An edit session fires no PreAnimation: the clip is there by the
 /// next Heartbeat, which [`arrivals`] gives, and a StepAnimations before it poses nothing (Studio 0.751: curve_golden/registered_edit.txt).
 pub fn registered_arrivals(engine: &Rc<Engine>) {
-    let Some((shared, names)) = engine.extension::<AnimationExtension>().and_then(|found| found.state.borrow().clone()) else { return };
-    let raw = {
-        let mut animations = shared.borrow_mut();
-        if !animations.has_pending_registered() {
-            return;
+    let Some(extension) = engine.extension::<AnimationExtension>() else { return };
+    let active = extension.state.borrow().clone();
+    let mut raw = Vec::new();
+    {
+        let mut loader = source::loader(engine).borrow_mut();
+        if let Some((shared, _)) = &active {
+            shared.borrow_mut().take_registered_if(&mut raw, |uri| loader.ready_at_animation(uri));
         }
-        let mut raw = Vec::new();
-        animations.take_pending_registered(&mut raw);
-        raw
-    };
-    deliver_arrived(engine, &shared, &names, raw);
+        loader.end_responses();
+    }
+    if let Some((shared, names)) = active {
+        deliver_arrived(engine, &shared, &names, raw);
+    }
 }
 
 fn warn_unloaded(engine: &Engine, uri: &str, error: &str) {

@@ -72,6 +72,10 @@ pub struct Loader {
     /// instance every time
     sequence_copies: FxHashMap<String, InstanceId>,
     clip_copies: FxHashMap<String, InstanceId>,
+    /// The provider owns a request even if all the callers waiting on it have been cancelled.
+    pending_copies: FxHashMap<String, PendingCopies>,
+    /// Responses delivered at frame start, kept only until PreAnimation.
+    responses: FxHashMap<String, PendingCopies>,
     /// Registered KeyframeSequences a track loaded before AnimationClipProvider gave out a copy ([`loaded_as_registered`])
     loaded_as_registered: FxHashSet<String>,
     /// Registered clips a track or a member has loaded, so a track has them as it is made ([`is_loaded`])
@@ -87,6 +91,12 @@ pub struct Loader {
     fetches: FxHashMap<String, f64>,
     /// Ids already warned about
     warned: Vec<String>,
+}
+
+#[derive(Default)]
+struct PendingCopies {
+    sequence: Option<InstanceId>,
+    clip: bool,
 }
 
 #[doc(hidden)]
@@ -709,10 +719,17 @@ pub fn changed_since(engine: &Engine, uri: &str, registered: InstanceId) -> bool
 /// only in captures of 0.747 (animation_clips.luau). The Luau stubs ask first: a copy given before comes back without a yield.
 #[doc(hidden)]
 pub fn earlier_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<InstanceId> {
+    provider_copy(engine, uri, sequences).map(|(copy, _)| copy)
+}
+
+/// A provider's copy and whether its first response is still due in a playing client.
+#[doc(hidden)]
+pub fn provider_copy(engine: &Engine, uri: &str, sequences: bool) -> Option<(InstanceId, bool)> {
     let key = copy_key(engine, uri)?;
     let slot = loader(engine).borrow();
     let found = if sequences { &slot.sequence_copies } else { &slot.clip_copies }.get(&key).copied()?;
-    engine.state.borrow().dom.get(found).map(|_| found)
+    let wait = !sequences && slot.pending_copies.get(&key).is_some_and(|request| request.clip);
+    engine.state.borrow().dom.get(found).map(|_| (found, wait))
 }
 
 /// The copy of a registered clip that AnimationClipProvider has given out. Its tracks play that copy, so a script that writes to it,
@@ -748,7 +765,84 @@ pub fn loaded_as_registered(engine: &Engine, uri: &str) {
 /// (`registered_arrivals`; tools/parity/probes/animation_registered_arrival.luau).
 #[doc(hidden)]
 pub fn is_loaded(engine: &Engine, uri: &str) -> bool {
-    is_active(uri) || loader(engine).borrow().loaded.contains(uri.trim())
+    let key = uri.trim();
+    let slot = loader(engine).borrow();
+    is_active(key) || (slot.loaded.contains(key) && !slot.pending_copies.get(key).is_some_and(|request| request.clip))
+}
+
+/// The first getter for a stored sequence in a playing client. After a clip lookup, the other
+/// provider can still owe a separate sequence response. File, curve and preload waits are distinct.
+#[doc(hidden)]
+pub fn needs_provider_response(engine: &Engine, uri: &str, sequences: bool) -> bool {
+    if !engine.options.studio || engine.options.server() || engine.options.edit_mode() {
+        return false;
+    }
+    let slot = loader(engine).borrow();
+    let key = uri.trim();
+    if !matches!(slot.snapshots.get(key), Some(Some(clip)) if !clip.curve) {
+        return false;
+    }
+    !is_loaded(engine, key) || (sequences && slot.clip_copies.contains_key(key) && !slot.loaded_as_registered.contains(key))
+}
+
+/// Before the first response a concurrent sequence request sees the same instance, still
+/// empty. Dispatch pays the copy price once, regardless of how many callers wait or cancel.
+#[doc(hidden)]
+pub fn begin_sequence_copy(engine: &Engine, uri: &str) -> Option<InstanceId> {
+    let key = uri.trim();
+    let mut slot = loader(engine).borrow_mut();
+    let (_, kept) = slot.kept.get(key)?;
+    let mut state = engine.state.borrow_mut();
+    let copy = crate::instance::create(&mut state, &engine.reflection, kept.nodes().first()?.class);
+    let work: f64 = kept.nodes().iter().map(|node| crate::cost::cloned(&engine.reflection, node.class)).sum();
+    state.sched.charge(work);
+    crate::boundary::add_cost(work);
+    slot.pending_copies.entry(key.to_string()).or_default().sequence = Some(copy);
+    drop(state);
+    drop(slot);
+    Some(keep_copy(engine, key, true, copy))
+}
+
+#[doc(hidden)]
+pub fn wait_for_clip(engine: &Engine, uri: &str) {
+    loader(engine).borrow_mut().pending_copies.entry(uri.trim().to_string()).or_default().clip = true;
+}
+
+/// Complete outstanding providers at the next client frame start, before resuming their callers.
+#[doc(hidden)]
+pub fn finish_copies(engine: &Engine) -> bool {
+    let Some(extension) = engine.extension::<super::AnimationExtension>() else { return false };
+    let mut slot = extension.loader.borrow_mut();
+    if slot.pending_copies.is_empty() {
+        return false;
+    }
+    slot.responses = std::mem::take(&mut slot.pending_copies);
+    let mut state = engine.state.borrow_mut();
+    for (key, request) in &slot.responses {
+        if let Some(copy) = request.sequence && let Some((_, kept)) = slot.kept.get(key) {
+            kept.fill_sequence(&mut state, &engine.reflection, copy);
+        }
+    }
+    true
+}
+
+impl Loader {
+    /// At frame start, a waiting track receives either provider's response. A track requested
+    /// from a sequence response misses that same frame's PreAnimation. A clip copy is playable already.
+    #[doc(hidden)]
+    pub fn provider_responded(&self, uri: &str) -> bool {
+        self.responses.contains_key(uri.trim())
+    }
+
+    #[doc(hidden)]
+    pub fn ready_at_animation(&self, uri: &str) -> bool {
+        self.responses.get(uri.trim()).is_none_or(|response| response.clip)
+    }
+
+    #[doc(hidden)]
+    pub fn end_responses(&mut self) {
+        self.responses.clear();
+    }
 }
 
 /// A registered curve that has finished loading is available to AnimationClipProvider immediately,
