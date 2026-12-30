@@ -1032,7 +1032,8 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
         {
             let mut touched = state.sched.touched.borrow_mut();
             let script_clone = matches!(mode, CopyMode::ScriptClone) && !engine.options.edit_mode();
-            let folder = if script_clone && !engine.options.server() { engine.reflection.class_id("Folder") } else { None };
+            let client_clone = script_clone && !engine.options.server();
+            let folder = if client_clone { engine.reflection.class_id("Folder") } else { None };
             let mut keys = 0;
             for &(_, node) in pairs {
                 let instance = state.dom.at(node);
@@ -1040,7 +1041,10 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
                 if script_clone {
                     keys += instance.cold().attributes.len();
                 }
-                let price = if Some(class) == folder { crate::cost::CLONE_FOLDER } else { touched.cloned(&engine.reflection, class) };
+                let mut price = if Some(class) == folder { crate::cost::CLONE_FOLDER } else { touched.cloned(&engine.reflection, class) };
+                if client_clone && matches!(&*engine.reflection.class(class).name, "Frame" | "CanvasGroup" | "ImageLabel" | "TextLabel" | "TextButton") {
+                    price += crate::cost::CLONE_WIDGET;
+                }
                 work += price;
                 // (where each instance's price came from: cost.rs cloned_kinds)
                 touched.book_kinds_with(price, || crate::cost::cloned_kinds(&engine.reflection, class));

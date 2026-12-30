@@ -12446,6 +12446,38 @@ fn clone_prices_copied_folders_after_a_read_and_on_first_touch() {
 }
 
 #[test]
+fn clone_prices_widgets_only_in_client_script_copies() {
+    use super::RunContext;
+    for (mode, run_context) in [("play", RunContext::Client), ("play", RunContext::Server), ("edit", RunContext::Edit)] {
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &r#"
+            local Frame = Instance.new("Frame")
+            for _, Class in {"TextLabel", "TextButton", "ImageLabel", "CanvasGroup"} do
+                Instance.new(Class, Frame)
+            end
+            local Skip = Instance.new("Frame", Frame)
+            Skip.Archivable = false
+            Instance.new("TextLabel", Skip)
+            local Control = Instance.new("ScreenGui")
+            Instance.new("TextBox", Control)
+            Instance.new("ImageButton", Control)
+            local function Copy(Source)
+                Source:Clone()
+                local T = os.clock()
+                for _ = 1, 16 do Source:Clone() end
+                return (os.clock() - T) * 1e6 / 16
+            end
+            Copy(Control)
+            Copy(Frame)
+            local Difference = Copy(Frame) - Copy(Control)
+            local Extra = if @CLIENT@ then 5 * 2.00 else 0
+            assert(math.abs(Difference - (2.90 + 4.69 + Extra)) < 0.1, Difference)
+        "#.replace("@CLIENT@", if run_context == RunContext::Client { "true" } else { "false" }));
+    }
+}
+
+#[test]
 fn clone_prices_only_attributes_present_on_copied_nodes() {
     for run_context in [super::RunContext::Client, super::RunContext::Server] {
         let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
