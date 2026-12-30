@@ -227,6 +227,9 @@ jobs:
       - name: Test the standalone animation math package
         if: ${{ !cancelled() }}
         run: cargo test --release --locked -p r-engine-test-animation --lib
+      - name: Check that the solver tests build on their own
+        if: ${{ !cancelled() }}
+        run: cargo check --release --locked -p r-engine-test-solver --test solver
       - name: Test the counter service (tools/hw-counters, a workspace of its own)
         if: ${{ !cancelled() }}
         run: cargo test --release --locked --manifest-path tools/hw-counters/Cargo.toml

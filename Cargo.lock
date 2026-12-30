@@ -1776,7 +1776,7 @@ dependencies = [
 name = "r-engine-test-mode"
 version = "0.0.0"
 dependencies = [
- "r-engine",
+ "r-engine-support",
 ]
 
 [[package]]
@@ -1786,6 +1786,15 @@ dependencies = [
  "r-engine",
  "r-engine-profile-view",
  "serde_json",
+]
+
+[[package]]
+name = "r-engine-test-solver"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "r-engine-solver",
+ "r-engine-support",
 ]
 
 [[package]]
@@ -1926,7 +1935,6 @@ dependencies = [
  "lune-roblox",
  "mlua",
  "mlua-sys",
- "r-engine-anim",
  "r-engine-base",
  "r-engine-engine",
  "r-engine-kinds",
@@ -1934,7 +1942,6 @@ dependencies = [
  "r-engine-profiler",
  "r-engine-project",
  "r-engine-script",
- "r-engine-services",
  "r-object-archive",
  "rbx_dom_weak",
  "rbx_reflection",

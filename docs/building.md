@@ -77,6 +77,9 @@ The [library crates](layout.md#crates) let Cargo check independent parts in para
 
 The library is compiled once, for the program and for its tests, which are crates of their own: `crates/r-engine-tests-*`, each a root `src/crate_tests_*.rs` that declares the test files beside the modules they test. `cargo test --profile iter -p r-engine-tests-world <name>` builds the library and that one crate; `cargo test <name>` builds them all and finds the test wherever it is.
 
+For geometry, contacts, pivot pairs and solver clocks, run `cargo test --profile iter --locked -p r-engine-test-solver --test solver world::`.
+This uses the production Solver and Support crates and the same 46 cases as the two world suites. These tests run without Luau.
+
 For a change to curve keys, rotations or clip sampling, run `cargo test --profile iter --locked -p r-engine-test-animation --lib animation::`.
 The explicit `--lib` selects the standalone target even with `test = false`. It compiles the engine's math files directly with `glam`.
 The regular suite skips this target because it already runs the same 19 tests alongside the loading, scripting and playback checks.

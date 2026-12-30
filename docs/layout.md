@@ -57,6 +57,7 @@ data/                  Compiled-in Studio reflection dump (reflection.json; tool
                        utf8.nfcnormalize / nfdnormalize read (unicode-normalization.rs; tools/unicode-normalization.mjs)
 vendor/, patches/      Vendored patched Luau VM, mlua-sys, ustr, and Lune datatypes (rebuilt by tools/vendor.mjs)
 tests/animation/       Focused workspace tests for the curve, rotation and sampling files under src/animation/
+tests/solver/          Focused collision, pivot and clock tests against Solver and Support
 profile-view/          Separate workspace crate & binary (`r-engine-profile-view`) for terminal UI and
                        PNG/SVG/text profile rendering (bundles JetBrains Mono under fonts/)
 tools/
@@ -105,12 +106,13 @@ r-engine-top       profile reports, `r-engine serve`, Lune runs
 
 Cargo can build these parts independently once their shared inputs are ready.
 
-- Base, Solver and Profiler share Support. To check the solver or the report writer without building Luau, run
+- Base, Solver, Profiler and the test switch share Support. To check the solver or the report writer without building Luau, run
   `cargo check -p r-engine-solver` or `cargo check -p r-engine-profiler`.
 - Luacore and Kinds both feed Engine. Project and Solver provide types for Kinds.
 - Script can build alongside Physics and World. World uses Physics.
 - Sound, Anim and GUI use Script and World. Services connects the three, including terrain and CSG operations that use meshes.
-- Guiserv and Lualib both feed Motion. Sync uses Motion and Record uses Sync. Top can build alongside these crates.
+- Guiserv and Lualib both feed Motion. Sync uses Motion and Record uses Sync. Top can build once Script and its other inputs are ready.
+  The selector parser in Kinds and typed comparisons in Luacore serve both Lune and Services.
 
 Use these rules when adding code.
 

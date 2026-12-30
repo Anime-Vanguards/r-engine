@@ -3,17 +3,15 @@
 
 /// Called before `main` by a test crate's `TESTS_ARE_ON`
 pub extern "C" fn start() {
-    r_engine::testing::turn_on();
+    r_engine_support::testing::turn_on();
 }
 
 #[cfg(test)]
 mod tests {
-#[allow(unused_imports)]
-use r_engine::lua::shared_table::EntriesInLualib as _;
     use std::path::Path;
 
-    /// Members that use the library as people have it, with the switch off. Everything else that depends on r-engine and holds tests has it on.
-    const AS_PEOPLE_HAVE_IT: &[&str] = &["profile-view", "tests/animation", "tests/host", "tests/mode", "tests/planted", "tests/vm", "crates/r-engine-test-help"];
+    /// Members that run without the test switch. Every other test crate that uses r-engine turns it on.
+    const AS_PEOPLE_HAVE_IT: &[&str] = &["profile-view", "tests/animation", "tests/host", "tests/planted", "tests/vm", "crates/r-engine-test-help"];
 
     /// The three parts a test crate's root needs: without the static its checks are silent, and without the test nobody would see that
     const PARTS: &[&str] = &["\n#[used]\n", "\nstatic TESTS_ARE_ON: extern \"C\" fn() = r_engine_test_mode::start;\n", "\n#[test]\nfn the_switch_of_the_tests_is_on() {\n"];

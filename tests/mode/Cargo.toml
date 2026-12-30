@@ -8,4 +8,4 @@ publish = false
 doctest = false
 
 [dependencies]
-r-engine = { path = "../.." }
+r-engine-support = { path = "../../crates/r-engine-support" }

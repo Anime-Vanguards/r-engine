@@ -1,0 +1,16 @@
+[package]
+name = "r-engine-test-solver"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[test]]
+name = "solver"
+path = "../../src/standalone_solver.rs"
+# Select with -p r-engine-test-solver --test solver. Both world test crates already cover these cases.
+test = false
+
+[dev-dependencies]
+glam = { workspace = true }
+r-engine-solver = { path = "../../crates/r-engine-solver", default-features = false }
+r-engine-support = { path = "../../crates/r-engine-support" }

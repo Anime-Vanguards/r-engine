@@ -154,7 +154,7 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	const plan = JSON.parse(fs.readFileSync(new URL("../../split.json", import.meta.url), "utf8"));
 	assert.equal(plan.package, root.name);
 	assert.deepEqual(plan.standaloneChecks, ["r-engine-support", "r-engine-solver", "r-engine-profiler"]);
-	for (const name of plan.standaloneChecks) excludes(name, vm, { allTargets: true });
+	for (const name of [...plan.standaloneChecks, "r-engine-test-mode", "r-engine-test-solver"]) excludes(name, vm, { allTargets: true });
 	assert.deepEqual(packages.get("r-engine-support").dependencies, [], "support uses only the standard library");
 
 	// World can depend on physics. Likewise motion, sync and record can depend on one another in build order.
@@ -162,9 +162,20 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	independent("luacore", "kinds");
 	independent("script", "physics");
 	independent("script", "world");
-	independent("sound", "anim", "gui");
+	independent("sound", "anim", "gui", "top");
 	independent("lualib", "guiserv");
-	for (const name of ["motion", "sync", "record"]) independent("top", name);
+	for (const name of ["physics", "world", "services", "guiserv", "lualib", "motion", "sync", "record"]) independent("top", name);
+});
+
+test("the focused solver cases run only when selected", () => {
+	const { packages, workspace_default_members } = workspace();
+	const solver = packages.find(pkg => pkg.name === "r-engine-test-solver");
+	assert.ok(solver, "missing standalone solver tests");
+	// The library job selects every member's lib, the binary job every test of the default members.
+	assert.ok(!workspace_default_members.includes(solver.id));
+	assert.deepEqual(solver.targets.map(target => [target.name, target.kind, target.test]), [["solver", ["test"], false]]);
+	assert.ok(solver.dependencies.every(dep => dep.kind === "dev"));
+	assert.ok(WORKFLOW.includes("cargo check --release --locked -p r-engine-test-solver --test solver"));
 });
 
 test("the standalone animation math tests need only glam, including build and dev dependencies", () => {

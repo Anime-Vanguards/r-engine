@@ -136,6 +136,10 @@ pub mod scripts {
 pub mod services {
     #[doc(hidden)]
     pub mod in_luacore;
+    pub mod query {
+        #[doc(hidden)]
+        pub mod in_luacore;
+    }
     pub mod reflection_data {
         pub use r_engine_base::services::reflection_data::in_base;
     }
