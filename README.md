@@ -16,15 +16,13 @@ Not affiliated with, endorsed by or sponsored by Roblox Corporation. Roblox is a
 > [!NOTE]
 > Nearly all of the code in this repository was written by Anthropic's Claude under maintainer direction. Behavior is verified against Roblox Studio measurements, parity probes, and benchmarks, but Claude wrote almost all of the implementation.
 
-<a href="docs/media/cutscene-1.mp4"><img src="docs/media/cutscene-1.webp" width="100%" alt="A winged dragon rises over a field of flowers and sends a violet shockwave across the grass"></a>
+<a href="docs/media/cutscene-2.mp4"><img src="docs/media/cutscene-2.webp" width="100%" alt="A unit summons a dragon in a field of violet flowers"></a>
 
-The game's cutscene script runs offline in `r-engine`. It builds the scene, moves the camera and drives the animations, effects and lighting. [r-object](https://github.com/Anime-Vanguards/r-object) renders the recorded `Workspace`. [Watch the full cutscene at 2560×1440, 60 fps](docs/media/cutscene-1.mp4) (5.9 s).
+When the player places this unit, the game's script builds the scene and controls the camera, lighting and animation. `r-engine` runs the script offline and records the scene for [r-object](https://github.com/Anime-Vanguards/r-object) to render. [Watch the placement cutscene](docs/media/cutscene-2.mp4) (4.55 s, 2560×1440, 60 fps).
 
-<a href="docs/media/game-logic-offline.mp4"><img src="docs/media/game-logic-offline.webp" width="100%" alt="A flying unit rains meteors down on enemies rounding a bend"></a>
+<a href="docs/media/game-logic-offline.mp4"><img src="docs/media/game-logic-offline.webp" width="100%" alt="Three defenders attack as enemies walk around a bend in a paved track"></a>
 
-A harness moves enemies along the track and picks the nearest target for each of three units. Their unmodified attack scripts fire a blue slash, golden arrows and a meteor shower. `r-engine` records the action and `r-object` follows it with a moving camera. [Watch the full battle at 2560×1440, 60 fps](docs/media/game-logic-offline.mp4) (10 s).
-
-[Watch the second cutscene at 2560×1440, 60 fps](docs/media/cutscene-2.mp4) (4.55 s).
+A fixed camera shows three units defending a bend in the track. The harness moves the enemies along the ground and picks the nearest target for each unit. The game's own attack scripts run in `r-engine`. [Watch the full battle](docs/media/game-logic-offline.mp4) (10 s, 2560×1440, 60 fps).
 
 ## What it is
 
