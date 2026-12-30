@@ -37,6 +37,53 @@ Pass `--fastest` to compare against each row's minimum across sessions (slower s
 - **Studio 0.744 baseline (`2026-11-08`):** Rendered client running a match place (`cost::REFERENCE_CLIENT`): `client-full-*` (full corpus), `client-sizes-*` (`libsize`, `json`, `gc`, `task`, `method`, `lib`), `client-libsize-*`, and `client-buffers-1` (256 KB / 4 MB buffer rows). After the size fit, median held-out error dropped from **25.2%** (`0.06–1.37x` p10–p90) to **15.2%** (`0.55–1.34x`, 173 priced rows; **16.5%** across all 180 rows including 7 zero-priced `LUAU_BUFFER_FRESH_BYTE` rows). Check bands with `bands.py <r-engine.json> --priced`.
 - **Studio 0.747 update (`2026-11-14`):** `client-747-full-*` (3 full-corpus sessions). Matches 0.744 closely (`0.99x` median, `0.77–1.08x` p10–p90) except Luau 0.747's faster `string.split` (5-part split `245 → 71 ns`, fitted via `libsize.string.split.*` 10–10,000 parts). Against all kept sessions, median held-out error is **16.5%** (`0.60–1.38x`, 175 rows; down from 17.6%).
 
+## Paired timings under load
+
+Run `python -I tools/cost-parity/parity.py forecast request.json history.json` before a desktop comparison.
+This optional estimate accounts for a PC that was busy on its last independent recording. It leaves the
+work clock and the raw comparison intact. It cannot predict a load change, a scheduling delay or the
+sign of a small improvement that changes direction between runs.
+
+An example request for two estimates in microseconds, before and after the same change
+
+```json
+{"profile":"pc-build-1","family":"navigation","start":200,
+ "pairs":[{"name":"open","change":"edit-1","sameStep":true,"before":50,"after":30}]}
+```
+
+An example history file with one earlier recording
+
+```json
+[{"profile":"pc-build-1","family":"buttons","available":172,"cpu":86,
+  "pairs":[{"name":"set","change":"edit-2","sameStep":true,"before":8,"after":4,
+            "measuredBefore":16,"measuredAfter":8}]}]
+```
+
+Use the same clock in seconds for the request start and when each earlier result became available.
+Use one unit throughout for elapsed times. Include the machine, device settings, client version and
+estimator build in the profile identifier. Record average host CPU use in percent during each earlier
+run. Keep related workloads in the same family. Give each change the same identifier across sizes
+and repetitions, with a unique pair name per recording. Mark `sameStep` true only if both intervals
+measure local work without waiting across scheduler phases. Supply measurements only in the history.
+
+The command excludes other profiles, the requested family, recordings sharing any requested change
+and results unavailable before the start. It uses raw times if the latest remaining recording is
+ambiguous, older than 120 seconds or below 47% CPU. These thresholds describe the tested Studio
+0.751 desktop sessions. They may miss a busy period or outlast it on another machine.
+
+For earlier busy runs, take the geometric mean of the two measured-to-raw ratios of each positive
+same-step pair. Use the median log ratio per change, then the median across changes. Limit the
+resulting multiplier to one third through three. Report the raw and scaled times and their signed
+differences together. The example predicts 100 and 60 microseconds, a change of −40. Waits retain
+their raw estimates. An empty history (`[]`) or no usable ratios also preserves the raw times.
+
+Set `leadSeconds` on the request to reserve processing time. For example, 10 excludes results
+available ten seconds or less before the start. The default of zero is useful for a retrospective
+check. The 120 seconds still run to the start. The result includes the most recent independent
+load reading, its age at launch and the zero-based history indices of the latest recording and
+the contributing recordings. Older busy recordings still supply ratios, so use a history that
+represents the same operating conditions.
+
 ## Reading comparison tables
 
 `compare` prints `r-engine` commit/device and client version/place, then per-row times (`ns`, or `bytes` for `mem` rows), `r-engine / engine` ratio, and cross-session spread. Summaries break down fit rows, held-out rows, and all rows (median/mean/worst absolute error, share within 25% and 50%, and median error per family). Each result's `meta` records the engine version, signal behavior, localization tables, compiler settings and spatial query hit counts it ran with. Nothing compares them: check that both sides' agree before you read a ratio.

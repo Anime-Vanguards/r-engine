@@ -3,6 +3,7 @@
     python -I tools/cost-parity/parity.py r-engine [--r-engine target/release/r-engine.exe] [--families a,b] [--device phone] [--out r-engine.json]
     python -I tools/cost-parity/parity.py job [--families a,b] > job.luau        the engine side's job text, to run in a client
     python -I tools/cost-parity/parity.py compare r-engine.json engine.json [engine2.json ...] [--family x] [--all]
+    python -I tools/cost-parity/parity.py forecast request.json history.json
     python -I tools/cost-parity/parity.py --selftest
 
 Corpus.luau holds the workloads (engine calls by family, GC and memory) and Language.luau the language-level ones, which
@@ -20,6 +21,7 @@ Standard library only.
 import argparse
 import hashlib
 import json
+import math
 import os
 import statistics
 import subprocess
@@ -197,6 +199,106 @@ def load(path):
     return data if isinstance(data, list) else [data]
 
 
+def forecast(request, history):
+    """Estimate paired elapsed times under sustained CPU load. See README for the receipt format.
+
+    Only earlier, independent recordings supply measurements. Weight each change once, even
+    when it has many more sample sizes or repetitions than the others. Never scale a wait.
+    """
+    def number(x):
+        if type(x) not in (int, float) or not math.isfinite(x) or x < 0:
+            raise ValueError(f"expected a finite nonnegative number, got {x!r}")
+        return x
+
+    def label(x):
+        if not isinstance(x, str) or not x.strip():
+            raise ValueError("expected a nonempty identifier")
+        return x
+
+    def pairs(run, measured):
+        names = set()
+        for row in run["pairs"]:
+            name = label(row["name"])
+            if name in names or type(row["sameStep"]) is not bool:
+                raise ValueError(f"{name}: duplicate pair or invalid sameStep")
+            names.add(name)
+            for key in ("before", "after"):
+                number(row[key])
+            if measured:
+                number(row["measuredBefore"])
+                number(row["measuredAfter"])
+            elif "measuredBefore" in row or "measuredAfter" in row:
+                raise ValueError("the forecast request must omit observations")
+            yield label(row["change"]), row
+        if not names:
+            raise ValueError("empty comparison")
+
+    start = number(request["start"])
+    lead = number(request.get("leadSeconds", 0))
+    family, profile = label(request["family"]), label(request["profile"])
+    targets = list(pairs(request, False))
+    excluded = {change for change, _ in targets}
+    earlier = []
+    for index, run in enumerate(history):
+        available = number(run["available"])
+        if available >= start - lead or label(run["profile"]) != profile or label(run["family"]) == family:
+            continue
+        if number(run["cpu"]) > 100:
+            raise ValueError("CPU load must be a percentage")
+        samples = list(pairs(run, True))
+        if not any(change in excluded for change, _ in samples):
+            earlier.append((available, run["cpu"], index, samples))
+    earlier.sort(key=lambda t: t[0])
+
+    # Studio 0.751 paired desktop runs. These are calibration limits for this optional
+    # forecast, not load measurements made by the emulator or a change to the work clock.
+    age = start - earlier[-1][0] if earlier else None
+    reason = None
+    ratios = {}
+    donors = []
+    if not earlier:
+        reason = "no earlier independent recording"
+    elif len(earlier) > 1 and earlier[-1][0] == earlier[-2][0]:
+        reason = "ambiguous last recording"
+    elif age > 120:
+        reason = "last load reading older than 120 seconds"
+    elif earlier[-1][1] < 47:
+        reason = "last load reading below 47 percent"
+    else:
+        for _, cpu, index, samples in earlier:
+            if cpu < 47:
+                continue
+            used = False
+            for change, row in samples:
+                a, b = row["before"], row["after"]
+                u, v = row["measuredBefore"], row["measuredAfter"]
+                if row["sameStep"] and min(a, b, u, v) > 0:
+                    ratios.setdefault(change, []).append((math.log(u) - math.log(a) + math.log(v) - math.log(b)) / 2)
+                    used = True
+            if used:
+                donors.append(index)
+        if not ratios:
+            reason = "no positive same-step comparisons"
+
+    factor = 1.0
+    if ratios:
+        typical = statistics.median(statistics.median(xs) for xs in ratios.values())
+        factor = max(1/3, min(3.0, math.exp(min(math.log(3), typical))))
+    output = []
+    for change, row in targets:
+        scale = factor if row["sameStep"] else 1.0
+        a, b = row["before"], row["after"]
+        before, after = number(scale * a), number(scale * b)
+        output.append(dict(name=row["name"], change=change, factor=scale,
+                           rawBefore=a, rawAfter=b, rawChange=b-a,
+                           before=before, after=after, difference=after-before))
+    last = earlier[-1] if earlier and (len(earlier) == 1 or earlier[-2][0] != earlier[-1][0]) else None
+    return dict(factor=factor, fallback=reason, ageSeconds=age, leadSeconds=lead,
+                lastIndex=last[2] if last else None, lastCpu=last[1] if last else None,
+                donorIndices=donors, changes=len(ratios),
+                samples=sum(map(len, ratios.values())), pairs=output)
+
+
 def selftest():
     names = [f"w{i}" for i in range(300)]
     share = sum(held_out(n) for n in names) / len(names)
@@ -211,6 +313,32 @@ def selftest():
                    [{"rows": [{"name": "a", "family": "f", "median": 1.0}, {"name": "b", "family": "f", "median": 1.0}]},
                     {"rows": [{"name": "a", "family": "f", "median": 3.0}]}])
     assert rows[0]["ratio"] == 1.0 and rows[0]["spread"] == 1.0 and rows[1]["ratio"] == 1.0, rows
+    task = dict(name="test", change="new", sameStep=True, before=5, after=2)
+    request = dict(profile="pc", start=200, family="one", pairs=[task, dict(task, name="wait", sameStep=False)])
+    sample = dict(task, change="old", measuredBefore=10, measuredAfter=4)
+    source = dict(profile="pc", family="two", available=80, cpu=47, pairs=[sample])
+    prediction = forecast(request, [source])
+    assert prediction["fallback"] is None and prediction["changes"] == prediction["samples"] == 1
+    local, wait = prediction["pairs"]
+    assert math.isclose(local["difference"], -6) and local["rawChange"] == wait["difference"] == -3
+    for bad in [dict(family="one"), dict(profile="phone"), dict(available=79), dict(available=200),
+                dict(cpu=46), dict(pairs=[dict(sample, change="new")]), dict(pairs=[dict(sample, before=0)]),
+                dict(pairs=[dict(sample, sameStep=False)])]:
+        unchanged = forecast(request, [dict(source, **bad)])
+        assert unchanged["fallback"] and unchanged["factor"] == 1
+    assert forecast(request, [source, source])["fallback"]
+    assert forecast(request, [source, dict(source, available=199, cpu=35)])["fallback"]
+    assert forecast(request, [source, dict(source, available=200, cpu=35)]) == prediction
+    recent = dict(source, available=198, cpu=16)
+    delayed = forecast(dict(request, leadSeconds=2), [recent, source])
+    assert delayed["lastCpu"] == 47 and delayed["lastIndex"] == 1 and delayed["donorIndices"] == [1]
+    assert forecast(dict(request, leadSeconds=1), [source, recent])["fallback"]
+    try:
+        forecast(dict(request, pairs=[sample]), [])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("target measurements were accepted")
     print("parity selftest ok")
     return 0
 
@@ -219,6 +347,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--selftest", action="store_true")
     sub = parser.add_subparsers(dest="command")
+    f = sub.add_parser("forecast", help="estimate paired timings using earlier independent desktop recordings")
+    f.add_argument("request")
+    f.add_argument("history")
     r = sub.add_parser("r-engine")
     r.add_argument("--r-engine")
     r.add_argument("--families")
@@ -240,6 +371,13 @@ def main():
     args = parser.parse_args()
     if args.selftest:
         return selftest()
+    if args.command == "forecast":
+        try:
+            request = json.loads(Path(args.request).read_text(encoding="utf-8"))
+            print(json.dumps(forecast(request, load(args.history)), indent=1, allow_nan=False))
+        except (KeyError, TypeError, ValueError, OSError, OverflowError) as error:
+            parser.error(f"forecast input: {error}")
+        return 0
     if args.command == "r-engine":
         result = run_r_engine(args)
         text = json.dumps(result, indent=1)
