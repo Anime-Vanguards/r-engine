@@ -311,6 +311,8 @@ static int slotToWorkBit(int slot)
 {
     if (slot >= kHostOpsSlot + LUA_WORK_FIRSTSLOT && slot < kHostOpsSlot + 256)
         return LUA_WBIT_HOSTOPS_BASE + (slot - (kHostOpsSlot + LUA_WORK_FIRSTSLOT));
+    if (slot >= kHostOpsSlot + LUA_WORK_ERRORBEATS && slot <= kHostOpsSlot + LUA_WORK_EARLYERRORS)
+        return LUA_WBIT_ERRORBEATS + (slot - (kHostOpsSlot + LUA_WORK_ERRORBEATS));
     if (slot == int(offsetof(lua_WorkCounters, allocated) / sizeof(uint64_t)))
         return LUA_WBIT_ALLOCATED;
     if (slot == int(offsetof(lua_WorkCounters, ccalls) / sizeof(uint64_t)))

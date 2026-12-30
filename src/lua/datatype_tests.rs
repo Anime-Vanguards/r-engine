@@ -1084,6 +1084,43 @@ fn the_work_clock_profile_weighs_stacks_by_the_charge() {
     assert!((1.0..3.0).contains(&adds), "an addition step charges {adds} ns\n{text}");
 }
 
+/// The stepping profile books all three error counts on the call that threw, including the last early one.
+#[test]
+fn the_work_clock_profile_books_early_errors() {
+    let temp = crate::test_temp::Temp::new("work-profile-errors");
+    let path = temp.join("data");
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    crate::luau_profile::begin_time_at(path.clone(), true, true);
+    let guard = crate::luau_profile::ProfileGuard;
+    engine_lua::start(&lua, &engine).expect("start");
+    crate::luau_profile::install(&lua);
+    engine_lua::modules::interpret_all(&lua, &engine);
+    let source = r#"
+        local function Early()
+            for i = 1, 32 do pcall(error, "first") end
+        end
+        local function Later()
+            for i = 1, 32 do pcall(error, "next") end
+        end
+        Early()
+        Later()
+    "#;
+    let function = test_script::compile(&lua, source, test_script::environment(&lua, &engine));
+    let call = engine_lua::globals::call(&lua, &engine, function, LuaMultiValue::new()).expect("call");
+    assert!(matches!(call.outcome(), Ok(CallOutcome::Finished(_))));
+    drop(guard);
+    let text = std::fs::read_to_string(path).expect("profile");
+    let weight = |name: &str| -> f64 {
+        text.lines()
+            .filter(|line| line.contains(&format!(";{name} Test:")))
+            .map(|line| line.rsplit_once(' ').unwrap().1.parse::<f64>().unwrap())
+            .sum()
+    };
+    let extra = weight("Early") - weight("Later");
+    assert!((extra - (32.0 * 120.0 + 140.0)).abs() < 5.0, "{extra} us\n{text}");
+}
+
 /// CFrame math is native code, as in Roblox: reading a member, calling a method or an operator runs no
 /// instruction of the engine's own Luau. The work clock charges the script what Studio spends on each
 /// (cframe.rs `price`, nanoseconds beyond the instructions that reach it).

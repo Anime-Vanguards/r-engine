@@ -534,6 +534,20 @@ impl Scheduler {
         self.last_clock = f64::NEG_INFINITY;
     }
 
+    /// Begin a heartbeat, including the last one of an idle skip. Changing phases within one never opens a new interval.
+    #[doc(hidden)]
+    pub fn advance_heartbeats(&mut self, count: u64) {
+        debug_assert!(count > 0);
+        self.heartbeat_count += count;
+        if let Some(counters) = self.vm_counters {
+            // Only the scheduler has access to the VM at this point, between script resumptions.
+            let gate = unsafe { &mut (*counters.cast_mut()).hostops[crate::cost::ERROR_GATE_SLOT] };
+            if *gate == 2 {
+                *gate = 1;
+            }
+        }
+    }
+
     /// Whether what a busy loop's reads add to a clock that stands still is time that passed. A frozen clock's and a recorded one's
     /// values are the frames' and Studio's: what their reads add is gone at the next phase
     fn keeps_drift(&self) -> bool {

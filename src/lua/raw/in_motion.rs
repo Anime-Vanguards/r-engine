@@ -138,6 +138,10 @@ pub fn install(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             }
             ffi::lua_setuserdatadtor(state, INSTANCE_TAG, Some(instance_dtor));
             let counters = crate::cost::lua_workcounters(state);
+            if engine.options.mode == "play" && engine.options.studio && !engine.options.native {
+                // There may be script work before the first heartbeat. No script is running in this VM yet.
+                (*counters.cast_mut()).hostops[crate::cost::ERROR_GATE_SLOT] = 1;
+            }
             {
                 let mut engine_state = engine.state.borrow_mut();
                 engine_state.sched.vm_counters = Some(counters);

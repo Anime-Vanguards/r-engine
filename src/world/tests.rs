@@ -14081,6 +14081,51 @@ fn params_lists_cost_what_a_client_spends_reading_them_at_every_query() {
     }
 }
 
+/// Studio 0.751, protected calls. Script and engine errors use the same first 32 across threads. Changing
+/// coroutines or reading the clock doesn't start a new interval. The next heartbeat does.
+#[test]
+fn script_errors_share_the_first_throws_and_heartbeat_across_threads() {
+    use crate::cost::{EARLY_BEATS_SLOT, EARLY_ERRORS_SLOT, ERROR_BEATS_SLOT, SCRIPT_ERRORS_SLOT};
+    let counts = |engine: &crate::Engine| {
+        let counters = engine.state.borrow().sched.vm_counters.unwrap();
+        // Between calls, while the VM is idle.
+        [SCRIPT_ERRORS_SLOT, ERROR_BEATS_SLOT, EARLY_BEATS_SLOT, EARLY_ERRORS_SLOT].map(|i| unsafe { (*counters).hostops[i] })
+    };
+    let (lua, engine) = start_play();
+    let beat = || crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    beat();
+    assert_eq!(counts(&engine), [0; 4]);
+    run(&lua, &engine, r#"
+        assert(not pcall(error, "script"))
+        os.clock()
+        local thread = coroutine.create(function()
+            return pcall(function() return workspace.NoSuchMember end)
+        end)
+        local resumed, ok = coroutine.resume(thread)
+        assert(resumed and not ok)
+    "#);
+    assert_eq!(counts(&engine), [2, 1, 1, 2]);
+    beat();
+    run(&lua, &engine, "for i = 1, 31 do assert(not pcall(error, 'more')) end");
+    assert_eq!(counts(&engine), [33, 2, 2, 32]);
+    beat();
+    run(&lua, &engine, "assert(not pcall(error, 'later'))");
+    assert_eq!(counts(&engine), [34, 3, 2, 32]);
+    let (edit, editor) = start();
+    run(&edit, &editor, "assert(not pcall(error, 'edit'))");
+    assert_eq!(counts(&editor), [1, 0, 0, 0]);
+    let (server, vm) = scene(crate::RunContext::Server);
+    run(&vm, &server, "assert(not pcall(error, 'server'))");
+    assert_eq!(counts(&server), [1, 1, 1, 1]);
+    run(&vm, &server, "assert(not pcall(coroutine.wrap(function() error('wrapped') end)))");
+    assert_eq!(counts(&server), [3, 1, 1, 3]);
+}
+
+// The tests of steady per-call prices compare against samples taken in a loop after the first batch.
+fn warm_script_errors(lua: &Lua, engine: &Rc<crate::Engine>) {
+    run(lua, engine, "for i = 1, 32 do assert(not pcall(error, 'warm')) end");
+}
+
 /// A params object's instance list costs the work clock what a client spends copying it (cost.rs PARAMS_LIST_WRITE,
 /// PARAMS_WRITTEN, PARAMS_FILTER_WRITTEN, PARAMS_LIST_READ, PARAMS_READ; Studio 0.747: 13.6 ns an entry assigned to
 /// FilterDescendantsInstances, 11 read): each list assigned 10,000 instances against an empty one, read back, AddToFilter of
@@ -14089,6 +14134,7 @@ fn params_lists_cost_what_a_client_spends_reading_them_at_every_query() {
 fn params_lists_cost_what_a_client_spends_copying_them() {
     let (lua, engine) = start_play();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    warm_script_errors(&lua, &engine);
     run(
         &lua,
         &engine,
@@ -14163,6 +14209,7 @@ fn params_lists_cost_what_a_client_spends_copying_them() {
 fn queries_that_raise_cost_what_a_client_spends_on_the_error() {
     let (lua, engine) = start_play();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    warm_script_errors(&lua, &engine);
     run(
         &lua,
         &engine,
@@ -14222,6 +14269,7 @@ fn queries_that_raise_cost_what_a_client_spends_on_the_error() {
 fn engine_errors_cost_what_a_client_spends_on_the_error() {
     let (lua, engine) = start_play();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    warm_script_errors(&lua, &engine);
     run(
         &lua,
         &engine,
@@ -14291,6 +14339,7 @@ fn engine_errors_cost_what_a_client_spends_on_the_error() {
 fn script_errors_refused_writes_and_failed_conversions_cost_what_a_client_spends() {
     let (lua, engine) = start_play();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    warm_script_errors(&lua, &engine);
     run(
         &lua,
         &engine,
@@ -14370,6 +14419,7 @@ fn script_errors_refused_writes_and_failed_conversions_cost_what_a_client_spends
 fn capability_refusals_cost_what_a_client_spends() {
     let (lua, engine) = start_play();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    warm_script_errors(&lua, &engine);
     run(
         &lua,
         &engine,
@@ -15307,6 +15357,7 @@ fn writes_that_change_nothing_kept_parents_and_datatype_misses_cost_what_a_clien
     use crate::cost::*;
     let (lua, engine) = start_play();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    warm_script_errors(&lua, &engine);
     run(
         &lua,
         &engine,
@@ -15593,6 +15644,9 @@ fn check_module_load(studio: bool, run_context: crate::RunContext) {
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     let small = "return 1";
     let large = format!("return 1 --{}", "x".repeat(10_000));
+    if studio {
+        warm_script_errors(&lua, &engine);
+    }
     run(
         &lua,
         &engine,

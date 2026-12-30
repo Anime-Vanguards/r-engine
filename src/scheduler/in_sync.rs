@@ -25,7 +25,7 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
         if let Some(run) = &mut state.sched.run {
             run.now = run.next;
         }
-        state.sched.heartbeat_count += 1;
+        state.sched.advance_heartbeats(1);
         state.sched.begin_phase();
         state.sched.open_frame(length);
         profile::count("heartbeats", 1);

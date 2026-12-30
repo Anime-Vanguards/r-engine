@@ -504,6 +504,9 @@ enum
     LUA_WBIT_ALLOCATED = 0,
     LUA_WBIT_CCALLS,
     LUA_WBIT_TMCALLS,
+    LUA_WBIT_ERRORBEATS,
+    LUA_WBIT_EARLYBEATS,
+    LUA_WBIT_EARLYERRORS,
     LUA_WBIT_HOSTOPS_BASE, // LUA_WORK_FIRSTSLOT..255 in ascending order
     LUA_WBIT_HOSTCALLS = LUA_WBIT_HOSTOPS_BASE + (256 - LUA_WORK_FIRSTSLOT),
     LUA_WBIT_OBJECTS,
@@ -538,6 +541,37 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
 #define luaE_workmark(g, mask) ((g)->workdirty |= (mask))
 #define luaE_workmarkbit(g, bit) ((g)->workdirty |= luaE_workbit(bit))
 #define luaE_workmarkhostop(g, slot) ((g)->workdirty |= luaE_workhostopbit(slot))
+
+// In hostops between the opcodes and their cold aliases. The gate is unpriced (0 off, 1 open, 2 paid).
+#define LUA_WORK_ERRORBEATS 124
+#define LUA_WORK_EARLYBEATS 125
+#define LUA_WORK_EARLYERRORS 126
+#define LUA_WORK_ERRORGATE 127
+
+inline void luaE_errorbeat(global_State* g)
+{
+    uint64_t* slots = g->work.hostops;
+    if (!slots[LUA_WORK_ERRORGATE] || g->work.muted)
+        return;
+
+    bool early = slots[LUA_WORK_EARLYERRORS] < 32;
+    if (slots[LUA_WORK_ERRORGATE] == 1)
+    {
+        slots[LUA_WORK_ERRORGATE] = 2;
+        slots[LUA_WORK_ERRORBEATS]++;
+        luaE_workmarkbit(g, LUA_WBIT_ERRORBEATS);
+        if (early)
+        {
+            slots[LUA_WORK_EARLYBEATS]++;
+            luaE_workmarkbit(g, LUA_WBIT_EARLYBEATS);
+        }
+    }
+    if (early)
+    {
+        slots[LUA_WORK_EARLYERRORS]++;
+        luaE_workmarkbit(g, LUA_WBIT_EARLYERRORS);
+    }
+}
 
 inline void luaE_fieldhit(lua_State* L)
 {
@@ -603,6 +637,7 @@ inline void luaE_fieldhit(lua_State* L)
         { \
             (L)->global->work.hostops[LUA_WORK_SCRIPTERRORS]++; \
             luaE_workmarkhostop((L)->global, LUA_WORK_SCRIPTERRORS); \
+            luaE_errorbeat((L)->global); \
         } \
     } while (0)
 // a new buffer's bytes (lua.h LUA_WORK_BUFBYTES), and those past Luau's own pages again (LUA_WORK_BUFFRESH)

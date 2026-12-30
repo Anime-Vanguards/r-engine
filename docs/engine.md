@@ -457,6 +457,8 @@ The render step: `BindToRenderStep` callbacks → `TweenService` step → single
 
 ## Work clock (`src/cost.rs` and `src/cost/`)
 
+In Studio play an error costs more early on. Each side pays an extra 120 µs for each of its first 32 script throws. The first throw in each heartbeat adds 20 µs, plus another 120 µs if it is among those 32. Coroutines in one VM share these counts. Propagating a wrapped coroutine's failure to its caller can count twice. The measurements used protected calls. Uncaught errors and failed module imports have no separate calibration.
+
 `os.clock`, `tick`, `DateTime`, `elapsedTime`, and `GetServerTimeNow` advance within each frame by deterministic, client-calibrated work charges so frame-budgeted scripts behave like they do in Roblox:
 
 - **Layout reads.** On a playing client the work clock adds 15 ns to a GUI object's `AbsoluteRotation` read and 26 ns to `AbsolutePosition` and `AbsoluteSize`. The latter include the 11 ns to return a Vector2. When a position or size read forces automatic text measurement in a mounted GUI, the first such layout in a frame adds 80 µs and later ones add 15 µs each. Each extra measured label adds 8 µs. An earlier read in a separate branch can lay out the screen. The charge waits for a read within the label's parent or on an ancestor. Each affected parent adds 3 µs plus 1.2 µs per measured label to one more such read. A new measurement replaces that follow-up, and render clears pending charges.

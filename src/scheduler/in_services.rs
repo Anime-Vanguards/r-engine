@@ -840,7 +840,7 @@ pub fn skip_idle(lua: &Lua, engine: &Rc<Engine>, deltas: impl IntoIterator<Item 
         sched.frame_length = now - began;
         sched.over = 0.0;
         sched.now = now;
-        sched.heartbeat_count += u64::from(skipped);
+        sched.advance_heartbeats(u64::from(skipped));
         sched.frame += u64::from(skipped);
         let client = !engine.options.server() && !sched.edit_mode;
         let place = sched.know_place(instances, client);
