@@ -185,10 +185,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
             Base::GetDescendants => {
                 crate::project::materialize_deep(engine, id);
                 charge_children_alone(api, engine, id, class, crate::cost::LIST_ALONE, crate::cost::LISTED_ALONE);
-                let mut descendants = engine.state.borrow().dom.descendants(id);
-                if let Some(hidden) = crate::services::studio_view::hidden_from(engine, state) {
-                    crate::services::studio_view::without(engine, &mut descendants, &hidden);
-                }
+                let descendants = linstance::descendant_list(engine, id, crate::services::studio_view::hidden_from(engine, state));
                 let dom_state = engine.state.borrow();
                 // (the frame's first GetDescendants runs its code cold: cost.rs Path::Descendants)
                 let first = {

@@ -1751,6 +1751,9 @@ pub const DESTROYED_PART: f64 = 0.22e-6;
 /// One element of a list a method returns (the parity bench: GetChildren of 20 0.34 us,
 /// GetDescendants of 110 1.94 us; EditableMesh GetFaces and GetColors 0.01-0.02 us an id in a Studio capture)
 pub const LISTED: f64 = 0.0135e-6;
+/// GetDescendants pays more for results below the immediate children in a Studio play client (Studio 0.751,
+/// lists856 and lists860, flat and nested trees with the same result counts).
+pub const INDIRECT_DESCENDANT: f64 = 4.54e-9;
 /// A part BasePart:GetConnectedParts lists, either way, beyond [`method`]'s price for the call (world/parts.rs; a headless 0.747 client,
 /// two sessions, the median of 9 samples of 200 calls less an empty loop: a lone part 0.32 to 0.44 us, a hub and 20 welded leaves 1.43
 /// to 2.21, a chain of 101 parts recursively 6.91 to 7.00)

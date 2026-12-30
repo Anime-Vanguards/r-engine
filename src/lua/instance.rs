@@ -64,6 +64,26 @@ pub fn descendant_of(engine: &Engine, id: InstanceId, ancestor: InstanceId) -> b
     result
 }
 
+/// The list both ways of calling GetDescendants return. With a filtered DataModel, count only the children that remain.
+pub(super) fn descendant_list(engine: &Engine, id: InstanceId, hidden: Option<Vec<InstanceId>>) -> Vec<InstanceId> {
+    let mut list = engine.state.borrow().dom.descendants(id);
+    if let Some(hidden) = &hidden {
+        crate::services::studio_view::without(engine, &mut list, hidden);
+    }
+    if engine.options.studio && !engine.options.edit_mode() && !engine.options.server() {
+        let state = engine.state.borrow();
+        let direct = if hidden.is_some() {
+            list.iter().filter(|&&child| state.dom.parent_of(child) == Some(id)).count()
+        } else {
+            state.dom.at(id).children.len()
+        };
+        if list.len() > direct {
+            charge_work(engine, (list.len() - direct) as f64 * crate::cost::INDIRECT_DESCENDANT);
+        }
+    }
+    list
+}
+
 /// What a call's walk of `steps` ancestors costs beyond its price for a relationship check or a search by name.
 pub fn charge_ancestors(engine: &Engine, steps: usize) {
     charge_work(engine, steps as f64 * crate::cost::ANCESTOR_STEP);
@@ -1040,10 +1060,7 @@ pub fn install_base(behaviors: &mut Behaviors, reflection: &crate::Reflection) {
     behaviors.add_method(base, K::getChildren as NameId, get_children);
     behaviors.add_method(base, K::GetDescendants as NameId, method(|lua, engine, id, _| {
         project::materialize_deep(engine, id);
-        let mut descendants = engine.state.borrow().dom.descendants(id);
-        if let Some(hidden) = crate::services::studio_view::hidden_for(lua, engine) {
-            crate::services::studio_view::without(engine, &mut descendants, &hidden);
-        }
+        let descendants = descendant_list(engine, id, crate::services::studio_view::hidden_for(lua, engine));
         // (the frame's first GetDescendants runs its code cold: cost.rs Path::Descendants)
         {
             let state = engine.state.borrow();

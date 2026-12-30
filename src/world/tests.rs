@@ -16354,6 +16354,40 @@ fn same_component_cycle_join_settles_weld() {
     assert_cycle_reparent_matches_reference(Some(25.0));
 }
 
+/// Same length, 128 results below a child. Both forms of GetDescendants pay the same difference.
+#[test]
+fn a_list_of_deeper_descendants_costs_more_in_studio() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(
+        &lua,
+        &engine,
+        &format!(
+            r##"
+            local Flat, Deep = Instance.new("Folder"), Instance.new("Folder")
+            Instance.new("Folder", Flat)
+            local Sub = Instance.new("Folder", Deep)
+            for i = 1, 128 do
+                Instance.new("Folder", Flat)
+                Instance.new("Folder", Sub)
+            end
+            local List = Flat.GetDescendants
+            local function Each(Call, Root)
+                for i = 1, 8 do assert(#Call(Root) == 129) end
+                local Start = os.clock()
+                for i = 1, 64 do Call(Root) end
+                return (os.clock() - Start) / 64
+            end
+            for _, Call in {{function(Root) return Root:GetDescendants() end, function(Root) return List(Root) end}} do
+                local Extra = Each(Call, Deep) - Each(Call, Flat)
+                assert(math.abs(Extra - 128 * {rate:e}) < 0.03e-6, tostring(Extra))
+            end
+            "##,
+            rate = crate::cost::INDIRECT_DESCENDANT,
+        ),
+    );
+}
+
 /// `game:GetChildren()` costs the same however it is called while the services Studio made are left out of its list
 /// (services/studio_view.rs): the list is priced once
 #[test]
