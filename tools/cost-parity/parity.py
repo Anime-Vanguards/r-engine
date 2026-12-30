@@ -4,6 +4,7 @@
     python -I tools/cost-parity/parity.py job [--families a,b] > job.luau        the engine side's job text, to run in a client
     python -I tools/cost-parity/parity.py compare r-engine.json engine.json [engine2.json ...] [--family x] [--all]
     python -I tools/cost-parity/parity.py forecast request.json history.json
+    python -I tools/cost-parity/parity.py schedule request.json warmup.json
     python -I tools/cost-parity/parity.py --selftest
 
 Corpus.luau holds the workloads (engine calls by family, GC and memory) and Language.luau the language-level ones, which
@@ -199,22 +200,58 @@ def load(path):
     return data if isinstance(data, list) else [data]
 
 
+def number(x):
+    if type(x) not in (int, float) or not math.isfinite(x) or x < 0:
+        raise ValueError(f"expected a finite nonnegative number, got {x!r}")
+    return x
+
+
+def label(x):
+    if not isinstance(x, str) or not x.strip():
+        raise ValueError("expected a nonempty identifier")
+    return x
+
+
+def schedule(request, warmup):
+    """Estimate median scheduler time per invocation from one preselected earlier phase."""
+    if not isinstance(request, dict) or set(request) != {"session", "side", "phase", "start", "rawUs"}:
+        raise ValueError("expected only session, side, phase, start and rawUs")
+    session, phase = label(request["session"]), label(request["phase"])
+    side, start, raw = request["side"], number(request["start"]), number(request["rawUs"])
+    if side not in ("client", "server"):
+        raise ValueError("expected client or server")
+
+    def result(reason, scale=1, source=None):
+        return dict(**request, forecastUs=number(raw * scale), factor=scale, warmup=source, fallback=reason)
+
+    if warmup is None:
+        return result("no warmup")
+    if not isinstance(warmup, dict):
+        raise ValueError("expected a warmup object or null")
+    if label(warmup["session"]) != session or label(warmup["side"]) != side:
+        return result("different session or side")
+    if label(warmup["phase"]) == phase or number(warmup["available"]) >= start:
+        return result("need a different phase completed before the target")
+    for key in ("samples", "rawSamples"):
+        if type(warmup[key]) is not int or warmup[key] < 0:
+            raise ValueError(f"expected a nonnegative integer for {key}")
+        if warmup[key] < 20:
+            return result("fewer than 20 warmup calls")
+    observed, modeled = number(warmup["measuredUs"]), number(warmup["rawUs"])
+    if not observed or not modeled:
+        return result("zero warmup time")
+    factor = number(observed / modeled)
+    if not factor or (raw and not raw * factor):
+        raise ValueError("warmup estimate underflow")
+    return result(None, factor, warmup["phase"])
+
+
 def forecast(request, history):
     """Estimate paired elapsed times under sustained CPU load. See README for the receipt format.
 
     Only earlier, independent recordings supply measurements. Weight each change once, even
     when it has many more sample sizes or repetitions than the others. Never scale a wait.
     """
-    def number(x):
-        if type(x) not in (int, float) or not math.isfinite(x) or x < 0:
-            raise ValueError(f"expected a finite nonnegative number, got {x!r}")
-        return x
-
-    def label(x):
-        if not isinstance(x, str) or not x.strip():
-            raise ValueError("expected a nonempty identifier")
-        return x
-
     def pairs(run, measured):
         names = set()
         for row in run["pairs"]:
@@ -339,6 +376,15 @@ def selftest():
         pass
     else:
         raise AssertionError("target measurements were accepted")
+    target = dict(session="run", side="client", phase="play", start=80, rawUs=40)
+    warmup = dict(session="run", side="client", phase="idle", available=79,
+                  samples=30, rawSamples=20, measuredUs=25, rawUs=20)
+    assert schedule(target, warmup)["forecastUs"] == 50
+    assert schedule(target, None)["forecastUs"] == 40
+    for bad in (dict(session="other"), dict(side="server"), dict(phase="play"), dict(available=80),
+                dict(samples=19), dict(rawSamples=19), dict(rawUs=0), dict(measuredUs=0)):
+        unchanged = schedule(target, dict(warmup, **bad))
+        assert unchanged["fallback"] and unchanged["forecastUs"] == 40
     print("parity selftest ok")
     return 0
 
@@ -350,6 +396,9 @@ def main():
     f = sub.add_parser("forecast", help="estimate paired timings using earlier independent desktop recordings")
     f.add_argument("request")
     f.add_argument("history")
+    s = sub.add_parser("schedule", help="estimate scheduler time from an earlier phase of this session")
+    s.add_argument("request")
+    s.add_argument("warmup")
     r = sub.add_parser("r-engine")
     r.add_argument("--r-engine")
     r.add_argument("--families")
@@ -371,12 +420,16 @@ def main():
     args = parser.parse_args()
     if args.selftest:
         return selftest()
-    if args.command == "forecast":
+    if args.command in ("forecast", "schedule"):
         try:
             request = json.loads(Path(args.request).read_text(encoding="utf-8"))
-            print(json.dumps(forecast(request, load(args.history)), indent=1, allow_nan=False))
+            if args.command == "schedule":
+                result = schedule(request, json.loads(Path(args.warmup).read_text(encoding="utf-8")))
+            else:
+                result = forecast(request, load(args.history))
+            print(json.dumps(result, indent=1, allow_nan=False))
         except (KeyError, TypeError, ValueError, OSError, OverflowError) as error:
-            parser.error(f"forecast input: {error}")
+            parser.error(f"{args.command} input: {error}")
         return 0
     if args.command == "r-engine":
         result = run_r_engine(args)

@@ -84,6 +84,39 @@ load reading, its age at launch and the zero-based history indices of the latest
 the contributing recordings. Older busy recordings still supply ratios, so use a history that
 represents the same operating conditions.
 
+## Scheduler time after a warmup
+
+Use `python -I tools/cost-parity/parity.py schedule request.json warmup.json` to estimate
+the median cost of one scheduler invocation in a later phase of the same session.
+Use microseconds throughout. Choose the idle phase before recording and keep the same
+instrumentation, scheduler, build and device across phases. Use a unique session ID for
+each run. Measure the client and server separately.
+
+An example request for the next phase
+
+```json
+{"session":"run-1","side":"client","phase":"play","start":80,"rawUs":40}
+```
+
+The completed warmup on that client
+
+```json
+{"session":"run-1","side":"client","phase":"idle","available":79,
+ "samples":30,"rawSamples":20,"measuredUs":25,"rawUs":20}
+```
+
+Both `rawUs` values and `rawSamples` come from the simulated phases. Supply only the
+warmup's measured median and invocation count. Use one timeline for the availability
+of the **complete** measurement and the start of the target. Leave enough time to
+compute the estimate. The tool relies on the caller for the timestamps and identity.
+
+The warmup took 1.25 times its simulated time, so this predicts 50 µs and retains the
+raw 40 µs. A missing warmup (JSON `null`), a different side or session, the same phase,
+a late result, either warmup count below 20 or a zero warmup median preserves the raw
+estimate with a reason. The result estimates work per call. Changes in load or in the mix
+of callbacks between phases can invalidate the ratio. An earlier loading phase can be
+particularly unrepresentative. Record the raw and conditional errors separately.
+
 ## Reading comparison tables
 
 `compare` prints `r-engine` commit/device and client version/place, then per-row times (`ns`, or `bytes` for `mem` rows), `r-engine / engine` ratio, and cross-session spread. Summaries break down fit rows, held-out rows, and all rows (median/mean/worst absolute error, share within 25% and 50%, and median error per family). Each result's `meta` records the engine version, signal behavior, localization tables, compiler settings and spatial query hit counts it ran with. Nothing compares them: check that both sides' agree before you read a ratio.
