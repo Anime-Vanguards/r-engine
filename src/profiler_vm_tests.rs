@@ -452,7 +452,9 @@ fn a_c_functions_work_after_an_error_inside_it_is_its_own() {
     let (summary, json) = host_function_profile("unwound", source);
     let own = |name: &str| c_function(&json, name)["self"]["work_ms"].as_f64().unwrap();
     assert!(own("outer") >= 10.0, "outer's own 10 ms: {}\n{summary}", own("outer"));
-    assert!(own("error") < 1.0, "error's: {}\n{summary}", own("error"));
+    // Ten early throws in one heartbeat, plus the steady per-throw price. None of outer's 10 ms belongs here.
+    let errors = 0.140 + 10.0 * (0.120 + crate::cost::SCRIPT_ERROR * 1000.0);
+    assert!((own("error") - errors).abs() < 0.005, "error's: {}\n{summary}", own("error"));
 }
 
 /// C functions no global holds and with no debug name read apart, by the call site that reached them

@@ -22134,6 +22134,9 @@ fn a_world_models_walk_up_to_the_data_model_costs_what_its_ancestors_do() {
                 assert(not pcall(World.RegisterCollisionGroup, World, "A"), "refused in the DataModel")
             end
         end
+        -- Both depths must pay the same steady throw price.
+        local Warm = Refused(ShallowWorld)
+        for _ = 1, 32 do Warm() end
         Deeper("a client's refused Register", Refused(ShallowWorld), Refused(DeepWorld), {step:e})
         local function Toggle(World)
             return function()

@@ -650,6 +650,8 @@ fn a_refused_argument_costs_what_a_client_spends() {
         "Prices",
         r##"return function(Context)
 	task.wait()
+	-- The steady prices below exclude the first batch of script errors.
+	for _ = 1, 32 do assert(not pcall(error, "warm")) end
 	local Humanoid, Badges = Instance.new("Humanoid"), game:GetService("BadgeService")
 	local Thousand, Keys = table.create(1000, 1), {}
 	for Index = 1, 100 do
@@ -853,6 +855,7 @@ fn a_sides_refusal_costs_what_a_client_spends() {
         "SidePrices",
         r##"return function(Context)
 	task.wait()
+	for _ = 1, 32 do assert(not pcall(error, "warm")) end
 	local function Costs(Low, High, Service, Name, ...)
 		local Object = if typeof(Service) == "string" then game:GetService(Service) else Service
 		local Method = Object[Name]
