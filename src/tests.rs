@@ -11933,6 +11933,42 @@ fn a_frames_first_raycast_costs_its_code_running_cold() {
     }
 }
 
+#[test]
+fn preload_of_a_mesh_part_counts_the_mesh_and_texture_once_each() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom, types::{Content, Variant}};
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let root = dom.root_ref();
+    let mesh = "rbxassetid://456";
+    let texture = "rbxassetid://789";
+    dom.insert(root, InstanceBuilder::new("MeshPart"));
+    dom.insert(root, InstanceBuilder::new("MeshPart").with_property("MeshId", Variant::ContentId(mesh.into())));
+    dom.insert(
+        root,
+        InstanceBuilder::new("MeshPart")
+            .with_property("MeshId", Variant::ContentId("".into()))
+            .with_property("MeshContent", Content::from_uri(mesh))
+            .with_property("TextureContent", Content::from_uri(texture)),
+    );
+    let plan = super::project::ModelPlan::new(&super::Reflection::shared().unwrap(), &dom, dom.root().children());
+    let (_lua, engine) = start();
+    let parts = plan.instantiate(&engine, None);
+    let ask = |id| {
+        let before = engine.state.borrow().sched.work_total();
+        let (_, reports, _, _) = crate::animation::in_services::preload_items(&engine, &[crate::animation::PreloadItem::Instance(id)], true);
+        let mut uris: Vec<_> = reports.into_iter().flatten().flatten().map(|(uri, _)| uri).collect();
+        uris.sort();
+        (uris, engine.state.borrow().sched.work_total() - before)
+    };
+    assert!(ask(parts[0]).0.is_empty());
+    let (_, empty) = ask(parts[0]);
+    let (one, loaded) = ask(parts[1]);
+    let (both, textured) = ask(parts[2]);
+    assert_eq!(one, [mesh]);
+    assert_eq!(both, [mesh, texture]);
+    assert!((loaded - empty - crate::cost::PRELOAD_FETCH - crate::cost::PRELOAD_MESH).abs() < 1e-10);
+    assert!((textured - loaded - crate::cost::PRELOAD_IMAGE).abs() < 1e-10);
+}
+
 /// PreloadAsync pays for every instance it looks at and every image and mesh they hold (cost.rs PRELOAD_LOOKED and after), and a
 /// frame's first call for its code running cold (Path::Preload).
 #[test]

@@ -54,6 +54,7 @@ const PROPERTIES: &[(&str, &str, Option<&str>, Kind)] = &[
     ("FloorWire", "Texture", None, Kind::Image),
     ("ImageButton", "Image", Some("ImageContent"), Kind::Image),
     ("ImageLabel", "Image", Some("ImageContent"), Kind::Image),
+    ("MeshPart", "MeshId", Some("MeshContent"), Kind::Mesh),
     ("MeshPart", "TextureID", Some("TextureContent"), Kind::Image),
     ("Pants", "PantsTemplate", Some("PantsTemplateContent"), Kind::Image),
     ("Pants", "PantsTemplate", Some("PantsTemplateContent"), Kind::Image),
