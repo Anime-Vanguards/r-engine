@@ -323,6 +323,8 @@ struct GuiImages {
     pending: rustc_hash::FxHashMap<InstanceId, Option<&'static str>>,
     loaded: rustc_hash::FxHashSet<InstanceId>,
     first_draw: rustc_hash::FxHashMap<(ImageLayer, &'static str), u64>,
+    presented: rustc_hash::FxHashSet<InstanceId>,
+    unpresented: rustc_hash::FxHashSet<InstanceId>,
     hidden: Option<(u64, u64, u64)>,
 }
 
@@ -347,6 +349,24 @@ impl GuiImages {
         let image = reflection.name_id("Image")?;
         let visible = reflection.name_id("Visible")?;
         let enabled = reflection.name_id("Enabled")?;
+        let has_part = move |reflection: &crate::reflection::Reflection, state: &State, node| {
+            let target = match state.dom.raw_get(node, adornee) {
+                Some(Value::Instance(id)) => Some(*id),
+                _ => state.dom.at(node).parent,
+            };
+            target.and_then(|id| state.dom.get(id)).is_some_and(|own| own.class == part || reflection.class(own.class).is_a(part))
+        };
+        // A targetless surface cannot start until it moves or its Adornee changes.
+        // Keep it off the render path while the rest of the world changes.
+        let classes = engine.reflection.clone();
+        let target_changed = move |images: &mut Self, state: &State, id| {
+            if !images.presented.contains(&id) && has_part(&classes, state, id) {
+                images.unpresented.insert(id);
+                images.hidden = None;
+            } else {
+                images.unpresented.remove(&id);
+            }
+        };
         let layer = move |engine: &Engine, state: &State, id| {
             let mut at = Some(id);
             let mut layer = None;
@@ -360,21 +380,14 @@ impl GuiImages {
                         return None;
                     }
                     if class == screen {
-                        layer = Some(ImageLayer::Screen);
+                        layer = Some((ImageLayer::Screen, node));
                     } else {
                         // A billboard can submit an image without an adornee. A surface
                         // needs a part, even if the part itself is still in storage.
-                        if class == surface {
-                            let target = match state.dom.raw_get(node, adornee) {
-                                Some(Value::Instance(id)) => *id,
-                                _ => instance.parent?,
-                            };
-                            let own = state.dom.get(target)?.class;
-                            if own != part && !engine.reflection.class(own).is_a(part) {
-                                return None;
-                            }
+                        if class == surface && !has_part(&engine.reflection, state, node) {
+                            return None;
                         }
-                        layer = Some(ImageLayer::World);
+                        layer = Some((ImageLayer::World, node));
                         if state.collection.departures.workspace().is_some_and(|workspace| state.dom.is_descendant_of(node, workspace)) {
                             return layer;
                         }
@@ -406,28 +419,51 @@ impl GuiImages {
             }
         };
         let copies = images.clone();
+        let copied = target_changed.clone();
         *engine.gui.image_copies.borrow_mut() = Some(Box::new(move |state, pairs| {
             let mut images = copies.borrow_mut();
             for &(_, id) in pairs {
-                register(&mut images, state, id);
+                if state.dom.at(id).class == surface {
+                    copied(&mut images, state, id);
+                } else {
+                    register(&mut images, state, id);
+                }
             }
         }));
         let writes = images.clone();
         let mut hooks = engine.hooks.borrow_mut();
+        let mounted = images.clone();
+        let moved = target_changed.clone();
+        hooks.hierarchy_changed.push(Box::new(move |state, id, _, _| {
+            if state.dom.at(id).class == surface {
+                moved(&mut mounted.borrow_mut(), state, id);
+            }
+        }));
+        let targeted = images.clone();
+        hooks.add_non_motion_hook(&[adornee], Box::new(move |state, id, _| {
+            if state.dom.at(id).class == surface {
+                target_changed(&mut targeted.borrow_mut(), state, id);
+            }
+        }));
         hooks.add_non_motion_hook(&[image], Box::new(move |state, id, _| {
             register(&mut writes.borrow_mut(), state, id);
         }));
         let freed = images.clone();
-        hooks.instance_freed.push(Box::new(move |_, id| freed.borrow_mut().forget(id)));
+        hooks.instance_freed.push(Box::new(move |_, id| {
+            let mut images = freed.borrow_mut();
+            images.forget(id);
+            images.presented.remove(&id);
+            images.unpresented.remove(&id);
+        }));
         let render = images.clone();
         let idle = images.clone();
         engine.state.borrow_mut().sched.add_idle_hook(
             crate::scheduler::Phase::Render,
             Rc::new(move |_, engine, _| {
                 let state = engine.state.borrow();
-                let Self { pending, loaded, first_draw, hidden } = &mut *render.borrow_mut();
+                let Self { pending, loaded, first_draw, hidden, unpresented, presented } = &mut *render.borrow_mut();
                 let versions = Self::versions(&state);
-                if pending.is_empty() || *hidden == Some(versions) {
+                if (pending.is_empty() && unpresented.is_empty()) || *hidden == Some(versions) {
                     return Ok(());
                 }
                 // A stored tree can stay hidden for thousands of frames. A visible first draw
@@ -435,7 +471,18 @@ impl GuiImages {
                 let mut waiting = false;
                 pending.retain(|&id, uri| {
                     // A hidden or detached label keeps the last image it submitted, even through a clear.
-                    let Some(layer) = layer(engine, &state, id) else { return true };
+                    let Some((layer, owner)) = layer(engine, &state, id) else { return true };
+                    if unpresented.contains(&owner) {
+                        // A previously drawn screen image can start its world draw while
+                        // the surface is being prepared. A new image starts afterwards.
+                        if let Some(key) = *uri
+                            && first_draw.get(&(ImageLayer::Screen, key)).is_some_and(|&start| start < state.sched.frame)
+                        {
+                            first_draw.entry((layer, key)).or_insert(state.sched.frame);
+                        }
+                        waiting = true;
+                        return true;
+                    }
                     let Some(key) = *uri else {
                         loaded.remove(&id);
                         return false;
@@ -449,14 +496,24 @@ impl GuiImages {
                     loaded.insert(id);
                     false
                 });
-                *hidden = (!waiting && !pending.is_empty()).then_some(versions);
+                // A surface spends its first eligible render preparing its own contents,
+                // even if its label is blank, hidden or not yet parented.
+                unpresented.retain(|&id| {
+                    if layer(engine, &state, id).is_none() {
+                        return true;
+                    }
+                    presented.insert(id);
+                    false
+                });
+                *hidden = (!waiting && (!pending.is_empty() || !unpresented.is_empty())).then_some(versions);
                 Ok(())
             }),
             crate::scheduler::IdleHook {
                 idle: Rc::new(move |engine| {
                     let state = engine.state.borrow();
                     let images = idle.borrow();
-                    images.hidden == Some(Self::versions(&state)) || images.pending.keys().all(|&id| layer(engine, &state, id).is_none())
+                    images.hidden == Some(Self::versions(&state))
+                        || images.pending.keys().chain(images.unpresented.iter()).all(|&id| layer(engine, &state, id).is_none())
                 }),
                 skipped: None,
             },

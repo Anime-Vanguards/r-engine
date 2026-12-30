@@ -12115,7 +12115,80 @@ fn a_local_image_on_a_surface_checks_the_part_while_a_billboard_can_load_without
         assert(not overridden.IsLoaded and not attachment.IsLoaded)
         surface.Adornee = nil
         Run.Heartbeat:Wait()
+        assert(not overridden.IsLoaded)
+        Run.Heartbeat:Wait()
         assert(overridden.IsLoaded)
+
+        Run.PreRender:Wait()
+        local empty = Instance.new("SurfaceGui", part)
+        local disabled = Instance.new("SurfaceGui", part)
+        disabled.Enabled = false
+        local delayed = label(disabled)
+        for i = 1, 4 do Run.Heartbeat:Wait() end
+        Run.PreRender:Wait()
+        local fresh = label(Instance.new("SurfaceGui", part))
+        local reused = label(empty)
+        disabled.Enabled = true
+        Run.Heartbeat:Wait()
+        assert(reused.IsLoaded and not fresh.IsLoaded and not delayed.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(reused.IsLoaded and fresh.IsLoaded and delayed.IsLoaded)
+        Run.PreRender:Wait()
+        empty.Parent = nil
+        Run.Heartbeat:Wait()
+        Run.PreRender:Wait()
+        local again = label(empty)
+        empty.Parent = part
+        Run.Heartbeat:Wait()
+        assert(again.IsLoaded)
+        "#,
+    );
+}
+
+#[test]
+fn a_local_image_on_a_new_surface_waits_for_the_surface_and_the_image() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, local_player: true, studio: true, ..Options::default() });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Run = game:GetService("RunService")
+        local gui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui", 2)
+        local part = Instance.new("Part", workspace)
+        part.Anchored = true
+        local prepared = Instance.new("SurfaceGui", gui)
+        prepared.Adornee = part
+        local unused = Instance.new("SurfaceGui", gui)
+        for i = 1, 4 do Run.Heartbeat:Wait() end
+        Run.PreRender:Wait()
+        local first = Instance.new("ImageLabel", prepared)
+        first.Image = "rbxasset://textures/face.png"
+        local second = Instance.new("ImageLabel", unused)
+        second.Image = "rbxasset://textures/particles/sparkles_main.dds"
+        unused.Adornee = part
+        Run.Heartbeat:Wait()
+        assert(not first.IsLoaded and not second.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(first.IsLoaded and not second.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(first.IsLoaded and second.IsLoaded)
+        Run.PreRender:Wait()
+        local copy = prepared:Clone()
+        local child = copy.ImageLabel
+        copy.Parent = gui
+        assert(not child.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(not child.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(child.IsLoaded)
+        copy:Destroy()
+        for i = 1, 16 do
+            local transient = prepared:Clone()
+            transient.Parent = gui
+            transient:Destroy()
+        end
+        Run.Heartbeat:Wait()
+        assert(first.IsLoaded and second.IsLoaded)
         "#,
     );
 }
