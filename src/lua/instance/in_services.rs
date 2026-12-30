@@ -715,10 +715,10 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
     let leaving = if leaves { super::super::stubs::leaving_events(engine, id) } else { Vec::new() };
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
-    let (part_move, emitter_mount, write) = state.dom.get(id).map_or((false, false, None), |instance| {
+    let (part_move, mount, write) = state.dom.get(id).map_or((false, 0.0, None), |instance| {
         use crate::in_base::RunContext;
         use crate::instance::in_services::ParentWrite;
-        use crate::reflection::class_flags::{BASE_PART, LAYER_COLLECTOR};
+        use crate::reflection::class_flags::{BASE_PART, GUI_OBJECT, LAYER_COLLECTOR};
         let class = engine.reflection.class(instance.class);
         let flags = class.flags;
         let write = if script && parent.is_some() && !instance.children.is_empty() && !engine.options.edit_mode() {
@@ -730,14 +730,25 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
         } else {
             None
         };
-        let emitter = leaves && instance.parent.is_none() && client_leaf_emitter(engine, instance)
-            && parent.and_then(|p| state.dom.get(p)).is_some_and(|p| engine.reflection.k(crate::reflection::KClass::Attachment) == Some(p.class));
-        (instance.parent != parent && flags & BASE_PART != 0, emitter, write)
+        let mount = if leaves && instance.parent.is_none() && instance.children.is_empty()
+            && let Some(target) = parent.and_then(|p| state.dom.get(p))
+        {
+            if script && flags & GUI_OBJECT != 0 && engine.options.run_context == RunContext::Client && !engine.options.edit_mode() {
+                target.children.len() as f64 * crate::cost::PARENT_LOOSE_GUI_SIBLING
+            } else if client_leaf_emitter(engine, instance) && engine.reflection.k(crate::reflection::KClass::Attachment) == Some(target.class) {
+                crate::cost::PARENT_LOOSE_EMITTER
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+        (instance.parent != parent && flags & BASE_PART != 0, mount, write)
     });
     core::in_services::set_parent_for(&mut state, &engine.reflection, &hooks, id, parent, write).map_err(Flow::Error)?;
-    if emitter_mount {
-        state.sched.charge(crate::cost::PARENT_LOOSE_EMITTER);
-        crate::boundary::add_cost(crate::cost::PARENT_LOOSE_EMITTER);
+    if mount > 0.0 {
+        state.sched.charge(mount);
+        crate::boundary::add_cost(mount);
     } else if part_move && state.dom.get(id).is_some() {
         let (_, levels) = crate::world::placement(&state.dom, &engine.reflection, engine.world().workspace, id);
         let seconds = if levels > 0 { changed_levels(&state, id, "Parent", false, levels, None, 0) } else { 0.0 };

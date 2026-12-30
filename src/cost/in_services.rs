@@ -16,6 +16,11 @@ pub const CLONE_LEAF_EMITTER: f64 = 0.80e-6;
 /// as CLONE_LEAF_EMITTER (0.365 us per placement against 0.167).
 pub const PARENT_LOOSE_EMITTER: f64 = 0.20e-6;
 
+/// A playing client's Parent write from nil for a childless GuiObject outside the DataModel.
+/// Each child already there counts, including Folders. Moving a tree has a separate internal
+/// sibling count in LooseGui.
+pub const PARENT_LOOSE_GUI_SIBLING: f64 = 1.25e-9;
+
 /// First PreloadAsync of an Animation with a locally registered KeyframeSequence.
 /// Studio 0.751 clients, measured inside task.spawn before the preload yields.
 #[doc(hidden)]

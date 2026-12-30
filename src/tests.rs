@@ -12304,6 +12304,43 @@ fn clone_prices_keys_and_nested_poses_only_when_copied() {
 }
 
 #[test]
+fn loose_gui_leaf_counts_the_destinations_children_only_from_nil_on_a_playing_client() {
+    use super::RunContext;
+    for (mode, run_context) in [("play", RunContext::Client), ("play", RunContext::Server), ("edit", RunContext::Edit)] {
+        let (lua, engine) = start_with(Options { mode: mode.into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, &r#"
+            local function Mount(Prior, Class, Mode)
+                local Target, From = Instance.new("Folder"), Instance.new("Folder")
+                if Mode == "attached" then Target.Parent = game:GetService("ReplicatedStorage") end
+                for i = 1, Prior do Instance.new("Folder", Target) end
+                local Items = {}
+                for i = 1, 16 do
+                    local Item = Instance.new(Class)
+                    if Mode == "move" then Item.Parent = From end
+                    if Mode == "branch" then Instance.new("Folder", Item) end
+                    Items[i] = Item
+                end
+                local Start = os.clock()
+                for i = 1, 16 do Items[i].Parent = Target end
+                return (os.clock() - Start) * 1e6
+            end
+            local function Check(Class, Mode, Expected)
+                Mount(0, Class, Mode)
+                local Extra = Mount(400, Class, Mode) - Mount(0, Class, Mode)
+                assert(math.abs(Extra - Expected) < 0.5, Class .. Mode .. Extra)
+            end
+            Check("Frame", "new", if @CLIENT@ then 8 else 0)
+            Check("ImageLabel", "new", if @CLIENT@ then 8 else 0)
+            Check("Folder", "new", 0)
+            Check("Frame", "move", 0)
+            Check("Frame", "branch", 0)
+            Check("Frame", "attached", 0)
+        "#.replace("@CLIENT@", if run_context == RunContext::Client { "true" } else { "false" }));
+    }
+}
+
+#[test]
 fn loose_emitter_prices_apply_to_direct_client_clones_and_mounts_from_nil() {
     use super::RunContext;
     for (mode, run_context) in [("play", RunContext::Client), ("play", RunContext::Server), ("edit", RunContext::Edit)] {
