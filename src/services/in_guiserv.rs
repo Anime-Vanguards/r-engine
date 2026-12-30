@@ -1,6 +1,7 @@
 //! What the crate `guiserv` has of `services`, which itself is in `services`
 
 use super::*;
+use crate::{InstanceId, State};
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
 use std::rc::Rc;
@@ -66,11 +67,17 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
             }));
         }
     }
-    // IsLoaded: false for an image with none set (Studio 0.751, a play test's client reads a new ImageLabel's and ImageButton's:
-    // tools/parity/probes/studio_defaults_gui1.luau); one that has an image reads true, as nothing loads here
+    let loading = GuiImages::install(engine);
     for class_name in ["ImageLabel", "ImageButton"] {
         if let (Some(class), Some(name), Some(image), Some(image_content)) = (class(&reflection, class_name), n("IsLoaded"), n("Image"), n("ImageContent")) {
+            let loading = loading.clone();
             behaviors.add_getter(class, name, getter(move |_, engine, id| {
+                if let Some(loading) = &loading {
+                    let images = loading.borrow();
+                    if images.pending.contains_key(&id) || images.loaded.contains(&id) {
+                        return Ok(LuaValue::Boolean(images.loaded.contains(&id)));
+                    }
+                }
                 let state = engine.state.borrow();
                 let named = match state.dom.raw_get(id, image) {
                     Some(Value::String(uri)) => !uri.as_bytes().is_empty(),
@@ -301,4 +308,143 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
     }
     drop(behaviors);
     engine.clear_member_cache();
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum ImageLayer {
+    Screen,
+    World,
+}
+
+/// For a playing Studio client, changing Image can precede drawing its new contents.
+/// A GUI read does not issue a ContentProvider request or publish a fetch status.
+#[derive(Default)]
+struct GuiImages {
+    pending: rustc_hash::FxHashMap<InstanceId, Option<&'static str>>,
+    loaded: rustc_hash::FxHashSet<InstanceId>,
+    first_draw: rustc_hash::FxHashMap<(ImageLayer, &'static str), u64>,
+}
+
+impl GuiImages {
+    fn install(engine: &Rc<Engine>) -> Option<Rc<std::cell::RefCell<Self>>> {
+        if !engine.options.studio || engine.options.server() || engine.options.edit_mode() {
+            return None;
+        }
+        let reflection = &engine.reflection;
+        let label = class(reflection, "ImageLabel")?;
+        let button = class(reflection, "ImageButton")?;
+        let screen = class(reflection, "ScreenGui")?;
+        let player = class(reflection, "PlayerGui")?;
+        let billboard = class(reflection, "BillboardGui")?;
+        let surface = class(reflection, "SurfaceGui")?;
+        let adornee = reflection.name_id("Adornee")?;
+        let image = reflection.name_id("Image")?;
+        let visible = reflection.name_id("Visible")?;
+        let enabled = reflection.name_id("Enabled")?;
+        let layer = move |state: &State, id| {
+            let mut at = Some(id);
+            let mut layer = None;
+            while let Some(node) = at {
+                let instance = state.dom.at(node);
+                let class = instance.class;
+                if class == player {
+                    return layer.filter(|_| in_data_model(state, node));
+                } else if class == screen || class == billboard || class == surface {
+                    if matches!(state.dom.raw_get(node, enabled), Some(Value::Bool(false))) {
+                        return None;
+                    }
+                    if class == screen {
+                        layer = Some(ImageLayer::Screen);
+                    } else {
+                        let workspace = state.collection.departures.workspace()?;
+                        let target = match state.dom.raw_get(node, adornee) {
+                            Some(Value::Instance(part)) => *part,
+                            _ => instance.parent?,
+                        };
+                        if !state.dom.is_descendant_of(target, workspace) {
+                            return None;
+                        }
+                        layer = Some(ImageLayer::World);
+                        if state.dom.is_descendant_of(node, workspace) {
+                            return layer;
+                        }
+                    }
+                } else if matches!(state.dom.raw_get(node, visible), Some(Value::Bool(false))) {
+                    return None;
+                }
+                at = instance.parent;
+            }
+            None
+        };
+        let images = Rc::new(std::cell::RefCell::new(Self::default()));
+        let register = move |images: &mut Self, state: &State, id| {
+            let class = state.dom.at(id).class;
+            if class != label && class != button {
+                return;
+            }
+            let Some(Value::String(uri)) = state.dom.raw_get(id, image) else { return };
+            if uri.as_bytes().is_empty() {
+                images.pending.remove(&id);
+                if images.loaded.contains(&id) {
+                    images.pending.insert(id, None);
+                }
+            } else if let Some(key) = std::str::from_utf8(uri.as_bytes()).ok().and_then(content_provider::built_in_image) {
+                images.pending.insert(id, Some(key));
+            } else {
+                images.forget(id);
+            }
+        };
+        let copies = images.clone();
+        *engine.gui.image_copies.borrow_mut() = Some(Box::new(move |state, pairs| {
+            let mut images = copies.borrow_mut();
+            for &(_, id) in pairs {
+                register(&mut images, state, id);
+            }
+        }));
+        let writes = images.clone();
+        let mut hooks = engine.hooks.borrow_mut();
+        hooks.add_non_motion_hook(&[image], Box::new(move |state, id, _| {
+            register(&mut writes.borrow_mut(), state, id);
+        }));
+        let freed = images.clone();
+        hooks.instance_freed.push(Box::new(move |_, id| freed.borrow_mut().forget(id)));
+        let render = images.clone();
+        let idle = images.clone();
+        engine.state.borrow_mut().sched.add_idle_hook(
+            crate::scheduler::Phase::Render,
+            Rc::new(move |_, engine, _| {
+                let state = engine.state.borrow();
+                let Self { pending, loaded, first_draw } = &mut *render.borrow_mut();
+                pending.retain(|&id, uri| {
+                    // A hidden or detached label keeps the last image it submitted, even through a clear.
+                    let Some(layer) = layer(&state, id) else { return true };
+                    let Some(key) = *uri else {
+                        loaded.remove(&id);
+                        return false;
+                    };
+                    // Labels drawn in the same frame see the same first use, regardless of iteration order.
+                    if *first_draw.entry((layer, key)).or_insert(state.sched.frame) == state.sched.frame {
+                        loaded.remove(&id);
+                        return true;
+                    }
+                    loaded.insert(id);
+                    false
+                });
+                Ok(())
+            }),
+            crate::scheduler::IdleHook {
+                idle: Rc::new(move |engine| {
+                    let state = engine.state.borrow();
+                    idle.borrow().pending.keys().all(|&id| layer(&state, id).is_none())
+                }),
+                skipped: None,
+            },
+        );
+        Some(images)
+    }
+
+    fn forget(&mut self, id: InstanceId) {
+        self.pending.remove(&id);
+        self.loaded.remove(&id);
+    }
 }

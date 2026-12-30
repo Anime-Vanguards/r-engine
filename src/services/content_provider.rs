@@ -157,6 +157,16 @@ const BUILT_IN_IMAGES: &[&str] = &[
     "textures/ui/Scroll/scroll-top.png",
 ];
 
+/// The built-in image named by this content URI, independent of the current Studio install.
+#[doc(hidden)]
+pub fn built_in_image(uri: &str) -> Option<&'static str> {
+    if !is_content_file(uri) {
+        return None;
+    }
+    let path = &uri.trim()[11..];
+    BUILT_IN_IMAGES.iter().copied().find(|file| path.eq_ignore_ascii_case(file))
+}
+
 /// Meshes and pictures of old gear and cursors that a client loads by these names whether its install holds the file or not (Studio 0.751,
 /// tools/parity/probes/preload_old_files.luau, which also lists old names that no longer load, and studio_preload_unheld.luau).
 const OLD_FILES: &[&str] = &[

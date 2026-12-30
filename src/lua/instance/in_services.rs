@@ -1097,6 +1097,9 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
         }
         crate::world::gravity::cloned(engine, &pairs);
         crate::services::physics::cloned(engine, &pairs);
+        if let Some(images) = engine.gui.image_copies.borrow().as_ref() {
+            images(&engine.state.borrow(), &pairs);
+        }
         // (what the engine's Luau keeps of the template: an EditableImage it shows, a CustomEvent's value)
         if let Err(error) = super::super::stubs::kept_cloned(engine, &pairs) {
             engine.warn(format!("clone: {error}"));

@@ -11997,6 +11997,93 @@ fn a_frames_first_raycast_costs_its_code_running_cold() {
 }
 
 #[test]
+fn a_local_image_loads_when_drawn_and_reuses_the_clients_image() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, local_player: true, studio: true, ..Options::default() });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Run = game:GetService("RunService")
+        local Provider = game:GetService("ContentProvider")
+        local Uri = "rbxasset://textures/face.png"
+        local Gui = Instance.new("ScreenGui")
+        Gui.Enabled = false
+        Gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui", 2)
+        local Label = Instance.new("ImageLabel")
+        local Events = 0
+        Label:GetPropertyChangedSignal("IsLoaded"):Connect(function() Events += 1 end)
+        Run.PreRender:Wait()
+        Label.Image = Uri
+        assert(not Label.IsLoaded)
+        Run.Heartbeat:Wait()
+        Label.Parent = Gui
+        Run.Heartbeat:Wait()
+        Run.Heartbeat:Wait()
+        assert(not Label.IsLoaded)
+        Run.PreRender:Wait()
+        Gui.Enabled = true
+        Run.Heartbeat:Wait()
+        assert(not Label.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(Label.IsLoaded)
+        Run.PreRender:Wait()
+        local Button = Instance.new("ImageButton")
+        Button.Image = Uri
+        Button.Parent = Gui
+        Label.Image = ""
+        assert(Label.IsLoaded and not Button.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(not Label.IsLoaded and Button.IsLoaded)
+        Gui.Enabled = false
+        Button.Image = ""
+        Run.Heartbeat:Wait()
+        assert(Button.IsLoaded)
+        Button.Image = "rbxasset://textures/particles/sparkles_main.dds"
+        Run.Heartbeat:Wait()
+        assert(Button.IsLoaded)
+        Run.PreRender:Wait()
+        Gui.Enabled = true
+        assert(Button.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(not Button.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(Button.IsLoaded)
+        assert(Events == 0 and Provider:GetAssetFetchStatus(Uri) == Enum.AssetFetchStatus.None)
+        local Copy = Button:Clone()
+        assert(not Copy.IsLoaded)
+        local Stored = Instance.new("ScreenGui", game:GetService("ReplicatedStorage"))
+        Copy.Parent = Stored
+        Run.Heartbeat:Wait()
+        assert(not Copy.IsLoaded)
+        Copy.Parent = Gui
+        Run.Heartbeat:Wait()
+        assert(Copy.IsLoaded)
+
+        local Part = Instance.new("Part")
+        Part.Anchored = true
+        Part.Parent = workspace
+        local Surface = Instance.new("SurfaceGui")
+        Surface.Adornee = Part
+        Surface.Parent = Part
+        local World = Button:Clone()
+        Run.PreRender:Wait()
+        World.Parent = Surface
+        Run.Heartbeat:Wait()
+        assert(not World.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(World.IsLoaded)
+        local Billboard = Instance.new("BillboardGui")
+        Billboard.Adornee = Part
+        Billboard.Parent = Gui.Parent
+        local Other = World:Clone()
+        Other.Parent = Billboard
+        Run.Heartbeat:Wait()
+        assert(Other.IsLoaded)
+        "#,
+    );
+}
+
+#[test]
 fn a_local_image_preload_reports_after_heartbeat_and_returns_after_render() {
     let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, local_player: true, studio: true, ..Options::default() });
     run(

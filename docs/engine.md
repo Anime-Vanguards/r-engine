@@ -1175,7 +1175,7 @@ Written from the public reference alone, not measured. What it leaves open repor
 
 ## Known limitations
 
-- `ImageLabel`/`ImageButton.IsLoaded` immediately returns `true` without fetching assets (a `Sound` loads its asset: "Sounds"; `DataModel:IsLoaded()`: "What a session starts with").
+- On a playing Studio client, an `ImageLabel` or `ImageButton` assigned a known built-in image reports `IsLoaded` after two visible renders, or one when another control in the same kind of layer already drew the image. Screen and world layers track first use separately. A hidden or detached control keeps its last state until visible. A clone starts fresh. This does not fetch files or change the provider's status. Outside this model, including external images, `IsLoaded` still checks for a nonempty image. See "Sounds" for sound loading and "What a session starts with" for `DataModel:IsLoaded()`.
 - Rigid-body contacts, the five joint constraints (hinge, ball socket, prismatic, cylindrical, universal), the rod, rope, spring, torsion spring, plane and animation constraints, mover constraints and BodyMovers require `--physics on`. `SlidingBallConstraint`, particle simulation and default character `Animate` scripts (except in a run that has Roblox's default player scripts) are outside current coverage. [Physics](#physics)
 - A path's waypoints are not at a client's exact positions ("Pathfinding").
 - No text filter: filtered text is the text ("Text filter").
