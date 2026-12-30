@@ -16,15 +16,15 @@ Not affiliated with, endorsed by or sponsored by Roblox Corporation. Roblox is a
 > [!NOTE]
 > Nearly all of the code in this repository was written by Anthropic's Claude under maintainer direction. Behavior is verified against Roblox Studio measurements, parity probes, and benchmarks, but Claude wrote almost all of the implementation.
 
-<a href="docs/media/cutscene-1.mp4"><img src="docs/media/cutscene-1.webp" width="100%" alt="A cutscene: a giant winged figure rises over a dark field, a burst of light, and a shockwave rolls over the ground"></a>
+<a href="docs/media/cutscene-1.mp4"><img src="docs/media/cutscene-1.webp" width="100%" alt="A winged dragon rises over a field of flowers and sends a violet shockwave across the grass"></a>
 
-A live game's cutscene executed completely offline. The unmodified cutscene Luau builds the scene and drives cameras, animation tracks, VFX, tweens, and lighting changes inside `r-engine`; [r-object](https://github.com/Anime-Vanguards/r-object) renders the recorded `Workspace` to video. [MP4](docs/media/cutscene-1.mp4).
+The game's cutscene script runs offline in `r-engine`. It builds the scene, moves the camera and drives the animations, effects and lighting. [r-object](https://github.com/Anime-Vanguards/r-object) renders the recorded `Workspace`. [Watch the full cutscene at 2560×1440, 60 fps](docs/media/cutscene-1.mp4) (5.9 s).
 
-<a href="docs/media/game-logic-offline.mp4"><img src="docs/media/game-logic-offline.webp" width="100%" alt="Enemies walk a map's track while three units beside it hit them with a slash, arrows and a black hole"></a>
+<a href="docs/media/game-logic-offline.mp4"><img src="docs/media/game-logic-offline.webp" width="100%" alt="A flying unit rains meteors down on enemies rounding a bend"></a>
 
-The same game's client code running on a match map: a harness walks animated enemies along the track while three units fire their unmodified attack modules at the nearest target. `r-engine` executed the Luau and recorded the scene; `r-object` rendered the frames. [MP4](docs/media/game-logic-offline.mp4).
+A harness moves enemies along the track and picks the nearest target for each of three units. Their unmodified attack scripts fire a blue slash, golden arrows and a meteor shower. `r-engine` records the action and `r-object` follows it with a moving camera. [Watch the full battle at 2560×1440, 60 fps](docs/media/game-logic-offline.mp4) (10 s).
 
-Additional demo: [second cutscene from the same game](docs/media/cutscene-2.mp4) (4.8 s).
+[Watch the second cutscene at 2560×1440, 60 fps](docs/media/cutscene-2.mp4) (4.55 s).
 
 ## What it is
 
