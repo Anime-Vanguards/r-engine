@@ -551,18 +551,6 @@ pub fn engine_compiler_digest() -> &'static [u8; 32] {
     })
 }
 
-#[doc(hidden)]
-pub fn engine_luau_sources() -> [&'static str; 6] {
-    [
-        super::super::stubs::SERVICES,
-        super::super::globals::PRELUDE,
-        super::super::globals::VECTOR3,
-        super::super::stubs::SERVER,
-        super::super::stubs::RIGS_SOURCE,
-        crate::loopback::remotes::LOOPBACK,
-    ]
-}
-
 /// Each module's result, for the modules that returned (diagnostics: `lua::holders`).
 impl ModuleRecords {
     pub fn results(&self) -> Vec<(InstanceId, LuaValue)> {

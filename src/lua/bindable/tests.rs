@@ -17,7 +17,7 @@ fn a_copy_stops_one_past_rees_guard() {
     assert_eq!(tally.add_bytes(1), Err(too_large(COPY_BYTES, "bytes")));
     let mut tally = Tally::default();
     assert_eq!(tally.add(COPY_BYTES as usize + 1), Err(too_large(COPY_BYTES, "bytes")));
-    let line = include_str!("../server.luau").lines().find(|line| line.starts_with("local COPY_VALUES = ")).expect("server.luau's guard");
+    let line = r_engine::lua::stubs::in_kinds::SERVER.lines().find(|line| line.starts_with("local COPY_VALUES = ")).expect("server.luau's guard");
     assert_eq!(line.trim_end(), format!("local COPY_VALUES = {COPY_VALUES}"));
 }
 

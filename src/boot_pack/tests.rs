@@ -62,6 +62,18 @@ fn cook_activate_lookup_and_invalidate() {
         let (_guard, open) = activate(&pack_path, &project).expect("activate succeeds");
         assert_eq!(open.luau, 1);
         assert_eq!(open.bjson, 1);
+        // Warmup keys chunks by address and length. The pack looks them up by content.
+        use r_engine::loopback::remotes::in_kinds::LOOPBACK;
+        use r_engine::lua::{globals::in_kinds::{PRELUDE, VECTOR3}, stubs::in_kinds::{RIGS_SOURCE, SERVER, SERVICES}};
+        let sources = [SERVICES, PRELUDE, VECTOR3, SERVER, RIGS_SOURCE, LOOPBACK];
+        assert_eq!(modules::in_kinds::engine_luau_sources().map(modules::engine_key), sources.map(modules::engine_key));
+        for source in sources {
+            assert!(in_project::lookup_engine_bytecode(source).is_some());
+        }
+        let changed = SERVICES.to_ascii_uppercase();
+        assert_eq!(changed.len(), SERVICES.len());
+        assert!(in_project::lookup_engine_bytecode(&changed).is_none());
+        assert!(in_project::lookup_engine_bytecode(SERVICES).is_some());
         let math_path = rs.join("Math.luau").to_string_lossy().into_owned();
         let (len, _sha, bc) = lookup_luau(&math_path).expect("luau hit");
         assert!(len > 10 && !bc.is_empty());

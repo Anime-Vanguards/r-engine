@@ -272,6 +272,7 @@ pub mod lua {
     }
     pub mod modules {
         pub use r_engine_script::lua::modules::*;
+        pub use r_engine_motion::lua::modules::in_motion::warm_engine_luau;
         pub mod aliases {
             pub use r_engine_script::lua::modules::aliases::*;
             pub use r_engine_services::lua::modules::aliases::in_services;

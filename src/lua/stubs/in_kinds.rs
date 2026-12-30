@@ -2,14 +2,6 @@
 
 use mlua::prelude::*;
 
-#[doc(hidden)]
-pub static SERVICES: &str = include_str!("../services.luau");
-#[doc(hidden)]
-pub static SERVER: &str = include_str!("../server.luau");
-/// The avatar rigs (both sides; R.Rigs loads them at a run's first rig)
-#[doc(hidden)]
-pub static RIGS_SOURCE: &str = include_str!("../rigs.luau");
-
 /// LogService error tables turned into text (their `__tostring`, services.luau ErrorText): how many so far, and the last
 /// one's (thread that asked, text). A thread that ends on such a table has mlua convert it into text on its resumer's
 /// thread before the scheduler sees the error ([`uncaught_log_error`]).

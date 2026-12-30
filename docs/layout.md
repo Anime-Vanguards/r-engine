@@ -98,8 +98,8 @@ r-engine-anim      animations, meshes, images
 r-engine-gui       GUI layout, styles, hit tests
 r-engine-services  most services and the instances' Luau methods
 r-engine-guiserv   audio, input actions, localization, tweens
-r-engine-lualib    globals, shared table bindings, the Luau stubs
-r-engine-motion    the physics step, humanoids, gravity
+r-engine-lualib    globals, shared table bindings, rig helpers
+r-engine-motion    the physics step, humanoids, gravity, loading the Luau stubs
 r-engine-sync      loopback replication
 r-engine-record    the recorder
 r-engine-profiler  the reports' JSON writer
@@ -115,6 +115,7 @@ Cargo can build these parts independently once their shared inputs are ready.
 - Script can build alongside Physics and World. World uses Physics.
 - Sound, Anim and GUI use Script and World. Services connects the three, including terrain and CSG operations that use meshes.
 - Guiserv and Lualib both feed Motion. Sync uses Motion and Record uses Sync. Top can build once Script and its other inputs are ready.
+  Motion embeds `services.luau`, `server.luau` and `rigs.luau` where it loads them. Warmup and the boot pack use those same strings.
   The selector parser in Kinds and typed comparisons in Luacore serve both Lune and Services.
 
 Use these rules when adding code.

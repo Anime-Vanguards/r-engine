@@ -617,8 +617,8 @@ fn line_of(source: &str, anchor: &str, call: &str) -> usize {
 /// methods and LogService's, under the prelude's harness call. Each expected line is found in the source by its function and its call
 #[test]
 fn engine_luau_trace_lines_stay_where_they_were() {
-    let services = include_str!("lua/services.luau");
-    let prelude = include_str!("lua/prelude.luau");
+    let services = r_engine::lua::stubs::in_kinds::SERVICES;
+    let prelude = r_engine::lua::globals::in_kinds::PRELUDE;
     let read = line_of(services, "function StringParam.Read(", "return CastStringParam(Value, Argument)");
     let name = line_of(services, "local function RegistryName(", "return StringParam.Read(Name, 1)");
     let get = line_of(services, r#"Method("SharedTableRegistry", "GetSharedTable""#, "Name = RegistryName(Name)");

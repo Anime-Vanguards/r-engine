@@ -58,8 +58,8 @@ pub fn lookup_bjson(path: &str) -> Option<PackedBjsonResult> {
     Some(PackedBjsonResult::Payload(bytes))
 }
 
-/// Cooks a single-file `.r-interface-boot` pack for `options.project_root` and its layout + data roots.
-pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
+#[doc(hidden)]
+pub fn cook_with_sources(options: &CookOptions, engine_sources: [&'static str; 6]) -> Result<CookStats, String> {
     let started = Instant::now();
     let project_root = &options.project_root;
     if !project_root.is_dir() {
@@ -250,7 +250,6 @@ pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
         .collect();
 
     // 5. Compile engine's 6 built-in Luau chunks
-    let engine_sources = modules::engine_luau_sources();
     let compiled_engine: Vec<([u8; 32], u64, Vec<u8>)> = engine_sources
         .into_par_iter()
         .map(|src| {

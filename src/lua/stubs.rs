@@ -19,7 +19,6 @@ pub use r_engine_services::lua::stubs::in_services;
 #[doc(hidden)]
 pub use r_engine_lualib::lua::stubs::in_lualib;
 use r_engine_lualib::lua::stubs::scale_to;
-pub(crate) use in_kinds::{RIGS_SOURCE, SERVER, SERVICES};
 use in_kinds::LOG_ERROR_TEXTS;
 pub use in_kinds::{log_error_texts, take_log_error_context, uncaught_log_error};
 pub(crate) use in_sound::STUBS;
@@ -27,6 +26,15 @@ pub use in_services::auto_load;
 pub(crate) use in_lualib::{resize_humanoid, set_missing};
 use in_lualib::{RIGS, TransformedDraw, install_rig_helpers, instance_of, load_profile, profile_table, with_pixels};
 pub use in_lualib::{SET_JOIN_DATA, add_joined_profile, data_changed, on_request, set_profile};
+
+// Warmup and loading must see the same addresses (modules::engine_key).
+#[doc(hidden)]
+pub static SERVICES: &str = include_str!("services.luau");
+#[doc(hidden)]
+pub static SERVER: &str = include_str!("server.luau");
+/// The avatar rigs (both sides; R.Rigs loads them at a run's first rig)
+#[doc(hidden)]
+pub static RIGS_SOURCE: &str = include_str!("rigs.luau");
 
 fn cached_clip(lua: &Lua, engine: &Engine, uri: &str, sequences: bool) -> LuaResult<(LuaValue, Option<String>, bool)> {
     match crate::animation::source::in_services::request_copy(engine, uri, sequences) {

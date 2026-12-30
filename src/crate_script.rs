@@ -105,7 +105,6 @@ pub mod loopback {
     pub mod remotes {
         pub use r_engine_engine::loopback::remotes::in_engine;
         pub use r_engine_kinds::loopback::remotes::in_kinds;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::remotes::in_kinds::LOOPBACK;
     }
     pub mod replicate {
         pub use r_engine_engine::loopback::replicate::in_engine;
@@ -173,8 +172,6 @@ pub mod lua {
         pub mod in_script;
         #[allow(unused_imports)] pub(crate) use crate::lua::globals::in_script::randomseed;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::in_engine::Engine;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::lua::globals::in_kinds::PRELUDE;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::lua::globals::in_kinds::VECTOR3;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::lua::globals::in_kinds::memory_categories_set;
     }
     pub mod instance {
@@ -227,9 +224,6 @@ pub mod lua {
     }
     pub mod stubs {
         pub use r_engine_kinds::lua::stubs::in_kinds;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::lua::stubs::in_kinds::RIGS_SOURCE;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::lua::stubs::in_kinds::SERVER;
-        #[allow(unused_imports)] pub(crate) use r_engine_kinds::lua::stubs::in_kinds::SERVICES;
     }
     pub mod thread_safety;
     pub mod types;

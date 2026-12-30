@@ -49,6 +49,11 @@ pub mod animation {
 }
 pub mod boot_pack {
     pub use r_engine_kinds::boot_pack::*;
+
+    /// Cooks a single-file `.r-interface-boot` pack for `options.project_root` and its layout + data roots.
+    pub fn cook(options: &CookOptions) -> Result<CookStats, String> {
+        cook_with_sources(options, r_engine_motion::lua::modules::in_motion::engine_luau_sources())
+    }
 }
 pub use r_engine_base::boundary;
 pub mod census {
@@ -279,6 +284,12 @@ pub mod lua {
     }
     pub mod modules {
         pub use r_engine_script::lua::modules::*;
+        #[doc(hidden)] pub use r_engine_motion::lua::modules::in_motion::warm_engine_luau;
+        #[doc(hidden)]
+        pub mod in_kinds {
+            pub use r_engine_kinds::lua::modules::in_kinds::*;
+            pub use r_engine_motion::lua::modules::in_motion::engine_luau_sources;
+        }
         #[doc(hidden)]
         pub mod aliases {
             pub use r_engine_script::lua::modules::aliases::*;
@@ -344,6 +355,11 @@ pub mod lua {
     }
     pub mod stubs {
         pub use r_engine_motion::lua::stubs::*;
+        #[doc(hidden)]
+        pub mod in_kinds {
+            pub use r_engine_kinds::lua::stubs::in_kinds::*;
+            pub use r_engine_motion::lua::stubs::{RIGS_SOURCE, SERVER, SERVICES};
+        }
     }
     #[doc(hidden)] pub use r_engine_script::lua::thread_safety;
     pub mod types {

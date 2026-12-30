@@ -1103,24 +1103,12 @@ pub fn ensure_engine_bytecode_with(
 /// of one after another on the main thread. (A process's first run on a state folder compiles them: 137 KB of Luau, 9 ms.)
 /// `repo` is the coming engine's (its options'), which names its module store.
 #[doc(hidden)]
-pub fn warm_engine_luau(repo: &std::path::Path, server: bool, loopback: bool) {
+pub fn warm_engine_chunks(repo: &std::path::Path, chunks: &[&'static str]) {
     if rayon::current_num_threads() <= 1 || rayon::current_thread_index().is_some() {
         return;
     }
-    let mut chunks: [&'static str; 6] = [super::stubs::SERVICES, super::globals::PRELUDE, super::globals::VECTOR3, "", "", ""];
-    let mut len = 3;
-    if server {
-        // (and the avatar rigs, which a server's character loads take: R.Rigs loads them from what this makes ready)
-        chunks[len] = super::stubs::SERVER;
-        chunks[len + 1] = super::stubs::RIGS_SOURCE;
-        len += 2;
-    }
-    if loopback {
-        chunks[len] = crate::loopback::remotes::LOOPBACK;
-        len += 1;
-    }
     let mut opened: Option<Option<std::sync::Arc<store::Store>>> = None;
-    for &source in &chunks[..len] {
+    for &source in chunks {
         let key = engine_key(source);
         if kept_engine_bytecode(key).is_some() {
             continue;
