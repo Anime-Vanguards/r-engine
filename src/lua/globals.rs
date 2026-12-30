@@ -82,9 +82,17 @@ fn charge_fn(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaFunction> {
     })
 }
 
-/// A thread made by the running one takes the running one's memory category (task.spawn / defer / delay of a function, the legacy
-/// spawn and delay, coroutine.create; measured, see [`memory_categories`])
-pub(crate) fn inherit_memory_category(lua: &Lua, thread: &LuaThread) {
+/// A new task or coroutine copies the harness label and the running thread's memory category
+/// (for the category measurements see [`memory_categories`]). An existing thread keeps both.
+fn inherit_thread_context(lua: &Lua, thread: &LuaThread) -> LuaResult<()> {
+    if let Some(label) = in_engine::Labels::current(lua) {
+        in_engine::Labels::apply(lua, thread, Some(label))?;
+    }
+    inherit_memory_category(lua, thread);
+    Ok(())
+}
+
+fn inherit_memory_category(lua: &Lua, thread: &LuaThread) {
     if !MEMORY_CATEGORIES_SET.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
@@ -192,7 +200,7 @@ fn to_thread(lua: &Lua, engine: &Engine, value: &LuaValue, index: usize, call: &
         }
         LuaValue::Function(function) => {
             let thread = lua.create_thread(function.clone())?;
-            inherit_memory_category(lua, &thread);
+            inherit_thread_context(lua, &thread)?;
             Ok((thread, false))
         }
         _ => super::raise_at_caller(format!("invalid argument #{index} to '{call}' (function or thread expected)")),
@@ -249,7 +257,7 @@ fn legacy_thread(lua: &Lua, value: &LuaValue) -> LuaResult<LuaThread> {
             })?
         }
     };
-    inherit_memory_category(lua, &thread);
+    inherit_thread_context(lua, &thread)?;
     Ok(thread)
 }
 
@@ -882,11 +890,8 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
     let coroutine: LuaTable = exports.get("Coroutine")?;
     let native_coroutine: LuaTable = globals.get("coroutine")?;
     let charge = charge_fn(lua, engine)?;
-    // (coroutine.create's and wrap's thread takes its maker's memory category: inherit_memory_category)
-    let inherit = super::lua_fn(lua, |lua, thread: LuaThread| {
-        inherit_memory_category(lua, &thread);
-        Ok(())
-    })?;
+    // (coroutine.create and wrap pass their new thread to inherit_thread_context)
+    let inherit = super::lua_fn(lua, |lua, thread: LuaThread| inherit_thread_context(lua, &thread))?;
     for name in ["create", "wrap"] {
         let native: LuaFunction = native_coroutine.get(name)?;
         coroutine.raw_set(name, super::builtins::coroutine_function(lua, name, native, charge.clone(), crate::cost::THREAD, inherit.clone())?)?;

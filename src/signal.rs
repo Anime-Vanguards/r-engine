@@ -42,6 +42,8 @@ pub struct Signals {
     /// must be collectable, as in Roblox. (Kept, a UI a story removed stayed alive through the
     /// handlers it had disconnected.)
     handlers: Option<mlua::Table>,
+    /// Context.Label at Connect, independent of the connector and its later label changes.
+    labels: Option<mlua::Table>,
     /// By connection slot + 1, the thread of a connection's last run when that run returned (its next run goes on it, as a
     /// client's does), and by -(slot + 1) the thread that connected it while memory categories are in use (a new thread of the
     /// connection's takes its category then): one Luau table, as the handlers are ([`Signals::take_threads`])
@@ -285,6 +287,9 @@ impl Signals {
             let _ = threads.raw_set(index as i64 + 1, mlua::Value::Nil);
             let _ = threads.raw_set(-(index as i64 + 1), mlua::Value::Nil);
         }
+        if let Some(labels) = &self.labels {
+            let _ = labels.raw_set(index as i64 + 1, mlua::Value::Nil);
+        }
         self.free_connections.push(index);
         crate::census::released(self, index);
     }
@@ -523,6 +528,25 @@ impl Signals {
                 self.release(id.index);
             }
         }
+    }
+
+    #[doc(hidden)]
+    pub fn snapshot_label(&mut self, lua: &mlua::Lua, id: ConnectionId) -> mlua::Result<()> {
+        if let Some(label) = crate::lua::globals::in_engine::Labels::current(lua) {
+            let labels = match &self.labels {
+                Some(labels) => labels,
+                None => self.labels.insert(lua.create_table()?),
+            };
+            labels.raw_set(id.index as i64 + 1, label)?;
+        }
+        Ok(())
+    }
+
+    /// Take the label before begin_handler releases a Once connection's slot.
+    #[doc(hidden)]
+    pub fn begin_labelled_handler(&mut self, id: ConnectionId) -> Option<(mlua::Function, SignalId, Option<mlua::LuaString>)> {
+        let label = self.labels.as_ref().and_then(|labels| labels.raw_get::<Option<mlua::LuaString>>(id.index as i64 + 1).ok().flatten());
+        self.begin_handler(id).map(|(callback, signal)| (callback, signal, label))
     }
 
     /// For a connection handler about to run: whether it is still connected (a :Once()

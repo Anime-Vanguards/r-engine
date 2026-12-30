@@ -422,9 +422,9 @@ pub unsafe fn coroutine_body(state: *mut ffi::lua_State) -> c_int {
         ffi::lua_pushvalue(state, extra(1));
         ffi::lua_insert(state, 1);
         ffi::lua_call(state, 1, 1);
-        // (`made`, given the new thread, which takes its maker's memory category: create's, or the one wrap's function resumes, its
+        // (`made`, given the new thread, which takes its maker's memory category and label: create's, or the one wrap's function resumes, its
         // C closure's upvalue; lua/globals.rs)
-        if super::globals::memory_categories_set() {
+        if super::globals::memory_categories_set() || super::globals::in_engine::Labels::used() {
             ffi::lua_pushvalue(state, extra(4));
             if ffi::lua_type(state, -2) == ffi::LUA_TFUNCTION {
                 if ffi::lua_getupvalue(state, -2, 1).is_null() {

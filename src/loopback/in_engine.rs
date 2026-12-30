@@ -174,6 +174,7 @@ pub struct FromServer {
     departure: bridge::SentDeparture,
     fresh: Vec<(InstanceId, (InstanceId, u32))>,
     lines: Vec<crate::output::Entry>,
+    labels: Vec<Option<String>>,
 }
 
 /// What a client hands its server on a thread of its own at a boundary
@@ -197,6 +198,7 @@ impl Link {
         if let Some(end) = client.loopback() {
             lazy::take_other(&end, from.fresh);
         }
+        self.bridge.server_labels.borrow_mut().extend(from.labels);
         from.lines
     }
 
@@ -226,13 +228,14 @@ impl Link {
         };
         if self.in_frame.get() {
             self.waits.set(self.waits.get() + 1);
-            let (answer, lines) = self.waiting(|| {
+            let (answer, (lines, labels)) = self.waiting(|| {
                 thread.call(move |lua, server| {
                     let answer = f(lua, server);
                     (answer, server.state.borrow_mut().output.take_lines())
                 })
             });
             self.frame_lines.borrow_mut().extend(lines);
+            self.bridge.server_labels.borrow_mut().extend(labels);
             return answer;
         }
         let from = self.hand_over(client);
@@ -244,8 +247,13 @@ impl Link {
             })
         });
         let lines = self.take_from_server(client, back);
-        client.state.borrow_mut().output.release(lines);
+        self.release_lines(client, lines);
         answer
+    }
+
+    #[doc(hidden)]
+    pub fn release_lines(&self, client: &Engine, lines: Vec<crate::output::Entry>) {
+        client.state.borrow_mut().output.release_with_labels(lines, self.bridge.server_labels.take());
     }
 }
 
@@ -262,9 +270,9 @@ pub fn server_takes(server: &Engine, from: FromClient) {
 /// On a server's own thread: what it hands its client at a boundary
 #[doc(hidden)]
 pub fn server_gives(server: &Engine) -> FromServer {
-    let lines = server.state.borrow_mut().output.take_lines();
+    let (lines, labels) = server.state.borrow_mut().output.take_lines();
     let end = server.loopback().expect("a linked server has its endpoint until its thread's last call");
-    FromServer { departure: end.bridge.depart(Side::Server).sent(), fresh: lazy::take_fresh(&end), lines }
+    FromServer { departure: end.bridge.depart(Side::Server).sent(), fresh: lazy::take_fresh(&end), lines, labels }
 }
 
 impl Engine {

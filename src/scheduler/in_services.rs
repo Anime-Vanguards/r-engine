@@ -35,10 +35,12 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
     match job.target {
         // (a ConnectParallel handler of a deferred event waits for the next parallel point: lua/actors.rs)
         JobTarget::Handler { connection, .. } if engine.state.borrow().signals.is_parallel(connection) => {
-            let begun = engine.state.borrow_mut().signals.begin_handler(connection);
-            if let Some((callback, _)) = begun {
+            let begun = engine.state.borrow_mut().signals.begin_labelled_handler(connection);
+            if let Some((callback, _, label)) = begun {
                 let args = job_args(lua, engine, &job.args, sender_vm, &|| super::super::lua::vms::connection_vm(lua, engine, connection))?;
-                super::super::lua::actors::defer_parallel(engine, lua.create_thread(callback)?, args);
+                let thread = lua.create_thread(callback)?;
+                crate::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
+                super::super::lua::actors::defer_parallel(engine, thread, args);
             }
         }
         JobTarget::Post(connection) => {
@@ -117,8 +119,8 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
             } else {
                 None
             };
-            let callback = engine.state.borrow_mut().signals.begin_handler(connection);
-            if let Some((callback, signal)) = callback {
+            let callback = engine.state.borrow_mut().signals.begin_labelled_handler(connection);
+            if let Some((callback, signal, label)) = callback {
                 let receiver = || {
                     maker
                         .as_ref()
@@ -131,6 +133,7 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
                 let _scope = crate::microprofile::enabled()
                     .then(|| crate::microprofile::scope(handler_label(engine, signal, &callback)));
                 let thread = super::super::lua::globals::handler_thread(lua, kept, connector, maker, callback, || crate::scripts::maker(engine, connection))?;
+                crate::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                 if let Some(site) = census {
                     crate::census::handler_ran(site, &thread);
                 }

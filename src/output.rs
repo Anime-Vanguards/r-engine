@@ -59,7 +59,15 @@ pub struct Entry {
 impl Entry {
     /// The line as `r-engine run` prints it in its `output` array.
     pub fn json(&self) -> serde_json::Value {
+        self.json_with_label(None)
+    }
+
+    #[doc(hidden)]
+    pub fn json_with_label(&self, label: Option<&str>) -> serde_json::Value {
         let mut line = serde_json::json!({ "kind": self.kind, "message": self.message, "time": self.time });
+        if let Some(label) = label {
+            line["label"] = serde_json::json!(label);
+        }
         if let Some(trace) = &self.trace {
             line["trace"] = serde_json::json!(trace);
         }
@@ -120,7 +128,7 @@ pub fn unemulated(sides: &[Vec<Unemulated>]) -> Option<serde_json::Value> {
 /// soon as it is open (elsewhere).
 pub struct Spool {
     file: std::io::BufWriter<std::fs::File>,
-    format: LineFormat,
+    format: SpoolFormat,
     separator: &'static [u8],
     /// A line's bytes, reused
     line: Vec<u8>,
@@ -133,10 +141,21 @@ pub struct Spool {
 /// How a spooled line is written ([`Output::spool_as`]).
 pub type LineFormat = fn(&Entry, &mut Vec<u8>);
 
+#[doc(hidden)]
+pub enum SpoolFormat {
+    Custom(LineFormat),
+    Labelled(fn(&Entry, Option<&str>, &mut Vec<u8>)),
+}
+
 /// A line as `r-engine run` prints it in its `output` array.
 #[doc(hidden)]
 pub fn run_line(entry: &Entry, out: &mut Vec<u8>) {
-    let _ = serde_json::to_writer(out, &entry.json());
+    run_line_with_label(entry, None, out);
+}
+
+#[doc(hidden)]
+pub fn run_line_with_label(entry: &Entry, label: Option<&str>, out: &mut Vec<u8>) {
+    let _ = serde_json::to_writer(out, &entry.json_with_label(label));
 }
 
 impl std::fmt::Debug for Spool {
@@ -148,16 +167,29 @@ impl std::fmt::Debug for Spool {
 impl Spool {
     #[doc(hidden)]
     pub fn new(format: LineFormat, separator: &'static [u8]) -> Option<Spool> {
+        Self::with_format(SpoolFormat::Custom(format), separator)
+    }
+
+    #[doc(hidden)]
+    pub fn with_format(format: SpoolFormat, separator: &'static [u8]) -> Option<Spool> {
         let file = temporary_file().ok()?;
         Some(Spool { file: std::io::BufWriter::with_capacity(1 << 16, file), format, separator, line: Vec::new(), lines: 0, errors: 0, warnings: 0, failed: None })
     }
 
     #[doc(hidden)]
     pub fn write(&mut self, entry: &Entry) {
+        self.write_with_label(entry, None);
+    }
+
+    #[doc(hidden)]
+    pub fn write_with_label(&mut self, entry: &Entry, label: Option<&str>) {
         use std::io::Write;
         if self.failed.is_none() {
             self.line.clear();
-            (self.format)(entry, &mut self.line);
+            match self.format {
+                SpoolFormat::Custom(format) => format(entry, &mut self.line),
+                SpoolFormat::Labelled(format) => format(entry, label, &mut self.line),
+            }
             let written = if self.lines > 0 { self.file.write_all(self.separator) } else { Ok(()) }.and_then(|()| self.file.write_all(&self.line));
             if let Err(error) = written {
                 self.failed = Some(error.to_string());

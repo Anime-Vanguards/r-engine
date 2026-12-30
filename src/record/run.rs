@@ -698,7 +698,7 @@ pub fn execute_with(args: &RecordArgs, host: &Host, record: bool, spool: bool) -
     if spool {
         let mut state = emulator.engine.state.borrow_mut();
         if record {
-            state.output.spool_as(super::event_line, b",\n");
+            state.output.start_spool(crate::output::SpoolFormat::Labelled(super::event_line), b",\n");
         } else {
             state.output.spool();
         }
@@ -983,7 +983,7 @@ pub(crate) fn run_done(emulator: &Emulator, args: &RecordArgs, host: &Host, ran:
     let engine = &emulator.engine;
     let spooled = engine.state.borrow_mut().output.take_spool();
     let state = engine.state.borrow();
-    let output: Vec<Json> = state.output.entries.iter().map(crate::output::Entry::json).collect();
+    let output: Vec<Json> = state.output.lines().map(|(entry, label)| entry.json_with_label(label)).collect();
     let mut errors = output.iter().filter(|line| line["kind"] == "error").count();
     let mut lines = output.len();
     if let Some(spool) = &spooled {
@@ -2281,6 +2281,7 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
         context.set("Fps", late.fps)?;
         context
     };
+    context.set("Label", crate::lua::lua_fn(lua, crate::lua::globals::in_engine::Labels::set)?)?;
     let e = engine.clone();
     context.set(
         "StandIn",

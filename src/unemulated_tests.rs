@@ -1156,6 +1156,148 @@ end
     }
 }
 
+/// A label belongs to the work a test started, even if a different test resumes it and catches the error.
+#[test]
+fn missing_labels_follow_the_thread_that_started_the_work() {
+    let source = r#"return function(Context)
+	local Sensor = Instance.new("BuoyancySensor")
+	local function Use()
+		local Ok, Message = pcall(function() Sensor:Sense() end)
+		assert(not Ok and string.find(Message, "SensorBase.Sense is not emulated", 1, true))
+	end
+	local Earlier = coroutine.create(Use)
+	Context.Label("first")
+	local Created = coroutine.create(function()
+		coroutine.yield()
+		Use()
+	end)
+	local Wrapped = coroutine.wrap(Use)
+	task.spawn(function()
+		task.wait()
+		Use()
+	end)
+	task.defer(Use)
+	task.delay(0.01, Use)
+	Context.Label("next")
+	assert(coroutine.resume(Created))
+	task.spawn(Earlier)
+	Use()
+	print("next")
+	Context.Label(nil)
+	task.defer(Created)
+	Wrapped()
+	Use()
+end"#;
+    let dir = scratch("Origins");
+    let args = args(&dir, "Origins", source, &["--run-context", "server", "--unemulated", "error"]);
+    let summary = run::run_only(&args, &Host::default()).unwrap();
+    let (done, _) = run::execute_with(&args, &Host::default(), false, true).unwrap();
+    assert!(done.output.is_some());
+    let mut bytes = Vec::new();
+    done.print(&mut bytes).unwrap();
+    let spooled: Json = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(spooled["output"], summary["output"]);
+    assert_eq!(summary["errors"], 0, "{summary}");
+    let lines = summary["output"].as_array().unwrap();
+    assert_eq!(lines[2]["message"], "next");
+    assert!(lines[2].get("label").is_none());
+    let missing: Vec<_> = lines.iter().filter(|line| line["kind"] == "missing").collect();
+    let labels: Vec<_> = missing.iter().map(|line| line.get("label").and_then(Json::as_str)).collect();
+    let first = Some("first");
+    assert_eq!(labels, [None, Some("next"), first, None, first, first, first, first], "{summary}");
+    assert!(missing.iter().all(|line| line["trace"] == "ReplicatedStorage.RInterfaceFixtures.Origins:4"));
+    assert_eq!(summary["unemulated"][0]["count"], 8);
+}
+
+/// The connection owns the snapshot. Each invocation gets a fresh copy, even on a reused thread.
+#[test]
+fn missing_labels_follow_connections_and_leave_other_lines_alone() {
+    let source = r#"return function(Context)
+	local Event = Instance.new("BindableEvent")
+	local function Use()
+		pcall(function() Instance.new("VideoPlayer"):Unload() end)
+	end
+	Context.Label("connected")
+	local Connection = Event.Event:Connect(function()
+		Use()
+		Context.Label("inside")
+		task.defer(Use)
+	end)
+	Context.Label("fire")
+	for _ = 1, 2 do
+		Event:Fire()
+		task.wait()
+	end
+	Connection:Disconnect()
+	Context.Label(nil)
+	Event.Event:Once(Use)
+	Context.Label("fire")
+	Event:Fire()
+	task.wait()
+	assert(not pcall(Context.Label, 1))
+	Use()
+	warn("other")
+end"#;
+    let summary = run_harness("ConnectionOrigins", source, &["--unemulated", "error"]);
+    let lines = summary["output"].as_array().unwrap();
+    let labels: Vec<_> = lines.iter().filter(|line| line["kind"] == "missing").map(|line| line.get("label").and_then(Json::as_str)).collect();
+    assert_eq!(labels, [Some("connected"), Some("inside"), Some("connected"), Some("inside"), None, Some("fire")], "{summary}");
+    assert!(lines.iter().all(|line| line["kind"] == "missing" || line.get("label").is_none()));
+    assert_eq!(summary["errors"], 0, "{summary}");
+}
+
+#[test]
+fn missing_labels_keep_report_counts_and_loopback_sides() {
+    let summary = crate::loopback_tests::run_pair(
+        "SideOrigins",
+        r#"return {
+	Server = function(Context)
+		game:GetService("Players").CharacterAutoLoads = false
+		Context.Label("one")
+		Instance.new("VideoPlayer"):Unload()
+		Context.Label("two")
+		Instance.new("VideoPlayer"):Unload()
+	end,
+	Client = function(Context)
+		Instance.new("VideoPlayer"):Unload()
+		Context.Label("three")
+		game:GetService("Stats"):GetTotalMemoryUsageMb()
+	end,
+}"#,
+        None,
+        &[],
+    );
+    let lines: Vec<_> = summary["output"].as_array().unwrap().iter().filter(|line| line["kind"] == "missing").collect();
+    assert_eq!(lines.len(), 3, "{summary}");
+    assert_eq!(lines[0]["side"], "server");
+    assert_eq!(lines[0]["label"], "one");
+    assert_eq!(lines[1]["side"], "client");
+    assert!(lines[1].get("label").is_none());
+    assert_eq!(lines[2]["label"], "three");
+    assert_eq!(summary["unemulated"][0]["count"], 3);
+}
+
+#[test]
+fn missing_labels_count_towards_the_cap_and_reach_recordings() {
+    let source = r#"return function(Context)
+	Context.Label(string.rep("x", 4096))
+	Instance.new("VideoPlayer"):Unload()
+end"#;
+    let capped = run_harness("LabelCap", source, &["--max-output-bytes", "2048"]);
+    let printed = run_harness("PrintCap", "return function() print(string.rep('x', 4096)) end", &["--max-output-bytes", "2048"]);
+    assert_eq!(capped["status"], "error", "{capped}");
+    assert_eq!(capped["failure"], printed["failure"]);
+    assert!(missing_lines(&capped).is_empty());
+    for spool in [false, true] {
+        let dir = scratch(if spool { "LabelSpool" } else { "LabelMemory" });
+        let out = dir.join("out");
+        let args = args(&dir, "LabelRecord", source, &["--out", &out.to_string_lossy()]);
+        run::execute_with(&args, &Host::default(), true, spool).unwrap();
+        let events: Json = serde_json::from_slice(&std::fs::read(out.join("events.json")).unwrap()).unwrap();
+        assert_eq!(events["output"][0]["label"], "x".repeat(4096));
+    }
+}
+
 /// The lines count towards a run's output cap as printed lines do: a loop of caught uses that passes it is stopped there and
 /// the run fails the way a loop of prints does, so a run that succeeds is short of none
 #[test]

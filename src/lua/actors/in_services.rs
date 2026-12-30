@@ -37,14 +37,15 @@ pub fn parallel_point(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                         continue;
                     }
                     let maker = crate::scripts::maker(engine, connection);
-                    let begun = engine.state.borrow_mut().signals.begin_handler(connection);
-                    if let Some((callback, _)) = begun {
+                    let begun = engine.state.borrow_mut().signals.begin_labelled_handler(connection);
+                    if let Some((callback, _, label)) = begun {
                         let mut values = LuaMultiValue::with_capacity(args.len());
                         for value in &args {
                             values.push_back(super::super::convert::to_lua(lua, engine, value)?);
                         }
                         let thread = lua.create_thread(callback)?;
                         crate::scripts::adopt_if(lua, &thread, maker.as_ref());
+                        crate::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                         threads.push((thread, values));
                     }
                 }

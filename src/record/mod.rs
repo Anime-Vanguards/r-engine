@@ -1913,8 +1913,8 @@ fn serialize_element<T: Serialize>(value: &T) -> Box<[u8]> {
 }
 
 /// An output line as events.json holds it in its `output` array (pretty, 4 spaces in).
-pub(crate) fn event_line(entry: &crate::output::Entry, out: &mut Vec<u8>) {
-    indented(&event_json(entry), out);
+pub(crate) fn event_line(entry: &crate::output::Entry, label: Option<&str>, out: &mut Vec<u8>) {
+    indented(&event_json(entry, label), out);
 }
 
 /// playback.json: its arrays as their compact elements' bytes ([`serialize_element`]; a recording of a busy scene made
@@ -1947,18 +1947,9 @@ fn write_playback(path: &Path, playback: &Playback) -> Result<(), String> {
     )
 }
 
-fn event_json(entry: &crate::output::Entry) -> Json {
-    let mut item = json!({ "time": round(entry.time), "kind": entry.kind, "message": entry.message });
-    if let Some(trace) = &entry.trace {
-        item["trace"] = json!(trace);
-    }
-    // (a loopback run's line names its side; no other run's has one; a session's client of several, its player's user id)
-    if let Some(side) = entry.side {
-        item["side"] = json!(side);
-    }
-    if let Some(user_id) = entry.user_id {
-        item["userId"] = json!(user_id);
-    }
+fn event_json(entry: &crate::output::Entry, label: Option<&str>) -> Json {
+    let mut item = entry.json_with_label(label);
+    item["time"] = json!(round(entry.time));
     item
 }
 
@@ -7388,7 +7379,7 @@ fn playback(inner: &Inner) -> Playback {
 #[inline(never)]
 fn events(engine: &Engine) -> Json {
     let state = engine.state.borrow();
-    let output: Vec<Json> = state.output.entries.iter().map(event_json).collect();
+    let output: Vec<Json> = state.output.lines().map(|(entry, label)| event_json(entry, label)).collect();
     json!({ "output": output, "soundVersion": SOUND_VERSION, "sounds": [] })
 }
 

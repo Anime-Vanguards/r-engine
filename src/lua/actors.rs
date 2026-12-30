@@ -354,6 +354,7 @@ pub fn bind(lua: &Lua, engine: &Rc<Engine>, id: InstanceId, args: &Args, member:
     let signal = topic_signal(engine, id, &topic, true).expect("a topic signal");
     engine.state.borrow().sched.charge(crate::cost::CONNECT);
     let connection = engine.state.borrow_mut().signals.connect_with(signal, callback, false, parallel);
+    engine.state.borrow_mut().signals.snapshot_label(lua, connection)?;
     // (a new thread of the binding's takes the binding thread's memory category, as a connection's does: lua/globals.rs handler_thread;
     // and a script's thread's owner tag and globals: a stopped script's bindings run nothing, scripts.rs)
     let thread = lua.current_thread();

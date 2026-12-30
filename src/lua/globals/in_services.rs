@@ -77,6 +77,9 @@ pub fn reuse_thread(lua: &Lua, thread: &LuaThread, function: &LuaFunction) -> bo
     if thread.status() != LuaThreadStatus::Finished {
         return false;
     }
+    if in_engine::Labels::apply(lua, thread, None).is_err() {
+        return false;
+    }
     let thread_state = thread.state();
     // (every engine VM has its bridge from the start: raw::install)
     let Some(bridge) = lua.app_data_ref::<ReuseBridge>() else { return false };

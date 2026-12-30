@@ -198,6 +198,7 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
     // (a new thread of the connection's takes the connecting thread's memory category, and a script's thread's owner tag and
     // globals: lua/globals.rs handler_thread; the connection keeps the tag: scripts.rs)
     if connection != ConnectionId::DISCONNECTED {
+        state.signals.snapshot_label(lua, connection)?;
         let scripted = crate::scripts::current_scripted(lua);
         if super::super::globals::memory_categories_set() || scripted {
             state.signals.set_connector(connection, lua.current_thread());

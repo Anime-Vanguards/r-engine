@@ -1192,7 +1192,7 @@ fn step_threaded(lua: &Lua, client: &Rc<Engine>, link: &Link, thread: &thread::E
         Ok(None) => Ok(()),
         Err(error) => Err(error),
     };
-    client.state.borrow_mut().output.release(lines);
+    link.release_lines(client, lines);
     stepped?;
     served.map_err(LuaError::runtime)?;
     if client_steps {

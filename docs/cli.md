@@ -143,6 +143,7 @@ A harness is a `ModuleScript` mounted at `ReplicatedStorage.RInterfaceFixtures.<
 | Member | Behavior |
 |---|---|
 | `Context.Seconds`, `Context.Fps`, `<--context fields>` | Run duration, frame rate, and parsed JSON fields from `--context`. |
+| `Context.Label(Name)` | Sets the running thread's test name for `missing` output lines. Pass a string or clear it with `nil`. See [Labelling work](#labelling-work). |
 | `Context.StandIn(Module, Source)` | Replaces a `ModuleScript`'s source before it is first required (useful for mocking unavailable dependencies). |
 | `Context.ReadSource(Script)` | Returns a `Script`'s, `LocalScript`'s or `ModuleScript`'s source text, whatever the harness's identity: the bytes and errors of an allowed `Source` read (its file, a JSON module's generated Luau, a stand-in's text, `""` for none). A game script (identity 2) may not read `Source` in a play run, so a harness reads it here and passes the text, or the reader, to the code that needs it: `Context.StandIn(script.Copy, Context.ReadSource(script.Original))`. A `--context` field of this name does not replace it. |
 | `Context.Mount(Path, File)` | Mounts an absolute model file or directory at an instance path (same as `--mount Path=File`) and returns the mounted instance. |
@@ -178,6 +179,24 @@ local Owner = Context.Join()                                                    
 local Guest = Context.Join({ identity = { name = "Guest" }, ownership = { gamePasses = { 5 } } })
 Context.Leave(Guest)                                                              -- gone at the next frame's network step
 ```
+
+### Labelling work
+
+When several tests share a harness, a delayed call from one test can run during the next. Set a label before starting each test to identify its work in the output.
+
+```luau
+Context.Label("first")
+task.delay(0.1, function()
+	Instance.new("VideoPlayer"):Unload()
+end)
+Context.Label("second")
+task.wait(0.2)
+Context.Label(nil)
+```
+
+The `missing` line for `VideoPlayer.Unload` carries `"label": "first"`. A thread made by `coroutine.create`, `coroutine.wrap`, `task.spawn`, `task.defer` or `task.delay` takes the label when created. It keeps its own label across yields and waits, even when another thread resumes or schedules it. A signal handler starts each call with the label in effect when it connected.
+
+Only labelled `missing` lines have the field. The default report still writes just the first use of each member. Use `--unemulated error` to see every use, including errors caught by `pcall`. Labels leave the error text, `trace` and the per-member totals in `unemulated` unchanged.
 
 ### Requests a harness answers
 

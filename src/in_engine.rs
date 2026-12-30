@@ -928,11 +928,11 @@ impl Engine {
     pub fn missing(&self, lua: &mlua::Lua, class: &str, member: &str) -> ScriptResult<()> {
         let class = self.declaring_label(class, member);
         if self.options.unemulated != UnemulatedMode::Error {
-            self.record_missing(class, member, false, || crate::lua::script_position(lua));
+            self.record_missing(Some(lua), class, member, false, || crate::lua::script_position(lua));
             return Ok(());
         }
         let at = crate::lua::script_position(lua);
-        self.record_missing(class, member, true, || at.clone());
+        self.record_missing(Some(lua), class, member, true, || at.clone());
         let at = at.map(|at| format!("{at}: ")).unwrap_or_default();
         Err(ScriptError::plain(format!("{at}{class}.{member} is not emulated")))
     }
@@ -940,7 +940,7 @@ impl Engine {
     /// A use the engine makes itself (a frame step, a join's character load): there is no script call to raise into, so in
     /// either mode it is only recorded, without a script's position.
     pub fn missing_unprompted(&self, class: &str, member: &str) {
-        self.record_missing(self.declaring_label(class, member), member, false, || None);
+        self.record_missing(None, self.declaring_label(class, member), member, false, || None);
     }
 
     /// The class a report names `member` of `class` by: the one that declares it, so a member has one name and one count
@@ -955,11 +955,13 @@ impl Engine {
         }
     }
 
-    fn record_missing(&self, class: &str, member: &str, raises: bool, at: impl FnOnce() -> Option<String>) {
+    fn record_missing(&self, lua: Option<&mlua::Lua>, class: &str, member: &str, raises: bool, at: impl FnOnce() -> Option<String>) {
         let state = &mut *self.state.borrow_mut();
         let now = state.sched.run_now();
         let each = self.options.unemulated == UnemulatedMode::Error;
-        state.output.missing(class, member, now, raises, each, at);
+        state.output.missing_with_label(class, member, now, raises, each, || {
+            (at(), lua.and_then(crate::lua::globals::in_engine::Labels::current).map(|label| label.to_string_lossy()))
+        });
         // (as a printed line past the run's output cap does: a loop of caught uses ends there instead of running on unwritten)
         if state.output.cap_exceeded && let Some(timeout) = state.sched.timeout.as_ref() {
             timeout.stop_for_output_cap();

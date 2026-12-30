@@ -811,11 +811,12 @@ pub fn fire_immediate_costing(lua: &Lua, engine: &Rc<Engine>, signal: SignalId, 
                 let is_parallel = engine.state.borrow().signals.is_parallel(connection);
                 let (kept, connector) = if is_parallel { (None, None) } else { engine.state.borrow_mut().signals.take_threads(connection) };
                 let maker = crate::scripts::maker(engine, connection);
-                let callback = engine.state.borrow_mut().signals.begin_handler(connection);
-                if let Some((callback, signal)) = callback {
+                let callback = engine.state.borrow_mut().signals.begin_labelled_handler(connection);
+                if let Some((callback, signal, label)) = callback {
                     if is_parallel {
                         let thread = lua.create_thread(callback)?;
                         crate::scripts::adopt_if(lua, &thread, maker.as_ref());
+                        crate::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                         parallel.push((thread, values));
                         continue;
                     }
@@ -823,6 +824,7 @@ pub fn fire_immediate_costing(lua: &Lua, engine: &Rc<Engine>, signal: SignalId, 
                     let _scope = crate::microprofile::enabled()
                         .then(|| crate::microprofile::scope(scheduler::handler_label(engine, signal, &callback)));
                     let thread = super::super::globals::handler_thread(lua, kept, connector, maker, callback, || None)?;
+                    crate::lua::globals::in_engine::Labels::apply(lua, &thread, label)?;
                     if let Some(site) = census {
                         crate::census::handler_ran(site, &thread);
                     }

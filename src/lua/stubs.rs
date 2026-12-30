@@ -1004,6 +1004,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let nargs = ffi::lua_gettop(state);
             if nargs == 4
                 && !super::globals::memory_categories_set()
+                && !super::globals::in_engine::Labels::used()
                 && ffi::lua_type(state, 1) == ffi::LUA_TTHREAD
                 && ffi::lua_type(state, 2) == ffi::LUA_TFUNCTION
             {

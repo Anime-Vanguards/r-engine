@@ -256,6 +256,8 @@ impl SentDeparture {
 }
 
 pub struct Bridge {
+    /// One label per missing server line, in the order Link collects those lines before release.
+    pub(super) server_labels: RefCell<Vec<Option<String>>>,
     /// The client's copies the bridge pins: those the server has outside the containers. Another holder's pin of a copy (a
     /// registered animation clip's, a tween's) is not the bridge's to take ([`Bridge::hold`], [`Bridge::release`])
     held: RefCell<rustc_hash::FxHashSet<InstanceId>>,
@@ -357,6 +359,7 @@ impl Bridge {
     pub fn new(latency: u32) -> Bridge {
         let ahead = client_latency(latency.max(1)) > latency.max(1);
         Bridge {
+            server_labels: Default::default(),
             latency: latency.max(1),
             ahead: Cell::new(ahead),
             split: Cell::new(false),

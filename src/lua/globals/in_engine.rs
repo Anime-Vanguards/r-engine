@@ -3,6 +3,59 @@
 use mlua::prelude::*;
 use super::super::LuaRefs;
 
+/// Harness diagnostics only. A weak thread key goes away with the thread, and the table with the VM.
+/// The fast check lets the coroutine builtin skip the Rust callback until a harness uses labels.
+#[doc(hidden)]
+pub struct Labels(LuaTable);
+
+thread_local! {
+    static LABELLED_VMS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl Drop for Labels {
+    fn drop(&mut self) {
+        LABELLED_VMS.set(LABELLED_VMS.get() - 1);
+    }
+}
+
+impl Labels {
+    pub fn used() -> bool {
+        LABELLED_VMS.get() != 0
+    }
+
+    pub fn set(lua: &Lua, value: LuaValue) -> LuaResult<()> {
+        match &value {
+            LuaValue::Nil => (),
+            LuaValue::String(_) => {
+                if lua.app_data_ref::<Self>().is_none() {
+                    let labels = lua.create_table()?;
+                    let weak = lua.create_table()?;
+                    weak.raw_set("__mode", "k")?;
+                    labels.set_metatable(Some(weak))?;
+                    lua.set_app_data(Self(labels));
+                    LABELLED_VMS.set(LABELLED_VMS.get() + 1);
+                }
+            }
+            _ => return Err(LuaError::runtime("Context.Label: a string or nil expected")),
+        }
+        Self::apply(lua, &lua.current_thread(), value.as_string().cloned())
+    }
+
+    pub fn current(lua: &Lua) -> Option<LuaString> {
+        if !Self::used() {
+            return None;
+        }
+        lua.app_data_ref::<Self>()?.0.raw_get::<Option<LuaString>>(lua.current_thread()).ok().flatten()
+    }
+
+    pub fn apply(lua: &Lua, thread: &LuaThread, label: Option<LuaString>) -> LuaResult<()> {
+        if Self::used() && let Some(labels) = lua.app_data_ref::<Self>() {
+            labels.0.raw_set(thread, label)?;
+        }
+        Ok(())
+    }
+}
+
 /// A pending or finished Engine.Call.
 pub struct Call {
     pub thread: LuaThread,

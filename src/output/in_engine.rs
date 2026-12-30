@@ -6,6 +6,8 @@ use rustc_hash::FxHashMap;
 #[derive(Default, Debug)]
 pub struct Output {
     pub entries: Vec<Entry>,
+    /// Only labelled missing lines have an entry here. Keep the public Entry struct unchanged.
+    labels: FxHashMap<usize, String>,
     pub verbose: bool,
     /// `Class.Member` of unemulated members scripts used, with use counts (first-use order)
     pub missing: Vec<(String, u64)>,
@@ -34,7 +36,7 @@ pub struct Output {
     pub cap_exceeded: bool,
     /// A loopback client whose server steps on a thread of its own: the lines it writes during a frame, kept until the server's
     /// lines of that frame went in before them ([`Output::hold`], [`Output::release`])
-    held: Option<Vec<Entry>>,
+    held: Option<Vec<(Entry, Option<String>)>>,
     /// A loopback server on a thread of its own: how many of its lines are its own, written before it was linked, which stay here as an
     /// unlinked server's do ([`Output::take_lines`])
     own_lines: usize,
@@ -58,21 +60,21 @@ impl Output {
                 diagnostic(trace);
             }
         }
-        self.deliver(Entry { kind, message, time, trace, side: self.side, user_id: self.user_id });
+        self.deliver(Entry { kind, message, time, trace, side: self.side, user_id: self.user_id }, None);
     }
 
     /// Keeps a line: in a loopback server's (and a session's other client's), in the first client's list
-    fn deliver(&mut self, entry: Entry) {
+    fn deliver(&mut self, entry: Entry, label: Option<String>) {
         if let Some(client) = self.forward.as_ref().and_then(std::rc::Weak::upgrade) {
             // (the client's own list is never borrowed while the server runs: the pair steps one side at a time)
             if let Ok(mut state) = client.state.try_borrow_mut() {
-                state.output.push(entry);
+                state.output.push(entry, label);
                 // (the cap is that list's: the writer stops at it too, whose own VM the caller of `add` or `missing` ends)
                 self.cap_exceeded |= state.output.cap_exceeded;
                 return;
             }
         }
-        self.push(entry);
+        self.push(entry, label);
     }
 
     /// Caps approximate output bytes kept in memory; once exceeded, further lines are dropped and [`Self::cap_exceeded`] is set.
@@ -90,17 +92,28 @@ impl Output {
     /// into the list, then the lines kept back
     #[doc(hidden)]
     pub fn release(&mut self, first: Vec<Entry>) {
+        self.release_with_labels(first, Vec::new());
+    }
+
+    pub(crate) fn release_with_labels(&mut self, first: Vec<Entry>, labels: Vec<Option<String>>) {
         let held = self.held.take().unwrap_or_default();
-        for entry in first.into_iter().chain(held) {
-            self.push(entry);
+        let mut labels = labels.into_iter();
+        for entry in first {
+            let label = if entry.kind == MISSING { labels.next().flatten() } else { None };
+            self.push(entry, label);
+        }
+        for (entry, label) in held {
+            self.push(entry, label);
         }
     }
 
     /// A loopback server on a thread of its own: the lines it kept since the last take, for its client's list (not those it wrote
     /// before it was linked: [`Output::keep_own_lines`])
-    pub(crate) fn take_lines(&mut self) -> Vec<Entry> {
+    pub(crate) fn take_lines(&mut self) -> (Vec<Entry>, Vec<Option<String>>) {
         let from = self.own_lines.min(self.entries.len());
-        self.entries.split_off(from)
+        let lines = self.entries.split_off(from);
+        let labels = lines.iter().enumerate().filter(|(_, entry)| entry.kind == MISSING).map(|(i, _)| self.labels.remove(&(from + i))).collect();
+        (lines, labels)
     }
 
     /// A loopback server on a thread of its own is linked: the lines it wrote so far stay here, as a server on its client's thread
@@ -111,9 +124,9 @@ impl Output {
     }
 
     /// Keeps a line written (a loopback server's, forwarded: its `done` counts here too)
-    fn push(&mut self, entry: Entry) {
+    fn push(&mut self, entry: Entry, label: Option<String>) {
         if let Some(held) = &mut self.held {
-            held.push(entry);
+            held.push((entry, label));
             return;
         }
         if entry.kind == "print" && entry.message == DONE {
@@ -121,6 +134,7 @@ impl Output {
         }
         if let Some(cap) = self.byte_cap {
             let approx = entry.message.len().saturating_add(entry.trace.as_ref().map_or(0, String::len)).saturating_add(64);
+            let approx = approx.saturating_add(label.as_ref().map_or(0, |s| s.len().saturating_add(11)));
             self.bytes_used = self.bytes_used.saturating_add(approx);
             if self.bytes_used > cap {
                 self.cap_exceeded = true;
@@ -128,27 +142,43 @@ impl Output {
             }
         }
         match &mut self.spool {
-            Some(spool) => spool.write(&entry),
-            None => self.entries.push(entry),
+            Some(spool) => spool.write_with_label(&entry, label.as_deref()),
+            None => {
+                if let Some(label) = label {
+                    self.labels.insert(self.entries.len(), label);
+                }
+                self.entries.push(entry);
+            }
         }
+    }
+
+    /// The lines kept in memory with their optional harness labels.
+    pub fn lines(&self) -> impl Iterator<Item = (&Entry, Option<&str>)> {
+        self.entries.iter().enumerate().map(|(i, entry)| (entry, self.labels.get(&i).map(String::as_str)))
     }
 
     /// From now on, lines (and those kept so far) are written to a temporary file as `r-engine run` prints
     /// them ([`Entry::json`]) instead of kept in `entries`, and [`Output::take_spool`] returns them.
     /// False (and lines kept as before) when no temporary file can be made.
     pub fn spool(&mut self) -> bool {
-        self.spool_as(run_line, b",")
+        self.start_spool(SpoolFormat::Labelled(run_line_with_label), b",")
     }
 
     /// [`Output::spool`] with each line written by `format`, `separator` between two (`r-engine record`'s
     /// events.json holds them otherwise).
     pub fn spool_as(&mut self, format: LineFormat, separator: &'static [u8]) -> bool {
+        self.start_spool(SpoolFormat::Custom(format), separator)
+    }
+
+    #[doc(hidden)]
+    pub fn start_spool(&mut self, format: SpoolFormat, separator: &'static [u8]) -> bool {
         if self.spool.is_none() {
-            self.spool = Spool::new(format, separator).map(Box::new);
+            self.spool = Spool::with_format(format, separator).map(Box::new);
             if let Some(spool) = &mut self.spool {
-                for entry in self.entries.drain(..) {
-                    spool.write(&entry);
+                for (i, entry) in self.entries.drain(..).enumerate() {
+                    spool.write_with_label(&entry, self.labels.get(&i).map(String::as_str));
                 }
+                self.labels.clear();
             }
         }
         self.spool.is_some()
@@ -168,6 +198,10 @@ impl Output {
     /// Hosts call [`crate::Engine::missing`], which finds the script's position. The line is not one a script logged:
     /// LogService (MessageOut, GetLogHistory) never gets it.
     pub fn missing(&mut self, class: &str, member: &str, time: f64, raises: bool, each: bool, at: impl FnOnce() -> Option<String>) {
+        self.missing_with_label(class, member, time, raises, each, || (at(), None));
+    }
+
+    pub(crate) fn missing_with_label(&mut self, class: &str, member: &str, time: f64, raises: bool, each: bool, origin: impl FnOnce() -> (Option<String>, Option<String>)) {
         let key = format!("{class}.{member}");
         let known = self.missing_index.get(&key).copied();
         if let Some(index) = known {
@@ -179,7 +213,7 @@ impl Output {
         if self.verbose {
             diagnostic(&format!("[stub] {key} is not emulated; {}", if raises { "raised" } else { "returned nil" }));
         }
-        let at = at();
+        let (at, label) = origin();
         let message = format!("{key} is not emulated");
         if known.is_none() {
             self.missing_index.insert(key.clone(), self.missing.len());
@@ -187,7 +221,7 @@ impl Output {
             self.missing.push((key, 1));
         }
         // (the verbose line above stands for it: hosts' recorded verbose output keeps that one)
-        self.deliver(Entry { kind: MISSING, message, time, trace: at, side: self.side, user_id: self.user_id });
+        self.deliver(Entry { kind: MISSING, message, time, trace: at, side: self.side, user_id: self.user_id }, label);
     }
 
     /// The unemulated members used, as `r-engine run` and `r-engine record` summaries list them ([`unemulated`]).
