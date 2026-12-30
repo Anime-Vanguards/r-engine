@@ -118,13 +118,20 @@ pub fn call_function(lua: &Lua, engine: &Rc<Engine>, class: ClassId, name: NameI
 /// instance the game has there).
 /// `hidden`: the services the searching code does not see (services/studio_view.rs), skipped.
 pub fn find_child_where(engine: &Engine, id: InstanceId, hidden: Option<&[InstanceId]>, matches: impl Fn(&State, InstanceId) -> bool) -> Option<InstanceId> {
+    find_child_at(engine, id, hidden, matches).map(|(child, _)| child)
+}
+
+/// Also return how many visible siblings preceded the match, including across bundle reveals.
+fn find_child_at(engine: &Engine, id: InstanceId, hidden: Option<&[InstanceId]>, matches: impl Fn(&State, InstanceId) -> bool) -> Option<(InstanceId, usize)> {
     let mut from = 0;
+    let mut skipped = 0;
     loop {
         let (index, placeholder) = {
             let state = engine.state.borrow();
             let mut found = None;
             for (index, &child) in state.dom.at(id).children.iter().enumerate().skip(from) {
                 if hidden.is_some_and(|hidden| hidden.contains(&child)) {
+                    skipped += 1;
                     continue;
                 }
                 if state.dom.at(child).has(flags::BUNDLE_ROOT) {
@@ -132,14 +139,14 @@ pub fn find_child_where(engine: &Engine, id: InstanceId, hidden: Option<&[Instan
                     break;
                 }
                 if matches(&state, child) {
-                    return Some(child);
+                    return Some((child, index - skipped));
                 }
             }
             found?
         };
         reveal_bundle(engine, placeholder);
         if matches(&engine.state.borrow(), placeholder) {
-            return Some(placeholder);
+            return Some((placeholder, index - skipped));
         }
         from = index + 1;
     }
@@ -614,37 +621,47 @@ pub(crate) fn class_is_a(engine: &Engine, class: ClassId, name: Option<&[u8]>) -
 /// FindFirstChildWhichIsA (recursive: each child's subtree in turn, after the direct children, as [`find_first_child`] searches), for
 /// code that does not see the services `hidden` lists (services/studio_view.rs)
 pub fn find_first_child_which_is_a(engine: &Engine, id: InstanceId, name: Option<&[u8]>, recursive: bool, hidden: Option<&[InstanceId]>) -> Option<InstanceId> {
-    let find = |id, target| find_child_where(engine, id, hidden, |state, child| class_is_target(engine, state.dom.at(child).class, target));
     if !recursive {
         materialize(engine, id);
         if engine.state.borrow().dom.at(id).children.is_empty() {
             return None;
         }
-        return find(id, resolve_class_id(engine, name));
+        let target = resolve_class_id(engine, name);
+        return find_child_where(engine, id, hidden, |state, child| class_is_target(engine, state.dom.at(child).class, target));
     }
     let target = resolve_class_id(engine, name);
+    let mut examined = 0;
+    let mut lists = 0usize;
+    let mut exhausted = |count: usize| {
+        examined += count;
+        lists += usize::from(count != 0);
+    };
     let mut stack = vec![id];
-    while let Some(id) = stack.pop() {
-        let unmade = project::find_unmade(&mut engine.state.borrow_mut(), &engine.reflection, id, |_, class| class_is_target(engine, class, target));
+    let found = loop {
+        let Some(id) = stack.pop() else { break None };
+        let unmade = project::plan::find_unmade_at(&mut engine.state.borrow_mut(), &engine.reflection, id, |_, class| class_is_target(engine, class, target), &mut exhausted);
         if let Some(found) = unmade {
             if found.is_some() {
-                return found;
+                break found;
             }
             continue;
         }
         materialize(engine, id);
-        let found = find(id, target);
-        if found.is_some() {
-            return found;
+        if let Some(hit) = find_child_at(engine, id, hidden, |state, child| class_is_target(engine, state.dom.at(child).class, target)) {
+            break Some(hit);
         }
         let state = engine.state.borrow();
         let children = state.dom.at(id).children.iter().rev();
+        let first = stack.len();
         match hidden {
             Some(hidden) => stack.extend(children.filter(|child| !hidden.contains(child))),
             None => stack.extend(children),
         }
-    }
-    None
+        exhausted(stack.len() - first);
+    };
+    // The first nonempty list exhausted is the receiver's, even if the walk spans several lazy plans.
+    charge_work(engine, crate::cost::find_class(found.map_or(0, |(_, position)| position), examined, lists.saturating_sub(1)));
+    found.map(|(child, _)| child)
 }
 
 /// FindFirstAncestorWhichIsA, returning the matching ancestor (if any) and the ancestor steps walked

@@ -7455,6 +7455,69 @@ fn a_recursive_find_in_a_lazy_import_finds_the_same_and_makes_nothing_else() {
     assert!(outputs[0].iter().any(|line| line.contains("Bundle.Unit0.Grip")), "{:?}", outputs[0]);
 }
 
+/// A recursive class search pays for the same visible sibling lists whether the plan, the live tree
+/// or a mixture supplies them. A successful list stops at the hit, even on its last child.
+#[test]
+fn recursive_class_search_prices_visible_lists_across_lazy_boundaries() {
+    use rbx_dom_weak::{InstanceBuilder, WeakDom};
+    let mut dom = WeakDom::new(InstanceBuilder::new("DataModel"));
+    let tree = dom.insert(dom.root_ref(), InstanceBuilder::new("Folder"));
+    let left = dom.insert(tree, InstanceBuilder::new("Folder").with_name("Left"));
+    let branch = dom.insert(left, InstanceBuilder::new("Folder"));
+    dom.insert(branch, InstanceBuilder::new("NumberValue").with_name("Deep"));
+    dom.insert(left, InstanceBuilder::new("BoolValue"));
+    let right = dom.insert(tree, InstanceBuilder::new("Folder").with_name("Right"));
+    dom.insert(right, InstanceBuilder::new("Folder").with_name("Plain"));
+    dom.insert(right, InstanceBuilder::new("NumberValue").with_name("Later"));
+    dom.insert(right, InstanceBuilder::new("IntValue").with_name("Stop"));
+    dom.insert(tree, InstanceBuilder::new("StringValue").with_name("End"));
+    let plan = std::sync::Arc::new(super::project::ModelPlan::new(&super::Reflection::shared().unwrap(), &dom, dom.root().children()));
+    let (lua, engine) = start();
+    let storage = storage_folder(&engine, "Bundle");
+    let root = plan.instantiate_lazy(&mut engine.state.borrow_mut(), &engine.reflection, storage)[0];
+    let made = || engine.state.borrow().project.lazy_made;
+    let work = || engine.state.borrow().sched.work_total();
+    let check = |class: &str, recursive, hidden: Option<&[super::InstanceId]>, name: Option<&str>, (before, exhausted, extra)| {
+        let start = work();
+        let hit = engine_lua::instance::find_first_child_which_is_a(&engine, root, Some(class.as_bytes()), recursive, hidden);
+        let spent = work() - start;
+        let price = crate::cost::find_class(before, exhausted, extra);
+        assert!((spent - price).abs() < 1e-14, "{class} ({name:?}): {spent} vs {price}");
+        let state = engine.state.borrow();
+        assert_eq!(hit.map(|id| state.dom.at(id).name.as_bytes()), name.map(str::as_bytes));
+    };
+    assert_eq!(made(), 1);
+    check("Sound", true, None, None, (0, 9, 3));
+    assert_eq!(made(), 1, "a miss reads only the plan");
+    check("StringValue", true, None, Some("End"), (2, 0, 0));
+    assert_eq!(made(), 4);
+    check("Folder", true, None, Some("Left"), (0, 0, 0));
+    check("NumberValue", false, None, None, (0, 0, 0));
+    check("StringValue", false, None, Some("End"), (0, 0, 0));
+    check("Sound", true, None, None, (0, 9, 3));
+    assert_eq!(made(), 4);
+    // Both branches pending. Exhaust the left subtree, then stop in the right one.
+    check("IntValue", true, None, Some("Stop"), (2, 6, 2));
+    assert_eq!(made(), 7, "the failed branch stays unmade");
+    let child = |parent, name: &[u8]| engine.state.borrow().dom.find_child(parent, name).unwrap();
+    let left = child(root, b"Left");
+    let right = child(root, b"Right");
+    let end = child(root, b"End");
+    let plain = child(right, b"Plain");
+    check("StringValue", true, Some(&[left]), Some("End"), (1, 0, 0));
+    check("NumberValue", true, Some(&[left, plain]), Some("Later"), (0, 2, 0));
+    check("Sound", true, Some(&[left, plain, end]), None, (0, 3, 1));
+    check("Sound", true, Some(&[left, right, end]), None, (0, 0, 0));
+    assert_eq!(made(), 7);
+    check("NumberValue", true, None, Some("Deep"), (0, 5, 1));
+    assert_eq!(made(), 10);
+    check("NumberValue", true, None, Some("Deep"), (0, 5, 1));
+    check("IntValue", true, None, Some("Stop"), (2, 6, 2));
+    check("Sound", true, None, None, (0, 9, 3));
+    drop(lua);
+    engine.teardown();
+}
+
 /// Studio 0.751.0.7511587, two play tests on one desktop. The profile reproduces that device's
 /// budget; the input kind alone says nothing about the amount available.
 #[test]

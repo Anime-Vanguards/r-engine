@@ -2454,6 +2454,14 @@ pub const MODEL_INDEX_PART: f64 = 0.6e-6;
 /// borrowed).
 pub const FIND_CHILD: f64 = 1.55e-9;
 pub const FIND_NODE: f64 = 3.8e-9;
+
+/// Recursive FindFirstChildWhichIsA (Studio 0.751, repeated searches on a playing client). A hit ends
+/// the walk without descending. A miss scans the siblings and schedules their subtrees. Beyond the
+/// receiver, each nonempty list exhausted also costs a setup, even for the same total number of nodes.
+pub fn find_class(before_match: usize, exhausted: usize, extra_lists: usize) -> f64 {
+    before_match as f64 * 0.4844530279204987e-9 + exhausted as f64 * 1.704854861583339e-9 + extra_lists as f64 * 23.82359958785166e-9
+}
+
 /// GetTagged: an instance it lists (the parity bench: 10 tagged parts 0.92 us beyond the Luau around the call; the first fit read 1.89,
 /// in a client holding three earlier jobs' tagged parts too)
 pub const TAGGED_LISTED: f64 = 0.086e-6;

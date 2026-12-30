@@ -1397,22 +1397,30 @@ pub fn materialize_lazy(state: &mut State, reflection: &Reflection, id: Instance
 /// unmade instance can have changed), so a search of a whole asset tree makes no instance it does not
 /// find. None when `id`'s children are made (the caller searches them).
 pub fn find_unmade(state: &mut State, reflection: &Reflection, id: InstanceId, matches: impl Fn(&[u8], ClassId) -> bool) -> Option<Option<InstanceId>> {
+    find_unmade_at(state, reflection, id, matches, |_| {}).map(|found| found.map(|(child, _)| child))
+}
+
+/// As [`find_unmade`], also reporting the size of each list searched without a match and returning the
+/// zero-based position of a match among its siblings. A pending subtree can be part of a larger search.
+#[doc(hidden)]
+pub fn find_unmade_at(state: &mut State, reflection: &Reflection, id: InstanceId, matches: impl Fn(&[u8], ClassId) -> bool, mut exhausted: impl FnMut(usize)) -> Option<Option<(InstanceId, usize)>> {
     let &(import, index) = state.project.lazy.get(&id)?;
     let plan = state.project.imports[import as usize].plan.clone();
     // (the nodes whose children are still to be searched, the next on top: a stack in place of recursion, since a model can nest
     // instances deeper than any thread's stack holds frames for)
     let mut stack = vec![index];
-    let found = loop {
+    let (position, found) = loop {
         let Some(node) = stack.pop() else { return Some(None) };
-        if let Some(child) = plan.children(node).find(|&child| matches(plan.bytes(plan.nodes[child as usize].name), plan.nodes[child as usize].class)) {
-            break child;
+        if let Some(hit) = plan.children(node).enumerate().find(|&(_, child)| matches(plan.bytes(plan.nodes[child as usize].name), plan.nodes[child as usize].class)) {
+            break hit;
         }
         let first = stack.len();
         stack.extend(plan.children(node));
+        exhausted(stack.len() - first);
         stack[first..].reverse();
     };
     ensure_made(state, reflection, import, found);
-    Some(Some(state.project.imports[import as usize].ids[found as usize]))
+    Some(Some((state.project.imports[import as usize].ids[found as usize], position)))
 }
 
 /// Makes every lazily imported instance below `root` (and `root`'s own children): what moving or
