@@ -5293,7 +5293,9 @@ impl<'a> Pass<'a> {
                 Some(info) => info,
                 None => {
                     self.l.stats.texts += 1;
-                    self.l.measured_auto_texts += u64::from(text_first);
+                    if text_first {
+                        self.l.measure_auto_text(id, self.parent(id));
+                    }
                     // Measured (fixtures/layout-autotext-matrix.luau, a 0.747 client): a drawn label lays its text out in
                     // its content box, |W - padding| wide also where that is negative (a (1, -20) AutomaticSize Y label in
                     // a 0 px wide frame wraps at 20: TextBounds 15 x 80, where Studio's undrawn probe read the measure's

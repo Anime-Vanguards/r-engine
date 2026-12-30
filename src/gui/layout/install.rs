@@ -53,15 +53,19 @@ fn ensure_layout(engine: &Engine, id: InstanceId, rect: bool) {
         if pass.l.server {
             pass.l.read_on_server(pass.state, pass.reflection, root);
         }
+        let measure = rect && !pass.state.sched.is_muted();
         if !pass.is_laid_out(root) {
-            let before = pass.l.measured_auto_texts;
-            pass.run(root);
-            let count = pass.l.measured_auto_texts - before;
-            if rect && count > 0 && !pass.state.sched.is_muted()
-                && pass.reflection.class(pass.state.dom.at(root).class).is_a(pass.l.ids.c.LayerCollector)
+            if measure && pass.reflection.class(pass.state.dom.at(root).class).is_a(pass.l.ids.c.LayerCollector)
                 && pass.state.dom.is_descendant_of(root, engine.world().game)
             {
-                let price = pass.l.measured_text_read(count);
+                pass.l.text_read_root = Some(root);
+            }
+            pass.run(root);
+            pass.l.text_read_root = None;
+        }
+        if measure {
+            let price = pass.l.finish_text_read(pass.state, root, id);
+            if price > 0.0 {
                 pass.state.sched.charge(price);
                 crate::boundary::add_cost(price);
             }

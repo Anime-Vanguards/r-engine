@@ -24502,6 +24502,104 @@ fn absolute_gui_reads_pay_once_for_automatic_text_in_a_changed_tree() {
 }
 
 #[test]
+fn absolute_gui_reads_pay_on_the_changed_branch_until_render() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        local Screen = Instance.new("ScreenGui", game.Players.LocalPlayer.PlayerGui)
+        local Branch = Instance.new("Frame", Screen)
+        local Other = Instance.new("Frame", Screen)
+        local Sibling = Instance.new("Frame", Branch)
+        local Labels = {}
+        for i = 1, 8 do
+            Labels[i] = Instance.new("TextLabel", Branch)
+            Labels[i].AutomaticSize = Enum.AutomaticSize.XY
+        end
+        _G.Read = function(Object)
+            local T = os.clock()
+            local Position = Object.AbsolutePosition
+            return (os.clock() - T) * 1e6
+        end
+        _G.Change = function(Text)
+            for _, Label in Labels do Label.Text = Text end
+        end
+        _G.Other, _G.Here, _G.Leaf = Other, Sibling, Labels[1]
+        _G.Read(Sibling)
+    "#);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        local Read = _G.Read
+        Read(_G.Other)
+        _G.Change("New")
+        assert(Read(_G.Other) < 5)
+        assert(Read(_G.Other) < 5)
+        local Inside = Read(_G.Here)
+        assert(Inside >= 136 and Inside < 141, Inside)
+        assert(Read(_G.Other) < 5)
+        local Follow = Read(_G.Leaf)
+        assert(Follow >= 12 and Follow < 16, Follow)
+        assert(Read(_G.Leaf) < 5)
+        _G.Change("Later")
+        assert(Read(_G.Other) < 5)
+    "#);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, "assert(_G.Read(_G.Leaf) < 5)");
+}
+
+#[test]
+fn absolute_gui_reads_keep_separate_label_branches_in_one_layout() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        local Screen = Instance.new("ScreenGui", game.Players.LocalPlayer.PlayerGui)
+        local Hub = Instance.new("Frame", Screen)
+        local Outside = Instance.new("Frame", Screen)
+        local A, B = Instance.new("Frame", Hub), Instance.new("Frame", Hub)
+        local Labels = {}
+        for _, Group in {A, B} do
+            for i = 1, 4 do
+                local Label = Instance.new("TextLabel", Group)
+                Label.AutomaticSize = Enum.AutomaticSize.XY
+                table.insert(Labels, Label)
+            end
+        end
+        local function Check(Object, Expected)
+            local T = os.clock()
+            local Size = Object.AbsoluteSize
+            local Cost = (os.clock() - T) * 1e6
+            assert(math.abs(Cost - Expected) < 4, Cost)
+        end
+        local function Change(Text)
+            for _, Label in Labels do Label.Text = Text end
+        end
+        _G.ReadBoth = function()
+            Change("Together")
+            Check(Outside, 0)
+            Check(A, 104)
+            Check(B, 39)
+            Check(A, 7.8)
+            Check(B, 7.8)
+            Check(A, 0)
+            Check(B, 0)
+            Change("Again")
+            Check(Outside, 0)
+            Check(Hub, 71)
+            Check(A, 7.8)
+            Check(B, 7.8)
+            Check(B, 0)
+            Change("First")
+            Check(A, 39)
+            Change("Replacement")
+            Check(A, 39)
+            Check(A, 7.8)
+            Check(A, 0)
+        end
+    "#);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, "_G.ReadBoth()");
+}
+
+#[test]
 fn warmed_absolute_gui_reads_pay_for_the_layout_check_and_vector_once() {
     let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
     scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");

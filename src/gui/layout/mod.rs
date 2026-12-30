@@ -96,6 +96,13 @@ thread_local! {
     pub static FRESH_CHILD_FLAGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// A read in this branch pays for the newly measured labels, then one smaller follow-up.
+#[derive(Default)]
+struct TextBranch {
+    measured: FxHashSet<InstanceId>,
+    follow_up: usize,
+}
+
 /// The layout's persistent state.
 pub struct Layout {
     /// The `read_span` scripts last read each object's layout in and how many reads they made in it ([`READS_A_FRAME`])
@@ -177,9 +184,11 @@ pub struct Layout {
     #[doc(hidden)]
     pub open: Vec<(InstanceId, [f64; 4], Option<Rect>, f64)>,
     pub stats: Stats,
-    /// Text layouts that also determine their object's automatic size.
+    /// The mounted root whose layout a client rectangle read is forcing.
     #[doc(hidden)]
-    pub measured_auto_texts: u64,
+    pub text_read_root: Option<InstanceId>,
+    /// One group per mounted root and direct parent, discarded at render.
+    pending_text_reads: FxHashMap<(InstanceId, InstanceId), TextBranch>,
     /// Whether a style changed anything here yet (styled.rs [`crate::gui::styled::Seen`]: until then the pass reads own values
     /// behind one test, and no object has a pseudo-instance)
     pub styled: crate::gui::styled::Seen,
@@ -297,7 +306,8 @@ impl Layout {
             carry_apply: None,
             open: Vec::new(),
             stats: Stats::default(),
-            measured_auto_texts: 0,
+            text_read_root: None,
+            pending_text_reads: FxHashMap::default(),
             styled: Default::default(),
             pseudo_pages: FxHashMap::default(),
             page_turns: Vec::new(),
@@ -612,6 +622,7 @@ impl Layout {
         if self.was_read {
             self.was_read = false;
             self.measured_text_on_read = false;
+            self.pending_text_reads.clear();
             self.read_span += 1;
         }
     }
@@ -622,12 +633,50 @@ impl Layout {
         self.was_read
     }
 
-    /// Studio 0.751 clients reading AbsoluteSize after changing automatic text. A single label added
-    /// 80 us on the first pass, 15 on a second pass in the same frame and four then added 29 us.
     #[doc(hidden)]
-    pub fn measured_text_read(&mut self, count: u64) -> f64 {
+    pub fn measure_auto_text(&mut self, label: InstanceId, parent: Option<InstanceId>) {
+        if let (Some(root), Some(parent)) = (self.text_read_root, parent) {
+            self.pending_text_reads.entry((root, parent)).or_default().measured.insert(label);
+        }
+    }
+
+    /// Studio 0.751 clients pay for measuring automatic text on a read within its parent's
+    /// branch. The engine can lay out the whole screen on an earlier read of another branch.
+    /// Reading a shared ancestor pays for both branches together.
+    #[doc(hidden)]
+    pub fn finish_text_read(&mut self, state: &State, root: InstanceId, id: InstanceId) -> f64 {
+        if self.pending_text_reads.is_empty() {
+            return 0.0;
+        }
+        let mut count = 0;
+        let mut follow_up = 0.0;
+        self.pending_text_reads.retain(|&(owner, parent), branch| {
+            if owner != root {
+                return true;
+            }
+            if parent != root && (state.dom.get(parent).is_none() || !state.dom.is_descendant_of(parent, root)) {
+                return false;
+            }
+            if id != parent && !state.dom.is_descendant_of(id, parent) && !state.dom.is_descendant_of(parent, id) {
+                return true;
+            }
+            let fresh = branch.measured.drain().filter(|&label| state.dom.get(label).is_some_and(|item| item.parent == Some(parent))).count();
+            if fresh == 0 {
+                if branch.follow_up > 0 {
+                    follow_up += 3e-6 + branch.follow_up as f64 * 1.2e-6;
+                }
+                return false;
+            }
+            // A new measurement replaces this parent's follow-up without consuming a second fee.
+            count += fresh;
+            branch.follow_up = fresh;
+            true
+        });
+        if count == 0 {
+            return follow_up;
+        }
         let first = !std::mem::replace(&mut self.measured_text_on_read, true);
-        (if first { 65e-6 } else { 0.0 }) + 15e-6 + count.saturating_sub(1) as f64 * 5e-6
+        follow_up + (if first { 65e-6 } else { 0.0 }) + 15e-6 + (count - 1) as f64 * 8e-6
     }
 
     /// Whether the per-frame pass returns at once (install.rs `update_all`): every root it lays out was laid out at this layout
