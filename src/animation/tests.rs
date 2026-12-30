@@ -1279,6 +1279,91 @@ fn preload_of_registered_animations_yields_even_when_already_loaded() {
 }
 
 #[test]
+fn a_registered_preload_returns_between_render_and_animation_outside_the_wait_batch() {
+    check(
+        r#"
+        local Run = game:GetService("RunService")
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local Render, Anim = 0, 0
+        Run.PreRender:Connect(function() Render += 1 end)
+        Run.PreAnimation:Connect(function() Anim += 1 end)
+        for _, Signal in { Run.PreRender, Run.Heartbeat } do
+            Signal:Wait()
+            local AtRender, AtAnim, Order = Render, Anim, ""
+            local function Queue(Tag)
+                task.spawn(function() task.wait() Order ..= Tag end)
+            end
+            Queue("1")
+            local DoneRender, DoneAnim, Status, Reused
+            local Thread = task.spawn(function()
+                Content:PreloadAsync({ A })
+                DoneRender, DoneAnim = Render, Anim
+                Status = Content:GetAssetFetchStatus(A.AnimationId)
+                Order ..= "P"
+                task.wait()
+                Reused = true
+            end)
+            Queue("2")
+            assert(Order == "" and not pcall(task.spawn, Thread), "parked until the response point")
+            task.wait(0.05)
+            assert(Order == "P12" and DoneRender == AtRender + 1 and DoneAnim == AtAnim, Order)
+            assert(Status == Enum.AssetFetchStatus.Success and Reused, "status published and thread released")
+        end
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn callback_reports_can_arrive_early_but_the_call_returns_after_render() {
+    check(
+        r#"
+        local Run = game:GetService("RunService")
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local Render, Anim = 0, 0
+        Run.PreRender:Connect(function() Render += 1 end)
+        Run.PreAnimation:Connect(function() Anim += 1 end)
+        for _, Fresh in { true, false } do
+            Run.Heartbeat:Wait()
+            local AtRender, AtAnim, Report = Render, Anim, nil
+            Content:PreloadAsync({ A }, function(Id, Status)
+                assert(Id == A.AnimationId and Status == Enum.AssetFetchStatus.Success)
+                assert(Content:GetAssetFetchStatus(Id) == Status)
+                Report = Render - AtRender
+            end)
+            assert(Report == (if Fresh then 1 else 0))
+            assert(Render == AtRender + 1 and Anim == AtAnim)
+        end
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn a_cancelled_registered_preload_stays_cancelled_and_empty_lists_do_not_wait() {
+    check(
+        r#"
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local Resumed, Deferred = false, false
+        task.defer(function() Deferred = true end)
+        Content:PreloadAsync({})
+        assert(not Deferred)
+        local Thread = task.spawn(function()
+            Content:PreloadAsync({ A })
+            Resumed = true
+        end)
+        task.cancel(Thread)
+        task.wait(0.05)
+        assert(Deferred and not Resumed)
+        "#,
+        1.0,
+    );
+}
+
+#[test]
 fn preload_and_playback_share_asset_status() {
     let directory = crate::test_temp::Temp::new("fetch-status");
     write_sequence(&directory.join("3434.rbxm"));

@@ -171,7 +171,7 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
                     charge_sequence(engine, uri);
                 }
                 // A registered clip has no download. Even a repeat PreloadAsync of its Animation
-                // yields to the next task resumption on a playing client (Studio 0.751).
+                // yields on a playing client (Studio 0.751). services.luau selects the resumption point.
                 wait = wait.max(f64::MIN_POSITIVE);
             }
             registered &= !fetched && loads && matches!(asset, Asset::Animation(_));

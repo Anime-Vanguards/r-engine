@@ -1254,6 +1254,9 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     })?)?;
     // ContentProvider waits for the longest fetch and reports each item's assets in tree order.
     let e = engine.clone();
+    if engine.options.studio && !engine.options.server() && !engine.options.edit_mode() {
+        r.set("WaitPreload", super::globals::wait_preload(lua, engine)?)?;
+    }
     r.set(
         "PreloadAssets",
         super::lua_fn(lua, move |lua, (items, again, report_early): (LuaTable, Option<bool>, Option<bool>)| {
@@ -1270,10 +1273,15 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             let (wait, reports, never, separate) = crate::animation::preload_items(&e, &items, again.unwrap_or(true));
             let found = lua.create_table()?;
             let mut ready = None;
+            // Studio 0.751, registered KeyframeSequences. PreAnimation followed 21 of 24 detached
+            // returns. With callbacks, 78 of 90 calls returned after a render and before animation.
+            // Separate already requires a playing client and a completed list of registered animations.
+            let mut before_animation = separate && e.options.studio;
             for (index, report) in indices.into_iter().zip(reports) {
                 let Some(report) = report else { continue };
                 let list = lua.create_table()?;
                 for (uri, loads) in report {
+                    before_animation = before_animation && !crate::animation::source::is_active(&uri) && !crate::animation::source::loaded_curve(&e, &uri);
                     let entry = lua.create_sequence_from([LuaValue::String(lua.create_string(&uri)?), LuaValue::Boolean(loads)])?;
                     // FinishPreload publishes success. Classify the entire list before running any callback, including duplicates.
                     if separate && report_early == Some(true) && crate::services::content_provider::status(&e, &uri) == "Success" {
@@ -1288,7 +1296,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 }
                 found.raw_set(index, list)?;
             }
-            Ok((wait, found, never, ready, separate))
+            Ok((wait, found, never, ready, separate, before_animation))
         })?,
     )?;
     if engine.state.borrow().editable.is_some() {

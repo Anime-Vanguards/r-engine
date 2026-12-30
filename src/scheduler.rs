@@ -1390,9 +1390,10 @@ impl Scheduler {
     /// with task.wait sees it after its CharacterAdded handlers ran; Studio 0.747, two takes:
     /// tools/parity/probes/loopback/character_appearance_offline.luau)
     #[doc(hidden)]
-    pub fn schedule_frame_start(&mut self, thread: LuaThread) {
+    pub fn schedule_frame_start(&mut self, thread: LuaThread, kind: TimerKind) {
         let started = self.frame_time();
-        self.schedule(true, TimerKind::LegacyWait, 0.0, thread, Vec::new(), started);
+        // Wait keeps the caller's slot in the task library until run_timers_in resumes it.
+        self.schedule(true, kind, 0.0, thread, Vec::new(), started);
     }
 
     /// task.cancel of a thread it could not close: the scheduler never resumes it again. Entries go once their thread

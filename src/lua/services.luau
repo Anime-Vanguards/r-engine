@@ -1220,7 +1220,7 @@ local ContentIdArg -- ContentProvider (ContentIdArg, a method's ContentId argume
 -- Poll live downloads before waiting out any first-fetch latency. Publish the final status even without
 -- a callback, before the callback can query it.
 Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
-	local Wait, Assets, Never, Ready, Separate = R.PreloadAssets(Items, true, Callback and coroutine.isyieldable())
+	local Wait, Assets, Never, Ready, Separate, BeforeAnimation = R.PreloadAssets(Items, true, Callback and coroutine.isyieldable())
 	if Never and not coroutine.isyieldable() then error("thread is not yieldable", 0) end
 	while Wait == nil and coroutine.isyieldable() do
 		task.wait()
@@ -1235,7 +1235,7 @@ Method("ContentProvider", "PreloadAsync", function(_, Items, Callback)
 		end
 	end
 	if Wait and Wait > 0 then
-		task.wait(Wait)
+		if BeforeAnimation then R.WaitPreload() else task.wait(Wait) end
 	elseif coroutine.isyieldable() and (function() for _, Item in Items do if type(Item) == "string" then return true end end return false end)() then
 		task.wait() -- (a content id is fetched: a frame here, not measured. With nothing to load, an empty list or instances, a 0.747 client and
 	end -- server return at once, where the thread can yield or not: no frame passes, a task.defer before has not run; yield_refused.luau)

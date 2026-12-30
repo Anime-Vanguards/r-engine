@@ -530,7 +530,7 @@ pub fn load_prelude(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     // both raise `thread is not yieldable` first, before task.wait reads its argument, and register nothing: lua/mod.rs
     // NOT_YIELDABLE. task.wait's argument error names the line that called it, none from pcall(task.wait, "x"): measured in a
     // 0.747 playing client and server, tools/parity/probes/yield_refused.luau and task_order.luau)
-    r.set("ScheduleWait", primitive(lua, engine, |lua, engine, args| super::encode(lua, schedule_wait(lua, engine, Args::new(args), false)))?)?;
+    r.set("ScheduleWait", primitive(lua, engine, |lua, engine, args| super::encode(lua, schedule_wait(lua, engine, Args::new(args), WaitPoint::Task)))?)?;
     r.set(
         "ScheduleLegacyWait",
         primitive(lua, engine, |lua, engine, args| {
@@ -1323,9 +1323,14 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
 #[doc(hidden)]
 pub const FINISH_FRAMES: u32 = 3600;
 
-/// task.wait's call (ScheduleWait): the running thread registered with the scheduler, then its yield. `advance`: Context.Advance's
-/// (scheduler.rs schedule_advance), the same wait.
-fn schedule_wait(lua: &Lua, engine: &Rc<Engine>, args: Args, advance: bool) -> super::Ret {
+enum WaitPoint {
+    Task,
+    Advance,
+    FrameStart,
+}
+
+/// task.wait, Context.Advance and a registered preload share thread admission and cancellation.
+fn schedule_wait(lua: &Lua, engine: &Rc<Engine>, args: Args, point: WaitPoint) -> super::Ret {
     let thread = lua.current_thread();
     super::refuse_unyieldable(&thread, super::NOT_YIELDABLE)?;
     // (a thread that task.defer'd itself raises `Cannot call task.wait on a thread that is already 'deferred' in the
@@ -1343,12 +1348,21 @@ fn schedule_wait(lua: &Lua, engine: &Rc<Engine>, args: Args, advance: bool) -> s
     let mut state = engine.state.borrow_mut();
     // (task.spawn / defer / delay of it raise until the wait is over: to_thread)
     state.sched.set_task_state(&thread, "waiting");
-    if advance {
-        state.sched.schedule_advance(delay, thread);
-    } else {
-        state.sched.schedule_call(TimerKind::Wait, delay, thread, Vec::new());
+    match point {
+        WaitPoint::Task => state.sched.schedule_call(TimerKind::Wait, delay, thread, Vec::new()),
+        WaitPoint::Advance => state.sched.schedule_advance(delay, thread),
+        WaitPoint::FrameStart => state.sched.schedule_frame_start(thread, TimerKind::Wait),
     }
     Err(Flow::Yield)
+}
+
+/// The next response point before PreAnimation. Keep a script's normal waiting state while parked.
+#[doc(hidden)]
+pub fn wait_preload(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaFunction> {
+    let body = primitive(lua, engine, |lua, engine, args| {
+        super::encode(lua, schedule_wait(lua, engine, Args::new(args), WaitPoint::FrameStart))
+    })?;
+    cfunction::over_rust(lua, "wait", cfunction::Kind::Library, body)
 }
 
 /// Context.Advance(Seconds) (record/run.rs): task.wait(Seconds) for the thread `own` says is the harness's. It is one C function
@@ -1360,7 +1374,7 @@ pub fn advance(lua: &Lua, engine: &Rc<Engine>, own: impl Fn(&Lua) -> bool + 'sta
         if !own(lua) {
             return super::encode(lua, super::raise_at_caller("Context.Advance: only the harness's thread may call it"));
         }
-        super::encode(lua, schedule_wait(lua, engine, Args::new(args), true))
+        super::encode(lua, schedule_wait(lua, engine, Args::new(args), WaitPoint::Advance))
     })?;
     cfunction::over_rust(lua, "wait", cfunction::Kind::Library, body)
 }
@@ -1375,7 +1389,7 @@ pub fn wait_frame_start(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaFunction
             let thread = lua.current_thread();
             super::refuse_unyieldable(&thread, super::NOT_YIELDABLE)?;
             refs::admit(engine, Hold::Wait, "wait")?;
-            engine.state.borrow_mut().sched.schedule_frame_start(thread);
+            engine.state.borrow_mut().sched.schedule_frame_start(thread, TimerKind::LegacyWait);
             Err(Flow::Yield)
         })())
     })?;
