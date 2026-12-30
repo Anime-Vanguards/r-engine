@@ -276,6 +276,7 @@ pub mod loopback {
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_services::make_whole;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_services::mark_sent;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_services::property_replicates;
+        #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_services::replicates_in_a_world;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_services::snapshot_import;
         #[allow(unused_imports)] pub(crate) use crate::loopback::replicate::in_services::take_import;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
@@ -298,6 +299,8 @@ pub mod loopback {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::Hidden;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::NOT_REPLICATED;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::To;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::Told;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::WITH_THE_WHOLE;
     }
     pub mod sendable {
         pub use r_engine_engine::loopback::sendable::in_engine;

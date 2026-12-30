@@ -212,25 +212,13 @@ fn server_writes_cost_more_where_they_replicate() {
     }
 }
 
-/// With a client connected (a loopback run), a server's replicated write costs [`crate::cost::REPLICATED_WRITE`]'s second price;
-/// a part's placement and an attribute what they cost with none.
-#[test]
-fn server_writes_with_a_client_cost_more_again() {
+/// As [`prices`], on a server with a client connected (a loopback run)
+#[inline(never)]
+fn prices_with_a_client(source: &str) -> HashMap<String, f64> {
     let dir = crate::test_temp::Temp::new("write-prices");
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     let harness = dir.join("Prices.luau");
-    let server = format!(
-        "\twhile #game:GetService(\"Players\"):GetPlayers() == 0 do task.wait() end\n\ttask.wait()\n{LIB}\n\
-         local CF1, CF2 = CFrame.new(0, 100, 0), CFrame.new(0, 101, 0)\n\
-         for _, Place in {{ \"ReplicatedStorage\", \"ServerStorage\" }} do\n\
-         local P = Instance.new(\"Folder\") P.Parent = game:GetService(Place)\n\
-         local V = Instance.new(\"NumberValue\") V.Parent = P\nRow(\"value \" .. Place, function() V.Value = 1 V.Value = 2 end)\n\
-         local Q = Instance.new(\"Part\") Q.Anchored = true Q.Parent = P\nRow(\"cframe \" .. Place, function() Q.CFrame = CF1 Q.CFrame = CF2 end)\n\
-         local A = Instance.new(\"Folder\") A.Parent = P\nRow(\"attribute \" .. Place, function() A:SetAttribute(\"A\", 1) A:SetAttribute(\"A\", 2) end)\n\
-         local C = Instance.new(\"Part\") C.Anchored = true C.Parent = P\nRow(\"color \" .. Place, function() C.Color = Color3.new(1, 0, 0) C.Color = Color3.new(0, 1, 0) end)\n\
-         local G = Instance.new(\"ScreenGui\") G.Parent = P local F = Instance.new(\"Frame\") F.Parent = G\n\
-         Row(\"layer \" .. Place, function() F.BackgroundTransparency = 0.1 F.BackgroundTransparency = 0.2 end)\nend\n"
-    );
+    let server = format!("\twhile #game:GetService(\"Players\"):GetPlayers() == 0 do task.wait() end\n\ttask.wait()\n{LIB}\n{source}");
     std::fs::write(&harness, format!("return {{\n\tServer = function(Context)\n{server}\n\tend,\n\tClient = function(Context)\n\t\ttask.wait(2)\n\tend,\n}}\n")).unwrap();
     let words: Vec<String> =
         ["--harness", &harness.to_string_lossy(), "--roots", &dir.join("empty").to_string_lossy(), "--repo", &dir.to_string_lossy(), "--offline", "--seconds", "4", "--run-context", "loopback"]
@@ -249,6 +237,24 @@ fn server_writes_with_a_client_cost_more_again() {
             found.insert(name.to_string(), ns.parse::<f64>().unwrap());
         }
     }
+    found
+}
+
+/// With a client connected (a loopback run), a server's replicated write costs [`crate::cost::REPLICATED_WRITE`]'s second price;
+/// a part's placement and an attribute what they cost with none.
+#[test]
+fn server_writes_with_a_client_cost_more_again() {
+    let found = prices_with_a_client(
+        "local CF1, CF2 = CFrame.new(0, 100, 0), CFrame.new(0, 101, 0)\n\
+         for _, Place in { \"ReplicatedStorage\", \"ServerStorage\" } do\n\
+         local P = Instance.new(\"Folder\") P.Parent = game:GetService(Place)\n\
+         local V = Instance.new(\"NumberValue\") V.Parent = P\nRow(\"value \" .. Place, function() V.Value = 1 V.Value = 2 end)\n\
+         local Q = Instance.new(\"Part\") Q.Anchored = true Q.Parent = P\nRow(\"cframe \" .. Place, function() Q.CFrame = CF1 Q.CFrame = CF2 end)\n\
+         local A = Instance.new(\"Folder\") A.Parent = P\nRow(\"attribute \" .. Place, function() A:SetAttribute(\"A\", 1) A:SetAttribute(\"A\", 2) end)\n\
+         local C = Instance.new(\"Part\") C.Anchored = true C.Parent = P\nRow(\"color \" .. Place, function() C.Color = Color3.new(1, 0, 0) C.Color = Color3.new(0, 1, 0) end)\n\
+         local G = Instance.new(\"ScreenGui\") G.Parent = P local F = Instance.new(\"Frame\") F.Parent = G\n\
+         Row(\"layer \" .. Place, function() F.BackgroundTransparency = 0.1 F.BackgroundTransparency = 0.2 end)\nend\n",
+    );
     let ns = |seconds: f64| seconds * 1e9;
     near(&found, "value ReplicatedStorage", found["value ServerStorage"] + ns(crate::cost::REPLICATED_WRITE[1]), 1.0, "loopback server");
     near(&found, "cframe ReplicatedStorage", found["cframe ServerStorage"] + ns(crate::cost::REPLICATED_PLACEMENT), 1.0, "loopback server");
@@ -256,6 +262,47 @@ fn server_writes_with_a_client_cost_more_again() {
     near(&found, "color ReplicatedStorage", found["color ServerStorage"] + ns(crate::cost::REPLICATED_DEARER[0].2[1]), 1.0, "loopback server");
     let layer = crate::cost::REPLICATED_WRITE[1] * crate::cost::REPLICATED_UNDER_LAYER;
     near(&found, "layer ReplicatedStorage", found["layer ServerStorage"] + ns(layer), 1.0, "loopback server");
+}
+
+/// A part's velocities go to a server's clients only while the part is in a world (loopback/replicate.rs WITH_THE_WHOLE), so a write of
+/// one costs the server more only there: the same part goes from ReplicatedStorage into a WorldModel there and back, from ServerStorage
+/// into one there and back, and into the Workspace, with no client and with one
+#[test]
+fn a_parts_velocity_costs_more_to_replicate_in_a_world_alone() {
+    let source = r#"
+local V1, V2 = Vector3.new(1, 2, 3), Vector3.new(2, 3, 4)
+for _, Property in { "AssemblyLinearVelocity", "AssemblyAngularVelocity" } do
+	local Moved = Instance.new("Part")
+	Moved.Anchored = true
+	local function Priced(Where, Parent)
+		Moved.Parent = Parent
+		Row(`{Property} {Where}`, function() Moved[Property] = V1 Moved[Property] = V2 end)
+	end
+	for _, Place in { "ReplicatedStorage", "ServerStorage" } do
+		local Store = game:GetService(Place)
+		local World = Instance.new("WorldModel")
+		World.Parent = Store
+		Priced(`before {Place}`, Store)
+		Priced(`in a world {Place}`, World)
+		Priced(`after {Place}`, Store)
+	end
+	Priced("Workspace", workspace)
+end
+"#;
+    let ns = |seconds: f64| seconds * 1e9;
+    let client = prices(false, source);
+    for (found, clients) in [(prices(true, source), 0), (prices_with_a_client(source), 1)] {
+        let side = ["server", "loopback server"][clients];
+        let more = ns(crate::cost::REPLICATED_WRITE[clients]);
+        for property in ["AssemblyLinearVelocity", "AssemblyAngularVelocity"] {
+            for (place, extra) in [("before", 0.0), ("in a world", more), ("after", 0.0)] {
+                near(&found, &format!("{property} {place} ReplicatedStorage"), found[&format!("{property} {place} ServerStorage")] + extra, 1.0, side);
+            }
+            // (the Workspace has no counterpart that stays on the server: what it costs over a WorldModel there on a client, and the replication)
+            let over = |found: &HashMap<String, f64>| found[&format!("{property} Workspace")] - found[&format!("{property} in a world ServerStorage")];
+            near(&found, &format!("{property} Workspace"), found[&format!("{property} in a world ServerStorage")] + over(&client) + more, 1.0, side);
+        }
+    }
 }
 
 /// The store the place rows use on each side: ReplicatedStorage on a client, ServerStorage on a server (no replication)

@@ -256,17 +256,24 @@ pub fn setter_price(engine: &Engine, state: &State, class: ClassId, id: Instance
 
 /// What a server spends more on a script's write that changed a property its clients get (cost.rs replicated_write in the plan:
 /// loopback/replicate.rs replication and property_replicates), a GUI object's under a layer collector less (`place`, [`write_place`]:
-/// cost.rs REPLICATED_UNDER_LAYER); nothing on a client, or for a change nobody else gets.
+/// cost.rs REPLICATED_UNDER_LAYER); nothing on a client, or for a change nobody else gets, as a part's velocity out of a world.
 #[inline]
 fn replicated_price(engine: &Engine, state: &State, id: InstanceId, plan: &WritePlan, place: usize) -> f64 {
     if plan.flags & write_flags::SERVER_REPLICATED == 0 {
         return 0.0;
     }
     match crate::loopback::replicate::replication(engine, state, id) {
+        Some(_) if plan.flags & write_flags::REPLICATED_IN_WORLD != 0 && !in_a_world(engine, state, id) => 0.0,
         Some(clients) if plan.flags & write_flags::UNDER_LAYER != 0 && place >= 2 => plan.replicated[usize::from(clients)] * crate::cost::REPLICATED_UNDER_LAYER,
         Some(clients) => plan.replicated[usize::from(clients)],
         None => 0.0,
     }
+}
+
+/// Whether `id` is below a WorldRoot: in the Workspace or a WorldModel, wherever that is
+fn in_a_world(engine: &Engine, state: &State, id: InstanceId) -> bool {
+    let reflection = &engine.reflection;
+    reflection.k(crate::reflection::KClass::WorldRoot).is_some_and(|world| crate::world::in_engine::world_root_of(state, reflection, world, id).is_some())
 }
 
 /// Whether `id` is a Camera in the Workspace, whose writes cost a client more than a loose camera's (cost.rs camera_write)

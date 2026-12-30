@@ -1232,6 +1232,278 @@ return {
     assert!(has(&lines, "client print: gone true nil"), "{lines:?}");
 }
 
+/// Some properties never reach a client, some only with the whole instance: at the join, in a new instance and in one that comes back,
+/// silently, while a later write isn't sent. A part's velocity in the Workspace arrives, as its physics do. For a lone client, each of
+/// a session, one of a streaming place and one that shows physics late (Studio 0.751: tools/parity/probes/loopback/unsent_properties.luau
+/// has every property)
+#[test]
+fn some_properties_stay_on_the_server_and_some_arrive_with_the_whole_instance_alone() {
+    let harness = r##"
+local Storage = game:GetService("ReplicatedStorage")
+local Offset = Vector3.new(1, 2, 3)
+local ROWS = {
+	{ "Part", { Transparency = 0.5, Elasticity = 0.875, AssemblyLinearVelocity = Offset } },
+	{ "Humanoid", { WalkSpeed = 20, CameraOffset = Offset } },
+	{ "FaceControls", { JawDrop = 0.5, Archivable = false } },
+	{ "Motor6D", { MaxVelocity = 0.5, CurrentAngle = 0.5 } },
+	{ "BuoyancySensor", { FullySubmerged = true } },
+}
+return {
+	Server = function(Context)
+		local function Write(Folder)
+			for _, Row in ROWS do
+				for Name, Value in Row[2] do
+					Folder[Row[1]][Name] = Value
+				end
+			end
+		end
+		local function Set(Tag, Written)
+			local Folder = Instance.new("Folder")
+			Folder.Name = Tag
+			for _, Row in ROWS do
+				local Item = Instance.new(Row[1])
+				Item.Name = Row[1]
+				Item.Parent = Folder
+			end
+			if Written then
+				Write(Folder)
+			end
+			Folder.Parent = Storage
+			return Folder
+		end
+		Set("Join", true)
+		local Later, Away = Set("Later"), Set("Away")
+		local Belts = {}
+		for Name, Place in { Model = workspace, WorldModel = Storage, Tool = Storage } do
+			local Belt = Instance.new("Part")
+			Belt.Name = "Belt"
+			Belt.Anchored = true
+			local Holder = Instance.new(Name)
+			if Name == "Model" then
+				Holder.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+			end
+			Belt.Parent = Holder
+			Holder.Parent = Place
+			table.insert(Belts, Belt)
+		end
+		task.wait(0.3)
+		Set("Made", true)
+		Write(Later)
+		for _, Belt in Belts do
+			Belt.AssemblyLinearVelocity = Offset
+		end
+		Away.Parent = game:GetService("ServerStorage")
+		task.wait(0.1)
+		Write(Away)
+		Away.Parent = Storage
+	end,
+	Client = function(Context)
+		local Heard = {}
+		for _, Tag in { "Later", "Away" } do
+			for _, Row in ROWS do
+				Storage[Tag][Row[1]].Changed:Connect(function(Name)
+					Heard[Tag .. Row[1] .. Name] = true
+				end)
+			end
+		end
+		Storage.ChildAdded:Connect(function(Child)
+			if Child.Name == "Away" then
+				print("as it comes back", Child.Part.AssemblyLinearVelocity)
+			end
+		end)
+		task.wait(0.7)
+		for _, Row in ROWS do
+			local Names = {}
+			for Name in Row[2] do
+				table.insert(Names, Name)
+			end
+			table.sort(Names)
+			for _, Name in Names do
+				local Ways = {}
+				for _, Tag in { "Join", "Made", "Later", "Away" } do
+					local Arrived = Storage[Tag][Row[1]][Name] == Row[2][Name]
+					table.insert(Ways, (if Arrived then Tag else "-") .. if Heard[Tag .. Row[1] .. Name] then "+" else "")
+				end
+				print(Row[1] .. "." .. Name, table.concat(Ways, " "))
+			end
+		end
+		print("Belt", workspace.Model.Belt.AssemblyLinearVelocity)
+		print("in a WorldModel", Storage.WorldModel.Belt.AssemblyLinearVelocity)
+		print("in no world", Storage.Tool.Belt.AssemblyLinearVelocity)
+	end,
+}
+"##;
+    let roster = r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#;
+    for extra in [&[][..], &["--client-profile", roster], &["--streaming", "128"], &["--physics", "on", "--receive-buffer"]] {
+        let summary = run_pair("ways", harness, None, extra);
+        let lines = lines(&summary);
+        let clients = if extra.contains(&"--client-profile") { 2 } else { 1 };
+        for wanted in [
+            "Part.AssemblyLinearVelocity Join Made - Away",
+            "Part.Elasticity - - - -",
+            "Part.Transparency Join Made Later+ Away+",
+            "Humanoid.CameraOffset Join Made - Away",
+            "Humanoid.WalkSpeed Join Made Later+ Away+",
+            "FaceControls.Archivable Join Made Later+ Away+",
+            "FaceControls.JawDrop - - - -",
+            "Motor6D.CurrentAngle - - - -",
+            "Motor6D.MaxVelocity Join Made Later+ Away+",
+            "BuoyancySensor.FullySubmerged Join Made - Away+",
+            "Belt 1, 2, 3",
+            "in a WorldModel 1, 2, 3",
+            "in no world 0, 0, 0",
+            "as it comes back 1, 2, 3",
+        ] {
+            assert_eq!(lines.iter().filter(|line| line.strip_prefix("client print: ") == Some(wanted)).count(), clients, "{extra:?}: {wanted:?} in {lines:#?}");
+        }
+    }
+}
+
+/// What comes back into the containers has the server's values as it enters, also where the client put its copy into the Workspace
+/// meanwhile and shows physics late: a FloorWire's Velocity is no part's, and a part's comes with the part, not as a move of it
+/// (Studio 0.751: tools/parity/probes/loopback/unsent_properties.luau)
+#[test]
+fn a_copy_the_client_moved_into_the_workspace_has_the_servers_velocity_as_it_comes_back() {
+    let harness = r##"
+local Storage = game:GetService("ReplicatedStorage")
+local Speed = Vector3.new(1, 2, 3)
+return {
+	Server = function()
+		local Wire, Part = Instance.new("FloorWire"), Instance.new("Part")
+		Wire.Parent, Part.Parent = Storage, Storage
+		task.wait(0.3)
+		Wire.Parent, Part.Parent = game:GetService("ServerStorage"), game:GetService("ServerStorage")
+		task.wait(0.3)
+		Wire.Velocity, Part.AssemblyLinearVelocity = 5, Speed
+		Wire.Parent, Part.Parent = Storage, Storage
+	end,
+	Client = function()
+		local Wire, Part = Storage:WaitForChild("FloorWire"), Storage:WaitForChild("Part")
+		task.wait(0.4)
+		Wire.Parent, Part.Parent = workspace, workspace
+		Storage.ChildAdded:Connect(function(Child)
+			print(Child.Name, if Child == Wire then Wire.Velocity else Child.AssemblyLinearVelocity, Child == Wire or Child == Part)
+		end)
+		task.wait(0.6)
+		print("later", Wire.Velocity, Part.AssemblyLinearVelocity)
+	end,
+}
+"##;
+    for extra in [&["--physics", "on"][..], &["--physics", "on", "--receive-buffer"]] {
+        let lines = lines(&run_pair("back-from-the-workspace", harness, None, extra));
+        for wanted in ["FloorWire 5 true", "Part 1, 2, 3 true", "later 5 1, 2, 3"] {
+            assert!(has(&lines, &format!("client print: {wanted}")), "{extra:?}: {wanted:?} in {lines:#?}");
+        }
+    }
+}
+
+/// A sensor's SensedPart that names a part the client lacks takes it once that arrives, silently, also where the server has cleared it
+/// or named another part since, which the client never hears. An ObjectValue's Value goes by what the server wrote last, with its
+/// Changed (Studio 0.751: tools/parity/probes/loopback/unsent_properties.luau)
+#[test]
+fn a_sensed_part_the_client_lacks_comes_silently_whatever_the_server_wrote_since() {
+    let harness = r##"
+local Storage = game:GetService("ReplicatedStorage")
+local CASES = {}
+for _, What in { { "ControllerPartSensor", "SensedPart" }, { "ObjectValue", "Value" } } do
+	for _, How in { "left", "cleared", "renamed", "later", "back" } do
+		table.insert(CASES, { What[1] .. " " .. How, What[1], What[2], How })
+	end
+end
+return {
+	Server = function()
+		local Away = game:GetService("ServerStorage")
+		local Other = Instance.new("Part")
+		Other.Name, Other.Parent = "Other", Storage
+		local Items, Parts = {}, {}
+		for _, Case in CASES do
+			local Item, Part = Instance.new(Case[2]), Instance.new("Part")
+			Item.Name, Part.Name, Part.Parent = Case[1], "Late", Away
+			if Case[4] ~= "back" then
+				Item[Case[3]] = Part
+			end
+			if Case[4] ~= "later" then
+				Item.Parent = Storage
+			end
+			Items[Case[1]], Parts[Case[1]] = Item, Part
+		end
+		task.wait(0.3)
+		for _, Case in CASES do
+			local Item = Items[Case[1]]
+			if Case[4] == "cleared" then
+				Item[Case[3]] = nil
+			elseif Case[4] == "renamed" then
+				Item[Case[3]] = Other
+			elseif Case[4] == "later" then
+				Item.Parent = Storage
+			elseif Case[4] == "back" then
+				Item.Parent = Away
+			end
+		end
+		task.wait(0.2)
+		for _, Case in CASES do
+			if Case[4] == "back" then
+				Items[Case[1]][Case[3]] = Parts[Case[1]]
+				Items[Case[1]].Parent = Storage
+			end
+		end
+		task.wait(0.5)
+		for _, Part in Parts do
+			Part.Parent = Storage
+		end
+	end,
+	Client = function()
+		local Items, Heard = {}, {}
+		local function Hear(Case)
+			local Item = Storage:WaitForChild(Case[1])
+			Items[Case[1]], Heard[Case[1]] = Item, ""
+			Item:GetPropertyChangedSignal(Case[3]):Connect(function()
+				Heard[Case[1]] ..= " Changed"
+			end)
+		end
+		for _, Case in CASES do
+			if Case[4] ~= "later" then
+				Hear(Case)
+			end
+		end
+		task.wait(0.45)
+		for _, Case in CASES do
+			if Case[4] == "later" then
+				Hear(Case)
+			end
+		end
+		task.wait(0.2)
+		for _, Case in CASES do
+			Heard[Case[1]] ..= " " .. tostring(Items[Case[1]][Case[3]]) .. ","
+		end
+		task.wait(0.7)
+		for _, Case in CASES do
+			print(Case[1] .. ":" .. Heard[Case[1]] .. " " .. tostring(Items[Case[1]][Case[3]]))
+		end
+	end,
+}
+"##;
+    let roster = r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#;
+    for extra in [&[][..], &["--client-profile", roster]] {
+        let lines = lines(&run_pair("sensed", harness, None, extra));
+        let clients = if extra.is_empty() { 1 } else { 2 };
+        for wanted in [
+            "ControllerPartSensor left: nil, Late",
+            "ControllerPartSensor cleared: nil, Late",
+            "ControllerPartSensor renamed: nil, Late",
+            "ControllerPartSensor later: nil, Late",
+            "ControllerPartSensor back: nil, Late",
+            "ObjectValue left: nil, Changed Late",
+            "ObjectValue cleared: nil, nil",
+            "ObjectValue renamed: Changed Other, Other",
+            "ObjectValue later: nil, Changed Late",
+            "ObjectValue back: nil, Changed Late",
+        ] {
+            assert_eq!(lines.iter().filter(|line| line.strip_prefix("client print: ") == Some(wanted)).count(), clients, "{extra:?}: {wanted:?} in {lines:#?}");
+        }
+    }
+}
+
 /// A destroy out of the containers reaches no client: a client keeps the copy of a folder the server unparents and destroys in
 /// one frame, with what is still in it, and what it took out of it into a folder of its own; a destroy in the containers
 /// takes the copy of every instance below it, the one the client took out too (Studio 0.747: replication_client_moved.luau,

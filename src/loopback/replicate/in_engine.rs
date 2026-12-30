@@ -429,13 +429,23 @@ pub fn tell_quietly(state: &mut State, id: InstanceId, name: NameId) {
     }
 }
 
-/// Which properties replicate ([`NOT_REPLICATED`])
+/// Which properties replicate ([`NOT_REPLICATED`], [`WITH_THE_WHOLE`])
 #[derive(Default)]
 pub struct Filter {
     #[doc(hidden)]
     pub names: Vec<NameId>,
+    /// By name, whether [`Filter::ways`] has it: most names don't
     #[doc(hidden)]
-    pub pairs: Vec<(ClassId, NameId)>,
+    pub marked: Vec<bool>,
+    /// The classes a name's values reach a client another way than [`Way::Always`] (None: any class), the first that fits
+    #[doc(hidden)]
+    pub ways: FxHashMap<NameId, Vec<(Option<ClassId>, Way)>>,
+    /// A part's AssemblyLinearVelocity and AssemblyAngularVelocity
+    #[doc(hidden)]
+    pub velocities: [Option<NameId>; 2],
+    /// WorldRoot, a world's class: the Workspace or a WorldModel, wherever that is
+    #[doc(hidden)]
+    pub world: Option<ClassId>,
     /// Animator, whose copy arriving brings its playing tracks ([`enter_new`])
     #[doc(hidden)]
     pub animator: Option<ClassId>,
@@ -474,29 +484,61 @@ impl Filter {
             player: reflection.class_id("Player"),
             gui: reflection.class_id("PlayerGui"),
             solid: reflection.class_id("PartOperation"),
+            velocities: ["AssemblyLinearVelocity", "AssemblyAngularVelocity"].map(|name| reflection.name_id(name)),
+            world: reflection.class_id("WorldRoot"),
             ..Filter::default()
         };
+        for (class, name, changed) in WITH_THE_WHOLE {
+            if let (Some(class), Some(name)) = (reflection.class_id(class), reflection.name_id(name)) {
+                filter.mark(name, Some(class), Way::Whole { changed });
+            }
+        }
         for (class, name) in NOT_REPLICATED {
-            let Some(name) = reflection.name_id(name) else { continue };
-            match class {
-                None => filter.names.push(name),
-                Some(class) => {
-                    if let Some(class) = reflection.class_id(class) {
-                        filter.pairs.push((class, name));
-                    }
+            let Some(class) = class else {
+                if let Some(name) = reflection.name_id(name) {
+                    filter.names.push(name);
+                    filter.mark(name, None, Way::Never);
                 }
+                continue;
+            };
+            let Some(class) = reflection.class_id(class) else { continue };
+            if name == "*" {
+                for property in reflection.own_properties(class) {
+                    filter.mark(property.name, Some(class), Way::Never);
+                }
+            } else if let Some(name) = reflection.name_id(name) {
+                filter.mark(name, Some(class), Way::Never);
             }
         }
         filter
     }
 
+    fn mark(&mut self, name: NameId, class: Option<ClassId>, way: Way) {
+        let at = name as usize;
+        if self.marked.len() <= at {
+            self.marked.resize(at + 1, false);
+        }
+        self.marked[at] = true;
+        self.ways.entry(name).or_default().push((class, way));
+    }
+
+    /// How property `name` of an instance of `class` reaches a client
+    #[inline]
+    pub fn way(&self, reflection: &Reflection, class: ClassId, name: NameId) -> Way {
+        if name == K::Parent as NameId {
+            return Way::Never;
+        }
+        if !self.marked.get(name as usize).is_some_and(|&marked| marked) {
+            return Way::Always;
+        }
+        let class = reflection.class(class);
+        self.ways[&name].iter().find(|(owner, _)| owner.is_none_or(|owner| class.is_a(owner))).map_or(Way::Always, |&(_, way)| way)
+    }
+
     /// Whether property `name` of an instance of `class` replicates
     #[inline]
     pub fn replicates(&self, reflection: &Reflection, class: ClassId, name: NameId) -> bool {
-        if name == K::Parent as NameId || self.names.contains(&name) {
-            return false;
-        }
-        !self.pairs.iter().any(|&(owner, denied)| denied == name && reflection.class(class).is_a(owner))
+        self.way(reflection, class, name) != Way::Never
     }
 }
 

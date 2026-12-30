@@ -66,6 +66,7 @@ pub use r_engine_lualib::loopback::replicate::in_lualib;
 #[doc(hidden)]
 pub use r_engine_motion::loopback::replicate::in_motion;
 pub use in_kinds::{Hidden, To, Unresolved};
+use in_kinds::{Told, Way};
 #[doc(hidden)]
 pub use in_kinds::stays_on_server;
 pub(crate) use in_engine::{HiddenTable, Views, mark};
@@ -78,7 +79,7 @@ use in_services::{
 };
 #[cfg(feature = "bundles")]
 use in_services::mirror_waiting;
-pub use in_services::property_replicates;
+pub use in_services::{property_replicates, replicates_in_a_world};
 pub use in_lualib::{CONTAINERS, replication};
 
 /// A value the server sent as the client takes it, and the instance it names that the client lacks
@@ -1470,7 +1471,7 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
     let mut has_moves = false;
     // (property writes naming an instance that enters the containers later in this batch: each goes out right after that instance,
     // so the client finds the copy it names, as a 0.747 client finds a character the server sets before the model's parent)
-    let mut late: Vec<(InstanceId, InstanceId, NameId, bool)> = Vec::new();
+    let mut late: Vec<(InstanceId, InstanceId, NameId, Told)> = Vec::new();
     // (the parts to say where they stand, and the roots of the assemblies they are from)
     let mut stands: Vec<InstanceId> = Vec::new();
     let mut standing: FxHashSet<InstanceId> = FxHashSet::default();
@@ -1571,11 +1572,11 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                     }
                     if !late.is_empty() {
                         let state = &*state;
-                        late.retain(|&(target, holder, name, quiet)| {
+                        late.retain(|&(target, holder, name, told)| {
                             if !sent_and_replicated(state, target) {
                                 return true;
                             }
-                            out.push(Msg::Prop { id: holder, name, value: late_value(state, reflection, holder, name), quiet });
+                            out.push(Msg::Prop { id: holder, name, value: late_value(state, reflection, holder, name), told });
                             false
                         });
                     }
@@ -1602,8 +1603,11 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                         continue;
                     }
                     let class = instance.class;
-                    if !filter.replicates(reflection, class, name) {
-                        continue;
+                    match filter.way(reflection, class, name) {
+                        Way::Always => {}
+                        // (a part's velocity in a world arrives as its physics do)
+                        Way::Whole { .. } if filter.velocities.contains(&Some(name)) && filter.world.is_some_and(|world| crate::world::in_engine::world_root_of(state, reflection, world, id).is_some()) => {}
+                        Way::Whole { .. } | Way::Never => continue,
                     }
                     let (author, quiet) = if state.ownership.owner_writes.is_empty() { (None, quiet) }
                         else { state.ownership.owner_writes.get(&(id, name)).copied().unwrap_or((None, quiet)) };
@@ -1618,13 +1622,13 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                         && !sent_and_replicated(state, target)
                         && moves_left.get(&target).is_some_and(|&left| left > 0)
                     {
-                        late.push((target, id, name, quiet));
+                        late.push((target, id, name, Told::of(quiet)));
                         continue;
                     }
                     if lone_routed && out.is_empty() {
                         out.reserve(iter.len() + 1);
                     }
-                    out.push(Msg::Prop { id, name, value, quiet });
+                    out.push(Msg::Prop { id, name, value, told: Told::of(quiet) });
                 }
                 Change::Attr(id, name) => {
                     if whole.contains(&id) || !sent_and_replicated(state, id) {
@@ -1660,13 +1664,13 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
         }
     }
     // (what still names an instance the client lacks goes out as it is: the client reads it as nil)
-    for (_, holder, name, quiet) in late {
-        out.push(Msg::Prop { id: holder, name, value: late_value(state, reflection, holder, name), quiet });
+    for (_, holder, name, told) in late {
+        out.push(Msg::Prop { id: holder, name, value: late_value(state, reflection, holder, name), told });
     }
     // (one whose CFrame was written this frame goes out with its Changed)
     if !stands.is_empty() && let Some(cframe) = reflection.name_id("CFrame") {
         for id in stands.into_iter().filter(|&id| !whole.contains(&id) && !written.contains(&(id, cframe))) {
-            out.push(Msg::Prop { id, name: cframe, value: late_value(state, reflection, id, cframe), quiet: true });
+            out.push(Msg::Prop { id, name: cframe, value: late_value(state, reflection, id, cframe), told: Told::Moved });
         }
     }
     // (the WorldModels whose groups changed but which the client has no copy of: they log a marker again at their next change)
@@ -2004,16 +2008,18 @@ fn whole_state(state: &State, reflection: &Reflection, filter: &Filter, id: Inst
     if let Some(binding) = crate::meshes_collision::binding(state, id) { out.push(Msg::Mesh { id, binding, count: 1 }); }
     let class = state.dom.at(id).class;
     for (name, value) in state.dom.at(id).props().iter() {
-        if filter.replicates(reflection, class, name)
+        let way = filter.way(reflection, class, name);
+        if way != Way::Never
             && let Some(value) = super::wire::portable_property(reflection, class, name, value)
         {
-            out.push(Msg::Prop { id, name, value, quiet: state.cameras.is_view(name) });
+            let silent = way == (Way::Whole { changed: false }) || state.cameras.is_view(name);
+            out.push(Msg::Prop { id, name, value, told: if silent { Told::Silently } else { Told::Changed } });
         }
     }
     // (a view the frame doesn't store is its class's)
     let view = state.cameras.view_names.filter(|names| names.frame == class).map(|names| [names.kept_cframe, names.kept_fov]);
     for name in view.into_iter().flatten().filter(|&name| state.dom.at(id).stored(name).is_none()) {
-        out.push(Msg::Prop { id, name, value: late_value(state, reflection, id, name), quiet: true });
+        out.push(Msg::Prop { id, name, value: late_value(state, reflection, id, name), told: Told::Silently });
     }
     let attributes: Vec<(Str, Value)> = state.dom.at(id).cold().attributes.iter().filter_map(|(name, value)| super::wire::portable_attribute(value).map(|value| (name.clone(), value))).collect();
     out.push(Msg::Attributes { id, attributes });
@@ -2452,11 +2458,11 @@ pub(super) fn apply_props_owned_slice(client: &Rc<Engine>, endpoint: &Rc<Endpoin
     let mut hooks = client.hooks.borrow();
     let mut state = client.state.borrow_mut();
     while i < messages.len() {
-        let Msg::Prop { id, name, value, quiet } = &mut messages[i] else { break };
-        let (id, name, quiet) = (*id, *name, *quiet);
+        let Msg::Prop { id, name, value, told } = &mut messages[i] else { break };
+        let (id, name, told) = (*id, *name, *told);
         let value = std::mem::replace(value, Value::Nil);
         i += 1;
-        if let Some((found_copy, value)) = try_apply_prop_owned(reflection, &ids, &hooks, &mut state, id, name, value, quiet) {
+        if let Some((found_copy, value)) = try_apply_prop_owned(reflection, &ids, &hooks, &mut state, id, name, value, told) {
             drop((state, hooks, ids));
             let copy = found_copy.or_else(|| super::lazy::to_client(client, endpoint, id));
             let value = received(client, endpoint, value);
@@ -2466,7 +2472,7 @@ pub(super) fn apply_props_owned_slice(client: &Rc<Engine>, endpoint: &Rc<Endpoin
             if let Some(copy) = copy
                 && state.dom.get(copy).is_some_and(|instance| instance.flags & flags::DESTROYED == 0)
             {
-                write_prop(&mut state, reflection, &hooks, copy, name, value, quiet);
+                write_prop(&mut state, reflection, &hooks, copy, name, value, told);
             }
         }
     }
@@ -2485,11 +2491,11 @@ pub(super) fn apply_props_shared_owned_slice(client: &Rc<Engine>, endpoint: &Rc<
             i += 1;
             continue;
         }
-        let Msg::Prop { id, name, value, quiet } = &mut list[i].1 else { break };
-        let (id, name, quiet) = (*id, *name, *quiet);
+        let Msg::Prop { id, name, value, told } = &mut list[i].1 else { break };
+        let (id, name, told) = (*id, *name, *told);
         let value = std::mem::replace(value, Value::Nil);
         i += 1;
-        if let Some((found_copy, value)) = try_apply_prop_owned(reflection, &ids, &hooks, &mut state, id, name, value, quiet) {
+        if let Some((found_copy, value)) = try_apply_prop_owned(reflection, &ids, &hooks, &mut state, id, name, value, told) {
             drop((state, hooks, ids));
             let copy = found_copy.or_else(|| super::lazy::to_client(client, endpoint, id));
             let value = received(client, endpoint, value);
@@ -2499,7 +2505,7 @@ pub(super) fn apply_props_shared_owned_slice(client: &Rc<Engine>, endpoint: &Rc<
             if let Some(copy) = copy
                 && state.dom.get(copy).is_some_and(|instance| instance.flags & flags::DESTROYED == 0)
             {
-                write_prop(&mut state, reflection, &hooks, copy, name, value, quiet);
+                write_prop(&mut state, reflection, &hooks, copy, name, value, told);
             }
         }
     }
@@ -2516,7 +2522,7 @@ fn try_apply_prop_owned(
     id: InstanceId,
     name: NameId,
     value: Value,
-    quiet: bool,
+    told: Told,
 ) -> Option<(Option<InstanceId>, Value)> {
     let Some(copy) = ids.to_client.get(id) else {
         return Some((None, value));
@@ -2531,7 +2537,7 @@ fn try_apply_prop_owned(
         },
         other => other,
     };
-    write_prop(state, reflection, hooks, copy, name, (value, None), quiet);
+    write_prop(state, reflection, hooks, copy, name, (value, None), told);
     None
 }
 
@@ -2548,7 +2554,7 @@ pub(super) fn apply_props_shared_ref_slice(client: &Rc<Engine>, endpoint: &Rc<En
             i += 1;
             continue;
         }
-        let &Msg::Prop { id, name, ref value, quiet } = msg else { break };
+        let &Msg::Prop { id, name, ref value, told } = msg else { break };
         i += 1;
         let copy = match ids.to_client.get(id) {
             Some(copy) => copy,
@@ -2562,7 +2568,7 @@ pub(super) fn apply_props_shared_ref_slice(client: &Rc<Engine>, endpoint: &Rc<En
                 if let Some(copy) = found
                     && state.dom.get(copy).is_some_and(|instance| instance.flags & flags::DESTROYED == 0)
                 {
-                    write_prop(&mut state, reflection, &hooks, copy, name, value, quiet);
+                    write_prop(&mut state, reflection, &hooks, copy, name, value, told);
                 }
                 continue;
             }
@@ -2587,7 +2593,7 @@ pub(super) fn apply_props_shared_ref_slice(client: &Rc<Engine>, endpoint: &Rc<En
             },
             other => (other.clone(), None),
         };
-        write_prop(&mut state, reflection, &hooks, copy, name, value, quiet);
+        write_prop(&mut state, reflection, &hooks, copy, name, value, told);
     }
     i
 }
@@ -2686,12 +2692,12 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             }
             let _ = crate::lua::instance::set_parent(client, copy, parent);
         }
-        Msg::Prop { id, name, value, quiet } => {
+        Msg::Prop { id, name, value, told } => {
             let Some(copy) = live(*id) else { return Ok(()) };
             let value = received(client, endpoint, value.clone());
             let hooks = client.hooks.borrow();
             let mut state = client.state.borrow_mut();
-            write_prop(&mut state, &client.reflection, &hooks, copy, *name, value, *quiet);
+            write_prop(&mut state, &client.reflection, &hooks, copy, *name, value, *told);
         }
         Msg::Attr { id, name, value } => {
             let Some(copy) = live(*id) else { return Ok(()) };
