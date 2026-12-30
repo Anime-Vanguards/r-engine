@@ -2298,11 +2298,15 @@ pub fn apply(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>, message: M
             {
                 let mut state = client.state.borrow_mut();
                 let mut ids = bridge.ids.borrow_mut();
+                let images = client.gui.image_copies.borrow();
                 for node in nodes.iter_mut() {
                     let copy = core::create(&mut state, reflection, node.class);
                     // (the server's values in name order, as Clone gives a copy its vector; instance values once every copy is
                     // made)
                     fill_copy(&mut state, reflection, copy, node, (&mut refs, &mut attribute_refs));
+                    if let Some(images) = images.as_ref() {
+                        images(&state, &[(node.id, copy)]);
+                    }
                     state.dom.refresh_name(reflection, copy);
                     if let Some(index) = node.parent {
                         state.dom.attach(copy, made[index as usize]);
@@ -2627,9 +2631,13 @@ pub(super) fn apply_ref(lua: &Lua, client: &Rc<Engine>, endpoint: &Rc<Endpoint>,
             {
                 let mut state = client.state.borrow_mut();
                 let mut ids = bridge.ids.borrow_mut();
+                let images = client.gui.image_copies.borrow();
                 for node in nodes {
                     let copy = core::create(&mut state, reflection, node.class);
                     fill_copy_ref(&mut state, reflection, copy, node, (&mut refs, &mut attribute_refs));
+                    if let Some(images) = images.as_ref() {
+                        images(&state, &[(node.id, copy)]);
+                    }
                     state.dom.refresh_name(reflection, copy);
                     if let Some(index) = node.parent {
                         state.dom.attach(copy, made[index as usize]);

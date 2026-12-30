@@ -66,6 +66,57 @@ pub(crate) fn has(lines: &[String], wanted: &str) -> bool {
     lines.iter().any(|line| line == wanted)
 }
 
+fn check_image_clients(name: &str, harness: &str, extra: &[&str], clients: usize) {
+    let summary = run_pair(name, harness, None, extra);
+    let output = lines(&summary);
+    assert_eq!(summary["status"], "ok", "{name}: {output:#?}");
+    assert_eq!(output.iter().filter(|line| line.as_str() == "client print: @done").count(), clients, "{name}: {output:#?}");
+}
+
+#[test]
+fn images_in_a_tree_published_after_join_wait_for_the_first_draw() {
+    let harness = r##"
+local Storage = game:GetService("ReplicatedStorage")
+local Run = game:GetService("RunService")
+local Uri = "rbxasset://textures/face.png"
+return {
+    Server = function()
+        local Publish = Instance.new("RemoteEvent", Storage)
+        Publish.OnServerEvent:Once(function()
+            local Gui = Instance.new("ScreenGui")
+            Gui.Enabled = false
+            Instance.new("ImageLabel", Gui).Image = Uri
+            Instance.new("ImageButton", Gui).Image = Uri
+            Gui.Parent = Storage
+        end)
+    end,
+    Client = function()
+        local PlayerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui", 2)
+        Run.PreRender:Wait()
+        Storage.RemoteEvent:FireServer()
+        local Gui = Storage:WaitForChild("ScreenGui", 1)
+        local Label, Button = Gui.ImageLabel, Gui.ImageButton
+        assert(Label.Image == Uri and Button.Image == Uri)
+        assert(not Label.IsLoaded and not Button.IsLoaded)
+        Gui.Parent = PlayerGui
+        Run.PreRender:Wait()
+        assert(not Label.IsLoaded and not Button.IsLoaded)
+        Gui.Enabled = true
+        Run.Heartbeat:Wait()
+        assert(not Label.IsLoaded and not Button.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(Label.IsLoaded and Button.IsLoaded)
+        print("@done")
+    end,
+}
+"##;
+    check_image_clients("published-images", harness, &[], 1);
+    check_image_clients("published-images-shared", harness, &["--client-profile", r#"[{"identity":{"userId":1}},{"identity":{"userId":2}}]"#], 2);
+    let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
+    let _here = crate::env_track::enter(Some(job));
+    check_image_clients("published-images-threaded", harness, &[], 1);
+}
+
 #[test]
 fn joined_images_start_unloaded_and_prime_the_client_on_first_draw() {
     let harness = r##"
@@ -100,17 +151,11 @@ return {
     end,
 }
 "##;
-    let check = |name, extra: &[&str], clients| {
-        let summary = run_pair(name, harness, None, extra);
-        let output = lines(&summary);
-        assert_eq!(summary["status"], "ok", "{name}: {output:#?}");
-        assert_eq!(output.iter().filter(|line| line.as_str() == "client print: @done").count(), clients, "{name}: {output:#?}");
-    };
-    check("joined-images", &[], 1);
-    check("joined-images-late", &["--client-profile", r#"[{"identity":{"userId":1}},{"identity":{"userId":2},"joinAt":0.1}]"#], 2);
+    check_image_clients("joined-images", harness, &[], 1);
+    check_image_clients("joined-images-late", harness, &["--client-profile", r#"[{"identity":{"userId":1}},{"identity":{"userId":2},"joinAt":0.1}]"#], 2);
     let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", Some("2")), ("R_ENGINE_LOOPBACK_THREADS", Some("1"))]).unwrap();
     let _here = crate::env_track::enter(Some(job));
-    check("joined-images-threaded", &[], 1);
+    check_image_clients("joined-images-threaded", harness, &[], 1);
 }
 
 /// A place saved with Workspace.NextGenerationPhysicsSolver Enabled says once that it runs on the standard solver: the server
