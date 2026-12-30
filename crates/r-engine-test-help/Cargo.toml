@@ -6,6 +6,7 @@ publish = false
 
 [lib]
 path = "../../src/crate_tests_help.rs"
+test = false
 doctest = false
 
 [features]

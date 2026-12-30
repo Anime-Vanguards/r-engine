@@ -100,7 +100,14 @@ test("core skips only the two test binaries with jobs of their own and passes ev
 
 test("the library part runs directly and only the integration part uses the core runner", () => {
 	const job = jobText("test");
-	assert.match(job, /part: library tests\r?\n +args: --workspace --exclude r-engine --exclude r-engine-test-animation --lib\r?$/m);
+	const args = /part: library tests\r?\n +args: (.+)\r?$/m.exec(job)?.[1];
+	assert.equal(args, "-p 'r-engine-tests-*' -p r-engine-test-mode -p r-engine-profile-view --lib");
+	const selected = [], enabled = [];
+	for (const { name, targets } of workspace().packages) {
+		if (name.startsWith("r-engine-tests-") || name === "r-engine-test-mode" || name === "r-engine-profile-view") selected.push(name);
+		if (targets.some(t => t.kind.includes("lib") && t.test)) enabled.push(name);
+	}
+	assert.deepEqual(selected.sort(), enabled.sort(), "select each library with tests and no empty test executables");
 	assert.match(job, /part: integration tests and binaries\r?\n +args: >-\r?\n +--bins --test '\*'\r?\n +--config ".*runner=\['node','\$entry','core'\]"/);
 	assert.match(job, /^ +cargo test --release --locked --no-fail-fast \$\{\{ matrix\.args \}\}\r?$/m);
 });
@@ -178,7 +185,7 @@ test("building one library crate skips r-engine-deps and crates that can build a
 
 test("the focused Base and Solver cases run only when selected", () => {
 	const { packages, workspace_default_members } = workspace();
-	// The library job selects every member's lib, the binary job every test of the default members.
+	// The integration job selects every test of the default members.
 	for (const name of ["base", "solver"]) {
 		const suite = packages.find(pkg => pkg.name === `r-engine-test-${name}`);
 		assert.ok(suite, `missing standalone ${name} tests`);

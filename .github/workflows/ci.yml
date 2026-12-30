@@ -39,8 +39,8 @@ concurrency:
 jobs:
   # The two parts split the build where it is widest. The first builds the engine's library and the crates that hold its
   # unit tests (crates/r-engine-tests-*), the second the workspace libraries, binaries and integration tests, so the second part
-  # stores both caches on main. The first leaves out r-engine itself, whose library has no tests, and tests/animation, which
-  # has a job of its own; cargo resolves the workspace's features in both, as a plain cargo test does.
+  # stores both caches on main. Select only libraries with tests. An explicit --lib builds a test executable even for a
+  # library with test = false. The standalone animation tests have a job of their own.
   test:
     if: ${{ !github.event.repository.private }}
     name: Build and test, ${{ matrix.part }} (windows-latest)
@@ -51,7 +51,7 @@ jobs:
       matrix:
         include:
           - part: library tests
-            args: --workspace --exclude r-engine --exclude r-engine-test-animation --lib
+            args: -p 'r-engine-tests-*' -p r-engine-test-mode -p r-engine-profile-view --lib
           - part: integration tests and binaries
             args: >-
               --bins --test '*'
