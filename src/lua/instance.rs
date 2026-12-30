@@ -179,13 +179,27 @@ pub fn is_of(engine: &Engine, target: InstanceId, class: ClassId) -> bool {
     engine.state.borrow().dom.get(target).is_none_or(|instance| engine.reflection.class(instance.class).is_a(class))
 }
 
+// Font is a derived setter. FontFace goes through the ordinary property write path.
+#[inline]
+fn font_price(engine: &Engine, class: ClassId, name: NameId, changed: bool) -> f64 {
+    if (name == K::Font as NameId || name == K::FontFace as NameId)
+        && engine.options.studio && !engine.options.edit_mode() && !engine.options.server()
+        && matches!(&*engine.reflection.class(class).name, "TextLabel" | "TextButton" | "TextBox")
+    {
+        crate::cost::font_setter(name == K::FontFace as NameId, changed)
+    } else {
+        0.0
+    }
+}
+
 /// What a setter's write costs: a quiet write's when it changed nothing, else its plan's price where the instance is ([`write_plan`],
 /// [`write_place`]: cost.rs write_by_place, as a plain write's) and, on a server, what its replication costs more
 /// ([`replicated_price`])
 #[doc(hidden)]
 pub fn setter_price(engine: &Engine, state: &State, class: ClassId, id: InstanceId, name: NameId, changed: bool, placed: bool) -> f64 {
+    let extra = font_price(engine, class, name, changed);
     if !changed {
-        return crate::cost::WRITE_QUIET;
+        return crate::cost::WRITE_QUIET + extra;
     }
     let plan = write_plan(engine, class, name);
     let place = if placed {
@@ -195,7 +209,7 @@ pub fn setter_price(engine: &Engine, state: &State, class: ClassId, id: Instance
     } else {
         0
     };
-    plan.price[place] + replicated_price(engine, state, id, &plan, place)
+    plan.price[place] + extra + replicated_price(engine, state, id, &plan, place)
 }
 
 /// What a server spends more on a script's write that changed a property its clients get (cost.rs replicated_write in the plan:
@@ -451,6 +465,7 @@ pub fn finish_script_write(
     {
         price += crate::cost::text_input(input.bytes, changed);
     }
+    price += font_price(engine, class, name, changed);
     let replicated = if changed && flags & wf::SERVER_REPLICATED != 0 { replicated_price(engine, state, id, plan, place) } else { 0.0 };
     let mut touched = state.sched.touched.borrow_mut();
     let first = touched.first_write(name, changed);

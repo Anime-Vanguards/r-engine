@@ -13494,6 +13494,51 @@ fn a_client_pays_the_autolocalize_lookup_on_a_lettered_text_write() {
 }
 
 #[test]
+fn text_write_counts_repeated_font_setters_in_studio_play() {
+    use super::RunContext::{Client, Server};
+    let measure = |context, studio| {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context: context, local_player: context == Client, studio, ..Options::default() });
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let output = run(
+            &lua,
+            &engine,
+            r#"
+            local A, B = Enum.Font.SourceSans, Enum.Font.Gotham
+            local FaceA, FaceB = Font.fromEnum(A), Font.fromEnum(B)
+            local Results = {}
+            for _, Class in {"TextLabel", "TextButton", "TextBox"} do
+                local Label = Instance.new(Class)
+                local function Per(Name, X, Y)
+                    Label[Name] = Y
+                    local Start = os.clock()
+                    for _ = 1, 200 do
+                        Label[Name] = X
+                        Label[Name] = Y
+                    end
+                    table.insert(Results, string.format("%.6f", (os.clock() - Start) * 1e6 / 400))
+                end
+                Per("Font", A, A)
+                Per("Font", A, B)
+                Per("FontFace", FaceA, FaceA)
+                Per("FontFace", FaceA, FaceB)
+            end
+            print(table.concat(Results, " "))
+            "#,
+        );
+        output.last().unwrap().split_once(": ").unwrap().1.split_whitespace().map(|value| value.parse::<f64>().unwrap()).collect::<Vec<_>>()
+    };
+    for context in [Client, Server] {
+        let plain = measure(context, false);
+        let studio = measure(context, true);
+        assert_eq!((plain.len(), studio.len()), (12, 12));
+        for (i, (a, b)) in plain.into_iter().zip(studio).enumerate() {
+            let extra = if context == Client { [0.22, 0.57, 0.27, 0.62][i % 4] } else { 0.0 };
+            assert!((b - a - extra).abs() < 0.01, "setter {i}: {a} {b} {extra}");
+        }
+    }
+}
+
+#[test]
 fn text_write_counts_incoming_bytes_in_studio_play() {
     use super::RunContext::{Client, Server};
     for (context, studio) in [(Client, true), (Client, false), (Server, true)] {

@@ -3675,6 +3675,15 @@ pub const TEXT_MEASURED: f64 = 7.3e-6;
 /// A changed Text write on a TextLabel, TextButton or TextBox, before the AutoLocalize lookup ([`text_localization_at`]).
 pub const TEXT_WRITE: f64 = 0.45e-6;
 
+/// Extra work when setting a text control's font in a 0.751 Studio client.
+/// Alternating the same two fonts separates the cost of the setter from the
+/// additional work on a change. FontFace values were made before timing.
+#[doc(hidden)]
+pub fn font_setter(face: bool, changed: bool) -> f64 {
+    let setter = if face { 0.27e-6 } else { 0.22e-6 };
+    setter + if changed { 0.35e-6 } else { 0.0 }
+}
+
 /// Studio 0.751 clients pay a step at 16 incoming UTF-8 bytes. Alternating the
 /// old and new lengths isolated the input cost, including on equal writes.
 #[doc(hidden)]
