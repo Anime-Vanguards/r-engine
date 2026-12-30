@@ -1335,7 +1335,6 @@ dependencies = [
  "cc",
  "chrono",
  "glam",
- "lune-roblox",
  "mlua",
  "mlua-sys",
  "num-traits",

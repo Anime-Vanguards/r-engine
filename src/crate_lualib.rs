@@ -53,7 +53,6 @@ pub mod derived {
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::VariantNames;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::part_color;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::material_physical_properties;
-    #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::nearest_brick_color;
     #[allow(unused_imports)] pub(crate) use r_engine_base::derived::in_base::part_brick_color;
     #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;

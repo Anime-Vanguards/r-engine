@@ -108,6 +108,7 @@ Cargo can build these parts independently once their shared inputs are ready.
 
 - Base, Solver, Profiler and the test switch share Support. To check the solver or the report writer without building Luau, run
   `cargo check -p r-engine-solver` or `cargo check -p r-engine-profiler`.
+- Base uses Luau directly. The GUI colour conversion that needs `lune-roblox` lives with its callers in Lualib.
 - Luacore and Kinds both feed Engine. Project and Solver provide types for Kinds.
 - Script can build alongside Physics and World. World uses Physics.
 - Sound, Anim and GUI use Script and World. Services connects the three, including terrain and CSG operations that use meshes.

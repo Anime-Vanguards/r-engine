@@ -159,6 +159,7 @@ test("building one library crate skips r-engine-deps and crates that can build a
 
 	// World can depend on physics. Likewise motion, sync and record can depend on one another in build order.
 	independent("base", "solver", "profiler");
+	excludes("r-engine-base", ["lune-roblox"], { allTargets: true });
 	independent("luacore", "kinds");
 	independent("script", "physics");
 	independent("script", "world");

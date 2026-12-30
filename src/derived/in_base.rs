@@ -147,19 +147,6 @@ pub fn material_physical_properties(material: &str) -> Value {
     )))))
 }
 
-/// A GUI object's BrickColor view of a Color3 (BackgroundColor, BorderColor, TextColor): BrickColor.new(Color3)'s
-/// nearest colour (lune-roblox's brick_color.rs: float32 L1 against each brick colour's Color, the lowest number on a
-/// tie; not-a-number and infinite channels give Medium stone grey). Measured equal to BrickColor.new over 502 palette
-/// midpoints in a 0.747 client and server (tools/parity/probes/brickcolor_views.luau).
-#[doc(hidden)]
-pub fn nearest_brick_color(value: Option<&Value>) -> Value {
-    let brick = match value.and_then(Value::as_color3) {
-        Some(color) => dom::BrickColor::from(lune_roblox::datatypes::types::BrickColor::from(lune_roblox::datatypes::types::Color3::from(color))),
-        None => dom::BrickColor::from_number(194).unwrap_or(dom::BrickColor::MediumStoneGrey),
-    };
-    Value::Dom(Rc::new(Variant::BrickColor(brick)))
-}
-
 /// The byte a client stores for a part's colour channel: `uint8_t(int(channel * 255.0f))` with x86's conversion, so the
 /// product wraps past a byte (1.5 is 126, -0.5 is 129) and is 0 when it is not-a-number, infinite or outside the int32
 /// range (Studio 0.747: tools/parity/probes/tween_color.luau, brickcolor_views.luau `part-color`).

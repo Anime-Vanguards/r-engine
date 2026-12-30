@@ -422,6 +422,19 @@ pub fn install(engine: &Rc<Engine>) {
     engine.clear_member_cache();
 }
 
+/// A GUI object's BrickColor view of a Color3 (BackgroundColor, BorderColor, TextColor): BrickColor.new(Color3)'s
+/// nearest colour (lune-roblox's brick_color.rs: float32 L1 against each brick colour's Color, the lowest number on a
+/// tie; not-a-number and infinite channels give Medium stone grey). Measured equal to BrickColor.new over 502 palette
+/// midpoints in a 0.747 client and server (tools/parity/probes/brickcolor_views.luau).
+#[doc(hidden)]
+pub fn nearest_brick_color(value: Option<&Value>) -> Value {
+    let brick = match value.and_then(Value::as_color3) {
+        Some(color) => dom::BrickColor::from(lune_roblox::datatypes::types::BrickColor::from(lune_roblox::datatypes::types::Color3::from(color))),
+        None => dom::BrickColor::from_number(194).unwrap_or(dom::BrickColor::MediumStoneGrey),
+    };
+    Value::Dom(Rc::new(Variant::BrickColor(brick)))
+}
+
 /// Methods of `DescriptionParts` that need what only this crate and those above it have
 pub(crate) trait DescriptionPartsInLualib: ::core::marker::Sized {
     /// [`find`](Self::find) for a script's read or write, which pays for the children it looks at.

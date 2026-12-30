@@ -61,6 +61,11 @@ pub mod derived {
     #[doc(hidden)] pub use r_engine_anim::derived::in_anim;
     pub use r_engine_anim::derived::in_anim::add_view;
     pub use r_engine_engine::derived::*;
+    #[doc(hidden)]
+    pub mod in_base {
+        pub use r_engine_base::derived::in_base::*;
+        pub use r_engine_lualib::derived::in_lualib::nearest_brick_color;
+    }
     #[doc(hidden)] pub use r_engine_lualib::derived::in_lualib;
     pub use r_engine_lualib::derived::in_lualib::install;
     #[doc(hidden)] pub use r_engine_world::derived::in_world;
