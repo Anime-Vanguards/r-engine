@@ -151,7 +151,10 @@ test("building one library crate skips r-engine-deps and crates that can build a
 
 	// A focused check of these crates, including their tests, shouldn't build the VM or warm the full library.
 	const vm = ["r-engine-base", "r-engine-deps", "lune-roblox", "lune-utils", "mlua", "mlua-sys", "luau0-src"];
-	for (const name of ["support", "solver", "profiler"]) excludes(`r-engine-${name}`, vm, { allTargets: true });
+	const plan = JSON.parse(fs.readFileSync(new URL("../../split.json", import.meta.url), "utf8"));
+	assert.equal(plan.package, root.name);
+	assert.deepEqual(plan.standaloneChecks, ["r-engine-support", "r-engine-solver", "r-engine-profiler"]);
+	for (const name of plan.standaloneChecks) excludes(name, vm, { allTargets: true });
 	assert.deepEqual(packages.get("r-engine-support").dependencies, [], "support uses only the standard library");
 
 	// World can depend on physics. Likewise motion, sync and record can depend on one another in build order.

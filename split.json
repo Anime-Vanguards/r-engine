@@ -1,1 +1,8 @@
-{"package":"r-engine"}
+{
+	"package": "r-engine",
+	"standaloneChecks": [
+		"r-engine-support",
+		"r-engine-solver",
+		"r-engine-profiler"
+	]
+}
