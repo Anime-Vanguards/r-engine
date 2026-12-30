@@ -13838,6 +13838,48 @@ fn text_write_counts_incoming_bytes_in_studio_play() {
 
 /// The same direct Parent write on matched layers. Only the two eligible labels should move the clock.
 #[test]
+fn server_tree_placement_counts_descendants_on_entry_and_remount() {
+    for run_context in [super::RunContext::Client, super::RunContext::Server] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let rows = run(&lua, &engine, r#"
+            local Live = Instance.new("Folder", workspace)
+            local Storage = Instance.new("Folder", game:GetService("ReplicatedStorage"))
+            local function Place(Root, Target)
+                local T = os.clock()
+                Root.Parent = Target
+                return (os.clock() - T) * 1e6
+            end
+            local function Measure(Class)
+                local Root = Instance.new(Class)
+                local Branch = Instance.new("Folder", Root)
+                for _ = 1, 23 do Instance.new("Folder", Branch) end
+                Place(Root, Live)
+                Root.Parent = nil
+                local Remount = Place(Root, Live)
+                local Unchanged = Place(Root, Live)
+                Root.Parent = nil
+                local Stored = Place(Root, Storage)
+                return Remount - Stored, Unchanged
+            end
+            Measure("Model")
+            Measure("Folder")
+            Measure("Configuration")
+            for _, Class in {"Model", "Folder", "Configuration"} do
+                local Extra, Same = Measure(Class)
+                print(string.format("%.3f %.3f", Extra, Same))
+            end
+        "#);
+        for (index, row) in rows.iter().enumerate() {
+            let us: Vec<f64> = row.strip_prefix("print: ").unwrap().split_whitespace().map(|n| n.parse().unwrap()).collect();
+            let expected = if engine.options.server() && index < 2 { 24.0 * 0.60 } else { 0.0 };
+            assert!((us[0] - expected).abs() < 0.1 && us[1] < 1.0, "{rows:?}");
+        }
+        assert_eq!(rows.len(), 3);
+    }
+}
+
+#[test]
 fn explicit_gui_mount_prices_eligible_labels_only_on_entry() {
     use super::RunContext::{Client, Server};
     for (mode, context) in [("play", Client), ("play", Server), ("edit", Client)] {

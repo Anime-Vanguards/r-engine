@@ -74,13 +74,19 @@ pub fn set_parent(
     set_parent_for(state, reflection, hooks, id, new_parent, None)
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum ParentWrite {
+    ClientLayer(InstanceId),
+    ServerTree,
+}
+
 pub(crate) fn set_parent_for(
     state: &mut State,
     reflection: &Reflection,
     hooks: &Hooks,
     id: InstanceId,
     new_parent: Option<InstanceId>,
-    player: Option<InstanceId>,
+    write: Option<ParentWrite>,
 ) -> ScriptResult<()> {
     // A Parent write meets three checks in turn (measured in a playing client and a server, Studio 0.747, every service a game
     // script gets and every locked instance the engine makes: tools/parity/probes/parent_locks.luau; a 0.748 client reads the
@@ -132,7 +138,7 @@ pub(crate) fn set_parent_for(
         let class = &reflection.class(state.dom.at(id).class).name;
         return Err(ScriptError::plain(format!("Invalid parent for Service. {class} cannot be parented to {} .", state.dom.at(parent).name)));
     }
-    reparent(state, reflection, hooks, id, new_parent, player)
+    reparent(state, reflection, hooks, id, new_parent, write)
 }
 
 /// [`set_parent`] without the instance's own locks: the engine's own move of what refuses a script's
@@ -172,7 +178,7 @@ fn reparent(
     hooks: &Hooks,
     id: InstanceId,
     new_parent: Option<InstanceId>,
-    player: Option<InstanceId>,
+    write: Option<ParentWrite>,
 ) -> ScriptResult<()> {
     let old_parent = state.dom.at(id).parent;
     if old_parent == new_parent {
@@ -248,9 +254,8 @@ fn reparent(
                 let (moved_sum, nested, count, has_part, sound_start) = MOVE_SOUNDS.with(|cell| {
                     let mut buf = cell.borrow_mut();
                     let start = buf.len();
-                    let mount = inside_after && player.is_some_and(|local| {
-                        measured_layer_entry(state, reflection, root.class, &old_chain, &new_chain, local, touched.workspace)
-                    });
+                    let mount = inside_after && matches!(write, Some(ParentWrite::ClientLayer(local))
+                        if measured_layer_entry(state, reflection, root.class, &old_chain, &new_chain, local, touched.workspace));
                     let (moved_sum, nested, count, has_part) = if mount {
                         walk_crossing_priced::<true>(state, reflection, &mut touched, id, placed_now, &mut buf)
                     } else {
@@ -259,7 +264,10 @@ fn reparent(
                     let sound_start = (buf.len() > start).then_some(start);
                     (moved_sum, nested, count, has_part, sound_start)
                 });
-                let branch = crate::cost::MOVE_BASE + moved_sum + crate::cost::nested(crate::cost::MOVED_NESTED, nested);
+                let mut branch = crate::cost::MOVE_BASE + moved_sum + crate::cost::nested(crate::cost::MOVED_NESTED, nested);
+                if now_placed && matches!(write, Some(ParentWrite::ServerTree)) {
+                    branch += (count - 1) as f64 * crate::cost::SERVER_TREE_DESCENDANT;
+                }
                 (branch, nested[1], count, has_part, sound_start)
             }
         } else if inside_after {

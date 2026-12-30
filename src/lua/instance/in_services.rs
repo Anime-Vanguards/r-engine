@@ -715,21 +715,26 @@ fn set_parent_for(engine: &Engine, id: InstanceId, parent: Option<InstanceId>, s
     let leaving = if leaves { super::super::stubs::leaving_events(engine, id) } else { Vec::new() };
     let hooks = engine.hooks.borrow();
     let mut state = engine.state.borrow_mut();
-    let (part_move, emitter_mount, player) = state.dom.get(id).map_or((false, false, None), |instance| {
+    let (part_move, emitter_mount, write) = state.dom.get(id).map_or((false, false, None), |instance| {
+        use crate::in_base::RunContext;
+        use crate::instance::in_services::ParentWrite;
         use crate::reflection::class_flags::{BASE_PART, LAYER_COLLECTOR};
-        let flags = engine.reflection.class(instance.class).flags;
-        let player = if script && flags & LAYER_COLLECTOR != 0 && parent.is_some()
-            && !instance.children.is_empty() && !engine.options.edit_mode() && engine.options.run_context == crate::in_base::RunContext::Client
-        {
-            engine.world().local_player
+        let class = engine.reflection.class(instance.class);
+        let flags = class.flags;
+        let write = if script && parent.is_some() && !instance.children.is_empty() && !engine.options.edit_mode() {
+            match engine.options.run_context {
+                RunContext::Client if flags & LAYER_COLLECTOR != 0 => engine.world().local_player.map(ParentWrite::ClientLayer),
+                RunContext::Server if instance.parent.is_none() && matches!(&*class.name, "Model" | "Folder") => Some(ParentWrite::ServerTree),
+                _ => None,
+            }
         } else {
             None
         };
         let emitter = leaves && instance.parent.is_none() && client_leaf_emitter(engine, instance)
             && parent.and_then(|p| state.dom.get(p)).is_some_and(|p| engine.reflection.k(crate::reflection::KClass::Attachment) == Some(p.class));
-        (instance.parent != parent && flags & BASE_PART != 0, emitter, player)
+        (instance.parent != parent && flags & BASE_PART != 0, emitter, write)
     });
-    core::in_services::set_parent_for(&mut state, &engine.reflection, &hooks, id, parent, player).map_err(Flow::Error)?;
+    core::in_services::set_parent_for(&mut state, &engine.reflection, &hooks, id, parent, write).map_err(Flow::Error)?;
     if emitter_mount {
         state.sched.charge(crate::cost::PARENT_LOOSE_EMITTER);
         crate::boundary::add_cost(crate::cost::PARENT_LOOSE_EMITTER);

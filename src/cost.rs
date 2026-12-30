@@ -3654,6 +3654,10 @@ pub const MOUNTED_NESTED_GUI: f64 = 1.869e-6;
 /// Per eligible TextLabel on the same entry, independently of nesting and of changing Text.
 pub const MOUNTED_LABEL: f64 = 1.75e-6;
 
+/// Extra work when a server script parents an unparented Model or Folder into Workspace.
+/// The crossing and first-entry charges already cover its root.
+pub const SERVER_TREE_DESCENDANT: f64 = 0.60e-6;
+
 /// Lettered input to automatic text lookup, including non-ASCII letters.
 #[inline]
 pub fn lettered_text(text: &str) -> bool {
