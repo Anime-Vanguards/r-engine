@@ -24,6 +24,14 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
     if job.event_depth > MAX_REENTRANCY && job.signal != NO_SIGNAL {
         return refuse(engine, job);
     }
+    if let JobTarget::TweenHandler { tween, playback, .. } | JobTarget::TweenWait { tween, playback, .. } = job.target {
+        let state = engine.state.borrow();
+        if let Some(instance) = state.dom.get(tween)
+            && let Some(Value::EnumItem(item)) = state.dom.raw_get_of(instance, playback)
+        {
+            job.args[0] = Value::EnumItem(*item);
+        }
+    }
     match job.target {
         // (a ConnectParallel handler of a deferred event waits for the next parallel point: lua/actors.rs)
         JobTarget::Handler { connection, .. } if engine.state.borrow().signals.is_parallel(connection) => {
@@ -63,7 +71,17 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
                 refused_resume(lua, engine, &answer.caller);
             }
         }
-        JobTarget::Thread(thread) => {
+        JobTarget::Thread(_) | JobTarget::TweenWait { .. } => {
+            let thread = match job.target {
+                JobTarget::Thread(thread) => thread,
+                JobTarget::TweenWait { waiter, .. } => {
+                    if !engine.state.borrow_mut().signals.claim_wait(job.signal, &waiter) {
+                        return Ok(());
+                    }
+                    Rc::unwrap_or_clone(waiter)
+                }
+                _ => unreachable!(),
+            };
             let deferred = {
                 let mut state = engine.state.borrow_mut();
                 let deferred = state.sched.queued_state(&thread) == Some("deferred");
@@ -101,14 +119,6 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
             };
             let callback = engine.state.borrow_mut().signals.begin_handler(connection);
             if let Some((callback, signal)) = callback {
-                if let JobTarget::TweenHandler { tween, playback, .. } = job.target {
-                    let state = engine.state.borrow();
-                    if let Some(instance) = state.dom.get(tween)
-                        && let Some(Value::EnumItem(item)) = state.dom.raw_get_of(instance, playback)
-                    {
-                        job.args[0] = Value::EnumItem(*item);
-                    }
-                }
                 let receiver = || {
                     maker
                         .as_ref()

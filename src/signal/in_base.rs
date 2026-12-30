@@ -65,6 +65,19 @@ impl ConnectionId {
 pub enum Handler {
     Connection(ConnectionId),
     Thread(mlua::Thread),
+    /// One registration shared between nested synchronous fires until one reaches it.
+    PendingWait(std::rc::Rc<mlua::Thread>),
+}
+
+impl Handler {
+    #[doc(hidden)]
+    pub fn waiting(&self) -> Option<&mlua::Thread> {
+        match self {
+            Self::Connection(_) => None,
+            Self::Thread(thread) => Some(thread),
+            Self::PendingWait(thread) => Some(thread),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -106,7 +119,7 @@ pub const SEARCHED_HANDLERS: usize = 32;
 pub fn live_handler(connections: &[ConnectionData], handler: &Handler) -> bool {
     match handler {
         Handler::Connection(id) => connections.get(id.index as usize).is_some_and(|data| data.connected && data.generation == id.generation),
-        Handler::Thread(_) => true,
+        Handler::Thread(_) | Handler::PendingWait(_) => true,
     }
 }
 

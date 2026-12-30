@@ -322,7 +322,22 @@ pub fn fire(state: &mut State, signal: SignalId, args: Vec<Value>) {
 /// [`fire`], charging the firer `queue` seconds for a signal with handlers and each handler's thread `resume` seconds when it runs,
 /// keeping `kind` for delivery so a later-started profile still knows where its price came from
 fn fire_costing(state: &mut State, signal: SignalId, args: Vec<Value>, queue: f64, resume: f64, kind: SignalKind) {
-    fire_costing_from(state, signal, args, queue, resume, kind, None);
+    fire_costing_from(state, signal, args, queue, resume, kind, FireFrom::Script(None));
+}
+
+enum FireFrom {
+    Script(Option<crate::lua::vms::Vm>),
+    Tween(InstanceId, NameId),
+}
+
+/// A playing tween's synchronous Completed event. The serial calls can see different playback states.
+#[doc(hidden)]
+pub fn fire_tween(state: &mut State, tween: InstanceId, completed: NameId, playback: NameId, item: crate::reflection::EnumItemId) {
+    if let Some(signal) = existing_event(state, tween, completed) {
+        let kind = SignalKind::Unmeasured;
+        let (queue, resume) = crate::cost::signal_costs(kind);
+        fire_costing_from(state, signal, vec![Value::EnumItem(item)], queue, resume, kind, FireFrom::Tween(tween, playback));
+    }
 }
 
 fn fire_costing_from(
@@ -332,7 +347,7 @@ fn fire_costing_from(
     queue: f64,
     resume: f64,
     kind: SignalKind,
-    sender_vm: Option<crate::lua::vms::Vm>,
+    from: FireFrom,
 ) {
     let has_handlers = state.signals.has_handlers(signal);
     // Kind bits of the queue charge exist only while a work profile runs, which is the one reader of them
@@ -345,7 +360,11 @@ fn fire_costing_from(
         return;
     }
     state.sched.charge_kind(queue, queue_kinds);
-    let handlers = state.signals.take_handlers(signal);
+    let sender_vm = match from {
+        FireFrom::Script(vm) => vm,
+        FireFrom::Tween(..) => None,
+    };
+    let handlers = state.signals.handlers_for_fire(signal, matches!(from, FireFrom::Tween(..)));
     // (a measured kind: a handler beyond the first queues and resumes for less than a lone one, cost.rs EXTRA_HANDLER_*)
     if resume > 0.0 && handlers.len() > 1 {
         state.sched.charge_kind((handlers.len() - 1) as f64 * crate::cost::EXTRA_HANDLER_QUEUED, crate::cost::kind::STUDIO);
@@ -355,14 +374,25 @@ fn fire_costing_from(
     for (index, handler) in handlers.into_iter().enumerate() {
         let (target, thread_price) = match handler {
             // a thread parked in the signal's Wait resumes at a client's measured price, whatever the signal (cost.rs RESUMED_SIGNAL_WAIT)
-            Handler::Thread(thread) => {
+            Handler::Thread(_) | Handler::PendingWait(_) => {
                 // (past the re-entrancy cut it is not queued: the fire logs it, scheduler.rs refuse_waiter)
                 if !state.sched.can_defer_event() {
+                    if let Handler::PendingWait(waiter) = &handler {
+                        state.signals.claim_wait(signal, waiter);
+                    }
                     crate::scheduler::refuse_waiter(state);
                     continue;
                 }
                 let price = if resume > 0.0 { crate::cost::RESUMED_SIGNAL_WAIT } else { 0.0 };
-                (JobTarget::Thread(thread), price)
+                let target = match handler {
+                    Handler::Thread(thread) => JobTarget::Thread(thread),
+                    Handler::PendingWait(waiter) => match from {
+                        FireFrom::Tween(tween, playback) => JobTarget::TweenWait { tween, playback, waiter },
+                        FireFrom::Script(_) => JobTarget::Thread((*waiter).clone()),
+                    },
+                    Handler::Connection(_) => unreachable!(),
+                };
+                (target, price)
             }
             // the first handler's thread costs what the kind says
             Handler::Connection(connection) if index == 0 => {
@@ -371,7 +401,13 @@ fn fire_costing_from(
             }
             // the later ones cost less
             Handler::Connection(connection) => {
-                let target = JobTarget::Handler { connection, kind: DispatchKind::ExtraHandler };
+                let kind = DispatchKind::ExtraHandler;
+                let target = match from {
+                    FireFrom::Tween(tween, playback) if !state.signals.is_parallel(connection) => {
+                        JobTarget::TweenHandler { connection, kind, tween, playback }
+                    }
+                    _ => JobTarget::Handler { connection, kind },
+                };
                 let price = resume.min(crate::cost::EXTRA_HANDLER_THREAD);
                 (target, price)
             }
@@ -406,7 +442,7 @@ pub fn fire_event_measured_from(
 ) {
     if let Some(signal) = existing_event(state, id, name) {
         let (queue, resume) = crate::cost::signal_costs(kind);
-        fire_costing_from(state, signal, args, queue, resume, kind, sender_vm);
+        fire_costing_from(state, signal, args, queue, resume, kind, FireFrom::Script(sender_vm));
     }
 }
 

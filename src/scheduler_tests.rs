@@ -432,6 +432,48 @@ fn a_later_immediate_tween_listener_reads_the_state_when_its_call_begins() {
 }
 
 #[test]
+fn nested_tween_completion_reaches_a_wait_and_once_before_the_outer_fire() {
+    let engine = Engine::new(Options { run_context: super::RunContext::Client, mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.signal_mode = scheduler::in_base::SignalMode::Immediate;
+    run(&lua, &engine, r#"
+        local T = game:GetService("TweenService"):Create(Instance.new("NumberValue"), TweenInfo.new(0), {Value = 15})
+        local log, once, first = "", nil, true
+        _G.Read = function() return log end
+        _G.T = T
+        task.spawn(function()
+            local reason = T.Completed:Wait()
+            log ..= "W" .. reason.Name
+            local second = T.Completed:Wait()
+            log ..= "W2" .. second.Name
+        end)
+        once = T.Completed:Once(function(state)
+            assert(not once.Connected)
+            log ..= "O" .. state.Name
+        end)
+        T.Completed:Connect(function(state)
+            if first then
+                first = false
+                assert(once.Connected)
+                T:Cancel()
+                log ..= "/" .. state.Name
+                T:Play()
+                T:Pause()
+            end
+        end)
+        T:Play()
+    "#);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    run(&lua, &engine, r#"
+        assert(_G.Read() == "OCancelledWCancelled/Completed", _G.Read())
+        _G.T:Cancel()
+        assert(_G.Read() == "OCancelledWCancelled/CompletedW2Cancelled", _G.Read())
+    "#);
+}
+
+#[test]
 fn server_tween_goal_follows_the_immediate_heartbeat_and_precedes_the_deferred_one() {
     use scheduler::in_base::SignalMode::{AncestryDeferred, Deferred, Immediate};
     for mode in [Immediate, Deferred, AncestryDeferred] {

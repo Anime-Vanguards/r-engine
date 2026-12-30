@@ -136,7 +136,7 @@ fn a_long_handler_list_fires_as_one_whose_disconnects_are_taken_out() {
                     .into_iter()
                     .map(|handler| match handler {
                         Handler::Connection(id) => id,
-                        Handler::Thread(_) => unreachable!(),
+                        Handler::Thread(_) | Handler::PendingWait(_) => unreachable!(),
                     })
                     .collect();
                 assert_eq!(taken, plain.take(), "round {round}, step {step}: the handlers of a fire, newest first");

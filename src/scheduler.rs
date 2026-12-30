@@ -2557,7 +2557,9 @@ thread_local! {
 impl Scheduler {
     pub fn visit_instance_refs(&self, visit: &mut dyn FnMut(InstanceId)) {
         for queued in self.deferred.iter().chain(self.held.iter()) {
-            if let JobTarget::DisconnectAll(id) | JobTarget::Collection(id) | JobTarget::ResetPlayerGui(id) | JobTarget::TweenHandler { tween: id, .. } = queued.job.target {
+            if let JobTarget::DisconnectAll(id) | JobTarget::Collection(id) | JobTarget::ResetPlayerGui(id)
+                | JobTarget::TweenHandler { tween: id, .. } | JobTarget::TweenWait { tween: id, .. } = queued.job.target
+            {
                 visit(id);
             }
             for value in &queued.job.args {

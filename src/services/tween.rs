@@ -66,21 +66,12 @@ pub fn finish_item(engine: &Engine, states: States, tween: InstanceId, item: Opt
     set_state_item(engine, states, tween, item);
     if let (Some(completed), Some(item)) = (states.completed_event, item) {
         let state = &mut *engine.state.borrow_mut();
-        let first = state.sched.at_once.len();
-        core::fire_event(state, tween, completed, vec![Value::EnumItem(item)]);
-        // A listener can restart or pause the tween. Only subsequent synchronous calls see the new
-        // state. Queued arguments, including the argument of a listener that yields, keep their value.
         if let Some(playback) = states.name
-            && state.sched.at_once.len() > first + 1
             && state.sched.immediate_tweens(engine.options.server())
         {
-            for queued in &mut state.sched.at_once[first + 1..] {
-                if let JobTarget::Handler { connection, kind } = queued.job.target
-                    && !state.signals.is_parallel(connection)
-                {
-                    queued.job.target = JobTarget::TweenHandler { connection, kind, tween, playback };
-                }
-            }
+            core::fire_tween(state, tween, completed, playback, item);
+        } else {
+            core::fire_event(state, tween, completed, vec![Value::EnumItem(item)]);
         }
     }
 }

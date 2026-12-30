@@ -793,13 +793,14 @@ pub fn fire_immediate_costing(lua: &Lua, engine: &Rc<Engine>, signal: SignalId, 
             values.push_back(convert::to_lua(lua, engine, value)?);
         }
         match handler {
-            Handler::Thread(thread) => {
-                if !scheduler::can_resume(engine, &thread) {
+            Handler::Thread(_) | Handler::PendingWait(_) => {
+                let thread = handler.waiting().unwrap();
+                if !scheduler::can_resume(engine, thread) {
                     continue;
                 }
-                scheduler::charge_dispatch_to(lua, engine, &thread, dispatch_price, 0);
+                scheduler::charge_dispatch_to(lua, engine, thread, dispatch_price, 0);
                 dispatched = true;
-                scheduler::resume_ready(lua, engine, &thread, values);
+                scheduler::resume_ready(lua, engine, thread, values);
             }
             Handler::Connection(connection) => {
                 // (a stopped script's connection runs no handler: it disconnects as the signal reaches it, scripts.rs)

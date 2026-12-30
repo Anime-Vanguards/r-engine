@@ -118,6 +118,8 @@ pub enum JobTarget {
     Handler { connection: ConnectionId, kind: DispatchKind },
     /// A later serial Completed listener reads PlaybackState as the immediate call reaches it.
     TweenHandler { connection: ConnectionId, kind: DispatchKind, tween: InstanceId, playback: crate::reflection::NameId },
+    /// A synchronous completion reaches this registration unless a nested call already resumed it.
+    TweenWait { waiter: Rc<LuaThread>, tween: InstanceId, playback: crate::reflection::NameId },
     /// A replicated local replacement removes resetting screens between the two character events.
     ResetPlayerGui(InstanceId),
     /// Destroy's deferred signal cleanup

@@ -394,12 +394,26 @@ impl Signals {
     /// threads leave the chain, and so do :Once() connections (they read disconnected from the fire on, and a second
     /// fire before their handler runs does not reach them: measured, Studio 0.744, tools/parity/probes/signals.luau).
     pub fn take_handlers(&mut self, signal: SignalId) -> Vec<Handler> {
+        self.handlers_for_fire(signal, false)
+    }
+
+    /// A synchronous tween can fire again from an earlier listener. Wait and Once are still
+    /// available to the nested call until one of the dispatches reaches them.
+    #[doc(hidden)]
+    pub fn handlers_for_fire(&mut self, signal: SignalId, synchronous_tween: bool) -> Vec<Handler> {
         // (a frozen signal's fire takes the handlers it had when it froze, those still there: the ones after them stay)
         let later = self.frozen.iter().position(|&(frozen, _)| frozen == signal).map_or(0, |at| self.frozen.swap_remove(at).1);
         let connections = &mut self.connections;
         let entry = &mut self.signals[signal as usize];
         let handlers = &mut entry.handlers;
         let held = handlers.len() - later.min(handlers.len());
+        if synchronous_tween {
+            for handler in &mut handlers[..held] {
+                if let Handler::Thread(thread) = handler {
+                    *handler = Handler::PendingWait(std::rc::Rc::new(thread.clone()));
+                }
+            }
+        }
         // (a long list's disconnected connections are still in it, where they were: [`Self::disconnect`])
         let mut result: Vec<Handler> = if entry.dead == 0 {
             handlers[..held].iter().rev().cloned().collect()
@@ -414,13 +428,14 @@ impl Signals {
                 && (index > held
                     || match handler {
                         Handler::Connection(id) => match connections.get_mut(id.index as usize) {
-                            Some(data) if data.once && data.connected && data.generation == id.generation => {
+                            Some(data) if data.once && data.connected && data.generation == id.generation && (!synchronous_tween || data.parallel) => {
                                 data.fired = true;
                                 false
                             }
                             _ => true,
                         },
                         Handler::Thread(_) => false,
+                        Handler::PendingWait(_) => synchronous_tween,
                     })
         });
         entry.dead = 0;
@@ -431,6 +446,18 @@ impl Signals {
             }
         }
         result
+    }
+
+    /// A thread can wait on the same signal again before the outer fire returns. Match the
+    /// registration, not just the coroutine, so the new wait survives.
+    #[doc(hidden)]
+    pub fn claim_wait(&mut self, signal: SignalId, waiter: &std::rc::Rc<mlua::Thread>) -> bool {
+        let handlers = &mut self.signals[signal as usize].handlers;
+        if let Some(index) = handlers.iter().rposition(|h| matches!(h, Handler::PendingWait(w) if std::rc::Rc::ptr_eq(w, waiter))) {
+            handlers.remove(index);
+            return true;
+        }
+        false
     }
 
     /// Whether `connection` was made with ConnectParallel.
@@ -509,7 +536,7 @@ impl Signals {
     pub fn visit_waiting(&self, visit: &mut dyn FnMut(&mlua::Thread)) {
         for signal in &self.signals {
             for handler in &signal.handlers {
-                if let Handler::Thread(thread) = handler {
+                if let Some(thread) = handler.waiting() {
                     visit(thread);
                 }
             }
@@ -526,7 +553,7 @@ impl Signals {
     /// frozen signal after it froze leave its count ([`Self::freeze`])
     pub fn forget_waiting(&mut self, gone: &rustc_hash::FxHashSet<usize>) {
         for (index, signal) in self.signals.iter_mut().enumerate() {
-            let goes = |handler: &Handler| matches!(handler, Handler::Thread(thread) if gone.contains(&(thread.to_pointer() as usize)));
+            let goes = |handler: &Handler| handler.waiting().is_some_and(|thread| gone.contains(&(thread.to_pointer() as usize)));
             if let Some((_, added)) = self.frozen.iter_mut().find(|(frozen, _)| *frozen as usize == index) {
                 *added -= signal.handlers.iter().rev().take(*added).filter(|handler| goes(handler)).count();
             }
@@ -557,7 +584,7 @@ impl Signals {
                     let data = self.connection(*id)?;
                     data.callback.clone().or_else(|| self.handlers.as_ref()?.raw_get::<Option<mlua::Function>>(id.index as i64 + 1).ok()?)
                 }
-                Handler::Thread(_) => None,
+                Handler::Thread(_) | Handler::PendingWait(_) => None,
             })
             .collect()
     }
