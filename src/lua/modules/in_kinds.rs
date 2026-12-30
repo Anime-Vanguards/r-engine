@@ -143,6 +143,10 @@ pub struct ModuleRecords {
     /// The chunk name a source text's later compiles take: its first compile's
     #[doc(hidden)]
     pub chunk_names: FxHashMap<ChunkKey, Rc<str>>,
+    /// Studio client modules whose source has already paid for preparation on the work clock.
+    /// Kept per client, independently of any bytecode or chunk names the process can reuse.
+    #[doc(hidden)]
+    pub prepared_modules: rustc_hash::FxHashSet<Rc<[u8]>>,
     /// The scripts whose chunk took another's name that way: their own full name as they compiled, and the name their chunk has
     #[doc(hidden)]
     pub shared_chunks: FxHashMap<InstanceId, (Rc<str>, Rc<str>)>,

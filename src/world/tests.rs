@@ -15540,8 +15540,17 @@ fn encoding_calls_cost_what_a_client_spends_on_what_they_handle() {
 /// whose chunk raised costs REQUIRE_FAILED (1.2 to 1.3 ms on a client) as it fails.
 #[test]
 fn requires_cost_what_a_client_spends_loading_a_module() {
+    // A published client receives compiled chunks. A Studio client sees the same loading
+    // cost after its first preparation of each distinct source.
+    check_module_load(false);
+    check_module_load(true);
+}
+
+fn check_module_load(studio: bool) {
     use crate::cost::*;
-    let (lua, engine) = start_play();
+    let engine = Engine::new(Options { mode: "play".into(), studio, ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
     let small = "return 1";
     let large = format!("return 1 --{}", "x".repeat(10_000));
@@ -15573,15 +15582,36 @@ fn requires_cost_what_a_client_spends_loading_a_module() {
         Is("a module's first require", First - Again, {loaded:e}, 0.5e-6)
         -- (beside another first require of the small source: the frame's first require of all pays its call cold)
         local Another = Cost(function() require(Other) end)
+        local Clone = Small:Clone()
+        Clone.Parent = Folder
+        Is("a clone", Cost(function() require(Clone) end) - Another, 0, 1e-9)
         Is("a larger module's", Cost(function() require(Large) end) - Another, {bytes:e}, 1e-9)
         local Failing = Make("error('x')")
         Is("a module that fails", Cost(function() pcall(require, Failing) end), {failed:e}, 10e-6)
+        local SameError = Make("error('x')")
+        Is("a compiled source that failed", Cost(function() pcall(require, SameError) end), {prepared:e}, 10e-6)
         "##,
-            loaded = required(small.len(), false) - REQUIRE_KEPT,
-            bytes = (large.len() - small.len()) as f64 * REQUIRE_LOADED_BYTE,
-            failed = REQUIRE_FAILED[0] + required("error('x')".len(), false),
+            loaded = required(small.len(), false) - REQUIRE_KEPT + if studio { prepare_module(small.as_bytes()) } else { 0.0 },
+            bytes = (large.len() - small.len()) as f64 * REQUIRE_LOADED_BYTE + if studio { prepare_module(large.as_bytes()) } else { 0.0 },
+            failed = REQUIRE_FAILED[0] + required("error('x')".len(), false) + if studio { prepare_module(b"error('x')") } else { 0.0 },
+            prepared = REQUIRE_FAILED[0] + required("error('x')".len(), false),
         ),
     );
+}
+
+#[test]
+fn requires_cost_for_code_excludes_comment_and_literal_contents() {
+    use crate::cost::prepare_module;
+    for (source, tokens) in [
+        ("return 1", 2),
+        ("-- ignored\nreturn 1 --[=[ ]] return nil ]=]", 2),
+        ("return [==[ -- a b ]==], 'a b', `x {a + b}`", 6),
+        ("local n = 0xfe+0b10 n //= 1e-3 return n", 11),
+        ("return 1 .. 'text'", 4),
+    ] {
+        let expected = 47e-6 + source.len() as f64 * 0.417e-9 + tokens as f64 * 169e-9;
+        assert!((prepare_module(source.as_bytes()) - expected).abs() < 1e-12, "{source}");
+    }
 }
 
 /// The spatial grid's units follow the rigid assemblies through random rounds of welds made, destroyed, disabled, re-pointed and

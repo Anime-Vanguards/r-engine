@@ -680,10 +680,10 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
     }
     crate::profiler::caches::miss(crate::profiler::caches::Cache::Requires);
     // JSON modules (Rojo `.json`) evaluate to the decoded value
-    let (json, path, studio_only) = {
+    let (json, path, studio_only, harness) = {
         let state = engine.state.borrow();
         let instance = state.dom.at(module);
-        (instance.has(flags::JSON_MODULE), instance.source_path().cloned(), instance.has(flags::STUDIO_ONLY))
+        (instance.has(flags::JSON_MODULE), instance.source_path().cloned(), instance.has(flags::STUDIO_ONLY), state.dom.harness_owned(module))
     };
     if let Some(path) = &path {
         engine.modules.borrow_mut().files.insert(path.to_string());
@@ -789,7 +789,20 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
     let loading = crate::cost::required(source_len, engine.options.server());
     match compile_in_with(lua, engine, module, chunk_text, precompiled, hash, vm, key.2, true) {
         Ok(chunk) => {
-            engine.state.borrow().sched.charge(loading);
+            // Studio prepares a new source once, before entering the chunk. A second instance
+            // still loads it. File-backed modules must never read a file for the work clock.
+            let mut work = loading;
+            if engine.options.studio
+                && !engine.options.edit_mode()
+                && engine.options.run_context == crate::RunContext::Client
+                && vm == Vm::Game
+                && !harness && !json && !studio_only && path.is_none()
+                && let Source::Local(bytes) = source
+                && engine.modules.borrow_mut().prepared_modules.insert(bytes.clone())
+            {
+                work += crate::cost::prepare_module(&bytes);
+            }
+            engine.state.borrow().sched.charge(work);
             Ok(LuaMultiValue::from_iter([LuaValue::Integer(3), LuaValue::Function(chunk), instance_value(lua, engine, module)?]))
         }
         Err(error) => {
