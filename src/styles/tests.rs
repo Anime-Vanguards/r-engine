@@ -469,6 +469,51 @@ fn a_run_with_no_link_runs_no_pass() {
     }
 }
 
+#[test]
+fn a_style_link_adds_work_to_styled_reads_and_tag_changes() {
+    let (lua, engine) = start_play();
+    let (plain, linked) = lua.load(r#"
+        local Gui = Instance.new("ScreenGui", workspace)
+        local Sheet = Instance.new("StyleSheet", Gui)
+        local Rule = Instance.new("StyleRule", Sheet)
+        Rule.Selector = "Frame::UIStroke"
+        Rule:SetProperty("Thickness", 3)
+        local Link = Instance.new("StyleLink", Gui)
+        Link.StyleSheet = Sheet
+        return Instance.new("Frame", workspace), Instance.new("Frame", Gui)
+    "#).set_environment(crate::test_script::environment(&lua, &engine)).eval::<(LuaValue, LuaValue)>().unwrap();
+    frames(&lua, &engine, 2);
+
+    let [read, other, blank, pseudo, add, remove] = [
+        "F:GetStyled('BackgroundTransparency')", "F:GetStyled('Parent')",
+        "F:GetStyled('BackgroundTransparency', ' ')", "F:GetStyled('Thickness', '::UIStroke')",
+        "F:AddTag('T')", "F:RemoveTag('T')",
+    ].map(|call| lua.load(format!("return function(F) {call} end")).eval::<LuaFunction>().unwrap());
+    let work = engine.state.borrow().sched.work.clone();
+    let charge = |call: &LuaFunction, frame: &LuaValue| {
+        let before = work.get();
+        call.call::<()>(frame.clone()).unwrap();
+        work.get() - before
+    };
+    // Warm both instances and the first and second calls of each member in this frame.
+    for frame in [&plain, &linked] {
+        for _ in 0..3 {
+            for call in [&read, &add, &remove] { charge(call, frame); }
+        }
+    }
+    // The four GetStyled prices include the ordinary call an unlinked Frame pays.
+    let base = charge(&read, &plain);
+    for (call, ns) in [(&read, 200.0), (&other, 105.0), (&blank, 290.0), (&pseudo, 680.0)] {
+        let extra = charge(call, &linked) - base;
+        let expected = ns * 1e-9 - crate::cost::CALL;
+        assert!((extra - expected).abs() < 1e-12, "GetStyled ({ns} ns): {extra} vs {expected}");
+    }
+    for (name, call) in [("AddTag", &add), ("RemoveTag", &remove)] {
+        let extra = (charge(call, &linked) - charge(call, &plain)) * 1e9;
+        assert!((extra - 400.0).abs() < 0.001, "{name}: {extra} ns");
+    }
+}
+
 /// `styles::styled` gives a layer what GetStyled reads where a style gives it, and nothing where the own value differs from the
 /// default; the pass tells the property hooks of each styled value it changes, with `State::styled_write` raised and the new
 /// value readable there, and fires no Changed.

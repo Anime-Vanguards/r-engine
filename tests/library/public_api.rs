@@ -30,13 +30,23 @@ fn the_two_brick_colour_readers_keep_their_public_paths() {
 
 #[test]
 fn the_work_clock_prices_are_available_together() {
+    use r_engine::{ClassId, Reflection};
     use r_engine::cost::{
-        CLONE_LEAF_EMITTER, ISA_NAMECALL, PARENT_LOOSE_EMITTER, find_class, first_sequence_track, font_setter, prepare_sequence, text_input,
+        ANCESTOR_CLASS, ANCESTOR_WHICH, CLONE_LEAF_EMITTER, GET_STYLED_BLANK, GET_STYLED_PSEUDO, GET_STYLED_REACHED,
+        GET_STYLED_UNSTYLED_NAME, GUI_COLOUR, GUI_IMAGE, GUI_NAME, GUI_PLAIN, ISA_NAMECALL, PARENT_LOOSE_EMITTER, Place, TAG_STYLED,
+        ancestor_class, find_class, first_sequence_track, font_setter, name_by_place, name_write, prepare_sequence, text_input, write_by_place,
     };
 
-    let _: [f64; 3] = [CLONE_LEAF_EMITTER, PARENT_LOOSE_EMITTER, ISA_NAMECALL];
+    let _: [f64; 5] = [ANCESTOR_CLASS, ANCESTOR_WHICH, CLONE_LEAF_EMITTER, PARENT_LOOSE_EMITTER, ISA_NAMECALL];
+    let _: [f64; 5] = [GET_STYLED_BLANK, GET_STYLED_PSEUDO, GET_STYLED_REACHED, GET_STYLED_UNSTYLED_NAME, TAG_STYLED];
+    let _: [[[f64; 4]; 2]; 4] = [GUI_COLOUR, GUI_IMAGE, GUI_NAME, GUI_PLAIN];
+    let _: fn(usize, usize, bool, bool) -> f64 = ancestor_class;
     let _: fn(usize, usize, usize) -> f64 = find_class;
     let _: fn(bool, bool) -> f64 = font_setter;
     let _: fn(usize, bool) -> f64 = text_input;
     let _: [fn(usize, usize) -> f64; 2] = [prepare_sequence, first_sequence_track];
+    let _: fn(&str, bool) -> Option<f64> = name_write;
+    type Price = (Place, [f64; 4]);
+    let _: fn(&Reflection, ClassId, bool) -> Option<Price> = name_by_place;
+    let _: fn(&Reflection, ClassId, &str, bool, [f64; 2]) -> Price = write_by_place;
 }
