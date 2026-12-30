@@ -1,4 +1,5 @@
-//! Shared work-clock prices and VM counters. For prices specific to Services or Lualib, see cost/in_services.rs and cost/in_lualib.rs.
+//! Shared work-clock prices and VM counters. Put a price used by only one crate in `cost/in_<crate>.rs`,
+//! beside its other prices. The library re-exports them all in `r_engine::cost`.
 
 use crate::{ClassId, Reflection};
 
@@ -285,17 +286,6 @@ pub fn first_destroyed(reflection: &Reflection, class: ClassId) -> f64 {
 /// copying untouched twins. Keep the existing discount on small copies and on the first 20 reads.
 const WARM_EMITTERS: usize = 20;
 
-/// Removing the attributes from three otherwise unchanged templates saved a median 0.592 us per
-/// key in Studio, across first and repeated copies. Count the keys on the resulting instances.
-pub const CLONE_ATTRIBUTE: f64 = 0.60e-6;
-
-/// One Folder in a playing client's script clone. On 0.751, reading all 217 names just before
-/// the copy changed its time by +3.7 and -3.1 us across two clients. Include the read here.
-pub const CLONE_FOLDER: f64 = 1.13e-6;
-
-/// Extra time copying one of the measured GUI classes in a playing client's script.
-pub const CLONE_WIDGET: f64 = 2.00e-6;
-
 /// What cloning an instance a frame has not touched adds to [`cloned`]: the copy reads every property of a template no code has
 /// touched since an earlier frame (castprobe: a twin template's clone less the same template cloned again, per instance it holds: a
 /// part 1.8 us, a MeshPart 4.0, a particle emitter 1.8, a beam 1.5, a trail 1.7, a decal 1.9, a mesh 0.9, a light 0.5, an
@@ -347,7 +337,7 @@ pub const PIVOT_COLD_ATTACHED: f64 = 0.6e-6;
 pub const BULK_COLD_PART: f64 = 1.25e-6;
 pub const BULK_COLD_EMITTER: f64 = 0.28e-6;
 /// What the frame's first PivotTo or BulkMoveTo of parts the frame before touched too adds (a script that places them every frame): the
-/// call, and each part it looks at. The sessions of [`PIVOT_KEPT`]: the frame's first call less a second right after it, at the speed
+/// call, and each part it looks at. The sessions of `PIVOT_KEPT`: the frame's first call less a second right after it, at the speed
 /// of cold data in that session (coldprobe's rows against those on record, 1.38 times slower): PivotTo to the pivot a model has 2.55
 /// us and 0.28 a part, a stud away 2.9 and 0.61;
 /// BulkMoveTo 1.4 and 0.24 where they are, 2.2 and 0.51 a stud away. The model's own first touch pays 0.4 of a
@@ -1711,22 +1701,6 @@ pub fn read_property_extra(property: &str) -> f64 {
     }
 }
 
-/// What ContentProvider:PreloadAsync spends before it waits for anything (animation/mod.rs preload_items): the call beyond its own
-/// Luau here, each instance it looks at (the listed ones and all below them), each image and each mesh they hold. A rendered client
-/// (0.751, three sessions; os.clock around calls whose assets were in or known to fail, the second call of a frame, at the speed of
-/// the session's own loops; medians): a Folder 2.8 us, with 10, 100 and 1,000 Folders under it 3.6, 9.3 and 68, as many Parts the same;
-/// a Decal of one image 6.7, 10 and 100 of them 26 and 202, so whatever is fetched adds once to its call; 10 ParticleEmitters of one
-/// image 32, 10 SpecialMeshes 209; a Sound 160 to 254, 170 in the middle, 10 of them 1,047 to 1,983, 1,166 in the middle. A list of 1,
-/// 10 and 100 ids 8.5, 29 and 208: images too.
-pub const PRELOAD_CALL: f64 = 1.5e-6;
-pub const PRELOAD_LOOKED: f64 = 0.066e-6;
-pub const PRELOAD_FETCH: f64 = 2.0e-6;
-pub const PRELOAD_IMAGE: f64 = 1.97e-6;
-pub const PRELOAD_EMITTER: f64 = 0.6e-6;
-pub const PRELOAD_MESH: f64 = 20.0e-6;
-pub const PRELOAD_SOUND: f64 = 111.0e-6;
-pub const PRELOAD_FIRST_SOUND: f64 = 54.0e-6;
-
 /// What a string read adds (Name, ClassName, Text, Image: 37.5-40.3 ns in all) and an Instance read (Parent, PrimaryPart,
 /// LocalPlayer: 35.1-46.9): [`read_value`]'s, and the Name, ClassName and Parent reads the Instance API serves itself
 pub const READ_STRING_EXTRA: f64 = 12.0e-9;
@@ -2608,7 +2582,7 @@ pub const DELAYED: f64 = 0.14e-6;
 /// share kept as the playtest measured it)
 pub const BULK_MOVED: f64 = 0.88e-6;
 pub const BULK_MOVED_ALL_EVENTS: f64 = 2.58e-6;
-/// ... a part it is given the CFrame it has (the sessions of [`PIVOT_KEPT`], FireCFrameChanged): the frame's second call 0.091 us a
+/// ... a part it is given the CFrame it has (the sessions of `PIVOT_KEPT`, FireCFrameChanged): the frame's second call 0.091 us a
 /// part, 0.078 in the other two sessions, against 1.04 a stud away
 pub const BULK_KEPT: f64 = 0.085e-6;
 /// BulkMoveTo's part list read (world/mod.rs bulk_moves; the sessions of [`IGNORE_LISTED`]): each entry 43 ns on a call that then
@@ -2703,42 +2677,6 @@ pub const JOIN_PART: f64 = 2.0e-6;
 pub const JOIN_CANDIDATE: f64 = 1.1e-6;
 pub const JOIN_OUTSIDER: f64 = 3.5e-6;
 pub const JOIN_WELDING: f64 = 50e-6;
-/// Model:PivotTo, a part it moves (client: 0.48 us in the workspace; 0.15 a call), a Part:PivotTo 1.14 us
-/// (the parity bench, a rendered client of a game's match place: Model:PivotTo of 10 parts 10.65 us, Part:PivotTo 1.14); the
-/// call's own 0.4 to 0.8 us in the sessions of [`PIVOT_KEPT`], where models of one part tell it apart
-pub const PIVOT_PART: f64 = 1.05e-6;
-/// ... a part it moves whose assembly holds another part it moves: a client moves the assembly once, and the parts joined to its root
-/// follow (client 0.751, four sessions; models of 5, 20 and 60 parts, the first anchored and the rest welded to it, a stud away, the
-/// second call of a frame at the speed of the session's own loops: 3.2, 7.2 and 21 us, where models of as many anchored parts take
-/// 7.1, 30 and 115; Weld, WeldConstraint and Motor6D alike): 0.22 of an anchored part's.
-pub const PIVOT_CARRIED: f64 = 0.24e-6;
-pub const PIVOT_BASE: f64 = 0.5e-6;
-/// ... out of the workspace, a part (a CFrame write there 0.16 us, and the walk)
-pub const PIVOT_LOOSE: f64 = 0.20e-6;
-/// The first PivotTo of an unparented client model builds offsets, even for an unchanged pivot.
-pub const PIVOT_OFFSET_PART: f64 = 0.12e-6;
-pub const PIVOT_OFFSET_MODEL: f64 = 0.37e-6;
-pub const PIVOT_SINGLE: f64 = 1.14e-6;
-/// ... a part it leaves where it is, in the Workspace or out of it: a PivotTo to the pivot a model already has changes no part, and a
-/// client pays each for the look alone (client 0.751; models of 1, 5, 20 and 60 anchored parts, PivotTo twice in every frame, os.clock
-/// around each, the median of 390 frames; put at the bench's speed by its own loops in the same session, 1.45 times slower there): the
-/// second call 0.76 us and 0.075 a part, to a pivot a stud away 0.39 and 1.07. Two more sessions, ten calls in one frame, 0.066 a part.
-/// The frame's first call: [`PIVOT_AGAIN_CALL`].
-pub const PIVOT_KEPT: f64 = 0.07e-6;
-/// ... each descendant of the model that is no part, which its walk looks at (a playing client, Studio 0.747, headless;
-/// os.clock around single Model:PivotTo calls of a Model holding one anchored part with N = 1,000 and 10,000 Folders, Attachments
-/// or Welds under it, the median of 15 samples, less the same call with none: 11.0 to 11.9 ns each whatever their class; 2026-11-24)
-pub const PIVOT_DESCENDANT: f64 = 11.3e-9;
-/// Model:ScaleTo, an instance it looks at, and what a real rescale adds for the ones it rewrites (client, 100
-/// Parts: to the scale they have 0.19 us each; a rescale in the workspace 1.16, out of the DataModel 0.28; a
-/// fallback rig's 225 ScaleTo(1) out of it: a rig of 1 MeshPart, 7 Bones and 19
-/// Attachments 14.7 us, a rig of 7 Parts, 6 Motor6Ds and 19 Attachments 26.9 us, which an Attachment or
-/// Bone at 0.54 and a Motor6D at 2.0 us fit)
-pub const SCALE_SCANNED: f64 = 0.19e-6;
-pub const SCALE_PART_PLACED: f64 = 0.97e-6;
-pub const SCALE_PART_LOOSE: f64 = 0.09e-6;
-pub const SCALE_ATTACHMENT: f64 = 0.35e-6;
-pub const SCALE_JOINT: f64 = 1.8e-6;
 /// Model:GetPivot / GetScale / GetBoundingBox (CFrame return: 35 ns beyond the call) and GetExtentsSize (native Vector3 return: 8 ns)
 pub const MODEL_QUERY: f64 = 0.035e-6;
 pub const MODEL_EXTENTS_QUERY: f64 = 0.008e-6;
@@ -3525,106 +3463,11 @@ pub fn decompressed(output: usize) -> f64 {
     (0.44e-6 - ENCODING_COUNTED) + output.min(1024) as f64 * 1.35e-9 + output.saturating_sub(1024) as f64 * 0.3e-9
 }
 
-/// A ModuleScript's first require, which loads its chunk (lua/modules.rs require_begin), beyond the chunk's own run, in seconds: by the
-/// run context ([`REQUIRE_LOADED`]: a client, a server) and a byte of the module's source ([`REQUIRE_LOADED_BYTE`]). A playing client
-/// and a server (Studio 0.747, two client sessions and one of the server, at identity 4; os.clock around single requires
-/// of new ModuleScripts, the median of 9 less the empty call, beside part writes in the same sample) whose source the engine had
-/// compiled before (another ModuleScript of the same source, or a Clone of a required one: the bytecode a client is sent for a game's
-/// modules, which it never compiles): a module of 21 bytes 3.0 to 15.7 us on the client (three sessions) and 3.7 to 7.6 on the
-/// server (two), 904 bytes (10 functions) 6.0 to 13.1 and 6.3 to 8.6, 9 KB (100 functions) 23 to 36 and 25 to 35, 94 KB (1,000) 131
-/// to 181 and 175 to 214, 17 KB (1,000 assignments) 52 to 81 and 60 to 72, of which r-engine's chunk counts 0.1 to 9.4
-/// (fitted on the sessions' geometric means, within x0.83 to x1.17 past 1 KB). A source the engine had not compiled cost a client 42 to 48 us at 21 bytes and 6.9 to 8.7 ms at 94 KB (the server
-/// 20 us and 7.3 ms, about 70 ns a byte). See [`prepare_module`] for a playing Studio client's first use of a source.
-pub const REQUIRE_LOADED: [f64; 2] = [9.0e-6, 6.0e-6];
-pub const REQUIRE_LOADED_BYTE: f64 = 1.7e-9;
-/// What a module's first require of `bytes` of source costs ([`REQUIRE_LOADED`]), on a server or not
-pub fn required(bytes: usize, server: bool) -> f64 {
-    REQUIRE_LOADED[usize::from(server)] + bytes as f64 * REQUIRE_LOADED_BYTE
-}
-
-/// Preparation beyond loading a distinct in-memory ModuleScript source in Studio play.
-/// In three 0.751 clients the first require of 64 KiB of functions took 3.9 ms to enter the chunk,
-/// whitespace or a comment 0.17 to 0.20 ms, an identical sibling or clone about 0.10 ms either way.
-/// Three Studio servers gave a similar gap of 4.0 to 4.6 ms between uncalled functions and a comment
-/// after subtracting the sibling and clone times (docs/engine.md, server671).
-/// First less sibling and clone, at 128 and 65536 bytes, in seconds. The token count approximates
-/// the amount of code, without charging for the contents of strings as if they were instructions.
-pub fn prepare_module(source: &[u8]) -> f64 {
-    47e-6 + source.len() as f64 * 0.417e-9 + module_tokens(source) as f64 * 169e-9
-}
-
-fn module_tokens(mut text: &[u8]) -> usize {
-    // Both block comments and long literals use a matching number of equals signs.
-    fn long(text: &[u8]) -> Option<&[u8]> {
-        let body = text.strip_prefix(b"[")?;
-        let equals = body.iter().take_while(|&&c| c == b'=').count();
-        let mut rest = body[equals..].strip_prefix(b"[")?;
-        while let Some(at) = rest.iter().position(|&c| c == b']') {
-            rest = &rest[at + 1..];
-            if rest.get(equals) == Some(&b']') && rest.starts_with(&body[..equals]) {
-                return Some(&rest[equals + 1..]);
-            }
-        }
-        Some(&[])
-    }
-
-    let mut count = 0;
-    while let Some((&c, tail)) = text.split_first() {
-        if c.is_ascii_whitespace() {
-            text = tail;
-            continue;
-        }
-        if let Some(comment) = text.strip_prefix(b"--") {
-            text = long(comment).unwrap_or_else(|| comment.iter().position(|&b| b == b'\n').map_or(&[][..], |n| &comment[n + 1..]));
-            continue;
-        }
-        count += 1;
-        if let Some(rest) = long(text) {
-            text = rest;
-        } else if matches!(c, b'\'' | b'"' | b'`') {
-            text = tail;
-            while let Some((&next, rest)) = text.split_first() {
-                text = rest;
-                if next == c {
-                    break;
-                }
-                if next == b'\\' && !text.is_empty() {
-                    text = &text[1..];
-                }
-            }
-        } else if c.is_ascii_alphabetic() || c == b'_' {
-            let n = tail.iter().take_while(|&&b| b.is_ascii_alphanumeric() || b == b'_').count();
-            text = &tail[n..];
-        } else if c.is_ascii_digit() || c == b'.' && tail.first().is_some_and(u8::is_ascii_digit) {
-            // Valid input only, after compilation. A sign belongs to a decimal exponent.
-            let decimal = !matches!(text, [b'0', b'x' | b'X' | b'b' | b'B', ..]);
-            let mut n = 1;
-            while let Some(&next) = text.get(n) {
-                if !(next.is_ascii_alphanumeric() || matches!(next, b'.' | b'_')
-                    || decimal && matches!(next, b'+' | b'-') && matches!(text[n - 1], b'e' | b'E'))
-                {
-                    break;
-                }
-                n += 1;
-            }
-            text = &text[n..];
-        } else {
-            let n = match text {
-                [b'.', b'.', b'.' | b'=', ..] | [b'/', b'/', b'=', ..] => 3,
-                [b'.', b'.', ..] | [b':', b':', ..] | [b'-', b'>', ..] | [b'/', b'/', ..] => 2,
-                [b'~' | b'+' | b'*' | b'/' | b'%' | b'^' | b'<' | b'>' | b'=' | b'-', b'=', ..] => 2,
-                _ => 1,
-            };
-            text = &text[n..];
-        }
-    }
-    count
-}
-/// A require of a module already loaded (its value kept), beyond the call: the same sessions, 200 requires a sample, 0.090 to 0.10 us
+/// A require of a module already loaded (its value kept), beyond the call: the sessions of `REQUIRE_LOADED`, 200 requires a sample, 0.090 to 0.10 us
 /// on the client and 0.094 to 0.098 on the server
 pub const REQUIRE_KEPT: f64 = 0.085e-6;
 /// A module whose chunk raised, which a client reports as it fails the module ("Requested module experienced an error while
-/// loading"), beyond the error ([`SCRIPT_ERROR`]) and the load ([`REQUIRE_LOADED`]), on a client and a server: the same sessions,
+/// loading"), beyond the error ([`SCRIPT_ERROR`]) and the load (`REQUIRE_LOADED`), on a client and a server: the same sessions,
 /// `pcall(require, m)` of a new module whose chunk raises 1,212 to 1,333 us on the client (1,183 when its source had been compiled
 /// before) and 1,328 to 1,732 on the server.
 pub const REQUIRE_FAILED: [f64; 2] = [1.17e-3, 1.3e-3];
@@ -3659,10 +3502,6 @@ pub const MOUNTED_NESTED_GUI: f64 = 1.869e-6;
 
 /// Per eligible TextLabel on the same entry, independently of nesting and of changing Text.
 pub const MOUNTED_LABEL: f64 = 1.75e-6;
-
-/// Extra work when a server script parents an unparented Model or Folder into Workspace.
-/// The crossing and first-entry charges already cover its root.
-pub const SERVER_TREE_DESCENDANT: f64 = 0.60e-6;
 
 /// Lettered input to automatic text lookup, including non-ASCII letters.
 #[inline]
@@ -3866,7 +3705,7 @@ pub fn views_followed(taken: usize, kept: usize) -> f64 {
 }
 
 /// A script's write of a Sound's TimePosition or PlaybackSpeed (world/sound.rs script_write), `[client, server]` (index by
-/// `usize::from(server)`, as [`REQUIRE_LOADED`]): a playing client and its server (Studio 0.747, headless; seven sessions
+/// `usize::from(server)`, as `REQUIRE_LOADED`): a playing client and its server (Studio 0.747, headless; seven sessions
 /// of each; os.clock around 700-20,000 writes a sample alternating two values or writing the one held, the median of 15 less an empty
 /// loop; a Sound playing, paused and stopped, with a looped asset loaded and with none). TimePosition: a seek whatever it stores
 /// (the value it holds: a client 0.29-0.31 us, a server 0.55-0.70; no Changed), more when it changes (0.36-0.41 and 0.70-1.08) and
@@ -3878,22 +3717,6 @@ pub const SOUND_TIME_POSITION_CHANGED: [f64; 2] = [0.39e-6, 0.82e-6];
 pub const SOUND_TIME_POSITION_HEARD: [f64; 2] = [0.55e-6, 0.96e-6];
 pub const SOUND_SPEED_CHANGED: [f64; 2] = [0.125e-6, 0.37e-6];
 pub const SOUND_SPEED_HEARD: [f64; 2] = [0.18e-6, 0.43e-6];
-
-/// Server Script writes to an unloaded Sound, in multiples of a held Volume write. Studio 0.751.0.7511587, three sessions
-/// with no client and three with one, median of 31 samples less an empty loop. In the Workspace, playing, paused or stopped,
-/// a held seek cost 6.09-6.77 with nobody connected and 10.07-10.66 with a client. Changing speed cost 5.85-6.09 and
-/// 6.83-7.21. Outside the DataModel even a seek costs little. The columns are held seek, changed seek and changed speed.
-/// These are whole prices, including replication. A held speed and NaN keep the quiet price in script_write.
-#[doc(hidden)]
-pub fn unloaded_sound_write(time: bool, changed: bool, replicated: Option<bool>, inside: bool) -> f64 {
-    let [held, seek, speed] = match replicated {
-        Some(false) => [6.4, 10.0, 6.0],
-        Some(true) => [10.2, 14.6, 7.1],
-        None if inside => [5.9, 7.8, 2.4],
-        None => [1.1, 1.5, 1.4],
-    };
-    WRITE_QUIET * if !time { speed } else if changed { seek } else { held }
-}
 
 /// A script's write of another of a Sound's members that changes it (world/sound.rs write_price; one that changes nothing is
 /// [`WRITE_QUIET`] on either side), `[client, server]` in us, measured as [`SOUND_TIME_POSITION_WRITE`] (four sessions of each): Volume
@@ -3974,7 +3797,7 @@ pub fn replicated_write(reflection: &Reflection, class: ClassId, property: &str,
 }
 
 /// Whether a member's write is priced by its measurement on each side, whole: a Sound's TimePosition and PlaybackSpeed
-/// ([`SOUND_TIME_POSITION_WRITE`], [`unloaded_sound_write`]) and [`sound_write`]'s members, and [`measured_write`]'s. The generic
+/// ([`SOUND_TIME_POSITION_WRITE`], `unloaded_sound_write`) and [`sound_write`]'s members, and [`measured_write`]'s. The generic
 /// place and replication charges do not apply.
 pub fn measured_whole(class: &str, property: &str) -> bool {
     (class == "Sound" && (matches!(property, "TimePosition" | "PlaybackSpeed") || sound_write(property, false, true).is_some()))

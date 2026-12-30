@@ -76,6 +76,7 @@ pub mod cost {
 
     pub use r_engine_base::cost::*;
     pub use r_engine_lualib::cost::in_lualib::*;
+    pub use r_engine_motion::cost::in_motion::*;
     pub use r_engine_services::cost::in_services::*;
 }
 pub mod derived {

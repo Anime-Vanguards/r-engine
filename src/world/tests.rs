@@ -7423,7 +7423,7 @@ fn link_changes_keep_components_as_fresh_walks_do() {
     }
 }
 
-/// Model:PivotTo pays for each descendant it looks at that is no part (cost.rs PIVOT_DESCENDANT, a client's 11.3 ns), beyond what
+/// Model:PivotTo pays for each descendant it looks at that is no part (cost::PIVOT_DESCENDANT, a client's 11.3 ns), beyond what
 /// it pays for the parts it moves: a Model holding a part with 1,000 Welds, Folders and Attachments under it, against one holding
 /// a lone part.
 #[test]
@@ -7497,7 +7497,7 @@ fn pivot_to_pays_for_the_descendants_it_looks_at() {
     run(&lua, &engine, &format!("assert(math.abs(shared.Extra - {want:e}) < 1e-9, `PivotTo cost {{shared.Extra}} s more with 1,000 descendants, not {want:e}`)"));
 }
 
-/// A part that a move leaves where it is costs the look alone (cost.rs PIVOT_KEPT and BULK_KEPT, client 0.751: PivotTo to the pivot
+/// A part that a move leaves where it is costs the look alone (cost::PIVOT_KEPT and BULK_KEPT, client 0.751: PivotTo to the pivot
 /// a model of 60 parts already has 7.9 us a call against 117 a stud away, BulkMoveTo 9.2 against 110): 99 parts more, put
 /// where they are and a stud up, by PivotTo and by BulkMoveTo.
 #[test]
@@ -7561,7 +7561,7 @@ fn a_part_a_move_leaves_where_it_is_costs_the_look_alone() {
     }
 }
 
-/// A PivotTo's part that follows its assembly's root costs less than one that moves by itself (cost.rs PIVOT_CARRIED, client 0.751:
+/// A PivotTo's part that follows its assembly's root costs less than one that moves by itself (cost::PIVOT_CARRIED, client 0.751:
 /// 19 parts welded to the first of their model 7.2 us, 19 anchored ones 30), and the frame's first PivotTo of parts the frame before
 /// moved too pays each moved part more (PIVOT_AGAIN_MOVED, PIVOT_AGAIN_CARRIED).
 #[test]
@@ -15569,7 +15569,7 @@ fn encoding_calls_cost_what_a_client_spends_on_what_they_handle() {
     );
 }
 
-/// A module's first require loads its chunk (cost.rs REQUIRE_LOADED and REQUIRE_LOADED_BYTE: a playing client 9.7 to 15.7 us for a
+/// A module's first require loads its chunk (cost::REQUIRE_LOADED and REQUIRE_LOADED_BYTE: a playing client 9.7 to 15.7 us for a
 /// 21-byte module, 131 to 169 for 94 KB, a server 5.4 to 7.6 at 21 bytes), a module required again costs REQUIRE_KEPT, and a module
 /// whose chunk raised costs REQUIRE_FAILED (1.2 to 1.3 ms on a client) as it fails.
 #[test]

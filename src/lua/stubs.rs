@@ -698,7 +698,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         super::lua_fn(lua, move |_, ()| {
             let hooks = e.hooks.borrow();
             let mut state = e.state.borrow_mut();
-            // (how many of the parts it moved an assembly carried: cost.rs PIVOT_CARRIED)
+            // (how many of the parts it moved an assembly carried: cost::PIVOT_CARRIED)
             Ok(crate::world::joints::end_batch(&mut state, &e.reflection, &hooks))
         })?,
     )?;

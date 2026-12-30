@@ -252,7 +252,7 @@ local function Together(Kind, Body)
 	end
 	return Carried
 end
--- What a PivotTo's moved parts cost (cost.rs PIVOT_PART, PIVOT_CARRIED, PIVOT_LOOSE, and PIVOT_AGAIN_MOVED for a frame's first move of
+-- What a PivotTo's moved parts cost (cost::PIVOT_PART, PIVOT_CARRIED, PIVOT_LOOSE, and PIVOT_AGAIN_MOVED for a frame's first move of
 -- them): Moved of them, Carried of which followed their assembly.
 local function PivotMoved(Self, Moved, Carried)
 	Carried = math.min(Carried, Moved)
@@ -300,7 +300,7 @@ Method("PVInstance", "PivotTo", Priced(function(Self, Target) if typeof(Target) 
 			local _
 			Below, _, Kept = MoveDescendants(Self, function(At) return Delta * At end, GetPivotInner, true)
 		end)
-		-- (put where it is, a part costs what one of a model's does: cost.rs PIVOT_KEPT)
+		-- (put where it is, a part costs what one of a model's does: cost::PIVOT_KEPT)
 		Charge((if To == From then Cost.PivotKept else Cost.PivotSingle) + Kept * Cost.PivotKept + PivotMoved(Self, Below, Carried))
 	elseif Self:IsA("Camera") then
 		Self.CFrame = Target -- (measured, custom_event_receivers.luau: its Focus and a part below it stay where they are)

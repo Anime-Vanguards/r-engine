@@ -96,7 +96,7 @@ pub fn preload_items(
             }
             uris.push((!held.is_empty()).then_some(held));
         }
-        // (the call's own work, once: a call that waits asks again each frame; cost.rs PRELOAD_CALL and after)
+        // (the call's own work, once: a call that waits asks again each frame; cost::PRELOAD_CALL and after)
         if again {
             let first = state.sched.touched.borrow_mut().first_path(crate::cost::Path::Preload);
             let seconds = first

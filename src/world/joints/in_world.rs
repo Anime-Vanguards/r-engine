@@ -600,7 +600,7 @@ pub fn move_roots(state: &mut State, reflection: &Reflection, hooks: &Hooks) {
 
 /// The batch ends: each assembly it touched settles from its root. The call (whose engine Luau prices itself) is charged each part
 /// carried that it did not write and each joint between an assembly it wrote and another (cost.rs assembly_moved). Returns how many of the
-/// parts it wrote are in the assembly of another it wrote (a PivotTo's price: cost.rs PIVOT_CARRIED).
+/// parts it wrote are in the assembly of another it wrote (a PivotTo's price: cost::PIVOT_CARRIED).
 #[doc(hidden)]
 pub fn end_batch(state: &mut State, reflection: &Reflection, hooks: &Hooks) -> usize {
     if state.joints.batch > 1 {

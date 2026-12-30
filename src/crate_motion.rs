@@ -40,7 +40,12 @@ pub mod census {
 }
 pub use r_engine_base::client_profile;
 pub use r_engine_base::content_id;
-pub use r_engine_base::cost;
+pub mod cost {
+    pub use r_engine_base::cost::*;
+    #[doc(hidden)]
+    pub mod in_motion;
+    pub use in_motion::*;
+}
 pub use r_engine_base::data;
 pub mod derived {
     pub use r_engine_anim::derived::in_anim;

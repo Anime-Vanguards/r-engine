@@ -12087,7 +12087,7 @@ fn preload_of_a_mesh_part_counts_the_mesh_and_texture_once_each() {
     assert!((textured - loaded - crate::cost::PRELOAD_IMAGE).abs() < 1e-10);
 }
 
-/// PreloadAsync pays for every instance it looks at and every image and mesh they hold (cost.rs PRELOAD_LOOKED and after), and a
+/// PreloadAsync pays for every instance it looks at and every image and mesh they hold (cost::PRELOAD_LOOKED and after), and a
 /// frame's first call for its code running cold (Path::Preload).
 #[test]
 fn a_preload_pays_for_what_it_looks_at() {
@@ -12128,7 +12128,7 @@ fn a_preload_pays_for_what_it_looks_at() {
     }
 }
 
-/// What it asks for once more costs again: images, an emitter's, meshes and sounds, and the first of a call (cost.rs PRELOAD_FETCH and after).
+/// What it asks for once more costs again: images, an emitter's, meshes and sounds, and the first of a call (cost::PRELOAD_FETCH and after).
 #[test]
 fn a_preload_pays_for_what_it_asks_for() {
     let (lua, engine) = start();

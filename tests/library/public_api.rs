@@ -32,12 +32,27 @@ fn the_two_brick_colour_readers_keep_their_public_paths() {
 fn the_work_clock_prices_are_available_together() {
     use r_engine::{ClassId, Reflection};
     use r_engine::cost::{
-        ANCESTOR_CLASS, ANCESTOR_WHICH, CLONE_LEAF_EMITTER, GET_STYLED_BLANK, GET_STYLED_PSEUDO, GET_STYLED_REACHED,
-        GET_STYLED_UNSTYLED_NAME, GUI_COLOUR, GUI_IMAGE, GUI_NAME, GUI_PLAIN, ISA_NAMECALL, PARENT_LOOSE_EMITTER, Place, TAG_STYLED,
-        ancestor_class, find_class, first_sequence_track, font_setter, name_by_place, name_write, prepare_sequence, text_input, write_by_place,
+        ANCESTOR_CLASS, ANCESTOR_WHICH, CLONE_ATTRIBUTE, CLONE_FOLDER, CLONE_LEAF_EMITTER, CLONE_WIDGET,
+        GET_STYLED_BLANK, GET_STYLED_PSEUDO, GET_STYLED_REACHED,
+        GET_STYLED_UNSTYLED_NAME, GUI_COLOUR, GUI_IMAGE, GUI_NAME, GUI_PLAIN, ISA_NAMECALL, PARENT_LOOSE_EMITTER, Place,
+        PIVOT_BASE, PIVOT_CARRIED, PIVOT_DESCENDANT, PIVOT_KEPT, PIVOT_LOOSE, PIVOT_OFFSET_MODEL, PIVOT_OFFSET_PART, PIVOT_PART, PIVOT_SINGLE,
+        PRELOAD_CALL, PRELOAD_EMITTER, PRELOAD_FETCH, PRELOAD_FIRST_SOUND, PRELOAD_IMAGE, PRELOAD_LOOKED, PRELOAD_MESH, PRELOAD_SOUND,
+        REQUIRE_LOADED, REQUIRE_LOADED_BYTE, SCALE_ATTACHMENT, SCALE_JOINT, SCALE_PART_LOOSE, SCALE_PART_PLACED, SCALE_SCANNED,
+        SERVER_TREE_DESCENDANT, TAG_STYLED,
+        ancestor_class, find_class, first_sequence_track, font_setter, name_by_place, name_write, prepare_module, prepare_sequence,
+        required, text_input, unloaded_sound_write, write_by_place,
     };
 
     let _: [f64; 5] = [ANCESTOR_CLASS, ANCESTOR_WHICH, CLONE_LEAF_EMITTER, PARENT_LOOSE_EMITTER, ISA_NAMECALL];
+    let _: [f64; 4] = [CLONE_ATTRIBUTE, CLONE_FOLDER, CLONE_WIDGET, SERVER_TREE_DESCENDANT];
+    let _: [f64; 9] = [PIVOT_BASE, PIVOT_CARRIED, PIVOT_DESCENDANT, PIVOT_KEPT, PIVOT_LOOSE, PIVOT_OFFSET_MODEL, PIVOT_OFFSET_PART, PIVOT_PART, PIVOT_SINGLE];
+    let _: [f64; 5] = [SCALE_ATTACHMENT, SCALE_JOINT, SCALE_PART_LOOSE, SCALE_PART_PLACED, SCALE_SCANNED];
+    let _: [f64; 2] = REQUIRE_LOADED;
+    let _: f64 = REQUIRE_LOADED_BYTE;
+    let _: fn(usize, bool) -> f64 = required;
+    let _: fn(&[u8]) -> f64 = prepare_module;
+    let _: fn(bool, bool, Option<bool>, bool) -> f64 = unloaded_sound_write;
+    let _: [f64; 8] = [PRELOAD_CALL, PRELOAD_EMITTER, PRELOAD_FETCH, PRELOAD_FIRST_SOUND, PRELOAD_IMAGE, PRELOAD_LOOKED, PRELOAD_MESH, PRELOAD_SOUND];
     let _: [f64; 5] = [GET_STYLED_BLANK, GET_STYLED_PSEUDO, GET_STYLED_REACHED, GET_STYLED_UNSTYLED_NAME, TAG_STYLED];
     let _: [[[f64; 4]; 2]; 4] = [GUI_COLOUR, GUI_IMAGE, GUI_NAME, GUI_PLAIN];
     let _: fn(usize, usize, bool, bool) -> f64 = ancestor_class;
