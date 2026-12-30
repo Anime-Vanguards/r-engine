@@ -1677,6 +1677,8 @@ impl Touched {
 /// Luau that reads it, in the parity bench. What the value is adds to it: [`read_value`].
 pub const READ: f64 = 0.0315e-6;
 
+const READ_VECTOR2_EXTRA: f64 = 11.0e-9;
+
 /// What a read of `value` adds to [`READ`]: the engine makes a new value for most types on each read (the same bench: a CFrame
 /// 45.8-53.6 ns in all, a Color3 40.5-42.5, a NumberSequence or ColorSequence 61.4-66.1, a UDim2 41.0, a Vector2 40.3, a string 37.5-40.3,
 /// an Instance 35.1-46.9, an EnumItem 40.0; a Vector3 is the VM's own value and costs nothing more).
@@ -1687,7 +1689,7 @@ pub fn read_value(value: Option<&crate::Value>) -> f64 {
         Some(Value::String(_)) => READ_STRING_EXTRA,
         Some(Value::EnumItem(_)) => 11.0e-9,
         Some(Value::Instance(_) | Value::NoInstance) => READ_INSTANCE_EXTRA,
-        Some(Value::Vector2(_)) => 11.0e-9,
+        Some(Value::Vector2(_)) => READ_VECTOR2_EXTRA,
         Some(Value::Color3(_)) => 19.0e-9,
         Some(Value::UDim(_) | Value::UDim2(_) | Value::Rect(_) | Value::NumberRange(_) | Value::Font(_) | Value::Content(_)) => 12.0e-9,
         Some(Value::NumberSequence(_) | Value::ColorSequence(_)) => 40.0e-9,
@@ -1698,10 +1700,13 @@ pub fn read_value(value: Option<&crate::Value>) -> f64 {
     }
 }
 
-/// What a computed property getter (`derived.rs`, `world/mod.rs`) adds beyond [`READ`]: Euler decomposition for
-/// `Orientation` / `Rotation` and parent CFrame composition for Attachment `World*` reads.
+/// What a computed property getter adds beyond [`READ`]. A playing client checks the GUI layout even
+/// when nothing moved (Studio 0.751, AbsoluteRotation about 15 ns beyond Rotation). Its rectangle
+/// getters also return a Vector2 through the computed path, which skips [`read_value`].
 pub fn read_property_extra(property: &str) -> f64 {
     match property {
+        "AbsolutePosition" | "AbsoluteSize" => 15.0e-9 + READ_VECTOR2_EXTRA,
+        "AbsoluteRotation" => 15.0e-9,
         "Orientation" | "Rotation" | "WorldOrientation" | "WorldRotation" => 17.0e-9,
         "WorldPosition" | "WorldAxis" | "WorldSecondaryAxis" => 10.0e-9,
         "WorldCFrame" => 36.0e-9,

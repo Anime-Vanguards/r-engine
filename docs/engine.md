@@ -458,6 +458,8 @@ The render step: `BindToRenderStep` callbacks → `TweenService` step → single
 
 `os.clock`, `tick`, `DateTime`, `elapsedTime`, and `GetServerTimeNow` advance within each frame by deterministic, client-calibrated work charges so frame-budgeted scripts behave like they do in Roblox:
 
+- **Layout reads.** On a playing client the work clock adds 15 ns to a GUI object's `AbsoluteRotation` read and 26 ns to `AbsolutePosition` and `AbsoluteSize`. The latter include the 11 ns to return a Vector2. A layout pass that updates the object keeps its own charge.
+
 - **Class tests.** On a playing client, `instance:IsA(name)` with a string costs 5 ns more than the call and method charges alone. The extra charge models the measured difference between that spelling and calling the saved function with the instance. Saved calls and the `isA` alias keep their usual prices. Measurements in Studio 0.751 covered repeated calls. Unknown class names remain underestimated.
 
 - **Recursive class searches.** For `FindFirstChildWhichIsA(class, true)`, the clock charges about 0.48 ns per visible sibling before the match in the final list. Each earlier list searched to the end costs about 1.70 ns per visible child, plus 23.82 ns per nonempty list below the receiver. On a miss all searched lists pay the latter rates. The same rule applies to lazily loaded trees. These estimates come from repeated searches in Studio 0.751. The first search after a pause can take longer.

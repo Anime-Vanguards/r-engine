@@ -68,8 +68,12 @@ fn lazy(name: NameId) -> GetterFn {
 
 /// AbsolutePosition / AbsoluteSize / AbsoluteRotation: as `lazy`, and the object meets the input's hit tests where it lies now
 /// (a client's read lays it out for them: input/hit.rs `laid_out`)
-fn absolute(name: NameId) -> GetterFn {
+fn absolute(name: NameId, extra: f64) -> GetterFn {
     Rc::new(move |lua, engine, id| {
+        if extra > 0.0 {
+            engine.state.borrow().sched.charge(extra);
+            crate::boundary::add_cost(extra);
+        }
         ensure_read(engine, id, id);
         crate::gui::laid_out(engine, id);
         Ok(read(lua, engine, id, name)?)
@@ -110,9 +114,10 @@ fn install_members(engine: &Rc<Engine>) {
     let class = |name: &str| reflection.class_id(name);
     let mut behaviors = engine.behaviors.borrow_mut();
     if let Some(base) = class("GuiBase2d") {
-        for name in ["AbsolutePosition", "AbsoluteSize", "AbsoluteRotation"] {
-            if let Some(name) = n(name) {
-                behaviors.add_getter(base, name, absolute(name));
+        for property in ["AbsolutePosition", "AbsoluteSize", "AbsoluteRotation"] {
+            if let Some(name) = n(property) {
+                let extra = if engine.options.server() || engine.options.edit_mode() { 0.0 } else { crate::cost::read_property_extra(property) };
+                behaviors.add_getter(base, name, absolute(name, extra));
             }
         }
     }

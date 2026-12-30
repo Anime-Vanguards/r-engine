@@ -24314,6 +24314,36 @@ fn a_clone_shows_the_editable_image_its_template_shows() {
 }
 
 #[test]
+fn warmed_absolute_gui_reads_pay_for_the_layout_check_and_vector_once() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), ..Options::default() });
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let rows = run(&lua, &engine, r#"
+        local Gui = Instance.new("ScreenGui", game.Players.LocalPlayer.PlayerGui)
+        local F = Instance.new("Frame", Gui)
+        local function Cost(Read)
+            Read()
+            local T = os.clock()
+            for I = 1, 2000 do Read() end
+            return (os.clock() - T) * 1e9 / 2000
+        end
+        local Anchor = Cost(function() return F.AnchorPoint end)
+        local Angle = Cost(function() return F.Rotation end)
+        local X = Cost(function() return F.AbsolutePosition end)
+        local Y = Cost(function() return F.AbsoluteSize end)
+        local R = Cost(function() return F.AbsoluteRotation end)
+        local Screen = Cost(function() return Gui.AbsoluteSize end)
+        print(string.format("%.4f %.4f %.4f %.4f", X - Anchor, Y - Anchor, R - Angle, Screen - Anchor))
+    "#);
+    // Computed getters go through slow_index, one C call beyond the stored AnchorPoint and Rotation.
+    let deltas = rows.last().unwrap().split_once(": ").unwrap().1.split_whitespace();
+    let costs: Vec<f64> = deltas.map(|v| v.parse().unwrap()).collect();
+    assert_eq!(costs.len(), 4);
+    for ns in costs {
+        assert!((ns - crate::cost::LUAU_CCALL - 15.0).abs() < 0.25, "{ns} ns");
+    }
+}
+
+#[test]
 fn isa_namecall_adjustment_excludes_captured_calls_aliases_and_servers() {
     for run_context in [super::RunContext::Client, super::RunContext::Server] {
         let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
