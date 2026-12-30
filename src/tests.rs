@@ -12084,6 +12084,43 @@ fn a_local_image_loads_when_drawn_and_reuses_the_clients_image() {
 }
 
 #[test]
+fn a_local_image_on_a_surface_checks_the_part_while_a_billboard_can_load_without_one() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, local_player: true, studio: true, ..Options::default() });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Run = game:GetService("RunService")
+        local Gui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui", 2)
+        local function label(parent)
+            local image = Instance.new("ImageLabel", parent)
+            image.Image = "rbxasset://textures/face.png"
+            return image
+        end
+        local part = Instance.new("Part", workspace)
+        part.Anchored = true
+        local folder = Instance.new("Folder", workspace)
+        local stored = Instance.new("Part", game:GetService("ReplicatedStorage"))
+        local billboard = label(Instance.new("BillboardGui", Gui))
+        local implicit = label(Instance.new("SurfaceGui", part))
+        local surface = Instance.new("SurfaceGui", part)
+        surface.Adornee = folder
+        local overridden = label(surface)
+        local outside = Instance.new("SurfaceGui", Gui)
+        outside.Adornee = stored
+        local valid = label(outside)
+        local attachment = label(Instance.new("SurfaceGui", Instance.new("Attachment", part)))
+        for i = 1, 4 do Run.Heartbeat:Wait() end
+        assert(billboard.IsLoaded and implicit.IsLoaded and valid.IsLoaded)
+        assert(not overridden.IsLoaded and not attachment.IsLoaded)
+        surface.Adornee = nil
+        Run.Heartbeat:Wait()
+        assert(overridden.IsLoaded)
+        "#,
+    );
+}
+
+#[test]
 fn a_local_image_wakes_when_its_ancestor_changes_after_idle_frames() {
     let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, local_player: true, studio: true, ..Options::default() });
     run(

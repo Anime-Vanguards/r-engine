@@ -342,11 +342,12 @@ impl GuiImages {
         let player = class(reflection, "PlayerGui")?;
         let billboard = class(reflection, "BillboardGui")?;
         let surface = class(reflection, "SurfaceGui")?;
+        let part = class(reflection, "BasePart")?;
         let adornee = reflection.name_id("Adornee")?;
         let image = reflection.name_id("Image")?;
         let visible = reflection.name_id("Visible")?;
         let enabled = reflection.name_id("Enabled")?;
-        let layer = move |state: &State, id| {
+        let layer = move |engine: &Engine, state: &State, id| {
             let mut at = Some(id);
             let mut layer = None;
             while let Some(node) = at {
@@ -361,16 +362,20 @@ impl GuiImages {
                     if class == screen {
                         layer = Some(ImageLayer::Screen);
                     } else {
-                        let workspace = state.collection.departures.workspace()?;
-                        let target = match state.dom.raw_get(node, adornee) {
-                            Some(Value::Instance(part)) => *part,
-                            _ => instance.parent?,
-                        };
-                        if !state.dom.is_descendant_of(target, workspace) {
-                            return None;
+                        // A billboard can submit an image without an adornee. A surface
+                        // needs a part, even if the part itself is still in storage.
+                        if class == surface {
+                            let target = match state.dom.raw_get(node, adornee) {
+                                Some(Value::Instance(id)) => *id,
+                                _ => instance.parent?,
+                            };
+                            let own = state.dom.get(target)?.class;
+                            if own != part && !engine.reflection.class(own).is_a(part) {
+                                return None;
+                            }
                         }
                         layer = Some(ImageLayer::World);
-                        if state.dom.is_descendant_of(node, workspace) {
+                        if state.collection.departures.workspace().is_some_and(|workspace| state.dom.is_descendant_of(node, workspace)) {
                             return layer;
                         }
                     }
@@ -430,7 +435,7 @@ impl GuiImages {
                 let mut waiting = false;
                 pending.retain(|&id, uri| {
                     // A hidden or detached label keeps the last image it submitted, even through a clear.
-                    let Some(layer) = layer(&state, id) else { return true };
+                    let Some(layer) = layer(engine, &state, id) else { return true };
                     let Some(key) = *uri else {
                         loaded.remove(&id);
                         return false;
@@ -451,7 +456,7 @@ impl GuiImages {
                 idle: Rc::new(move |engine| {
                     let state = engine.state.borrow();
                     let images = idle.borrow();
-                    images.hidden == Some(Self::versions(&state)) || images.pending.keys().all(|&id| layer(&state, id).is_none())
+                    images.hidden == Some(Self::versions(&state)) || images.pending.keys().all(|&id| layer(engine, &state, id).is_none())
                 }),
                 skipped: None,
             },
