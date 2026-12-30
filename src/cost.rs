@@ -1754,6 +1754,17 @@ pub const LISTED: f64 = 0.0135e-6;
 /// GetDescendants pays more for results below the immediate children in a Studio play client (Studio 0.751,
 /// lists856 and lists860, flat and nested trees with the same result counts).
 pub const INDIRECT_DESCENDANT: f64 = 4.54e-9;
+/// The extra cost of a nested list beyond [`LISTED`]. Broad trees step up just after a power of two, then
+/// fall back towards the cost per indirect result (Studio 0.751, lists863 and lists871). Use empty slots as
+/// a measure of that step. This models the call, independently of the VM's own table allocations.
+pub fn nested_list(results: usize, indirect: usize) -> f64 {
+    let spare = if results > 64 && indirect > 0 {
+        results.next_power_of_two().saturating_sub(results + indirect)
+    } else {
+        0
+    };
+    indirect as f64 * INDIRECT_DESCENDANT + spare as f64 * 2.24e-9
+}
 /// A part BasePart:GetConnectedParts lists, either way, beyond [`method`]'s price for the call (world/parts.rs; a headless 0.747 client,
 /// two sessions, the median of 9 samples of 200 calls less an empty loop: a lone part 0.32 to 0.44 us, a hub and 20 welded leaves 1.43
 /// to 2.21, a chain of 101 parts recursively 6.91 to 7.00)

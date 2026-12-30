@@ -78,7 +78,7 @@ pub(super) fn descendant_list(engine: &Engine, id: InstanceId, hidden: Option<Ve
             state.dom.at(id).children.len()
         };
         if list.len() > direct {
-            charge_work(engine, (list.len() - direct) as f64 * crate::cost::INDIRECT_DESCENDANT);
+            charge_work(engine, crate::cost::nested_list(list.len(), list.len() - direct));
         }
     }
     list

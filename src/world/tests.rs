@@ -16354,7 +16354,7 @@ fn same_component_cycle_join_settles_weld() {
     assert_cycle_reparent_matches_reference(Some(25.0));
 }
 
-/// Same length, 128 results below a child. Both forms of GetDescendants pay the same difference.
+/// Same length, 128 or just one result below a child. Both forms of GetDescendants pay the same difference.
 #[test]
 fn a_list_of_deeper_descendants_costs_more_in_studio() {
     let (lua, engine) = start_play();
@@ -16367,6 +16367,9 @@ fn a_list_of_deeper_descendants_costs_more_in_studio() {
             local Flat, Deep = Instance.new("Folder"), Instance.new("Folder")
             Instance.new("Folder", Flat)
             local Sub = Instance.new("Folder", Deep)
+            local Broad = Instance.new("Folder")
+            Instance.new("Folder", Instance.new("Folder", Broad))
+            for i = 1, 127 do Instance.new("Folder", Broad) end
             for i = 1, 128 do
                 Instance.new("Folder", Flat)
                 Instance.new("Folder", Sub)
@@ -16381,11 +16384,17 @@ fn a_list_of_deeper_descendants_costs_more_in_studio() {
             for _, Call in {{function(Root) return Root:GetDescendants() end, function(Root) return List(Root) end}} do
                 local Extra = Each(Call, Deep) - Each(Call, Flat)
                 assert(math.abs(Extra - 128 * {rate:e}) < 0.03e-6, tostring(Extra))
+                local Step = Each(Call, Broad) - Each(Call, Flat)
+                assert(math.abs(Step - ({rate:e} + 126 * 2.24e-9)) < 0.03e-6, tostring(Step))
             end
             "##,
             rate = crate::cost::INDIRECT_DESCENDANT,
         ),
     );
+    assert_eq!(crate::cost::nested_list(65, 0), 0.0);
+    for n in [33, 64, 128, 256] {
+        assert_eq!(crate::cost::nested_list(n, 1), crate::cost::INDIRECT_DESCENDANT);
+    }
 }
 
 /// `game:GetChildren()` costs the same however it is called while the services Studio made are left out of its list
