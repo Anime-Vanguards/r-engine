@@ -15,11 +15,6 @@ use super::super::Behaviors;
 use super::super::method;
 use super::super::number_param;
 
-fn immediate_client(engine: &Engine) -> bool {
-    !engine.options.server() && !engine.options.edit_mode()
-        && engine.state.borrow().sched.signal_mode == crate::scheduler::SignalMode::Immediate
-}
-
 fn publish(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     if engine.state.borrow().sched.has_at_once() {
         crate::scheduler::in_services::run_at_once(lua, engine)?;
@@ -79,7 +74,7 @@ fn write(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, own
         }
         (target, eased, all_fast)
     };
-    let immediate = immediate_client(engine);
+    let immediate = engine.state.borrow().sched.immediate_tweens(engine.options.server());
     if fast {
         for (name, value, plan) in writes.drain(..) {
             script_set_property_planned(engine, target, name, value, &plan);
@@ -208,7 +203,7 @@ fn step_tweens(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, render_delta: f6
         (shared.states, !shared.displaced.is_empty(), shared.active.len())
     };
     let delta = f32r(render_delta);
-    let immediate = immediate_client(engine);
+    let immediate = engine.state.borrow().sched.immediate_tweens(engine.options.server());
     // A handler may play a replacement or restart another tween. Visit only the original entries and their
     // properties this render. The active and displaced lists keep them alive while handlers change the order.
     let mut pending = buffer.take();

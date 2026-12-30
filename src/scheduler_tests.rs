@@ -399,6 +399,69 @@ fn a_completed_tween_cancels_once_even_after_its_step_in_play() {
 }
 
 #[test]
+fn a_later_immediate_tween_listener_reads_the_state_when_its_call_begins() {
+    use super::RunContext::{Client, Server};
+    use scheduler::in_base::SignalMode::{Deferred, Immediate};
+    for (run_context, mode) in [(Client, Immediate), (Client, Deferred), (Server, Immediate), (Server, Deferred)] {
+        let engine = Engine::new(Options { run_context, mode: "play".into(), ..Options::default() }).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+        engine.state.borrow_mut().sched.signal_mode = mode;
+        run(&lua, &engine, r#"
+            local T = game:GetService("TweenService"):Create(Instance.new("NumberValue"), TweenInfo.new(3), {Value = 15})
+            _G.Log = ""
+            T.Completed:Connect(function(State)
+                _G.Log ..= State.Name .. "/" .. T.PlaybackState.Name
+            end)
+            T.Completed:Connect(function(State)
+                T:Play()
+                T:Pause()
+                _G.Log ..= State.Name .. "/"
+                task.defer(function() _G.Kept = State.Name end)
+            end)
+            T:Play()
+            T:Cancel()
+        "#);
+        for _ in 0..2 {
+            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        }
+        let later = if mode == Immediate { "Paused" } else { "Cancelled" };
+        run(&lua, &engine, &format!(r#"assert(_G.Log == "Cancelled/{later}/Paused" and _G.Kept == "Cancelled", _G.Log)"#));
+    }
+}
+
+#[test]
+fn server_tween_goal_follows_the_immediate_heartbeat_and_precedes_the_deferred_one() {
+    use scheduler::in_base::SignalMode::{AncestryDeferred, Deferred, Immediate};
+    for mode in [Immediate, Deferred, AncestryDeferred] {
+        let engine = Engine::new(Options { run_context: super::RunContext::Server, mode: "play".into(), ..Options::default() }).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+        engine.state.borrow_mut().sched.signal_mode = mode;
+        run(&lua, &engine, r#"
+            local X = Instance.new("NumberValue")
+            local T = game:GetService("TweenService"):Create(X, TweenInfo.new(0), {Value = 15})
+            _G.Log = ""
+            game:GetService("RunService").Heartbeat:Once(function()
+                _G.Log ..= "H" .. X.Value .. "/" .. T.PlaybackState.Name
+            end)
+            X.Changed:Connect(function()
+                _G.Log ..= " X" .. X.Value .. "/" .. T.PlaybackState.Name
+            end)
+            T.Completed:Connect(function(State)
+                _G.Log ..= " " .. State.Name
+            end)
+            T:Play()
+        "#);
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        let expected = if mode == Deferred { "H15/Completed X15/Completed Completed" } else { "H0/Playing X15/Playing Completed" };
+        run(&lua, &engine, &format!(r#"assert(_G.Log == "{expected}", _G.Log)"#));
+    }
+}
+
+#[test]
 fn a_playing_clients_style_pass_follows_the_bindings_and_its_signals_the_prerender_handlers() {
     // Measured in rendered 0.747 and 0.748 clients (Roblox, two sessions each: tools/parity/probes/render_step_order.luau):
     // the style pass runs after the render-step bindings and the tween step, so a rule changed in a binding is styled for what

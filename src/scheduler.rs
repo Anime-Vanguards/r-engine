@@ -1204,6 +1204,13 @@ impl Scheduler {
         !self.deferred.is_empty() || self.has_at_once()
     }
 
+    /// In play a tween publishes each property as it advances. A server also does so in
+    /// AncestryDeferred. A client's frame order in that mode remains unmeasured.
+    #[doc(hidden)]
+    pub fn immediate_tweens(&self, server: bool) -> bool {
+        !self.edit_mode && (self.signal_mode == SignalMode::Immediate || server && self.signal_mode == SignalMode::AncestryDeferred)
+    }
+
     /// Queue the event's handlers for the return from the call when the place's SignalBehavior says so, until [`Self::fired`].
     pub(crate) fn fires_at_once(&mut self) {
         self.firing_at_once = self.signal_mode != SignalMode::Deferred;
@@ -2313,7 +2320,7 @@ fn log_engine_error(state: &mut crate::State, message: String) {
 pub fn refuse(engine: &Rc<Engine>, job: Job) -> LuaResult<()> {
     let label = engine.state.borrow().signals.get(job.signal).label.to_str_lossy().into_owned();
     let mut message = format!("Maximum event re-entrancy depth exceeded for {label}");
-    if let JobTarget::Handler { connection, .. } = job.target {
+    if let JobTarget::Handler { connection, .. } | JobTarget::TweenHandler { connection, .. } = job.target {
         let begun = engine.state.borrow_mut().signals.begin_handler(connection);
         let Some((callback, _)) = begun else { return Ok(()) };
         let info = callback.info();
@@ -2550,7 +2557,7 @@ thread_local! {
 impl Scheduler {
     pub fn visit_instance_refs(&self, visit: &mut dyn FnMut(InstanceId)) {
         for queued in self.deferred.iter().chain(self.held.iter()) {
-            if let JobTarget::DisconnectAll(id) | JobTarget::Collection(id) | JobTarget::ResetPlayerGui(id) = queued.job.target {
+            if let JobTarget::DisconnectAll(id) | JobTarget::Collection(id) | JobTarget::ResetPlayerGui(id) | JobTarget::TweenHandler { tween: id, .. } = queued.job.target {
                 visit(id);
             }
             for value in &queued.job.args {

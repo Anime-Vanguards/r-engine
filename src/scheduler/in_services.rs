@@ -20,7 +20,7 @@ pub fn handler_label(engine: &Engine, signal: SignalId, callback: &LuaFunction) 
 }
 
 fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
-    let QueuedJob { job, sender_vm } = queued;
+    let QueuedJob { mut job, sender_vm } = queued;
     if job.event_depth > MAX_REENTRANCY && job.signal != NO_SIGNAL {
         return refuse(engine, job);
     }
@@ -85,7 +85,7 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
                 refused_resume(lua, engine, &thread);
             }
         }
-        JobTarget::Handler { connection, kind } => {
+        JobTarget::Handler { connection, kind } | JobTarget::TweenHandler { connection, kind, .. } => {
             // (a stopped script's connection runs no handler: it disconnects here, as the signal reaches it: scripts.rs)
             if !crate::scripts::handler_may_run(&mut engine.state.borrow_mut(), connection) {
                 return Ok(());
@@ -101,6 +101,14 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
             };
             let callback = engine.state.borrow_mut().signals.begin_handler(connection);
             if let Some((callback, signal)) = callback {
+                if let JobTarget::TweenHandler { tween, playback, .. } = job.target {
+                    let state = engine.state.borrow();
+                    if let Some(instance) = state.dom.get(tween)
+                        && let Some(Value::EnumItem(item)) = state.dom.raw_get_of(instance, playback)
+                    {
+                        job.args[0] = Value::EnumItem(*item);
+                    }
+                }
                 let receiver = || {
                     maker
                         .as_ref()
@@ -180,7 +188,9 @@ fn run_handlers(lua: &Lua, engine: &Rc<Engine>, jobs: impl IntoIterator<Item = Q
     for queued in jobs {
         let previous = {
             let sched = &mut engine.state.borrow_mut().sched;
-            if matches!(queued.job.target, JobTarget::Handler { .. }) && sched.timeout.as_ref().is_some_and(|timeout| timeout.spent()) {
+            if matches!(queued.job.target, JobTarget::Handler { .. } | JobTarget::TweenHandler { .. })
+                && sched.timeout.as_ref().is_some_and(|timeout| timeout.spent())
+            {
                 continue;
             }
             std::mem::replace(&mut sched.event_depth, queued.job.event_depth)
@@ -542,6 +552,11 @@ pub fn run_hooks(lua: &Lua, engine: &Rc<Engine>, phase: Phase, delta: f64) -> Lu
 pub fn heartbeat_handlers(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
     let delta = engine.state.borrow_mut().sched.beat.take().unwrap_or(delta);
     run_hooks(lua, engine, Phase::Heartbeat, delta)?;
+    // On an Immediate server Heartbeat still sees the preceding value. Its new delta advances
+    // the tween after the handlers, with Changed running before completion (Studio 0.751).
+    if engine.options.server() && engine.state.borrow().sched.immediate_tweens(true) {
+        step_tweens(lua, engine, delta)?;
+    }
     flush_deferred(lua, engine)?;
     // (Heartbeat's parallel point, before the log's delivery: lua/actors.rs)
     super::super::lua::actors::parallel_point(lua, engine)?;

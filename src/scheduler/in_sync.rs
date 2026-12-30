@@ -94,11 +94,11 @@ fn heartbeat_timers(lua: &Lua, engine: &Rc<Engine>, at: f64, delta: f64, limit: 
             beat
         };
         run_timers(lua, engine, false, limit)?;
-        // A server has no render step: it steps its tweens after the task.wait resumptions and before the Heartbeat
+        // A Deferred server has no render step: it steps its tweens after the task.wait resumptions and before the Heartbeat
         // handlers (measured, a Studio 0.744 server's game script: tools/parity/probes/tween.luau; a tween played at a
         // resumption point has moved by the first Heartbeat and a 0.09 s tween ends at the sixth, a frame before a
         // client's), its events delivered after the Heartbeat handlers. Not measured: where among the simulation events.
-        if engine.options.server() {
+        if engine.options.server() && !engine.state.borrow().sched.immediate_tweens(true) {
             step_tweens(lua, engine, beat.unwrap_or(delta))?;
         }
         return Ok(());
