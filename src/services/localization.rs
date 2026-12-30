@@ -1129,10 +1129,13 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
         }));
     }
 
-    // A freed table or translator leaves the caches
+    if engine.options.mode == "play" && !engine.options.server() && let Some(automatic) = Automatic::new(reflection) {
+        automatic.watch_initial_text(&mut engine.hooks.borrow_mut());
+    }
     engine.hooks.borrow_mut().instance_freed.push(Box::new(|state, id| {
         state.localization.tables.remove(&id);
         state.localization.translators.remove(&id);
+        state.localization.initialized.remove(&id);
     }));
 }
 

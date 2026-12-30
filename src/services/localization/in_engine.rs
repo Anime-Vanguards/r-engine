@@ -3,7 +3,7 @@
 use super::*;
 use crate::reflection::ClassId;
 use crate::reflection::Reflection;
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
 
 /// The engine's localization state: each table's entries, read from its contents and kept while they are its contents, and
@@ -14,6 +14,9 @@ pub struct Localization {
     pub tables: FxHashMap<InstanceId, Rc<Table>>,
     #[doc(hidden)]
     pub translators: FxHashMap<InstanceId, Scope>,
+    /// Loose labels which have already computed their factory text. Clones start fresh.
+    #[doc(hidden)]
+    pub initialized: FxHashSet<InstanceId>,
     /// Goes up as a table's entries are written: the GUI layout lays its texts out again after it ([`Automatic`])
     pub writes: u64,
 }
@@ -25,6 +28,7 @@ pub struct Automatic {
     label: ClassId,
     button: ClassId,
     root_table: NameId,
+    starter_gui: Option<ClassId>,
 }
 
 /// One GuiBase2d on an automatic lookup path, also used in preorder when a script mounts a layer.
@@ -59,6 +63,7 @@ impl Automatic {
             label: reflection.class_id("TextLabel")?,
             button: reflection.class_id("TextButton")?,
             root_table: reflection.name_id("RootLocalizationTable")?,
+            starter_gui: reflection.class_id("StarterGui"),
         })
     }
 
@@ -66,6 +71,64 @@ impl Automatic {
     #[inline]
     pub fn possible(&self, state: &mut State) -> bool {
         state.dom.count_of_class(self.names.table) > 0
+    }
+
+    /// A changed localization input initializes even an unread property. Only loose labels showing
+    /// their factory text can become indistinguishable from a new instance after a change.
+    #[doc(hidden)]
+    pub fn watch_initial_text(&self, hooks: &mut crate::Hooks) {
+        use crate::reflection::K;
+        let Self { label, button, root_table, .. } = *self;
+        let names = [K::Parent as NameId, K::Text as NameId, K::AutoLocalize as NameId, root_table];
+        hooks.add_property_hook_for(&names, Box::new(move |state, id, _| {
+            let leaf = state.dom.at(id);
+            if (leaf.class == label || leaf.class == button) && leaf.parent.is_none()
+                && let Some(Value::String(text)) = state.dom.raw_get_of(leaf, K::Text as NameId)
+                && matches!(state.dom.defaults.get(leaf.class, K::Text as NameId), Some(Value::String(default)) if default == text)
+            {
+                state.localization.initialized.insert(id);
+            }
+        }));
+    }
+
+    /// The public LocalizedText read. Keep these client observations separate from layout and
+    /// Translator:Translate. A loose factory label is empty until its text or localization changes.
+    #[doc(hidden)]
+    pub fn localized_property(&self, engine: &Engine, state: &mut State, id: InstanceId) -> Str {
+        use crate::reflection::{K, KClass};
+        let leaf = state.dom.at(id);
+        let Some(Value::String(text)) = state.dom.raw_get_of(leaf, K::Text as NameId) else { return Str::default() };
+        let world = engine.world();
+        let client = engine.options.mode == "play" && engine.options.run_context == crate::in_base::RunContext::Client
+            && world.local_player.is_some() && (leaf.class == self.label || leaf.class == self.button)
+            && !matches!(state.dom.raw_get_of(leaf, K::RichText as NameId), Some(Value::Bool(true)));
+        if client && leaf.parent.is_none() && automatic_here(state, leaf) && state.dom.raw_get_of(leaf, self.root_table).is_none()
+            && matches!(state.dom.defaults.get(leaf.class, K::Text as NameId), Some(Value::String(default)) if default == text)
+            && !state.localization.initialized.contains(&id)
+        {
+            return Str::default();
+        }
+        let (mut top, mut host) = (id, leaf);
+        while let Some(parent) = host.parent {
+            top = parent;
+            host = state.dom.at(parent);
+            if client {
+                if Some(host.class) == engine.reflection.k(KClass::ReplicatedStorage) || Some(host.class) == self.starter_gui {
+                    return text.clone();
+                }
+                // Studio 0.751 skips ASCII numbers and punctuation, but translates even non-ASCII symbols.
+                if (top == world.workspace || (Some(host.class) == engine.reflection.k(KClass::PlayerGui) && host.parent == world.local_player))
+                    && !text.as_bytes().iter().any(|b| b.is_ascii_alphabetic() || !b.is_ascii())
+                {
+                    return text.clone();
+                }
+            }
+        }
+        if top != world.game {
+            return if client { text.clone() } else { Str::default() };
+        }
+        let own = text.clone();
+        self.localized(engine, state, id, &own).unwrap_or(own)
     }
 
     /// What a TextLabel or TextButton shows for its `text`, None where that is the text itself. As

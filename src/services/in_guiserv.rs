@@ -22,22 +22,16 @@ pub fn install_gui_behaviors(engine: &Rc<Engine>) {
             let shown = crate::gui::rich_text::content_text(&engine.state.borrow(), &engine.reflection, id);
             Ok(LuaValue::String(lua.create_string(shown)?))
         }));
-        // (empty until the text object is in the DataModel: measured, 0.747, tools/parity/probes/readonly_properties.luau;
-        // there its Text as automatic localization shows it)
         if let Some(name) = n("LocalizedText") {
             let automatic = localization::Automatic::new(&reflection);
             behaviors.add_getter(class, name, getter(move |lua, engine, id| {
-                if !in_data_model(&engine.state.borrow(), id) {
-                    return Ok(LuaValue::String(lua.create_string("")?));
-                }
-                let mut text = engine.state.borrow().dom.raw_get(id, K::Text as NameId).cloned().unwrap_or(Value::String(Str::default()));
-                let shown = match (&automatic, &text) {
-                    (Some(automatic), Value::String(own)) => automatic.localized(engine, &mut engine.state.borrow_mut(), id, own),
-                    _ => None,
+                let text = if let Some(automatic) = automatic {
+                    Value::String(automatic.localized_property(engine, &mut engine.state.borrow_mut(), id))
+                } else if in_data_model(&engine.state.borrow(), id) {
+                    engine.state.borrow().dom.raw_get(id, K::Text as NameId).cloned().unwrap_or(Value::String(Str::default()))
+                } else {
+                    Value::String(Str::default())
                 };
-                if let Some(shown) = shown {
-                    text = Value::String(shown);
-                }
                 Ok(convert::to_lua(lua, engine, &text)?)
             }));
         }

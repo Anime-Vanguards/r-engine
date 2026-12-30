@@ -658,3 +658,104 @@ fn a_labels_text_is_localized_by_the_tables_above_it() {
         ]
     );
 }
+
+/// Rendered Studio 0.751 clients. Explicit table lookups and ContentText are independent of LocalizedText.
+#[test]
+fn localized_text_follows_the_playing_clients_tree_and_source() {
+    let lines = printed_with(
+        Options { mode: "play".into(), ..Options::default() },
+        r#"
+        local PlayerGui = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local Storage = game:GetService("ReplicatedStorage")
+        local Catalog = Instance.new("LocalizationTable")
+        Catalog.SourceLocaleId = "es"
+        local Cases = {
+            { "6/77", false }, { "  -90% ", false }, { "?!_", false },
+            { "6e", true }, { "门", true }, { "★", true }, { "９", true },
+        }
+        local Entries = {}
+        for I, Case in Cases do
+            Entries[I] = { Key = "Sample" .. I, Source = Case[1], Values = { ["en-us"] = "Seen" .. I, en = "Seen" .. I } }
+        end
+        Catalog:SetEntries(Entries)
+        Catalog.Parent = Storage
+        local Translator = Catalog:GetTranslator("en-us")
+        local Loose = Instance.new("Folder")
+        local Screen = Instance.new("ScreenGui")
+        local Box = Instance.new("Frame", Screen)
+        Box.RootLocalizationTable = Catalog
+        for _, Class in { "TextLabel", "TextButton" } do
+            local Leaf = Instance.new(Class)
+            local Default = Leaf.Text
+            assert(Leaf.LocalizedText == "")
+            Leaf.Text = Default
+            assert(Leaf.LocalizedText == "")
+            Leaf.AutoLocalize = false
+            assert(Leaf.LocalizedText == Default)
+            Leaf.AutoLocalize = true
+            assert(Leaf.LocalizedText == Default)
+            for _, Change in {
+                function(New) New.Text = "other" New.Text = Default end,
+                function(New) New.Parent = Loose New.Parent = nil end,
+                function(New) New.RootLocalizationTable = Catalog New.RootLocalizationTable = nil end,
+            } do
+                local New = Instance.new(Class)
+                New.Name = "changed"
+                New.Visible = false
+                assert(New.LocalizedText == "")
+                Change(New)
+                assert(New.LocalizedText == Default)
+                assert(New:Clone().LocalizedText == "")
+            end
+            Leaf.Text = "Outside"
+            assert(Leaf.LocalizedText == "Outside")
+            Leaf.Parent = Box
+            for I, Case in Cases do
+                local Raw, Mapped = Case[1], "Seen" .. I
+                Screen.Parent = Loose
+                Leaf.Text = Raw
+                assert(Leaf.LocalizedText == Raw)
+                Screen.Parent = Storage
+                assert(Leaf.LocalizedText == Raw)
+                Screen.Parent = game:GetService("StarterGui")
+                assert(Leaf.LocalizedText == Raw)
+                Screen.Parent = workspace
+                assert(Leaf.LocalizedText == (if Case[2] then Mapped else Raw), Raw)
+                Screen.Parent = PlayerGui
+                for _, Enabled in { true, false } do
+                    Screen.Enabled = Enabled
+                    assert(Leaf.LocalizedText == (if Case[2] then Mapped else Raw), Raw)
+                    assert(Leaf.Text == Raw and Leaf.ContentText == Raw)
+                    assert(Translator:Translate(Leaf, Raw) == Mapped)
+                end
+                Box.AutoLocalize = false
+                assert(Leaf.LocalizedText == Raw)
+                Box.AutoLocalize = true
+                Screen.Parent = nil
+                assert(Leaf.LocalizedText == Raw)
+            end
+            Leaf:Destroy()
+            print(Class, "ok")
+        end
+        "#,
+    );
+    assert_eq!(lines, ["TextLabel ok", "TextButton ok"]);
+}
+
+#[test]
+fn localized_text_keeps_legacy_detached_reads_outside_client_play() {
+    for options in [Options::default(), Options { mode: "play".into(), run_context: RunContext::Server, ..Options::default() }] {
+        let lines = printed_with(
+            options,
+            r#"
+            for _, Class in { "TextLabel", "TextButton" } do
+                local Leaf = Instance.new(Class)
+                Leaf.Text = "Outside"
+                assert(Leaf.LocalizedText == "")
+            end
+            print("ok")
+            "#,
+        );
+        assert_eq!(lines, ["ok"]);
+    }
+}
