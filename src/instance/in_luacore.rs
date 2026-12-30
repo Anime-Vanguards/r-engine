@@ -192,6 +192,7 @@ fn parent_rule_slow(reflection: &Reflection, child_rule: u8, parent_rule: u8, pa
         pr::ANIMATOR if !is("Humanoid") && !is("AnimationController") => Some("Animator has to be placed under Humanoid or AnimationController!"),
         pr::BONE if !is("BasePart") && !is("Bone") => Some("Bones must be parented to a BasePart or another Bone."),
         pr::BASE_WRAP if !is("MeshPart") => Some("BaseWrap must be parented to a MeshPart."),
+        pr::SURFACE_APPEARANCE if is("BasePart") && !is("MeshPart") => Some("SurfaceAppearance can only be parented to MeshParts."),
         _ => None,
     }
 }

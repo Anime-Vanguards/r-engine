@@ -723,6 +723,7 @@ pub mod parent_rules {
     pub const ANIMATOR: u8 = 2;
     pub const BONE: u8 = 3;
     pub const BASE_WRAP: u8 = 4;
+    pub const SURFACE_APPEARANCE: u8 = 5;
     /// `TextChannelWindow` parent: accepts only classes with `TEXT_CHANNEL_CHILD`
     pub const TEXT_CHANNEL_WINDOW: u8 = 1 << 7;
     /// Allowed child of `TextChannelWindow`
@@ -2256,6 +2257,7 @@ impl Reflection {
                 "Animator" => parent_rules::ANIMATOR,
                 "Bone" => parent_rules::BONE,
                 "WrapLayer" | "WrapTarget" => parent_rules::BASE_WRAP,
+                "SurfaceAppearance" => parent_rules::SURFACE_APPEARANCE,
                 _ => 0,
             };
             if &*class.name == "TextChannelWindow" {

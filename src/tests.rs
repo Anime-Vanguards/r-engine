@@ -24096,6 +24096,59 @@ fn is_property_modified_is_a_value_that_differs_from_the_default() {
     );
 }
 
+/// Studio 0.751, two client and two server sessions (surface_appearance_parent). Only the immediate parent matters.
+#[test]
+fn surface_appearance_parent_rejects_non_mesh_parts_before_a_move() {
+    assert_script(
+        r#"
+        local function Refused(Attempt)
+            local Ok, Message = pcall(Attempt)
+            assert(not Ok and Message == "SurfaceAppearance can only be parented to MeshParts.", tostring(Message))
+        end
+        local Surface = Instance.new("SurfaceAppearance", nil)
+        for _, Parent in { Instance.new("Part"), Instance.new("UnionOperation"), Instance.new("WedgePart"), Instance.new("Seat"), workspace.Terrain } do
+            local Before = #Parent:GetChildren()
+            Refused(function() Surface.Parent = Parent end)
+            Refused(function() Instance.new("SurfaceAppearance", Parent) end)
+            assert(Surface.Parent == nil and #Parent:GetChildren() == Before)
+        end
+        local Part = Instance.new("Part")
+        local Folder = Instance.new("Folder", Part)
+        local Mesh = Instance.new("MeshPart")
+        for _, Parent in { Folder, Instance.new("Model"), Mesh } do
+            Surface.Parent = Parent
+            assert(Surface.Parent == Parent)
+            Surface.Parent = nil
+            assert(Surface.Parent == nil)
+            local Made = Instance.new("SurfaceAppearance", Parent)
+            assert(Made.Parent == Parent)
+            Made:Destroy()
+        end
+        Surface.Parent = Mesh
+        local Events = 0
+        local function Count() Events += 1 end
+        Surface.AncestryChanged:Connect(Count)
+        Surface:GetPropertyChangedSignal("Parent"):Connect(Count)
+        Mesh.ChildRemoved:Connect(Count)
+        Part.ChildAdded:Connect(Count)
+        Refused(function() Surface.Parent = Part end)
+        assert(Surface.Parent == Mesh and Mesh:GetChildren()[1] == Surface and #Part:GetChildren() == 1)
+        task.wait()
+        assert(Events == 0)
+        Surface.Parent = nil
+        assert(Surface.Parent == nil and #Mesh:GetChildren() == 0)
+        Refused(function() Surface:Clone().Parent = Part end)
+        Refused(function() Instance.fromExisting(Surface).Parent = Part end)
+        local Asset = game:GetService("AssetService")
+        local Image = Asset:CreateEditableImage({ Size = Vector2.one })
+        local Made = Asset:CreateSurfaceAppearanceAsync({ ColorMap = Content.fromObject(Image) })
+        Made.Parent = Mesh
+        Refused(function() Made.Parent = Part end)
+        assert(Made.Parent == Mesh)
+        "#,
+    );
+}
+
 /// Instance API errors and locks as a playing client and a server raise them (Studio 0.747: tools/parity/probes/instance_api_texts.luau):
 /// PivotTo's cast, Instance.new's class name, a key that is no string, property names that name no property a script may use, an
 /// attribute signal's text, Clone of what refuses it, GetTextBoundsParams' Parent lock, the classes that keep a parent rule, and a
