@@ -13525,6 +13525,45 @@ fn vector3_members_and_methods_cost_what_studio_spent() {
 }
 
 #[test]
+fn first_connection_cost_is_shared_by_client_signals_for_one_step() {
+    use super::RunContext::{Client, Server};
+    for (run_context, mode) in [(Client, "play"), (Server, "play"), (Client, "edit")] {
+        let (lua, engine) = start_with(Options { run_context, mode: mode.into(), studio: true, ..Options::default() });
+        engine_lua::modules::interpret_all(&lua, &engine);
+        for prime in [false, true, false] {
+            crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+            run(
+                &lua,
+                &engine,
+                &format!(r#"
+                local Run = game:GetService("RunService")
+                local Event = Instance.new("BindableEvent").Event
+                local Property = Instance.new("Folder"):GetPropertyChangedSignal("Name")
+                local function Empty() end
+                local function Measure(Signal, Once)
+                    local Start = os.clock()
+                    if Once then Signal:Once(Empty) else Signal:Connect(Empty) end
+                    return (os.clock() - Start) * 1e6
+                end
+                local Primer = if {prime} then Measure(Event, true) else nil
+                local First
+                task.spawn(function() First = Measure(Event) end)
+                local Other = Measure(Property)
+                local Later = Measure(Event)
+                local Expected = if Run:IsRunning() and Run:IsClient() and not {prime} then 7 else 0
+                if Primer then
+                    local OnceCost = if Run:IsRunning() and Run:IsClient() then 7 else 0
+                    assert(math.abs(Primer - Later - OnceCost) < 1, tostring(Primer - Later))
+                end
+                assert(math.abs(First - Later - Expected) < 1, tostring(First - Later))
+                assert(math.abs(Other - Later) < 1, tostring(Other - Later))
+                "#),
+            );
+        }
+    }
+}
+
+#[test]
 fn a_property_connection_costs_more_in_client_play_only() {
     use super::RunContext::{Client, Server};
     for (run_context, mode) in [(Client, "play"), (Server, "play"), (Client, "edit")] {
@@ -13545,6 +13584,8 @@ fn a_property_connection_costs_more_in_client_play_only() {
             end
             local Run = game:GetService("RunService")
             local Expected = if Run:IsRunning() and Run:IsClient() then 200 else 0
+            -- Prime the step before measuring the recurring property cost.
+            Changed:Connect(Empty):Disconnect()
             local Difference = Measure(Property.Connect, Property) - Measure(Changed.Connect, Changed)
             assert(math.abs(Difference - Expected) < 20, tostring(Difference))
             local Once = Measure(Property.Once, Property) - Measure(Changed.Once, Changed)

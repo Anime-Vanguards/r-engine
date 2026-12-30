@@ -172,8 +172,11 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
     let callback = callback.clone();
     let noted = crate::census::active(engine).then(|| callback.clone());
     let mut seconds = crate::cost::CONNECT;
-    if flags & crate::signal::in_base::FLAG_PROPERTY != 0 && !parallel && !once && !engine.options.server() && !engine.options.edit_mode() {
-        seconds += crate::cost::CONNECT_PROPERTY;
+    if signal.is_some() && !parallel && !engine.options.server() && !engine.options.edit_mode() {
+        seconds += state.sched.touched.borrow_mut().first_connection();
+        if !once && flags & crate::signal::in_base::FLAG_PROPERTY != 0 {
+            seconds += crate::cost::CONNECT_PROPERTY;
+        }
     }
     state.sched.charge(seconds);
     if crate::boundary::active() && !state.sched.is_muted() {

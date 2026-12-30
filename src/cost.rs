@@ -989,6 +989,8 @@ pub struct Touched {
     /// The profiler's labels opened so far in the frame `labels_frame` ([`Touched::label`]), by where the VM keeps the name
     labels: rustc_hash::FxHashSet<(Label, usize)>,
     labels_frame: u32,
+    /// The last render or simulation step in which a client script connected to a signal.
+    connected: u32,
     /// Whether the most recent [`Touched::touch`] found its instance cold, and not made together with the one before ([`MADE_TOGETHER`])
     last_cold: bool,
     last_alone: bool,
@@ -1039,6 +1041,7 @@ impl Touched {
             uses: SMALL_PLACE.engine,
             labels: Default::default(),
             labels_frame: 0,
+            connected: 0,
             last_cold: false,
             last_alone: false,
             table: ClassPrices::empty(),
@@ -1505,6 +1508,15 @@ impl Touched {
     #[inline]
     pub fn sides_apart(&self) -> bool {
         self.uses.apart != 0.0
+    }
+
+    /// Connect and Once prime the other signals and coroutines in the same step.
+    pub fn first_connection(&mut self) -> f64 {
+        if self.connected == self.frame || self.muted.get() != 0 {
+            return 0.0;
+        }
+        self.connected = self.frame;
+        CONNECT_FIRST
     }
 
     /// Frame `frame` begins (every instance is cold again); a profile settles the frame's cold charges.
@@ -2444,6 +2456,8 @@ pub const CONNECT: f64 = 0.34e-6;
 /// Extra for Connect on a prebound property signal in a playing client. After the first
 /// receiver, five connections still cost 1.13 to 1.73 us beyond the old estimate (Studio 0.751).
 pub const CONNECT_PROPERTY: f64 = 0.20e-6;
+/// First explicit Connect or Once in a playing client's render or simulation step (Studio 0.751).
+pub const CONNECT_FIRST: f64 = 7.0e-6;
 pub const DISCONNECT: f64 = 0.22e-6;
 pub const PROPERTY_SIGNAL: f64 = 0.34e-6;
 /// BindableEvent:Fire with nothing connected, beyond the call (the same bench: 52 ns in all; a Studio playtest client read 161)
