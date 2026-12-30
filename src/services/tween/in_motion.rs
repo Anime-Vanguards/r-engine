@@ -9,10 +9,23 @@ use crate::scheduler::Phase;
 use crate::world::camera::cast_name;
 use mlua::prelude::*;
 use rbx_dom_weak::types as dom;
+use std::cell::Cell;
 use std::rc::Rc;
 use super::super::Behaviors;
 use super::super::method;
 use super::super::number_param;
+
+fn immediate_client(engine: &Engine) -> bool {
+    !engine.options.server() && !engine.options.edit_mode()
+        && engine.state.borrow().sched.signal_mode == crate::scheduler::SignalMode::Immediate
+}
+
+fn publish(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+    if engine.state.borrow().sched.has_at_once() {
+        crate::scheduler::in_services::run_at_once(lua, engine)?;
+    }
+    Ok(())
+}
 
 /// Writes the owned properties at `alpha`, or at the end of an iteration. Destroyed targets keep
 /// being written, like Studio's.
@@ -66,9 +79,13 @@ fn write(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, own
         }
         (target, eased, all_fast)
     };
+    let immediate = immediate_client(engine);
     if fast {
         for (name, value, plan) in writes.drain(..) {
             script_set_property_planned(engine, target, name, value, &plan);
+            if immediate {
+                publish(lua, engine)?;
+            }
         }
     }
     tweens.borrow_mut().writes = writes;
@@ -114,17 +131,21 @@ fn write(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, own
         if let Err(flow) = assign(lua, engine, target, &key, &value) {
             warn_flow(engine, flow);
         }
+        if immediate {
+            publish(lua, engine)?;
+        }
     }
     Ok(())
 }
 
 /// One step of a playing or delayed tween (`delayed`: its PlaybackState reads Delayed).
 /// Returns whether the tween stays active in the step list.
-fn step_tween(lua: &Lua, engine: &Rc<Engine>, states: States, tweens: &Shared, tween: InstanceId, delayed: bool, delta: f64) -> LuaResult<bool> {
-    let (owned, in_delay, needs_start) = {
+fn step_tween(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, tween: InstanceId, delayed: bool, delta: f64, previous: Option<Owned>) -> LuaResult<bool> {
+    let (states, owned, in_delay, needs_start) = {
         let shared = tweens.borrow();
         let Some(data) = shared.data.get(&tween) else { return Ok(false) };
-        (Owned::collect(&shared, tween, data), data.phase == Some(TweenPhase::Delay), data.start.is_none())
+        let owned = previous.unwrap_or_else(|| Owned::collect(&shared, tween, data));
+        (shared.states, owned, data.phase == Some(TweenPhase::Delay), data.start.is_none())
     };
     // The delay's leftover time is dropped; this step writes nothing
     if in_delay {
@@ -177,8 +198,8 @@ fn step_tween(lua: &Lua, engine: &Rc<Engine>, states: States, tweens: &Shared, t
     Ok(true)
 }
 
-/// Once per render frame (the Tween phase): every tween's elapsed time grows by the frame's dt.
-fn step_tweens(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, render_delta: f64) -> LuaResult<()> {
+/// Once per render frame (TweenStep): every tween's elapsed time grows by the frame's dt.
+fn step_tweens(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, render_delta: f64, buffer: &Cell<Vec<(InstanceId, Owned)>>) -> LuaResult<()> {
     let (states, has_displaced, mut index) = {
         let shared = tweens.borrow();
         if shared.displaced.is_empty() && shared.active.is_empty() {
@@ -187,6 +208,14 @@ fn step_tweens(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, render_delta: f6
         (shared.states, !shared.displaced.is_empty(), shared.active.len())
     };
     let delta = f32r(render_delta);
+    let immediate = immediate_client(engine);
+    // A handler may play a replacement or restart another tween. Visit only the original entries and their
+    // properties this render. The active and displaced lists keep them alive while handlers change the order.
+    let mut pending = buffer.take();
+    if immediate {
+        let shared = tweens.borrow();
+        pending.extend(shared.active.iter().map(|&id| (id, Owned::collect(&shared, id, &shared.data[&id]))));
+    }
     if has_displaced {
         let displaced = {
             let mut shared = tweens.borrow_mut();
@@ -206,11 +235,20 @@ fn step_tweens(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, render_delta: f6
             engine.state.borrow_mut().dom.unpin(tween);
         }
         index = tweens.borrow().active.len();
+        if immediate {
+            publish(lua, engine)?;
+        }
     }
     // From the list's end, a paused tween kept in its place; one reached that was cancelled since, or that completes in its step,
     // leaves the list there, the list's last (stepped already) taking its place
-    while index >= 1 {
-        let tween = {
+    loop {
+        let (tween, previous) = if immediate {
+            let Some((id, owned)) = pending.pop() else { break };
+            (id, Some(owned))
+        } else {
+            if index == 0 {
+                break;
+            }
             let shared = tweens.borrow();
             let len = shared.active.len();
             if index > len {
@@ -218,18 +256,23 @@ fn step_tweens(lua: &Lua, engine: &Rc<Engine>, tweens: &Shared, render_delta: f6
                 continue;
             }
             index -= 1;
-            shared.active[index]
+            (shared.active[index], None)
         };
         let state = state_item(engine, states, tween);
-        if state.is_some() && (state == states.playing || state == states.delayed) {
-            if step_tween(lua, engine, states, tweens, tween, state == states.delayed, delta)? {
-                continue;
-            }
-        } else if state.is_some() && state == states.paused {
-            continue;
+        let keep = if state.is_some() && (state == states.playing || state == states.delayed) {
+            step_tween(lua, engine, tweens, tween, state == states.delayed, delta, previous)?
+        } else {
+            state.is_some() && state == states.paused
+        };
+        if !keep {
+            unlist(engine, &mut tweens.borrow_mut(), tween);
         }
-        unlist(engine, &mut tweens.borrow_mut(), tween);
+        // A handler sees this update before the next tween writes. Release the list and its old entry before a replay.
+        if immediate {
+            publish(lua, engine)?;
+        }
     }
+    buffer.set(pending);
     Ok(())
 }
 
@@ -431,9 +474,11 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
     // nothing to do leaves the mode alone)
     let server = engine.options.server();
     let listed = shared.clone();
+    let buffer = Cell::new(Vec::new());
     let idle = crate::scheduler::IdleHook { idle: Rc::new(move |_| { let held = listed.borrow(); held.displaced.is_empty() && held.active.is_empty() }), skipped: None };
     engine.state.borrow_mut().sched.add_idle_hook(Phase::TweenStep, Rc::new(move |lua, engine, delta| {
         let busy = server && { let held = shared.borrow(); !(held.displaced.is_empty() && held.active.is_empty()) };
-        if busy { crate::lua::float_mode::flushing(|| step_tweens(lua, engine, &shared, delta)) } else { step_tweens(lua, engine, &shared, delta) }
+        let step = || step_tweens(lua, engine, &shared, delta, &buffer);
+        if busy { crate::lua::float_mode::flushing(step) } else { step() }
     }), idle);
 }

@@ -319,6 +319,49 @@ fn a_playing_clients_tween_step_follows_the_bindings() {
 }
 
 #[test]
+fn a_playing_clients_immediate_tweens_run_after_render_handlers_and_before_defers() {
+    let engine = Engine::new(Options { mode: "play".into(), ..Options::default() }).expect("engine");
+    let lua = Lua::new();
+    engine_lua::start(&lua, &engine).expect("start");
+    engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+    engine.state.borrow_mut().sched.signal_mode = scheduler::in_base::SignalMode::Immediate;
+    run(&lua, &engine, r#"
+        local Run = game:GetService("RunService")
+        local Service = game:GetService("TweenService")
+        local First, Second, End = Instance.new("NumberValue"), Instance.new("NumberValue"), Instance.new("NumberValue")
+        local Info = TweenInfo.new(1, Enum.EasingStyle.Linear)
+        local A = Service:Create(First, Info, {Value = 60})
+        local B = Service:Create(Second, Info, {Value = 60})
+        local C = Service:Create(End, TweenInfo.new(0), {Value = 1})
+        _G.Log = ""
+        local function Note(Tag)
+            _G.Log ..= string.format("%s%.0f%.0f%.0f ", Tag, First.Value, Second.Value, End.Value)
+        end
+        Run:BindToRenderStep("test", 100, function()
+            Note("b")
+            task.defer(function() Note("d") end)
+        end)
+        Run.RenderStepped:Connect(function() Note("r") end)
+        Run.PreRender:Connect(function()
+            Note("p")
+            A:Play()
+            B:Play()
+            C:Play()
+        end)
+        End.Changed:Connect(function() Note(C.PlaybackState.Name) end)
+        C.Completed:Connect(function() Note("c") end)
+        Second.Changed:Connect(function()
+            Note("2")
+            A:Cancel()
+            A:Play()
+        end)
+        First.Changed:Connect(function() Note("1") end)
+    "#);
+    scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+    run(&lua, &engine, r#"assert(_G.Log == "b000 r000 p000 Playing001 c001 2011 1111 d111 ", _G.Log)"#);
+}
+
+#[test]
 fn a_playing_clients_style_pass_follows_the_bindings_and_its_signals_the_prerender_handlers() {
     // Measured in rendered 0.747 and 0.748 clients (Roblox, two sessions each: tools/parity/probes/render_step_order.luau):
     // the style pass runs after the render-step bindings and the tween step, so a rule changed in a binding is styled for what

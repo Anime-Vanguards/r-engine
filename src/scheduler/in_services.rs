@@ -150,7 +150,8 @@ fn run_job(lua: &Lua, engine: &Rc<Engine>, queued: QueuedJob) -> LuaResult<()> {
 /// before the call that fired them returns: what one of them fires runs inside it, before the next. They are charged for what they
 /// do, also inside a call of the engine's that isn't (a character that comes in, a rig resized as it does). None starts once the running
 /// resumption has had its time (watchdog/in_engine.rs `spent`).
-pub(crate) fn run_at_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
+#[doc(hidden)]
+pub fn run_at_once(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     let (mut jobs, ancestry, _unmuted) = {
         let sched = &mut engine.state.borrow_mut().sched;
         (std::mem::take(&mut sched.at_once), sched.ancestry_from.take(), super::in_base::Unmuted::new(&sched.muted))
@@ -685,7 +686,7 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
     run_hooks(lua, engine, Phase::Input, delta)?;
     run_phase(lua, engine, Phase::RenderStep, "renderBindings", delta)?;
     if playing {
-        // A playing client (measured in rendered 0.747 and 0.748 clients, two sessions each, every case alike:
+        // A playing Deferred client (measured in rendered 0.747 and 0.748 clients, two sessions each, every case alike:
         // tools/parity/probes/render_step_order.luau; notes/macro bindprobe.luau and tweenprobe.luau retaken, which 0.744 had read
         // otherwise): the bindings (at any priority, First to Last), then the tween step (a tween played in a binding takes its
         // first step there, one played later in the frame at the next render step, so RenderStepped and PreRender read the
@@ -694,7 +695,12 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         // deferred queue: the bindings' deferred work (what that work and the MessageOut handlers defer waits); RenderStepped and
         // PreRender with no resumption point between them; then the tween step's events (Changed, Completed), the style pass's
         // signals (StyledPropertiesChanged in tree order, then IsActive's Changed), and what is left in the queue, a full flush.
-        step_tweens_held(lua, engine, &[Phase::TweenStep], delta)?;
+        // In Immediate, RenderStepped and PreRender still see the previous values and a tween played in either
+        // takes its first step in this render. The page turn still advances at the layout point.
+        let immediate = engine.state.borrow().sched.signal_mode == in_base::SignalMode::Immediate;
+        if !immediate {
+            step_tweens_held(lua, engine, &[Phase::TweenStep], delta)?;
+        }
         run_phase(lua, engine, Phase::Tween, "tweens", delta)?;
         // (the pass's own events, IsActive's Changed, wait for its StyledPropertiesChanged, which the state pass releases)
         let (pass_events, queued, early) = {
@@ -719,7 +725,7 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
             deliver_early_log(lua, engine)?;
         }
         // (a pass over nothing runs nothing: skipped)
-        if queued > 0 {
+        if queued > 0 && !immediate {
             crate::services::freeze_render_events(engine);
             flush_deferred_first(lua, engine, queued)?;
         }
@@ -727,6 +733,9 @@ pub fn render(lua: &Lua, engine: &Rc<Engine>, delta: f64) -> LuaResult<()> {
         // own: measured, a 0.747 headless client, tools/parity/probes/timeout_points.luau)
         let point = resumption_point(engine);
         run_phase(lua, engine, Phase::RenderEvents, "renderEvents", delta)?;
+        if immediate {
+            run_phase(lua, engine, Phase::TweenStep, "tweens", delta)?;
+        }
         release_render_signals(engine, pass_events);
         flush_deferred(lua, engine)?;
         // (PreRender's parallel point: lua/actors.rs)

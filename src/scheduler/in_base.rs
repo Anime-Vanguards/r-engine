@@ -397,13 +397,12 @@ pub enum Phase {
     Input,
     /// The render-step bindings
     RenderStep,
-    /// The frame's layout point: after the render-step bindings and the tween step, before a playing client's style pass and
-    /// RenderStepped (a host's lazy layout marks it here)
+    /// The frame's layout point: after the render-step bindings, before a playing client's style pass and RenderStepped.
+    /// Page turns advance here before layout reads.
     Tween,
     /// RenderStepped and PreRender
     RenderEvents,
-    /// TweenService's step: after the render-step bindings on a playing client and in edit mode, before the Heartbeat handlers
-    /// on a server
+    /// TweenService's step. In play on an Immediate client this follows the render events.
     TweenStep,
     PreRender,
     Render,

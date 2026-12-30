@@ -207,10 +207,25 @@ fn install_members(engine: &Rc<Engine>) {
     drop(behaviors);
     engine.clear_member_cache();
 
-    // The frame's layout point: the emulator's Tween phase runs after the render step's bindings and the tween step, and before
-    // the style pass, RenderStepped and PreRender, where a client lays its changed GUIs out (measured): its StyleQueries take their
-    // sizes there (query_layout) and its BillboardGuis their CurrentDistance (hit/world.rs Distances). A server has no such hook: its
-    // queries read only the sizes its scripts' reads laid out, as r-engine's do.
+    // (the hook says when it would do nothing, so a server's Context.Advance skips its idle frames, scheduler.rs frame_idle)
+    engine.state.borrow_mut().sched.add_idle_hook(
+        Phase::Render,
+        Rc::new(|_, engine, _| {
+            update_all(engine);
+            // (only here, not in update_all, which a host also calls inside a frame)
+            if let Ok(mut guard) = engine.layout().try_borrow_mut() && let Some(layout) = guard.as_mut() {
+                layout.restart_reads();
+            }
+            Ok(())
+        }),
+        IdleHook { idle: Rc::new(frame_pass_idle), skipped: None },
+    );
+    // (after the frame's pass: the pages' events go by where it laid them)
+    super::super::pages::install_hooks(engine);
+
+    // The frame's layout point follows the bindings and the page turns. StyleQueries and distances read layout here before
+    // the style pass, RenderStepped and PreRender. A server has no such hook: its queries read only the sizes its scripts'
+    // reads laid out, as r-engine's do.
     if !engine.options.server() {
         let query = reflection.class_id("StyleQuery");
         let distances = crate::gui::hit::Distances::new(&reflection);
@@ -227,19 +242,4 @@ fn install_members(engine: &Rc<Engine>) {
             }),
         );
     }
-    // (the hook says when it would do nothing, so a server's Context.Advance skips its idle frames, scheduler.rs frame_idle)
-    engine.state.borrow_mut().sched.add_idle_hook(
-        Phase::Render,
-        Rc::new(|_, engine, _| {
-            update_all(engine);
-            // (only here, not in update_all, which a host also calls inside a frame)
-            if let Ok(mut guard) = engine.layout().try_borrow_mut() && let Some(layout) = guard.as_mut() {
-                layout.restart_reads();
-            }
-            Ok(())
-        }),
-        IdleHook { idle: Rc::new(frame_pass_idle), skipped: None },
-    );
-    // (after the frame's pass: the pages' events go by where it laid them)
-    super::super::pages::install_hooks(engine);
 }

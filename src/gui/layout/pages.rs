@@ -106,7 +106,7 @@ pub fn step(engine: &Engine, layout: InstanceId, step: i64) -> bool {
     true
 }
 
-/// The turns step with the frame's tweens; their events fire once the frame is laid out
+/// The turns step before the layout pass. Their events fire once the frame is laid out.
 #[doc(hidden)]
 pub fn install_hooks(engine: &Rc<Engine>) {
     let idle = || IdleHook {
@@ -115,7 +115,7 @@ pub fn install_hooks(engine: &Rc<Engine>) {
     };
     let mut state = engine.state.borrow_mut();
     state.sched.add_idle_hook(
-        Phase::TweenStep,
+        Phase::Tween,
         Rc::new(|_, engine, delta| {
             let mut moved = Vec::new();
             if let Ok(mut guard) = engine.layout().try_borrow_mut() && let Some(layout) = guard.as_mut() {
