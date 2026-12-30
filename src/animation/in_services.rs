@@ -168,7 +168,7 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
                 }
             } else if loads && !server && !engine.options.edit_mode() && matches!(asset, Asset::Animation(_)) {
                 if first_clip {
-                    charge_sequence(engine, uri);
+                    charge_sequence(engine, uri, crate::cost::prepare_sequence);
                 }
                 // A registered clip has no download. Even a repeat PreloadAsync of its Animation
                 // yields on a playing client (Studio 0.751). services.luau selects the resumption point.
@@ -184,7 +184,7 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
 
 // Use the registered snapshot. The instance may have changed or been destroyed, and
 // a second registration of the same content can share the first registration's ID.
-fn charge_sequence(engine: &Engine, uri: &str) {
+fn charge_sequence(engine: &Engine, uri: &str, price: fn(usize, usize) -> f64) {
     let clips = source::loader(engine).borrow();
     let Some((_, tree)) = clips.kept.get(uri.trim()) else { return };
     let Some((root, nodes)) = tree.nodes().split_first() else { return };
@@ -199,7 +199,7 @@ fn charge_sequence(engine: &Engine, uri: &str) {
             _ => {}
         }
     }
-    let seconds = crate::cost::prepare_sequence(keys, poses);
+    let seconds = price(keys, poses);
     engine.state.borrow().sched.charge(seconds);
     crate::boundary::add_cost(seconds);
 }
@@ -210,12 +210,14 @@ fn load(lua: &Lua, engine: &Rc<Engine>, shared: &Shared, names: &Names, owner: I
         return Err(Flow::Error(ScriptError::plain("LoadAnimation requires an Animation object")));
     };
     let animator = animator_of(engine, names, owner, true)?.expect("made");
-    let track = load_track(engine, shared, names, animator, animation, Relay::Own)?;
+    let track = load_track(engine, shared, names, animator, animation, Relay::Own, true)?;
     Ok(values([instance_value(lua, engine, track)?]))
 }
 
 /// A new track of `animator` for `animation` (LoadAnimation's work)
-fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: InstanceId, animation: InstanceId, relay: Relay) -> Result<InstanceId, Flow> {
+fn load_track(
+    engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: InstanceId, animation: InstanceId, relay: Relay, script: bool,
+) -> Result<InstanceId, Flow> {
     let (uri, animation_name) = {
         let state = engine.state.borrow();
         (animation_uri(&state, names, animation), state.dom.at(animation).name.clone())
@@ -266,8 +268,11 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
             }
         }
     };
-    if live.is_none() && !unplaced && clip.as_ref().is_some_and(|clip| !clip.curve) {
-        source::loaded_as_registered(engine, &uri);
+    if live.is_none() && !unplaced && clip.as_ref().is_some_and(|clip| !clip.curve)
+        && source::loaded_as_registered(engine, &uri)
+        && script && engine.options.studio && !engine.options.server() && !engine.options.edit_mode()
+    {
+        charge_sequence(engine, &uri, crate::cost::first_sequence_track);
     }
     // An asset not fetched yet arrives later (cost::ANIMATION_FETCH), a registered clip's first tracks take it a frame later
     let clip = match clip {
@@ -342,7 +347,7 @@ fn load_track(engine: &Rc<Engine>, shared: &Shared, names: &Names, animator: Ins
 /// Priority written Core; None where LoadAnimation raises.
 pub(crate) fn load_engine_track(engine: &Rc<Engine>, animator: InstanceId, animation: InstanceId) -> Option<InstanceId> {
     let (shared, names) = engine.extension::<AnimationExtension>()?.state.borrow().clone()?;
-    let track = load_track(engine, &shared, &names, animator, animation, Relay::Own).ok()?;
+    let track = load_track(engine, &shared, &names, animator, animation, Relay::Own, false).ok()?;
     if let Some(core) = names.priority_item(clip::PRIORITY_CORE) {
         write_flag(engine, &shared, &names, track, names.priority, Value::EnumItem(core));
     }
@@ -398,7 +403,7 @@ pub fn receive(engine: &Rc<Engine>, animator: InstanceId, asset: &Str, op: &Trac
                 animation
             };
             let relay = Relay::Copy(from);
-            let Ok(track) = load_track(engine, &shared, &names, animator, animation, relay) else { return };
+            let Ok(track) = load_track(engine, &shared, &names, animator, animation, relay, false) else { return };
             engine.state.borrow_mut().dom.pin(track);
             shared.borrow_mut().copies.entry(animator).or_default().push((asset.clone(), track));
             track

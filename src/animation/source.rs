@@ -752,12 +752,17 @@ pub(crate) fn played_copy_in(engine: &Engine, state: &crate::State, uri: &str) -
 }
 
 /// A track has loaded the KeyframeSequence registered as `uri` while no copy of it was given out ([`played_copy`]).
+/// Returns true for the first track to prepare the stored sequence, including when a second
+/// track in this same frame will still have to wait for the header.
 #[doc(hidden)]
-pub fn loaded_as_registered(engine: &Engine, uri: &str) {
+pub fn loaded_as_registered(engine: &Engine, uri: &str) -> bool {
     let mut slot = loader(engine).borrow_mut();
-    if slot.registered.contains_key(uri.trim()) && !slot.loaded_as_registered.contains(uri.trim()) {
-        slot.loaded_as_registered.insert(uri.trim().to_string());
+    let key = uri.trim();
+    if !slot.registered.contains_key(key) || slot.loaded_as_registered.contains(key) {
+        return false;
     }
+    slot.loaded_as_registered.insert(key.to_string());
+    !slot.loaded.contains(key) && !slot.clip_copies.contains_key(key)
 }
 
 /// Whether a new track of the registered clip `uri` has it at once: one of an `active://` id, and of a clip that a track, or

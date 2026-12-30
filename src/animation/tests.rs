@@ -1810,6 +1810,37 @@ fn first_registered_provider_copies_return_before_animation_and_repeats_are_imme
 }
 
 #[test]
+fn only_the_first_script_track_pays_to_prepare_a_registered_sequence() {
+    check(
+        r#"
+        task.wait()
+        local _, Animator = Rig()
+        local Content = game:GetService("ContentProvider")
+        local Clips = game:GetService("AnimationClipProvider")
+        local function Load(A)
+            local T = os.clock()
+            local Track = Animator:LoadAnimation(A)
+            return (os.clock() - T) * 1e6, Track
+        end
+        for i, Kind in {"fresh", "sequence", "clip", "preload"} do
+            local A = Sequence({ {0, 0}, {i, 1} })
+            if Kind == "sequence" then Provider:GetKeyframeSequenceAsync(A.AnimationId)
+            elseif Kind == "clip" then Clips:GetAnimationClipAsync(A.AnimationId)
+            elseif Kind == "preload" then Content:PreloadAsync({A}) end
+            local B = A:Clone()
+            local First, Track = Load(A)
+            local Again, Other = Load(B)
+            assert((First > 350) == (Kind == "fresh" or Kind == "sequence"), Kind .. " " .. First)
+            assert(Again < 20 and Track ~= Other)
+            task.wait(0.06)
+            assert(Track.Length == i and Other.Length == i and Load(B) < 20)
+        end
+        "#,
+        1.0,
+    );
+}
+
+#[test]
 fn a_track_requested_at_sequence_return_misses_just_that_animation_step() {
     check(
         r#"

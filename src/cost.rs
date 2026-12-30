@@ -1728,6 +1728,13 @@ pub fn prepare_sequence(keys: usize, poses: usize) -> f64 {
     (144.483072 + 2.846875 * keys as f64 + 1.362778 * poses as f64) * 1e-6
 }
 
+/// Caller time for a client's first LoadAnimation of an unprepared registered sequence.
+/// Studio 0.751, 2 to 224 keyframes. This does not include waiting for a positive Length.
+#[doc(hidden)]
+pub fn first_sequence_track(keys: usize, poses: usize) -> f64 {
+    (359.873 + 1.80 * keys as f64 + 1.8234 * poses as f64) * 1e-6
+}
+
 /// What a string read adds (Name, ClassName, Text, Image: 37.5-40.3 ns in all) and an Instance read (Parent, PrimaryPart,
 /// LocalPlayer: 35.1-46.9): [`read_value`]'s, and the Name, ClassName and Parent reads the Instance API serves itself
 pub const READ_STRING_EXTRA: f64 = 12.0e-9;
