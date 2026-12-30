@@ -12408,6 +12408,43 @@ fn clone_discounts_the_first_twenty_warm_emitters_in_each_copy() {
 }
 
 #[test]
+fn clone_prices_only_attributes_present_on_copied_nodes() {
+    for run_context in [super::RunContext::Client, super::RunContext::Server] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, r#"
+            local Root = Instance.new("Folder")
+            local Child = Instance.new("Folder", Root)
+            local Skip = Instance.new("Folder", Root)
+            Skip.Archivable = false
+            local Below = Instance.new("Folder", Skip)
+            local function Copy()
+                Root:Clone()
+                local T = os.clock()
+                local Result = Root:Clone()
+                return (os.clock() - T) * 1e6, Result
+            end
+            local Rate = if game:GetService("RunService"):IsClient() then 0.60 else 0
+            Copy() -- prime both clock sites before comparing repeated calls
+            local Empty = Copy()
+            Root:SetAttribute("Copied", false)
+            Child:SetAttribute("Count", 3)
+            Child:SetAttribute("Tag", "string")
+            Child:SetAttribute("Count", 4)
+            Skip:SetAttribute("Omitted", true)
+            Below:SetAttribute("Omitted", true)
+            local Full, Result = Copy()
+            assert(math.abs(Full - Empty - 3 * Rate) < 0.01, Full - Empty)
+            local Children = Result:GetChildren()
+            assert(#Children == 1 and Children[1]:GetAttribute("Count") == 4)
+            Child:SetAttribute("Count", nil)
+            local Fewer = Copy()
+            assert(math.abs(Full - Fewer - Rate) < 0.01, Full - Fewer)
+        "#);
+    }
+}
+
+#[test]
 fn clone_leaves_an_omitted_branch_cold_for_later_reads() {
     let (lua, engine) = start();
     run(

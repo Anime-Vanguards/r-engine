@@ -1026,13 +1026,20 @@ pub fn copy(engine: &Engine, id: InstanceId, mode: CopyMode) -> Option<InstanceI
         let mut work: f64 = 0.0;
         {
             let mut touched = state.sched.touched.borrow_mut();
+            let count_attributes = matches!(mode, CopyMode::ScriptClone) && !engine.options.server() && !engine.options.edit_mode();
+            let mut keys = 0;
             for &(_, node) in pairs {
-                let class = state.dom.at(node).class;
+                let instance = state.dom.at(node);
+                let class = instance.class;
+                if count_attributes {
+                    keys += instance.cold().attributes.len();
+                }
                 let price = touched.cloned(&engine.reflection, class);
                 work += price;
                 // (where each instance's price came from: cost.rs cloned_kinds)
                 touched.book_kinds_with(price, || crate::cost::cloned_kinds(&engine.reflection, class));
             }
+            work += keys as f64 * crate::cost::CLONE_ATTRIBUTE;
             // (the frame's first clone, and of each class it holds, runs the engine's code for it cold; a template no code touched this
             // frame is read cold: cost.rs Path::Clone, first_cloned, clone_cold. The copy is made now, so it is hot.)
             work += touched.first_path(crate::cost::Path::Clone);

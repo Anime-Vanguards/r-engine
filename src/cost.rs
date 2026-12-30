@@ -299,6 +299,10 @@ const WARM_EMITTERS: usize = 20;
 /// took 3.92 us each against 3.11 here. The gap held across parents and for unparented emitters.
 pub const CLONE_LEAF_EMITTER: f64 = 0.80e-6;
 
+/// Removing the attributes from three otherwise unchanged templates saved a median 0.592 us per
+/// key in Studio, across first and repeated copies. Count the keys on the resulting instances.
+pub const CLONE_ATTRIBUTE: f64 = 0.60e-6;
+
 /// What cloning an instance a frame has not touched adds to [`cloned`]: the copy reads every property of a template no code has
 /// touched since an earlier frame (castprobe: a twin template's clone less the same template cloned again, per instance it holds: a
 /// part 1.8 us, a MeshPart 4.0, a particle emitter 1.8, a beam 1.5, a trail 1.7, a decal 1.9, a mesh 0.9, a light 0.5, an
