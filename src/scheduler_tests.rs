@@ -362,6 +362,43 @@ fn a_playing_clients_immediate_tweens_run_after_render_handlers_and_before_defer
 }
 
 #[test]
+fn a_completed_tween_cancels_once_even_after_its_step_in_play() {
+    use super::RunContext::{Client, Server};
+    use scheduler::in_base::SignalMode::{Deferred, Immediate};
+    for (run_context, mode) in [(Client, Immediate), (Client, Deferred), (Server, Immediate), (Server, Deferred)] {
+        let engine = Engine::new(Options { run_context, mode: "play".into(), ..Options::default() }).expect("engine");
+        let lua = Lua::new();
+        engine_lua::start(&lua, &engine).expect("start");
+        engine.state.borrow_mut().sched.set_main_thread(&lua.current_thread());
+        engine.state.borrow_mut().sched.signal_mode = mode;
+        run(&lua, &engine, r#"
+            local Value = Instance.new("NumberValue")
+            local T = game:GetService("TweenService"):Create(Value, TweenInfo.new(0), {Value = 15})
+            _G.T, _G.Value, _G.Log = T, Value, ""
+            T.Completed:Connect(function(State)
+                _G.Log ..= State.Name
+                if State == Enum.PlaybackState.Cancelled then T:Cancel() end
+            end)
+            T:Cancel()
+            assert(T.PlaybackState == Enum.PlaybackState.Begin)
+            T:Play()
+        "#);
+        for _ in 0..5 {
+            scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        }
+        run(&lua, &engine, r#"
+            assert(_G.Log == "Completed" and _G.T.PlaybackState == Enum.PlaybackState.Completed)
+            _G.T:Cancel()
+            _G.T:Cancel()
+            assert(_G.T.PlaybackState == Enum.PlaybackState.Cancelled)
+            assert(_G.Value.Value == 15)
+        "#);
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).unwrap();
+        run(&lua, &engine, r#"assert(_G.Log == "CompletedCancelled", _G.Log)"#);
+    }
+}
+
+#[test]
 fn a_playing_clients_style_pass_follows_the_bindings_and_its_signals_the_prerender_handlers() {
     // Measured in rendered 0.747 and 0.748 clients (Roblox, two sessions each: tools/parity/probes/render_step_order.luau):
     // the style pass runs after the render-step bindings and the tween step, so a rule changed in a binding is styled for what

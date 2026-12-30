@@ -458,12 +458,14 @@ pub fn install(engine: &Rc<Engine>, behaviors: &mut Behaviors) {
             Ok(none())
         }));
     }
-    // Cancel leaves the properties where they are; Cancel on an idle tween does nothing. A listed tween leaves the list when the
-    // next step reaches it
+    // Cancel leaves the properties where they are. In play even a settled Completed tween changes to
+    // Cancelled once. Begin and Cancelled stay put. A listed tween leaves the list when the next step reaches it.
     if let Some(name) = n("Cancel") {
         behaviors.add_method(tween_class, name, method(move |_, engine, _, args| {
             let tween = tween_of(args)?;
-            if States::is(state_item(engine, states, tween), &[states.playing, states.delayed, states.paused]) {
+            let current = state_item(engine, states, tween);
+            let completed = current.is_some() && current == states.completed && !engine.options.edit_mode();
+            if completed || States::is(current, &[states.playing, states.delayed, states.paused]) {
                 finish_item(engine, states, tween, states.cancelled);
             }
             Ok(none())
