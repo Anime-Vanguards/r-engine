@@ -13586,6 +13586,28 @@ fn a_client_pays_the_autolocalize_lookup_on_a_lettered_text_write() {
 }
 
 #[test]
+fn button_flag_write_prices_only_the_changed_detached_client_slot() {
+    let (_, engine) = start();
+    let reflection = &engine.reflection;
+    for (name, button) in [("ImageButton", true), ("TextButton", true), ("Frame", false), ("ImageLabel", false)] {
+        let class = reflection.class_id(name).unwrap();
+        for server in [false, true] {
+            for (property, extra) in [("Active", 25.), ("Selectable", 25.), ("Interactable", 100.), ("Visible", 0.)] {
+                let (_, prices) = crate::cost::write_by_place(reflection, class, property, server, [1e-6; 2]);
+                let mut expected = crate::cost::GUI_PLAIN[usize::from(server)].map(|share| share * 1e-6);
+                if button && !server {
+                    expected[0] += extra * 1e-9;
+                }
+                for (price, target) in prices.into_iter().zip(expected) {
+                    assert!((price - target).abs() < 1e-15, "{name}.{property}, server={server}");
+                }
+                assert_eq!(crate::cost::write(reflection, class, property, false, false, server), crate::cost::WRITE_QUIET);
+            }
+        }
+    }
+}
+
+#[test]
 fn text_write_counts_repeated_font_setters_in_studio_play() {
     use super::RunContext::{Client, Server};
     let measure = |context, studio| {

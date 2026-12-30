@@ -4061,7 +4061,18 @@ pub fn write_by_place(reflection: &Reflection, class: ClassId, property: &str, s
             "Image" => &GUI_IMAGE,
             _ => &GUI_PLAIN,
         };
-        return (Place::Gui, shares[usize::from(server)].map(|share| share * placed));
+        let mut prices = shares[usize::from(server)].map(|share| share * placed);
+        // Changing a detached button's input flags, above the ordinary GUI write. Matched
+        // assignment loops on a playing client (0.751), changing one flag at a time.
+        // Assigning the existing value takes the separate WRITE_QUIET path.
+        if !server && matches!(&*info.name, "ImageButton" | "TextButton") {
+            prices[0] += match property {
+                "Active" | "Selectable" => 0.025e-6,
+                "Interactable" => 0.100e-6,
+                _ => 0.0,
+            };
+        }
+        return (Place::Gui, prices);
     }
     if info.flags & (cf::UI_COMPONENT | cf::LAYER_COLLECTOR) != 0 || reflection.is_a(class, "GuiBase") {
         return (Place::Anywhere, [unplaced, unplaced, placed, placed]);
