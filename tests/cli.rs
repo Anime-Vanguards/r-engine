@@ -29,5 +29,8 @@ mod harness_privacy;
 #[path = "cli/reflection_database.rs"]
 mod reflection_database;
 
+#[path = "cli/extensions.rs"]
+mod extensions;
+
 #[path = "../src/test_temp.rs"]
 mod test_temp;

@@ -413,6 +413,57 @@ pub trait Layer {
     fn install(&self, engine: &Rc<Engine>);
 }
 
+/// Fill each block in order. Adding another block never moves a value a caller still borrows.
+#[derive(Default)]
+struct ExtensionBlock {
+    slots: [OnceCell<Box<dyn Extension>>; EXTENSIONS],
+    next: OnceCell<Box<ExtensionBlock>>,
+}
+
+impl ExtensionBlock {
+    fn get<T: Extension>(&self) -> Option<&T> {
+        let mut block = self;
+        loop {
+            for slot in &block.slots {
+                let extension = slot.get()?;
+                if let Some(found) = (extension.as_ref() as &dyn Any).downcast_ref::<T>() {
+                    return Some(found);
+                }
+            }
+            block = block.next.get()?;
+        }
+    }
+
+    fn insert<T: Extension>(&self, value: T) -> &T {
+        let mut block = self;
+        loop {
+            for slot in &block.slots {
+                if let Some(extension) = slot.get() {
+                    // The initializer may itself have installed extensions.
+                    if let Some(found) = (extension.as_ref() as &dyn Any).downcast_ref::<T>() {
+                        return found;
+                    }
+                } else {
+                    let stored = slot.get_or_init(|| Box::new(value));
+                    return (stored.as_ref() as &dyn Any).downcast_ref::<T>().expect("the extension just stored");
+                }
+            }
+            block = block.next.get_or_init(Box::default);
+        }
+    }
+
+    fn teardown(&self) {
+        let mut block = self;
+        loop {
+            for extension in block.slots.iter().filter_map(OnceCell::get) {
+                extension.teardown();
+            }
+            let Some(next) = block.next.get() else { return };
+            block = next;
+        }
+    }
+}
+
 pub struct Engine {
     pub reflection: Arc<Reflection>,
     pub options: Options,
@@ -427,7 +478,7 @@ pub struct Engine {
     /// The GUI's layout, its LayerCollectors' order and who measures its text (gui/mod.rs)
     pub gui: gui::Gui,
     /// The host's per-engine state, by type (set once, dropped by [`Engine::teardown`]'s turn)
-    extensions: [OnceCell<Box<dyn Extension>>; EXTENSIONS],
+    extensions: ExtensionBlock,
     /// Where manifest bundles come from (project::model_assets); the asset worker unless set
     #[cfg(feature = "bundles")]
     bundles: RefCell<Option<Box<dyn project::model_assets::BundleSource>>>,
@@ -643,17 +694,12 @@ impl Engine {
 
     /// The extension of type `T`, if a layer made one.
     pub fn extension<T: Extension>(&self) -> Option<&T> {
-        self.extensions.iter().filter_map(OnceCell::get).find_map(|extension| (extension.as_ref() as &dyn Any).downcast_ref::<T>())
+        self.extensions.get()
     }
 
     /// The extension of type `T`, made with `make` on first use.
     pub fn extension_or_insert_with<T: Extension>(&self, make: impl FnOnce() -> T) -> &T {
-        if let Some(found) = self.extension::<T>() {
-            return found;
-        }
-        let slot = self.extensions.iter().find(|slot| slot.get().is_none()).expect("an engine holds at most 8 extension types");
-        let stored = slot.get_or_init(|| Box::new(make()));
-        (stored.as_ref() as &dyn Any).downcast_ref::<T>().expect("the extension just stored")
+        self.extension::<T>().unwrap_or_else(|| self.extensions.insert(make()))
     }
 
     /// Where `r-interface.json` `modelAssets` / `--assets` bundles load from in this engine (default: the
@@ -700,9 +746,7 @@ impl Engine {
         drop(std::mem::take(&mut *self.behaviors.borrow_mut()));
         drop(std::mem::take(&mut *self.modules.borrow_mut()));
         drop(std::mem::take(&mut *self.tweens.borrow_mut()));
-        for extension in self.extensions.iter().filter_map(OnceCell::get) {
-            extension.teardown();
-        }
+        self.extensions.teardown();
         drop(self.downloads.take());
         self.gui.teardown();
         drop(std::mem::take(&mut *self.member_cache.borrow_mut()));

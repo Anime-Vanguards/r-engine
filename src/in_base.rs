@@ -928,6 +928,6 @@ pub trait Extension: Any {
     fn teardown(&self) {}
 }
 
-/// How many extension types one engine holds.
+/// Number of extension slots per block, including the first block stored in the engine.
 #[doc(hidden)]
 pub const EXTENSIONS: usize = 8;

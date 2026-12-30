@@ -10,7 +10,7 @@ use std::rc::Rc;
 use mlua::prelude::*;
 
 use super::{
-    ClassId, Engine, Layer, NameId, Options, RunContext,
+    ClassId, Engine, Extension, Layer, NameId, Options, RunContext,
     client_profile::ClientProfile,
     lua::{self as engine_lua, values},
     services::{Method, getter, method},
@@ -19,6 +19,40 @@ use super::{
 
 fn options(run_context: RunContext) -> Options {
     Options { mode: "play".into(), local_player: run_context != RunContext::Server, run_context, ..Options::default() }
+}
+
+#[test]
+fn extensions_keep_their_references_and_teardown_order_as_the_engine_grows() {
+    use std::cell::RefCell;
+
+    struct State<const N: usize>(Rc<RefCell<Vec<usize>>>);
+    impl<const N: usize> Extension for State<N> {
+        fn teardown(&self) {
+            self.0.borrow_mut().push(N);
+        }
+    }
+
+    let engine = Engine::new(options(RunContext::Server)).unwrap();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let first = engine.extension_or_insert_with(|| State::<0>(log.clone()));
+    macro_rules! install {
+        ($($n:literal),*) => {
+            $(engine.extension_or_insert_with(|| State::<$n>(log.clone()));)*
+        };
+    }
+    install!(1, 2, 3, 4, 5, 6, 7);
+    let ninth = engine.extension_or_insert_with(|| State::<8>(log.clone()));
+    install!(9, 10, 11, 12, 13, 14);
+    engine.extension_or_insert_with(|| {
+        engine.extension_or_insert_with(|| State::<15>(log.clone()));
+        State::<16>(log.clone())
+    });
+    assert!(std::ptr::eq(first, engine.extension::<State<0>>().unwrap()));
+    assert!(std::ptr::eq(ninth, engine.extension_or_insert_with::<State<8>>(|| panic!("already installed"))));
+    assert!(engine.extension::<State<16>>().is_some());
+    assert!(engine.extension::<State<17>>().is_none());
+    engine.teardown();
+    assert_eq!(*log.borrow(), (0..17).collect::<Vec<_>>());
 }
 
 #[inline(never)]
