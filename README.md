@@ -22,7 +22,7 @@ When the player places this unit, the game's script builds the scene and control
 
 <a href="docs/media/game-logic-offline.mp4"><img src="docs/media/game-logic-offline.webp" width="100%" alt="Three defenders attack as enemies walk around a bend in a paved track"></a>
 
-A fixed camera shows three units defending a bend in the track. The harness moves the enemies along the ground and picks the nearest target for each unit. The game's own attack scripts run in `r-engine`. [Watch the full battle](docs/media/game-logic-offline.mp4) (10 s, 2560×1440, 60 fps).
+Three defenders attack in turn as enemies walk around the bend. The harness moves the enemies along the track and picks the nearest target for each defender. `r-engine` runs the game's attack scripts. [Watch all five attacks from a fixed camera](docs/media/game-logic-offline.mp4) (10 s, 2560×1440, 60 fps).
 
 ## What it is
 
