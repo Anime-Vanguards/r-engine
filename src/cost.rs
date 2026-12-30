@@ -3577,9 +3577,11 @@ pub fn required(bytes: usize, server: bool) -> f64 {
     REQUIRE_LOADED[usize::from(server)] + bytes as f64 * REQUIRE_LOADED_BYTE
 }
 
-/// Preparation beyond loading a distinct in-memory ModuleScript source on a Studio play client.
+/// Preparation beyond loading a distinct in-memory ModuleScript source in Studio play.
 /// In three 0.751 clients the first require of 64 KiB of functions took 3.9 ms to enter the chunk,
 /// whitespace or a comment 0.17 to 0.20 ms, an identical sibling or clone about 0.10 ms either way.
+/// Three Studio servers gave a similar gap of 4.0 to 4.6 ms between uncalled functions and a comment
+/// after subtracting the sibling and clone times (docs/engine.md, server671).
 /// First less sibling and clone, at 128 and 65536 bytes, in seconds. The token count approximates
 /// the amount of code, without charging for the contents of strings as if they were instructions.
 pub fn prepare_module(source: &[u8]) -> f64 {

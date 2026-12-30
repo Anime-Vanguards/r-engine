@@ -15540,15 +15540,20 @@ fn encoding_calls_cost_what_a_client_spends_on_what_they_handle() {
 /// whose chunk raised costs REQUIRE_FAILED (1.2 to 1.3 ms on a client) as it fails.
 #[test]
 fn requires_cost_what_a_client_spends_loading_a_module() {
-    // A published client receives compiled chunks. A Studio client sees the same loading
-    // cost after its first preparation of each distinct source.
-    check_module_load(false);
-    check_module_load(true);
+    check_module_load(false, crate::RunContext::Client);
+    check_module_load(true, crate::RunContext::Client);
 }
 
-fn check_module_load(studio: bool) {
+#[test]
+fn requires_cost_what_a_server_spends_loading_a_module() {
+    check_module_load(false, crate::RunContext::Server);
+    check_module_load(true, crate::RunContext::Server);
+}
+
+fn check_module_load(studio: bool, run_context: crate::RunContext) {
     use crate::cost::*;
-    let engine = Engine::new(Options { mode: "play".into(), studio, ..Options::default() }).expect("engine");
+    let server = run_context == crate::RunContext::Server;
+    let engine = Engine::new(Options { mode: "play".into(), studio, run_context, local_player: !server, ..Options::default() }).expect("engine");
     let lua = Lua::new();
     engine_lua::start(&lua, &engine).expect("start");
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
@@ -15591,10 +15596,10 @@ fn check_module_load(studio: bool) {
         local SameError = Make("error('x')")
         Is("a compiled source that failed", Cost(function() pcall(require, SameError) end), {prepared:e}, 10e-6)
         "##,
-            loaded = required(small.len(), false) - REQUIRE_KEPT + if studio { prepare_module(small.as_bytes()) } else { 0.0 },
+            loaded = required(small.len(), server) - REQUIRE_KEPT + if studio { prepare_module(small.as_bytes()) } else { 0.0 },
             bytes = (large.len() - small.len()) as f64 * REQUIRE_LOADED_BYTE + if studio { prepare_module(large.as_bytes()) } else { 0.0 },
-            failed = REQUIRE_FAILED[0] + required("error('x')".len(), false) + if studio { prepare_module(b"error('x')") } else { 0.0 },
-            prepared = REQUIRE_FAILED[0] + required("error('x')".len(), false),
+            failed = REQUIRE_FAILED[usize::from(server)] + required("error('x')".len(), server) + if studio { prepare_module(b"error('x')") } else { 0.0 },
+            prepared = REQUIRE_FAILED[usize::from(server)] + required("error('x')".len(), server),
         ),
     );
 }

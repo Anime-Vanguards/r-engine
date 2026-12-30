@@ -794,7 +794,7 @@ pub fn require_begin_in(lua: &Lua, engine: &Rc<Engine>, target: LuaValue, caller
             let mut work = loading;
             if engine.options.studio
                 && !engine.options.edit_mode()
-                && engine.options.run_context == crate::RunContext::Client
+                && matches!(engine.options.run_context, crate::RunContext::Client | crate::RunContext::Server)
                 && vm == Vm::Game
                 && !harness && !json && !studio_only && path.is_none()
                 && let Source::Local(bytes) = source
