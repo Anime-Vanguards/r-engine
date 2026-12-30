@@ -2715,6 +2715,9 @@ pub const PIVOT_CARRIED: f64 = 0.24e-6;
 pub const PIVOT_BASE: f64 = 0.5e-6;
 /// ... out of the workspace, a part (a CFrame write there 0.16 us, and the walk)
 pub const PIVOT_LOOSE: f64 = 0.20e-6;
+/// The first PivotTo of an unparented client model builds offsets, even for an unchanged pivot.
+pub const PIVOT_OFFSET_PART: f64 = 0.12e-6;
+pub const PIVOT_OFFSET_MODEL: f64 = 0.37e-6;
 pub const PIVOT_SINGLE: f64 = 1.14e-6;
 /// ... a part it leaves where it is, in the Workspace or out of it: a PivotTo to the pivot a model already has changes no part, and a
 /// client pays each for the look alone (client 0.751; models of 1, 5, 20 and 60 anchored parts, PivotTo twice in every frame, os.clock

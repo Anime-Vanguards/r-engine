@@ -265,7 +265,7 @@ end
 -- from then on (one never set too: weld_model_moves_after.luau). The parts it moved, how many other descendants it
 -- looked at, and the parts it left where they were.
 local function MoveDescendants(Self, Placed, PivotOf, Read, Other)
-	local Parts, Kept, Descendants = 0, 0, Self:GetDescendants()
+	local Parts, Kept, Models, Descendants = 0, 0, 0, Self:GetDescendants()
 	for _, Descendant in Descendants do
 		if Descendant:IsA("BasePart") and Descendant ~= Other then
 			local Current = if Read then Descendant.CFrame else RawGet(Descendant, "CFrame")
@@ -277,12 +277,12 @@ local function MoveDescendants(Self, Placed, PivotOf, Read, Other)
 			end
 			Descendant.CFrame = To
 		elseif Descendant:IsA("Model") then
-			-- (its parts are written once this is done, so its centre and its PrimaryPart are still where they were. PivotTo and ScaleTo
-			-- take its PrimaryPart's pivot, one of its own too, and SetPrimaryPartCFrame its WorldPivot: weld_model_moves_nested.luau)
+			Models += 1
+			-- PivotTo and ScaleTo take its PrimaryPart's pivot, SetPrimaryPartCFrame its WorldPivot (weld_model_moves_nested.luau).
 			StorePivot(Descendant, Placed(PivotOf(Descendant), Descendant))
 		end
 	end
-	return Parts, #Descendants - Parts - Kept, Kept
+	return Parts, #Descendants - Parts - Kept, Kept, Models
 end
 -- Measured (Studio 0.746, 2026-11-07): after PivotTo the pivot is the target exactly, every call. Composing
 -- Delta = Target * Pivot:Inverse() onto the old one instead let its float error compound: the inverse is the transpose, so a
@@ -307,15 +307,15 @@ Method("PVInstance", "PivotTo", Priced(function(Self, Target) if typeof(Target) 
 		Charge(Cost.PivotSingle)
 	else
 		local Pivot = GetPivotInner(Self) R.ReadPivot(Self)
-		R.PivotBegin(Self, Pivot)
-		local Moved, Others, Kept = 0, 0, 0
+		local First = R.PivotBegin(Self, Pivot) and Self.Parent == nil
+		local Moved, Others, Kept, Models = 0, 0, 0, 0
 		local Carried = Together("model", function()
-			Moved, Others, Kept = MoveDescendants(Self, function(At, Item) return R.PivotPlace(Self, Item, Target, Pivot, At) end, GetPivotInner) -- (each to Target * Pivot:ToObjectSpace(it))
+			Moved, Others, Kept, Models = MoveDescendants(Self, function(At, Item) return R.PivotPlace(Self, Item, Target, Pivot, At) end, GetPivotInner)
 		end)
-		Charge(Cost.PivotBase + PivotMoved(Self, Moved, Carried) + Kept * Cost.PivotKept + Others * Cost.PivotDescendant) R.PivotDone(Self, Target) -- (each descendant that is no part: cost.rs PIVOT_DESCENDANT)
-		-- (the target is the model's own pivot from then on, whatever it was, and that of a model with a PrimaryPart too. The parts and the
-		-- models in it, in the tree's order, say their changes first, then the model says WorldPivot, where it was moved to its own pivot
-		-- too: Roblox 0.751, a client and a server alike, tools/parity/probes/weld_model_moves_after.luau)
+		local Offsets = if First then (Moved + Kept) * Cost.PivotOffsetPart + Models * Cost.PivotOffsetModel else 0
+		Charge(Cost.PivotBase + PivotMoved(Self, Moved, Carried) + Kept * Cost.PivotKept + Others * Cost.PivotDescendant + Offsets)
+		R.PivotDone(Self, Target)
+		-- Parts and nested models report before WorldPivot, even on an unchanged target (weld_model_moves_after.luau).
 		StorePivot(Self, Target) R.ReadPivot(Self) -- (its PrimaryPart alone by now: world/model_bounds.rs read_pivot)
 	end
 end))
@@ -1927,12 +1927,12 @@ end))
 -- bit, 0.747: models with and without a PrimaryPart, a PivotOffset, three targets, each twice; a Part's PivotTo composes as before).
 local PivotOffsets = setmetatable({}, { __mode = "k" })
 local PivotsLeft = setmetatable({}, { __mode = "k" })
--- (a call whose pivot is not the one the last left forgets the offsets)
 R.PivotBegin = function(Self, Pivot)
+	local First = PivotOffsets[Self] == nil
 	if PivotsLeft[Self] ~= Pivot then
 		PivotOffsets[Self] = setmetatable({}, { __mode = "k" })
 	end
-	PivotsLeft[Self] = nil
+	PivotsLeft[Self] = nil return First -- offsets are forgotten if the last call left another pivot
 end
 R.PivotPlace = function(Self, Item, Target, Pivot, Current)
 	local Kept = PivotOffsets[Self]

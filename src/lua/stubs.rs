@@ -557,6 +557,7 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         })?,
     )?;
     let costs = lua.create_table()?;
+    let playing_client = !engine.options.edit_mode() && !engine.options.server();
     for (name, seconds) in [
         ("ActorInvoke", crate::cost::ACTOR_INVOKE),
         ("ModelQuery", crate::cost::MODEL_QUERY),
@@ -567,6 +568,8 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
         ("PivotCarried", crate::cost::PIVOT_CARRIED),
         ("PivotBase", crate::cost::PIVOT_BASE),
         ("PivotLoose", crate::cost::PIVOT_LOOSE),
+        ("PivotOffsetPart", if playing_client { crate::cost::PIVOT_OFFSET_PART } else { 0.0 }),
+        ("PivotOffsetModel", if playing_client { crate::cost::PIVOT_OFFSET_MODEL } else { 0.0 }),
         ("PivotKept", crate::cost::PIVOT_KEPT),
         ("PivotDescendant", crate::cost::PIVOT_DESCENDANT),
         ("ScaleScanned", crate::cost::SCALE_SCANNED),

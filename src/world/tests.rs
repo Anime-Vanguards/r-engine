@@ -7427,6 +7427,40 @@ fn link_changes_keep_components_as_fresh_walks_do() {
 /// it pays for the parts it moves: a Model holding a part with 1,000 Welds, Folders and Attachments under it, against one holding
 /// a lone part.
 #[test]
+fn pivot_to_builds_offsets_on_the_first_detached_model_write() {
+    let (lua, engine) = start_play();
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        local function Measure(Class)
+            local Root = Instance.new("Model")
+            for _ = 1, 8 do
+                local Group = Instance.new(Class, Root)
+                for _ = 1, 8 do
+                    local Part = Instance.new("Part")
+                    Part.Anchored, Part.Parent = true, Group
+                end
+            end
+            local At = Root:GetPivot()
+            local function Same()
+                local T = os.clock()
+                Root:PivotTo(At)
+                return (os.clock() - T) * 1e6
+            end
+            local First = Same()
+            local Again = Same()
+            return First - Again, Again - Same()
+        end
+        Measure("Folder")
+        Measure("Model")
+        local Parts, RepeatParts = Measure("Folder")
+        local Both, RepeatBoth = Measure("Model")
+        assert(math.abs(Parts - 64 * 0.12) < 0.2, Parts)
+        assert(math.abs(Both - Parts - 8 * 0.37) < 0.2, Both - Parts)
+        assert(math.abs(RepeatParts) + math.abs(RepeatBoth) < 0.2)
+    "#);
+}
+
+#[test]
 fn pivot_to_pays_for_the_descendants_it_looks_at() {
     let (lua, engine) = start_play();
     crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
