@@ -96,7 +96,14 @@ unsafe fn namecall_fast(state: *mut ffi::lua_State, replaced: bool) -> Out {
         if replaced && let Some(slot) = api.replacement(id, class, name) {
             return Out::Replaced(slot);
         }
-        charge_method(api, engine, id, class, name, &member, lower_first, true);
+        let dispatch = if exact == Some(K::IsA as NameId) && matches!(member.call, Call::Base(Base::IsA))
+            && ffi::lua_type(state, 2) == ffi::LUA_TSTRING && !engine.options.server() && !engine.options.edit_mode()
+        {
+            crate::cost::ISA_NAMECALL
+        } else {
+            lower_first
+        };
+        charge_method(api, engine, id, class, name, &member, dispatch, true);
         match member.call {
             // (a method a parallel part may not call, before its self and arguments: lua/thread_safety.rs; the C function's state
             // is the running thread's)

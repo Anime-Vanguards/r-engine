@@ -1751,6 +1751,10 @@ pub const READ_CHILD_EXTRA: f64 = 11.0e-9;
 /// method and a method call +33 to +47 ns on a part without children; a read pays 2.4 ns more for each child the failed
 /// child lookup passes, not charged, as no child lookup is charged by its children)
 pub const LOWER_FIRST: f64 = 40.0e-9;
+
+/// IsA through NAMECALL replaces one host call with a cheaper C call. A playing Studio 0.751
+/// client saved about 5 ns less than the clock predicted. A captured IsA already paid the host call.
+pub const ISA_NAMECALL: f64 = 5.0e-9;
 /// A property write nothing in the engine reacts to, and a write of the value it holds (client: CFrame written
 /// to what it holds 52 ns, Bone.Transform and Motor6D.Transform 55-68 ns)
 pub const WRITE_QUIET: f64 = 0.055e-6;

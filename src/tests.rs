@@ -24313,6 +24313,33 @@ fn a_clone_shows_the_editable_image_its_template_shows() {
     );
 }
 
+#[test]
+fn isa_namecall_adjustment_excludes_captured_calls_aliases_and_servers() {
+    for run_context in [super::RunContext::Client, super::RunContext::Server] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context, ..Options::default() });
+        scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(&lua, &engine, r#"
+            local Expected = if game:GetService("RunService"):IsClient() then 5 else 0
+            local function Cost(F)
+                F()
+                local T = os.clock()
+                for I = 1, 2000 do F() end
+                return (os.clock() - T) * 1e9 / 2000
+            end
+            for _, Obj in {Instance.new("Part"), Instance.new("Folder")} do
+                local Upper, Lower = Obj.IsA, Obj.isA
+                for _, Name in {"Part", "Instance", "Folder"} do
+                    local A = Cost(function() return Obj:IsA(Name) end)
+                    local B = Cost(function() return Upper(Obj, Name) end)
+                    local C = Cost(function() return Obj:isA(Name) end)
+                    local D = Cost(function() return Lower(Obj, Name) end)
+                    assert(math.abs((A - B) - (C - D) - Expected) < 0.25, {A, B, C, D})
+                end
+            end
+        "#);
+    }
+}
+
 /// An engine method called through its function value costs what its `:` call does (Roblox 0.747, a playing client, seven
 /// sessions: FindFirstChild 0.072 / 0.073 us, GetChildren of five 0.128 / 0.121, GetPropertyChangedSignal 0.289 / 0.264;
 /// lua/raw.rs charge_value_call), a Rust method's, a base method's list and signal prices and a method in the engine's Luau
