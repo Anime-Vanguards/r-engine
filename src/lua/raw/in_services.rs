@@ -417,7 +417,7 @@ unsafe fn index_fast(state: *mut ffi::lua_State) -> Out {
             let first = touched.first_use_with(crate::cost::MemberUse::Read, used, || {
                 if used == crate::cost::CHILD_LOOKUP { 0.0 } else { crate::cost::first_read_extra(engine.reflection.name(used)) }
             });
-            // (a lone part's place, or a child of a lone instance, is a second miss: cost.rs COLD_PLACE, CHILD_ALONE)
+            // (a lone part's place, or a child of a lone instance, is a second miss: cost::COLD_PLACE, cost::CHILD_ALONE)
             let (alone, side) = match read.read {
                 Read::Method => (0.0, crate::cost::Side::Place),
                 Read::Child if child.is_some() => (crate::cost::CHILD_ALONE, crate::cost::Side::Children),

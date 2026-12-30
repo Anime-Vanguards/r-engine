@@ -73,7 +73,32 @@ pub fn name_input(bytes: usize, changed: bool) -> f64 {
 /// GetPropertyChangedSignal beyond the call (0.42 us in all).
 pub const PROPERTY_SIGNAL: f64 = 0.34e-6;
 
-/// Listing children on first use and the cost per child (see the measurements at [`super::ATTRIBUTE_ALONE`]).
+/// What a method or a child lookup reads beyond an instance touched alone in the frame: its attributes, its list of children, the
+/// children themselves, each a miss of its own where the instance was made apart from the last one ([`super::COLD_TOUCH_ALONE`]; made
+/// together, castprobe read none of it: GetAttribute and FindFirstChild 0.10 and 0.11 us in all). Client 0.751, three to four sessions
+/// at the speed of cold data in each, less the lone first touch: GetAttribute of an attribute a folder has 0.41 us (0.55 to 0.59 in
+/// all; one it lacks 0.2 with another there and nothing with none: neither priced); FindFirstChild over 1, 3 and 10 children 0.25 to
+/// 0.63, the first of ten 0.39 (none for a folder without children), GetChildren
+/// of 1, 5 and 20 0.29, 0.64 and 1.4; GetDescendants of 5 and 20 children 0.47 and 1.2. IsA, IsDescendantOf, Name and Parent
+/// read nothing more. FindFirstChildOfClass and FindFirstChildWhichIsA walk the same children and are priced as FindFirstChild, not measured.
+pub const ATTRIBUTE_ALONE: f64 = 0.41e-6;
+/// GetAttribute of an attribute the instance lacks while it has others (the same sessions): in a game only ([`super::EngineUses::apart`])
+pub const ATTRIBUTE_LACKING: f64 = 0.35e-6;
+pub const FIND_ALONE: f64 = 0.33e-6;
+
+/// An attribute set to another value, beyond the call: SetAttribute of a string 0.43 us, a new key and its removal 0.43 a call, in
+/// the parity bench (a Studio playtest read 0.77-0.83: its Properties window listens); to the value it holds 0.077
+/// in all ([`ATTRIBUTE_SAME`] beyond the call)
+pub const ATTRIBUTE_CHANGED: f64 = 0.38e-6;
+/// What [`ATTRIBUTE_CHANGED`] (a DataModel's) costs less out of the DataModel, on a client and a server alike: a Folder's SetAttribute
+/// 0.27-0.285 us in a Folder of ReplicatedStorage, ServerStorage or the Workspace against 0.195-0.235 with no parent or in a parentless
+/// Folder (Roblox 0.747, two sessions of each side, the least of 15 samples, as [`super::DATA_MODEL_WRITE`])
+pub const ATTRIBUTE_OUT_OF_DATA_MODEL: f64 = 0.063e-6;
+pub const ATTRIBUTE_SAME: f64 = 0.032e-6;
+/// One attribute GetAttributes lists (the same bench: five 0.205 us beyond the luau)
+pub const ATTRIBUTE_LISTED: f64 = 0.032e-6;
+
+/// Listing children on first use and the cost per child (see the measurements at [`ATTRIBUTE_ALONE`]).
 pub const LIST_ALONE: f64 = 0.28e-6;
 pub const LISTED_ALONE: f64 = 0.06e-6;
 /// GetDescendants pays more for results below the immediate children in a Studio play client (Studio 0.751,

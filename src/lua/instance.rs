@@ -647,7 +647,7 @@ pub fn set_attribute(engine: &Engine, id: InstanceId, name: Str, value: Value) {
         };
         // (a server's attribute its clients get: cost.rs REPLICATED_ATTRIBUTE)
         let replicated = if crate::loopback::replicate::replication(engine, &state, id).is_some() { crate::cost::REPLICATED_ATTRIBUTE } else { 0.0 };
-        // (less out of the DataModel: cost.rs ATTRIBUTE_OUT_OF_DATA_MODEL)
+        // (less out of the DataModel: cost::ATTRIBUTE_OUT_OF_DATA_MODEL)
         let outside = if in_data_model(engine, &state, id) { 0.0 } else { crate::cost::ATTRIBUTE_OUT_OF_DATA_MODEL };
         // (and one change for the children beside a MeshPart a part holds: cost.rs sibling_changes)
         let siblings = crate::cost::mesh_siblings(mesh_siblings(engine, &state, state.dom.at(id).class, id), 1);

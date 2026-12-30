@@ -4,6 +4,9 @@ use super::{DATA_MODEL_WRITE, Place, measured_whole, part_in_data_model};
 use crate::{ClassId, Reflection};
 use r_engine_anim::cost::in_anim::READ_VECTOR2_EXTRA;
 
+/// A child read by name on an instance touched alone (Studio 0.751, 0.30 us for one child and 0.50 for ten).
+pub const CHILD_ALONE: f64 = 0.35e-6;
+
 /// What a read of `value` adds to [`READ`](super::READ): the engine makes a new value for most types on each read (the same bench: a CFrame
 /// 45.8-53.6 ns in all, a Color3 40.5-42.5, a NumberSequence or ColorSequence 61.4-66.1, a UDim2 41.0, a Vector2 40.3, a string 37.5-40.3,
 /// an Instance 35.1-46.9, an EnumItem 40.0; a Vector3 is the VM's own value and costs nothing more).

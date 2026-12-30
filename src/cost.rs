@@ -148,20 +148,8 @@ pub fn read_alone(reflection: &Reflection, class: ClassId, property: &str) -> f6
     }
 }
 
-/// What a method or a child lookup reads beyond an instance touched alone in the frame: its attributes, its list of children, the
-/// children themselves, each a miss of its own where the instance was made apart from the last one ([`COLD_TOUCH_ALONE`]; made
-/// together, castprobe read none of it: GetAttribute and FindFirstChild 0.10 and 0.11 us in all). Client 0.751, three to four sessions
-/// at the speed of cold data in each, less the lone first touch: GetAttribute of an attribute a folder has 0.41 us (0.55 to 0.59 in
-/// all; one it lacks 0.2 with another there and nothing with none: neither priced); FindFirstChild over 1, 3 and 10 children 0.25 to
-/// 0.63, the first of ten 0.39 (none for a folder without children), a child read by its name 0.30 of one and 0.50 of ten; GetChildren
-/// of 1, 5 and 20 0.29, 0.64 and 1.4; GetDescendants of 5 and 20 children 0.47 and 1.2; GetPivot 0.6 of a part, 0.6 of a model of 5;
-/// GetExtentsSize 0.32 whatever the parts. IsA, IsDescendantOf, Name and Parent read nothing more. FindFirstChildOfClass and
-/// FindFirstChildWhichIsA walk the same children and are priced as FindFirstChild, not measured.
-pub const ATTRIBUTE_ALONE: f64 = 0.41e-6;
-/// GetAttribute of an attribute the instance lacks while it has others (the same sessions): in a game only ([`EngineUses::apart`])
-pub const ATTRIBUTE_LACKING: f64 = 0.35e-6;
-pub const FIND_ALONE: f64 = 0.33e-6;
-pub const CHILD_ALONE: f64 = 0.35e-6;
+/// A playing Studio 0.751 client, beyond the first touch of a part or model made alone. GetPivot read 0.6 us on a part or a model of five,
+/// GetExtentsSize 0.32 us regardless of size.
 pub const PIVOT_ALONE: f64 = 0.45e-6;
 pub const EXTENTS_ALONE: f64 = 0.3e-6;
 /// A side of an instance that lies apart from the instance itself, a miss of its own the first time a frame reads it: where a part is or a
@@ -2376,17 +2364,6 @@ pub const TAGGED_LISTED: f64 = 0.086e-6;
 /// ">>Model > Part#Part3" 1.0 us for 10 matches, edit 2.3 and 1.2)
 pub const QUERIED: f64 = 0.008e-6;
 pub const QUERY_FOUND: f64 = 0.015e-6;
-/// An attribute set to another value, beyond the call: SetAttribute of a string 0.43 us, a new key and its removal 0.43 a call, in
-/// the parity bench (a Studio playtest read 0.77-0.83: its Properties window listens); to the value it holds 0.077
-/// in all ([`ATTRIBUTE_SAME`] beyond the call)
-pub const ATTRIBUTE_CHANGED: f64 = 0.38e-6;
-/// What [`ATTRIBUTE_CHANGED`] (a DataModel's) costs less out of the DataModel, on a client and a server alike: a Folder's SetAttribute
-/// 0.27-0.285 us in a Folder of ReplicatedStorage, ServerStorage or the Workspace against 0.195-0.235 with no parent or in a parentless
-/// Folder (Roblox 0.747, two sessions of each side, the least of 15 samples, as [`DATA_MODEL_WRITE`])
-pub const ATTRIBUTE_OUT_OF_DATA_MODEL: f64 = 0.063e-6;
-pub const ATTRIBUTE_SAME: f64 = 0.032e-6;
-/// One attribute GetAttributes lists (the same bench: five 0.205 us beyond the luau)
-pub const ATTRIBUTE_LISTED: f64 = 0.032e-6;
 /// Signal:Connect and Connection:Disconnect (the parity bench: Connect and Disconnect of a
 /// BindableEvent, a part's Changed and a Once 0.50-0.51 us together; split 60/40 as a Studio playtest's 0.78 was).
 pub const CONNECT: f64 = 0.34e-6;

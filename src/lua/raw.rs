@@ -814,7 +814,7 @@ pub fn read_extra(api: &Api, seconds: f64) {
     }
 }
 
-/// What a call that walks the children of `id` pays when its touch found `id` cold and alone (cost.rs FIND_ALONE and after): `first`,
+/// What a call that walks the children of `id` pays when its touch found `id` cold and alone (cost::FIND_ALONE and after): `first`,
 /// and `each` for a child, nothing with none. Charged and booked to the call.
 #[doc(hidden)]
 pub fn charge_children_alone(api: &Api, engine: &Engine, id: InstanceId, class: ClassId, first: f64, each: f64) {

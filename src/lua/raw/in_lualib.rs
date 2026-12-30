@@ -320,7 +320,7 @@ unsafe fn base_call(state: *mut ffi::lua_State, api: &Api, engine: &Engine, id: 
                 let dom_state = engine.state.borrow();
                 let value = dom_state.dom.at(id).attribute(name);
                 // (an attribute it has lies apart from a lone instance, and in a game so do the others it looks through for one it lacks:
-                // cost.rs ATTRIBUTE_ALONE, ATTRIBUTE_LACKING)
+                // cost::ATTRIBUTE_ALONE, cost::ATTRIBUTE_LACKING)
                 let seconds = {
                     let mut touched = api.touched.borrow_mut();
                     let first = match value {

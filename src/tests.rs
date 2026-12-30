@@ -12822,7 +12822,7 @@ fn a_lone_instances_first_touch_costs_more_than_one_made_with_the_last() {
     }
 }
 
-/// What a call reads beyond an instance touched alone in the frame (cost.rs ATTRIBUTE_ALONE and after) costs a miss more than on one
+/// What a call reads beyond an instance touched alone in the frame (cost::ATTRIBUTE_ALONE and after) costs a miss more than on one
 /// made with the last: its attribute, its children, its pivot. An attribute or a child it does not have, and its class, cost none.
 #[test]
 fn a_lone_instances_attributes_and_children_are_misses_of_their_own() {

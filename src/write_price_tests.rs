@@ -194,7 +194,7 @@ fn server_writes_cost_more_where_they_replicate() {
         for (place, _) in places {
             let replicated = server && matches!(place, "rs" | "ws");
             let more = |extra: f64| if replicated { ns(extra) } else { 0.0 };
-            // (out of the DataModel a write costs less: cost.rs DATA_MODEL_WRITE, part_in_data_model, ATTRIBUTE_OUT_OF_DATA_MODEL)
+            // (out of the DataModel a write costs less: cost::DATA_MODEL_WRITE and cost::ATTRIBUTE_OUT_OF_DATA_MODEL)
             let less = |extra: f64| if place == "none" { ns(extra) } else { 0.0 };
             // (against the same write in ServerStorage; the Workspace's part is placed, so its CFrame, Size and
             // LocalTransparencyModifier rows have a base of their own and are left out)
@@ -354,7 +354,7 @@ fn gui_writes_cost_by_place() {
     }
 }
 
-/// A write that changes a property costs more in the DataModel than out of it, on a client and a server alike (cost.rs
+/// A write that changes a property costs more in the DataModel than out of it, on a client and a server alike (see the cost module for
 /// DATA_MODEL_WRITE, part_in_data_model, ATTRIBUTE_OUT_OF_DATA_MODEL): an instance with no parent or in a parentless Folder against
 /// one in a Folder of the store (ReplicatedStorage on a client, ServerStorage on a server, where nothing replicates) or the
 /// Workspace, where a part is placed and priced by that. Each cost the same in and out before, but a part's in the DataModel.
