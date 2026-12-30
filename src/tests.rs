@@ -12084,6 +12084,38 @@ fn a_local_image_loads_when_drawn_and_reuses_the_clients_image() {
 }
 
 #[test]
+fn a_local_image_wakes_when_its_ancestor_changes_after_idle_frames() {
+    let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, local_player: true, studio: true, ..Options::default() });
+    run(
+        &lua,
+        &engine,
+        r#"
+        local Run = game:GetService("RunService")
+        local Gui = Instance.new("ScreenGui", game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui", 2))
+        local Frame = Instance.new("Frame", Gui)
+        Frame.Visible = false
+        local Label = Instance.new("ImageLabel", Frame)
+        Label.Image = "rbxasset://textures/face.png"
+        for i = 1, 4 do Run.Heartbeat:Wait() end
+        assert(not Label.IsLoaded)
+        Run.PreRender:Wait()
+        Frame.Visible = true
+        Run.Heartbeat:Wait()
+        assert(not Label.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(Label.IsLoaded)
+        Frame.Parent = nil
+        Label.Image = ""
+        for i = 1, 4 do Run.Heartbeat:Wait() end
+        assert(Label.IsLoaded)
+        Frame.Parent = Gui
+        Run.Heartbeat:Wait()
+        assert(not Label.IsLoaded)
+        "#,
+    );
+}
+
+#[test]
 fn a_local_image_preload_reports_after_heartbeat_and_returns_after_render() {
     let (lua, engine) = start_with(Options { mode: "play".into(), run_context: super::RunContext::Client, local_player: true, studio: true, ..Options::default() });
     run(

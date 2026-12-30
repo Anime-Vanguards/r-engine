@@ -323,9 +323,14 @@ struct GuiImages {
     pending: rustc_hash::FxHashMap<InstanceId, Option<&'static str>>,
     loaded: rustc_hash::FxHashSet<InstanceId>,
     first_draw: rustc_hash::FxHashMap<(ImageLayer, &'static str), u64>,
+    hidden: Option<(u64, u64, u64)>,
 }
 
 impl GuiImages {
+    fn versions(state: &State) -> (u64, u64, u64) {
+        (state.dom.structure_version, state.dom.write_version, state.dom.direct_version)
+    }
+
     fn install(engine: &Rc<Engine>) -> Option<Rc<std::cell::RefCell<Self>>> {
         if !engine.options.studio || engine.options.server() || engine.options.edit_mode() {
             return None;
@@ -382,6 +387,7 @@ impl GuiImages {
             if class != label && class != button {
                 return;
             }
+            images.hidden = None;
             let Some(Value::String(uri)) = state.dom.raw_get(id, image) else { return };
             if uri.as_bytes().is_empty() {
                 images.pending.remove(&id);
@@ -414,7 +420,14 @@ impl GuiImages {
             crate::scheduler::Phase::Render,
             Rc::new(move |_, engine, _| {
                 let state = engine.state.borrow();
-                let Self { pending, loaded, first_draw } = &mut *render.borrow_mut();
+                let Self { pending, loaded, first_draw, hidden } = &mut *render.borrow_mut();
+                let versions = Self::versions(&state);
+                if pending.is_empty() || *hidden == Some(versions) {
+                    return Ok(());
+                }
+                // A stored tree can stay hidden for thousands of frames. A visible first draw
+                // still needs another render even if nothing in the tree changes.
+                let mut waiting = false;
                 pending.retain(|&id, uri| {
                     // A hidden or detached label keeps the last image it submitted, even through a clear.
                     let Some(layer) = layer(&state, id) else { return true };
@@ -424,18 +437,21 @@ impl GuiImages {
                     };
                     // Labels drawn in the same frame see the same first use, regardless of iteration order.
                     if *first_draw.entry((layer, key)).or_insert(state.sched.frame) == state.sched.frame {
+                        waiting = true;
                         loaded.remove(&id);
                         return true;
                     }
                     loaded.insert(id);
                     false
                 });
+                *hidden = (!waiting && !pending.is_empty()).then_some(versions);
                 Ok(())
             }),
             crate::scheduler::IdleHook {
                 idle: Rc::new(move |engine| {
                     let state = engine.state.borrow();
-                    idle.borrow().pending.keys().all(|&id| layer(&state, id).is_none())
+                    let images = idle.borrow();
+                    images.hidden == Some(Self::versions(&state)) || images.pending.keys().all(|&id| layer(&state, id).is_none())
                 }),
                 skipped: None,
             },
