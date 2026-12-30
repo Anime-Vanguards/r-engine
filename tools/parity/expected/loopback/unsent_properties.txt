@@ -1,0 +1,83 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1242), three sessions agree on every line, recording unsent_properties-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines: 240.3 fps (mean 4.2 ms, sd 1.0 ms, 2.0-7.7 ms) / 240.0 fps (mean 4.2 ms, sd 1.0 ms, 0.0-8.0 ms), 143.6 fps (mean 7.0 ms, sd 1.5 ms, 4.0-16.9 ms) / 157.5 fps (mean 6.3 ms, sd 1.4 ms, 3.9-17.9 ms), 126.9 fps (mean 7.9 ms, sd 1.7 ms, 4.0-18.9 ms) / 131.9 fps (mean 7.6 ms, sd 1.9 ms, 4.0-17.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: before the join: 128 of 128 writes read back as written
+server: made later: 128 of 128 writes read back as written
+server: written later: 128 of 128 writes read back as written
+server: written later, the velocities: 10 of 10 writes read back as written
+server: written while out: 128 of 128 writes read back as written
+server: written while the client had them: 5 of 5 writes read back as written
+client: written later: CameraOffset 0, 0, 0 and the player's own 0, 0, 0
+client: written later: the velocities of an anchored part in the Workspace: 1, 2, 3 and 1, 2, 3
+client: written later: the velocities of one in a WorldModel in the Workspace: 1, 2, 3 and 1, 2, 3
+client: written later: the velocities of a loose one there: 1, 2, 3 and 1, 2, 3
+client: written later: the velocities of one in a WorldModel in ReplicatedStorage: 1, 2, 3 and 1, 2, 3
+client: written later: the velocities of a loose one there: 1, 2, 3 and 1, 2, 3
+client: back: CameraOffset 1, 2, 3 and the player's own 0, 0, 0
+client: back: the velocities of an anchored part in the Workspace: 1, 2, 3 and 1, 2, 3
+client: back: the velocities of one in a WorldModel in the Workspace: 1, 2, 3 and 1, 2, 3
+client: back: the velocities of a loose one there: 1, 2, 3 and 1, 2, 3
+client: back: the velocities of one in a WorldModel in ReplicatedStorage: 1, 2, 3 and 1, 2, 3
+client: back: the velocities of a loose one there: 1, 2, 3 and 1, 2, 3
+client: ControllerPartSensor.SensedPart of a part the client lacks, left: nil; with the part there: the part
+client: ObjectValue.Value of a part the client lacks, left: nil, Changed to the part; with the part there: the part
+client: ControllerPartSensor.SensedPart of a part the client lacks, cleared: nil; with the part there: the part
+client: ObjectValue.Value of a part the client lacks, cleared: nil; with the part there: nil
+client: ControllerPartSensor.SensedPart of a part the client lacks, renamed: nil; with the part there: the part
+client: ObjectValue.Value of a part the client lacks, renamed: Changed to Named, Named; with the part there: Named
+client: ControllerPartSensor.SensedPart of a part the client lacks, made later: nil; with the part there: the part
+client: ObjectValue.Value of a part the client lacks, made later: nil, Changed to the part; with the part there: the part
+client: ControllerPartSensor.SensedPart of a part the client lacks, away and back: nil; with the part there: the part
+client: ObjectValue.Value of a part the client lacks, away and back: nil, Changed to the part; with the part there: the part
+client: a FloorWire that the client had put into the Workspace, as it comes back: Color3 1, 0, 0, Velocity 5; then Color3 1, 0, 0, Velocity 5
+client: a Part that the client had put into the Workspace, as it comes back: AssemblyLinearVelocity 1, 2, 3, CFrame 1, 2, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1, Transparency 0.5; then AssemblyLinearVelocity 1, 2, 3, CFrame 1, 2, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1, Transparency 0.5
+client: Part: - - - -: Elasticity Friction LocalTransparencyModifier
+client: Part: join made - away: AssemblyAngularVelocity AssemblyLinearVelocity
+client: Part: join made later, Changed away, Changed: Transparency
+client: Humanoid: join made - away: CameraOffset TargetPoint
+client: Humanoid: join made later, Changed away, Changed: WalkSpeed
+client: Motor6D: - - - -: CurrentAngle Transform
+client: Motor6D: join made later, Changed away, Changed: C0
+client: Motor: - - - -: CurrentAngle
+client: Motor: join made later, Changed away, Changed: C0
+client: Bone: - - - -: Transform
+client: Bone: join made later, Changed away, Changed: CFrame
+client: AnimationConstraint: join made - away: Transform
+client: AnimationConstraint: join made later, Changed away, Changed: MaxForce
+client: FaceControls: - - - -: ChinRaiser ChinRaiserUpperLip Corrugator EyesLookDown EyesLookLeft EyesLookRight EyesLookUp FlatPucker Funneler JawDrop JawLeft JawRight LeftBrowLowerer LeftCheekPuff LeftCheekRaiser LeftDimpler LeftEyeClosed LeftEyeUpperLidRaiser LeftInnerBrowRaiser LeftLipCornerDown LeftLipCornerPuller LeftLipStretcher LeftLowerLipDepressor LeftNoseWrinkler LeftOuterBrowRaiser LeftUpperLipRaiser LipPresser LipsTogether LowerLipSuck MouthLeft MouthRight Pucker RightBrowLowerer RightCheekPuff RightCheekRaiser RightDimpler RightEyeClosed RightEyeUpperLidRaiser RightInnerBrowRaiser RightLipCornerDown RightLipCornerPuller RightLipStretcher RightLowerLipDepressor RightNoseWrinkler RightOuterBrowRaiser RightUpperLipRaiser TongueDown TongueOut TongueUp UpperLipSuck
+client: AnimationPlayer: - - - -: TimePosition
+client: AnimationPlayer: join made later, Changed away, Changed: Speed
+client: Decal: - - - -: LocalTransparencyModifier Shiny Specular
+client: Decal: join made later, Changed away, Changed: Transparency
+client: Beam: - - - -: LocalTransparencyModifier
+client: Beam: join made later, Changed away, Changed: Width0
+client: ParticleEmitter: - - - -: LocalTransparencyModifier
+client: ParticleEmitter: join made later, Changed away, Changed: Rate
+client: BillboardGui: - - - -: DistanceStep
+client: BillboardGui: join made later, Changed away, Changed: MaxDistance
+client: Team: - - - -: AutoColorCharacters Score
+client: Team: join made later, Changed away, Changed: AutoAssignable
+client: LocalizationTable: - - - -: Root
+client: LocalizationTable: join made later, Changed away, Changed: SourceLocaleId
+client: AirController: - - - -: LinearImpulse
+client: AirController: join made later, Changed away, Changed: MoveMaxForce
+client: BuoyancySensor: join made - away, Changed: FullySubmerged TouchingSurface
+client: BuoyancySensor: join made later, Changed away, Changed: UpdateType
+client: ControllerPartSensor: join made - away, Changed: HitFrame HitNormal SensedMaterial SensedPart
+client: ControllerPartSensor: join made later, Changed away, Changed: SearchDistance
+client: PhysicsActivitySensor: - - - -: Position Size
+client: RotateP: join made - away: BaseAngle
+client: RotateP: join made later, Changed away, Changed: C0
+client: EulerRotationCurve: join made - away: RotationOrder
+client: FloorWire: join made - away: CycleOffset Texture TextureSize Velocity WireRadius
+client: FloorWire: join made later, Changed away, Changed: Color3
+client: WireframeHandleAdornment: join made - away: Scale
+client: WireframeHandleAdornment: join made later, Changed away, Changed: Thickness
+client: TeleportOptions: join made - away: ReservedServerAccessCode ServerInstanceId ShouldReserveServer
+client: ReflectionMetadataClass: join made - away: ExplorerOrder
+client: ReflectionMetadataClass: join made later, Changed away, Changed: Insertable
+client: RenderingTest: join made - away: CFrame ComparisonDiffThreshold ComparisonMethod ComparisonPsnrThreshold Description FieldOfView PerfTest QualityLevel ShouldSkip Ticket Timeout
+client: RenderingTest: join made later, Changed away, Changed: QualityAuto RenderingTestFrameCount
+client: RenderingTest placed: join made - away: Orientation Position
+client: of the copies that came back, others than the ones that left: 0

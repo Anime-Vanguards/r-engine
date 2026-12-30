@@ -27,6 +27,7 @@ use in_kinds::{Flags, client_latency};
 pub use in_kinds::{IdMap, Ids, Stats, ToolAct};
 #[doc(hidden)]
 pub use in_kinds::{Edit, crosses};
+use super::replicate::in_kinds::Told;
 
 /// One message of a stream.
 #[derive(Clone)]
@@ -41,9 +42,8 @@ pub enum Msg {
     /// An instance coming back into the replicated containers: its copy's children that are copies leave it first (each to
     /// nil, in child order), as a client takes them out before the instance enters (replicate.rs `re_enter`)
     Detach { id: InstanceId },
-    /// A property's value when its batch was sealed (instance values mapped at delivery); `quiet`: a physics move, which
-    /// fires no Changed
-    Prop { id: InstanceId, name: NameId, value: Value, quiet: bool },
+    /// A property's value when its batch was sealed (instance values mapped at delivery)
+    Prop { id: InstanceId, name: NameId, value: Value, told: Told },
     /// ApplyMesh replaced the collision geometry without necessarily changing a visible property.
     /// Counted once per application on the server, even when several share a binding.
     Mesh { id: InstanceId, binding: crate::meshes_collision::Binding, count: usize },

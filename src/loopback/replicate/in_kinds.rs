@@ -3,9 +3,11 @@
 use super::*;
 use rustc_hash::FxHashMap;
 
-/// The properties whose values stay on the server, by (class, name; None: any class). Measured (Studio 0.747,
-/// tools/parity/probes/loopback/replicated_properties.luau: 70 properties of 25 classes written on the server, before and
-/// after the join): every one arrives but LocalTransparencyModifier. rbx-dom's NotReplicated tag of a property is not used (a class's
+/// The properties whose values stay on the server, by (class, name; None: any class; `*`: each the class itself has). Measured
+/// (Studio 0.747, tools/parity/probes/loopback/replicated_properties.luau: 70 properties of 25 classes written on the server, before
+/// and after the join): every one arrives but LocalTransparencyModifier. The ones named with their class from an AirController's on
+/// stay there too, at the join, in a new instance, written later and in one that comes back into the containers (Studio 0.751,
+/// tools/parity/probes/loopback/unsent_properties.luau). rbx-dom's NotReplicated tag of a property is not used (a class's
 /// is: [`stays_on_server`]): it marks a property not sent as itself (a script's Enabled, sent as Disabled; a part's Color, Size and Position; a Decal's ColorMap, sent as
 /// its Texture), whose value arrives all the same. A Workspace's CurrentCamera is each side's own, and its InsertPoint stays where
 /// it was written (measured, Studio 0.751: tools/parity/probes/loopback/world_not_replicated.luau); Parent is the hierarchy's. A ViewportFrame's
@@ -15,19 +17,108 @@ use rustc_hash::FxHashMap;
 /// tools/parity/probes/loopback/viewport_current_camera.luau; world/camera.rs `viewed` and `camera_changed`). A player's Team each side works
 /// out from its TeamColor, Neutral and that side's teams (services/teams.rs; loopback/team_links.luau: the client's events
 /// are those of the TeamColor and Neutral it receives). A joint's Transform (a Motor6D's, an AnimationConstraint's, a Bone's: the
-/// classes that have one) stays on the side that wrote it, either way, and so does where it puts the parts: each side's Animator
+/// classes that have one; but for [`WITH_THE_WHOLE`]) stays on the side that wrote it, either way, and so does where it puts the parts: each side's Animator
 /// poses its own rigs from the tracks that replicate (measured, Studio 0.747 sessions of a server and two clients, two takes: a
 /// Transform written on either side reads the identity on the others, the part it moves at rest there;
 /// tools/parity/probes/loopback/animation_replication.luau; animation/mod.rs receive).
 #[doc(hidden)]
-pub const NOT_REPLICATED: [(Option<&str>, &str); 6] = [
+pub const NOT_REPLICATED: [(Option<&str>, &str); 20] = [
     (None, "LocalTransparencyModifier"),
     (None, "Transform"),
     (Some("Workspace"), "CurrentCamera"),
     (Some("Workspace"), "InsertPoint"),
     (Some("ViewportFrame"), "CurrentCamera"),
     (Some("Player"), "Team"),
+    (Some("AirController"), "LinearImpulse"),
+    (Some("AnimationPlayer"), "TimePosition"),
+    (Some("BasePart"), "Elasticity"),
+    (Some("BasePart"), "Friction"),
+    (Some("BillboardGui"), "DistanceStep"),
+    (Some("Decal"), "Shiny"),
+    (Some("Decal"), "Specular"),
+    (Some("FaceControls"), "*"),
+    (Some("LocalizationTable"), "Root"),
+    (Some("Motor"), "CurrentAngle"),
+    (Some("PhysicsActivitySensor"), "Position"),
+    (Some("PhysicsActivitySensor"), "Size"),
+    (Some("Team"), "AutoColorCharacters"),
+    (Some("Team"), "Score"),
 ];
+
+/// The properties a client takes with the whole instance alone (at the join, in one made later and in one that comes back into the
+/// containers), by (class, name, whether the copy that comes back fires its Changed): the server's later write of one isn't sent.
+/// Measured (Studio 0.751, tools/parity/probes/loopback/unsent_properties.luau). A part's velocities in a world (the Workspace or a
+/// WorldModel, wherever that is) arrive all the same, as the part's physics do. One that names an instance the client lacks takes it
+/// once that arrives, silently, whatever the server has written there since.
+#[doc(hidden)]
+pub const WITH_THE_WHOLE: [(&str, &str, bool); 36] = [
+    ("AnimationConstraint", "Transform", false),
+    ("BasePart", "AssemblyAngularVelocity", false),
+    ("BasePart", "AssemblyLinearVelocity", false),
+    ("BuoyancySensor", "FullySubmerged", true),
+    ("BuoyancySensor", "TouchingSurface", true),
+    ("ControllerPartSensor", "HitFrame", true),
+    ("ControllerPartSensor", "HitNormal", true),
+    ("ControllerPartSensor", "SensedMaterial", true),
+    ("ControllerPartSensor", "SensedPart", true),
+    ("DynamicRotate", "BaseAngle", false),
+    ("EulerRotationCurve", "RotationOrder", false),
+    ("FloorWire", "CycleOffset", false),
+    ("FloorWire", "Texture", false),
+    ("FloorWire", "TextureSize", false),
+    ("FloorWire", "Velocity", false),
+    ("FloorWire", "WireRadius", false),
+    ("Humanoid", "CameraOffset", false),
+    ("Humanoid", "TargetPoint", false),
+    ("ReflectionMetadataClass", "ExplorerOrder", false),
+    ("RenderingTest", "CFrame", false),
+    ("RenderingTest", "ComparisonDiffThreshold", false),
+    ("RenderingTest", "ComparisonMethod", false),
+    ("RenderingTest", "ComparisonPsnrThreshold", false),
+    ("RenderingTest", "Description", false),
+    ("RenderingTest", "FieldOfView", false),
+    ("RenderingTest", "Orientation", false),
+    ("RenderingTest", "PerfTest", false),
+    ("RenderingTest", "Position", false),
+    ("RenderingTest", "QualityLevel", false),
+    ("RenderingTest", "ShouldSkip", false),
+    ("RenderingTest", "Ticket", false),
+    ("RenderingTest", "Timeout", false),
+    ("TeleportOptions", "ReservedServerAccessCode", false),
+    ("TeleportOptions", "ServerInstanceId", false),
+    ("TeleportOptions", "ShouldReserveServer", false),
+    ("WireframeHandleAdornment", "Scale", false),
+];
+
+/// How a property's value reaches a client ([`NOT_REPLICATED`], [`WITH_THE_WHOLE`])
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
+pub enum Way {
+    /// With the whole instance, and each later write
+    Always,
+    /// With the whole instance alone; whether a copy that comes back fires its Changed
+    Whole { changed: bool },
+    Never,
+}
+
+/// How a client's copy takes a property's value ([`crate::loopback::bridge::Msg::Prop`])
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[doc(hidden)]
+pub enum Told {
+    /// With its Changed
+    Changed,
+    /// With none, at once: a part of the state an instance comes back with
+    Silently,
+    /// With none: a physics move, which a client may show later (world/ownership/in_services.rs `buffer_write`)
+    Moved,
+}
+
+impl Told {
+    /// Of a server's write, a `quiet` one or not
+    pub fn of(quiet: bool) -> Told {
+        if quiet { Told::Moved } else { Told::Changed }
+    }
+}
 
 /// Whether an instance of `class` stays on the server with all below it, wherever it is in the containers: Roblox's own NotReplicated
 /// tag of the class, but for a service. Measured (Studio 0.751, a server and its client,

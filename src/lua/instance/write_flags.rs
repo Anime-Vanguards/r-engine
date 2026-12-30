@@ -20,3 +20,6 @@ pub const UNDER_LAYER: u16 = 1 << 13;
 /// A Sound's or a SoundGroup's Volume: held to 0..10 before the store ([`volume_for`](super::volume_for); handled inline by
 /// `raw.rs` `Write::Volume` and the slow `script_set_property` entry so `script_set_property_planned` skips `PRE_STORE`)
 pub const VOLUME: u16 = 1 << 14;
+/// A property whose writes reach clients only while the instance is in a world (a part's velocities, loopback/replicate.rs
+/// WITH_THE_WHOLE), so replicating one is paid for only there
+pub const REPLICATED_IN_WORLD: u16 = 1 << 15;

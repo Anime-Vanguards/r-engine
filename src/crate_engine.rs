@@ -149,9 +149,12 @@ pub mod loopback {
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::NONE_ID;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::NOT_REPLICATED;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::To;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::Told;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::Unresolved;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::VIEWS_CACHE_MASK;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::VIEWS_CACHE_SIZE;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::WITH_THE_WHOLE;
+        #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::Way;
         #[allow(unused_imports)] pub(crate) use r_engine_kinds::loopback::replicate::in_kinds::stays_on_server;
     }
     pub mod sendable {

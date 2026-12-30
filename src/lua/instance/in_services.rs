@@ -676,6 +676,9 @@ pub fn write_plan(engine: &Engine, class: ClassId, name: NameId) -> WritePlan {
         let with_clients = crate::cost::replicated_write(reflection, class, property, true);
         if no_client > 0.0 || with_clients > 0.0 {
             flags |= wf::SERVER_REPLICATED;
+            if crate::loopback::replicate::replicates_in_a_world(reflection, class, name) {
+                flags |= wf::REPLICATED_IN_WORLD;
+            }
             [no_client, with_clients]
         } else {
             [0.0, 0.0]

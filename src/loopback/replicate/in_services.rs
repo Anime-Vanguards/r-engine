@@ -25,19 +25,38 @@ pub fn resolve(client: &Engine, arrived: impl Iterator<Item = (InstanceId, Insta
         for (holder, name) in state.unresolved.arrived(target) {
             let waits = state.dom.get(holder).is_some_and(|instance| instance.flags & flags::DESTROYED == 0) && state.dom.raw_get(holder, name).is_none_or(|value| matches!(value, Value::Nil));
             if waits {
-                write_prop(&mut state, &client.reflection, &hooks, holder, name, (Value::Instance(copy), None), false);
+                // (a sensor's SensedPart: Studio 0.751, tools/parity/probes/loopback/unsent_properties.luau)
+                let told = if with_the_whole(&client.reflection, state.dom.at(holder).class, name).is_some() { Told::Silently } else { Told::Changed };
+                write_prop(&mut state, &client.reflection, &hooks, holder, name, (Value::Instance(copy), None), told);
             }
         }
     }
 }
 
-/// Whether property `name` of an instance of `class` replicates ([`NOT_REPLICATED`]), without a [`Filter`]
+/// Whether a server's write of property `name` of an instance of `class` goes to its clients ([`NOT_REPLICATED`], [`WITH_THE_WHOLE`]),
+/// without a [`Filter`]. A part's velocities count as they do in a world ([`replicates_in_a_world`]).
 pub fn property_replicates(reflection: &Reflection, class: ClassId, name: NameId) -> bool {
     if name == K::Parent as NameId {
         return false;
     }
     let property = reflection.name(name);
-    !NOT_REPLICATED.iter().any(|&(owner, denied)| denied == property && owner.is_none_or(|owner| reflection.is_a(class, owner)))
+    !NOT_REPLICATED.iter().any(|&(owner, denied)| match owner {
+        None => denied == property,
+        // (no class derives from one with a `*`)
+        Some(owner) if denied == "*" => *reflection.class(class).name == *owner && reflection.own_properties(class).any(|own| own.name == name),
+        Some(owner) => denied == property && reflection.is_a(class, owner),
+    }) && with_the_whole(reflection, class, name).is_none_or(|owner| owner == "BasePart")
+}
+
+/// Whether a server's write of `name` goes to its clients only while the instance is in a world: a part's velocities
+pub fn replicates_in_a_world(reflection: &Reflection, class: ClassId, name: NameId) -> bool {
+    with_the_whole(reflection, class, name) == Some("BasePart")
+}
+
+/// The class `name` is listed with in [`WITH_THE_WHOLE`], if an instance of `class` has it from there
+fn with_the_whole(reflection: &Reflection, class: ClassId, name: NameId) -> Option<&'static str> {
+    let property = reflection.name(name);
+    WITH_THE_WHOLE.iter().find(|&&(owner, whole, _)| whole == property && reflection.is_a(class, owner)).map(|&(owner, ..)| owner)
 }
 
 /// The copy flags an instance's copy takes of it: whether it is a Studio-only placeholder, whether its Studio children were
@@ -659,17 +678,18 @@ pub fn copy_import(server: &Engine, client: &Engine, bridge: &Bridge, original: 
 /// Applies one property write with `state` and `hooks` already held (the value, and what it names that the client lacks: [`received`])
 #[inline]
 #[doc(hidden)]
-pub fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::Hooks, copy: InstanceId, name: NameId, (value, lacks): (Value, Option<InstanceId>), quiet: bool) {
+pub fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::Hooks, copy: InstanceId, name: NameId, (value, lacks): (Value, Option<InstanceId>), told: Told) {
     match lacks {
         Some(target) => state.unresolved.note(copy, name, target),
         None => state.unresolved.written(copy, name),
     }
-    if crate::world::ownership::keeps_own_motion(state, reflection, copy, name, quiet) {
+    let moved = told == Told::Moved;
+    if crate::world::ownership::keeps_own_motion(state, reflection, copy, name, moved) {
         return;
     }
-    let Some(value) = crate::world::ownership::buffer_write(state, reflection, copy, name, value, quiet) else { return };
+    let Some(value) = crate::world::ownership::buffer_write(state, reflection, copy, name, value, moved) else { return };
     state.ownership.writing_replica_property = true;
-    if quiet {
+    if told != Told::Changed {
         // (a model's stored pivot, which its server's PivotTo or ScaleTo wrote with no Changed of its own: its client hears WorldPivot,
         // as an unmodified Studio 0.751 play test's client does: recording parity-loopback/replicated_model_moves)
         if core::raw_set_unsignalled(state, reflection, hooks, copy, name, value) {
