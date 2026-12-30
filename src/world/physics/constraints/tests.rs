@@ -298,6 +298,56 @@ fn articulated_nested_attachment_edits_move_the_joint_pivot() {
     "#);
 }
 
+/// Two parts a joint holds by attachments that hang from other attachments, as a character's shoulders: at rest they stay at rest when
+/// something comes into the Workspace elsewhere or leaves it, wherever the two have moved to since, and a change of what an attachment
+/// hangs from still wakes them.
+#[test]
+fn articulated_nested_attachments_let_a_joint_rest_while_others_come_and_go() {
+    check(r#"
+        local a, b, joint, u, v = pair("BallSocketConstraint", false)
+        local function hang(attachment, frame)
+            local holder = Instance.new("Attachment", attachment.Parent)
+            holder.CFrame, attachment.Parent = frame, holder
+            return holder
+        end
+        local upper = hang(u, CFrame.new(0.3, 0.7, -0.4) * CFrame.Angles(0.5, 1.1, -0.2))
+        local lower = hang(u, CFrame.new(-0.2, 0.1, 0.5) * CFrame.Angles(1.3, 0.2, 0.7))
+        local other = hang(v, CFrame.new(0.6, -0.5, 0.2) * CFrame.Angles(-0.9, 0.4, 2.1))
+        u.CFrame = CFrame.new(-0.1, 0.2, 0.6) * CFrame.Angles(-0.4, 0.3, 0.9)
+        v.CFrame = CFrame.new(0.4, 0.3, -0.2) * CFrame.Angles(0.8, -1.2, 0.1)
+        local apart = upper.CFrame * lower.CFrame * u.CFrame * (other.CFrame * v.CFrame):Inverse()
+        local function place(x)
+            a.CFrame = CFrame.new(37.1 * x, 55.3, -912.7) * CFrame.Angles(0.7 * x, -0.3, 1.9)
+            b.CFrame = a.CFrame * apart
+            step(34)
+            assert(workspace:GetNumAwakeParts() == 0, "at rest")
+        end
+        step(3)
+        assert(joint.Active)
+        for x = 1, 3, 2 do
+            place(x)
+            local folder = Instance.new("Model")
+            Instance.new("Folder", folder)
+            folder.Parent = workspace
+            step(2)
+            assert(workspace:GetNumAwakeParts() == 0, "one came")
+            place(x + 1)
+            folder:Destroy()
+            step(2)
+            assert(workspace:GetNumAwakeParts() == 0, "one left")
+        end
+        for _, change in { function() upper.CFrame += Vector3.new(0, 1, 0) end, function() lower.Parent = a end } do
+            local before = a.CFrame:ToObjectSpace(b.CFrame).Position
+            change()
+            step(1)
+            assert(workspace:GetNumAwakeParts() == 2, "awake again")
+            step(28)
+            near((u.WorldPosition - v.WorldPosition).Magnitude, 0, 0.01)
+            assert((a.CFrame:ToObjectSpace(b.CFrame).Position - before).Magnitude > 0.3, "it moved")
+        end
+    "#);
+}
+
 #[test]
 fn articulated_active_follows_native_attachment_and_anchor_transitions() {
     check(r#"
