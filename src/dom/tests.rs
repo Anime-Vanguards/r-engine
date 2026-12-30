@@ -8,6 +8,29 @@ use r_engine::lua::shared_table::TrieInLualib as _;
 use r_engine::world::physics::terrain::RangesInMotion as _;
 use super::*;
 
+#[test]
+fn text_place_reuses_the_layer_and_root_until_the_tree_moves() {
+    let reflection = Reflection::shared().unwrap();
+    let mut dom = Dom::default();
+    let game = dom.create(&reflection, reflection.class_id("DataModel").unwrap());
+    let player_gui = dom.create(&reflection, reflection.class_id("PlayerGui").unwrap());
+    let screen = dom.create(&reflection, reflection.class_id("ScreenGui").unwrap());
+    let label = dom.create(&reflection, reflection.class_id("TextLabel").unwrap());
+    dom.attach(player_gui, game);
+    dom.attach(screen, player_gui);
+    dom.attach(label, screen);
+    let layer = reflection.class_id("ScreenGui").unwrap();
+    assert_eq!(dom.place_of(label, || game, |class| class == layer), 3);
+    assert_eq!(dom.text_place(label, || game, &reflection), (3, true));
+    assert_eq!(dom.text_place(label, || panic!("walked again"), &reflection), (3, true));
+    assert_eq!(dom.place_of(label, || panic!("lost the layer"), |_| false), 3);
+    dom.detach(screen);
+    assert_eq!(dom.text_place(label, || game, &reflection), (2, false));
+    dom.attach(screen, game);
+    assert_eq!(dom.text_place(label, || game, &reflection), (3, false));
+    assert_eq!(dom.text_place(label, || panic!("walked again outside PlayerGui"), &reflection), (3, false));
+}
+
 /// Every write of an instance's stored properties moves [`Instance::props_written`], also one that is no change to
 /// scripts (the class default stored where nothing was: an Animator's first identity Transform; an equal string in place
 /// of the held one), and a write that stores nothing (an equal held value) leaves it: a cache of the stored properties

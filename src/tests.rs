@@ -13442,7 +13442,7 @@ fn priced_places() -> crate::cost::PlacePrices {
 }
 
 /// What a Text write costs in `place_id` with `prices` in a client (`mode` "play") or an edit DataModel ("edit"), in us a write:
-/// letters with AutoLocalize on, AutoLocalize off, digits only, forty characters
+/// letters with AutoLocalize on, AutoLocalize off, digits only, forty characters, detached letters
 #[inline(never)]
 fn text_write_prices(place_id: f64, prices: crate::cost::PlacePrices, mode: &str) -> Vec<f64> {
     let (lua, engine) = start_with(Options { profile: crate::client_profile::ClientProfile { game: crate::client_profile::Game { place_id: Some(place_id), ..Default::default() }, ..Default::default() }, place_prices: prices, mode: mode.into(), ..Options::default() });
@@ -13463,32 +13463,101 @@ fn text_write_prices(place_id: f64, prices: crate::cost::PlacePrices, mode: &str
         local On = Instance.new("TextLabel")
         local Off = Instance.new("TextLabel")
         Off.AutoLocalize = false
+        local Detached = Per(On, "Hello", "World")
+        local Gui = Instance.new("BillboardGui", workspace)
+        Gui.Enabled = false
+        On.Parent = Gui
+        Off.Parent = Gui
         local Forty = string.rep("a", 40)
-        print(string.format("%.2f %.2f %.2f %.2f", Per(On, "Hello", "World"), Per(Off, "Hello", "World"), Per(On, "1234", "5678"), Per(On, Forty, string.rep("b", 40))))
+        print(string.format("%.2f %.2f %.2f %.2f %.2f", Per(On, "Hello", "World"), Per(Off, "Hello", "World"), Per(On, "1234", "5678"), Per(On, Forty, string.rep("b", 40)), Detached))
         "#,
     );
     let line = lines(&engine).into_iter().find_map(|line| line.strip_prefix("print: ").map(str::to_string)).expect("a result");
     line.split(' ').map(|number| number.parse::<f64>().unwrap()).collect::<Vec<f64>>()
 }
 
-/// A client looks a Text write up for translation when AutoLocalize is on and the text has a letter in it, whatever the place holds
-/// (the parity bench, tools/cost-parity: "Hello" / "World" 35.0 us a write in a rendered client of a game's match place, 35.1-36.2 in
-/// clients of an empty place with no localization table, headless or rendered; 0.47 with digits only), so every client pays
-/// cost.rs LOCALIZATION_LOOKUP (32.8 us for one letter, 0.43 a letter more, as a lobby playtest client measured: 58.4-62.2 us for
-/// "Hello" / "World" and 71.7-75.5 for forty characters there, with Studio's own text capture in it); a place [`crate::cost::PlacePrices`]
-/// lists pays its own figure. An edit DataModel (an empty place's measured 1.0 us) and a server have no translator.
+/// The default lookup is flat at five and forty letters (rendered clients, Studio 0.751). Explicit place prices
+/// keep their length increment and their scope, including a detached label.
 #[test]
 fn a_client_pays_the_autolocalize_lookup_on_a_lettered_text_write() {
     let any = text_write_prices(0.0, crate::cost::PlacePrices::default(), "play");
-    assert!((30.0..40.0).contains(&any[0]), "a client, letters: {any:?}");
-    // (the labels have no parent: a Text write out of the DataModel costs 0.17 us, cost.rs GUI_PLAIN)
+    assert!((1.5..2.7).contains(&any[0]), "a client, letters: {any:?}");
     assert!((0.1..1.2).contains(&any[1]), "a client, AutoLocalize off: {any:?}");
     assert!((0.1..1.2).contains(&any[2]), "a client, digits: {any:?}");
-    assert!((45.0..56.0).contains(&any[3]), "a client, forty characters: {any:?}");
+    assert!((1.5..2.7).contains(&any[3]), "a client, forty characters: {any:?}");
+    assert!((0.1..1.2).contains(&any[4]), "a client, detached: {any:?}");
     let lobby = text_write_prices(LOBBY, priced_places(), "play");
-    assert!((50.0..68.0).contains(&lobby[0]) && (63.0..84.0).contains(&lobby[3]), "a listed place pays its own lookup: {lobby:?}");
+    assert!((50.0..68.0).contains(&lobby[0]) && (lobby[3] - lobby[0] - 35.0 * 0.4286).abs() < 0.5, "a listed place pays its own lookup: {lobby:?}");
+    assert!((50.0..68.0).contains(&lobby[4]) && lobby[1] < 1.2 && lobby[2] < 1.2, "a listed place, detached and off controls: {lobby:?}");
     let edit = text_write_prices(LOBBY, priced_places(), "edit");
     assert!(edit.iter().all(|us| (0.1..1.5).contains(us)), "an edit DataModel looks nothing up: {edit:?}");
+}
+
+/// Studio 0.751: a player's screen can be disabled or absent. A screen in storage or StarterGui has no lookup.
+#[test]
+fn autolocalize_follows_the_texts_root_across_moves() {
+    for context in [super::RunContext::Client, super::RunContext::Server] {
+        let (lua, engine) = start_with(Options { mode: "play".into(), run_context: context, local_player: context == super::RunContext::Client, ..Options::default() });
+        engine_lua::modules::interpret_all(&lua, &engine);
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        run(
+            &lua,
+            &engine,
+            r#"
+            local Player = game:GetService("Players").LocalPlayer
+            local Server = game:GetService("RunService"):IsServer()
+            assert((Player == nil) == Server)
+            local Storage = game:GetService("ReplicatedStorage")
+            local Starter = game:GetService("StarterGui")
+            local Screen = Instance.new("ScreenGui")
+            local Label = Instance.new("TextLabel")
+            local function Per(A, B)
+                Label.Text = B
+                local Start = os.clock()
+                for _ = 1, 200 do
+                    Label.Text = A
+                    Label.Text = B
+                end
+                return (os.clock() - Start) * 1e6 / 400
+            end
+            local function Check(Active)
+                local Digits = Per("12345", "54321")
+                local Letters = Per("Hello", "World")
+                local Expected = if Active then 1.5 else 0
+                assert(math.abs(Letters - Digits - Expected) < 0.1, Label:GetFullName() .. " " .. (Letters - Digits))
+                assert(Per("World", "World") < 0.5)
+            end
+            Check(false)
+            Label.Parent = Storage
+            Check(false)
+            Label.Parent = Starter
+            Check(false)
+            Label.Parent = workspace
+            Check(not Server)
+            Label.Parent = Screen
+            Check(false)
+            Screen.Parent = Starter
+            Check(false)
+            Screen.Parent = Storage
+            Check(false)
+            if Player then
+                Screen.Enabled = false
+                Screen.Parent = Player.PlayerGui
+                Check(true)
+                Screen.Enabled = true
+                Check(true)
+                Screen.Parent = Storage
+                Check(false)
+                Label.Parent = Player.PlayerGui
+                Check(true)
+                Label.AutoLocalize = false
+                Check(false)
+                Label.AutoLocalize = true
+                Check(true)
+            end
+            "#,
+        );
+    }
 }
 
 /// `R_ENGINE_LOCALIZED_PLACES` / `R_ENGINE_MATCH_PLACES` (launch.rs) add places to the prices: `<id>[=<us>]` and `<id>`, a place

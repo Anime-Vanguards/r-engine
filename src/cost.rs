@@ -3672,28 +3672,29 @@ pub fn script_stopped(connections: usize, server: bool) -> f64 {
 /// TextService:GetTextSize (the parity bench: "Hello" and "World" at 14 in SourceSans 7.3 us on the fastest client sessions)
 pub const TEXT_MEASURED: f64 = 7.3e-6;
 
-/// A Text write on a TextLabel, TextButton or TextBox (a lobby client: 0.72-0.80 us with AutoLocalize off or digits only, 0.07
-/// when the text is the one it has). With AutoLocalize on and letters in the text it also looks the text up for translation in a
-/// place that has a localization table: [`text_localization_in`].
+/// A changed Text write on a TextLabel, TextButton or TextBox, before the AutoLocalize lookup ([`text_localization_at`]).
 pub const TEXT_WRITE: f64 = 0.45e-6;
 
-/// The lookup of a one-letter text in a client, in microseconds, on a Text write with AutoLocalize on and letters in the text; a
-/// lobby's playtest client (the op_cost probe's `TextLabel.Text write`) read 56.6-62.2 us for a five-letter text in three sessions
-/// and 71.7-75.5 for forty in two, against 0.7-0.8 with AutoLocalize off.
-/// The parity bench (tools/cost-parity) reads "Hello" / "World" written with AutoLocalize on at 35.0 us in a rendered client of a game's
-/// match place and 35.1-36.2 in a client of an empty place with no localization table, headless or rendered: a client looks every lettered
-/// AutoLocalize text up, whatever the place holds, at 32.8 us for one letter and, as the lobby measured, 0.43 us a letter more. The
-/// Studio playtests' 56-61 us carried Studio's own text capture, and the 1.0 us of an empty place was its edit DataModel's (no
-/// translator). So every client run pays it ([`text_localization_in`]); `R_ENGINE_LOCALIZED_PLACES <place id>=<us>` gives a place its own.
+/// The legacy one-letter price in microseconds when `R_ENGINE_LOCALIZED_PLACES` lists a place without a rate.
 pub const LOCALIZATION_LOOKUP: f64 = 32.8;
 
-/// The lookup a changed Text write adds in `place_id`: every client's (an edit DataModel and a server have no translator: None).
+/// The client lookup price on an active label. Edit and server writes have no lookup.
 pub fn text_localization_in(prices: &PlacePrices, place_id: f64, characters: usize, client: bool) -> Option<f64> {
+    text_localization_at(prices, place_id, characters, client, true)
+}
+
+/// Extra time for a changed lettered Text with AutoLocalize on. In three rendered 0.751 clients, 4,000 writes below
+/// PlayerGui gave a median 1.38 us for five letters and 1.65 for forty above matched digit and AutoLocalize-off controls.
+/// Workspace counts too, with or without a layer. Explicit place prices keep their original scope and length term.
+#[doc(hidden)]
+pub fn text_localization_at(prices: &PlacePrices, place_id: f64, characters: usize, client: bool, active: bool) -> Option<f64> {
     if !client {
         return None;
     }
-    let one_letter = prices.localized.iter().find(|(place, _)| *place == place_id && place_id != 0.0).map_or(LOCALIZATION_LOOKUP, |(_, us)| *us);
-    Some((one_letter + 0.4286 * (characters as f64 - 1.0)) * 1e-6)
+    if let Some((_, one_letter)) = prices.localized.iter().find(|(place, _)| *place == place_id && place_id != 0.0) {
+        return Some((one_letter + 0.4286 * (characters as f64 - 1.0)) * 1e-6);
+    }
+    active.then_some(1.5e-6)
 }
 
 /// What a match place's client adds to a part's geometry write in the workspace ([`PlacePrices::matched`]): a
@@ -3709,8 +3710,8 @@ pub fn text_localization_in(prices: &PlacePrices, place_id: f64, characters: usi
 /// one of an empty place paid (CFrame 0.93 us against 0.88): no place is listed by default; `R_ENGINE_MATCH_PLACES` still scales one.
 pub const MATCH_GEOMETRY_SCALE: f64 = 1.55;
 
-/// The places whose clients pay more than r-engine's default prices ([`crate::Options::place_prices`]): those with a localization
-/// table, whose Text writes pay the lookup ([`text_localization_in`]), and the match places, whose parts' geometry writes in the
+/// Client overrides ([`crate::Options::place_prices`]): places with a lookup price on lettered AutoLocalize writes anywhere
+/// ([`text_localization_at`]), and the match places, whose parts' geometry writes in the
 /// workspace pay [`MATCH_GEOMETRY_SCALE`] ([`place_write_scale`]). None by default; a command line adds the places
 /// `R_ENGINE_LOCALIZED_PLACES` and `R_ENGINE_MATCH_PLACES` name ([`PlacePrices::with`]).
 #[derive(Clone, Debug, Default, PartialEq)]

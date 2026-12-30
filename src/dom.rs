@@ -569,7 +569,8 @@ impl<'a> IntoIterator for &'a Attributes {
 struct Slot {
     generation: u32,
     instance: Option<Instance>,
-    /// Where its instance is for a write's price ([`Dom::place_of`]), with the structure version that was worked out in
+    /// Low two bits: [`Dom::place_of`]. Bits 2 and 3: under a text root and whether [`Dom::text_place`] checked that.
+    /// The rest holds the structure version both answers belong to.
     place: std::cell::Cell<u64>,
     /// The shape epoch in which its subtree last changed shape ([`Dom::shape_mark`])
     shape: u32,
@@ -918,24 +919,39 @@ impl Dom {
     #[inline(always)]
     pub fn place_of(&self, id: InstanceId, game: impl FnOnce() -> InstanceId, layer: impl Fn(ClassId) -> bool) -> usize {
         let stamp = self.slots[id.index as usize].place.get();
-        if stamp >> 2 == self.structure_version {
+        if stamp >> 4 == self.structure_version {
             return (stamp & 3) as usize;
         }
-        self.place_walk(id, game, layer)
+        self.place_walk(id, game, |class| if layer(class) { super::reflection::class_flags::LAYER_COLLECTOR } else { 0 }, false).0
     }
 
-    /// [`Dom::place_of`] worked out (out of line: once a structure version)
+    /// [`Dom::place_of`] and whether a client looks up changed text here. The first lettered write also checks the
+    /// roots, even if a different property already filled in the layer bits. Later writes reuse both until a move.
+    #[doc(hidden)]
+    #[inline]
+    pub fn text_place(&self, id: InstanceId, game: impl FnOnce() -> InstanceId, reflection: &Reflection) -> (usize, bool) {
+        let stamp = self.slots[id.index as usize].place.get();
+        if stamp >> 4 == self.structure_version && stamp & 8 != 0 {
+            return ((stamp & 3) as usize, stamp & 4 != 0);
+        }
+        self.place_walk(id, game, |class| reflection.class(class).flags, true)
+    }
+
+    /// [`Dom::place_of`] and optionally [`Dom::text_place`] worked out together.
     #[inline(never)]
-    fn place_walk(&self, id: InstanceId, game: impl FnOnce() -> InstanceId, layer: impl Fn(ClassId) -> bool) -> usize {
-        let (mut top, mut node, mut under) = (id, self.at(id), false);
+    fn place_walk(&self, id: InstanceId, game: impl FnOnce() -> InstanceId, flags: impl Fn(ClassId) -> u32, text: bool) -> (usize, bool) {
+        use super::reflection::class_flags as cf;
+        let (mut top, mut node, mut above) = (id, self.at(id), 0);
         while let Some(parent) = node.parent {
             node = self.at(parent);
-            under |= layer(node.class);
+            above |= flags(node.class);
             top = parent;
         }
-        let place = usize::from(top == game()) | (usize::from(under) << 1);
-        self.slots[id.index as usize].place.set(self.structure_version << 2 | place as u64);
-        place
+        let in_game = top == game();
+        let place = usize::from(in_game) | (usize::from(above & cf::LAYER_COLLECTOR != 0) << 1);
+        let active = in_game && above & cf::TEXT_ROOT != 0;
+        self.slots[id.index as usize].place.set(self.structure_version << 4 | u64::from(text) << 3 | u64::from(active) << 2 | place as u64);
+        (place, active)
     }
 
     /// Reserves capacity in the slot arena before mounting a scanned tree so the arena grows once.

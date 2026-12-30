@@ -418,6 +418,7 @@ pub fn finish_script_write(
         (false, 0)
     };
     // (a part or a Camera in the Workspace takes its placed price; a plan priced by place, where the instance is: write_place)
+    let mut active_text = false;
     let (price, place) = if let Some(price) = sound_price {
         (price, 0)
     } else if !changed {
@@ -428,6 +429,11 @@ pub fn finish_script_write(
         (plan.price[2], 2)
     } else if flags & wf::IN_DATA_MODEL == 0 {
         (plan.price[0], 0)
+    } else if looked_up.is_some() && flags & wf::UNDER_LAYER != 0 {
+        // UNDER_LAYER selects the GUI price table. A label needs no layer to pay the lookup.
+        let (place, active) = state.dom.text_place(id, || engine.world().game, &engine.reflection);
+        active_text = active;
+        (plan.price[place], place)
     } else {
         let place = write_place(engine, state, id, flags) & 3;
         (plan.price[place], place)
@@ -498,10 +504,9 @@ pub fn finish_script_write(
     if crate::cost::tally_enabled() {
         crate::cost::tally_write(&engine.reflection.class(class).name, engine.reflection.name(name), changed, placed, price);
     }
-    if let (true, Some(characters)) = (changed, looked_up) {
+    if changed && let Some(characters) = looked_up && state.dom.boolean(id, K::AutoLocalize as NameId).unwrap_or(true) {
         let client = !engine.options.edit_mode() && !engine.options.server();
-        let auto_localize = engine.reflection.name_id("AutoLocalize").and_then(|auto| state.dom.boolean(id, auto)).unwrap_or(true);
-        if let (true, Some(lookup)) = (auto_localize, crate::cost::text_localization_in(&engine.options.place_prices, engine.options.profile.game.place_id(), characters, client)) {
+        if let Some(lookup) = crate::cost::text_localization_at(&engine.options.place_prices, engine.options.profile.game.place_id(), characters, client, active_text) {
             state.sched.charge(lookup);
             crate::boundary::add_cost(lookup);
         }

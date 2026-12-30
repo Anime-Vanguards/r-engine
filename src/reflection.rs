@@ -129,6 +129,7 @@ known_names!(
     MeshType, MeshId, TextureId,
     // BodyColors, in this order (services/body_colors.rs COLORS)
     HeadColor3, TorsoColor3, LeftArmColor3, RightArmColor3, LeftLegColor3, RightLegColor3,
+    AutoLocalize,
 );
 
 /// A property's script-visible type as `Coerce` distinguishes it.
@@ -710,6 +711,8 @@ pub mod class_flags {
     pub const LAYER_COLLECTOR: u32 = 1 << 16;
     /// A Tool or subclass (Flag): guards ContextActionService and tool hooks on `reparent`
     pub const TOOL: u32 = 1 << 17;
+    /// PlayerGui or Workspace: changed text below it can incur the client lookup.
+    pub const TEXT_ROOT: u32 = 1 << 18;
 }
 
 /// Precomputed per-class parent-rule tags (`ClassInfo::parent_rule`) checked by `instance::parent_rule`.
@@ -2246,6 +2249,7 @@ impl Reflection {
             if is(truss_part) { flags |= class_flags::TRUSS_PART; }
             if is(layer_collector) { flags |= class_flags::LAYER_COLLECTOR; }
             if is(tool) { flags |= class_flags::TOOL; }
+            if matches!(&*class.name, "PlayerGui" | "Workspace") { flags |= class_flags::TEXT_ROOT; }
 
             let mut rule = match &*class.name {
                 "AdPortal" => parent_rules::AD_PORTAL,
