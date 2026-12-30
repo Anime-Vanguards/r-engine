@@ -19,7 +19,12 @@ pub use r_engine_base::boundary;
 pub mod census;
 pub use r_engine_base::client_profile;
 pub use r_engine_base::content_id;
-pub use r_engine_base::cost;
+pub mod cost {
+    pub use r_engine_base::cost::*;
+    #[doc(hidden)]
+    pub mod in_engine;
+    pub use in_engine::*;
+}
 pub use r_engine_base::data;
 pub mod derived;
 pub mod dom;
@@ -675,7 +680,6 @@ pub use r_engine_base::timing;
 pub use r_engine_kinds::text_measure;
 pub mod trace;
 pub use r_engine_base::value;
-pub use r_engine_base::video_info;
 pub use r_engine_base::vm_assert;
 pub mod watchdog {
     pub use r_engine_base::watchdog::*;

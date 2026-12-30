@@ -8,12 +8,7 @@ use std::{
     path::Path,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct VideoInfo {
-    pub seconds: f64,
-    pub width: u32,
-    pub height: u32,
-}
+pub use r_engine_kinds::services::video_frame::in_kinds::VideoInfo;
 
 pub fn of_file(path: &Path) -> Result<VideoInfo, String> {
     let file = File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;

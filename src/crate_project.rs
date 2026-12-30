@@ -144,7 +144,6 @@ pub mod trace {
     pub use r_engine_base::trace::in_base;
 }
 pub use r_engine_base::value;
-pub use r_engine_base::video_info;
 pub use r_engine_base::vm_assert;
 pub use r_engine_base::watchdog;
 pub mod world {

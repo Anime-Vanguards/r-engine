@@ -178,7 +178,9 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
     };
     let mut seconds = crate::cost::CONNECT;
     if subscription.is_ok() && signal.is_some() && !parallel && !engine.options.server() && !engine.options.edit_mode() {
-        seconds += state.sched.touched.borrow_mut().first_connection();
+        if state.sched.touched.borrow_mut().mark_connection() {
+            seconds += crate::cost::CONNECT_FIRST;
+        }
         if !once && flags & crate::signal::in_base::FLAG_PROPERTY != 0 {
             seconds += crate::cost::CONNECT_PROPERTY;
         }

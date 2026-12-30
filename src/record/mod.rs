@@ -74,12 +74,6 @@
 //! Time `t` of frame `n` is `n / fps`; frame 0 is the world right after the harness started.
 
 pub mod encode;
-pub mod prepare;
-pub mod run;
-#[doc(hidden)]
-pub mod batch_profile;
-#[cfg(feature = "cli")]
-pub mod batch_stream;
 #[doc(hidden)]
 pub mod handed;
 #[doc(hidden)]
@@ -107,6 +101,7 @@ use super::{
     world::{self, Emission, WorldEvent, frame},
 };
 use crate::dom::flags;
+use r_engine_run_api as run;
 use encode::{cframe_json, cframe_numbers, numbers, round, to_json};
 
 #[doc(hidden)]
@@ -1384,6 +1379,13 @@ struct FrameIds {
 pub struct Recorder {
     #[doc(hidden)]
     pub inner: Rc<RefCell<Inner>>,
+}
+
+impl r_engine_engine::record::in_engine::FrameSampler for Recorder {
+    #[inline]
+    fn sample(&self, engine: &Rc<Engine>, frame: u32) {
+        Recorder::sample(self, engine, frame);
+    }
 }
 
 impl Recorder {
@@ -6324,7 +6326,7 @@ fn set_present(inner: &mut Inner, index: usize, present: bool) {
 }
 
 /// The MaterialVariants that count: of those anywhere under `service` with one name and base material, the one made last
-/// ([`crate::derived::counting_variant`])
+/// ([`r_engine_engine::derived::counting_variant`])
 fn counting_variants(state: &State, engine: &Engine, service: InstanceId, variant_class: ClassId) -> Vec<InstanceId> {
     let Some(names) = crate::derived::VariantNames::of(&engine.reflection) else { return Vec::new() };
     let mut counting: Vec<InstanceId> = Vec::new();

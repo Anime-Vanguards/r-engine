@@ -77,16 +77,17 @@ docs/engine.md         Public engine contract: architecture, rules, and formats
 
 ## Crates
 
-The public crate `r-engine` wires together 21 library crates. Each has a manifest in `crates/` and a root file
+The public crate `r-engine` wires together 22 library crates. Each has a manifest in `crates/` and a root file
 `src/crate_<name>.rs` that names the modules it compiles. Their source stays in the folders above.
 `r-engine-deps` is an empty crate for building the full set of outside libraries with the same features as the public crate.
 The individual library crates can build without it.
 
 ```text
 r-engine-support   instance and reflection IDs, job environment tracking, test mode, sorting by index
-r-engine-base      compiled-in data, reflection, values, costs, file helpers, the watchdog, the profilers' counters
+r-engine-base      compiled-in data, reflection, values, shared clock and VM counters, file helpers, the watchdog, the profilers' counters
 r-engine-luacore   the lowest part of the Luau API: arguments, method tables, raw access to the VM
 r-engine-project   Rojo mounting, project files, model plans, model assets
+r-engine-run-api   run arguments and the lazy frame schedule shared by Sync and Record
 r-engine-solver    physics: collision shapes and the constraint solver
 r-engine-kinds     types that the state holds: joints, terrain, GUI layout, tweens, boot packs
 r-engine-engine    `Engine`, `State`, the DOM, instances, the scheduler, shared asset downloads, the physics state
@@ -100,7 +101,7 @@ r-engine-services  most services and the instances' Luau methods
 r-engine-guiserv   audio, input actions, localization, tweens
 r-engine-lualib    globals, shared table bindings, rig helpers
 r-engine-motion    the physics step, humanoids, gravity, loading the Luau stubs
-r-engine-sync      loopback replication
+r-engine-sync      loopback replication, run sessions and frame stepping
 r-engine-record    the recorder
 r-engine-profiler  the reports' JSON writer
 r-engine-top       profile reports, `r-engine serve`, Lune runs
@@ -113,10 +114,15 @@ Cargo can build these parts independently once their shared inputs are ready.
 - Base uses Luau directly. The GUI colour conversion that needs `lune-roblox` lives with its callers in Lualib.
 - Luacore and Kinds both feed Engine. Project and Solver provide types for Kinds.
 - Script can build alongside Physics and World. World uses Physics.
-- Sound, Anim and GUI use Script and World. Services connects the three, including terrain and CSG operations that use meshes.
-- Guiserv and Lualib both feed Motion. Sync uses Motion and Record uses Sync. Top can build once Script and its other inputs are ready.
+- Sound uses World. Anim and GUI use Script and World. Services connects the three, including terrain and CSG operations that use meshes.
+- Guiserv and Lualib both feed Motion. Sync uses Motion. Record can build alongside Lualib, Motion and Sync once Guiserv is ready.
+  Run API depends only on Project inside the workspace. The public crate connects the recorder to the session driver and prepares runs.
+  Top can build once Script and its other inputs are ready.
   Motion embeds `services.luau`, `server.luau` and `rigs.luau` where it loads them. Warmup and the boot pack use those same strings.
   The selector parser in Kinds and typed comparisons in Luacore serve both Lune and Services.
+
+The production graph starts at `r-engine` and includes internal build and normal dependencies, including optional ones.
+`split.json` sets the limits for direct edges and the number of packages on the longest path. Test crates are counted separately.
 
 Use these rules when adding code.
 

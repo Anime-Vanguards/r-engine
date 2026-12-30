@@ -21,7 +21,7 @@ pub mod cost {
     pub use r_engine_base::cost::*;
     #[doc(hidden)]
     pub mod in_anim;
-    pub use in_anim::read_property_extra;
+    pub use in_anim::*;
 }
 pub use r_engine_base::data;
 pub mod derived {
@@ -634,7 +634,6 @@ pub mod trace {
     pub use r_engine_engine::trace::*;
 }
 pub use r_engine_base::value;
-pub use r_engine_base::video_info;
 pub use r_engine_base::vm_assert;
 pub mod watchdog {
     pub use r_engine_base::watchdog::*;

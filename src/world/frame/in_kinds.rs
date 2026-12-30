@@ -16,6 +16,18 @@ pub fn to_affine(cframe: &dom::CFrame) -> Affine3A {
     Affine3A::from_mat3_translation(matrix, Vec3::new(cframe.position.x, cframe.position.y, cframe.position.z))
 }
 
+/// A CFrame value as a transform (None for anything else).
+#[inline]
+pub fn cframe_of(value: &Value) -> Option<Affine3A> {
+    match value {
+        Value::Dom(variant) => match &**variant {
+            Variant::CFrame(cframe) => Some(to_affine(cframe)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// A stored CFrame property value as a transform (identity for nil or another type).
 #[inline]
 pub fn affine_of(value: Option<&Value>) -> Affine3A {

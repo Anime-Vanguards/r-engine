@@ -119,7 +119,37 @@ impl Default for Options {
     }
 }
 
+/// The side of a game a run's scripts are on; none in an edit run, which is both
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[doc(hidden)]
+pub enum Side {
+    Client,
+    Server,
+}
+
+impl Side {
+    #[doc(hidden)]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Client => "client",
+            Self::Server => "server",
+        }
+    }
+}
+
 impl Options {
+    #[doc(hidden)]
+    #[inline]
+    pub fn side(&self) -> Option<Side> {
+        if self.edit_mode() {
+            None
+        } else if self.server() {
+            Some(Side::Server)
+        } else {
+            Some(Side::Client)
+        }
+    }
+
     pub fn edit_mode(&self) -> bool {
         self.mode == "edit"
     }

@@ -99,6 +99,15 @@ pub mod shared_table {
     pub use in_engine::engine_work;
 }
 #[doc(hidden)]
+pub mod sides {
+    pub use r_engine_base::in_base::Side;
+
+    #[inline]
+    pub fn side(engine: &crate::Engine) -> Option<Side> {
+        engine.options.side()
+    }
+}
+#[doc(hidden)]
 pub mod stand_ins;
 pub mod stubs {
     #[doc(hidden)]

@@ -74,11 +74,20 @@ pub mod cost {
     //! charged from the VM's work counters ([`luau`]); the busy-loop allowance
     //! (scheduler.rs CLOCK_CALL_ALLOWANCE) still ends a loop that only reads the clock.
 
-    pub use r_engine_anim::cost::read_property_extra;
+    pub use r_engine_anim::cost::in_anim::*;
     pub use r_engine_base::cost::*;
+    pub use r_engine_engine::cost::in_engine::*;
+    pub use r_engine_gui::cost::in_gui::*;
+    pub use r_engine_guiserv::cost::in_guiserv::*;
+    pub use r_engine_kinds::cost::in_kinds::*;
+    pub use r_engine_luacore::cost::in_luacore::*;
     pub use r_engine_lualib::cost::in_lualib::*;
     pub use r_engine_motion::cost::in_motion::*;
+    pub use r_engine_physics::cost::in_physics::*;
+    pub use r_engine_script::cost::in_script::*;
     pub use r_engine_services::cost::in_services::*;
+    pub use r_engine_sound::cost::in_sound::*;
+    pub use r_engine_world::cost::in_world::*;
 }
 pub mod derived {
     #[doc(hidden)] pub use r_engine_anim::derived::in_anim;
@@ -603,10 +612,23 @@ pub mod project {
 }
 pub mod record {
     pub use r_engine_record::record::*;
+    #[doc(hidden)] pub use r_engine_sync::record::batch_profile;
+    #[cfg(feature = "cli")]
+    pub use r_engine_sync::record::batch_stream;
+    pub mod prepare;
     pub mod run {
-        pub use r_engine_record::record::run::*;
+        pub use r_engine_run_api::{FrameSchedule, RecordArgs};
+        pub use r_engine_sync::record::run::{
+            CliOptions, Done, EXIT_RUN_ERROR, JobStart, RUN_STACK, Ran, SessionCalls, batch_cli_with, batch_job,
+            begin_server, begin_session, default_profile_dir, guard_process, harness_layout, in_kinds, on_run_stack, parse, players_context,
+            project_module_lists, release, server_entry_kept, warm,
+        };
+        pub(crate) use r_engine_sync::record::run::{
+            Begun, History, Late, advance_to_frame_checkpoint, begin_run, finish_run, finished, run_done, start, wall_cap_from,
+        };
         #[doc(hidden)] pub mod in_top;
-        pub use in_top::{batch_cli, cli, cli_in_process};
+        pub use in_top::{batch_cli, cli, cli_in_process, execute, execute_with, record, run, run_only, timing_checked};
+        pub(crate) use in_top::{install_recorder, record_done};
     }
 }
 pub mod reflection {
@@ -685,7 +707,7 @@ pub mod signal {
 }
 pub use r_engine_sound::sound_length;
 pub use r_engine_engine::sound_wave;
-pub use r_engine_base::video_info;
+pub use r_engine_services::video_info;
 pub mod styles {
     pub use r_engine_gui::styles::*;
     #[doc(hidden)] pub use r_engine_services::styles::in_services;

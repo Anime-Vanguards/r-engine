@@ -16,21 +16,18 @@ doctest = false
 
 [features]
 default = ["jit", "bundles", "meshes", "cli"]
-jit = ["mlua/luau-jit", "r-engine-base/jit", "r-engine-luacore/jit", "r-engine-project/jit", "r-engine-solver/jit", "r-engine-kinds/jit", "r-engine-engine/jit", "r-engine-script/jit", "r-engine-physics/jit", "r-engine-world/jit"]
-bundles = ["r-engine-base/bundles", "r-engine-luacore/bundles", "r-engine-project/bundles", "r-engine-solver/bundles", "r-engine-kinds/bundles", "r-engine-engine/bundles", "r-engine-script/bundles", "r-engine-physics/bundles", "r-engine-world/bundles"]
-meshes = ["r-engine-base/meshes", "r-engine-luacore/meshes", "r-engine-project/meshes", "r-engine-solver/meshes", "r-engine-kinds/meshes", "r-engine-engine/meshes", "r-engine-script/meshes", "r-engine-physics/meshes", "r-engine-world/meshes"]
-cli = ["r-engine-base/cli", "r-engine-luacore/cli", "r-engine-project/cli", "r-engine-solver/cli", "r-engine-kinds/cli", "r-engine-engine/cli", "r-engine-script/cli", "r-engine-physics/cli", "r-engine-world/cli"]
-dhat-heap = ["r-engine-base/dhat-heap", "r-engine-luacore/dhat-heap", "r-engine-project/dhat-heap", "r-engine-solver/dhat-heap", "r-engine-kinds/dhat-heap", "r-engine-engine/dhat-heap", "r-engine-script/dhat-heap", "r-engine-physics/dhat-heap", "r-engine-world/dhat-heap"]
+jit = ["mlua/luau-jit", "r-engine-base/jit", "r-engine-luacore/jit", "r-engine-kinds/jit", "r-engine-engine/jit", "r-engine-script/jit", "r-engine-world/jit"]
+bundles = ["r-engine-base/bundles", "r-engine-luacore/bundles", "r-engine-kinds/bundles", "r-engine-engine/bundles", "r-engine-script/bundles", "r-engine-world/bundles"]
+meshes = ["r-engine-base/meshes", "r-engine-luacore/meshes", "r-engine-kinds/meshes", "r-engine-engine/meshes", "r-engine-script/meshes", "r-engine-world/meshes"]
+cli = ["r-engine-base/cli", "r-engine-luacore/cli", "r-engine-kinds/cli", "r-engine-engine/cli", "r-engine-script/cli", "r-engine-world/cli"]
+dhat-heap = ["r-engine-base/dhat-heap", "r-engine-luacore/dhat-heap", "r-engine-kinds/dhat-heap", "r-engine-engine/dhat-heap", "r-engine-script/dhat-heap", "r-engine-world/dhat-heap"]
 
 [dependencies]
 r-engine-base = { path = "../r-engine-base", default-features = false }
 r-engine-luacore = { path = "../r-engine-luacore", default-features = false }
-r-engine-project = { path = "../r-engine-project", default-features = false }
-r-engine-solver = { path = "../r-engine-solver", default-features = false }
 r-engine-kinds = { path = "../r-engine-kinds", default-features = false }
 r-engine-engine = { path = "../r-engine-engine", default-features = false }
 r-engine-script = { path = "../r-engine-script", default-features = false }
-r-engine-physics = { path = "../r-engine-physics", default-features = false }
 r-engine-world = { path = "../r-engine-world", default-features = false }
 
 glam = { workspace = true }

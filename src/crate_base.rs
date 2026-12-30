@@ -159,7 +159,6 @@ pub mod packed;
 #[doc(hidden)]
 pub mod script_pages;
 pub mod value;
-pub mod video_info;
 pub mod vm_assert;
 pub mod watchdog;
 pub mod world {

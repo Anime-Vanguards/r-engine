@@ -3,6 +3,13 @@
 use super::*;
 use rustc_hash::FxHashMap;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VideoInfo {
+    pub seconds: f64,
+    pub width: u32,
+    pub height: u32,
+}
+
 /// The videos loaded now, and what each file a Video named holds (None: none on this machine)
 #[derive(Default)]
 pub struct Videos {

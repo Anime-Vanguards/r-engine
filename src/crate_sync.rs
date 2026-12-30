@@ -8,6 +8,7 @@
 
 pub use r_engine_base::alloc;
 pub mod animation {
+    pub(crate) use r_engine_anim::animation::source::enable_cold;
     pub use r_engine_anim::animation::*;
     pub mod curves {
         pub use r_engine_anim::animation::curves::*;
@@ -75,70 +76,6 @@ pub mod fetches {
     pub use r_engine_services::fetches::in_services::take;
 }
 pub use r_engine_base::files;
-pub mod gui {
-    pub use r_engine_gui::gui::*;
-    pub use r_engine_services::gui::in_services;
-    pub mod layout {
-        pub use r_engine_engine::gui::layout::*;
-        pub use r_engine_gui::gui::layout::in_gui;
-        pub mod install {
-            pub use r_engine_gui::gui::layout::install::*;
-            pub use r_engine_services::gui::layout::install::in_services;
-            pub use r_engine_services::gui::layout::install::in_services::install;
-            pub use r_engine_services::gui::layout::install::in_services::install_server;
-        }
-        pub mod pages {
-            pub use r_engine_gui::gui::layout::pages::*;
-            pub use r_engine_services::gui::layout::pages::in_services;
-        }
-        pub mod pass {
-            pub use r_engine_gui::gui::layout::pass::*;
-        }
-        pub mod record {
-            pub use r_engine_gui::gui::layout::record::in_gui;
-            pub use r_engine_gui::gui::layout::record::in_gui::absolute_position;
-            pub use r_engine_gui::gui::layout::record::in_gui::compose;
-            pub use r_engine_gui::gui::layout::record::in_gui::rotation_about;
-            pub use r_engine_kinds::gui::layout::record::*;
-        }
-        pub use r_engine_gui::gui::layout::in_gui::profile_time;
-        pub use r_engine_gui::gui::layout::install::displayed_roots;
-        pub use r_engine_gui::gui::layout::install::ensure;
-        pub use r_engine_gui::gui::layout::install::ensure_uncharged;
-        pub use r_engine_gui::gui::layout::install::ensure_with_state;
-        pub use r_engine_gui::gui::layout::install::invalidate;
-        pub use r_engine_gui::gui::layout::install::mark_changed;
-        pub use r_engine_gui::gui::layout::install::page_layout;
-        pub use r_engine_gui::gui::layout::install::pages;
-        pub use r_engine_gui::gui::layout::install::resize_screen;
-        pub use r_engine_gui::gui::layout::install::set_focused_box;
-        pub use r_engine_gui::gui::layout::install::start;
-        pub use r_engine_gui::gui::layout::install::stats_snapshot;
-        pub use r_engine_gui::gui::layout::install::topbar_moved;
-        pub use r_engine_gui::gui::layout::install::turn_page;
-        pub use r_engine_gui::gui::layout::install::turn_page_by;
-        pub use r_engine_gui::gui::layout::install::update_all;
-        pub use r_engine_gui::gui::layout::record::in_gui::absolute_position;
-        pub use r_engine_services::gui::layout::install::in_services::install;
-        pub use r_engine_services::gui::layout::install::in_services::install_server;
-    }
-    pub mod styled {
-        pub use r_engine_engine::gui::styled::*;
-        pub use r_engine_gui::gui::styled::in_gui;
-        pub use r_engine_gui::gui::styled::in_gui::PartRef;
-        pub use r_engine_gui::gui::styled::in_gui::part_get;
-        pub use r_engine_gui::gui::styled::in_gui::seen_ref_get;
-    }
-    pub mod text {
-        pub use r_engine_engine::gui::text::in_engine;
-        pub use r_engine_engine::gui::text::in_engine::StudioText;
-        pub use r_engine_engine::gui::text::in_engine::TextLayouter;
-        pub use r_engine_kinds::gui::text::*;
-    }
-    pub use r_engine_services::gui::in_services::install;
-}
-pub use r_engine_anim::images;
-pub use r_engine_anim::in_anim;
 pub use r_engine_base::hostcall;
 pub use r_engine_base::in_base;
 pub use r_engine_engine::in_engine;
@@ -179,7 +116,6 @@ pub mod lua {
         pub use r_engine_engine::lua::arguments::in_engine::is_datatype;
         #[allow(unused_imports)] pub(crate) use r_engine_engine::lua::arguments::in_engine::object_cast;
         pub use r_engine_kinds::lua::arguments::in_kinds;
-        pub use r_engine_luacore::lua::arguments::*;
         pub use r_engine_script::lua::arguments::in_script;
         pub use r_engine_script::lua::arguments::in_script::Signature;
         pub use r_engine_script::lua::arguments::in_script::signature;
@@ -209,6 +145,7 @@ pub mod lua {
         pub use r_engine_script::lua::float_mode::*;
     }
     pub mod globals {
+        pub(crate) use r_engine_services::lua::globals::in_services::call_with_outcome;
         pub use r_engine_lualib::lua::globals::*;
         pub use r_engine_motion::lua::globals::in_motion;
         #[doc(hidden)]
@@ -221,6 +158,7 @@ pub mod lua {
     pub use r_engine_services::lua::in_services;
     pub mod instance {
         pub use r_engine_lualib::lua::instance::*;
+        pub(crate) use r_engine_services::lua::instance::in_services::method_function;
         pub use r_engine_motion::lua::instance::in_motion;
         pub mod write_flags {
             pub use r_engine_lualib::lua::instance::write_flags::in_lualib;
@@ -285,7 +223,6 @@ pub mod lua {
         pub use r_engine_engine::lua::refs::in_engine;
         pub use r_engine_engine::lua::refs::in_engine::admit;
         pub use r_engine_engine::lua::refs::in_engine::at_capacity;
-        pub use r_engine_luacore::lua::refs::*;
     }
     pub mod secret {
         pub use r_engine_script::lua::secret::*;
@@ -386,6 +323,7 @@ pub mod player_scripts {
     pub use r_engine_services::player_scripts::*;
 }
 pub use r_engine_base::profile;
+pub use r_engine_base::packed;
 pub mod profiler {
     pub use r_engine_engine::profiler::*;
     pub mod attribution {
@@ -501,18 +439,21 @@ pub mod project {
     pub use r_engine_services::project::in_services::materialize_deep;
     pub use r_engine_services::project::in_services::mount_at;
     pub use r_engine_services::project::in_services::mount_at_with_node;
+    pub use r_engine_services::project::in_services::mount_later;
     pub use r_engine_services::project::in_services::mount_layout_root;
     pub use r_engine_services::project::in_services::mount_place_content;
     pub use r_engine_services::project::in_services::mount_subtree;
 }
 pub mod record {
+    #[doc(hidden)]
+    pub mod batch_profile;
+    #[cfg(feature = "cli")]
+    pub mod batch_stream;
     pub mod encode {
         pub use r_engine_project::record::encode::in_project;
     }
     pub use r_engine_engine::record::in_engine;
-    pub mod run {
-        pub use r_engine_kinds::record::run::in_kinds;
-    }
+    pub mod run;
 }
 pub mod reflection {
     pub use r_engine_base::reflection::*;
@@ -607,45 +548,13 @@ pub mod sort {
     pub use r_engine_base::sort::*;
     #[allow(unused_imports)] pub(crate) use r_engine_base::sort::order::by_key;
 }
-pub mod styles {
-    pub use r_engine_gui::styles::*;
-    pub use r_engine_services::styles::in_services;
-    pub mod lists {
-        pub use r_engine_gui::styles::lists::*;
-        pub use r_engine_services::styles::lists::in_services;
-    }
-    pub mod query {
-        pub use r_engine_engine::styles::query::*;
-        pub use r_engine_gui::styles::query::in_gui;
-    }
-    pub mod transition {
-        pub use r_engine_engine::styles::transition::*;
-        pub use r_engine_gui::styles::transition::in_gui;
-    }
-}
-pub use r_engine_base::testing;
-pub mod text_measure {
-    pub use r_engine_kinds::text_measure::*;
-    pub mod cloud {
-        pub use r_engine_gui::text_measure::cloud::in_gui;
-        pub use r_engine_gui::text_measure::cloud::in_gui::family_faces;
-        pub use r_engine_kinds::text_measure::cloud::*;
-    }
-    pub use r_engine_gui::text_measure::in_gui;
-    pub use r_engine_gui::text_measure::in_gui::face;
-    pub use r_engine_gui::text_measure::in_gui::install;
-    pub use r_engine_gui::text_measure::in_gui::laid_out_loading;
-    pub use r_engine_gui::text_measure::in_gui::measure;
-    pub use r_engine_gui::text_measure::in_gui::prepare_cloud;
-    pub use r_engine_gui::text_measure::in_gui::prepare_cloud_numeric;
-    pub use r_engine_gui::text_measure::rich;
-}
+use r_engine_gui::styles;
+use r_engine_base::testing;
 pub use r_engine_base::timing;
 pub mod trace {
     pub use r_engine_engine::trace::*;
 }
 pub use r_engine_base::value;
-pub use r_engine_base::video_info;
 pub use r_engine_base::vm_assert;
 pub mod watchdog {
     pub use r_engine_base::watchdog::*;
@@ -755,7 +664,6 @@ pub mod world {
             pub use r_engine_engine::world::physics::body::in_engine;
             pub use r_engine_engine::world::physics::body::in_engine::BodiesInEngine;
             pub use r_engine_engine::world::physics::body::in_engine::MeshFloorInEngine;
-            pub use r_engine_solver::world::physics::body::*;
         }
         pub mod constraints {
             pub use r_engine_anim::world::physics::constraints::*;
@@ -787,7 +695,6 @@ pub mod world {
         }
         pub mod endpoint {
             pub use r_engine_engine::world::physics::endpoint::in_engine;
-            pub use r_engine_solver::world::physics::endpoint::*;
         }
         pub mod events {
             pub use r_engine_motion::world::physics::events::*;
@@ -862,14 +769,12 @@ pub mod world {
             pub use r_engine_engine::world::physics::rows::in_engine::retain_endpoint;
             pub use r_engine_engine::world::physics::rows::in_engine::retained_parts_at_root;
             pub use r_engine_engine::world::physics::rows::in_engine::wake;
-            pub use r_engine_solver::world::physics::rows::*;
         }
         pub mod skateboard {
             pub use r_engine_engine::world::physics::skateboard::in_engine;
             pub use r_engine_engine::world::physics::skateboard::in_engine::BoardInEngine;
             pub use r_engine_kinds::world::physics::skateboard::in_kinds;
             pub use r_engine_kinds::world::physics::skateboard::in_kinds::Names;
-            pub use r_engine_solver::world::physics::skateboard::*;
         }
         pub mod summaries {
             pub use r_engine_motion::world::physics::summaries::*;
@@ -954,6 +859,7 @@ pub mod world {
 #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::Options;
 #[allow(unused_imports)] pub(crate) use r_engine_base::in_base::RunContext;
+pub(crate) use r_engine_base::in_base::{default_output_path, is_standalone_binary, require_standalone_state, state_dir};
 #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
 #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::K;
 #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;

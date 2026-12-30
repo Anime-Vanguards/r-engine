@@ -24,7 +24,12 @@ pub mod census {
 }
 pub use r_engine_base::client_profile;
 pub use r_engine_base::content_id;
-pub use r_engine_base::cost;
+pub mod cost {
+    pub use r_engine_base::cost::*;
+    #[doc(hidden)]
+    pub mod in_kinds;
+    pub use in_kinds::*;
+}
 pub use r_engine_base::data;
 pub mod derived {
     pub use r_engine_base::derived::in_base;
@@ -434,7 +439,6 @@ pub mod services {
         pub mod in_kinds;
         #[allow(unused_imports)] pub(crate) use r_engine_base::dom::in_base::InstanceId;
         #[allow(unused_imports)] pub(crate) use r_engine_base::value::Str;
-        #[allow(unused_imports)] pub(crate) use r_engine_base::video_info::VideoInfo;
     }
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::ClassId;
     #[allow(unused_imports)] pub(crate) use r_engine_base::reflection::NameId;
@@ -504,7 +508,6 @@ pub mod trace {
     pub use r_engine_base::trace::in_base;
 }
 pub use r_engine_base::value;
-pub use r_engine_base::video_info;
 pub use r_engine_base::vm_assert;
 pub use r_engine_base::watchdog;
 pub mod world {

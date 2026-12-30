@@ -1,5 +1,7 @@
 {
 	"package": "r-engine",
+	"maxDirectEdges": 157,
+	"maxDepth": 13,
 	"standaloneChecks": [
 		"r-engine-support",
 		"r-engine-solver",

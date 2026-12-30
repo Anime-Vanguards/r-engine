@@ -4,7 +4,6 @@ use super::*;
 use glam::Affine3A;
 use glam::Vec3;
 use mlua::prelude::*;
-use rbx_dom_weak::types::Variant;
 
 /// A Vector3 argument or value (the native vector, or a Lune Vector3).
 pub fn vector_arg(value: &LuaValue) -> Option<Vec3> {
@@ -19,16 +18,7 @@ pub fn cframe_arg(value: &LuaValue) -> Option<Affine3A> {
     cframe_of(&convert::from_lua(value))
 }
 
-/// A CFrame value as a transform (None for anything else).
-pub fn cframe_of(value: &Value) -> Option<Affine3A> {
-    match value {
-        Value::Dom(variant) => match &**variant {
-            Variant::CFrame(cframe) => Some(frame::to_affine(cframe)),
-            _ => None,
-        },
-        _ => None,
-    }
-}
+pub use r_engine_kinds::world::frame::in_kinds::cframe_of;
 
 /// An argument a method takes as a list of Instances (an ignore list, BulkMoveTo's part list), as a client checks it: any table
 /// (a dictionary too: its array part is the list), else "Argument <n> missing or nil" when the call has no such argument and

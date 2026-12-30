@@ -27,3 +27,9 @@ pub fn attribute_variant(engine: &Engine, value: &Value) -> Option<Variant> {
         _ => return None,
     })
 }
+
+/// A run samples its selected world on frame zero and after each step.
+#[doc(hidden)]
+pub trait FrameSampler {
+    fn sample(&self, engine: &std::rc::Rc<Engine>, frame: u32);
+}

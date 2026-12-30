@@ -13791,6 +13791,21 @@ fn failed_touch_subscription_keeps_the_first_connection_cost_for_the_next_listen
 }
 
 #[test]
+fn first_connection_reports_the_charge_once_per_unmuted_step() {
+    let muted = std::rc::Rc::new(std::cell::Cell::new(1));
+    let mut touched = crate::cost::Touched::new(muted.clone());
+    assert_eq!(touched.first_connection(), 0.0);
+    muted.set(0);
+    assert_eq!(touched.first_connection(), crate::cost::CONNECT_FIRST);
+    assert!(!touched.mark_connection());
+    touched.begin_step();
+    assert!(touched.mark_connection());
+    assert_eq!(touched.first_connection(), 0.0);
+    touched.begin_frame(1);
+    assert_eq!(touched.first_connection(), crate::cost::CONNECT_FIRST);
+}
+
+#[test]
 fn first_connection_cost_is_shared_by_client_signals_for_one_step() {
     use super::RunContext::{Client, Server};
     for (run_context, mode) in [(Client, "play"), (Server, "play"), (Client, "edit")] {

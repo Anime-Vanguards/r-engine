@@ -1,0 +1,27 @@
+# A part of r-engine's library: its files are in ../../src, and ../../src/crate_run_api.rs names its modules.
+[package]
+name = "r-engine-run-api"
+version.workspace = true
+edition = "2024"
+rust-version = "1.90"
+license = "GPL-2.0-or-later"
+publish = false
+
+[lib]
+path = "../../src/crate_run_api.rs"
+# (no tests in here: they are in crates of their own, and a program of this crate alone would miss what the crates above give it)
+test = false
+bench = false
+doctest = false
+
+[features]
+default = ["jit", "bundles", "meshes", "cli"]
+jit = ["r-engine-project/jit"]
+bundles = ["r-engine-project/bundles"]
+meshes = ["r-engine-project/meshes"]
+cli = ["r-engine-project/cli"]
+dhat-heap = ["r-engine-project/dhat-heap"]
+
+[dependencies]
+r-engine-project = { path = "../r-engine-project", default-features = false }
+serde_json = { workspace = true }

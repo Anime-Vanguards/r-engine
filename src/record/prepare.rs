@@ -33,6 +33,7 @@ use super::{
     run::{self, Begun, Done, History, RecordArgs},
 };
 use crate::{Emulator, launch::Host};
+use r_engine_engine::record::in_engine::FrameSampler;
 
 /// The jobs a prepared run serves: those of its command (`record`, else `run`) whose [`key`] (`split`:
 /// [`split_key`]) is `args`.
@@ -220,7 +221,7 @@ impl Prepared {
             recorder.set_frame_times(&parsed);
         }
         crate::output::replay(&diagnostics);
-        let ran = run::finish_run(&emulator.lua, engine, &parsed, recorder.as_ref(), begun);
+        let ran = run::finish_run(&emulator.lua, engine, &parsed, recorder.as_ref().map(|r| r as &dyn FrameSampler), begun);
         let changed = crate::timing::time("prepared: check (waited)", || receiver.recv().unwrap_or_else(|_| Some("the check failed".into())));
         if let Some(why) = changed {
             return Err(why);

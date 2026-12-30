@@ -39,6 +39,7 @@ pub mod census {
 pub use r_engine_base::client_profile;
 pub use r_engine_base::content_id;
 pub mod cost {
+    pub use r_engine_services::cost::in_services::text_localization_at;
     pub use r_engine_anim::cost::read_property_extra;
     pub use r_engine_base::cost::*;
     #[doc(hidden)]
@@ -672,7 +673,6 @@ pub mod trace {
     pub use r_engine_engine::trace::*;
 }
 pub use r_engine_base::value;
-pub use r_engine_base::video_info;
 pub use r_engine_base::vm_assert;
 pub mod watchdog {
     pub use r_engine_base::watchdog::*;

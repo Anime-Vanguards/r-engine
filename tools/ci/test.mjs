@@ -183,7 +183,7 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	for (const name of [...plan.standaloneChecks, "r-engine-test-mode", "r-engine-test-solver"]) excludes(name, vm, { allTargets: true });
 	assert.deepEqual(packages.get("r-engine-support").dependencies, [], "support uses only the standard library");
 
-	// World can depend on physics. Likewise motion, sync and record can depend on one another in build order.
+	// World can depend on Physics. The recorder and session driver share the run arguments.
 	independent("base", "solver", "profiler");
 	excludes("r-engine-base", ["lune-roblox"], { allTargets: true });
 	excludes("r-engine-test-base", ["r-engine", "r-engine-engine", "r-engine-deps", "lune-roblox"], { allTargets: true });
@@ -192,7 +192,32 @@ test("building one library crate skips r-engine-deps and crates that can build a
 	independent("script", "world");
 	independent("sound", "anim", "gui", "top");
 	independent("lualib", "guiserv");
+	independent("sound", "script");
+	for (const name of ["lualib", "motion", "sync"]) independent("record", name);
+	const direct = name => packages.get("r-engine-" + name).dependencies.filter(dep => dep.kind !== "dev" && packages.has(dep.name)).map(dep => dep.name);
+	assert.deepEqual(direct("run-api"), ["r-engine-project"]);
+	for (const name of ["project", "solver", "physics"]) assert.ok(!direct("gui").includes("r-engine-" + name), name);
 	for (const name of ["physics", "world", "services", "guiserv", "lualib", "motion", "sync", "record"]) independent("top", name);
+});
+
+test("the production library stays within its direct dependency and build depth budgets", () => {
+	const plan = JSON.parse(fs.readFileSync(new URL("../../split.json", import.meta.url), "utf8"));
+	const members = new Map(workspace().packages.map(pkg => [pkg.name, pkg]));
+	// Include optional and target-specific edges. Starting at the public package keeps test-help out of both budgets.
+	const depths = new Map();
+	let edges = 0;
+	function depth(name) {
+		if (depths.has(name)) return depths.get(name);
+		const deps = new Set(members.get(name).dependencies.filter(dep => dep.kind !== "dev" && members.has(dep.name)).map(dep => dep.name));
+		edges += deps.size;
+		const length = 1 + Math.max(0, ...Array.from(deps, depth));
+		depths.set(name, length);
+		return length;
+	}
+	const longest = depth(plan.package);
+	assert.ok(!depths.has("r-engine-test-help"));
+	assert.ok(edges <= plan.maxDirectEdges, edges + " direct internal dependencies exceed " + plan.maxDirectEdges);
+	assert.ok(longest <= plan.maxDepth, longest + " packages on the longest production path exceed " + plan.maxDepth);
 });
 
 test("the focused Base and Solver cases run only when selected", () => {
