@@ -106,6 +106,19 @@ return {
         assert(not Label.IsLoaded and not Button.IsLoaded)
         Run.Heartbeat:Wait()
         assert(Label.IsLoaded and Button.IsLoaded)
+        Run.PreRender:Wait()
+        local SecondLabel = Instance.new("ImageLabel", Gui)
+        local SecondButton = Instance.new("ImageButton", Gui)
+        SecondLabel.Image, SecondButton.Image = Uri, Uri
+        assert(not SecondLabel.IsLoaded and not SecondButton.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(SecondLabel.IsLoaded and SecondButton.IsLoaded)
+        Run.PreRender:Wait()
+        SecondLabel.Image, SecondButton.Image = "", ""
+        assert(SecondLabel.IsLoaded and SecondButton.IsLoaded)
+        Run.Heartbeat:Wait()
+        assert(not SecondLabel.IsLoaded and not SecondButton.IsLoaded)
+        assert(Label.IsLoaded and Button.IsLoaded)
         print("@done")
     end,
 }
