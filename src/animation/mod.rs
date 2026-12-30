@@ -1582,6 +1582,7 @@ pub fn play(engine: &Engine, shared: &Shared, names: &Names, id: InstanceId, fad
         track.playing = true;
         track.late = false;
         track.prop_cached = false;
+        track.written = None;
         // (measured: a track played backwards starts at the last key)
         track.time = track.clip.as_ref().filter(|_| speed < 0.0).map_or(0.0, |clip| clip.length as f64);
         track.speed = speed;

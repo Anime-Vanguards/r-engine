@@ -248,6 +248,42 @@ fn a_track_poses_its_rig_over_time() {
     );
 }
 
+#[test]
+fn play_replaces_an_earlier_seek_but_keeps_a_later_one() {
+    check(
+        r#"
+        local Run = game:GetService("RunService")
+        local _, Animator = Rig()
+        local Track = Animator:LoadAnimation(Sequence({ {0, 0}, {1, 1} }))
+        task.wait()
+        assert(Track.Length == 1)
+        Track:Play(0)
+        task.wait()
+        for _, Speed in {1, -1, 0} do
+            for _, Stop in {false, true} do
+                for _, Seek in {false, true} do
+                    local Dt = Run.PreAnimation:Wait()
+                    Track.TimePosition = 0.375
+                    if Stop then Track:Stop(0) end
+                    Track:Play(0, 1, Speed)
+                    local Start = if Speed < 0 then Track.Length else 0
+                    assert(Track.TimePosition == Start)
+                    if Seek then
+                        Start = 0.625
+                        Track.TimePosition = Start
+                    end
+                    Run.PreSimulation:Wait()
+                    local Expected = Start + Speed * Dt
+                    assert(Track.IsPlaying and near(Track.TimePosition, Expected, 1e-6),
+                        `speed {Speed}, stop {Stop}, seek {Seek}: {Track.TimePosition} instead of {Expected}`)
+                end
+            end
+        end
+        "#,
+        1.0,
+    );
+}
+
 /// A rig joined by AnimationConstraints alone plays (a rig of no Motor6D and no Bone does not): its time moves, the constraints are
 /// posed by their attachments' parts' names, and each one's Transform is its Motor6D twin's turned once more through its axis and
 /// angle (Studio 0.747, a playing client and its server: tools/parity/probes/animation_constraints.luau). One that is not kinematic
