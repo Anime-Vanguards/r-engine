@@ -1659,6 +1659,42 @@ fn errors_name_proxy_values_by_their_type() {
     );
 }
 
+/// Studio 0.751 chooses opposite corners for ties and unordered comparisons in the two Rect.new overloads.
+#[test]
+fn rect_new_orders_each_axis_by_overload() {
+    assert_script(
+        r#"
+        local NaN, Inf, NegZero = 0/0, math.huge, -1/math.huge
+        local function Same(Actual, Expected)
+            if Expected ~= Expected then return Actual ~= Actual end
+            return Actual == Expected and (Expected ~= 0 or 1/Actual == 1/Expected)
+        end
+        local function Bounds(R, X0, Y0, X1, Y1)
+            assert(Same(R.Min.X, X0) and Same(R.Min.Y, Y0), tostring(R))
+            assert(Same(R.Max.X, X1) and Same(R.Max.Y, Y1), tostring(R))
+        end
+        local function Vectors(A, B, C, D)
+            return Rect.new(Vector2.new(A, B), Vector2.new(C, D))
+        end
+        for _, New in { Rect.new, Vectors } do
+            Bounds(New(-6, 8, 2, -9), -6, -9, 2, 8)
+            Bounds(New(Inf, -Inf, -Inf, Inf), -Inf, -Inf, Inf, Inf)
+        end
+        Bounds(Vectors(NaN, 7, 5, -3), 5, -3, 5, 7)
+        Bounds(Vectors(5, 7, NaN, -3), NaN, -3, NaN, 7)
+        Bounds(Vectors(9, NaN, -4, 2), -4, 2, 9, 2)
+        Bounds(Vectors(9, 2, -4, NaN), -4, NaN, 9, NaN)
+        Bounds(Vectors(0, NegZero, NegZero, 0), NegZero, 0, NegZero, 0)
+
+        Bounds(Rect.new(NaN, 7, 5, -3), NaN, -3, NaN, 7)
+        Bounds(Rect.new(5, 7, NaN, -3), 5, -3, 5, 7)
+        Bounds(Rect.new(9, NaN, -4, 2), -4, NaN, 9, NaN)
+        Bounds(Rect.new(9, 2, -4, NaN), -4, 2, 9, 2)
+        Bounds(Rect.new(0, NegZero, NegZero, 0), 0, NegZero, 0, NegZero)
+        "#,
+    );
+}
+
 /// A wrong operand, argument or self of a datatype raises a playing client's own one-line string (Studio 0.747,
 /// tools/parity/probes/datatype_errors.luau): from the calling line where its Luau checks raise it, without a position
 /// where its reflection does, never mlua's conversion error (which named Rust types and carried a traceback), and no

@@ -51,7 +51,9 @@ impl LuaExportsTable for Rect {
             }
             4 => {
                 let n = args.iter().map(|value| luau_number(lua, value).unwrap_or(0.0) as f32).collect::<Vec<_>>();
-                Ok(Rect::new(Vec2::new(n[0], n[1]), Vec2::new(n[2], n[3])))
+                // Vec2 min and max keep the right operand on a tie or NaN. Studio 0.751 keeps the first
+                // coordinate in this overload, so pass the first corner last.
+                Ok(Rect::new(Vec2::new(n[2], n[3]), Vec2::new(n[0], n[1])))
             }
             count => Err(script_error(format!("Invalid number of arguments: {count}"), false)),
         };

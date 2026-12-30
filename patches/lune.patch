@@ -3956,7 +3956,7 @@ index 5d172af..f7adb11 100644
  }
  
 diff --git a/crates/lune-roblox/src/datatypes/types/rect.rs b/crates/lune-roblox/src/datatypes/types/rect.rs
-index e6d2b8b..4503094 100644
+index e6d2b8b..bb02b7d 100644
 --- a/crates/lune-roblox/src/datatypes/types/rect.rs
 +++ b/crates/lune-roblox/src/datatypes/types/rect.rs
 @@ -10,6 +10,7 @@ use lune_utils::TableBuilder;
@@ -3967,7 +3967,7 @@ index e6d2b8b..4503094 100644
  
  /**
      An implementation of the [Rect](https://create.roblox.com/docs/reference/engine/datatypes/Rect)
-@@ -36,28 +37,23 @@ impl LuaExportsTable for Rect {
+@@ -36,28 +37,25 @@ impl LuaExportsTable for Rect {
      const EXPORT_NAME: &'static str = "Rect";
  
      fn create_exports_table(lua: Lua) -> LuaResult<LuaTable> {
@@ -4006,13 +4006,15 @@ index e6d2b8b..4503094 100644
              }
 +            4 => {
 +                let n = args.iter().map(|value| luau_number(lua, value).unwrap_or(0.0) as f32).collect::<Vec<_>>();
-+                Ok(Rect::new(Vec2::new(n[0], n[1]), Vec2::new(n[2], n[3])))
++                // Vec2 min and max keep the right operand on a tie or NaN. Studio 0.751 keeps the first
++                // coordinate in this overload, so pass the first corner last.
++                Ok(Rect::new(Vec2::new(n[2], n[3]), Vec2::new(n[0], n[1])))
 +            }
 +            count => Err(script_error(format!("Invalid number of arguments: {count}"), false)),
          };
  
          TableBuilder::new(lua)?
-@@ -68,6 +64,8 @@ impl LuaExportsTable for Rect {
+@@ -68,6 +66,8 @@ impl LuaExportsTable for Rect {
  
  impl LuaUserData for Rect {
      fn add_fields<F: LuaUserDataFields<Self>>(fields: &mut F) {
@@ -4021,7 +4023,7 @@ index e6d2b8b..4503094 100644
          fields.add_field_method_get("Min", |_, this| Ok(Vector2(this.min)));
          fields.add_field_method_get("Max", |_, this| Ok(Vector2(this.max)));
          fields.add_field_method_get("Width", |_, this| Ok(this.max.x - this.min.x));
-@@ -77,15 +75,16 @@ impl LuaUserData for Rect {
+@@ -77,15 +77,16 @@ impl LuaUserData for Rect {
      fn add_methods<M: LuaUserDataMethods<Self>>(methods: &mut M) {
          methods.add_meta_method(LuaMetaMethod::Eq, userdata_impl_eq);
          methods.add_meta_method(LuaMetaMethod::ToString, userdata_impl_to_string);
