@@ -56,6 +56,7 @@ use crate::{
 pub use r_engine_kinds::record::run::in_kinds;
 pub use in_kinds::RUN_STACK;
 use crate::emulator::in_motion::EmulatorInMotion as _;
+mod injected;
 mod keyboard;
 
 #[derive(Debug, Clone)]
@@ -1680,7 +1681,7 @@ fn begin_run_as(lua: &Lua, engine: &Rc<Engine>, args: &RecordArgs, park: bool, s
     let lua_error = |error: LuaError| error.to_string();
     let starting = crate::timing::start("harness start");
     let harness = std::path::absolute(&args.harness).map_err(|e| format!("{}: {e}", args.harness))?;
-    let module = mount_harness(engine, &harness, args.harness_text.as_deref())?;
+    let module = mount_harness(lua, engine, &harness, args.harness_text.as_deref())?;
     // (the harness's own modules: their records are its own, lua/modules.rs private_realm)
     modules::mark_harness_tree(engine, module);
     // The harness and its containers belong to the initial tree. Server setup starts with the script's own writes.
@@ -2215,7 +2216,7 @@ fn harness_name(path: &std::path::Path) -> String {
 /// With `text` (a `--batch` job's `harness`) the module holds that text and `path` only names it, as the file of that
 /// text would: no file is read or looked for beside it, and the module is no file's (it has no source path, so its
 /// bytecode is kept by its text alone and the run's history lists no file for it).
-fn mount_harness(engine: &Rc<Engine>, path: &std::path::Path, text: Option<&[u8]>) -> Result<crate::InstanceId, String> {
+fn mount_harness(lua: &Lua, engine: &Rc<Engine>, path: &std::path::Path, text: Option<&[u8]>) -> Result<crate::InstanceId, String> {
     let (source, name, children) = match text {
         Some(text) => (text.to_vec(), harness_name(path), None),
         None => {
@@ -2227,6 +2228,7 @@ fn mount_harness(engine: &Rc<Engine>, path: &std::path::Path, text: Option<&[u8]
             (source, name, children)
         }
     };
+    injected::planned(lua, &source, &engine.reflection).map_err(|error| error.to_string())?;
     let game = engine.world().game;
     let storage = services::get_service(engine, game, "ReplicatedStorage").map_err(|_| "ReplicatedStorage")?;
     let module = {
@@ -2611,6 +2613,7 @@ fn context_table(lua: &Lua, engine: &Rc<Engine>, checkpoint: &Rc<Checkpoint>, sp
                     },
                 });
             }
+            injected::note(lua, &event)?;
             core::fire_event(&mut e.state.borrow_mut(), id, name, arguments);
             Ok(())
         })?,

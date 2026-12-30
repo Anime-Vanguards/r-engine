@@ -197,73 +197,8 @@ pub fn required(bytes: usize, server: bool) -> f64 {
 /// First less sibling and clone, at 128 and 65536 bytes, in seconds. The token count approximates
 /// the amount of code, without charging for the contents of strings as if they were instructions.
 pub fn prepare_module(source: &[u8]) -> f64 {
-    47e-6 + source.len() as f64 * 0.417e-9 + module_tokens(source) as f64 * 169e-9
+    47e-6 + source.len() as f64 * 0.417e-9 + tokens::tokens(source).count() as f64 * 169e-9
 }
 
-fn module_tokens(mut text: &[u8]) -> usize {
-    // Both block comments and long literals use a matching number of equals signs.
-    fn long(text: &[u8]) -> Option<&[u8]> {
-        let body = text.strip_prefix(b"[")?;
-        let equals = body.iter().take_while(|&&c| c == b'=').count();
-        let mut rest = body[equals..].strip_prefix(b"[")?;
-        while let Some(at) = rest.iter().position(|&c| c == b']') {
-            rest = &rest[at + 1..];
-            if rest.get(equals) == Some(&b']') && rest.starts_with(&body[..equals]) {
-                return Some(&rest[equals + 1..]);
-            }
-        }
-        Some(&[])
-    }
-
-    let mut count = 0;
-    while let Some((&c, tail)) = text.split_first() {
-        if c.is_ascii_whitespace() {
-            text = tail;
-            continue;
-        }
-        if let Some(comment) = text.strip_prefix(b"--") {
-            text = long(comment).unwrap_or_else(|| comment.iter().position(|&b| b == b'\n').map_or(&[][..], |n| &comment[n + 1..]));
-            continue;
-        }
-        count += 1;
-        if let Some(rest) = long(text) {
-            text = rest;
-        } else if matches!(c, b'\'' | b'"' | b'`') {
-            text = tail;
-            while let Some((&next, rest)) = text.split_first() {
-                text = rest;
-                if next == c {
-                    break;
-                }
-                if next == b'\\' && !text.is_empty() {
-                    text = &text[1..];
-                }
-            }
-        } else if c.is_ascii_alphabetic() || c == b'_' {
-            let n = tail.iter().take_while(|&&b| b.is_ascii_alphanumeric() || b == b'_').count();
-            text = &tail[n..];
-        } else if c.is_ascii_digit() || c == b'.' && tail.first().is_some_and(u8::is_ascii_digit) {
-            // Valid input only, after compilation. A sign belongs to a decimal exponent.
-            let decimal = !matches!(text, [b'0', b'x' | b'X' | b'b' | b'B', ..]);
-            let mut n = 1;
-            while let Some(&next) = text.get(n) {
-                if !(next.is_ascii_alphanumeric() || matches!(next, b'.' | b'_')
-                    || decimal && matches!(next, b'+' | b'-') && matches!(text[n - 1], b'e' | b'E'))
-                {
-                    break;
-                }
-                n += 1;
-            }
-            text = &text[n..];
-        } else {
-            let n = match text {
-                [b'.', b'.', b'.' | b'=', ..] | [b'/', b'/', b'=', ..] => 3,
-                [b'.', b'.', ..] | [b':', b':', ..] | [b'-', b'>', ..] | [b'/', b'/', ..] => 2,
-                [b'~' | b'+' | b'*' | b'/' | b'%' | b'^' | b'<' | b'>' | b'=' | b'-', b'=', ..] => 2,
-                _ => 1,
-            };
-            text = &text[n..];
-        }
-    }
-    count
-}
+#[path = "../lua/tokens.rs"]
+mod tokens;

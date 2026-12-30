@@ -3,6 +3,8 @@
 //! with change notification, clone, attributes, tags and signal firing. Operations that run
 //! scripts (Destroy, WaitForChild) are in `engine::lua`.
 
+mod event_producers;
+
 use crate::cost::SignalKind;
 use super::{
     Engine, Hooks, InstanceId, State, dom::{InstanceSignals, flags},
@@ -240,6 +242,11 @@ pub fn event_signal(state: &mut State, reflection: &Reflection, id: InstanceId, 
     let declaring = reflection.declaring_class(state.dom.at(id).class, name);
     let label = format!("{}.{}", reflection.class(declaring).name, reflection.name(name));
     let signal = state.signals.create_labelled(Str::from(reflection.name(name)), Str::from(label.as_str()));
+    // The DOM also holds private signals under method names (BindToCollisionSummaries).
+    let owner = reflection.class(declaring);
+    if owner.events.contains(&name) && !event_producers::supported(&owner.name, reflection.name(name), &reflection.class(state.dom.at(id).class).name) {
+        state.signals.signals[signal as usize].flags |= crate::signal::in_base::FLAG_NO_PRODUCER;
+    }
     if name == K::Changed as NameId && let Some(index) = &mut state.layout_signals {
         index.note(reflection, &state.dom, id, name);
     }

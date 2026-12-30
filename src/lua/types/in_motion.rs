@@ -28,6 +28,20 @@ pub fn register(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
     Ok(())
 }
 
+// Only reflected instance events carry this flag. A host layer can supply arbitrary events
+// through instance::fire_event, without registering their names with the core.
+fn check_producer(lua: &Lua, engine: &Engine, label: Str) -> Result<(), Flow> {
+    let label = label.to_str_lossy();
+    let (class, event) = label.split_once('.').expect("declaring class and event");
+    if engine.layers().is_empty()
+        && !lua.named_registry_value::<bool>("r-engine.FireEvent.*")?
+        && !lua.named_registry_value::<bool>(&format!("r-engine.FireEvent.{event}"))?
+    {
+        engine.missing(lua, class, event)?;
+    }
+    Ok(())
+}
+
 fn wait_signal(lua: &Lua, engine: &Engine, args: LuaMultiValue) -> Ret {
     let args = Args::new(args);
     let Some((raw_id, generation)) = raw_signal_of(args.get(0)) else {
@@ -50,6 +64,12 @@ fn wait_signal(lua: &Lua, engine: &Engine, args: LuaMultiValue) -> Ret {
     super::super::refuse_unyieldable(&thread, super::super::NOT_YIELDABLE_WAIT)?;
     if let Some(id) = signal {
         refs::admit(engine, Hold::Wait, "Wait")?;
+        if flags & crate::signal::in_base::FLAG_NO_PRODUCER != 0 {
+            let label = state.signals.get(id).label.clone();
+            drop(state);
+            check_producer(lua, engine, label)?;
+            state = engine.state.borrow_mut();
+        }
         if flags & crate::signal::FLAG_TOUCH != 0 {
             crate::world::physics::events::subscribe(engine, &mut state, id)?;
         }
@@ -143,6 +163,12 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
         let userdata = lua.create_any_userdata(LConnection(ConnectionId::DISCONNECTED))?;
         return Ok(values([LuaValue::UserData(userdata)]));
     };
+    if let Some(id) = signal && flags & crate::signal::in_base::FLAG_NO_PRODUCER != 0 {
+        let label = state.signals.get(id).label.clone();
+        drop(state);
+        check_producer(lua, engine, label)?;
+        state = engine.state.borrow_mut();
+    }
     let callback = callback.clone();
     let noted = crate::census::active(engine).then(|| callback.clone());
     let mut seconds = crate::cost::CONNECT;

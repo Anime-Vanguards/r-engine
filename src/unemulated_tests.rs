@@ -58,6 +58,147 @@ fn other_lines(summary: &Json) -> Vec<String> {
     summary["output"].as_array().unwrap().iter().filter(|line| line["kind"] != "missing").map(|line| format!("{}: {}", line["kind"].as_str().unwrap(), line["message"].as_str().unwrap())).collect()
 }
 
+#[test]
+fn reflected_event_use_counts_subscriptions_and_waits_at_the_caller() {
+    let source = r#"return function()
+	local Event = Instance.new("Part").NetworkOwnerChanged
+	print(typeof(Event), Event == Event)
+	print(pcall(function() return Event:Connect(function() end).Connected end))
+	local Other = Instance.new("WedgePart").NetworkOwnerChanged
+	print(pcall(function() return Other.Once(Other, function() end).Connected end))
+	local Thread = coroutine.create(function()
+		print(pcall(function() Event:Wait() end))
+	end)
+	assert(coroutine.resume(Thread))
+	print(coroutine.status(Thread))
+end"#;
+    let member = "BasePart.NetworkOwnerChanged";
+    let at = "ReplicatedStorage.RInterfaceFixtures.Listeners";
+    let expected = json!([{"member": member, "count": 3, "first": format!("{at}:4")}]);
+    let report = run_harness("Listeners", source, &["--unemulated", "report"]);
+    assert_eq!(report["unemulated"], expected, "{report}");
+    assert_eq!(missing_lines(&report), [format!("{member} is not emulated @ {at}:4")]);
+    assert_eq!(other_lines(&report), ["print: RBXScriptSignal true", "print: true true", "print: true true", "print: suspended"]);
+    let strict = run_harness("Listeners", source, &["--unemulated", "error"]);
+    assert_eq!(strict["errors"], 0, "{strict}");
+    assert_eq!(strict["unemulated"], expected, "{strict}");
+    assert_eq!(missing_lines(&strict), [4, 6, 8].map(|n| format!("{member} is not emulated @ {at}:{n}")));
+    let caught = |n| format!("print: false {at}:{n}: {member} is not emulated");
+    assert_eq!(other_lines(&strict), ["print: RBXScriptSignal true".into(), caught(4), caught(6), caught(8), "print: dead".into()]);
+}
+
+#[test]
+fn reflected_event_use_checks_the_call_first() {
+    let summary = run_harness("BadListener", r#"return function()
+	local Event = Instance.new("Part").NetworkOwnerChanged
+	print(Event:Connect(5).Connected)
+	print(pcall(function() Event:ConnectParallel(function() end) end))
+	print(pcall(function() game:GetService("RunService").Misprediction:Once(function() end) end))
+end"#, &["--unemulated", "error"]);
+    assert!(missing_lines(&summary).is_empty(), "{summary}");
+    let lines = other_lines(&summary);
+    assert_eq!(lines[0], "error: Attempt to connect failed: Passed value is not a function");
+    assert_eq!(lines[1], "print: false");
+    assert!(lines[2].contains("ConnectParallel"), "{summary}");
+    assert!(lines[3].contains("cannot connect 'Misprediction'"), "{summary}");
+}
+
+#[test]
+fn reflected_event_use_in_an_actor_checks_parallel_connections() {
+    let summary = run_harness("Parallel", r#"return function()
+	local Actor = Instance.new("Actor")
+	local Worker = Instance.new("Script")
+	Worker.Source = [[
+		local Signal = Instance.new("Part").NetworkOwnerChanged
+		print(pcall(function() Signal:ConnectParallel(function() end) end))
+	]]
+	Worker.Parent = Actor
+	Actor.Parent = workspace
+	task.wait()
+end"#, &["--run-context", "server", "--identity", "4", "--unemulated", "error"]);
+    assert_eq!(summary["unemulated"][0]["member"], "BasePart.NetworkOwnerChanged", "{summary}");
+    assert_eq!(summary["unemulated"][0]["count"], 1);
+    assert!(other_lines(&summary).iter().any(|line| line.starts_with("print: false ") && line.ends_with("BasePart.NetworkOwnerChanged is not emulated")), "{summary}");
+}
+
+#[test]
+fn reflected_event_use_keeps_producers_and_idle_signals() {
+    let summary = run_harness("Producers", r#"return function()
+	local Service = game:GetService("RunService")
+	local Part = Instance.new("Part")
+	local Number = Instance.new("IntValue")
+	local Button = Instance.new("TextButton")
+	local Humanoid = Instance.new("Humanoid")
+	local function Listen() end
+	for _, Signal in {
+		Part.Touched, Part.ChildAdded, Part:GetPropertyChangedSignal("Name"), Part:GetAttributeChangedSignal("Test"),
+		Button.Activated, Button.TouchPan, game:GetService("UserInputService").InputBegan, Humanoid.Running,
+		Instance.new("RemoteEvent").OnClientEvent, Instance.new("ControllerPartSensor").OnSensorOutputChanged,
+		game:GetService("MarketplaceService").PromptProductPurchaseFinished,
+		game:GetService("AvatarEditorService").PromptSetFavoriteCompleted,
+	} do
+		assert(Signal:Connect(Listen).Connected)
+	end
+	Number.changed:Once(function(Value) print("changed", Value) end)
+	Number.Value = 7
+	local Event = Instance.new("BindableEvent")
+	task.defer(function() Event:Fire("ok") end)
+	print(Event.Event:Wait())
+	Service.Heartbeat:Wait()
+end"#, &["--unemulated", "error"]);
+    assert_eq!(summary["status"], "ok", "{summary}");
+    assert!(missing_lines(&summary).is_empty(), "{summary}");
+    assert_eq!(other_lines(&summary), ["print: changed 7", "print: ok"]);
+}
+
+#[test]
+fn reflected_event_use_keeps_computed_injections() {
+    let source = r#"return function(Context)
+	local Player = Instance.new("VideoPlayer")
+	local Event = "Did" .. "End"
+	local Seen = 0
+	Player[Event]:Connect(function() Seen += 1 end)
+	task.defer(function() Context.FireEvent(Player, Event, 9) end)
+	print(Player[Event]:Wait())
+	task.wait()
+	print(Seen)
+end"#;
+    let summary = run_harness("Computed", source, &["--unemulated", "error"]);
+    assert!(missing_lines(&summary).is_empty(), "{summary}");
+    assert_eq!(other_lines(&summary), ["print: 9", "print: 1"], "{summary}");
+}
+
+#[test]
+fn reflected_event_use_does_not_infer_injection_from_comments_or_strings() {
+    let source = r#"return function(Context)
+	-- Context.FireEvent(Part, "NetworkOwnerChanged")
+	local Text = [[ Context.FireEvent(Part, Name) ]]
+	print(pcall(function() Instance.new("Part").NetworkOwnerChanged:Once(function() end) end))
+end"#;
+    let summary = run_harness("NoInjection", source, &["--unemulated", "error"]);
+    assert_eq!(summary["unemulated"][0]["member"], "BasePart.NetworkOwnerChanged", "{summary}");
+}
+
+#[test]
+fn reflected_event_use_allows_a_harness_to_supply_an_event() {
+    let source = r#"return function(Context)
+	local Part = Instance.new("Part")
+	local Signal = Part.NetworkOwnerChanged
+	Signal:Once(function(Value) print("once", Value) end)
+	task.defer(function() Context.FireEvent(Part, "NetworkOwnerChanged", 42) end)
+	print("wait", Signal:Wait())
+	task.wait()
+	print(pcall(function() Instance.new("VideoPlayer").DidEnd:Connect(function() end) end))
+end"#;
+    for mode in ["report", "error"] {
+        let summary = run_harness("Injected", source, &["--unemulated", mode]);
+        assert_eq!(summary["unemulated"], json!([{"member": "VideoPlayer.DidEnd", "count": 1, "first": "ReplicatedStorage.RInterfaceFixtures.Injected:8"}]), "{summary}");
+        let lines = other_lines(&summary);
+        assert_eq!(lines[..2], ["print: wait 42", "print: once 42"], "{summary}");
+        assert_eq!(lines[2].starts_with("print: false "), mode == "error");
+    }
+}
+
 /// A reflected method nothing implements that returns nothing (VideoPlayer:Unload) changes nothing and says so: its
 /// first call writes a `missing` line naming the script's line, and the summary lists it with every call counted and the
 /// first call's position
