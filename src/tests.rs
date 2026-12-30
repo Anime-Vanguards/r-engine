@@ -13309,6 +13309,35 @@ fn reading_tick_costs_what_a_clients_does() {
     assert!((23.0..30.0).contains(&step), "{step} ns a step, a client 25.2-28.1");
 }
 
+#[test]
+fn reading_frame_time_charges_the_work_clock_in_client_play_only() {
+    use super::RunContext::{Client, Server};
+    for (run_context, mode) in [(Client, "play"), (Server, "play"), (Client, "edit")] {
+        let (lua, engine) = start_with(Options { run_context, mode: mode.into(), studio: true, ..Options::default() });
+        engine_lua::modules::interpret_all(&lua, &engine);
+        crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+        let output = run(
+            &lua,
+            &engine,
+            r#"
+            local N = 20000
+            local Initial = time()
+            local Start = os.clock()
+            local Last = 0
+            for _ = 1, N do
+                Last = time()
+            end
+            local Seconds = os.clock() - Start
+            assert(Last == Initial)
+            print(string.format("%.3f", Seconds / N * 1e9))
+            "#,
+        );
+        let step = printed_number(&output);
+        let range = if matches!(run_context, Client) && mode == "play" { 30.0..36.0 } else { 10.0..16.0 };
+        assert!(range.contains(&step), "{step} ns a step, expected {range:?}");
+    }
+}
+
 /// os.clock reads the system's timer (cost.rs OS_CLOCK): a loop that reads it once a step takes a client 25.0 to 27.8 ns a step.
 #[test]
 fn reading_os_clock_costs_what_a_clients_does() {

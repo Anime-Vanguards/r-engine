@@ -5298,6 +5298,8 @@ pub const LUAU_CCALL: f64 = 5.77;
 /// r-engine read 12.5. The public tick() call reads the same timer at a different epoch. The parity bench's loop.tick
 /// takes 25.2 ns on Studio 0.744 and 28.1 ns on 0.747.
 pub const OS_CLOCK: f64 = 13e-9;
+/// Public time() in client play, beyond its C call. The time value itself stays fixed for the frame.
+pub const FRAME_TIME_READ: f64 = 20e-9;
 /// A datatype's operation the engine's Luau serves, client-calibrated on the parity bench's non-held-out datatype rows.
 pub const LUAU_HOSTCALL: f64 = 12.0;
 /// `.Magnitude` and `.Unit` on a Vector3, which the VM answers itself (patches/luau/05-vector-members.patch, luaV_vectormember),
