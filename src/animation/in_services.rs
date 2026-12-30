@@ -52,7 +52,12 @@ enum Asset {
 /// holds what else it names. The last result marks a list of registered clips on a playing client. Each callback has
 /// its own thread, and the already successful clips report before the others (Studio 0.751).
 #[doc(hidden)]
-pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) -> (Option<f64>, Vec<Preloaded>, bool, bool) {
+pub fn preload_items(
+    engine: &Rc<Engine>,
+    items: &[PreloadItem],
+    again: bool,
+    after_ready: Option<&mut Vec<String>>,
+) -> (Option<f64>, Vec<Preloaded>, bool, bool) {
     let Some((_, names)) = extension(engine).state.borrow().clone() else { return (Some(0.0), vec![None; items.len()], false, false) };
     let server = engine.options.server();
     let uris = {
@@ -112,7 +117,23 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
     let mut wait: f64 = 0.0;
     let (mut fetching, mut never) = (false, false);
     let playing = again && !server && !engine.options.edit_mode();
+    // Decide for the whole list before publishing its first Loading. A later sound,
+    // file or curve must not reorder the notifications of an eligible prefix.
+    let mut after_ready = after_ready.filter(|_| {
+        if !playing {
+            return false;
+        }
+        let clips = source::loader(engine).borrow();
+        uris.iter().flatten().flatten().all(|asset| {
+            let Asset::Animation(uri) = asset else { return false };
+            let key = uri.trim();
+            !source::is_active(key) && clips.registered.contains_key(key)
+                && clips.kept.get(key).and_then(|(_, tree)| tree.nodes().first())
+                    .is_some_and(|root| &*engine.reflection.class(root.class).name == "KeyframeSequence")
+        })
+    });
     let mut registered = playing;
+    let mut has_ready = false;
     let mut reports = Vec::with_capacity(uris.len());
     for held in uris {
         let Some(held) = held else {
@@ -170,9 +191,14 @@ pub fn preload_items(engine: &Rc<Engine>, items: &[PreloadItem], again: bool) ->
                 if first_clip {
                     charge_sequence(engine, uri, crate::cost::prepare_sequence);
                     if source::pending_preload(engine, uri) {
-                        content_provider::set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
+                        if let Some(later) = after_ready.as_deref_mut().filter(|_| has_ready && registered) {
+                            later.push(uri.to_owned());
+                        } else {
+                            content_provider::set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
+                        }
                     }
                 }
+                has_ready |= after_ready.is_some() && content_provider::status(engine, uri) == "Success";
                 // A registered clip has no download. Even a repeat PreloadAsync of its Animation
                 // yields on a playing client (Studio 0.751). services.luau selects the resumption point.
                 wait = wait.max(f64::MIN_POSITIVE);

@@ -5692,6 +5692,18 @@ do
 		end
 	end
 
+	local function ReportReady(Ready, Callback)
+		for Index = 1, #Ready do
+			local Entry = Ready[Index]
+			if type(Entry) == "string" then
+				R.ReportLoading(Entry)
+			else
+				R.ReportRegistered(Entry[1], true)
+				if Callback then task.spawn(Callback, Entry[1], EnumItem("AssetFetchStatus", "Success")) end
+			end
+		end
+	end
+
 	R.WaitRegistered = function(Items, Assets, Callback, Ready, Frame)
 		local Batch = Pending
 		if not Batch or Batch.Frame ~= Frame then
@@ -5727,12 +5739,12 @@ do
 			task.spawn(Deliver, Batch)
 		end
 		if Ready then
+			-- A mixed list must still notify the new clip if the original caller is cancelled.
+			local Detached = Callback and Last > 1
+			if Detached then task.defer(ReportReady, Ready, Callback) end
 			task.defer(coroutine.running())
 			coroutine.yield()
-			for _, Entry in Ready do
-				R.ReportRegistered(Entry[1], true)
-				if Callback then task.spawn(Callback, Entry[1], EnumItem("AssetFetchStatus", "Success")) end
-			end
+			if not Detached then ReportReady(Ready, Callback) end
 		end
 		R.WaitPreload(nil, Last, Submitted)
 	end

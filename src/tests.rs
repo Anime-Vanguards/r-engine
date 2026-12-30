@@ -12037,10 +12037,10 @@ fn preload_prepares_the_registered_sequence_once_per_id() {
         );
         let item = |name| PreloadItem::Instance(engine.state.borrow().dom.find_child(engine.world().workspace, name).unwrap());
         let ids = [item(b"Animation"), item(b"Twin")];
-        let _ = preload_items(&engine, &[], true);
+        let _ = preload_items(&engine, &[], true, None);
         let ask = || {
             let before = engine.state.borrow().sched.work_total();
-            let (_, reports, _, _) = preload_items(&engine, &ids, true);
+            let (_, reports, _, _) = preload_items(&engine, &ids, true, None);
             assert_eq!(reports.into_iter().flatten().flatten().filter(|(_, ok)| *ok).count(), 2);
             engine.state.borrow().sched.work_total() - before
         };
@@ -12072,7 +12072,7 @@ fn preload_of_a_mesh_part_counts_the_mesh_and_texture_once_each() {
     let parts = plan.instantiate(&engine, None);
     let ask = |id| {
         let before = engine.state.borrow().sched.work_total();
-        let (_, reports, _, _) = crate::animation::in_services::preload_items(&engine, &[crate::animation::PreloadItem::Instance(id)], true);
+        let (_, reports, _, _) = crate::animation::in_services::preload_items(&engine, &[crate::animation::PreloadItem::Instance(id)], true, None);
         let mut uris: Vec<_> = reports.into_iter().flatten().flatten().map(|(uri, _)| uri).collect();
         uris.sort();
         (uris, engine.state.borrow().sched.work_total() - before)

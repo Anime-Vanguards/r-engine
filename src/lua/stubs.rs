@@ -1270,6 +1270,10 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
             crate::services::content_provider::group_registered(&provider, &uri);
             Ok(())
         })?)?;
+        let provider = engine.clone();
+        r.set("ReportLoading", super::lua_fn(lua, move |lua, uri: String| {
+            crate::services::content_provider::report_loading(lua, &provider, &uri)
+        })?)?;
         r.set("ReportRegistered", super::lua_fn(lua, move |lua, (uri, warm): (String, bool)| {
             crate::services::content_provider::report_registered(lua, &engine, &uri, warm)
         })?)?;
@@ -1287,18 +1291,22 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                 }
             }
             let (indices, items): (Vec<_>, Vec<_>) = ids.into_iter().unzip();
-            let (wait, reports, never, separate) = crate::animation::preload_items(&e, &items, again.unwrap_or(true));
+            let mut loading = Vec::new();
+            let later = (report_early == Some(true) && e.options.studio).then_some(&mut loading);
+            let (wait, reports, never, separate) = crate::animation::preload_items(&e, &items, again.unwrap_or(true), later);
             let found = lua.create_table()?;
             let mut ready = None;
             // Studio 0.751, registered KeyframeSequences. PreAnimation followed 21 of 24 detached
             // returns. With callbacks, 78 of 90 calls returned after a render and before animation.
             // Separate already requires a playing client and a completed list of registered animations.
-            let mut before_animation = separate && e.options.studio;
+            let before_animation = separate && e.options.studio && reports.iter().flatten().flatten().all(|(uri, _)| {
+                !crate::animation::source::is_active(uri) && !crate::animation::source::loaded_curve(&e, uri)
+            });
+            let mut loading = loading.into_iter().peekable();
             for (index, report) in indices.into_iter().zip(reports) {
                 let Some(report) = report else { continue };
                 let list = lua.create_table()?;
                 for (uri, loads) in report {
-                    before_animation = before_animation && !crate::animation::source::is_active(&uri) && !crate::animation::source::loaded_curve(&e, &uri);
                     let entry = lua.create_sequence_from([LuaValue::String(lua.create_string(&uri)?), LuaValue::Boolean(loads)])?;
                     // FinishPreload publishes success. Classify the entire list before running any callback, including duplicates.
                     if separate && report_early == Some(true) && crate::services::content_provider::status(&e, &uri) == "Success" {
@@ -1308,6 +1316,14 @@ pub fn load(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<()> {
                         };
                         queue.raw_push(entry)?;
                     } else {
+                        if loading.next_if(|item| item == &uri).is_some() {
+                            use crate::services::content_provider;
+                            if content_provider::start_registered(&e, &uri, before_animation && ready.is_some())
+                                && let Some(queue) = &ready
+                            {
+                                queue.raw_push(lua.create_string(&uri)?)?;
+                            }
+                        }
                         list.raw_push(entry)?;
                     }
                 }

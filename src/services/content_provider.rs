@@ -339,6 +339,41 @@ pub fn group_registered(engine: &Engine, uri: &str) {
     requests(engine).borrow_mut().entry(key(uri).to_string()).or_default().grouped = true;
 }
 
+/// A mixed list can notify listeners after an earlier settled item. Status reads
+/// already see the fresh request before either item has delivered its callbacks.
+#[doc(hidden)]
+pub fn start_registered(engine: &Engine, uri: &str, ordered: bool) -> bool {
+    if !ordered {
+        set(engine, &mut engine.state.borrow_mut(), uri, Status::Loading);
+        return false;
+    }
+    let mut requests = requests(engine).borrow_mut();
+    let request = requests.entry(key(uri).to_string()).or_default();
+    if matches!(request.status, Some(Status::Loading | Status::Success)) {
+        return false;
+    }
+    request.status = Some(Status::Loading);
+    true
+}
+
+#[doc(hidden)]
+pub fn report_loading(lua: &mlua::Lua, engine: &Rc<Engine>, uri: &str) -> mlua::Result<()> {
+    let signal = requests(engine).borrow().get(key(uri)).and_then(|request| request.signal);
+    notify_registered(lua, engine, signal, Status::Loading)
+}
+
+fn notify_registered(lua: &mlua::Lua, engine: &Rc<Engine>, signal: Option<SignalId>, status: Status) -> mlua::Result<()> {
+    if let Some(signal) = signal
+        && let Some(item) = engine.reflection.enum_item("AssetFetchStatus", status.name())
+    {
+        instance::fire(&mut engine.state.borrow_mut(), signal, vec![Value::EnumItem(item)]);
+        if engine.state.borrow().sched.has_at_once() {
+            crate::scheduler::run_at_once(lua, engine)?;
+        }
+    }
+    Ok(())
+}
+
 /// A playing Studio client reports both events again on a warm request. A read from
 /// either handler still sees Success. Release the request map before running a handler.
 #[doc(hidden)]
@@ -352,20 +387,10 @@ pub fn report_registered(lua: &mlua::Lua, engine: &Rc<Engine>, uri: &str, warm: 
         }
         request.signal
     };
-    if let Some(signal) = signal {
-        for status in [Status::Loading, Status::Success] {
-            if !warm && status == Status::Loading {
-                continue;
-            }
-            if let Some(item) = engine.reflection.enum_item("AssetFetchStatus", status.name()) {
-                instance::fire(&mut engine.state.borrow_mut(), signal, vec![Value::EnumItem(item)]);
-                if engine.state.borrow().sched.has_at_once() {
-                    crate::scheduler::run_at_once(lua, engine)?;
-                }
-            }
-        }
+    if warm {
+        notify_registered(lua, engine, signal, Status::Loading)?;
     }
-    Ok(())
+    notify_registered(lua, engine, signal, Status::Success)
 }
 
 /// A direct URI has no property to identify its type. Reuse an existing typed cache, otherwise request

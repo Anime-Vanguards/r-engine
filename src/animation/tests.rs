@@ -1594,6 +1594,99 @@ fn a_plain_registered_request_counts_as_the_last_waiter() {
 }
 
 #[test]
+fn mixed_registered_reports_survive_cancellation_and_a_reentrant_listener() {
+    let (lua, engine) = start("play");
+    engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+    run(
+        &lua, &engine,
+        r#"
+        local Content = game:GetService("ContentProvider")
+        for Index = 1, 2 do
+            local A = Sequence({ {0, 0}, {1, Index} })
+            local B = Sequence({ {0, 0}, {1, Index + 10} })
+            Content:PreloadAsync({ A })
+            local Events = {}
+            local Warm, Fresh, Nested, Outer, Resumed = 0, 0, 0, false, false
+            Content:GetAssetFetchStatusChangedSignal(B.AnimationId):Connect(function(Value)
+                table.insert(Events, Value.Name)
+            end)
+            Content:GetAssetFetchStatusChangedSignal(A.AnimationId):Connect(function(Value)
+                if Value ~= Enum.AssetFetchStatus.Success then return end
+                assert(Content:GetAssetFetchStatus(B.AnimationId) == Enum.AssetFetchStatus.Loading)
+                Content:PreloadAsync({ B }, function() Nested += 1 end)
+                Resumed = true
+            end)
+            local Caller = task.spawn(function()
+                Content:PreloadAsync(if Index == 1 then { A, B } else { B, A }, function(Id)
+                    if Id == A.AnimationId then Warm += 1 else Fresh += 1 end
+                end)
+                Outer = true
+            end)
+            task.cancel(Caller)
+            task.wait(0.1)
+            assert(Warm == 1 and Fresh == 1 and Nested == 1 and not Outer and Resumed)
+            assert(table.concat(Events, " ") == "Loading Success", table.concat(Events, " "))
+        end
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn mixed_registered_loading_waits_for_the_earlier_warm_item_only_on_eligible_lists() {
+    let (lua, engine) = start("play");
+    engine.state.borrow_mut().sched.signal_mode = crate::scheduler::in_base::SignalMode::Immediate;
+    run(
+        &lua, &engine,
+        r#"
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        Content:PreloadAsync({ A })
+        for Index = 1, 2 do
+            local B = Sequence({ {0, 0}, {1, Index + 1} })
+            local Events = {}
+            local Items = { A, B }
+            if Index == 2 then table.insert(Items, "rbxasset://textures/face.png") end
+            Content:GetAssetFetchStatusChangedSignal(B.AnimationId):Connect(function(Value)
+                table.insert(Events, Value.Name)
+            end)
+            Content:PreloadAsync(Items, function(Id)
+                if Id == A.AnimationId then table.insert(Events, "Warm") end
+            end)
+            task.wait()
+            -- A mixed asset list takes the ordinary task.wait path. The provider can finish
+            -- the registered clip before that caller wakes and runs its callbacks.
+            local Expected = if Index == 1 then "Warm Loading Success" else "Loading Success Warm"
+            assert(table.concat(Events, " ") == Expected, table.concat(Events, " "))
+        end
+        "#,
+        1.0,
+    );
+}
+
+#[test]
+fn mixed_registered_notifications_do_not_force_deferred_handlers_to_run() {
+    check(
+        r#"
+        local Content = game:GetService("ContentProvider")
+        local A = Sequence({ {0, 0}, {1, 1} })
+        local B = Sequence({ {0, 0}, {1, 2} })
+        Content:PreloadAsync({ A })
+        local Events = {}
+        Content:GetAssetFetchStatusChangedSignal(B.AnimationId):Connect(function(Value)
+            table.insert(Events, Value.Name)
+        end)
+        Content:PreloadAsync({ A, B }, function(Id)
+            table.insert(Events, if Id == A.AnimationId then "Warm" else "Fresh")
+        end)
+        task.wait(0.06)
+        assert(table.concat(Events, " ") == "Warm Loading Fresh Success", table.concat(Events, " "))
+        "#,
+        1.0,
+    );
+}
+
+#[test]
 fn a_registered_response_respects_deferred_listeners() {
     check(
         r#"
