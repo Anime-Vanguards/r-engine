@@ -117,6 +117,66 @@ estimate with a reason. The result estimates work per call. Changes in load or i
 of callbacks between phases can invalidate the ratio. An earlier loading phase can be
 particularly unrepresentative. Record the raw and conditional errors separately.
 
+## Repeated work in one caller
+
+Use `python -I tools/cost-parity/parity.py caller request.json controls.json` for a caller that
+makes passes over a variable number of items and sometimes evaluates dependent values.
+This optional estimate keeps the work clock unchanged. Calibrate only on a separate earlier
+session with the same caller and profile. Use a profile that identifies the machine, build
+compatibility, load regime and instrumentation. Choose the calibration before recording the
+target. Supply availability and launch times on the same timeline, including the time to
+finish processing the controls. The tool relies on the supplied identities and times.
+
+An illustrative request for a before-and-after pair
+
+```json
+{"profile":"desktop","caller":"list","session":"next","start":8,"pairs":[[
+  {"row":"a1","rawUs":10,"work":"old/3/8","control":{
+    "row":"a2","work":"old/3/8","counts":{"passes":2,"calls":8,"evaluations":3}}},
+  {"row":"b1","rawUs":7,"work":"new/3/6","control":{
+    "row":"b2","work":"new/3/6","counts":{"passes":2,"calls":6,"evaluations":3}}}]]}
+```
+
+Take the raw times from a timed simulation. Collect the counts in a separate instrumented
+pass over the same inputs. Use distinct source row IDs. Derive each `work` string independently
+from the case, phase, side and observable state shared by both passes. A matching string
+checks agreement on those fields only. Check workload equivalence before comparing costs.
+For example, count passes over a list, calls that enable individual items and evaluations
+of a dependent layout. Keep these definitions fixed across all controls and targets.
+
+Example controls with one pair and one triple
+
+```json
+{"profile":"desktop","caller":"list","session":"prev","available":7,
+ "widths":[[
+  {"rawUs":4,"measuredUs":10,"builds":0,"counts":{"passes":2,"calls":2,"evaluations":0}},
+  {"rawUs":4,"measuredUs":16,"builds":0,"counts":{"passes":2,"calls":8,"evaluations":0}}]],
+ "activity":[[
+  {"rawUs":4,"measuredUs":10,"builds":0,"counts":{"passes":2,"calls":2,"evaluations":0}},
+  {"rawUs":4,"measuredUs":16,"builds":0,"counts":{"passes":2,"calls":2,"evaluations":4}},
+  {"rawUs":4,"measuredUs":20,"builds":0,"counts":{"passes":2,"calls":2,"evaluations":4}}]]}
+```
+
+Repeat both contrasts across widths and phases. Exclude object construction from the
+controls. Each width pair holds passes fixed and increases calls with evaluations off.
+Each activity triple holds passes and calls fixed, first without evaluations, then with
+two repetitions of the same evaluation count. Use measured minus simulated microseconds.
+The median width slope gives the extra time per call. Subtract that term from each width
+observation and take the median remaining cost per pass. The mean of the two active
+residuals minus the inactive one, divided by evaluations, gives one slope per triple.
+Use its median. Each rate has a floor of zero.
+
+The example adds 2 µs per pass, 1 per call and 2 per evaluation, giving 28 and 23 µs.
+The estimated change is −5 µs alongside the raw −3 µs. A missing count pass (`control`
+set to JSON `null`), duplicate row IDs, mismatched work or zero passes and calls on
+either side preserve both raw times and their difference. JSON `null` in the controls
+file, either empty calibration series, a different profile or caller, a shared session
+or late results preserve all raw times. Inspect each pair's fallback reason.
+
+Use the change as a diagnostic. Width changes can also change the work per item, and other work
+can coincide with a pass. These rates are specific to the measured caller. An improvement
+in absolute times can still make a change estimate worse or reverse its sign.
+
 ## Reading comparison tables
 
 `compare` prints `r-engine` commit/device and client version/place, then per-row times (`ns`, or `bytes` for `mem` rows), `r-engine / engine` ratio, and cross-session spread. Summaries break down fit rows, held-out rows, and all rows (median/mean/worst absolute error, share within 25% and 50%, and median error per family). Each result's `meta` records the engine version, signal behavior, localization tables, compiler settings and spatial query hit counts it ran with. Nothing compares them: check that both sides' agree before you read a ratio.

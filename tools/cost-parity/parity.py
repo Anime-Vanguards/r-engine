@@ -5,6 +5,7 @@
     python -I tools/cost-parity/parity.py compare r-engine.json engine.json [engine2.json ...] [--family x] [--all]
     python -I tools/cost-parity/parity.py forecast request.json history.json
     python -I tools/cost-parity/parity.py schedule request.json warmup.json
+    python -I tools/cost-parity/parity.py caller request.json controls.json
     python -I tools/cost-parity/parity.py --selftest
 
 Corpus.luau holds the workloads (engine calls by family, GC and memory) and Language.luau the language-level ones, which
@@ -246,6 +247,115 @@ def schedule(request, warmup):
     return result(None, factor, warmup["phase"])
 
 
+def caller_counts(counts):
+    if not isinstance(counts, dict) or set(counts) != {"passes", "calls", "evaluations"}:
+        raise ValueError("expected passes, calls and evaluations")
+    if any(type(x) is not int or x < 0 for x in counts.values()):
+        raise ValueError("counts must be nonnegative integers")
+    return counts["passes"], counts["calls"], counts["evaluations"]
+
+
+def caller_rates(widths, activity):
+    """Estimate residual costs per pass, repeated call and evaluation within one caller."""
+    def control(row):
+        if not isinstance(row, dict) or set(row) != {"rawUs", "measuredUs", "counts", "builds"}:
+            raise ValueError("expected rawUs, measuredUs, counts and builds on controls")
+        raw, measured = number(row["rawUs"]), number(row["measuredUs"])
+        if not raw or not measured or type(row["builds"]) is not int or row["builds"] != 0:
+            raise ValueError("controls require positive timings and no object builds")
+        return (*caller_counts(row["counts"]), measured - raw)
+
+    calls, static, evaluations = [], [], []
+    for pair in widths:
+        if not isinstance(pair, list) or len(pair) != 2:
+            raise ValueError("expected narrow and wide controls")
+        p, a, e, left = control(pair[0])
+        q, b, f, right = control(pair[1])
+        if not p or p != q or b <= a or e or f:
+            raise ValueError("width controls require equal positive passes, increasing calls and no evaluations")
+        calls.append((right - left) / (b - a))
+        static.extend(((p, a, left), (q, b, right)))
+    for group in activity:
+        if not isinstance(group, list) or len(group) != 3:
+            raise ValueError("expected inactive, active and repeat controls")
+        p, a, e, off = control(group[0])
+        q, b, f, on = control(group[1])
+        r, c, g, repeat = control(group[2])
+        if not p or not (p == q == r and a == b == c and e == 0 and f == g > 0):
+            raise ValueError("activity controls require matched passes and calls, then equal positive evaluations")
+        evaluations.append(((on + repeat) * 0.5 - off) / f)
+
+    def rate(values):
+        return number(max(statistics.median(values), 0))
+
+    call = rate(calls)
+    per_pass = rate([(residual - n * call) / p for p, n, residual in static])
+    return dict(passes=per_pass, calls=call, evaluations=rate(evaluations))
+
+
+def caller(request, controls):
+    """Apply a prior calibration to the raw times of one caller. Keep the original estimates."""
+    identity = {"profile", "caller", "session"}
+    if not isinstance(request, dict) or set(request) != identity | {"start", "pairs"}:
+        raise ValueError("expected profile, caller, session, start and pairs")
+    for key in identity:
+        label(request[key])
+    start = number(request["start"])
+    if not isinstance(request["pairs"], list) or not request["pairs"]:
+        raise ValueError("expected a nonempty list of interval pairs")
+    rates, reason = None, "missing controls"
+    if controls is not None:
+        if not isinstance(controls, dict) or set(controls) != identity | {"available", "widths", "activity"}:
+            raise ValueError("expected profile, caller, session, available, widths and activity")
+        for key in identity:
+            label(controls[key])
+        widths, activity = controls["widths"], controls["activity"]
+        if not isinstance(widths, list) or not isinstance(activity, list):
+            raise ValueError("control groups must be lists")
+        if controls["profile"] != request["profile"] or controls["caller"] != request["caller"]:
+            reason = "unrelated controls"
+        elif controls["session"] == request["session"] or number(controls["available"]) >= start:
+            reason = "controls must come from a different session and be available before launch"
+        elif widths and activity:
+            rates, reason = caller_rates(widths, activity), None
+    # Counts from the timed pass can be zero even when the caller did work.
+    # Require the same workload in a separate instrumented pass for both sides.
+    def interval(row):
+        if not isinstance(row, dict) or set(row) != {"rawUs", "row", "work", "control"}:
+            raise ValueError("expected only rawUs, row, work and control on target intervals")
+        raw, timed, work = number(row["rawUs"]), label(row["row"]), label(row["work"])
+        witness = row["control"]
+        if witness is None:
+            return raw, None
+        if not isinstance(witness, dict) or set(witness) != {"row", "work", "counts"}:
+            raise ValueError("expected row, work and counts from a separate count pass")
+        counts = caller_counts(witness["counts"])
+        if label(witness["row"]) == timed or label(witness["work"]) != work or not any(counts[:2]):
+            return raw, None
+        return raw, counts
+
+    estimates = []
+    for pair in request["pairs"]:
+        if not isinstance(pair, list) or len(pair) != 2:
+            raise ValueError("expected before and after intervals")
+        values = [interval(row) for row in pair]
+        fallback = reason
+        if any(counts is None for _, counts in values):
+            fallback = "missing or unmatched count pass"
+        elif len({entry["row"] for row in pair for entry in (row, row["control"])}) != 4:
+            fallback = "repeated row"
+        raw = [v for v, _ in values]
+        estimate = raw.copy()
+        if not fallback:
+            for i, (v, (passes, calls, evaluations)) in enumerate(values):
+                work = passes * rates["passes"] + calls * rates["calls"]
+                estimate[i] = number(v + work + evaluations * rates["evaluations"])
+        estimates.append(dict(rawUs=raw, forecastUs=estimate, rawChangeUs=raw[1] - raw[0],
+                              forecastChangeUs=estimate[1] - estimate[0], fallback=fallback))
+    return dict(**{k: request[k] for k in ("profile", "caller", "session", "start")}, ratesUs=rates,
+                source=controls["session"] if rates else None, fallback=reason, pairs=estimates)
+
+
 def forecast(request, history):
     """Estimate paired elapsed times under sustained CPU load. See README for the receipt format.
 
@@ -385,6 +495,26 @@ def selftest():
                 dict(samples=19), dict(rawSamples=19), dict(rawUs=0), dict(measuredUs=0)):
         unchanged = schedule(target, dict(warmup, **bad))
         assert unchanged["fallback"] and unchanged["forecastUs"] == 40
+    def control(n, e, time):
+        return dict(counts=dict(passes=2, calls=n, evaluations=e), rawUs=4, measuredUs=time, builds=0)
+
+    def interval(name, time, n):
+        counts = dict(passes=2, calls=n, evaluations=3)
+        return dict(rawUs=time, row=name, work=name, control=dict(row=name+"-count", work=name, counts=counts))
+
+    before, after = interval("a", 10, 8), interval("b", 7, 6)
+    target = dict(profile="desktop", caller="list", session="next", start=8, pairs=[[before, after]])
+    prior = dict(profile="desktop", caller="list", session="prev", available=7,
+                 widths=[[control(2, 0, 10), control(8, 0, 16)]],
+                 activity=[[control(2, 0, 10), control(2, 4, 16), control(2, 4, 20)]])
+    result = caller(target, prior)
+    assert result["ratesUs"] == dict(passes=2, calls=1, evaluations=2)
+    assert result["pairs"][0]["forecastUs"] == [28, 23] and result["pairs"][0]["forecastChangeUs"] == -5
+    for bad in (None, dict(prior, session="next"), dict(prior, available=8), dict(prior, caller="other")):
+        assert caller(target, bad)["pairs"][0]["forecastUs"] == [10, 7]
+    for bad in (dict(after, control=None), dict(after, row="a"), dict(after, work="other")):
+        unchanged = caller(dict(target, pairs=[[before, bad]]), prior)["pairs"][0]
+        assert unchanged["fallback"] and unchanged["forecastUs"] == [10, 7] and unchanged["forecastChangeUs"] == -3
     print("parity selftest ok")
     return 0
 
@@ -399,6 +529,9 @@ def main():
     s = sub.add_parser("schedule", help="estimate scheduler time from an earlier phase of this session")
     s.add_argument("request")
     s.add_argument("warmup")
+    a = sub.add_parser("caller", help="estimate repeated work using prior controls for the same caller")
+    a.add_argument("request")
+    a.add_argument("controls")
     r = sub.add_parser("r-engine")
     r.add_argument("--r-engine")
     r.add_argument("--families")
@@ -420,10 +553,12 @@ def main():
     args = parser.parse_args()
     if args.selftest:
         return selftest()
-    if args.command in ("forecast", "schedule"):
+    if args.command in ("forecast", "schedule", "caller"):
         try:
             request = json.loads(Path(args.request).read_text(encoding="utf-8"))
-            if args.command == "schedule":
+            if args.command == "caller":
+                result = caller(request, json.loads(Path(args.controls).read_text(encoding="utf-8")))
+            elif args.command == "schedule":
                 result = schedule(request, json.loads(Path(args.warmup).read_text(encoding="utf-8")))
             else:
                 result = forecast(request, load(args.history))
