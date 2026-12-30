@@ -3058,6 +3058,22 @@ impl<'a> Pass<'a> {
             || self.state.dom.at(holder).children.iter().any(|&item| self.first_part_of(item, self.l.ids.c.UIFlexItem).is_some() && self.is_a(item, self.l.ids.c.GuiObject))
     }
 
+    fn fills_across(&self, id: InstanceId, x: bool) -> bool {
+        let Some(list) = self.layout_object(id).filter(|l| l.class(self.state) == self.l.ids.c.UIListLayout) else { return false };
+        let list = styled::resolve(self.state, list);
+        let n = self.l.ids.n;
+        (self.code(list, n.FillDirection) == E::HORIZONTAL) != x
+            && self.code(list, if x { n.HorizontalFlex } else { n.VerticalFlex }) == E::FILL
+    }
+
+    /// Only automatic descendants can pass a change of room back to a growing item.
+    fn measures_cross_fill(&self, id: InstanceId, x: bool) -> bool {
+        self.fills_across(id, x) || self.state.dom.at(id).children.iter().any(|&child| {
+            let (_, auto_x, auto_y) = self.automatic_axes(child);
+            (if x { auto_x } else { auto_y }) && self.visible(child) && self.measures_cross_fill(child, x)
+        })
+    }
+
     /// The least and most a UISizeConstraint lets an item of a list be along it, and across it.
     fn flex_bounds(&self, item: InstanceId, horizontal: bool) -> ((f64, f64), (f64, f64)) {
         let mut bounds = ((0.0, INF), (0.0, INF));
@@ -3227,7 +3243,7 @@ impl<'a> Pass<'a> {
     /// f32(main - content) at the far end, an item at f32(start + cursor), and on the cross axis an item of a single
     /// line is aligned in the container in one step, f32(f32(cross - size) x 0.5).
     #[allow(clippy::too_many_arguments)]
-    fn list_layout(&self, id: InstanceId, layout: Part, parent: &Record, items: &[InstanceId], sizes: &mut [[f64; 2]], offsets: &mut Vec<(f64, f64)>, scratch: &mut ListScratch) -> (f64, f64) {
+    fn list_layout(&mut self, id: InstanceId, layout: Part, parent: &Record, basis_axis: Option<u8>, items: &[InstanceId], sizes: &mut [[f64; 2]], offsets: &mut Vec<(f64, f64)>, scratch: &mut ListScratch, mut remeasure: impl FnMut(&mut Self, usize, f64) -> Option<f64>) -> (f64, f64) {
         let already = scratch.flexed;
         let n = self.l.ids.n;
         let layout_ref = styled::resolve(self.state, layout);
@@ -3293,8 +3309,8 @@ impl<'a> Pass<'a> {
         } else {
             across
         };
-        let line_alignment = |item: InstanceId| {
-            let own = self.first_part_of(item, self.l.ids.c.UIFlexItem).map_or(E::AUTOMATIC, |flex| self.code(flex, n.ItemLineAlignment));
+        let line_alignment = |pass: &Self, item: InstanceId| {
+            let own = pass.first_part_of(item, pass.l.ids.c.UIFlexItem).map_or(E::AUTOMATIC, |flex| pass.code(flex, n.ItemLineAlignment));
             if own == E::AUTOMATIC || own == E::EMPTY { default_line_alignment } else { own }
         };
 
@@ -3312,7 +3328,7 @@ impl<'a> Pass<'a> {
         let mut counted = None;
         let (_, auto_x, auto_y) = self.automatic_axes(id);
         if !shapes.is_empty() && !already && parent.align_start.is_none() && (auto_x || auto_y) {
-            let stretches = |item: InstanceId| line_alignment(item) == E::STRETCH;
+            let stretches = |item: InstanceId| line_alignment(self, item) == E::STRETCH;
             for (index, size) in sizes.iter_mut().enumerate() {
                 if size[main_index] <= 0.0 && let Some(own) = shapes[index].filter(|&own| own > 0.0) {
                     size[main_index] = self.flex_limits(items[index], horizontal, own, content).1;
@@ -3369,7 +3385,7 @@ impl<'a> Pass<'a> {
             for (index, _) in shapes.iter().enumerate().filter(|(_, shape)| shape.is_some()) {
                 let item = items[index];
                 let (whole, along) = self.flex_whole(item, horizontal, self.aspect_ratio(item).unwrap_or(1.0), content);
-                if along && whole < INF && line_alignment(item) == E::STRETCH {
+                if along && whole < INF && line_alignment(self, item) == E::STRETCH {
                     sizes[index][main_index] = lmin(whole, self.flex_bounds(item, horizontal).0.1);
                     sizes[index][cross_index] = self.flex_across(item, horizontal, sizes[index][main_index]);
                 } else if sizes[index][main_index] <= 0.0 && let Some(own) = shapes[index].filter(|&own| own > 0.0) {
@@ -3378,6 +3394,27 @@ impl<'a> Pass<'a> {
                     sizes[index][main_index] = self.flex_limits(item, horizontal, own, content).1;
                     sizes[index][cross_index] = self.flex_across(item, horizontal, sizes[index][main_index]);
                 }
+            }
+        }
+
+        // Studio 0.751, stretch_basis and stretch_limits: a stretched item cannot size the line from
+        // its contents while the outer list is finding its flex basis. Its Size and limits still count.
+        // With a definite room, it can instead request its natural size up to that room.
+        if cross_measured && cross_flex == E::FILL && parent.align_start.is_none() {
+            let basis = basis_axis == Some(if horizontal { E::Y } else { E::X });
+            let room = if horizontal { content.1 } else { content.0 };
+            for (&item, size) in items.iter().zip(sizes.iter_mut()) {
+                if line_alignment(self, item) != E::STRETCH {
+                    continue;
+                }
+                let (least, most) = self.flex_bounds(item, horizontal).1;
+                let requested = if basis {
+                    let (w, h) = self.base_size(item, content.0, content.1);
+                    if horizontal { h } else { w }
+                } else {
+                    lmin(size[cross_index], room)
+                };
+                size[cross_index] = clamp(requested, least, most);
             }
         }
 
@@ -3392,7 +3429,7 @@ impl<'a> Pass<'a> {
             // (a line that stretches its items is as long as their ratios make them in its thickness: in 100 px down, a 33.3 and a 60 px high one
             // with 4 px between them are a column each, as 33.3 + 4 + 66.7 is more. layout_flexed2 ratioTwoWrapV*)
             if wraps && count > 0 && !shapes.is_empty() && !already {
-                let stretches = |item: InstanceId| line_alignment(item) == E::STRETCH;
+                let stretches = |item: InstanceId| line_alignment(self, item) == E::STRETCH;
                 let (long, _) = self.shaped_line(&items[line.start..=index], &sizes[line.start..=index], &shapes[line.start..=index], &stretches, horizontal, content);
                 needed = lmax(needed, long + count as f64 * gap);
             }
@@ -3427,7 +3464,7 @@ impl<'a> Pass<'a> {
             if !shapes.is_empty() && !already {
                 let mut main = (line.end - line.start) as f64 * gap - gap;
                 for index in line.start..line.end {
-                    let stretches = line_alignment(items[index]) == E::STRETCH;
+                    let stretches = line_alignment(self, items[index]) == E::STRETCH;
                     let cross = shapes[index].filter(|_| !stretches).map_or(line.cross, |own| lmin(own, line.cross));
                     let limit = self.flex_limits(items[index], horizontal, cross, content);
                     if shapes[index].is_some() {
@@ -3476,6 +3513,27 @@ impl<'a> Pass<'a> {
                     limits.extend(items[line.start..line.end].iter().map(|&item| self.flex_bounds(item, horizontal).0));
                 }
                 distribute(mains, grow, shrink, limits, spare);
+                // Studio 0.751, share_bases: where two items grow, a stretched descendant can
+                // claim its natural size up to the first share. Share what remains once more,
+                // on the same line. In 140 px, 13 and 100 become 26.5 and 113.5, then 33.25 and 106.75.
+                if spare > 0.0 && !firsts.is_empty() && grow.iter().filter(|&&g| g > 0.0).nth(1).is_some() {
+                    let mut claimed = 0.0;
+                    for (at, &given) in mains.iter().enumerate() {
+                        let index = line.start + at;
+                        let base = &mut sizes[index][main_index];
+                        if given > *base && let Some(want) = remeasure(self, index, given) {
+                            let extra = clamp(want, *base, given) - *base;
+                            claimed += extra;
+                            *base += extra;
+                        }
+                    }
+                    if claimed > 0.0 {
+                        for (at, main) in mains.iter_mut().enumerate() {
+                            *main = sizes[line.start + at][main_index];
+                        }
+                        distribute(mains, grow, shrink, limits, lmax(spare - claimed, 0.0));
+                    }
+                }
             }
             let mut sum = 0.0;
             // (the content is where the last item ends, walked in float32)
@@ -3567,7 +3625,7 @@ impl<'a> Pass<'a> {
             let mut cursor = 0.0;
             for index in line.start..line.end {
                 let item = items[index];
-                let mut alignment = line_alignment(item);
+                let mut alignment = line_alignment(self, item);
 
                 let mut cross = 0.0;
                 if alignment == E::STRETCH {
@@ -4156,15 +4214,12 @@ impl<'a> Pass<'a> {
                 let placed_in = |room: f64, content: f64| if room < INF { room } else { content };
                 let available = growth_space(available_w, position[0] * placed_in(available_w, content_w) + position[1], anchor.0);
                 let available_h = growth_space(available_height, position[2] * placed_in(available_height, content_h) + position[3], anchor.1);
-                // Studio 0.751, auto_basis: one UIFlexItem switches the whole list to intrinsic
-                // automatic bases on its main axis, even for siblings without a UIFlexItem.
+                // Studio 0.751, auto_basis and flex_changes: wrapping, spacing and line alignment
+                // also switch the whole list to intrinsic automatic bases on its main axis.
                 let axis = *flex_axis.get_or_insert_with(|| {
                     let Some(list) = layout.filter(|l| l.class(self.state) == self.l.ids.c.UIListLayout) else { return E::NONE };
-                    let list = styled::resolve(self.state, list);
-                    let n = self.l.ids.n;
-                    let horizontal = self.code(list, n.FillDirection) == E::HORIZONTAL;
-                    let main = if horizontal { n.HorizontalFlex } else { n.VerticalFlex };
-                    if self.code(list, main) == E::FILL || items.iter().any(|&item| self.first_part_of(item, self.l.ids.c.UIFlexItem).is_some()) {
+                    if self.list_has_flex(id, list) {
+                        let horizontal = self.code(styled::resolve(self.state, list), self.l.ids.n.FillDirection) == E::HORIZONTAL;
                         if horizontal { E::X } else { E::Y }
                     } else {
                         E::NONE
@@ -4214,9 +4269,19 @@ impl<'a> Pass<'a> {
                         available_h = room(basis_h);
                     }
                 }
+                // Across an intervening list the child has the list's current basis for its room
+                // (stretch_room, deepColumn). Along it the child contributes to the same basis.
+                let mut child_basis = if item { Some((axis, 0.0)) } else if layout.is_none() || in_list { inherited } else { None };
+                if !item && in_list && let Some((main, room)) = list_basis
+                    && (self.code(styled::resolve(self.state, layout.unwrap()), self.l.ids.n.FillDirection) == E::HORIZONTAL) != (main == E::X)
+                    && self.fills_across(child, main == E::X)
+                {
+                    child_basis = None;
+                    if main == E::X { available = room / scale; } else { available_h = room / scale; }
+                }
                 let args = SizeArgs {
                     given: None,
-                    intrinsic: if intrinsic_x || intrinsic_y { Some((axis, 0.0)) } else if layout.is_none() { inherited } else { None },
+                    intrinsic: child_basis,
                     parent_w: if intrinsic_x { 0.0 } else if let Some((E::X, w)) = list_basis { w / scale } else { basis_w },
                     parent_h: if intrinsic_y { 0.0 } else if let Some((E::Y, h)) = list_basis { h / scale } else { basis_h },
                     scale: scale * child_scale,
@@ -4695,7 +4760,24 @@ impl<'a> Pass<'a> {
                     }));
                 }
                 let mut list_offsets = std::mem::take(&mut self.l.list_scratch.offsets);
-                let (mut content_width, mut content_height) = self.list_layout(id, layout, record, &flow, &mut local_sizes, &mut list_offsets, &mut list_scratch);
+                let basis_axis = intrinsic.map(|(axis, _)| axis);
+                let remeasure = |pass: &mut Self, index: usize, share: f64| {
+                    let position = flow_positions[index];
+                    let at = flexed.binary_search_by_key(&position, |item| item.0).ok()?;
+                    let (_, automatic, mut args) = flexed[at];
+                    let item = items[position];
+                    if args.intrinsic.is_none() || !pass.measures_cross_fill(item, horizontal_fill) {
+                        return None;
+                    }
+                    let entry = &mut resolved[position];
+                    let room = share / entry.own_scale;
+                    args.intrinsic = None;
+                    if horizontal_fill { args.available = Some(room); } else { args.available_h = Some(room); }
+                    let measured = pass.resolve_size_auto(item, automatic, args);
+                    entry.grow = measured.grow;
+                    Some((if horizontal_fill { measured.w } else { measured.h }) * entry.own_scale)
+                };
+                let (mut content_width, mut content_height) = self.list_layout(id, layout, record, basis_axis, &flow, &mut local_sizes, &mut list_offsets, &mut list_scratch, remeasure);
                 // Measured (Studio 0.751, layout_shrink, layout_after, layout_items): an automatic item its list shrank or grew is
                 // measured once more in the size it got. Across the list it takes the size it asks for there: text wrapped
                 // in 130 px is 36 high, though 18 in the row's 300, and a 100 px wide label grown to 260 is 18 high, not
@@ -4724,7 +4806,10 @@ impl<'a> Pass<'a> {
                         let (available, available_h) = if horizontal_fill { (room, args.available_h) } else { (args.available, room) };
                         let axis = if horizontal_fill { E::X } else { E::Y };
                         let again = self.resolve_size_auto(items[position], automatic, SizeArgs { given: Some((axis, given)), available, available_h, ..args });
-                        let asked = if shrank || entry.grids { lmax(again.first.unwrap_or(given), given) } else { given };
+                        let asked = if shrank && self.fills_across(items[position], horizontal_fill) {
+                            let size = self.udim2(items[position], n.Size);
+                            lmax(given, size[if horizontal_fill { 1 } else { 3 }])
+                        } else if shrank || entry.grids { lmax(again.first.unwrap_or(given), given) } else { given };
                         inside.push((position, asked));
                         if !shrank && asked > given {
                             local_sizes[flow_at][main] = asked * entry.own_scale;
@@ -4749,7 +4834,7 @@ impl<'a> Pass<'a> {
                         size[1 - main] = if flex_list || entry.own_scale == 1.0 { cross } else { f32r(cross * entry.own_scale) };
                     }
                     list_scratch.flexed = true;
-                    (content_width, content_height) = self.list_layout(id, layout, record, &flow, &mut local_sizes, &mut list_offsets, &mut list_scratch);
+                    (content_width, content_height) = self.list_layout(id, layout, record, basis_axis, &flow, &mut local_sizes, &mut list_offsets, &mut list_scratch, |_, _, _| None);
                     list_scratch.flexed = false;
                 }
                 self.l.list_scratch.list = list_scratch;

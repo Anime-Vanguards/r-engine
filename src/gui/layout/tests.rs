@@ -2525,6 +2525,117 @@ fn recorded(body: &str) {
     documented(&format!("{RECORDED}{body}"));
 }
 
+/// Studio 0.751.0.7511587, automation/client/fill_widths/20261230T225550, stretch_basis/20261230T224836
+/// and flex_changes/20261230T225511.
+#[test]
+fn flex_bases_of_automatic_lists_with_cross_fill() {
+    recorded(
+        r#"
+        local function Check(Outer, Inner, Kind)
+            local Row = F(Target, "Row", UDim2.fromOffset(320, 32))
+            local Flow = Instance.new("UIListLayout", Row)
+            Flow.FillDirection = Enum.FillDirection.Horizontal
+            if Outer == "Wrap" then Flow.Wraps = true else Flow.HorizontalFlex = Enum.UIFlexAlignment[Outer] end
+            local function Auto(Parent, Width)
+                local Box = F(Parent, "Box", UDim2.fromOffset(Width, 32))
+                Box.AutomaticSize = Enum.AutomaticSize.X
+                return Box
+            end
+            local Holder = Row
+            if Kind == "plain" or Kind == "listed" then
+                Holder = Auto(Row, 0)
+                if Kind == "listed" then Instance.new("UIListLayout", Holder).FillDirection = Enum.FillDirection.Horizontal end
+            end
+            local Panel = Auto(Holder, 0)
+            local List = Instance.new("UIListLayout", Panel)
+            List.HorizontalFlex = Enum.UIFlexAlignment[Inner]
+            local Child, Want
+            if Kind == "fixed" then
+                Child = F(Panel, "Fixed", UDim2.fromOffset(47, 32))
+                Want = 47
+            elseif Kind == "frame" then
+                Child = Auto(Panel, 13)
+                F(Child, "Content", UDim2.fromOffset(65, 20))
+                Want = 13
+            else
+                Child = Instance.new("TextLabel")
+                Child.Size, Child.AutomaticSize = UDim2.fromOffset(0, 32), Enum.AutomaticSize.X
+                Child.Font, Child.Text, Child.TextSize = Enum.Font.Arial, "Blue", 18
+                Child.Parent = Panel
+                if Kind == "row" then List.FillDirection = Enum.FillDirection.Horizontal end
+                if Kind == "center" then List.ItemLineAlignment = Enum.ItemLineAlignment.Center end
+                local Natural = Child.TextBounds.X
+                assert(Natural > 0)
+                Want = if Outer == "None" or Inner ~= "Fill" or Kind == "row" or Kind == "center" then Natural else 0
+            end
+            local function Width(Got)
+                assert(Got == Want, `{Outer}/{Inner}/{Kind}: wanted {Want}, got {Got}`)
+            end
+            Width(Panel.AbsoluteSize.X)
+            Width(Child.AbsoluteSize.X)
+            Width(List.AbsoluteContentSize.X)
+            Width(Flow.AbsoluteContentSize.X)
+            if Holder ~= Row then Width(Holder.AbsoluteSize.X) end
+            if Outer == "None" then
+                Flow.Wraps = true
+                assert(Panel.AbsoluteSize.X == 0 and Child.AbsoluteSize.X == 0 and Child.TextBounds.X == Want)
+                Flow.Wraps = false
+                Width(Panel.AbsoluteSize.X)
+                Width(Child.AbsoluteSize.X)
+            end
+            Row:Destroy()
+        end
+        for _, Outer in {"Wrap", "SpaceBetween", "SpaceAround", "SpaceEvenly"} do
+            for _, Kind in {"label", "plain", "listed", "row", "fixed", "frame", "center"} do Check(Outer, "Fill", Kind) end
+            for _, Inner in {"None", "SpaceBetween", "SpaceAround", "SpaceEvenly"} do Check(Outer, Inner, "label") end
+        end
+        Check("None", "Fill", "label")
+
+        local Column = F(Target, "Column", UDim2.fromOffset(30, 300))
+        Instance.new("UIListLayout", Column).Wraps = true
+        local Row = F(Column, "Row", UDim2.fromOffset(30, 0))
+        Row.AutomaticSize = Enum.AutomaticSize.Y
+        local List = Instance.new("UIListLayout", Row)
+        List.FillDirection, List.VerticalFlex = Enum.FillDirection.Horizontal, Enum.UIFlexAlignment.Fill
+        local Item = F(Row, "Item", UDim2.fromOffset(30, 13))
+        Item.AutomaticSize = Enum.AutomaticSize.Y
+        F(Item, "Content", UDim2.fromOffset(30, 65))
+        assert(Row.AbsoluteSize.Y == 13 and Item.AbsoluteSize.Y == 13)
+        Limit(Item, Vector2.new(26, 26))
+        assert(Row.AbsoluteSize.Y == 26 and Item.AbsoluteSize.Y == 26)
+        Instance.new("UIFlexItem", Item).ItemLineAlignment = Enum.ItemLineAlignment.End
+        assert(Row.AbsoluteSize.Y == 65 and Item.AbsoluteSize.Y == 65)
+        "#,
+    );
+}
+
+/// Studio 0.751.0.7511587, automation/client/share_bases/20261230T230140 and stretch_limits/20261230T225123.
+#[test]
+fn a_stretched_child_uses_the_first_share_of_a_growing_item() {
+    recorded(
+        r#"
+        local function Check(Room, Base, Expected, Other)
+            local Row = F(Target, "Row", UDim2.fromOffset(Room, 30))
+            local Flow = Instance.new("UIListLayout", Row)
+            Flow.FillDirection, Flow.HorizontalFlex = Enum.FillDirection.Horizontal, Enum.UIFlexAlignment.Fill
+            local Column = F(Row, "Column", UDim2.fromOffset(Base, 30))
+            Column.AutomaticSize = Enum.AutomaticSize.X
+            Instance.new("UIListLayout", Column).HorizontalFlex = Enum.UIFlexAlignment.Fill
+            local Item = F(Column, "Item", UDim2.fromOffset(13, 30))
+            Item.AutomaticSize = Enum.AutomaticSize.X
+            F(Item, "Content", UDim2.fromOffset(65, 30))
+            local Sibling = Other and F(Row, "Sibling", UDim2.fromOffset(100, 30))
+            Is(Column.AbsoluteSize, Expected, 30, "Column")
+            Is(Item.AbsoluteSize, math.max(Base, Expected), 30, "Item")
+            if Sibling then Is(Sibling.AbsoluteSize, Other, 30, "Sibling") end
+        end
+        Check(140, 0, 33.25, 106.75)
+        Check(300, 0, 132.5, 167.5)
+        Check(7, 85, 7)
+        "#,
+    );
+}
+
 /// Flexed items take their share in float32 and stop at their own UISizeConstraint, the others sharing the rest (Studio 0.751,
 /// recording ui-layout/flex-advanced/2026-12-17, Ratios470, Mixed470 and Limited470 / 140)
 #[test]
@@ -2946,7 +3057,7 @@ fn a_grid_in_an_automatic_flex_item_counts_from_a_cell_to_a_line() {
     let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_grids.luau"));
     same_boxes(script, include_str!("recorded/auto_grids.txt"), 2);
     let script = concat!(include_str!("recorded/boxes.luau"), include_str!("recorded/auto_grids_more.luau"));
-    same_boxes_but(script, include_str!("recorded/auto_grids_more.txt"), include_str!("recorded/auto_grids_more.left.txt"), 2);
+    same_boxes(script, include_str!("recorded/auto_grids_more.txt"), 2);
 }
 
 /// Studio 0.751.0.7511587, two rendered clients: automation/client/rui_layout_shrink/2026-12-28-045040-041716 and
