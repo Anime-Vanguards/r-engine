@@ -13612,6 +13612,43 @@ fn vector3_members_and_methods_cost_what_studio_spent() {
 }
 
 #[test]
+fn failed_touch_subscription_keeps_the_first_connection_cost_for_the_next_listener() {
+    let (lua, engine) = start_with(Options { run_context: super::RunContext::Client, mode: "play".into(), studio: true, ..Options::default() });
+    engine_lua::modules::interpret_all(&lua, &engine);
+    run(&lua, &engine, r#"
+        local Part = Instance.new("Part")
+        Part.Anchored = true
+        Part.CanTouch = false
+        Part.Name = "Muted"
+        Part.Parent = workspace
+    "#);
+    // Force the transmitter removal in subscribe to fail before a connection is made.
+    {
+        let reflection = &engine.reflection;
+        let mut state = engine.state.borrow_mut();
+        let part = state.dom.find_child(engine.world().workspace, b"Muted").unwrap();
+        let child = super::instance::create_named(&mut state, reflection, reflection.class_id("TouchTransmitter").unwrap(), "TouchInterest");
+        super::instance::set_parent(&mut state, reflection, &engine.hooks.borrow(), child, Some(part)).unwrap();
+        state.dom.at_mut(child).set_flag(crate::dom::flags::PARENT_LOCKED, true);
+    }
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        local function Empty() end
+        local Event = Instance.new("BindableEvent").Event
+        local function Measure()
+            local Start = os.clock()
+            Event:Connect(Empty)
+            return (os.clock() - Start) * 1e6
+        end
+        local Ok, Message = pcall(function() workspace.Muted.Touched:Connect(Empty) end)
+        assert(not Ok and string.find(Message, "locked"), tostring(Message))
+        local First = Measure()
+        local Next = Measure()
+        assert(math.abs(First - Next - 7) < 1, tostring(First - Next))
+    "#);
+}
+
+#[test]
 fn first_connection_cost_is_shared_by_client_signals_for_one_step() {
     use super::RunContext::{Client, Server};
     for (run_context, mode) in [(Client, "play"), (Server, "play"), (Client, "edit")] {

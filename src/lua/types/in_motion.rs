@@ -171,8 +171,13 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
     }
     let callback = callback.clone();
     let noted = crate::census::active(engine).then(|| callback.clone());
+    // A refused TouchInterest change still pays for Connect, but does not prime the next listener.
+    let subscription = match signal {
+        Some(id) if flags & crate::signal::FLAG_TOUCH != 0 => crate::world::physics::events::subscribe(engine, &mut state, id),
+        _ => Ok(()),
+    };
     let mut seconds = crate::cost::CONNECT;
-    if signal.is_some() && !parallel && !engine.options.server() && !engine.options.edit_mode() {
+    if subscription.is_ok() && signal.is_some() && !parallel && !engine.options.server() && !engine.options.edit_mode() {
         seconds += state.sched.touched.borrow_mut().first_connection();
         if !once && flags & crate::signal::in_base::FLAG_PROPERTY != 0 {
             seconds += crate::cost::CONNECT_PROPERTY;
@@ -185,9 +190,7 @@ fn connect_as(lua: &Lua, engine: &Rc<Engine>, args: LuaMultiValue, once: bool, p
         let verb = if parallel { "ConnectParallel" } else if once { "Once" } else { "Connect" };
         crate::boundary::record_named(crate::boundary::Kind::Event, "RBXScriptSignal", &format!("{verb}({name})"), seconds);
     }
-    if let Some(id) = signal && flags & crate::signal::FLAG_TOUCH != 0 {
-        crate::world::physics::events::subscribe(engine, &mut state, id)?;
-    }
+    subscription?;
     let connection = match signal {
         Some(signal) => state.signals.connect_with(signal, callback, once, parallel),
         None => ConnectionId::DISCONNECTED,
