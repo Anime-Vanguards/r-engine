@@ -1,15 +1,31 @@
 # recorded-with: studio-automation
-# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 12 of 13 lines all 3 sessions print alike; recording automation/paired/ri2_jump_request/2026-12-28-124508-af431e
-# captured: 2026-12-28
+# engine: Roblox Studio 0.751.0.7511587, a server and 1 client our own automation tool ran (script identity 2; Workspace.SignalBehavior Deferred), only the 28 of 28 lines all 3 sessions print alike; recording automation/paired/api_jump_window_signals/2026-12-31-040012-5927c1
+# captured: 2026-12-31
 server: server done
 client: control scripts true
-client: tap: fires once, a frame 0.0
+client: tap: down 1 processed false first 0 args 0 frames 1,1,1,1,1
+client: tap: up 1 total 1
+client: tap: fires once, a frame 0.2
+client: order began false,jump0,changed,property,item,PreRender,PreAnimation,changed,property,item,PreSimulation,PostSimulation,Heartbeat
+client: hold: down 1 processed false first 0 args 0 frames 1,2,3,3,3
 client: held, 3 frames on: fires more than once, a frame 0.1
+client: hold count 4
+client: hold up 1
 client: released: fires none, a frame 0.0
+client: sunk: down 1 processed true first nil args nil frames 0,0,0,0,0
+client: sunk: up 1 total 0
 client: sunk: fires none, a frame 0.0
+client: typed: down 1 processed true first nil args nil frames 0,0,0,0,0
+client: typed: up 1 total 0
 client: typed: fires none, a frame 0.0
 client: jump property: fires once, a frame 0.2
 client: jump property off: fires none, a frame 0.0
+client: no character: down 1 processed false first nil args nil frames 0,0,0,0,0
+client: no character: up 1 total 0
 client: no character: fires none, a frame 0.0
-client: platform stand: fires once, a frame 0.1
-client: disabled state: fires once, a frame 0.1
+client: platform stand: down 1 processed false first 0 args 0 frames 1,1,1,1,1
+client: platform stand: up 1 total 1
+client: platform stand: fires once, a frame 0.2
+client: disabled state: down 1 processed false first 0 args 0 frames 1,1,1,1,1
+client: disabled state: up 1 total 1
+client: disabled state: fires once, a frame 0.2

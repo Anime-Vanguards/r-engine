@@ -1,7 +1,8 @@
 //! Roblox's default player scripts: the `PlayerModule` (its CameraModule and ControlModule), `PlayerScriptsLoader` and
 //! `RbxCharacterSounds` a server puts into `StarterPlayer.StarterPlayerScripts`, and the code of the `Animate` a character
 //! gets. They are Roblox's code: r-engine holds none of it. It reads them at run time from the user's own Roblox Studio install
-//! (found as r-interface finds Studio's fonts: [`install`]). With no install, r-engine warns once and skips these scripts.
+//! (found as r-interface finds Studio's fonts: [`install`]). Without an install the run warns once. Only an explicit
+//! playerScripts request then runs r-engine's keyboard controls, with no Roblox source.
 //! The legacy chat request event is independent of the installed scripts.
 //!
 //! Measured on a 0.747 playing client and its server (Roblox, headless and phone clients, R15 and R6 places, two
@@ -194,11 +195,11 @@ pub fn wanted(engine: &Engine, session: bool) -> bool {
     engine.options.profile.player_scripts.unwrap_or(session)
 }
 
-/// The install's defaults for `engine`'s run, or None after saying once that there are none
+/// Use the install when present. Only a missing install permits our own keyboard controls.
 fn found(engine: &Engine) -> Option<Arc<Defaults>> {
     let Some(root) = install() else {
         engine.warn(MISSING);
-        return None;
+        return wanted(engine, false).then(keyboard_defaults);
     };
     match defaults(&root) {
         Ok(defaults) => Some(defaults),
@@ -219,6 +220,28 @@ pub fn prepare(engine: &Engine) {
     *engine.player_animate.borrow_mut() = found(engine);
 }
 
+// Only an explicit playerScripts request gets our own keyboard controls without Studio. Keep them a pair:
+// neither load a place's own module nor hand a place's loader a module with a different interface.
+static KEYBOARD: OnceLock<Arc<Defaults>> = OnceLock::new();
+
+fn keyboard_defaults() -> Arc<Defaults> {
+    Arc::clone(KEYBOARD.get_or_init(|| crate::behaviors::alloc::long_lived(|| {
+        let script = |name: &str, class: &'static str, code: &[u8]| Node {
+            name: name.into(),
+            class,
+            source: Some(Arc::from(code)),
+            children: Vec::new(),
+        };
+        Arc::new(Defaults {
+            roots: vec![
+                script(NAMES[0], "ModuleScript", include_bytes!("player_scripts/keyboard.luau")),
+                script(NAMES[1], "LocalScript", b"require(script.Parent:WaitForChild('PlayerModule')):GetControls():Enable()"),
+            ],
+            ..Defaults::default()
+        })
+    })))
+}
+
 /// Install the default chat request and any missing default player scripts after the server's first resumption.
 /// Return whether deferred events need flushing.
 pub fn insert(engine: &Rc<Engine>) -> bool {
@@ -228,8 +251,12 @@ pub fn insert(engine: &Rc<Engine>) -> bool {
     let Some(starter) = crate::behaviors::services::find_service(engine, game, "StarterPlayer") else { return true };
     let Some(folder) = crate::behaviors::lua::instance::find_first_child(engine, starter, Some(b"StarterPlayerScripts"), false) else { return true };
     crate::behaviors::project::materialize_deep(engine, folder);
+    let taken = |root: &Node| crate::behaviors::lua::instance::find_first_child(engine, folder, Some(root.name.as_bytes()), false).is_some();
+    if KEYBOARD.get().is_some_and(|pair| Arc::ptr_eq(pair, &defaults)) && defaults.roots.iter().any(taken) {
+        return chat;
+    }
     for root in &defaults.roots {
-        if crate::behaviors::lua::instance::find_first_child(engine, folder, Some(root.name.as_bytes()), false).is_some() {
+        if taken(root) {
             continue;
         }
         // (RbxCharacterSounds' work is r-engine's own, world/character_sounds.rs: as true to a client's sound log as Roblox's script and

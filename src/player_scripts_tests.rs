@@ -226,6 +226,166 @@ fn harness_keyboard_reaches_controls_and_edits_the_focused_box() {
     assert!(summary["errors"] == 0 && has(&output, "client print: keyboard done"), "{output:?}");
 }
 
+/// An installed but malformed project is an error reading the defaults, not a missing installation.
+#[test]
+fn broken_project_does_not_start_the_keyboard_fallback() {
+    let install = install("keyboard-broken");
+    write(&install, "ExtraContent/scripts/PlayerScripts/OldPlayerScripts.rbxp", "invalid");
+    let roots = place("place-broken-scripts", &[]);
+    let output = boot(&roots, Some(&install), &["--client-profile", r#"{"playerScripts":true}"#]);
+    assert!(output.iter().any(|line| line.contains("could not be read")), "{output:?}");
+    assert!(has(&output, "server print: wait1 AProbe") && has(&output, "client print: ps AProbe"), "{output:?}");
+}
+
+/// A touch-only client still gets the module but its place remains in control of the character.
+#[test]
+fn no_keyboard_leaves_the_character_alone() {
+    let harness = r#"return {
+    Server = function() end,
+    Client = function(Context)
+        local Player = game:GetService("Players").LocalPlayer
+        assert(not game:GetService("UserInputService").KeyboardEnabled)
+        assert(not game:GetService("ContextActionService"):GetAllBoundActionInfo().jumpAction)
+        local Character = Instance.new("Model", workspace)
+        local Humanoid = Instance.new("Humanoid", Character)
+        Player.Character = Character
+        Player:Move(Vector3.xAxis)
+        task.wait()
+        task.wait()
+        assert(Humanoid.MoveDirection == Vector3.xAxis, "overrode scripted input")
+        print("script movement")
+    end,
+}"#;
+    let profile = r#"{"playerScripts":true,"device":{"inputs":{"keyboard":false,"mouse":false,"touch":true,"gamepad":false}}}"#;
+    let summary = player_scripts::tests::with_install(None, || crate::loopback_tests::run_pair(
+        "keyboard-touch", harness, None, &["--mouse", "--client-profile", profile],
+    ));
+    let output = lines(&summary);
+    assert!(summary["errors"] == 0 && has(&output, "client print: script movement"), "{output:?}");
+}
+
+/// The opt-in controls without Studio: exercise their actual input actions and movement, not just the presence of the module.
+#[test]
+fn keyboard_controls_without_an_install() {
+    let harness = r#"return {
+    Server = function() end,
+    Client = function(Context)
+        local Player = game:GetService("Players").LocalPlayer
+        local Module = Player.PlayerScripts:FindFirstChild("PlayerModule")
+        assert(Module and Module:IsA("ModuleScript"), "missing keyboard module")
+        local Controls = require(Module):GetControls()
+        local CAS = game:GetService("ContextActionService")
+        local K = Enum.KeyCode
+        local Jump = CAS:GetBoundActionInfo("jumpAction")
+        assert(Jump.priorityLevel == 2000 and Jump.inputTypes[1] == Enum.PlayerActions.CharacterJump)
+        local Character = Instance.new("Model", workspace)
+        local Humanoid = Instance.new("Humanoid", Character)
+        Player.Character = Character
+        workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
+        workspace.CurrentCamera.CFrame = CFrame.identity
+        local function Key(Code, Down)
+            Context.Key(Code, Down)
+            task.wait()
+            task.wait()
+        end
+        Key(K.W, true)
+        assert(Controls:GetMoveVector().Z == -1 and Humanoid.MoveDirection.Z < -0.99, "forward")
+        Player.Character = nil
+        task.wait()
+        Player.Character = Character
+        task.wait()
+        task.wait()
+        assert(Humanoid.MoveDirection.Z < -0.99, "held after reattaching")
+        Key(K.A, true)
+        assert(Humanoid.MoveDirection.X < -0.69 and Humanoid.MoveDirection.Z < -0.69, "diagonal")
+        Key(K.W, false)
+        assert(Humanoid.MoveDirection.X < -0.99 and Humanoid.MoveDirection.Z == 0, "left")
+        CAS:BindActionAtPriority("Block", function() return Enum.ContextActionResult.Sink end, false, 3000, K.A)
+        task.wait()
+        task.wait()
+        assert(Humanoid.MoveDirection == Vector3.zero, "covered action")
+        Key(K.A, false)
+        CAS:UnbindAction("Block")
+        Key(K.D, true)
+        Controls:Disable()
+        task.wait()
+        assert(Humanoid.MoveDirection == Vector3.zero, "disabled while moving")
+        Key(K.D, false)
+        Key(K.W, true)
+        assert(Controls:GetMoveVector() == Vector3.zero, "disabled input")
+        Key(K.W, false)
+        Controls:Enable()
+        Key(K.S, true)
+        assert(Humanoid.MoveDirection.Z > 0.99, "enabled")
+        Key(K.S, false)
+        local Box = Instance.new("TextBox", Instance.new("ScreenGui", Player.PlayerGui))
+        Box:CaptureFocus()
+        Key(K.A, true)
+        Key(K.A, false)
+        Key(K.Space, true)
+        assert(Humanoid.MoveDirection == Vector3.zero and not Humanoid.Jump, "text input")
+        Key(K.Space, false)
+        Box:ReleaseFocus()
+        task.wait()
+        Key(K.Space, true)
+        assert(Humanoid.Jump, "Space")
+        Key(K.Space, false)
+        assert(not Humanoid.Jump, "Space released")
+        Key(K.D, true)
+        Module:Destroy()
+        task.wait()
+        task.wait()
+        assert(not CAS:GetAllBoundActionInfo().jumpAction and Humanoid.MoveDirection == Vector3.zero, "stale bindings")
+        Controls:Enable()
+        Key(K.D, false)
+        assert(not CAS:GetAllBoundActionInfo().jumpAction, "rebound destroyed module")
+        Player:Move(Vector3.xAxis)
+        task.wait()
+        task.wait()
+        assert(Humanoid.MoveDirection == Vector3.xAxis, "orphaned render step")
+        print("controls complete")
+    end,
+}"#;
+    let summary = player_scripts::tests::with_install(None, || crate::loopback_tests::run_pair(
+        "keyboard-defaults", harness, None, &["--mouse", "--client-profile", r#"{"playerScripts":true}"#],
+    ));
+    let output = lines(&summary);
+    assert!(summary["errors"] == 0 && has(&output, "client print: controls complete"), "{output:?}");
+    assert_eq!(output.iter().filter(|line| line.contains(player_scripts::MISSING)).count(), 1);
+}
+
+/// A place owning either script keeps the offline pair out. A loader must not start an unexpected module.
+#[test]
+fn keyboard_controls_leave_a_places_scripts_alone() {
+    for name in ["PlayerModule", "PlayerScriptsLoader"] {
+        let harness = format!(r#"return {{
+    Server = function()
+        local Folder = Instance.new("Folder", game:GetService("StarterPlayer").StarterPlayerScripts)
+        Folder.Name = "{name}"
+        game:GetService("ReplicatedStorage").ChildAdded:Connect(function(Child)
+            if Child.Name == "DefaultChatSystemChatEvents" then
+                Child:SetAttribute("Observed", true)
+            end
+        end)
+    end,
+    Client = function()
+        local Events = game:GetService("ReplicatedStorage").DefaultChatSystemChatEvents
+        assert(Events.SayMessageRequest:IsA("RemoteEvent") and Events:GetAttribute("Observed"), "chat startup")
+        local Scripts = game:GetService("Players").LocalPlayer.PlayerScripts
+        assert(Scripts["{name}"]:IsA("Folder"))
+        assert(not (Scripts:FindFirstChild("PlayerModule") and Scripts:FindFirstChild("PlayerScriptsLoader")))
+        assert(not game:GetService("ContextActionService"):GetAllBoundActionInfo().jumpAction)
+        print("own script")
+    end,
+}}"#);
+        let summary = player_scripts::tests::with_install(None, || crate::loopback_tests::run_pair(
+            name, &harness, None, &["--mouse", "--client-profile", r#"{"playerScripts":true}"#],
+        ));
+        let output = lines(&summary);
+        assert!(summary["errors"] == 0 && has(&output, "client print: own script"), "{output:?}");
+    }
+}
+
 /// A place's own child of a default's name, of any class, keeps that default out (measured: a ModuleScript PlayerModule, a
 /// Folder PlayerScriptsLoader); its own Animate keeps the character's default code out
 #[test]

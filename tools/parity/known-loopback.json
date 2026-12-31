@@ -10,27 +10,5 @@
 			"line": "server: AlwaysOn walks true as far as the first false state Running",
 			"why": "Roblox's AlwaysOn walker ends more than 0.01 studs from the first of six; cause not worked out (recorded 2026-12-28)"
 		}
-	],
-	"jump_request": [
-		{
-			"line": "client: control scripts true",
-			"why": "r-engine's client has no PlayerModule: a host brings the control scripts"
-		},
-		{
-			"line": "client: tap: fires once, a frame 0.0",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard nor control scripts"
-		},
-		{
-			"line": "client: held, 3 frames on: fires more than once, a frame 0.1",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard nor control scripts"
-		},
-		{
-			"line": "client: platform stand: fires once, a frame 0.1",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard nor control scripts"
-		},
-		{
-			"line": "client: disabled state: fires once, a frame 0.1",
-			"why": "the line needs a key pressed or a text typed, and r-engine has no keyboard nor control scripts"
-		}
 	]
 }

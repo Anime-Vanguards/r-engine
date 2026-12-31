@@ -367,6 +367,6 @@
 				"LaunchData": { "description": "The launch data of a join from a link", "type": "string" }
 			}
 		},
-		"playerScripts": { "description": "Whether the client gets Roblox's default player scripts (PlayerModule, PlayerScriptsLoader, RbxCharacterSounds and a character's Animate code), read from the Roblox Studio install (a loopback run). Unset: a loopback run that boots the place's own scripts gets them, any other run does not", "type": "boolean" }
+		"playerScripts": { "description": "Whether the client gets Roblox's default player scripts (PlayerModule, PlayerScriptsLoader, RbxCharacterSounds and a character's Animate code), read from the Roblox Studio install (a loopback run). An explicit true without Studio enables built-in keyboard movement and jumping unless the place provides its own module or loader. When unset only a loopback run that boots the place's own scripts gets the installed scripts", "type": "boolean" }
 	}
 }

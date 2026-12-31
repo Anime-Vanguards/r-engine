@@ -31,30 +31,58 @@ local Humanoid = Character:WaitForChild("Humanoid", 10)
 workspace:WaitForChild("JumpFloor", 10)
 Frames(60)
 print("control scripts " .. tostring(Player.PlayerScripts:FindFirstChild("PlayerModule") ~= nil))
-local Log, Fires, FrameCount = {}, 0, 0
-local On = false
+-- Measure a press from InputBegan. The wait for a key acknowledgement includes a variable number
+-- of frames. Keep the total across that wait as well as cumulative counts at the next five Heartbeats.
+local Log, Counts = {}, {}
+local Fires, FrameCount, Presses, Releases = 0, 0, 0, 0
+local function DuringPress(Name)
+	if Presses > 0 and FrameCount == 0 then table.insert(Log, Name) end
+end
+Humanoid.Changed:Connect(function(Name)
+	if Name == "Jump" then DuringPress("changed") end
+end)
+Humanoid:GetPropertyChangedSignal("Jump"):Connect(function() DuringPress("property") end)
+game.ItemChanged:Connect(function(Object, Name)
+	if Object == Humanoid and Name == "Jump" then DuringPress("item") end
+end)
+local Pressed, First, Arguments
 UIS.JumpRequest:Connect(function(...)
 	Fires += 1
-	if On and #Log < 40 then table.insert(Log, "jump" .. select("#", ...)) end
+	First = First or FrameCount
+	Arguments = select("#", ...)
+	DuringPress("jump" .. Arguments)
 end)
 UIS.InputBegan:Connect(function(Object, Processed)
-	if Object.KeyCode == Enum.KeyCode.Space then On = true table.insert(Log, "began " .. tostring(Processed)) end
+	if Object.KeyCode ~= Enum.KeyCode.Space then return end
+	Presses += 1
+	if Presses == 1 then
+		if Fires > 0 then First = "before key" end
+		FrameCount = 0
+		Pressed = Processed
+		table.insert(Log, "began " .. tostring(Processed))
+	end
 end)
 UIS.InputEnded:Connect(function(Object)
-	if Object.KeyCode == Enum.KeyCode.Space then table.insert(Log, "ended") end
+	if Object.KeyCode ~= Enum.KeyCode.Space then return end
+	Releases += 1
+	DuringPress("ended")
 end)
+-- There can be several renders before one Heartbeat. Record the first occurrence of each phase.
+local Phases = {}
 for _, Name in { "PreRender", "PreAnimation", "PreSimulation", "PostSimulation", "Heartbeat" } do
 	RunService[Name]:Connect(function()
-		if Name == "Heartbeat" then FrameCount += 1 end
-		if On and #Log < 40 then table.insert(Log, Name) end
+		if Presses > 0 and FrameCount == 0 and not Phases[Name] then
+			Phases[Name] = true
+			table.insert(Log, Name)
+		end
+		if Name == "Heartbeat" then
+			FrameCount += 1
+			if Presses > 0 and #Counts < 63 then table.insert(Counts, Fires) end
+		end
 	end)
 end
 local Requests = 0
 local function Request(Fields)
-	-- (Context is r-engine's harness alone, which has no keyboard: nothing is pressed there, nor waited for)
-	if Context then
-		return
-	end
 	Requests += 1
 	local Folder = Instance.new("Folder")
 	Folder.Name = "ParityKey\t" .. Requests .. "\t" .. Fields
@@ -63,6 +91,7 @@ local function Request(Fields)
 	while Folder.Name ~= "ParityKeyDone" and os.clock() < Deadline do
 		task.wait()
 	end
+	assert(Folder.Name == "ParityKeyDone", "Space request timed out")
 	Folder:Destroy()
 end
 local function Settle()
@@ -73,35 +102,50 @@ end
 local function Start()
 	Settle()
 	table.clear(Log)
-	Fires, FrameCount, On = 0, 0, false
+	table.clear(Phases)
+	table.clear(Counts)
+	Fires, FrameCount, Presses, Releases = 0, 0, 0, 0
+	Pressed, First, Arguments = nil, nil, nil
 end
-local function Show(Step)
-	print(`{Step}: fires {if Fires == 0 then "none" elseif Fires == 1 then "once" else "more than once"}, a frame {string.format("%.1f", if FrameCount > 0 then Fires / FrameCount else 0)}`)
+local function Delivered(Step)
+	print(`{Step}: down {Presses} processed {tostring(Pressed)} first {tostring(First)} args {tostring(Arguments)} frames {table.concat(Counts, ",", 1, 5)}`)
+end
+local function Show(Step, Total, Rate)
+	local Which = if Total == 0 then "none" elseif Total == 1 then "once" else "more than once"
+	print(`{Step}: fires {Which}, a frame {string.format("%.1f", Rate)}`)
+end
+local function Tap(Step)
+	Request("press\tSpace")
+	Frames(5)
+	assert(#Counts >= 5, "no Space press")
+	Delivered(Step)
+	print(`{Step}: up {Releases} total {Fires}`)
+	Show(Step, Fires, Counts[5] / 5)
 end
 for _, Step in STEPS do
 	Start()
 	if Step == "tap" then
-		Request("press\tSpace")
-		Frames(5)
-		Show(Step)
+		Tap(Step)
 		print("order " .. table.concat(Log, ","))
 	elseif Step == "hold" then
 		Request("down\tSpace")
-		Frames(3)
-		Fires, FrameCount = 0, 0
-		Frames(60)
-		Show("held, 3 frames on")
+		local Deadline = os.clock() + 5
+		while #Counts < 63 and os.clock() < Deadline do task.wait() end
+		assert(#Counts == 63, "held Space never reached the client")
+		Delivered(Step)
+		local Held = Counts[63] - Counts[3]
+		Show("held, 3 frames on", Held, Held / 60)
+		print("hold count", Held)
 		Request("up\tSpace")
 		Frames(5)
-		Fires = 0
+		Fires, FrameCount = 0, 0
+		print("hold up", Releases)
 		Frames(10)
-		Show("released")
+		Show("released", Fires, Fires / FrameCount)
 	elseif Step == "sunk" then
 		CAS:BindActionAtPriority("Sink", function() return Enum.ContextActionResult.Sink end, false, 100000, Enum.KeyCode.Space)
-		Request("press\tSpace")
-		Frames(5)
+		Tap(Step)
 		CAS:UnbindAction("Sink")
-		Show(Step)
 	elseif Step == "typed" then
 		local Gui = Instance.new("ScreenGui")
 		local Box = Instance.new("TextBox")
@@ -110,36 +154,28 @@ for _, Step in STEPS do
 		Gui.Parent = Player.PlayerGui
 		Box:CaptureFocus()
 		Frames(3)
-		Request("press\tSpace")
-		Frames(5)
-		Show(Step)
+		Tap(Step)
 		Gui:Destroy()
 	elseif Step == "jump property" then
 		Humanoid.Jump = true
 		Frames(5)
-		Show(Step)
+		Show(Step, Fires, Fires / FrameCount)
 	elseif Step == "jump property off" then
 		Humanoid.Jump = false
 		Frames(5)
-		Show(Step)
+		Show(Step, Fires, Fires / FrameCount)
 	elseif Step == "no character" then
 		Player.Character = nil
-		Request("press\tSpace")
-		Frames(5)
-		Show(Step)
+		Tap(Step)
 		Player.Character = Character
 	elseif Step == "platform stand" then
 		Humanoid.PlatformStand = true
 		Frames(3)
-		Request("press\tSpace")
-		Frames(5)
+		Tap(Step)
 		Humanoid.PlatformStand = false
-		Show(Step)
 	else
 		Humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
-		Request("press\tSpace")
-		Frames(5)
-		Show(Step)
+		Tap(Step)
 	end
 end
 P.meet("done")
