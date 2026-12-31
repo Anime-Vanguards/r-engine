@@ -62,6 +62,29 @@ pub fn to_server_here(server: &Engine, server_end: &Endpoint, id: InstanceId) ->
     pair_here(server, server_end, id, Side::Server)
 }
 
+/// Whether a client's write reaches the server at its `id`, which it made of the snapshot (`from`: the client's side; in a pair that steps
+/// ahead the server's, with what it learnt of the client's): the server has made its own, or makes it now where that is in the containers.
+/// Below an instance that is out of them the server makes none: it would go out as a new one beside the client's as that one comes back.
+pub fn write_arrives(server: &Engine, from: &Endpoint, id: InstanceId) -> bool {
+    let Some(server_end) = server.loopback() else { return false };
+    let (ids, lazy, own) = (from.bridge.ids.borrow(), from.lazy.borrow(), server_end.lazy.borrow());
+    let origin = if from.side == Side::Server { &lazy.other } else { &lazy.origin };
+    let (mut at, mut nodes) = (id, Vec::new());
+    let mut original = loop {
+        if let Some(original) = ids.to_server.get(at) { break original }
+        let Some(&(under, node)) = origin.get(&at) else { return false };
+        nodes.push(node);
+        at = under;
+    };
+    while let Some(node) = nodes.pop() {
+        match own.made.get(&(original, node)) {
+            Some(&made) => original = made,
+            None => return server.state.borrow().dom.get(original).is_some_and(|instance| instance.flags & crate::dispatch::dom::flags::REPLICATED != 0),
+        }
+    }
+    true
+}
+
 /// A pair that steps ahead: the other side's `id`, which it made of the snapshot (as this side learnt at the last boundary,
 /// [`exchange`]), paired at this side's receive point with this side's instance of the same node under the counterpart of what it
 /// was made under (made now if this side has not made it), never touching the other side

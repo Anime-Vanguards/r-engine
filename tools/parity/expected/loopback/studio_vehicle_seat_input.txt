@@ -1,0 +1,291 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_vehicle_seat_input-2026-12-31
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 100.3 fps (mean 10.0 ms, sd 0.8 ms, 7.9-12.1 ms) / 99.2 fps (mean 10.1 ms, sd 0.9 ms, 7.3-15.2 ms), 108.4 fps (mean 9.2 ms, sd 1.2 ms, 6.0-14.0 ms) / 97.4 fps (mean 10.3 ms, sd 1.3 ms, 6.8-14.4 ms), 93.4 fps (mean 10.7 ms, sd 1.3 ms, 6.9-15.1 ms) / 95.3 fps (mean 10.5 ms, sd 1.4 ms, 6.0-15.0 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-31
+server: the player in it writes floats: the player in it, moved by nobody
+server: the player in it writes floats: 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+server: the player in it writes whole numbers: the player in it, moved by nobody
+server: the player in it writes whole numbers: 1 1, -1 -1, heard ThrottleFloat 1, Throttle 1, SteerFloat -1, Steer -1
+server: the player in it writes past 1: the player in it, moved by nobody
+server: the player in it writes past 1: 1 1, -1 -1, heard ThrottleFloat 1, Throttle 1, SteerFloat -1, Steer -1
+server: the player in it writes no number: the player in it, moved by nobody
+server: the player in it writes no number: nan 0, 0 0, heard ThrottleFloat nan
+server: the player in it writes 0.2, then 0.6 in one frame: the player in it, moved by nobody
+server: the player in it writes 0.2, then 0.6 in one frame: 0.6 1, 0 0, heard ThrottleFloat 0.6, Throttle 1
+server: the player in it writes 0.6, then 0 in one frame: the player in it, moved by nobody
+server: the player in it writes 0.6, then 0 in one frame: 0 0, 0 0, heard nothing
+server: the player in it writes the rest: the player in it, moved by nobody
+server: the player in it writes the rest: 0 0, 0 0, heard nothing
+server: the player in it writes the rest: MaxSpeed 25, Torque 10, TurnSpeed 1, HeadsUpDisplay true, Disabled false
+server: the player in a loose one: the player in it, moved by the player
+server: the player in a loose one: 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+server: nobody in it: nobody in it, moved by nobody
+server: nobody in it: 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+server: nobody in a loose one the player moves: nobody in it, moved by the player
+server: nobody in a loose one the player moves: 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+server: nobody in a loose one the server moves: nobody in it, moved by the server
+server: nobody in a loose one the server moves: 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+server: a Dummy in it: the Dummy in it, moved by nobody
+server: a Dummy in it: 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+server: Disabled: nobody in it, moved by nobody
+server: Disabled: 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+server: in ReplicatedStorage: nobody in it, moved by nobody
+server: in ReplicatedStorage: 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+server: the server writes later: the player in it, moved by nobody
+server: the server writes later: -0.5 -1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3, ThrottleFloat -0.5, Throttle -1
+server: the server alone writes: the player in it, moved by nobody
+server: the server alone writes: -0.5 -1, 1 1, heard ThrottleFloat -0.5, Throttle -1, SteerFloat 1, Steer 1
+server: the server writes no number: nobody in it, moved by nobody
+server: the server writes no number: nan 0, 0 0, heard ThrottleFloat nan
+server: the server took it out: nobody in it, moved by nobody, in ServerStorage
+server: the server took it out: away 0 0, 0 0, MaxSpeed 25, heard nothing
+server: the server took it out: back 0 0, 0 0, MaxSpeed 25, heard nothing
+server: the server took it out: written again 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: the server wrote it and took it out: nobody in it, moved by nobody, in ServerStorage
+server: the server wrote it and took it out: away -0.5 -1, 0 0, MaxSpeed 40, heard ThrottleFloat -0.5, Throttle -1
+server: the server wrote it and took it out: back -0.5 -1, 0 0, MaxSpeed 40, heard ThrottleFloat -0.5, Throttle -1
+server: the server wrote it and took it out: written again 0.25 0, 0.5 1, heard ThrottleFloat -0.5, Throttle -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+server: the client took it out: nobody in it, moved by nobody, in Workspace
+server: the client took it out: away 0.75 1, -1 -1, MaxSpeed 25, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: the client took it out: back 0.75 1, -1 -1, MaxSpeed 25, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: the client took it out: written again 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+server: the server wrote it, the client took it out: nobody in it, moved by nobody, in Workspace
+server: the server wrote it, the client took it out: away 0.75 1, -1 -1, MaxSpeed 40, heard ThrottleFloat -0.5, Throttle -1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: the server wrote it, the client took it out: back 0.75 1, -1 -1, MaxSpeed 40, heard ThrottleFloat -0.5, Throttle -1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: the server wrote it, the client took it out: written again 0.25 0, 0.5 1, heard ThrottleFloat -0.5, Throttle -1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+server: its folder went, away: 0 0, 0 0, heard nothing
+server: its folder went, back: 0 0, 0 0, heard nothing
+server: its folder went, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: its folder went, the client writes and takes it out, away: 0 0, 0 0, heard nothing
+server: its folder went, the client writes and takes it out, back: 0 0, 0 0, heard nothing
+server: its folder went, the client writes and takes it out, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: its folder went, the client takes it out and writes, away: 0 0, 0 0, heard nothing
+server: its folder went, the client takes it out and writes, back: 0 0, 0 0, heard nothing
+server: its folder went, the client takes it out and writes, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: its folder went, the client writes and puts it in its Workspace, away: 0 0, 0 0, heard nothing
+server: its folder went, the client writes and puts it in its Workspace, back: 0 0, 0 0, heard nothing
+server: its folder went, the client writes and puts it in its Workspace, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: the client had taken it out of the folder, away: 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: the client had taken it out of the folder, back: 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: the client had taken it out of the folder, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+server: the client had put it in its Workspace, away: 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: the client had put it in its Workspace, back: 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: the client had put it in its Workspace, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+server: the client had put it in the folder, away: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, back: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, written again: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, the server moved it in its Workspace: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, written after that: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, a new model takes it, away: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, a new model takes it, back: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, a new model takes it, written again: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, a new model takes it, the server moved it in its Workspace: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, a new model takes it, written after that: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, a model that comes back takes it, away: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, a model that comes back takes it, back: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, a model that comes back takes it, written again: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, a model that comes back takes it, the server moved it in its Workspace: 0 0, 0 0, heard nothing
+server: the client had put it in the folder, a model that comes back takes it, written after that: 0 0, 0 0, heard nothing
+server: the client puts it in the folder later, away: 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: the client puts it in the folder later, back: 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: the client puts it in the folder later, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+server: moved out of its folder as that comes back, away: 0 0, 0 0, heard nothing
+server: moved out of its folder as that comes back, back: 0 0, 0 0, heard nothing
+server: moved out of its folder as that comes back, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: moved out of its folder as that comes back, away once more: 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: moved out of its folder as that comes back, back once more: 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: moved out of its folder as that comes back, written after that: -0.25 0, 1 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1, ThrottleFloat -0.25, SteerFloat 1
+server: moved out with the folder it is in as the one around that comes back, away: 0 0, 0 0, heard nothing
+server: moved out with the folder it is in as the one around that comes back, back: 0 0, 0 0, heard nothing
+server: moved out with the folder it is in as the one around that comes back, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: moved out of its folder and in again as that comes back, away: 0 0, 0 0, heard nothing
+server: moved out of its folder and in again as that comes back, back: 0 0, 0 0, heard nothing
+server: moved out of its folder and in again as that comes back, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: its folder comes back, goes and comes back in one frame, away: 0 0, 0 0, heard nothing
+server: its folder comes back, goes and comes back in one frame, back: 0 0, 0 0, heard nothing
+server: its folder comes back, goes and comes back in one frame, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: into a folder the client has destroyed, there: 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: into a folder the client has destroyed, back: 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+server: into a folder the client has destroyed, written again: 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+server: written in a call right before its folder went: the client's folder was in its Workspace true, its seat read 0; away 0 0, 0 0, heard nothing
+server: written in a call right before its folder went: back 0 0, 0 0, heard nothing
+server: written in a call of the frame its folder comes back in, the model it is in moves on: 0.4 0, 0 0, heard ThrottleFloat 0.4
+server: written in a call of the frame its folder comes back in, the model it is in moves on: written again 0.25 0, 0.5 1, heard ThrottleFloat 0.4, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: written in a call of the frame its folder comes back in, the model it is in goes and comes back: 0 0, 0 0, heard nothing
+server: written in a call of the frame its folder comes back in, the model it is in goes and comes back: written again 0.25 0, 0.5 1, heard ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: the server writes 0.7 in the frame the folder comes back in: 0.7 1, 0 0, heard ThrottleFloat 0.7, Throttle 1
+server: the server writes 0.7 in the frame the folder comes back in: written again 0.25 0, 0.5 1, heard ThrottleFloat 0.7, Throttle 1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+server: the server writes no number in the frame the folder comes back in: nan 0, 0 0, heard ThrottleFloat nan
+server: the server writes no number in the frame the folder comes back in: written again 0.25 0, 0.5 1, heard ThrottleFloat nan, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: the server writes 0.7 after a call in the frame the folder comes back in: 0.4 0, 0 0, heard ThrottleFloat 0.7, Throttle 1, ThrottleFloat 0.4, Throttle 0
+server: the server writes 0.7 after a call in the frame the folder comes back in: the client's folder was in its Workspace true, its seat read 0.7
+server: the server writes 0.7 after a call in the frame the folder comes back in: written again 0.25 0, 0.5 1, heard ThrottleFloat 0.7, Throttle 1, ThrottleFloat 0.4, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: the server writes no number after a call in the frame the folder comes back in: 0.4 0, 0 0, heard ThrottleFloat nan, ThrottleFloat 0.4
+server: the server writes no number after a call in the frame the folder comes back in: the client's folder was in its Workspace true, its seat read nan
+server: the server writes no number after a call in the frame the folder comes back in: written again 0.25 0, 0.5 1, heard ThrottleFloat nan, ThrottleFloat 0.4, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+server: written in every frame: the server had heard some true
+server: written in every frame: the server heard more once its folder had left true
+client: the player in it writes floats: the client reads 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+client: the player in it writes whole numbers: the client reads 1 1, -1 -1, heard ThrottleFloat 1, Throttle 1, SteerFloat -1, Steer -1
+client: the player in it writes past 1: the client reads 1 1, -1 -1, heard ThrottleFloat 1, Throttle 1, SteerFloat -1, Steer -1
+client: the player in it writes no number: the client reads nan 0, 0 0, heard ThrottleFloat nan
+client: the player in it writes 0.2, then 0.6 in one frame: the client reads 0.6 1, 0 0, heard ThrottleFloat 0.6, ThrottleFloat 0.6, Throttle 1
+client: the player in it writes 0.6, then 0 in one frame: the client reads 0 0, 0 0, heard ThrottleFloat 0, Throttle 0, ThrottleFloat 0, Throttle 0
+client: the player in it writes the rest: the client reads 0 0, 0 0, heard nothing
+client: the player in a loose one: the client reads 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+client: nobody in it: the client reads 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+client: nobody in a loose one the player moves: the client reads 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+client: nobody in a loose one the server moves: the client reads 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+client: a Dummy in it: the client reads 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+client: Disabled: the client reads 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+client: in ReplicatedStorage: the client reads 0.6 1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3
+client: the server writes later: the client reads -0.5 -1, -0.3 0, heard ThrottleFloat 0.6, Throttle 1, SteerFloat -0.3, ThrottleFloat -0.5, Throttle -1
+client: the server alone writes: the client reads -0.5 -1, 1 1, heard ThrottleFloat -0.5, Throttle -1, SteerFloat 1, Steer 1
+client: the server writes no number: the client reads nan 0, 0 0, heard ThrottleFloat nan
+client: the server took it out, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the server took it out, away: the client's copy is in nil, MaxSpeed 77
+client: the server took it out, back: the client reads 0 0, 0 0, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0
+client: the server took it out, back: the client's copy is in Workspace, MaxSpeed 25
+client: the server took it out, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+client: the server took it out, written again: the client's copy is in Workspace, MaxSpeed 25
+client: the server wrote it and took it out, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat -0.5, Throttle -1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the server wrote it and took it out, away: the client's copy is in nil, MaxSpeed 77
+client: the server wrote it and took it out, back: the client reads -0.5 -1, 0 0, heard ThrottleFloat -0.5, Throttle -1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat -0.5, Throttle -1
+client: the server wrote it and took it out, back: the client's copy is in Workspace, MaxSpeed 40
+client: the server wrote it and took it out, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat -0.5, Throttle -1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat -0.5, Throttle -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the server wrote it and took it out, written again: the client's copy is in Workspace, MaxSpeed 40
+client: the client took it out, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client took it out, away: the client's copy is in nil, MaxSpeed 77
+client: the client took it out, back: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client took it out, back: the client's copy is in Workspace, MaxSpeed 77
+client: the client took it out, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the client took it out, written again: the client's copy is in Workspace, MaxSpeed 77
+client: the server wrote it, the client took it out, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat -0.5, Throttle -1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the server wrote it, the client took it out, away: the client's copy is in nil, MaxSpeed 77
+client: the server wrote it, the client took it out, back: the client reads 0.75 1, -1 -1, heard ThrottleFloat -0.5, Throttle -1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the server wrote it, the client took it out, back: the client's copy is in Workspace, MaxSpeed 77
+client: the server wrote it, the client took it out, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat -0.5, Throttle -1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the server wrote it, the client took it out, written again: the client's copy is in Workspace, MaxSpeed 77
+client: its folder went, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: its folder went, away: the client's copy is in Top, MaxSpeed 25
+client: its folder went, back: the client reads 0 0, 0 0, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0
+client: its folder went, back: the client's copy is in Top, MaxSpeed 25
+client: its folder went, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+client: its folder went, written again: the client's copy is in Top, MaxSpeed 25
+client: its folder went, the client writes and takes it out, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.5, Throttle 1, SteerFloat -0.5, Steer -1, ThrottleFloat 0.75, SteerFloat -1
+client: its folder went, the client writes and takes it out, away: the client's copy is in nil, MaxSpeed 25
+client: its folder went, the client writes and takes it out, back: the client reads 0 0, 0 0, heard ThrottleFloat 0.5, Throttle 1, SteerFloat -0.5, Steer -1, ThrottleFloat 0.75, SteerFloat -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0
+client: its folder went, the client writes and takes it out, back: the client's copy is in Top, MaxSpeed 25
+client: its folder went, the client writes and takes it out, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.5, Throttle 1, SteerFloat -0.5, Steer -1, ThrottleFloat 0.75, SteerFloat -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+client: its folder went, the client writes and takes it out, written again: the client's copy is in Top, MaxSpeed 25
+client: its folder went, the client takes it out and writes, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.5, Throttle 1, SteerFloat -0.5, Steer -1, ThrottleFloat 0.75, SteerFloat -1
+client: its folder went, the client takes it out and writes, away: the client's copy is in nil, MaxSpeed 25
+client: its folder went, the client takes it out and writes, back: the client reads 0 0, 0 0, heard ThrottleFloat 0.5, Throttle 1, SteerFloat -0.5, Steer -1, ThrottleFloat 0.75, SteerFloat -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0
+client: its folder went, the client takes it out and writes, back: the client's copy is in Top, MaxSpeed 25
+client: its folder went, the client takes it out and writes, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.5, Throttle 1, SteerFloat -0.5, Steer -1, ThrottleFloat 0.75, SteerFloat -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+client: its folder went, the client takes it out and writes, written again: the client's copy is in Top, MaxSpeed 25
+client: its folder went, the client writes and puts it in its Workspace, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.5, Throttle 1, SteerFloat -0.5, Steer -1, ThrottleFloat 0.75, SteerFloat -1
+client: its folder went, the client writes and puts it in its Workspace, away: the client's copy is in Workspace, MaxSpeed 25
+client: its folder went, the client writes and puts it in its Workspace, back: the client reads 0 0, 0 0, heard ThrottleFloat 0.5, Throttle 1, SteerFloat -0.5, Steer -1, ThrottleFloat 0.75, SteerFloat -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0
+client: its folder went, the client writes and puts it in its Workspace, back: the client's copy is in Top, MaxSpeed 25
+client: its folder went, the client writes and puts it in its Workspace, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.5, Throttle 1, SteerFloat -0.5, Steer -1, ThrottleFloat 0.75, SteerFloat -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+client: its folder went, the client writes and puts it in its Workspace, written again: the client's copy is in Top, MaxSpeed 25
+client: the client had taken it out of the folder, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client had taken it out of the folder, away: the client's copy is in nil, MaxSpeed 25
+client: the client had taken it out of the folder, back: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client had taken it out of the folder, back: the client's copy is in Top, MaxSpeed 25
+client: the client had taken it out of the folder, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the client had taken it out of the folder, written again: the client's copy is in Top, MaxSpeed 25
+client: the client had put it in its Workspace, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client had put it in its Workspace, away: the client's copy is in Workspace, MaxSpeed 25
+client: the client had put it in its Workspace, back: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client had put it in its Workspace, back: the client's copy is in Top, MaxSpeed 25
+client: the client had put it in its Workspace, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the client had put it in its Workspace, written again: the client's copy is in Top, MaxSpeed 25
+client: the client had put it in the folder, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client had put it in the folder, away: the client's copy is in Top, MaxSpeed 25
+client: the client had put it in the folder, back: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client had put it in the folder, back: the client's copy is in nil, MaxSpeed 25
+client: the client had put it in the folder, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the client had put it in the folder, written again: the client's copy is in nil, MaxSpeed 25
+client: the client had put it in the folder, the server moved it in its Workspace: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the client had put it in the folder, the server moved it in its Workspace: the client's copy is in Other, MaxSpeed 25
+client: the client had put it in the folder, written after that: the client reads -0.25 0, 1 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1, ThrottleFloat -0.25, SteerFloat 1
+client: the client had put it in the folder, written after that: the client's copy is in Other, MaxSpeed 25
+client: the client had put it in the folder, a new model takes it, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client had put it in the folder, a new model takes it, away: the client's copy is in Top, MaxSpeed 25
+client: the client had put it in the folder, a new model takes it, back: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client had put it in the folder, a new model takes it, back: the client's copy is in nil, MaxSpeed 25
+client: the client had put it in the folder, a new model takes it, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the client had put it in the folder, a new model takes it, written again: the client's copy is in nil, MaxSpeed 25
+client: the client had put it in the folder, a new model takes it, the server moved it in its Workspace: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the client had put it in the folder, a new model takes it, the server moved it in its Workspace: the client's copy is in Inner, MaxSpeed 25
+client: the client had put it in the folder, a new model takes it, written after that: the client reads -0.25 0, 1 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1, ThrottleFloat -0.25, SteerFloat 1
+client: the client had put it in the folder, a new model takes it, written after that: the client's copy is in Inner, MaxSpeed 25
+client: the client had put it in the folder, a model that comes back takes it, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client had put it in the folder, a model that comes back takes it, away: the client's copy is in Top, MaxSpeed 25
+client: the client had put it in the folder, a model that comes back takes it, back: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client had put it in the folder, a model that comes back takes it, back: the client's copy is in nil, MaxSpeed 25
+client: the client had put it in the folder, a model that comes back takes it, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the client had put it in the folder, a model that comes back takes it, written again: the client's copy is in nil, MaxSpeed 25
+client: the client had put it in the folder, a model that comes back takes it, the server moved it in its Workspace: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the client had put it in the folder, a model that comes back takes it, the server moved it in its Workspace: the client's copy is in Rig, MaxSpeed 25
+client: the client had put it in the folder, a model that comes back takes it, written after that: the client reads -0.25 0, 1 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1, ThrottleFloat -0.25, SteerFloat 1
+client: the client had put it in the folder, a model that comes back takes it, written after that: the client's copy is in Rig, MaxSpeed 25
+client: the client puts it in the folder later, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client puts it in the folder later, away: the client's copy is in Top, MaxSpeed 25
+client: the client puts it in the folder later, back: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: the client puts it in the folder later, back: the client's copy is in Top, MaxSpeed 25
+client: the client puts it in the folder later, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: the client puts it in the folder later, written again: the client's copy is in Top, MaxSpeed 25
+client: moved out of its folder as that comes back, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: moved out of its folder as that comes back, away: the client's copy is in Top, MaxSpeed 25
+client: moved out of its folder as that comes back, back: the client reads 0 0, 0 0, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0
+client: moved out of its folder as that comes back, back: the client's copy is in Workspace, MaxSpeed 25
+client: moved out of its folder as that comes back, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+client: moved out of its folder as that comes back, written again: the client's copy is in Workspace, MaxSpeed 25
+client: moved out of its folder as that comes back, away once more: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: moved out of its folder as that comes back, away once more: the client's copy is in nil, MaxSpeed 25
+client: moved out of its folder as that comes back, back once more: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0.5, Steer 1, ThrottleFloat 0.25, Throttle 0
+client: moved out of its folder as that comes back, back once more: the client's copy is in Workspace, MaxSpeed 25
+client: moved out of its folder as that comes back, written after that: the client reads -0.25 0, 1 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1, ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0.5, Steer 1, ThrottleFloat 0.25, Throttle 0, ThrottleFloat -0.25, SteerFloat 1
+client: moved out of its folder as that comes back, written after that: the client's copy is in Workspace, MaxSpeed 25
+client: moved out with the folder it is in as the one around that comes back, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: moved out with the folder it is in as the one around that comes back, away: the client's copy is in Mid, MaxSpeed 25
+client: moved out with the folder it is in as the one around that comes back, back: the client reads 0 0, 0 0, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0
+client: moved out with the folder it is in as the one around that comes back, back: the client's copy is in Mid, MaxSpeed 25
+client: moved out with the folder it is in as the one around that comes back, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+client: moved out with the folder it is in as the one around that comes back, written again: the client's copy is in Mid, MaxSpeed 25
+client: moved out of its folder and in again as that comes back, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: moved out of its folder and in again as that comes back, away: the client's copy is in Top, MaxSpeed 25
+client: moved out of its folder and in again as that comes back, back: the client reads 0 0, 0 0, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0
+client: moved out of its folder and in again as that comes back, back: the client's copy is in Top, MaxSpeed 25
+client: moved out of its folder and in again as that comes back, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+client: moved out of its folder and in again as that comes back, written again: the client's copy is in Top, MaxSpeed 25
+client: its folder comes back, goes and comes back in one frame, away: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: its folder comes back, goes and comes back in one frame, away: the client's copy is in Top, MaxSpeed 25
+client: its folder comes back, goes and comes back in one frame, back: the client reads 0 0, 0 0, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0
+client: its folder comes back, goes and comes back in one frame, back: the client's copy is in Top, MaxSpeed 25
+client: its folder comes back, goes and comes back in one frame, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, SteerFloat 0, Steer 0, ThrottleFloat 0, Throttle 0, ThrottleFloat 0.25, SteerFloat 0.5, Steer 1
+client: its folder comes back, goes and comes back in one frame, written again: the client's copy is in Top, MaxSpeed 25
+client: into a folder the client has destroyed, there: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: into a folder the client has destroyed, there: the client's copy is in Top, MaxSpeed 25
+client: into a folder the client has destroyed, back: the client reads 0.75 1, -1 -1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1
+client: into a folder the client has destroyed, back: the client's copy is in Workspace, MaxSpeed 25
+client: into a folder the client has destroyed, written again: the client reads 0.25 0, 0.5 1, heard ThrottleFloat 0.75, Throttle 1, SteerFloat -1, Steer -1, ThrottleFloat 0.25, Throttle 0, SteerFloat 0.5, Steer 1
+client: into a folder the client has destroyed, written again: the client's copy is in Workspace, MaxSpeed 25
+client: written in a call right before its folder went, back: the client reads 0 0, 0 0, heard ThrottleFloat 0.4, ThrottleFloat 0.9, Throttle 1, ThrottleFloat 0, Throttle 0
+client: written in a call right before its folder went, back: the client's copy is in Top, MaxSpeed 25
+client: written in a call of the frame its folder comes back in, the model it is in moves on: the client reads 0.4 0, 0 0, heard ThrottleFloat 0.9, Throttle 1, ThrottleFloat 0.4, Throttle 0, ThrottleFloat 0.4
+client: written in a call of the frame its folder comes back in, the model it is in moves on: the client's copy is in Rig, MaxSpeed 25
+client: written in a call of the frame its folder comes back in, the model it is in goes and comes back: the client reads 0 0, 0 0, heard ThrottleFloat 0.9, Throttle 1, ThrottleFloat 0, Throttle 0, ThrottleFloat 0, ThrottleFloat 0
+client: written in a call of the frame its folder comes back in, the model it is in goes and comes back: the client's copy is in Rig, MaxSpeed 25
+client: the server writes 0.7 in the frame the folder comes back in: the client reads 0.7 1, 0 0, heard ThrottleFloat 0.9, Throttle 1, ThrottleFloat 0.7
+client: the server writes 0.7 in the frame the folder comes back in: the client's copy is in Top, MaxSpeed 25
+client: the server writes no number in the frame the folder comes back in: the client reads nan 0, 0 0, heard ThrottleFloat 0.9, Throttle 1, ThrottleFloat nan, Throttle 0
+client: the server writes no number in the frame the folder comes back in: the client's copy is in Top, MaxSpeed 25
+client: the server writes 0.7 after a call in the frame the folder comes back in: the client reads 0.4 0, 0 0, heard ThrottleFloat 0.9, Throttle 1, ThrottleFloat 0.4, ThrottleFloat 0.4, Throttle 0
+client: the server writes 0.7 after a call in the frame the folder comes back in: the client's copy is in Top, MaxSpeed 25
+client: the server writes no number after a call in the frame the folder comes back in: the client reads 0.4 0, 0 0, heard ThrottleFloat 0.9, Throttle 1, ThrottleFloat 0.4, Throttle 0, ThrottleFloat 0.4
+client: the server writes no number after a call in the frame the folder comes back in: the client's copy is in Top, MaxSpeed 25
+client: written in every frame: once it is back, the client reads what the server has true

@@ -111,6 +111,9 @@ pub enum Told {
     Silently,
     /// With none: a physics move, which a client may show later (world/ownership/in_services.rs `buffer_write`)
     Moved,
+    /// With its Changed: an input of a VehicleSeat that is back in the containers. From now on the server hears what the client writes to it
+    /// again (world/ownership.rs `taken_out`)
+    Back,
 }
 
 impl Told {

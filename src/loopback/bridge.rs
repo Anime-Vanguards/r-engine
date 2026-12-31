@@ -44,6 +44,9 @@ pub enum Msg {
     Detach { id: InstanceId },
     /// A property's value when its batch was sealed (instance values mapped at delivery)
     Prop { id: InstanceId, name: NameId, value: Value, told: Told },
+    /// An instance back in the replicated containers whose children in the place's Studio hierarchy, where it is `node`, the server hasn't made
+    /// yet: so are the VehicleSeats among what is below it (world/ownership.rs `came_back`)
+    SeatsBack { id: InstanceId, node: u32 },
     /// ApplyMesh replaced the collision geometry without necessarily changing a visible property.
     /// Counted once per application on the server, even when several share a binding.
     Mesh { id: InstanceId, binding: crate::meshes_collision::Binding, count: usize },

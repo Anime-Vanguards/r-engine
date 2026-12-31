@@ -50,6 +50,7 @@ pub mod loopback {
     pub(crate) use r_engine_engine::loopback::bridge::Bridge;
     pub(crate) use r_engine_kinds::loopback::in_kinds::Side;
     pub(crate) use r_engine_engine::dispatch::loopback::in_services::is_copy;
+    pub(crate) use r_engine_engine::dispatch::loopback::lazy;
 }
 pub mod lua {
     pub(crate) use r_engine_engine::lua::*;

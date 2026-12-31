@@ -40,7 +40,7 @@ use rustc_hash::FxHashMap;
 use super::{frame, gravity, joints};
 use crate::{
     Engine, InstanceId, NameId, State,
-    loopback::{Bridge, Side, bridge::Msg},
+    loopback::{Bridge, Side, bridge::{Ids, Msg}, lazy},
     value::Value,
 };
 
@@ -50,7 +50,7 @@ pub use r_engine_kinds::world::ownership::in_kinds;
 pub use r_engine_engine::world::ownership::in_engine;
 #[doc(hidden)]
 pub use r_engine_engine::dispatch::world::ownership::in_services;
-use in_kinds::Grant;
+use in_kinds::{Grant, Input, Inputs};
 pub use in_kinds::{Motion, Packet};
 pub use in_engine::Ownership;
 pub(crate) use in_services::{keeps_own_motion, remote};
@@ -150,9 +150,10 @@ pub fn update(engine: &Engine) {
 
 /// The end of a side's frame, after its Heartbeat and before its messages go out ([`crate::scheduler::step_one`]): automatic
 /// ownership takes over the bodies given back to it, the server grants the bodies it stepped this frame for a player, a
-/// client lets go of the bodies the server took back.
+/// client lets go of the bodies the server took back. A client's VehicleSeat inputs go out too.
 #[doc(hidden)]
 pub fn end_frame(engine: &Engine) {
+    drive(engine);
     if !engine.options.physics {
         return;
     }
@@ -192,6 +193,158 @@ pub fn end_frame(engine: &Engine) {
             notify(&mut state, copy);
         }
     }
+}
+
+/// Both sides, as they are linked: what a VehicleSeat's inputs are called
+#[doc(hidden)]
+pub fn name_inputs(engine: &Engine) {
+    let mut state = engine.state.borrow_mut();
+    state.ownership.inputs = named_inputs(&engine.reflection);
+    state.ownership.studio_seats = state.project.studio.as_ref().map(|studio| in_engine::StudioSeats::of(&studio.index)).unwrap_or_default();
+}
+
+/// Client, as it is linked: counts its VehicleSeats from now on, while it has next to nothing. In a place without one a removal then looks
+/// for none ([`taken_out`]).
+#[doc(hidden)]
+pub fn count_seats(client: &Engine) {
+    if let Some(class) = client.reflection.class_id("VehicleSeat") {
+        client.state.borrow_mut().dom.count_of_class(class);
+    }
+}
+
+fn named_inputs(reflection: &crate::Reflection) -> Option<Inputs> {
+    let pair = |float, whole| Some([reflection.name_id(float)?, reflection.name_id(whole)?]);
+    Some(Inputs {
+        class: reflection.class_id("VehicleSeat")?,
+        names: [pair("ThrottleFloat", "Throttle")?, pair("SteerFloat", "Steer")?],
+    })
+}
+
+/// Client: hears its scripts write `ThrottleFloat` or `SteerFloat` (`Throttle` and `Steer` write them too), the only properties of a
+/// VehicleSeat found to reach the server from a client, whoever sits there and whoever moves it, for [`drive`]
+/// (Studio 0.751: tools/parity/probes/loopback/studio_vehicle_seat_input.luau).
+#[doc(hidden)]
+pub fn watch_inputs(client: &Engine) {
+    name_inputs(client);
+    let Some(inputs) = client.state.borrow().ownership.inputs else { return };
+    let [[throttle, _], [steer, _]] = inputs.names;
+    client.hooks.borrow_mut().add_non_motion_hook(&[throttle, steer], Box::new(move |state, seat, name| {
+        let input = (seat, if name == steer { Input::Steer } else { Input::Throttle });
+        let ownership = &mut state.ownership;
+        if ownership.inputs.is_some() && !ownership.writing_replica_property && !ownership.unheard.contains(&seat) { ownership.driven.push(input); }
+    }));
+}
+
+/// Client: the server has taken `copy` out of the containers. From now on it hears nothing of the inputs of the VehicleSeats that are in the
+/// client's own copy of it at this moment, wherever the client puts them after it, until each comes back into the containers
+/// (`Told::Back`); nor of a write of this frame that hasn't gone out yet (one made in a call that came
+/// with it). It still hears those of one the client had moved out of there before, and of one the client moves in later (Studio 0.751:
+/// tools/parity/probes/loopback/studio_vehicle_seat_input.luau). A seat of the place's Studio hierarchy is one of them whether a message has
+/// named it or not, and as it is made if no script had looked at it yet (loopback/lazy.rs `materialized`); one the client's scripts made drives
+/// nothing anyway.
+#[doc(hidden)]
+pub fn taken_out(state: &mut State, ids: &Ids, lazy: &lazy::Lazy, copy: InstanceId) {
+    let Some(class) = state.ownership.inputs.map(|inputs| inputs.class) else { return };
+    let unmade = state.ownership.studio_seats.unmade(state, copy);
+    state.ownership.unheard.extend(unmade.into_iter().map(|(id, _)| id));
+    if state.dom.count_of_class(class) == 0 { return }
+    let mut seats = state.dom.descendants_where(copy, |instance| instance.class == class);
+    if state.dom.at(copy).class == class { seats.push(copy) }
+    for seat in seats.into_iter().filter(|&seat| ids.to_server.get(seat).is_some() || lazy.origin.contains_key(&seat)) {
+        state.ownership.unheard.insert(seat);
+        state.ownership.driven.drop_seat(seat);
+    }
+}
+
+/// Client: `copy`, the place's Studio hierarchy's `node`, came back into the containers, and its server has made nothing of the hierarchy below it
+/// yet. What the client makes there from now on is heard, and so are the VehicleSeats it has made there, wherever it put them and also if it has
+/// destroyed the folder they were in since, once they have a new one's inputs (`Told::Back`): these.
+#[doc(hidden)]
+pub fn came_back(state: &mut State, lazy: &lazy::Lazy, copy: InstanceId, node: u32) -> Vec<InstanceId> {
+    let Some(class) = state.ownership.inputs.map(|inputs| inputs.class) else { return Vec::new() };
+    let (mut seats, mut stack) = (Vec::new(), vec![(copy, node)]);
+    while let Some((id, node)) = stack.pop() {
+        if let Some(class_of) = state.dom.get(id).filter(|instance| instance.flags & crate::dom::flags::DESTROYED == 0).map(|instance| instance.class) {
+            state.ownership.unheard.remove(&id);
+            if id != copy && class_of == class { seats.push(id) }
+        }
+        stack.extend(state.ownership.studio_seats.below(node).iter().rev().filter_map(|&child| Some((*lazy.made.get(&(id, child))?, child))));
+    }
+    seats
+}
+
+/// Sets an input's float, and the whole number that goes with it
+fn set_input(engine: &Engine, state: &mut State, seat: InstanceId, names: [NameId; 2], float: f64) {
+    let hooks = engine.hooks.borrow();
+    for (name, value) in names.into_iter().zip([float, Input::whole(float)]) {
+        crate::instance::raw_set(state, &engine.reflection, &hooks, seat, name, Value::Number(value));
+    }
+}
+
+/// Server: takes a client's write to an input of its copy `copy` of a VehicleSeat, wherever the server has the seat by now: the client sends
+/// none once it has heard that the server took the seat out ([`taken_out`]). The float it took.
+fn receive_drive(engine: &Engine, bridge: &Bridge, copy: InstanceId, input: Input, value: f64) -> Option<f64> {
+    let (player, _) = bridge.player.get().filter(|_| !bridge.cut.get() && !bridge.left.get())?;
+    let endpoint = engine.loopback()?;
+    let seat = match bridge.ahead() {
+        true if !lazy::write_arrives(engine, &endpoint, copy) => return None,
+        true => lazy::to_server_here(engine, &endpoint, copy),
+        false => bridge.ids.borrow().to_server.get(copy),
+    }?;
+    let mut state = engine.state.borrow_mut();
+    let state = &mut *state;
+    let inputs = state.ownership.inputs?;
+    if state.dom.get(seat).is_none_or(|instance| instance.class != inputs.class || instance.flags & crate::dom::flags::DESTROYED != 0) { return None }
+    let value = value.clamp(-1.0, 1.0);
+    // (its author hears no echo)
+    state.ownership.from_player = Some(player);
+    set_input(engine, state, seat, inputs.names[input as usize], value);
+    state.ownership.from_player = None;
+    Some(value)
+}
+
+/// Client: one of its writes to an input arrived. After the last one its copy has what the server took (its own write already, unless it
+/// wrote the copy again while the server had it away). One the server hears nothing of by now keeps what the client wrote until it is put back.
+fn drove(engine: &Engine, seat: InstanceId, input: Input, taken: Option<f64>) {
+    let mut state = engine.state.borrow_mut();
+    let state = &mut *state;
+    if !state.ownership.arrived(seat, input) || state.ownership.unheard.contains(&seat) { return }
+    let (Some(taken), Some(inputs)) = (taken, state.ownership.inputs) else { return };
+    let names = inputs.names[input as usize];
+    if state.dom.get(seat).and_then(|_| state.dom.number(seat, names[0])).is_none_or(|own| own == taken || own.is_nan() && taken.is_nan()) { return }
+    state.ownership.writing_replica_property = true;
+    set_input(engine, state, seat, names, taken);
+    state.ownership.writing_replica_property = false;
+}
+
+/// Client: the inputs its scripts wrote this frame go to the server, each as it is now, but for those it hears nothing of ([`taken_out`]).
+/// Those of a seat the client took out of its own Workspace go too (Studio 0.751: tools/parity/probes/loopback/studio_vehicle_seat_input.luau).
+/// A client that is cut off (its player's Kick) or has left sends no more and forgets them: no answer comes.
+fn drive(engine: &Engine) {
+    if engine.state.borrow().ownership.inputs.is_none() { return }
+    let Some(endpoint) = engine.loopback().filter(|endpoint| endpoint.side == Side::Client) else { return };
+    let bridge = &endpoint.bridge;
+    if bridge.cut.get() || bridge.left.get() { return engine.state.borrow_mut().ownership.retire_inputs() }
+    if engine.state.borrow().ownership.driven.is_empty() { return }
+    let mut driven = std::mem::take(&mut engine.state.borrow_mut().ownership.driven);
+    for (seat, input) in driven.iter() {
+        let named = bridge.ids.borrow().to_server.get(seat).is_some();
+        let value = {
+            let state = engine.state.borrow();
+            let Some(inputs) = state.ownership.inputs.filter(|_| state.dom.get(seat).is_some()) else { continue };
+            state.dom.number(seat, inputs.names[input as usize][0])
+        };
+        // (it may have no counterpart yet: it is paired now, or as the write arrives, as what a remote names is)
+        let known = named || match bridge.ahead() {
+            true => endpoint.lazy.borrow().origin.contains_key(&seat),
+            false => engine.peer_server().is_some_and(|(_, server)| lazy::write_arrives(&server, &endpoint, seat)) && lazy::to_server(engine, &endpoint, seat).is_some(),
+        };
+        let Some(value) = value.filter(|_| known) else { continue };
+        *engine.state.borrow_mut().ownership.driving.entry((seat, input)).or_default() += 1;
+        send(bridge, Side::Client, Packet::Drive { seat, input, value });
+    }
+    driven.clear();
+    engine.state.borrow_mut().ownership.driven = driven;
 }
 
 /// `--receive-buffer`, at a side's receive point: the remote bodies' motion that is due shows, a client's after CLIENT_DELAY
@@ -629,6 +782,14 @@ pub(super) fn board(engine: &Engine, model: InstanceId, word: u64, told: &super:
 
 #[doc(hidden)]
 pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
+    match *msg {
+        Packet::Drive { seat, input, value } if side == Side::Server => {
+            let taken = receive_drive(engine, bridge, seat, input, value);
+            return send(bridge, Side::Server, Packet::Driven { seat, input, taken });
+        }
+        Packet::Driven { seat, input, taken } if side == Side::Client => return drove(engine, seat, input, taken),
+        _ => {}
+    }
     if !engine.options.physics || bridge.cut.get() || bridge.left.get() {
         return;
     }
@@ -762,6 +923,6 @@ pub fn receive(engine: &Engine, bridge: &Bridge, side: Side, msg: &Packet) {
                 super::physics::events::reports::receive_known(engine, &mut state, root, serial);
             }
         }
-        Packet::Grant { .. } | Packet::Relayed { .. } | Packet::Heard { .. } => {}
+        Packet::Grant { .. } | Packet::Relayed { .. } | Packet::Heard { .. } | Packet::Drive { .. } | Packet::Driven { .. } => {}
     }
 }

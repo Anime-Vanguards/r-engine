@@ -2765,7 +2765,7 @@ fn a_shared_module_compiles_once() {
 /// A project whose place has a Studio hierarchy snapshot: Studio-only placeholders below ReplicatedStorage and the Workspace
 /// (a Folder of remotes, an asset, a map), and one module on disk. Returns the root to mount.
 #[inline(never)]
-fn studio_project(name: &str) -> (crate::test_temp::Temp, PathBuf) {
+pub(crate) fn studio_project(name: &str) -> (crate::test_temp::Temp, PathBuf) {
     let dir = scratch(name);
     let root = dir.join("place");
     std::fs::create_dir_all(root.join("ReplicatedStorage")).unwrap();
@@ -2789,6 +2789,7 @@ fn studio_project(name: &str) -> (crate::test_temp::Temp, PathBuf) {
         node("Props", "Folder", 1),
         node("Crate", "Part", 12),
         node("Lid", "Part", 13),
+        node("Kart", "VehicleSeat", 12),
     ];
     std::fs::write(dir.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json"), format!(r#"{{"nodes":[{}]}}"#, nodes.join(","))).unwrap();
     (dir, root)
@@ -2861,6 +2862,657 @@ return {
     }
     drop(server);
     drop(emulator);
+}
+
+/// A client's first write to an input of a VehicleSeat of the place's Studio hierarchy reaches the server though no message ever named
+/// the seat, which the client alone has looked at, in a pair whose sides step at once too; one the client made itself has no
+/// counterpart and drives nothing
+#[test]
+fn a_clients_first_write_drives_a_studio_only_seat_nothing_named_before() {
+    let (_project, root) = studio_project("studio-seat");
+    let dir = scratch("studio-seat-run");
+    let harness = dir.join("Seat.luau");
+    std::fs::write(
+        &harness,
+        r##"
+local Storage = game:GetService("ReplicatedStorage")
+return {
+	Server = function()
+		task.wait(0.7)
+		local Kart = Storage.Props.Kart
+		print("server reads", Kart.ThrottleFloat, Kart.Throttle, Kart.SteerFloat)
+		Kart.ThrottleFloat = -1
+	end,
+	Client = function()
+		task.wait(0.2)
+		local Kart = Storage.Props.Kart
+		local Own = Instance.new("VehicleSeat")
+		Own.Parent = Storage
+		Own.ThrottleFloat, Kart.ThrottleFloat = 1, 0.5
+		task.wait(0.7)
+		print("client reads", Kart.ThrottleFloat, Kart.Throttle, Own.ThrottleFloat)
+	end,
+}
+"##,
+    )
+    .unwrap();
+    let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "1.2", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+    for ahead in [None, Some("2")] {
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", ahead)]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let (done, emulator) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+        assert_eq!(emulator.engine.loopback().unwrap().bridge.ahead(), ahead.is_some());
+        let lines = lines(&done.summary);
+        assert!(has(&lines, "server print: server reads 0.5 1 0"), "{ahead:?}: {lines:?}");
+        assert!(has(&lines, "client print: client reads -1 -1 1"), "{ahead:?}: {lines:?}");
+    }
+}
+
+/// A VehicleSeat of the place's Studio hierarchy that no message named goes by where the client had it as its folder, or one around that, left the
+/// server's containers, as any other: it drives nothing until that is back, whether a side had looked at it before or not.
+#[test]
+fn a_studio_only_seat_nothing_named_drives_nothing_while_its_folder_is_away() {
+    let (project, root) = studio_project("studio-seat-away");
+    // (a seat in a folder of a folder too)
+    let snapshot = project.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json");
+    let more = r#",{"name":"Rack","className":"Folder","parent":1},{"name":"Shelf","className":"Folder","parent":16},{"name":"Cart","className":"VehicleSeat","parent":17}]}"#;
+    let nodes = std::fs::read_to_string(&snapshot).unwrap();
+    std::fs::write(&snapshot, nodes.strip_suffix("]}").unwrap().to_string() + more).unwrap();
+    let dir = scratch("studio-seat-away-run");
+    let script = r##"
+local Storage = game:GetService("ReplicatedStorage")
+return {
+	Server = function()
+		local Props, Rack = Storage.Props, Storage.Rack
+		if SERVER then assert(Props.Kart and Rack.Shelf.Cart) end
+		task.wait(0.5)
+		Props.Parent, Rack.Parent = game:GetService("ServerStorage"), game:GetService("ServerStorage")
+		task.wait(0.3)
+		Props.Parent, Rack.Parent = Storage, Storage
+		local Kart, Cart = Props.Kart, Rack.Shelf.Cart
+		print("back", Kart.ThrottleFloat, Cart.ThrottleFloat)
+		task.wait(0.4)
+		print("again", Kart.ThrottleFloat, Cart.ThrottleFloat)
+	end,
+	Client = function()
+		task.wait(0.2)
+		local Props, Rack = Storage.Props, Storage.Rack
+		if LOOKED then assert(Props.Kart and Rack.Shelf.Cart) end
+		Rack.AncestryChanged:Once(function() Props.Kart.ThrottleFloat, Rack.Shelf.Cart.ThrottleFloat = 0.75, 0.75 end)
+		task.wait(0.8)
+		print("client back", Props.Kart.ThrottleFloat, Rack.Shelf.Cart.ThrottleFloat)
+		Props.Kart.ThrottleFloat, Rack.Shelf.Cart.ThrottleFloat = 0.25, 0.25
+	end,
+}
+"##;
+    for case in 0..8 {
+        let ahead = (case & 4 != 0).then_some("2");
+        let looks = [("SERVER", 1), ("LOOKED", 2)].map(|(name, bit)| (name, case & bit != 0));
+        let harness = dir.join(format!("Away{case}.luau"));
+        std::fs::write(&harness, looks.iter().fold(script.to_string(), |script, (name, on)| script.replace(name, &on.to_string()))).unwrap();
+        let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "1.5", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", ahead)]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let (done, emulator) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+        assert_eq!(emulator.engine.loopback().unwrap().bridge.ahead(), ahead.is_some());
+        let lines = lines(&done.summary);
+        for wanted in ["server print: back 0 0", "client print: client back 0 0", "server print: again 0.25 0.25"] {
+            assert!(has(&lines, wanted), "{looks:?}, ahead {ahead:?}, no {wanted}: {lines:?}");
+        }
+    }
+}
+
+/// The removal of a folder of the place's Studio hierarchy is heard by the client with the folder out already: what it writes there to a VehicleSeat
+/// of it that no message named doesn't count, whether it takes the seat out of its copy of the folder before that or after, or an inner folder with
+/// the seat, looks at the seat there for the first time or not, and the folder is back by the time the write could arrive or not. The seat that
+/// is back has the server's inputs on the client too, and drives again, also if no script of the server ever looked at it. Neither side makes more
+/// of the hierarchy than its scripts look at.
+#[test]
+fn a_studio_only_seat_the_client_takes_out_as_its_folder_leaves_drives_nothing_until_it_is_back() {
+    let (project, root) = studio_project("studio-seat-taken");
+    let snapshot = project.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json");
+    let more = r#",{"name":"Short","className":"Folder","parent":1},{"name":"First","className":"VehicleSeat","parent":16},{"name":"Second","className":"VehicleSeat","parent":16},{"name":"Long","className":"Folder","parent":1},{"name":"Inner","className":"Folder","parent":19},{"name":"First","className":"VehicleSeat","parent":20},{"name":"Second","className":"VehicleSeat","parent":20},{"name":"Whole","className":"Folder","parent":1},{"name":"Inner","className":"Folder","parent":23},{"name":"Cart","className":"VehicleSeat","parent":24},{"name":"Still","className":"Folder","parent":1},{"name":"Rim","className":"Part","parent":26},{"name":"Cart","className":"VehicleSeat","parent":26}]}"#;
+    let nodes = std::fs::read_to_string(&snapshot).unwrap();
+    std::fs::write(&snapshot, nodes.strip_suffix("]}").unwrap().to_string() + more).unwrap();
+    let dir = scratch("studio-seat-taken-run");
+    let script = r##"
+local Storage, Away = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage")
+local Heartbeat = game:GetService("RunService").Heartbeat
+local function Frames(Count) for _ = 1, Count do Heartbeat:Wait() end end
+local function Read(Short, Inner) return Short.First.ThrottleFloat, Short.Second.ThrottleFloat, Inner.First.ThrottleFloat, Inner.Second.ThrottleFloat end
+local function At(Seats) return Seats.Short[1], Seats.Short[2], Seats.Long[1], Seats.Long[2] end
+return {
+	Server = function()
+		local Short, Long, Whole, Still = Storage.Short, Storage.Long, Storage.Whole, Storage.Still
+		if SERVER then Read(Short, Long.Inner) end
+		task.wait(0.6)
+		-- (four frames each way: a write as the client hears of it would arrive two frames after the first folder is back)
+		Short.Parent, Long.Parent, Whole.Parent, Still.Parent = Away, Away, Away, Away
+		Frames(6)
+		Short.Parent, Whole.Parent, Still.Parent = Storage, Storage, Storage
+		Frames(24)
+		if SERVER then print("away", Read(Short, Long.Inner)) end
+		Long.Parent = Storage
+		Frames(40)
+		print("again", Read(Short, Long.Inner))
+		print("whole", Whole.Inner.Cart.ThrottleFloat)
+	end,
+	Client = function()
+		task.wait(0.3)
+		local Short, Long, Whole, Seats = Storage.Short, Storage.Long, Storage.Whole, {}
+		if LOOKED then Read(Short, Long.Inner) end
+		for Folder, Name in { [Short] = "Short", [Long] = "Long" } do
+			Folder.AncestryChanged:Once(function()
+				local Inside = if Folder == Long then Folder.Inner else Folder
+				local First, Second = Inside.First, Inside.Second
+				Seats[Name] = { First, Second }
+				First.ThrottleFloat = 0.75
+				First.Parent, Second.Parent = nil, nil
+				Second.ThrottleFloat = 0.75
+			end)
+		end
+		-- (an inner folder that leaves its copy before anything looks into it)
+		local Taken
+		Whole.AncestryChanged:Once(function()
+			local Inner = Whole.Inner
+			Inner.Parent = nil
+			Taken = Inner.Cart
+			Taken.ThrottleFloat = 0.75
+		end)
+		Frames(1)
+		while not Seats.Long do Heartbeat:Wait() end
+		while Long.Parent ~= Storage do Heartbeat:Wait() end
+		Frames(2)
+		local First, Second, Third, Fourth = At(Seats)
+		print("client back", First.ThrottleFloat, Second.ThrottleFloat, Third.ThrottleFloat, Fourth.ThrottleFloat, Taken.ThrottleFloat)
+		if SERVER then print("the same ones", Short.First == First, Short.Second == Second, Long.Inner.First == Third, Long.Inner.Second == Fourth) end
+		for _, Pair in Seats do Pair[1].ThrottleFloat, Pair[2].ThrottleFloat = 0.75, 0.25 end
+		Taken.ThrottleFloat = 0.75
+	end,
+}
+"##;
+    for case in 0..8 {
+        // (above the latency: the pair steps ahead)
+        let ahead = (case & 4 != 0).then_some("5");
+        let looks = [("SERVER", 1), ("LOOKED", 2)].map(|(name, bit)| (name, case & bit != 0));
+        let harness = dir.join(format!("Taken{case}.luau"));
+        std::fs::write(&harness, looks.iter().fold(script.to_string(), |script, (name, on)| script.replace(name, &on.to_string()))).unwrap();
+        let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "2.5", "--run-context", "loopback", "--latency", "4"].iter().map(|s| s.to_string()).collect();
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", ahead)]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let (done, emulator) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+        assert_eq!(emulator.engine.loopback().unwrap().bridge.ahead(), ahead.is_some());
+        let lines = lines(&done.summary);
+        for wanted in ["client print: client back 0 0 0 0 0", "server print: again 0.75 0.25 0.75 0.25", "server print: whole 0.75"] {
+            assert!(has(&lines, wanted), "{looks:?}, ahead {ahead:?}, no {wanted}: {lines:?}");
+        }
+        // (what the server never looked at stays where the client put it)
+        for (line, on) in [("server print: away 0 0 0 0", looks[0].1), ("client print: the same ones true true true true", looks[0].1)] {
+            assert_eq!(has(&lines, line), on, "{looks:?}, ahead {ahead:?}, {line}: {lines:?}");
+        }
+        let (_, server) = emulator.engine.peer_server().unwrap();
+        for side in [&server, &emulator.engine] {
+            let state = side.state.borrow();
+            let still = state.dom.find_child(crate::services::find_service(side, side.world().game, "ReplicatedStorage").unwrap(), b"Still").unwrap();
+            assert!(state.dom.children_of(still).is_empty(), "{looks:?}, ahead {ahead:?}: a side made what no script looked at");
+        }
+    }
+}
+
+/// A VehicleSeat of the place's Studio hierarchy whose folder left a client's view is heard again as it is back, with the server's inputs: from
+/// another player's PlayerGui, whether a script of the server never looked at it, or did there for the first time, out of the folder that came
+/// back in the frame it did, and out of a folder that stays in the PlayerGui, where the server first looked at it, by itself or in a folder. One the
+/// server first looks at there and takes elsewhere, out of the clients' view too, isn't in the folder that comes back.
+#[test]
+fn a_studio_only_seat_is_heard_again_however_its_folder_comes_back() {
+    let (project, root) = studio_project("studio-seat-views");
+    let snapshot = project.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json");
+    let more: String = ["Rack", "Bay", "Dock", "Loft", "Nook", "Shed", "Den"].iter().zip([16, 19, 22, 25, 28, 31, 34]).map(|(name, at)| {
+        format!(r#",{{"name":"{name}","className":"Folder","parent":1}},{{"name":"Shelf","className":"Folder","parent":{at}}},{{"name":"Cart","className":"VehicleSeat","parent":{}}}"#, at + 1)
+    }).collect();
+    let nodes = std::fs::read_to_string(&snapshot).unwrap();
+    std::fs::write(&snapshot, nodes.strip_suffix("]}").unwrap().to_string() + &more + "]}").unwrap();
+    let dir = scratch("studio-seat-views-run");
+    let script = r##"
+local Players, Storage = game:GetService("Players"), game:GetService("ReplicatedStorage")
+return {
+	Server = function()
+		local Rack, Bay, Dock, Loft, Nook, Shed, Den = Storage.Rack, Storage.Bay, Storage.Dock, Storage.Loft, Storage.Nook, Storage.Shed, Storage.Den
+		task.wait(0.5)
+		local Gui = Players:GetPlayerByUserId(41).PlayerGui
+		Rack.Parent, Bay.Parent, Dock.Parent = Gui, Gui, game:GetService("ServerStorage")
+		Loft.Parent, Nook.Parent, Shed.Parent, Den.Parent = Gui, Gui, Gui, Gui
+		task.wait(0.2)
+		local Gone, Lost = Shed.Shelf, Den.Shelf
+		Gone.Parent, Lost.Parent = game:GetService("ServerStorage"), game:GetService("ServerStorage")
+		Bay.Shelf.Cart.ThrottleFloat = 0.5
+		task.wait(0.1)
+		Rack.Parent, Bay.Parent, Dock.Parent = Storage, Storage, Storage
+		local Shelf, High, Low = Dock.Shelf, Loft.Shelf, Nook.Shelf.Cart
+		Shelf.Parent, High.Parent, Low.Parent = Storage, Storage, Storage
+		Shed.Parent, Den.Parent = Storage, Storage
+		task.wait(0.1)
+		Gone.Parent = workspace
+		task.wait(0.7)
+		print("driven", Rack.Shelf.Cart.ThrottleFloat, Bay.Shelf.Cart.ThrottleFloat, Shelf.Cart.ThrottleFloat, High.Cart.ThrottleFloat, Low.ThrottleFloat, Gone.Cart.ThrottleFloat)
+	end,
+	Client = function()
+		if Players.LocalPlayer.UserId ~= 93 then return end
+		local Seats = {}
+		for _, Name in { "Rack", "Bay", "Dock", "Loft", "Nook", "Shed" } do
+			local Folder = Storage:WaitForChild(Name)
+			if LOOKED then assert(Folder.Shelf.Cart) end
+			Folder.AncestryChanged:Once(function()
+				Seats[Name] = Folder.Shelf.Cart
+				Seats[Name].ThrottleFloat = 0.75
+			end)
+		end
+		task.wait(1.1)
+		print("back", Seats.Rack.ThrottleFloat, Seats.Bay.ThrottleFloat, Seats.Dock.ThrottleFloat, Seats.Loft.ThrottleFloat, Seats.Nook.ThrottleFloat, Seats.Shed.ThrottleFloat)
+		print("in", Seats.Rack:GetFullName(), Seats.Bay:GetFullName(), Seats.Dock:GetFullName())
+		print("out of the other's", Seats.Loft:GetFullName(), Seats.Nook:GetFullName(), Seats.Shed:GetFullName())
+		print("left there", #Storage.Shed:GetChildren(), #Storage.Den:GetChildren())
+		Seats.Rack.ThrottleFloat, Seats.Bay.ThrottleFloat, Seats.Dock.ThrottleFloat = 0.25, 0.75, 0.25
+		Seats.Loft.ThrottleFloat, Seats.Nook.ThrottleFloat, Seats.Shed.ThrottleFloat = 0.25, 0.5, 0.25
+	end,
+}
+"##;
+    for looked in ["false", "true"] {
+        let harness = dir.join(format!("Views-{looked}.luau"));
+        std::fs::write(&harness, script.replace("LOOKED", looked)).unwrap();
+        let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "1.9", "--run-context", "loopback", "--client-profile", r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#].iter().map(|s| s.to_string()).collect();
+        let (done, _) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+        let lines = lines(&done.summary);
+        for wanted in [
+            "back 0 0.5 0 0 0 0", "in ReplicatedStorage.Rack.Shelf.Cart ReplicatedStorage.Bay.Shelf.Cart ReplicatedStorage.Shelf.Cart",
+            "out of the other's ReplicatedStorage.Shelf.Cart ReplicatedStorage.Cart Workspace.Shelf.Cart", "left there 0 0",
+            "server print: driven 0.25 0.75 0.25 0.25 0.5 0.25",
+        ] {
+            assert!(lines.iter().any(|line| line.ends_with(wanted)), "looked {looked}, no {wanted}: {lines:?}");
+        }
+    }
+}
+
+/// A VehicleSeat of the place's Studio hierarchy whose Atomic model came back out of a client's streaming range stays unheard while the model is
+/// out of it, also as the server moves it within the model there, first looked at only then or known to it before, and is heard once the model
+/// streams in. (Where the client's copy of the seat is then isn't looked at.)
+#[test]
+fn a_studio_only_seat_moved_in_a_model_out_of_range_drives_once_that_streams_in() {
+    let (project, root) = studio_project("studio-seat-streamed");
+    let snapshot = project.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json");
+    let more = r#",{"name":"Rig","className":"Model","parent":2},{"name":"Shelf","className":"Folder","parent":16},{"name":"Cart","className":"VehicleSeat","parent":17},{"name":"Side","className":"Folder","parent":16},{"name":"Inner","className":"Folder","parent":19}]}"#;
+    let nodes = std::fs::read_to_string(&snapshot).unwrap();
+    std::fs::write(&snapshot, nodes.strip_suffix("]}").unwrap().to_string() + more).unwrap();
+    let dir = scratch("studio-seat-streamed-run");
+    let harness = |known: bool| {
+        let harness = dir.join(format!("Streamed{known}.luau"));
+        let text = r##"
+return {
+	Server = function(Context)
+		local function Place(Name, X, Parent)
+			local New = Instance.new("Part")
+			New.Name, New.Anchored, New.Position, New.Parent = Name, true, Vector3.new(X, 0, 0), Parent
+			return New
+		end
+		local Home, Far = Place("Home", 0, workspace), Place("Far", 5000, workspace)
+		local Rig = workspace.Rig
+		Rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		Context.Player.ReplicationFocus = Far
+		task.wait(.3)
+		if KNOWN then Rig.Shelf.Cart.Anchored = true end
+		Rig.Parent = game:GetService("ServerStorage")
+		task.wait(.2)
+		Place("Frame", 20, Rig)
+		Rig.Parent = workspace
+		task.wait(.2)
+		local Cart = Rig.Shelf.Cart
+		Cart.Anchored = true
+		Cart.Parent = Rig.Side.Inner
+		task.wait(.2)
+		workspace:SetAttribute("Do", "write")
+		task.wait(.2)
+		print("out of range", Cart.ThrottleFloat)
+		Context.Player.ReplicationFocus = Home
+		task.wait(.2)
+		workspace:SetAttribute("Do", "write again")
+		task.wait(.2)
+		print("streamed in", Cart.ThrottleFloat)
+	end,
+	Client = function()
+		if game:GetService("Players").LocalPlayer.UserId ~= 41 then return end
+		local Rig = workspace:WaitForChild("Rig")
+		local Seat = Rig.Shelf.Cart
+		workspace:GetAttributeChangedSignal("Do"):Connect(function()
+			print(workspace:GetAttribute("Do"), Rig.Parent, Seat:IsDescendantOf(workspace), Seat.Parent, Seat.ThrottleFloat)
+			Seat.ThrottleFloat += .5
+		end)
+	end,
+}
+"##;
+        std::fs::write(&harness, text.replace("KNOWN", &known.to_string())).unwrap();
+        harness
+    };
+    let (one, two) = (r#"[{"identity":{"userId":41}}]"#, r#"[{"identity":{"userId":41}},{"identity":{"userId":93}}]"#);
+    for (clients, known) in [(one, false), (one, true), (two, false), (two, true)] {
+        let words: Vec<String> = ["--harness", &harness(known).to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "2", "--run-context", "loopback", "--streaming", "128", "--client-profile", clients].iter().map(|s| s.to_string()).collect();
+        let (done, _) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+        let lines = lines(&done.summary);
+        for wanted in ["print: write nil false Inner 0", "server print: out of range 0", "server print: streamed in 0.5"] {
+            assert!(lines.iter().any(|line| line.ends_with(wanted)), "{clients}, known before: {known}, no {wanted}: {lines:?}");
+        }
+    }
+}
+
+/// [`run_pair`] of the project at `root`, and whether the pair stepped ahead
+fn run_pair_ahead(name: &str, harness: &str, root: &Path) -> (serde_json::Value, bool) {
+    let dir = scratch(name);
+    let file = dir.join("Pair.luau");
+    std::fs::write(&file, harness).unwrap();
+    let words: Vec<String> = ["--harness", &file.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "2", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+    let (done, emulator) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+    (done.summary, emulator.engine.loopback().unwrap().bridge.ahead())
+}
+
+/// A VehicleSeat goes unheard for as long as it is away, whatever the client's scripts look at in it or around it before they write, one of the
+/// place's Studio hierarchy too.
+#[test]
+fn a_look_into_a_vehicle_seat_that_is_away_does_not_make_it_heard() {
+    let (_project, root) = studio_project("seat-look");
+    let script = r##"
+local Storage, Away = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage")
+local Names = { "Descendants", "Child", "Children", "Clone", "Studio" }
+return {
+	Server = function()
+		local Cars, Seats = { Studio = Storage.Props }, { Studio = Storage.Props.Kart }
+		for _, Name in { "Descendants", "Child", "Children", "Clone" } do
+			local Car, Seat = Instance.new("Folder"), Instance.new("VehicleSeat")
+			Car.Name, Seat.Name, Seat.Anchored = Name, "Seat", true
+			Seat.Parent, Car.Parent, Cars[Name], Seats[Name] = Car, Storage, Car, Seat
+		end
+		local function Say(Title)
+			local Read = {}
+			for At, Name in Names do Read[At] = Seats[Name].ThrottleFloat end
+			print(Title, table.unpack(Read))
+		end
+		task.wait(0.5)
+		for _, Car in Cars do Car.Parent = Away end
+		task.wait(0.3)
+		Say("away")
+		for _, Car in Cars do Car.Parent = Storage end
+		task.wait(0.3)
+		Say("back")
+		task.wait(0.4)
+		Say("again")
+	end,
+	Client = function()
+		local Seats, Read = {}, {}
+		local Looks = {
+			Descendants = function(Car, Seat) for _, Item in Car:GetDescendants() do if Item == Seat then Item.ThrottleFloat = 0.75 end end end,
+			Child = function(_, Seat) if not Seat:FindFirstChild("Weld") then Seat.ThrottleFloat = 0.75 end end,
+			Children = function(_, Seat) if #Seat:GetChildren() == 0 then Seat.ThrottleFloat = 0.75 end end,
+			Clone = function(Car, Seat) if Car:Clone() then Seat.ThrottleFloat = 0.75 end end,
+			Studio = function(Car, Seat) if #Seat:GetDescendants() == 0 and Car:FindFirstChild("Kart") then Seat.ThrottleFloat = 0.75 end end,
+		}
+		for Name, Look in Looks do
+			local Car = Storage:WaitForChild(if Name == "Studio" then "Props" else Name)
+			Seats[Name] = Car:FindFirstChildWhichIsA("VehicleSeat")
+			Car.AncestryChanged:Once(function()
+				Look(Car, Seats[Name])
+				Read[Name] = Seats[Name].ThrottleFloat
+			end)
+		end
+		task.wait(1.2)
+		for _, Name in Names do
+			print(Name, "wrote", Read[Name], "and has", Seats[Name].ThrottleFloat)
+			Seats[Name].ThrottleFloat = 0.25
+		end
+	end,
+}
+"##;
+    for ahead in [None, Some("2")] {
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", ahead)]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let (summary, stepped_ahead) = run_pair_ahead("seat-look-run", script, &root);
+        assert_eq!(stepped_ahead, ahead.is_some());
+        let lines = lines(&summary);
+        for name in ["Descendants", "Child", "Children", "Clone", "Studio"] {
+            assert!(has(&lines, &format!("client print: {name} wrote 0.75 and has 0")), "ahead {ahead:?}, {name}: {lines:?}");
+        }
+        for wanted in ["server print: away 0 0 0 0 0", "server print: back 0 0 0 0 0", "server print: again 0.25 0.25 0.25 0.25 0.25"] {
+            assert!(has(&lines, wanted), "ahead {ahead:?}, no {wanted}: {lines:?}");
+        }
+    }
+}
+
+/// A VehicleSeat of the place's Studio hierarchy that the client took out as its folder left is heard again as that is back, also if the client has
+/// destroyed the folder it was in since, or its copy of the whole one, and whether a script of the server ever looked at it or not.
+#[test]
+fn a_studio_only_seat_is_heard_again_after_the_client_destroyed_its_folder() {
+    let (project, root) = studio_project("studio-seat-gone");
+    let snapshot = project.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json");
+    let more: String = ["Rack", "Bay", "Dock", "Loft"].iter().zip([16, 19, 22, 25]).map(|(name, at)| {
+        format!(r#",{{"name":"{name}","className":"Folder","parent":1}},{{"name":"Shelf","className":"Folder","parent":{at}}},{{"name":"Cart","className":"VehicleSeat","parent":{}}}"#, at + 1)
+    }).collect();
+    let nodes = std::fs::read_to_string(&snapshot).unwrap();
+    std::fs::write(&snapshot, nodes.strip_suffix("]}").unwrap().to_string() + &more + "]}").unwrap();
+    let script = r##"
+local Storage, Away = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage")
+return {
+	Server = function()
+		local Rack, Bay, Dock, Loft = Storage.Rack, Storage.Bay, Storage.Dock, Storage.Loft
+		assert(Rack.Shelf.Cart and Dock.Shelf.Cart)
+		task.wait(0.5)
+		Rack.Parent, Bay.Parent, Dock.Parent, Loft.Parent = Away, Away, Away, Away
+		task.wait(0.3)
+		Rack.Parent, Bay.Parent, Dock.Parent, Loft.Parent = Storage, Storage, Storage, Storage
+		task.wait(0.7)
+		print("driven", Rack.Shelf.Cart.ThrottleFloat, Bay.Shelf.Cart.ThrottleFloat, Dock.Shelf.Cart.ThrottleFloat, Loft.Shelf.Cart.ThrottleFloat)
+	end,
+	Client = function()
+		local Seats = {}
+		for _, Name in { "Rack", "Bay", "Dock", "Loft" } do
+			local Folder = Storage:WaitForChild(Name)
+			Folder.AncestryChanged:Once(function()
+				local Shelf = Folder.Shelf
+				local Cart = Shelf.Cart
+				Seats[Name], Cart.Parent = Cart, workspace
+				if Name == "Rack" or Name == "Bay" then Shelf:Destroy() else Folder:Destroy() end
+				Cart.ThrottleFloat = 0.75
+			end)
+		end
+		task.wait(1.2)
+		print("back", Seats.Rack.ThrottleFloat, Seats.Bay.ThrottleFloat, Seats.Dock.ThrottleFloat, Seats.Loft.ThrottleFloat)
+		for _, Seat in Seats do Seat.ThrottleFloat = 0.25 end
+	end,
+}
+"##;
+    for ahead in [None, Some("2")] {
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", ahead)]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let (summary, stepped_ahead) = run_pair_ahead("studio-seat-gone-run", script, &root);
+        assert_eq!(stepped_ahead, ahead.is_some());
+        let lines = lines(&summary);
+        for wanted in ["client print: back 0 0 0 0", "server print: driven 0.25 0.25 0.25 0.25"] {
+            assert!(has(&lines, wanted), "ahead {ahead:?}, no {wanted}: {lines:?}");
+        }
+    }
+}
+
+/// A client's first write to a VehicleSeat of the place's Studio hierarchy that arrives as the server has its folder out is lost, but the seat
+/// stays one: it drives once the folder is back. One the server first looks at after a call in the frame of the return has the server's
+/// inputs in that call already, and what the client writes there counts, also if the folder came back inside something new, or moves on after the
+/// call, by itself or without the folder it came back in. A call the server
+/// makes before the seat's own folder is back is one while the seat is away: what the client writes there is gone.
+#[test]
+fn a_studio_only_seat_named_around_a_move_of_its_folder_stays_one() {
+    let (project, root) = studio_project("studio-seat-around");
+    let snapshot = project.join(crate::project::SNAPSHOTS_DIR).join("Lobby.json");
+    let more = r#",{"name":"Rack","className":"Folder","parent":1},{"name":"Shelf","className":"Folder","parent":16},{"name":"Cart","className":"VehicleSeat","parent":17},{"name":"Bay","className":"Folder","parent":1},{"name":"Cab","className":"VehicleSeat","parent":19},{"name":"Bin","className":"Folder","parent":1},{"name":"Van","className":"VehicleSeat","parent":21},{"name":"Dock","className":"Folder","parent":1},{"name":"Truck","className":"VehicleSeat","parent":23},{"name":"Hall","className":"Folder","parent":1},{"name":"Bus","className":"VehicleSeat","parent":25},{"name":"Yard","className":"Folder","parent":1},{"name":"Inner","className":"Folder","parent":27},{"name":"Tram","className":"VehicleSeat","parent":28}]}"#;
+    let nodes = std::fs::read_to_string(&snapshot).unwrap();
+    std::fs::write(&snapshot, nodes.strip_suffix("]}").unwrap().to_string() + more).unwrap();
+    let dir = scratch("studio-seat-around-run");
+    let harness = dir.join("Around.luau");
+    std::fs::write(&harness, r##"
+local Storage, Away = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage")
+local Players, Heartbeat = game:GetService("Players"), game:GetService("RunService").Heartbeat
+return {
+	Server = function()
+		local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+		local Props, Rack, Call = Storage.Props, Storage.Rack, Instance.new("RemoteFunction")
+		Call.Name, Call.Parent = "Call", Storage
+		local Bay, Bin, Outer = Storage.Bay, Storage.Bin, Instance.new("Folder")
+		local Dock, Hall, Yard = Storage.Dock, Storage.Hall, Storage.Yard
+		Outer.Name, Outer.Parent = "Outer", Storage
+		task.wait(0.4)
+		Bay.Parent, Bin.Parent, Outer.Parent, Dock.Parent, Hall.Parent, Yard.Parent = Away, Away, Away, Away, Away, Away
+		workspace:SetAttribute("Do", "write")
+		for _ = 1, 2 do Heartbeat:Wait() end
+		Rack.Parent = Away
+		task.wait(0.3)
+		Rack.Parent = Storage
+		task.wait(0.3)
+		workspace:SetAttribute("Do", "write again")
+		task.wait(0.3)
+		print("crossed", Rack.Shelf.Cart.ThrottleFloat)
+		Props.Parent = Away
+		task.wait(0.3)
+		Props.Parent = Storage
+		task.spawn(function() print("in the call", Call:InvokeClient(Player)) end)
+		local Kart = Props.Kart
+		task.wait(0.4)
+		print("called", Kart.ThrottleFloat)
+		workspace:SetAttribute("Do", "say")
+		task.wait(0.3)
+		local Map = Instance.new("Model")
+		Map.Name = "Map"
+		Bay.Parent = Map
+		Map.Parent = Storage
+		task.spawn(function() print("in the call, inside a new model", Call:InvokeClient(Player, "Cab")) end)
+		local Cab = Bay.Cab
+		Outer.Parent = Storage
+		task.spawn(function() Call:InvokeClient(Player, "Van") end)
+		Bin.Parent = Outer
+		local Van = Bin.Van
+		task.wait(0.4)
+		print("called, inside a new model", Cab.ThrottleFloat, "before its folder was back", Van.ThrottleFloat)
+		workspace:SetAttribute("Do", "say both")
+		task.wait(0.2)
+		local Later, Case = Instance.new("Folder"), Instance.new("Folder")
+		Later.Name, Case.Name = "Later", "Case"
+		Dock.Parent = Storage
+		task.spawn(function() print("in the call, before it moves on", Call:InvokeClient(Player, "Truck")) end)
+		Later.Parent = Storage
+		Dock.Parent = Later
+		Hall.Parent = Case
+		Case.Parent = Storage
+		task.spawn(function() print("in the call, before it moves out", Call:InvokeClient(Player, "Bus")) end)
+		Hall.Parent = Storage
+		Yard.Parent = Storage
+		task.spawn(function() print("in the call, one folder further down", Call:InvokeClient(Player, "Tram")) end)
+		local Deep = Yard.Inner
+		Deep.Parent = Later
+		local Truck, Bus, Tram = Dock.Truck, Hall.Bus, Deep.Tram
+		task.wait(0.4)
+		print("moved on", Truck.ThrottleFloat, Bus.ThrottleFloat, Tram.ThrottleFloat)
+		workspace:SetAttribute("Do", "say moved")
+	end,
+	Client = function()
+		local Props, Rack = Storage.Props, Storage.Rack
+		local Kart, Cart, Seats = Props.Kart, Rack.Shelf.Cart, {Cab = Storage.Bay.Cab, Van = Storage.Bin.Van}
+		Seats.Truck, Seats.Bus, Seats.Tram = Storage.Dock.Truck, Storage.Hall.Bus, Storage.Yard.Inner.Tram
+		for _, Seat in Seats do Seat.Parent.AncestryChanged:Once(function() Seat.ThrottleFloat = 0.75 end) end
+		local function Count(Parent, Name)
+			local Found = 0
+			for _, Child in Parent:GetChildren() do if Child.Name == Name then Found += 1 end end
+			return Found
+		end
+		Props.AncestryChanged:Connect(function() if not Props.Parent then Kart.ThrottleFloat = 0.75 end end)
+		Storage:WaitForChild("Call").OnClientInvoke = function(Name)
+			local Seat = Seats[Name] or Kart
+			local Had = Seat.ThrottleFloat
+			Seat.ThrottleFloat = 0.375
+			return Had
+		end
+		workspace:GetAttributeChangedSignal("Do"):Connect(function()
+			local Do = workspace:GetAttribute("Do")
+			if Do == "write" then Cart.ThrottleFloat = 0.5
+			elseif Do == "write again" then Cart.ThrottleFloat = 0.25
+			elseif Do == "say both" then print("both", Seats.Cab.ThrottleFloat, Seats.Van.ThrottleFloat, Seats.Cab:GetFullName(), Seats.Van:GetFullName())
+			elseif Do == "say moved" then print("moved", Seats.Truck.ThrottleFloat, Seats.Bus.ThrottleFloat, Seats.Tram.ThrottleFloat, Seats.Truck:GetFullName(), Seats.Bus:GetFullName(), Seats.Tram:GetFullName())
+			else print("say", Count(Props, "Kart"), Count(Rack, "Shelf"), Count(Rack.Shelf, "Cart"), Kart.ThrottleFloat, Cart.ThrottleFloat) end
+		end)
+	end,
+}
+"##).unwrap();
+    for (ahead, latency) in [(None, None), (None, Some("4")), (Some("2"), None)] {
+        let mut words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "4.4", "--run-context", "loopback"].iter().map(|s| s.to_string()).collect();
+        words.extend(latency.iter().flat_map(|latency| ["--latency".to_string(), latency.to_string()]));
+        let job = crate::env_track::Job::new([("R_ENGINE_LOOPBACK_CLIENT_LATENCY", ahead)]).unwrap();
+        let _here = crate::env_track::enter(Some(job));
+        let (done, _) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+        let lines = lines(&done.summary);
+        for wanted in [
+            "server print: crossed 0.25", "server print: in the call 0", "server print: called 0.375", "client print: say 1 1 1 0.375 0.25",
+            "server print: in the call, inside a new model 0", "server print: called, inside a new model 0.375 before its folder was back 0",
+            "client print: both 0.375 0 ReplicatedStorage.Map.Bay.Cab ReplicatedStorage.Outer.Bin.Van",
+            "server print: in the call, before it moves on 0", "server print: in the call, before it moves out 0", "server print: in the call, one folder further down 0",
+            "server print: moved on 0.375 0.375 0.375",
+            "client print: moved 0.375 0.375 0.375 ReplicatedStorage.Later.Dock.Truck ReplicatedStorage.Hall.Bus ReplicatedStorage.Later.Inner.Tram",
+        ] {
+            assert!(has(&lines, wanted), "ahead {ahead:?}, latency {latency:?}, no {wanted}: {lines:?}");
+        }
+    }
+}
+
+/// A client that goes on after its player was kicked, by the server or by itself, drives nothing more once its connection is closed (a second
+/// after the server's Kick): none of what it writes to a VehicleSeat's inputs goes out, waits for an answer or pairs a seat of the place's
+/// Studio hierarchy that it first writes to then.
+#[test]
+fn a_kicked_client_forgets_what_it_writes_to_a_vehicle_seat() {
+    let (_project, root) = studio_project("studio-seat-kick");
+    let dir = scratch("studio-seat-kick-run");
+    let script = r##"
+local Storage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+return {
+	Server = function()
+		local Player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+		local Seat = Instance.new("VehicleSeat")
+		Seat.Name, Seat.Parent = "Seat", Storage
+		task.wait(0.5)
+		print("driven", Seat.ThrottleFloat > 0)
+		if SERVER then Player:Kick() end
+	end,
+	Client = function()
+		local Seat, Kart = Storage:WaitForChild("Seat"), Storage.Props.Kart
+		task.delay(0.5, function() if not SERVER then Players.LocalPlayer:Kick() end end)
+		for Count = 1, 150 do
+			Seat.ThrottleFloat = Count / 256
+			if Count > 110 then Kart.ThrottleFloat = Count / 256 end
+			game:GetService("RunService").Heartbeat:Wait()
+		end
+		print("wrote", Seat.ThrottleFloat, Kart.ThrottleFloat)
+	end,
+}
+"##;
+    for (by, latency) in [("true", "1"), ("true", "6"), ("false", "1"), ("false", "6")] {
+        let harness = dir.join(format!("Kick-{by}-{latency}.luau"));
+        std::fs::write(&harness, script.replace("SERVER", by)).unwrap();
+        let words: Vec<String> = ["--harness", &harness.to_string_lossy(), "--roots", &root.to_string_lossy(), "--seconds", "2.8", "--run-context", "loopback", "--latency", latency].iter().map(|s| s.to_string()).collect();
+        let (done, emulator) = run::execute(&run::parse(&words, false).unwrap(), &Host::default(), false).unwrap();
+        let lines = lines(&done.summary);
+        for wanted in ["server print: driven true", "client print: wrote 0.5859375 0.5859375"] {
+            assert!(has(&lines, wanted), "by the server {by}, latency {latency}, no {wanted}: {lines:?}");
+        }
+        let bridge = emulator.engine.loopback().unwrap().bridge.clone();
+        assert!(bridge.cut.get(), "by the server {by}, latency {latency}: {lines:?}");
+        let client = bridge.client.borrow().upgrade().unwrap();
+        let mut state = client.state.borrow_mut();
+        assert!(state.ownership.driven.is_empty() && state.ownership.driving.is_empty(), "by the server {by}, latency {latency}: {} waiting", state.ownership.driving.len());
+        let seat = client.reflection.class_id("VehicleSeat").unwrap();
+        let kart = state.dom.instances_of_class(seat).into_iter().find(|&seat| state.dom.at(seat).name.as_bytes() == b"Kart").unwrap();
+        assert!(bridge.ids.borrow().to_server.get(kart).is_none(), "by the server {by}, latency {latency}: paired after the kick");
+    }
 }
 
 /// After the join every change the server makes in the replicated containers arrives at the client's next frame, as its
@@ -7364,6 +8016,7 @@ fn a_rig_in_a_bundle_waiting_in_the_workspace_is_sized_as_it_is_imported() {
         drop(emulator);
     }
 }
+
 
 /// CollectionService lists what waiting bundles hold as the game has them in place: GetTagged imports first the waiting bundles
 /// whose instances carry the tag (and none other), GetAllTags those carrying any tag, on either side; a placeholder passed to

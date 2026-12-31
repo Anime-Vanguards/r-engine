@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::dom::StudioNode;
-use crate::loopback::replicate::in_engine::Change;
+use crate::loopback::replicate::in_engine::{Change, Log};
 
 /// A side on a thread of its own: what it made of the snapshot since the last boundary, for the other side ([`exchange`])
 #[doc(hidden)]
@@ -22,6 +22,10 @@ pub fn take_other(end: &Endpoint, fresh: Vec<(InstanceId, (InstanceId, u32))>) {
 pub fn materialized(engine: &Engine, id: InstanceId, before: usize) {
     let Some(endpoint) = engine.loopback.borrow().clone() else { return };
     let mut state = engine.state.borrow_mut();
+    // (what a client makes in what its server has taken out is out too, and a seat stays one of them whoever looks into it:
+    // world/ownership.rs `taken_out`)
+    let away = state.ownership.unheard.contains(&id);
+    if away && !state.ownership.is_seat(&state.dom, id) { state.ownership.unheard.remove(&id); }
     let Some(instance) = state.dom.get(id) else { return };
     if instance.children.len() <= before {
         return;
@@ -36,7 +40,11 @@ pub fn materialized(engine: &Engine, id: InstanceId, before: usize) {
     let ahead = endpoint.bridge.ahead();
     let filter = endpoint.bridge.filter.borrow();
     let mut lazy = endpoint.lazy.borrow_mut();
+    // (VehicleSeats first looked at in the frame their folder comes back in came back with it: the client may have written its own)
+    let back = server && state.loopback_log.as_ref().is_some_and(Log::has_back);
     for child in made {
+        let seats = state.ownership.is_or_has_seats(state.dom.at(child));
+        if away && seats { state.ownership.unheard.insert(child); }
         // (what stays on the server: the client makes none of its own either, project.rs materialize)
         if server && filter.as_ref().is_some_and(|filter| filter.withheld.holds(&state, &engine.reflection, child)) {
             continue;
@@ -54,6 +62,8 @@ pub fn materialized(engine: &Engine, id: InstanceId, before: usize) {
                 }
                 if server {
                     state.dom.at_mut(child).flags |= flags::REPLICATED | flags::SENT;
+                    if seats { endpoint.hidden.borrow_mut().made_under(id, child); }
+                    if back && seats && let Some(log) = state.loopback_log.as_mut() { log.made_under(id, child); }
                 }
             }
             // (a bundle's instance the client has a copy of already: copy_import sent it)

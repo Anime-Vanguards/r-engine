@@ -28,7 +28,7 @@ pub const BUNDLE_ROOT: u16 = 1 << 10;
 pub const REPLICATED: u16 = 1 << 11;
 /// The loopback client has (or is sent) a copy of it
 pub const SENT: u16 = 1 << 12;
-/// It left the replicated containers after it was sent: what it holds is sent again when it comes back
+/// It left the replicated containers after it was sent (a VehicleSeat also before): what it holds is sent again when it comes back
 pub const STALE: u16 = 1 << 13;
 /// The spatial index holds it (world/broadphase.rs): its writes go into [`super::Watch`]'s log
 pub const INDEXED: u16 = 1 << 14;

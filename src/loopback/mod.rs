@@ -267,6 +267,7 @@ fn connect(server_lua: &Lua, server: &Rc<Engine>, client_lua: &Lua, client: &Rc<
     *bridge.server.borrow_mut() = Some((server_lua.weak(), Rc::downgrade(server)));
     *client.loopback.borrow_mut() = Some(Rc::new(Endpoint::new(Side::Client, bridge)));
     if client.options.physics { client.state.borrow_mut().ownership.client = Some(Rc::downgrade(bridge)); }
+    crate::session::world::ownership::count_seats(client);
     client.state.borrow_mut().output.side = Some(Side::Client.name());
     remotes::install(client_lua, client, Side::Client).map_err(|error| error.to_string())?;
     let client_player = client.world().local_player.ok_or("the client has no local player")?;

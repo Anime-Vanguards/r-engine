@@ -124,5 +124,31 @@
 			"line": "server: a client gets its player back, Seated is off on the server, a loose seat of the server's, the server hears its Touched: before true, after true",
 			"why": "Studio's server hears the seat's Touched again when the client has its character back; r-engine's doesn't"
 		}
+	],
+	"studio_vehicle_seat_input": [
+		{
+			"line": "client: the server took it out, back: the client's copy is in Workspace, MaxSpeed 25",
+			"why": "In Studio the client's copy of a seat that comes back reads the server's MaxSpeed again, though no script on the server ever wrote it (25, its default), in place of the 77 the client gave its copy. r-engine's server sends a copy that comes back the values it stores, and of those it doesn't store only a VehicleSeat's four inputs, so MaxSpeed stays 77 there."
+		},
+		{
+			"line": "client: the server took it out, written again: the client's copy is in Workspace, MaxSpeed 25",
+			"why": "The same seat 0.4 s later: MaxSpeed 77 here, 25 in Studio."
+		},
+		{
+			"line": "server: written in every frame: the server heard more once its folder had left true",
+			"why": "In Studio a write of the client is on its way as the folder leaves, and it counts though the seat is away as it arrives. In a probe's pair here the client's writes arrive in the frame they are made in, so none is on its way. With 4 frames each way it counts here too: a_vehicle_seat_that_was_away_has_the_servers_inputs (src/loopback_session_tests.rs)."
+		},
+		{
+			"line": "client: the client puts it in the folder later, back: the client's copy is in Top, MaxSpeed 25",
+			"why": "In Studio a copy the client put into its copy of the folder after the server took that folder out stays there as the folder comes back. r-engine's client takes every copy out of a folder that comes back, so it is in nil here. Its writes reach the server in both."
+		},
+		{
+			"line": "client: the client puts it in the folder later, written again: the client's copy is in Top, MaxSpeed 25",
+			"why": "The same seat 0.5 s later: in nil here, in the folder in Studio."
+		},
+		{
+			"line": "client: into a folder the client has destroyed, there: the client's copy is in Top, MaxSpeed 25",
+			"why": "The server moves the seat into a folder whose copy the client has destroyed. In Studio the client's copy goes into that destroyed folder, here to nil, as for any instance. Its writes reach the server in both."
+		}
 	]
 }

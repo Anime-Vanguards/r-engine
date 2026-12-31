@@ -685,7 +685,13 @@ pub fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::dis
         None => state.unresolved.written(copy, name),
     }
     let moved = told == Told::Moved;
-    if crate::dispatch::world::ownership::keeps_own_motion(state, reflection, copy, name, moved) {
+    if told == Told::Back {
+        state.ownership.unheard.remove(&copy);
+        // (a NaN that is there already is no change)
+        if state.dom.number(copy, name).is_some_and(f64::is_nan) && matches!(value, Value::Number(value) if value.is_nan()) { return }
+    }
+    // (what came back has the server's inputs, whatever is still on its way there: the answer to that sets them again, `drove`)
+    if told != Told::Back && state.ownership.outdated_input(copy, name) || crate::dispatch::world::ownership::keeps_own_motion(state, reflection, copy, name, moved) {
         return;
     }
     let Some(value) = crate::dispatch::world::ownership::buffer_write(state, reflection, copy, name, value, moved) else { return };
@@ -697,7 +703,7 @@ pub fn write_prop(state: &mut State, reflection: &Reflection, hooks: &crate::dis
         }
     }
     state.ownership.writing_replica_property = true;
-    if told != Told::Changed {
+    if matches!(told, Told::Silently | Told::Moved) {
         // (a model's stored pivot, which its server's PivotTo or ScaleTo wrote with no Changed of its own: its client hears WorldPivot,
         // as an unmodified Studio 0.751 play test's client does: recording parity-loopback/replicated_model_moves)
         if core::raw_set_unsignalled(state, reflection, hooks, copy, name, value) {
