@@ -9783,6 +9783,56 @@ fn rigid_physics_preserves_local_touches_and_restarts_named_singletons() {
     "#, 0.5);
 }
 
+/// A seat watches its touches from the start: its own first listener comes into the one of a block that lies in it already and hears
+/// nothing until they part. The block's first listener has that touch end and begin anew (Studio 0.751, a server's and a client's own
+/// parts: tools/parity/probes/loopback/studio_seat_touch_listener.luau).
+#[test]
+fn a_seats_first_listener_comes_into_a_touch_that_goes_on() {
+    check_with(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }, r#"
+        workspace.Gravity = 0
+        local post = game:GetService("RunService").PostSimulation
+        local function frames(n) for _ = 1, n do post:Wait() end end
+        local function make(class, x, z, anchored)
+            local it = Instance.new(class)
+            it.Size, it.Position, it.CanCollide, it.Anchored, it.Parent = Vector3.one * 4, Vector3.new(x, 100, z), false, anchored, workspace
+            return it
+        end
+        local z = 0
+        -- (what the first listener hears while they touch on)
+        for _, case in {
+            { "Seat", "seat", "TouchEnded", "" }, { "Seat", "seat", "Touched", "" }, { "Seat", "block", "TouchEnded", "TouchEnded" }, { "Seat", "block", "Touched", "Touched" },
+            { "VehicleSeat", "seat", "TouchEnded", "" }, { "VehicleSeat", "block", "TouchEnded", "TouchEnded" },
+        } do
+            for _, loose in { "block", "seat" } do
+                z += 20
+                local class, on, first, wanted = table.unpack(case)
+                local seat, block = make(class, 0, z, loose == "block"), make("Part", 2, z, loose == "seat")
+                local moved, listened = if loose == "seat" then seat else block, if on == "seat" then seat else block
+                moved:SetNetworkOwner(nil)
+                frames(4)
+                local heard = {}
+                local function listen(event) listened[event]:Connect(function(hit) assert(hit == seat or hit == block) table.insert(heard, event) end) end
+                local function said(what, right)
+                    frames(4)
+                    local text = table.concat(heard, " ")
+                    assert(text == right, `{class}, a loose {loose}, {first} of the {on}, {what}: {text}`)
+                    table.clear(heard)
+                end
+                listen(first)
+                said("the first listener", wanted)
+                listen(if first == "Touched" then "TouchEnded" else "Touched")
+                said("the other one", "")
+                moved.CFrame += Vector3.yAxis * 20
+                said("apart", "TouchEnded")
+                moved.CFrame -= Vector3.yAxis * 20
+                said("back", "Touched")
+                seat:Destroy()
+                block:Destroy()
+            end
+        end
+    "#, 8.0);
+}
+
 #[test]
 fn rigid_physics_touch_reentry_and_grid_moves_share_the_script_boundary() {
     check_with(Options { physics: true, mode: "play".into(), run_context: crate::RunContext::Server, local_player: false, ..Options::default() }, r#"

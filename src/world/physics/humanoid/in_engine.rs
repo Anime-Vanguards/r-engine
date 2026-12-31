@@ -40,6 +40,9 @@ pub struct Rig {
     pub floor_part: Option<InstanceId>,
     #[doc(hidden)]
     pub sensed_floor: Option<InstanceId>,
+    /// The seat it senses as the floor it stands on or is about to land on
+    #[doc(hidden)]
+    pub seat_below: Option<InstanceId>,
     #[doc(hidden)]
     pub floor_offset: Vec3,
     #[doc(hidden)]
@@ -152,6 +155,9 @@ pub struct Controllers {
     /// The swimmers a Jump pushed in this frame.
     #[doc(hidden)]
     pub pushes: Vec<InstanceId>,
+    /// The seats that became a Humanoid's floor in this step, each with its root, as [`super::events::Events::boarded`] has them
+    #[doc(hidden)]
+    pub landings: Vec<(InstanceId, InstanceId, bool)>,
 }
 
 impl Controllers {

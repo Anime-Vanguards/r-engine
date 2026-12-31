@@ -1626,7 +1626,8 @@ fn flush_log(server: &Engine, bridge: &Bridge, state: &mut State, log: &mut Log)
                             by_client.push((out.len(), player));
                         } else if bridge.player.get().is_some_and(|(own, _)| own == player) { continue; }
                     }
-                    let value = state.dom.raw_get(id, name).and_then(|value| super::wire::portable_property(reflection, class, name, value)).unwrap_or(Value::Nil);
+                    let value = state.dom.raw_get(id, name).filter(|value| !filter.kept_seat(state, id, name, value))
+                        .and_then(|value| super::wire::portable_property(reflection, class, name, value)).unwrap_or(Value::Nil);
                     writes += 1;
                     if let Value::Instance(target) = value
                         && !sent_and_replicated(state, target)
@@ -2023,6 +2024,7 @@ fn whole_state(state: &State, reflection: &Reflection, filter: &Filter, id: Inst
             && let Some(value) = super::wire::portable_property(reflection, class, name, value)
         {
             let silent = way == (Way::Whole { changed: false }) || state.cameras.is_view(name);
+            let value = if filter.kept_seat(state, id, name, &value) { Value::Nil } else { value };
             out.push(Msg::Prop { id, name, value, told: if silent { Told::Silently } else { Told::Changed } });
         }
     }

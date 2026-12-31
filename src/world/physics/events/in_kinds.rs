@@ -36,6 +36,9 @@ pub struct TouchNames {
     pub world_root: ClassId,
     #[doc(hidden)]
     pub part: ClassId,
+    /// Seat and VehicleSeat
+    #[doc(hidden)]
+    pub seats: [ClassId; 2],
 }
 
 impl TouchNames {
@@ -43,7 +46,9 @@ impl TouchNames {
     pub fn resolve(r: &Reflection) -> Option<Self> {
         Some(Self { begin: r.name_id("Touched")?, end: r.name_id("TouchEnded")?, can_touch: r.name_id("CanTouch")?,
             transmitter: r.class_id("TouchTransmitter")?, humanoid: r.class_id("Humanoid")?, model: r.class_id("Model")?,
-            world_root: r.class_id("WorldRoot")?, part: r.class_id("BasePart")? })
+            world_root: r.class_id("WorldRoot")?, part: r.class_id("BasePart")?,
+            seats: [r.class_id("Seat")?, r.class_id("VehicleSeat")?],
+        })
     }
 }
 
@@ -84,6 +89,12 @@ pub struct Touch {
     pub can_report: bool,
     sensor: bool,
     early_end_frame: Option<u64>,
+    /// Its events start over while the parts touch on ([`Touch::restart`]): a seat takes nobody for it
+    #[doc(hidden)]
+    pub resumed: bool,
+    /// CanTouch of an end went off meanwhile: once it is on again a seat takes who touches it still
+    #[doc(hidden)]
+    pub muted: bool,
 }
 
 impl Touch {
@@ -94,6 +105,7 @@ impl Touch {
             transitions.push((false, (self.parts[0], self.parts[1]), self.reported));
         }
         self.open = false;
+        self.resumed |= self.reported != 0;
         self.reported = 0;
     }
 }
@@ -121,6 +133,9 @@ pub struct TouchPairs {
     pub placements: Vec<usize>,
     #[doc(hidden)]
     pub transitions: Vec<(bool, PartPair, u8)>,
+    /// Those of the transitions that began a touch anew: for both ends and not resumed, or after CanTouch was off
+    #[doc(hidden)]
+    pub met: Vec<PartPair>,
 }
 
 impl TouchPairs {
@@ -157,7 +172,8 @@ impl TouchPairs {
                 touch.scheduled = true;
                 self.check.push(link.edge);
             }
-            if placement && touch.open && !touch.placement {
+            // (one whose events start over just then isn't open)
+            if placement && (touch.open || touch.resumed) && !touch.placement {
                 touch.placement = true;
                 self.placements.push(link.edge);
             }
@@ -191,6 +207,8 @@ impl TouchPairs {
             if report_now && touch.reported != BOTH_ENDS {
                 if touch.reported == 0 { touch.began = frame; }
                 self.transitions.push((true, (a, b), BOTH_ENDS ^ touch.reported));
+                let anew = touch.reported == 0 && !std::mem::take(&mut touch.resumed);
+                if std::mem::take(&mut touch.muted) || anew { self.met.push((a, b)); }
                 touch.reported = BOTH_ENDS;
             }
             touch.seen = frame;
@@ -210,7 +228,10 @@ impl TouchPairs {
         let early_end_frame = (!sensor && sample == TouchSample::Start).then_some(frame);
         if early_end_frame.is_some() { self.early_end_frame = early_end_frame; }
         let touch = Touch { parts, slots, seen: frame, began: frame, overlap: frame, scheduled: true, placement: false, open: true,
-            reported, can_report, sensor, early_end_frame };
+            reported, can_report, sensor, early_end_frame,
+            resumed: false,
+            muted: false,
+        };
         let edge = if let Some(i) = self.free.pop() {
             self.edges[i] = touch;
             i
@@ -220,7 +241,17 @@ impl TouchPairs {
         };
         for (end, i) in index.into_iter().enumerate() { self.adjacent[i].push(Link { edge, end }); }
         self.check.push(edge);
-        if report_now { self.transitions.push((true, (a, b), BOTH_ENDS)); }
+        if report_now {
+            self.transitions.push((true, (a, b), BOTH_ENDS));
+            self.met.push((a, b));
+        }
+    }
+
+    /// The part left the Workspace: what it touches when it is back it touches anew.
+    #[doc(hidden)]
+    pub fn left(&mut self, part: InstanceId) {
+        let Some(links) = self.adjacent.get(part.index as usize) else { return };
+        for link in links { self.edges[link.edge].resumed = false; }
     }
 
     #[doc(hidden)]

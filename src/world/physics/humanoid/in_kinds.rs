@@ -12,6 +12,8 @@ pub struct Names {
     #[doc(hidden)]
     pub material: NameId, #[doc(hidden)] pub floor: NameId, #[doc(hidden)] pub air: EnumItemId, #[doc(hidden)] pub gravity: NameId, #[doc(hidden)] pub group: NameId,
     #[doc(hidden)]
+    pub can_touch: NameId,
+    #[doc(hidden)]
     pub seat: crate::ClassId, #[doc(hidden)] pub vehicle_seat: crate::ClassId, #[doc(hidden)] pub truss: crate::ClassId,
     #[doc(hidden)]
     pub body_force: crate::ClassId, #[doc(hidden)] pub body_thrust: crate::ClassId, #[doc(hidden)] pub body_movers: [crate::ClassId; 5],
@@ -25,6 +27,7 @@ impl Names {
         Some(Self { strafing: r.name_id("UseStrafingAnimations")?, size: r.name_id("Size")?, hip: r.name_id("HipHeight")?, walk_speed: r.name_id("WalkSpeed")?,
             auto_rotate: r.name_id("AutoRotate")?, slope: r.name_id("MaxSlopeAngle")?, material: r.name_id("Material")?,
             floor: r.name_id("FloorMaterial")?, air: r.enum_item("Material", "Air")?, gravity: r.name_id("Gravity")?, group: r.name_id("CollisionGroupId")?,
+            can_touch: r.name_id("CanTouch")?,
             seat: r.class_id("Seat")?, vehicle_seat: r.class_id("VehicleSeat")?, truss: r.class_id("TrussPart")?,
             body_force: r.class_id("BodyForce")?, body_thrust: r.class_id("BodyThrust")?,
             body_movers: [r.class_id("BodyVelocity")?, r.class_id("BodyPosition")?, r.class_id("BodyGyro")?, r.class_id("BodyAngularVelocity")?, r.class_id("RocketPropulsion")?],

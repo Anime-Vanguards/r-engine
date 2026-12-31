@@ -23,9 +23,13 @@ pub fn withdraw_part(state: &mut State, r: &Reflection, part: InstanceId, enteri
     if let Some(scene) = &mut state.physics {
         // Studio 0.747 touch-inline-mutations: leaving and re-entering within one callback
         // ends the observed touch. A same-Workspace reparent keeps it open.
-        if !entering && scene.events.touches.has_open(part) {
-            scene.events.reset_part(part);
-            scene.events.changed_parts.push(part);
+        if !entering {
+            if scene.events.touches.has_open(part) {
+                scene.events.reset_part(part);
+                scene.events.changed_parts.push(part);
+            }
+            // (also those whose events start over just then, which aren't open)
+            scene.events.touches.left(part);
         }
         if let Some(body) = scene.bodies.find(part) {
             scene.withdraw_published(body);

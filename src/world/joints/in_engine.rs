@@ -2642,7 +2642,7 @@ fn store_weld(state: &mut State, reflection: &Reflection, setup: &Setup, weld: I
     }
     let enabled = state.dom.boolean(weld, setup.enabled) != Some(false);
     if core::raw_set_silent(state, reflection, weld, setup.cframe0, frame::cframe_value(&offset)) {
-        crate::loopback::replicate::tell_quietly(state, weld, setup.cframe0);
+        crate::loopback::replicate::tell(state, weld, setup.cframe0, true);
     }
     core::raw_set_silent(state, reflection, weld, setup.weld_state, Value::Number(if enabled { 3.0 } else { 2.0 }));
 }

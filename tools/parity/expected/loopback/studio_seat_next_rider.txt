@@ -1,0 +1,138 @@
+# engine: Roblox Studio 0.751.0.7511608, a Studio play test's server and its client (a Script and a LocalScript of an own place, script identity 2; Workspace.SignalBehavior Deferred; settings().Rendering.QualityLevel Level21, the client's view 2734x1217), three sessions agree on every line, recording studio_seat_next_rider-2026-12-30
+# frame time: server / client, over 3 seconds just after each session's lines, one after the other: 103.0 fps (mean 9.7 ms, sd 1.3 ms, 6.7-16.0 ms) / 105.4 fps (mean 9.5 ms, sd 1.2 ms, 7.0-13.0 ms), 102.8 fps (mean 9.7 ms, sd 1.4 ms, 6.0-22.1 ms) / 96.0 fps (mean 10.4 ms, sd 1.3 ms, 6.5-15.0 ms), 96.8 fps (mean 10.3 ms, sd 1.3 ms, 7.0-15.9 ms) / 98.7 fps (mean 10.1 ms, sd 1.4 ms, 7.0-14.9 ms)
+# collected: an AI agent (Claude Code) opened a place with the probe's two scripts in an unmodified Studio, through a Studio plugin that calls documented scripting APIs only, started the play test, and read what both scripts printed from LogService:GetLogHistory() on the client
+# captured: 2026-12-30
+server: Disabled on and off, in PreSimulation: before, the first sits
+server:   at once: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: Disabled on and off, in Heartbeat: before, the first sits
+server:   at once: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One none false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: Disabled on and off, the second comes, in PreSimulation: before, the first sits
+server:   at once: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: Disabled on and off, the second comes, in Heartbeat: before, the first sits
+server:   at once: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One none false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: the second comes, Disabled on and off, in PreSimulation: before, the first sits
+server:   at once: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: the second comes, Disabled on and off, in Heartbeat: before, the first sits
+server:   at once: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One none false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: Disabled on, the second comes, in PreSimulation: before, the first sits
+server:   at once: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: Disabled on, the second comes, in Heartbeat: before, the first sits
+server:   at once: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One none false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: Disabled on and off, Sit(second), in PreSimulation: before, the first sits
+server:   at once: Occupant Two, welds 1, One SeatPart false, Two SeatPart true
+server:   step 1: Occupant Two, welds 1, One SeatPart false, Two SeatPart true
+server:   step 2: Occupant Two, welds 1, One none false, Two SeatPart true
+server:   step 3: Occupant Two, welds 1, One none false, Two SeatPart true
+server:   later: Occupant Two, welds 1, One none false, Two SeatPart true
+server: Disabled on and off, Sit(second), in Heartbeat: before, the first sits
+server:   at once: Occupant Two, welds 1, One SeatPart false, Two SeatPart true
+server:   step 1: Occupant Two, welds 1, One none false, Two SeatPart true
+server:   step 2: Occupant Two, welds 1, One none false, Two SeatPart true
+server:   step 3: Occupant Two, welds 1, One none false, Two SeatPart true
+server:   later: Occupant Two, welds 1, One none false, Two SeatPart true
+server: Disabled on, Sit(second), in PreSimulation: before, the first sits
+server:   at once: Occupant Two, welds 1, One SeatPart false, Two SeatPart true
+server:   step 1: Occupant Two, welds 1, One SeatPart false, Two SeatPart true
+server:   step 2: Occupant Two, welds 1, One none false, Two SeatPart true
+server:   step 3: Occupant Two, welds 1, One none false, Two SeatPart true
+server:   later: Occupant Two, welds 1, One none false, Two SeatPart true
+server: Disabled on, Sit(second), in Heartbeat: before, the first sits
+server:   at once: Occupant Two, welds 1, One SeatPart false, Two SeatPart true
+server:   step 1: Occupant Two, welds 1, One none false, Two SeatPart true
+server:   step 2: Occupant Two, welds 1, One none false, Two SeatPart true
+server:   step 3: Occupant Two, welds 1, One none false, Two SeatPart true
+server:   later: Occupant Two, welds 1, One none false, Two SeatPart true
+server: Disabled on and off, Sit(first), in PreSimulation: before, the first sits
+server:   at once: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: Disabled on and off, Sit(first), in Heartbeat: before, the first sits
+server:   at once: Occupant none, welds 0, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One none false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: the first's Sit off, the second comes, in PreSimulation: before, the first sits
+server:   at once: Occupant One, welds 1, One SeatPart false, Two none false
+server:   step 1: Occupant One, welds 1, One SeatPart false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: the first's Sit off, the second comes, in Heartbeat: before, the first sits
+server:   at once: Occupant One, welds 1, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One none false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: the first's Sit off, Sit(second), in PreSimulation: before, the first sits
+server:   at once: Occupant One, welds 1, One SeatPart false, Two none false
+server:   step 1: Occupant One, welds 1, One SeatPart false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: the first's Sit off, Sit(second), in Heartbeat: before, the first sits
+server:   at once: Occupant One, welds 1, One SeatPart false, Two none false
+server:   step 1: Occupant none, welds 0, One none false, Two none false
+server:   step 2: Occupant none, welds 0, One none false, Two none false
+server:   step 3: Occupant none, welds 0, One none false, Two none false
+server:   later: Occupant none, welds 0, One none false, Two none false
+server: Seat, nobody sits, the second comes: Two sits
+server: Seat, nobody sits, Disabled on and off, the second comes: Two sits
+server: Seat, the first sits, Disabled on and off, 0.1 s later the second comes: nobody sits
+server: Seat, the first sits, the first's Sit off, 0.1 s later the second comes: nobody sits
+server: Seat, the first sits, Disabled on and off, 1 s later the second comes: nobody sits
+server: Seat, the first sits, the first's Sit off, 1 s later the second comes: nobody sits
+server: Seat, the first sits, Disabled on and off, 2.7 s later the second comes: nobody sits
+server: Seat, the first sits, the first's Sit off, 2.7 s later the second comes: nobody sits
+server: Seat, the first sits, Disabled on and off, 3.3 s later the second comes: Two sits
+server: Seat, the first sits, the first's Sit off, 3.3 s later the second comes: Two sits
+server: Seat, the first sits, the first's Sit off, 1 s later Sit(second): Two sits
+server: Seat, the first sits, the first goes far away, 1 s later the second comes: nobody sits
+server: Seat, the first sits, the first's Sit off, 1 s later the second comes to another seat: Two sits
+server: VehicleSeat, nobody sits, the second comes: Two sits
+server: VehicleSeat, nobody sits, Disabled on and off, the second comes: Two sits
+server: VehicleSeat, the first sits, Disabled on and off, 0.1 s later the second comes: nobody sits
+server: VehicleSeat, the first sits, the first's Sit off, 0.1 s later the second comes: nobody sits
+server: VehicleSeat, the first sits, Disabled on and off, 1 s later the second comes: nobody sits
+server: VehicleSeat, the first sits, the first's Sit off, 1 s later the second comes: nobody sits
+server: VehicleSeat, the first sits, Disabled on and off, 2.7 s later the second comes: nobody sits
+server: VehicleSeat, the first sits, the first's Sit off, 2.7 s later the second comes: nobody sits
+server: VehicleSeat, the first sits, Disabled on and off, 3.3 s later the second comes: Two sits
+server: VehicleSeat, the first sits, the first's Sit off, 3.3 s later the second comes: Two sits
+server: VehicleSeat, the first sits, the first's Sit off, 1 s later Sit(second): Two sits
+server: VehicleSeat, the first sits, the first goes far away, 1 s later the second comes: nobody sits
+server: VehicleSeat, the first sits, the first's Sit off, 1 s later the second comes to another seat: Two sits

@@ -41,6 +41,19 @@ pub struct Events {
     /// A listening Humanoid or a part of its character moved since [`refresh_limbs`] last looked
     #[doc(hidden)]
     pub limbs_moved: bool,
+    /// The Workspace's Seats and VehicleSeats: watched as limbs are, for who sits down on touching one (world/physics/humanoid/seat.rs)
+    #[doc(hidden)]
+    pub seats: FxHashSet<InstanceId>,
+    /// Seats that came into the Workspace or left it since [`refresh_seats`] last looked
+    #[doc(hidden)]
+    pub seats_moved: Vec<InstanceId>,
+    /// [`refresh_seats`] has looked at every seat there was
+    #[doc(hidden)]
+    pub seats_listed: bool,
+    /// Who may sit down after this step: each seat with a part that began to touch it, or with the root of a Humanoid that senses it as
+    /// its floor now, and which of the two
+    #[doc(hidden)]
+    pub boarded: Vec<(InstanceId, InstanceId, bool)>,
     #[doc(hidden)]
     pub touches: TouchPairs,
     /// A loopback session's touches of the parts a player owns
@@ -55,14 +68,25 @@ impl Events {
             deferred_touches: false, spent: Vec::new(), changed_parts: Vec::new(),
             interested: FxHashSet::default(), humanoids: FxHashSet::default(), limbs: FxHashMap::default(),
             limbs_moved: false, touches: TouchPairs::default(),
-            reports: reports::Reports::default() }
+            reports: reports::Reports::default(),
+            seats: FxHashSet::default(),
+            seats_moved: Vec::new(),
+            seats_listed: false,
+            boarded: Vec::new(),
+        }
     }
 
-    pub fn listening(&self) -> bool { !self.interested.is_empty() || !self.limbs.is_empty() }
+    pub fn listening(&self) -> bool { !self.interested.is_empty() || !self.limbs.is_empty() || !self.seats.is_empty() }
 
-    /// Whether the part's touches are watched: it has a listener, or it is a part of a character whose Humanoid's Touched has one.
+    /// Whether the engine itself watches the part's touches, with no listener on it: a limb or a seat.
+    #[doc(hidden)]
+    pub fn held(&self, part: InstanceId) -> bool {
+        !self.limbs.is_empty() && self.limbs.contains_key(&part) || !self.seats.is_empty() && self.seats.contains(&part)
+    }
+
+    /// Whether the part's touches are watched: it has a listener, it is a part of a character whose Humanoid's Touched has one, or a seat.
     fn interesting(&self, part: InstanceId) -> bool {
-        self.interested.contains(&part) || !self.limbs.is_empty() && self.limbs.contains_key(&part)
+        self.interested.contains(&part) || self.held(part)
     }
 
 
@@ -71,6 +95,7 @@ impl Events {
         self.interested.remove(&part);
         if !self.humanoids.is_empty() && self.humanoids.remove(&part) { self.limbs_moved = true; }
         if !self.limbs.is_empty() { self.limbs.remove(&part); }
+        if !self.seats.is_empty() { self.seats.remove(&part); }
         self.invalidate(part);
     }
 
@@ -190,6 +215,7 @@ impl Events {
             if touch.parts[link.end] == part {
                 touch.reported &= !(1 << link.end);
                 touch.can_report = false;
+                touch.muted = true;
             }
         }
     }
@@ -230,6 +256,10 @@ impl Events {
         if self.touches.check.is_empty() { return; }
         self.touches.finish(state.sched.frame, |part| bodies.find(part).is_some_and(|id| bodies.inv_mass[id] > 0.0 && !sleep.sleeping(id)));
         let Some(names) = self.names else { return };
+        for (a, b) in self.touches.met.drain(..) {
+            if self.seats.is_empty() { continue; }
+            self.boarded.extend([(a, b), (b, a)].into_iter().filter(|(seat, _)| self.seats.contains(seat)).map(|(seat, limb)| (seat, limb, false)));
+        }
         let reporting = reports::reporting(state);
         for (began, pair, ends) in self.touches.transitions.drain(..) {
             if reporting { self.reports.found.push((began, pair, ends)); }

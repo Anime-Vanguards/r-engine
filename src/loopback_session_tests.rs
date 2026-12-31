@@ -1884,7 +1884,953 @@ return {
     assert!(has(&lines, "server print: stood nil false Seated>Running"), "{lines:#?}");
 }
 
-/// The server senses support for a client-driven rider and creates the seat weld when it touches.
+/// A player's own client says that its character touched a seat, and the server seats it: from the side, in the air, not with Seated
+/// switched off on that client, whatever the server's own switch says, and not while it stays on a seat it left
+/// (Studio 0.751: tools/parity/probes/loopback/studio_seat_touch.luau).
+#[test]
+fn a_player_sits_down_on_a_seat_its_client_says_it_touched() {
+    let summary = run_pair(
+        "seat-by-touch",
+        r##"
+local Players = game:GetService("Players")
+local Storage = game:GetService("ReplicatedStorage")
+return {
+    Server = function()
+        local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local step = Instance.new("RemoteEvent")
+        step.Name, step.Parent = "Step", Storage
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(800, 2, 40), Vector3.new(1000, -1, 0), workspace
+        local model = player.Character or player.CharacterAdded:Wait()
+        local root, h = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid")
+        step.OnServerEvent:Wait()
+        local x = 700
+        local function case(name, size, offset, before, more)
+            h.Sit = false
+            task.wait(.1)
+            x += 20
+            root.CFrame, root.AssemblyLinearVelocity = CFrame.new(x, 3.5, 0), Vector3.zero
+            if before then before() end
+            -- (not so long that the character sleeps, which touches nothing)
+            task.wait(.25)
+            local seat = Instance.new("Seat")
+            seat.Anchored, seat.CanCollide, seat.Size, seat.Position = true, false, size, root.Position + offset
+            for key, value in more or {} do seat[key] = value end
+            seat.Parent = workspace
+            task.wait(.6)
+            print(name, seat.Occupant == h, h.SeatPart == seat, h.Sit)
+            return seat
+        end
+        local cube = Vector3.new(1, 1, 1)
+        case("head", cube, Vector3.new(0, 1.5, 0))
+        case("muted", cube, Vector3.zero, nil, { CanTouch = false })
+        case("server off", cube, Vector3.zero, function() h:SetStateEnabled(Enum.HumanoidStateType.Seated, false) end)
+        h:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+        case("client off", cube, Vector3.zero, function() step:FireClient(player, false) end)
+        step:FireClient(player, true)
+        local seat = case("stays", Vector3.new(6, 1, 6), Vector3.new(0, -2.4, 0))
+        h.Sit = false
+        task.wait(4)
+        print("stayed", seat.Occupant, h.SeatPart, h.Sit)
+        seat:Sit(h)
+        h.Sit = false
+        task.wait(.1)
+        seat:Sit(h)
+        print("again", seat.Occupant == h, h.SeatPart == seat)
+        -- (what the client's own copy says counts, wherever the server has the seat)
+        local function told(name, more, what)
+            h.Sit = false
+            task.wait(.1)
+            x += 20
+            root.CFrame, root.AssemblyLinearVelocity = CFrame.new(x, 3.5, 0), Vector3.zero
+            task.wait(.1)
+            local chair = Instance.new("Seat")
+            chair.Name, chair.Anchored, chair.CanCollide, chair.Size, chair.Position = "Chair", true, false, cube, Vector3.new(x, 5, 60)
+            for key, value in more or {} do chair[key] = value end
+            chair.Parent = workspace
+            task.wait(.1)
+            step:FireClient(player, what)
+            task.wait(.2)
+            if what ~= "bring" then chair.Position = root.Position end
+            task.wait(.6)
+            print(name, chair.Occupant == h, h.SeatPart == chair, math.abs(root.Position.Z - chair.Position.Z) < 2)
+            h.Sit = false
+            task.wait(.1)
+            chair:Destroy()
+        end
+        told("brought", nil, "bring")
+        told("touch on", { CanTouch = false }, "touch on")
+        told("touch off", nil, "touch off")
+        told("enabled", { Disabled = true }, "enable")
+        told("disabled", nil, "disable")
+        -- (its body has no owner then, and the seat is this client's)
+        h.Sit = false
+        task.wait(.1)
+        root.Anchored = true
+        local loose = Instance.new("Seat")
+        loose.CanCollide, loose.Size, loose.Position, loose.Parent = false, cube, root.Position + Vector3.new(0, 7, 0), workspace
+        loose:SetNetworkOwner(player)
+        task.wait(1)
+        print("anchored", loose.Occupant == h, h.SeatPart == loose)
+    end,
+    Client = function()
+        local model = Players.LocalPlayer.Character or Players.LocalPlayer.CharacterAdded:Wait()
+        local h = model:WaitForChild("Humanoid")
+        local step = Storage:WaitForChild("Step")
+        step.OnClientEvent:Connect(function(what)
+            local chair = workspace:FindFirstChild("Chair")
+            if what == "bring" then chair.CFrame = model.HumanoidRootPart.CFrame
+            elseif what == "touch on" or what == "touch off" then chair.CanTouch = what == "touch on"
+            elseif what == "enable" or what == "disable" then chair.Disabled = what == "disable"
+            else h:SetStateEnabled(Enum.HumanoidStateType.Seated, what) end
+        end)
+        step:FireServer()
+    end,
+}
+"##,
+        None, &["--physics", "on", "--seconds", "30"],
+    );
+    let lines = lines(&summary);
+    for wanted in ["head true true true", "muted false false false", "server off true true true", "client off false false false", "stays true true true",
+        "stayed nil nil false", "again true true", "brought true true true", "touch on true true true", "touch off false false true",
+        "enabled true true true", "disabled false false true", "anchored true true"] {
+        assert!(has(&lines, &format!("server print: {wanted}")), "{wanted}: {lines:#?}");
+    }
+}
+
+/// A player that sat down while the server had its Seated off keeps the seat it left in its `SeatPart` on the server, not on its client.
+/// From then on its client's word doesn't seat it, `Sit()` on another seat and a touch where the server decides do, and the `SeatPart` goes as the
+/// Humanoid leaves the state Seated there (Studio 0.751: tools/parity/probes/loopback/studio_seat_part_kept.luau, but for the jump).
+#[test]
+fn a_player_never_seated_on_the_server_keeps_its_seat_part() {
+    for link in [&[][..], &["--latency", "3"]] {
+        let summary = run_pair(
+            "seat-part-kept",
+            r##"
+local Players = game:GetService("Players")
+local Storage = game:GetService("ReplicatedStorage")
+local SEATED = Enum.HumanoidStateType.Seated
+return {
+    Server = function()
+        local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local ask, step = Instance.new("RemoteFunction"), Instance.new("RemoteEvent")
+        ask.Name, ask.Parent, step.Name, step.Parent = "Ask", Storage, "Step", Storage
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(800, 2, 40), Vector3.new(1000, -1, 0), workspace
+        local model = player.Character or player.CharacterAdded:Wait()
+        local root, h = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid")
+        step.OnServerEvent:Wait()
+        local x = 700
+        local function place()
+            x += 10
+            root.CFrame, root.AssemblyLinearVelocity = CFrame.new(x, 3.5, 0), Vector3.zero
+            task.wait(.25)
+            local seat = Instance.new("Seat")
+            seat.Anchored, seat.CanCollide, seat.Size, seat.Position, seat.Parent = true, false, Vector3.one, root.Position, workspace
+            return seat
+        end
+        local function up(seat) h.Sit = false task.wait(.3) seat:Destroy() end
+        local function touch(name, stays)
+            local seat = place()
+            task.wait(.4)
+            print(name, seat.Occupant == h)
+            if stays then return seat end
+            if seat.Occupant then up(seat) else seat:Destroy() end
+        end
+        local function read(name) print(name, h.SeatPart ~= nil, ask:InvokeClient(player)) end
+        local function kept(name, disabled)
+            h:SetStateEnabled(SEATED, false)
+            local seat = touch(name, true)
+            if disabled then seat.Disabled = true else h.Sit = false end
+            task.wait(.3)
+            assert(not seat.Occupant and h.SeatPart == seat and not h.Sit)
+            read(name .. ", up")
+            h:SetStateEnabled(SEATED, true)
+            return seat
+        end
+        kept("by Sit"):Destroy()
+        touch("a touch")
+        touch("one more")
+        local seat = place()
+        seat:Sit(h)
+        task.wait(.3)
+        read("Sit()")
+        up(seat)
+        read("Sit(), up")
+        touch("then a touch")
+        seat = kept("the same")
+        seat:Sit(h)
+        task.wait(.3)
+        read("the same again")
+        print("the same again", seat.Occupant)
+        seat:Destroy()
+        seat = place()
+        seat:Sit(h)
+        task.wait(.3)
+        up(seat)
+        kept("by Disabled", true):Destroy()
+        root:SetNetworkOwner(nil)
+        task.wait(.2)
+        touch("the server moves it")
+        root:SetNetworkOwner(player)
+        read("the server moved it")
+        kept("written"):Destroy()
+        h.Sit = true
+        task.wait(.3)
+        h.Sit = false
+        task.wait(.3)
+        read("written, up")
+        seat = touch("last", true)
+        h:SetStateEnabled(SEATED, false)
+        step:FireClient(player)
+        task.wait(.5)
+        print("jumped", seat.Occupant, h.Sit)
+        read("jumped, off")
+    end,
+    Client = function()
+        local model = Players.LocalPlayer.Character or Players.LocalPlayer.CharacterAdded:Wait()
+        local h = model:WaitForChild("Humanoid")
+        local step = Storage:WaitForChild("Step")
+        Storage:WaitForChild("Ask").OnClientInvoke = function() return h.SeatPart ~= nil end
+        step.OnClientEvent:Connect(function() h.Jump = true end)
+        step:FireServer()
+    end,
+}
+"##,
+            None, &[&["--physics", "on", "--seconds", "30"][..], link].concat(),
+        );
+        let lines = lines(&summary);
+        for wanted in ["by Sit true", "by Sit, up true false", "a touch false", "one more false", "Sit() true true", "Sit(), up false false", "then a touch true",
+            "the same, up true false", "the same again true false", "the same again nil", "by Disabled, up true false", "the server moves it true",
+            "the server moved it false false", "written, up true false", "written, up false false", "last true", "jumped nil false", "jumped, off false false"] {
+            assert!(has(&lines, &format!("server print: {wanted}")), "{link:?}, {wanted}: {lines:#?}");
+        }
+    }
+}
+
+/// The seat a Humanoid left and kept in its `SeatPart` on the server (the test above) is none of a client's, however the Humanoid gets there:
+/// it comes back into the Workspace, it was where clients see nothing until now, or the client joins later.
+#[test]
+fn no_client_reads_a_seat_part_its_humanoid_kept_on_the_server() {
+    for link in [&[][..], &["--latency", "3"]] {
+        let summary = run_pair(
+            "seat-part-kept-sent",
+            r##"
+local Storage = game:GetService("ReplicatedStorage")
+return {
+    Server = function()
+        local hidden = Instance.new("Camera")
+        hidden.Parent = workspace
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(200, 2, 40), Vector3.new(1000, -1, 0), workspace
+        local rigs = {}
+        for x, name in { "stays", "returns", "appears", "sits" } do
+            local model = Instance.new("Model")
+            local root, head, h = Instance.new("Part"), Instance.new("Part"), Instance.new("Humanoid")
+            model.Name, root.Name, head.Name = name, "HumanoidRootPart", "Head"
+            root.Size, head.Size, root.CFrame, head.CFrame = Vector3.new(2, 2, 1), Vector3.one, CFrame.new(950 + x * 20, 3.5, 0), CFrame.new(950 + x * 20, 5, 0)
+            local neck = Instance.new("Motor6D")
+            neck.Name, neck.Part0, neck.Part1, neck.C0, neck.Parent = "Neck", root, head, CFrame.new(0, 1.5, 0), root
+            root.Parent, head.Parent, h.Parent, model.PrimaryPart = model, model, model, root
+            model.Parent = if name == "appears" then hidden else workspace
+            h:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+            local seat = Instance.new("Seat")
+            seat.Name, seat.Anchored, seat.CanCollide, seat.Position, seat.Parent = name .. " seat", true, false, Vector3.new(950 + x * 20, 1, 10), workspace
+            rigs[name] = { model = model, h = h, seat = seat }
+        end
+        task.wait(.3)
+        for _, rig in rigs do rig.seat:Sit(rig.h) end
+        task.wait(.3)
+        for name, rig in rigs do
+            assert(rig.seat.Occupant == rig.h, name)
+            if name ~= "sits" then rig.h.Sit = false end
+        end
+        task.wait(.3)
+        rigs.returns.model.Parent = game:GetService("ServerStorage")
+        task.wait(.3)
+        rigs.returns.model.Parent, rigs.appears.model.Parent = workspace, workspace
+        task.wait(.3)
+        for name, rig in rigs do print(name, rig.seat.Occupant == rig.h, rig.h.SeatPart == rig.seat) end
+        Instance.new("Folder", Storage).Name = "Done"
+    end,
+    Client = function()
+        Storage:WaitForChild("Done")
+        task.wait(.5)
+        for _, name in { "stays", "returns", "appears", "sits" } do
+            local h = workspace:WaitForChild(name):WaitForChild("Humanoid")
+            print(name, workspace:WaitForChild(name .. " seat").Occupant == h, h.SeatPart)
+        end
+    end,
+}
+"##,
+            None, &[&["--physics", "on", "--seconds", "5", "--client-profile", r#"[{"identity":{"userId":1}},{"identity":{"userId":2},"joinAt":3}]"#][..], link].concat(),
+        );
+        let lines = lines(&summary);
+        for wanted in ["server print: stays false true", "server print: returns false true", "server print: appears false true", "server print: sits true true",
+            "client[1] print: stays false nil", "client[1] print: returns false nil", "client[1] print: appears false nil", "client[1] print: sits true sits seat",
+            "client[2] print: stays false nil", "client[2] print: returns false nil", "client[2] print: appears false nil", "client[2] print: sits true sits seat"] {
+            assert!(has(&lines, wanted), "{link:?}, {wanted}: {lines:#?}");
+        }
+    }
+}
+
+/// A character that begins to touch 24 seats at one step: its children are searched a few times on both sides together, not once for every
+/// seat, though its client tells the server of each of them. The server hears each once, with one frame each way and with three. Is the
+/// character given to its player anew while they are on their way, the client says them all again, in the same order: it sits on the same seat.
+#[test]
+fn a_character_that_touches_many_seats_is_searched_a_few_times() {
+    use r_engine::world::physics::humanoid::seat::in_kinds::{SEARCHES, WORDS};
+    let mut runs = Vec::new();
+    for (latency, anew) in [("1", false), ("3", false), ("3", true)] {
+        SEARCHES.set(0);
+        WORDS.set((0, 0));
+        let summary = run_pair(
+            "many-seats-by-touch",
+            &r##"
+local RunService = game:GetService("RunService")
+return {
+    Server = function()
+        local Players = game:GetService("Players")
+        local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(100, 2, 100), Vector3.new(0, -1, 0), workspace
+        local model = player.Character or player.CharacterAdded:Wait()
+        local root, h = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid")
+        -- (it stands by then: where it falls its client is some frames ahead of the server)
+        task.wait(3)
+        local seats = {}
+        for index = 1, 24 do
+            local seat = Instance.new("Seat")
+            seat.Anchored, seat.CanCollide, seat.Size, seat.Position, seat.Parent = true, false, Vector3.one, root.Position, workspace
+            seats[index] = seat
+        end
+        if ANEW then
+            -- (the client has the seats after three frames, and what it says is here after three more)
+            for _ = 1, 4 do RunService.Heartbeat:Wait() end
+            assert(not h.Sit)
+            root:SetNetworkOwner(nil)
+            root:SetNetworkOwner(player)
+        end
+        task.wait(1)
+        local taken = 0
+        for index, seat in seats do
+            if seat.Occupant == h and h.SeatPart == seat then taken += 1 print("seat", index) end
+        end
+        print("seats taken", taken)
+    end,
+    Client = function() end,
+}
+"##.replace("ANEW", &anew.to_string()),
+            None, &["--physics", "on", "--seconds", "7", "--latency", latency],
+        );
+        let lines = lines(&summary);
+        assert!(has(&lines, "server print: seats taken 1"), "{latency}, {anew}: {lines:#?}");
+        let searches = SEARCHES.get();
+        // (while its words are on their way the client looks at the character once a step)
+        assert!((2..=8 + 4 * latency.parse::<u32>().unwrap()).contains(&searches), "{latency}, {anew}: {searches} searches");
+        let seat = lines.iter().find(|line| line.starts_with("server print: seat ")).unwrap().clone();
+        runs.push((seat, WORDS.get()));
+    }
+    let (seat, (said, heard)) = &runs[0];
+    assert!(*said >= 24 && heard == said, "{runs:?}");
+    assert_eq!(runs[1], runs[0]);
+    assert_eq!(runs[2], (seat.clone(), (2 * said, *heard)));
+}
+
+/// Between a client's word that its character touched a seat and the step that seats it, scripts of the server run (here the seat's
+/// `Touched`). Only the character that touched the seat sits down then: nobody once its Humanoid is in another rig, the player has
+/// another character, or both at once, though the Humanoid is the player's again. The same character still sits down when only its
+/// network owner changed.
+#[test]
+fn a_player_is_seated_only_with_the_character_that_asked() {
+    let summary = run_pair(
+        "seat-asked-for",
+        r##"
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+return {
+    Server = function()
+        local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(400, 2, 60), Vector3.new(0, -1, 0), workspace
+        local model = player.Character or player.CharacterAdded:Wait()
+        local root, h = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid")
+        local function rig(z)
+            local made = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+            made.Name, made.Parent = "Other", workspace
+            made.Humanoid:Destroy()
+            made.HumanoidRootPart.Anchored = true
+            made:PivotTo(CFrame.new(0, 3.2, z))
+            return made
+        end
+        local other = rig(20)
+        local x = 20
+        local function case(name, change)
+            x += 20
+            model:PivotTo(CFrame.new(x, 3.2, 0))
+            task.wait(.5)
+            local chair, asked = Instance.new("Seat"), false
+            chair.Anchored, chair.CanCollide, chair.Size, chair.CFrame = true, false, Vector3.one, root.CFrame
+            local function says(when)
+                print(`{name} {when}: {chair.Occupant} {h.SeatPart} {chair:FindFirstChild("SeatWeld")} {h.Sit}`)
+            end
+            chair.Touched:Connect(function()
+                if asked then return end
+                asked = true
+                says("asked")
+                change(chair)
+                RunService.Stepped:Wait()
+                says("at the step")
+            end)
+            chair.Parent = workspace
+            task.wait(1)
+            says("later")
+            chair:Destroy()
+            h.Sit = false
+            task.wait(.1)
+        end
+        case("same", function() end)
+        case("owner", function() root:SetNetworkOwner(nil) end)
+        root:SetNetworkOwner(player)
+        case("rig", function() h.Parent = other end)
+        h.Parent = model
+        case("again", function() end)
+        case("character", function(chair)
+            player.Character = other
+            -- (it goes back to where it was, and the server that moves it now isn't to seat it by a touch of its own)
+            model.Parent, chair.CanTouch = workspace, false
+        end)
+        model:Destroy()
+        player:LoadCharacter()
+        model, other = player.Character, rig(-20)
+        root, h = model.HumanoidRootPart, model.Humanoid
+        case("both", function()
+            h.Parent = other
+            player.Character = other
+            print("both, the same Humanoid", player.Character == other, h.Parent == other, h:GetState() ~= Enum.HumanoidStateType.Dead)
+        end)
+    end,
+    Client = function() end,
+}
+"##,
+        None, &["--physics", "on", "--seconds", "15"],
+    );
+    let lines = lines(&summary);
+    assert!(has(&lines, "server print: both, the same Humanoid true true true"), "{lines:#?}");
+    for (name, sits) in [("same", true), ("owner", true), ("rig", false), ("again", true), ("character", false), ("both", false)] {
+        for (when, sits) in [("asked", false), ("at the step", sits), ("later", sits)] {
+            let wanted = if sits { "Humanoid Seat SeatWeld true" } else { "nil nil nil false" };
+            assert!(has(&lines, &format!("server print: {name} {when}: {wanted}")), "{name} {when} {wanted}: {lines:#?}");
+        }
+    }
+}
+
+/// A client's word that its character touched a seat counts under the grant it was given under. One that is on its way as the server takes
+/// the character over seats nobody, also if the player has it again by the time it arrives, under a new grant. Of an anchored character that
+/// goes for the seat that comes to it. Only the client moves the seat here, and only for a frame.
+#[test]
+fn a_word_from_before_a_change_of_owner_seats_nobody() {
+    let summary = run_pair(
+        "seat-old-word",
+        r##"
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Storage = game:GetService("ReplicatedStorage")
+return {
+    Server = function()
+        local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local touch = Instance.new("RemoteEvent")
+        touch.Name, touch.Parent = "Touch", Storage
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(800, 2, 60), Vector3.new(0, -1, 0), workspace
+        local model = player.Character or player.CharacterAdded:Wait()
+        local root, h = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid")
+        touch.OnServerEvent:Wait()
+        local function frames(count)
+            for _ = 1, count do RunService.Heartbeat:Wait() end
+        end
+        for _, anchored in { false, true } do
+            for _, case in { "kept", "taken", "given back" } do
+                model:PivotTo(CFrame.new(0, 3.2, 0))
+                task.wait(.3)
+                root.Anchored = anchored
+                local chair = Instance.new("Seat")
+                chair.Name, chair.CanCollide, chair.Size, chair.CFrame = "Chair", false, Vector3.one, CFrame.new(300, 3, 0)
+                chair.Anchored = not anchored
+                local still = Instance.new("BodyVelocity")
+                still.Velocity, still.MaxForce, still.Parent = Vector3.zero, Vector3.one * 1e6, chair
+                chair.Parent = workspace
+                if anchored then chair:SetNetworkOwner(player) end
+                task.wait(.5)
+                local body = if anchored then chair else root
+                local name = `{if anchored then "anchored, " else ""}{case}`
+                local before, seated = body:GetNetworkOwner() == player, 0
+                chair:GetPropertyChangedSignal("Occupant"):Connect(function() seated += 1 end)
+                -- (six frames each way: the client hears of it in the sixth and its word is here in the twelfth)
+                touch:FireClient(player, name)
+                frames(8)
+                if case ~= "kept" then body:SetNetworkOwner(nil) end
+                frames(2)
+                local between = body:GetNetworkOwner() == player
+                if case == "given back" then body:SetNetworkOwner(player) end
+                frames(1)
+                local after = body:GetNetworkOwner() == player
+                task.wait(.5)
+                print(`{name}: {before} {between} {after} | {chair.Occupant} {h.SeatPart} {chair:FindFirstChild("SeatWeld")} {h.Sit} {seated}`)
+                h.Sit = false
+                task.wait(.1)
+                chair:Destroy()
+                root.Anchored = false
+                root:SetNetworkOwner(player)
+            end
+        end
+    end,
+    Client = function()
+        local model = Players.LocalPlayer.Character or Players.LocalPlayer.CharacterAdded:Wait()
+        local root = model:WaitForChild("HumanoidRootPart")
+        local touch = Storage:WaitForChild("Touch")
+        touch.OnClientEvent:Connect(function(name)
+            local chair, heard = workspace.Chair, 0
+            local away = chair.CFrame
+            chair.Touched:Connect(function(part) heard += if part.Parent == model then 1 else 0 end)
+            chair.CFrame = root.CFrame
+            RunService.PostSimulation:Wait()
+            RunService.Heartbeat:Wait()
+            chair.CFrame = away
+            task.wait(.2)
+            print(name, "touched", heard > 0)
+        end)
+        touch:FireServer()
+    end,
+}
+"##,
+        None, &["--physics", "on", "--seconds", "14", "--latency", "6"],
+    );
+    let lines = lines(&summary);
+    for (name, kept) in [("kept", true), ("taken", false), ("given back", false)] {
+        for name in [name.to_owned(), format!("anchored, {name}")] {
+            assert!(has(&lines, &format!("client print: {name} touched true")), "{name}: {lines:#?}");
+            let owners = if kept { "true true true" } else if name.ends_with("back") { "true false true" } else { "true false false" };
+            let sits = if kept { "Humanoid Chair SeatWeld true 1" } else { "nil nil nil false 0" };
+            assert!(has(&lines, &format!("server print: {name}: {owners} | {sits}")), "{name}, {owners} | {sits}: {lines:#?}");
+        }
+    }
+}
+
+/// A client says again under a new grant what it said under one that ended while that was on its way, if the touch goes on: its character
+/// was moved into a seat, or on top of one, by the server's scripts, was taken over and given back in one callback, or was welded to a
+/// bigger body of the player's. Not of a touch that is over by then, and not what the server heard and didn't do.
+#[test]
+fn a_touch_that_goes_on_counts_under_the_new_grant() {
+    for latency in ["1", "3", "6"] {
+        let summary = run_pair(
+            "seat-new-grant",
+            &r##"
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Storage = game:GetService("ReplicatedStorage")
+local Latency = LATENCY
+return {
+    Server = function()
+        local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local touch = Instance.new("RemoteEvent")
+        touch.Name, touch.Parent = "Touch", Storage
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(800, 2, 60), Vector3.new(0, -1, 0), workspace
+        local model = player.Character or player.CharacterAdded:Wait()
+        local root, h = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid")
+        touch.OnServerEvent:Wait()
+        local function frames(count)
+            for _ = 1, count do RunService.Heartbeat:Wait() end
+        end
+        for at, case in { "in it", "every frame", "given back", "welded on", "away again", "above it" } do
+            h.Sit = false
+            model:PivotTo(CFrame.new(0, 3.2, 0))
+            task.wait(.5)
+            local solid = case == "above it"
+            local chair = Instance.new("Seat")
+            chair.Name, chair.Anchored, chair.CanCollide = "Chair", true, solid
+            chair.Size, chair.CFrame = Vector3.new(4, 1, 4), CFrame.new(40 * at, if solid then .5 else 3.2, 0)
+            chair.Parent = workspace
+            local big = Instance.new("Part")
+            big.Name, big.Size, big.CanCollide, big.Position = "Big", Vector3.one * 6, false, Vector3.new(0, 20, 20)
+            big.RootPriority = 127
+            local still = Instance.new("BodyVelocity")
+            still.Velocity, still.MaxForce, still.Parent = Vector3.zero, Vector3.one * 1e9, big
+            big.Parent = workspace
+            big:SetNetworkOwner(player)
+            task.wait(.5)
+            local there = CFrame.new(40 * at, if solid then 1 + root.Position.Y else 3.2, 0)
+            local before, seated = root:GetNetworkOwner() == player, 0
+            chair:GetPropertyChangedSignal("Occupant"):Connect(function() seated += if chair.Occupant then 1 else 0 end)
+            local during = "-"
+            if case == "given back" or case == "welded on" then
+                -- (the client hears of it after Latency frames, and its word is here after as many again)
+                touch:FireClient(player)
+                if Latency > 1 then frames(Latency + 1) end
+                during = tostring(chair.Occupant)
+                if case == "given back" then
+                    root:SetNetworkOwner(nil)
+                    root:SetNetworkOwner(player)
+                else
+                    big.CFrame = root.CFrame * CFrame.new(0, 10, 0)
+                    local weld = Instance.new("WeldConstraint")
+                    weld.Part0, weld.Part1, weld.Parent = big, root, big
+                    during ..= ` {root.AssemblyRootPart}`
+                end
+            else
+                model:PivotTo(there)
+                if case == "away again" then
+                    -- (Heartbeat still comes in this frame, and only the next one's changes go out on their own)
+                    frames(2)
+                    model:PivotTo(CFrame.new(0, 3.2, 0))
+                elseif case == "every frame" then
+                    for i = 1, 40 do
+                        frames(1)
+                        if not h.Sit then root.CFrame = there * CFrame.Angles(0, i / 100, 0) end
+                    end
+                    during = tostring(chair.Occupant)
+                end
+            end
+            task.wait(.7)
+            print(`{case}: {before} {during} | {chair.Occupant} {h.SeatPart} {chair:FindFirstChild("SeatWeld")} {h.Sit} {seated}`)
+            big:Destroy()
+            if solid then
+                -- (it stays on the seat as it gets up, and nobody sits down there by touch for three seconds)
+                h.Sit = false
+                task.wait(3.5)
+                print("got up:", chair.Occupant, (root.Position - there.Position).Magnitude < 1)
+                root.CFrame *= CFrame.Angles(0, .5, 0)
+                task.wait(.5)
+                print("turned:", chair.Occupant, (root.Position - there.Position).Magnitude < 1)
+            end
+            h.Sit = false
+            task.wait(.1)
+            chair:Destroy()
+        end
+    end,
+    Client = function()
+        local model = Players.LocalPlayer.Character or Players.LocalPlayer.CharacterAdded:Wait()
+        local touch = Storage:WaitForChild("Touch")
+        touch.OnClientEvent:Connect(function() workspace.Chair.CFrame = model:WaitForChild("HumanoidRootPart").CFrame end)
+        touch:FireServer()
+    end,
+}
+"##.replace("LATENCY", latency),
+            None, &["--physics", "on", "--seconds", "20", "--latency", latency],
+        );
+        let lines = lines(&summary);
+        for (case, during) in [
+            ("in it", "-"), ("every frame", if latency == "1" { "Humanoid" } else { "nil" }), ("given back", "nil"), ("welded on", "nil Big"), ("above it", "-"),
+        ] {
+            assert!(has(&lines, &format!("server print: {case}: true {during} | Humanoid Chair SeatWeld true 1")), "{case}, {latency}: {lines:#?}");
+        }
+        // (with 1 the word is here before the character is moved again)
+        assert!(latency == "1" || has(&lines, "server print: away again: true - | nil nil nil false 0"), "{latency}: {lines:#?}");
+        assert!(has(&lines, "server print: got up: nil true") && has(&lines, "server print: turned: nil true"), "{latency}: {lines:#?}");
+    }
+}
+
+/// A touch that is muted before the new grant is here isn't said again under it: `CanTouch` of the client's seat goes off in the frame it said
+/// so in, or that of its character's parts, of a seat that one walks through, of a solid one and of one that is the character's floor. Switched
+/// on again the touch begins anew and counts. Nor is one that is over while the seat is still the floor: that of a paw on the character that
+/// leaves the seat, where the root, which can't touch, never landed on it, nor that of a root that could touch only later, when the seat came up to it,
+/// nor that of a root that landed and isn't the root any more. Where the paw stays, its touch counts under the new grant.
+#[test]
+fn a_touch_muted_before_the_new_grant_isnt_said_again() {
+    for latency in ["3", "6"] {
+        let summary = run_pair(
+            "seat-muted-touch",
+            &r##"
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Storage = game:GetService("ReplicatedStorage")
+return {
+    Server = function()
+        local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local touch = Instance.new("RemoteEvent")
+        touch.Name, touch.Parent = "Touch", Storage
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(1200, 2, 60), Vector3.new(0, -1, 0), workspace
+        local model = player.Character or player.CharacterAdded:Wait()
+        local root, h = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid")
+        touch.OnServerEvent:Wait()
+        for at, case in { "left on", "seat off", "limbs off", "solid left on", "solid seat off", "solid limbs off", "floor left on", "floor seat off", "floor limbs off", "floor paw stays", "floor paw leaves", "floor root leaves", "floor root replaced" } do
+            h.Sit = false
+            model:PivotTo(CFrame.new(40 * at, 3.2, 0))
+            local chair = Instance.new("Seat")
+            chair.Name, chair.Anchored, chair.CanCollide, chair.Material = "Chair", true, case:find("floor") ~= nil or case:find("solid") ~= nil, Enum.Material.Neon
+            chair.Size, chair.CFrame, chair.Parent = Vector3.new(4, 1, 4), CFrame.new(0, 60, 0), workspace
+            task.wait(.7)
+            local before = root:GetNetworkOwner() == player
+            -- (the client says so after LATENCY frames, and its word is here after as many again)
+            touch:FireClient(player, case)
+            for _ = 1, LATENCY + if case:find("root leaves") then 3 else 1 do RunService.Heartbeat:Wait() end
+            local during = chair.Occupant
+            root:SetNetworkOwner(nil)
+            root:SetNetworkOwner(player)
+            local after = root:GetNetworkOwner() == player
+            task.wait(.5)
+            print(`{case}: {before} {during} {after} | {chair.Occupant} {h.Sit}`)
+            touch:FireClient(player, "on")
+            task.wait(.5)
+            print(`{case}, on again: {chair.Occupant} {h.Sit}`)
+            h.Sit = false
+            task.wait(.1)
+            chair:Destroy()
+        end
+    end,
+    Client = function()
+        local model = Players.LocalPlayer.Character or Players.LocalPlayer.CharacterAdded:Wait()
+        local root = model:WaitForChild("HumanoidRootPart")
+        local touch = Storage:WaitForChild("Touch")
+        touch.OnClientEvent:Connect(function(case)
+            local chair = workspace.Chair
+            local function set(parts, on)
+                for _, part in parts do if part:IsA("BasePart") then part.CanTouch = on end end
+            end
+            if case == "on" then
+                if root.Name == "Before" then
+                    model.HumanoidRootPart:Destroy()
+                    root.Name = "HumanoidRootPart"
+                end
+                if model:FindFirstChild("Paw") then model.Paw:Destroy() end
+                set(model:GetChildren(), true)
+                set({ chair }, true)
+                return
+            end
+            local hold = Instance.new("Weld")
+            if case:find("paw") or case:find("root") then set(model:GetChildren(), false) end
+            if case:find("replaced") then
+                root.CanTouch = true
+                local spare = Instance.new("Part")
+                spare.Name, spare.Size, spare.CanCollide, spare.CanTouch, spare.Massless = "Spare", root.Size, false, false, true
+                hold.Part0, hold.Part1 = root, spare
+                hold.Parent, spare.Parent = spare, model
+            end
+            if case:find("paw") then
+                -- (the only part that can touch: from 0.5 below the floor's top to 0.5 above it)
+                local paw = Instance.new("Part")
+                paw.Name, paw.Size, paw.CanCollide, paw.Massless = "Paw", Vector3.one, false, true
+                hold.Part0, hold.Part1, hold.C0 = root, paw, CFrame.new(0, -root.Position.Y, 0)
+                hold.Parent, paw.Parent = paw, model
+            end
+            -- (as a floor it is a little higher than the one there is)
+            chair.CFrame = if case:find("floor") then CFrame.new(root.Position.X, -.4, 0) else root.CFrame
+            RunService.PostSimulation:Wait()
+            if case:find("limbs off") then set(model:GetChildren(), false) elseif case:find("seat off") then set({ chair }, false) end
+            if case:find("paw leaves") then hold.C0 = CFrame.new(0, 6, 0) end
+            if case:find("replaced") then
+                -- (landed, and said so a step later)
+                while model.Humanoid.FloorMaterial ~= chair.Material do RunService.PostSimulation:Wait() end
+                RunService.PostSimulation:Wait()
+                root.Name, model.Spare.Name = "Before", "HumanoidRootPart"
+            end
+            if case:find("root leaves") then
+                RunService.PostSimulation:Wait()
+                print("floor:", model.Humanoid.FloorMaterial.Name)
+                root.CanTouch = true
+                -- (the seat comes up to the root for a step and is the floor all along: a character put into it would land on it again)
+                local up, low = model:GetPivot(), chair.CFrame
+                chair.CFrame = low + Vector3.new(0, root.Position.Y - root.Size.Y / 2 - .48 - low.Y, 0)
+                RunService.PostSimulation:Wait()
+                chair.CFrame = low
+                model:PivotTo(up)
+                root.AssemblyLinearVelocity = Vector3.zero
+            end
+        end)
+        touch:FireServer()
+    end,
+}
+"##.replace("LATENCY", latency),
+            None, &["--physics", "on", "--seconds", "28", "--latency", latency],
+        );
+        let lines = lines(&summary);
+        for (seats, case, says) in [
+            (["", "solid ", "floor "].as_slice(), "left on", "Humanoid true"), (&["", "solid ", "floor "], "seat off", "nil false"), (&["", "solid ", "floor "], "limbs off", "nil false"),
+            (&["floor "], "paw stays", "Humanoid true"), (&["floor "], "paw leaves", "nil false"), (&["floor "], "root leaves", "nil false"), (&["floor "], "root replaced", "nil false"),
+        ] {
+            assert!(has(&lines, "client print: floor: Neon"), "{latency}: the root's touch comes before the seat is its floor: {lines:#?}");
+            for seat in seats {
+                for wanted in [format!("{seat}{case}: true nil true | {says}"), format!("{seat}{case}, on again: Humanoid true")] {
+                    assert!(has(&lines, &format!("server print: {wanted}")), "{latency}, {wanted}: {lines:#?}");
+                }
+            }
+        }
+    }
+}
+
+/// A side that takes a body over sits it down on the seat it touches already, though Touched isn't heard again: the server a client's
+/// NPC, and a player's client its own character. The touch then goes on and seats nobody; a new one does. A side that moves the seat itself
+/// has seen the touch all along, and seats nobody as it takes the body over
+/// (Studio 0.751: tools/parity/probes/loopback/studio_seat_touch_sides.luau and studio_seat_touch_again.luau).
+#[test]
+fn a_side_that_takes_a_body_over_sits_it_down_on_the_seat_it_touches() {
+    let summary = run_pair(
+        "seat-taken-over",
+        r##"
+local Players = game:GetService("Players")
+return {
+    Server = function()
+        local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(400, 2, 60), Vector3.new(0, -1, 0), workspace
+        local model = player.Character or player.CharacterAdded:Wait()
+        local own = model:WaitForChild("Humanoid")
+        local dummy = Players:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+        dummy.Name, dummy.Parent = "Dummy", workspace
+        dummy:PivotTo(CFrame.new(40, 3.2, 0))
+        model:PivotTo(CFrame.new(40, 3.2, 10))
+        task.wait(.5)
+        local function seat(at)
+            local made = Instance.new("Seat")
+            made.Anchored, made.CanCollide, made.Size, made.CFrame, made.Parent = true, false, Vector3.one, at, workspace
+            return made
+        end
+        local root, h = dummy.HumanoidRootPart, dummy.Humanoid
+        root:SetNetworkOwner(player)
+        task.wait(.3)
+        local chair, heard = seat(root.CFrame), 0
+        chair.Touched:Connect(function() heard += 1 end)
+        task.wait(.4)
+        print("a client's", chair.Occupant == h, heard > 0)
+        heard = 0
+        root:SetNetworkOwner(nil)
+        task.wait(.4)
+        print("taken over", chair.Occupant == h, heard > 0)
+        h.Sit = false
+        task.wait(3.3)
+        print("stays", chair.Occupant == h)
+        local spot = root.CFrame
+        dummy:PivotTo(spot * CFrame.new(0, 0, 12))
+        task.wait(.3)
+        dummy:PivotTo(spot)
+        task.wait(.3)
+        print("comes back", chair.Occupant == h)
+        h.Sit = false
+        task.wait(.1)
+        chair:Destroy()
+        -- a loose seat: the side that moves it has seen the touch all along
+        for _, case in { { "the server's", nil }, { "the player's", player } } do
+            task.wait(.2)
+            root:SetNetworkOwner(player)
+            task.wait(.3)
+            chair = seat(root.CFrame)
+            local force = Instance.new("VectorForce")
+            force.Attachment0, force.RelativeTo, force.Force = Instance.new("Attachment", chair), Enum.ActuatorRelativeTo.World, Vector3.new(0, chair.Mass * workspace.Gravity, 0)
+            force.ApplyAtCenterOfMass, force.Parent = true, chair
+            chair.Anchored = false
+            chair:SetNetworkOwner(case[2])
+            task.wait(.4)
+            local before = chair.Occupant == h
+            root:SetNetworkOwner(nil)
+            task.wait(.4)
+            print(`{case[1]} loose seat {before} {chair.Occupant == h} {(chair.Position - root.Position).Magnitude < 2}`)
+            h.Sit = false
+            task.wait(.1)
+            chair:Destroy()
+        end
+        -- (the other way round)
+        root = model.HumanoidRootPart
+        root:SetNetworkOwner(nil)
+        task.wait(.3)
+        own:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+        chair = seat(root.CFrame)
+        task.wait(.3)
+        print("the server's", chair.Occupant == own)
+        root:SetNetworkOwner(player)
+        task.wait(.4)
+        print("given back", chair.Occupant == own)
+    end,
+    Client = function() end,
+}
+"##,
+        None, &["--physics", "on", "--seconds", "12"],
+    );
+    let lines = lines(&summary);
+    for wanted in ["a client's false true", "taken over true false", "stays false", "comes back true", "the server's loose seat false false true", "the player's loose seat false true true", "the server's false", "given back true"] {
+        assert!(has(&lines, &format!("server print: {wanted}")), "{wanted}: {lines:#?}");
+    }
+}
+
+/// The side that moves the seat seats an anchored player, by its own Seated switch and its own Disabled; one that isn't anchored goes by
+/// its client whoever moves the seat (Studio 0.751: tools/parity/probes/loopback/studio_seat_touch_sides.luau).
+#[test]
+fn an_anchored_player_goes_by_the_side_that_moves_the_seat() {
+    let summary = run_pair(
+        "seat-anchored-player",
+        r##"
+local Players = game:GetService("Players")
+local Storage = game:GetService("ReplicatedStorage")
+local SEATED = Enum.HumanoidStateType.Seated
+return {
+    Server = function()
+        local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+        local step = Instance.new("RemoteEvent")
+        step.Name, step.Parent = "Step", Storage
+        local floor = Instance.new("Part")
+        floor.Anchored, floor.Size, floor.Position, floor.Parent = true, Vector3.new(800, 2, 60), Vector3.new(1000, -1, 0), workspace
+        local model = player.Character or player.CharacterAdded:Wait()
+        local root, h = model:WaitForChild("HumanoidRootPart"), model:WaitForChild("Humanoid")
+        step.OnServerEvent:Wait()
+        local x = 700
+        local function case(name, anchored, owner, server, client, disabled)
+            x += 20
+            root.CFrame, root.AssemblyLinearVelocity = CFrame.new(x, 3.5, 0), Vector3.zero
+            h:SetStateEnabled(SEATED, server)
+            step:FireClient(player, "Seated", client)
+            task.wait(.2)
+            root.Anchored = anchored
+            local chair = Instance.new("Seat")
+            chair.Name, chair.Anchored, chair.CanCollide, chair.Size, chair.CFrame = "Chair", true, false, Vector3.one, root.CFrame * CFrame.new(0, 0, 5)
+            chair.Parent = workspace
+            local push = Instance.new("BodyVelocity")
+            push.Velocity, push.MaxForce, push.Parent = Vector3.new(0, 0, -10), Vector3.one * 1e6, chair
+            task.wait(.1)
+            if disabled then step:FireClient(player, "Disabled", true) task.wait(.1) end
+            chair.Anchored = false
+            chair:SetNetworkOwner(owner)
+            task.wait(.7)
+            print(name, chair.Occupant == h, h.SeatPart == chair)
+            -- (in the state Seated on the server before it gets up, or no client's word would seat it again)
+            h:SetStateEnabled(SEATED, true)
+            task.wait(.2)
+            root.Anchored = false
+            h.Sit = false
+            task.wait(.1)
+            chair:Destroy()
+        end
+        case("server's seat, server off", true, nil, false, true)
+        case("server's seat, client off", true, nil, true, false)
+        case("server's seat, client Disabled", true, nil, true, true, true)
+        case("client's seat, server off", true, player, false, true)
+        case("client's seat, client off", true, player, true, false)
+        case("client's seat, client Disabled", true, player, true, true, true)
+        case("loose, server off", false, nil, false, true)
+        case("loose, client off", false, nil, true, false)
+    end,
+    Client = function()
+        local model = Players.LocalPlayer.Character or Players.LocalPlayer.CharacterAdded:Wait()
+        local h = model:WaitForChild("Humanoid")
+        local step = Storage:WaitForChild("Step")
+        step.OnClientEvent:Connect(function(what, value)
+            if what == "Seated" then h:SetStateEnabled(SEATED, value) else workspace.Chair.Disabled = value end
+        end)
+        step:FireServer()
+    end,
+}
+"##,
+        None, &["--physics", "on", "--seconds", "16"],
+    );
+    let lines = lines(&summary);
+    for (wanted, sits) in [("server's seat, server off", false), ("server's seat, client off", true), ("server's seat, client Disabled", true),
+        ("client's seat, server off", true), ("client's seat, client off", false), ("client's seat, client Disabled", false),
+        ("loose, server off", true), ("loose, client off", false)] {
+        assert!(has(&lines, &format!("server print: {wanted} {sits} {sits}")), "{wanted}: {lines:#?}");
+    }
+}
+
+/// The server senses the floor under a client-driven rider, and seats it when its client says that it touched a seat.
 #[test]
 fn the_server_senses_the_local_characters_floor_and_seats_it() {
     let summary = run_pair(

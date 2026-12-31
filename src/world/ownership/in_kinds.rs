@@ -58,6 +58,11 @@ pub enum Packet {
     Walk { humanoid: InstanceId, direction: Vec3, strength: f32 },
     /// A client to the server: its own character jumped off its seat
     LeaveSeat { humanoid: InstanceId },
+    /// A client to the server: its own character touched a seat and sits down on it if it may. `root` is the body that decided it, the
+    /// character's or, where that is anchored, the seat's, and `serial` the grant it was moved under. `word` is the client's number for it.
+    Board { root: InstanceId, serial: u64, character: InstanceId, humanoid: InstanceId, seat: InstanceId, word: u64 },
+    /// Server to a client: its `Board` of that number came under the grant it has, whatever becomes of it
+    Heard { word: u64 },
     /// A client to the server: a touch that the body it owns began or ended, the parts by the server's ids, a bit in `ends` for each
     /// part it is reported to (world/physics/events/reports.rs)
     Touch { root: InstanceId, serial: u64, began: bool, parts: [InstanceId; 2], ends: u8 },

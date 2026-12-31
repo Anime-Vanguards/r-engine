@@ -14,8 +14,9 @@ pub fn finish_placements(scene: &mut super::super::Physics, mut separated: impl 
     let touches = &mut scene.events.touches;
     for edge in touches.placements.drain(..) {
         let touch = &mut touches.edges[edge];
-        if !std::mem::take(&mut touch.placement) || !touch.open || !separated(touch.parts) { continue; }
+        if !std::mem::take(&mut touch.placement) || !(touch.open || touch.resumed) || !separated(touch.parts) { continue; }
         touch.restart(&mut touches.transitions);
+        touch.resumed = false;
         scene.events.changed_parts.push(touch.parts[0]);
     }
 }
