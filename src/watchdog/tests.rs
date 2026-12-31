@@ -338,6 +338,54 @@ fn script_work_and_a_call_each_under_the_limit_time_out_together() {
     }
 }
 
+#[test]
+fn integer_hits_count_toward_the_current_timeout_only() {
+    const READS: u64 = 65_536;
+    const SOURCE: &str = "local T = {1, [-1] = 1} local K = shared.Key local Sum = 0 for I = 1, shared.Reads do Sum += T[K] end shared.Sum = Sum";
+    let array = {
+        let (lua, engine, timeout) = start_exact(1000.0);
+        shared(&engine).put("Key", 1).unwrap();
+        shared(&engine).put("Reads", READS).unwrap();
+        let (outcome, work) = charged(&lua, &engine, SOURCE);
+        timeout.detach();
+        assert_eq!(outcome, "finished");
+        work
+    };
+    let limit = array + 0.5 * READS as f64 * crate::cost::LUAU_INTEGER_HIT * 1e-9;
+    assert!(limit < super::SHORT_LIMIT, "the timeout arms at each resumption");
+    let mut stops = [0; 2];
+    for (stop, profile) in stops.iter_mut().zip([false, true]) {
+        let (lua, engine, timeout) = start_exact(limit);
+        if profile {
+            check_every_safepoint(&lua);
+        }
+        let globals = shared(&engine);
+        let hits = || unsafe { (*engine.state.borrow().sched.vm_counters.unwrap()).hostops[crate::cost::INTEGER_HITS_SLOT] };
+        // Leave more than the margin in the cumulative count before the next start snapshot.
+        globals.put("Key", -1).unwrap();
+        globals.put("Reads", READS / 4).unwrap();
+        let initial = hits();
+        for _ in 0..4 {
+            assert_eq!(call(&lua, &engine, SOURCE), "finished");
+        }
+        assert_eq!(hits() - initial, READS);
+        globals.put("Key", 1).unwrap();
+        globals.put("Reads", READS).unwrap();
+        assert_eq!(call(&lua, &engine, SOURCE), "finished");
+        assert_eq!(globals.read::<u64>("Sum").unwrap(), READS);
+        globals.put("Key", -1).unwrap();
+        let before = hits();
+        let outcome = call(&lua, &engine, SOURCE);
+        let done = hits() - before;
+        assert!(timed_out(&outcome) && (1..READS).contains(&done), "profile {profile}: {outcome}, hits {done}");
+        assert_eq!(timeout.timeouts(), 1);
+        timeout.detach();
+        *stop = done;
+    }
+    // An unrelated arming can add a look between the loop's regular ones (ARMINGS is global).
+    assert!(stops[0].abs_diff(stops[1]) <= super::LOOK_STEPS, "stopped after {stops:?} hits");
+}
+
 /// A timeout falls on the same safepoint in every run and with a profile's interrupt: the check looks at safepoints the VM
 /// counts alike (here a busy loop's turns when it stopped), whenever in the loop the watchdog comes.
 #[test]

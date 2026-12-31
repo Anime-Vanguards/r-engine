@@ -308,6 +308,8 @@ static int slotToWorkBit(int slot)
 {
     if (slot >= kHostOpsSlot + LUA_WORK_FIRSTSLOT && slot < kHostOpsSlot + 256)
         return LUA_WBIT_HOSTOPS_BASE + (slot - (kHostOpsSlot + LUA_WORK_FIRSTSLOT));
+    if (slot >= kHostOpsSlot + LUA_WORK_INTEGEREMPTY && slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS)
+        return LUA_WBIT_INTEGERKEYS;
     if (slot >= kHostOpsSlot + LUA_WORK_ERRORBEATS && slot <= kHostOpsSlot + LUA_WORK_EARLYERRORS)
         return LUA_WBIT_ERRORBEATS + (slot - (kHostOpsSlot + LUA_WORK_ERRORBEATS));
     if (slot == int(offsetof(lua_WorkCounters, allocated) / sizeof(uint64_t)))
@@ -1342,7 +1344,7 @@ static void rebuildMasks(lua_ProfileState* s)
     for (int slot : s->scalars)
     {
         int bit = slotToWorkBit(slot);
-        LUAU_ASSERT(bit > prevBit && bit < LUA_WBIT_COUNT);
+        LUAU_ASSERT((bit > prevBit || (bit == prevBit && bit == LUA_WBIT_INTEGERKEYS)) && bit < LUA_WBIT_COUNT);
         prevBit = bit;
         s->scalarMask |= uint64_t(1) << bit;
         s->bitSlot[bit] = slot;
@@ -1446,6 +1448,24 @@ static LUAU_NOINLINE void bookSlow(lua_ProfileState* s, lua_State* L, uint64_t d
         {
             int bit = ctz64(dirty);
             dirty &= dirty - 1;
+            // The three consecutive scalar slots for integer keys share the last available dirty bit.
+            // Visit all three in slot order, even when only one has a nonzero price.
+            if (bit == LUA_WBIT_INTEGERKEYS)
+            {
+                for (int slot = kHostOpsSlot + LUA_WORK_INTEGEREMPTY; slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS; ++slot)
+                {
+                    if (now[slot] != last[slot])
+                    {
+                        double charge = s->prices[slot] * double(int64_t(now[slot] - last[slot]));
+                        dispatch += charge;
+                        if (s->splitting)
+                            addmask(dispatchkinds, s->kinds[slot], charge);
+                        last[slot] = now[slot];
+                    }
+                }
+                continue;
+            }
+
             int slot = s->bitSlot[bit];
             if (now[slot] != last[slot])
             {

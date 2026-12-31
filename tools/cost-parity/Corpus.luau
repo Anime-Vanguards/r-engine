@@ -3137,6 +3137,12 @@ local function counted(Fn, ...)
 			Out[Key] = B[Key] - A[Key]
 		end
 	end
+	-- Keep sparse lookup diagnostics out of rows that have no such reads.
+	for _, Key in { "integerhits", "integermisses", "integerempty" } do
+		if B[Key] and B[Key] > A[Key] then
+			Out[Key] = B[Key] - A[Key]
+		end
+	end
 	return Out
 end
 

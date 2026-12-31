@@ -2210,13 +2210,13 @@ void IrLoweringX64::lowerInst(IrInst& inst, uint32_t index, const IrBlock& next)
     case IrCmd::GET_TABLE:
         if (OP_C(inst).kind == IrOpKind::VmReg)
         {
-            callGetTable(regs, build, vmRegOp(OP_B(inst)), luauRegAddress(vmRegOp(OP_C(inst))), vmRegOp(OP_A(inst)));
+            callGetTable(regs, build, vmRegOp(OP_B(inst)), luauRegAddress(vmRegOp(OP_C(inst))), vmRegOp(OP_A(inst)), function.workClocked && !function.workNative);
         }
         else if (OP_C(inst).kind == IrOpKind::Constant)
         {
             TValue n = {};
             setnvalue(&n, uintOp(OP_C(inst)));
-            callGetTable(regs, build, vmRegOp(OP_B(inst)), build.bytes(&n, sizeof(n)), vmRegOp(OP_A(inst)));
+            callGetTable(regs, build, vmRegOp(OP_B(inst)), build.bytes(&n, sizeof(n)), vmRegOp(OP_A(inst)), false);
         }
         else
         {

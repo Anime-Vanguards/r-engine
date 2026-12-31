@@ -76,7 +76,8 @@ SIZES = {
 COLD = {"coldtable": 200.0, "coldclosure": 30.0, "coldproto": 240.0, "coldcode": 3.0, "coldcfunc": 330.0, "coldhostfunc": 440.0,
         "rarecfunc": 450.0, "rarehostfunc": 460.0, "rareproto": 700.0, "coldline": 110.0, "coldfew": 55.0, "coldmoved": 2.3}
 LUAU = {"object": 5.99, "stored": 0.079, "rehash": 0.0, "ccall": 5.77, "hostcall": 12.0, "magnitude": 9.0, "unit": 10.0,
-        "vectormethod": 0.0, "slowimport": 7.9, "vmcall": 12.0, "concat": 7.05, "fieldhit": 0.61, **LIBRARY, **SIZES, **COLD}
+        "vectormethod": 0.0, "slowimport": 7.9, "vmcall": 12.0, "concat": 7.05, "fieldhit": 0.61,
+        "integerhit": 9.14, "integermiss": 8.27, "integerempty": 2.58, **LIBRARY, **SIZES, **COLD}
 
 
 def counts(work, key="ops"):
@@ -144,6 +145,9 @@ def features(work, n):
         "jsondecodevalue": 0.0,
         "vmcall": work.get("vmcalls", 0) / n,
         "fieldhit": work.get("fieldhits", 0) / n,
+        "integerhit": work.get("integerhits", 0) / n,
+        "integermiss": work.get("integermisses", 0) / n,
+        "integerempty": work.get("integerempty", 0) / n,
         "coldtable": work.get("coldtables", 0) / n,
         "coldclosure": work.get("coldclosures", 0) / n,
         "coldproto": work.get("coldprotos", 0) / n,

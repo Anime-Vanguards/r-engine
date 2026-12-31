@@ -40,6 +40,7 @@ void initFunctions(NativeContext& context)
 
     context.luaV_dolen = luaV_dolen;
     context.luaV_gettable = luaV_gettable;
+    context.luaV_gettableindex = luaV_gettableindex;
     context.luaV_settable = luaV_settable;
     context.luaV_concat = luaV_concat;
 

@@ -159,7 +159,7 @@ LUAU_FASTFLAG(LuauRuntimeFeedback)
 // Counts each instruction the interpreter dispatches (lua_workcounters).
 // When DeferWork (CountWork && !SingleStep) is true, straight-line opcodes defer counting until basic-block exits.
 static_assert(LOP__COUNT + LUAU_INSN_COLD <= LUA_WORK_FIRSTSLOT, "cold opcode aliases must not overlap scalar work slots");
-static_assert(LOP__COUNT <= LUA_WORK_ERRORBEATS && LUA_WORK_ERRORGATE < LUAU_INSN_COLD, "error counters must have their own slots");
+static_assert(LOP__COUNT <= LUA_WORK_INTEGEREMPTY && LUA_WORK_ERRORGATE < LUAU_INSN_COLD, "integer key and error counters must have their own slots");
 #define VM_COUNT_OP(op) ((CountWork && !DeferWork) ? (void)(workops[uint8_t(op)]++) : (void)0)
 #define VM_COLD_TOUCH(L, o) do { if (CountWork) luaC_touch(L, o); } while (0)
 
@@ -1118,7 +1118,7 @@ reentry:
                     VM_COLD_TOUCH(L, h);
 
                     double indexd = nvalue(rc);
-                    int index = int(indexd);
+                    int index = luaH_indexcandidate(indexd);
 
                     // index has to be an exact integer and in-bounds for the array portion
                     if (LUAU_LIKELY(unsigned(index) - 1 < unsigned(h->sizearray) && !h->metatable && double(index) == indexd))
@@ -1131,7 +1131,14 @@ reentry:
                 }
 
                 // slow-path: handles out of bounds array lookups, non-integer numeric keys, non-array table lookup, __index MT calls
-                VM_PROTECT(luaV_gettable(L, rb, rc, ra));
+                if (CountWork)
+                {
+                    VM_PROTECT(luaV_gettableindex(L, rb, rc, ra));
+                }
+                else
+                {
+                    VM_PROTECT(luaV_gettable(L, rb, rc, ra));
+                }
                 VM_NEXT();
             }
 
@@ -1149,7 +1156,7 @@ reentry:
                     VM_COLD_TOUCH(L, h);
 
                     double indexd = nvalue(rc);
-                    int index = int(indexd);
+                    int index = luaH_indexcandidate(indexd);
 
                     // index has to be an exact integer and in-bounds for the array portion
                     if (LUAU_LIKELY(unsigned(index) - 1 < unsigned(h->sizearray) && !h->metatable && !h->readonly && double(index) == indexd))

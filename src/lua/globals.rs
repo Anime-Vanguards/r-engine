@@ -797,6 +797,9 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
         let e = engine.clone();
         // Keep adding this counter from charging a new string between the caller's first two snapshots.
         let field_hits = lua.create_string("fieldhits")?;
+        let integer_hits = lua.create_string("integerhits")?;
+        let integer_misses = lua.create_string("integermisses")?;
+        let integer_empty = lua.create_string("integerempty")?;
         os.raw_put(
             "workcounters",
             super::create_boxed_unit(lua, Box::new(move |lua| {
@@ -883,6 +886,9 @@ pub fn build_shared(lua: &Lua, engine: &Rc<Engine>) -> LuaResult<LuaTable> {
                 result.raw_put("jsonbytes", json.bytes as f64)?;
                 result.raw_put("jsonvalues", json.values as f64)?;
                 result.raw_put(&field_hits, counters.hostops[crate::rigs::cost::FIELD_HITS_SLOT] as f64)?;
+                result.raw_put(&integer_hits, counters.hostops[crate::rigs::cost::INTEGER_HITS_SLOT] as f64)?;
+                result.raw_put(&integer_misses, counters.hostops[crate::rigs::cost::INTEGER_MISSES_SLOT] as f64)?;
+                result.raw_put(&integer_empty, counters.hostops[crate::rigs::cost::INTEGER_EMPTY_SLOT] as f64)?;
                 Ok(LuaValue::Table(result))
             }))?,
         )?;

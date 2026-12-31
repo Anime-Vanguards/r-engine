@@ -13,6 +13,7 @@
 #include "ldo.h"
 #include "lnumutils.h"
 
+#include <cmath>
 #include <string.h>
 
 // limit for table tag-method chains (to avoid loops)
@@ -228,7 +229,8 @@ static bool luaV_vectormember(lua_State* L, const float* v, const TString* name,
     return false;
 }
 
-void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
+template<bool CountIndex>
+static void gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
 {
     int loop;
     for (loop = 0; loop < MAXTAGLOOP; loop++)
@@ -240,7 +242,26 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
             luaC_touch(L, h);
             luaC_lookup(L, h, key);
 
-            const TValue* res = luaH_get(h, key); // do a primitive get
+            const TValue* res;
+            // Keep the normal integer lookup. Check the key before the result can overwrite it or __index can run.
+            if (CountIndex && loop == 0 && !h->metatable)
+            {
+                LUAU_ASSERT(ttisnumber(key));
+                double n = nvalue(key);
+                int k = luaH_indexcandidate(n);
+                bool exact = double(k) == n;
+                res = exact ? luaH_getnum(h, k) : luaH_get(h, key);
+                bool counted = exact ? unsigned(k) - 1u >= unsigned(h->sizearray) : std::isfinite(n) && std::trunc(n) == n;
+
+                if (counted && luaE_interpretedinsn(L))
+                {
+                    int slot = h->node == &luaH_dummynode ? LUA_WORK_INTEGEREMPTY : ttisnil(res) ? LUA_WORK_INTEGERMISSES : LUA_WORK_INTEGERHITS;
+                    L->global->work.hostops[slot]++;
+                    luaE_workmarkbit(L->global, LUA_WBIT_INTEGERKEYS);
+                }
+            }
+            else
+                res = luaH_get(h, key);
 
             if (res != luaO_nilobject)
                 L->cachedslot = gval2slot(h, res); // remember slot to accelerate future lookups
@@ -317,6 +338,18 @@ void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
         t = tm; // else repeat with `tm'
     }
     luaG_runerror(L, "'__index' chain too long; possible loop");
+}
+
+void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
+{
+    gettable<false>(L, t, key, val);
+}
+
+void luaV_gettableindex(lua_State* L, const TValue* t, TValue* key, StkId val)
+{
+    if (!ttisnumber(key))
+        return luaV_gettable(L, t, key, val);
+    gettable<true>(L, t, key, val);
 }
 
 void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)

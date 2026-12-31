@@ -18624,6 +18624,158 @@ fn standalone_state_stays_selected_after_environment_normalization() {
     }
 }
 
+#[test]
+fn integer_hits_count_only_dynamic_non_array_hits_on_plain_tables() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let setup = r#"
+        local function read(t, key)
+            local sum = 0
+            for _ = 1, 10000 do
+                local v = t[key]
+                if v ~= nil then sum += 1 end
+            end
+            return sum
+        end
+    "#;
+    for (arguments, sum, hits) in [
+        ("{[65537] = 7}, 65537", 10000, 10000),
+        ("{[2147483647] = 7}, 2147483647", 10000, 10000),
+        ("{[-2147483648] = 7}, -2147483648", 10000, 10000),
+        ("{[2147483648] = 7}, 2147483648", 10000, 10000),
+        ("{[-2147483649] = 7}, -2147483649", 10000, 10000),
+        ("{[9007199254740992] = 7}, 9007199254740992", 10000, 10000),
+        ("{[0] = 7}, -0.0", 10000, 10000),
+        ("{[-23] = false}, -23", 10000, 10000),
+        ("{[0] = 0}, 0", 10000, 10000),
+        ("{7}, 1", 10000, 0),
+        ("{7}, 65537", 0, 0),
+        ("{[2.25] = 3}, 2.25", 10000, 0),
+        ("{x = 3}, 'x'", 10000, 0),
+        ("setmetatable({[0] = 7}, {}), 0", 10000, 0),
+        ("setmetatable({}, {__index = {[0] = 7}}), 0", 10000, 0),
+    ] {
+        let before = vm_counts(&engine);
+        run(&lua, &engine, &format!("{setup} assert(read({arguments}) == {sum})"));
+        let after = vm_counts(&engine);
+        let slot = crate::cost::INTEGER_HITS_SLOT;
+        assert_eq!(after.hostops[slot] - before.hostops[slot], hits, "{arguments}");
+    }
+    let read = |source: &str, hits| {
+        let function = lua.load("=read", source).unwrap();
+        let slot = crate::cost::INTEGER_HITS_SLOT;
+        let before = vm_counts(&engine).hostops[slot];
+        assert_eq!(function.call_one(&[lua.load("=table", "return {[127]=9}").unwrap().call_one(&[]).unwrap(), 127.into()]).unwrap().read::<i32>().unwrap(), 9);
+        assert_eq!(vm_counts(&engine).hostops[slot] - before, hits, "{source}");
+    };
+    read("local t, k = ... t = t[k] return t", 1);
+    read("local t, k = ... k = t[k] return k", 1);
+    read("local t = ... return t[127]", 0);
+}
+
+#[test]
+fn integer_hits_keep_wide_keys_distinct_across_table_resizes() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    run(&lua, &engine, r#"
+        local keys = {0, 2147483647, 2147483648, -2147483648, -2147483649, 2^53,
+            2147483647.5, -2147483648.5, math.huge, -math.huge}
+        local t = {}
+        for i, key in keys do t[key] = i end
+        for i = 1, 128 do t[i] = -i end
+        for i, key in keys do assert(t[key] == i) end
+        for key, value in pairs(t) do assert(t[key] == value) end
+        assert(t[-0.0] == 1 and t[0/0] == nil)
+        assert(not pcall(function() t[0/0] = 1 end))
+        assert(t[0] == 1 and t[1] == -1)
+    "#);
+}
+
+#[test]
+fn integer_hits_and_misses_share_only_the_dirty_bit() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    for (table, key, misses) in [
+        ("{[-1] = false}", "0", 1),
+        ("{[-1] = false}", "65537", 1),
+        ("{[-1] = false}", "2147483647", 1),
+        ("{[-1] = false}", "-2147483648", 1),
+        ("{[-1] = false}", "2147483648", 1),
+        ("{[-1] = false}", "-2147483649", 1),
+        ("{[-1] = false}", "-2147483648.5", 0),
+        ("{[-1] = false}", "2147483647.5", 0),
+        ("{[-1] = false}", "-math.huge", 0),
+        ("{[-1] = false}", "-0.0", 1),
+        ("{}", "-2", 0),
+        ("{[0] = 9}", "2.5", 0),
+        ("{[0] = 9}", "math.huge", 0),
+        ("{[0] = 9}", "0/0", 0),
+        ("{[0] = 9}", "'name'", 0),
+        ("table.create(5)", "3", 0),
+        ("setmetatable({[0] = 9}, {})", "-1", 0),
+        ("setmetatable({}, {__index = {[1] = 1, [0] = 9}})", "-1", 0),
+    ] {
+        let before = vm_counts(&engine);
+        run(&lua, &engine, &format!("local function read(t,k) k = t[k] return k end assert(read({table}, {key}) == nil)"));
+        let after = vm_counts(&engine);
+        let slot = crate::cost::INTEGER_MISSES_SLOT;
+        assert_eq!(after.hostops[slot] - before.hostops[slot], misses, "{table} at {key}");
+        let empty = crate::cost::INTEGER_EMPTY_SLOT;
+        assert_eq!(after.hostops[empty] - before.hostops[empty], u64::from(table == "{}"), "{table} at {key}");
+        let hit = crate::cost::INTEGER_HITS_SLOT;
+        assert_eq!(after.hostops[hit] - before.hostops[hit], 0);
+    }
+    let before = vm_counts(&engine);
+    run(&lua, &engine, r#"
+        local function read(t, k) t = t[k] return t end
+        local t = {[-9] = false, [-7] = true}
+        assert(read(t, -9) == false)
+        t[-9] = nil
+        assert(read(t, -9) == nil)
+        assert(({1})[2] == nil)
+        assert(t[127] == nil)
+    "#);
+    // Pass the key at runtime. Inlining a call with literal 2 produces GETTABLEN.
+    let read = lua.load("=read", "local t, k = ... t = t[k] return t").unwrap();
+    let array = lua.load("=table", "return {1}").unwrap().call_one(&[]).unwrap();
+    assert_eq!(read.call_one(&[array, 2.into()]).unwrap().read::<Option<i32>>().unwrap(), None);
+    let after = vm_counts(&engine);
+    let counts = [crate::cost::INTEGER_HITS_SLOT, crate::cost::INTEGER_MISSES_SLOT, crate::cost::INTEGER_EMPTY_SLOT]
+        .map(|slot| after.hostops[slot] - before.hostops[slot]);
+    assert_eq!(counts, [1, 1, 1]);
+}
+
+#[test]
+fn integer_hits_skip_native_exempt_and_uncounted_reads() {
+    let (lua, engine) = start();
+    engine_lua::modules::interpret_all(&lua, &engine);
+    crate::scheduler::step(&lua, &engine, Some(1.0 / 60.0)).expect("step");
+    let data = lua.load("=table", "return {[-7]=9}").unwrap().call_one(&[]).unwrap();
+    let body = "return function(t,k) local e = {} local sum = 0 for i = 1, 200 do sum += t[k] + (e[k] or 0) + (t[k-1] or 0) end return sum end";
+    let normal: LuaFunction = lua.load("=normal", body).unwrap().call_one(&[]).unwrap().read().unwrap();
+    let host = crate::cost::engine_luau(&lua, lua.load("=host", body).unwrap()).unwrap().call_one(&[]).unwrap().read::<LuaFunction>().unwrap();
+    crate::cost::set_work_native(&lua, true);
+    let native: LuaFunction = lua.load("=native", &format!("--!native\n{body}")).unwrap().call_one(&[]).unwrap().read().unwrap();
+    let count = |function: &LuaFunction, expected| {
+        let before = vm_counts(&engine);
+        assert_eq!(function.call_one(&[data.clone(), (-7).into()]).unwrap().read::<i32>().unwrap(), 1800);
+        let after = vm_counts(&engine);
+        for slot in [crate::cost::INTEGER_HITS_SLOT, crate::cost::INTEGER_MISSES_SLOT, crate::cost::INTEGER_EMPTY_SLOT] {
+            assert_eq!(after.hostops[slot] - before.hostops[slot], expected);
+        }
+        after.nativeops.iter().sum::<u64>() - before.nativeops.iter().sum::<u64>()
+    };
+    crate::cost::set_work_counting(&lua, false);
+    assert_eq!(count(&normal, 0), 0);
+    crate::cost::set_work_counting(&lua, true);
+    assert_eq!(count(&normal, 200), 0);
+    assert_eq!(count(&host, 0), 0);
+    assert!(count(&native, 0) >= 200);
+}
+
 /// GETTABLEKS also reads vectors and Instances. Only a hit on a plain table pays the named-field premium.
 #[test]
 fn field_hits_count_plain_tables_only() {

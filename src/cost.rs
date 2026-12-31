@@ -2470,7 +2470,7 @@ pub use crate::luau::ffi::{lua_WorkCounters as VmCounters, lua_workcounters};
 /// A copy of the whole struct is 6,360 bytes, made at every resumption for a price that is asked for only when a
 /// resumption runs long. [`luau`] reads less than a third of it: the opcode slots the VM has opcodes for of `ops` and
 /// `nativeops` ([`ACTIVE_OP_SLOTS`]; the slots past them only when one of them counts, which no VM's do), the hostops no
-/// opcode reaches (three error counts and [`FIRST_SPECIAL_SLOT`] on) and 23 counts beside them. Those are what is copied, 2,040 bytes, and the
+/// opcode reaches (three integer key counts, three error counts and [`FIRST_SPECIAL_SLOT`] on) and 23 counts beside them. Those are what is copied, 2,064 bytes, and the
 /// price is [`luau`]'s own of them: the same sum of the same numbers.
 pub struct KeptCounters {
     counters: Box<VmCounters>,
@@ -2504,7 +2504,7 @@ impl KeptCounters {
         let kept = &mut *self.counters;
         ops(&live.ops, &mut kept.ops, &mut self.tails[0]);
         ops(&live.nativeops, &mut kept.nativeops, &mut self.tails[1]);
-        kept.hostops[ERROR_BEATS_SLOT..ERROR_GATE_SLOT].copy_from_slice(&live.hostops[ERROR_BEATS_SLOT..ERROR_GATE_SLOT]);
+        kept.hostops[INTEGER_EMPTY_SLOT..ERROR_GATE_SLOT].copy_from_slice(&live.hostops[INTEGER_EMPTY_SLOT..ERROR_GATE_SLOT]);
         kept.hostops[FIRST_SPECIAL_SLOT..].copy_from_slice(&live.hostops[FIRST_SPECIAL_SLOT..]);
         kept.ccalls = live.ccalls;
         kept.hostcalls = live.hostcalls;
@@ -2785,6 +2785,9 @@ pub fn counted(c: &VmCounters) -> f64 {
         + c.hostops[BYTEVALUES_SLOT] as f64 * LUAU_BYTE_VALUE
         + c.hostops[BUFFERS_SLOT] as f64 * LUAU_BUFFER
         + c.hostops[FIELD_HITS_SLOT] as f64 * LUAU_FIELD_HIT
+        + c.hostops[INTEGER_EMPTY_SLOT] as f64 * LUAU_INTEGER_EMPTY
+        + c.hostops[INTEGER_MISSES_SLOT] as f64 * LUAU_INTEGER_MISS
+        + c.hostops[INTEGER_HITS_SLOT] as f64 * LUAU_INTEGER_HIT
         + c.hostops[MATCHCLASSES_SLOT] as f64 * LUAU_MATCH_CLASS
         + c.hostops[HASHREHASHED_SLOT] as f64 * LUAU_HASH_REHASHED
         + c.hostops[LARGEBLOCKS_SLOT] as f64 * LUAU_LARGE_BLOCK
@@ -2958,7 +2961,11 @@ pub const DATA_ROOM_SLOT: usize = 221;
 /// The high range of hostops holding scalar counts (lua.h LUA_WORK_FIRSTSLOT is the first of them that the VM counts in)
 pub const FIRST_SPECIAL_SLOT: usize = DATA_SLOT;
 
-/// Between the regular and cold opcodes, three counts and a switch (patches/luau/57-script-error-beats.patch).
+/// Dynamic integer reads outside the array. Count an unallocated hash separately (patches/luau/58-integer-hits.patch).
+pub const INTEGER_EMPTY_SLOT: usize = 121;
+pub const INTEGER_MISSES_SLOT: usize = 122;
+pub const INTEGER_HITS_SLOT: usize = 123;
+/// Three error counts and a switch (patches/luau/57-script-error-beats.patch).
 /// In Studio play each side spends extra on the first 32 throws across all coroutines, and on the first throw in each
 /// heartbeat. That first throw costs more again if it is one of the first 32. The switch is off (0), open (1) or paid (2).
 pub const ERROR_BEATS_SLOT: usize = 124;
@@ -2968,7 +2975,7 @@ pub const ERROR_GATE_SLOT: usize = 127;
 
 /// The engine instructions hostops counted: its opcodes' slots, without the slots that count other work
 pub fn host_instructions(c: &VmCounters) -> u64 {
-    c.hostops[..ERROR_BEATS_SLOT].iter().chain(&c.hostops[ERROR_GATE_SLOT + 1..FIRST_SPECIAL_SLOT]).sum::<u64>()
+    c.hostops[..INTEGER_EMPTY_SLOT].iter().chain(&c.hostops[ERROR_GATE_SLOT + 1..FIRST_SPECIAL_SLOT]).sum::<u64>()
 }
 
 /// Cold per-frame Luau, in nanoseconds: what a client pays the first time in a frame a script touches a table, calls a Luau closure or
@@ -3294,6 +3301,13 @@ pub const INTERPRETED_OPS: [f64; 256] = priced([0.48, 5.46, 2.45, 2.20, 0.0, 4.8
 /// A named field found on a plain table beyond a numeric index. The extra time per read in matched
 /// loops of 8K and 32K reads in three 0.751 clients was 0.60-0.63 ns. A vector or Instance also uses GETTABLEKS.
 pub const LUAU_FIELD_HIT: f64 = 0.61;
+
+/// Extra nanoseconds over an array read. Matched integer table reads in Studio 0.751.
+pub const LUAU_INTEGER_HIT: f64 = 9.14;
+/// A miss with allocated storage, including cleared slots. The small difference from a hit varies by run.
+pub const LUAU_INTEGER_MISS: f64 = 8.27;
+/// An integer outside the array costs extra even without a hash allocation (same key vs array nil).
+pub const LUAU_INTEGER_EMPTY: f64 = 2.58;
 
 /// Nanoseconds an instruction of a native module costs, by opcode: the same fit on the bench's native rows (fit.py luau --native; the
 /// 20 fit rows within 30.5 % at the median, the worst a dynamic key's loop 0.27x; the 9 held-out rows 39 %, the worst a closure's

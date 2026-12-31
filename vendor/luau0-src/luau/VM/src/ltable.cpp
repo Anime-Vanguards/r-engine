@@ -860,8 +860,7 @@ static LUAU_NOINLINE int rawfindnode(const LuaTable* t, int startpos, const TVal
 */
 static int arrayindex(double key)
 {
-    int i;
-    luai_num2int(i, key);
+    int i = luaH_indexcandidate(key);
 
     return luai_numeq(cast_num(i), key) ? i : -1;
 }
@@ -1556,9 +1555,8 @@ static TValue* reinsertkey(lua_State* L, LuaTable* t, const TValue* key, bool ch
 {
     if (checkarraypart && ttisnumber(key))
     {
-        int k;
         double n = nvalue(key);
-        luai_num2int(k, n);
+        int k = luaH_indexcandidate(n);
         if (luai_numeq(cast_num(k), n) && unsigned(k) - 1 < unsigned(t->sizearray))
             return &t->array[k - 1];
     }
@@ -1650,9 +1648,8 @@ const TValue* luaH_get(LuaTable* t, const TValue* key)
         return luaH_getp(t, pvalue(key), lightuserdatatag(key)); // special search function with tag comparison
     case LUA_TNUMBER:
     {
-        int k;
         double n = nvalue(key);
-        luai_num2int(k, n);
+        int k = luaH_indexcandidate(n);
         if (luai_numeq(cast_num(k), nvalue(key))) // index is int?
             return luaH_getnum(t, k);             // use specialized version
 
@@ -1699,8 +1696,7 @@ TValue* luaH_newkey(lua_State* L, LuaTable* t, const TValue* key)
         if (luai_numisnan(n))
             luaG_runerror(L, "table index is NaN");
 
-        int k;
-        luai_num2int(k, n);
+        int k = luaH_indexcandidate(n);
         if (luai_numeq(cast_num(k), n))
             return newkeytagged<LUA_TNUMBER, true>(L, t, key, n, k);
 

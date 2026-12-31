@@ -374,11 +374,16 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
                 local ok, res = pcall(function(x)
                     return math.abs(x) + #tostring(i)
                 end, fma_probe)
-                return (if ok then res else 0) + fma_probe
+                local key = if i % 2 == 0 then -7 else 65537
+                local value = tbl[key]
+                assert(value == (if i % 2 == 0 then 1 else nil))
+                local empty = {}
+                assert(empty[key] == nil)
+                return (if ok then res else 0) + fma_probe + (value or 0)
             end
 
             -- 1) Hot calls past the 16-call tier threshold
-            local state = { sum = 0, label = "ok" }
+            local state = { sum = 0, label = "ok", [-7] = 1 }
             local cf1 = CFrame.new(1, 2, 3)
             local cf2 = CFrame.new(4, 5, 6)
             local acc = 0
@@ -388,7 +393,8 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
 
             -- 2) Single-call long loop past the 64-iteration loop-backedge OSR threshold
             local osr_acc = 0
-            local osr_tbl = { x = 1.25, y = 2.5 }
+            local osr_tbl = { x = 1.25, y = 2.5, [65537] = 1 }
+            local osr_empty = {1, 2}
             for i = 1, 200 do
                 local t = (i % 7) * 0.125
                 local p = a_fp * b_fp + c_fp
@@ -398,7 +404,11 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
                 local ok, val = pcall(function(k)
                     return k * 0.5
                 end, mag)
-                osr_acc += (if ok then val else 0) + osr_tbl.x + p
+                local key = if i % 2 == 0 then -7 else 65537
+                local value = osr_tbl[key]
+                assert(value == (if i % 2 == 0 then nil else 1))
+                assert(osr_empty[key] == nil)
+                osr_acc += (if ok then val else 0) + osr_tbl.x + p + (value or 0)
             end
 
             -- 3) Hot functions with userdata-typed parameters: the loader makes their field read and write speculative
@@ -491,6 +501,9 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
         ops: Vec<u64>,
         nativeops: Vec<u64>,
         lib_hostops: Vec<u64>,
+        integer_hits: u64,
+        integer_misses: u64,
+        integer_empty: u64,
         ccalls: u64,
         tmcalls: u64,
         hostcalls: u64,
@@ -563,6 +576,9 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
                         c.coldprotos,
                         c.coldcode,
                         crate::cost::luau(c),
+                        c.hostops[crate::cost::INTEGER_HITS_SLOT],
+                        c.hostops[crate::cost::INTEGER_MISSES_SLOT],
+                        c.hostops[crate::cost::INTEGER_EMPTY_SLOT],
                     ));
                 })
                 .unwrap();
@@ -606,6 +622,9 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
                         ops: c.ops.iter().zip(&before.0).map(|(a, b)| a - b).collect(),
                         nativeops: c.nativeops.iter().zip(&before.1).map(|(a, b)| a - b).collect(),
                         lib_hostops: c.hostops[crate::cost::FIRST_SPECIAL_SLOT..].iter().zip(&before.2).map(|(a, b)| a - b).collect(),
+                        integer_hits: c.hostops[crate::cost::INTEGER_HITS_SLOT] - before.16,
+                        integer_misses: c.hostops[crate::cost::INTEGER_MISSES_SLOT] - before.17,
+                        integer_empty: c.hostops[crate::cost::INTEGER_EMPTY_SLOT] - before.18,
                         ccalls: c.ccalls - before.3,
                         tmcalls: c.tmcalls - before.4,
                         hostcalls: c.hostcalls - before.5,
@@ -630,6 +649,9 @@ fn work_clocked_tiered_jit_and_osr_match_interpreter_counters_and_fp_bits() {
     let (interp, interp_native) = run_mode(Vm::Interpreter);
     assert!(interp.ops.iter().sum::<u64>() > 3_000, "expected substantial script instruction count");
     assert!(interp.coldcode > 20, "expected cold code tracking to be active");
+    assert_eq!(interp.integer_hits, 12 + 100, "alternating hits in both the hot calls and the OSR loop");
+    assert_eq!(interp.integer_misses, 12 + 100, "the other dynamic lookups miss in both execution paths");
+    assert_eq!(interp.integer_empty, 24 + 200, "every iteration reads a plain table with no hash allocation");
     let fields = interp.lib_hostops[crate::cost::FIELD_HITS_SLOT - crate::cost::FIRST_SPECIAL_SLOT];
     assert!(fields >= 200 + 32 * 2, "loop and typed field reads: {fields}");
     let vm_calls = interp.lib_hostops[crate::cost::VM_CALLS_SLOT - crate::cost::FIRST_SPECIAL_SLOT];

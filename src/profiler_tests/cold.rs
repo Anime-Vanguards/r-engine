@@ -200,6 +200,65 @@ fn trimming_the_marked_objects_within_a_frame_keeps_their_marks() {
 }
 
 #[test]
+fn integer_hits_and_cold_code_book_together_on_the_read() {
+    let measure = |key: i32, split: bool| {
+        let (lua, engine) = start();
+        let data = if key == -3 { "{7}" } else { "{7, [-1] = 7}" };
+        let read: LuaFunction = lua.load("=integer", "local function Read(T, K) return T[K] end return Read").unwrap().call_one(&[]).unwrap().read().unwrap();
+        let data = lua.load("=table", &format!("return {data}")).unwrap().call_one(&[]).unwrap();
+        let state = main_state(&lua);
+        let hits = || unsafe { (*crate::cost::lua_workcounters(state)).hostops[crate::cost::INTEGER_HITS_SLOT] };
+        let initial = hits();
+        let before = cold_code(&lua);
+        let host = ops(&lua).1;
+        let start = engine.state.borrow().sched.work_total();
+        let prices = vm::prices(0).unwrap();
+        assert!(unsafe { vm::start(state, true, Some(&prices), None) });
+        // Unsplit, the first GETTABLE dirties both the integer slot and coldcode (bit 63).
+        // Splitting books coldcode directly on the instruction instead.
+        if split {
+            unsafe { vm::split(state, &crate::cost::slot_kinds(), std::ptr::null()) };
+        }
+        let first = read.call_one(&[data.clone(), key.into()]).unwrap().read::<Option<i32>>().unwrap();
+        let cold = cold_code(&lua);
+        let second = read.call_one(&[data.clone(), key.into()]).unwrap().read::<Option<i32>>().unwrap();
+        unsafe { vm::stop(state) };
+        let results = unsafe { vm::results(state) };
+        unsafe { vm::free(state) };
+        let expected = (key >= -1).then_some(7);
+        assert_eq!((first, second), (expected, expected));
+        assert_eq!((cold - before, cold_code(&lua) - cold), (2, 0), "GETTABLE and RETURN, then warm");
+        assert_eq!(hits() - initial, if key == -1 { 2 } else { 0 });
+        assert_eq!(ops(&lua).1, host, "an integer hit is not a host instruction");
+        let clock = engine.state.borrow().sched.work_total() - start;
+        let booked = results.nodes.iter().map(|node| node.work).sum::<f64>() + results.engine_work;
+        close(booked, clock, "the whole clock, including cold code");
+        let function = results.functions.iter().find(|f| f.name == "Read").unwrap();
+        assert_eq!(vm::opcode_name(function.code[0] as u8), "GETTABLE");
+        assert_eq!(function.counts[0], 2);
+        if split {
+            close(function.split[vm::COLD], crate::cost::LUAU_COLD_CODE * 1e-9, "first dispatch only");
+        }
+        (clock, function.work[0])
+    };
+    for split in [false, true] {
+        let (array, direct) = measure(1, split);
+        let (hash, indexed) = measure(-1, split);
+        let expected = 2.0 * crate::cost::LUAU_INTEGER_HIT * 1e-9;
+        close(hash - array, expected, "clock");
+        close(indexed - direct, expected, "GETTABLE itself");
+        let (miss, absent) = measure(-2, split);
+        let expected = 2.0 * crate::cost::LUAU_INTEGER_MISS * 1e-9;
+        close(miss - array, expected, "clock on missing key");
+        close(absent - direct, expected, "GETTABLE on missing key");
+        let (empty, unallocated) = measure(-3, split);
+        let expected = 2.0 * crate::cost::LUAU_INTEGER_EMPTY * 1e-9;
+        close(empty - array, expected, "clock with no hash allocation");
+        close(unallocated - direct, expected, "GETTABLE with no hash allocation");
+    }
+}
+
+#[test]
 fn a_helpers_cold_code_belongs_to_its_executing_frame() {
     let (lua, _engine) = start();
     let helper: LuaFunction = lua.load("=cold-helper", "local M = {} function M.Helper(X) return X + 1 end return M.Helper").and_then(|f| f.call_one(&[])).and_then(|v| v.read()).unwrap();

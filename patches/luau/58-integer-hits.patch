@@ -1,0 +1,341 @@
+# Topic: count dynamic integer reads in the hash part of plain tables
+#
+# What it does: separate hash hits, misses and empty hashes in GETTABLE
+# in the interpreter and clocked x64 code. Leave array keys,
+# fixed indices, metatables and native scripts alone. Check numeric key bounds
+# before converting a potential table index to int on both reads and writes.
+#
+# Why upstream lacks it: the work counters are local to this VM.
+
+diff --git a/luau/VM/src/ltable.cpp b/luau/VM/src/ltable.cpp
+--- a/luau/VM/src/ltable.cpp
++++ b/luau/VM/src/ltable.cpp
+@@ -860,8 +860,7 @@
+ */
+ static int arrayindex(double key)
+ {
+-    int i;
+-    luai_num2int(i, key);
++    int i = luaH_indexcandidate(key);
+ 
+     return luai_numeq(cast_num(i), key) ? i : -1;
+ }
+@@ -1556,9 +1555,8 @@
+ {
+     if (checkarraypart && ttisnumber(key))
+     {
+-        int k;
+         double n = nvalue(key);
+-        luai_num2int(k, n);
++        int k = luaH_indexcandidate(n);
+         if (luai_numeq(cast_num(k), n) && unsigned(k) - 1 < unsigned(t->sizearray))
+             return &t->array[k - 1];
+     }
+@@ -1650,9 +1648,8 @@
+         return luaH_getp(t, pvalue(key), lightuserdatatag(key)); // special search function with tag comparison
+     case LUA_TNUMBER:
+     {
+-        int k;
+         double n = nvalue(key);
+-        luai_num2int(k, n);
++        int k = luaH_indexcandidate(n);
+         if (luai_numeq(cast_num(k), nvalue(key))) // index is int?
+             return luaH_getnum(t, k);             // use specialized version
+ 
+@@ -1699,8 +1696,7 @@
+         if (luai_numisnan(n))
+             luaG_runerror(L, "table index is NaN");
+ 
+-        int k;
+-        luai_num2int(k, n);
++        int k = luaH_indexcandidate(n);
+         if (luai_numeq(cast_num(k), n))
+             return newkeytagged<LUA_TNUMBER, true>(L, t, key, n, k);
+ 
+diff --git a/luau/VM/src/lstate.h b/luau/VM/src/lstate.h
+--- a/luau/VM/src/lstate.h
++++ b/luau/VM/src/lstate.h
+@@ -504,6 +504,7 @@
+     LUA_WBIT_ALLOCATED = 0,
+     LUA_WBIT_CCALLS,
+     LUA_WBIT_TMCALLS,
++    LUA_WBIT_INTEGERKEYS,
+     LUA_WBIT_ERRORBEATS,
+     LUA_WBIT_EARLYBEATS,
+     LUA_WBIT_EARLYERRORS,
+@@ -543,6 +544,9 @@
+ #define luaE_workmarkhostop(g, slot) ((g)->workdirty |= luaE_workhostopbit(slot))
+ 
+ // In hostops between the opcodes and their cold aliases. The gate is unpriced (0 off, 1 open, 2 paid).
++#define LUA_WORK_INTEGEREMPTY 121 // missing dynamic integer keys with no hash allocation
++#define LUA_WORK_INTEGERMISSES 122 // missing dynamic integer keys with a hash part to search
++#define LUA_WORK_INTEGERHITS 123 // successful dynamic integer keys outside the array part of plain tables
+ #define LUA_WORK_ERRORBEATS 124
+ #define LUA_WORK_EARLYBEATS 125
+ #define LUA_WORK_EARLYERRORS 126
+diff --git a/luau/VM/src/lvmexecute.cpp b/luau/VM/src/lvmexecute.cpp
+--- a/luau/VM/src/lvmexecute.cpp
++++ b/luau/VM/src/lvmexecute.cpp
+@@ -159,7 +159,7 @@
+ // Counts each instruction the interpreter dispatches (lua_workcounters).
+ // When DeferWork (CountWork && !SingleStep) is true, straight-line opcodes defer counting until basic-block exits.
+ static_assert(LOP__COUNT + LUAU_INSN_COLD <= LUA_WORK_FIRSTSLOT, "cold opcode aliases must not overlap scalar work slots");
+-static_assert(LOP__COUNT <= LUA_WORK_ERRORBEATS && LUA_WORK_ERRORGATE < LUAU_INSN_COLD, "error counters must have their own slots");
++static_assert(LOP__COUNT <= LUA_WORK_INTEGEREMPTY && LUA_WORK_ERRORGATE < LUAU_INSN_COLD, "integer key and error counters must have their own slots");
+ #define VM_COUNT_OP(op) ((CountWork && !DeferWork) ? (void)(workops[uint8_t(op)]++) : (void)0)
+ #define VM_COLD_TOUCH(L, o) do { if (CountWork) luaC_touch(L, o); } while (0)
+ 
+@@ -1118,7 +1118,7 @@
+                     VM_COLD_TOUCH(L, h);
+ 
+                     double indexd = nvalue(rc);
+-                    int index = int(indexd);
++                    int index = luaH_indexcandidate(indexd);
+ 
+                     // index has to be an exact integer and in-bounds for the array portion
+                     if (LUAU_LIKELY(unsigned(index) - 1 < unsigned(h->sizearray) && !h->metatable && double(index) == indexd))
+@@ -1131,7 +1131,14 @@
+                 }
+ 
+                 // slow-path: handles out of bounds array lookups, non-integer numeric keys, non-array table lookup, __index MT calls
+-                VM_PROTECT(luaV_gettable(L, rb, rc, ra));
++                if (CountWork)
++                {
++                    VM_PROTECT(luaV_gettableindex(L, rb, rc, ra));
++                }
++                else
++                {
++                    VM_PROTECT(luaV_gettable(L, rb, rc, ra));
++                }
+                 VM_NEXT();
+             }
+ 
+@@ -1149,7 +1156,7 @@
+                     VM_COLD_TOUCH(L, h);
+ 
+                     double indexd = nvalue(rc);
+-                    int index = int(indexd);
++                    int index = luaH_indexcandidate(indexd);
+ 
+                     // index has to be an exact integer and in-bounds for the array portion
+                     if (LUAU_LIKELY(unsigned(index) - 1 < unsigned(h->sizearray) && !h->metatable && !h->readonly && double(index) == indexd))
+diff --git a/luau/VM/src/lprofile.cpp b/luau/VM/src/lprofile.cpp
+--- a/luau/VM/src/lprofile.cpp
++++ b/luau/VM/src/lprofile.cpp
+@@ -311,6 +311,8 @@
+ {
+     if (slot >= kHostOpsSlot + LUA_WORK_FIRSTSLOT && slot < kHostOpsSlot + 256)
+         return LUA_WBIT_HOSTOPS_BASE + (slot - (kHostOpsSlot + LUA_WORK_FIRSTSLOT));
++    if (slot >= kHostOpsSlot + LUA_WORK_INTEGEREMPTY && slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS)
++        return LUA_WBIT_INTEGERKEYS;
+     if (slot >= kHostOpsSlot + LUA_WORK_ERRORBEATS && slot <= kHostOpsSlot + LUA_WORK_EARLYERRORS)
+         return LUA_WBIT_ERRORBEATS + (slot - (kHostOpsSlot + LUA_WORK_ERRORBEATS));
+     if (slot == int(offsetof(lua_WorkCounters, allocated) / sizeof(uint64_t)))
+@@ -1346,7 +1348,7 @@
+     for (int slot : s->scalars)
+     {
+         int bit = slotToWorkBit(slot);
+-        LUAU_ASSERT(bit > prevBit && bit < LUA_WBIT_COUNT);
++        LUAU_ASSERT((bit > prevBit || (bit == prevBit && bit == LUA_WBIT_INTEGERKEYS)) && bit < LUA_WBIT_COUNT);
+         prevBit = bit;
+         s->scalarMask |= uint64_t(1) << bit;
+         s->bitSlot[bit] = slot;
+@@ -1450,6 +1452,24 @@
+         {
+             int bit = ctz64(dirty);
+             dirty &= dirty - 1;
++            // The three consecutive scalar slots for integer keys share the last available dirty bit.
++            // Visit all three in slot order, even when only one has a nonzero price.
++            if (bit == LUA_WBIT_INTEGERKEYS)
++            {
++                for (int slot = kHostOpsSlot + LUA_WORK_INTEGEREMPTY; slot <= kHostOpsSlot + LUA_WORK_INTEGERHITS; ++slot)
++                {
++                    if (now[slot] != last[slot])
++                    {
++                        double charge = s->prices[slot] * double(int64_t(now[slot] - last[slot]));
++                        dispatch += charge;
++                        if (s->splitting)
++                            addmask(dispatchkinds, s->kinds[slot], charge);
++                        last[slot] = now[slot];
++                    }
++                }
++                continue;
++            }
++
+             int slot = s->bitSlot[bit];
+             if (now[slot] != last[slot])
+             {
+diff --git a/luau/VM/src/lvm.h b/luau/VM/src/lvm.h
+--- a/luau/VM/src/lvm.h
++++ b/luau/VM/src/lvm.h
+@@ -24,6 +24,7 @@
+ LUAI_FUNC const LUA_VECTOR_TYPE* luaV_tovector(const TValue* obj);
+ LUAI_FUNC int luaV_tostring(lua_State* L, StkId obj);
+ LUAI_FUNC void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val);
++LUAI_FUNC void luaV_gettableindex(lua_State* L, const TValue* t, TValue* key, StkId val);
+ LUAI_FUNC void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val);
+ LUAI_FUNC void luaV_concat(lua_State* L, int total, int last);
+ LUAI_FUNC void luaV_getimport(lua_State* L, LuaTable* env, TValue* k, StkId res, uint32_t id, bool propagatenil);
+diff --git a/luau/VM/src/lvmutils.cpp b/luau/VM/src/lvmutils.cpp
+--- a/luau/VM/src/lvmutils.cpp
++++ b/luau/VM/src/lvmutils.cpp
+@@ -13,6 +13,7 @@
+ #include "ldo.h"
+ #include "lnumutils.h"
+ 
++#include <cmath>
+ #include <string.h>
+ 
+ // limit for table tag-method chains (to avoid loops)
+@@ -228,7 +229,8 @@
+     return false;
+ }
+ 
+-void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
++template<bool CountIndex>
++static void gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
+ {
+     int loop;
+     for (loop = 0; loop < MAXTAGLOOP; loop++)
+@@ -240,7 +242,26 @@
+             luaC_touch(L, h);
+             luaC_lookup(L, h, key);
+ 
+-            const TValue* res = luaH_get(h, key); // do a primitive get
++            const TValue* res;
++            // Keep the normal integer lookup. Check the key before the result can overwrite it or __index can run.
++            if (CountIndex && loop == 0 && !h->metatable)
++            {
++                LUAU_ASSERT(ttisnumber(key));
++                double n = nvalue(key);
++                int k = luaH_indexcandidate(n);
++                bool exact = double(k) == n;
++                res = exact ? luaH_getnum(h, k) : luaH_get(h, key);
++                bool counted = exact ? unsigned(k) - 1u >= unsigned(h->sizearray) : std::isfinite(n) && std::trunc(n) == n;
++
++                if (counted && luaE_interpretedinsn(L))
++                {
++                    int slot = h->node == &luaH_dummynode ? LUA_WORK_INTEGEREMPTY : ttisnil(res) ? LUA_WORK_INTEGERMISSES : LUA_WORK_INTEGERHITS;
++                    L->global->work.hostops[slot]++;
++                    luaE_workmarkbit(L->global, LUA_WBIT_INTEGERKEYS);
++                }
++            }
++            else
++                res = luaH_get(h, key);
+ 
+             if (res != luaO_nilobject)
+                 L->cachedslot = gval2slot(h, res); // remember slot to accelerate future lookups
+@@ -317,6 +338,18 @@
+         t = tm; // else repeat with `tm'
+     }
+     luaG_runerror(L, "'__index' chain too long; possible loop");
++}
++
++void luaV_gettable(lua_State* L, const TValue* t, TValue* key, StkId val)
++{
++    gettable<false>(L, t, key, val);
++}
++
++void luaV_gettableindex(lua_State* L, const TValue* t, TValue* key, StkId val)
++{
++    if (!ttisnumber(key))
++        return luaV_gettable(L, t, key, val);
++    gettable<true>(L, t, key, val);
+ }
+ 
+ void luaV_settable(lua_State* L, const TValue* t, TValue* key, StkId val)
+diff --git a/luau/CodeGen/src/NativeState.h b/luau/CodeGen/src/NativeState.h
+--- a/luau/CodeGen/src/NativeState.h
++++ b/luau/CodeGen/src/NativeState.h
+@@ -43,6 +43,7 @@
+     void (*luaV_doarithunm)(lua_State* L, StkId ra, const TValue* rb, const TValue* rc) = nullptr;
+     void (*luaV_dolen)(lua_State* L, StkId ra, const TValue* rb) = nullptr;
+     void (*luaV_gettable)(lua_State* L, const TValue* t, TValue* key, StkId val) = nullptr;
++    void (*luaV_gettableindex)(lua_State* L, const TValue* t, TValue* key, StkId val) = nullptr;
+     void (*luaV_settable)(lua_State* L, const TValue* t, TValue* key, StkId val) = nullptr;
+     void (*luaV_concat)(lua_State* L, int total, int last) = nullptr;
+ 
+diff --git a/luau/CodeGen/src/NativeState.cpp b/luau/CodeGen/src/NativeState.cpp
+--- a/luau/CodeGen/src/NativeState.cpp
++++ b/luau/CodeGen/src/NativeState.cpp
+@@ -40,6 +40,7 @@
+ 
+     context.luaV_dolen = luaV_dolen;
+     context.luaV_gettable = luaV_gettable;
++    context.luaV_gettableindex = luaV_gettableindex;
+     context.luaV_settable = luaV_settable;
+     context.luaV_concat = luaV_concat;
+ 
+diff --git a/luau/CodeGen/src/EmitCommonX64.h b/luau/CodeGen/src/EmitCommonX64.h
+--- a/luau/CodeGen/src/EmitCommonX64.h
++++ b/luau/CodeGen/src/EmitCommonX64.h
+@@ -206,7 +206,7 @@
+ 
+ void callArithHelper(IrRegAllocX64& regs, AssemblyBuilderX64& build, int ra, OperandX64 b, OperandX64 c, TMS tm);
+ void callLengthHelper(IrRegAllocX64& regs, AssemblyBuilderX64& build, int ra, int rb);
+-void callGetTable(IrRegAllocX64& regs, AssemblyBuilderX64& build, int rb, OperandX64 c, int ra);
++void callGetTable(IrRegAllocX64& regs, AssemblyBuilderX64& build, int rb, OperandX64 c, int ra, bool countIndex);
+ void callSetTable(IrRegAllocX64& regs, AssemblyBuilderX64& build, int rb, OperandX64 c, int ra);
+ void checkObjectBarrierConditions(AssemblyBuilderX64& build, RegisterX64 tmp, RegisterX64 object, RegisterX64 ra, IrOp raOp, int ratag, Label& skip);
+ void checkObjectBarrierConditions_DEPRECATED(AssemblyBuilderX64& build, RegisterX64 tmp, RegisterX64 object, IrOp ra, int ratag, Label& skip);
+diff --git a/luau/CodeGen/src/EmitCommonX64.cpp b/luau/CodeGen/src/EmitCommonX64.cpp
+--- a/luau/CodeGen/src/EmitCommonX64.cpp
++++ b/luau/CodeGen/src/EmitCommonX64.cpp
+@@ -216,14 +216,17 @@
+     emitUpdateBase(build);
+ }
+ 
+-void callGetTable(IrRegAllocX64& regs, AssemblyBuilderX64& build, int rb, OperandX64 c, int ra)
++void callGetTable(IrRegAllocX64& regs, AssemblyBuilderX64& build, int rb, OperandX64 c, int ra, bool countIndex)
+ {
+     IrCallWrapperX64 callWrap(regs, build);
+     callWrap.addArgument(SizeX64::qword, rState);
+     callWrap.addArgument(SizeX64::qword, luauRegAddress(rb));
+     callWrap.addArgument(SizeX64::qword, c);
+     callWrap.addArgument(SizeX64::qword, luauRegAddress(ra));
+-    callWrap.call(qword[rNativeContext + offsetof(NativeContext, luaV_gettable)]);
++    if (countIndex)
++        callWrap.call(qword[rNativeContext + offsetof(NativeContext, luaV_gettableindex)]);
++    else
++        callWrap.call(qword[rNativeContext + offsetof(NativeContext, luaV_gettable)]);
+ 
+     emitUpdateBase(build);
+ }
+diff --git a/luau/CodeGen/src/IrLoweringX64.cpp b/luau/CodeGen/src/IrLoweringX64.cpp
+--- a/luau/CodeGen/src/IrLoweringX64.cpp
++++ b/luau/CodeGen/src/IrLoweringX64.cpp
+@@ -2210,13 +2210,13 @@
+     case IrCmd::GET_TABLE:
+         if (OP_C(inst).kind == IrOpKind::VmReg)
+         {
+-            callGetTable(regs, build, vmRegOp(OP_B(inst)), luauRegAddress(vmRegOp(OP_C(inst))), vmRegOp(OP_A(inst)));
++            callGetTable(regs, build, vmRegOp(OP_B(inst)), luauRegAddress(vmRegOp(OP_C(inst))), vmRegOp(OP_A(inst)), function.workClocked && !function.workNative);
+         }
+         else if (OP_C(inst).kind == IrOpKind::Constant)
+         {
+             TValue n = {};
+             setnvalue(&n, uintOp(OP_C(inst)));
+-            callGetTable(regs, build, vmRegOp(OP_B(inst)), build.bytes(&n, sizeof(n)), vmRegOp(OP_A(inst)));
++            callGetTable(regs, build, vmRegOp(OP_B(inst)), build.bytes(&n, sizeof(n)), vmRegOp(OP_A(inst)), false);
+         }
+         else
+         {
+diff --git a/luau/VM/src/ltable.h b/luau/VM/src/ltable.h
+--- a/luau/VM/src/ltable.h
++++ b/luau/VM/src/ltable.h
+@@ -3,6 +3,15 @@
+ #pragma once
+ 
+ #include "lobject.h"
++
++#include <climits>
++
++// Table keys need an exact integer. Return zero outside the conversion range so
++// the caller's equality check fails, including for infinities and NaNs.
++inline int luaH_indexcandidate(double n)
++{
++    return n >= INT_MIN && n <= INT_MAX ? int(n) : 0;
++}
+ 
+ #define gnode(t, i) (&(t)->node[i])
+ #define gkey(n) (&(n)->key)

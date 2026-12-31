@@ -4,6 +4,15 @@
 
 #include "lobject.h"
 
+#include <climits>
+
+// Table keys need an exact integer. Return zero outside the conversion range so
+// the caller's equality check fails, including for infinities and NaNs.
+inline int luaH_indexcandidate(double n)
+{
+    return n >= INT_MIN && n <= INT_MAX ? int(n) : 0;
+}
+
 #define gnode(t, i) (&(t)->node[i])
 #define gkey(n) (&(n)->key)
 #define gval(n) (&(n)->val)

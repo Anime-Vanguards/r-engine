@@ -504,6 +504,7 @@ enum
     LUA_WBIT_ALLOCATED = 0,
     LUA_WBIT_CCALLS,
     LUA_WBIT_TMCALLS,
+    LUA_WBIT_INTEGERKEYS,
     LUA_WBIT_ERRORBEATS,
     LUA_WBIT_EARLYBEATS,
     LUA_WBIT_EARLYERRORS,
@@ -543,6 +544,9 @@ static_assert(LUA_WBIT_COUNT <= 64, "workdirty bitmask must fit in uint64_t");
 #define luaE_workmarkhostop(g, slot) ((g)->workdirty |= luaE_workhostopbit(slot))
 
 // In hostops between the opcodes and their cold aliases. The gate is unpriced (0 off, 1 open, 2 paid).
+#define LUA_WORK_INTEGEREMPTY 121 // missing dynamic integer keys with no hash allocation
+#define LUA_WORK_INTEGERMISSES 122 // missing dynamic integer keys with a hash part to search
+#define LUA_WORK_INTEGERHITS 123 // successful dynamic integer keys outside the array part of plain tables
 #define LUA_WORK_ERRORBEATS 124
 #define LUA_WORK_EARLYBEATS 125
 #define LUA_WORK_EARLYERRORS 126

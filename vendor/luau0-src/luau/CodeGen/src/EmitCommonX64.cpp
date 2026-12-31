@@ -216,14 +216,17 @@ void callLengthHelper(IrRegAllocX64& regs, AssemblyBuilderX64& build, int ra, in
     emitUpdateBase(build);
 }
 
-void callGetTable(IrRegAllocX64& regs, AssemblyBuilderX64& build, int rb, OperandX64 c, int ra)
+void callGetTable(IrRegAllocX64& regs, AssemblyBuilderX64& build, int rb, OperandX64 c, int ra, bool countIndex)
 {
     IrCallWrapperX64 callWrap(regs, build);
     callWrap.addArgument(SizeX64::qword, rState);
     callWrap.addArgument(SizeX64::qword, luauRegAddress(rb));
     callWrap.addArgument(SizeX64::qword, c);
     callWrap.addArgument(SizeX64::qword, luauRegAddress(ra));
-    callWrap.call(qword[rNativeContext + offsetof(NativeContext, luaV_gettable)]);
+    if (countIndex)
+        callWrap.call(qword[rNativeContext + offsetof(NativeContext, luaV_gettableindex)]);
+    else
+        callWrap.call(qword[rNativeContext + offsetof(NativeContext, luaV_gettable)]);
 
     emitUpdateBase(build);
 }

@@ -112,7 +112,8 @@ pub const ARM_SHARE: f64 = 1.0 / 8.0;
 const STEP_OPS: [usize; 4] = [21, 24, 57, 58];
 
 /// Script steps ([`STEP_OPS`]) between two regular looks at a long resumption (its work clock, whether it has ended)
-const LOOK_STEPS: u64 = 1024;
+#[doc(hidden)]
+pub const LOOK_STEPS: u64 = 1024;
 
 /// The check also looks at the first safepoint after a call once the counts of a call's size work (elements, bytes, steps,
 /// objects: [`size_units`]) pass a multiple of this, so a long library call (a sort of millions) is followed by a look
